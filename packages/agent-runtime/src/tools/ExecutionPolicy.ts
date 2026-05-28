@@ -20,6 +20,7 @@ import type {
   ToolPermission,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import {
   cloneOrchestratorSnapshot,
@@ -35,6 +36,15 @@ import { decideToolCategoryAccess } from './access-policy'
 
 const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 
+interface ErrorCauseRecord {
+  reason?: unknown
+  cause?: unknown
+}
+
+interface TransactionIdRecord {
+  transactionId?: unknown
+}
+
 /**
  * 从 AppError 链里抽出 workspace kernel 抛出的稳定错误 reason（例如
  * BASE_REVISION_MISMATCH）。AppError 会把原始错误包成 cause，这里逐层下钻取 reason。
@@ -44,11 +54,11 @@ function extractWorkspaceErrorReason(error: AppError): LooseOptional<string> {
   let current: unknown = error
   while (current && isObject(current) && !seen.has(current)) {
     seen.add(current)
-    const candidate = current as { reason?: unknown; cause?: unknown }
-    if (isNonBlankString(candidate.reason)) {
-      return candidate.reason.trim()
+    const record = current as ErrorCauseRecord
+    if (isNonBlankString(record.reason)) {
+      return record.reason.trim()
     }
-    current = candidate.cause
+    current = record.cause
   }
   return null
 }
@@ -126,23 +136,24 @@ interface ToolExecutionPolicyRegistry {
 interface ToolExecutionPolicyCodingSession {
   recordToolResult(toolName: string, output: unknown): void
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, output: unknown) => void
-  recordToolCallFailure?: (
+  recordToolCallFailure: (
     toolName: string,
     args: Record<string, unknown>,
     error: { code?: LooseOptional<string>; reason?: LooseOptional<string> }
   ) => void
-  getRedundantToolCallMessage?: LooseOptional<
-    (toolName: string, args: Record<string, unknown>) => LooseOptional<string>
-  >
-  consumePendingAutoApprovalNotice?: LooseOptional<
-    (categoryId: ToolCategoryId) => LooseOptional<CapabilityAutoApprovalNotice>
-  >
-  hasSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => boolean
+  getRedundantToolCallMessage: (
+    toolName: string,
+    args: Record<string, unknown>
+  ) => LooseOptional<string>
+  consumePendingAutoApprovalNotice: (
+    categoryId: ToolCategoryId
+  ) => LooseOptional<CapabilityAutoApprovalNotice>
+  hasSessionToolCategoryApproval: (categoryId: ToolCategoryId) => boolean
   grantSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => unknown
-  getToolSurfaceProfile?: () => ToolSurfaceProfileId
-  setToolSurfaceProfile?: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
-  getRunProfile?: () => RunProfileSelectionId
-  setRunProfile?: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
+  getToolSurfaceProfile: () => ToolSurfaceProfileId
+  setToolSurfaceProfile: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
+  getRunProfile: () => RunProfileSelectionId
+  setRunProfile: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
 }
 
 interface ToolExecutionPolicyExecution {
@@ -165,15 +176,16 @@ interface ToolExecutionPolicyContext {
   abortSignal: AbortSignal
   log: ScopedLog
   codingSession: ToolExecutionPolicyCodingSession
-  browser?: ToolExecutionPolicyBrowserApi
-  browserControlMode?: BrowserControlMode
-  role?: LooseOptional<{ id: AgentRoleId }>
-  hasWorkspaceRoot?: () => boolean
-  isBrowserModeActive?: () => boolean
-  getCurrentVisibleToolSurfaceProfile?: (
+  browser: ToolExecutionPolicyBrowserApi
+  browserControlMode: BrowserControlMode
+  role: { id: AgentRoleId }
+  hasWorkspaceRoot: () => boolean
+  isBrowserModeActive: () => boolean
+  getCurrentVisibleToolSurfaceProfile: (
     toolName: string
   ) => LooseOptional<ToolVisibleSurfaceProfileId>
-  execution?: LooseOptional<ToolExecutionPolicyExecution>
+  getCurrentVisibleToolNames?: () => string[]
+  execution: LooseOptional<ToolExecutionPolicyExecution>
   orchestrator?: LooseOptional<ToolOrchestratorApi>
 }
 
@@ -255,7 +267,7 @@ function cloneJsonLikeValue(value: unknown): unknown {
 
 function parseJsonString(value: string): { ok: true; value: unknown } | { ok: false } {
   try {
-    return { ok: true, value: JSON.parse(value) as unknown }
+    return { ok: true, value: JSON.parse(value) }
   } catch {
     return { ok: false }
   }
@@ -466,16 +478,15 @@ class ToolExecutionPolicy {
     context: ToolExecutionPolicyContext,
     toolName: string
   ): LooseOptional<ToolExecutionPolicySurface<any, any>> {
-    const visibleSurfaceProfile = context.getCurrentVisibleToolSurfaceProfile?.(toolName)
+    const visibleSurfaceProfile = context.getCurrentVisibleToolSurfaceProfile(toolName)
     if (visibleSurfaceProfile === 'base') {
       return null
     }
     if (visibleSurfaceProfile) {
-      return tool.surfaces?.[visibleSurfaceProfile] ?? null
+      return tool.surfaces![visibleSurfaceProfile]!
     }
 
-    const activeProfile =
-      context.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    const activeProfile = context.codingSession.getToolSurfaceProfile()
     for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
       const surface = tool.surfaces?.[profileId]
       if (surface) {
@@ -535,7 +546,7 @@ class ToolExecutionPolicy {
     const selectedSurface = this.resolveToolSurface(tool, toolContext, request.toolName)
     const requestArgs = request.args ?? {}
     // 某些工具调用可被 CodingSessionTracker 判定为重复，直接返回提示给模型。
-    const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage?.(
+    const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage(
       request.toolName,
       requestArgs
     )
@@ -691,7 +702,7 @@ class ToolExecutionPolicy {
     const descriptor = this.toolRegistry.getDescriptor(toolName)
     const categoryId = descriptor?.categoryId
     if (!categoryId) return null
-    return toolContext.codingSession.consumePendingAutoApprovalNotice?.(categoryId)
+    return toolContext.codingSession.consumePendingAutoApprovalNotice(categoryId)
   }
 
   /** 记录成功/跳过结果，让 coding session 更新后续提醒和去重状态。 */
@@ -713,7 +724,7 @@ class ToolExecutionPolicy {
     toolContext: ToolExecutionPolicyContext
   }): void {
     const reason = extractWorkspaceErrorReason(input.error)
-    input.toolContext.codingSession.recordToolCallFailure?.(input.toolName, input.args, {
+    input.toolContext.codingSession.recordToolCallFailure(input.toolName, input.args, {
       code: input.error.code,
       reason,
     })
@@ -768,9 +779,9 @@ class ToolExecutionPolicy {
     const categoryId = this.toolRegistry.getDescriptor(toolName)?.categoryId
     if (categoryId) {
       const access = decideToolCategoryAccess(categoryId, {
-        roleId: toolContext.role?.id ?? 'coder',
-        browserModeActive: !!toolContext.isBrowserModeActive?.(),
-        hasWorkspaceRoot: toolContext.hasWorkspaceRoot?.() ?? true,
+        roleId: toolContext.role.id,
+        browserModeActive: toolContext.isBrowserModeActive(),
+        hasWorkspaceRoot: toolContext.hasWorkspaceRoot(),
       })
       if (!access.allowed) {
         const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
@@ -867,20 +878,15 @@ class ToolExecutionPolicy {
       return null
     }
 
-    if (input.toolContext.codingSession.hasSessionToolCategoryApproval?.(categoryId)) {
+    if (input.toolContext.codingSession.hasSessionToolCategoryApproval(categoryId)) {
       return null
     }
 
-    if (!input.toolContext.execution) {
-      // 没有 execution API 时无法弹确认，因此直接拒绝。
-      const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
-      throw new AppError('PERMISSION', `${categoryLabel}工具需要用户批准后才能在当前会话中使用。`)
-    }
-
     const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
+    const execution = input.toolContext.execution!
 
     // awaitConfirmationDecision 不会在拒绝时自动终止执行，模型可以拿到拒绝原因继续处理。
-    const decision = await input.toolContext.execution.awaitConfirmationDecision(
+    const decision = await execution.awaitConfirmationDecision(
       this.formatSessionToolApprovalMessage({
         toolName: input.toolName,
         categoryId,
@@ -956,7 +962,7 @@ class ToolExecutionPolicy {
     return {
       error: record.error.trim(),
       reason: record.reason.trim(),
-      toolName: isNonBlankString(record.toolName) ? record.toolName.trim() : 'unknown',
+      toolName: readStringScalar(record.toolName) ?? 'unknown',
       code: optionalWhen(isNonBlankString, record.code)?.trim(),
       details: optionalWhen(isObject, record.details) as Record<string, unknown> | undefined,
     }
@@ -992,7 +998,7 @@ class ToolExecutionPolicy {
     if (input.toolName === 'velaros_workspace_prepare_edit') {
       const transactionId = this.extractTransactionId(input.output)
       if (transactionId) {
-        orchestrator.bindActiveTransaction?.(transactionId)
+        orchestrator.bindActiveTransaction(transactionId)
       }
       return
     }
@@ -1000,7 +1006,7 @@ class ToolExecutionPolicy {
     if (input.toolName === 'velaros_workspace_amend_edit') {
       const transactionId = this.extractTransactionId(input.output)
       if (transactionId) {
-        orchestrator.bindActiveTransaction?.(transactionId)
+        orchestrator.bindActiveTransaction(transactionId)
       }
       return
     }
@@ -1008,10 +1014,10 @@ class ToolExecutionPolicy {
     if (input.toolName === 'velaros_workspace_commit_edit') {
       const transactionId = this.extractTransactionId(input.output)
       if (transactionId) {
-        orchestrator.bindActiveTransaction?.(transactionId)
+        orchestrator.bindActiveTransaction(transactionId)
         const output = isObject(input.output) ? input.output : null
-        if (isTrue(Reflect.get(output ?? {}, 'applied'))) {
-          orchestrator.markTransactionApplied?.(transactionId)
+        if (isTrue((output as Nullable<Record<string, unknown>>)?.applied)) {
+          orchestrator.markTransactionApplied(transactionId)
         }
       }
       return
@@ -1021,7 +1027,7 @@ class ToolExecutionPolicy {
       const transactionId =
         this.extractTransactionId(input.args) ?? this.extractTransactionId(input.output)
       if (transactionId) {
-        orchestrator.markTransactionApplied?.(transactionId)
+        orchestrator.markTransactionApplied(transactionId)
       }
       return
     }
@@ -1030,7 +1036,7 @@ class ToolExecutionPolicy {
       const transactionId =
         this.extractTransactionId(input.args) ?? this.extractTransactionId(input.output)
       if (transactionId) {
-        orchestrator.markTransactionRolledBack?.(transactionId)
+        orchestrator.markTransactionRolledBack(transactionId)
       }
     }
   }
@@ -1039,8 +1045,8 @@ class ToolExecutionPolicy {
     if (!value || !isObject(value)) {
       return null
     }
-    const transactionId = (value as { transactionId?: unknown }).transactionId
-    return isNonBlankString(transactionId) ? transactionId.trim() : null
+    const record = value as TransactionIdRecord
+    return readStringScalar(record.transactionId)
   }
 }
 

@@ -58,7 +58,7 @@ function useResult(): UseResultReturn {
             onFail?.(err)
           },
         })
-      } catch (unexpectedError: unknown) {
+      } catch (unexpectedError: any) {
         if (!isActive(generation)) {
           return
         }

@@ -134,7 +134,7 @@ export function useChatConfigState({
       if (serializeChatConfig(normalizedConfig) !== serializeChatConfig(loadedConfig)) {
         void persistConfig(normalizedConfig, { silent: true })
       }
-    } catch (loadError: unknown) {
+    } catch (loadError: any) {
       if (!isActive(generation)) {
         return
       }

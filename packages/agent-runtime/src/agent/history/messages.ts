@@ -35,37 +35,54 @@ class HistoryMessages {
     }
 
     return message.content
-      .filter((part): part is { type: 'text'; text: string } =>isObject(part)
-        && isPresent(part)
-        && 'type' in part
-        && (part as { type?: string }).type === 'text'
-        && 'text' in part,
-      )
+      .filter((part): part is { type: 'text'; text: string } => {
+        if (!isObject(part) || !isPresent(part)) {
+          return false
+        }
+        const record = part as { type?: unknown; text?: unknown }
+        return record.type === 'text' && isString(record.text)
+      })
       .map((part) => part.text)
       .join(' ')
   }
 
   public isToolCallPart(part: unknown): part is ToolCallPart {
-    return isObject(part)
-      && isPresent(part)
-      && 'type' in part
-      && (part as { type?: string }).type === 'tool-call'
-      && 'toolCallId' in part
-      && 'toolName' in part
-      && 'input' in part
+    if (!isObject(part) || !isPresent(part)) {
+      return false
+    }
+    const record = part as {
+      type?: unknown
+      toolCallId?: unknown
+      toolName?: unknown
+      input?: unknown
+    }
+    return (
+      record.type === 'tool-call' &&
+      isString(record.toolCallId) &&
+      isString(record.toolName) &&
+      isPresent(record.input)
+    )
   }
 
   public isToolResultPart(part: unknown): part is ToolResultPart {
-    return isObject(part)
-      && isPresent(part)
-      && 'type' in part
-      && (part as { type?: string }).type === 'tool-result'
-      && 'toolCallId' in part
-      && 'toolName' in part
-      && 'output' in part
+    if (!isObject(part) || !isPresent(part)) {
+      return false
+    }
+    const record = part as {
+      type?: unknown
+      toolCallId?: unknown
+      toolName?: unknown
+      output?: unknown
+    }
+    return (
+      record.type === 'tool-result' &&
+      isString(record.toolCallId) &&
+      isString(record.toolName) &&
+      isPresent(record.output)
+    )
   }
 
-  public previewUnknown(value: unknown, maxLength: number): Nullable<string> {
+  public previewDynamicValue(value: unknown, maxLength: number): Nullable<string> {
     if (isString(value)) {
       return this.previewText(value, maxLength)
     }

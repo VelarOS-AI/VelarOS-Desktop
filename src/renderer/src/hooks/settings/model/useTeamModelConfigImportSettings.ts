@@ -24,7 +24,7 @@ const TeamModelConfigTemplateVersion = 2
 const TeamModelConfigTemplateFilename = 'velaros-openrouter-team-template.json'
 const InvalidTeamConfigMessage = 'invalid-team-model-config'
 
-type UnknownRecord = Record<string, unknown>
+type AnyRecord = Record<string, any>
 
 type OpenRouterTeamWorkerTemplate = {
   allowedModels: string[]
@@ -51,8 +51,8 @@ interface ParsedOpenRouterTeamConfig extends TeamStepConfig {
   teamModelMatrix: TeamModelMatrix
 }
 
-function normalizeStringList(value: unknown, fallback: string[]): string[] {
-  const source =isArray(value)
+function normalizeStringList(value: any, fallback: string[]): string[] {
+  const source = isArray(value)
     ? value
     :isString(value)
       ? value.split(/[\n,]+/)
@@ -77,7 +77,7 @@ function normalizeStringList(value: unknown, fallback: string[]): string[] {
   return normalized
 }
 
-function normalizeStepCount(value: unknown, fallback: number): number {
+function normalizeStepCount(value: any, fallback: number): number {
   if (isNumber(value)) {
     return normalizeTeamStepCount(value, fallback)
   }
@@ -89,7 +89,7 @@ function normalizeStepCount(value: unknown, fallback: number): number {
   return normalizeTeamStepCount(fallback, fallback)
 }
 
-function normalizeOptionalStepCount(value: unknown): number | undefined {
+function normalizeOptionalStepCount(value: any): number | undefined {
   if (isNumber(value)) {
     return normalizeTeamStepCount(value, DefaultTeamWorkerStepCount)
   }
@@ -148,13 +148,13 @@ function createOpenRouterTeamConfigTemplate(): OpenRouterTeamConfigTemplate {
   })
 }
 
-function stripUndefinedFields<T extends UnknownRecord>(value: T): T {
+function stripUndefinedFields<T extends AnyRecord>(value: T): T {
   return Object.fromEntries(
     Object.entries(value).filter(([, entryValue]) => !isUndefined(entryValue))
   ) as T
 }
 
-function resolveStrategySource(value: unknown): UnknownRecord {
+function resolveStrategySource(value: any): AnyRecord {
   if (!isRecord(value)) {
     throw new RendererError(InvalidTeamConfigMessage)
   }
@@ -175,7 +175,7 @@ function resolveStrategySource(value: unknown): UnknownRecord {
 }
 
 function parseOpenRouterTeamConfig(
-  value: unknown,
+  value: any,
   fallbackStepConfig: TeamStepConfig
 ): ParsedOpenRouterTeamConfig {
   if (!isRecord(value)) {
@@ -214,7 +214,7 @@ function parseOpenRouterTeamConfig(
   }
 }
 
-function getImportErrorMessage(error: unknown, fallback: string): string {
+function getImportErrorMessage(error: any, fallback: string): string {
   if (
     error instanceof SyntaxError ||
     (error instanceof Error && error.message === InvalidTeamConfigMessage)
@@ -298,7 +298,7 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
       void (async () => {
         try {
           const text = await file.text()
-          const parsed = JSON.parse(text) as unknown
+          const parsed = JSON.parse(text)
           const config = parseOpenRouterTeamConfig(parsed, {
             teamWorkerMaxSteps,
             teamMaxSteps,

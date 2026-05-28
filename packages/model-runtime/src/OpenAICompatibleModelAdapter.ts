@@ -100,7 +100,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
     }
 
     try {
-      const body = JSON.parse(init.body) as unknown
+      const body = JSON.parse(init.body)
       if (!this.isRecord(body)) {
         return init
       }

@@ -96,7 +96,7 @@ const BatchEditToolRender = memo(
         title={displayName}
         subtitle={
           optionalWhenLazy(errorMessage, () => (
-            <Paragraph spacing="none" className={styles.errorText} title={errorMessage ?? undefined}>
+            <Paragraph spacing="none" className={styles.errorText} title={errorMessage as string}>
               {errorMessage}
             </Paragraph>
           ))
@@ -224,31 +224,32 @@ function collectAdvisoryPaths(result: Nullable<Record<string, unknown>>): string
     if (!advisory || !isObject(advisory)) {
       return []
     }
-    return collectStringArray(Reflect.get(advisory, 'paths'))
+    return collectStringArray((advisory as Record<string, unknown>).paths)
   })
 }
 
 function collectOperationPaths(args: unknown): string[] {
-  const operations = args && isObject(args) ? Reflect.get(args, 'operations') : null
+  const operations = args && isObject(args) ? (args as Record<string, unknown>).operations : null
   if (!isArray(operations)) {
     return []
   }
 
   return operations.flatMap((item) => {
-    const operationWrapper = item && isObject(item) ? item : null
+    const operationWrapper = item && isObject(item) ? (item as Record<string, unknown>) : null
+    const wrapperRecord = operationWrapper
+    const wrappedOperation = wrapperRecord?.operation
     const operation =
-      operationWrapper && isObject(Reflect.get(operationWrapper, 'operation'))
-        ? (Reflect.get(operationWrapper, 'operation') as Record<string, unknown>)
+      wrappedOperation && isObject(wrappedOperation)
+        ? (wrappedOperation as Record<string, unknown>)
         : operationWrapper
     if (!operation || !isObject(operation)) {
       return []
     }
+    const record = operation as Record<string, unknown>
 
-    return [
-      Reflect.get(operation, 'path'),
-      Reflect.get(operation, 'from'),
-      Reflect.get(operation, 'to'),
-    ].filter((path): path is string => isNonBlankString(path))
+    return [record.path, record.from, record.to].filter((path): path is string =>
+      isNonBlankString(path)
+    )
   })
 }
 
@@ -286,17 +287,22 @@ const WorkspacePrepareEditRender = memo(
     const { locale } = useI18n()
     const displayName = getToolDisplayName(block.toolName, locale)
     const result =
-      block.result && isObject(block.result) ? (block.result as Record<string, unknown>) : null
+      block.result && isObject(block.result)
+        ? (block.result as Record<string, unknown>)
+        : null
     const status = getToolStatusLabel(block, locale)
 
     const patches: Array<{ path?: string; changedLines?: number; risk?: string }> = isArray(
       result?.patches
     )
-      ? (result.patches as Array<Record<string, unknown>>).map((p) => ({
-          path: optionalWhen(isString, p.path),
-          changedLines: toOptional(numberOrNull(p.changedLines)),
-          risk: optionalWhen(isString, p.risk),
-        }))
+      ? result.patches.map((p) => {
+          const patch = p && isObject(p) ? (p as Record<string, unknown>) : {}
+          return {
+            path: optionalWhen(isString, patch.path),
+            changedLines: toOptional(numberOrNull(patch.changedLines)),
+            risk: optionalWhen(isString, patch.risk),
+          }
+        })
       : []
 
     const changedFiles = uniqueStrings([

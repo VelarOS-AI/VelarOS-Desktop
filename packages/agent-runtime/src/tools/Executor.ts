@@ -8,15 +8,18 @@ import {
   type ChatContextEvidenceRecord,
   type ChatRuntimeEvent,
   ChatRuntimeEvents,
+  type StreamToolCallPayload,
   type StreamToolResultEffects,
   type UserActionCard,
 } from '@velaros/core/types'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '../orchestration'
 
 import type {
+  ToolExecutionPrepared,
   ToolExecutionPolicyContext,
   ToolExecutionPolicyRegistry,
   ToolFailureResult,
@@ -25,6 +28,8 @@ import { ToolExecutionPolicy } from './ExecutionPolicy'
 import { resolveToolResultMeta } from './result-effects'
 
 const log = logRuntime.tag('ToolExecutor')
+const TimedToolCallToolName = 'call_tool_with_timeout'
+const MaxTimedToolCallTimeoutMs = 10 * 60 * 1_000
 const AutomaticBrowserScreenshotLoginConfidenceThreshold = 0.62
 const BrowserScreenFollowupTools = new Set([
   'enter_browser_site',
@@ -56,6 +61,7 @@ const BrowserScreenFollowupTools = new Set([
 interface ToolExecutorEvents {
   emitRuntime(event: ChatRuntimeEvent): void
   emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void
+  emitToolStart?(payload: StreamToolCallPayload): void
   emitToolDone(payload: {
     toolCallId: string
     result: unknown
@@ -83,8 +89,35 @@ interface BrowserLoginGateMetadata {
   afterCapturedAt?: number
   afterCaptureError?: string
   cardId?: string
-  decisionMessage?: Nullable<string>
+  decisionMessage: Nullable<string>
   detection: BrowserLoginDetection
+}
+
+interface TimedToolCallInput {
+  toolName: string
+  args: Record<string, unknown>
+  timeoutMs: number
+  reason: Nullable<string>
+}
+
+type TimedToolCallParseResult =
+  | { ok: true; input: TimedToolCallInput }
+  | { ok: false; reason: string }
+
+type TimedToolCallExecutionResult =
+  | { status: 'completed'; result: ToolResult; elapsedMs: number }
+  | { status: 'timeout'; result: ToolResult; elapsedMs: number }
+
+type NestedToolCallResult =
+  | { status: 'blocked'; result: ToolResult }
+  | { status: 'completed'; result: ToolResult; elapsedMs: number }
+  | { status: 'timeout'; result: ToolResult; elapsedMs: number }
+
+interface ActiveToolExecutionContext {
+  toolName: string
+  args: Record<string, unknown>
+  isConcurrencySafe: boolean
+  toolContext: ToolExecutionPolicyContext
 }
 
 export interface PendingTool {
@@ -293,62 +326,49 @@ export class ToolExecutor {
     this.ctx.abortSignal.addEventListener('abort', parentOff, { once: true })
     this.siblingAbort.signal.addEventListener('abort', siblingOff, { once: true })
 
-    // TODO[主链路-49]: 真正执行工具前先做权限、参数和可执行性检查，失败结果也会作为 tool result 返回模型。
-    const decision = this.executionPolicy.prepareExecution({
-      toolCallId: tool.toolCallId,
-      toolName: tool.toolName,
-      args: tool.args,
-      baseContext: this.ctx,
-      abortSignal: toolAbort.signal,
-      orchestratorSnapshot: tool.orchestratorSnapshot,
-    })
-    if (!decision.allowed) {
-      this.ctx.abortSignal.removeEventListener('abort', parentOff)
-      this.siblingAbort.signal.removeEventListener('abort', siblingOff)
-      log.warn('tool execute end', {
-        name: tool.toolName,
-        id: tool.toolCallId,
-        status: 'blocked',
-        durationMs: Date.now() - startedAt,
-      })
-      return this.finalizeResult(tool, {
-        toolCallId: tool.toolCallId,
-        toolName: tool.toolName,
-        error: decision.error,
-        result: this.executionPolicy.buildBlockedFailureResult(
-          tool.toolName,
-          decision.error,
-          this.ctx
-        ),
-      })
-    }
-
     let result: ToolResult
     let terminalError: LooseOptional<AppError> = null
+    let activeExecutionContext: LooseOptional<ActiveToolExecutionContext> = null
     try {
-      // TODO[主链路-50]: 工具函数在这里被调用；输出会通过 emitToolDone 推给 UI，并在外层追加进下一轮模型 history。
-      const output = await this.executionPolicy.executePrepared(
-        decision.prepared,
-        tool.args,
-        tool.toolName
-      )
-      const modelScreenshot = this.extractModelFacingBrowserScreenshot(tool, output)
-      result = {
-        toolCallId: tool.toolCallId,
-        toolName: tool.toolName,
-        result: modelScreenshot?.result ?? output,
-        modelImage: toOptional(modelScreenshot?.modelImage),
-      }
-      const automaticScreenshot = await this.captureScreenFirstBrowserScreenshot(tool)
-      if (automaticScreenshot) {
-        result = {
-          ...result,
-          result: this.attachAutomaticScreenshotMetadata(
-            result.result,
-            automaticScreenshot.metadata
-          ),
-          modelImage: toOptional(automaticScreenshot.modelImage),
+      if (tool.toolName === TimedToolCallToolName) {
+        result = await this.runTimedToolCall(tool, toolAbort)
+      } else {
+        // TODO[主链路-49]: 真正执行工具前先做权限、参数和可执行性检查，失败结果也会作为 tool result 返回模型。
+        const decision = this.executionPolicy.prepareExecution({
+          toolCallId: tool.toolCallId,
+          toolName: tool.toolName,
+          args: tool.args,
+          baseContext: this.ctx,
+          abortSignal: toolAbort.signal,
+          orchestratorSnapshot: tool.orchestratorSnapshot,
+        })
+        if (!decision.allowed) {
+          log.warn('tool execute end', {
+            name: tool.toolName,
+            id: tool.toolCallId,
+            status: 'blocked',
+            durationMs: Date.now() - startedAt,
+          })
+          return this.finalizeResult(tool, {
+            toolCallId: tool.toolCallId,
+            toolName: tool.toolName,
+            error: decision.error,
+            result: this.executionPolicy.buildBlockedFailureResult(
+              tool.toolName,
+              decision.error,
+              this.ctx
+            ),
+          })
         }
+
+        // TODO[主链路-50]: 工具函数在这里被调用；输出会通过 emitToolDone 推给 UI，并在外层追加进下一轮模型 history。
+        activeExecutionContext = {
+          toolName: tool.toolName,
+          args: tool.args,
+          isConcurrencySafe: tool.isConcurrencySafe,
+          toolContext: decision.prepared.toolContext,
+        }
+        result = await this.executePreparedTool(tool, decision.prepared, tool.args, tool.toolName)
       }
       log.info('tool execute end', {
         name: tool.toolName,
@@ -358,10 +378,9 @@ export class ToolExecutor {
       })
     } catch (err) {
       const rawAppError = AppError.from(err)
-      const orchestratorMessage = this.executionPolicy.describeOrchestratorError(
-        err,
-        decision.prepared.toolContext
-      )
+      const orchestratorMessage = activeExecutionContext
+        ? this.executionPolicy.describeOrchestratorError(err, activeExecutionContext.toolContext)
+        : null
       const appError = orchestratorMessage
         ? new AppError(
             rawAppError.code,
@@ -371,29 +390,34 @@ export class ToolExecutor {
         : rawAppError
       // 把工具失败回灌到 coding session：这样 deduper 能识别"模型忽视 hint 反复
       // 撞同样错误"的模式，下次同参数重试时直接拦截升级提示，省掉一次内核往返。
-      this.executionPolicy.recordFailure({
-        toolName: tool.toolName,
-        args: tool.args,
-        error: appError,
-        toolContext: decision.prepared.toolContext,
-      })
+      if (activeExecutionContext) {
+        this.executionPolicy.recordFailure({
+          toolName: activeExecutionContext.toolName,
+          args: activeExecutionContext.args,
+          error: appError,
+          toolContext: activeExecutionContext.toolContext,
+        })
+      }
       result = {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
-        result: this.executionPolicy.buildExecutionFailureResult(tool.toolName, appError),
+        result: this.executionPolicy.buildExecutionFailureResult(
+          activeExecutionContext?.toolName ?? tool.toolName,
+          appError
+        ),
         error: appError.message,
       }
 
       // 有副作用的工具出错时广播取消兄弟工具
       if (
         this.executionPolicy.shouldAbortSiblings({
-          toolName: tool.toolName,
+          toolName: activeExecutionContext?.toolName ?? tool.toolName,
           error: appError,
-          isConcurrencySafe: tool.isConcurrencySafe,
+          isConcurrencySafe: activeExecutionContext?.isConcurrencySafe ?? tool.isConcurrencySafe,
         })
       ) {
         this.siblingErrored = true
-        this.siblingErrorName = tool.toolName
+        this.siblingErrorName = activeExecutionContext?.toolName ?? tool.toolName
         this.siblingAbort.abort('sibling_error')
       }
       terminalError = this.executionPolicy.isTerminalExecutionError(appError) ? appError : null
@@ -405,7 +429,7 @@ export class ToolExecutor {
       // 但终止类错误一旦出现就不应再让其他工具继续跑下去。
       if (terminalError && !this.siblingAbort.signal.aborted) {
         this.siblingErrored = true
-        this.siblingErrorName = tool.toolName
+        this.siblingErrorName = activeExecutionContext?.toolName ?? tool.toolName
         this.siblingAbort.abort('terminal_error')
       }
       log.warn('tool execute end', {
@@ -429,12 +453,350 @@ export class ToolExecutor {
     return finalized
   }
 
+  private async runTimedToolCall(
+    wrapperTool: PendingTool,
+    toolAbort: AbortController
+  ): Promise<ToolResult> {
+    if (!this.isTimedToolTargetVisible(wrapperTool.toolName)) {
+      const unavailable = `Tool is not available in the current model turn: ${wrapperTool.toolName}`
+      return this.buildTimedToolFailure(wrapperTool, {
+        error: 'tool_unavailable',
+        reason: unavailable,
+        targetToolName: wrapperTool.toolName,
+      })
+    }
+
+    const wrapperDecision = this.executionPolicy.prepareExecution({
+      toolCallId: wrapperTool.toolCallId,
+      toolName: wrapperTool.toolName,
+      args: wrapperTool.args,
+      baseContext: this.ctx,
+      abortSignal: toolAbort.signal,
+      orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
+    })
+    if (!wrapperDecision.allowed) {
+      return {
+        toolCallId: wrapperTool.toolCallId,
+        toolName: wrapperTool.toolName,
+        error: wrapperDecision.error,
+        result: this.executionPolicy.buildBlockedFailureResult(
+          wrapperTool.toolName,
+          wrapperDecision.error,
+          this.ctx
+        ),
+      }
+    }
+
+    const parsed = this.parseTimedToolCallInput(wrapperTool.args)
+    if (!parsed.ok) {
+      return this.buildTimedToolFailure(wrapperTool, {
+        error: 'tool_call_invalid',
+        reason: parsed.reason,
+        targetToolName: TimedToolCallToolName,
+      })
+    }
+
+    const { toolName, args, timeoutMs, reason } = parsed.input
+    if (toolName === TimedToolCallToolName) {
+      return this.buildTimedToolFailure(wrapperTool, {
+        error: 'tool_call_invalid',
+        reason: `${TimedToolCallToolName} cannot call itself.`,
+        targetToolName: toolName,
+        timeoutMs,
+      })
+    }
+
+    if (!this.isTimedToolTargetVisible(toolName)) {
+      const unavailable = `Tool is not available in the current model turn: ${toolName}`
+      return this.buildTimedToolFailure(wrapperTool, {
+        error: 'tool_unavailable',
+        reason: unavailable,
+        targetToolName: toolName,
+        timeoutMs,
+      })
+    }
+
+    const startedAt = Date.now()
+    const nestedExecution = await this.executeNestedToolCall({
+      wrapperTool,
+      toolName,
+      args,
+      timeoutMs,
+      toolAbort,
+    })
+    if (nestedExecution.status === 'blocked') {
+      return {
+        ...nestedExecution.result,
+        result: {
+          ...(isPlainObject(nestedExecution.result.result)
+            ? (nestedExecution.result.result as Record<string, unknown>)
+            : { result: nestedExecution.result.result }),
+          wrapperToolName: wrapperTool.toolName,
+          timeoutMs,
+          timedOut: false,
+        },
+      }
+    }
+
+    if (nestedExecution.status === 'timeout') {
+      const message = `Tool "${toolName}" exceeded timeout (${timeoutMs}ms).`
+      return {
+        toolCallId: wrapperTool.toolCallId,
+        toolName: wrapperTool.toolName,
+        error: message,
+        result: {
+          error: 'tool_timeout',
+          reason:
+            `${message} The tool abort signal was triggered; decide whether to retry with a larger timeout, wait for observable side effects, or stop this path.`,
+          toolName,
+          wrapperToolName: wrapperTool.toolName,
+          timeoutMs,
+          elapsedMs: nestedExecution.elapsedMs,
+          timedOut: true,
+          requestedReason: toNullable(reason),
+          nextActions: [
+            `Retry ${TimedToolCallToolName} with a larger timeoutMs if ${toolName} is expected to finish soon.`,
+            'Use wait_for_observation if the nested tool started work that can be observed separately.',
+            'Stop or choose a different approach if the nested tool appears stuck.',
+          ],
+        },
+      }
+    }
+
+    return {
+      toolCallId: wrapperTool.toolCallId,
+      toolName: wrapperTool.toolName,
+      result: {
+        ok: true,
+        toolName,
+        wrapperToolName: wrapperTool.toolName,
+        timeoutMs,
+        elapsedMs: Date.now() - startedAt,
+        requestedReason: toNullable(reason),
+        result: nestedExecution.result.result,
+      },
+    }
+  }
+
+  private async executeNestedToolCall(input: {
+    wrapperTool: PendingTool
+    toolName: string
+    args: Record<string, unknown>
+    timeoutMs: number
+    toolAbort: AbortController
+  }): Promise<NestedToolCallResult> {
+    const nestedTool: PendingTool = {
+      toolCallId: `${input.wrapperTool.toolCallId}:nested`,
+      toolName: input.toolName,
+      args: input.args,
+      isConcurrencySafe: this.executionPolicy.resolveConcurrencySafe(input.toolName, input.args),
+      orchestratorSnapshot: input.wrapperTool.orchestratorSnapshot,
+      status: 'executing',
+    }
+    const decision = this.executionPolicy.prepareExecution({
+      toolCallId: nestedTool.toolCallId,
+      toolName: nestedTool.toolName,
+      args: nestedTool.args,
+      baseContext: this.ctx,
+      abortSignal: input.toolAbort.signal,
+      orchestratorSnapshot: nestedTool.orchestratorSnapshot,
+    })
+    if (!decision.allowed) {
+      return {
+        status: 'blocked',
+        result: {
+          toolCallId: input.wrapperTool.toolCallId,
+          toolName: input.wrapperTool.toolName,
+          error: decision.error,
+          result: this.executionPolicy.buildBlockedFailureResult(
+            nestedTool.toolName,
+            decision.error,
+            this.ctx
+          ),
+        },
+      }
+    }
+
+    this.events.emitToolStart?.({
+      toolCallId: nestedTool.toolCallId,
+      toolName: nestedTool.toolName,
+      args: nestedTool.args,
+      categoryId: this.executionPolicy.getToolCategoryId(nestedTool.toolName) || undefined,
+    })
+    const execution = await this.executePreparedToolWithTimeout(
+      nestedTool,
+      decision.prepared,
+      input.timeoutMs,
+      input.toolAbort
+    )
+    if (execution.status === 'timeout') {
+      return execution
+    }
+
+    return {
+      ...execution,
+      result: this.finalizeResult(nestedTool, execution.result),
+    }
+  }
+
+  private parseTimedToolCallInput(args: Record<string, unknown>): TimedToolCallParseResult {
+    const rawToolName = args.toolName
+    if (!isString(rawToolName) || rawToolName.trim().isEmpty) {
+      return { ok: false, reason: 'toolName must be a non-empty string.' }
+    }
+
+    const rawArgs = args.args
+    if (isPresent(rawArgs) && !isPlainObject(rawArgs)) {
+      return { ok: false, reason: 'args must be an object when provided.' }
+    }
+
+    const rawTimeoutMs = args.timeoutMs
+    if (!isNumber(rawTimeoutMs) || !Number.isFinite(rawTimeoutMs) || rawTimeoutMs <= 0) {
+      return { ok: false, reason: 'timeoutMs must be a positive number of milliseconds.' }
+    }
+
+    const timeoutMs = Math.min(Math.floor(rawTimeoutMs), MaxTimedToolCallTimeoutMs)
+    const rawReason = args.reason
+    return {
+      ok: true,
+      input: {
+        toolName: rawToolName.trim(),
+        args: isPlainObject(rawArgs) ? { ...(rawArgs as Record<string, unknown>) } : {},
+        timeoutMs,
+        reason: isString(rawReason) && !rawReason.trim().isEmpty ? rawReason.trim() : null,
+      },
+    }
+  }
+
+  private isTimedToolTargetVisible(toolName: string): boolean {
+    const visibleToolNames = this.ctx.getCurrentVisibleToolNames?.()
+    if (!visibleToolNames || visibleToolNames.length === 0) {
+      return true
+    }
+
+    return visibleToolNames.includes(toolName)
+  }
+
+  private buildTimedToolFailure(
+    wrapperTool: PendingTool,
+    input: {
+      error: string
+      reason: string
+      targetToolName: string
+      timeoutMs?: number
+    }
+  ): ToolResult {
+    return {
+      toolCallId: wrapperTool.toolCallId,
+      toolName: wrapperTool.toolName,
+      error: input.reason,
+      result: {
+        error: input.error,
+        reason: input.reason,
+        toolName: input.targetToolName,
+        wrapperToolName: wrapperTool.toolName,
+        timeoutMs: toNullable(input.timeoutMs),
+        timedOut: false,
+      },
+    }
+  }
+
+  private async executePreparedToolWithTimeout(
+    tool: PendingTool,
+    prepared: ToolExecutionPrepared,
+    timeoutMs: number,
+    toolAbort: AbortController
+  ): Promise<TimedToolCallExecutionResult> {
+    const timers = new TimerScope({ name: `ToolExecutor.${TimedToolCallToolName}` })
+    const startedAt = Date.now()
+    const execution = this.executePreparedTool(tool, prepared, tool.args, tool.toolName)
+    const timeout = new Promise<TimedToolCallExecutionResult>((resolve) => {
+      timers.after(
+        timeoutMs,
+        () => {
+          const message = `Tool "${tool.toolName}" exceeded timeout (${timeoutMs}ms).`
+          const result: ToolResult = {
+            toolCallId: tool.toolCallId,
+            toolName: tool.toolName,
+            error: message,
+            result: {
+              error: 'tool_timeout',
+              reason: message,
+              toolName: tool.toolName,
+              timeoutMs,
+              elapsedMs: Date.now() - startedAt,
+              timedOut: true,
+            },
+          }
+          this.finalizeResult(tool, result)
+          resolve({
+            status: 'timeout',
+            result,
+            elapsedMs: Date.now() - startedAt,
+          })
+          toolAbort.abort(`tool_timeout:${tool.toolName}:${timeoutMs}`)
+        },
+        { unref: true }
+      )
+    })
+
+    try {
+      const result = await Promise.race([
+        execution.then((toolResult) => ({
+          status: 'completed' as const,
+          result: toolResult,
+          elapsedMs: Date.now() - startedAt,
+        })),
+        timeout,
+      ])
+      if (result.status === 'timeout') {
+        execution.catch((error) => {
+          const appError = AppError.from(error)
+          log.warn('nested tool settled after timeout', {
+            toolName: tool.toolName,
+            code: appError.code,
+          })
+        })
+      }
+      return result
+    } finally {
+      timers.dispose()
+    }
+  }
+
+  private async executePreparedTool(
+    tool: PendingTool,
+    prepared: ToolExecutionPrepared,
+    args: Record<string, unknown> | undefined,
+    toolName: string
+  ): Promise<ToolResult> {
+    const output = await this.executionPolicy.executePrepared(prepared, args, toolName)
+    const modelScreenshot = this.extractModelFacingBrowserScreenshot(tool, output)
+    let result: ToolResult = {
+      toolCallId: tool.toolCallId,
+      toolName: tool.toolName,
+      result: modelScreenshot?.result ?? output,
+      modelImage: toOptional(modelScreenshot?.modelImage),
+    }
+    const automaticScreenshot = await this.captureScreenFirstBrowserScreenshot(tool)
+    if (automaticScreenshot) {
+      result = {
+        ...result,
+        result: this.attachAutomaticScreenshotMetadata(
+          result.result,
+          automaticScreenshot.metadata
+        ),
+        modelImage: toOptional(automaticScreenshot.modelImage),
+      }
+    }
+    return result
+  }
+
   private shouldCaptureScreenFirstBrowserScreenshot(tool: PendingTool): boolean {
-    const browserControlMode = this.ctx.browserControlMode ?? 'code-first'
     return (
-      browserControlMode === 'screen-first' &&
+      this.ctx.browserControlMode === 'screen-first' &&
       BrowserScreenFollowupTools.has(tool.toolName) &&
-      !!this.ctx.browser?.isActive()
+      this.ctx.browser.isActive()
     )
   }
 
@@ -450,7 +812,7 @@ export class ToolExecutor {
 
     try {
       this.events.emitRuntime(ChatRuntimeEvents.phase('capturing-browser-screenshot'))
-      const firstArtifact = await this.ctx.browser!.captureScreenshot(
+      const firstArtifact = await this.ctx.browser.captureScreenshot(
         this.buildAutomaticBrowserScreenshotOptions(tool)
       )
       if (!this.shouldSendAutomaticBrowserScreenshot(firstArtifact)) {
@@ -459,7 +821,7 @@ export class ToolExecutor {
 
       const loginGate = await this.maybeWaitForBrowserLogin(firstArtifact)
       const artifact =
-        loginGate?.approved === true
+        loginGate?.approved
           ? await this.capturePostLoginBrowserScreenshot(tool, firstArtifact, loginGate)
           : firstArtifact
 
@@ -552,12 +914,12 @@ export class ToolExecutor {
     result: unknown
     modelImage: ToolResultModelImage
   }> {
-    if (tool.toolName !== 'browser_capture_screenshot' || !isPlainObject(output)) {
+    if (tool.toolName !== 'browser_capture_screenshot' || !this.isBrowserScreenshotArtifact(output)) {
       return null
     }
 
     const modelImage = output.modelImage
-    if (!isPlainObject(modelImage) || !isNonBlankString(modelImage.data)) {
+    if (!modelImage || !isNonBlankString(modelImage.data)) {
       return null
     }
 
@@ -574,13 +936,29 @@ export class ToolExecutor {
       modelImage: {
         data: modelImage.data,
         mediaType,
-        artifact: output as unknown as BrowserScreenshotArtifact,
+        artifact: output,
       },
     }
   }
 
+  private isBrowserScreenshotArtifact(value: unknown): value is BrowserScreenshotArtifact {
+    if (!isPlainObject(value)) {
+      return false
+    }
+
+    return (
+      isString(value.url) &&
+      isString(value.path) &&
+      isString(value.relativePath) &&
+      isNumber(value.width) &&
+      isNumber(value.height) &&
+      isNumber(value.bytes) &&
+      isNumber(value.capturedAt)
+    )
+  }
+
   private buildBrowserScreenshotModelImageMetadata(
-    modelImage: Record<string, unknown>
+    modelImage: NonNullable<BrowserScreenshotArtifact['modelImage']>
   ): Record<string, unknown> {
     return Object.fromEntries(Object.entries(modelImage).filter(([key]) => key !== 'data'))
   }
@@ -592,7 +970,7 @@ export class ToolExecutor {
   ): Promise<BrowserScreenshotArtifact> {
     try {
       this.events.emitRuntime(ChatRuntimeEvents.phase('capturing-browser-screenshot'))
-      const artifact = await this.ctx.browser!.captureScreenshot(
+      const artifact = await this.ctx.browser.captureScreenshot(
         this.buildAutomaticBrowserScreenshotOptions(tool, 'after-login')
       )
 
@@ -623,20 +1001,17 @@ export class ToolExecutor {
     const base: BrowserLoginGateMetadata = {
       prompted: false,
       approved: false,
-      reason: this.ctx.execution ? 'login-detected' : 'execution-context-missing',
+      reason: 'login-detected',
       beforePath: artifact.path,
       beforeRelativePath: artifact.relativePath,
       beforeCapturedAt: artifact.capturedAt,
+      decisionMessage: null,
       detection,
-    }
-
-    if (!this.ctx.execution) {
-      return base
     }
 
     const card = this.buildBrowserLoginActionCard(artifact, detection)
     this.events.emitRuntime(ChatRuntimeEvents.phase('waiting-confirmation'))
-    const decision = await this.ctx.execution.awaitConfirmationDecision(
+    const decision = await this.ctx.execution!.awaitConfirmationDecision(
       `${card.title}\n\n${card.description}`,
       this.ctx.abortSignal,
       {
@@ -716,7 +1091,8 @@ export class ToolExecutor {
     try {
       const parsed = new URL(url)
       return parsed.host || parsed.hostname || url
-    } catch {
+    } catch (error) {
+      log.warn('failed to parse browser host', { error, url })
       return url || '当前页面'
     }
   }
@@ -814,4 +1190,5 @@ export class ToolExecutor {
   }
 }
 
+export { TimedToolCallToolName }
 export type { ToolExecutorEvents }

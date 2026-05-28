@@ -33,7 +33,7 @@ const VERIFICATION_COMMAND_PATTERN =
 
 
 
-function readVerificationKind(value: unknown): WorkspaceVerificationKind {
+function readVerificationKind(value: any): WorkspaceVerificationKind {
   return value === 'build' ||
     value === 'lint' ||
     value === 'test' ||
@@ -43,23 +43,23 @@ function readVerificationKind(value: unknown): WorkspaceVerificationKind {
     : 'unknown'
 }
 
-function readVerificationStatus(value: unknown): WorkspaceVerificationStatus {
+function readVerificationStatus(value: any): WorkspaceVerificationStatus {
   return value === 'failed' || value === 'passed' || value === 'timed-out' || value === 'unknown'
     ? value
     : 'unknown'
 }
 
-function readIssues(value: unknown): string[] {
+function readIssues(value: any): string[] {
   if (!isArray(value)) {
     return []
   }
 
   return value
-    .filter((item): item is string =>isNonBlankString(item))
+    .filter((item): item is string => isNonBlankString(item))
     .slice(0, 8)
 }
 
-function tail(value: unknown, maxLength = 3_000): Nullable<string> {
+function tail(value: any, maxLength = 3_000): Nullable<string> {
   const text = readString(value)
   if (!text) {
     return null
@@ -68,8 +68,8 @@ function tail(value: unknown, maxLength = 3_000): Nullable<string> {
   return text.length > maxLength ? text.slice(-maxLength) : text
 }
 
-function getStartArgsByToolCallId(trace: ChatTraceEvent[]): Map<string, Record<string, unknown>> {
-  const argsByToolCallId = new Map<string, Record<string, unknown>>()
+function getStartArgsByToolCallId(trace: ChatTraceEvent[]): Map<string, Record<string, any>> {
+  const argsByToolCallId = new Map<string, Record<string, any>>()
 
   trace.forEach((event) => {
     if (event.kind === 'tool-start' && event.toolCallId && event.args) {
@@ -86,7 +86,7 @@ function looksLikeVerificationCommand(command: Nullable<string>): boolean {
 
 function readCommandResultEvidence(
   event: ChatTraceEvent,
-  startArgs: Record<string, unknown> | undefined
+  startArgs: Record<string, any> | undefined
 ): Nullable<SelfIterationVerificationEvidence> {
   const result = isRecord(event.result) ? event.result : null
   const verification = isRecord(result?.verification) ? result.verification : null

@@ -14,7 +14,7 @@ export interface AuditEvent {
   newRevision?: string;
   permissionDecision?: "allow" | "deny" | "ask";
   risk?: "low" | "medium" | "high";
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export class AuditJournal {

@@ -84,7 +84,7 @@ export function recordOrchestratorToolTrace(input: {
   }
 
   try {
-    input.toolContext.orchestrator?.recordTrace?.({
+    input.toolContext.orchestrator!.recordTrace({
       toolCallId: input.toolCallId,
       toolName: input.toolName,
       phase: snapshot.phase,

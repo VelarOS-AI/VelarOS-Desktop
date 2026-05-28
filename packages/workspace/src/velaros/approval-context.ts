@@ -11,7 +11,7 @@ export interface ApprovalExecutionApi {
 }
 
 export interface ApprovalExecutionContext {
-  execution: ApprovalExecutionApi | null
+  execution: ApprovalExecutionApi
   abortSignal: AbortSignal
 }
 
@@ -30,7 +30,6 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
       const ctx = approvalStore.getStore()
 
       if (!ctx) return true
-      if (!ctx.execution) return false
 
       const riskLabel =
         request.risk === 'high' ? 'High-risk operation' : 'Approval required'

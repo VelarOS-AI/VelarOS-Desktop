@@ -9,7 +9,7 @@ function isPresent<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined;
 }
 
-function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, strategyId: string, metadata?: Record<string, unknown>): PreparedPatch {
+function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, strategyId: string, metadata?: Record<string, any>): PreparedPatch {
   const diff = unifiedDiff(path, oldContent, newContent);
   const changedLines = countChangedLines(diff);
   return {

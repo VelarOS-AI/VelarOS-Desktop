@@ -135,14 +135,13 @@ function hydrateToolResultBlock(
     }
   }
 
-  if (!(block.toolCallId in toolResults)) {
+  const storedResult = toolResults[block.toolCallId]
+  if (!storedResult) {
     return {
       ...block,
       resultStoredInWorkspace: undefined,
     }
   }
-
-  const storedResult = toolResults[block.toolCallId]
 
   return {
     ...block,
@@ -183,14 +182,13 @@ function hydrateToolResultEvent(
     }
   }
 
-  if (!(event.toolCallId in toolResults)) {
+  const storedResult = toolResults[event.toolCallId]
+  if (!storedResult) {
     return {
       ...event,
       resultStoredInWorkspace: undefined,
     }
   }
-
-  const storedResult = toolResults[event.toolCallId]
 
   return {
     ...event,
@@ -225,9 +223,9 @@ export function sanitizeSessionModelPayloads(session: SessionStorageShape): Sess
 }
 
 function buildStoredToolResult(
-  result: unknown,
+  result: any,
   serializedResult?: string,
-  toolInput?: unknown
+  toolInput?: any
 ): ChatSessionWorkspaceToolResultPayload {
   return {
     serializedResult:
@@ -261,7 +259,7 @@ function collectToolResults(
       return
     }
 
-    if (!(event.toolCallId in toolResults)) {
+    if (!toolResults[event.toolCallId]) {
       toolResults[event.toolCallId] = buildStoredToolResult(event.result)
     }
   })
@@ -356,9 +354,9 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     }
   })
 
-  const turnContexts = optionalWhenLazy(
-    'turnContexts' in session && isArray((session as ChatSession).turnContexts),
-    () => (session as ChatSession).turnContexts!.map(stripTurnContextForStorage)
+  const chatSession = session as Partial<ChatSession>
+  const turnContexts = optionalWhenLazy(isArray(chatSession.turnContexts), () =>
+    chatSession.turnContexts!.map(stripTurnContextForStorage)
   )
 
   const {

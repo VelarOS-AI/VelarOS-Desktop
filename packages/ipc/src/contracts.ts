@@ -661,7 +661,7 @@ export type IpcRequestArgs<C extends IpcRequestChannel> = [IpcRequest<C>] extend
   ? []
   : undefined extends IpcRequest<C>
     ? [] | [IpcRequest<C>]
-    : IpcRequest<C> extends readonly unknown[]
+    : IpcRequest<C> extends readonly any[]
       ? IpcRequest<C>
       : [IpcRequest<C>]
 

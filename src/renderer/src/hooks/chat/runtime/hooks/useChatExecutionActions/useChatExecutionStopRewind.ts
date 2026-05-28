@@ -17,7 +17,7 @@ interface UseChatExecutionStopRewindParams {
   locale: AppLocale
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
-  pendingClientRequestRef: { current: unknown }
+  pendingClientRequestRef: { current: any }
   interruptActiveStream: (summary: string) => void
   bumpConversationVersion: () => void
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void

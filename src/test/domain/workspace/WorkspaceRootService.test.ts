@@ -32,7 +32,7 @@ test('WorkspaceRootService blocks internal browser directories from normal works
 
     assert.throws(
       () => service.addRoot('session-1', browserRootPath),
-      (error: unknown) =>
+      (error: any) =>
         error instanceof AppError &&
         error.code === 'PERMISSION' &&
         error.message.includes('浏览器模式')
@@ -40,7 +40,7 @@ test('WorkspaceRootService blocks internal browser directories from normal works
 
     assert.throws(
       () => service.setActiveRoot('session-1', browserRootPath),
-      (error: unknown) => error instanceof AppError && error.code === 'PERMISSION'
+      (error: any) => error instanceof AppError && error.code === 'PERMISSION'
     )
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath

@@ -15,7 +15,7 @@ import type {
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),
   buildReminderInput: () => ({
-    toolContext: null as never,
+    toolContext: null as any,
     snapshot: {
       modifiedPaths: [],
       hasWorkspaceEdits: false,
@@ -31,6 +31,27 @@ const stubCodingReminderSessionApis = {
     capabilityToolNames: () => [] as string[],
   }),
   finalizeReminderConsumeResult: () => undefined,
+  recordToolCallResult: () => undefined,
+  recordToolCallFailure: () => undefined,
+  getRedundantToolCallMessage: () => null,
+  getRecentFileChanges: () => [],
+  recordVerificationReminderIssued: () => undefined,
+  hasActiveToolCategoryAccess: () => true,
+  isToolCategoryAllowed: () => true,
+  isMemoryAutonomyEnabled: () => false,
+  getActiveToolCategories: () => [] as ToolCategoryId[],
+  getToolSurfaceProfile: () => 'guided' as ToolSurfaceProfileId,
+  setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+  getRunProfile: () => 'auto' as RunProfileSelectionId,
+  getBudgetOverrideToolCategories: () => [] as ToolCategoryId[],
+  getBudgetOverrideToolNames: () => [] as string[],
+  setRunProfile: (profile: RunProfileSelectionId) => profile,
+  getSessionApprovedToolCategories: () => [] as ToolCategoryId[],
+  consumePendingAutoApprovalNotice: () => null,
+  hasPromptFeatureAccess: () => true,
+  getWorkspaceRevisionHints: () => ({}),
+  getWorkspaceExternallyTouchedPaths: () => [],
+  notifyExternalFilesystemTouches: () => undefined,
 } as const
 
 Reflect.set(globalThis, 'Log', {
@@ -50,10 +71,23 @@ test('update_plan is available only when plan prompt feature is enabled', () => 
         hasPromptFeatureAccess: (feature: ChatPromptFeatureId) =>
           enabledPromptFeatures.includes(feature),
       },
-    }) as never
+    }) as any
 
   assert.equal(builtinTools.update_plan.isAvailable?.(createContext([])), false)
   assert.equal(builtinTools.update_plan.isAvailable?.(createContext(['plan'])), true)
+})
+
+test('call_tool_with_timeout is registered as a builtin control tool', () => {
+  assert.ok(builtinTools.call_tool_with_timeout)
+
+  const parseResult = builtinTools.call_tool_with_timeout.schema.safeParse({
+    toolName: 'wait_for_observation',
+    args: { reason: 'short wait', target: { kind: 'duration' }, timeoutMs: 10 },
+    timeoutMs: 100,
+    reason: 'bound an explicit nested wait',
+  })
+
+  assert.equal(parseResult.success, true)
 })
 
 test('list_available_tools only returns tools exposed in the current model turn', async () => {
@@ -86,7 +120,7 @@ test('list_available_tools only returns tools exposed in the current model turn'
         ],
       },
     ],
-  } as never)) as {
+  } as any)) as {
     categories: Array<{ id: ToolCategoryId; tools: Array<{ name: string }> }>
     toolCount: number
   }
@@ -137,7 +171,7 @@ test('list_available_tools supports category, prefix, limit and cursor paginatio
       codingSession: {},
       getCurrentVisibleToolNames: () => visibleToolNames,
       listToolCategories,
-    } as never
+    } as any
   )) as {
     categories: Array<{ id: ToolCategoryId; tools: Array<{ name: string }> }>
     page: {
@@ -172,7 +206,7 @@ test('list_available_tools supports category, prefix, limit and cursor paginatio
       codingSession: {},
       getCurrentVisibleToolNames: () => visibleToolNames,
       listToolCategories,
-    } as never
+    } as any
   )) as {
     categories: Array<{ id: ToolCategoryId; tools: Array<{ name: string }> }>
     page: {
@@ -235,7 +269,7 @@ test('enable_tool_categories refuses plugin-backed categories and points to user
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       execution: {
         awaitConfirmationDecision: async (message: string) => {
@@ -250,7 +284,7 @@ test('enable_tool_categories refuses plugin-backed categories and points to user
         nextAllowedRoles: [],
       },
       listToolCategories: () => [],
-    } as never
+    } as any
   )) as {
     approved: boolean
     pluginActivationRequired: boolean
@@ -276,7 +310,7 @@ test('list_inactive_plugins returns descriptions and suggested prompt features',
       codingSession: {
         getEnabledPromptFeatures: () => [],
       },
-    } as never
+    } as any
   )) as {
     plugins: Array<{ id: string; description: string; enabled: boolean }>
     inactivePluginIds: string[]
@@ -304,7 +338,7 @@ test('list_inactive_plugins supports plugin filters and cursor pagination', asyn
       codingSession: {
         getEnabledPromptFeatures: () => ['office-document'],
       },
-    } as never
+    } as any
   )) as {
     plugins: Array<{ id: string; description?: string; enabled: boolean }>
     inactivePluginIds: string[]
@@ -322,7 +356,7 @@ test('list_inactive_plugins supports plugin filters and cursor pagination', asyn
     firstPage.plugins.map((plugin) => plugin.id),
     ['office-spreadsheet', 'office-presentation']
   )
-  assert.equal('description' in (firstPage.plugins[0] ?? {}), false)
+  assert.equal(firstPage.plugins[0]?.description, undefined)
   assert.deepEqual(firstPage.inactivePluginIds, ['office-spreadsheet', 'office-presentation'])
   assert.deepEqual(firstPage.suggestedPromptFeatures, [
     'office-spreadsheet',
@@ -349,7 +383,7 @@ test('list_inactive_plugins supports plugin filters and cursor pagination', asyn
       codingSession: {
         getEnabledPromptFeatures: () => ['office-document'],
       },
-    } as never
+    } as any
   )) as {
     plugins: Array<{ id: string; description?: string; enabled: boolean }>
     inactivePluginIds: string[]
@@ -367,7 +401,7 @@ test('list_inactive_plugins supports plugin filters and cursor pagination', asyn
     secondPage.plugins.map((plugin) => plugin.id),
     ['office-pdf-convert', 'office-pdf-edit']
   )
-  assert.equal('description' in (secondPage.plugins[0] ?? {}), false)
+  assert.equal(secondPage.plugins[0]?.description, undefined)
   assert.deepEqual(secondPage.page, {
     returnedPluginCount: 2,
     totalPluginCount: 5,
@@ -402,7 +436,7 @@ test('show_user_action_cards defaults non-blocking cards to a 20 second timeout'
         },
       ],
     },
-    {} as never
+    {} as any
   )) as {
     userActionCards: Array<{ id: string; timeoutMs?: number }>
   }
@@ -473,7 +507,7 @@ test('show_user_action_cards returns a generic blocking prompt feature card', as
         },
         getEnabledPromptFeatures: () => [...enabledPromptFeatures],
       },
-    } as never
+    } as any
   )) as {
     shown: boolean
     blocking: boolean
@@ -545,7 +579,7 @@ test('show_user_action_cards supports built-in form presets and returns submitte
       codingSession: {
         getEnabledPromptFeatures: () => [],
       },
-    } as never
+    } as any
   )) as {
     approved: boolean
     userActionCardResults: Array<{
@@ -649,7 +683,7 @@ test('show_user_action_cards reports invalid form XML to the model', async () =>
       codingSession: {
         getEnabledPromptFeatures: () => [],
       },
-    } as never
+    } as any
   )) as {
     shown: boolean
     error: string
@@ -703,7 +737,7 @@ test('switch_tool_surface_profile updates the current coding session surface', a
           return activeProfile
         },
       },
-    } as never
+    } as any
   )) as {
     changed: boolean
     previousProfile: ToolSurfaceProfileId
@@ -734,7 +768,7 @@ test('switch_run_profile updates the current coding session run mode', async () 
           return activeProfile
         },
       },
-    } as never
+    } as any
   )) as {
     changed: boolean
     previousProfile: RunProfileSelectionId
@@ -779,7 +813,7 @@ test('enable_tool_categories returns an auto approval notice when full access ap
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       execution: {
         awaitConfirmationDecision: async () => ({
@@ -795,7 +829,7 @@ test('enable_tool_categories returns an auto approval notice when full access ap
         nextAllowedRoles: [],
       },
       listToolCategories: () => [],
-    } as never
+    } as any
   )) as {
     autoApproved: boolean
     capabilityAutoApprovalNotice?: LooseOptional<{
@@ -845,7 +879,7 @@ test('enable_tool_categories expands workspace bundle to all three workspace cat
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       execution: {
         awaitConfirmationDecision: async () => ({
@@ -861,7 +895,7 @@ test('enable_tool_categories expands workspace bundle to all three workspace cat
         nextAllowedRoles: [],
       },
       listToolCategories: () => [],
-    } as never
+    } as any
   )) as { approved: boolean; enabled: boolean }
 
   assert.equal(result.approved, true)
@@ -920,7 +954,7 @@ test('enable_tool_categories categories payload lists tool names without descrip
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       execution: undefined,
       role: {
@@ -930,7 +964,7 @@ test('enable_tool_categories categories payload lists tool names without descrip
         nextAllowedRoles: [],
       },
       listToolCategories,
-    } as never
+    } as any
   )) as {
     categories: Array<{ id: string; tools: unknown[]; toolsOmitted?: number }>
     toolMapHint?: string
@@ -969,7 +1003,7 @@ test('view_tool_map returns category ids and tool names without prose fields', a
         tools,
       },
     ],
-  } as never)) as {
+  } as any)) as {
     viewMapHint?: string
     enabled?: Array<{
       categoryId: string
@@ -1045,7 +1079,7 @@ test('view_tool_map supports category, prefix, limit and cursor pagination', asy
       abortSignal: new AbortController().signal,
       log: Log.tag('Test'),
       listToolCategories,
-    } as never
+    } as any
   )) as {
     enabled: Array<{ categoryId: string; toolNames: string[] }>
     requestableCategoryIds: string[]
@@ -1082,7 +1116,7 @@ test('view_tool_map supports category, prefix, limit and cursor pagination', asy
       abortSignal: new AbortController().signal,
       log: Log.tag('Test'),
       listToolCategories,
-    } as never
+    } as any
   )) as {
     enabled: Array<{ categoryId: string; toolNames: string[] }>
     requestableCategoryIds: string[]
@@ -1141,7 +1175,7 @@ test('load_tool_schemas requests exact tools for next-turn schema injection', as
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       role: {
         id: 'coder',
@@ -1177,7 +1211,7 @@ test('load_tool_schemas requests exact tools for next-turn schema injection', as
           ],
         },
       ],
-    } as never
+    } as any
   )) as {
     loadedToolNames: string[]
     alreadyVisibleToolNames: string[]
@@ -1193,8 +1227,8 @@ test('load_tool_schemas requests exact tools for next-turn schema injection', as
   assert.deepEqual(activatedCategories, [['workspace-inspect']])
   assert.deepEqual(loadedToolNames, [['velaros_workspace_build_evidence']])
   assert.match(result.nextTurnHint, /下一轮|next/i)
-  assert.equal('description' in result, false)
-  assert.equal('schema' in result, false)
+  assert.equal((result as any).description, undefined)
+  assert.equal((result as any).schema, undefined)
 })
 
 test('load_tool_schemas refuses plugin-backed tools without enabling their categories', async () => {
@@ -1229,7 +1263,7 @@ test('load_tool_schemas refuses plugin-backed tools without enabling their categ
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       role: {
         id: 'coder',
@@ -1258,7 +1292,7 @@ test('load_tool_schemas refuses plugin-backed tools without enabling their categ
           ],
         },
       ],
-    } as never
+    } as any
   )) as {
     loadedToolNames: string[]
     pluginToolNames: string[]
@@ -1312,7 +1346,7 @@ test('disable_tool_categories expands workspace bundle and removes workspace cat
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       execution: undefined,
       role: {
@@ -1322,7 +1356,7 @@ test('disable_tool_categories expands workspace bundle and removes workspace cat
         nextAllowedRoles: [],
       },
       listToolCategories: () => [],
-    } as never
+    } as any
   )) as { disabled: boolean }
 
   assert.equal(result.disabled, true)
@@ -1361,7 +1395,7 @@ test('disable_tool_categories lists protected categories in skippedProtectedCate
         ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
-        getSnapshot: () => ({}) as never,
+        getSnapshot: () => ({}) as any,
       },
       execution: undefined,
       role: {
@@ -1371,7 +1405,7 @@ test('disable_tool_categories lists protected categories in skippedProtectedCate
         nextAllowedRoles: [],
       },
       listToolCategories: () => [],
-    } as never
+    } as any
   )) as {
     disabled: boolean
     skippedProtectedCategories: ToolCategoryId[]

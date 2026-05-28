@@ -41,7 +41,7 @@ const WorkbenchThemes = new Set<WorkbenchThemeId>(['light', 'classic', 'graphite
 const WorkbenchDensities = new Set<WorkbenchDensity>(['compact', 'balanced', 'comfortable'])
 const WorkbenchAccents = new Set<WorkbenchAccent>(['blue', 'teal', 'amber', 'violet'])
 
-function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+function clampNumber(value: any, min: number, max: number, fallback: number): number {
   if (!isFiniteNumber(value)) {
     return fallback
   }
@@ -50,7 +50,7 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
 }
 
 function normalizeChoice<T extends string>(
-  value: unknown,
+  value: any,
   allowed: ReadonlySet<T>,
   fallback: T
 ): T {

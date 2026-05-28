@@ -10,8 +10,8 @@ import { assertValidModelHistory } from './validate'
 type ModelHistoryRequestPhase = 'stream' | 'query'
 
 interface AgentHistoryCodingSession {
-  getWorkspaceRevisionHints?: () => Record<string, string>
-  getWorkspaceExternallyTouchedPaths?: () => readonly string[]
+  getWorkspaceRevisionHints: () => Record<string, string>
+  getWorkspaceExternallyTouchedPaths: () => readonly string[]
 }
 
 type AgentHistoryOrchestratorTraceEffect = {
@@ -26,8 +26,8 @@ interface AgentHistoryOrchestratorTrace {
 }
 
 interface AgentHistoryOrchestrator {
-  getSnapshot?: () => Nullable<{ mode?: string; phase?: string }>
-  listToolTraces?: () => AgentHistoryOrchestratorTrace[]
+  getSnapshot: () => Nullable<{ mode?: string; phase?: string }>
+  listToolTraces: () => AgentHistoryOrchestratorTrace[]
 }
 
 interface AgentHistoryToolContext {
@@ -56,8 +56,8 @@ function sanitizeHistoryForProvider(
 function workspaceSanitizeOptions(
   codingSession: AgentHistoryCodingSession
 ): SanitizeModelHistoryOptions | undefined {
-  const revisionHints = codingSession.getWorkspaceRevisionHints?.()
-  const externalTouches = codingSession.getWorkspaceExternallyTouchedPaths?.()
+  const revisionHints = codingSession.getWorkspaceRevisionHints()
+  const externalTouches = codingSession.getWorkspaceExternallyTouchedPaths()
   const hasRev = revisionHints && !Object.keys(revisionHints).isEmpty
   const hasExt = externalTouches && !externalTouches.isEmpty
   if (!hasRev && !hasExt) {
@@ -71,7 +71,7 @@ function workspaceSanitizeOptions(
 }
 
 function collectOrchestratorRedactedToolCallIds(toolContext: AgentHistoryToolContext): string[] {
-  const snapshot = toolContext.orchestrator?.getSnapshot?.()
+  const snapshot = toolContext.orchestrator?.getSnapshot()
   if (!snapshot || snapshot.mode !== 'on') {
     return []
   }
@@ -80,7 +80,7 @@ function collectOrchestratorRedactedToolCallIds(toolContext: AgentHistoryToolCon
     return []
   }
 
-  const traces = toolContext.orchestrator?.listToolTraces?.() ?? []
+  const traces = toolContext.orchestrator!.listToolTraces()
   const redactedIds = new Set<string>()
   for (const trace of traces) {
     if (trace.phase !== 'Discovery') {

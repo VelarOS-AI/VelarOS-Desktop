@@ -1,6 +1,6 @@
 import type { Diagnostic } from "./common.js";
 import type { PreparedTransaction } from "./edit.js";
-import type { CommandToolRequirement } from "./provider.js";
+import type { CommandProvider, CommandToolRequirement, WorkspaceProviders } from "./provider.js";
 
 export interface FixInput {
   transactionId: string;
@@ -29,7 +29,7 @@ export interface WorkspaceFixContext {
   root: string;
   getTransaction(id: string): PreparedTransaction | undefined;
   readFile(path: string): Promise<string | undefined>;
-  providers?: unknown;
+  providers: WorkspaceProviders & { command: CommandProvider };
 }
 
 export interface WorkspaceFixer {

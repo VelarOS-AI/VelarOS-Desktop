@@ -33,6 +33,7 @@ import {
   requiredResultLimit,
   ToolInputBoundMessages,
 } from '@velaros/core/utils/ToolInputBounds'
+import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 import type {
   ApplyResult,
   BatchInput,
@@ -70,7 +71,9 @@ export type CategorizedToolDescriptionSpec = Parameters<typeof structureToolDesc
 export function toolDescription(
   spec: StructuredToolDescriptionSpec | CategorizedToolDescriptionSpec
 ): string {
-  return 'categoryId' in spec ? structureToolDescriptionForModel(spec) : renderToolDescription(spec)
+  return isString((spec as Partial<CategorizedToolDescriptionSpec>).categoryId)
+    ? structureToolDescriptionForModel(spec as CategorizedToolDescriptionSpec)
+    : renderToolDescription(spec)
 }
 
 export const workspaceCwdDescription = parameterDescription({
@@ -81,7 +84,7 @@ export const workspaceCwdDescription = parameterDescription({
 export const BASE_REVISION_MISMATCH_AGENT_HINT =
   ' 提示：请重新通过「读文件」能力获取内容并限定 range/maxBytes 等上界，再基于本次返回的 snapshot.revision 准备新的编辑事务（勿沿用过期 revision）。'
 
-export function augmentRevisionMismatchMessage(error: unknown): void {
+export function augmentRevisionMismatchMessage(error: any): void {
   if (!(error instanceof WorkspaceError) || error.reason !== 'BASE_REVISION_MISMATCH') {
     return
   }
@@ -191,7 +194,7 @@ export function riskyPathAdvisories(
 }
 
 export const WorkspaceInspectEvidenceProtocol = [
-  `按 list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence 渐进执行；不要跳到整文件读取。`,
+  `按 ${wsTool.listFiles}/${wsTool.search} -> ${wsTool.stat}/${wsTool.read}(bounded) -> ${wsTool.resolveTarget} -> ${wsTool.buildEvidence} 渐进执行；不要跳到整文件读取。`,
   `${wsTool.listFiles}/${wsTool.search} 只负责定位候选；${wsTool.stat} 只取轻量 metadata；${wsTool.read} 必须有 range/maxBytes/maxChars 上界。`,
   `${wsTool.resolveTarget} 把目标变成带 revision 的 targetId；${wsTool.buildEvidence} 负责目标附近上下文、revision、citation 与 EvidencePack。`,
   '证据不足、低置信或互相矛盾时，改写 query、收窄 filter、读取邻近 bounded range 后再回答或编辑。',
@@ -340,7 +343,7 @@ export const WorkspaceTransactionBatchCapability = {
 } satisfies ToolCapabilitySchema
 
 /** 将内核 NOT_SUPPORTED（文本补丁快照相关）补充为对模型更友好的中文上下文。 */
-export function augmentPrepareEditSnapshotHints(error: unknown): void {
+export function augmentPrepareEditSnapshotHints(error: any): void {
   if (!(error instanceof WorkspaceError) || error.reason !== 'NOT_SUPPORTED') {
     return
   }
@@ -409,7 +412,7 @@ export function resolveWorkspaceSearchExcludes(
     ...(presets ?? []).flatMap((preset) => WorkspaceSearchExcludePresetGlobs[preset]),
     ...(exclude ?? []),
   ]
-  return optionalWhenLazy((!values.isEmpty), () => [...new Set(values)!])
+  return optionalWhenLazy(!values.isEmpty, () => [...new Set(values)])
 }
 
 export function hasSearchNoiseExclusion(
@@ -957,7 +960,7 @@ export const WorkspacePrepareEditOperationItemSchema = z.object({
   targetId: z.string().optional().describe(
     parameterDescription({
       description: '稳定目标 id。',
-      notes: ['来自 resolve_target 的结果。'],
+      notes: [`来自 ${wsTool.resolveTarget} 的结果。`],
     })
   ),
   constraints: z.record(z.string(), z.unknown()).optional().describe(
@@ -981,7 +984,7 @@ export const WorkspacePrepareEditSchema = z.object({
   evidenceId: z.string().optional().describe(
     parameterDescription({
       description: '证据包 id。',
-      notes: ['来自 build_evidence。'],
+      notes: [`来自 ${wsTool.buildEvidence}。`],
     })
   ),
   baseRevision: z
@@ -1345,7 +1348,7 @@ export function buildEditPreflight(
  * 阶段确认。工作区一旦授权开放，内部 diff 风险只作为模型审阅元数据，
  * 不再由工具层按 low/high 风险二次拦截。
  */
-export function transactionPreflightAdvisories(tx: unknown): ModelPreflightAdvisory[] {
+export function transactionPreflightAdvisories(tx: any): ModelPreflightAdvisory[] {
   if (!isPlainObject(tx)) return []
   const changedFiles = isArray(tx.changedFiles) ? tx.changedFiles.filter(isString) : []
   const advisories = [...riskyPathAdvisories(changedFiles, '事务提交')]
@@ -1385,14 +1388,14 @@ export interface CommitEditPreparedGroup {
   fix?: FixResult
 }
 
-export function modelVisibleErrorMessage(error: unknown): string {
+export function modelVisibleErrorMessage(error: any): string {
   const errorObject = toErrorObject(error)
   const message = errorObject.message
   if (isNonBlankString(message)) return message
   return '工具执行失败，但没有提供可读错误信息。'
 }
 
-export function modelVisibleErrorDiagnostic(source: string, error: unknown, path?: string): Diagnostic {
+export function modelVisibleErrorDiagnostic(source: string, error: any, path?: string): Diagnostic {
   const errorObject = toErrorObject(error)
   return {
     severity: 'error',
@@ -1403,7 +1406,7 @@ export function modelVisibleErrorDiagnostic(source: string, error: unknown, path
   }
 }
 
-export function buildToolErrorResult(action: string, error: unknown, extra: Record<string, unknown> = {}) {
+export function buildToolErrorResult(action: string, error: any, extra: Record<string, any> = {}) {
   const errorObject = toErrorObject(error)
   const diagnostic = modelVisibleErrorDiagnostic(action, error)
   return {
@@ -1446,7 +1449,7 @@ export async function resolveCommitValidationChecks(
 export function buildModelReviewResult(
   action: string,
   reasons: string[],
-  extra: Record<string, unknown> = {}
+  extra: Record<string, any> = {}
 ) {
   return {
     status: 'needs_model_review' as const,

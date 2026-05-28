@@ -5,7 +5,7 @@ import { runWorkspaceToolCommand } from './tool-commands.js'
 import type { WorkspaceCliRunResult } from './types.js'
 import { createWorkspaceCliWorkspace } from './workspace-factory.js'
 
-let workspaceRuntimeReady: Promise<unknown> | null = null
+let workspaceRuntimeReady: Promise<any> | null = null
 
 export interface RunWorkspaceCliOptions {
   cwd?: string

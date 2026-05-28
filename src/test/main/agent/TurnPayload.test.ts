@@ -17,7 +17,7 @@ test('TurnPayload hides internal follow-up messages from debug payloads', () => 
       contract: { expectedOutputKind: 'implementation' },
       skillMarkdown: '',
       routeNote: '',
-    } as never,
+    } as any,
     roleRuntimeModel: null,
     systemPrompt: 'system',
     devEnvironmentContext: null,
@@ -30,7 +30,10 @@ test('TurnPayload hides internal follow-up messages from debug payloads', () => 
       getEnabledToolCategories: () => [],
       isBrowserModeActive: () => false,
       hasWorkspaceRoot: () => true,
-    } as never,
+      codingSession: {
+        getActiveToolCategories: () => [],
+      },
+    } as any,
   })
 
   assert.deepEqual(payload.messages, [{ role: 'user', content: '开始' }])

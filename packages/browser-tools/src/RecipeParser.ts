@@ -43,19 +43,11 @@ interface BrowserRecipeRunRecord {
 
 /** 解析并校验 recipe skeleton JSON。 */
 export function parseRecipeSkeleton(path: string, content: string): BrowserRecipeSkeleton {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(content)
-  } catch (error) {
-    throw new AppError('VALIDATION', `无法解析 recipe skeleton：${path}`, error)
-  }
+  const parsed = parseJsonArtifact(path, content, ' recipe skeleton')
 
+  const record = isObject(parsed) ? (parsed as Record<string, unknown>) : null
   // 最小结构校验：version=1 且包含 suggestedSteps。
-  if (
-    !parsed || !isObject(parsed) ||
-    (parsed as { version?: unknown }).version !== 1 ||
-    !isArray((parsed as { suggestedSteps?: unknown }).suggestedSteps)
-  ) {
+  if (!record || record.version !== 1 || !isArray(record.suggestedSteps)) {
     throw new AppError('VALIDATION', `无效的 recipe skeleton：${path}`)
   }
 
@@ -64,20 +56,19 @@ export function parseRecipeSkeleton(path: string, content: string): BrowserRecip
 
 /** 解析并校验 page snapshot JSON。 */
 export function parseBrowserPageSnapshot(path: string, content: string): BrowserPageInspection {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(content)
-  } catch (error) {
-    throw new AppError('VALIDATION', `无法解析页面快照：${path}`, error)
-  }
+  const parsed = parseJsonArtifact(path, content, '页面快照')
 
+  const record = isObject(parsed) ? (parsed as Record<string, unknown>) : null
   // 快照必须包含 inspectPage 产出的核心字段。
   if (
-    !parsed || !isObject(parsed) ||!isString((parsed as { url?: unknown }).url) ||!isString((parsed as { title?: unknown }).title) ||
-    !isArray((parsed as { headings?: unknown }).headings) ||
-    !isArray((parsed as { links?: unknown }).links) ||
-    !isArray((parsed as { actions?: unknown }).actions) ||
-    !isArray((parsed as { formFields?: unknown }).formFields) ||!isNumber((parsed as { capturedAt?: unknown }).capturedAt)
+    !record ||
+    !isString(record.url) ||
+    !isString(record.title) ||
+    !isArray(record.headings) ||
+    !isArray(record.links) ||
+    !isArray(record.actions) ||
+    !isArray(record.formFields) ||
+    !isNumber(record.capturedAt)
   ) {
     throw new AppError('VALIDATION', `无效的页面快照：${path}`)
   }
@@ -87,22 +78,31 @@ export function parseBrowserPageSnapshot(path: string, content: string): Browser
 
 /** 解析并校验 recipe run record JSON。 */
 export function parseBrowserRecipeRunRecord(path: string, content: string): BrowserRecipeRunRecord {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(content)
-  } catch (error) {
-    throw new AppError('VALIDATION', `无法解析运行记录：${path}`, error)
-  }
+  const parsed = parseJsonArtifact(path, content, '运行记录')
 
+  const record = isObject(parsed) ? (parsed as Record<string, unknown>) : null
   // run record 只做必要字段校验，兼容未来追加字段。
   if (
-    !parsed || !isObject(parsed) ||!isString((parsed as { recipePath?: unknown }).recipePath) ||!isString((parsed as { recipeUrl?: unknown }).recipeUrl) ||!isString((parsed as { recipeTitle?: unknown }).recipeTitle) ||!isNumber((parsed as { startedAt?: unknown }).startedAt) ||!isNumber((parsed as { finishedAt?: unknown }).finishedAt) ||
-    !isArray((parsed as { stepResults?: unknown }).stepResults)
+    !record ||
+    !isString(record.recipePath) ||
+    !isString(record.recipeUrl) ||
+    !isString(record.recipeTitle) ||
+    !isNumber(record.startedAt) ||
+    !isNumber(record.finishedAt) ||
+    !isArray(record.stepResults)
   ) {
     throw new AppError('VALIDATION', `无效的运行记录：${path}`)
   }
 
   return parsed as BrowserRecipeRunRecord
+}
+
+function parseJsonArtifact(path: string, content: string, label: string): unknown {
+  try {
+    return JSON.parse(content)
+  } catch (error) {
+    throw new AppError('VALIDATION', `无法解析${label}：${path}`, error)
+  }
 }
 
 export type { BrowserRecipeRunRecord }

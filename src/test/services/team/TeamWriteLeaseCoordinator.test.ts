@@ -17,7 +17,7 @@ test('WriteLeaseCoordinator clears queued lease state after scoped work complete
   })
 
   assert.equal(coordinator.getLease(leaseRoot, leaseScope), null)
-  assert.equal((Reflect.get(coordinator, 'queues') as Map<string, Promise<void>>).size, 0)
+  assert.equal(((coordinator as any).queues as Map<string, Promise<void>>).size, 0)
 })
 
 test('WriteLeaseCoordinator lets workspace writes rely on kernel file locks', async () => {
@@ -30,5 +30,5 @@ test('WriteLeaseCoordinator lets workspace writes rely on kernel file locks', as
   })
 
   assert.equal(ran, true)
-  assert.equal((Reflect.get(coordinator, 'queues') as Map<string, Promise<void>>).size, 0)
+  assert.equal(((coordinator as any).queues as Map<string, Promise<void>>).size, 0)
 })

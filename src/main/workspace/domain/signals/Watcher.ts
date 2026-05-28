@@ -44,8 +44,8 @@ class WorkspaceFilesystemWatcher {
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly signalsStore: WorkspaceAgentSignalsStore,
-    private readonly trackNewFiles?: TrackWorkspaceNewFiles,
-    private readonly notifyFilesChanged?: NotifyWorkspaceFilesChanged,
+    private readonly trackNewFiles: TrackWorkspaceNewFiles,
+    private readonly notifyFilesChanged: NotifyWorkspaceFilesChanged,
   ) {}
 
   public start(): void {
@@ -253,7 +253,7 @@ class WorkspaceFilesystemWatcher {
         this.signalsStore.addTouches(sessionId, rootAbs, paths)
       }
       if (!sessionIds.isEmpty) {
-        this.notifyFilesChanged?.({
+        this.notifyFilesChanged({
           rootPath: rootAbs,
           paths: changedPaths,
           sessionIds,
@@ -266,7 +266,7 @@ class WorkspaceFilesystemWatcher {
   }
 
   private async trackPendingNewFiles(rootPath: string, paths: readonly string[]): Promise<void> {
-    if (!this.trackNewFiles || !paths.length) {
+    if (!paths.length) {
       return
     }
 

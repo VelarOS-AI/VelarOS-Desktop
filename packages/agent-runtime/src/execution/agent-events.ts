@@ -17,11 +17,7 @@ class ExecAgentEvents {
   ) {}
 
   public appendAgentEvent(executionId: string, event: AgentEvent): void {
-    const execution = this.store.get(executionId)
-    if (!execution) {
-      return
-    }
-
+    const execution = this.store.require(executionId)
     const currentTaskId = execution.currentTaskId
 
     switch (event.type) {
@@ -137,7 +133,7 @@ class ExecAgentEvents {
       count: content.length,
       itemTypes: content
         .map((item) =>
-          item && isObject(item) && 'type' in item
+          item && isObject(item)
             ? String((item as { type?: unknown }).type)
             : typeof item
         )

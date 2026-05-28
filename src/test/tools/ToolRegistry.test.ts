@@ -8,6 +8,7 @@ import type { ToolProvider, ToolRegistration } from '../../main/tools/Provider'
 import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../main/tools/ToolTypes'
+import { structureToolDescriptionForModel as toolDescription } from '../../main/tools/ToolDescription'
 import { AppError } from '../../shared/error'
 import type { ToolSurfaceProfileId } from '../../shared/types'
 
@@ -27,10 +28,22 @@ function resetDebugLogs(): void {
 }
 
 const visibleTool: VelaTool<Record<string, never>> = {
-  description: 'visible tool',
+  description: createToolDescription('visible tool'),
   schema: z.object({}),
   permissions: [],
   execute: async () => null,
+}
+
+function createToolDescription(description: string): string {
+  return toolDescription({
+    categoryId: 'general',
+    description,
+    suitable: ['用于测试工具注册行为。'],
+    forbidden: ['不要用于真实执行。'],
+    usage: ['在单元测试中直接调用。'],
+    examples: ['test_tool({})'],
+    notes: ['测试专用。'],
+  })
 }
 
 function createToolContext(
@@ -46,8 +59,11 @@ function createToolContext(
     isToolSystemEnabled: () => true,
     getEnabledToolCategories: () => ['general'],
     listToolCategories: () => [],
+    setCurrentVisibleToolSurfaceProfiles: () => undefined,
     codingSession: {
       hasToolCategoryAccess: () => true,
+      isToolCategoryAllowed: () => true,
+      hasActiveToolCategoryAccess: () => true,
       getToolSurfaceProfile: () => profile,
       getBudgetOverrideToolNames: () => budgetOverrideToolNames,
       recordToolResult: () => undefined,
@@ -72,7 +88,7 @@ function createToolContext(
       description: 'coder',
       nextAllowedRoles: [],
     },
-  } as never
+  } as any
 }
 
 function createProvider(
@@ -250,16 +266,16 @@ test('ToolRegistry requires explicit provider id replacement', () => {
 test('ToolRegistry exposes the active tool surface schema to the model', () => {
   const registry = new ToolRegistry()
   const surfaceTool: VelaTool<{ baseValue: string }> = {
-    description: 'base description',
+    description: createToolDescription('base description'),
     schema: z.object({ baseValue: z.string() }),
     surfaces: {
       preset: {
-        description: 'preset description',
+        description: createToolDescription('preset description'),
         schema: z.object({ presetValue: z.string() }),
         normalize: (input) => ({ baseValue: input.presetValue }),
       },
       guided: {
-        description: 'guided description',
+        description: createToolDescription('guided description'),
         schema: z.object({ guidedValue: z.string() }),
         normalize: (input) => ({ baseValue: input.guidedValue }),
       },
@@ -294,24 +310,24 @@ test('ToolRegistry structures descriptions without injecting category defaults',
     throw new Error('expected exposed tool description to be a string')
   }
   assert.match(description, /^描述：visible tool/)
-  assert.doesNotMatch(description, /适合：/)
-  assert.doesNotMatch(description, /禁止：/)
+  assert.match(description, /适合：\n- 用于测试工具注册行为。/)
+  assert.match(description, /禁止：\n- 不要用于真实执行。/)
   assert.doesNotMatch(description, /强制流程：/)
-  assert.doesNotMatch(description, /用法：/)
-  assert.doesNotMatch(description, /示例：/)
+  assert.match(description, /用法：\n- 在单元测试中直接调用。/)
+  assert.match(description, /示例：\n- test_tool\(\{\}\)/)
 })
 
 test('ToolRegistry estimates serialized schema bytes per active tool surface', () => {
   const registry = new ToolRegistry()
   const surfaceTool: VelaTool<{ baseValue: string; details: string }> = {
-    description: 'base description with a longer schema',
+    description: createToolDescription('base description with a longer schema'),
     schema: z.object({
       baseValue: z.string(),
       details: z.string(),
     }),
     surfaces: {
       preset: {
-        description: 'preset',
+        description: createToolDescription('preset'),
         schema: z.object({ value: z.string() }),
         normalize: (input) => ({ baseValue: input.value, details: '' }),
       },
@@ -340,14 +356,14 @@ test('ToolRegistry estimates serialized schema bytes per active tool surface', (
 test('ToolRegistry estimates serialized schema bytes for an explicit profile', () => {
   const registry = new ToolRegistry()
   const surfaceTool: VelaTool<{ baseValue: string; details: string }> = {
-    description: 'base description with a longer schema',
+    description: createToolDescription('base description with a longer schema'),
     schema: z.object({
       baseValue: z.string(),
       details: z.string(),
     }),
     surfaces: {
       preset: {
-        description: 'preset',
+        description: createToolDescription('preset'),
         schema: z.object({ value: z.string() }),
         normalize: (input) => ({ baseValue: input.value, details: '' }),
       },
@@ -376,11 +392,11 @@ test('ToolRegistry demotes large direct schemas until exact tools are loaded', (
     ])
   )
   const largeTool: VelaTool<Record<string, string>> = {
-    description: 'full direct description',
+    description: createToolDescription('full direct description'),
     schema: z.object(largeShape),
     surfaces: {
       preset: {
-        description: 'preset manifest description',
+        description: createToolDescription('preset manifest description'),
         schema: z.object({
           intent: z.enum(['inspect', 'load-schema']),
         }),

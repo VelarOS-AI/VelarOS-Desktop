@@ -31,14 +31,16 @@ function toRegisteredSections(module: ComponentLibrarySectionModule): Array<{
   order: number
   section: ComponentLibrarySection
 }> {
-  if ('sections' in module) {
-    return module.sections.map((section, index) => ({
+  const sections = (module as { sections?: ComponentLibrarySection[] }).sections
+  if (sections) {
+    return sections.map((section, index) => ({
       order: (module.order ?? 0) + index / 100,
       section,
     }))
   }
 
-  return [{ order: module.order ?? 0, section: module.section }]
+  const single = module as { order?: number; section: ComponentLibrarySection }
+  return [{ order: single.order ?? 0, section: single.section }]
 }
 
 function upsertSection(

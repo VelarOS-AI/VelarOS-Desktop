@@ -5,17 +5,18 @@ import type { ChatPromptFeatureId, ChatStreamEvent, StreamTurnContextPayload } f
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
 
 export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
-  if (!result || !isObject(result) || !('enabledPromptFeatures' in result)) {
+  if (!result || !isObject(result)) {
     return []
   }
 
-  const features = Reflect.get(result, 'enabledPromptFeatures')
+  const features = (result as Record<string, unknown>).enabledPromptFeatures
   if (!isArray(features)) {
     return []
   }
 
   return [...new Set(features)].filter(
-    (feature): feature is ChatPromptFeatureId =>isString(feature) && PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
+    (feature): feature is ChatPromptFeatureId =>
+      isString(feature) && PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
   )
 }
 

@@ -649,7 +649,7 @@ function checkRootDependencyPolicy(report) {
   ]
 
   for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
-    if (packageDependencyBuckets.some((bucket) => forbiddenImport in bucket)) {
+    if (packageDependencyBuckets.some((bucket) => !!bucket[forbiddenImport])) {
       dependencySection.add(`${forbiddenImport}: ${reason}`)
     }
   }

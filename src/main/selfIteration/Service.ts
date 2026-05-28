@@ -69,7 +69,7 @@ const SupervisorControlActions: readonly SelfIterationSupervisorControlAction[] 
   'takeover-turn',
 ]
 
-function isSupervisorControlAction(value: unknown): value is SelfIterationSupervisorControlAction {
+function isSupervisorControlAction(value: any): value is SelfIterationSupervisorControlAction {
   return (
     isString(value) &&
     SupervisorControlActions.includes(value as SelfIterationSupervisorControlAction)
@@ -110,9 +110,9 @@ class SelfIterationService {
 
   constructor(
     private readonly selfIterationDomainService: SelfIterationDomainService,
-    private readonly taskRunner?: SelfIterationTaskRunnerPort,
-    private readonly executionService?: ExecutionService,
-    private readonly toolProbeService?: SelfIterationToolProbeService,
+    private readonly taskRunner: SelfIterationTaskRunnerPort,
+    private readonly executionService: ExecutionService,
+    private readonly toolProbeService: SelfIterationToolProbeService,
     private readonly taskArtifactStore = new SelfIterationTaskArtifactStore(),
     private readonly aiManagerDirectiveStore = new AiManagerDirectiveStore(),
     private readonly aiManagerActionStore = new AiManagerActionStore()
@@ -154,39 +154,9 @@ class SelfIterationService {
       taskId: request.taskId,
       sessionId: request.sessionId,
     })
-    const runnerExecutionPromise =
-      this.taskRunner?.execute(preparation.dispatch, this, {
-        timeoutMs: request.timeoutMs,
-      }) ??
-      Promise.resolve({
-        schemaVersion: 1,
-        kind: 'velaros.selfIterationTaskRunnerExecution' as const,
-        generatedAt: new Date().toISOString(),
-        taskId: preparation.taskId,
-        runId: preparation.run.id,
-        sessionId: preparation.run.sessionId,
-        status:
-          preparation.dispatch.status === 'not-required'
-            ? ('not-required' as const)
-            : ('blocked' as const),
-        dispatchStatus: preparation.dispatch.status,
-        executionId: null,
-        startedAt: null,
-        completedAt: new Date().toISOString(),
-        textPreview: null,
-        eventCounts: {},
-        error:
-          preparation.dispatch.status === 'not-required'
-            ? null
-            : 'Internal AI runner is not configured in this process.',
-        nextActions:
-          preparation.dispatch.status === 'not-required'
-            ? preparation.nextActions
-            : [
-                'Start VelarOS with the headless self-iteration runner adapter enabled.',
-                'Retry the task execution from Dev Console or the app IPC gateway.',
-              ],
-      })
+    const runnerExecutionPromise = this.taskRunner.execute(preparation.dispatch, this, {
+      timeoutMs: request.timeoutMs,
+    })
     try {
       const runnerExecution = await runnerExecutionPromise
       const qualityEvidence = collectTaskQualityEvidence(preparation.dispatch, runnerExecution)
@@ -354,10 +324,6 @@ class SelfIterationService {
   public async probeTool(
     request: SelfIterationSupervisorProbeToolRequest
   ): Promise<SelfIterationToolProbeResult> {
-    if (!this.toolProbeService) {
-      throw new AppError('NOT_FOUND', 'Internal tool probe service is not configured.')
-    }
-
     return this.toolProbeService.probeTool(request)
   }
 
@@ -365,10 +331,6 @@ class SelfIterationService {
   public async inspectRuntimeContext(
     request: SelfIterationSupervisorRuntimeContextRequest
   ): Promise<SelfIterationRuntimeContextProbeResult> {
-    if (!this.toolProbeService) {
-      throw new AppError('NOT_FOUND', 'Internal runtime context probe service is not configured.')
-    }
-
     return this.toolProbeService.inspectRuntimeContext(request)
   }
 
@@ -376,10 +338,6 @@ class SelfIterationService {
   public async takeoverTurn(
     request: SelfIterationSupervisorTakeoverTurnRequest
   ): Promise<SelfIterationSupervisorTakeoverTurnResult> {
-    if (!this.toolProbeService) {
-      throw new AppError('NOT_FOUND', 'Internal takeover turn service is not configured.')
-    }
-
     return this.toolProbeService.takeoverTurn(request)
   }
 
@@ -447,10 +405,6 @@ class SelfIterationService {
 
   /** 外部 supervisor 向正在等待输入的内部执行补充文本。 */
   public provideExecutionInput(request: ExecutionProvideInputRequest): ExecutionRecord {
-    if (!this.executionService) {
-      throw new AppError('NOT_FOUND', 'Internal execution service is not configured.')
-    }
-
     return this.executionService.provideInputForSourceSession(request)
   }
 
@@ -458,10 +412,6 @@ class SelfIterationService {
   public resolveExecutionConfirmation(
     request: ExecutionResolveConfirmationRequest
   ): ExecutionRecord {
-    if (!this.executionService) {
-      throw new AppError('NOT_FOUND', 'Internal execution service is not configured.')
-    }
-
     return this.executionService.resolveConfirmationForSourceSession(request)
   }
 

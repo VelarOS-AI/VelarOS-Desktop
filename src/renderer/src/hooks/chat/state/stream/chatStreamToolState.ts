@@ -179,7 +179,7 @@ export function applyToolCallToSession(
   payload: {
     toolCallId: string
     toolName: string
-    args: Record<string, unknown>
+    args: Record<string, any>
     categoryId?: ToolCategoryId
   }
 ): ChatSession {
@@ -261,7 +261,7 @@ export function applyToolResultToSession(
   session: ChatSession,
   payload: {
     toolCallId: string
-    result: unknown
+    result: any
     error?: string
     /** 后端计算的副作用语义，前端直接使用，不再解析结果 */
     effects?: StreamToolResultEffects

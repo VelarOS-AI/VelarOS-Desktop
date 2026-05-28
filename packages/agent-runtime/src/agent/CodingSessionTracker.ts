@@ -324,7 +324,7 @@ class CodingSessionTracker {
     if (isArray(files)) {
       for (const item of files) {
         if (!item || !isObject(item)) continue
-        const snap = (item as Record<string, unknown>)['snapshot']
+        const snap = (item as Record<string, unknown>).snapshot
         if (!snap || !isObject(snap)) continue
         const s = snap as Record<string, unknown>
         if (isString(s.path) && isString(s.revision)) {

@@ -14,11 +14,11 @@ import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 const log = Log.tag('chat-debug-model-context-builders')
 
-function renderValueBlock(value: unknown): ReactElement {
+function renderValueBlock(value: any): ReactElement {
   return <pre className={styles.code}>{formatDebugValue(value)}</pre>
 }
 
-function countSerializedChars(value: unknown): number {
+function countSerializedChars(value: any): number {
   try {
     return JSON.stringify(value)?.length ?? 0
   } catch (error) {
@@ -57,7 +57,7 @@ function buildModelContextSize(snapshot: ChatTurnContextSnapshot): {
 
 function buildToolSchemaTelemetryDetails(
   snapshot: ChatTurnContextSnapshot
-): Record<string, unknown> {
+): Record<string, any> {
   const telemetry = snapshot.toolSchemaTelemetry
   if (!telemetry) {
     return {
@@ -89,7 +89,7 @@ function formatTimestampForDownload(timestamp: number, locale: AppLocale): strin
   }).format(timestamp)
 }
 
-function formatDownloadSection(title: string, content: unknown): string {
+function formatDownloadSection(title: string, content: any): string {
   return [`## ${title}`, formatDebugValue(content)].join('\n')
 }
 

@@ -1,15 +1,12 @@
-import { execa } from "execa";
-
 import { isPlainObject, isString } from "@velaros/core/typeGuards";
 
-import { detectCommandRunToolRequirements } from "../providers/command-requirements.js";
 import type { FixInput, FixResult, WorkspaceFixContext, WorkspaceFixer } from "../types/fix.js";
-import type { WorkspaceProviders } from "../types/provider.js";
+import type { CommandProvider, WorkspaceProviders } from "../types/provider.js";
 import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
 
 export interface CommandValidationContext {
   root: string;
-  providers?: WorkspaceProviders;
+  providers: WorkspaceProviders & { command: CommandProvider };
 }
 
 export interface CommandValidatorOptions {
@@ -23,42 +20,12 @@ export interface CommandValidatorOptions {
 }
 
 async function runCommand(options: CommandValidatorOptions, ctx: CommandValidationContext) {
-  const startedAt = Date.now();
-  if (ctx.providers?.command) {
-    return ctx.providers.command.run({ command: options.command, args: options.args ?? [], cwd: options.cwd ?? ctx.root, timeoutMs: options.timeoutMs });
-  }
-  // execa 的 `reject: false` 让非零退出（lint/tsc 报错很常见）也直接拿到 result 对象，
-  // 把 exitCode/stdout/stderr 摆平。spawn 真失败（ENOENT 等）仍抛错，由 catch 兜底。
-  try {
-    const result = await execa(options.command, options.args ?? [], {
-      cwd: options.cwd ?? ctx.root,
-      timeout: options.timeoutMs ?? 30_000,
-      maxBuffer: 1024 * 1024 * 8,
-      reject: false,
-    });
-    return {
-      exitCode: result.exitCode ?? (result.failed ? 1 : 0),
-      stdout: String(result.stdout ?? ""),
-      stderr: String(result.stderr ?? ""),
-      durationMs: Date.now() - startedAt,
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const run = {
-      command: options.command,
-      args: options.args ?? [],
-      cwd: options.cwd ?? ctx.root,
-      timeoutMs: options.timeoutMs,
-    };
-    const toolRequirements = detectCommandRunToolRequirements({ run, stderr: message, error });
-    return {
-      exitCode: toolRequirements ? 127 : 1,
-      stdout: "",
-      stderr: message,
-      durationMs: Date.now() - startedAt,
-      toolRequirements,
-    };
-  }
+  return ctx.providers.command.run({
+    command: options.command,
+    args: options.args ?? [],
+    cwd: options.cwd ?? ctx.root,
+    timeoutMs: options.timeoutMs,
+  });
 }
 
 async function runFixCommand(
@@ -70,46 +37,13 @@ async function runFixCommand(
     timeoutMs?: number;
   },
 ) {
-  const startedAt = Date.now();
-  const providers = ctx.providers as WorkspaceProviders | undefined;
-  if (providers?.command) {
-    return providers.command.run({
-      command: input.command,
-      args: input.args,
-      cwd: ctx.root,
-      timeoutMs: input.timeoutMs,
-      stdin: input.stdin,
-    });
-  }
-  try {
-    const result = await execa(input.command, input.args, {
-      cwd: ctx.root,
-      timeout: input.timeoutMs ?? 30_000,
-      maxBuffer: 1024 * 1024 * 8,
-      reject: false,
-      input: input.stdin,
-    });
-    return {
-      exitCode: result.exitCode ?? (result.failed ? 1 : 0),
-      stdout: String(result.stdout ?? ""),
-      stderr: String(result.stderr ?? ""),
-      durationMs: Date.now() - startedAt,
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const toolRequirements = detectCommandRunToolRequirements({
-      run: { command: input.command, args: input.args, cwd: ctx.root, timeoutMs: input.timeoutMs },
-      stderr: message,
-      error,
-    });
-    return {
-      exitCode: toolRequirements ? 127 : 1,
-      stdout: "",
-      stderr: message,
-      durationMs: Date.now() - startedAt,
-      toolRequirements,
-    };
-  }
+  return ctx.providers.command.run({
+    command: input.command,
+    args: input.args,
+    cwd: ctx.root,
+    timeoutMs: input.timeoutMs,
+    stdin: input.stdin,
+  });
 }
 
 function pathMatchesExtensions(pathValue: string, extensions: string[]): boolean {
@@ -136,7 +70,7 @@ export function commandValidator(options: CommandValidatorOptions): WorkspaceVal
       const paths = input.paths ?? [];
       return paths.some((p) => options.fileExtensions!.some((ext) => p.endsWith(ext)));
     },
-    async validate(input: ValidateInput, ctxRaw: unknown): Promise<ValidationResult> {
+    async validate(input: ValidateInput, ctxRaw: any): Promise<ValidationResult> {
       const ctx = ctxRaw as CommandValidationContext;
       const result = await runCommand(options, ctx);
       const ok = result.exitCode === 0;
@@ -243,7 +177,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
           result.toolRequirements = [...(result.toolRequirements ?? []), ...commandResult.toolRequirements];
         }
         const output = [commandResult.stdout, commandResult.stderr].filter(Boolean).join("\n").trim();
-        let parsed: unknown;
+        let parsed: any;
         try {
           parsed = commandResult.stdout ? JSON.parse(commandResult.stdout) : [];
         } catch {

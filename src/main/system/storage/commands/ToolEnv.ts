@@ -439,7 +439,7 @@ class ToolEnvironment extends Singleton {
   /** 读取持久化工具记录。 */
   private readRecords(): Record<string, SystemToolStatusRecord> {
     const raw = this.store.store.tools
-    return raw &&isObject(raw) ? raw : {}
+    return raw && isObject(raw) ? raw : {}
   }
 
   /** 写回单个工具记录，保留其他工具状态。 */

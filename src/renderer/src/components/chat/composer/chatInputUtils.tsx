@@ -226,10 +226,13 @@ export function hasDraggedFiles(dataTransfer?: LooseOptional<DataTransfer>): boo
 // ─── Speech Recognition helpers ───────────────────────────────────────────────
 
 export function getSpeechRecognitionConstructor(): Nullable<BrowserSpeechRecognitionConstructor> {
-  const win = window as unknown as Record<string, unknown>
+  const win = window as Window & {
+    SpeechRecognition?: BrowserSpeechRecognitionConstructor
+    webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor
+  }
   const ctor =
-    (win['SpeechRecognition'] as BrowserSpeechRecognitionConstructor | undefined) ??
-    (win['webkitSpeechRecognition'] as BrowserSpeechRecognitionConstructor | undefined)
+    (win.SpeechRecognition as BrowserSpeechRecognitionConstructor | undefined) ??
+    (win.webkitSpeechRecognition as BrowserSpeechRecognitionConstructor | undefined)
   return (toNullable(ctor))
 }
 

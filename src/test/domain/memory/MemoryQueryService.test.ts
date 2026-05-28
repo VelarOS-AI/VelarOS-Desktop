@@ -80,9 +80,9 @@ test('searchMemories pushes filtered candidate ids into vector search', async ()
   } as const
 
   const service = new MemoryQuery(
-    repository as never,
-    embeddingService as never,
-    memoryVectors as never,
+    repository as any,
+    embeddingService as any,
+    memoryVectors as any,
   )
 
   const results = await service.searchMemories('修复记忆检索', {
@@ -156,9 +156,9 @@ test('searchMemories uses bm25-ranked text matches with field-aware snippets', a
   } as const
 
   const service = new MemoryQuery(
-    repository as never,
-    embeddingService as never,
-    memoryVectors as never,
+    repository as any,
+    embeddingService as any,
+    memoryVectors as any,
   )
 
   const results = await service.searchMemories('缓存 命中', {
@@ -221,9 +221,9 @@ test('searchMemories penalizes stale memories during final ranking', async () =>
   } as const
 
   const service = new MemoryQuery(
-    repository as never,
-    embeddingService as never,
-    memoryVectors as never,
+    repository as any,
+    embeddingService as any,
+    memoryVectors as any,
   )
 
   const results = await service.searchMemories('缓存 命中', {

@@ -14,11 +14,11 @@ export function clampHeight(value: number): number {
   return Math.min(Math.max(Math.ceil(value), MIN_WIDGET_HEIGHT), MAX_WIDGET_HEIGHT)
 }
 
-export function formatWidgetIdentifier(value: unknown): Nullable<string> {
+export function formatWidgetIdentifier(value: any): Nullable<string> {
   return toNullable(readString(value)?.replaceAll('_', ' ').trim())
 }
 
-export function readLocalizedWidgetTitle(args: Record<string, unknown>, locale: AppLocale): Nullable<string> {
+export function readLocalizedWidgetTitle(args: Record<string, any>, locale: AppLocale): Nullable<string> {
   const titleMap =
     readRecord(args.display_title) ?? readRecord(args.localized_title) ?? readRecord(args.title_i18n)
 
@@ -37,7 +37,7 @@ export function readLocalizedWidgetTitle(args: Record<string, unknown>, locale: 
   return null
 }
 
-export function resolveWidgetTitle(args: Record<string, unknown>, locale: AppLocale, fallback: string): string {
+export function resolveWidgetTitle(args: Record<string, any>, locale: AppLocale, fallback: string): string {
   const localizedTitle = readLocalizedWidgetTitle(args, locale)
   if (localizedTitle) {
     return localizedTitle

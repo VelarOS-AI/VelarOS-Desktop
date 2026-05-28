@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 
 import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
-import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 import {
   DefaultTeamMaxStepCount,
@@ -31,7 +30,7 @@ const BuiltinTeamProfileIds = new Set(['builtin', 'builtin:openrouter'])
 const SystemTeamProfileIds = new Set(['system', 'current'])
 const SafeTeamProfileIdPattern = /^[\w.-]+$/
 
-function normalizeStringList(value: unknown, fallback: string[]): string[] {
+function normalizeStringList(value: any, fallback: string[]): string[] {
   const source = isArray(value) ? value : isString(value) ? value.split(/[\n,]+/) : fallback
   const seen = new Set<string>()
   const normalized: string[] = []
@@ -53,13 +52,13 @@ function normalizeStringList(value: unknown, fallback: string[]): string[] {
   return normalized
 }
 
-function normalizeStepCount(value: unknown, fallback: number): number {
+function normalizeStepCount(value: any, fallback: number): number {
   return isNumber(value) || isNonBlankString(value)
     ? normalizeTeamStepCount(Number(value), fallback)
     : normalizeTeamStepCount(fallback, fallback)
 }
 
-function normalizeOptionalStepCount(value: unknown): number | undefined {
+function normalizeOptionalStepCount(value: any): number | undefined {
   return optionalWhen((isNumber(value) || isNonBlankString(value)), (normalizeTeamStepCount(Number(value), DefaultTeamWorkerStepCount)))
 }
 
@@ -69,7 +68,11 @@ function stripUndefinedFields<T extends object>(value: T): T {
   ) as T
 }
 
-function resolveStrategySource(value: Record<string, unknown>): Record<string, unknown> {
+function isRecord(value: any): value is Record<string, any> {
+  return isPlainObject(value)
+}
+
+function resolveStrategySource(value: Record<string, any>): Record<string, any> {
   if (isRecord(value.strategies)) {
     return value.strategies
   }
@@ -85,7 +88,7 @@ function resolveStrategySource(value: Record<string, unknown>): Record<string, u
   throw new AppError('VALIDATION', 'Team profile config must include strategies or teamModelMatrix.')
 }
 
-function parseTeamModelMatrix(value: unknown): {
+function parseTeamModelMatrix(value: any): {
   teamModelMatrix: TeamModelMatrix
   teamWorkerMaxSteps: number
   teamMaxSteps: number

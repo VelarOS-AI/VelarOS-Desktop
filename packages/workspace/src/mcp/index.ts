@@ -4,12 +4,12 @@ import type { WorkspaceKernel } from "../core/workspace.js";
 export interface McpToolDescriptor {
   name: string;
   description: string;
-  inputSchema: Record<string, unknown>;
+  inputSchema: Record<string, any>;
 }
 
 export interface McpLikeServer {
   listTools(): McpToolDescriptor[];
-  callTool(name: string, args?: unknown): Promise<unknown>;
+  callTool(name: string, args?: any): Promise<any>;
 }
 
 export function createMcpTools(workspace: WorkspaceKernel): McpToolDescriptor[] {
@@ -22,7 +22,7 @@ export function createMcpLikeServer(workspace: WorkspaceKernel): McpLikeServer {
     listTools() {
       return [...tools.values()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
     },
-    async callTool(name: string, args?: unknown): Promise<unknown> {
+    async callTool(name: string, args?: any): Promise<any> {
       const tool = tools.get(name);
       if (!tool) throw new Error(`Unknown MCP workspace tool: ${name}`);
       return tool.execute(args ?? {});

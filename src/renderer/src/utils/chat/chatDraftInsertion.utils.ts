@@ -1,7 +1,7 @@
 export const InsertChatDraftEventName = 'velaros:insert-chat-draft'
 
 interface InsertChatDraftEventDetail {
-  text?: unknown
+  text?: any
   handled?: boolean
 }
 
@@ -19,7 +19,7 @@ export function claimInsertChatDraftText(event: Event): Nullable<string> {
     return null
   }
 
-  const text =isString(detail.text) ? detail.text : ''
+  const text = isString(detail.text) ? detail.text : ''
   if (text.isBlank) {
     return null
   }

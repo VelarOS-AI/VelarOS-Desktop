@@ -3,7 +3,7 @@
  *
  * 使用方式：
  *   throw new AppError('NETWORK', '请求超时')
- *   throw AppError.from(unknownError, 'IPC')
+ *   throw AppError.from(error, 'IPC')
  */
 
 import { isArray, isBoolean, isNumber, isObject, isPresent, isString } from './typeGuards'
@@ -41,11 +41,12 @@ export class AppError extends Error {
       return Function.prototype[Symbol.hasInstance].call(this, value)
     }
 
+    const record = value as Error & { code?: unknown; message?: unknown }
     return (
       value instanceof Error &&
       value.name === 'AppError' &&
-      isString((value as { code?: unknown }).code) &&
-      isString((value as { message?: unknown }).message)
+      isString(record.code) &&
+      isString(record.message)
     )
   }
 
@@ -223,7 +224,7 @@ export class AppError extends Error {
           return '[redacted]'
         }
 
-        if (isObject(nestedValue) && isPresent(nestedValue)) {
+        if (isObject(nestedValue)) {
           if (seen.has(nestedValue)) {
             return '[circular]'
           }
@@ -261,16 +262,15 @@ export class AppError extends Error {
   }
 
   private static isSerializedError(value: unknown): value is SerializedError {
+    if (!isObject(value) || !isPresent(value)) {
+      return false
+    }
+
+    const record = value as Record<string, unknown>
     return (
-      isObject(value) &&
-      isPresent(value) &&
-      'code' in value &&
-      'message' in value &&
-      isString((value as { code: unknown }).code) &&
-      isString((value as { message: unknown }).message) &&
-      (!('context' in value) ||
-        isObject((value as { context: unknown }).context) ||
-        !isPresent((value as { context: unknown }).context))
+      isString(record.code) &&
+      isString(record.message) &&
+      (isObject(record.context) || !isPresent(record.context))
     )
   }
 }

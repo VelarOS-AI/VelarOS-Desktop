@@ -10,7 +10,7 @@ test('buildExecutionWaves groups dependency layers into execution waves', () => 
     { id: 'prepare-a', dependsOn: ['discover'] },
     { id: 'prepare-b', dependsOn: ['discover'] },
     { id: 'synthesize', dependsOn: ['prepare-a', 'prepare-b'] },
-  ] as never)
+  ] as any)
 
   assert.deepEqual(
     waves.map((wave) => wave.map((node) => node.id)),
@@ -23,7 +23,7 @@ test('buildExecutionWaves throws when dependencies cannot be satisfied', () => {
     () =>
       buildExecutionWaves([
         { id: 'mutate', dependsOn: ['missing'] },
-      ] as never),
+      ] as any),
     /无法满足的依赖关系/
   )
 })

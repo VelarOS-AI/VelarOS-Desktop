@@ -49,7 +49,7 @@ export class MigrationManager {
     this.ensureMigrationsTable()
     const rows = this.database
       .prepare('SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC')
-      .all() as unknown as MigrationRow[]
+      .all() as MigrationRow[]
 
     const appliedVersions = new Set(rows.map((row) => row.version))
     // 只按版本号判断是否已应用，方便迁移名称重命名不影响历史数据库。

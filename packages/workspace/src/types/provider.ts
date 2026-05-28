@@ -27,15 +27,15 @@ export interface RedactionResult {
 }
 
 export interface ContextProvider {
-  buildEvidence?(input: unknown): Promise<unknown> | unknown;
-  sanitize?(input: unknown): Promise<unknown> | unknown;
+  buildEvidence?(input: any): Promise<any> | any;
+  sanitize?(input: any): Promise<any> | any;
 }
 
 export interface LoggerProvider {
-  debug?(message: string, data?: unknown): void;
-  info?(message: string, data?: unknown): void;
-  warn?(message: string, data?: unknown): void;
-  error?(message: string, data?: unknown): void;
+  debug?(message: string, data?: any): void;
+  info?(message: string, data?: any): void;
+  warn?(message: string, data?: any): void;
+  error?(message: string, data?: any): void;
 }
 
 
@@ -70,7 +70,7 @@ export interface CommandRunResult {
 }
 
 export interface TelemetryProvider {
-  emit?(event: { name: string; properties?: Record<string, unknown>; timestamp?: number }): void | Promise<void>;
+  emit?(event: { name: string; properties?: Record<string, any>; timestamp?: number }): void | Promise<void>;
 }
 
 export interface SandboxProvider {

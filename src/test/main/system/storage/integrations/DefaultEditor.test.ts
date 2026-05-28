@@ -48,7 +48,7 @@ test('DefaultEditorStore skips system icon probing when editor path is missing',
     fileIconProbeCount = 0
     const store = new DefaultEditorStore({
       getShellEnv: async () => ({}),
-    } as never) as unknown as DefaultEditorStoreIconProbeAccess
+    } as any) as any
     const missingEditor = {
       id: 'visual-studio-code',
       label: 'Visual Studio Code',

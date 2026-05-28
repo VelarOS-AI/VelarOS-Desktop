@@ -6,5 +6,5 @@ export interface WorkspaceAgentTurnHints {
 
 /** Minimal coding-session hook used by coordinator (domain layer stays independent of ToolTypes). */
 export interface WorkspaceAgentCodingSessionSink {
-  notifyExternalFilesystemTouches?: (relativePaths: readonly string[]) => void
+  notifyExternalFilesystemTouches: (relativePaths: readonly string[]) => void
 }

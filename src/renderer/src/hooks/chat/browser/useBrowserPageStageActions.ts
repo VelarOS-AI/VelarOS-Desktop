@@ -33,6 +33,7 @@ const BrowserPageZoomDefaultStep = 0.1
 const BrowserPageZoomMinFactor = 0.25
 const BrowserPageZoomMaxFactor = 3
 const BrowserPageZoomOverlayDurationMs = 2600
+const log = Log.tag('browser-page-stage-actions')
 const BrowserElementPickerConsolePrefix = '__VELAROS_ELEMENT_PICKER__:'
 const BrowserPageZoomInputConsolePrefix = '__VELAROS_PAGE_ZOOM_INPUT__:'
 const BrowserPageZoomWheelConsolePrefix = '__VELAROS_PAGE_ZOOM_WHEEL__:'
@@ -835,15 +836,15 @@ function buildBrowserElementPickerScript(): string {
 }))()`
 }
 
-function readPickerString(value: unknown, fallback = ''): string {
+function readPickerString(value: any, fallback = ''): string {
   return isString(value) ? value : fallback
 }
 
-function readPickerNumber(value: unknown, fallback = 0): number {
+function readPickerNumber(value: any, fallback = 0): number {
   return isFiniteNumber(value) ? value : fallback
 }
 
-function readPickerStringMap(value: unknown): Record<string, string> {
+function readPickerStringMap(value: any): Record<string, string> {
   if (!isPlainObject(value)) {
     return {}
   }
@@ -858,7 +859,7 @@ function readPickerStringMap(value: unknown): Record<string, string> {
 type BrowserElementSelectionBase = Omit<BrowserElementSelection, 'interactionSteps'>
 
 function readWebviewConsoleMessage(event: Event): string {
-  const message = (event as Event & { message?: unknown }).message
+  const message = (event as Event & { message?: any }).message
 
   return isString(message) ? message : ''
 }
@@ -878,7 +879,8 @@ function readBrowserZoomInputAction(event: Event): Nullable<BrowserPageZoomOptio
     return payload?.action === 'in' || payload?.action === 'out' || payload?.action === 'reset'
       ? payload.action
       : null
-  } catch {
+  } catch (error) {
+    log.debug('解析浏览器缩放输入消息失败', { error: String(error) })
     return null
   }
 }
@@ -887,7 +889,7 @@ function hasBrowserPageZoomModifier(event: KeyboardEvent | WheelEvent): boolean 
   return (event.metaKey || event.ctrlKey) && !event.altKey
 }
 
-function isBrowserPageZoomTypingTarget(target: EventTarget | null): boolean {
+function isBrowserPageZoomTypingTarget(target: Nullable<EventTarget>): boolean {
   return target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
 }
 
@@ -920,7 +922,7 @@ function normalizeBrowserPageZoomWheelDelta(event: WheelEvent): number {
 }
 
 function normalizeBrowserElementSelectionBase(
-  value: unknown
+  value: any
 ): Nullable<BrowserElementSelectionBase> {
   if (!isPlainObject(value)) {
     return null
@@ -967,7 +969,7 @@ function normalizeBrowserElementSelectionBase(
 }
 
 function normalizeBrowserElementSelectionStep(
-  value: unknown,
+  value: any,
   index: number
 ): Nullable<BrowserElementSelectionStep> {
   const normalized = normalizeBrowserElementSelectionBase(value)
@@ -983,7 +985,7 @@ function normalizeBrowserElementSelectionStep(
   }
 }
 
-function normalizeBrowserElementSelection(value: unknown): Nullable<BrowserElementSelection> {
+function normalizeBrowserElementSelection(value: any): Nullable<BrowserElementSelection> {
   if (!isPlainObject(value)) {
     return null
   }
@@ -1215,8 +1217,10 @@ export function useBrowserPageStageActions({
           if (selection) {
             options.onSelection?.(selection)
           }
-        } catch {
-          // Ignore malformed page console messages; the picker also returns the final state.
+        } catch (error) {
+          log.debug('解析浏览器元素选择器 console 消息失败，等待最终选择状态', {
+            error: String(error),
+          })
         }
       }
 
@@ -1231,7 +1235,7 @@ export function useBrowserPageStageActions({
           return null
         }
 
-        if (isPlainObject(result) && result.cancelled === true) {
+        if (isPlainObject(result) && isTrue(result.cancelled)) {
           return null
         }
 
@@ -1242,7 +1246,8 @@ export function useBrowserPageStageActions({
 
         options.onSelection?.(selection)
         return selection
-      } catch {
+      } catch (error) {
+        log.debug('浏览器元素选择器执行失败', { error: String(error) })
         return null
       } finally {
         webview.removeEventListener('console-message', handleConsoleMessage)
@@ -1274,7 +1279,8 @@ export function useBrowserPageStageActions({
         )
 
         return normalizeBrowserElementSelection(result)
-      } catch {
+      } catch (error) {
+        log.debug('读取浏览器元素选择器最终状态失败', { error: String(error) })
         return null
       }
     }
@@ -1402,18 +1408,20 @@ export function useBrowserPageStageActions({
     let hostLastWheelEmitAt = 0
     let hostWheelDeltaBucket = 0
     let hostWheelDirection = 0
-    let hostWheelGestureTimer: Nullable<number> = null
+    let hostWheelGestureTimer: Nullable<ReturnType<typeof timers.after>> = null
 
     const resetHostWheelGestureSoon = (): void => {
-      if (hostWheelGestureTimer) {
-        window.clearTimeout(hostWheelGestureTimer)
-      }
+      hostWheelGestureTimer?.cancel()
 
-      hostWheelGestureTimer = window.setTimeout(() => {
-        hostWheelDeltaBucket = 0
-        hostWheelDirection = 0
-        hostWheelGestureTimer = null
-      }, BrowserPageZoomWheelGestureResetMs)
+      hostWheelGestureTimer = timers.after(
+        BrowserPageZoomWheelGestureResetMs,
+        () => {
+          hostWheelDeltaBucket = 0
+          hostWheelDirection = 0
+          hostWheelGestureTimer = null
+        },
+        { label: 'browser.zoom.wheel-gesture.reset' }
+      )
     }
 
     const readHostWheelAction = (
@@ -1500,9 +1508,7 @@ export function useBrowserPageStageActions({
     void injectPageZoomInputBridge()
 
     return () => {
-      if (hostWheelGestureTimer) {
-        window.clearTimeout(hostWheelGestureTimer)
-      }
+      hostWheelGestureTimer?.cancel()
       webview.removeEventListener('console-message', handleConsoleMessage)
       webview.removeEventListener('wheel', handleHostWheel, true)
       webview.removeEventListener('keydown', handleHostKeyDown, true)

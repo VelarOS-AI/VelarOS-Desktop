@@ -156,8 +156,8 @@ export interface ChatTraceEvent {
   summary?: string
   toolCallId?: string
   toolName?: string
-  args?: Record<string, unknown>
-  result?: unknown
+  args?: Record<string, any>
+  result?: any
   resultStoredInWorkspace?: boolean
   error?: string
   evidence?: ChatContextEvidenceRecord[]

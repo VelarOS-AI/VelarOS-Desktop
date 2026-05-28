@@ -153,7 +153,7 @@ class StreamDiagnosticRecorder {
       return
     }
 
-    if (!rawValue || !isObject(rawValue)) {
+    if (!isPlainObject(rawValue)) {
       diagnostics.rawSamples.push({
         type: null,
         keys: [],
@@ -176,49 +176,47 @@ class StreamDiagnosticRecorder {
     }
 
     const record = rawValue as Record<string, unknown>
-    const choices =isArray(record.choices) ? record.choices : []
-    const firstChoice = choices.find(
-      (choice): choice is Record<string, unknown> =>isPlainObject(choice)
-    )
+    const choices: unknown[] = isArray(record.choices) ? record.choices : []
+    const firstChoice = choices.find(isPlainObject) as Record<string, unknown> | undefined
     const delta =
-      firstChoice?.delta &&isObject(firstChoice.delta)
-        ? (firstChoice.delta as Record<string, unknown>)
-        :isPlainObject(record.delta)
-          ? (record.delta)
+      isPlainObject(firstChoice?.delta)
+        ? firstChoice.delta
+        : isPlainObject(record.delta)
+          ? record.delta
           : null
-    const contentBlock =isPlainObject(record.content_block)
-        ? (record.content_block)
-        : null
+    const contentBlock = isPlainObject(record.content_block)
+      ? record.content_block
+      : null
     const message =
-      firstChoice?.message &&isObject(firstChoice.message)
-        ? (firstChoice.message as Record<string, unknown>)
-        :isPlainObject(record.message)
-          ? (record.message)
+      isPlainObject(firstChoice?.message)
+        ? firstChoice.message
+        : isPlainObject(record.message)
+          ? record.message
           : null
-    const item =isPlainObject(record.item)
-        ? (record.item)
-        : null
-    const messageUsage =message?.usage && isPlainObject(message.usage)
-        ? (message.usage)
-        : null
+    const item = isPlainObject(record.item)
+      ? record.item
+      : null
+    const messageUsage = message?.usage && isPlainObject(message.usage)
+      ? message.usage
+      : null
     const messageContent = message?.content
 
     diagnostics.rawSamples.push({
-      type:isString(record.type) ? record.type : null,
+      type: isString(record.type) ? record.type : null,
       keys: this.safeObjectKeys(record),
-      choiceCount:isArray(record.choices) ? record.choices.length : null,
-      deltaType:isString(delta?.type) ? delta.type : null,
+      choiceCount: isArray(record.choices) ? record.choices.length : null,
+      deltaType: isString(delta?.type) ? delta.type : null,
       deltaKeys: delta ? this.safeObjectKeys(delta) : [],
-      contentBlockType:isString(contentBlock?.type) ? contentBlock.type : null,
+      contentBlockType: isString(contentBlock?.type) ? contentBlock.type : null,
       contentBlockKeys: contentBlock ? this.safeObjectKeys(contentBlock) : [],
-      messageStopReason:isString(message?.stop_reason) ? message.stop_reason : null,
-      messageModel:isString(message?.model) ? message.model : null,
-      messageContentCount:isArray(messageContent) ? messageContent.length : null,
+      messageStopReason: isString(message?.stop_reason) ? message.stop_reason : null,
+      messageModel: isString(message?.model) ? message.model : null,
+      messageContentCount: isArray(messageContent) ? messageContent.length : null,
       messageUsageInputTokens: this.readNumber(messageUsage?.input_tokens),
       messageUsageOutputTokens: this.readNumber(messageUsage?.output_tokens),
       messageKeys: message ? this.safeObjectKeys(message) : [],
       messageContentTypes: this.readContentTypes(messageContent),
-      itemType:isString(item?.type) ? item.type : null,
+      itemType: isString(item?.type) ? item.type : null,
       itemKeys: item ? this.safeObjectKeys(item) : [],
     })
   }

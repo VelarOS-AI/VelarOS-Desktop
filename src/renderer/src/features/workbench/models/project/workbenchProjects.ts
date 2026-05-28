@@ -42,7 +42,7 @@ export function readWorkbenchProjects(storage = window.localStorage): WorkbenchP
       return []
     }
 
-    const parsed = JSON.parse(raw) as unknown
+    const parsed = JSON.parse(raw)
     if (!isArray(parsed)) {
       return []
     }

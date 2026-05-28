@@ -7,10 +7,7 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
 } from '@velaros/core/types'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import { MemoryReadCapability, MemoryWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
@@ -37,11 +34,9 @@ export function buildSessionMemoryMetadata(
   return {
     ...metadata,
     // 如果调用方已经传了有效 sessionId，就尊重调用方；否则填当前 session。
-    sessionId: isNonBlankString(metadata?.sessionId) ? metadata.sessionId : normalizedSessionId,
+    sessionId: readStringScalar(metadata?.sessionId) ?? normalizedSessionId,
     // sourceSessionId 用于保留最初产生这条记忆的会话。
-    sourceSessionId: isNonBlankString(metadata?.sourceSessionId)
-      ? metadata.sourceSessionId
-      : normalizedSessionId,
+    sourceSessionId: readStringScalar(metadata?.sourceSessionId) ?? normalizedSessionId,
   }
 }
 

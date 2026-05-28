@@ -9,6 +9,7 @@ import type {
   BrowserNavigationHistoryRestore,
   SystemOverview,
 } from '@shared/types'
+import { readStringScalar } from '@utils'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 const log = Log.tag('session-workspace-persistence')
@@ -69,7 +70,7 @@ function normalizeBrowserNavigationHistoryEntries(
   const normalizedEntries: BrowserNavigationHistoryEntry[] = []
 
   for (const entry of entries) {
-    const rawUrl =isString(entry) ? entry : entry.url
+    const rawUrl = isString(entry) ? entry : entry.url
     const normalizedUrl = normalizeBrowserDisplayUrl(rawUrl)
     if (!normalizedUrl) {
       continue
@@ -80,11 +81,11 @@ function normalizeBrowserNavigationHistoryEntries(
       continue
     }
 
-    const title =isString(entry) ? null : entry.title
-    const pageState =isString(entry) ? null : entry.pageState
+    const title = isString(entry) ? null : entry.title
+    const pageState = isString(entry) ? null : entry.pageState
     normalizedEntries.push({
       url: normalizedUrl,
-      title:isNonBlankString(title) ? title.trim() : null,
+      title: readStringScalar(title),
       pageState:isString(pageState) && pageState ? pageState : null,
     })
   }
@@ -189,7 +190,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
 
     const parsed = JSON.parse(raw) as Record<string, Partial<PersistedSessionWorkspace>>
     const entries = Object.entries(parsed).map(([sessionId, workspace]) => {
-      const browserSiteUrl =isString(workspace?.browserSiteUrl)
+      const browserSiteUrl = isString(workspace?.browserSiteUrl)
           ? toNullable(normalizeBrowserDisplayUrl(workspace.browserSiteUrl))
           : null
       const browserSiteUrls = normalizeBrowserSiteUrls([
@@ -249,7 +250,7 @@ export function hasPersistedSessionWorkspace(sessionId: string): boolean {
 export function clearPersistedSessionWorkspace(sessionId: string): void {
   const workspaceMap = loadPersistedWorkspaceMap()
 
-  if (!(sessionId in workspaceMap)) {
+  if (!workspaceMap[sessionId]) {
     return
   }
 

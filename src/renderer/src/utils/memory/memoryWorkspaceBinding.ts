@@ -1,7 +1,9 @@
+import { readStringScalar } from '@utils'
+
 import type { MemoryRecord } from '@shared/types'
 
-export function readMemoryMetaString(value: unknown): Nullable<string> {
-  return isNonBlankString(value) ? value.trim() : null
+export function readMemoryMetaString(value: any): Nullable<string> {
+  return readStringScalar(value)
 }
 
 function readNestedWorkspaceRoot(metadata: MemoryRecord['metadata']): Nullable<string> {

@@ -50,7 +50,7 @@ const getSessionEditLog: VelaTool<{ limit?: number }> = {
   },
   isConcurrencySafe: () => true,
   execute: async ({ limit }, ctx) => {
-    const all = ctx.codingSession.getRecentFileChanges?.() ?? []
+    const all = ctx.codingSession.getRecentFileChanges()
     const entries = limit ? all.slice(-limit) : all
 
     if (entries.length === 0) {

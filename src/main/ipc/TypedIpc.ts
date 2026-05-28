@@ -34,16 +34,16 @@ const mainIpcListener = new IpcListener<IpcToolkitMainEvents>()
 const rendererIpcEmitter = new IpcEmitter<IpcToolkitRendererEvents>()
 const packageMainHandle = mainIpcListener.handle.bind(mainIpcListener) as (
   channel: string,
-  listener: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+  listener: (event: IpcMainInvokeEvent, ...args: any[]) => any
 ) => void
 const packageMainOn = mainIpcListener.on.bind(mainIpcListener) as (
   channel: string,
-  listener: (event: IpcMainEvent, ...args: unknown[]) => void | Promise<void>
+  listener: (event: IpcMainEvent, ...args: any[]) => void | Promise<void>
 ) => void
 const packageRendererSend = rendererIpcEmitter.send.bind(rendererIpcEmitter) as (
   sender: WebContents,
   channel: string,
-  ...args: unknown[]
+  ...args: any[]
 ) => void
 
 const typedIpc = {
@@ -51,11 +51,11 @@ const typedIpc = {
     handle: ((channel, listener) => {
       packageMainHandle(
         channel,
-        listener as (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+        listener as (event: IpcMainInvokeEvent, ...args: any[]) => any
       )
     }) satisfies TypedMainHandle,
     on: ((channel, listener) => {
-      packageMainOn(channel, listener as (event: IpcMainEvent, ...args: unknown[]) => void)
+      packageMainOn(channel, listener as (event: IpcMainEvent, ...args: any[]) => void)
     }) satisfies TypedMainOn,
   },
   renderer: {

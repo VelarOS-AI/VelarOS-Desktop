@@ -12,7 +12,7 @@ export interface LspSymbol {
   container?: string;
   startOffset: number;
   endOffset: number;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export interface LspProvider {
@@ -20,7 +20,7 @@ export interface LspProvider {
   canHandle?(input: { path: string }): boolean | Promise<boolean>;
   listSymbols?(input: { path: string; content: string }): Promise<LspSymbol[]> | LspSymbol[];
   diagnostics?(input: { path: string; content: string }): Promise<Diagnostic[]> | Diagnostic[];
-  findReferences?(input: { path: string; symbol: string }): Promise<unknown[]> | unknown[];
+  findReferences?(input: { path: string; symbol: string }): Promise<any[]> | any[];
 }
 
 export interface LspPluginOptions {

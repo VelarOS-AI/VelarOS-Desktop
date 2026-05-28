@@ -25,7 +25,7 @@ export interface Diagnostic {
   line?: number;
   column?: number;
   source?: string;
-  data?: unknown;
+  data?: any;
 }
 
 export interface DiffResult {

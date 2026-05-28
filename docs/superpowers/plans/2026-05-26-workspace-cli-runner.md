@@ -477,7 +477,7 @@ export function formatWorkspaceCliSuccess(
   }
 }
 
-export function normalizeWorkspaceCliError(error: unknown): WorkspaceCliError {
+export function normalizeWorkspaceCliError(error: any): WorkspaceCliError {
   if (error instanceof WorkspaceCliError) return error
   if (error instanceof Error) {
     return new WorkspaceCliError('EXECUTION_ERROR', error.message, 1)
@@ -485,7 +485,7 @@ export function normalizeWorkspaceCliError(error: unknown): WorkspaceCliError {
   return new WorkspaceCliError('EXECUTION_ERROR', String(error), 1)
 }
 
-export function formatWorkspaceCliError(error: unknown, json: boolean): WorkspaceCliRunResult {
+export function formatWorkspaceCliError(error: any, json: boolean): WorkspaceCliRunResult {
   const normalized = normalizeWorkspaceCliError(error)
   const envelope: WorkspaceCliErrorEnvelope = {
     schemaVersion: WorkspaceCliSchemaVersion,
@@ -666,9 +666,10 @@ async function readJsonFile(cwd: string, filePath: unknown): Promise<Record<stri
   }
 }
 
-function resultText(command: string, result: unknown): string {
-  if (command === 'read' && result && typeof result === 'object' && 'content' in result) {
-    return `${String((result as { content: unknown }).content)}\n`
+function resultText(command: string, result: any): string {
+  const record = result && typeof result === 'object' ? result : null
+  if (command === 'read' && record?.content !== undefined) {
+    return `${String(record.content)}\n`
   }
   return `${JSON.stringify(result, null, 2)}\n`
 }

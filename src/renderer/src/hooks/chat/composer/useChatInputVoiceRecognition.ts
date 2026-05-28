@@ -112,7 +112,7 @@ export function useChatInputVoiceRecognition({
       event.error === 'not-allowed' || event.error === 'service-not-allowed'
   )
 
-  const getVoiceInputStartErrorMessage = useMemoizedFn((error: unknown): string => {
+  const getVoiceInputStartErrorMessage = useMemoizedFn((error: any): string => {
     if (error instanceof DOMException) {
       switch (error.name) {
         case 'NotAllowedError':
@@ -130,7 +130,7 @@ export function useChatInputVoiceRecognition({
   })
 
   const isVoiceInputStartPermissionError = useMemoizedFn(
-    (error: unknown): boolean =>
+    (error: any): boolean =>
       error instanceof DOMException &&
       (error.name === 'NotAllowedError' || error.name === 'SecurityError')
   )

@@ -12,7 +12,7 @@ function readDecisionMap(
       return {}
     }
 
-    const parsed = JSON.parse(raw) as unknown
+    const parsed = JSON.parse(raw)
     if (!isPlainObject(parsed)) {
       return {}
     }

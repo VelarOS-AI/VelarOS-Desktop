@@ -17,7 +17,7 @@ function readToolMessage(
     return `tools.${section}.${id}`
   }
 
-  const sectionMessages = messages[locale].tools[section] as Record<string, unknown> | undefined
+  const sectionMessages = messages[locale].tools[section] as Record<string, unknown>
   const value = sectionMessages?.[id]
   return isString(value) ? value : null
 }

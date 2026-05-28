@@ -38,11 +38,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
   isConcurrencySafe: () => false,
   execute: async ({ command, reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-
-    // 安装申请必须能暂停等待用户确认，所以需要 execution 上下文。
-    if (!ctx.execution) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法提交安装申请。')
-    }
+    const execution = ctx.execution!
 
     // 先检查命令是否已经可用，避免重复打扰用户。
     const inspection = await ctx.system.inspectEnvironment([command])
@@ -86,7 +82,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
     }
 
     // 真正安装前必须让用户看到命令并确认。
-    const decision = await ctx.execution.awaitConfirmationDecision(
+    const decision = await execution.awaitConfirmationDecision(
       buildSystemToolInstallApplicationMessage({
         label: suggestion.label,
         command: suggestion.command,

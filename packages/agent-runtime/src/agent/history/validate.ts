@@ -86,7 +86,7 @@ export function validateModelHistory(
         return
       }
 
-      const content = message.content as unknown[]
+      const content: unknown[] = message.content
       content.forEach((part) => {
         if (!isRecord(part) || part.type !== 'tool-call') {
           return
@@ -132,7 +132,7 @@ export function validateModelHistory(
       addIssue(issues, messageIndex, role, '发现没有对应 assistant tool-call 的孤儿 tool-result')
     }
 
-    const content = message.content as unknown[]
+    const content: unknown[] = message.content
     content.forEach((part) => {
       if (!isRecord(part) || part.type !== 'tool-result') {
         addIssue(issues, messageIndex, role, 'tool 消息只能包含 tool-result')

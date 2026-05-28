@@ -19,7 +19,7 @@ import { type DisclosureItem, renderBlocks, renderSection } from '../panel/ChatD
 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
-function renderValueBlock(value: unknown): ReactNode {
+function renderValueBlock(value: any): ReactNode {
   return <pre className={styles.code}>{formatDebugValue(value)}</pre>
 }
 
@@ -29,12 +29,12 @@ interface ActiveContextGovernanceControls {
   onDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,
     decision: ActiveContextGovernanceDecision
-  ) => void | Promise<unknown>
+  ) => void | Promise<any>
 }
 
 interface ContextViewRestoreControls {
   activeViewId?: LooseOptional<string>
-  onRestore?: (viewId: string) => void | Promise<unknown>
+  onRestore?: (viewId: string) => void | Promise<any>
 }
 
 function formatDebugTimestamp(locale: AppLocale, timestamp: LooseOptional<number>): string {
@@ -433,7 +433,7 @@ function renderGovernanceSuggestions(
 function buildContextViewSummary(
   contextView: ChatSessionContextView,
   locale: AppLocale
-): Record<string, unknown> {
+): Record<string, any> {
   return {
     id: contextView.id,
     parentViewId: contextView.parentViewId,
@@ -458,7 +458,7 @@ function buildContextViewSummary(
 function buildContextViewDiff(
   contextView: ChatSessionContextView,
   contextViews: ChatSessionContextView[]
-): Record<string, unknown> {
+): Record<string, any> {
   const previousView =
     toNullable((contextView.parentViewId
       ? contextViews.find((view) => view.id === contextView.parentViewId)
@@ -671,8 +671,8 @@ function buildContextViewItem(
   onApplyGovernanceDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,
     decision: ActiveContextGovernanceDecision
-  ) => void | Promise<unknown>,
-  onRestoreContextView?: (viewId: string) => void | Promise<unknown>,
+  ) => void | Promise<any>,
+  onRestoreContextView?: (viewId: string) => void | Promise<any>,
   activeContextViewId?: LooseOptional<string>
 ): DisclosureItem {
   return {
@@ -707,7 +707,7 @@ function buildContextOSDiagnosticsItem(
   onApplyGovernanceDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,
     decision: ActiveContextGovernanceDecision
-  ) => void | Promise<unknown>
+  ) => void | Promise<any>
 ): DisclosureItem {
   const timestamp =
     activeContextGovernanceReport?.generatedAt ?? retrievalIndexDiagnostics?.builtAt ?? Date.now()

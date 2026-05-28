@@ -30,7 +30,7 @@ export function usePointerResize<TTarget, TContext>({
       const previousCursor = document.body.style.cursor
       const previousUserSelect = document.body.style.userSelect
 
-      document.body.style.cursor =isFunction(cursor) ? cursor(target) : cursor
+      document.body.style.cursor = isFunction(cursor) ? cursor(target) : cursor
       document.body.style.userSelect = 'none'
 
       const handlePointerMove = (pointerEvent: PointerEvent): void => {

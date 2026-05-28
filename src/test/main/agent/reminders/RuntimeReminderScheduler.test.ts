@@ -27,7 +27,7 @@ function buildInput(args: {
   editVersion?: number
 }): RuntimeReminderInput {
   return {
-    toolContext: null as unknown as ToolContext,
+    toolContext: null as any,
     snapshot: args.snapshot,
     editVersion: args.editVersion ?? 0,
     capabilityToolNames: () => [],

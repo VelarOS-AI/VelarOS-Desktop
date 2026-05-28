@@ -2,8 +2,6 @@ import { z } from 'zod'
 
 import { DynamicHandlesMarker, PinnedEvidenceMarker } from '@velaros/agent-runtime'
 
-import { AppError } from '@shared/error'
-
 import {
   renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
@@ -26,11 +24,9 @@ const searchConversationHistory: VelaTool<SearchConversationHistoryInput> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
-    if (!ctx.conversation) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-    }
+    const conversation = ctx.conversation!
 
-    return ctx.conversation.searchConversationHistory({
+    return conversation.searchConversationHistory({
       sessionId: ctx.sessionId,
       query: input.query,
       maxResults: toNullable(input.maxResults),
@@ -53,11 +49,9 @@ const readEvidence: VelaTool<ReadEvidenceInput> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
-    if (!ctx.conversation) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-    }
+    const conversation = ctx.conversation!
 
-    return ctx.conversation.readEvidence({
+    return conversation.readEvidence({
       sessionId: ctx.sessionId,
       evidenceId: input.evidenceId,
       maxChars: toNullable(input.maxChars),
@@ -79,11 +73,9 @@ const readToolPayload: VelaTool<ReadToolPayloadInput> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
-    if (!ctx.conversation) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-    }
+    const conversation = ctx.conversation!
 
-    return ctx.conversation.readToolPayload({
+    return conversation.readToolPayload({
       sessionId: ctx.sessionId,
       toolCallId: input.toolCallId,
       reason: input.reason,
@@ -106,11 +98,9 @@ const searchTerminalOutput: VelaTool<SearchTerminalOutputInput> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
-    if (!ctx.conversation) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-    }
+    const conversation = ctx.conversation!
 
-    return ctx.conversation.searchTerminalOutput({
+    return conversation.searchTerminalOutput({
       sessionId: ctx.sessionId,
       query: input.query,
       maxResults: toNullable(input.maxResults),
@@ -133,11 +123,9 @@ const retrieveChatContext: VelaTool<RetrieveChatContextInput> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
-    if (!ctx.conversation) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-    }
+    const conversation = ctx.conversation!
 
-    return ctx.conversation.retrieveContextPayload({
+    return conversation.retrieveContextPayload({
       sessionId: ctx.sessionId,
       handleId: input.handleId,
       reason: input.reason,

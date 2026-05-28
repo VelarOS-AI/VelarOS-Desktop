@@ -9,7 +9,7 @@ import { widgetTools } from '../../../main/tools/collections/Widget.tool'
 test('visualize_read_me returns selected widget guidance', async () => {
   const result = await widgetTools.visualize_read_me.execute({ modules: ['diagram', 'chart'] }, {
     abortSignal: new AbortController().signal,
-  } as never)
+  } as any)
 
   assert.equal(typeof result, 'object')
   assert.match(JSON.stringify(result), /diagram/)
@@ -25,7 +25,7 @@ test('show_widget requires the readme confirmation flag', async () => {
           title: 'demo',
           widget_code: '<svg></svg>',
         },
-        { abortSignal: new AbortController().signal } as never
+        { abortSignal: new AbortController().signal } as any
       ),
     /visualize_read_me/
   )
@@ -43,7 +43,7 @@ test('show_widget returns compact render metadata', async () => {
       widget_code: '<div>ok</div>',
       height: 360,
     },
-    { abortSignal: new AbortController().signal } as never
+    { abortSignal: new AbortController().signal } as any
   )
 
   assert.deepEqual(result, {

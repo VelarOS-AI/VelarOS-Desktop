@@ -68,10 +68,7 @@ class ToolRegistry {
         continue
       }
 
-      if (
-        ctx.codingSession.isToolCategoryAllowed &&
-        !ctx.codingSession.isToolCategoryAllowed(entry.categoryId)
-      ) {
+      if (!ctx.codingSession.isToolCategoryAllowed(entry.categoryId)) {
         continue
       }
 
@@ -97,10 +94,7 @@ class ToolRegistry {
         }
 
         // 如果本轮设置了 active category 边界，则只把当前意图需要的类别注入模型。
-        if (
-          ctx.codingSession.hasActiveToolCategoryAccess &&
-          !ctx.codingSession.hasActiveToolCategoryAccess(entry.categoryId)
-        ) {
+        if (!ctx.codingSession.hasActiveToolCategoryAccess(entry.categoryId)) {
           continue
         }
 
@@ -135,10 +129,6 @@ class ToolRegistry {
       categoryId
     )
     if (!requiredPromptFeature) {
-      return true
-    }
-
-    if (!ctx.codingSession.hasPromptFeatureAccess) {
       return true
     }
 

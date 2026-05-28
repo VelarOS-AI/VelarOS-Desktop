@@ -24,9 +24,9 @@ interface TavilySearchResponse {
 }
 
 interface RawTavilySearchResponse {
-  query?: unknown
-  answer?: unknown
-  results?: unknown
+  query?: any
+  answer?: any
+  results?: any
 }
 
 interface RawTavilyExtractResponse {
@@ -73,7 +73,7 @@ function getTavilyBaseUrl(): string {
 /** 调用 Tavily；AirJelly 模式走 Gateway，tavily 模式要求外部提供 Tavily API key。 */
 async function fetchTavily<T>(
   path: '/api/tavily/search' | '/api/tavily/extract',
-  body: Record<string, unknown>,
+  body: Record<string, any>,
   signal?: AbortSignal,
   transport: TavilyTransport = resolveTavilyTransport()
 ): Promise<T> {
@@ -85,7 +85,7 @@ async function fetchTavily<T>(
 /** 通过 AirJelly Gateway 调用 Tavily，复用现有登录、JWT 和签名链路。 */
 async function fetchTavilyGateway<T>(
   path: '/api/tavily/search' | '/api/tavily/extract',
-  body: Record<string, unknown>,
+  body: Record<string, any>,
   signal?: AbortSignal
 ): Promise<T> {
   const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl()
@@ -115,7 +115,7 @@ async function fetchTavilyGateway<T>(
 /** 调用 Tavily API，供选择 tavily provider 时使用。 */
 async function fetchTavilyApi<T>(
   path: '/api/tavily/search' | '/api/tavily/extract',
-  body: Record<string, unknown>,
+  body: Record<string, any>,
   signal?: AbortSignal
 ): Promise<T> {
   const apiKey = getTavilyApiKey()
@@ -201,7 +201,7 @@ export async function tavilyExtract(
   return normalizeSnippet(first?.raw_content || first?.content || '')
 }
 
-function normalizeTavilySearchResults(results: unknown): TavilySearchResult[] {
+function normalizeTavilySearchResults(results: any): TavilySearchResult[] {
   if (!isArray(results)) {
     return []
   }
@@ -212,11 +212,16 @@ function normalizeTavilySearchResults(results: unknown): TavilySearchResult[] {
         return null
       }
 
-      const record = item as Record<string, unknown>
-      const title =isString(record.title) ? normalizeSnippet(record.title) : ''
-      const url =trimmedStringOrEmpty(record.url)
-      const content =isString(record.content) ? normalizeSnippet(record.content) : ''
-      const rawScore =isNumber(record.score) ? record.score : 0
+      const record = item as {
+        title?: unknown
+        url?: unknown
+        content?: unknown
+        score?: unknown
+      }
+      const title = isString(record.title) ? normalizeSnippet(record.title) : ''
+      const url = trimmedStringOrEmpty(record.url)
+      const content = isString(record.content) ? normalizeSnippet(record.content) : ''
+      const rawScore = isNumber(record.score) ? record.score : 0
       const score = Number.isFinite(rawScore) ? rawScore : 0
 
       if (!url || !content) {
@@ -232,4 +237,3 @@ function normalizeTavilySearchResults(results: unknown): TavilySearchResult[] {
     })
     .filter((item): item is TavilySearchResult => isNotNull(item))
 }
-

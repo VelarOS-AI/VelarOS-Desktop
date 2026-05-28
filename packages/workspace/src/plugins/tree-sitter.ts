@@ -12,14 +12,14 @@ export interface TreeSitterSymbol {
   container?: string;
   startOffset: number;
   endOffset: number;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export interface TreeSitterProvider {
   id?: string;
   canParse?(input: { path: string; language?: string; extension: string }): boolean | Promise<boolean>;
   listSymbols(input: { path: string; content: string; language?: string; extension: string }): Promise<TreeSitterSymbol[]> | TreeSitterSymbol[];
-  parse?(input: { path: string; content: string; language?: string; extension: string }): Promise<unknown> | unknown;
+  parse?(input: { path: string; content: string; language?: string; extension: string }): Promise<any> | any;
 }
 
 export interface TreeSitterPluginOptions {

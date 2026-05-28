@@ -57,7 +57,7 @@ function historyLimit(value: Nullable<number>): number {
   return Math.min(Math.max(value, 1), MaxHistoryLimit)
 }
 
-function writeJsonFile(path: string, value: unknown): void {
+function writeJsonFile(path: string, value: any): void {
   writeJsonFileAtomicallySync(path, value, { space: 2, trailingNewline: true })
 }
 
@@ -69,7 +69,7 @@ function readJsonFile<T>(path: string): T {
   }
 }
 
-function errorPayload(error: unknown): AiManagerDirectiveError {
+function errorPayload(error: any): AiManagerDirectiveError {
   const appError = AppError.from(error)
   return {
     code: appError.code,
@@ -112,7 +112,7 @@ class AiManagerActionStore {
     actionId: string,
     request: AiManagerActionRequest,
     action: AiManagerActionRecord['action'],
-    error: unknown
+    error: any
   ): AiManagerActionRecord {
     return this.writeRecord(
       workspaceRoot,

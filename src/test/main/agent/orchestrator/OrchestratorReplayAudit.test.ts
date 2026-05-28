@@ -45,7 +45,7 @@ test('OrchestratorReplayAudit executes allowed replay reads without ToolExecutor
         executed = true
         return { content: 'snapshot' }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -53,15 +53,15 @@ test('OrchestratorReplayAudit executes allowed replay reads without ToolExecutor
       permissions: ['fs:read'],
       categoryId: 'workspace-inspect',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
     phase: 'Mutate',
     phaseRunId: 'phase-live',
   })
-  const replayAudit = new OrchestratorReplayAudit(toolRegistry as never)
+  const replayAudit = new OrchestratorReplayAudit(toolRegistry as any)
   const result = await replayAudit.executeTool({
     toolCallId: 'replay-1',
     toolName: 'velaros_workspace_read',
@@ -75,7 +75,7 @@ test('OrchestratorReplayAudit executes allowed replay reads without ToolExecutor
         },
       },
       orchestrator,
-    } as never,
+    } as any,
   })
 
   assert.equal(result.ok, true)
@@ -112,10 +112,10 @@ test('OrchestratorReplayAudit returns structured output for replay schema failur
       },
       permissions: ['fs:read', 'fs:write'],
       execute: async () => ({ transactionId: 'tx-1' }),
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
-  const replayAudit = new OrchestratorReplayAudit(toolRegistry as never)
+  const replayAudit = new OrchestratorReplayAudit(toolRegistry as any)
   const result = await replayAudit.executeTool({
     toolCallId: 'replay-1',
     toolName: 'velaros_workspace_prepare_edit',
@@ -126,7 +126,7 @@ test('OrchestratorReplayAudit returns structured output for replay schema failur
       codingSession: {
         recordToolResult: () => undefined,
       },
-    } as never,
+    } as any,
   })
 
   assert.equal(result.ok, false)
@@ -165,7 +165,7 @@ test('OrchestratorReplayAudit rejects replay writes through the shared policy co
         executed = true
         return { transactionId: 'tx-1' }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -173,15 +173,15 @@ test('OrchestratorReplayAudit rejects replay writes through the shared policy co
       permissions: ['fs:read', 'fs:write'],
       categoryId: 'workspace-edit',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
     phase: 'Mutate',
     phaseRunId: 'phase-live',
   })
-  const replayAudit = new OrchestratorReplayAudit(toolRegistry as never)
+  const replayAudit = new OrchestratorReplayAudit(toolRegistry as any)
   const result = await replayAudit.executeTool({
     toolCallId: 'replay-1',
     toolName: 'velaros_workspace_prepare_edit',
@@ -193,7 +193,7 @@ test('OrchestratorReplayAudit rejects replay writes through the shared policy co
         recordToolResult: () => undefined,
       },
       orchestrator,
-    } as never,
+    } as any,
   })
 
   assert.equal(result.ok, false)
@@ -228,7 +228,7 @@ test('OrchestratorReplayAudit turns evidence operations into compact capsules', 
         range: { startLine: 10, endLine: 20 },
         content: 'export function targetThing() {\n  return "expected fact";\n}\n',
       }),
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -236,15 +236,15 @@ test('OrchestratorReplayAudit turns evidence operations into compact capsules', 
       permissions: ['fs:read'],
       categoryId: 'workspace-inspect',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
     phase: 'Mutate',
     phaseRunId: 'phase-live',
   })
-  const replayAudit = new OrchestratorReplayAudit(toolRegistry as never)
+  const replayAudit = new OrchestratorReplayAudit(toolRegistry as any)
   const result = await replayAudit.executeEvidenceOperations({
     operations: [
       {
@@ -262,7 +262,7 @@ test('OrchestratorReplayAudit turns evidence operations into compact capsules', 
         recordToolResult: () => undefined,
       },
       orchestrator,
-    } as never,
+    } as any,
   })
 
   assert.equal(result.partial, false)

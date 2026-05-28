@@ -56,7 +56,7 @@ function createCoordinator(options: {
       getTaskSymbolHints: () => options.symbolHints ?? [],
       buildRecallQuery: () => 'recall query',
       rankSessionMemories: <TMemory extends MemoryRecord>(memories: TMemory[]) => memories,
-    } as never,
+    } as any,
     {
       getMemory: async (id: string) => {
         bump('getMemory')

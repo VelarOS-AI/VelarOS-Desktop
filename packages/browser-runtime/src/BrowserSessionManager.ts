@@ -34,6 +34,21 @@ interface BrowserJavaScriptDialogDetails {
   defaultPromptText?: string
 }
 
+interface BrowserDialogEventSource {
+  on(
+    eventName: 'dialog',
+    listener: (
+      event: electron.Event,
+      details: BrowserJavaScriptDialogDetails,
+      callback: (response: boolean, input?: string) => void
+    ) => void
+  ): void
+}
+
+function asBrowserDialogEventSource(value: unknown): BrowserDialogEventSource {
+  return value as BrowserDialogEventSource
+}
+
 /**
  * 浏览器会话管理器。
  *
@@ -304,16 +319,7 @@ class BrowserSessionManager {
 
       return { action: 'deny' }
     })
-    const dialogEvents = webContents as unknown as {
-      on(
-        eventName: 'dialog',
-        listener: (
-          event: electron.Event,
-          details: BrowserJavaScriptDialogDetails,
-          callback: (response: boolean, input?: string) => void
-        ) => void
-      ): void
-    }
+    const dialogEvents = asBrowserDialogEventSource(webContents)
 
     dialogEvents.on('dialog', (_event, details, callback) => {
       if (!isCurrentWebContents()) {

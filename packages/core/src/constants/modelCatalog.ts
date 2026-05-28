@@ -757,13 +757,13 @@ export const KnownTeamModelCapabilityOverrides: Record<string, Partial<ModelCapa
 export const KnownModelContextWindows = new Map(
   SharedProviderCatalogs.flatMap((catalog) =>
     catalog.models
-      .filter((model) =>isNumber(model.contextWindow))
+      .filter((model) => isNumber(model.contextWindow))
       .map((model) => [model.id, model.contextWindow!] as const)
   )
 )
 
 const OpenRouterCompatibleModelContextWindows = new Map(
-  OpenRouterCompatibleModelCatalog.filter((model) =>isNumber(model.contextWindow)).map(
+  OpenRouterCompatibleModelCatalog.filter((model) => isNumber(model.contextWindow)).map(
     (model) => [model.id, model.contextWindow!] as const
   )
 )

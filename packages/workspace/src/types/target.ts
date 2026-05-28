@@ -48,7 +48,7 @@ export interface ResolvedTarget {
   confidence: number;
   expectedMatches: number;
   adapterId: string;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export type ResolveTargetResult =

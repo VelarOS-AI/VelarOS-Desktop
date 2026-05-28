@@ -142,10 +142,10 @@ async function detectProjectInfo(
   }
 }
 
-function detectJavaScriptLanguage(rootPath: string, pkg: Record<string, unknown>): string {
+function detectJavaScriptLanguage(rootPath: string, pkg: Record<string, any>): string {
   const deps = {
-    ...(pkg.dependencies as Record<string, unknown>),
-    ...(pkg.devDependencies as Record<string, unknown>),
+    ...readObjectRecord(pkg.dependencies),
+    ...readObjectRecord(pkg.devDependencies),
   }
   if (existsSync(join(rootPath, 'tsconfig.json')) || deps['typescript']) return 'typescript'
   return 'javascript'
@@ -160,10 +160,10 @@ function detectPackageManager(rootPath: string): WorkspaceProjectInfo['packageMa
   return null
 }
 
-function detectFramework(pkg: Record<string, unknown>): Nullable<string> {
+function detectFramework(pkg: Record<string, any>): Nullable<string> {
   const deps = {
-    ...(pkg.dependencies as Record<string, unknown>),
-    ...(pkg.devDependencies as Record<string, unknown>),
+    ...readObjectRecord(pkg.dependencies),
+    ...readObjectRecord(pkg.devDependencies),
   }
   if (deps['next']) return 'next'
   if (deps['nuxt']) return 'nuxt'
@@ -176,6 +176,10 @@ function detectFramework(pkg: Record<string, unknown>): Nullable<string> {
   if (deps['vite'] || deps['@vitejs/plugin-react']) return 'vite'
   if (deps['react']) return 'react'
   return null
+}
+
+function readObjectRecord(value: any): Record<string, any> {
+  return isPlainObject(value) ? value : {}
 }
 
 // ---------------------------------------------------------------------------

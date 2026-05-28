@@ -12,7 +12,7 @@ export class AdapterRegistry {
     return this.factories.map((f) => f.id);
   }
 
-  public async createAdapters(snapshot: FileSnapshot, kernel: unknown): Promise<FileAdapter[]> {
+  public async createAdapters(snapshot: FileSnapshot, kernel: any): Promise<FileAdapter[]> {
     const adapters: FileAdapter[] = [];
     for (const factory of this.factories) {
       if (await factory.canHandle(snapshot)) {

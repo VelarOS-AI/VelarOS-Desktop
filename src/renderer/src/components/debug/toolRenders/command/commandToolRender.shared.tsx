@@ -19,7 +19,7 @@ export interface CommandToolArgs {
   background?: boolean
 }
 
-export function normalizeArgs(value: unknown): CommandToolArgs {
+export function normalizeArgs(value: any): CommandToolArgs {
   if (!isPlainObject(value)) {
     return {}
   }

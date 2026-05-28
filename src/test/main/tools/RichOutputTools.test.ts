@@ -33,7 +33,7 @@ function createAirJellyRuntimeContext() {
       apiKey: '',
       baseURL: '',
     },
-  } as never
+  } as any
 }
 
 function createOpenAiRuntimeContext() {
@@ -45,7 +45,7 @@ function createOpenAiRuntimeContext() {
       apiKey: '',
       baseURL: '',
     },
-  } as never
+  } as any
 }
 
 function restoreEnv(name: string, value: string | undefined): void {
@@ -317,7 +317,7 @@ test('produce_artifact writes content into the workspace artifact store', async 
         workspace: {
           getRootPath: () => root,
         },
-      } as never
+      } as any
     )
 
     assert.equal(typeof result, 'object')
@@ -343,7 +343,7 @@ test('recall_memory returns compact rich memory records', async () => {
       memory: {
         searchMemories: async () => [memory],
       },
-    } as never
+    } as any
   )
 
   assert.deepEqual(result, {

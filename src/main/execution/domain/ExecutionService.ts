@@ -105,7 +105,7 @@ class ExecutionService {
     /** 默认 chat execution 仍可直接使用 AgentRunner。 */
     private readonly agentRunner: AgentRunner,
     workspaceRootService: WorkspaceRootService,
-    private readonly workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator
+    private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
   ) {
     // records 是最底层状态写入口，其他协作者通过它读写执行记录。
     this.records = new ExecutionRecords(
@@ -172,15 +172,7 @@ class ExecutionService {
     this.emitExecutionDebug(execution.id)
     this.records.transition(execution.id, 'running')
     // 每个 execution 默认至少有一个 root task，启动后标记为 running。
-    // 找不到任何 task 说明 execution 创建逻辑有 bug，直接抛 INTERNAL；不能
-    // 用空字符串兜底，否则 startTask 会静默更新一个不存在的 taskId，导致
-    // 状态机和 UI 永远收不到 running 事件。
-    const rootTaskId = execution.currentTaskId ?? execution.tasks[0]?.id
-    if (!rootTaskId) {
-      throw new AppError('INTERNAL', 'execution created without a root task', undefined, {
-        executionId: execution.id,
-      })
-    }
+    const rootTaskId = execution.currentTaskId
     this.records.startTask(execution.id, rootTaskId)
     events.emitState(ChatRuntimeEvents.phase('creating-task'))
     this.log.info('execution task created', {
@@ -188,7 +180,7 @@ class ExecutionService {
       sourceSessionId: params.sourceSessionId,
       taskId: rootTaskId,
     })
-    const releaseWorkspaceSignalSession = this.workspaceAgentSignals?.beginExecutionSession(
+    const releaseWorkspaceSignalSession = this.workspaceAgentSignals.beginExecutionSession(
       params.sourceSessionId
     )
     this.log.info('managed execution start', {
@@ -258,9 +250,7 @@ class ExecutionService {
   /** 标记执行失败，并同步失败原因到当前任务和等待中的交互。 */
   public failExecution(executionId: string, error: string): ExecutionRecord {
     const transitionedExecution = this.records.transition(executionId, 'failed')
-    if (transitionedExecution.currentTaskId) {
-      this.records.failTask(transitionedExecution.id, transitionedExecution.currentTaskId, error)
-    }
+    this.records.failTask(transitionedExecution.id, transitionedExecution.currentTaskId, error)
     this.interactions.failPending(executionId, error)
     this.records.clearAwaitingConfirmation(executionId)
     this.records.clearAwaitingInput(executionId)
@@ -272,9 +262,7 @@ class ExecutionService {
   /** 标记执行中断，并给 renderer 发送 aborted runtime 事件。 */
   public abortExecution(executionId: string, reason: string): ExecutionRecord {
     const transitionedExecution = this.records.transition(executionId, 'aborted')
-    if (transitionedExecution.currentTaskId) {
-      this.records.abortTask(transitionedExecution.id, transitionedExecution.currentTaskId, reason)
-    }
+    this.records.abortTask(transitionedExecution.id, transitionedExecution.currentTaskId, reason)
 
     this.interactions.failPending(executionId, reason)
     this.records.clearAwaitingConfirmation(executionId)
@@ -288,9 +276,7 @@ class ExecutionService {
   /** 标记执行完成，并完成当前任务、清理等待状态。 */
   public completeExecution(executionId: string): ExecutionRecord {
     const transitionedExecution = this.records.transition(executionId, 'completed')
-    if (transitionedExecution.currentTaskId) {
-      this.records.completeTask(transitionedExecution.id, transitionedExecution.currentTaskId)
-    }
+    this.records.completeTask(transitionedExecution.id, transitionedExecution.currentTaskId)
 
     this.records.clearAwaitingConfirmation(executionId)
     const completedExecution = this.records.clearAwaitingInput(executionId)
@@ -430,9 +416,10 @@ class ExecutionService {
   }
 
   /** 取当前正在执行的任务。 */
-  public getCurrentTask(executionId: string): Nullable<ExecutionTaskRecord> {
+  public getCurrentTask(executionId: string): ExecutionTaskRecord {
     const execution = this.getExecution(executionId)
-    return toNullable(execution.tasks.find((task) => task.id === execution.currentTaskId))
+    const currentTaskId = execution.currentTaskId
+    return execution.tasks.find((task) => task.id === currentTaskId)!
   }
 
   /** 取当前计划图。 */
@@ -449,13 +436,12 @@ class ExecutionService {
   public getCurrentRecommendedAction(
     executionId: string
   ): ExecutionTaskRecord['recommendedAction'] {
-    return toNullable(this.getCurrentTask(executionId)?.recommendedAction)
+    return this.getCurrentTask(executionId).recommendedAction
   }
 
   /** 根据当前任务解析执行建议。 */
   public getCurrentExecutionAdvice(executionId: string) {
-    const task = this.getCurrentTask(executionId)
-    return task ? this.routingCoordinator.resolveExecutionAdvice(task) : null
+    return this.routingCoordinator.resolveExecutionAdvice(this.getCurrentTask(executionId))
   }
 
   /** 校验当前角色是否允许委派到目标角色。 */
@@ -579,8 +565,8 @@ class ExecutionService {
   ): Nullable<ExecutionRecord> {
     const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceSessionId)
     if (activeExecutionId) {
-      const activeExecution = this.store.get(activeExecutionId)
-      if (activeExecution && statuses.includes(activeExecution.status)) {
+      const activeExecution = this.store.require(activeExecutionId)
+      if (statuses.includes(activeExecution.status)) {
         return activeExecution
       }
       return null

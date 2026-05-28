@@ -22,8 +22,8 @@ export interface ChatDebugPaneState {
   onApplyGovernanceDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,
     decision: ActiveContextGovernanceDecision
-  ) => void | Promise<unknown>
-  onRestoreContextView?: (viewId: string) => void | Promise<unknown>
+  ) => void | Promise<any>
+  onRestoreContextView?: (viewId: string) => void | Promise<any>
 }
 
 interface ChatDebugPaneProps {

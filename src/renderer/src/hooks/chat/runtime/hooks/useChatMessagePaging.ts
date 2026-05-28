@@ -76,7 +76,7 @@ export function useChatMessagePaging({
 
       const { messages: rawMessages, loadedFromIndex: newFrom, hasMore } = result.data
 
-      // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（unknown[]）
+      // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（动态数组）
       const olderMessages = rawMessages
 
       updateSessionLatest.current(sessionId, (prev) => ({

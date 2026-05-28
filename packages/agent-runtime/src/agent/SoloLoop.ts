@@ -86,11 +86,11 @@ type SoloLoopToolContext = StreamTurnToolContext &
   ToolExecutionPolicyContext &
   AutoVerificationToolContext & {
     codingSession: StreamTurnToolContext['codingSession'] & {
-      enableToolCategories?: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
-      getBudgetOverrideToolCategories?: () => ToolCategoryId[]
-      getBudgetOverrideToolNames?: () => string[]
+      enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+      getBudgetOverrideToolCategories: () => ToolCategoryId[]
+      getBudgetOverrideToolNames: () => string[]
     }
-    setCurrentVisibleToolNames?: (toolNames: string[]) => void
+    setCurrentVisibleToolNames: (toolNames: string[]) => void
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
       category: { id: ToolCategoryId }
       tools: ToolDescriptor[]
@@ -327,28 +327,25 @@ class SoloStreamLoop<
         openRouter: args.systemConfig.openRouter,
       })
       const resolvedRunProfile = resolveRunProfileForRuntime({
-        requested: args.toolContext.codingSession.getRunProfile?.() ?? args.config.runProfile,
+        requested: args.toolContext.codingSession.getRunProfile(),
         contextWindow: roleRuntime.contextWindow,
       })
       const runProfile = resolvedRunProfile.profile
       const runProfileDefinition = RunProfileDefinitions[runProfile]
       if (!runProfileDefinition.automaticToolCategories.isEmpty) {
-        args.toolContext.codingSession.enableToolCategories?.(
+        args.toolContext.codingSession.enableToolCategories(
           [...runProfileDefinition.automaticToolCategories],
           `run profile ${runProfile}`
         )
       }
       const enabledToolCategories = args.toolContext.listToolCategories('enabled')
       const budgetOverrideCategories = new Set(
-        args.toolContext.codingSession.getBudgetOverrideToolCategories?.() ?? []
+        args.toolContext.codingSession.getBudgetOverrideToolCategories()
       )
       const protectedTools = enabledToolCategories
         .filter((entry) => budgetOverrideCategories.has(entry.category.id))
         .flatMap((entry) => entry.tools.map((tool) => tool.name))
-      const budgetOverrideToolNames = args.toolContext.codingSession.getBudgetOverrideToolNames?.()
-      if (budgetOverrideToolNames) {
-        protectedTools.push(...budgetOverrideToolNames)
-      }
+      protectedTools.push(...args.toolContext.codingSession.getBudgetOverrideToolNames())
       const enabledToolDescriptors = enabledToolCategories.flatMap((entry) => entry.tools)
       const baseAllowedTools = resolveSoloLoopTools({
         configuredTools: args.config.tools,
@@ -364,7 +361,7 @@ class SoloStreamLoop<
         ),
       })
       const allowedTools = toolExposure.allowedTools
-      args.toolContext.setCurrentVisibleToolNames?.(allowedTools)
+      args.toolContext.setCurrentVisibleToolNames(allowedTools)
       const promptBudget = isNumber(runProfileDefinition.budget.maxSystemPromptChars)
         ? {
             profile: runProfile,
@@ -600,7 +597,7 @@ class SoloStreamLoop<
     const baselineEstimatedTokens = Math.ceil(baselineSerializedChars / 4)
 
     return {
-      currentProfile: toolContext.codingSession.getToolSurfaceProfile?.() ?? 'guided',
+      currentProfile: toolContext.codingSession.getToolSurfaceProfile(),
       baselineProfile,
       currentSerializedChars,
       baselineSerializedChars,

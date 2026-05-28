@@ -74,9 +74,9 @@ test('upsertMemory skips reindex when content hash and embedding runtime are unc
   } as const
 
   const service = new MemoryMutation(
-    repository as never,
-    embeddingService as never,
-    memoryVectors as never
+    repository as any,
+    embeddingService as any,
+    memoryVectors as any
   )
 
   const result = await service.upsertMemory({
@@ -146,9 +146,9 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
   } as const
 
   const service = new MemoryMutation(
-    repository as never,
-    embeddingService as never,
-    memoryVectors as never
+    repository as any,
+    embeddingService as any,
+    memoryVectors as any
   )
 
   const result = await service.upsertMemory({
@@ -222,7 +222,7 @@ test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async ()
       deletedFromVectorStore.push(id)
     },
   }
-  const service = new MemoryMutation(repository as never, {} as never, vectorStore as never)
+  const service = new MemoryMutation(repository as any, {} as any, vectorStore as any)
 
   const result = await service.deleteMemoriesAfterCheckpoint({
     sessionId: 'session-1',
@@ -238,14 +238,14 @@ test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async ()
 })
 
 test('upsertMemory rejects invalid memory kind values', async () => {
-  const service = new MemoryMutation({} as never, {} as never, {} as never)
+  const service = new MemoryMutation({} as any, {} as any, {} as any)
   await assert.rejects(
     () =>
       service.upsertMemory({
         kind: 'knowledge',
         title: 't',
         content: 'c',
-      } as never),
-    (error: unknown) => error instanceof Error && error.message.includes('kind')
+      } as any),
+    (error: any) => error instanceof Error && error.message.includes('kind')
   )
 })

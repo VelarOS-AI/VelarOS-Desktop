@@ -135,11 +135,7 @@ class ExecutionStore {
 
   /** 构建并发送最新 debug graph。 */
   public emitDebug(executionId: string): void {
-    const execution = this.executions.get(executionId)
-    if (!execution) {
-      return
-    }
-
+    const execution = this.require(executionId)
     this.executionDebugListeners.get(executionId)?.(this.debugPayloadBuilder.build(execution))
   }
 
@@ -178,21 +174,26 @@ class ExecutionStore {
     return nextExecution
   }
 
-  /** 更新指定 task；taskId 为空时保持原记录不变。 */
+  /** 更新指定 task；task 缺失说明执行账本已损坏，直接抛错。 */
   public updateTask(
     executionId: string,
-    taskId: Nullable<string>,
+    taskId: string,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord
   ): ExecutionRecord {
-    if (!taskId) {
-      return this.require(executionId)
-    }
+    return this.updateExecution(executionId, (execution) => {
+      const taskIndex = execution.tasks.findIndex((task) => task.id === taskId)
+      if (taskIndex < 0) {
+        throw new Error(`Execution task not found: ${executionId}/${taskId}`)
+      }
 
-    return this.updateExecution(executionId, (execution) => ({
-      ...execution,
-      tasks: execution.tasks.map((task) => (task.id === taskId ? updater(task) : task)),
-      updatedAt: Date.now(),
-    }))
+      const tasks = [...execution.tasks]
+      tasks[taskIndex] = updater(tasks[taskIndex]!)
+      return {
+        ...execution,
+        tasks,
+        updatedAt: Date.now(),
+      }
+    })
   }
 
   /** 按 source session 和状态集合找最近更新的 execution。 */
@@ -378,8 +379,17 @@ class ExecutionStore {
 
   /** 粗略校验持久化对象是否像 ExecutionRecord。 */
   private isExecutionRecord(value: unknown): value is ExecutionRecord {
-    return (isObject(value) &&
-      isPresent(value) &&isString((Reflect.get(value, 'id'))) &&isString((Reflect.get(value, 'sourceSessionId'))) &&isString((Reflect.get(value, 'status'))) &&isArray((Reflect.get(value, 'tasks'))) &&isArray((Reflect.get(value, 'events')))
+    if (!isObject(value)) {
+      return false
+    }
+    const record = value as Record<string, unknown>
+    return (
+      isString(record.id) &&
+      isString(record.sourceSessionId) &&
+      isString(record.status) &&
+      isString(record.currentTaskId) &&
+      isArray(record.tasks) &&
+      isArray(record.events)
     )
   }
 

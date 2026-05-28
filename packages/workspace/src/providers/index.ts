@@ -26,7 +26,7 @@ export function createSecretRedactionProvider(): SecretRedactionProvider {
       let redacted = false;
       let next = content;
       for (const pattern of patterns) {
-        next = next.replace(pattern, (...args: unknown[]) => {
+        next = next.replace(pattern, (...args: any[]) => {
           redacted = true;
           if (args.length > 3 && String(args[1]).match(/key|token|secret/i)) return `${args[1]}[REDACTED]`;
           return "[REDACTED]";

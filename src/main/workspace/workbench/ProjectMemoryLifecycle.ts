@@ -1,3 +1,4 @@
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
@@ -455,15 +456,15 @@ class ProjectMemoryLifecycle {
       .truncate(MaxProjectContentChars)
   }
 
-  private parsePackageJson(file: Nullable<WorkbenchIndexedTextFile>): Nullable<Record<string, unknown>> {
+  private parsePackageJson(file: Nullable<WorkbenchIndexedTextFile>): Nullable<Record<string, any>> {
     if (!file) {
       return null
     }
 
     try {
-      const parsed = JSON.parse(file.content) as unknown
-      return isObject(parsed) && isPresent(parsed)
-        ? parsed as Record<string, unknown>
+      const parsed = JSON.parse(file.content)
+      return isObject(parsed)
+        ? parsed
         : null
     } catch (error) {
       log.debug('解析项目 package.json 以建立记忆索引失败', { error })
@@ -471,14 +472,14 @@ class ProjectMemoryLifecycle {
     }
   }
 
-  private readPackageScripts(packageJson: Nullable<Record<string, unknown>>): string[] {
+  private readPackageScripts(packageJson: Nullable<Record<string, any>>): string[] {
     const scripts = packageJson?.scripts
     if (!scripts || !isObject(scripts)) {
       return []
     }
 
     return Object.keys(scripts)
-      .filter((script) =>isString((scripts as Record<string, unknown>)[script]))
+      .filter((script) => isString((scripts as Record<string, unknown>)[script]))
       .sort((left, right) => left.localeCompare(right, 'en'))
       .slice(0, 16)
   }
@@ -566,14 +567,13 @@ class ProjectMemoryLifecycle {
       return null
     }
 
-    const fingerprint = projectInitialIndex.fingerprint
-    return isNonBlankString(fingerprint) ? fingerprint : null
+    return readStringScalar(projectInitialIndex.fingerprint)
   }
 
-  private readInitialIndexMetadata(memory: Nullable<MemoryRecord>): Nullable<Record<string, unknown>> {
+  private readInitialIndexMetadata(memory: Nullable<MemoryRecord>): Nullable<Record<string, any>> {
     const projectInitialIndex = memory?.metadata?.projectInitialIndex
-    return projectInitialIndex &&isObject(projectInitialIndex)
-      ? projectInitialIndex as Record<string, unknown>
+    return projectInitialIndex && isObject(projectInitialIndex)
+      ? projectInitialIndex as Record<string, any>
       : null
   }
 
@@ -583,11 +583,11 @@ class ProjectMemoryLifecycle {
       return []
     }
 
-    return value.filter((item): item is string =>isNonBlankString(item))
+    return value.filter((item): item is string => isNonBlankString(item))
   }
 
   private readExistingMetadata(memory: Nullable<MemoryRecord>): JsonObject {
-    return memory?.metadata &&isObject(memory.metadata)
+    return memory?.metadata && isObject(memory.metadata)
       ? { ...memory.metadata }
       : {}
   }
@@ -603,17 +603,17 @@ class ProjectMemoryLifecycle {
     return rank < 0 ? Number.MAX_SAFE_INTEGER : rank
   }
 
-  private readString(value: unknown): Nullable<string> {
-    return isNonBlankString(value) ? value : null
+  private readString(value: any): Nullable<string> {
+    return readStringScalar(value)
   }
 
-  private readNumber(value: unknown): Nullable<number> {
+  private readNumber(value: any): Nullable<number> {
     return isFiniteNumber(value) ? value : null
   }
 
-  private readStringArray(value: unknown): string[] {
+  private readStringArray(value: any): string[] {
     return isArray(value)
-      ? value.filter((item): item is string =>isNonBlankString(item))
+      ? value.filter((item): item is string => isNonBlankString(item))
       : []
   }
 

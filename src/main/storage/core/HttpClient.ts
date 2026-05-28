@@ -14,7 +14,7 @@ interface JsonRequestOptions {
   url: string
   method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT'
   headers?: Record<string, string>
-  body?: unknown
+  body?: any
   timeoutMs?: number
   errorContext?: string
 }

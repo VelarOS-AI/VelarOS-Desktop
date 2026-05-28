@@ -153,7 +153,7 @@ function toMatchableEvent(event: WorkbenchKeyboardEventLike): KeyboardEvent {
       return false
     },
   }
-  return shim as unknown as KeyboardEvent
+  return shim as KeyboardEvent
 }
 
 function normalizeShortcutKey(key: string): string {
@@ -273,7 +273,8 @@ export function normalizeWorkbenchKeyboardShortcutMap(
   return WORKBENCH_KEYBOARD_SHORTCUT_DEFINITIONS.reduce<WorkbenchKeyboardShortcutMap>(
     (result, definition) => {
       const shortcut = map?.[definition.action]
-      result[definition.action] =isString(shortcut) && parseTinykeysShortcut(shortcut)
+      result[definition.action] =
+        isString(shortcut) && parseTinykeysShortcut(shortcut)
           ? shortcut
           : definition.defaultShortcut
       return result

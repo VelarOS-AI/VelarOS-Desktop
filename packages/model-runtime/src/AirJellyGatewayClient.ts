@@ -21,6 +21,8 @@ import {
   type FetchInput,
 } from './AirJellyGatewaySigner'
 
+type FetchBody = NonNullable<FetchInit> extends { body?: infer T } ? T : unknown
+
 export interface AirJellyAgentModelConfig {
   provider: string
   model: string
@@ -169,8 +171,9 @@ class AirJellyGatewayClient {
    */
   private isReplayableInit(init?: FetchInit): boolean {
     if (!init) return true
-    if ((init as { bodyFactory?: () => unknown }).bodyFactory) return true
-    const body = (init as { body?: unknown }).body
+    const record = init as FetchInit & { bodyFactory?: () => FetchBody }
+    if (record.bodyFactory) return true
+    const body = record.body
     if (!isPresent(body)) return true
     if (isString(body)) return true
     if (body instanceof URLSearchParams) return true
@@ -183,7 +186,7 @@ class AirJellyGatewayClient {
   /** 重放时优先调用 bodyFactory 重建 body，避免共享同一份已消费实例。 */
   private cloneInitForReplay(init?: FetchInit): FetchInit {
     if (!init) return init
-    const factory = (init as { bodyFactory?: () => unknown }).bodyFactory
+    const factory = (init as FetchInit & { bodyFactory?: () => FetchBody }).bodyFactory
     if (!factory) return init
     return { ...(init as object), body: factory() } as FetchInit
   }
@@ -497,7 +500,10 @@ class AirJellyGatewayClient {
       return ''
     }
 
-    const session = (await response.json()) as Record<string, unknown>
+    const session = await response.json()
+    if (!isPlainObject(session)) {
+      return ''
+    }
     this.applySession(this.sessionStore.rememberSession(config, session, this.refreshToken))
     return this.accessToken
   }
@@ -541,7 +547,10 @@ class AirJellyGatewayClient {
       throw new Error(`AirJelly Google 登录换取 token 失败 (${response.status}): ${text}`)
     }
 
-    const session = (await response.json()) as Record<string, unknown>
+    const session = await response.json()
+    if (!isPlainObject(session)) {
+      throw new Error('AirJelly Google 登录返回的 session 格式无效')
+    }
     this.applySession(this.sessionStore.rememberSession(config, session, this.refreshToken))
     return this.accessToken
   }

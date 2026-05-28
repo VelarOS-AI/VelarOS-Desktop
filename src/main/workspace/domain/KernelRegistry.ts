@@ -43,7 +43,7 @@ class WorkspaceKernelRegistry {
     private readonly commandRunner: CommandRunner,
     private readonly logger: Logger,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
-    private readonly trackNewFiles?: (rootPath: string, paths: readonly string[]) => Promise<void>
+    private readonly trackNewFiles: (rootPath: string, paths: readonly string[]) => Promise<void>
   ) {}
 
   /**
@@ -185,7 +185,7 @@ class WorkspaceKernelRegistry {
         const newFiles = this.newFilesByTransactionId.get(result.transactionId) ?? []
         this.newFilesByTransactionId.delete(result.transactionId)
         if (!newFiles.isEmpty) {
-          await this.trackNewFiles?.(rootPath, newFiles)
+          await this.trackNewFiles(rootPath, newFiles)
         }
       },
     })

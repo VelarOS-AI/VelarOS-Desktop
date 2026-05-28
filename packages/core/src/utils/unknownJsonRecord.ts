@@ -1,5 +1,5 @@
 /**
- * 将 `unknown`/JSON 载荷收敛为普通 record，并安全读取原始字段。
+ * 将 JSON 载荷收敛为普通 record，并安全读取原始字段。
  * 导入本模块会加载 core 的 String 扩展（供 `trimmed.isBlank` 等使用）。
  */
 import '../extensions'
@@ -51,7 +51,7 @@ export function readStringScalar(value: unknown): Nullable<string> {
   return trimmed.isBlank ? null : trimmed
 }
 
-/** 在多个 unknown 字符串叶子中读取第一个裁剪后的非空字符串。 */
+/** 在多个 JSON 字符串叶子中读取第一个裁剪后的非空字符串。 */
 export function readFirstString(...values: unknown[]): Nullable<string> {
   for (const value of values) {
     const text = readStringScalar(value)
@@ -70,7 +70,8 @@ export function readNumber(
   record: LooseOptional<Record<string, unknown>>,
   key: string
 ): Nullable<number> {
-  return record && isFiniteNumber(record[key]) ? record[key] : null
+  const value = record?.[key]
+  return isFiniteNumber(value) ? value : null
 }
 
 /** 读取有限数字叶子。 */
@@ -82,7 +83,8 @@ export function readBoolean(
   record: LooseOptional<Record<string, unknown>>,
   key: string
 ): Nullable<boolean> {
-  return record && isBoolean(record[key]) ? record[key] : null
+  const value = record?.[key]
+  return isBoolean(value) ? value : null
 }
 
 export function readBooleanScalar(value: unknown): Nullable<boolean> {

@@ -75,14 +75,14 @@ function normalizeFilterList(values: readonly string[] | undefined): string[] {
 export class FileStore {
   readonly root: string;
   private fileFilter?: FileFilterProvider;
-  private command?: CommandProvider;
+  private command: CommandProvider;
   private policy: CorePolicy;
 
   constructor(
     root: string,
     policy: CorePolicy,
-    fileFilter?: FileFilterProvider,
-    command?: CommandProvider
+    fileFilter: FileFilterProvider | undefined,
+    command: CommandProvider
   ) {
     this.root = path.resolve(root);
     this.policy = policy;
@@ -370,7 +370,7 @@ export class FileStore {
 
     const gitCheckIgnoredPaths = async (paths: string[]): Promise<Set<string> | null> => {
       const candidates = [...new Set(paths.map((item) => normalizeRel(item)).filter(Boolean))];
-      if (!excludeGitignored || gitCheckIgnoreUnavailable || !this.command || candidates.length === 0) {
+      if (!excludeGitignored || gitCheckIgnoreUnavailable || candidates.length === 0) {
         return null;
       }
 

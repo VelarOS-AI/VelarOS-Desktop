@@ -103,6 +103,9 @@ const AiManagerSelfIterationActions: readonly SelfIterationSupervisorControlActi
   'set-plugin-profile',
   'takeover-turn',
 ]
+const SelfIterationTaskModes = ['analyze', 'edit', 'verify', 'repair', 'full-loop'] as const satisfies ReadonlyArray<SelfIterationTaskRequest['mode']>
+const SelfIterationTaskQualityPolicies = ['changed', 'focused', 'full'] as const satisfies ReadonlyArray<SelfIterationTaskRequest['qualityPolicy']>
+const SelfIterationSnapshotScopes = ['session', 'workspace'] as const satisfies ReadonlyArray<SelfIterationRunEventTailRequest['scope']>
 const log = logRuntime.tag('SelfIterationAppTaskServer')
 
 type SelfIterationSupervisorProfileControlAction = Exclude<
@@ -361,6 +364,28 @@ function optionalBooleanValue(value: unknown, field: string): Nullable<boolean> 
   return value
 }
 
+function requireBooleanValue(value: unknown, field: string): boolean {
+  if (!isBoolean(value)) {
+    throw new AppError('VALIDATION', `${field} must be a boolean.`)
+  }
+  return value
+}
+
+function optionalNumberValue(value: unknown, field: string): Nullable<number> {
+  if (!isPresent(value)) return null
+  if (!isFiniteNumber(value)) {
+    throw new AppError('VALIDATION', `${field} must be a finite number when provided.`)
+  }
+  return value
+}
+
+function requireNumberValue(value: unknown, field: string): number {
+  if (!isFiniteNumber(value)) {
+    throw new AppError('VALIDATION', `${field} must be a finite number.`)
+  }
+  return value
+}
+
 function requirePlainObjectValue(value: unknown, field: string): Record<string, unknown> {
   if (!isPlainObject(value)) {
     throw new AppError('VALIDATION', `${field} must be an object.`)
@@ -376,9 +401,14 @@ function optionalPlainObjectValue(
   return requirePlainObjectValue(value, field)
 }
 
+function optionalTypedPlainObjectValue<T>(value: unknown, field: string): Nullable<T> {
+  const objectValue = optionalPlainObjectValue(value, field)
+  return objectValue as Nullable<T>
+}
+
 function parseJsonObjectStringValue(value: string, field: string): Record<string, unknown> {
   try {
-    const parsed = JSON.parse(value) as unknown
+    const parsed = JSON.parse(value)
     if (!isPlainObject(parsed)) {
       throw new AppError('VALIDATION', `${field} JSON string must decode to an object.`)
     }
@@ -420,6 +450,15 @@ function requireStringEnumValue<T extends string>(
     throw new AppError('VALIDATION', `${field} must be one of ${allowedValues.join(', ')}.`)
   }
   return matched
+}
+
+function optionalStringEnumValue<T extends string>(
+  value: unknown,
+  field: string,
+  allowedValues: readonly T[]
+): Nullable<T> {
+  if (!isPresent(value)) return null
+  return requireStringEnumValue(value, field, allowedValues)
 }
 
 function messagePreview(message: string): string {
@@ -581,12 +620,16 @@ function normalizeExecutionRequest(
   body: Record<string, unknown>
 ): SelfIterationTaskExecutionRequest {
   const maybeRequest = body.request
-  if (isPlainObject(maybeRequest)) {
-    return body as unknown as SelfIterationTaskExecutionRequest
-  }
+  const request = requireSelfIterationTaskRequest(
+    isPlainObject(maybeRequest) ? maybeRequest : body,
+    'request'
+  )
 
   return {
-    request: body as unknown as SelfIterationTaskRequest,
+    request,
+    taskId: toOptional(optionalStringValue(body.taskId, 'taskId')),
+    sessionId: toOptional(optionalStringValue(body.sessionId, 'sessionId')),
+    timeoutMs: toOptional(optionalNumberValue(body.timeoutMs, 'timeoutMs')),
   }
 }
 
@@ -594,12 +637,91 @@ function normalizePreparationRequest(
   body: Record<string, unknown>
 ): SelfIterationTaskRunPreparationRequest {
   const maybeRequest = body.request
-  if (isPlainObject(maybeRequest)) {
-    return body as unknown as SelfIterationTaskRunPreparationRequest
-  }
+  const request = requireSelfIterationTaskRequest(
+    isPlainObject(maybeRequest) ? maybeRequest : body,
+    'request'
+  )
 
   return {
-    request: body as unknown as SelfIterationTaskRequest,
+    request,
+    taskId: toOptional(optionalStringValue(body.taskId, 'taskId')),
+    sessionId: toOptional(optionalStringValue(body.sessionId, 'sessionId')),
+  }
+}
+
+function requireSelfIterationTaskRequest(value: unknown, field: string): SelfIterationTaskRequest {
+  const record = requirePlainObjectValue(value, field)
+  const request: SelfIterationTaskRequest = {
+    objective: requireStringValue(record.objective, `${field}.objective`),
+    mode: requireStringEnumValue(record.mode, `${field}.mode`, SelfIterationTaskModes),
+    workspaceRoot: requireStringValue(record.workspaceRoot, `${field}.workspaceRoot`),
+    maxRounds: requireNumberValue(record.maxRounds, `${field}.maxRounds`),
+    qualityPolicy: requireStringEnumValue(
+      record.qualityPolicy,
+      `${field}.qualityPolicy`,
+      SelfIterationTaskQualityPolicies
+    ),
+    allowPromotion: requireBooleanValue(record.allowPromotion, `${field}.allowPromotion`),
+  }
+
+  const targetBranch = optionalStringValue(record.targetBranch, `${field}.targetBranch`)
+  if (targetBranch) request.targetBranch = targetBranch
+
+  const requiredEvidence = optionalStringArrayValue(
+    record.requiredEvidence,
+    `${field}.requiredEvidence`
+  )
+  if (!requiredEvidence.isEmpty) {
+    request.requiredEvidence = requiredEvidence as SelfIterationTaskRequest['requiredEvidence']
+  }
+
+  const executionProfile = optionalTypedPlainObjectValue<SelfIterationTaskRequest['executionProfile']>(
+    record.executionProfile,
+    `${field}.executionProfile`
+  )
+  if (executionProfile) request.executionProfile = executionProfile
+
+  const pluginProfile = optionalTypedPlainObjectValue<SelfIterationTaskRequest['pluginProfile']>(
+    record.pluginProfile,
+    `${field}.pluginProfile`
+  )
+  if (pluginProfile) request.pluginProfile = pluginProfile
+
+  const permissionProfile = optionalTypedPlainObjectValue<SelfIterationTaskRequest['permissionProfile']>(
+    record.permissionProfile,
+    `${field}.permissionProfile`
+  )
+  if (permissionProfile) request.permissionProfile = permissionProfile
+
+  const supervisorProfile = optionalTypedPlainObjectValue<SelfIterationTaskRequest['supervisorProfile']>(
+    record.supervisorProfile,
+    `${field}.supervisorProfile`
+  )
+  if (supervisorProfile) request.supervisorProfile = supervisorProfile
+
+  return request
+}
+
+function normalizeRunEventTailRequest(body: Record<string, unknown>): SelfIterationRunEventTailRequest {
+  return {
+    sessionId: requireStringValue(body.sessionId, 'sessionId'),
+    workspaceRoot: requireStringValue(body.workspaceRoot, 'workspaceRoot'),
+    runId: toOptional(optionalStringValue(body.runId, 'runId')),
+    eventLimit: toOptional(optionalNumberValue(body.eventLimit, 'eventLimit')),
+    runLimit: toOptional(optionalNumberValue(body.runLimit, 'runLimit')),
+    scope: toOptional(optionalStringEnumValue(body.scope, 'scope', SelfIterationSnapshotScopes)),
+    afterEventCreatedAt: toOptional(
+      optionalNumberValue(body.afterEventCreatedAt, 'afterEventCreatedAt')
+    ),
+  }
+}
+
+function normalizeAbortRunRequest(body: Record<string, unknown>): SelfIterationAbortRunRequest {
+  return {
+    runId: requireStringValue(body.runId, 'runId'),
+    workspaceRoot: requireStringValue(body.workspaceRoot, 'workspaceRoot'),
+    reason: toOptional(optionalStringValue(body.reason, 'reason')),
+    requestedBy: toOptional(optionalStringValue(body.requestedBy, 'requestedBy')),
   }
 }
 
@@ -906,22 +1028,28 @@ class SelfIterationAppTaskServer {
       capabilityId: toOptional(optionalStringValue(body.capabilityId, 'capabilityId')),
       directiveId: toOptional(optionalStringValue(body.directiveId, 'directiveId')),
       params,
-      executionProfile: optionalPlainObjectValue(
-        body.executionProfile,
-        'executionProfile'
-      ) as unknown as AiManagerActionRequest['executionProfile'],
+      executionProfile: toOptional(
+        optionalTypedPlainObjectValue<AiManagerActionRequest['executionProfile']>(
+          body.executionProfile,
+          'executionProfile'
+        )
+      ),
       pluginProfile: optionalPlainObjectValue(
         body.pluginProfile,
         'pluginProfile'
       ) as AiManagerActionRequest['pluginProfile'],
-      permissionProfile: optionalPlainObjectValue(
-        body.permissionProfile,
-        'permissionProfile'
-      ) as unknown as AiManagerActionRequest['permissionProfile'],
-      supervisorProfile: optionalPlainObjectValue(
-        body.supervisorProfile,
-        'supervisorProfile'
-      ) as unknown as AiManagerActionRequest['supervisorProfile'],
+      permissionProfile: toOptional(
+        optionalTypedPlainObjectValue<AiManagerActionRequest['permissionProfile']>(
+          body.permissionProfile,
+          'permissionProfile'
+        )
+      ),
+      supervisorProfile: toOptional(
+        optionalTypedPlainObjectValue<AiManagerActionRequest['supervisorProfile']>(
+          body.supervisorProfile,
+          'supervisorProfile'
+        )
+      ),
       metadata: toOptional(optionalPlainObjectValue(body.metadata, 'metadata')),
     }
   }
@@ -969,7 +1097,7 @@ class SelfIterationAppTaskServer {
 
     switch (action) {
       case 'abort-run': {
-        const abort = this.service.abortRun(body as unknown as SelfIterationAbortRunRequest)
+        const abort = this.service.abortRun(normalizeAbortRunRequest(body))
         return { kind: abort.kind, value: abort, nextActions: abort.nextActions }
       }
       case 'append-message': {
@@ -1080,22 +1208,28 @@ class SelfIterationAppTaskServer {
       intent: intent as AiManagerDirectiveRequest['intent'],
       observations: optionalStringArrayValue(body.observations, 'observations'),
       completedActions: optionalStringArrayValue(body.completedActions, 'completedActions'),
-      executionProfile: optionalPlainObjectValue(
-        body.executionProfile,
-        'executionProfile'
-      ) as unknown as AiManagerDirectiveRequest['executionProfile'],
+      executionProfile: toOptional(
+        optionalTypedPlainObjectValue<AiManagerDirectiveRequest['executionProfile']>(
+          body.executionProfile,
+          'executionProfile'
+        )
+      ),
       pluginProfile: optionalPlainObjectValue(
         body.pluginProfile,
         'pluginProfile'
       ) as AiManagerDirectiveRequest['pluginProfile'],
-      permissionProfile: optionalPlainObjectValue(
-        body.permissionProfile,
-        'permissionProfile'
-      ) as unknown as AiManagerDirectiveRequest['permissionProfile'],
-      supervisorProfile: optionalPlainObjectValue(
-        body.supervisorProfile,
-        'supervisorProfile'
-      ) as unknown as AiManagerDirectiveRequest['supervisorProfile'],
+      permissionProfile: toOptional(
+        optionalTypedPlainObjectValue<AiManagerDirectiveRequest['permissionProfile']>(
+          body.permissionProfile,
+          'permissionProfile'
+        )
+      ),
+      supervisorProfile: toOptional(
+        optionalTypedPlainObjectValue<AiManagerDirectiveRequest['supervisorProfile']>(
+          body.supervisorProfile,
+          'supervisorProfile'
+        )
+      ),
       includeSystemPrompt: toOptional(
         optionalBooleanValue(body.includeSystemPrompt, 'includeSystemPrompt')
       ),
@@ -1439,7 +1573,7 @@ class SelfIterationAppTaskServer {
     if (url.pathname === '/runs/events') {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
       const body = await readJsonBody(request)
-      const tail = this.service.getRunEventTail(body as unknown as SelfIterationRunEventTailRequest)
+      const tail = this.service.getRunEventTail(normalizeRunEventTailRequest(body))
       jsonResponse(response, 200, {
         ok: true,
         tail,
@@ -1450,7 +1584,7 @@ class SelfIterationAppTaskServer {
     if (url.pathname === '/runs/abort') {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
       const body = await readJsonBody(request)
-      const abort = this.service.abortRun(body as unknown as SelfIterationAbortRunRequest)
+      const abort = this.service.abortRun(normalizeAbortRunRequest(body))
       jsonResponse(response, 200, {
         ok: true,
         abort,
@@ -1513,18 +1647,24 @@ class SelfIterationAppTaskServer {
     const allowHighRisk = optionalBooleanValue(body.allowHighRisk, 'allowHighRisk')
     const recordEvent = optionalBooleanValue(body.recordEvent, 'recordEvent')
     const args = optionalJsonObjectValue(body.args, 'args') ?? {}
-    const executionProfile = optionalPlainObjectValue(
+    const executionProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorProbeToolRequest['executionProfile']
+    >(
       body.executionProfile,
       'executionProfile'
-    ) as unknown as SelfIterationSupervisorProbeToolRequest['executionProfile']
-    const pluginProfile = optionalPlainObjectValue(
+    )
+    const pluginProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorProbeToolRequest['pluginProfile']
+    >(
       body.pluginProfile,
       'pluginProfile'
-    ) as unknown as SelfIterationSupervisorProbeToolRequest['pluginProfile']
-    const permissionProfile = optionalPlainObjectValue(
+    )
+    const permissionProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorProbeToolRequest['permissionProfile']
+    >(
       body.permissionProfile,
       'permissionProfile'
-    ) as unknown as SelfIterationSupervisorProbeToolRequest['permissionProfile']
+    )
     const probeRequest: SelfIterationSupervisorProbeToolRequest = {
       taskId,
       workspaceRoot,
@@ -1556,18 +1696,24 @@ class SelfIterationAppTaskServer {
     const runId = optionalStringValue(body.runId, 'runId') ?? toNullable(taskStatus?.runner.runId)
     const sessionId =
       optionalStringValue(body.sessionId, 'sessionId') ?? toNullable(taskStatus?.runner.sessionId)
-    const executionProfile = optionalPlainObjectValue(
+    const executionProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorRuntimeContextRequest['executionProfile']
+    >(
       body.executionProfile,
       'executionProfile'
-    ) as unknown as SelfIterationSupervisorRuntimeContextRequest['executionProfile']
-    const pluginProfile = optionalPlainObjectValue(
+    )
+    const pluginProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorRuntimeContextRequest['pluginProfile']
+    >(
       body.pluginProfile,
       'pluginProfile'
-    ) as unknown as SelfIterationSupervisorRuntimeContextRequest['pluginProfile']
-    const permissionProfile = optionalPlainObjectValue(
+    )
+    const permissionProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorRuntimeContextRequest['permissionProfile']
+    >(
       body.permissionProfile,
       'permissionProfile'
-    ) as unknown as SelfIterationSupervisorRuntimeContextRequest['permissionProfile']
+    )
     const messages = optionalWhenLazy((isArray(body.messages)), () => (body.messages as SelfIterationSupervisorRuntimeContextRequest['messages']))
     const inspectRequest: SelfIterationSupervisorRuntimeContextRequest = {
       taskId,
@@ -1623,18 +1769,24 @@ class SelfIterationAppTaskServer {
       throw new AppError('VALIDATION', 'instruction or message is required.')
     }
 
-    const executionProfile = optionalPlainObjectValue(
+    const executionProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorTakeoverTurnRequest['executionProfile']
+    >(
       body.executionProfile,
       'executionProfile'
-    ) as unknown as SelfIterationSupervisorTakeoverTurnRequest['executionProfile']
-    const pluginProfile = optionalPlainObjectValue(
+    )
+    const pluginProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorTakeoverTurnRequest['pluginProfile']
+    >(
       body.pluginProfile,
       'pluginProfile'
-    ) as unknown as SelfIterationSupervisorTakeoverTurnRequest['pluginProfile']
-    const permissionProfile = optionalPlainObjectValue(
+    )
+    const permissionProfile = optionalTypedPlainObjectValue<
+      SelfIterationSupervisorTakeoverTurnRequest['permissionProfile']
+    >(
       body.permissionProfile,
       'permissionProfile'
-    ) as unknown as SelfIterationSupervisorTakeoverTurnRequest['permissionProfile']
+    )
     const messages = optionalWhenLazy((isArray(body.messages)), () => (body.messages as SelfIterationSupervisorTakeoverTurnRequest['messages']))
     const intent = optionalStringValue(
       body.intent,

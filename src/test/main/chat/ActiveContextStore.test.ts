@@ -4,15 +4,7 @@ import { test } from 'bun:test'
 
 import { ActiveContextStore } from '../../../main/storage/chat/ActiveContextStore'
 
-const globalWithLog = globalThis as unknown as {
-  Log?: {
-    tag: () => {
-      error: () => void
-      warn: () => void
-      info: () => void
-    }
-  }
-}
+const globalWithLog = globalThis as any
 
 globalWithLog.Log ??= {
   tag: () => ({

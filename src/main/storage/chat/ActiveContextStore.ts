@@ -559,7 +559,7 @@ class ActiveContextStore {
     severity: ActiveContextGovernanceSeverity
     score: number
     reason: string
-    metadata?: Record<string, unknown>
+    metadata?: Record<string, any>
   }): ActiveContextGovernanceSuggestion {
     const suggestionId = this.createGovernanceSuggestionId(input.artifact.id, input.action)
     return {
@@ -668,11 +668,12 @@ class ActiveContextStore {
         continue
       }
 
-      const suggestionId = Reflect.get(entry, 'suggestionId')
-      const action = Reflect.get(entry, 'action')
-      const decision = Reflect.get(entry, 'decision')
-      const decidedAt = Reflect.get(entry, 'decidedAt')
-      const reason = Reflect.get(entry, 'reason')
+      const record = entry as Record<string, unknown>
+      const suggestionId = record.suggestionId
+      const action = record.action
+      const decision = record.decision
+      const decidedAt = record.decidedAt
+      const reason = record.reason
       const normalizedAction = this.normalizeGovernanceAction(action)
       const normalizedDecision = this.normalizeGovernanceDecision(decision)
       if (
@@ -754,19 +755,19 @@ class ActiveContextStore {
     )
   }
 
-  private normalizeKind(kind: unknown): Nullable<ActiveContextArtifactKind> {
+  private normalizeKind(kind: any): Nullable<ActiveContextArtifactKind> {
     return kind === 'plan' || kind === 'decision' || kind === 'requirement' ? kind : null
   }
 
-  private normalizeScope(scope: unknown): Nullable<ActiveContextArtifactScope> {
+  private normalizeScope(scope: any): Nullable<ActiveContextArtifactScope> {
     return scope === 'session' || scope === 'workspace' ? scope : null
   }
 
-  private normalizeStatus(status: unknown): Nullable<ActiveContextArtifactStatus> {
+  private normalizeStatus(status: any): Nullable<ActiveContextArtifactStatus> {
     return status === 'active' || status === 'completed' || status === 'archived' ? status : null
   }
 
-  private normalizeGovernanceAction(value: unknown): Nullable<ActiveContextGovernanceAction> {
+  private normalizeGovernanceAction(value: any): Nullable<ActiveContextGovernanceAction> {
     return value === 'keep' ||
       value === 'suggest-complete' ||
       value === 'suggest-archive' ||
@@ -775,11 +776,11 @@ class ActiveContextStore {
       : null
   }
 
-  private normalizeGovernanceDecision(value: unknown): Nullable<ActiveContextGovernanceDecision> {
+  private normalizeGovernanceDecision(value: any): Nullable<ActiveContextGovernanceDecision> {
     return value === 'accept' || value === 'reject' || value === 'ignore' ? value : null
   }
 
-  private normalizeTimestamp(value: unknown): number {
+  private normalizeTimestamp(value: any): number {
     return isFiniteNumber(value) && value > 0 ? value : Date.now()
   }
 

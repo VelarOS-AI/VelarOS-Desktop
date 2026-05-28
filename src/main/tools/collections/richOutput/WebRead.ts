@@ -138,7 +138,6 @@ export async function loadFullSourceContent(
   saveCachedSource(cached)
 }
 
-function isAbortError(error: unknown): boolean {
+function isAbortError(error: any): boolean {
   return error instanceof Error && error.name === 'AbortError'
 }
-

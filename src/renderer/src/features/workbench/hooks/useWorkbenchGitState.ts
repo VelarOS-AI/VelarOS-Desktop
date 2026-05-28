@@ -9,7 +9,7 @@ import { getWorkbenchSessionId, type WorkbenchProject } from '@/features/workben
 
 interface UseWorkbenchGitStateOptions {
   activeProject: Nullable<WorkbenchProject>
-  commandResult: unknown
+  commandResult: any
   saveRevision: number
 }
 

@@ -349,11 +349,7 @@ const runCommand: VelaTool<{
     }
 
     if (plan.shouldRequestConfirmation) {
-      if (!ctx.execution) {
-        throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法请求命令确认。')
-      }
-
-      await ctx.execution.awaitConfirmation(
+      await ctx.execution!.awaitConfirmation(
         buildBackgroundCommandConfirmationMessage(
           command,
           plan,

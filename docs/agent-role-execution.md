@@ -222,7 +222,7 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 - [ExecutionService.ts](../src/main/execution/domain/ExecutionService.ts)
 - [state-machine.ts](../packages/agent-runtime/src/execution/state-machine.ts)
-- [ConfirmationTool.ts](../src/main/execution/domain/ConfirmationTool.ts)
+- [Confirmation.tool.ts](../src/main/execution/domain/Confirmation.tool.ts)
 - [Interactions.ts](../packages/agent-runtime/src/execution/Interactions.ts)
 
 ## 运行时行为

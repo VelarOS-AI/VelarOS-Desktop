@@ -16,7 +16,7 @@ export interface RunHumanWorkspaceCommandInput {
 
 export interface HumanWorkspaceCommandResult {
   kind: string
-  result: unknown
+  result: any
   text: string
   exitCode?: number
 }
@@ -223,7 +223,7 @@ async function readJsonFile<T>(cwd: string, filePath: string | undefined): Promi
 
 function commandResult(
   command: WorkspaceCliCommand,
-  result: unknown,
+  result: any,
   text: string,
   exitCode?: number
 ): HumanWorkspaceCommandResult {
@@ -235,7 +235,7 @@ function commandResult(
   }
 }
 
-function jsonCommandResult(command: WorkspaceCliCommand, result: unknown): HumanWorkspaceCommandResult {
+function jsonCommandResult(command: WorkspaceCliCommand, result: any): HumanWorkspaceCommandResult {
   return commandResult(command, result, `${JSON.stringify(result, null, 2)}\n`)
 }
 
@@ -257,20 +257,20 @@ function humanCommands(): WorkspaceCliCommand[] {
   ]
 }
 
-function requiredString(value: unknown, message: string): string {
+function requiredString(value: any, message: string): string {
   if (typeof value === 'string' && value.length > 0) return value
   throw new WorkspaceCliError('ARGUMENT_ERROR', message, 2)
 }
 
-function optionalString(value: unknown): string | undefined {
+function optionalString(value: any): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function optionalNumber(value: unknown): number | undefined {
+function optionalNumber(value: any): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
-function optionalStringArray(value: unknown): string[] | undefined {
+function optionalStringArray(value: any): string[] | undefined {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
     ? value
     : undefined

@@ -18,8 +18,18 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
 }
 
+function createWorkspaceAgentSignalsCoordinator(
+  rootService = new WorkspaceRootService()
+): WorkspaceAgentSignalsCoordinator {
+  return new WorkspaceAgentSignalsCoordinator(
+    rootService,
+    async () => undefined,
+    () => undefined,
+  )
+}
+
 test('WorkspaceAgentSignalsCoordinator returns null hints without active workspace root', () => {
-  const coordinator = new WorkspaceAgentSignalsCoordinator(new WorkspaceRootService())
+  const coordinator = createWorkspaceAgentSignalsCoordinator()
   coordinator.start()
 
   const hints = coordinator.consumeHintsForAgentTurn(
@@ -36,7 +46,7 @@ test('WorkspaceAgentSignalsCoordinator returns null hints without active workspa
 
 test('WorkspaceAgentSignalsCoordinator creates watcher on execution and reuses it until session deletion', async () => {
   const rootService = new WorkspaceRootService()
-  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const coordinator = createWorkspaceAgentSignalsCoordinator(rootService)
   const projectRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-watch-'))
   const sessionId = 'sess-watch'
   const touched: string[][] = []
@@ -116,7 +126,7 @@ test('WorkspaceAgentSignalsCoordinator creates watcher on execution and reuses i
 
 test('WorkspaceAgentSignalsCoordinator only watches active project root and follows active root changes', async () => {
   const rootService = new WorkspaceRootService()
-  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const coordinator = createWorkspaceAgentSignalsCoordinator(rootService)
   const projectA = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-active-a-'))
   const projectB = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-active-b-'))
   const sessionId = 'sess-active-root'
@@ -179,7 +189,7 @@ test('WorkspaceAgentSignalsCoordinator only watches active project root and foll
 
 test('WorkspaceAgentSignalsCoordinator keeps same-root touches isolated per execution session', async () => {
   const rootService = new WorkspaceRootService()
-  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const coordinator = createWorkspaceAgentSignalsCoordinator(rootService)
   const projectRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-shared-root-'))
   const sessionA = 'sess-shared-a'
   const sessionB = 'sess-shared-b'
@@ -230,7 +240,7 @@ test('WorkspaceAgentSignalsCoordinator keeps same-root touches isolated per exec
 
 test('WorkspaceAgentSignalsCoordinator keeps shared root watcher until last session holder is gone', async () => {
   const rootService = new WorkspaceRootService()
-  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const coordinator = createWorkspaceAgentSignalsCoordinator(rootService)
   const projectRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-shared-release-'))
   const sessionA = 'sess-release-a'
   const sessionB = 'sess-release-b'
@@ -306,7 +316,7 @@ test('WorkspaceAgentSignalsCoordinator ignores session-only workspace roots', as
       join(workspaceRoot, nextSessionId)
 
     const rootService = new WorkspaceRootService()
-    coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+    coordinator = createWorkspaceAgentSignalsCoordinator(rootService)
     const sessionRoot = rootService.getSessionRootPath(sessionId)
     assert.ok(sessionRoot)
 
@@ -333,7 +343,7 @@ test('WorkspaceAgentSignalsCoordinator ignores session-only workspace roots', as
 })
 
 test('Workbench editor snapshots surface through consumeHintsForAgentTurn', () => {
-  const coordinator = new WorkspaceAgentSignalsCoordinator(new WorkspaceRootService())
+  const coordinator = createWorkspaceAgentSignalsCoordinator()
   coordinator.start()
 
   const root = resolve('/tmp/velaros-agent-signals-coordinator-test')
@@ -357,7 +367,7 @@ test('Workbench editor snapshots surface through consumeHintsForAgentTurn', () =
 })
 
 test('Workbench editor snapshots are isolated per chatSessionId', () => {
-  const coordinator = new WorkspaceAgentSignalsCoordinator(new WorkspaceRootService())
+  const coordinator = createWorkspaceAgentSignalsCoordinator()
   coordinator.start()
 
   const root = resolve('/tmp/velaros-agent-signals-session-split-test')

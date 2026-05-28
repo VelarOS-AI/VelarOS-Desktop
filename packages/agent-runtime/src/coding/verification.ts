@@ -143,7 +143,8 @@ class Verification {
       return null
     }
 
-    if (!('command' in result) || !('verification' in result)) {
+    const record = result as { command?: unknown; verification?: unknown }
+    if (!record.command || !record.verification) {
       return null
     }
 
@@ -157,7 +158,8 @@ class Verification {
       return null
     }
 
-    if (!('overallStatus' in result) || !('steps' in result)) {
+    const record = result as { overallStatus?: unknown; steps?: unknown }
+    if (!record.overallStatus || !record.steps) {
       return null
     }
 

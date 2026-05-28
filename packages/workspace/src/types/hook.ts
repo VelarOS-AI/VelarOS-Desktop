@@ -16,8 +16,8 @@ export type HookEvent =
 
 export interface HookContext {
   event: HookEvent;
-  kernel: unknown;
-  data: unknown;
+  kernel: any;
+  data: any;
 }
 
 export interface WorkspaceHook {

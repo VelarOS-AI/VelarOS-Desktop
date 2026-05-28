@@ -129,7 +129,7 @@ class BrowserTargetActionScriptBuilder {
           element.value = optionByText?.value ?? value
           element.dispatchEvent(new Event('input', { bubbles: true }))
           element.dispatchEvent(new Event('change', { bubbles: true }))
-        } else if ('value' in element) {
+        } else if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
           element.focus()
           element.value = value
           element.dispatchEvent(new Event('input', { bubbles: true }))

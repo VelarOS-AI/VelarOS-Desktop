@@ -223,7 +223,7 @@ const searchReplaceInFiles: VelaTool<{
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
-        { execution: ctx.execution, abortSignal: ctx.abortSignal },
+        { execution: ctx.execution!, abortSignal: ctx.abortSignal },
         () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
@@ -410,7 +410,7 @@ const renameSymbol: VelaTool<{
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
-        { execution: ctx.execution, abortSignal: ctx.abortSignal },
+        { execution: ctx.execution!, abortSignal: ctx.abortSignal },
         () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
@@ -549,7 +549,7 @@ const moveFileUpdateImports: VelaTool<{
       }
 
       // Build all operations: import updates + rename_file
-      const operations: Array<{ operation: Record<string, unknown> }> = []
+      const operations: Array<{ operation: Record<string, any> }> = []
       const skipped: string[] = []
       const kernel = await ctx.workspace.kernel()
 
@@ -595,9 +595,9 @@ const moveFileUpdateImports: VelaTool<{
         operation: { type: 'rename_file', from: input.fromPath, to: input.toPath },
       })
 
-      const tx = await kernel.prepareEdit({ operations } as any)
+      const tx = await kernel.prepareEdit({ operations } as Parameters<typeof kernel.prepareEdit>[0])
       const result = await withApprovalContext(
-        { execution: ctx.execution, abortSignal: ctx.abortSignal },
+        { execution: ctx.execution!, abortSignal: ctx.abortSignal },
         () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 

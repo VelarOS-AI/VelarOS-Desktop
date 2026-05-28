@@ -159,7 +159,7 @@ function nowIso(): string {
   return new Date().toISOString()
 }
 
-function previewOutput(output: unknown): Nullable<string> {
+function previewOutput(output: any): Nullable<string> {
   if (!isPresent(output)) {
     return null
   }
@@ -192,8 +192,8 @@ function previewText(
 }
 
 function normalizeProbeArgs(
-  value: LooseOptional<Record<string, unknown>>
-): Record<string, unknown> {
+  value: LooseOptional<Record<string, any>>
+): Record<string, any> {
   return isPlainObject(value) ? value : {}
 }
 
@@ -259,7 +259,7 @@ function isHighRiskCapability(capabilities: LooseOptional<ToolCapabilitySchema>)
   return (capabilities.writeScopes ?? []).some((scope) => HighRiskWriteScopes.has(scope))
 }
 
-function isDangerousShellProbe(toolName: string, args: Record<string, unknown>): boolean {
+function isDangerousShellProbe(toolName: string, args: Record<string, any>): boolean {
   if (toolName !== 'run_command') {
     return false
   }
@@ -696,7 +696,7 @@ class SelfIterationToolProbeService {
     })
   }
 
-  private toJsonSchema(schema: z.ZodType): Nullable<Record<string, unknown>> {
+  private toJsonSchema(schema: z.ZodType): Nullable<Record<string, any>> {
     try {
       const jsonSchema = z.toJSONSchema(schema)
       return isPlainObject(jsonSchema) ? jsonSchema : null
@@ -826,7 +826,7 @@ class SelfIterationToolProbeService {
   private shouldAllowHighRisk(
     request: SelfIterationSupervisorProbeToolRequest | SelfIterationSupervisorRuntimeContextRequest
   ): boolean {
-    const allowHighRisk = 'allowHighRisk' in request ? request.allowHighRisk : false
+    const allowHighRisk = !!(request as { allowHighRisk?: boolean }).allowHighRisk
     return (
       request.permissionProfile?.approvalMode === 'full-access' &&
       (Boolean(allowHighRisk) || Boolean(request.permissionProfile.allowHighRiskTools))
@@ -835,7 +835,7 @@ class SelfIterationToolProbeService {
 
   private assessRisk(
     toolName: string,
-    args: Record<string, unknown>,
+    args: Record<string, any>,
     capabilities: LooseOptional<ToolCapabilitySchema>,
     permissions: ToolPermission[],
     categoryId: Nullable<ToolCategoryId>
@@ -898,11 +898,13 @@ class SelfIterationToolProbeService {
     const allowHighRisk = this.shouldAllowHighRisk(request)
     const approve = (options?: ToolConfirmationDecisionOptions): boolean =>
       options?.approvalRisk !== 'high' || allowHighRisk
+    const executionId = `tool-probe:${request.taskId}:${
+      (request as { toolName?: string }).toolName ?? 'runtime-context'
+    }`
+    const taskId = `${executionId}:task`
 
     return {
-      executionId: `tool-probe:${request.taskId}:${
-        'toolName' in request ? request.toolName : 'runtime-context'
-      }`,
+      executionId,
       awaitConfirmation: async (message, _abortSignal, options) => {
         if (!approve(options)) {
           throw new AppError('PERMISSION', `Tool probe blocked confirmation: ${message}`)
@@ -926,12 +928,16 @@ class SelfIterationToolProbeService {
       awaitUserInput: async () => {
         throw new AppError('EXECUTION_CONTEXT_MISSING', 'Tool probe 无法代替用户输入。')
       },
-      createTask: () => null,
+      createTask: () => {
+        throw new AppError('EXECUTION_CONTEXT_MISSING', 'Tool probe 无法创建执行任务。')
+      },
       startTask: () => {},
       completeTask: () => {},
       failTask: () => {},
-      getCurrentTaskId: () => null,
-      getCurrentTask: () => null,
+      getCurrentTaskId: () => taskId,
+      getCurrentTask: () => {
+        throw new AppError('EXECUTION_CONTEXT_MISSING', 'Tool probe 没有真实执行任务。')
+      },
       getCurrentPlan: () => [],
       updateCurrentPlan: () => [],
       getCurrentRecommendedAction: () => null,

@@ -5,7 +5,10 @@ import { scanLines } from './_lineScanner'
 const DoubleAsAnyPattern = /\bas\s+any\s+as\s+\w/
 
 /**
- * 通用规则：禁止 `x as any as T` 双重断言。
+ * 历史 opt-in 通用规则：禁止 any 跳板式双重断言。
+ *
+ * 该规则不再放进默认 generic code-style bundle。需要更强约束的宿主可显式启用；
+ * VelarOS 本身允许动态边界直接使用 any，不再强迫通过 unknown 做双重断言。
  *
  * options:
  *   - `include` / `exclude` / `roots` / `extensions`: 标准扫描过滤。
@@ -13,8 +16,9 @@ const DoubleAsAnyPattern = /\bas\s+any\s+as\s+\w/
 const forbidDoubleAsAny = defineCheck({
   id: 'code-style/forbid-double-as-any',
   title: 'Forbid double "as any" assertions',
-  description: '禁止 x as any as T 这类绕过类型系统的双重断言，动态边界改用 unknown 收窄。',
-  verifies: ['扫描受覆盖文件中是否出现 `as any as` 双重断言模式。'],
+  description:
+    '历史 opt-in 规则：禁止 double-as-any；默认 bundle 不启用，动态边界可直接用 any。',
+  verifies: ['扫描受覆盖文件中是否出现 any 跳板式双重断言。'],
   tags: ['code-style', 'types'],
   defaultSeverity: 'error',
   run({ context, report }) {
@@ -28,7 +32,7 @@ const forbidDoubleAsAny = defineCheck({
       if (!DoubleAsAnyPattern.test(item.text)) continue
       section.add({
         ruleId: 'double-as-any',
-        message: `${item.relativeFile}:${item.line}: double "as any" assertion. Narrow to unknown at the boundary instead.`,
+        message: `${item.relativeFile}:${item.line}: double "as any" assertion reported by legacy opt-in rule. Keep it only at true dynamic boundaries, or replace it with a typed helper.`,
         file: item.relativeFile,
         line: item.line,
         fingerprintInput: `${item.relativeFile}::${item.line}::double-as-any`,

@@ -34,7 +34,7 @@ export function usePromptFeaturesEnabledBridge({
     const promptFeatures = normalizePromptFeatures(
       isArray(event.detail?.promptFeatures)
         ? event.detail.promptFeatures.filter(
-            (feature: unknown): feature is ChatPromptFeatureId => isString(feature)
+            (feature: any): feature is ChatPromptFeatureId => isString(feature)
           )
         : []
     )

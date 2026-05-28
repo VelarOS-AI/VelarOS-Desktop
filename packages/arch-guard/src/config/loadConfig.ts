@@ -89,16 +89,20 @@ function finalizeConfig(user: UserConfig, rootDir: string): ResolvedConfig {
     resolved.excludeDirNames = new Set(user.excludeDirNames)
   }
   if (user.files) {
-    resolved.files = Object.freeze({
-      ...(user.files.roots ? { roots: Object.freeze([...user.files.roots]) } : {}),
-      ...(user.files.extensions ? { extensions: Object.freeze([...user.files.extensions]) } : {}),
-      ...(user.files.includePatterns
-        ? { includePatterns: Object.freeze([...user.files.includePatterns]) }
-        : {}),
-      ...(user.files.excludePatterns
-        ? { excludePatterns: Object.freeze([...user.files.excludePatterns]) }
-        : {}),
-    })
+    const files: ResolvedConfig['files'] = {}
+    if (user.files.roots) {
+      files.roots = Object.freeze([...user.files.roots])
+    }
+    if (user.files.extensions) {
+      files.extensions = Object.freeze([...user.files.extensions])
+    }
+    if (user.files.includePatterns) {
+      files.includePatterns = Object.freeze([...user.files.includePatterns])
+    }
+    if (user.files.excludePatterns) {
+      files.excludePatterns = Object.freeze([...user.files.excludePatterns])
+    }
+    resolved.files = Object.freeze(files)
   }
   if (user.fix !== undefined) {
     resolved.fix = user.fix

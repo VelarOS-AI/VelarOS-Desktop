@@ -215,8 +215,11 @@ export function buildLocalWorkbenchEditorSuggestions(
   request: WorkbenchEditorSuggestionRequest,
   options: WorkbenchEditorSuggestionOptions | number = {}
 ): WorkbenchEditorSuggestion[] {
-  const limit =isNumber(options) ? options : (options.limit ?? SUGGESTION_LIMIT)
-  const projectContext = optionalWhenLazy(!isNumber(options), () => (options as WorkbenchEditorSuggestionOptions).projectContext)
+  const limit = isNumber(options) ? options : (options.limit ?? SUGGESTION_LIMIT)
+  const projectContext = optionalWhenLazy(
+    !isNumber(options),
+    () => (options as WorkbenchEditorSuggestionOptions).projectContext
+  )
   const counts = new Map<string, number>()
 
   for (const match of request.content.matchAll(IDENTIFIER_PATTERN)) {

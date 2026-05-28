@@ -59,7 +59,7 @@ function buildWorkerThreadDag(
     summaryPrompt: contract.summaryPrompt,
     dependencySummaries: node.dependsOn
       .map((nodeId) => {
-        const summary = results.get(nodeId)?.result.summary.trim()
+        const summary = results.get(nodeId)!.result.summary.trim()
         return summary ? { nodeId, summary } : null
       })
       .filter((entry): entry is { nodeId: string; summary: string } => !!entry),
@@ -75,7 +75,7 @@ interface TeamWorkerNodeRunContext {
   /** 当前执行记录。 */
   execution: ExecutionRecord
   /** 根任务 id，worker task 会挂在它下面。 */
-  rootTaskId: Nullable<string>
+  rootTaskId: string
   /** 执行 API，用于创建/开始/完成 task。 */
   executionApi: ToolExecutionApi
   /** worker 共享 Agent 配置。 */
@@ -113,7 +113,7 @@ class WorkerNodeRunner {
     const startedAt = Date.now()
     const phase = this.schedulingHelper.resolvePhaseForNode(node)
     const maxAttempts = Math.max(1, node.retryPolicy.maxAttempts)
-    let lastError: unknown = null
+    let lastError: any = null
     log.info('team worker node start', {
       nodeId: node.id,
       workerType: node.workerType,
@@ -180,18 +180,16 @@ class WorkerNodeRunner {
       expectedOutput: node.kind === 'synthesize' ? 'conversation' : 'task-result',
       linkedPlanStepId: node.id,
       parentTaskId: context.rootTaskId,
-    })
-    const threadId = executionTask?.id ?? node.id
+    })!
+    const threadId = executionTask.id
 
-    if (executionTask) {
-      context.executionApi.startTask(executionTask.id)
-    }
+    context.executionApi.startTask(executionTask.id)
     context.events.emitState(ChatRuntimeEvents.phase(phase))
     context.events.emitWorkerThread({
       kind: 'worker-thread',
       event: 'started',
       threadId,
-      taskId: (toNullable(executionTask?.id)),
+      taskId: executionTask.id,
       nodeId: node.id,
       title: node.title,
       roleId: workerRoleId,
@@ -206,7 +204,7 @@ class WorkerNodeRunner {
     const action = async () => {
       const workerEvents = context.events.forWorkerExecution({
         threadId,
-        taskId: (toNullable(executionTask?.id)),
+        taskId: executionTask.id,
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,
@@ -226,14 +224,12 @@ class WorkerNodeRunner {
       })
       // worker 对代码会话的修改/验证状态需要回并到父级 session。
       context.codingSession.mergeSnapshot(result.codingSnapshot)
-      if (executionTask) {
-        context.executionApi.completeTask(executionTask.id, result.result.summary)
-      }
+      context.executionApi.completeTask(executionTask.id, result.result.summary)
       context.events.emitWorkerThread({
         kind: 'worker-thread',
         event: 'output',
         threadId,
-        taskId: (toNullable(executionTask?.id)),
+        taskId: executionTask.id,
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,
@@ -249,7 +245,7 @@ class WorkerNodeRunner {
         kind: 'worker-thread',
         event: 'completed',
         threadId,
-        taskId: (toNullable(executionTask?.id)),
+        taskId: executionTask.id,
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,
@@ -269,20 +265,18 @@ class WorkerNodeRunner {
         ? await this.writeLeaseCoordinator.runWithLease(
             this.schedulingHelper.resolveNodeLeaseRoot(node, context.execution.workspaceRoot),
             node.writeScope,
-            executionTask?.id ?? node.id,
+            executionTask.id,
             action
           )
         : await action()
     } catch (error) {
       const message = AppError.getMessage(error)
-      if (executionTask) {
-        context.executionApi.failTask(executionTask.id, message)
-      }
+      context.executionApi.failTask(executionTask.id, message)
       context.events.emitWorkerThread({
         kind: 'worker-thread',
         event: 'failed',
         threadId,
-        taskId: (toNullable(executionTask?.id)),
+        taskId: executionTask.id,
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,

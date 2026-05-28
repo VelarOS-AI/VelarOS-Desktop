@@ -3,7 +3,7 @@ import { asWorkspaceResult, type WorkspaceResult } from "../result.js";
 
 export interface WorkspaceEvalStep {
   id: string;
-  run(workspace: WorkspaceKernel): Promise<unknown> | unknown;
+  run(workspace: WorkspaceKernel): Promise<any> | any;
 }
 
 export interface WorkspaceEvalCase {
@@ -14,8 +14,8 @@ export interface WorkspaceEvalCase {
 export interface WorkspaceEvalStepResult {
   id: string;
   ok: boolean;
-  result?: unknown;
-  error?: unknown;
+  result?: any;
+  error?: any;
   durationMs: number;
 }
 
@@ -31,7 +31,7 @@ export async function runWorkspaceEval(workspace: WorkspaceKernel, evalCase: Wor
   const steps: WorkspaceEvalStepResult[] = [];
   for (const step of evalCase.steps) {
     const stepStart = Date.now();
-    const result: WorkspaceResult<unknown> = await asWorkspaceResult(() => step.run(workspace));
+    const result: WorkspaceResult<any> = await asWorkspaceResult(() => step.run(workspace));
     steps.push({ id: step.id, ok: result.ok, result: result.ok ? result.data : undefined, error: result.ok ? undefined : result.error, durationMs: Date.now() - stepStart });
     if (!result.ok) break;
   }

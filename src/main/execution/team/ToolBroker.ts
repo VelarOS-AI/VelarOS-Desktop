@@ -142,7 +142,7 @@ function parseStructuredTaskResult(text: string): Nullable<ParsedStructuredTaskR
   }
 
   try {
-    const parsed = JSON.parse(rawJson) as Record<string, unknown>
+    const parsed = JSON.parse(rawJson)
     return {
       summary: optionalWhen(isString, parsed.summary),
       artifacts: normalizeStructuredTaskArtifacts(parsed.artifacts),
@@ -158,7 +158,7 @@ function parseStructuredTaskResult(text: string): Nullable<ParsedStructuredTaskR
   }
 }
 
-function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult['artifacts'] {
+function normalizeStructuredTaskArtifacts(value: any): StructuredTaskResult['artifacts'] {
   if (!isArray(value)) {
     return []
   }
@@ -168,7 +168,7 @@ function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult[
       if (!artifact || !isObject(artifact)) {
         return null
       }
-      const candidate = artifact as Record<string, unknown>
+      const candidate: any = artifact
       return isString(candidate.kind) && isString(candidate.label) && isString(candidate.value)
         ? {
             kind: candidate.kind,
@@ -180,13 +180,11 @@ function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult[
     .filter((artifact): artifact is StructuredTaskResult['artifacts'][number] => !!artifact)
 }
 
-function normalizeStringArray(value: unknown): string[] {
+function normalizeStringArray(value: any): string[] {
   return isArray(value) ? value.filter((item): item is string => isString(item)) : []
 }
 
-function normalizeVerificationStatus(
-  value: unknown
-): Nullable<StructuredTaskResult['verificationStatus']> {
+function normalizeVerificationStatus(value: any): Nullable<StructuredTaskResult['verificationStatus']> {
   return value === 'passed' || value === 'failed' || value === 'timed-out' || value === 'unknown'
     ? value
     : null
@@ -215,7 +213,7 @@ class ToolBroker {
     modelRouter: TeamModelRouter,
     private readonly configService: ConfigService,
     private readonly toolRegistry: ToolRegistry,
-    private readonly selfIterationDomainService?: SelfIterationDomainService
+    private readonly selfIterationDomainService: SelfIterationDomainService
   ) {
     this.workerQueryRunner = new WorkerQueryRunner(agentRunner, modelRouter)
   }

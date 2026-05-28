@@ -98,7 +98,7 @@ export function useMemorySettingsData({
           memoriesResult.data.map((memory) => ({ ...memory })),
           preferredSelectedId
         )
-      } catch (loadError: unknown) {
+      } catch (loadError: any) {
         if (!mono.isActive(generation)) {
           return
         }

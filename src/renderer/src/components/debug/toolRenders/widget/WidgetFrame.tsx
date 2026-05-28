@@ -110,16 +110,16 @@ export function WidgetFrame({
     }
 
     const data = event.data as {
-      type?: unknown
-      height?: unknown
-      prompt?: unknown
-      url?: unknown
+      type?: any
+      height?: any
+      prompt?: any
+      url?: any
     }
     if (!data || !isObject(data)) {
       return
     }
 
-    if (data.type === WIDGET_MSG_RESIZE &&isNumber(data.height)) {
+    if (data.type === WIDGET_MSG_RESIZE && isNumber(data.height)) {
       const nextHeight = clampHeight(data.height)
       heightRef.current = nextHeight
       setHeight(nextHeight)

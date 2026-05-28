@@ -175,7 +175,7 @@ class BrowserAutoSnapshotService {
   }
 
   /** 过期任务/页面未就绪类错误不需要报警。 */
-  private isStaleSnapshotError(error: unknown): boolean {
+  private isStaleSnapshotError(error: any): boolean {
     const appError = AppError.from(error)
     return (
       appError.code === 'EXECUTION_ABORTED' ||

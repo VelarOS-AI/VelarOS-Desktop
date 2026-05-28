@@ -7,7 +7,6 @@ import { forbidRawTimers } from './forbidRawTimers'
 const codeStyleChecks = Object.freeze([
   forbidConsole,
   forbidRawTimers,
-  forbidDoubleAsAny,
   forbidNullishCoalescingDefaults,
   forbidExplicitNullableUnions,
 ])

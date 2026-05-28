@@ -262,13 +262,9 @@ const runCommand: VelaTool<{
       throw new AppError('PERMISSION', '当前未允许模型启动长期运行的命令。')
     }
 
-    // 危险命令或长期驻留命令需要用户确认；无 execution 时无法弹确认，直接报错。
+    // 危险命令或长期驻留命令需要用户确认。
     if (plan.shouldRequestConfirmation) {
-      if (!ctx.execution) {
-        throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法请求命令确认。')
-      }
-
-      await ctx.execution.awaitConfirmation(
+      await ctx.execution!.awaitConfirmation(
         buildBackgroundCommandConfirmationMessage(
           command,
           plan,

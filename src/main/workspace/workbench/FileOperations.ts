@@ -41,7 +41,7 @@ class FileOperations {
   constructor(
     private readonly pathResolver: PathResolver,
     private readonly entryHelper: DirectoryEntries,
-    private readonly gitNewFileTracker?: GitNewFileTracker
+    private readonly gitNewFileTracker: GitNewFileTracker
   ) {}
 
   public async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
@@ -128,7 +128,7 @@ class FileOperations {
 
       const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
       if (request.type === 'file') {
-        await this.gitNewFileTracker?.trackNewFiles(projectRoot, [targetPath])
+        await this.gitNewFileTracker.trackNewFiles(projectRoot, [targetPath])
       }
       return {
         projectRoot,

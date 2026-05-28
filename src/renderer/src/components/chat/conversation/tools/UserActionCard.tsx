@@ -85,7 +85,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function getFormFields(form: LooseOptional<UserActionForm>): UserActionFormField[] {
-  const fields = (form as LooseOptional<{ fields?: unknown }>)?.fields
+  const fields = form?.fields
   if (!isArray(fields)) {
     return []
   }

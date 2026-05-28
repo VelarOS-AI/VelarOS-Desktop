@@ -18,9 +18,8 @@ import type {
  */
 class ExecDebugPayload {
   public build(execution: ExecutionRecord): StreamExecutionGraphPayload {
-    const currentTask = execution.currentTaskId
-      ? (toNullable(execution.tasks.find((task) => task.id === execution.currentTaskId)))
-      : null
+    const currentTaskId = execution.currentTaskId
+    const currentTask = execution.tasks.find((task) => task.id === currentTaskId)!
     const currentExecutionAdvice = this.buildExecutionAdvice(currentTask)
 
     return {
@@ -28,8 +27,8 @@ class ExecDebugPayload {
       executionId: execution.id,
       sourceSessionId: execution.sourceSessionId,
       status: execution.status,
-      currentTaskId: execution.currentTaskId,
-      currentRecommendedAction: (toNullable(currentTask?.recommendedAction)),
+      currentTaskId,
+      currentRecommendedAction: (toNullable(currentTask.recommendedAction)),
       currentExecutionAdvice,
       planView: this.buildPlanView(execution, currentTask),
       roleId: execution.roleId,
@@ -41,7 +40,7 @@ class ExecDebugPayload {
 
   private buildPlanView(
     execution: ExecutionRecord,
-    currentTask: Nullable<ExecutionTaskRecord>
+    currentTask: ExecutionTaskRecord
   ): Nullable<ExecutionPlanView> {
     const taskById = new Map(execution.tasks.map((task) => [task.id, task]))
     const planOwnerTask =
@@ -55,15 +54,15 @@ class ExecDebugPayload {
     const statusById = new Map(planOwnerTask.executionPlan.map((step) => [step.id, step.status]))
     const activeStepId = this.resolveActiveStepId(planOwnerTask, currentTask)
     const steps = planOwnerTask.executionPlan.map((step) => {
-      const linkedTask = step.taskId ? (toNullable(taskById.get(step.taskId))) : null
+      const linkedTask = step.taskId ? taskById.get(step.taskId)! : null
       const blockedBy = step.dependsOn.filter((dependencyId) => {
-        const dependencyStatus = statusById.get(dependencyId)
+        const dependencyStatus = statusById.get(dependencyId)!
         return dependencyStatus !== 'completed' && dependencyStatus !== 'skipped'
       })
 
       return {
         ...step,
-        active: step.id === activeStepId || step.taskId === currentTask?.id,
+        active: step.id === activeStepId || (currentTask ? step.taskId === currentTask.id : false),
         blockedBy,
         linkedTaskTitle: (toNullable(linkedTask?.title)),
         linkedTaskStatus: (toNullable(linkedTask?.status)),
@@ -90,28 +89,31 @@ class ExecDebugPayload {
   }
 
   private resolvePlanOwnerTask(
-    currentTask: Nullable<ExecutionTaskRecord>,
+    currentTask: ExecutionTaskRecord,
     taskById: Map<string, ExecutionTaskRecord>
   ): Nullable<ExecutionTaskRecord> {
-    let cursor = currentTask
+    let cursor: Nullable<ExecutionTaskRecord> = currentTask
     while (cursor) {
-      const isLinkedCurrentTask = currentTask?.linkedPlanStepId && cursor.id === currentTask.id
+      const isLinkedCurrentTask = currentTask.linkedPlanStepId && cursor.id === currentTask.id
       if (!cursor.executionPlan.isEmpty && !isLinkedCurrentTask) {
         return cursor
       }
 
-      cursor = cursor.parentTaskId ? (toNullable(taskById.get(cursor.parentTaskId))) : null
+      if (!cursor.parentTaskId) {
+        break
+      }
+      cursor = toNullable(taskById.get(cursor.parentTaskId))
     }
 
-    return currentTask && !currentTask.executionPlan.isEmpty ? currentTask : null
+    return !currentTask.executionPlan.isEmpty ? currentTask : null
   }
 
   private resolveActiveStepId(
     planOwnerTask: ExecutionTaskRecord,
-    currentTask: Nullable<ExecutionTaskRecord>
+    currentTask: ExecutionTaskRecord
   ): Nullable<string> {
     const currentLinkedStep =
-      currentTask?.parentTaskId === planOwnerTask.id ? currentTask.linkedPlanStepId : null
+      currentTask.parentTaskId === planOwnerTask.id ? currentTask.linkedPlanStepId : null
 
     return (
       toNullable(currentLinkedStep ??

@@ -73,9 +73,9 @@ const viewToolMap: VelaTool<ViewToolMapInput> = {
         '本结果不含分类或工具的说明与参数结构；缺分类用 enable_tool_categories，已知工具名但 schema 未暴露用 load_tool_schemas。插件缺失时用 list_inactive_plugins 查询。hasMore=true 时用 nextCursor 继续翻页。',
       filters: {
         categoryIds,
-        toolNamePrefix: normalizedPrefix ?? null,
+        toolNamePrefix: toNullable(normalizedPrefix),
         limit,
-        cursor: cursor ?? null,
+        cursor: toNullable(cursor),
       },
       page: {
         returnedToolCount: pageEntries.length,
@@ -119,7 +119,7 @@ const listAvailableTools: VelaTool<ListAvailableToolsInput> = {
     { categoryIds = [], toolNamePrefix, limit = 80, cursor, includeDescriptions = true },
     ctx
   ) => {
-    const visibleToolNames = ctx.getCurrentVisibleToolNames?.()
+    const visibleToolNames = ctx.getCurrentVisibleToolNames()
     const visibleToolSet =
       visibleToolNames && !visibleToolNames.isEmpty ? new Set(visibleToolNames) : null
     const categoryFilter = categoryIds.isEmpty ? null : new Set<ToolCategoryId>(categoryIds)
@@ -145,9 +145,9 @@ const listAvailableTools: VelaTool<ListAvailableToolsInput> = {
     return {
       filters: {
         categoryIds,
-        toolNamePrefix: normalizedPrefix ?? null,
+        toolNamePrefix: toNullable(normalizedPrefix),
         limit,
-        cursor: cursor ?? null,
+        cursor: toNullable(cursor),
         includeDescriptions,
       },
       page: {
@@ -191,7 +191,7 @@ const loadToolSchemas: VelaTool<LoadToolSchemasInput> = {
     ctx.abortSignal.throwIfAborted()
 
     const requestedToolNames = [...new Set(toolNames.map((name) => name.trim()).filter(Boolean))]
-    const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
+    const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames())
     const toolCategoryByName = new Map<string, ToolCategoryId>()
     for (const entry of ctx.listToolCategories('all')) {
       for (const tool of entry.tools) {
@@ -216,7 +216,7 @@ const loadToolSchemas: VelaTool<LoadToolSchemasInput> = {
       ctx.codingSession.enableToolCategories(activatedCategoryIds, reason)
     }
     if (!loadedToolNames.isEmpty) {
-      ctx.codingSession.enableToolNames?.(loadedToolNames, reason)
+      ctx.codingSession.enableToolNames(loadedToolNames, reason)
     }
 
     return {
@@ -282,7 +282,7 @@ const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
     },
     ctx
   ) => {
-    const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures?.() ?? [])
+    const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures())
     const requestedPluginIds = normalizePromptFeatures(pluginIds)
     const normalizedPrefix = pluginIdPrefix?.trim()
     const features = requestedPluginIds.isEmpty ? PluginIntentFeatureMap[intent] : requestedPluginIds
@@ -303,11 +303,11 @@ const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
       filters: {
         intent,
         pluginIds: requestedPluginIds,
-        pluginIdPrefix: normalizedPrefix ?? null,
+        pluginIdPrefix: toNullable(normalizedPrefix),
         includeEnabled,
         includeDescriptions,
         limit,
-        cursor: cursor ?? null,
+        cursor: toNullable(cursor),
       },
       intent,
       plugins: pagePlugins.map((plugin) => ({
@@ -356,7 +356,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     ]
     const requestedCategories = expandWorkspaceBundleInCategoryList(rawToolCategoryRequest)
     const enabledCategoriesBefore = ctx.codingSession.getEnabledToolCategories()
-    const enabledPromptFeaturesBefore = ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+    const enabledPromptFeaturesBefore = ctx.codingSession.getEnabledPromptFeatures()
 
     if (requestedCategories.isEmpty) {
       return {
@@ -399,38 +399,36 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     let autoApproved = false
     let capabilityAutoApprovalNotice: Nullable<CapabilityAutoApprovalNotice> = null
 
-    // 有 execution 时走统一确认流程，让用户决定是否加载能力。
-    if (ctx.execution) {
-      const decision = await ctx.execution.awaitConfirmationDecision(
-        formatEnableToolConfirmationMessage({
-          rawCategoryRequest: rawToolCategoryRequest,
+    const execution = ctx.execution!
+    const decision = await execution.awaitConfirmationDecision(
+      formatEnableToolConfirmationMessage({
+        rawCategoryRequest: rawToolCategoryRequest,
+        reason,
+      }),
+      ctx.abortSignal,
+      { approvalRisk: 'low' }
+    )
+    autoApproved = isTrue(decision.autoApproved)
+    capabilityAutoApprovalNotice = autoApproved
+      ? buildCapabilityAutoApprovalNotice({
+          categories: requestedCategories,
+          promptFeatures: [],
           reason,
-        }),
-        ctx.abortSignal,
-        { approvalRisk: 'low' }
-      )
-      autoApproved = isTrue(decision.autoApproved)
-      capabilityAutoApprovalNotice = autoApproved
-        ? buildCapabilityAutoApprovalNotice({
-            categories: requestedCategories,
-            promptFeatures: [],
-            reason,
-          })
-        : null
+        })
+      : null
 
-      if (!decision.approved) {
-        return {
-          enabled: false,
-          approved: false,
-          autoApproved,
-          reason,
-          skippedCategories: requestedCategories,
-          enabledCategories: ctx.codingSession.getEnabledToolCategories(),
-          enabledPromptFeatures: ctx.codingSession.getEnabledPromptFeatures?.() ?? [],
-          categories: summarizeToolCategoriesForModel(ctx),
-          toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
-          message: decision.message || '用户拒绝了工具分类加载请求。',
-        }
+    if (!decision.approved) {
+      return {
+        enabled: false,
+        approved: false,
+        autoApproved,
+        reason,
+        skippedCategories: requestedCategories,
+        enabledCategories: ctx.codingSession.getEnabledToolCategories(),
+        enabledPromptFeatures: ctx.codingSession.getEnabledPromptFeatures(),
+        categories: summarizeToolCategoriesForModel(ctx),
+        toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
+        message: decision.message || '用户拒绝了工具分类加载请求。',
       }
     }
 
@@ -457,10 +455,10 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     )
     // 只把 runtime 决策允许的类别写入 session。
     const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
-    const enabledPromptFeatures = ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+    const enabledPromptFeatures = ctx.codingSession.getEnabledPromptFeatures()
     // Office 总类或细分能力成功后记录 session 级批准，后续不再反复申请。
     if (enabledNow.includes('office')) {
-      ctx.codingSession.grantSessionToolCategoryApproval?.('office', reason)
+      ctx.codingSession.grantSessionToolCategoryApproval('office', reason)
     }
 
     return {
@@ -510,7 +508,7 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
 
     const enabledCategoriesBefore = new Set(ctx.codingSession.getEnabledToolCategories())
     const enabledPromptFeaturesBefore = new Set(
-      ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+      ctx.codingSession.getEnabledPromptFeatures()
     )
 
     const categoriesRemoved = categoriesToDisable.filter((id) => enabledCategoriesBefore.has(id))
@@ -528,9 +526,9 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
       ctx.codingSession.disableToolCategories(categoriesRemoved, reason)
     }
     const enabledPromptFeaturesAfter =
-      requestedPromptFeatures.length && ctx.codingSession.disablePromptFeatures
+      requestedPromptFeatures.length
         ? ctx.codingSession.disablePromptFeatures(requestedPromptFeatures, reason)
-        : (ctx.codingSession.getEnabledPromptFeatures?.() ?? [])
+        : ctx.codingSession.getEnabledPromptFeatures()
 
     const disabledSomething = !categoriesRemoved.isEmpty || !featuresRemoved.isEmpty
 

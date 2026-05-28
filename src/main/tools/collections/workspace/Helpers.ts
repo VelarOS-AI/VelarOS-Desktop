@@ -35,7 +35,7 @@ export async function runWithDirectory<T>(
 
   // 把实际写入根路径注入结果，供 ToolResultEffectsHelper 提取 changedRoot。
   if (capturedRoot && isPresent(result) && isPlainObject(result)) {
-    ;(result as Record<string, unknown>)['_changedRoot'] = capturedRoot
+    ;(result as Record<string, unknown>)._changedRoot = capturedRoot
   }
 
   return result
@@ -44,7 +44,7 @@ export async function runWithDirectory<T>(
 /** 工作区写操作被拒绝时的统一工具返回结构。 */
 export function buildWorkspaceMutationSkippedResult(
   authorization: WorkspaceAuthorizationDecision
-): Record<string, unknown> {
+): Record<string, any> {
   return {
     approved: false,
     skipped: true,
@@ -105,4 +105,3 @@ function isSessionWorkspaceActive(ctx: CodingToolContext): boolean {
 export function isGitToolAvailable(ctx: CodingToolContext): boolean {
   return !isSessionWorkspaceActive(ctx)
 }
-

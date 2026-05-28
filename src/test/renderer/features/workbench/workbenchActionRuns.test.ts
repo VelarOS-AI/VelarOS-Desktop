@@ -24,7 +24,7 @@ class MemoryLocalStorage {
 const storageKey = 'velaros.workbench.action-runs.v1'
 
 function storage(): Storage {
-  return new MemoryLocalStorage() as unknown as Storage
+  return new MemoryLocalStorage() as any
 }
 
 test('workbench action runs persist recent project-scoped records', () => {

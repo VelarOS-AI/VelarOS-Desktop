@@ -8,7 +8,7 @@ import { AppError } from '../../shared/error'
 test('assertPresent throws assertion AppError for nullish values', () => {
   assert.throws(
     () => assertPresent(null, 'session must exist', { sessionId: 'missing' }),
-    (error: unknown) => {
+    (error: any) => {
       assert.ok(error instanceof AppError)
       assert.equal(error.code, 'ASSERTION')
       assert.equal(error.message, 'session must exist')
@@ -38,7 +38,7 @@ test('required returns the present value', () => {
 test('assertInvariant throws invariant AppError when condition is false', () => {
   assert.throws(
     () => assertInvariant(false, 'tool result must be finalized', { toolName: 'demo' }),
-    (error: unknown) => {
+    (error: any) => {
       assert.ok(error instanceof AppError)
       assert.equal(error.code, 'INVARIANT')
       assert.equal(error.message, 'tool result must be finalized')

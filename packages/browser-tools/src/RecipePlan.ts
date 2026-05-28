@@ -101,7 +101,7 @@ function buildRecipeStepPlan(
     }
 
     const inputName = step.input.name
-    const hasInput = Object.prototype.hasOwnProperty.call(inputs, inputName)
+    const hasInput = !Object.is(inputs[inputName], undefined)
     // 必填输入缺失会阻止真实执行；可选输入缺失只跳过该步骤。
     if (!hasInput) {
       return {

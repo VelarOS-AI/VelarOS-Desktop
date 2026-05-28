@@ -217,13 +217,11 @@ class ExecutionInteractions {
 
       // 终止型拒绝会把 execution/task 标记为 failed。
       const failedExecution = this.records.transition(executionId, 'failed')
-      if (failedExecution.currentTaskId) {
-        this.records.failTask(
-          failedExecution.id,
-          failedExecution.currentTaskId,
-          '用户拒绝了本次确认请求。'
-        )
-      }
+      this.records.failTask(
+        failedExecution.id,
+        failedExecution.currentTaskId,
+        '用户拒绝了本次确认请求。'
+      )
 
       this.records.clearAwaitingConfirmation(executionId)
       this.records.clearAwaitingInput(executionId)

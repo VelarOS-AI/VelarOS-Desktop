@@ -3,6 +3,7 @@ import nodePath from 'node:path'
 import * as ts from 'typescript'
 
 import { isFalse, isPresent, isTrue } from '@velaros/core/typeGuards'
+import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import type {
   FindImportersInput,
@@ -43,7 +44,7 @@ interface KernelSymbol {
     endColumn?: number
   }
   adapterId?: string
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, any>
 }
 
 interface JsTsSymbolRecord extends Omit<LanguageSymbolRecord, 'language'> {

@@ -321,7 +321,7 @@ class SelfIterationRunStore extends Singleton {
       LIMIT ?
     `
       )
-      .all(sessionId, workspaceRoot, limit) as unknown as SelfIterationRunRow[]
+      .all(sessionId, workspaceRoot, limit) as SelfIterationRunRow[]
 
     return rows.map((row) => this.mapRunRow(row))
   }
@@ -338,7 +338,7 @@ class SelfIterationRunStore extends Singleton {
       LIMIT ?
     `
       )
-      .all(workspaceRoot, limit) as unknown as SelfIterationRunRow[]
+      .all(workspaceRoot, limit) as SelfIterationRunRow[]
 
     return rows.map((row) => this.mapRunRow(row))
   }
@@ -355,7 +355,7 @@ class SelfIterationRunStore extends Singleton {
       LIMIT ?
     `
       )
-      .all(runId, limit) as unknown as SelfIterationEventRow[]
+      .all(runId, limit) as SelfIterationEventRow[]
 
     return rows.map((row) => this.mapEventRow(row))
   }
@@ -404,7 +404,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 安全解析事件 payload。 */
-  private parsePayload(value: string): Record<string, unknown> {
+  private parsePayload(value: string): Record<string, any> {
     try {
       const parsed = JSON.parse(value)
       return asRecord(parsed) ?? {}

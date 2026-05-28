@@ -22,7 +22,7 @@ async function runNullishChurnFix(source: string): Promise<string> {
       config: {
         rootDir: root,
         plugins: [],
-        checks: [forbidNullishChurn as unknown as Check],
+        checks: [forbidNullishChurn as any],
         fix: true,
       },
       reporters: [],

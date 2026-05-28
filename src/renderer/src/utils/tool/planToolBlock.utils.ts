@@ -9,7 +9,7 @@ export interface PlanToolStepPreview {
   status: string
 }
 
-function readPlanSteps(value: unknown): PlanToolStepPreview[] {
+function readPlanSteps(value: any): PlanToolStepPreview[] {
   if (!isArray(value)) {
     return []
   }

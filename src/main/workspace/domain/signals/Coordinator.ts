@@ -24,8 +24,8 @@ class WorkspaceAgentSignalsCoordinator {
 
   constructor(
     workspaceRootService: WorkspaceRootService,
-    trackNewFiles?: TrackWorkspaceNewFiles,
-    notifyFilesChanged?: NotifyWorkspaceFilesChanged,
+    trackNewFiles: TrackWorkspaceNewFiles,
+    notifyFilesChanged: NotifyWorkspaceFilesChanged,
   ) {
     this.watcher = new WorkspaceFilesystemWatcher(
       workspaceRootService,
@@ -71,7 +71,7 @@ class WorkspaceAgentSignalsCoordinator {
     }
 
     const drained = this.store.drainTouches(executionChatSessionId, activeWorkspaceRoot)
-    codingSession.notifyExternalFilesystemTouches?.(drained)
+    codingSession.notifyExternalFilesystemTouches(drained)
 
     return {
       workspaceFilesystemTouchHint: this.store.buildFilesystemHint(drained),

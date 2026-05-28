@@ -32,7 +32,7 @@ function createRoleResolution(
     usesCodingContext: true,
     nextAllowedRoles: [],
     routeNote: '',
-    contract: {} as never,
+    contract: {} as any,
   }
 }
 
@@ -131,7 +131,7 @@ function createSummary(): SystemDevEnvironmentSummary {
       ],
       suggestedNextStep: '最近有失败命令，建议先查看最近一次失败输出。',
     },
-    systemMetrics: {} as never,
+    systemMetrics: {} as any,
     relatedProcesses: [],
     runningTasks: [],
     openPorts: [],
@@ -149,7 +149,7 @@ test('AgentDevEnvironmentPromptHelper builds project-specific execution workflow
       system: {
         summarizeCurrentDevEnvironment: async () => createSummary(),
       },
-    } as never,
+    } as any,
     createRoleResolution(),
     '/repo/VelarOS-Desktop'
   )

@@ -23,14 +23,13 @@ import {
 
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
+import { browserClickCoordinatesGuidedSchema, browserNavigatePageGuidedSchema, browserPerformTargetActionGuidedSchema, normalizeBrowserClickCoordinatesGuided, normalizeBrowserNavigatePageGuided, normalizeBrowserPerformTargetActionGuided } from './Interaction'
 import {
   type BrowserTargetHintInput,
   browserTargetHintSchema,
   normalizeBrowserTargetHint,
 } from './Target'
 import type { VelaTool } from './Types'
-import { browserClickCoordinatesGuidedSchema, browserNavigatePageGuidedSchema, browserPerformTargetActionGuidedSchema, normalizeBrowserClickCoordinatesGuided, normalizeBrowserNavigatePageGuided, normalizeBrowserPerformTargetActionGuided } from './Interaction'
-import type { BrowserClickCoordinatesGuidedInput, BrowserNavigatePageGuidedInput, BrowserPerformTargetActionGuidedInput } from './Interaction'
 
 /** 对 inspect/query 得到的 target 执行点击或填充。 */
 const browserPerformTargetAction: VelaTool<{
@@ -121,7 +120,7 @@ const browserPerformTargetAction: VelaTool<{
       normalize: (input) => ({
         action: 'click',
         target: {
-          css: input.css,
+          css: isString(input.css) ? input.css : '',
         },
       }),
     },
@@ -206,10 +205,13 @@ const browserNavigatePage: VelaTool<{
           })
         ),
       }),
-      normalize: (input) => ({
-        action: 'goto',
-        url: input.url,
-      }),
+      normalize: (input) => {
+        const url = input.url
+        return {
+          action: 'goto',
+          url: optionalWhenLazy(isString(url), () => String(url)),
+        }
+      },
     },
     guided: {
       description: toolDescription({
@@ -469,8 +471,8 @@ const browserMoveMouse: VelaTool<{
         ),
       }),
       normalize: (input) => ({
-        x: input.x,
-        y: input.y,
+        x: isNumber(input.x) ? input.x : 0,
+        y: isNumber(input.y) ? input.y : 0,
       }),
     },
     guided: {

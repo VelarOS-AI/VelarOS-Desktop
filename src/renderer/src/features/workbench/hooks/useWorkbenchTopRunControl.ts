@@ -19,7 +19,7 @@ interface UseWorkbenchTopRunControlOptions {
   isRunningCommand: boolean
   runConfigurations: WorkbenchRunConfigurationLike[]
   onOpenRunTool: () => void
-  onRunCommand: (command: string) => Promise<unknown>
+  onRunCommand: (command: string) => Promise<any>
 }
 
 export interface WorkbenchTopRunControl {

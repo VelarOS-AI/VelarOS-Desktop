@@ -8,7 +8,7 @@ interface UseWorkbenchStandaloneProjectSyncOptions {
   lockedProjectId: Nullable<string>
   projects: WorkbenchProject[]
   standalone: boolean
-  onOpenProject: (project: WorkbenchProject) => Promise<unknown>
+  onOpenProject: (project: WorkbenchProject) => Promise<any>
 }
 
 export function useWorkbenchStandaloneProjectSync({

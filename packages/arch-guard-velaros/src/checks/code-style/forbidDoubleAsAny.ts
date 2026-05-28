@@ -5,16 +5,17 @@ import { defineCheck } from '@velaros/arch-guard'
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 
 /**
- * 禁止 `value as any as T` 这种"用 any 当跳板"的双重断言。
+ * 历史 opt-in 规则：禁止把 any 当跳板的双重断言。
  *
- * 强类型抗腐蚀的关键：要绕开类型系统，至少绕得审慎——通过 unknown 转一手，或定义一层 boundary type。
- * any 双断言会让任何错误都通过编译，掩盖真实问题。
+ * VelarOS 默认 code-style checks 不再注册本规则：动态边界、第三方库、测试替身等场景可以直接用 any，
+ * 不再强迫通过 unknown 做双重断言。若某个子项目想重新收紧，可显式启用这条 legacy check。
  */
 const forbidDoubleAsAny = defineCheck({
   id: 'velaros/code-style/forbid-double-as-any',
-  title: 'Forbid double-as-any assertions',
-  description: '禁止 "value as any as T"；要绕开类型系统请通过 unknown 或显式 boundary type。',
-  verifies: ['识别 `<expr> as any as <T>` 形态并报告。'],
+  title: 'Legacy opt-in: forbid double-as-any assertions',
+  description:
+    '历史 opt-in 规则：禁止 double-as-any 断言；VelarOS 默认 checks 不启用，动态边界可直接用 any。',
+  verifies: ['识别 double-as-any 形态并报告。'],
   tags: ['code-style', 'type-safety'],
   defaultSeverity: 'error',
   run({ context, report }) {
@@ -30,9 +31,10 @@ const forbidDoubleAsAny = defineCheck({
           ruleId: 'double-as-any',
           file: info.relativePath,
           line,
-          message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" uses double-as-any. Cast through unknown or add a narrow boundary type.`,
+          message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" uses double-as-any. This legacy opt-in rule is disabled in VelarOS default checks; if enabled locally, replace the cast with a narrow boundary helper.`,
           fingerprintInput: `${info.relativePath}::${line}::double-as-any`,
-          suggestion: 'Use `as unknown as T`, or introduce a typed boundary helper.',
+          suggestion:
+            'Keep double-as-any only at true dynamic boundaries; otherwise introduce a typed boundary helper.',
         })
       })
     }

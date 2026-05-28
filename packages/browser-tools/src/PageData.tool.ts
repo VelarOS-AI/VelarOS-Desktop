@@ -5,13 +5,12 @@ import {
   renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
-import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
-import type { VelaTool } from './Types'
+import type { BrowserEvaluateScriptInput, BrowserReadPageStorageInput } from './PageData'
 import { browserEvaluateScriptPresetSchema, browserEvaluateScriptSchema, browserReadPageStorageGuidedSchema, browserReadPageStorageSchema, normalizeBrowserEvaluateScriptPreset, normalizeBrowserReadPageStorageGuided } from './PageData'
-import type { BrowserEvaluateScriptInput, BrowserEvaluateScriptPresetInput, BrowserReadPageStorageGuidedInput, BrowserReadPageStorageInput } from './PageData'
+import type { VelaTool } from './Types'
 
 /** 读取网页上下文内可见的 localStorage/sessionStorage/cookie。 */
 const browserReadPageStorage: VelaTool<BrowserReadPageStorageInput> = {
@@ -57,10 +56,13 @@ const browserReadPageStorage: VelaTool<BrowserReadPageStorageInput> = {
           })
         ),
       }),
-      normalize: (input) => ({
-        includeCookies: input.includeCookies,
-        limit: 50,
-      }),
+      normalize: (input) => {
+        const includeCookies = input.includeCookies
+        return {
+          includeCookies: optionalWhen(isBoolean(includeCookies), Boolean(includeCookies)),
+          limit: 50,
+        }
+      },
     },
   },
   permissions: ['network'],

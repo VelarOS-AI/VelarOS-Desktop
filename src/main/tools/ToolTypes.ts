@@ -14,8 +14,8 @@ export type * from './ToolContextTypes'
 // ─── 工具定义 ─────────────────────────────────────────────────────────────────
 
 export interface VelaToolSurface<
-  TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
-  TBaseInput extends Record<string, unknown> = Record<string, unknown>,
+  TSurfaceInput extends Record<string, any> = Record<string, any>,
+  TBaseInput extends Record<string, any> = Record<string, any>,
 > {
   /** 当前 surface 暴露给模型的工具说明。 */
   description: string
@@ -31,7 +31,7 @@ export interface VelaToolSurface<
  * VelaTool 是业务工具的统一形状：描述、入参 schema、权限声明、
  * 动态可见性、并发安全性和最终 execute 实现。
  */
-export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
+export interface VelaTool<TInput extends Record<string, any> = Record<string, any>> {
   /** 暴露给模型的工具说明，会直接影响模型是否正确调用工具。 */
   description: string
   /** zod 入参 schema，注册到 AI SDK 时会转成 inputSchema。 */
@@ -62,7 +62,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
    */
   resolveToolEffect?: (input: TInput, ctx: ToolContext) => ToolEffectDescriptor
   /** 工具执行函数，所有外部能力都通过 ctx 注入，不直接 new 服务。 */
-  execute: (input: TInput, ctx: ToolContext) => Promise<unknown>
+  execute: (input: TInput, ctx: ToolContext) => Promise<any>
 }
 
 // ─── Loop 内部 Turn 状态（对应 Claude Code query.ts State） ───────────────────

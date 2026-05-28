@@ -11,12 +11,18 @@ import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
 import { officeTools } from '@velaros/office-tools'
 
 import type { ToolContext } from '../../../main/tools/ToolTypes'
-import type { SystemCommandResult } from '../../../shared/types'
+import type {
+  ChatPromptFeatureId,
+  RunProfileSelectionId,
+  SystemCommandResult,
+  ToolCategoryId,
+  ToolSurfaceProfileId,
+} from '../../../shared/types'
 
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),
   buildReminderInput: () => ({
-    toolContext: null as never,
+    toolContext: null as any,
     snapshot: {
       modifiedPaths: [],
       hasWorkspaceEdits: false,
@@ -32,6 +38,33 @@ const stubCodingReminderSessionApis = {
     capabilityToolNames: () => [] as string[],
   }),
   finalizeReminderConsumeResult: () => undefined,
+  recordToolCallResult: () => undefined,
+  recordToolCallFailure: () => undefined,
+  getRedundantToolCallMessage: () => null,
+  getRecentFileChanges: () => [],
+  recordVerificationReminderIssued: () => undefined,
+  enableToolNames: (toolNames: string[]) => toolNames,
+  hasActiveToolCategoryAccess: () => true,
+  isToolCategoryAllowed: () => true,
+  isMemoryAutonomyEnabled: () => false,
+  getActiveToolCategories: () => ['office'] as ToolCategoryId[],
+  getToolSurfaceProfile: () => 'guided' as ToolSurfaceProfileId,
+  setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+  getRunProfile: () => 'auto' as RunProfileSelectionId,
+  getBudgetOverrideToolCategories: () => [] as ToolCategoryId[],
+  getBudgetOverrideToolNames: () => [] as string[],
+  setRunProfile: (profile: RunProfileSelectionId) => profile,
+  grantSessionToolCategoryApproval: (category: ToolCategoryId) => [category],
+  hasSessionToolCategoryApproval: () => false,
+  getSessionApprovedToolCategories: () => [] as ToolCategoryId[],
+  consumePendingAutoApprovalNotice: () => null,
+  enablePromptFeatures: (features: ChatPromptFeatureId[]) => features,
+  disablePromptFeatures: () => [] as ChatPromptFeatureId[],
+  hasPromptFeatureAccess: () => true,
+  getEnabledPromptFeatures: () => [] as ChatPromptFeatureId[],
+  getWorkspaceRevisionHints: () => ({}),
+  getWorkspaceExternallyTouchedPaths: () => [],
+  notifyExternalFilesystemTouches: () => undefined,
 } as const
 
 type MockRunCommand = (
@@ -74,7 +107,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
 
   return {
     abortSignal: new AbortController().signal,
-    log: {} as never,
+    log: {} as any,
     windowId: 1,
     sessionId: 'office-test',
     locale: 'zh-CN',
@@ -89,14 +122,14 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
       ...stubCodingReminderSessionApis,
       recordVerificationPlanResult: () => undefined,
       recordVerificationFailure: () => undefined,
-      getSnapshot: () => ({}) as never,
+      getSnapshot: () => ({}) as any,
       enableToolCategories: (categories) => categories,
       disableToolCategories: (categories) => categories,
       hasToolCategoryAccess: () => true,
       getEnabledToolCategories: () => ['office'],
     },
-    memory: {} as never,
-    knowledge: {} as never,
+    memory: {} as any,
+    knowledge: {} as any,
     workspace: {
       getRootPath: () => activeRootPath,
       prepareMutationWorkspace: async () => ({
@@ -116,8 +149,8 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
           activeRootPath = previousRootPath
         }
       },
-    } as never,
-    browser: {} as never,
+    } as any,
+    browser: {} as any,
     system: {
       inspectEnvironment: async (commands?: string[]) => ({
         os: {
@@ -172,9 +205,10 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
           override ?? {}
         )
       },
-    } as never,
-    governance: {} as never,
-    activeContext: {} as never,
+    } as any,
+    governance: {} as any,
+    activeContext: {} as any,
+    conversation: {} as any,
     role: {
       id: 'operator',
       label: 'operator',
@@ -185,6 +219,10 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
     listTools: () => [],
     listToolCategories: () => [],
     getEnabledToolCategories: () => ['office'],
+    getCurrentVisibleToolNames: () => [],
+    setCurrentVisibleToolNames: () => undefined,
+    getCurrentVisibleToolSurfaceProfile: () => null,
+    setCurrentVisibleToolSurfaceProfiles: () => undefined,
     query: async () => '',
   }
 }
@@ -259,7 +297,7 @@ test('Office creation tools expose compact preset and guided surfaces', () => {
   assert.equal(wordPreset?.success, true)
   if (!wordPreset?.success) throw new Error('expected word preset to parse')
   assert.deepEqual(
-    officeTools.create_word_document.surfaces?.preset?.normalize?.(wordPreset.data, null as never),
+    officeTools.create_word_document.surfaces?.preset?.normalize?.(wordPreset.data, null as any),
     {
       outputPath: 'out/brief.docx',
       title: 'Brief',
@@ -279,7 +317,7 @@ test('Office creation tools expose compact preset and guided surfaces', () => {
   assert.deepEqual(
     officeTools.create_presentation.surfaces?.guided?.normalize?.(
       presentationGuided.data,
-      null as never
+      null as any
     ),
     {
       outputPath: 'out/deck.pptx',
@@ -299,7 +337,7 @@ test('Office creation tools expose compact preset and guided surfaces', () => {
   assert.deepEqual(
     officeTools.create_spreadsheet.surfaces?.preset?.normalize?.(
       spreadsheetPreset.data,
-      null as never
+      null as any
     ),
     {
       outputPath: 'out/data.xlsx',

@@ -125,7 +125,7 @@ function isStructuredToolDescription(description: string): boolean {
     const section = firstLine.endsWith('：') ? firstLine.slice(0, -1) : ''
     const sectionOrder = StructuredToolDescriptionSectionOrder.get(section)
     if (
-      sectionOrder === undefined ||
+      !isNumber(sectionOrder) ||
       (!RequiredListSections.has(section) && !OptionalToolListSections.has(section)) ||
       seenSections.has(section) ||
       sectionOrder < previousOrder ||
@@ -167,7 +167,7 @@ function isStructuredParameterDescription(description: string): boolean {
     const section = firstLine.endsWith('：') ? firstLine.slice(0, -1) : ''
     const sectionOrder = StructuredParameterDescriptionSectionOrder.get(section)
     if (
-      sectionOrder === undefined ||
+      !isNumber(sectionOrder) ||
       !OptionalParameterListSections.has(section) ||
       seenSections.has(section) ||
       sectionOrder < previousOrder ||

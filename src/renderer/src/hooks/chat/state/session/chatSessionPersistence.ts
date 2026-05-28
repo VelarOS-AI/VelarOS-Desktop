@@ -139,7 +139,7 @@ function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
       continue
     }
     if (
-      rec.kind === 'plan-update' &&isString(rec.id) &&isString(rec.summary)
+      rec.kind === 'plan-update' && isString(rec.id) && isString(rec.summary)
     ) {
       next.push({
         kind: 'plan-update',
@@ -168,7 +168,7 @@ function mergeStickyDockFromLegacySource(raw: LegacyRuntimeSource): StickyDockIt
   let items = sanitizeStickyDockItems(raw.stickyDockItems)
   const legacy = raw.workspaceAutoApprovalNotice
   if (
-    legacy &&isString(legacy.id) &&
+    legacy && isString(legacy.id) &&
     !items.some((entry) => entry.kind === 'workspace-auto-approval')
   ) {
     items = [
@@ -313,7 +313,7 @@ function normalizeRestoredContextViewStore(
 
 const StoredWorkerThreadOutputMaxChars = 8000
 
-function normalizeStoredWorkerThreadOutput(value: unknown) {
+function normalizeStoredWorkerThreadOutput(value: unknown): Nullable<string> {
   if (!isString(value)) {
     return null
   }
@@ -325,7 +325,7 @@ function normalizeStoredWorkerThreadOutput(value: unknown) {
 
 function normalizeStringArray(value: unknown): string[] {
   return isArray(value)
-    ? value.filter((item): item is string =>isString(item))
+    ? value.filter((item): item is string => isString(item))
     : []
 }
 
@@ -339,13 +339,13 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
     return null
   }
 
-  const dependencySummaries =isArray(candidate.dependencySummaries)
+  const dependencySummaries = isArray(candidate.dependencySummaries)
     ? candidate.dependencySummaries
         .map((entry) => {
           if (!entry || !isObject(entry)) {
             return null
           }
-          const item = entry as { nodeId?: unknown; summary?: unknown }
+          const item = entry as Record<string, unknown>
           return isString(item.nodeId) && isString(item.summary)
             ? { nodeId: item.nodeId, summary: item.summary }
             : null

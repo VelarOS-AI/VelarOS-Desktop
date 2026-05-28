@@ -10,11 +10,11 @@ import type {
 } from '@velaros/core/types'
 
 interface ToolRegistryCodingSession {
-  isToolCategoryAllowed?: (categoryId: ToolCategoryId) => boolean
+  isToolCategoryAllowed: (categoryId: ToolCategoryId) => boolean
   hasToolCategoryAccess(categoryId: ToolCategoryId): boolean
-  hasActiveToolCategoryAccess?: (categoryId: ToolCategoryId) => boolean
-  hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
-  getToolSurfaceProfile?: () => ToolSurfaceProfileId
+  hasActiveToolCategoryAccess: (categoryId: ToolCategoryId) => boolean
+  hasPromptFeatureAccess: (feature: ChatPromptFeatureId) => boolean
+  getToolSurfaceProfile: () => ToolSurfaceProfileId
 }
 
 interface ToolRegistryContext {

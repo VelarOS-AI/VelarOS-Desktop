@@ -31,7 +31,7 @@ export interface MessageFileChangeSummaryModel {
 }
 
 function readChangeDescriptor(
-  value: unknown,
+  value: any,
   toolCallId: string
 ): Nullable<MessageFileChangeDescriptor> {
   const record = asRecord(value)

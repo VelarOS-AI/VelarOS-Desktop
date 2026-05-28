@@ -117,7 +117,7 @@ test('unknown persisted structured blocks are not treated as visible text', () =
   const legacyBlock = {
     type: 'plugin-enable-suggestion',
     suggestion: { id: 'legacy' },
-  } as unknown as ContentBlock
+  } as any
 
   assert.equal(
     hasVisibleSegmentContent({

@@ -151,7 +151,7 @@ class BrowserElementQueryScriptBuilder {
           ...(payload.includeHtml ? { html: htmlResult.value, htmlTruncated: htmlResult.truncated } : {}),
           attributes,
           href: node instanceof HTMLAnchorElement || node instanceof HTMLAreaElement ? node.href : null,
-          value: 'value' in node ? String(node.value ?? '') : null,
+          value: node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement ? String(node.value ?? '') : null,
           checked: node instanceof HTMLInputElement && ['checkbox', 'radio'].includes(node.type.toLowerCase()) ? node.checked : null,
           visible: isVisible(node),
           target: buildTarget(node, textResult.value),

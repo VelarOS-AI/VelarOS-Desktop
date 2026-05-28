@@ -187,7 +187,7 @@ class HistorySummary {
     const seen = new Set<string>()
 
     turn.messages.forEach((message) => {
-      if (message.role === 'assistant' &&isArray(message.content)) {
+      if (message.role === 'assistant' && isArray(message.content)) {
         message.content
           .filter((part): part is ToolCallPart => this.messageHelper.isToolCallPart(part))
           .forEach((part) => {
@@ -198,7 +198,7 @@ class HistorySummary {
           })
       }
 
-      if (message.role === 'tool' &&isArray(message.content)) {
+      if (message.role === 'tool' && isArray(message.content)) {
         message.content
           .filter((part): part is ToolResultPart => this.messageHelper.isToolResultPart(part))
           .forEach((part) => {
@@ -228,7 +228,7 @@ class HistorySummary {
           continue
         }
 
-        const outputPreview = this.messageHelper.previewUnknown(
+        const outputPreview = this.messageHelper.previewDynamicValue(
           part.output,
           this.maxToolPreviewLength,
         )

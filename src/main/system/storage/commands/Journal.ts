@@ -171,7 +171,7 @@ class CommandJournal extends Singleton {
       LIMIT ?
     `
       )
-      .all(...params, limit) as unknown as CommandRunRow[]
+      .all(...params, limit) as CommandRunRow[]
 
     return rows.map((row) => this.mapCommandRunRow(row))
   }
@@ -223,7 +223,7 @@ class CommandJournal extends Singleton {
     try {
       const parsed = JSON.parse(value)
       return isArray(parsed)
-        ? parsed.filter((item): item is string =>isString(item))
+        ? parsed.filter((item): item is string => isString(item))
         : []
     } catch (error) {
       log.debug('解析命令验证问题列表失败，按空列表处理', {

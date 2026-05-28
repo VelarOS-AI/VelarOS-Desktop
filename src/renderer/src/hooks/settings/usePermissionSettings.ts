@@ -42,7 +42,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
             ),
           })
         })
-        .catch((error: unknown) => {
+        .catch((error: any) => {
           if (!isActive(generation)) {
             return
           }

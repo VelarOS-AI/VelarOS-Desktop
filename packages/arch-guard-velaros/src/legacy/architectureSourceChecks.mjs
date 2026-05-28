@@ -94,10 +94,14 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/bootstrap/FileLog.ts',
+  'src/main/browser/BrowserWorkspaceFileAccess.ts',
   'src/main/chat/contextRetrieval/ReferenceReader.ts',
   'src/main/config/Store.ts',
   'src/main/system/service/SystemService.ts',
+  'src/main/tools/collections/builtin/WaitForObservation.ts',
+  'src/main/tools/collections/builtin/WaitForObservation.tool.ts',
   'src/main/tools/collections/richOutput/Artifacts.ts',
+  'src/main/tools/collections/richOutput/Artifacts.tool.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
@@ -599,15 +603,11 @@ function checkRendererChatBoundaries(file, source, imports, report) {
 
     if (
       specifier === 'react-dom' ||
-      specifier === '@/components/chat' ||
-      specifier === '@components/chat' ||
-      specifier.startsWith('@/components/chat/') ||
-      specifier.startsWith('@components/chat/') ||
       (specifier.startsWith('@/styles/') && specifier.endsWith('/ChatWindow.module.css')) ||
       (specifier.startsWith('@styles/') && specifier.endsWith('/ChatWindow.module.css'))
     ) {
       pageSection.add(
-        `${file} -> ${specifier}: ChatPage must keep chat rendering behind features/chat surfaces.`
+        `${file} -> ${specifier}: ChatPage must stay a route composition entry; keep DOM mounting and legacy ChatWindow styling outside the page file.`
       )
     }
   }

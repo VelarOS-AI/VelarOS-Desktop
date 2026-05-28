@@ -271,7 +271,7 @@ async function syntaxDiagnostics(
       true,
       scriptKind
     )
-    const diagnostics = (file as any).parseDiagnostics ?? []
+    const diagnostics = (file as ts.SourceFile & { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? []
     return diagnostics.map((d: any) => {
       const pos = d.start == null ? undefined : file.getLineAndCharacterOfPosition(d.start)
       return {

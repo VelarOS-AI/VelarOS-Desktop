@@ -43,7 +43,7 @@ interface MergeExternalAiMonitorMessagesInput {
 const DefaultAiManagerMessageLimit = 40
 const DefaultMonitorMessageLimit = 80
 
-function detailValue(value: unknown): Nullable<string> {
+function detailValue(value: any): Nullable<string> {
   if (isString(value)) return value.isBlank ? null : value
   if (isNumber(value) || isBoolean(value)) return String(value)
   if (isArray(value)) {
@@ -59,7 +59,7 @@ function detailValue(value: unknown): Nullable<string> {
 function appendDetail(
   details: SelfIterationSupervisorLaneDetail[],
   key: SelfIterationSupervisorLaneDetailKey,
-  value: unknown
+  value: any
 ): void {
   const normalized = detailValue(value)
   if (!normalized) return

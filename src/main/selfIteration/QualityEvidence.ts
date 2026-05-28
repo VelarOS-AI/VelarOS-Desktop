@@ -38,7 +38,7 @@ function toOptionalString(value: unknown): Nullable<string> {
 
 function toStringArray(value: unknown): string[] {
   return isArray(value)
-    ? value.filter((entry): entry is string =>isString(entry))
+    ? value.filter((entry): entry is string => isString(entry))
     : []
 }
 

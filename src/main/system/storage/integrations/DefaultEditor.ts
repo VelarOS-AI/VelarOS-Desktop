@@ -29,8 +29,8 @@ const FailedEditorIconCacheSentinel = '__FAILED__'
 const EditorIconCacheDirName = 'editor-icons'
 const MissingPathErrorCodes = new Set(['ENOENT', 'ENOTDIR'])
 
-function isMissingPathError(error: unknown): boolean {
-  if (!(error instanceof Error) || !('code' in error)) {
+function isMissingPathError(error: any): boolean {
+  if (!(error instanceof Error)) {
     return false
   }
 

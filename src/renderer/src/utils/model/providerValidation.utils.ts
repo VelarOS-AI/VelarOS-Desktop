@@ -75,7 +75,7 @@ function readProviderValidationCache(): Record<string, CachedProviderValidation>
     }
 
     const parsed = JSON.parse(raw) as Record<string, CachedProviderValidation>
-    return parsed &&isObject(parsed) ? parsed : {}
+    return parsed && isObject(parsed) ? parsed : {}
   } catch (error) {
     log.debug('读取 provider 校验缓存失败，使用空缓存', {
       error: String(error),

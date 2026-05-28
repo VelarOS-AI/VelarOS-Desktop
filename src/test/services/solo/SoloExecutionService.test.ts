@@ -48,7 +48,7 @@ test('SoloExecutionService runs the request through a solo worker context', asyn
         })
         return execution
       },
-    } as never,
+    } as any,
     {
       streamSoloWorker: async (
         messages: ModelMessage[],
@@ -59,7 +59,7 @@ test('SoloExecutionService runs the request through a solo worker context', asyn
         captured.config = config
         captured.events = events
       },
-    } as never
+    } as any
   )
 
   await service.run({

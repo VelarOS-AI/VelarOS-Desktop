@@ -71,10 +71,10 @@ class ExecRouting {
   }
 
   public resolveAllowedNextRoles(
-    currentTask: Nullable<ExecutionTaskRecord>,
+    currentTask: ExecutionTaskRecord,
     currentRoleId: Nullable<AgentRoleId>,
   ): AgentRoleId[] {
-    if (currentTask?.delegation && !currentTask.delegation.canDelegateFurther) {
+    if (currentTask.delegation && !currentTask.delegation.canDelegateFurther) {
       return []
     }
 
@@ -112,10 +112,10 @@ class ExecRouting {
   }
 
   private selectPlanStepId(
-    currentTask: Nullable<ExecutionTaskRecord>,
+    currentTask: ExecutionTaskRecord,
     targetRoleId: AgentRoleId,
   ): Nullable<string> {
-    const pendingStep = this.planStateHelper.refreshExecutionPlan(currentTask?.executionPlan ?? []).find((step) =>
+    const pendingStep = this.planStateHelper.refreshExecutionPlan(currentTask.executionPlan).find((step) =>
       step.mode === 'delegated'
       && step.roleId === targetRoleId
       && step.status === 'pending'
@@ -126,10 +126,10 @@ class ExecRouting {
   }
 
   private resolveActionableDelegationRoles(
-    currentTask: Nullable<ExecutionTaskRecord>,
+    currentTask: ExecutionTaskRecord,
   ): AgentRoleId[] {
-    if (!currentTask || currentTask.executionPlan.isEmpty) {
-      return currentTask?.suggestedNextRoles ?? []
+    if (currentTask.executionPlan.isEmpty) {
+      return currentTask.suggestedNextRoles
     }
 
     const actionableRoles = this.planStateHelper.refreshExecutionPlan(currentTask.executionPlan)

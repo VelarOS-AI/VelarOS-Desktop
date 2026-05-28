@@ -49,9 +49,7 @@ class TurnPayload {
     const visibleTools = allowedTools
       ? availableTools.filter((toolName) => allowedTools.includes(toolName))
       : availableTools
-    const visibleCategorySource =
-      toolContext.codingSession.getActiveToolCategories?.() ??
-      toolContext.getEnabledToolCategories()
+    const visibleCategorySource = toolContext.codingSession.getActiveToolCategories()
     const visibleCategories = visibleCategorySource.filter((categoryId) =>
       isToolCategoryAvailable(categoryId, {
         roleId: roleResolution.id,
@@ -90,7 +88,7 @@ class TurnPayload {
     }
   }
 
-  private summarizeBinaryValue(value: unknown): unknown {
+  private summarizeBinaryValue(value: any): any {
     if (isString(value)) {
       return `[base64 ${Math.ceil((value.length * 3) / 4)} bytes]`
     }
@@ -110,7 +108,7 @@ class TurnPayload {
     return value
   }
 
-  private serializeDebugContent(content: ModelMessage['content']): unknown {
+  private serializeDebugContent(content: ModelMessage['content']): any {
     if (isString(content)) {
       return content
     }
@@ -124,17 +122,18 @@ class TurnPayload {
         return part
       }
 
-      if (Reflect.get(part, 'type') === 'image' && Reflect.has(part, 'image')) {
+      const record = part as { type?: unknown; image?: unknown; data?: unknown }
+      if (record.type === 'image' && isPresent(record.image)) {
         return {
-          ...part,
-          image: this.summarizeBinaryValue(Reflect.get(part, 'image')),
+          ...record,
+          image: this.summarizeBinaryValue(record.image),
         }
       }
 
-      if (Reflect.get(part, 'type') === 'file' && Reflect.has(part, 'data')) {
+      if (record.type === 'file' && isPresent(record.data)) {
         return {
-          ...part,
-          data: this.summarizeBinaryValue(Reflect.get(part, 'data')),
+          ...record,
+          data: this.summarizeBinaryValue(record.data),
         }
       }
 

@@ -25,7 +25,7 @@ class MemoryLocalStorage {
 }
 
 function storage(): Storage {
-  return new MemoryLocalStorage() as unknown as Storage
+  return new MemoryLocalStorage() as any
 }
 
 test('workbench chat draft handoff writes workbench agent surface metadata', () => {

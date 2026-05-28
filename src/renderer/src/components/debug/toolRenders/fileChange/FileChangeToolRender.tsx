@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { FloppyDiskIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import { asRecord, readStringPreserveOuterWhitespace } from '@utils'
+import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
 
 import { Text } from '@velaros/ui-foundation'
 import { CompactToolRow } from '@velaros/ui-velar'
@@ -40,25 +40,28 @@ const WORKSPACE_PREPARE_EDIT_TOOL_NAME = 'velaros_workspace_prepare_edit'
 type CompactToolTone = NonNullable<React.ComponentProps<typeof CompactToolRow>['tone']>
 
 function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
+  const resultRecord =
+    result && isObject(result) ? (result as Record<string, unknown>) : null
   const source =
-    result && isObject(result) && Reflect.has(result, 'change')
-      ? Reflect.get(result, 'change')
+    resultRecord && !Object.is(resultRecord.change, undefined)
+      ? resultRecord.change
       : result
 
   if (!isPresent(source) || !isObject(source)) {
     return null
   }
 
-  const changeId = Reflect.get(source, 'changeId')
-  const path = Reflect.get(source, 'path')
-  const created = Reflect.get(source, 'created')
+  const sourceRecord = source as Record<string, unknown>
+  const changeId = sourceRecord.changeId
+  const path = sourceRecord.path
+  const created = sourceRecord.created
 
   if (!isString(changeId) || !isString(path) || !isBoolean(created)) {
     return null
   }
 
-  const added = Reflect.get(source, 'added')
-  const removed = Reflect.get(source, 'removed')
+  const added = sourceRecord.added
+  const removed = sourceRecord.removed
 
   return {
     changeId,
@@ -77,21 +80,24 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
     return null
   }
 
-  const transactionId = Reflect.get(result, 'transactionId')
+  const resultRecord = result as Record<string, unknown>
+  const transactionId = resultRecord.transactionId
   if (!isString(transactionId) || transactionId.trim().isBlank) {
     return null
   }
 
-  const changedFiles = Reflect.get(result, 'changedFiles')
-  const firstFromChanged = optionalWhenLazy(isArray(changedFiles), () =>
-    (changedFiles as unknown[]).find((entry): entry is string => isString(entry))
-  ) as string | undefined
-  const patches = Reflect.get(result, 'patches')
-  const firstPatch = optionalWhenLazy(isArray(patches), () =>
-    (patches as unknown[]).find(
+  const changedFiles = resultRecord.changedFiles
+  let firstFromChanged: string | undefined
+  if (isArray(changedFiles)) {
+    firstFromChanged = changedFiles.find((entry): entry is string => isString(entry))
+  }
+  const patches = resultRecord.patches
+  let firstPatch: Record<string, unknown> | undefined
+  if (isArray(patches)) {
+    firstPatch = patches.find(
       (entry): entry is Record<string, unknown> => !!entry && isObject(entry)
     )
-  ) as Record<string, unknown> | undefined
+  }
   const firstFromPatches = optionalWhenLazy(firstPatch && isString(firstPatch.path), () =>
     firstPatch!.path as string
   )
@@ -101,17 +107,17 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
     return null
   }
 
-  const newRevisions = Reflect.get(result, 'newRevisions')
+  const newRevisions = resultRecord.newRevisions
   const isDeleted =
     newRevisions &&
     isObject(newRevisions) &&
-    Reflect.get(newRevisions as Record<string, unknown>, path) === 'deleted'
+    (newRevisions as Record<string, unknown>)[path] === 'deleted'
 
-  const oldRevisions = Reflect.get(result, 'oldRevisions')
+  const oldRevisions = resultRecord.oldRevisions
   const hadNoOldRevision =
     oldRevisions &&
     isObject(oldRevisions) &&
-    !isPresent(Reflect.get(oldRevisions as Record<string, unknown>, path))
+    !isPresent((oldRevisions as Record<string, unknown>)[path])
   const created = !isDeleted && isTrue(hadNoOldRevision)
 
   return {
@@ -124,18 +130,8 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
 }
 
 function getErrorMessage(error: unknown, fallback = ''): string {
-  if (isNonBlankString(error)) {
-    return error
-  }
-
-  if (isObject(error) && isPresent(error) && 'message' in error) {
-    const message = Reflect.get(error, 'message')
-    if (isNonBlankString(message)) {
-      return message
-    }
-  }
-
-  return fallback
+  const message = isObject(error) ? (error as Record<string, unknown>).message : null
+  return readFirstString(error, message) ?? fallback
 }
 
 function isZhLocale(locale: string): boolean {
@@ -163,7 +159,7 @@ function collectPatchPaths(result: Nullable<Record<string, unknown>>): string[] 
     if (!patch || !isObject(patch)) {
       return []
     }
-    const path = Reflect.get(patch, 'path')
+    const path = (patch as Record<string, unknown>).path
     return isNonBlankString(path) ? [path] : []
   })
 }
@@ -177,7 +173,7 @@ function collectAdvisoryPaths(result: Nullable<Record<string, unknown>>): string
     if (!advisory || !isObject(advisory)) {
       return []
     }
-    return collectStringArray(Reflect.get(advisory, 'paths'))
+    return collectStringArray((advisory as Record<string, unknown>).paths)
   })
 }
 
@@ -190,12 +186,7 @@ function getTransactionId(
   result: Nullable<Record<string, unknown>>,
   args: Nullable<Record<string, unknown>>
 ): Nullable<string> {
-  const resultTransactionId = result?.transactionId
-  if (isNonBlankString(resultTransactionId)) {
-    return resultTransactionId
-  }
-  const argsTransactionId = args?.transactionId
-  return isNonBlankString(argsTransactionId) ? argsTransactionId : null
+  return readFirstString(result?.transactionId, args?.transactionId)
 }
 
 function isWorkspaceApplyPreflight(result: Nullable<Record<string, unknown>>): boolean {

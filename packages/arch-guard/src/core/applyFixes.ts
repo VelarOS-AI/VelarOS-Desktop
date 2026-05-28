@@ -14,8 +14,10 @@ function resolveFixEnabled(cliFix: boolean | undefined, config: ResolvedConfig):
 
 function isFixAllowedForCheck(checkId: string, config: ResolvedConfig): boolean {
   const rule = config.rules?.[checkId]
-  if (typeof rule === 'object' && rule !== null && 'fix' in rule) {
-    const fix = (rule as { fix?: boolean }).fix
+  const ruleRecord =
+    typeof rule === 'object' && rule !== null ? (rule as { fix?: unknown }) : null
+  if (ruleRecord?.fix !== undefined) {
+    const fix = ruleRecord.fix
     if (fix === false) return false
   }
   return true

@@ -21,13 +21,13 @@ export type WorkspaceErrorCode =
 
 export class WorkspaceError extends Error {
   reason: WorkspaceErrorCode
-  details?: unknown
+  details?: any
   suggestedNextAction?: string
 
   constructor(
     reason: WorkspaceErrorCode,
     message: string,
-    details?: unknown,
+    details?: any,
     suggestedNextAction?: string
   ) {
     super(message)
@@ -38,7 +38,7 @@ export class WorkspaceError extends Error {
   }
 }
 
-export function toErrorObject(error: unknown): Record<string, unknown> {
+export function toErrorObject(error: any): Record<string, any> {
   if (error instanceof WorkspaceError) {
     return {
       name: error.name,

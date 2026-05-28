@@ -13,7 +13,7 @@ import type { VelaTool } from './Types'
 
 export const log = logRuntime.tag('ProjectInspectTools')
 
-export type JsonObject = Record<string, unknown>
+export type JsonObject = Record<string, any>
 
 export async function readJsonFile(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
@@ -49,7 +49,7 @@ export async function fileExists(
   }
 }
 
-export function asStringRecord(value: unknown): Record<string, string> {
+export function asStringRecord(value: any): Record<string, string> {
   if (!isPlainObject(value)) return {}
   return Object.fromEntries(
     Object.entries(value).filter((entry): entry is [string, string] => isString(entry[1]))
@@ -108,7 +108,7 @@ export function detectNotablePackages(pkg: JsonObject): string[] {
 export async function buildJsTsProjectProfile(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
   packageManager: Nullable<string>
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const pkg = await readJsonFile(ctx, 'package.json')
   const tsconfig = await readJsonFile(ctx, 'tsconfig.json')
   const scripts = asStringRecord(pkg?.scripts)

@@ -9,7 +9,7 @@ export const DEFAULT_COMMAND_TOOL_DISPLAY_MAX_CHARS = 6000
 /** Default max chars for generic JSON tool-arg/result dumps in default tool render. */
 export const DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS = 8000
 
-export function formatUnknownPayload(value: unknown): string {
+export function formatUnknownPayload(value: any): string {
   if (!isPresent(value)) return '—'
   if (isString(value)) return value
   try {

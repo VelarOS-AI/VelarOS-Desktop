@@ -58,7 +58,7 @@ function assertSameBrowserOrigin(recipeUrl: string, contextUrl: string): void {
 }
 
 /** 从 recipe skeleton 中解析用户输入定义，格式不完整的 input 会被忽略。 */
-function parseRecipeInputs(value: unknown): BrowserRecipeSkeletonStepInput[] {
+function parseRecipeInputs(value: any): BrowserRecipeSkeletonStepInput[] {
   if (!isArray(value)) {
     return []
   }

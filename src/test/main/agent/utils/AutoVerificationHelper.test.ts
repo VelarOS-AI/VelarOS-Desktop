@@ -47,7 +47,7 @@ function createToolContext(args: {
 }): ToolContext {
   return {
     abortSignal: new AbortController().signal,
-    log: {} as never,
+    log: {} as any,
     windowId: 1,
     sessionId: 'session-1',
     locale: 'zh-CN',
@@ -60,13 +60,17 @@ function createToolContext(args: {
     codingSession: {
       getSnapshot: () => args.snapshot,
       buildReminderInput: (options?: { autoVerificationMode?: AutoVerificationMode }) => ({
-        toolContext: null as unknown as ToolContext,
+        toolContext: null as any,
         snapshot: args.snapshot,
         editVersion: 1,
         autoVerificationMode: options?.autoVerificationMode,
         thinkingDepth: args.thinkingDepth,
         capabilityToolNames: () => [],
       }),
+      getReminderScheduler: () => ({
+        consume: () => null,
+      }),
+      finalizeReminderConsumeResult: () => undefined,
       hasToolCategoryAccess: (category: ToolCategoryId) =>
         category === 'workspace-execute' ? (args.hasExecuteAccess ?? true) : true,
       recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => {
@@ -87,13 +91,13 @@ function createToolContext(args: {
         args.snapshot.latestVerificationStatus = status
         args.snapshot.activeVerificationFailure = { command, status, issues }
       },
-    } as never,
-    memory: {} as never,
-    knowledge: {} as never,
+    } as any,
+    memory: {} as any,
+    knowledge: {} as any,
     workspace: {
       runVerificationPlan: args.runVerificationPlan ?? (async () => createPassedVerificationRun()),
-    } as never,
-    browser: {} as never,
+    } as any,
+    browser: {} as any,
     system: {
       getOverview: () => ({
         providers: [],
@@ -103,9 +107,10 @@ function createToolContext(args: {
       summarizeCurrentDevEnvironment: async () => {
         throw new Error('dev environment summary unavailable in this unit test')
       },
-    } as never,
-    governance: {} as never,
-    activeContext: {} as never,
+    } as any,
+    governance: {} as any,
+    activeContext: {} as any,
+    conversation: {} as any,
     role: {
       id: 'coder',
       label: 'coder',
@@ -116,6 +121,10 @@ function createToolContext(args: {
     listTools: () => [],
     listToolCategories: () => [],
     getEnabledToolCategories: () => [],
+    getCurrentVisibleToolNames: () => [],
+    setCurrentVisibleToolNames: () => undefined,
+    getCurrentVisibleToolSurfaceProfile: () => null,
+    setCurrentVisibleToolSurfaceProfiles: () => undefined,
     query: async () => '',
   }
 }
@@ -276,7 +285,7 @@ test('runAutomaticVerification executes verification when mode and tool access a
       emitToolDone: (payload: StreamToolResultPayload) => {
         toolEvents.push(`done:${payload.toolCallId}`)
       },
-    } as unknown as ExecutionEventBus,
+    } as any,
   })
 
   assert.equal(result.followupMessage, null)

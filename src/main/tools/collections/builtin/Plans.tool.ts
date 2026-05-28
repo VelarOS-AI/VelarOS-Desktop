@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-import { AppError } from '@shared/error'
 import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@shared/types'
 
 import {
@@ -83,18 +82,15 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       ),
   }),
   permissions: [],
-  isAvailable: (ctx) => !!ctx.codingSession.hasPromptFeatureAccess?.('plan'),
+  isAvailable: (ctx) => ctx.codingSession.hasPromptFeatureAccess('plan'),
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    // 计划属于 execution 状态；后台或无 execution 场景不能写计划。
-    if (!ctx.execution) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法更新执行计划。')
-    }
+    const execution = ctx.execution!
 
     // 先读取旧计划，用于判断这次是否是初始计划。
-    const previousPlan = ctx.execution.getCurrentPlan()
-    const plan = ctx.execution.updateCurrentPlan(input)
+    const previousPlan = execution.getCurrentPlan()
+    const plan = execution.updateCurrentPlan(input)
     const lifecycle = resolvePlanLifecycle(input)
     const overview = ctx.system.getOverview()
     const workspaceRoot = ctx.hasWorkspaceRoot() ? toNullable(overview.activeWorkspaceRoot) : null
@@ -109,7 +105,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       content: formatActivePlanContent(toNullable(input.explanation), plan),
       metadata: {
         source: 'update_plan',
-        executionId: ctx.execution.executionId,
+        executionId: execution.executionId,
         planStepCount: plan.length,
       },
     })
@@ -139,17 +135,14 @@ const getPlan: VelaTool<Record<string, never>> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
-    // 没有 execution 时没有可读计划，直接暴露明确错误。
-    if (!ctx.execution) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法读取执行计划。')
-    }
+    const execution = ctx.execution!
 
     // 同时返回任务、推荐动作和执行建议，方便模型恢复当前执行上下文。
     return {
-      plan: ctx.execution.getCurrentPlan(),
-      task: ctx.execution.getCurrentTask(),
-      recommendedAction: ctx.execution.getCurrentRecommendedAction(),
-      executionAdvice: ctx.execution.getCurrentExecutionAdvice(),
+      plan: execution.getCurrentPlan(),
+      task: execution.getCurrentTask(),
+      recommendedAction: execution.getCurrentRecommendedAction(),
+      executionAdvice: execution.getCurrentExecutionAdvice(),
     }
   },
 }

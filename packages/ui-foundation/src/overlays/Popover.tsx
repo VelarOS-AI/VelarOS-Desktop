@@ -8,6 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
   type Ref,
+  type RefAttributes,
   useCallback,
   useContext,
   useEffect,
@@ -191,9 +192,9 @@ export const PopoverAnchor = forwardRef<HTMLElement, PopoverAnchorProps>(
         throw new Error('PopoverAnchor with asChild expects a single React element.')
       }
 
-      return cloneElement(children, {
+      return cloneElement(children as ReactElement<RefAttributes<HTMLElement>>, {
         ref: anchorRef,
-      } as Partial<unknown>)
+      })
     }
 
     return (

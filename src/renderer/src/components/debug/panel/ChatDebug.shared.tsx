@@ -23,8 +23,8 @@ export interface ToolTraceRecord {
   id: string
   timestamp: number
   toolName: string
-  args?: Record<string, unknown>
-  result?: unknown
+  args?: Record<string, any>
+  result?: any
   error?: string
   isRunning: boolean
 }

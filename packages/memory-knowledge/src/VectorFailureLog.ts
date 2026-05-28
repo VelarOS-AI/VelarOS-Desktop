@@ -14,7 +14,7 @@ const vectorFailureLogEntries = new Map<string, VectorFailureLogEntry>()
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   if (isString(error)) return error
-  if (error && isObject(error) && 'message' in error) {
+  if (error && isObject(error)) {
     const message = (error as { message?: unknown }).message
     return isString(message) ? message : String(message)
   }
@@ -61,4 +61,3 @@ export function logVectorFailureOnce(
     suppressedSinceLastWarning: entry?.suppressedCount || undefined,
   })
 }
-

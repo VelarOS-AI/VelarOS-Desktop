@@ -27,7 +27,7 @@ function markCodeBlocks(children: ReactNode): ReactNode {
 export const mdComps = {
   pre: ({ children }: ComponentPropsWithoutRef<'pre'>) => <>{markCodeBlocks(children)}</>,
   a: ({ href, rel, target, onClick, ...props }: ComponentPropsWithoutRef<'a'>) => {
-    const link =isString(href) ? href : ''
+    const link = isString(href) ? href : ''
     const isExternal = EXTERNAL_LINK_PATTERN.test(link)
 
     return (

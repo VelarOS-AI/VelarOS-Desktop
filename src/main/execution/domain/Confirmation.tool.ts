@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { AppError } from '@shared/error'
-
 import type { VelaTool } from '../../tools'
 import {
   renderParameterDescription as parameterDescription,
@@ -28,11 +26,9 @@ const requestConfirmationTool: VelaTool<{ message: string }> = {
   permissions: [],
   isConcurrencySafe: () => false,
   execute: async ({ message }, ctx) => {
-    if (!ctx.execution) {
-      throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法请求确认。')
-    }
+    const execution = ctx.execution!
 
-    await ctx.execution.awaitConfirmation(message, ctx.abortSignal, {
+    await execution.awaitConfirmation(message, ctx.abortSignal, {
       requireManualApproval: true,
     })
     return { approved: true }

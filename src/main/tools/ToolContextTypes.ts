@@ -91,7 +91,6 @@ import type {
   ToolExecutionApi,
   ToolPermission,
   ToolSurfaceProfileId,
-  WorkspaceAutoApprovalNotice,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
@@ -107,7 +106,6 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
-  WorkspaceSwitchSuggestion,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@shared/types'
@@ -198,14 +196,17 @@ export interface CodingSessionSnapshot {
 /** Agent 执行期间的代码会话跟踪 API。 */
 export interface ToolCodingSessionApi {
   /** 记录工具结果，用于更新是否写过文件、是否检查过变更等状态。 */
-  recordToolResult: (toolName: string, result: unknown) => void
+  recordToolResult: (toolName: string, result: any) => void
   /** 记录包含入参的工具结果，可用于发现重复工具调用。 */
-  recordToolCallResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void
-  /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
-  getRedundantToolCallMessage?: (
+  recordToolCallResult: (toolName: string, args: Record<string, any>, result: any) => void
+  /** 记录包含入参的工具失败，用于识别重复失败和生成恢复提示。 */
+  recordToolCallFailure: (
     toolName: string,
-    args: Record<string, unknown>
-  ) => Nullable<string>
+    args: Record<string, any>,
+    error: { code?: LooseOptional<string>; reason?: LooseOptional<string> }
+  ) => void
+  /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
+  getRedundantToolCallMessage: (toolName: string, args: Record<string, any>) => Nullable<string>
   /** 运行时提醒调度器（声明式 producer）；调用方应配合 finalizeReminderConsumeResult 同步 tracker 标记。 */
   getReminderScheduler: () => RuntimeReminderScheduler
   /** 组装一次 producer 评估所需的输入；可选传入自动验证模式供 remind 类 producer 使用。 */
@@ -218,7 +219,7 @@ export interface ToolCodingSessionApi {
    */
   finalizeReminderConsumeResult: (result: Nullable<RuntimeReminderConsumeResult>) => void
   /** 获取本 agent run 内所有已记录文件变更（供 get_session_edit_log 工具使用）。 */
-  getRecentFileChanges?: () => Array<{
+  getRecentFileChanges: () => Array<{
     toolName: string
     path: string
     created: boolean
@@ -227,7 +228,7 @@ export interface ToolCodingSessionApi {
     changeId: string
   }>
   /** 标记本轮已经发过验证提醒。 */
-  recordVerificationReminderIssued?: () => void
+  recordVerificationReminderIssued: () => void
   /** 记录验证计划运行结果，更新最新验证状态。 */
   recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => void
   /** 手动记录某条命令失败，用于后续提醒。 */
@@ -241,66 +242,66 @@ export interface ToolCodingSessionApi {
   /** 启用一组工具类别，并返回实际新增的类别。 */
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 标记具体工具名在后续轮次需要注入 schema，并覆盖运行模式预算裁剪。 */
-  enableToolNames?: (toolNames: string[], reason?: string) => string[]
+  enableToolNames: (toolNames: string[], reason?: string) => string[]
   /** 从会话卸载按需工具类别（不可卸载默认类别）。 */
   disableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 检查当前 session 是否有某个类别的访问权。 */
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
   /** 检查某个类别是否在本轮应注入模型 schema。 */
-  hasActiveToolCategoryAccess?: (category: ToolCategoryId) => boolean
+  hasActiveToolCategoryAccess: (category: ToolCategoryId) => boolean
   /** 检查某个类别是否属于当前场景允许的工具边界。 */
-  isToolCategoryAllowed?: (category: ToolCategoryId) => boolean
+  isToolCategoryAllowed: (category: ToolCategoryId) => boolean
   /** 当前场景是否允许自主写入记忆。 */
-  isMemoryAutonomyEnabled?: () => boolean
+  isMemoryAutonomyEnabled: () => boolean
   /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
   /** 读取本轮实际注入模型 schema 的工具类别。 */
-  getActiveToolCategories?: () => ToolCategoryId[]
+  getActiveToolCategories: () => ToolCategoryId[]
   /** 当前会话暴露给模型的工具模式复杂度。 */
-  getToolSurfaceProfile?: () => ToolSurfaceProfileId
+  getToolSurfaceProfile: () => ToolSurfaceProfileId
   /** 切换当前会话暴露给模型的工具模式复杂度。 */
-  setToolSurfaceProfile?: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
+  setToolSurfaceProfile: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
   /** 当前会话的综合运行模式。 */
-  getRunProfile?: () => RunProfileSelectionId
+  getRunProfile: () => RunProfileSelectionId
   /** 用户显式开启、应覆盖预算裁剪的工具类别。 */
-  getBudgetOverrideToolCategories?: () => ToolCategoryId[]
+  getBudgetOverrideToolCategories: () => ToolCategoryId[]
   /** 用户显式加载、应覆盖预算裁剪的工具名。 */
-  getBudgetOverrideToolNames?: () => string[]
+  getBudgetOverrideToolNames: () => string[]
   /** 切换当前会话的综合运行模式。 */
-  setRunProfile?: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
+  setRunProfile: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
   /** 授予当前 session 临时类别批准。 */
-  grantSessionToolCategoryApproval?: (category: ToolCategoryId, reason?: string) => ToolCategoryId[]
+  grantSessionToolCategoryApproval: (category: ToolCategoryId, reason?: string) => ToolCategoryId[]
   /** 检查某类别是否已被 session 临时批准。 */
-  hasSessionToolCategoryApproval?: (category: ToolCategoryId) => boolean
+  hasSessionToolCategoryApproval: (category: ToolCategoryId) => boolean
   /** 列出 session 临时批准的类别。 */
-  getSessionApprovedToolCategories?: () => ToolCategoryId[]
+  getSessionApprovedToolCategories: () => ToolCategoryId[]
   /**
    * 消费某类别的 auto-approve notice（每条只展示一次）。
    * 工具首次执行成功时调用；返回非 null 时附加到工具结果，renderer 据此渲染 UI 卡片。
    */
-  consumePendingAutoApprovalNotice?: (
+  consumePendingAutoApprovalNotice: (
     category: ToolCategoryId
   ) => Nullable<CapabilityAutoApprovalNotice>
   /** 启用 prompt feature，例如 office 或 browser。 */
-  enablePromptFeatures?: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
+  enablePromptFeatures: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
   /** 卸载 prompt feature。 */
-  disablePromptFeatures?: (
+  disablePromptFeatures: (
     features: ChatPromptFeatureId[],
     reason?: string
   ) => ChatPromptFeatureId[]
   /** 检查 prompt feature 是否可用。 */
-  hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
+  hasPromptFeatureAccess: (feature: ChatPromptFeatureId) => boolean
   /** 列出当前启用的 prompt feature。 */
-  getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
+  getEnabledPromptFeatures: () => ChatPromptFeatureId[]
   /**
    * 会话内各路径的最新内核 revision（由成功的 workspace read / apply 等工具结果推进）。
    * 用于发往模型前压缩过期的读文件工具快照。
    */
-  getWorkspaceRevisionHints?: () => Record<string, string>
+  getWorkspaceRevisionHints: () => Record<string, string>
   /** Workbench / fs.watch 等检测到的外部写入路径；与内核 revision map 一并传给 history sanitize。 */
-  getWorkspaceExternallyTouchedPaths?: () => readonly string[]
+  getWorkspaceExternallyTouchedPaths: () => readonly string[]
   /** 在每轮模型请求开始前Drain的外部触摸路径汇总后进 CodingSession（带去抖内核写入避让）。 */
-  notifyExternalFilesystemTouches?: (relativePaths: readonly string[]) => void
+  notifyExternalFilesystemTouches: (relativePaths: readonly string[]) => void
 }
 
 /** 工具访问工作区文件、代码索引、Git 和命令执行的 API。 */
@@ -403,9 +404,9 @@ export interface WorkspaceAuthorizationDecision {
   /** 本次没有立即切换，而是发出了非阻塞建议卡。 */
   deferred?: boolean
   /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
-  workspaceSwitchSuggestion?: LooseOptional<WorkspaceSwitchSuggestion>
+  workspaceSwitchSuggestion?: any
   /** 会话权限自动批准触发时的可见 UI 记录。 */
-  workspaceAutoApprovalNotice?: LooseOptional<WorkspaceAutoApprovalNotice>
+  workspaceAutoApprovalNotice?: any
   /** 本次确认是否由会话权限策略完成。 */
   autoApproved?: boolean
   /** 授权范围。当前策略进入工作区后统一为 workspace。 */
@@ -655,7 +656,7 @@ export interface ToolContext {
   /** 活跃上下文 API。 */
   activeContext: ToolActiveContextApi
   /** 历史会话/工具 payload 的按需检索 API。 */
-  conversation?: ToolConversationContextApi
+  conversation: ToolConversationContextApi
   /** 当前角色信息。 */
   role: ToolRoleApi
   /** Solo coding workflow orchestrator；未启用时为空。 */
@@ -669,15 +670,15 @@ export interface ToolContext {
   /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
   /** 本轮模型 schema 中真实暴露的工具名；运行模式裁剪后由 agent loop 写入。 */
-  getCurrentVisibleToolNames?: () => string[]
+  getCurrentVisibleToolNames: () => string[]
   /** 写入本轮模型 schema 中真实暴露的工具名。 */
-  setCurrentVisibleToolNames?: (toolNames: string[]) => void
+  setCurrentVisibleToolNames: (toolNames: string[]) => void
   /** 读取某工具本轮真实暴露给模型的 surface；base 表示主 schema。 */
-  getCurrentVisibleToolSurfaceProfile?: (
+  getCurrentVisibleToolSurfaceProfile: (
     toolName: string
   ) => Nullable<ToolSurfaceProfileId | 'base'>
   /** 写入本轮每个工具真实暴露给模型的 surface。 */
-  setCurrentVisibleToolSurfaceProfiles?: (
+  setCurrentVisibleToolSurfaceProfiles: (
     profiles: Record<string, ToolSurfaceProfileId | 'base'>
   ) => void
   /** Team 模式下拉起子 Agent；Solo 模式会抛错。 */

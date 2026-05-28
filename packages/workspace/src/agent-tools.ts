@@ -4,14 +4,14 @@ import type { ObserveInput, ReadInput, SearchInput } from './types/io.js'
 export interface AgentToolDefinition {
   name: string
   description: string
-  inputSchema: Record<string, unknown>
-  execute(input: any): Promise<unknown>
+  inputSchema: Record<string, any>
+  execute(input: any): Promise<any>
 }
 
 const schema = (
-  properties: Record<string, unknown>,
+  properties: Record<string, any>,
   required: string[] = [],
-  extra: Record<string, unknown> = {}
+  extra: Record<string, any> = {}
 ) => ({
   type: 'object',
   properties,

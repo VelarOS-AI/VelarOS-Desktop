@@ -8,12 +8,13 @@ import { test } from 'bun:test'
 import { createWorkspace, type WorkspaceKernel } from '@velaros/workspace'
 
 import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 
 function createToolContext(
   rootPath: string,
   kernel: WorkspaceKernel,
   systemOverrides: Record<string, unknown> = {}
-): never {
+): ToolContext {
   return {
     abortSignal: new AbortController().signal,
     codingSession: {
@@ -51,7 +52,11 @@ function createToolContext(
       ...systemOverrides,
     },
     execution: null,
-  } as never
+    getCurrentVisibleToolNames: () => [],
+    setCurrentVisibleToolNames: () => undefined,
+    getCurrentVisibleToolSurfaceProfile: () => null,
+    setCurrentVisibleToolSurfaceProfiles: () => undefined,
+  } as any
 }
 
 test('workspace search converts missing command requirements into install suggestions', async () => {
@@ -69,7 +74,7 @@ test('workspace search converts missing command requirements into install sugges
           sourceCommand: 'rg --json -- needle .',
         }],
       }),
-    } as unknown as WorkspaceKernel
+    } as any
     const ctx = createToolContext(root, kernel, {
       createSystemToolInstallSuggestion: ({ command, reason, scope }: {
         command: string

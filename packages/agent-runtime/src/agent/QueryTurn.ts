@@ -310,6 +310,7 @@ class QueryTurn {
     return {
       emitRuntime: (event) => args.events?.emitRuntime?.(event),
       emitNotice: (event) => args.events?.emitNotice?.(event),
+      emitToolStart: (payload) => args.events?.emitToolStart?.(payload),
       emitToolDone: (payload) => args.events?.emitToolDone?.(payload),
     }
   }

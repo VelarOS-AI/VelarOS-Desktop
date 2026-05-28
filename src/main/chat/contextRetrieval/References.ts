@@ -43,7 +43,7 @@ interface ArtifactManifestSnippet {
   warning: LooseOptional<string>
 }
 
-function maybeParseJson(value: string): unknown {
+function maybeParseJson(value: string): any {
   const trimmed = value.trim()
   if (!trimmed || (!trimmed.startsWith('{') && !trimmed.startsWith('['))) {
     return null
@@ -78,7 +78,7 @@ function isInternalArtifactPath(path: string): boolean {
 }
 
 function collectLogPathsFromValue(
-  value: unknown,
+  value: any,
   source: string,
   paths: ReferencedLogPath[] = []
 ): ReferencedLogPath[] {
@@ -121,7 +121,7 @@ function collectLogPathsFromValue(
   }
 
   for (const [key, nestedValue] of Object.entries(record)) {
-    if (key === 'logPath' &&isString(nestedValue) && isInternalCommandLogPath(nestedValue)) {
+    if (key === 'logPath' && isString(nestedValue) && isInternalCommandLogPath(nestedValue)) {
       paths.push({ path: nestedValue, source: `${source}.${key}` })
       if (paths.length >= MaxReferencedLogs) {
         break
@@ -138,7 +138,7 @@ function collectLogPathsFromValue(
   return paths
 }
 
-function collectReferencedLogPaths(serializedResult: string, displayResult: unknown): ReferencedLogPath[] {
+function collectReferencedLogPaths(serializedResult: string, displayResult: any): ReferencedLogPath[] {
   const seen = new Set<string>()
   return [
     ...collectLogPathsFromValue(serializedResult, 'serializedResult'),
@@ -153,7 +153,7 @@ function collectReferencedLogPaths(serializedResult: string, displayResult: unkn
 }
 
 function collectArtifactPathsFromValue(
-  value: unknown,
+  value: any,
   source: string,
   paths: ReferencedArtifactPath[] = []
 ): ReferencedArtifactPath[] {
@@ -191,7 +191,7 @@ function collectArtifactPathsFromValue(
 
   for (const [key, nestedValue] of Object.entries(record)) {
     if (
-      (key === 'path' || key === 'artifactPath') &&isString(nestedValue) &&
+      (key === 'path' || key === 'artifactPath') && isString(nestedValue) &&
       isInternalArtifactPath(nestedValue)
     ) {
       paths.push({ path: nestedValue, source: `${source}.${key}` })
@@ -212,7 +212,7 @@ function collectArtifactPathsFromValue(
 
 function collectReferencedArtifactPaths(
   serializedResult: string,
-  displayResult: unknown
+  displayResult: any
 ): ReferencedArtifactPath[] {
   const seen = new Set<string>()
   return [

@@ -55,7 +55,7 @@ export function AssistantMessageSegments({
     blockIndex: number
     text: string
   }) => Promise<void>
-  activityTrailingElement?: Nullable<ReactElement>
+  activityTrailingElement?: LooseOptional<ReactElement>
 }): ReactElement {
   const renderToolRenderSegment = (
     segment: ToolRenderSegment,

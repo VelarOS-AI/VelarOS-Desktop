@@ -12,9 +12,9 @@ interface UseWorkbenchKeyboardShortcutsOptions {
   onCloseRightTool: () => void
   onOpenBottomTool: (tool: BottomTool) => void
   onOpenQuickOpen: () => void
-  onRunLastCommand: () => Promise<unknown>
-  onSaveAll: () => Promise<unknown>
-  onSaveCurrent: () => Promise<unknown>
+  onRunLastCommand: () => Promise<any>
+  onSaveAll: () => Promise<any>
+  onSaveCurrent: () => Promise<any>
   onToggleRightTool: (tool: RightToolWindow) => void
 }
 

@@ -23,15 +23,18 @@ function change(
 ): WorkbenchGitChangeItem {
   const fileName =
     partial.fileName ?? partial.path.split('/').findLast(Boolean) ?? partial.path
-  return {
+  const item: WorkbenchGitChangeItem = {
     path: partial.path,
-    ...(partial.originalPath ? { originalPath: partial.originalPath } : {}),
     indexStatus: partial.indexStatus ?? ' ',
     workTreeStatus: partial.workTreeStatus ?? 'M',
     fileName,
     group: partial.group,
     statusCode: partial.statusCode ?? 'M',
   }
+  if (partial.originalPath) {
+    item.originalPath = partial.originalPath
+  }
+  return item
 }
 
 test('partitionCommitPanelChangeItems splits untracked vs tracked', () => {

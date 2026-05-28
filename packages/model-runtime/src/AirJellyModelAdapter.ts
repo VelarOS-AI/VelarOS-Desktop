@@ -290,13 +290,14 @@ function applyAirJellyOpenRouterReasoningRequestBody(
     return init
   }
 
-  const rawBody = (init as { body?: unknown } | undefined)?.body
+  const initRecord = init as GatewayFetchInit & { body?: unknown }
+  const rawBody = initRecord?.body
   if (!isString(rawBody)) {
     return init
   }
 
   try {
-    const body = JSON.parse(rawBody) as Record<string, unknown>
+    const body = JSON.parse(rawBody)
     if (!isPlainObject(body)) {
       return init
     }

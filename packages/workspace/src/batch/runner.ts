@@ -18,7 +18,7 @@ function depsDone(task: BatchTask, done: Set<string>): boolean {
 }
 
 async function execute(kernel: BatchKernelLike, task: BatchTask): Promise<any> {
-  const op = task.op as any;
+  const op = task.op;
   switch (op.kind) {
     case "read": return kernel.read(op.input);
     case "search": return kernel.search(op.input);
@@ -28,7 +28,7 @@ async function execute(kernel: BatchKernelLike, task: BatchTask): Promise<any> {
     case "validate": return kernel.validate(op.input);
     case "rollback": return kernel.rollback(op.input);
     case "custom": return op.run();
-    default: throw new Error(`Unknown batch op: ${op.kind}`);
+    default: throw new Error("Unknown batch op");
   }
 }
 
@@ -76,8 +76,8 @@ async function runDag(kernel: BatchKernelLike, input: BatchInput, only?: (task: 
     const startedAt = Date.now();
     try {
       const result = await execute(kernel, task);
-      if ((task.op as any).kind === "apply" && (result)?.transactionId) appliedTransactions.push((result).transactionId);
-      if ((task.op as any).kind === "prepare" && (result)?.transactionId) prepared.push({ taskId: task.id, tx: result as PreparedTransaction });
+      if (task.op.kind === "apply" && (result)?.transactionId) appliedTransactions.push((result).transactionId);
+      if (task.op.kind === "prepare" && (result)?.transactionId) prepared.push({ taskId: task.id, tx: result as PreparedTransaction });
       results.push({ id: task.id, ok: true, result, startedAt, finishedAt: Date.now() });
     } catch (error) {
       failed = true;
@@ -113,14 +113,14 @@ export async function runBatch(kernel: BatchKernelLike, input: BatchInput): Prom
   let failed = false;
 
   if (input.mode === "prepare-then-apply") {
-    const nonApply = await runDag(kernel, input, (task) => (task.op as any).kind !== "apply");
+    const nonApply = await runDag(kernel, input, (task) => task.op.kind !== "apply");
     allResults = allResults.concat(nonApply.results);
     failed = nonApply.failed;
     preparedTransactions.push(...nonApply.prepared.map((p) => p.tx));
     const conflicts = Object.is(input.conflictCheck, false) ? [] : detectBatchConflicts(nonApply.prepared);
     if (conflicts.length) return { ok: false, results: allResults, conflicts, rolledBackTransactions, preparedTransactions };
     if (!failed || Object.is(input.stopOnError, false)) {
-      const apply = await runDag(kernel, input, (task) => (task.op as any).kind === "apply");
+      const apply = await runDag(kernel, input, (task) => task.op.kind === "apply");
       allResults = allResults.concat(apply.results);
       appliedTransactions = appliedTransactions.concat(apply.appliedTransactions);
       failed = failed || apply.failed;

@@ -11,6 +11,7 @@ import { FixerRegistry } from "../registry/fixer-registry.js";
 import { PatchStrategyRegistry } from "../registry/patch-registry.js";
 import { PluginRegistry, type RegistrySink } from "../registry/plugin-registry.js";
 import { ValidatorRegistry } from "../registry/validator-registry.js";
+import { createNodeCommandProvider } from "../providers/index.js";
 import { searchWithRipgrep } from "../search/ripgrep.js";
 import type { BatchInput, BatchResult } from "../types/batch.js";
 import type { Diagnostic, DiffResult,WorkspaceStatus } from "../types/common.js";
@@ -21,7 +22,7 @@ import type { WorkspaceHook } from "../types/hook.js";
 import type { FileListEntry, FileStatInput, FileStatResult,ObserveInput, ReadInput, ReadResult, SearchHit,SearchInput, SearchResult } from "../types/io.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import type { CorePolicy } from "../types/policy.js";
-import type { WorkspaceProviders } from "../types/provider.js";
+import type { CommandProvider, WorkspaceProviders } from "../types/provider.js";
 import type { FileSnapshot,WorkspaceSnapshot } from "../types/snapshot.js";
 import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../types/target.js";
 import type { ValidateInput, ValidationResult } from "../types/validation.js";
@@ -45,7 +46,7 @@ export interface CreateWorkspaceOptions {
 export interface WorkspaceKernel {
   readonly root: string;
   readonly policy: CorePolicy;
-  readonly providers: WorkspaceProviders;
+  readonly providers: WorkspaceRuntimeProviders;
   observe(input?: ObserveInput): Promise<WorkspaceSnapshot>;
   /** List files and directories relative to the workspace root. */
   listFiles(input?: ObserveInput): Promise<FileListEntry[]>;
@@ -98,6 +99,10 @@ const QueueRebaseFriendlyOperations = new Set<string>([
 
 type StagedFileContent = string | null;
 
+type WorkspaceRuntimeProviders = WorkspaceProviders & {
+  command: CommandProvider;
+};
+
 interface TransactionContentOverlay {
   contentByPath: Map<string, StagedFileContent>;
   diagnostics: Diagnostic[];
@@ -106,7 +111,7 @@ interface TransactionContentOverlay {
 export class Workspace implements WorkspaceKernel, RegistrySink {
   readonly root: string;
   readonly policy: CorePolicy;
-  readonly providers: WorkspaceProviders;
+  readonly providers: WorkspaceRuntimeProviders;
 
   readonly journal = new AuditJournal();
   readonly hooks = new HookRegistry();
@@ -126,7 +131,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   constructor(options: CreateWorkspaceOptions) {
     this.root = path.resolve(options.root);
     this.policy = { ...DEFAULT_CORE_POLICY, ...(options.corePolicy ?? {}), approval: { ...DEFAULT_CORE_POLICY.approval, ...(options.corePolicy?.approval ?? {}) } };
-    this.providers = options.providers ?? {};
+    this.providers = {
+      ...(options.providers ?? {}),
+      command: options.providers?.command ?? createNodeCommandProvider(),
+    };
     this.store = new FileStore(
       this.root,
       this.policy,
@@ -176,9 +184,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   }
 
   private async runGit(args: string[], timeoutMs = 10_000) {
-    const command = this.providers.command;
-    if (!command) return null;
-    return command.run({
+    return this.providers.command.run({
       command: "git",
       args,
       cwd: this.root,
@@ -188,17 +194,17 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   private async isInsideGitWorkTree(): Promise<boolean> {
     const result = await this.runGit(["rev-parse", "--is-inside-work-tree"], 5_000);
-    return result?.exitCode === 0 && result.stdout.trim() === "true";
+    return result.exitCode === 0 && result.stdout.trim() === "true";
   }
 
   private async trackCreatedFilesInGit(paths: string[]): Promise<string[]> {
     const files = [...new Set(paths)].filter(Boolean);
     if (files.length === 0 || !(await this.isInsideGitWorkTree())) return [];
     const result = await this.runGit(["add", "--intent-to-add", "--", ...files]);
-    if (result?.exitCode === 0) return files;
+    if (result.exitCode === 0) return files;
     this.providers.logger?.warn?.("workspace.git.trackCreatedFiles.failed", {
       files,
-      stderr: result?.stderr,
+      stderr: result.stderr,
     });
     return [];
   }
@@ -207,10 +213,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const files = [...new Set(paths)].filter(Boolean);
     if (files.length === 0 || !(await this.isInsideGitWorkTree())) return [];
     const result = await this.runGit(["rm", "--cached", "--ignore-unmatch", "--", ...files]);
-    if (result?.exitCode === 0) return files;
+    if (result.exitCode === 0) return files;
     this.providers.logger?.warn?.("workspace.git.untrackCreatedFiles.failed", {
       files,
-      stderr: result?.stderr,
+      stderr: result.stderr,
     });
     return [];
   }
@@ -266,8 +272,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
     const allowRg =
       this.policy.enableRipgrepSearch &&
-      (processed.useRipgrep ?? true) &&
-      !!this.providers.command;
+      (processed.useRipgrep ?? true);
 
     if (allowRg) {
       try {
@@ -282,7 +287,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           excludeGitignored:
             processed.excludeGitignored ?? this.defaultExcludeGitignoredForRoot(processed.root),
           maxResults,
-          command: this.providers.command!,
+          command: this.providers.command,
           policy: this.policy,
         });
         if (rgResult.toolRequirements?.length) {

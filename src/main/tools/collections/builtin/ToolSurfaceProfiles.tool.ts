@@ -29,10 +29,8 @@ const switchToolSurfaceProfile: VelaTool<SwitchToolSurfaceProfileInput> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async ({ profile, reason }, ctx) => {
-    const previousProfile =
-      ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
-    const activeProfile =
-      ctx.codingSession.setToolSurfaceProfile?.(profile, reason) ?? previousProfile
+    const previousProfile = ctx.codingSession.getToolSurfaceProfile()
+    const activeProfile = ctx.codingSession.setToolSurfaceProfile(profile, reason)
     const definition = ToolSurfaceProfileDefinitions[activeProfile]
 
     return {

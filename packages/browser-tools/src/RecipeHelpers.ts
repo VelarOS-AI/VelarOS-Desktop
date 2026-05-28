@@ -1,6 +1,6 @@
 import type { BrowserRecipeSkeleton } from '@velaros/core/types'
 
-/** 把未知错误转换成稳定字符串，用于 run/snapshot skippedReason。 */
+/** 把错误值转换成稳定字符串，用于 run/snapshot skippedReason。 */
 export function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -16,4 +16,3 @@ export function buildRecipeRunArtifactName(
   const baseName = runName || `${recipe.title || 'recipe'}-${new Date(startedAt).toISOString()}`
   return `${baseName}-${suffix}`
 }
-

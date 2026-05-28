@@ -199,5 +199,3 @@ export class KnowledgeRows {
     }
   }
 }
-
-

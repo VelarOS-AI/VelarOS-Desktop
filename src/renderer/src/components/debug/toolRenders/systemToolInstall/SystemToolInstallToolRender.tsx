@@ -32,12 +32,12 @@ interface InstallToolResult {
   commandResult?: LooseOptional<WorkspaceCommandResult>
 }
 
-function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResult {
+function isWorkspaceCommandResult(value: any): value is WorkspaceCommandResult {
   const record = readRecord(value)
   return !!record && isString(record.command) && isString(record.stdout) && isString(record.stderr)
 }
 
-function readInstallResult(value: unknown): Nullable<InstallToolResult> {
+function readInstallResult(value: any): Nullable<InstallToolResult> {
   const record = readRecord(value)
   if (!record) {
     return null

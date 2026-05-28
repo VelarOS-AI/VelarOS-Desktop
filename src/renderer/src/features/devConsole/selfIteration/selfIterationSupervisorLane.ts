@@ -86,25 +86,25 @@ const SupervisorLaneActions = [
   'takeover-turn',
 ] as const satisfies readonly SelfIterationSupervisorControlAction[]
 
-function asStringValue(value: unknown): Nullable<string> {
+function asStringValue(value: any): Nullable<string> {
   return isString(value) && !value.isBlank ? value : null
 }
 
-function actionFromPayload(value: unknown): Nullable<SelfIterationSupervisorControlAction> {
+function actionFromPayload(value: any): Nullable<SelfIterationSupervisorControlAction> {
   const text = asStringValue(value)
   if (!text) return null
 
   return toNullable(SupervisorLaneActions.find((action) => action === text))
 }
 
-function compactJson(value: unknown): Nullable<string> {
+function compactJson(value: any): Nullable<string> {
   const record = asRecord(value)
   if (!record) return null
 
   return JSON.stringify(record)
 }
 
-function detailValue(value: unknown): Nullable<string> {
+function detailValue(value: any): Nullable<string> {
   if (isString(value)) return value.isBlank ? null : value
   if (isNumber(value) || isBoolean(value)) return String(value)
   if (isArray(value)) {
@@ -119,7 +119,7 @@ function detailValue(value: unknown): Nullable<string> {
 function appendDetail(
   details: SelfIterationSupervisorLaneDetail[],
   key: SelfIterationSupervisorLaneDetailKey,
-  value: unknown
+  value: any
 ): void {
   const normalized = detailValue(value)
   if (!normalized) return
@@ -132,7 +132,7 @@ function appendDetail(
 
 function toneFor(
   action: SelfIterationSupervisorControlAction,
-  payload: Record<string, unknown>
+  payload: Record<string, any>
 ): SelfIterationSupervisorLaneTone {
   switch (action) {
     case 'abort-run':
@@ -193,7 +193,7 @@ function detailsFor(
   runId: Nullable<string>,
   eventSummary: Nullable<string>,
   action: SelfIterationSupervisorControlAction,
-  payload: Record<string, unknown>
+  payload: Record<string, any>
 ): SelfIterationSupervisorLaneDetail[] {
   const details: SelfIterationSupervisorLaneDetail[] = []
   appendDetail(details, 'task', payload.taskId)

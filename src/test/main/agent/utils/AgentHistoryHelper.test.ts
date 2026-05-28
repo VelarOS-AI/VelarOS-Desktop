@@ -552,7 +552,7 @@ test('sanitizeHistory drops failed assistant turns and their orphan tool results
       role: 'user',
       content: '重试',
     },
-  ] as unknown as ModelMessage[]
+  ] as any
 
   const sanitization = helper.sanitizeHistory(history)
 

@@ -77,7 +77,7 @@ export const Disclosure = memo(
       rootMargin: lazyRootMargin,
       initialIsIntersecting: !lazyContent,
     })
-    const isControlled =isBoolean(open)
+    const isControlled = isBoolean(open)
     const [internalOpen, setInternalOpen] = useState(defaultOpen)
     const expanded = isControlled ? open : internalOpen
     const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)

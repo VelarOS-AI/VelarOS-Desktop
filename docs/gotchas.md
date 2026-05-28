@@ -100,7 +100,7 @@
 ### `better-sqlite3` 依然不会自动推断业务行类型
 - **现象**：`prepare().all()` / `prepare().get()` 明明 SQL 字段和 interface 对得上，TypeScript 仍不能自动推出业务 row 类型
 - **根因**：`better-sqlite3` 的 statement 虽然比 `node:sqlite` 更稳定，但不会从 SQL 本身推导出仓储层的业务结构
-- **解决**：仓储层继续在边界处做一次显式收窄，必要时使用 `as unknown as XxxRow[]` 或 `as unknown as XxxRow`，不要把数据库库层的宽类型继续传到业务代码
+- **解决**：仓储层继续在边界处做一次显式收窄；动态数据库边界可以直接使用 `any` 承接，再收窄到业务 row 类型，不要把数据库库层的宽类型继续传到业务代码
 
 ### 独立 Node 脚本不会自动加载 `@shared/extensions`
 - **现象**：在 `scripts/*.mjs` 里调用 `.unique()`、`.isEmpty` 之类的原型扩展会直接报错
@@ -200,5 +200,5 @@
 - **根因**：`@velaros/agent-runtime` 在 workspace 内通过 `node_modules/@velaros/agent-runtime` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。
 - **错误排查方向**：不要先按"测试用例本身写错了"、"`assert` 行为有特殊语义"或"bun:test 缺陷"来排。先确认 bun 实际加载的是哪一份代码。
 - **解决**：根 `tsconfig.json` 的 `paths` 必须为每个 workspace 包都加 alias 指向其 `src/index.ts`。完整列表见 [modules/testing.md](./modules/testing.md) 的"模块解析规则"段。
-- **冒烟办法**：写一个最小测试 `import * as Mod from '@velaros/<pkg>'` 后 `console.log('keys:', Object.keys(Mod).length, 'has X:', 'X' in Mod)`，X 是你刚加的新导出名。如果 `has X: false` 就说明 bun 在跑 dist。
+- **冒烟办法**：写一个最小测试 `import * as Mod from '@velaros/<pkg>'` 后 `console.log('keys:', Object.keys(Mod).length, 'has X:', Mod.X !== undefined)`，X 是你刚加的新导出名。如果 `has X: false` 就说明 bun 在跑 dist。
 - **防回归**：新增 workspace 包时同步 alias；任何"测试通过但行为可疑"的报告，先验证 bun 加载源是否对。

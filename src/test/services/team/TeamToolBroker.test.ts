@@ -153,7 +153,7 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
           '</structured_task_result>',
         ].join('\n')
       },
-    } as never,
+    } as any,
     {
       buildToolContext: (args: BuildToolContextArgs) => {
         contextArgs = args
@@ -161,9 +161,9 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
           abortSignal: args.abortController.signal,
           sessionId: args.config.sessionId,
           codingSession: args.codingSession,
-        } as never
+        } as any
       },
-    } as never,
+    } as any,
     {
       resolve: (): AgentRoleResolution => ({
         id: 'coder',
@@ -201,10 +201,10 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
           expectedOutputKind: 'implementation',
         },
       }),
-    } as never,
-    {} as never,
-    {} as never,
-    {} as never,
+    } as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {
       forkSessionContext: (sourceSessionId: string, targetSessionId: string, options: unknown) => {
         forkedSessions.push([sourceSessionId, targetSessionId, options])
@@ -213,15 +213,15 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       hasActiveProjectRoot: () => true,
       getActiveRootPath: () => '/repo',
       getSessionRootPath: () => '/session',
-    } as never,
-    {} as never,
+    } as any,
+    {} as any,
     {
       getOrCreate: async () => ({}) as any,
       get: () => ({}) as any,
       has: () => false,
       getBridge: () => undefined,
-    } as never,
-    {} as never,
+    } as any,
+    {} as any,
     {
       resolve: (...args: [unknown, unknown, unknown, SystemConfig]) => {
         routedSystemConfig = args[3]
@@ -238,7 +238,7 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       },
       markSuccess: () => undefined,
       markFailure: () => undefined,
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return systemConfig
@@ -246,7 +246,7 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       get chatConfig() {
         return DefaultChatConfig
       },
-    } as never,
+    } as any,
     {
       names: [
         'show_user_action_cards',
@@ -264,7 +264,8 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
         const categoryId = categoryIdByTool[toolName as keyof typeof categoryIdByTool]
         return categoryId ? { name: toolName, categoryId } : null
       },
-    } as never
+    } as any,
+    {} as any
   )
 
   const result = await broker.executeNode({
@@ -288,7 +289,7 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       requiresApproval: false,
       confidence: 0.9,
     } satisfies IntentEnvelope,
-    executionApi: {} as never,
+    executionApi: {} as any,
     events: ExecutionEventBus.noop(),
   })
 
@@ -299,9 +300,9 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       { activeRootOverride: '/repo/packages/frontend' },
     ],
   ])
-  const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
-  const capturedQueryContext = queryContext as unknown as ToolContext
-  const capturedRoutedSystemConfig = routedSystemConfig as unknown as SystemConfig
+  const capturedContextArgs: BuildToolContextArgs = contextArgs as any
+  const capturedQueryContext: ToolContext = queryContext as any
+  const capturedRoutedSystemConfig: SystemConfig = routedSystemConfig as any
   assert.equal(capturedRoutedSystemConfig.providerRuntimeConfigs[0]?.provider, 'deepseek')
   assert.equal(queryMaxSteps, systemConfig.teamWorkerMaxSteps)
   assert.equal(borrowedSteps, 2)
@@ -353,7 +354,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
   const broker = new ToolBroker(
     {
       query: async () => 'browser done',
-    } as never,
+    } as any,
     {
       buildToolContext: (args: BuildToolContextArgs) => {
         contextArgs = args
@@ -361,9 +362,9 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
           abortSignal: args.abortController.signal,
           sessionId: args.config.sessionId,
           codingSession: args.codingSession,
-        } as never
+        } as any
       },
-    } as never,
+    } as any,
     {
       resolve: (options: { lockedRoleId?: LooseOptional<string> }): AgentRoleResolution => ({
         id: options.lockedRoleId === 'browser' ? 'browser' : 'coder',
@@ -397,10 +398,10 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
           expectedOutputKind: 'task-result',
         },
       }),
-    } as never,
-    {} as never,
-    {} as never,
-    {} as never,
+    } as any,
+    {} as any,
+    {} as any,
+    {} as any,
     {
       forkSessionContext: (sourceSessionId: string, targetSessionId: string, options: unknown) => {
         forkedSessions.push([sourceSessionId, targetSessionId, options])
@@ -412,15 +413,15 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       hasActiveProjectRoot: () => true,
       getActiveRootPath: () => '/repo',
       getSessionRootPath: () => '/session',
-    } as never,
-    {} as never,
+    } as any,
+    {} as any,
     {
       getOrCreate: async () => ({}) as any,
       get: () => ({}) as any,
       has: () => false,
       getBridge: () => undefined,
-    } as never,
-    {} as never,
+    } as any,
+    {} as any,
     {
       resolve: () => ({
         runtimeOverride: {
@@ -433,7 +434,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       }),
       markSuccess: () => undefined,
       markFailure: () => undefined,
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return systemConfig
@@ -441,7 +442,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       get chatConfig() {
         return DefaultChatConfig
       },
-    } as never,
+    } as any,
     {
       names: [
         'show_user_action_cards',
@@ -461,7 +462,8 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
         const categoryId = categoryIdByTool[toolName as keyof typeof categoryIdByTool]
         return categoryId ? { name: toolName, categoryId } : null
       },
-    } as never
+    } as any,
+    {} as any
   )
 
   const result = await broker.executeNode({
@@ -485,7 +487,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       requiresApproval: false,
       confidence: 0.9,
     } satisfies IntentEnvelope,
-    executionApi: {} as never,
+    executionApi: {} as any,
     events: ExecutionEventBus.noop(),
   })
 
@@ -496,7 +498,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       { activeRootOverride: null },
     ],
   ])
-  const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
+  const capturedContextArgs: BuildToolContextArgs = contextArgs as any
   assert.equal(
     capturedContextArgs.config.sessionId,
     'parent-session::team-worker::browser-discover'

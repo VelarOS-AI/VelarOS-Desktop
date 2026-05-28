@@ -18,13 +18,13 @@ class IntentTextExtractor {
       }
 
       const text = message.content
-        .filter(
-          (part): part is { type: 'text'; text: string } =>isObject(part) &&
-            isNotNull(part) &&
-            'type' in part &&
-            part.type === 'text' &&
-            'text' in part &&isString(part.text)
-        )
+        .filter((part): part is { type: 'text'; text: string } => {
+          if (!isObject(part) || !isPresent(part)) {
+            return false
+          }
+          const record = part as { type?: unknown; text?: unknown }
+          return record.type === 'text' && isString(record.text)
+        })
         .map((part) => part.text.trim())
         .filter(Boolean)
         .join('\n')

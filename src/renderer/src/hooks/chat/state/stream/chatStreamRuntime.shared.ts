@@ -7,6 +7,8 @@ import type {
   ChatTraceEventKind,
 } from '@hooks/chat'
 
+import { readStringScalar } from '@utils'
+
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 
 export interface ChatStreamSessionUpdateResult {
@@ -150,7 +152,7 @@ export function setLastAssistantMessageRunMarker(
     return session
   }
 
-  const normalizedDetail = isNonBlankString(detail) ? detail.trim() : null
+  const normalizedDetail = readStringScalar(detail)
   const nextMarker = {
     messageId: lastAssistantMessage.id,
     status,

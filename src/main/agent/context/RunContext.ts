@@ -1,6 +1,10 @@
 import type { ModelMessage } from 'ai'
 
-import type { CodingContextOptions, ContextBuilder } from '@velaros/agent-runtime'
+import type {
+  CodingContextOptions,
+  ContextBuilder,
+  PromptStateToolContext,
+} from '@velaros/agent-runtime'
 import {
   BuiltInPromptCatalog,
   createKnowledgePromptSegment,
@@ -87,7 +91,7 @@ class RunContext {
     private readonly memoryHelper: AgentMemoryHelper,
     /** 知识上下文构建器。 */
     private readonly knowledgeHelper: KnowledgeContext,
-    workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator
+    workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
   ) {
     this.runtimePromptStateBuilder = new PromptStateBuilder(
       workspaceAgentSignals,
@@ -117,9 +121,13 @@ class RunContext {
     skippedPromptSegments: SkippedPromptSegmentTrace[]
     recalledMemories: RecalledMemoryTrace[]
   }> {
+    const promptToolContext: PromptStateToolContext = {
+      ...toolContext,
+      execution: toolContext.execution!,
+    }
     // runtimeState 包含运行时事实、动态 prompt 片段和开发环境摘要。
     const runtimeState = await this.runtimePromptStateBuilder.build({
-      toolContext,
+      toolContext: promptToolContext,
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
@@ -263,8 +271,12 @@ class RunContext {
     skippedPromptSegments: SkippedPromptSegmentTrace[]
     recalledMemories: RecalledMemoryTrace[]
   }> {
+    const promptToolContext: PromptStateToolContext = {
+      ...toolContext,
+      execution: toolContext.execution!,
+    }
     const runtimeState = await this.runtimePromptStateBuilder.build({
-      toolContext,
+      toolContext: promptToolContext,
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,

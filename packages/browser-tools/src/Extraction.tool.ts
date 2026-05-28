@@ -262,8 +262,8 @@ const browserPaginateExtract: VelaTool<{
         script: scripts.buildListExtractionScript({ selector, maxItems: maxItemsPerPage }),
         mode: 'expression',
         timeoutMs: 10000,
-      })
-      const items = (pageResult as { items?: unknown[] }).items ?? []
+      }) as { items?: unknown[] }
+      const items = pageResult.items ?? []
       allItems.push(...items)
 
       // 当前页没有条目时认为提取结束，避免空页继续翻。
@@ -274,8 +274,8 @@ const browserPaginateExtract: VelaTool<{
         script: `(() => { const el = document.querySelector(${JSON.stringify(nextBtnSelector)}); return !!(el && !el.getAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true') })()`,
         mode: 'expression',
         timeoutMs: 5000,
-      })
-      if (!(hasNext as { result?: boolean }).result) break
+      }) as { result?: unknown }
+      if (!hasNext.result) break
 
       // 点击下一页后短暂等待页面内容更新。
       await ctx.browser.evaluateScript({

@@ -66,7 +66,7 @@ function extractMessageText(message: ChatMessage | undefined): string {
     .trim()
 }
 
-function readResultRecord(block: ToolCallBlock): Nullable<Record<string, unknown>> {
+function readResultRecord(block: ToolCallBlock): Nullable<Record<string, any>> {
   const result = asRecord(block.result)
   if (result) {
     return result
@@ -88,7 +88,7 @@ function readResultRecord(block: ToolCallBlock): Nullable<Record<string, unknown
 
 function readCommand(
   block: ToolCallBlock,
-  result: Nullable<Record<string, unknown>>
+  result: Nullable<Record<string, any>>
 ): Nullable<string> {
   const args = asRecord(block.args)
   return readFirstString(result?.command, result?.cmd, args?.command, args?.cmd)
@@ -96,7 +96,7 @@ function readCommand(
 
 function readCommandOutputSummary(
   block: ToolCallBlock,
-  result: Nullable<Record<string, unknown>>
+  result: Nullable<Record<string, any>>
 ): Nullable<string> {
   const stderr = readString(result, 'stderr')
   const stdout = readString(result, 'stdout')
@@ -135,13 +135,13 @@ function buildCommandEvidence(
   }
 }
 
-function readStepCommand(step: Record<string, unknown>): Nullable<string> {
+function readStepCommand(step: Record<string, any>): Nullable<string> {
   const result = asRecord(step.result)
   const suggestion = asRecord(step.suggestion)
   return readFirstString(suggestion?.command, result?.command, step?.command)
 }
 
-function readStepResult(step: Record<string, unknown>): Nullable<Record<string, unknown>> {
+function readStepResult(step: Record<string, any>): Nullable<Record<string, any>> {
   return asRecord(step.result) ?? step
 }
 

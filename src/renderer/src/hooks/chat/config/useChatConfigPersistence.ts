@@ -100,7 +100,7 @@ export function useChatConfigPersistence({
           })
         }
         return false
-      } catch (persistError: unknown) {
+      } catch (persistError: any) {
         if (!isActive(generation)) {
           return false
         }

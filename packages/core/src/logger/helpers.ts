@@ -146,7 +146,7 @@ export function getGlobalProcess(): LooseOptional<{
 }
 
 export function isPromiseLike(value: unknown): value is PromiseLike<void> {
-  return isObject(value) && isPresent(value) && isFunction((value as PromiseLike<void>).then)
+  return isObject(value) && isFunction((value as PromiseLike<void>).then)
 }
 
 export function filterDefined<T>(values: Array<T | undefined>): T[] {

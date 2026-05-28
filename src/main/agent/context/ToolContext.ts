@@ -3,7 +3,6 @@ import { WorkspaceToolCategories } from '@velaros/core/constants/toolCategories'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
-import { AppError } from '@shared/error'
 import type {
   MemoryRecord,
   MemorySearchResult,
@@ -18,7 +17,6 @@ import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
-import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import type { SelfIterationDomainService } from '../../selfIteration/Domain'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import type { SystemDomainService } from '../../system/domain/Service'
@@ -140,9 +138,9 @@ class ToolContextBuilder {
     /** 工具注册表，用于 listTools/listToolCategories。 */
     private readonly toolRegistry: ToolRegistry,
     /** 活跃上下文存储，用于跨 turn 保留计划/决策/约束。 */
-    private readonly activeContextStore?: ActiveContextStore,
+    private readonly activeContextStore: ActiveContextStore,
     /** 历史会话/工具 payload 的按需检索服务。 */
-    private readonly contextRetrievalService?: ChatContextRetrievalService,
+    private readonly contextRetrievalService: ChatContextRetrievalService,
     /** 工作区工具上下文构建辅助。 */
     private readonly workspaceContextHelper = new WorkspaceToolContext(),
     /** 浏览器工具上下文构建辅助。 */
@@ -184,8 +182,13 @@ class ToolContextBuilder {
 
     return {
       ...execution,
-      awaitConfirmation: async (message, abortSignal, options) =>
-        optionalWhen(!(this.shouldAutoApproveConfirmation(mode, options)), (execution.awaitConfirmation(message, abortSignal, options))),
+      awaitConfirmation: async (message, abortSignal, options) => {
+        if (this.shouldAutoApproveConfirmation(mode, options)) {
+          return
+        }
+
+        await execution.awaitConfirmation(message, abortSignal, options)
+      },
       awaitConfirmationDecision: async (message, abortSignal, options) =>
         this.shouldAutoApproveConfirmation(mode, options)
           ? {
@@ -213,12 +216,15 @@ class ToolContextBuilder {
     const permissionApprovalMode = this.normalizePermissionApprovalMode(
       args.config.permissionApprovalMode
     )
-    const runtime = optionalWhenLazy(args.config.provider, () => ({
-          provider: args.config.provider!,
+    let runtime: ToolContext['runtime'] | undefined
+    if (args.config.provider) {
+      runtime = {
+          provider: args.config.provider,
           model: args.config.model ?? '',
           apiKey: args.config.apiKey ?? '',
           baseURL: args.config.baseURL ?? '',
-        } satisfies ToolContext['runtime']))
+        } satisfies ToolContext['runtime']
+    }
     const isBrowserModeActive = (): boolean =>
       args.workspaceRootService.isBrowserModeActive(browserSessionId)
     const getBrowserContext = () =>
@@ -261,36 +267,20 @@ class ToolContextBuilder {
         })),
     } satisfies ToolContext['governance']
     const knowledge = this.knowledgeContextHelper.buildKnowledge(args.knowledgeDomainService)
+    const getConversationService = () =>
+      args.contextRetrievalService ?? this.contextRetrievalService
     const activeContext = {
       listActiveContextArtifacts: (options = {}) =>
-        this.activeContextStore?.listActive(sessionId, options) ?? Promise.resolve([]),
-      upsertActiveContextArtifact: (input) => {
-        if (!this.activeContextStore) {
-          throw new AppError('EXECUTION_CONTEXT_MISSING', '活跃上下文存储不可用。')
-        }
-        return this.activeContextStore.upsert(sessionId, input)
-      },
+        this.activeContextStore.listActive(sessionId, options),
+      upsertActiveContextArtifact: (input) => this.activeContextStore.upsert(sessionId, input),
       archiveActiveContextArtifacts: (filter) =>
-        this.activeContextStore?.archive(sessionId, filter) ?? Promise.resolve([]),
+        this.activeContextStore.archive(sessionId, filter),
       assessActiveContextGovernance: (options = {}) =>
-        this.activeContextStore?.assessGovernance(sessionId, options) ??
-        Promise.resolve({
-          sessionId,
-          generatedAt: Date.now(),
-          activeCount: 0,
-          completedCount: 0,
-          archivedCount: 0,
-          maxActiveArtifacts: AppRuntimeConfig.activeContext.governance.maxActiveArtifacts,
-          suggestions: [],
-          summary: 'Active context store is unavailable.',
-        }),
+        this.activeContextStore.assessGovernance(sessionId, options),
     } satisfies ToolContext['activeContext']
     const conversation = {
       searchConversationHistory: (input) => {
-        const service = args.contextRetrievalService ?? this.contextRetrievalService
-        if (!service) {
-          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-        }
+        const service = getConversationService()
         return service.searchConversationHistory({
           ...input,
           sessionId,
@@ -298,10 +288,7 @@ class ToolContextBuilder {
         })
       },
       readEvidence: (input) => {
-        const service = args.contextRetrievalService ?? this.contextRetrievalService
-        if (!service) {
-          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-        }
+        const service = getConversationService()
         return service.readEvidence({
           ...input,
           sessionId,
@@ -309,10 +296,7 @@ class ToolContextBuilder {
         })
       },
       readToolPayload: (input) => {
-        const service = args.contextRetrievalService ?? this.contextRetrievalService
-        if (!service) {
-          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-        }
+        const service = getConversationService()
         return service.readToolPayload({
           ...input,
           sessionId,
@@ -320,10 +304,7 @@ class ToolContextBuilder {
         })
       },
       retrieveContextPayload: (input) => {
-        const service = args.contextRetrievalService ?? this.contextRetrievalService
-        if (!service) {
-          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-        }
+        const service = getConversationService()
         return service.retrieveContextPayload({
           ...input,
           sessionId,
@@ -331,10 +312,7 @@ class ToolContextBuilder {
         })
       },
       searchTerminalOutput: (input) => {
-        const service = args.contextRetrievalService ?? this.contextRetrievalService
-        if (!service) {
-          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
-        }
+        const service = getConversationService()
         return service.searchTerminalOutput({
           ...input,
           sessionId,
@@ -349,7 +327,7 @@ class ToolContextBuilder {
       currentVisibleToolNames = [...toolNames]
     }
     const getCurrentVisibleToolSurfaceProfile = (toolName: string) =>
-      currentVisibleToolSurfaceProfiles[toolName] ?? null
+      toNullable(currentVisibleToolSurfaceProfiles[toolName])
     const setCurrentVisibleToolSurfaceProfiles = (
       profiles: Record<string, ToolSurfaceProfileId | 'base'>
     ) => {

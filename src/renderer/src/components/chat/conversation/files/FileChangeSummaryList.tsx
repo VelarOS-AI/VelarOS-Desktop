@@ -171,8 +171,9 @@ function getCodeLanguage(filePath: string): string {
   const normalizedPath = filePath.split(/[?#]/)[0]?.toLowerCase() ?? ''
   const fileName = normalizedPath.split(/[\\/]/).pop() ?? ''
 
-  if (fileName in LANGUAGE_BY_FILENAME) {
-    return LANGUAGE_BY_FILENAME[fileName]
+  const explicitLanguage = LANGUAGE_BY_FILENAME[fileName]
+  if (explicitLanguage) {
+    return explicitLanguage
   }
 
   if (fileName.endsWith('.d.ts')) {

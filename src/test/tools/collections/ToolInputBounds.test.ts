@@ -406,9 +406,7 @@ test('manage_workspace_roots describes session workspace access without requirin
 
 test('manage_workspace_roots documents every action enum value on the action parameter', () => {
   const actionDescription = (
-    systemTools.manage_workspace_roots.schema as unknown as {
-      shape: { action: { description?: string } }
-    }
+    systemTools.manage_workspace_roots.schema as any
   ).shape.action.description
 
   assert.ok(actionDescription)
@@ -469,7 +467,7 @@ test('velaros_workspace_prepare_edit tool surfaces accept compact edit inputs', 
   if (!preset?.success) {
     throw new Error('expected preset surface to parse')
   }
-  assert.deepEqual(prepareEdit.surfaces?.preset?.normalize?.(preset.data, null as never), {
+  assert.deepEqual(prepareEdit.surfaces?.preset?.normalize?.(preset.data, null as any), {
     operations: [
       {
         operation: {
@@ -827,7 +825,7 @@ test('system overview tools include environment inspection and metrics delegates
         return { sampledAt: 123 }
       },
     },
-  } as never
+  } as any
 
   assert.deepEqual(
     await systemTools.inspect_system_environment.execute({ commands: ['git', 'node'] }, context),
@@ -869,7 +867,7 @@ test('edit_any_file performs lightweight exact replacement outside workspace', a
       false
     )
 
-    const result = (await systemTools.edit_any_file.execute(parsed.data, null as never)) as {
+    const result = (await systemTools.edit_any_file.execute(parsed.data, null as any)) as {
       path: string
       replacements: number
       beforeBytes: number
@@ -983,7 +981,7 @@ test('manage_workspace_roots auto-enables workspace categories after entering a 
         getOverview: () => ({ activeWorkspaceRoot: '/repo' }),
       },
       execution: null,
-    } as never
+    } as any
   )
 
   assert.deepEqual(enabledCategoryRequests, [

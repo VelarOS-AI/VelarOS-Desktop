@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { ToolExecutionPolicy } from '@velaros/agent-runtime'
 
+import { structureToolDescriptionForModel as toolDescription } from '../../../main/tools/ToolDescription'
 import { ToolRegistry } from '../../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
 import type { ToolCategoryId, ToolSurfaceProfileId } from '../../../shared/types'
@@ -46,9 +47,15 @@ function createContext(
       options.visibleToolSurfaceProfiles?.[toolName] ?? null,
     codingSession: {
       hasToolCategoryAccess: () => true,
+      hasActiveToolCategoryAccess: () => true,
+      isToolCategoryAllowed: () => true,
+      hasPromptFeatureAccess: () => true,
       getToolSurfaceProfile: () => options.toolSurfaceProfile ?? 'guided',
       recordToolResult: options.recordToolResult ?? (() => undefined),
-      getRedundantToolCallMessage: options.getRedundantToolCallMessage,
+      recordToolCallResult: () => undefined,
+      recordToolCallFailure: () => undefined,
+      getRedundantToolCallMessage: options.getRedundantToolCallMessage ?? (() => null),
+      consumePendingAutoApprovalNotice: () => null,
       hasSessionToolCategoryApproval: (category: ToolCategoryId) =>
         sessionApprovedCategories.has(category),
       grantSessionToolCategoryApproval: (category: ToolCategoryId) => {
@@ -56,6 +63,9 @@ function createContext(
         return [...sessionApprovedCategories]
       },
       getSessionApprovedToolCategories: () => [...sessionApprovedCategories],
+      setToolSurfaceProfile: () => options.toolSurfaceProfile ?? 'guided',
+      getRunProfile: () => 'auto',
+      setRunProfile: () => 'auto',
     },
     execution: options.execution ?? null,
     role: {
@@ -64,7 +74,7 @@ function createContext(
       description: 'coder',
       nextAllowedRoles: [],
     },
-  } as never
+  } as any
 }
 
 function createTool(
@@ -72,7 +82,15 @@ function createTool(
   overrides: Partial<VelaTool<Record<string, never>>> = {}
 ): VelaTool<Record<string, never>> {
   return {
-    description: 'test tool',
+    description: toolDescription({
+      categoryId: 'general',
+      description: '测试工具。',
+      suitable: ['测试工具执行策略。'],
+      forbidden: ['不要用于真实执行。'],
+      usage: ['测试中直接调用。'],
+      examples: ['sample_tool({})'],
+      notes: ['仅供单元测试。'],
+    }),
     schema: z.object({}),
     permissions: [],
     execute,
@@ -151,14 +169,30 @@ test('ToolExecutionPolicy validates selected tool surface and executes normalize
   const registry = new ToolRegistry()
   let receivedInput: unknown = null
   const surfaceTool: VelaTool<{ message: string; count: number }> = {
-    description: 'base surface tool',
+    description: toolDescription({
+      categoryId: 'general',
+      description: '基础 surface 测试工具。',
+      suitable: ['测试基础参数 schema。'],
+      forbidden: ['不要用于真实执行。'],
+      usage: ['传入 message 和 count。'],
+      examples: ['surface_tool({ "message": "hello", "count": 2 })'],
+      notes: ['仅供单元测试。'],
+    }),
     schema: z.object({
       message: z.string(),
       count: z.number().int(),
     }),
     surfaces: {
       preset: {
-        description: 'preset surface tool',
+        description: toolDescription({
+          categoryId: 'general',
+          description: '预设 surface 测试工具。',
+          suitable: ['测试 surface 参数归一化。'],
+          forbidden: ['不要用于真实执行。'],
+          usage: ['传入 text 和 repeat。'],
+          examples: ['surface_tool({ "text": "hello", "repeat": 2 })'],
+          notes: ['仅供单元测试。'],
+        }),
         schema: z.object({
           text: z.string(),
           repeat: z.number().int().default(1),
@@ -202,14 +236,30 @@ test('ToolExecutionPolicy follows the surface profile exposed to the model for a
   const registry = new ToolRegistry()
   let receivedInput: unknown = null
   const surfaceTool: VelaTool<{ message: string; count: number }> = {
-    description: 'base surface tool',
+    description: toolDescription({
+      categoryId: 'general',
+      description: '基础 surface 测试工具。',
+      suitable: ['测试基础参数 schema。'],
+      forbidden: ['不要用于真实执行。'],
+      usage: ['传入 message 和 count。'],
+      examples: ['surface_tool({ "message": "hello", "count": 2 })'],
+      notes: ['仅供单元测试。'],
+    }),
     schema: z.object({
       message: z.string(),
       count: z.number().int(),
     }),
     surfaces: {
       preset: {
-        description: 'preset surface tool',
+        description: toolDescription({
+          categoryId: 'general',
+          description: '预设 surface 测试工具。',
+          suitable: ['测试模型可见 surface 优先级。'],
+          forbidden: ['不要用于真实执行。'],
+          usage: ['传入 text 和 repeat。'],
+          examples: ['surface_tool({ "text": "hello", "repeat": 2 })'],
+          notes: ['仅供单元测试。'],
+        }),
         schema: z.object({
           text: z.string(),
           repeat: z.number().int().default(1),
@@ -281,7 +331,7 @@ test('ToolExecutionPolicy asks once per session before executing office tools', 
         messages.push(message)
         return { approved: true, message: null }
       },
-    } as never,
+    } as any,
   })
 
   const first = policy.prepareExecution({
@@ -331,7 +381,7 @@ test('ToolExecutionPolicy skips an office tool when session approval is denied',
   const context = createContext({
     execution: {
       awaitConfirmationDecision: async () => ({ approved: false, message: 'not now' }),
-    } as never,
+    } as any,
   })
   const decision = policy.prepareExecution({
     toolCallId: 'tool-1',

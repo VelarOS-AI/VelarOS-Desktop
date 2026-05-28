@@ -58,9 +58,11 @@ function getDefaultTimerHost(): TimerHost {
   const runtime = globalThis as typeof globalThis & Partial<TimerHost>
   return {
     setTimeout: (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
-    clearTimeout: (handle) => globalThis.clearTimeout(handle as never),
+    clearTimeout: (handle) =>
+      globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>),
     setInterval: (callback, delayMs) => globalThis.setInterval(callback, delayMs),
-    clearInterval: (handle) => globalThis.clearInterval(handle as never),
+    clearInterval: (handle) =>
+      globalThis.clearInterval(handle as ReturnType<typeof globalThis.setInterval>),
     requestAnimationFrame: runtime.requestAnimationFrame?.bind(globalThis),
     cancelAnimationFrame: runtime.cancelAnimationFrame?.bind(globalThis),
   }
@@ -76,30 +78,33 @@ function readHostMethod<Host extends object, Key extends keyof Host>(
 
 function buildTimerHost(override?: Partial<TimerHost>): TimerHost {
   const defaults = getDefaultTimerHost()
+  const source: Partial<TimerHost> = override ?? {}
+  const hasOverride = (key: keyof TimerHost): boolean => !!source[key]
+
   return {
     setTimeout:
-      override && 'setTimeout' in override
-        ? (readHostMethod(override, 'setTimeout') ?? defaults.setTimeout)
+      hasOverride('setTimeout')
+        ? (readHostMethod(source, 'setTimeout') ?? defaults.setTimeout)
         : defaults.setTimeout,
     clearTimeout:
-      override && 'clearTimeout' in override
-        ? (readHostMethod(override, 'clearTimeout') ?? defaults.clearTimeout)
+      hasOverride('clearTimeout')
+        ? (readHostMethod(source, 'clearTimeout') ?? defaults.clearTimeout)
         : defaults.clearTimeout,
     setInterval:
-      override && 'setInterval' in override
-        ? (readHostMethod(override, 'setInterval') ?? defaults.setInterval)
+      hasOverride('setInterval')
+        ? (readHostMethod(source, 'setInterval') ?? defaults.setInterval)
         : defaults.setInterval,
     clearInterval:
-      override && 'clearInterval' in override
-        ? (readHostMethod(override, 'clearInterval') ?? defaults.clearInterval)
+      hasOverride('clearInterval')
+        ? (readHostMethod(source, 'clearInterval') ?? defaults.clearInterval)
         : defaults.clearInterval,
     requestAnimationFrame:
-      override && 'requestAnimationFrame' in override
-        ? readHostMethod(override, 'requestAnimationFrame')
+      hasOverride('requestAnimationFrame')
+        ? readHostMethod(source, 'requestAnimationFrame')
         : defaults.requestAnimationFrame,
     cancelAnimationFrame:
-      override && 'cancelAnimationFrame' in override
-        ? readHostMethod(override, 'cancelAnimationFrame')
+      hasOverride('cancelAnimationFrame')
+        ? readHostMethod(source, 'cancelAnimationFrame')
         : defaults.cancelAnimationFrame,
   }
 }
@@ -484,7 +489,10 @@ class TimerScope {
     }
 
     const lease = this.createLease(id, kind, options.label)
-    const abortCleanup = optionalWhenLazy(options.signal, () => this.bindAbortSignal(lease, options.signal!))
+    let abortCleanup: (() => void) | undefined
+    if (options.signal) {
+      abortCleanup = this.bindAbortSignal(lease, options.signal)
+    }
     this.records.set(id, {
       abortCleanup,
       cancelNative,

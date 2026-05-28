@@ -21,7 +21,7 @@ function readCommandHistoryMap(
       return {}
     }
 
-    const parsed = JSON.parse(raw) as unknown
+    const parsed = JSON.parse(raw)
     if (!isRecord(parsed)) {
       return {}
     }

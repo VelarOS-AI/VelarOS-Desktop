@@ -63,10 +63,10 @@ test('runStartupMaintenance archives stale coding session memories in batch orde
   } as const
 
   const service = new MemoryMaintenance(
-    repository as never,
-    memoryMutationService as never,
-    {} as never,
-    {} as never,
+    repository as any,
+    memoryMutationService as any,
+    {} as any,
+    {} as any,
   )
 
   const result = await service.runStartupMaintenance(now)
@@ -106,10 +106,10 @@ test('runStartupMaintenance reports archive failures without aborting the batch'
   } as const
 
   const service = new MemoryMaintenance(
-    repository as never,
-    memoryMutationService as never,
-    {} as never,
-    {} as never,
+    repository as any,
+    memoryMutationService as any,
+    {} as any,
+    {} as any,
   )
 
   const result = await service.runStartupMaintenance(Date.now())

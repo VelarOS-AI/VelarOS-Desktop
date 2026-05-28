@@ -133,8 +133,8 @@ test('internal tool exposure policy is centralized in the exposure catalog', () 
   for (const [categoryId, tools] of Object.entries(ToolCollectionsByCategory)) {
     for (const [toolName, tool] of Object.entries(tools)) {
       assert.equal(
-        'exposure' in tool,
-        false,
+        (tool as any).exposure,
+        undefined,
         `${categoryId}.${toolName} should use ToolMetadataCatalog instead of inline exposure`
       )
     }

@@ -45,7 +45,7 @@ test('upsertCuratedMemory splits oversized manual input with clear boundaries', 
       return createMemoryRecord(input, `memory-${savedInputs.length}`)
     },
   }
-  const service = new MemoryCurationService(memoryDomainService as never, {} as never)
+  const service = new MemoryCurationService(memoryDomainService as any, {} as any)
   const longContent = Array.from({ length: 24 }, (_, index) =>
     `## 主题 ${index + 1}\n这是一段需要保留但应该拆分边界的项目记忆内容。`.repeat(6)
   ).join('\n\n')
@@ -103,7 +103,7 @@ test('upsertCuratedMemory searches and merges a related existing memory', async 
       return createMemoryRecord(input, input.id)
     },
   }
-  const service = new MemoryCurationService(memoryDomainService as never, {} as never)
+  const service = new MemoryCurationService(memoryDomainService as any, {} as any)
 
   const result = await service.upsertCuratedMemory(
     {
@@ -136,7 +136,7 @@ test('upsertCuratedMemory redacts obvious secrets in deterministic fallback', as
       return createMemoryRecord(input)
     },
   }
-  const service = new MemoryCurationService(memoryDomainService as never, {} as never)
+  const service = new MemoryCurationService(memoryDomainService as any, {} as any)
 
   await service.upsertCuratedMemory(
     {
@@ -223,7 +223,7 @@ test('upsertCuratedMemory persists model template metadata', async () => {
     },
   }
   const service = new MemoryCurationService(
-    memoryDomainService as never,
+    memoryDomainService as any,
     {
       get chatConfig() {
         return {
@@ -242,10 +242,10 @@ test('upsertCuratedMemory persists model template metadata', async () => {
           },
         }
       },
-    } as never
+    } as any
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+  ;(service as any).modelResolver = {
     resolve: async () => ({
       provider: () => model,
       providerId: 'openai',
@@ -329,7 +329,7 @@ test('upsertCuratedMemory ignores invalid model kind values and falls back to in
     },
   }
   const service = new MemoryCurationService(
-    memoryDomainService as never,
+    memoryDomainService as any,
     {
       get chatConfig() {
         return {
@@ -348,10 +348,10 @@ test('upsertCuratedMemory ignores invalid model kind values and falls back to in
           },
         }
       },
-    } as never
+    } as any
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+  ;(service as any).modelResolver = {
     resolve: async () => ({
       provider: () => model,
       providerId: 'openai',

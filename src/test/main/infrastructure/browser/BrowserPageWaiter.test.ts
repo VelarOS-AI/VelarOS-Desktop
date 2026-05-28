@@ -69,7 +69,7 @@ test('BrowserPageWaiter ignores destroyed webContents during load cleanup', asyn
   const webContents = new FakeWebContents()
 
   await assert.rejects(
-    waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com'),
+    waiter.loadUrl(webContents as any, 'https://example.com'),
     (error) => {
       const appError = AppError.from(error)
       assert.equal(appError.code, 'EXECUTION_ABORTED')
@@ -83,7 +83,7 @@ test('BrowserPageWaiter ignores destroyed webContents during load cleanup', asyn
 test('BrowserPageWaiter ignores subframe load failures while waiting for a page load', async () => {
   const waiter = new BrowserPageWaiter()
   const webContents = new DeferredLoadWebContents()
-  const loadPromise = waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
+  const loadPromise = waiter.loadUrl(webContents as any, 'https://example.com')
 
   webContents.emit(
     'did-fail-load',
@@ -102,7 +102,7 @@ test('BrowserPageWaiter ignores subframe load failures while waiting for a page 
 test('BrowserPageWaiter treats main-frame ERR_ABORTED as a navigation handoff during load', async () => {
   const waiter = new BrowserPageWaiter()
   const webContents = new DeferredLoadWebContents()
-  const loadPromise = waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
+  const loadPromise = waiter.loadUrl(webContents as any, 'https://example.com')
 
   webContents.emit(
     'did-fail-load',
@@ -121,7 +121,7 @@ test('BrowserPageWaiter treats main-frame ERR_ABORTED as a navigation handoff du
 test('BrowserPageWaiter resolves loadURL promise aborts without rolling navigation back', async () => {
   const waiter = new BrowserPageWaiter()
   const webContents = new AbortedLoadWebContents()
-  const loadPromise = waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
+  const loadPromise = waiter.loadUrl(webContents as any, 'https://example.com')
 
   queueMicrotask(() => webContents.emit('did-stop-loading'))
 
@@ -133,7 +133,7 @@ test('BrowserPageWaiter ignores ERR_ABORTED while waiting for navigation to sett
   const waiter = new BrowserPageWaiter()
   const webContents = new DeferredLoadWebContents()
   const waitPromise = waiter.waitForNavigationToSettle(
-    webContents as unknown as WebContents
+    webContents as any
   )
 
   webContents.emit(

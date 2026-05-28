@@ -12,6 +12,7 @@ export type EditOperation =
   | DeleteFileOperation
   | RenameFileOperation
   | ReplaceSymbolOperation
+  | InsertAroundSymbolOperation
   | InsertBeforeSymbolOperation
   | InsertAfterSymbolOperation
   | AddImportOperation
@@ -100,6 +101,17 @@ export interface ReplaceSymbolOperation {
   mode?: "whole" | "body";
 }
 
+export interface InsertAroundSymbolOperation {
+  type: "insert_around_symbol";
+  symbol?: {
+    kind?: string;
+    name: string;
+    container?: string;
+  };
+  position: "before" | "after";
+  text: string;
+}
+
 export interface InsertBeforeSymbolOperation {
   type: "insert_before_symbol";
   symbol?: {
@@ -145,13 +157,13 @@ export interface JsonPatchOperation {
   type: "json_patch";
   /** Target JSON file path; required when no targetId is provided. */
   path?: string;
-  patches: Array<{ op: "add" | "remove" | "replace"; path: string; value?: unknown }>;
+  patches: Array<{ op: "add" | "remove" | "replace"; path: string; value?: any }>;
 }
 
 export interface CustomEditOperation {
   type: "custom";
   adapterId?: string;
-  payload: unknown;
+  payload: any;
 }
 
 export interface EditConstraints {
@@ -173,7 +185,7 @@ export interface PrepareEditInput {
   operations: EditIntent[];
   baseRevision?: string;
   dryRun?: boolean;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export interface PreparedPatch {
@@ -186,7 +198,7 @@ export interface PreparedPatch {
   diff: string;
   changedLines: number;
   risk: RiskLevel;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export interface PreparedTransaction {
@@ -199,7 +211,7 @@ export interface PreparedTransaction {
   risk: RiskLevel;
   createdAt: number;
   baseSnapshots: FileSnapshot[];
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export interface ApplyEditInput {
@@ -210,7 +222,7 @@ export interface AmendEditInput {
   transactionId: string;
   operations: EditIntent[];
   evidenceId?: string;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export interface ApplyResult {

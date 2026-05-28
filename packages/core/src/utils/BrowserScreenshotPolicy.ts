@@ -42,7 +42,7 @@ function mergeModelImageOptions(
   input: BrowserCaptureScreenshotOptions['includeModelImage'],
   modelFacing: boolean
 ): BrowserCaptureScreenshotOptions['includeModelImage'] {
-  if (input === false) {
+  if (isFalse(input)) {
     return modelFacing ? BrowserScreenshotDefaultModelImage : false
   }
 
@@ -50,7 +50,7 @@ function mergeModelImageOptions(
     return optionalWhen(modelFacing, BrowserScreenshotDefaultModelImage)
   }
 
-  if (input === true) {
+  if (isTrue(input)) {
     return BrowserScreenshotDefaultModelImage
   }
 

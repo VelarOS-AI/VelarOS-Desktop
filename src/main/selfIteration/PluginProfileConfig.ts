@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 
 import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
-import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 import { normalizePromptFeatures, PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
@@ -44,7 +43,7 @@ function isPluginPromptFeatureId(value: string): value is ChatPromptFeatureId {
   return PluginPromptFeatureIds.has(value)
 }
 
-function normalizeStringList(value: unknown, fallback: string[] = []): string[] {
+function normalizeStringList(value: any, fallback: string[] = []): string[] {
   const source = isArray(value) ? value : isString(value) ? value.split(/[\n,]+/) : fallback
   const seen = new Set<string>()
   const normalized: string[] = []
@@ -66,7 +65,7 @@ function normalizeStringList(value: unknown, fallback: string[] = []): string[] 
   return normalized
 }
 
-function normalizePluginIds(value: unknown): ChatPromptFeatureId[] {
+function normalizePluginIds(value: any): ChatPromptFeatureId[] {
   return normalizePromptFeatures(normalizeStringList(value).filter(isPluginPromptFeatureId))
 }
 
@@ -76,7 +75,11 @@ function stripUndefinedFields<T extends object>(value: T): T {
   ) as T
 }
 
-function parsePluginProfileConfig(value: unknown): SelfIterationTaskPluginProfile {
+function isRecord(value: any): value is Record<string, any> {
+  return isPlainObject(value)
+}
+
+function parsePluginProfileConfig(value: any): SelfIterationTaskPluginProfile {
   if (!isRecord(value)) {
     throw new AppError('VALIDATION', 'Plugin profile config must be a JSON object.')
   }

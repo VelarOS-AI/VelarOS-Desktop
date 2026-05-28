@@ -202,7 +202,7 @@ function buildAiManagerActionResult(
     actionId: string
     action: AiManagerActionResult['action']
     outputKind: string
-    output: unknown
+    output: any
     nextActions: string[]
   }
 ): AiManagerActionResult {

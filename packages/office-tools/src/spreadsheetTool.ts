@@ -366,10 +366,10 @@ export function parseSpreadsheetContentRows(content: string): ExcelCellInput[][]
 export function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]> {
   if (!/^(?:\[|{)/.test(content)) return null
   try {
-    const parsed = JSON.parse(content) as unknown
+    const parsed = JSON.parse(content)
     const rows = isArray(parsed)
       ? parsed
-      : isObject(parsed) && isPresent(parsed) && 'rows' in parsed
+      : isObject(parsed)
         ? (parsed as { rows?: unknown }).rows
         : null
     if (!isArray(rows)) return null
@@ -377,7 +377,7 @@ export function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInp
       .slice(0, 100_000)
       .map((row) => {
         const cells = isArray(row) ? row : [row]
-        return cells.slice(0, 1000).map(coerceSpreadsheetUnknownCell)
+        return cells.slice(0, 1000).map(coerceSpreadsheetDynamicCell)
       })
       .filter((row) => row.length > 0)
   } catch (error) {
@@ -454,11 +454,11 @@ export function parseDelimitedSpreadsheetLine(line: string, delimiter: string): 
   return cells
 }
 
-// JSON 输入里的未知值会被尽量转换成 Excel 可接受的简单值或对象单元格。
-export function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
+// JSON 输入里的动态值会被尽量转换成 Excel 可接受的简单值或对象单元格。
+export function coerceSpreadsheetDynamicCell(value: unknown): ExcelCellInput {
   if (isString(value) || isNumber(value) || isBoolean(value) || !isPresent(value)) return value
   if (value instanceof Date) return { dateValue: value.toISOString() }
-  if (isObject(value) && isPresent(value)) return value
+  if (isObject(value)) return value as ExcelCellInput
   return String(value ?? '')
 }
 
@@ -513,8 +513,12 @@ export function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): voi
     target.fill = {
       type: 'pattern',
       pattern: (fill as { type: 'pattern'; pattern?: string }).pattern ?? 'solid',
-      fgColor: optionalWhen((fill as { fgColor?: string }).fgColor, ({ argb: toArgbColor((fill as { fgColor?: string }).fgColor!) })),
-      bgColor: optionalWhen((fill as { bgColor?: string }).bgColor, ({ argb: toArgbColor((fill as { bgColor?: string }).bgColor!) })),
+      fgColor: optionalWhenLazy((fill as { fgColor?: string }).fgColor, () => ({
+        argb: toArgbColor((fill as { fgColor?: string }).fgColor!),
+      })),
+      bgColor: optionalWhenLazy((fill as { bgColor?: string }).bgColor, () => ({
+        argb: toArgbColor((fill as { bgColor?: string }).bgColor!),
+      })),
     }
   }
 }
@@ -606,10 +610,14 @@ export function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): vo
   sheet.columns.forEach((column) => {
     let maxLength = 10
     column.eachCell?.({ includeEmpty: true }, (cell) => {
+      const cellValue = cell.value
+      const cellRecord = isObject(cellValue)
+        ? (cellValue as { formula?: unknown })
+        : null
       const text =
-        isObject(cell.value) && isPresent(cell.value) && 'formula' in cell.value
-          ? `=${String((cell.value as { formula: string }).formula)}`
-          : String(cell.value ?? '')
+        cellRecord && isPresent(cellRecord.formula)
+          ? `=${String(cellRecord.formula)}`
+          : String(cellValue ?? '')
       maxLength = Math.max(maxLength, Math.min(60, text.length + 2))
     })
     if (!column.width || column.width < maxLength) column.width = maxLength

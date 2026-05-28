@@ -369,7 +369,7 @@ test('capability auto approval notices append once', () => {
   const notice = {
     id: 'capability-auto-approval:workspace-execute:none:123',
     categories: ['workspace-execute' as const],
-    promptFeatures: [] as never[],
+    promptFeatures: [],
     reason: 'Need command execution',
     message: '全局自动批准已允许这次按需能力请求。',
     approvedAt: 123,

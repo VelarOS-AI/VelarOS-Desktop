@@ -41,7 +41,7 @@ export function StartupSequence(): ReactElement {
           }
         })
       })
-      .catch((reason: unknown) => {
+      .catch((reason: any) => {
         // TimerScope.dispose()（Strict Mode / HMR 卸载）会中止 sleep，避免未处理 rejection 卡住热更新.
         if (reason instanceof Error && reason.name === 'AbortError') {
           return

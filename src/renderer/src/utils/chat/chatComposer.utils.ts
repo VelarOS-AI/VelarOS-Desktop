@@ -7,6 +7,7 @@ import type {
   SerializedMessage,
 } from '@shared/types'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import { readStringScalar } from '@utils'
 import { translateMessage } from '@/i18n'
 
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
@@ -43,8 +44,7 @@ function isImageFile(file: File): boolean {
 }
 
 function getLocalFilePath(file: File): Nullable<string> {
-  const path = (file as { path?: unknown }).path
-  return isNonBlankString(path) ? path.trim() : null
+  return readStringScalar((file as File & { path?: unknown }).path)
 }
 
 function getAttachmentId(file: File, index: number): string {

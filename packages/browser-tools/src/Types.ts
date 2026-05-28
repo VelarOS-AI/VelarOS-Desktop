@@ -111,13 +111,13 @@ export interface VelaToolSurface<
 > {
   description: string
   schema: z.ZodType<TSurfaceInput>
-  normalize?: (input: TSurfaceInput, ctx: BrowserToolContext) => TBaseInput
+  normalize?(input: TSurfaceInput, ctx: BrowserToolContext): TBaseInput
 }
 
 export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
   description: string
   schema: z.ZodType<TInput>
-  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
+  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<Record<string, unknown>, TInput>>>
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
   exposure?: ToolExposurePolicy

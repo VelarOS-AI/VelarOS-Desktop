@@ -16,7 +16,7 @@ export class PatchStrategyRegistry {
   public select(input: PatchStrategyInput): PatchStrategy {
     const strategy = this.strategies.find((s) => s.canHandle(input));
     if (!strategy) {
-      throw new WorkspaceError("NOT_SUPPORTED", `No patch strategy can handle operation ${(input.intent.operation as any).type}`);
+      throw new WorkspaceError("NOT_SUPPORTED", `No patch strategy can handle operation ${input.intent.operation.type}`);
     }
     return strategy;
   }

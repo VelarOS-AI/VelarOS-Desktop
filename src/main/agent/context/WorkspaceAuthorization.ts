@@ -1,6 +1,5 @@
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import { AppError } from '@shared/error'
 import type { WorkspaceAutoApprovalNotice } from '@shared/types'
 
 import type { ToolExecutionApi, ToolWorkspaceApi } from '../../tools/ToolTypes'
@@ -69,12 +68,10 @@ class WorkspaceAuthorization {
     }
 
     let autoApproved = false
-    if (!args.execution) {
-      throw new AppError('PERMISSION', '切换或加入项目工作区需要用户确认。')
-    }
+    const execution = args.execution!
 
     const action = options.action ?? (isRegistered ? 'switch' : 'add')
-    const decision = await args.execution.awaitConfirmationDecision(
+    const decision = await execution.awaitConfirmationDecision(
       this.formatWorkspaceSwitchMessage(rootPath, reason, action),
       args.abortSignal,
       { approvalRisk }

@@ -1,6 +1,9 @@
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
-import { normalizeUnknownStringArray as readStringArray } from '@velaros/core/utils/unknownJsonRecord'
+import {
+  normalizeUnknownStringArray as readStringArray,
+  readStringScalar,
+} from '@velaros/core/utils/unknownJsonRecord'
 
 import {
   defaultRuntimePromptFeaturePolicy,
@@ -125,10 +128,10 @@ function collectWorkspaceEditFailurePaths(args: Record<string, unknown>): string
       }
     }
   }
-  const transactionId = args.transactionId
-  if (isNonBlankString(transactionId)) {
+  const transactionId = readStringScalar(args.transactionId)
+  if (transactionId) {
     // transactionId 是 kernel 给的 opaque ID，不走路径 normalize；前缀区分避免和真实路径冲突。
-    paths.push(`tx:${transactionId.trim()}`)
+    paths.push(`tx:${transactionId}`)
   }
   return [...new Set(paths)]
 }

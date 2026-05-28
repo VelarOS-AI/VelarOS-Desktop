@@ -1,6 +1,7 @@
 import { isArray, isNumber, isObject, isPlainObject, isPresent, isString } from '../typeGuards'
 
 import { mapDefined } from './mapDefined'
+import { readFirstString } from './unknownJsonRecord'
 
 interface ToolResultCompactionLimits {
   maxSerializedLength: number
@@ -181,11 +182,9 @@ function describeSerializationValue(value: unknown): Record<string, unknown> {
 }
 
 function serializationErrorMessage(error: unknown): string {
-  if (error instanceof Error && isNonBlankString(error.message)) {
-    return error.message
-  }
-  if (isNonBlankString(error)) {
-    return error
+  const message = readFirstString(error instanceof Error ? error.message : null, error)
+  if (message) {
+    return message
   }
   if (isNull(error)) {
     return 'A null value was caught while serializing the tool result.'
@@ -460,10 +459,11 @@ function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
     return result
   }
   const r = result
-  if (!isString(r['content']) || !isNumber(r['totalLines'])) {
+  const content = r['content']
+  const totalLines = r['totalLines']
+  if (!isString(content) || !isNumber(totalLines)) {
     return result
   }
-  const content = r['content']
   if (content.length <= contentBudget) {
     return result
   }

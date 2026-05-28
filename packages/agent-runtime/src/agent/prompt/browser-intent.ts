@@ -102,9 +102,10 @@ function extractTextFromContent(content: ModelMessage['content']): string {
         return ''
       }
 
-      const type = Reflect.get(part, 'type')
+      const record = part as { type?: unknown; text?: unknown }
+      const type = record.type
       if (type === 'text') {
-        return String(Reflect.get(part, 'text') ?? '')
+        return String(record.text ?? '')
       }
 
       return ''

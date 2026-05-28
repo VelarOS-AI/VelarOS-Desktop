@@ -24,6 +24,26 @@ import styles from '@/styles/components/debug/toolRenders/command/CommandToolRen
 
 const cx = StyleUtils.bindCx(styles)
 
+function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResult {
+  if (!isRecord(value)) {
+    return false
+  }
+
+  return (
+    isString(value.command) &&
+    isString(value.cwd) &&
+    (isNumber(value.exitCode) || !isPresent(value.exitCode)) &&
+    (isString(value.signal) || !isPresent(value.signal)) &&
+    isString(value.stdout) &&
+    isString(value.stderr) &&
+    isNumber(value.durationMs) &&
+    isBoolean(value.timedOut) &&
+    isBoolean(value.truncated) &&
+    isBoolean(value.success) &&
+    isRecord(value.verification)
+  )
+}
+
 const CommandToolRender = memo(
   ({
     block,
@@ -37,8 +57,8 @@ const CommandToolRender = memo(
   }): React.ReactElement => {
     const { locale, t } = useI18n()
     const args = normalizeArgs(block.args)
-    const result = isRecord(block.result)
-      ? (block.result as unknown as WorkspaceCommandResult)
+    const result: Nullable<WorkspaceCommandResult> = isWorkspaceCommandResult(block.result)
+      ? block.result
       : null
     const command = result?.command ?? args.command ?? ''
     const cwd = toNullable(result?.cwd ?? args.cwd)

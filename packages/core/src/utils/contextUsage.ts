@@ -77,33 +77,37 @@ function sanitizeContextValue(value: unknown): unknown {
     return value
   }
 
-  if (Reflect.get(value, 'type') === 'image' && Reflect.has(value, 'image')) {
+  const record = value as Record<string, unknown>
+  if (record.type === 'image' && isPresent(record.image)) {
     return {
-      ...value,
-      image: summarizeBinaryValue(Reflect.get(value, 'image')),
+      ...record,
+      image: summarizeBinaryValue(record.image),
     }
   }
 
-  if (Reflect.get(value, 'type') === 'file' && Reflect.has(value, 'data')) {
+  if (record.type === 'file' && isPresent(record.data)) {
     return {
-      ...value,
-      data: summarizeBinaryValue(Reflect.get(value, 'data')),
+      ...record,
+      data: summarizeBinaryValue(record.data),
     }
   }
 
   return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => {
-      if (key === 'imageAttachments' &&isArray(entry)) {
+    Object.entries(record).map(([key, entry]) => {
+      if (key === 'imageAttachments' && isArray(entry)) {
         return [
           key,
-          entry.map((attachment) =>
-            attachment &&isObject(attachment)
-              ? {
-                  ...attachment,
-                  data: summarizeBinaryValue(Reflect.get(attachment, 'data')),
-                }
-              : attachment
-          ),
+          entry.map((attachment) => {
+            if (!attachment || !isObject(attachment)) {
+              return attachment
+            }
+
+            const attachmentRecord = attachment as Record<string, unknown>
+            return {
+              ...attachmentRecord,
+              data: summarizeBinaryValue(attachmentRecord.data),
+            }
+          }),
         ]
       }
 
@@ -251,11 +255,12 @@ function estimateStringTokens(text: string): number {
 }
 
 function isModelMessageLike(value: unknown): value is { role: string; content: unknown } {
-  return isObject(value)
-    && isPresent(value)
-    && 'role' in value
-    &&isString((Reflect.get(value, 'role')))
-    && 'content' in value
+  if (!isObject(value) || !isPresent(value)) {
+    return false
+  }
+
+  const record = value as Record<string, unknown>
+  return isString(record.role) && isPresent(record.content)
 }
 
 function estimateEntriesTokens(
@@ -287,7 +292,7 @@ function estimateTypedPartTokens(
   value: Record<string, unknown>,
   seen: Set<object>,
 ): number {
-  const type =isString(value.type) ? value.type : ''
+  const type = isString(value.type) ? value.type : ''
   switch (type) {
     case 'text':
       return (
@@ -372,11 +377,12 @@ function estimateValueTokens(value: unknown, seen: Set<object>): number {
     return estimateMessageTokens(value, seen)
   }
 
-  if ('type' in value &&isString((Reflect.get(value, 'type')))) {
-    return estimateTypedPartTokens(value, seen)
+  const record = value as Record<string, unknown>
+  if (isString(record.type)) {
+    return estimateTypedPartTokens(record, seen)
   }
 
-  return estimateEntriesTokens(Object.entries(value), seen)
+  return estimateEntriesTokens(Object.entries(record), seen)
 }
 
 export function estimateContextUsage(
@@ -423,7 +429,7 @@ export function estimateContextUsage(
     estimatedTokens = Math.ceil(estimatedChars / 4)
   }
 
-  const contextWindow =isFiniteNumber(options.contextWindow)
+  const contextWindow = isFiniteNumber(options.contextWindow)
       ? Math.max(1, Math.floor(options.contextWindow))
       : resolveModelContextWindow(model)
   const tokenPercent = Number(((estimatedTokens / contextWindow) * 100).toFixed(2))

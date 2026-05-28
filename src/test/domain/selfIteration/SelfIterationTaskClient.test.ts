@@ -1602,7 +1602,7 @@ test('ai-manager CLI submits stable manager directives through app gateway', asy
       }
       if (request.method === 'POST' && url.pathname === '/ai-manager/actions') {
         const body = await readJsonBody(request)
-        const params = body.params as { toolName?: unknown } | undefined
+        const params = body.params as { toolName?: any } | undefined
         seenActionBodies.push(body)
         writeJsonResponse(response, {
           ok: true,

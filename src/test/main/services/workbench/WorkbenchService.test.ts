@@ -35,6 +35,40 @@ async function waitFor(predicate: () => boolean, timeoutMs = 3000, intervalMs = 
   }
 }
 
+function createWorkbenchService(): WorkbenchService {
+  return new WorkbenchService(
+    {
+      recordFromWorkbench: () => undefined,
+    } as unknown as ConstructorParameters<typeof WorkbenchService>[0],
+    {
+      addStatusListener: () => () => undefined,
+      scheduleProjectIndex: () => undefined,
+      getProjectAiIndexStatus: async (projectRoot: string) => ({
+        projectRoot,
+        projectId: '',
+        projectName: projectRoot.split(/[\\/]/).findLast(Boolean) ?? projectRoot,
+        status: 'disabled' as const,
+        phase: 'disabled' as const,
+        autoMemoryEnabled: false,
+        memoryId: null,
+        indexedAt: null,
+        startedAt: null,
+        updatedAt: null,
+        scannedFiles: 0,
+        indexedFiles: 0,
+        skippedFiles: 0,
+        error: null,
+        packageName: null,
+        packageManager: null,
+        keyFileCount: 0,
+        likelyCommandCount: 0,
+        sourceRootCount: 0,
+        languages: [],
+      }),
+    } as unknown as ConstructorParameters<typeof WorkbenchService>[1]
+  )
+}
+
 test('WorkbenchService lists project entries while hiding internal folders', async () => {
   await withTempProject(async (rootPath) => {
     await mkdir(join(rootPath, 'src'), { recursive: true })
@@ -48,7 +82,7 @@ test('WorkbenchService lists project entries while hiding internal folders', asy
     await writeFile(join(rootPath, '.velaros-chat-payloads.json'), '{}')
     initGitRepository(rootPath)
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const result = await service.listDirectory({ projectRoot: rootPath, path: '.', limit: 20 })
 
     assert.equal(result.path, '.')
@@ -91,7 +125,7 @@ test('WorkbenchService previews text files with truncation metadata', async () =
     await mkdir(join(rootPath, 'src'), { recursive: true })
     await writeFile(join(rootPath, 'src', 'index.ts'), 'one\ntwo\nthree\n')
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const result = await service.readFile({
       projectRoot: rootPath,
       path: 'src/index.ts',
@@ -119,7 +153,7 @@ test('WorkbenchService builds a bounded lightweight project text index', async (
     await writeFile(join(rootPath, '.hidden.ts'), 'export const hidden = 1\n')
     await writeFile(join(rootPath, 'node_modules', 'pkg', 'index.js'), 'module.exports = 1\n')
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const result = await service.indexProject({
       projectRoot: rootPath,
       maxDepth: 4,
@@ -147,7 +181,7 @@ test('WorkbenchService project index respects depth and file limits', async () =
     await writeFile(join(rootPath, 'b.ts'), 'export const b = 1\n')
     await writeFile(join(rootPath, 'src', 'deep', 'nested', 'c.ts'), 'export const c = 1\n')
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const limited = await service.indexProject({
       projectRoot: rootPath,
       maxDepth: 1,
@@ -174,7 +208,7 @@ test('WorkbenchService project index skips symlink escapes', async () => {
       await writeFile(join(outsidePath, 'secret.ts'), 'export const secret = 1\n')
       await symlink(outsidePath, join(rootPath, 'linked-outside'), 'dir')
 
-      const service = new WorkbenchService()
+      const service = createWorkbenchService()
       const result = await service.indexProject({
         projectRoot: rootPath,
         maxFiles: 20,
@@ -192,7 +226,7 @@ test('WorkbenchService saves existing text files with optimistic metadata checks
     await mkdir(join(rootPath, 'src'), { recursive: true })
     await writeFile(join(rootPath, 'src', 'index.ts'), 'before\n')
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const loaded = await service.readFile({
       projectRoot: rootPath,
       path: 'src/index.ts',
@@ -217,7 +251,7 @@ test('WorkbenchService creates, renames, moves, and deletes visible entries', as
     await mkdir(join(rootPath, 'src'), { recursive: true })
     await mkdir(join(rootPath, 'app'), { recursive: true })
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const createdFile = await service.createEntry({
       projectRoot: rootPath,
       parentPath: 'src',
@@ -296,7 +330,7 @@ test('WorkbenchService searches visible file paths with limits and depth', async
     await writeFile(join(rootPath, '.hidden-button.ts'), 'export {}\n')
     await writeFile(join(rootPath, 'node_modules', 'pkg', 'button.js'), 'module.exports = 1\n')
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const result = await service.searchEntries({
       projectRoot: rootPath,
       query: 'button',
@@ -332,7 +366,7 @@ test('WorkbenchService search skips symlink escapes', async () => {
       await writeFile(join(outsidePath, 'secret-button.ts'), 'export {}\n')
       await symlink(outsidePath, join(rootPath, 'linked-outside'), 'dir')
 
-      const service = new WorkbenchService()
+      const service = createWorkbenchService()
       const result = await service.searchEntries({
         projectRoot: rootPath,
         query: 'button',
@@ -348,7 +382,7 @@ test('WorkbenchService search skips symlink escapes', async () => {
 
 test('WorkbenchService runs bounded commands inside the project root', async () => {
   await withTempProject(async (rootPath) => {
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const node = JSON.stringify(process.execPath)
     const printCwdCode = JSON.stringify("console.log(process.cwd()); console.error('warn')")
     const streamEvents: Array<{ stream: string; chunk: string; closed?: boolean }> = []
@@ -394,7 +428,7 @@ test('WorkbenchService runs bounded commands inside the project root', async () 
 
 test('WorkbenchService streams interactive terminal session output', async () => {
   await withTempProject(async (rootPath) => {
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const events: Array<{ chunk: string; closed?: boolean }> = []
     const session = await service.startTerminalSession({ projectRoot: rootPath }, (event) => {
       events.push({ chunk: event.chunk, closed: event.closed })
@@ -416,7 +450,7 @@ test('WorkbenchService streams interactive terminal session output', async () =>
 test('WorkbenchService rejects unsafe command inputs and reports timeouts', async () => {
   await withTempProject(async (rootPath) => {
     await mkdir(join(rootPath, '.velaros-browser'), { recursive: true })
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const node = JSON.stringify(process.execPath)
     const waitCode = JSON.stringify('setTimeout(() => {}, 5000)')
 
@@ -451,7 +485,7 @@ test('WorkbenchService stages newly created files in git repositories', async ()
     initGitRepository(rootPath)
     await mkdir(join(rootPath, 'src'), { recursive: true })
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     await service.createEntry({
       projectRoot: rootPath,
       parentPath: 'src',
@@ -473,7 +507,7 @@ test('WorkbenchService rejects unsafe entry mutations', async () => {
     await writeFile(join(rootPath, 'src', 'nested', 'index.ts'), 'export {}\n')
     await writeFile(join(rootPath, 'src', 'exists.ts'), 'export {}\n')
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
 
     await assert.rejects(
       () =>
@@ -547,7 +581,7 @@ test('WorkbenchService refuses to save stale or non-text file targets', async ()
     await writeFile(join(rootPath, 'file.txt'), 'before\n')
     await writeFile(join(rootPath, 'image.bin'), Buffer.from([0, 1, 2, 3]))
 
-    const service = new WorkbenchService()
+    const service = createWorkbenchService()
     const loaded = await service.readFile({
       projectRoot: rootPath,
       path: 'file.txt',
@@ -592,7 +626,7 @@ test('WorkbenchService rejects blocked paths, binary files, and symlink escapes'
         await symlink(outsidePath, join(rootPath, 'linked-outside'), 'dir')
       }
 
-      const service = new WorkbenchService()
+      const service = createWorkbenchService()
 
       await assert.rejects(
         () => service.readFile({ projectRoot: rootPath, path: '../outside.txt' }),

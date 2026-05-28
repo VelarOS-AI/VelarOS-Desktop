@@ -6,6 +6,7 @@ import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { plansTools } from './Plans.tool'
 import { runProfilesTools } from './RunProfiles.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
+import { timedToolCallTools } from './TimedToolCall.tool'
 import { toolSurfaceProfilesTools } from './ToolSurfaceProfiles.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 import { waitForObservationTools } from './WaitForObservation.tool'
@@ -22,6 +23,7 @@ const rawBuiltinTools = {
   ...contextRetrievalTools,
   ...plansTools,
   ...systemUtilityTools,
+  ...timedToolCallTools,
   ...waitForObservationTools,
   ...toolSurfaceProfilesTools,
   ...runProfilesTools,

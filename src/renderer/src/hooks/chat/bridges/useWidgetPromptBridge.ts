@@ -38,7 +38,7 @@ export function useWidgetPromptBridge({
 
   const handleWidgetPrompt = useMemoizedFn((event: Event): void => {
     const prompt =
-      event instanceof CustomEvent &&isString(event.detail?.prompt)
+      event instanceof CustomEvent && isString(event.detail?.prompt)
         ? event.detail.prompt.trim()
         : ''
 

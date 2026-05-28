@@ -59,10 +59,10 @@ interface ChatQaMemoryDraft {
   summary: string
   content: string
   tags: string[]
-  memoryCategory?: unknown
-  memorySubtype?: unknown
-  confidence?: unknown
-  sensitivity?: unknown
+  memoryCategory?: any
+  memorySubtype?: any
+  confidence?: any
+  sensitivity?: any
   metadataPatch?: JsonObject
 }
 
@@ -533,7 +533,7 @@ class MemoryService {
     const metadataPatch = this.normalizeJsonObject(parsed.metadataPatch)
     const tags = isArray(parsed.tags)
       ? parsed.tags
-          .filter((tag): tag is string => isString(tag))
+          .filter((tag: unknown): tag is string => isString(tag))
           .map((tag) => this.normalizeTag(tag))
           .filter((tag) => !!tag)
           .slice(0, 5)
@@ -601,12 +601,12 @@ class MemoryService {
   }
 
   /** 清洗模型生成文本字段。 */
-  private normalizeGeneratedText(value: unknown, fallback: string, maxLength: number): string {
+  private normalizeGeneratedText(value: any, fallback: string, maxLength: number): string {
     const text = trimmedStringOrEmpty(value)
     return this.truncateText(text || fallback, maxLength)
   }
 
-  private normalizeJsonObject(value: unknown): JsonObject {
+  private normalizeJsonObject(value: any): JsonObject {
     return isRecord(value) ? value : {}
   }
 

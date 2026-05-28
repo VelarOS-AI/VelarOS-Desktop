@@ -27,7 +27,7 @@ async function runBooleanLiteralGuardFix(source: string): Promise<string> {
       config: {
         rootDir: root,
         plugins: [],
-        checks: [check as unknown as Check],
+        checks: [check as any],
         fix: true,
       },
       reporters: [],

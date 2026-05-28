@@ -12,8 +12,8 @@ export class PipelineRegistry {
     return [...this.stages];
   }
 
-  public async run<T>(phase: string, input: T, kernel: unknown): Promise<T> {
-    let current: unknown = input;
+  public async run<T>(phase: string, input: T, kernel: any): Promise<T> {
+    let current: any = input;
     for (const stage of this.stages.filter((s) => s.phase === phase)) {
       current = await stage.run(current, { kernel, phase });
     }

@@ -12,7 +12,7 @@ export interface ValidationCheckResult {
   id: string;
   ok: boolean;
   diagnostics?: Diagnostic[];
-  metadata?: unknown;
+  metadata?: any;
 }
 
 export interface ValidationResult {
@@ -35,11 +35,11 @@ export interface Postcondition {
     | "layout_preserved"
     | "formula_preserved"
     | "custom";
-  value: unknown;
+  value: any;
 }
 
 export interface WorkspaceValidator {
   id: string;
   canValidate(input: ValidateInput): boolean;
-  validate(input: ValidateInput, ctx: unknown): Promise<ValidationResult> | ValidationResult;
+  validate(input: ValidateInput, ctx: any): Promise<ValidationResult> | ValidationResult;
 }

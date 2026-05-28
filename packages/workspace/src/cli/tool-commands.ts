@@ -14,7 +14,7 @@ export interface RunWorkspaceToolCommandInput {
 
 export interface WorkspaceToolCommandResult {
   kind: string
-  result: unknown
+  result: any
   text: string
   exitCode?: number
 }
@@ -24,7 +24,7 @@ interface WorkspaceToolWorkflowResult {
   tool: string
   status: 'ok'
   durationMs: number
-  result: unknown
+  result: any
 }
 
 export async function runWorkspaceToolCommand(
@@ -107,9 +107,9 @@ export async function runWorkspaceToolCommand(
 }
 
 function validateWorkflowStep(
-  step: unknown,
+  step: any,
   stepIndex: number
-): { id?: string; tool: string; args?: Record<string, unknown> } {
+): { id?: string; tool: string; args?: Record<string, any> } {
   if (!isRecord(step)) {
     throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow step must be an object.', 2, {
       stepIndex,
@@ -124,15 +124,16 @@ function validateWorkflowStep(
     })
   }
 
-  let args: Record<string, unknown> | undefined
-  if ('args' in step) {
-    if (!isRecord(step.args)) {
+  let args: Record<string, any> | undefined
+  const stepRecord = step
+  if (stepRecord.args !== undefined) {
+    if (!isRecord(stepRecord.args)) {
       throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow step args must be an object.', 2, {
         stepIndex,
         field: 'args',
       })
     }
-    args = step.args
+    args = stepRecord.args
   }
 
   return {
@@ -184,7 +185,7 @@ async function readJsonPayload<T>(
   }
 }
 
-function toolCommandResult(command: WorkspaceCliRequest['command'], result: unknown): WorkspaceToolCommandResult {
+function toolCommandResult(command: WorkspaceCliRequest['command'], result: any): WorkspaceToolCommandResult {
   return {
     kind: `velaros.workspaceCli.${command}`,
     result,
@@ -192,10 +193,10 @@ function toolCommandResult(command: WorkspaceCliRequest['command'], result: unkn
   }
 }
 
-function optionalString(value: unknown): string | undefined {
+function optionalString(value: any): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: any): value is Record<string, any> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

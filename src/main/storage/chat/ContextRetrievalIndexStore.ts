@@ -60,7 +60,7 @@ interface ChatContextRetrievalIndexStore {
   getDiagnostics?(sessionId: string): Promise<ChatContextRetrievalIndexDiagnostics>
 }
 
-function normalizeReferencedPath(value: unknown): Nullable<ChatContextRetrievalIndexReferencedPath> {
+function normalizeReferencedPath(value: any): Nullable<ChatContextRetrievalIndexReferencedPath> {
   const record = asRecord(value)
   if (!record || !isString(record.path) || !isString(record.source)) {
     return null
@@ -72,7 +72,7 @@ function normalizeReferencedPath(value: unknown): Nullable<ChatContextRetrievalI
   }
 }
 
-function normalizeMessageEntry(value: unknown): Nullable<ChatContextRetrievalIndexMessageEntry> {
+function normalizeMessageEntry(value: any): Nullable<ChatContextRetrievalIndexMessageEntry> {
   const record = asRecord(value)
   if (
     !record ||!isString(record.handleId) ||!isString(record.messageId) ||!isNumber(record.messageIndex) ||!isString(record.role) ||!isNumber(record.timestamp) ||!isString(record.text) ||!isString(record.searchableText) ||!isString(record.summary)
@@ -90,12 +90,12 @@ function normalizeMessageEntry(value: unknown): Nullable<ChatContextRetrievalInd
     searchableText: record.searchableText,
     summary: record.summary,
     toolNames:isArray(record.toolNames)
-      ? record.toolNames.filter((item): item is string =>isString(item))
+      ? record.toolNames.filter((item): item is string => isString(item))
       : [],
   }
 }
 
-function normalizeToolPayloadEntry(value: unknown): Nullable<ChatContextRetrievalIndexToolPayloadEntry> {
+function normalizeToolPayloadEntry(value: any): Nullable<ChatContextRetrievalIndexToolPayloadEntry> {
   const record = asRecord(value)
   if (
     !record ||!isString(record.handleId) ||!isString(record.toolCallId) ||!isString(record.searchableText)
@@ -122,12 +122,46 @@ function normalizeToolPayloadEntry(value: unknown): Nullable<ChatContextRetrieva
 
 function normalizeEvidence(value: unknown): Nullable<ChatContextEvidenceRecord> {
   const record = asRecord(value)
-  return record &&isString(record.id)
-    ? record as unknown as ChatContextEvidenceRecord
-    : null
+  if (
+    !record ||
+    !isString(record.id) ||
+    !isString(record.toolCallId) ||
+    !isString(record.toolName) ||
+    !isString(record.kind) ||
+    !isString(record.importance) ||
+    !isString(record.lifecycle) ||
+    !isNumber(record.createdAt) ||
+    !isString(record.summary)
+  ) {
+    return null
+  }
+
+  const evidence: ChatContextEvidenceRecord = {
+    id: record.id,
+    toolCallId: record.toolCallId,
+    toolName: record.toolName,
+    kind: record.kind as ChatContextEvidenceRecord['kind'],
+    importance: record.importance as ChatContextEvidenceRecord['importance'],
+    lifecycle: record.lifecycle as ChatContextEvidenceRecord['lifecycle'],
+    createdAt: record.createdAt,
+    summary: record.summary,
+    path: toOptional(isString(record.path) ? record.path : null),
+    revision: toOptional(isString(record.revision) ? record.revision : null),
+    contentHash: toOptional(isString(record.contentHash) ? record.contentHash : null),
+    excerpt: toOptional(isString(record.excerpt) ? record.excerpt : null),
+    fullPayloadRef: toOptional(isString(record.fullPayloadRef) ? record.fullPayloadRef : null),
+    freshness: toOptional(
+      isString(record.freshness)
+        ? record.freshness as ChatContextEvidenceRecord['freshness']
+        : null
+    ),
+    score: toOptional(numberOrNull(record.score)),
+    metadata: toOptional(asRecord(record.metadata)),
+  }
+  return evidence
 }
 
-function normalizeFingerprint(value: unknown): Nullable<ChatContextRetrievalIndexSourceFingerprint> {
+function normalizeFingerprint(value: any): Nullable<ChatContextRetrievalIndexSourceFingerprint> {
   const record = asRecord(value)
   if (!record) {
     return null
@@ -288,7 +322,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
 
   private normalizeSnapshot(raw: string): Nullable<ChatContextRetrievalIndexSnapshot> {
     try {
-      const parsed = JSON.parse(raw) as unknown
+      const parsed = JSON.parse(raw)
       const record = asRecord(parsed)
       const sourceFingerprint = normalizeFingerprint(record?.sourceFingerprint)
       if (

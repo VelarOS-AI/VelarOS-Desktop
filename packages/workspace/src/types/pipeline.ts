@@ -1,9 +1,9 @@
 export interface PipelineContext {
-  kernel: unknown;
+  kernel: any;
   phase: string;
 }
 
-export interface PipelineStage<I = unknown, O = unknown> {
+export interface PipelineStage<I = any, O = any> {
   id: string;
   phase: string;
   order?: number;

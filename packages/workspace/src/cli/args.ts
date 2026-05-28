@@ -145,7 +145,7 @@ function splitCsv(value: string | null): string[] | undefined {
 function baseRequest(
   command: WorkspaceCliRequest['command'],
   argv: string[],
-  args: Record<string, unknown>
+  args: Record<string, any>
 ): WorkspaceCliRequest {
   const explicitJson = hasFlag(argv, '--json')
   return {

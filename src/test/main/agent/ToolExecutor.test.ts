@@ -10,15 +10,54 @@ import { AppError } from '../../../shared/error'
 function createEventsStub(
   onToolDone?: (event: {
     type: string
+    toolCallId?: string
+    toolName?: string
     result?: unknown
     error?: string
     evidence?: unknown[]
+  }) => void,
+  onToolStart?: (event: {
+    type: string
+    toolCallId?: string
+    toolName?: string
+    args?: Record<string, unknown>
   }) => void
 ) {
   return {
-    emitToolDone: (event: { result?: unknown; error?: string; evidence?: unknown[] }) => {
-      const payload: { type: string; result?: unknown; error?: string; evidence?: unknown[] } = {
+    emitToolStart: (event: {
+      toolCallId: string
+      toolName: string
+      args?: Record<string, unknown>
+    }) => {
+      onToolStart?.({
+        type: 'tool-start',
+        toolCallId: event.toolCallId,
+        toolName: event.toolName,
+        args: event.args,
+      })
+    },
+    emitToolDone: (event: {
+      toolCallId?: string
+      toolName?: string
+      result?: unknown
+      error?: string
+      evidence?: unknown[]
+    }) => {
+      const payload: {
+        type: string
+        toolCallId?: string
+        toolName?: string
+        result?: unknown
+        error?: string
+        evidence?: unknown[]
+      } = {
         type: 'tool-done',
+      }
+      if (event.toolCallId !== undefined) {
+        payload.toolCallId = event.toolCallId
+      }
+      if (event.toolName !== undefined) {
+        payload.toolName = event.toolName
       }
       if (event.result !== undefined) {
         payload.result = event.result
@@ -53,6 +92,49 @@ const passthroughSchema = {
   }),
 }
 
+function createToolExecutorCodingSession(overrides: Record<string, unknown> = {}) {
+  return {
+    recordToolResult: () => undefined,
+    recordToolCallResult: () => undefined,
+    recordToolCallFailure: () => undefined,
+    getRedundantToolCallMessage: () => null,
+    consumePendingAutoApprovalNotice: () => null,
+    hasSessionToolCategoryApproval: () => false,
+    grantSessionToolCategoryApproval: () => [],
+    getToolSurfaceProfile: () => 'guided',
+    setToolSurfaceProfile: () => 'guided',
+    getRunProfile: () => 'auto',
+    setRunProfile: () => 'auto',
+    ...overrides,
+  }
+}
+
+function createToolExecutorBaseContext() {
+  return {
+    abortSignal: new AbortController().signal,
+    browser: {
+      isActive: () => false,
+      captureScreenshot: async () => {
+        throw new Error('test context did not configure browser.captureScreenshot')
+      },
+    },
+    codingSession: createToolExecutorCodingSession(),
+    execution: null,
+    getCurrentVisibleToolSurfaceProfile: () => null,
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => false,
+    log: {
+      debug: () => undefined,
+      error: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+    },
+    role: {
+      id: 'coder',
+    },
+  }
+}
+
 test('ToolExecutor preserves terminal tool results and surfaces the terminal error', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
@@ -71,24 +153,23 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
       execute: async () => {
         throw new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。')
       },
-    }) as never
+    }) as any
   toolRegistry.listAvailable = () =>
     [
       {
         name: 'request_confirmation',
       },
-    ] as never
+    ] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
-    createEventsStub((event) => events.push(event)) as never,
-    toolRegistry as never
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub((event) => events.push(event)) as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'request_confirmation', {}, false)
@@ -110,6 +191,7 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
   assert.deepEqual(events, [
     {
       type: 'tool-done',
+      toolCallId: 'tool-1',
       result: {
         error: 'tool_denied',
         reason: '用户拒绝了本次确认请求。',
@@ -147,19 +229,18 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
         })
         return { toolName }
       },
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'safe_a', {}, true)
@@ -174,6 +255,208 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'safe_a')
   assert.equal(results[1]?.toolName, 'safe_b')
+})
+
+test('ToolExecutor lets a model wrap a visible tool call with an explicit timeout', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let receivedAbortSignal: AbortSignal | null = null
+  let abortTriggered = false
+  const displayEvents: Array<{
+    type: string
+    toolCallId?: string
+    toolName?: string
+    error?: string
+  }> = []
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'call_tool_with_timeout') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          throw new Error('wrapper should be handled by ToolExecutor')
+        },
+      } as any
+    }
+
+    if (toolName !== 'slow_tool') {
+      return undefined
+    }
+
+    return {
+      schema: passthroughSchema,
+      execute: async (_input: Record<string, unknown>, ctx: { abortSignal: AbortSignal }) => {
+        receivedAbortSignal = ctx.abortSignal
+        await new Promise<void>((resolve) => {
+          ctx.abortSignal.addEventListener(
+            'abort',
+            () => {
+              abortTriggered = true
+              resolve()
+            },
+            { once: true }
+          )
+        })
+        return { completedAfterAbort: true }
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    (allowList ?? []).map((name) => ({ name })) as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      getCurrentVisibleToolNames: () => ['call_tool_with_timeout', 'slow_tool'],
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub(
+      (event) =>
+        displayEvents.push({
+          type: event.type,
+          toolCallId: event.toolCallId,
+          error: event.error,
+        }),
+      (event) =>
+        displayEvents.push({
+          type: event.type,
+          toolCallId: event.toolCallId,
+          toolName: event.toolName,
+        })
+    ) as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'wrapper-1',
+    'call_tool_with_timeout',
+    {
+      toolName: 'slow_tool',
+      args: { value: 1 },
+      timeoutMs: 10,
+      reason: 'exercise timeout wrapper',
+    },
+    false
+  )
+
+  const results = await executor.collectAll()
+  const result = results[0]
+
+  assert.equal(results.length, 1)
+  assert.equal(result?.toolCallId, 'wrapper-1')
+  assert.equal(result?.toolName, 'call_tool_with_timeout')
+  assert.match(result?.error ?? '', /slow_tool.*timeout/i)
+  assert.equal((result?.result as any)?.error, 'tool_timeout')
+  assert.equal((result?.result as any)?.toolName, 'slow_tool')
+  assert.equal((result?.result as any)?.timeoutMs, 10)
+  assert.equal((result?.result as any)?.timedOut, true)
+  assert.ok(receivedAbortSignal)
+  assert.equal(abortTriggered, true)
+  assert.deepEqual(
+    displayEvents.map((event) => ({
+      type: event.type,
+      toolCallId: event.toolCallId,
+      toolName: event.toolName,
+      error: event.error,
+    })),
+    [
+      {
+        type: 'tool-start',
+        toolCallId: 'wrapper-1:nested',
+        toolName: 'slow_tool',
+        error: undefined,
+      },
+      {
+        type: 'tool-done',
+        toolCallId: 'wrapper-1:nested',
+        toolName: undefined,
+        error: 'Tool "slow_tool" exceeded timeout (10ms).',
+      },
+      {
+        type: 'tool-done',
+        toolCallId: 'wrapper-1',
+        toolName: undefined,
+        error: 'Tool "slow_tool" exceeded timeout (10ms).',
+      },
+    ]
+  )
+})
+
+test('ToolExecutor blocks timeout wrapper targets that are hidden from the current turn', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executed = false
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'call_tool_with_timeout') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          throw new Error('wrapper should be handled by ToolExecutor')
+        },
+      } as any
+    }
+
+    if (toolName !== 'hidden_tool') {
+      return undefined
+    }
+
+    return {
+      schema: passthroughSchema,
+      execute: async () => {
+        executed = true
+        return { ok: true }
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    (allowList ?? []).map((name) => ({ name })) as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      getCurrentVisibleToolNames: () => ['call_tool_with_timeout'],
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'wrapper-2',
+    'call_tool_with_timeout',
+    {
+      toolName: 'hidden_tool',
+      args: {},
+      timeoutMs: 100,
+    },
+    false
+  )
+
+  const results = await executor.collectAll()
+
+  assert.equal(executed, false)
+  assert.equal(results[0]?.error, 'Tool is not available in the current model turn: hidden_tool')
+  assert.equal((results[0]?.result as any)?.error, 'tool_unavailable')
+  assert.equal((results[0]?.result as any)?.toolName, 'hidden_tool')
 })
 
 test('ToolExecutor extracts pinned evidence from workspace read results', async () => {
@@ -201,19 +484,18 @@ test('ToolExecutor extracts pinned evidence from workspace read results', async 
         returnedChars: 24,
         truncated: false,
       }),
-    }) as never
-  toolRegistry.listAvailable = () => [{ name: 'velaros_workspace_read' }] as never
+    }) as any
+  toolRegistry.listAvailable = () => [{ name: 'velaros_workspace_read' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
-    createEventsStub((event) => events.push(event)) as never,
-    toolRegistry as never
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub((event) => events.push(event)) as any,
+    toolRegistry as any
   )
 
   executor.enqueue(
@@ -255,7 +537,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
           browserModeActive = true
           return { active: true }
         },
-      } as never
+      } as any
     }
 
     if (toolName === 'write_file') {
@@ -265,7 +547,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
           writeToolExecuted = true
           return { ok: true }
         },
-      } as never
+      } as any
     }
 
     return undefined
@@ -277,29 +559,28 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
       return []
     }
 
-    return [{ name: toolName ?? 'unknown' }] as never
+    return [{ name: toolName ?? 'unknown' }] as any
   }
   toolRegistry.getDescriptor = (toolName: string) =>
     toolName === 'write_file'
       ? ({
           categoryId: 'workspace-edit',
-        } as never)
+        } as any)
       : null
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       hasWorkspaceRoot: () => true,
       isBrowserModeActive: () => browserModeActive,
       role: {
         id: 'coder',
       },
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'enter_browser_site', { url: 'https://docs.openai.com' }, false)
@@ -343,19 +624,18 @@ test('ToolExecutor returns structured output for schema validation failures', as
         }),
       },
       execute: async () => ({ ok: true }),
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: '[]' }, false)
@@ -394,7 +674,7 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
         execute: async () => {
           throw new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。')
         },
-      } as never
+      } as any
     }
     if (toolName === 'long_running_sibling') {
       return {
@@ -408,22 +688,21 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
             }
             ctx.abortSignal.addEventListener('abort', onAbort, { once: true })
           }),
-      } as never
+      } as any
     }
     return undefined
   }
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   // 两个 concurrency-safe 工具先并行执行；其中一个抛出终止类错误后，
@@ -458,7 +737,7 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
           browserModeActive = true
           return { active: true }
         },
-      } as never
+      } as any
     }
 
     if (toolName === 'write_file') {
@@ -468,7 +747,7 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
           writeToolExecuted = true
           return { ok: true }
         },
-      } as never
+      } as any
     }
 
     return undefined
@@ -480,22 +759,21 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
       return []
     }
 
-    return [{ name: toolName ?? 'unknown' }] as never
+    return [{ name: toolName ?? 'unknown' }] as any
   }
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => browserModeActive,
       role: {
         id: 'solo-agent',
       },
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'enter_browser_site', { url: 'https://docs.openai.com' }, false)
@@ -530,7 +808,7 @@ test('ToolExecutor does not apply orchestrator phase gates when mode is off', as
         executed = true
         return { ok: true }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -538,8 +816,8 @@ test('ToolExecutor does not apply orchestrator phase gates when mode is off', as
       permissions: ['fs:read'],
       categoryId: 'workspace-inspect',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'off',
@@ -548,15 +826,14 @@ test('ToolExecutor does not apply orchestrator phase gates when mode is off', as
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_search', { query: 'needle' }, true)
@@ -588,7 +865,7 @@ test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate p
         executed = true
         return { ok: true }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -596,8 +873,8 @@ test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate p
       permissions: ['fs:read'],
       categoryId: 'workspace-inspect',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -606,15 +883,14 @@ test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate p
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_search', { query: 'needle' }, true)
@@ -646,7 +922,7 @@ test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async (
       schema: passthroughSchema,
       permissions: ['fs:read', 'fs:write'],
       execute: async () => ({ transactionId: 'tx-1', toolName }),
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -654,8 +930,8 @@ test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async (
       permissions: ['fs:read', 'fs:write'],
       categoryId: 'workspace-edit',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -664,16 +940,17 @@ test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async (
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
+      codingSession: createToolExecutorCodingSession({
         recordToolResult: (toolName: string, output: unknown) =>
           recorded.push({ toolName, output }),
-      },
+      }),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: [] }, false)
@@ -714,7 +991,7 @@ test('ToolExecutor allows only scoped workspace diff during orchestrator mutate 
         executedArgs.push(args)
         return { diff: '', changedFiles: [], changedLines: 0 }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -722,8 +999,8 @@ test('ToolExecutor allows only scoped workspace diff during orchestrator mutate 
       permissions: ['fs:read'],
       categoryId: 'workspace-inspect',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -732,15 +1009,14 @@ test('ToolExecutor allows only scoped workspace diff during orchestrator mutate 
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_diff', {}, true)
@@ -778,7 +1054,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
           })
           return { ok: true }
         },
-      } as never
+      } as any
     }
     return {
       schema: passthroughSchema,
@@ -787,7 +1063,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
         executed.push(toolName)
         return { hits: [] }
       },
-    } as never
+    } as any
   }
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
@@ -796,8 +1072,8 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
       permissions: toolName === 'update_plan' ? [] : ['fs:read'],
       categoryId: toolName === 'update_plan' ? 'general' : 'workspace-inspect',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -806,15 +1082,14 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'update_plan', {}, false)
@@ -855,7 +1130,7 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
         writes += 1
         return { saved: true }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -863,8 +1138,8 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
       permissions: ['memory:write'],
       categoryId: 'memory',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -873,15 +1148,14 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'save_memory', { content: 'early' }, false)
@@ -915,7 +1189,7 @@ test('ToolExecutor rejects batch and non-transactional workspace writes in orche
         executions += 1
         return { ok: true }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -923,8 +1197,8 @@ test('ToolExecutor rejects batch and non-transactional workspace writes in orche
       permissions: ['fs:read', 'fs:write'],
       categoryId: 'workspace-edit',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -933,15 +1207,14 @@ test('ToolExecutor rejects batch and non-transactional workspace writes in orche
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_run_batch', { tasks: [] }, false)
@@ -974,7 +1247,7 @@ test('ToolExecutor classifies validate args for mutate phase', async () => {
         executedArgs.push(args)
         return { ok: true }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -982,8 +1255,8 @@ test('ToolExecutor classifies validate args for mutate phase', async () => {
       permissions: ['fs:read'],
       categoryId: 'workspace-edit',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -992,15 +1265,14 @@ test('ToolExecutor classifies validate args for mutate phase', async () => {
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_validate', { paths: ['src/a.ts'] }, true)
@@ -1032,7 +1304,7 @@ test('ToolExecutor records rollback lifecycle in orchestrator runtime state', as
         status: 'rolled_back',
         transactionId: args.transactionId,
       }),
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -1040,8 +1312,8 @@ test('ToolExecutor records rollback lifecycle in orchestrator runtime state', as
       permissions: ['fs:read', 'fs:write'],
       categoryId: 'workspace-edit',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -1052,15 +1324,14 @@ test('ToolExecutor records rollback lifecycle in orchestrator runtime state', as
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_rollback', { transactionId: 'tx-1' }, false)
@@ -1093,7 +1364,7 @@ test('ToolExecutor appends orchestrator stable error mapping for revision mismat
           reason: 'BASE_REVISION_MISMATCH',
         })
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -1101,8 +1372,8 @@ test('ToolExecutor appends orchestrator stable error mapping for revision mismat
       permissions: ['fs:read', 'fs:write'],
       categoryId: 'workspace-edit',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -1111,15 +1382,14 @@ test('ToolExecutor appends orchestrator stable error mapping for revision mismat
   })
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: [] }, false)
@@ -1150,7 +1420,7 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
         executed = true
         return { ok: true }
       },
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -1158,8 +1428,8 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
       permissions: ['fs:read'],
       categoryId: 'workspace-inspect',
       systemEnabled: true,
-    }) as never
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const orchestrator = new OrchestratorRuntimeState({
     mode: 'on',
@@ -1169,15 +1439,14 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
   orchestrator.pause('awaiting user resume')
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
+      codingSession: createToolExecutorCodingSession(),
       orchestrator,
-    } as never,
-    createEventsStub() as never,
-    toolRegistry as never
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'velaros_workspace_read', { path: 'a.ts', maxChars: 1000 }, true)
@@ -1234,7 +1503,7 @@ test('ToolExecutor only emits non-blocking user action card notices', async () =
             },
           ],
         }),
-      }) as never
+      }) as any
     toolRegistry.getDescriptor = (toolName: string) =>
       ({
         name: toolName,
@@ -1242,24 +1511,24 @@ test('ToolExecutor only emits non-blocking user action card notices', async () =
         permissions: [],
         categoryId: 'general',
         systemEnabled: true,
-      }) as never
+      }) as any
     toolRegistry.listAvailable = (_ctx, allowList) =>
-      [{ name: allowList?.[0] ?? 'unknown' }] as never
+      [{ name: allowList?.[0] ?? 'unknown' }] as any
 
     const executor = new ToolExecutor(
       {
+        ...createToolExecutorBaseContext(),
         abortSignal: new AbortController().signal,
         isBrowserModeActive: () => false,
-        codingSession: {
-          recordToolResult: () => undefined,
+        codingSession: createToolExecutorCodingSession({
           consumePendingAutoApprovalNotice: () => null,
-        },
-      } as never,
+        }),
+      } as any,
       {
         emitNotice: (event: { kind: string; payload: unknown }) => notices.push(event),
         emitToolDone: () => undefined,
-      } as never,
-      toolRegistry as never
+      } as any,
+      toolRegistry as any
     )
 
     executor.enqueue('tool-1', 'show_user_action_cards', {}, false)
@@ -1299,7 +1568,7 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
         schema: passthroughSchema,
         permissions: [],
         execute: async () => ({ ok: true }),
-      }) as never
+      }) as any
     toolRegistry.getDescriptor = (toolName: string) =>
       ({
         name: toolName,
@@ -1307,12 +1576,13 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
         permissions: [],
         categoryId: 'browser',
         systemEnabled: true,
-      }) as never
+      }) as any
     toolRegistry.listAvailable = (_ctx, allowList) =>
-      [{ name: allowList?.[0] ?? 'unknown' }] as never
+      [{ name: allowList?.[0] ?? 'unknown' }] as any
 
     const executor = new ToolExecutor(
       {
+        ...createToolExecutorBaseContext(),
         abortSignal: new AbortController().signal,
         browserControlMode: 'screen-first',
         browser: {
@@ -1378,10 +1648,8 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
           },
         },
         isBrowserModeActive: () => true,
-        codingSession: {
-          recordToolResult: () => undefined,
-        },
-      } as never,
+        codingSession: createToolExecutorCodingSession(),
+      } as any,
       {
         emitRuntime: (event: { kind: string; teamPhase?: string }) => {
           if (event.kind === 'phase' && event.teamPhase) {
@@ -1392,32 +1660,33 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
         emitToolDone: (event: { result: unknown }) => {
           toolDoneResults.push(event.result)
         },
-      } as never,
-      toolRegistry as never
+      } as any,
+      toolRegistry as any
     )
 
     executor.enqueue('tool-1', 'browser_scroll_page', { direction: 'down' }, false)
     const results = await executor.collectAll()
 
-    assert.equal(Reflect.get(capturedOptions ?? {}, 'waitForNetworkIdle'), 700)
-    assert.deepEqual(Reflect.get(capturedOptions ?? {}, 'includeModelImage'), {
+    const options = capturedOptions as any
+    assert.equal(options?.waitForNetworkIdle, 700)
+    assert.deepEqual(options?.includeModelImage, {
       maxWidth: 1280,
       maxHeight: 900,
       quality: 72,
       highlightViewport: true,
     })
-    assert.equal(Reflect.get(capturedOptions ?? {}, 'fullPage'), true)
-    assert.deepEqual(Reflect.get(capturedOptions ?? {}, 'waitForDomStable'), {
+    assert.equal(options?.fullPage, true)
+    assert.deepEqual(options?.waitForDomStable, {
       stableFrames: 5,
       sampleIntervalMs: 80,
       maxWaitMs: 2500,
     })
-    assert.equal(Reflect.get(capturedOptions ?? {}, 'annotateElements'), undefined)
-    assert.equal(Reflect.get(capturedOptions ?? {}, 'compareWithPrevious'), true)
+    assert.equal(options?.annotateElements, undefined)
+    assert.equal(options?.compareWithPrevious, true)
     assert.equal(phases[0], 'capturing-browser-screenshot')
     assert.equal(results[0]?.modelImage?.mediaType, 'image/jpeg')
     assert.equal(results[0]?.modelImage?.data, Buffer.from([0xff, 0xd8, 0xff]).toString('base64'))
-    assert.deepEqual((results[0]?.result as { automaticScreenshot?: unknown }).automaticScreenshot, {
+    assert.deepEqual((results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot, {
       ok: true,
       source: 'screen-first-browser-control',
       url: 'https://example.com/',
@@ -1504,7 +1773,7 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
       schema: passthroughSchema,
       permissions: [],
       execute: async () => ({ ok: true }),
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -1512,12 +1781,13 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
       permissions: [],
       categoryId: 'browser',
       systemEnabled: true,
-    }) as never
+    }) as any
   toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as never
+    [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       browserControlMode: 'code-first',
       browser: {
@@ -1528,10 +1798,8 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
         },
       },
       isBrowserModeActive: () => true,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
     {
       emitRuntime: (event: { kind: string; teamPhase?: string }) => {
         if (event.kind === 'phase' && event.teamPhase) {
@@ -1540,8 +1808,8 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
       },
       emitNotice: () => undefined,
       emitToolDone: () => undefined,
-    } as never,
-    toolRegistry as never
+    } as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'browser_scroll_page', { direction: 'down' }, false)
@@ -1551,7 +1819,7 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
   assert.deepEqual(phases, [])
   assert.equal(results[0]?.modelImage, undefined)
   assert.equal(
-    (results[0]?.result as { automaticScreenshot?: unknown }).automaticScreenshot,
+    (results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot,
     undefined
   )
 })
@@ -1575,7 +1843,7 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
       schema: passthroughSchema,
       permissions: [],
       execute: async () => ({ ok: true }),
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -1583,12 +1851,13 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
       permissions: [],
       categoryId: 'browser',
       systemEnabled: true,
-    }) as never
+    }) as any
   toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as never
+    [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       browserControlMode: 'screen-first',
       browser: {
@@ -1650,10 +1919,8 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
         },
       },
       isBrowserModeActive: () => true,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
     {
       emitRuntime: (event: { kind: string; teamPhase?: string }) => {
         if (event.kind === 'phase' && event.teamPhase) {
@@ -1662,8 +1929,8 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
       },
       emitNotice: () => undefined,
       emitToolDone: () => undefined,
-    } as never,
-    toolRegistry as never
+    } as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
@@ -1673,7 +1940,7 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
   assert.equal(phases[0], 'capturing-browser-screenshot')
   assert.equal(results[0]?.modelImage, undefined)
   assert.equal(
-    (results[0]?.result as { automaticScreenshot?: unknown }).automaticScreenshot,
+    (results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot,
     undefined
   )
 })
@@ -1696,7 +1963,7 @@ test('ToolExecutor sends a read-only screen-first screenshot when the browser pa
       schema: passthroughSchema,
       permissions: [],
       execute: async () => ({ ok: true }),
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -1704,12 +1971,13 @@ test('ToolExecutor sends a read-only screen-first screenshot when the browser pa
       permissions: [],
       categoryId: 'browser',
       systemEnabled: true,
-    }) as never
+    }) as any
   toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as never
+    [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       browserControlMode: 'screen-first',
       browser: {
@@ -1771,16 +2039,14 @@ test('ToolExecutor sends a read-only screen-first screenshot when the browser pa
         },
       },
       isBrowserModeActive: () => true,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
     {
       emitRuntime: () => undefined,
       emitNotice: () => undefined,
       emitToolDone: () => undefined,
-    } as never,
-    toolRegistry as never
+    } as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
@@ -1813,7 +2079,7 @@ test('ToolExecutor skips unchanged automatic browser screenshots', async () => {
       schema: passthroughSchema,
       permissions: [],
       execute: async () => ({ ok: true }),
-    }) as never
+    }) as any
   toolRegistry.getDescriptor = (toolName: string) =>
     ({
       name: toolName,
@@ -1821,12 +2087,13 @@ test('ToolExecutor skips unchanged automatic browser screenshots', async () => {
       permissions: [],
       categoryId: 'browser',
       systemEnabled: true,
-    }) as never
+    }) as any
   toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as never
+    [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
+      ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
       browserControlMode: 'screen-first',
       browser: {
@@ -1888,18 +2155,16 @@ test('ToolExecutor skips unchanged automatic browser screenshots', async () => {
         },
       },
       isBrowserModeActive: () => true,
-      codingSession: {
-        recordToolResult: () => undefined,
-      },
-    } as never,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
     {
       emitRuntime: () => undefined,
       emitNotice: () => undefined,
       emitToolDone: (event: { result: unknown }) => {
         toolDoneResults.push(event.result)
       },
-    } as never,
-    toolRegistry as never
+    } as any,
+    toolRegistry as any
   )
 
   executor.enqueue('tool-1', 'browser_move_mouse', { x: 10, y: 20 }, false)
@@ -1983,7 +2248,7 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
         schema: passthroughSchema,
         permissions: [],
         execute: async () => ({ ok: true }),
-      }) as never
+      }) as any
     toolRegistry.getDescriptor = (toolName: string) =>
       ({
         name: toolName,
@@ -1991,12 +2256,13 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
         permissions: [],
         categoryId: 'browser',
         systemEnabled: true,
-      }) as never
+      }) as any
     toolRegistry.listAvailable = (_ctx, allowList) =>
-      [{ name: allowList?.[0] ?? 'unknown' }] as never
+      [{ name: allowList?.[0] ?? 'unknown' }] as any
 
     const executor = new ToolExecutor(
       {
+        ...createToolExecutorBaseContext(),
         abortSignal: new AbortController().signal,
         browserControlMode: 'screen-first',
         browser: {
@@ -2066,10 +2332,8 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
           },
         },
         isBrowserModeActive: () => true,
-        codingSession: {
-          recordToolResult: () => undefined,
-        },
-      } as never,
+        codingSession: createToolExecutorCodingSession(),
+      } as any,
       {
         emitRuntime: (event: { kind: string; teamPhase?: string }) => {
           if (event.kind === 'phase' && event.teamPhase) {
@@ -2078,8 +2342,8 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
         },
         emitNotice: () => undefined,
         emitToolDone: () => undefined,
-      } as never,
-      toolRegistry as never
+      } as any,
+      toolRegistry as any
     )
 
     executor.enqueue('tool-1', 'browser_click_coordinates', { x: 10, y: 20 }, false)

@@ -116,7 +116,7 @@ class ContextRetrievalPlanner {
 
     const firstMessage = history[0]
     if (
-      firstMessage?.role === 'assistant' &&isString(firstMessage.content) &&
+      firstMessage?.role === 'assistant' && isString(firstMessage.content) &&
       isContextOSGeneratedAssistantMessage(firstMessage)
     ) {
       return [

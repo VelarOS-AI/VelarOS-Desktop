@@ -31,7 +31,7 @@ export interface ParseInput {
 export interface ParseResult {
   ok: boolean
   diagnostics?: Diagnostic[]
-  ast?: unknown
+  ast?: any
   symbols?: SymbolInfo[]
 }
 
@@ -42,7 +42,7 @@ export interface SymbolInfo {
   exported?: boolean
   range: Range
   signatureHash?: string
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, any>
 }
 
 export interface AdapterSearchInput {
@@ -89,5 +89,5 @@ export interface FileAdapter {
 export interface FileAdapterFactory {
   id: string
   canHandle(snapshot: FileSnapshot): Promise<boolean> | boolean
-  create(input: { snapshot: FileSnapshot; kernel: unknown }): Promise<FileAdapter> | FileAdapter
+  create(input: { snapshot: FileSnapshot; kernel: any }): Promise<FileAdapter> | FileAdapter
 }

@@ -182,7 +182,7 @@ class ChatService {
   public async handlePersistSessionWorkspacePayloads(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<void> {
-    const sessions =isArray(payload?.sessions) ? payload.sessions : []
+    const sessions = isArray(payload?.sessions) ? payload.sessions : []
     // 多个会话 payload 独立保存，某个会话失败会让整体请求失败，便于 UI 感知。
     await Promise.all(
       sessions.map((session) => this.workspacePayloadStore.saveSessionPayloads(session))
@@ -196,7 +196,7 @@ class ChatService {
   public handlePersistSessionWorkspacePayloadsSync(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): void {
-    const sessions =isArray(payload?.sessions) ? payload.sessions : []
+    const sessions = isArray(payload?.sessions) ? payload.sessions : []
     for (const session of sessions) {
       try {
         this.workspacePayloadStore.saveSessionPayloadsSync(session)

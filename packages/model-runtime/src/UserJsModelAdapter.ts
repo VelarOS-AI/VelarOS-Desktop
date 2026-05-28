@@ -111,7 +111,7 @@ class UserJsModelAdapter extends ModelAdapter {
       ) => UserAdapterExports
 
       const result = execute(module, exports, this.createHelpers())
-      return result &&isObject(result) ? result : module.exports
+      return result && isObject(result) ? result : module.exports
     } catch (error) {
       throw new AppError('VALIDATION', `Custom adapter 加载失败：${AppError.getMessage(error)}`)
     }

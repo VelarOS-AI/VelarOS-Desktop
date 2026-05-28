@@ -45,16 +45,16 @@ export interface PhaseToolTrace {
 
 export interface OrchestrationTraceLedger {
   recordToolTrace(trace: PhaseToolTrace): void
-  listToolTraces?(): PhaseToolTrace[]
+  listToolTraces(): PhaseToolTrace[]
 }
 
 export interface ToolOrchestratorApi {
   getSnapshot(): OrchestratorRuntimeSnapshot
-  recordTrace?(trace: PhaseToolTrace): void
-  listToolTraces?(): PhaseToolTrace[]
-  bindActiveTransaction?(transactionId: string): void
-  markTransactionApplied?(transactionId: string): void
-  markTransactionRolledBack?(transactionId: string): void
+  recordTrace(trace: PhaseToolTrace): void
+  listToolTraces(): PhaseToolTrace[]
+  bindActiveTransaction(transactionId: string): void
+  markTransactionApplied(transactionId: string): void
+  markTransactionRolledBack(transactionId: string): void
 }
 
 export interface OrchestratorPolicyToolContext {
@@ -224,7 +224,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
   }
 
   public listToolTraces(): PhaseToolTrace[] {
-    return this.ledger.listToolTraces?.() ?? []
+    return this.ledger.listToolTraces()
   }
 }
 

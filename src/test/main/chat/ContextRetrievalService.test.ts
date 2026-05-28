@@ -29,10 +29,10 @@ test('ChatContextRetrievalService retrieves tool payloads and flags repeated han
           },
         },
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [],
-    } as never
+    } as any
   )
 
   const first = await service.retrieveContextPayload({
@@ -68,10 +68,10 @@ test('ChatContextRetrievalService scopes repeated retrieval warnings by executio
           },
         },
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [],
-    } as never
+    } as any
   )
 
   const first = await service.retrieveContextPayload({
@@ -122,10 +122,10 @@ test('ChatContextRetrievalService expands internal command log references', asyn
             },
           },
         }),
-      } as never,
+      } as any,
       {
         loadSessionMessages: async () => [],
-      } as never
+      } as any
     )
 
     const result = await service.retrieveContextPayload({
@@ -168,10 +168,10 @@ test('ChatContextRetrievalService returns internal artifact manifests without re
             },
           },
         }),
-      } as never,
+      } as any,
       {
         loadSessionMessages: async () => [],
-      } as never
+      } as any
     )
 
     const result = await service.retrieveContextPayload({
@@ -204,10 +204,10 @@ test('ChatContextRetrievalService retrieves saved message payloads', async () =>
         assistantMessages: {},
         toolResults: {},
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [message],
-    } as never
+    } as any
   )
 
   const result = await service.retrieveContextPayload({
@@ -231,7 +231,7 @@ test('ChatContextRetrievalService searches visible conversation history', async 
         assistantMessages: {},
         toolResults: {},
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [
         {
@@ -247,7 +247,7 @@ test('ChatContextRetrievalService searches visible conversation history', async 
           timestamp: 101,
         },
       ],
-    } as never
+    } as any
   )
 
   const result = await service.searchConversationHistory({
@@ -281,7 +281,7 @@ test('ChatContextRetrievalService persists and reuses a fresh retrieval index', 
           toolResults: {},
         }
       },
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => {
         loadMessagesCount += 1
@@ -298,7 +298,7 @@ test('ChatContextRetrievalService persists and reuses a fresh retrieval index', 
         contextView: null,
         evidenceLedger: [],
       }),
-    } as never,
+    } as any,
     indexStore
   )
 
@@ -355,10 +355,10 @@ test('ChatContextRetrievalService exposes retrieval index diagnostics when avail
         assistantMessages: {},
         toolResults: {},
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [],
-    } as never,
+    } as any,
     {
       loadFresh: async () => null,
       save: async () => undefined,
@@ -383,7 +383,7 @@ test('ChatContextRetrievalService warns on repeated scoped history searches and 
         assistantMessages: {},
         toolResults: {},
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [
         {
@@ -397,7 +397,7 @@ test('ChatContextRetrievalService warns on repeated scoped history searches and 
         contextView: null,
         evidenceLedger: [],
       }),
-    } as never,
+    } as any,
     {
       loadFresh: async () => null,
       save: async () => undefined,
@@ -458,7 +458,7 @@ test('ChatContextRetrievalService ranks history by path, symbols, errors, and re
         assistantMessages: {},
         toolResults: {},
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [
         {
@@ -480,7 +480,7 @@ test('ChatContextRetrievalService ranks history by path, symbols, errors, and re
           timestamp: 200,
         },
       ],
-    } as never
+    } as any
   )
 
   const result = await service.searchConversationHistory({
@@ -520,7 +520,7 @@ test('ChatContextRetrievalService reads evidence from the Context OS snapshot', 
         assistantMessages: {},
         toolResults: {},
       }),
-    } as never,
+    } as any,
     {
       loadSessionMessages: async () => [],
       loadSessionContextSnapshot: async () => ({
@@ -529,7 +529,7 @@ test('ChatContextRetrievalService reads evidence from the Context OS snapshot', 
         },
         evidenceLedger: [],
       }),
-    } as never
+    } as any
   )
 
   const result = await service.readEvidence({
@@ -561,10 +561,10 @@ test('ChatContextRetrievalService searches referenced terminal output', async ()
             },
           },
         }),
-      } as never,
+    } as any,
       {
         loadSessionMessages: async () => [],
-      } as never
+    } as any
     )
 
     const result = await service.searchTerminalOutput({

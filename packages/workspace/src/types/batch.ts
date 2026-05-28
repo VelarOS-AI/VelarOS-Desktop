@@ -11,7 +11,7 @@ export type BatchTaskOperation =
   | { kind: "apply"; input: ApplyEditInput }
   | { kind: "validate"; input: ValidateInput }
   | { kind: "rollback"; input: RollbackInput }
-  | { kind: "custom"; run: () => Promise<unknown> | unknown; resources?: string[] };
+  | { kind: "custom"; run: () => Promise<any> | any; resources?: string[] };
 
 export interface BatchTask {
   id: string;
@@ -25,7 +25,7 @@ export interface BatchConflict {
   taskB: string;
   file: string;
   reason: "SAME_FILE" | "OVERLAPPING_RANGE" | "DELETE_MODIFY" | "RESOURCE_LOCK";
-  details?: unknown;
+  details?: any;
 }
 
 export interface BatchInput {
@@ -44,8 +44,8 @@ export interface BatchInput {
 export interface BatchTaskResult {
   id: string;
   ok: boolean;
-  result?: unknown;
-  error?: unknown;
+  result?: any;
+  error?: any;
   startedAt: number;
   finishedAt: number;
 }

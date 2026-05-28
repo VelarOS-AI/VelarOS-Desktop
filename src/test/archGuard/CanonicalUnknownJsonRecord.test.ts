@@ -22,7 +22,7 @@ async function runCanonicalUnknownJsonRecordFix(source: string): Promise<string>
       config: {
         rootDir: root,
         plugins: [],
-        checks: [canonicalUnknownJsonRecord as unknown as Check],
+        checks: [canonicalUnknownJsonRecord as any],
         fix: true,
       },
       reporters: [],

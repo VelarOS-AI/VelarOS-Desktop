@@ -91,15 +91,15 @@ test('searchKnowledge is read-only and does not sync or reindex knowledge', asyn
         codeSyncCalls += 1
         throw new Error('search must not sync code knowledge')
       },
-    } as never,
+    } as any,
     {
       searchKnowledge: async (_query: string, options: unknown) => {
         queryOptions = options
         return []
       },
-    } as never,
-    {} as never,
-    {} as never
+    } as any,
+    {} as any,
+    {} as any
   )
 
   const result = await domain.searchKnowledge('Self Lab', {
@@ -136,14 +136,14 @@ test('workspace sync marks automatic reindex as blocked instead of calling reind
       upsertFileIndex: () => {
         fileIndexWrites += 1
       },
-    } as never,
+    } as any,
     {
       listDocumentFiles: async () => [file],
       prepareDocument: async () => {
         prepareCalls += 1
         return null
       },
-    } as never,
+    } as any,
     {
       getCurrentIndexRuntime: () => ({
         provider: 'openai',
@@ -157,7 +157,7 @@ test('workspace sync marks automatic reindex as blocked instead of calling reind
       deleteKnowledge: async () => {
         throw new Error('active knowledge must not be deleted')
       },
-    } as never
+    } as any
   )
 
   const result = await ingestion.syncWorkspace('/repo', { force: true })
@@ -179,13 +179,13 @@ test('startup maintenance does not reindex knowledge automatically', async () =>
       listKnowledgeForReindex: () => {
         throw new Error('startup maintenance must not enumerate reindex candidates')
       },
-    } as never,
+    } as any,
     {
       reindexKnowledge: async () => {
         throw new Error('startup maintenance must not reindex knowledge')
       },
-    } as never,
-    {} as never
+    } as any,
+    {} as any
   )
 
   const result = await maintenance.runStartupMaintenance()

@@ -9,9 +9,12 @@ import {
 } from '../../ToolDescription'
 import type { VelaTool } from '../../ToolTypes'
 
-export const runProfileSchema = z.enum(
-  RunProfileSelectionIds as unknown as [RunProfileSelectionId, ...RunProfileSelectionId[]]
-)
+const RunProfileSelectionEnumValues = [...RunProfileSelectionIds] as [
+  RunProfileSelectionId,
+  ...RunProfileSelectionId[],
+]
+
+export const runProfileSchema = z.enum(RunProfileSelectionEnumValues)
 
 export const switchRunProfileSchema = z.object({
   profile: runProfileSchema.describe(
@@ -34,4 +37,3 @@ export const switchRunProfileSchema = z.object({
 })
 
 export type SwitchRunProfileInput = z.infer<typeof switchRunProfileSchema>
-

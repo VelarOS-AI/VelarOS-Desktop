@@ -104,7 +104,7 @@ const crossFileDuplication = defineCheck({
 function parseRegexList(value: unknown): RegExp[] {
   if (!Array.isArray(value)) return []
   const result: RegExp[] = []
-  for (const item of value as readonly unknown[]) {
+  for (const item of value) {
     if (item instanceof RegExp) result.push(item)
     else if (typeof item === 'string') result.push(new RegExp(item))
   }

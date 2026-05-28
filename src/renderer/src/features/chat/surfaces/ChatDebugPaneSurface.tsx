@@ -18,7 +18,7 @@ interface ChatDebugPaneSurfaceProps {
   turnContexts: ChatTurnContextSnapshot[]
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
-  onRestoreContextView?: (viewId: string) => void | Promise<unknown>
+  onRestoreContextView?: (viewId: string) => void | Promise<any>
 }
 
 export function ChatDebugPaneSurface({

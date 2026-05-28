@@ -133,7 +133,7 @@ export function parseTs(path: string, content: string): ParseTsResult {
 
   visit(sourceFile)
   symbols.sort((a, b) => (a.range.startOffset ?? 0) - (b.range.startOffset ?? 0))
-  return { sourceFile, symbols, diagnostics: (sourceFile as any).parseDiagnostics ?? [] }
+  return { sourceFile, symbols, diagnostics: (sourceFile as ts.SourceFile & { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? [] }
 }
 
 export function findTsSymbols(

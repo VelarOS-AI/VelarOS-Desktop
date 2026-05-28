@@ -16,7 +16,7 @@ class WorkerInstructions {
     intent: IntentEnvelope,
     taskSummary: string
   ): string {
-    const approvalNodes =isArray(nodes) ? nodes : [nodes]
+    const approvalNodes = isArray(nodes) ? nodes : [nodes]
     const nodeLines = approvalNodes.map((node) =>
       [
         `节点：${node.title}`,
@@ -47,8 +47,7 @@ class WorkerInstructions {
   ): string {
     // 上游依赖结果以摘要形式传入，避免 worker 读取不必要内部状态。
     const upstreamContext = node.dependsOn
-      .map((dependencyId) => results.get(dependencyId))
-      .filter((result): result is TeamWorkerInstructionResult => !!result)
+      .map((dependencyId) => results.get(dependencyId)!)
       .map((result) => `- ${result.result.summary}`)
       .join('\n')
 

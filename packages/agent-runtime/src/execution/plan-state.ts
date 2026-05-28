@@ -24,7 +24,7 @@ class ExecPlanState {
       actionable:
         (step.status === 'pending' || step.status === 'running')
         && step.dependsOn.every((dependencyId) => {
-          const dependencyStatus = statusById.get(dependencyId)
+          const dependencyStatus = statusById.get(dependencyId)!
           return dependencyStatus === 'completed' || dependencyStatus === 'skipped'
         }),
     }))

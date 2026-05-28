@@ -164,14 +164,15 @@ class GitNewFileTracker {
     return stdout
   }
 
-  private getErrorMessage(error: unknown): string {
+  private getErrorMessage(error: any): string {
     if (!isPresent(error) || !isObject(error)) {
       return String(error)
     }
 
-    const stderr = 'stderr' in error ? String(error.stderr ?? '').trim() : ''
-    const stdout = 'stdout' in error ? String(error.stdout ?? '').trim() : ''
-    const message = 'message' in error ? String(error.message ?? '').trim() : ''
+    const record = error as { stderr?: unknown; stdout?: unknown; message?: unknown }
+    const stderr = String(record.stderr ?? '').trim()
+    const stdout = String(record.stdout ?? '').trim()
+    const message = String(record.message ?? '').trim()
     return stderr || stdout || message || 'unknown error'
   }
 }

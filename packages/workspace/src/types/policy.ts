@@ -41,7 +41,7 @@ export interface PolicyDecisionInput {
   action: "read" | "search" | "resolve" | "prepare_edit" | "amend_edit" | "apply_edit" | "validate" | "rollback";
   paths?: string[];
   risk?: RiskLevel;
-  data?: unknown;
+  data?: any;
 }
 
 export interface ApprovalProvider {
@@ -53,5 +53,5 @@ export interface ApprovalRequest {
   paths?: string[];
   risk: RiskLevel;
   reason: string;
-  data?: unknown;
+  data?: any;
 }

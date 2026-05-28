@@ -5,7 +5,7 @@ import type { ToolContext } from './Types'
 
 interface RequirementResult {
   toolRequirements?: CommandToolRequirement[]
-  systemToolSuggestion?: unknown
+  systemToolSuggestion?: any
 }
 
 export function attachSystemToolSuggestion<T>(result: T, ctx: ToolContext): T {
@@ -40,7 +40,6 @@ export function attachSystemToolSuggestion<T>(result: T, ctx: ToolContext): T {
   }
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
+function isObjectRecord(value: any): value is Record<string, any> {
   return isPlainObject(value)
 }
-

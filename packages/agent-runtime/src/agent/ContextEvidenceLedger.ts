@@ -11,6 +11,7 @@ import type {
 import {
   asRecord,
   readFirstString,
+  readStringScalar,
   readNumber,
   readString,
 } from '@velaros/core/utils/unknownJsonRecord'
@@ -258,7 +259,7 @@ class ContextEvidenceLedger {
         externalTouches.withoutLeadingSlash.has(pathWithoutLeadingSlash)
       const currentRevision =
         revisionLookup.get(path) ?? revisionLookup.get(pathWithoutLeadingSlash)
-      const obsoleteRevision = isNonBlankString(record.revision) ? record.revision : null
+      const obsoleteRevision = readStringScalar(record.revision)
       const revisionAdvanced =
         !!obsoleteRevision && !!currentRevision && obsoleteRevision !== currentRevision
       if (!externallyTouched && !revisionAdvanced) {

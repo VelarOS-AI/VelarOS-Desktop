@@ -33,9 +33,9 @@ function arboristTreeRowOuterStyle(
   entry: Pick<WorkbenchDirectoryEntry, 'path'>
 ): CSSProperties {
   const base = style ?? {}
-  const indent =isNumber(base.paddingLeft)
-      ? base.paddingLeft
-      : Number.parseFloat(String(base.paddingLeft ?? '0')) || 0
+  const indent = isNumber(base.paddingLeft)
+    ? base.paddingLeft
+    : Number.parseFloat(String(base.paddingLeft ?? '0')) || 0
 
   const rawLeading = isWorkbenchTreeRoot(entry) ? TREE_ROW_ROOT_SIDE_GUTTER : TREE_ROW_SIDE_GUTTER
   const leadingGutter = Math.max(0, rawLeading - TREE_ROW_CONTENT_LEFT_TRIM_PX)

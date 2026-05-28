@@ -11,7 +11,7 @@ export class ValidatorRegistry {
     return this.validators.map((v) => v.id);
   }
 
-  public async validate(input: ValidateInput, ctx: unknown): Promise<ValidationResult> {
+  public async validate(input: ValidateInput, ctx: any): Promise<ValidationResult> {
     const checks: ValidationResult["checks"] = [];
     const diagnostics: ValidationResult["diagnostics"] = [];
     const toolRequirements: NonNullable<ValidationResult["toolRequirements"]> = [];

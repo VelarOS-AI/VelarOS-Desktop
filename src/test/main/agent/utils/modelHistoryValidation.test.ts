@@ -121,7 +121,7 @@ test('assertValidModelHistoryForProvider rejects missing tool results before sen
 
   assert.throws(
     () => assertValidModelHistoryForProvider(history, { phase: 'stream', turn: 2 }),
-    (error: unknown) =>
+    (error: any) =>
       error instanceof AppError &&
       error.code === 'VALIDATION' &&
       error.message.includes('模型上下文本地校验失败') &&
@@ -139,7 +139,7 @@ test('assertValidModelHistoryForProvider rejects assistant or system prefill bef
         ],
         { phase: 'stream', turn: 3 }
       ),
-    (error: unknown) =>
+    (error: any) =>
       error instanceof AppError &&
       error.code === 'VALIDATION' &&
       error.message.includes('assistant/system 消息收尾') &&
@@ -155,7 +155,7 @@ test('assertValidModelHistoryForProvider rejects assistant or system prefill bef
         ],
         { phase: 'stream', turn: 3 }
       ),
-    (error: unknown) =>
+    (error: any) =>
       error instanceof AppError &&
       error.code === 'VALIDATION' &&
       error.message.includes('assistant/system 消息收尾')

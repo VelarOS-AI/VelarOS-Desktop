@@ -6,7 +6,7 @@ import type { ConfigStore } from './Store'
 
 interface ConfigBinding {
   get: () => AppConfigMap[ConfigKeyValue]
-  set: (value: unknown) => void
+  set: (value: any) => void
 }
 
 /**
@@ -95,7 +95,7 @@ class ConfigService {
     return this.getConfigBinding(key).get()
   }
 
-  public setConfigByKeyPublic(key: string, value: unknown): void {
+  public setConfigByKeyPublic(key: string, value: any): void {
     this.getConfigBinding(key).set(value)
 
     this.log.info('config saved', { key })

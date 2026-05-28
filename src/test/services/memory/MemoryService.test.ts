@@ -47,8 +47,8 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
     },
   }
   const service = new MemoryService(
-    memoryDomainService as never,
-    {} as never,
+    memoryDomainService as any,
+    {} as any,
     {
       get chatConfig() {
         return {
@@ -70,10 +70,10 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
           },
         }
       },
-    } as never
+    } as any
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<never> } }).modelResolver = {
+  ;(service as any).modelResolver = {
     resolve: async () => {
       throw { error: 'Invalid JSON response' }
     },
@@ -163,8 +163,8 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
     }),
   })
   const service = new MemoryService(
-    memoryDomainService as never,
-    {} as never,
+    memoryDomainService as any,
+    {} as any,
     {
       get chatConfig() {
         return {
@@ -186,10 +186,10 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
           },
         }
       },
-    } as never
+    } as any
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+  ;(service as any).modelResolver = {
     resolve: async () => ({
       provider: () => model,
       providerId: 'openai',
@@ -287,8 +287,8 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
     }),
   })
   const service = new MemoryService(
-    memoryDomainService as never,
-    {} as never,
+    memoryDomainService as any,
+    {} as any,
     {
       get chatConfig() {
         return {
@@ -310,10 +310,10 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
           },
         }
       },
-    } as never
+    } as any
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+  ;(service as any).modelResolver = {
     resolve: async () => ({
       provider: () => model,
       providerId: 'openai',
@@ -348,8 +348,8 @@ test('createMemoryFromChatQa skips short low-value automatic memory before model
     },
   }
   const service = new MemoryService(
-    memoryDomainService as never,
-    {} as never,
+    memoryDomainService as any,
+    {} as any,
     {
       get systemConfig() {
         return {
@@ -358,10 +358,10 @@ test('createMemoryFromChatQa skips short low-value automatic memory before model
           },
         }
       },
-    } as never
+    } as any
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<never> } }).modelResolver = {
+  ;(service as any).modelResolver = {
     resolve: async () => {
       resolveCalled = true
       throw new Error('model should not be called for low-value short conversations')
@@ -443,8 +443,8 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
     }),
   })
   const service = new MemoryService(
-    memoryDomainService as never,
-    {} as never,
+    memoryDomainService as any,
+    {} as any,
     {
       get chatConfig() {
         return {
@@ -466,10 +466,10 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
           },
         }
       },
-    } as never
+    } as any
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+  ;(service as any).modelResolver = {
     resolve: async () => ({
       provider: () => model,
       providerId: 'openai',
@@ -566,7 +566,7 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
       return createMemoryRecord(input)
     },
   }
-  const service = new MemoryService(memoryDomainService as never, {} as never, {} as never)
+  const service = new MemoryService(memoryDomainService as any, {} as any, {} as any)
 
   const result = await service.approveMemoryCandidate(candidate.id)
 
@@ -624,7 +624,7 @@ test('approveMemoryCandidate rejects non-review memories', async () => {
       return createMemoryRecord(input)
     },
   }
-  const service = new MemoryService(memoryDomainService as never, {} as never, {} as never)
+  const service = new MemoryService(memoryDomainService as any, {} as any, {} as any)
 
   await assert.rejects(
     () => service.approveMemoryCandidate(memory.id),

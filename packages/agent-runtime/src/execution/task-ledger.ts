@@ -29,19 +29,17 @@ class ExecTaskLedger {
 
   public updateTask(
     executionId: string,
-    taskId: Nullable<string>,
+    taskId: string,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord,
     emitDebug = true,
-  ): Nullable<ExecutionTaskRecord> {
-    const previousTask = taskId ? this.findTask(executionId, taskId) : null
+  ): ExecutionTaskRecord {
+    const previousTask = this.findTask(executionId, taskId)!
     const nextExecution = this.store.updateTask(executionId, taskId, (task) =>
       this.hydrateTaskWorkflow(updater(task))
     )
-    const nextTask = taskId
-      ? toNullable(nextExecution.tasks.find((task) => task.id === taskId))
-      : null
+    const nextTask = nextExecution.tasks.find((task) => task.id === taskId)!
 
-    if (previousTask && nextTask && previousTask.status !== nextTask.status) {
+    if (previousTask.status !== nextTask.status) {
       this.store.appendEvent(executionId, {
         kind: 'task-status-changed',
         severity: this.severityHelper.getTaskStatusSeverity(nextTask.status),
@@ -76,8 +74,8 @@ class ExecTaskLedger {
     },
     promoteSelfStep = true,
   ): void {
-    const previousStep = toNullable(this.findTask(executionId, taskId)
-      ?.executionPlan.find((step) => step.id === planStepId))
+    const previousTask = this.findTask(executionId, taskId)!
+    const previousStep = previousTask.executionPlan.find((step) => step.id === planStepId)!
     this.updateTask(executionId, taskId, (task) => ({
       ...task,
       executionPlan: this.routingCoordinator.refreshExecutionPlan(
@@ -94,27 +92,21 @@ class ExecTaskLedger {
       ),
       updatedAt: Date.now(),
     }), false)
-    const nextStep = toNullable(this.findTask(executionId, taskId)
-      ?.executionPlan.find((step) => step.id === planStepId))
-    if (
-      nextStep
-      && (
-        previousStep?.status !== nextStep.status
-        || previousStep?.taskId !== nextStep.taskId
-      )
-    ) {
+    const nextTask = this.findTask(executionId, taskId)!
+    const nextStep = nextTask.executionPlan.find((step) => step.id === planStepId)!
+    if (previousStep.status !== nextStep.status || previousStep.taskId !== nextStep.taskId) {
       this.store.appendEvent(executionId, {
         kind: 'plan-step-updated',
         severity: this.severityHelper.getPlanStepStatusSeverity(nextStep.status),
         title: '计划步骤已更新',
-        message: `${nextStep.title}: ${previousStep?.status ?? 'unknown'} -> ${nextStep.status}`,
+        message: `${nextStep.title}: ${previousStep.status} -> ${nextStep.status}`,
         taskId,
         planStepId,
         payload: {
           title: nextStep.title,
-          previousStatus: (toNullable(previousStep?.status)),
+          previousStatus: previousStep.status,
           status: nextStep.status,
-          previousLinkedTaskId: (toNullable(previousStep?.taskId)),
+          previousLinkedTaskId: previousStep.taskId,
           linkedTaskId: nextStep.taskId,
         },
       })
@@ -124,8 +116,8 @@ class ExecTaskLedger {
   }
 
   public startOwnSelfStepIfNeeded(executionId: string, taskId: string): void {
-    const task = this.findTask(executionId, taskId)
-    if (!task || task.linkedPlanStepId || !task.roleId) {
+    const task = this.findTask(executionId, taskId)!
+    if (task.linkedPlanStepId || !task.roleId) {
       return
     }
 
@@ -141,8 +133,8 @@ class ExecTaskLedger {
   }
 
   public completeOwnSelfStep(executionId: string, taskId: string): void {
-    const task = this.findTask(executionId, taskId)
-    if (!task || task.linkedPlanStepId || !task.roleId) {
+    const task = this.findTask(executionId, taskId)!
+    if (task.linkedPlanStepId || !task.roleId) {
       return
     }
 
@@ -158,8 +150,8 @@ class ExecTaskLedger {
   }
 
   public failOwnSelfStep(executionId: string, taskId: string): void {
-    const task = this.findTask(executionId, taskId)
-    if (!task || task.linkedPlanStepId || !task.roleId) {
+    const task = this.findTask(executionId, taskId)!
+    if (task.linkedPlanStepId || !task.roleId) {
       return
     }
 
@@ -182,8 +174,9 @@ class ExecTaskLedger {
       updater: (execution: ExecutionRecord) => ExecutionRecord
     ) => ExecutionRecord,
   ): void {
-    const task = this.findTask(executionId, taskId)
-    if (!task?.parentTaskId) {
+    const task = this.findTask(executionId, taskId)!
+    const parentTaskId = task.parentTaskId
+    if (!parentTaskId) {
       return
     }
 
@@ -194,19 +187,19 @@ class ExecTaskLedger {
 
     patchExecution(executionId, (current) => ({
       ...current,
-      currentTaskId: task.parentTaskId,
+      currentTaskId: parentTaskId,
       updatedAt: Date.now(),
     }))
     this.store.appendEvent(executionId, {
       kind: 'task-focus-changed',
       severity: 'info',
       title: '当前任务已切换',
-      message: task.parentTaskId,
-      taskId: task.parentTaskId,
+      message: parentTaskId,
+      taskId: parentTaskId,
       planStepId: null,
       payload: {
         previousTaskId: taskId,
-        taskId: task.parentTaskId,
+        taskId: parentTaskId,
       },
     })
     this.store.emitDebug(executionId)

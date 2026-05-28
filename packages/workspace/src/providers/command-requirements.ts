@@ -8,7 +8,7 @@ interface MissingCommandDetectionInput {
   sourceCommand?: string;
   exitCode?: number | null;
   stderr?: string;
-  error?: unknown;
+  error?: any;
 }
 
 function createMissingCommandRequirement(input: {
@@ -56,7 +56,7 @@ function detectCommandRunToolRequirements(input: {
   run: CommandRunInput;
   exitCode?: number | null;
   stderr?: string;
-  error?: unknown;
+  error?: any;
 }): CommandToolRequirement[] | undefined {
   const missing = detectMissingCommandRequirement({
     command: input.run.command,
@@ -93,7 +93,7 @@ function extractCommandFromText(text: string): string | null {
 }
 
 function isErrorWithCode(error: unknown): error is Error & { code?: string } {
-  return error instanceof Error && "code" in error;
+  return error instanceof Error && (error as Error & { code?: unknown }).code !== undefined;
 }
 
 export {

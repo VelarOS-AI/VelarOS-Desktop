@@ -6,7 +6,7 @@ import { zhCNMessages } from './zh-CN'
 export const messages = {
   'zh-CN': zhCNMessages,
   'en-US': enUSMessages,
-} as const satisfies Record<AppLocale, Record<string, unknown>>
+} as const satisfies Record<AppLocale, Record<string, any>>
 
 type JoinPath<Prefix extends string, Key extends string> = Prefix extends ''
   ? Key
@@ -15,7 +15,7 @@ type JoinPath<Prefix extends string, Key extends string> = Prefix extends ''
 type LeafMessageKeys<T, Prefix extends string = ''> = {
   [K in keyof T & string]: T[K] extends string
     ? JoinPath<Prefix, K>
-    : T[K] extends Record<string, unknown>
+    : T[K] extends Record<string, any>
       ? LeafMessageKeys<T[K], JoinPath<Prefix, K>>
       : never
 }[keyof T & string]

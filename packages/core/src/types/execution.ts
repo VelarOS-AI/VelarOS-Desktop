@@ -195,7 +195,7 @@ export interface ExecutionRecord {
   awaitingConfirmation: Nullable<ExecutionConfirmationRequest>
   awaitingInput: Nullable<ExecutionInputRequest>
   error: Nullable<string>
-  currentTaskId: Nullable<string>
+  currentTaskId: string
   tasks: ExecutionTaskRecord[]
   events: ExecutionEventRecord[]
 }

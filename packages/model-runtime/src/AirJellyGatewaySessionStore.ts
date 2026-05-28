@@ -73,13 +73,13 @@ class AirJellyGatewaySessionStore {
     }
 
     try {
-      const raw = JSON.parse(readFileSync(path, 'utf8')) as unknown
+      const raw = JSON.parse(readFileSync(path, 'utf8'))
       const direct = this.normalizeSession(raw)
       if (direct) {
         return direct
       }
 
-      if (raw &&isObject(raw)) {
+      if (raw && isObject(raw)) {
         for (const value of Object.values(raw)) {
           const nested = this.normalizeSession(value)
           if (nested) {
@@ -103,7 +103,7 @@ class AirJellyGatewaySessionStore {
 
     if (isString(value)) {
       try {
-        return this.normalizeSession(JSON.parse(value) as unknown)
+        return this.normalizeSession(JSON.parse(value))
       } catch (error) {
         this.log.debug('解析嵌套 AirJelly 会话 JSON 字符串失败', { error })
         return null
@@ -115,9 +115,11 @@ class AirJellyGatewaySessionStore {
     }
 
     const record = value as Record<string, unknown>
-    const candidate = (record.currentSession || record.session || record) as Record<string, unknown>
-    const accessToken = this.unwrapBearer(candidate.access_token)
-    const refreshToken = String(candidate.refresh_token || '').trim()
+    const candidate = record.currentSession || record.session || record
+    const candidateRecord =
+      candidate && isObject(candidate) ? (candidate as Record<string, unknown>) : {}
+    const accessToken = this.unwrapBearer(candidateRecord.access_token)
+    const refreshToken = String(candidateRecord.refresh_token || '').trim()
 
     if (!accessToken && !refreshToken) {
       return null
@@ -126,7 +128,7 @@ class AirJellyGatewaySessionStore {
     return {
       access_token: accessToken,
       refresh_token: refreshToken,
-      expires_at: Number(candidate.expires_at || 0),
+      expires_at: Number(candidateRecord.expires_at || 0),
     }
   }
 

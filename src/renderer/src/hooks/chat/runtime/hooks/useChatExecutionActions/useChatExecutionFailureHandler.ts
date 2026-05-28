@@ -18,8 +18,8 @@ export function useChatExecutionFailureHandler({
   isSessionStreaming,
   updateSession,
   discardSessionStreamState,
-}: UseChatExecutionFailureHandlerParams): (sessionId: string, error: unknown) => void {
-  return useMemoizedFn((sessionId: string, error: unknown): void => {
+}: UseChatExecutionFailureHandlerParams): (sessionId: string, error: any) => void {
+  return useMemoizedFn((sessionId: string, error: any): void => {
     if (!isSessionStreaming(sessionId)) {
       return
     }

@@ -1,6 +1,7 @@
 import {
   asRecord,
   readBoolean,
+  readFirstString,
   readNumber,
   readRecordsArray,
   readString,
@@ -53,7 +54,7 @@ function pathsMatch(filePath: string, editPath: string): boolean {
   )
 }
 
-function readBatchEditEntries(args: Nullable<Record<string, unknown>>): BatchEditEntry[] {
+function readBatchEditEntries(args: Nullable<Record<string, any>>): BatchEditEntry[] {
   return readRecordsArray(args, 'edits').flatMap((edit) => {
     const kind = readString(edit, 'kind')
     const path = readString(edit, 'path')
@@ -179,18 +180,8 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
 }
 
 export function getErrorMessage(error: unknown, fallback: string): string {
-  if (isNonBlankString(error)) {
-    return error
-  }
-
-  if (isObject(error) && isPresent(error) && 'message' in error) {
-    const message = Reflect.get(error, 'message')
-    if (isNonBlankString(message)) {
-      return message
-    }
-  }
-
-  return fallback
+  const message = isObject(error) ? (error as Record<string, unknown>).message : null
+  return readFirstString(error, message) ?? fallback
 }
 
 export function buildPreviewSummaryMap(

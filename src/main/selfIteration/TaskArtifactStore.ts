@@ -21,7 +21,7 @@ interface SelfIterationTaskArtifactWriteResult {
   taskDir: string
   status: SelfIterationTaskStatus
   result: SelfIterationTaskResult
-  ledger: Record<string, unknown>
+  ledger: Record<string, any>
 }
 
 interface SelfIterationTaskLedger {
@@ -71,7 +71,7 @@ function readJsonFile<T>(path: string): T {
   }
 }
 
-function writeJsonFile(path: string, value: unknown): void {
+function writeJsonFile(path: string, value: any): void {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf-8')
 }
@@ -407,7 +407,7 @@ class SelfIterationTaskArtifactStore {
     startedAt: string,
     completedAt: string,
     entrypoint: SelfIterationTaskArtifactEntrypoint
-  ): Record<string, unknown> {
+  ): Record<string, any> {
     return {
       schemaVersion: 1,
       kind: 'velaros.selfIterationTaskRun',

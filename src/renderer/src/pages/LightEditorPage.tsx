@@ -138,7 +138,7 @@ export function LightEditorPage(): ReactElement {
           await openFile(path)
         }
       })
-      .catch((error: unknown) => {
+      .catch((error: any) => {
         const appError = AppError.from(error)
         messageLatest.current.error({
           title: tLatest.current('workbench.lightOpenFailedTitle'),

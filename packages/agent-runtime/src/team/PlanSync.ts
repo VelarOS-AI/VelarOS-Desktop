@@ -44,12 +44,15 @@ class PlanSync {
   ): void {
     const repairNodeIds = new Set(repairPlan.taskNodes.map((node) => node.id))
     const insertIndex = plan.taskNodes.findIndex((node) => node.id === failedNode.id)
-    const safeInsertIndex = insertIndex >= 0 ? insertIndex + 1 : plan.taskNodes.length
-    const latestRepairNodeId = toNullable(repairPlan.taskNodes.at(-1)?.id)
+    if (insertIndex < 0) {
+      throw new Error(`Failed team plan node not found: ${failedNode.id}`)
+    }
+
+    const safeInsertIndex = insertIndex + 1
+    const latestRepairNodeId = repairPlan.taskNodes.at(-1)!.id
     // 原本依赖 failedNode 的后续节点，改为依赖修复计划最后一个节点。
     const remainingNodes = plan.taskNodes.slice(safeInsertIndex).map((node) => {
       if (
-        !latestRepairNodeId ||
         repairNodeIds.has(node.id) ||
         !node.dependsOn.includes(failedNode.id)
       ) {

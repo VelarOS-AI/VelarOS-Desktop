@@ -69,7 +69,7 @@ function buildReporters(args: ParsedArgs): Reporter[] {
     else if (fmt === 'json') result.push(jsonReporter({ ...(out ? { out } : {}) }))
     else if (fmt === 'sarif') result.push(sarifReporter({ ...(out ? { out } : {}) }))
     else if (fmt === 'github') result.push(githubReporter)
-    else throw new Error(`arch-guard: unknown --format "${format}".`)
+    else throw new Error(`arch-guard: unrecognized --format "${format}".`)
   }
   return result
 }

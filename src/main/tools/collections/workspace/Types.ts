@@ -45,8 +45,8 @@ export interface WorkspaceAuthorizationDecision {
   rejectionMessage: Nullable<string>
   message: string
   deferred?: boolean
-  workspaceSwitchSuggestion?: unknown
-  workspaceAutoApprovalNotice?: unknown
+  workspaceSwitchSuggestion?: any
+  workspaceAutoApprovalNotice?: any
   autoApproved?: boolean
   authorizationScope?: WorkspaceMutationAuthorizationScope
 }
@@ -60,12 +60,12 @@ export interface CodingSessionSnapshot {
   reminderIssuedForCurrentEdits: boolean
   verificationReminderIssuedForCurrentEdits?: boolean
   latestVerificationStatus: Nullable<WorkspaceVerificationStatus>
-  activeVerificationFailure: unknown
+  activeVerificationFailure: any
 }
 
 export interface WorkspaceToolCodingSessionApi {
   getSnapshot: () => CodingSessionSnapshot
-  getRecentFileChanges?: () => Array<{
+  getRecentFileChanges: () => Array<{
     toolName: string
     path: string
     created: boolean
@@ -107,7 +107,7 @@ export interface WorkspaceToolSystemApi {
     maxDepth?: number
     limit?: number
     refresh?: boolean
-  }) => Promise<unknown[]>
+  }) => Promise<any[]>
   canStartBackgroundCommands: () => boolean
   createSystemToolInstallSuggestion?: (input: {
     command: string
@@ -127,15 +127,15 @@ export interface WorkspaceToolContext {
 export type ToolContext = WorkspaceToolContext
 
 export interface VelaToolSurface<
-  TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
-  TBaseInput extends Record<string, unknown> = Record<string, unknown>,
+  TSurfaceInput extends Record<string, any> = Record<string, any>,
+  TBaseInput extends Record<string, any> = Record<string, any>,
 > {
   description: string
   schema: z.ZodType<TSurfaceInput>
   normalize?: (input: TSurfaceInput, ctx: WorkspaceToolContext) => TBaseInput
 }
 
-export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
+export interface VelaTool<TInput extends Record<string, any> = Record<string, any>> {
   description: string
   schema: z.ZodType<TInput>
   surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
@@ -145,5 +145,5 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   isAvailable?: (ctx: WorkspaceToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   resolveToolEffect?: (input: TInput, ctx: WorkspaceToolContext) => ToolEffectDescriptor
-  execute: (input: TInput, ctx: WorkspaceToolContext) => Promise<unknown>
+  execute: (input: TInput, ctx: WorkspaceToolContext) => Promise<any>
 }

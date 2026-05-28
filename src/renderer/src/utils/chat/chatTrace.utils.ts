@@ -32,7 +32,7 @@ export function formatTraceTimestamp(value: number, locale: AppLocale): string {
 }
 
 export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): ChatTraceMeta {
-  const unknown = translateMessage(locale, 'common.unknown')
+  const unknownLabel = translateMessage(locale, 'common.unknown')
 
   switch (event.kind) {
     case 'run-start':
@@ -74,7 +74,7 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
     case 'tool-start':
       return {
         title: translateMessage(locale, 'trace.toolStartTitle', {
-          name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknown,
+          name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknownLabel,
         }),
         detail: translateMessage(locale, 'trace.toolStartDetail'),
         tone: 'running',
@@ -85,7 +85,7 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
           locale,
           event.error ? 'trace.toolFailTitle' : 'trace.toolFinishTitle',
           {
-            name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknown,
+            name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknownLabel,
           }
         ),
         detail: event.error ?? translateMessage(locale, 'trace.toolFinishDetail'),
@@ -147,7 +147,7 @@ export function getLatestAssistantOutput(messages: ChatMessage[]): Nullable<stri
   return text || null
 }
 
-export function formatDebugValue(value: unknown): string {
+export function formatDebugValue(value: any): string {
   if (!isPresent(value)) {
     return ''
   }

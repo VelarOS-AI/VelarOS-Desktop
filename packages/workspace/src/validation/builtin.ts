@@ -17,7 +17,7 @@ export function scopeValidator(): WorkspaceValidator {
     canValidate() {
       return true;
     },
-    validate(input: ValidateInput, ctxRaw: unknown): ValidationResult {
+    validate(input: ValidateInput, ctxRaw: any): ValidationResult {
       const ctx = ctxRaw as ValidationContextCore;
       const diagnostics: ValidationResult["diagnostics"] = [];
       const tx = input.transactionId ? ctx.getTransaction(input.transactionId) : undefined;
@@ -45,7 +45,7 @@ export function postconditionValidator(): WorkspaceValidator {
     canValidate(input) {
       return !!input.postconditions?.length;
     },
-    async validate(input: ValidateInput, ctxRaw: unknown): Promise<ValidationResult> {
+    async validate(input: ValidateInput, ctxRaw: any): Promise<ValidationResult> {
       const ctx = ctxRaw as ValidationContextCore;
       const diagnostics: ValidationResult["diagnostics"] = [];
       const tx = input.transactionId ? ctx.getTransaction(input.transactionId) : undefined;

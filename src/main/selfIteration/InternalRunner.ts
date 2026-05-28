@@ -34,7 +34,7 @@ const MaxTextPreviewChars = 6_000
 
 interface SelfIterationRunnerLedgerPort {
   appendEvent(request: SelfIterationAppendEventRequest): SelfIterationEventRecord
-  updateRun(request: SelfIterationUpdateRunRequest): unknown
+  updateRun(request: SelfIterationUpdateRunRequest): any
 }
 
 interface ExecuteSelfIterationTaskDispatchOptions {
@@ -140,7 +140,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     private readonly executionService: ExecutionService,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly configService: ConfigService,
-    private readonly teamExecutionService?: TeamExecutionService
+    private readonly teamExecutionService: TeamExecutionService
   ) {}
 
   public async execute(
@@ -291,7 +291,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
   }
 
   private runInternalAgent(input: Parameters<SoloExecutionService['run']>[0]) {
-    if (input.config.orchestratorMode === 'on' && this.teamExecutionService) {
+    if (input.config.orchestratorMode === 'on') {
       return this.teamExecutionService.run(input)
     }
 

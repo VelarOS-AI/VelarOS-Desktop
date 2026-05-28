@@ -103,7 +103,7 @@ test('ensureSessionWorkspaceHydrated respects a persisted session root selection
       overviewRef.current = createOverview(path)
       return Result.ok(overviewRef.current)
     },
-  } as unknown as NonNullable<Parameters<typeof ensureSessionWorkspaceHydrated>[1]>
+  } as any
 
   persistSessionWorkspace('session-1', {
     roots: ['/project-workspace'],
@@ -151,7 +151,7 @@ test('ensureSessionWorkspaceHydrated does not revert to session root when main p
       }
       return Result.ok(overviewRef.current)
     },
-  } as unknown as NonNullable<Parameters<typeof ensureSessionWorkspaceHydrated>[1]>
+  } as any
 
   persistSessionWorkspace('session-2', {
     roots: ['/old-project'],

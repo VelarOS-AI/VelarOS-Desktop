@@ -13,6 +13,7 @@ import {
   writeTextFileAtomically,
   writeTextFileAtomicallySync,
 } from '@velaros/core/utils/FilePersistence'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import { StoragePaths } from '@velaros/core/constants/storage'
 import { storagePathService } from '../core/PathService'
@@ -30,6 +31,10 @@ interface DiskPayload {
 interface StoredSessionContextSnapshot {
   contextView: Nullable<ChatSessionContextView>
   evidenceLedger: ChatContextEvidenceRecord[]
+}
+
+interface EvidenceLedgerCandidate {
+  id?: any
 }
 
 /**
@@ -91,12 +96,12 @@ class ChatStateStore {
         try {
           const raw = await readFile(filePath, 'utf-8')
           const parsed = JSON.parse(raw) as Partial<DiskPayload>
-          if (parsed.version === SESSION_STATE_VERSION &&isString(parsed.data)) {
+          if (parsed.version === SESSION_STATE_VERSION && isString(parsed.data)) {
             // data 里面有 sessionId，从 data 里解析出来
             const sessionData = JSON.parse(parsed.data) as { id?: string }
-            const sessionId = sessionData?.id
-            if (isNonBlankString(sessionId)) {
-              results.push({ sessionId: sessionId.trim(), data: parsed.data })
+            const sessionId = readStringScalar(sessionData?.id)
+            if (sessionId) {
+              results.push({ sessionId, data: parsed.data })
             }
           }
         } catch (error) {
@@ -171,15 +176,15 @@ class ChatStateStore {
 
   public async loadSessionContextSnapshot(sessionId: string): Promise<StoredSessionContextSnapshot> {
     const sessionData = await this.loadSessionData(sessionId)
-    const runtime = sessionData?.runtime &&isObject(sessionData.runtime)
-      ? sessionData.runtime as { evidenceLedger?: unknown }
+    const runtime = sessionData?.runtime && isObject(sessionData.runtime)
+      ? sessionData.runtime as Record<string, unknown>
       : null
-    const evidenceLedger =isArray(runtime?.evidenceLedger)
-      ? runtime.evidenceLedger.filter((item): item is ChatContextEvidenceRecord =>
-          !!item &&isObject(item) &&isString((item as { id?: unknown }).id)
+    const evidenceLedger = isArray(runtime?.evidenceLedger)
+      ? runtime.evidenceLedger.filter((item: unknown): item is ChatContextEvidenceRecord =>
+          !!item && isObject(item) && isString((item as EvidenceLedgerCandidate).id)
         )
       : []
-    const contextView = sessionData?.contextView &&isObject(sessionData.contextView)
+    const contextView = sessionData?.contextView && isObject(sessionData.contextView)
       ? sessionData.contextView as ChatSessionContextView
       : null
 
@@ -189,7 +194,7 @@ class ChatStateStore {
     }
   }
 
-  private async loadSessionData(sessionId: string): Promise<Nullable<Record<string, unknown>>> {
+  private async loadSessionData(sessionId: string): Promise<Nullable<Record<string, any>>> {
     const filePath = join(
       storagePathService.getSessionWorkspaceDir(sessionId),
       ChatSessionStateFileName
@@ -204,9 +209,9 @@ class ChatStateStore {
       return null
     }
 
-    const sessionData = JSON.parse(parsed.data) as unknown
-    return sessionData &&isObject(sessionData)
-      ? sessionData as Record<string, unknown>
+    const sessionData = JSON.parse(parsed.data)
+    return sessionData && isObject(sessionData)
+      ? sessionData
       : null
   }
 

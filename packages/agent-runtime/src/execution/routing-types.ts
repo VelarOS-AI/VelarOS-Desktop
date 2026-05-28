@@ -14,7 +14,7 @@ interface ResolvedTaskRoute {
 }
 
 interface ValidateDelegationArgs {
-  currentTask: Nullable<ExecutionTaskRecord>
+  currentTask: ExecutionTaskRecord
   currentRoleId: Nullable<AgentRoleId>
   targetRoleId: AgentRoleId
   fallbackAllowedRoles?: AgentRoleId[]

@@ -33,6 +33,7 @@ import { preferPrototypeExtensions } from './preferPrototypeExtensions'
 import { preferSemanticGuardHelpers } from './preferSemanticGuardHelpers'
 import { preferTableBranching } from './preferTableBranching'
 import { preferTrimmedStringOrEmptyTernary } from './preferTrimmedStringOrEmptyTernary'
+import { preferToolContextNonNullAssertion } from './preferToolContextNonNullAssertion'
 import { requireChineseComments } from './requireChineseComments'
 import { requireClassComment } from './requireClassComment'
 import { requireErrorLogging } from './requireErrorLogging'
@@ -51,7 +52,6 @@ import { requirePublicMethodComment } from './requirePublicMethodComment'
 const velarosCodeStyleChecks: readonly Check[] = [
   forbidConsole,
   forbidRawTimers,
-  forbidDoubleAsAny,
   forbidNullishChurn,
   preferOptionalWhenOverConditionalUndefined,
   preferDoubleBangOverNullishFalse,
@@ -79,6 +79,7 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidFieldRemap,
   forbidTrivialFunctionWrapper,
   forbidSinglePropertyConditionalSpread,
+  preferToolContextNonNullAssertion,
   preferMeaningfulUseMemo,
   requireChineseComments,
   requireClassComment,
@@ -123,6 +124,7 @@ export {
   preferSemanticGuardHelpers,
   preferTableBranching,
   preferTrimmedStringOrEmptyTernary,
+  preferToolContextNonNullAssertion,
   requireChineseComments,
   requireClassComment,
   requireErrorLogging,

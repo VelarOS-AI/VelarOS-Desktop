@@ -46,7 +46,7 @@ function createWindow(
         sent.push({ channel, payload })
       },
     },
-  } as unknown as BrowserWindow
+  } as any
 }
 
 function createUserMessage(text: string): SerializedMessage {
@@ -87,13 +87,13 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
     {
-      run: async () => ({} as never),
-    } as never,
+      run: async () => ({} as any),
+    } as any,
     {
-      run: async () => ({} as never),
-    } as never,
+      run: async () => ({} as any),
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -107,7 +107,7 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
   const messages = Array.from({ length: 8 }, (_item, index) =>
     createUserMessage(`older turn ${index}\n${'implementation context '.repeat(220)}`)
@@ -170,13 +170,13 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
     {
-      run: async () => ({} as never),
-    } as never,
+      run: async () => ({} as any),
+    } as any,
     {
-      run: async () => ({} as never),
-    } as never,
+      run: async () => ({} as any),
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -190,7 +190,7 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
   const messages = Array.from({ length: 8 }, (_item, index) =>
     createUserMessage(`older turn ${index}\n${'implementation context '.repeat(220)}`)
@@ -249,18 +249,18 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
     {
       run: async (params: SoloRunParams) => {
         captured.soloParams = params
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     {
       run: async () => {
         throw new Error('team execution should not run')
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
     {
       resolveGrantedPermissions: () => ['fs:read' as ToolPermission],
-    } as never,
+    } as any,
     {
       get chatConfig() {
         return {
@@ -274,7 +274,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(42), {
@@ -310,16 +310,16 @@ test('ChatExecutionCoordinator lets request maxSteps override Solo runs', async 
     {
       run: async (params: SoloRunParams) => {
         captured.soloParams = params
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     {
       run: async () => {
         throw new Error('team execution should not run')
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -333,7 +333,7 @@ test('ChatExecutionCoordinator lets request maxSteps override Solo runs', async 
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(45), {
@@ -352,16 +352,16 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
     {
       run: async (params: SoloRunParams) => {
         captured.soloParams = params
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     {
       run: async () => {
         throw new Error('team execution should not run')
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -375,7 +375,7 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(44), {
@@ -413,17 +413,17 @@ test('ChatExecutionCoordinator routes Solo orchestrator requests into TeamExecut
     {
       run: async () => {
         soloCalled = true
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     {
       run: async (params: TeamRunParams) => {
         captured.teamParams = params
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -437,12 +437,13 @@ test('ChatExecutionCoordinator routes Solo orchestrator requests into TeamExecut
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(43), {
     sessionId: 'session-solo-coordinator',
     messages: [createUserMessage('touch two projects')],
+    runProfile: 'expanded',
     orchestratorMode: 'on',
     thinkingDepth: 'fast',
   })
@@ -463,18 +464,18 @@ test('ChatExecutionCoordinator routes team mode requests with validated thinking
     {
       run: async () => {
         soloCalled = true
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     {
       run: async (params: TeamRunParams) => {
         captured.teamParams = params
         thinkingDepth = params.config.thinkingDepth ?? ''
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -491,12 +492,13 @@ test('ChatExecutionCoordinator routes team mode requests with validated thinking
           thinkingDepth: 'deep' as const,
         }
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(7), {
     sessionId: 'session-team',
     messages: [createUserMessage('build a plan')],
+    runProfile: 'expanded',
     orchestratorMode: 'on',
     thinkingDepth: 'not-a-depth' as ChatSendRequest['thinkingDepth'],
   })
@@ -515,17 +517,17 @@ test('ChatExecutionCoordinator lets request agent mode override the hidden syste
     {
       run: async () => {
         soloCalled = true
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     {
       run: async (params: TeamRunParams) => {
         captured.teamParams = params
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -539,12 +541,13 @@ test('ChatExecutionCoordinator lets request agent mode override the hidden syste
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(17), {
     sessionId: 'session-request-team',
     messages: [createUserMessage('run this as team')],
+    runProfile: 'expanded',
     agentExperienceMode: 'team',
     thinkingDepth: 'fast',
   })
@@ -559,16 +562,16 @@ test('ChatExecutionCoordinator allows Team mode on non-OpenRouter providers', as
   const captured: { teamParams?: TeamRunParams } = {}
   const coordinator = new ChatExecutionCoordinator(
     {
-      run: async () => ({} as never),
-    } as never,
+      run: async () => ({} as any),
+    } as any,
     {
       run: async (params: TeamRunParams) => {
         captured.teamParams = params
-        return {} as never
+        return {} as any
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -582,12 +585,13 @@ test('ChatExecutionCoordinator allows Team mode on non-OpenRouter providers', as
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(18), {
     sessionId: 'session-request-team-openai',
     messages: [createUserMessage('run this as team')],
+    runProfile: 'expanded',
     agentExperienceMode: 'team',
   })
 
@@ -603,14 +607,14 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
       run: async () => {
         throw new Error('unexpected model runtime failure')
       },
-    } as never,
+    } as any,
     {
       run: async () => {
         throw new Error('team execution should not run')
       },
-    } as never,
+    } as any,
     new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as never,
+    { resolveGrantedPermissions: () => [] } as any,
     {
       get chatConfig() {
         return {
@@ -624,7 +628,7 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
       get systemConfig() {
         return createSystemConfig('solo')
       },
-    } as never
+    } as any
   )
 
   await coordinator.run(createWindow(8, sent), {

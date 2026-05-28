@@ -268,7 +268,7 @@ export function ComposerActiveChipsBar({
               : null,
             `${selection.rect.centerX},${selection.rect.centerY}`,
           ]
-            .filter(Boolean)
+            .filter((value): value is string => !!value)
             .join(' · ')
 
           return (

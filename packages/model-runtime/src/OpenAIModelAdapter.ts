@@ -161,7 +161,10 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
 
     try {
-      const body = JSON.parse(rawBody) as Record<string, unknown>
+      const body = JSON.parse(rawBody)
+      if (!isPlainObject(body)) {
+        return init
+      }
       const nextBody: Record<string, unknown> = { ...body }
 
       if (shouldInjectAutoRouterPlugin) {
@@ -196,9 +199,10 @@ class OpenAIModelAdapter extends ModelAdapter {
     plugins: unknown,
     allowedModels: string[]
   ): Array<Record<string, unknown>> {
-    const existingPlugins =isArray(plugins)
+    const existingPlugins = isArray(plugins)
       ? plugins.filter(
-          (plugin): plugin is Record<string, unknown> =>isPlainObject(plugin) && (plugin).id !== 'auto-router'
+          (plugin): plugin is Record<string, unknown> =>
+            isPlainObject(plugin) && (plugin).id !== 'auto-router'
         )
       : []
 
@@ -216,7 +220,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     provider: unknown,
     providerPreferences: OpenRouterProviderRoutingPreferences
   ): Record<string, unknown> {
-    const existingProvider =isPlainObject(provider)
+    const existingProvider = isPlainObject(provider)
         ? (provider)
         : {}
 

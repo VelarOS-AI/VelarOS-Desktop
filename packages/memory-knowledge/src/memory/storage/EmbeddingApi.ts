@@ -53,9 +53,10 @@ export class EmbeddingApi {
       throw new AppError('NETWORK', 'Embedding 响应格式不正确')
     }
 
-    if ('embeddings' in payload) {
+    const record = payload as { embedding?: unknown; embeddings?: unknown; data?: unknown }
+    if (isPresent(record.embeddings)) {
       // 部分 provider 返回 { embeddings: number[][] }。
-      const embeddings = (payload).embeddings
+      const embeddings = record.embeddings
       if (!isArray(embeddings)) {
         throw new AppError('NETWORK', 'Embedding 响应缺少 embeddings 数组')
       }
@@ -65,29 +66,29 @@ export class EmbeddingApi {
       }
     }
 
-    if ('embedding' in payload) {
+    if (isPresent(record.embedding)) {
       // 单条 embedding 响应可能直接返回 { embedding: number[] }。
       return {
-        data: [this.normalizeEmbedding((payload).embedding)],
+        data: [this.normalizeEmbedding(record.embedding)],
       }
     }
 
-    if (!('data' in payload)) {
+    if (!isPresent(record.data)) {
       throw new AppError('NETWORK', 'Embedding 响应格式不正确')
     }
 
-    const data = (payload).data
+    const data = record.data
     if (!isArray(data)) {
       throw new AppError('NETWORK', 'Embedding 响应缺少 data 数组')
     }
 
     // OpenAI 兼容格式：{ data: [{ embedding: number[] }] }。
     const items = data.map((item) => {
-      if (isNull(item) || !isObject(item) || !('embedding' in item)) {
+      if (isNull(item) || !isObject(item)) {
         throw new AppError('NETWORK', 'Embedding 响应项格式不正确')
       }
 
-      const embedding = (item).embedding
+      const embedding = (item as { embedding?: unknown }).embedding
       if (!this.isNumberArray(embedding)) {
         throw new AppError('NETWORK', 'Embedding 向量格式不正确')
       }
@@ -110,9 +111,7 @@ export class EmbeddingApi {
   /** 确保向量是有限数字数组，避免 NaN/Infinity 写入 LanceDB。 */
   private isNumberArray(value: unknown): value is number[] {
     return (isArray(value) &&
-      value.every((item) =>isFiniteNumber(item))
+      value.every((item) => isFiniteNumber(item))
     )
   }
 }
-
-

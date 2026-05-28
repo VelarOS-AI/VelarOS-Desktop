@@ -10,7 +10,7 @@ import { AppError } from '../../../../shared/error'
 
 interface AgentTurnHelperInspection {
   consumeAssistantStream(
-    fullStream: AsyncIterable<unknown>,
+    fullStream: AsyncIterable<any>,
     turnState: {
       turn: number
       hasToolUse: boolean
@@ -20,15 +20,15 @@ interface AgentTurnHelperInspection {
     args: {
       abortSignal: AbortSignal
       model: string
-      executor: unknown
-      events: unknown
+      executor: any
+      events: any
       toolContext?: { locale: 'zh-CN' | 'en-US' }
     }
-  ): Promise<unknown[]>
+  ): Promise<any[]>
   isTransientConnectionError(error: AppError): boolean
-  buildErrorFingerprint(error: unknown): string
+  buildErrorFingerprint(error: any): string
   shouldRetryConnectionError(
-    error: unknown,
+    error: any,
     attempt: number,
     options: {
       abortSignal: AbortSignal
@@ -37,13 +37,13 @@ interface AgentTurnHelperInspection {
     }
   ): boolean
   getRetryDelayMs(attempt: number): number
-  appendAssistantMessage(history: unknown[], assistantContent: unknown[]): void
-  appendToolResultsToHistory(history: unknown[], executor: unknown): Promise<void>
-  sanitizeHistoryForProvider(history: unknown[], phase: 'stream' | 'query', turn: Nullable<number>): unknown[]
+  appendAssistantMessage(history: any[], assistantContent: any[]): void
+  appendToolResultsToHistory(history: any[], executor: any): Promise<void>
+  sanitizeHistoryForProvider(history: any[], phase: 'stream' | 'query', turn: Nullable<number>): any[]
 }
 
 function createInspector(): AgentTurnHelperInspection {
-  return new TurnRunner({} as never) as unknown as AgentTurnHelperInspection
+  return new TurnRunner({} as any) as any
 }
 
 async function* createEmptyStream(): AsyncIterable<unknown> {}
@@ -632,7 +632,7 @@ test('TurnRunner only embeds the latest browser screenshot image in a tool resul
   assert.equal(oldOutput?.type, 'text')
   assert.match(String(oldOutput?.value), /artifacts\/screenshots\/auto\/old\.png/)
   assert.equal(newOutput?.type, 'content')
-  assert.deepEqual((newOutput?.value as unknown[])[1], {
+  assert.deepEqual((newOutput?.value as any[])[1], {
     type: 'image-data',
     data: 'new-image',
     mediaType: 'image/jpeg',
@@ -787,7 +787,7 @@ test('TurnRunner validates provider history immediately before model requests', 
 
   assert.throws(
     () => inspector.sanitizeHistoryForProvider(history, 'stream', 1),
-    (error: unknown) =>
+    (error: any) =>
       error instanceof AppError &&
       error.code === 'VALIDATION' &&
       error.message.includes('模型上下文本地校验失败') &&

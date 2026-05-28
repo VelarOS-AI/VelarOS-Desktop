@@ -52,8 +52,8 @@ interface SubAgentContextBase {
   listTools(scope?: ToolAvailabilityScope): ToolDescriptor[]
   listToolCategories(scope?: ToolAvailabilityScope): ToolCategoryOverview[]
   getEnabledToolCategories(): ToolCategoryId[]
-  getCurrentVisibleToolNames?(): string[]
-  setCurrentVisibleToolNames?(toolNames: string[]): void
+  getCurrentVisibleToolNames(): string[]
+  setCurrentVisibleToolNames(toolNames: string[]): void
   getCurrentVisibleToolSurfaceProfile?(toolName: string): unknown
   setCurrentVisibleToolSurfaceProfiles?(profiles: Record<string, unknown>): void
   query(task: string, opts?: unknown): Promise<string>
@@ -169,7 +169,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
       // 子 Agent 的工具边界由 delegation scope 固定，不能在子上下文内扩大。
     },
     getCurrentVisibleToolSurfaceProfile: (toolName: string) =>
-      args.parentCtx.getCurrentVisibleToolSurfaceProfile?.(toolName) ?? null,
+      toNullable(args.parentCtx.getCurrentVisibleToolSurfaceProfile?.(toolName)),
     setCurrentVisibleToolSurfaceProfiles: () => {
       // 子 Agent 的 surface 边界由父上下文实际暴露结果决定。
     },
@@ -204,14 +204,13 @@ function extractAssistantText(message?: ModelMessage): string {
   }
 
   return message.content
-    .filter(
-      (part): part is { type: 'text'; text: string } =>
-        isObject(part) &&
-        isPresent(part) &&
-        'type' in part &&
-        (part as { type?: string }).type === 'text' &&
-        'text' in part
-    )
+    .filter((part): part is { type: 'text'; text: string } => {
+      if (!isObject(part) || !isPresent(part)) {
+        return false
+      }
+      const record = part as { type?: unknown; text?: unknown }
+      return record.type === 'text' && isString(record.text)
+    })
     .map((part) => part.text)
     .join(' ')
 }

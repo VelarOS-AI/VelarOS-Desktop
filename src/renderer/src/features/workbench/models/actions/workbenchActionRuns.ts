@@ -48,7 +48,7 @@ function normalizePromptPreview(prompt: string): string {
   return prompt.trim().replace(/\s+/g, ' ').slice(0, 160)
 }
 
-function normalizeChangedFiles(value: unknown): string[] {
+function normalizeChangedFiles(value: any): string[] {
   if (!isArray(value)) {
     return []
   }
@@ -56,24 +56,24 @@ function normalizeChangedFiles(value: unknown): string[] {
   return [
     ...new Set(
       value
-        .filter((path): path is string =>isString(path))
+        .filter((path): path is string => isString(path))
         .map((path) => path.trim())
         .filter((path) => path.length > 0)
     ),
   ].slice(0, MAX_CHANGED_FILES_PER_RUN)
 }
 
-function isVerificationEvidence(value: unknown): value is WorkbenchActionRunVerificationEvidence {
+function isVerificationEvidence(value: any): value is WorkbenchActionRunVerificationEvidence {
   if (!isPlainObject(value)) {
     return false
   }
 
   const candidate = value as Partial<WorkbenchActionRunVerificationEvidence>
   return (
-    (!isPresent(candidate.command) ||isString(candidate.command)) &&
-    (!isPresent(candidate.success) ||isBoolean(candidate.success)) &&
-    (!isPresent(candidate.exitCode) ||isNumber(candidate.exitCode)) &&
-    (!isPresent(candidate.summary) ||isString(candidate.summary))
+    (!isPresent(candidate.command) || isString(candidate.command)) &&
+    (!isPresent(candidate.success) || isBoolean(candidate.success)) &&
+    (!isPresent(candidate.exitCode) || isNumber(candidate.exitCode)) &&
+    (!isPresent(candidate.summary) || isString(candidate.summary))
   )
 }
 
@@ -98,28 +98,28 @@ function readWorkbenchActionRunStore(storage: Storage = localStorage): Workbench
   }
 }
 
-function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
+function isActionRunRecord(value: any): value is WorkbenchActionRunRecord {
   if (!value || !isObject(value)) {
     return false
   }
 
   const candidate = value as Partial<WorkbenchActionRunRecord>
-  return (isString(candidate.id) &&isString(candidate.projectId) &&isString(candidate.actionId) &&
-    (!isPresent(candidate.targetPath) ||isString(candidate.targetPath)) &&
-    (!isPresent(candidate.command) ||isString(candidate.command)) &&
-    (!isPresent(candidate.sessionId) ||isString(candidate.sessionId)) &&isString(candidate.promptPreview) &&
+  return (isString(candidate.id) && isString(candidate.projectId) && isString(candidate.actionId) &&
+    (!isPresent(candidate.targetPath) || isString(candidate.targetPath)) &&
+    (!isPresent(candidate.command) || isString(candidate.command)) &&
+    (!isPresent(candidate.sessionId) || isString(candidate.sessionId)) && isString(candidate.promptPreview) &&
     (candidate.status === 'drafted' ||
       candidate.status === 'dispatched' ||
       candidate.status === 'completed' ||
-      candidate.status === 'failed') &&isNumber(candidate.createdAt) &&isNumber(candidate.updatedAt) &&
-    (!isPresent(candidate.dispatchedAt) ||isNumber(candidate.dispatchedAt)) &&
-    (!isPresent(candidate.completedAt) ||isNumber(candidate.completedAt)) &&
-    (!isPresent(candidate.resultStatus) ||isString(candidate.resultStatus)) &&
-    (!isPresent(candidate.resultSummary) ||isString(candidate.resultSummary)) &&
-    (!isPresent(candidate.resultDetails) ||isString(candidate.resultDetails)) &&
+      candidate.status === 'failed') && isNumber(candidate.createdAt) && isNumber(candidate.updatedAt) &&
+    (!isPresent(candidate.dispatchedAt) || isNumber(candidate.dispatchedAt)) &&
+    (!isPresent(candidate.completedAt) || isNumber(candidate.completedAt)) &&
+    (!isPresent(candidate.resultStatus) || isString(candidate.resultStatus)) &&
+    (!isPresent(candidate.resultSummary) || isString(candidate.resultSummary)) &&
+    (!isPresent(candidate.resultDetails) || isString(candidate.resultDetails)) &&
     (!isPresent(candidate.changedFiles) ||
       (isArray(candidate.changedFiles) &&
-        candidate.changedFiles.every((path) =>isString(path)))) &&
+        candidate.changedFiles.every((path) => isString(path)))) &&
     (!isPresent(candidate.verificationEvidence) ||
       isVerificationEvidence(candidate.verificationEvidence))
   )
@@ -153,7 +153,7 @@ export function readWorkbenchActionRuns(
   storage: Storage = localStorage
 ): WorkbenchActionRunRecord[] {
   const store = readWorkbenchActionRunStore(storage)
-  const runs =isArray(store[projectId]) ? store[projectId] : []
+  const runs = isArray(store[projectId]) ? store[projectId] : []
 
   return runs
     .filter(isActionRunRecord)

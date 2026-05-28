@@ -101,7 +101,7 @@ function formatCategories(categories: string[], locale?: AppLocale): Nullable<st
 }
 
 function getPrimaryArgPreview(
-  args: Nullable<Record<string, unknown>>,
+  args: Nullable<Record<string, any>>,
   pathFormatter?: PathDisplayFormatter,
   locale?: AppLocale
 ): Nullable<string> {
@@ -195,7 +195,7 @@ export function getToolDetailItems(
 }
 
 function buildResultSummary(
-  result: Nullable<Record<string, unknown>>,
+  result: Nullable<Record<string, any>>,
   locale: AppLocale
 ): Nullable<string> {
   if (!result) {
@@ -212,12 +212,12 @@ function buildResultSummary(
   return isFalse(result?.found) ? translateMessage(locale, 'toolSummary.noResults') : null
 }
 
-function readDurationFromResult(result: unknown): Nullable<number> {
+function readDurationFromResult(result: any): Nullable<number> {
   const record = asRecord(result)
   return readNumber(record, 'durationMs') ?? readNumber(record, 'elapsedMs')
 }
 
-function isFiniteTimestamp(value: unknown): value is number {
+function isFiniteTimestamp(value: any): value is number {
   return isFiniteNumber(value) && value >= 0
 }
 

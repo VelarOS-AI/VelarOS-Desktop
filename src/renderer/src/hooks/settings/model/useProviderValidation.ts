@@ -124,7 +124,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
             description: nextMessage,
           })
         }
-      } catch (validationError: unknown) {
+      } catch (validationError: any) {
         const message =
           validationError instanceof Error ? validationError.message : String(validationError)
         const nextMessage = message.isBlank

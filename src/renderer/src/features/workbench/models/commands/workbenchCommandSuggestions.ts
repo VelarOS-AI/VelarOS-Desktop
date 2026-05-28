@@ -66,13 +66,13 @@ export function buildPackageScriptCommandSuggestions(
     return []
   }
 
-  const scripts = (manifest as { scripts?: unknown }).scripts
+  const scripts = (manifest as Record<string, unknown>).scripts
   if (!isPlainObject(scripts)) {
     return []
   }
 
   return Object.entries(scripts)
-    .filter(([, value]) =>isNonBlankString(value))
+    .filter(([, value]) => isNonBlankString(value))
     .map(([name]) => name)
     .sort(compareScriptNames)
     .slice(0, limit)

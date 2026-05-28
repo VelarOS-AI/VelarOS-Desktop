@@ -59,15 +59,15 @@ class WorkbenchService {
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
 
   constructor(
-    private readonly workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator,
-    private readonly projectMemoryLifecycle?: ProjectMemoryLifecycle
+    private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
+    private readonly projectMemoryLifecycle: ProjectMemoryLifecycle
   ) {}
 
   /** 订阅当前项目 AI 索引状态变更。 */
   public addProjectAiIndexStatusListener(
     listener: (status: WorkbenchProjectAiIndexStatus) => void
   ): () => void {
-    return this.projectMemoryLifecycle?.addStatusListener(listener) ?? (() => undefined)
+    return this.projectMemoryLifecycle.addStatusListener(listener)
   }
 
   public async listDirectory(
@@ -91,7 +91,7 @@ class WorkbenchService {
     request: WorkbenchStartProjectAiIndexRequest
   ): Promise<WorkbenchStartProjectAiIndexResult> {
     const projectIndex = await this.parts.search.indexProject(request)
-    this.projectMemoryLifecycle?.scheduleProjectIndex(projectIndex, {
+    this.projectMemoryLifecycle.scheduleProjectIndex(projectIndex, {
       force: !!request.force,
     })
     const status = await this.getProjectAiIndexStatus({
@@ -107,32 +107,7 @@ class WorkbenchService {
   public async getProjectAiIndexStatus(
     request: WorkbenchProjectAiIndexStatusRequest
   ): Promise<WorkbenchProjectAiIndexStatus> {
-    if (this.projectMemoryLifecycle) {
-      return this.projectMemoryLifecycle.getProjectAiIndexStatus(request.projectRoot)
-    }
-
-    return {
-      projectRoot: request.projectRoot,
-      projectId: '',
-      projectName: request.projectRoot.split(/[\\/]/).findLast(Boolean) ?? request.projectRoot,
-      status: 'disabled',
-      phase: 'disabled',
-      autoMemoryEnabled: false,
-      memoryId: null,
-      indexedAt: null,
-      startedAt: null,
-      updatedAt: null,
-      scannedFiles: 0,
-      indexedFiles: 0,
-      skippedFiles: 0,
-      error: null,
-      packageName: null,
-      packageManager: null,
-      keyFileCount: 0,
-      likelyCommandCount: 0,
-      sourceRootCount: 0,
-      languages: [],
-    }
+    return this.projectMemoryLifecycle.getProjectAiIndexStatus(request.projectRoot)
   }
 
   public async getProjectAiRules(
@@ -249,10 +224,6 @@ class WorkbenchService {
 
   /** Workbench UI → Agent：记录当前焦点文件与选区（绝对 root + 相对 path）。 */
   public reportAgentWorkspaceSignals(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
-    if (!this.workspaceAgentSignals) {
-      return
-    }
-
     this.workspaceAgentSignals.recordFromWorkbench(request)
   }
 

@@ -13,6 +13,7 @@ import { ExecutionService } from '../../../main/execution/domain/ExecutionServic
 import { ExecutionEventBus } from '../../../main/execution/Events'
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import { WorkspaceAgentSignalsCoordinator } from '../../../main/workspace/domain/signals'
 import {
   type AgentEvent,
   ChatRuntimeEvents,
@@ -76,7 +77,17 @@ test('ExecutionService mirrors structured agent events into the execution ledger
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
     storagePathService.getExecutionRecordsPath = () => join(rootDir, 'execution-records.json')
 
-    const service = new ExecutionService({} as AgentRunner, new WorkspaceRootService())
+    const workspaceRootService = new WorkspaceRootService()
+    const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+      workspaceRootService,
+      async () => undefined,
+      () => undefined
+    )
+    const service = new ExecutionService(
+      {} as AgentRunner,
+      workspaceRootService,
+      workspaceAgentSignals
+    )
     const forwardedEvents: AgentEvent[] = []
 
     const execution = await service.runManagedExecution({

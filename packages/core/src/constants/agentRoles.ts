@@ -12,9 +12,6 @@ export const BuiltInRoleRouteGraph: Record<BuiltInAgentRoleId, BuiltInAgentRoleI
 }
 
 export function getBuiltInNextRoles(roleId: AgentRoleId): AgentRoleId[] {
-  if (!(roleId in BuiltInRoleRouteGraph)) {
-    return []
-  }
-
-  return [...BuiltInRoleRouteGraph[roleId as BuiltInAgentRoleId]]
+  const nextRoles = BuiltInRoleRouteGraph[roleId as BuiltInAgentRoleId]
+  return nextRoles ? [...nextRoles] : []
 }

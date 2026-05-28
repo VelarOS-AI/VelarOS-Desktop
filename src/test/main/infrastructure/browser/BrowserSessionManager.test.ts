@@ -53,7 +53,7 @@ function createSessionManager(callbacks: {
     diagnostics: {
       record: () => undefined,
       normalizeConsoleLevel: () => 'info',
-    } as never,
+    } as any,
     pageWaiter: new BrowserPageWaiter(),
     normalizeUrl: (rawUrl) => new URL(rawUrl).toString(),
     callbacks: {
@@ -74,7 +74,7 @@ test('BrowserSessionManager does not sync failed main-frame navigation as a site
   const manager = createSessionManager({ siteChanges, pageReadyUrls })
   const webContents = new FakeWebContents()
 
-  manager.attachWebContents('session-1', webContents as unknown as WebContents)
+  manager.attachWebContents('session-1', webContents as any)
   webContents.currentUrl = 'chrome-error://chromewebdata/'
   webContents.emit(
     'did-fail-load',
@@ -96,7 +96,7 @@ test('BrowserSessionManager syncs the next successful main-frame load after a fa
   const manager = createSessionManager({ siteChanges, pageReadyUrls })
   const webContents = new FakeWebContents()
 
-  manager.attachWebContents('session-1', webContents as unknown as WebContents)
+  manager.attachWebContents('session-1', webContents as any)
   webContents.currentUrl = 'https://sajdsada/'
   webContents.emit(
     'did-fail-load',
@@ -122,7 +122,7 @@ test('BrowserSessionManager includes Electron navigation history in site change 
   const manager = createSessionManager({ siteChanges, historyIndexes })
   const webContents = new FakeWebContents()
 
-  manager.attachWebContents('session-1', webContents as unknown as WebContents)
+  manager.attachWebContents('session-1', webContents as any)
   webContents.currentUrl = 'https://search.bilibili.com/all?keyword=velaros'
   webContents.emit('did-finish-load')
 

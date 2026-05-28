@@ -17,15 +17,15 @@ import type { ToolContext } from '../tools/ToolTypes'
 export interface OrchestratorReplayToolInput {
   toolCallId: string
   toolName: string
-  args?: Record<string, unknown>
+  args?: Record<string, any>
   toolContext: ToolContext
   snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   abortSignal?: AbortSignal
 }
 
 export type OrchestratorReplayToolResult =
-  | { ok: true; output: unknown }
-  | { ok: false; error: string; output: Record<string, unknown> }
+  | { ok: true; output: any }
+  | { ok: false; error: string; output: Record<string, any> }
 
 export interface OrchestratorReplayEvidenceInput {
   operations: EvidenceOperation[]
@@ -157,8 +157,8 @@ export class OrchestratorReplayAudit {
     error: string,
     reason: string,
     toolName: string,
-    details?: Record<string, unknown>
-  ): Record<string, unknown> {
+    details?: Record<string, any>
+  ): Record<string, any> {
     return {
       error,
       reason,

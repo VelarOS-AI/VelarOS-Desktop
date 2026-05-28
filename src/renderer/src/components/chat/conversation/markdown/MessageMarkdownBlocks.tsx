@@ -181,9 +181,13 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
     return false
   }
 
-  const position = Reflect.get(node, 'position')
-  const end = optionalWhenLazy((position &&isObject(position)), () => Reflect.get(position, 'end'))
-  const endOffset = optionalWhenLazy((end &&isObject(end)), () => Reflect.get(end, 'offset'))
+  const position = (node as Record<string, unknown>).position
+  const end = optionalWhenLazy(position && isObject(position), () =>
+    (position as Record<string, unknown>).end
+  )
+  const endOffset = optionalWhenLazy(end && isObject(end), () =>
+    (end as Record<string, unknown>).offset
+  )
 
   return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
 }
@@ -214,7 +218,7 @@ function useTailAwareMarkdownComponents(
             target,
             ...props
           }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
-            const link =isString(href) ? href : ''
+            const link = isString(href) ? href : ''
             const shouldOpenInBrowser = WebLinkPattern.test(link)
             const shouldOpenExternally = ExternalNonWebLinkPattern.test(link)
 
@@ -246,9 +250,9 @@ function useTailAwareMarkdownComponents(
     const tailAwareEntries = Object.fromEntries(
       TailMarkerEligibleTags.map((tag) => [
         tag,
-        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) => {
+        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: any }) => {
           const atTail = isTailMarkdownNode(node, sourceText)
-          const tailUiSlot = (toNullable(tailUiSlotRef?.current))
+          const tailUiSlot = toNullable(tailUiSlotRef?.current)
           let showTail = false
           if (tailUiSlot) {
             if (atTail && !tailUiSlot.consumed) {

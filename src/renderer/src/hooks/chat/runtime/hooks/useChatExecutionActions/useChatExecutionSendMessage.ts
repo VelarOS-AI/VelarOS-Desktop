@@ -100,7 +100,7 @@ interface UseChatExecutionSendMessageParams {
     sessionId: string,
     request: Nullable<ReturnType<typeof serializeMessages>>
   ) => void
-  handleExecutionFailureForSession: (sessionId: string, error: unknown) => void
+  handleExecutionFailureForSession: (sessionId: string, error: any) => void
 }
 
 export function useChatExecutionSendMessage({

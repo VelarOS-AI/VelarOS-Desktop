@@ -254,8 +254,8 @@ class BrowserWorkspaceArtifactManager {
       const file = await this.access.readFile(BrowserWorkspaceManifestPath, 1, undefined, 200000)
       const parsed = JSON.parse(file.content) as Partial<BrowserWorkspaceManifest>
       if (
-        parsed.version === BrowserWorkspaceManifestVersion &&isString(parsed.siteUrl) &&isString(parsed.workspaceRoot) &&isNumber(parsed.createdAt) &&isNumber(parsed.lastActivatedAt) &&
-        parsed.directories &&isObject(parsed.directories)
+        parsed.version === BrowserWorkspaceManifestVersion && isString(parsed.siteUrl) && isString(parsed.workspaceRoot) && isNumber(parsed.createdAt) && isNumber(parsed.lastActivatedAt) &&
+        parsed.directories && isObject(parsed.directories)
       ) {
         return parsed as BrowserWorkspaceManifest
       }

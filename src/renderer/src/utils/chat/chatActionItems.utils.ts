@@ -20,7 +20,7 @@ export interface ChatActionItem {
   openPath?: string
 }
 
-function normalizePathCandidate(value: unknown): Nullable<string> {
+function normalizePathCandidate(value: any): Nullable<string> {
   if (!isString(value)) {
     return null
   }
@@ -40,8 +40,8 @@ function buildPathDetail(path: string, title: string): string | undefined {
   return optionalWhen(!(normalizedPath === normalizedTitle), path)
 }
 
-function readObjectValue(record: Record<string, unknown>, key: string): unknown {
-  return optionalWhen((Object.prototype.hasOwnProperty.call(record, key)), record[key])
+function readObjectValue(record: Record<string, any>, key: string): any {
+  return optionalWhen(!Object.is(record[key], undefined), record[key])
 }
 
 function buildFileActionItem(

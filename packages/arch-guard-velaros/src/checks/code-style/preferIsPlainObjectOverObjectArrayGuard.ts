@@ -25,7 +25,7 @@ import {
  *
  * 链上若还有其它子式，只替换识别到的 **连续** 二连/三连窗口，保留两侧原文。
  *
- * 同时纠正 `&&isObject` / `||isArray` 等少空格拼接。
+ * 同时纠正逻辑运算符后缺少空格的拼接。
  */
 const preferIsPlainObjectOverObjectArrayGuard = defineCheck({
   id: 'velaros/code-style/prefer-is-plain-object-over-object-array-guard',

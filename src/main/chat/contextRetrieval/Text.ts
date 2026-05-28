@@ -22,7 +22,7 @@ function truncate(value: string, maxChars: number): string {
   return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars).trimEnd()}...` : trimmed
 }
 
-function stringifyPayload(value: unknown, maxChars: number): string {
+function stringifyPayload(value: any, maxChars: number): string {
   if (isString(value)) {
     return truncate(value, maxChars)
   }

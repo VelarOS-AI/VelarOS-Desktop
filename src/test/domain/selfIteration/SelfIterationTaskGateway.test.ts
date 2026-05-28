@@ -20,10 +20,12 @@ import {
   buildSelfIterationTaskRunnerDispatch,
   SelfIterationTaskGatewayAdapter,
 } from '../../../main/selfIteration/TaskGateway'
+import type { SelfIterationToolProbeService } from '../../../main/selfIteration/ToolProbe'
 import type { WorkspaceRootService } from '../../../main/workspace/domain'
 import { DefaultTeamMaxStepCount, DefaultTeamWorkerStepCount } from '../../../shared/constants/steps'
 import type {
   ExecutionRecord,
+  ExecutionTaskRecord,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
@@ -34,6 +36,33 @@ import type {
   SelfIterationTaskRunnerExecution,
   SelfIterationUpdateRunRequest,
 } from '../../../shared/types'
+
+function createExecutionTaskRecord(id = 'task-root'): ExecutionTaskRecord {
+  const now = Date.now()
+  return {
+    id,
+    kind: 'root',
+    title: 'Root task',
+    instruction: 'Root task',
+    roleId: null,
+    workflowType: null,
+    expectedOutput: null,
+    delegatedByRoleId: null,
+    delegation: null,
+    suggestedNextRoles: [],
+    executionPlan: [],
+    recommendedAction: null,
+    linkedPlanStepId: null,
+    parentTaskId: null,
+    status: 'completed',
+    createdAt: now,
+    updatedAt: now,
+    startedAt: null,
+    completedAt: now,
+    result: null,
+    error: null,
+  }
+}
 
 class FakeSelfIterationTaskGatewayService {
   readonly events: SelfIterationEventRecord[] = []
@@ -133,6 +162,51 @@ const supervisorProfiles = {
     stopOnFirstFailure: true,
     appendStrategy: 'on-blocker' as const,
   },
+}
+
+const unreachableTaskRunner: SelfIterationTaskRunnerPort = {
+  execute: async () => {
+    throw new Error('Unexpected self-iteration runner call in this test')
+  },
+}
+
+const unreachableExecutionService = {
+  provideInputForSourceSession: () => {
+    throw new Error('Unexpected execution input call in this test')
+  },
+  resolveConfirmationForSourceSession: () => {
+    throw new Error('Unexpected execution confirmation call in this test')
+  },
+} as unknown as ExecutionService
+
+const unreachableToolProbeService = {
+  probeTool: async () => {
+    throw new Error('Unexpected tool probe call in this test')
+  },
+  inspectRuntimeContext: async () => {
+    throw new Error('Unexpected runtime context probe call in this test')
+  },
+  takeoverTurn: async () => {
+    throw new Error('Unexpected supervisor takeover call in this test')
+  },
+} as unknown as SelfIterationToolProbeService
+
+const unreachableTeamExecutionService = {
+  run: async () => {
+    throw new Error('Unexpected team runtime call in this test')
+  },
+} as unknown as TeamExecutionService
+
+function createSelfIterationService(
+  domainService: ConstructorParameters<typeof SelfIterationService>[0],
+  runner: SelfIterationTaskRunnerPort = unreachableTaskRunner
+): SelfIterationService {
+  return new SelfIterationService(
+    domainService,
+    runner,
+    unreachableExecutionService,
+    unreachableToolProbeService
+  )
 }
 
 test('buildSelfIterationTaskGatewayPlan marks verify mode ready', () => {
@@ -255,7 +329,7 @@ test('SelfIterationService exposes cursor-friendly run event tails', () => {
     payload: {},
     createdAt: 220,
   }
-  const service = new SelfIterationService({
+  const service = createSelfIterationService({
     getSnapshot: (request: SelfIterationSnapshotRequest): SelfIterationSnapshot => {
       assert.equal(request.scope, 'workspace')
       return {
@@ -265,7 +339,7 @@ test('SelfIterationService exposes cursor-friendly run event tails', () => {
         resumeBrief: 'brief',
       }
     },
-  } as never)
+  } as any)
 
   const tail = service.getRunEventTail({
     sessionId: run.sessionId,
@@ -325,7 +399,7 @@ test('SelfIterationService exposes dedicated supervisor event streams', () => {
     },
     createdAt: 120,
   }
-  const service = new SelfIterationService({
+  const service = createSelfIterationService({
     getSnapshot: (request: SelfIterationSnapshotRequest): SelfIterationSnapshot => {
       assert.equal(request.scope, 'workspace')
       return {
@@ -335,7 +409,7 @@ test('SelfIterationService exposes dedicated supervisor event streams', () => {
         resumeBrief: 'brief',
       }
     },
-  } as never)
+  } as any)
 
   const stream = service.getSupervisorEventStream({
     taskId: 'self-task-supervisor',
@@ -421,7 +495,7 @@ test('SelfIterationService attaches fresh quality evidence after runner executio
         nextActions: [],
       }),
     }
-    const service = new SelfIterationService(ledger as never, runner)
+    const service = createSelfIterationService(ledger as any, runner)
 
     const result = await service.executeTaskRun({
       request: {
@@ -539,7 +613,7 @@ test('SelfIterationService classifies failed quality evidence for repair', async
         nextActions: [],
       }),
     }
-    const service = new SelfIterationService(ledger as never, runner)
+    const service = createSelfIterationService(ledger as any, runner)
 
     const result = await service.executeTaskRun({
       request: {
@@ -628,8 +702,8 @@ test('SelfIterationHeadlessRunnerAdapter executes a prepared dispatch through so
     awaitingConfirmation: null,
     awaitingInput: null,
     error: null,
-    currentTaskId: null,
-    tasks: [],
+    currentTaskId: 'task-root',
+    tasks: [createExecutionTaskRecord()],
     events: [],
   }
   const soloExecutionService = {
@@ -638,17 +712,17 @@ test('SelfIterationHeadlessRunnerAdapter executes a prepared dispatch through so
       params.events.emitTextDelta('runner finished')
       return executionRecord
     },
-  } as unknown as SoloExecutionService
+  } as any
   const adapter = new SelfIterationHeadlessRunnerAdapter(
     soloExecutionService,
-    { abortSourceSession: () => undefined } as unknown as ExecutionService,
+    { abortSourceSession: () => undefined } as any,
     {
       addRoot: (sessionId: string, workspaceRoot: string) => {
         assert.equal(sessionId, 'gateway-session')
         captured.workspaceRoot = workspaceRoot
         return []
       },
-    } as unknown as WorkspaceRootService,
+    } as any,
     {
       chatConfig: {
         provider: 'openai',
@@ -660,7 +734,8 @@ test('SelfIterationHeadlessRunnerAdapter executes a prepared dispatch through so
         maxSteps: 4,
         thinkingDepth: 'fast',
       },
-    } as unknown as ConfigService
+    } as any,
+    unreachableTeamExecutionService
   )
 
   const result = await adapter.execute(dispatch, ledger, { timeoutMs: 10_000 })
@@ -749,8 +824,8 @@ test('SelfIterationHeadlessRunnerAdapter loads workspace plugin profile config f
       awaitingConfirmation: null,
       awaitingInput: null,
       error: null,
-      currentTaskId: null,
-      tasks: [],
+      currentTaskId: 'task-root',
+      tasks: [createExecutionTaskRecord()],
       events: [],
     }
     const adapter = new SelfIterationHeadlessRunnerAdapter(
@@ -759,11 +834,11 @@ test('SelfIterationHeadlessRunnerAdapter loads workspace plugin profile config f
           captured.runParams = params
           return executionRecord
         },
-      } as unknown as SoloExecutionService,
-      { abortSourceSession: () => undefined } as unknown as ExecutionService,
+      } as any,
+      { abortSourceSession: () => undefined } as any,
       {
         addRoot: () => [],
-      } as unknown as WorkspaceRootService,
+      } as any,
       {
         chatConfig: {
           provider: 'openai',
@@ -775,7 +850,8 @@ test('SelfIterationHeadlessRunnerAdapter loads workspace plugin profile config f
           maxSteps: 4,
           thinkingDepth: 'fast',
         },
-      } as unknown as ConfigService
+      } as any,
+      unreachableTeamExecutionService
     )
 
     const result = await adapter.execute(dispatch, ledger, { timeoutMs: 10_000 })
@@ -837,28 +913,28 @@ test('SelfIterationHeadlessRunnerAdapter routes team profile through team runtim
     awaitingConfirmation: null,
     awaitingInput: null,
     error: null,
-    currentTaskId: null,
-    tasks: [],
+    currentTaskId: 'task-root',
+    tasks: [createExecutionTaskRecord()],
     events: [],
   }
   const soloExecutionService = {
     run: async () => {
       throw new Error('team profile should not use solo runtime')
     },
-  } as unknown as SoloExecutionService
+  } as any
   const teamExecutionService = {
     run: async (params: Parameters<TeamExecutionService['run']>[0]) => {
       captured.teamRunParams = params
       params.events.emitTextDelta('team runner finished')
       return executionRecord
     },
-  } as unknown as TeamExecutionService
+  } as any
   const adapter = new SelfIterationHeadlessRunnerAdapter(
     soloExecutionService,
-    { abortSourceSession: () => undefined } as unknown as ExecutionService,
+    { abortSourceSession: () => undefined } as any,
     {
       addRoot: () => [],
-    } as unknown as WorkspaceRootService,
+    } as any,
     {
       chatConfig: {
         provider: 'openai',
@@ -870,7 +946,7 @@ test('SelfIterationHeadlessRunnerAdapter routes team profile through team runtim
         maxSteps: 4,
         thinkingDepth: 'fast',
       },
-    } as unknown as ConfigService,
+    } as any,
     teamExecutionService
   )
 
@@ -938,28 +1014,28 @@ test('SelfIterationHeadlessRunnerAdapter routes solo orchestrator profile throug
     awaitingConfirmation: null,
     awaitingInput: null,
     error: null,
-    currentTaskId: null,
-    tasks: [],
+    currentTaskId: 'task-root',
+    tasks: [createExecutionTaskRecord()],
     events: [],
   }
   const soloExecutionService = {
     run: async () => {
       throw new Error('solo orchestrator profile should use team runtime')
     },
-  } as unknown as SoloExecutionService
+  } as any
   const teamExecutionService = {
     run: async (params: Parameters<TeamExecutionService['run']>[0]) => {
       captured.teamRunParams = params
       params.events.emitTextDelta('solo orchestrator runner finished')
       return executionRecord
     },
-  } as unknown as TeamExecutionService
+  } as any
   const adapter = new SelfIterationHeadlessRunnerAdapter(
     soloExecutionService,
-    { abortSourceSession: () => undefined } as unknown as ExecutionService,
+    { abortSourceSession: () => undefined } as any,
     {
       addRoot: () => [],
-    } as unknown as WorkspaceRootService,
+    } as any,
     {
       chatConfig: {
         provider: 'openai',
@@ -971,7 +1047,7 @@ test('SelfIterationHeadlessRunnerAdapter routes solo orchestrator profile throug
         maxSteps: 4,
         thinkingDepth: 'fast',
       },
-    } as unknown as ConfigService,
+    } as any,
     teamExecutionService
   )
 
@@ -1060,8 +1136,8 @@ test('SelfIterationHeadlessRunnerAdapter loads workspace team profile config fil
       awaitingConfirmation: null,
       awaitingInput: null,
       error: null,
-      currentTaskId: null,
-      tasks: [],
+      currentTaskId: 'task-root',
+      tasks: [createExecutionTaskRecord()],
       events: [],
     }
     const adapter = new SelfIterationHeadlessRunnerAdapter(
@@ -1069,11 +1145,11 @@ test('SelfIterationHeadlessRunnerAdapter loads workspace team profile config fil
         run: async () => {
           throw new Error('team profile should not use solo runtime')
         },
-      } as unknown as SoloExecutionService,
-      { abortSourceSession: () => undefined } as unknown as ExecutionService,
+      } as any,
+      { abortSourceSession: () => undefined } as any,
       {
         addRoot: () => [],
-      } as unknown as WorkspaceRootService,
+      } as any,
       {
         chatConfig: {
           provider: 'openai',
@@ -1085,13 +1161,13 @@ test('SelfIterationHeadlessRunnerAdapter loads workspace team profile config fil
           maxSteps: 4,
           thinkingDepth: 'fast',
         },
-      } as unknown as ConfigService,
+      } as any,
       {
         run: async (params: Parameters<TeamExecutionService['run']>[0]) => {
           captured.teamRunParams = params
           return executionRecord
         },
-      } as unknown as TeamExecutionService
+      } as any
     )
 
     const result = await adapter.execute(dispatch, ledger, { timeoutMs: 10_000 })

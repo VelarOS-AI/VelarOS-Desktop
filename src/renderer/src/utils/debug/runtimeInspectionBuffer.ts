@@ -21,7 +21,7 @@ declare global {
 
 const MAX_CONSOLE_ENTRIES = 160
 
-function stringifyConsoleArg(value: unknown): string {
+function stringifyConsoleArg(value: any): string {
   if (isString(value)) {
     return value
   }
@@ -62,7 +62,7 @@ export function installRuntimeInspectionBuffer(): void {
 
   const append = (
     level: RuntimeInspectionConsoleEntry['level'],
-    args: unknown[],
+    args: any[],
     timestamp = Date.now()
   ): void => {
     const message = args.map(stringifyConsoleArg).join(' ')
@@ -84,23 +84,23 @@ export function installRuntimeInspectionBuffer(): void {
   const originalWarn = console.warn
   const originalError = console.error
 
-  console.debug = (...args: unknown[]) => {
+  console.debug = (...args: any[]) => {
     append('debug', args)
     originalDebug(...args)
   }
-  console.info = (...args: unknown[]) => {
+  console.info = (...args: any[]) => {
     append('info', args)
     originalInfo(...args)
   }
-  console.log = (...args: unknown[]) => {
+  console.log = (...args: any[]) => {
     append('log', args)
     originalLog(...args)
   }
-  console.warn = (...args: unknown[]) => {
+  console.warn = (...args: any[]) => {
     append('warn', args)
     originalWarn(...args)
   }
-  console.error = (...args: unknown[]) => {
+  console.error = (...args: any[]) => {
     append('error', args)
     originalError(...args)
   }

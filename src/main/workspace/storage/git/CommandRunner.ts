@@ -60,13 +60,14 @@ class GitCommandRunner {
   }
 
   /** 从 execa 的错误对象里提取 stderr/stdout，作为用户可读的失败原因。 */
-  private getGitErrorOutput(error: unknown): Nullable<string> {
+  private getGitErrorOutput(error: any): Nullable<string> {
     if (!isPresent(error) || !isObject(error)) {
       return null
     }
 
-    const stderr = 'stderr' in error ? String(error.stderr ?? '').trim() : ''
-    const stdout = 'stdout' in error ? String(error.stdout ?? '').trim() : ''
+    const record = error as { stderr?: unknown; stdout?: unknown }
+    const stderr = String(record.stderr ?? '').trim()
+    const stdout = String(record.stdout ?? '').trim()
     const output = stderr || stdout
 
     return output ? output.truncate(260) : null

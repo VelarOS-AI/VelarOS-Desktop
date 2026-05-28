@@ -185,7 +185,7 @@ class SystemService {
       throw new AppError('VALIDATION', '附件文件路径不能为空。')
     }
 
-    const stats = await stat(filePath).catch((error: unknown) => {
+    const stats = await stat(filePath).catch((error: any) => {
       throw new AppError('NOT_FOUND', '找不到原附件文件。', error, { path: filePath })
     })
 

@@ -15,17 +15,19 @@ import {
   type RendererIpcApi,
 } from '@velaros/ipc'
 
-export const rendererIpcAvailable = 'electron' in window
+export const rendererIpcAvailable = isPresent(
+  (window as Window & { electron?: unknown }).electron
+)
 
 const mainIpc = new IpcEmitter<IpcToolkitMainEvents>()
 const rendererEvents = new IpcListener<IpcToolkitRendererEvents>()
 const packageInvoke = mainIpc.invoke.bind(mainIpc) as (
   channel: string,
-  ...args: unknown[]
-) => Promise<unknown>
+  ...args: any[]
+) => Promise<any>
 const packageOn = rendererEvents.on.bind(rendererEvents) as (
   channel: string,
-  listener: (event: unknown, ...args: unknown[]) => void
+  listener: (event: any, ...args: any[]) => void
 ) => () => void
 
 function invokeIpc<C extends IpcRequestChannel>(

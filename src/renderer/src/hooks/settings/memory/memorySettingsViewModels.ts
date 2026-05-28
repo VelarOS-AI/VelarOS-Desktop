@@ -186,7 +186,7 @@ function formatMemoryMetaTimestamp(value: unknown): Nullable<string> {
 
 function countMemoryEvidence(value: unknown): number {
   return isArray(value)
-    ? value.filter((item) =>isPlainObject(item)).length
+    ? value.filter((item) => isPlainObject(item)).length
     : 0
 }
 

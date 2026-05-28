@@ -11,7 +11,7 @@ import { type DisclosureItem, renderBlocks, renderSection } from '../panel/ChatD
 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
-function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<string, unknown> {
+function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<string, any> {
   return {
     turn: snapshot.turn,
     stableCutoff: snapshot.stableCutoff,

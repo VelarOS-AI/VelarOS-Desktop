@@ -2,6 +2,7 @@ import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import type { ChatRuntimeEvent } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import { readFirstString } from '@velaros/core/utils/unknownJsonRecord'
 
 interface AgentRuntimeEventBus {
   emitRuntime(event: ChatRuntimeEvent): void
@@ -90,12 +91,7 @@ class AgentRuntimeEvents {
   }
 
   public getAbortMessage(error: AppError, abortSignal: AbortSignal): string {
-    const reason = abortSignal.reason
-    if (isNonBlankString(reason)) {
-      return reason
-    }
-
-    return !isNonBlankString(error.message) ? '运行被终止' : error.message
+    return readFirstString(abortSignal.reason, error.message) ?? '运行被终止'
   }
 
   private readErrorName(error: unknown): Nullable<string> {

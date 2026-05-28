@@ -35,7 +35,7 @@ interface UseSessionWorkspaceResult {
   leaveBrowserSite: () => Promise<void>
 }
 
-function formatWorkspaceError(error: unknown, fallback: string): string {
+function formatWorkspaceError(error: any, fallback: string): string {
   return AppError.from(error).message.trim() || fallback
 }
 

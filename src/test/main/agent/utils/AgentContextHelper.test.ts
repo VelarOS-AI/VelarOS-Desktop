@@ -16,14 +16,55 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
+const fakeActiveContextStore = {
+  listActive: () => [],
+  upsert: () => {
+    throw new Error('Unexpected active context upsert in this test')
+  },
+  archive: () => {
+    throw new Error('Unexpected active context archive in this test')
+  },
+  assessGovernance: () => ({
+    allowed: true,
+    reason: null,
+    warnings: [],
+  }),
+} as unknown as ConstructorParameters<typeof ToolContextBuilder>[1]
+
+const fakeContextRetrievalService = {
+  searchConversationHistory: async () => {
+    throw new Error('Unexpected conversation history search in this test')
+  },
+  readEvidence: async () => {
+    throw new Error('Unexpected evidence read in this test')
+  },
+  readToolPayload: async () => {
+    throw new Error('Unexpected tool payload read in this test')
+  },
+  retrieveContextPayload: async () => {
+    throw new Error('Unexpected context payload retrieval in this test')
+  },
+  searchTerminalOutput: async () => {
+    throw new Error('Unexpected terminal output search in this test')
+  },
+} as unknown as ConstructorParameters<typeof ToolContextBuilder>[2]
+
+function createToolContextBuilder(): ToolContextBuilder {
+  return new ToolContextBuilder(
+    {
+      listAvailable: () => [],
+      listCategories: () => [],
+    } as any,
+    fakeActiveContextStore,
+    fakeContextRetrievalService
+  )
+}
+
 function createToolContext(
   permissionApprovalMode: SessionPermissionApprovalMode,
   execution?: ToolExecutionApi
 ) {
-  const helper = new ToolContextBuilder({
-    listAvailable: () => [],
-    listCategories: () => [],
-  } as never)
+  const helper = createToolContextBuilder()
 
   return helper.buildToolContext({
     abortController: new AbortController(),
@@ -38,7 +79,7 @@ function createToolContext(
       getEnabledToolCategories: () => [],
       hasToolCategoryAccess: () => true,
       hasPromptFeatureAccess: () => true,
-    } as never,
+    } as any,
     roleState: {
       getAllowedToolNames: () => [],
       getEnabledToolCategories: () => [],
@@ -48,24 +89,24 @@ function createToolContext(
           label: 'Single model agent',
           description: '',
           nextAllowedRoles: [],
-        }) as never,
+        }) as any,
     },
-    memoryDomainService: {} as never,
-    knowledgeDomainService: {} as never,
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
     disabledToolNames: [],
-    systemDomainService: {} as never,
+    systemDomainService: {} as any,
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
-    } as never,
-    workspaceDomainService: {} as never,
+    } as any,
+    workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
       getOrCreate: async () => ({}) as any,
       get: () => ({}) as any,
       has: () => false,
       getBridge: () => undefined,
-    } as never,
+    } as any,
     execution,
     query: async () => '',
   })
@@ -87,7 +128,7 @@ test('session full access auto-approves high-risk confirmations', async () => {
         askedUser = true
         return 'user answer'
       },
-    } as unknown as ToolExecutionApi
+    } as any
   )
 
   await context.execution?.awaitConfirmation('dangerous action', undefined, { approvalRisk: 'high' })
@@ -119,7 +160,7 @@ test('full access does not auto-approve manual confirmation decisions', async ()
         return { approved: true, message: null }
       },
       awaitUserInput: async () => '',
-    } as unknown as ToolExecutionApi
+    } as any
   )
 
   const decision = await context.execution?.awaitConfirmationDecision(
@@ -133,10 +174,7 @@ test('full access does not auto-approve manual confirmation decisions', async ()
 })
 
 test('workspace root admission is auto-approved without a global notice in full access mode', async () => {
-  const helper = new ToolContextBuilder({
-    listAvailable: () => [],
-    listCategories: () => [],
-  } as never)
+  const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
     abortController: new AbortController(),
@@ -151,7 +189,7 @@ test('workspace root admission is auto-approved without a global notice in full 
       getEnabledToolCategories: () => [],
       hasToolCategoryAccess: () => true,
       hasPromptFeatureAccess: () => true,
-    } as never,
+    } as any,
     roleState: {
       getAllowedToolNames: () => [],
       getEnabledToolCategories: () => [],
@@ -161,12 +199,12 @@ test('workspace root admission is auto-approved without a global notice in full 
           label: 'Single model agent',
           description: '',
           nextAllowedRoles: [],
-        }) as never,
+        }) as any,
     },
-    memoryDomainService: {} as never,
-    knowledgeDomainService: {} as never,
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
     disabledToolNames: [],
-    systemDomainService: {} as never,
+    systemDomainService: {} as any,
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
@@ -177,14 +215,14 @@ test('workspace root admission is auto-approved without a global notice in full 
       hasWorkspaceSwitchAuthorization: () => false,
       isPathInSessionWorkspace: () => false,
       setActiveRoot: () => calls.push('set-active'),
-    } as never,
-    workspaceDomainService: {} as never,
+    } as any,
+    workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
       getOrCreate: async () => ({}) as any,
       get: () => ({}) as any,
       has: () => false,
       getBridge: () => undefined,
-    } as never,
+    } as any,
     execution: {
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
@@ -192,7 +230,7 @@ test('workspace root admission is auto-approved without a global notice in full 
         throw new Error('full access should auto-approve workspace admission')
       },
       awaitUserInput: async () => '',
-    } as unknown as ToolExecutionApi,
+    } as any,
     query: async () => '',
   })
 
@@ -215,10 +253,7 @@ test('shell refresh and background commands are always allowed', () => {
 })
 
 test('explicit cwd mutation enters the target workspace before running', async () => {
-  const helper = new ToolContextBuilder({
-    listAvailable: () => [],
-    listCategories: () => [],
-  } as never)
+  const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
     abortController: new AbortController(),
@@ -233,7 +268,7 @@ test('explicit cwd mutation enters the target workspace before running', async (
       getEnabledToolCategories: () => [],
       hasToolCategoryAccess: () => true,
       hasPromptFeatureAccess: () => true,
-    } as never,
+    } as any,
     roleState: {
       getAllowedToolNames: () => [],
       getEnabledToolCategories: () => [],
@@ -243,12 +278,12 @@ test('explicit cwd mutation enters the target workspace before running', async (
           label: 'Single model agent',
           description: '',
           nextAllowedRoles: [],
-        }) as never,
+        }) as any,
     },
-    memoryDomainService: {} as never,
-    knowledgeDomainService: {} as never,
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
     disabledToolNames: [],
-    systemDomainService: {} as never,
+    systemDomainService: {} as any,
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
@@ -262,14 +297,14 @@ test('explicit cwd mutation enters the target workspace before running', async (
       grantWorkspaceSwitchAuthorization: () => calls.push('grant-switch'),
       grantWorkspaceMutationAuthorization: () => calls.push('grant-mutation'),
       setActiveRoot: () => calls.push('set-active'),
-    } as never,
-    workspaceDomainService: {} as never,
+    } as any,
+    workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
       getOrCreate: async () => ({}) as any,
       get: () => ({}) as any,
       has: () => false,
       getBridge: () => undefined,
-    } as never,
+    } as any,
     execution: {
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
@@ -277,7 +312,7 @@ test('explicit cwd mutation enters the target workspace before running', async (
       awaitUserInput: async () => {
         throw new Error('mutation authorization scope should not be requested')
       },
-    } as unknown as ToolExecutionApi,
+    } as any,
     query: async () => '',
   })
 
@@ -295,10 +330,7 @@ test('explicit cwd mutation enters the target workspace before running', async (
 })
 
 test('explicit cwd mutation ignores legacy single-operation scope', async () => {
-  const helper = new ToolContextBuilder({
-    listAvailable: () => [],
-    listCategories: () => [],
-  } as never)
+  const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
     abortController: new AbortController(),
@@ -313,7 +345,7 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
       getEnabledToolCategories: () => [],
       hasToolCategoryAccess: () => true,
       hasPromptFeatureAccess: () => true,
-    } as never,
+    } as any,
     roleState: {
       getAllowedToolNames: () => [],
       getEnabledToolCategories: () => [],
@@ -323,12 +355,12 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
           label: 'Single model agent',
           description: '',
           nextAllowedRoles: [],
-        }) as never,
+        }) as any,
     },
-    memoryDomainService: {} as never,
-    knowledgeDomainService: {} as never,
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
     disabledToolNames: [],
-    systemDomainService: {} as never,
+    systemDomainService: {} as any,
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
@@ -342,14 +374,14 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
       grantWorkspaceSwitchAuthorization: () => calls.push('grant-switch'),
       grantWorkspaceMutationAuthorization: () => calls.push('grant-mutation'),
       setActiveRoot: () => calls.push('set-active'),
-    } as never,
-    workspaceDomainService: {} as never,
+    } as any,
+    workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
       getOrCreate: async () => ({}) as any,
       get: () => ({}) as any,
       has: () => false,
       getBridge: () => undefined,
-    } as never,
+    } as any,
     execution: {
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
@@ -357,7 +389,7 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
       awaitUserInput: async () => {
         throw new Error('single-operation mutation scope should not be requested')
       },
-    } as unknown as ToolExecutionApi,
+    } as any,
     query: async () => '',
   })
 
@@ -375,10 +407,7 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
 })
 
 test('workspace switch to an authorized existing root switches directly', async () => {
-  const helper = new ToolContextBuilder({
-    listAvailable: () => [],
-    listCategories: () => [],
-  } as never)
+  const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
     abortController: new AbortController(),
@@ -393,7 +422,7 @@ test('workspace switch to an authorized existing root switches directly', async 
       getEnabledToolCategories: () => [],
       hasToolCategoryAccess: () => true,
       hasPromptFeatureAccess: () => true,
-    } as never,
+    } as any,
     roleState: {
       getAllowedToolNames: () => [],
       getEnabledToolCategories: () => [],
@@ -403,12 +432,12 @@ test('workspace switch to an authorized existing root switches directly', async 
           label: 'Single model agent',
           description: '',
           nextAllowedRoles: [],
-        }) as never,
+        }) as any,
     },
-    memoryDomainService: {} as never,
-    knowledgeDomainService: {} as never,
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
     disabledToolNames: [],
-    systemDomainService: {} as never,
+    systemDomainService: {} as any,
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
@@ -419,14 +448,14 @@ test('workspace switch to an authorized existing root switches directly', async 
       hasWorkspaceSwitchAuthorization: () => true,
       hasUserRoot: () => true,
       setActiveRoot: () => calls.push('set-active'),
-    } as never,
-    workspaceDomainService: {} as never,
+    } as any,
+    workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
       getOrCreate: async () => ({}) as any,
       get: () => ({}) as any,
       has: () => false,
       getBridge: () => undefined,
-    } as never,
+    } as any,
     query: async () => '',
   })
 

@@ -11,60 +11,47 @@
  */
 import { readFile } from 'node:fs/promises'
 
-import { degrees, PDFDocument, type PDFPage, type RGB, rgb, StandardFonts } from 'pdf-lib'
+import { type PDFDocument, type PDFPage, type RGB, rgb } from 'pdf-lib'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { SystemCommandResult, SystemEnvironmentCommandAvailability } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
 import {
-  basename,
-  buildMissingSystemToolResult,
-  buildWorkspaceMutationSkippedResult,
-  cleanupNormalizedWordInput,
   commandExecutable,
-  copyOfficeOutput,
-  createBrowserOnlineAlternative,
-  createCommandFailureResult,
   dirname,
   extname,
   findAvailableCommand,
-  findGeneratedPdf,
-  join,
-  mkdtemp,
-  normalizeWordInputToDocx,
-  OfficeDocumentProcessCapability,
-  OfficeDocumentWriteCapability,
   type OfficeToolContext,
   outputPathSchema,
-  prepareOfficeOutputPath,
   requireFromOfficeModule,
-  resolveLibreOfficeCommand,
-  resolveOfficeInputPath,
-  resolveOfficeInputPathWithExtensions,
-  rm,
   runOfficeSystemCommand,
-  runWithDirectory,
-  tmpdir,
-  toolRequiresWorkspace,
-  type VelaTool,
-  writeFile,
-  writeOfficeBuffer,
 } from './officeShared'
-import { buildWordChildren } from './wordTool'
 
 export const log = logRuntime.tag('PdfTools')
 
 // ─── Lazy import helper ────────────────────────────────────────────────────────
 // pdfjs-dist is large; only import when actually needed.
 // pdfjs-dist 体积较大且依赖浏览器全局对象，因此只在 PDF 文本提取时按需加载。
-export type PdfjsModule = any
+export interface PdfjsModule {
+  getDocument(params: Record<string, unknown>): {
+    promise: Promise<{
+      numPages: number
+      getPage(pageNumber: number): Promise<{
+        getTextContent(): Promise<{ items: Array<{ str?: string }> }>
+      }>
+      destroy(): Promise<void> | void
+    }>
+  }
+}
+
+function isPdfjsModule(value: unknown): value is PdfjsModule {
+  return isPlainObject(value) && isFunction(value.getDocument)
+}
 
 // pdfjs 在 Node 环境里会访问这些浏览器图形对象；缺失时由 @napi-rs/canvas 补齐。
 export type PdfjsNodeGlobals = {
@@ -144,7 +131,7 @@ export function makeDOMMatrixStub() {
  *    for better image-processing support.
  */
 export async function ensurePdfjsNodeGlobals(): Promise<void> {
-  const g = globalThis as unknown as PdfjsNodeGlobals
+  const g = globalThis as typeof globalThis & PdfjsNodeGlobals
 
   // Install inline stubs first (always safe, no external dependency)
   if (!g.DOMMatrix) g.DOMMatrix = makeDOMMatrixStub()
@@ -197,7 +184,11 @@ export async function ensurePdfjsNodeGlobals(): Promise<void> {
 // 懒加载 pdfjs，并在加载前准备好 Node 运行时的图形全局对象。
 export async function loadPdfjs(): Promise<PdfjsModule> {
   await ensurePdfjsNodeGlobals()
-  return import('pdfjs-dist/build/pdf.mjs')
+  const pdfjs = await import('pdfjs-dist/build/pdf.mjs')
+  if (!isPdfjsModule(pdfjs)) {
+    throw new AppError('EXECUTION_FAILED', 'pdfjs-dist did not expose getDocument.')
+  }
+  return pdfjs
 }
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -472,7 +463,7 @@ export async function extractPdfTextPages(
       const content = await page.getTextContent()
       // pdfjs 返回的是文本片段数组，这里压成单行文本，避免 Word 里出现大量碎片空白。
       const text = content.items
-        .map((item: { str?: string }) => ('str' in item ? item.str : ''))
+        .map((item: { str?: string }) => item.str ?? '')
         .join(' ')
         .replace(/\s+/g, ' ')
         .trim()

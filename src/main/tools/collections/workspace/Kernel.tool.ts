@@ -957,7 +957,7 @@ const workspaceBuildEvidence: VelaTool<{
     maxChangedLines?: number
     allowFullFileRewrite?: boolean
   }
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, any>
 }> = {
   description: toolDescription({
     categoryId: 'workspace-inspect',
@@ -1246,11 +1246,10 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolea
   execute: async (input, ctx) => {
     const kernel = await requireKernel(ctx)
     if (!input.confirmRisk) {
+      const transactionLookup = (kernel as { getTransaction?: (transactionId: string) => unknown }).getTransaction
       const tx =
-        'getTransaction' in kernel
-          ? (kernel as { getTransaction(idValue: string): unknown }).getTransaction(
-              input.transactionId
-            )
+        transactionLookup
+          ? transactionLookup(input.transactionId)
           : null
       const advisories = transactionPreflightAdvisories(tx)
       if (!advisories.isEmpty) return buildModelPreflightResult(wsTool.applyEdit, advisories)
@@ -1258,7 +1257,7 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolea
     try {
       return await withApprovalContext(
         {
-          execution: ctx.execution,
+          execution: ctx.execution!,
           abortSignal: ctx.abortSignal,
         },
         () => kernel.applyEdit({ transactionId: input.transactionId })
@@ -1486,7 +1485,7 @@ const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = {
         for (const group of preparedGroups) {
           const applyResult = await withApprovalContext(
             {
-              execution: ctx.execution,
+              execution: ctx.execution!,
               abortSignal: ctx.abortSignal,
             },
             () => kernel.applyEdit({ transactionId: group.tx.transactionId })
@@ -1548,7 +1547,7 @@ const workspaceValidate: VelaTool<{
   transactionId?: string
   paths?: string[]
   checks?: string[]
-  postconditions?: Array<{ type: string; value: unknown }>
+  postconditions?: Array<{ type: string; value: any }>
 }> = {
   description: toolDescription({
     categoryId: 'workspace-inspect',
@@ -1725,7 +1724,7 @@ const workspaceRunBatch: VelaTool<{
   tasks: Array<{
     id: string
     type: WorkspaceBatchTaskType
-    input: Record<string, unknown>
+    input: Record<string, any>
     dependsOn?: string[]
   }>
   concurrency?: number
@@ -1840,7 +1839,7 @@ const workspaceRunBatch: VelaTool<{
     }
     return withApprovalContext(
       {
-        execution: ctx.execution,
+        execution: ctx.execution!,
         abortSignal: ctx.abortSignal,
       },
       () => kernel.runBatch(batchInput)

@@ -141,7 +141,7 @@ class BackgroundTasks extends Singleton {
       LIMIT ?
     `
       )
-      .all(candidateLimit) as unknown as BackgroundTaskRow[]
+      .all(candidateLimit) as BackgroundTaskRow[]
 
     const records = await Promise.all(rows.map((row) => this.mapBackgroundTaskRow(row)))
     const filtered = options.onlyRunning
@@ -188,8 +188,8 @@ class BackgroundTasks extends Singleton {
       process.kill(pid, 0)
       return 'running'
     } catch (error) {
-      if (isObject(error) && error && 'code' in error) {
-        const code = String(error.code)
+      if (isObject(error) && error) {
+        const code = String((error as { code?: unknown }).code)
         switch (code) {
           case 'ESRCH':
             return 'exited'
@@ -254,7 +254,7 @@ class BackgroundTasks extends Singleton {
     try {
       const parsed = JSON.parse(value)
       return isArray(parsed)
-        ? parsed.filter((item: unknown): item is number =>
+        ? parsed.filter((item: any): item is number =>
             isNumber(item) && Number.isInteger(item) && item > 0
           )
         : []

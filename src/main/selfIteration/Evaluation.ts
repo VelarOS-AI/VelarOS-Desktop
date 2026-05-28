@@ -1,3 +1,4 @@
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 import type {
   SelfIterationTaskEvaluation,
   SelfIterationTaskEvaluationCategory,
@@ -21,8 +22,7 @@ function lowerText(value: Nullable<string>): string {
 function getPrimaryQualityFailureCategory(
   qualityEvidence: SelfIterationTaskQualityEvidence
 ): Nullable<string> {
-  const category = qualityEvidence.qualityAssessment?.primaryFailureCategory
-  return isNonBlankString(category) ? category : null
+  return readStringScalar(qualityEvidence.qualityAssessment?.primaryFailureCategory)
 }
 
 function mapQualityFailureCategory(

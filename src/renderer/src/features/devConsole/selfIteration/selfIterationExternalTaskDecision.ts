@@ -44,30 +44,40 @@ export interface SelfIterationExternalTaskEventSummary {
   createdAt: number
 }
 
-function asString(value: unknown): Nullable<string> {
+function asString(value: any): Nullable<string> {
   return isString(value) ? value : null
 }
 
-function asStringArray(value: unknown): string[] {
+function asStringArray(value: any): string[] {
   return isArray(value) ? value.filter((entry): entry is string => isString(entry)) : []
 }
 
-function isTaskRequest(value: unknown): value is SelfIterationTaskRequest {
+function isTaskRequest(value: any): value is SelfIterationTaskRequest {
   const request = asRecord(value)
   return (
-    !!request &&isString(request.objective) &&isString(request.mode) &&isString(request.workspaceRoot) &&isNumber(request.maxRounds) &&isString(request.qualityPolicy) &&isBoolean(request.allowPromotion)
+    !!request &&
+    isString(request.objective) &&
+    isString(request.mode) &&
+    isString(request.workspaceRoot) &&
+    isNumber(request.maxRounds) &&
+    isString(request.qualityPolicy) &&
+    isBoolean(request.allowPromotion)
   )
 }
 
-function isTaskEvaluation(value: unknown): value is SelfIterationTaskEvaluation {
+function isTaskEvaluation(value: any): value is SelfIterationTaskEvaluation {
   const evaluation = asRecord(value)
   return (
     !!evaluation &&
-    evaluation.kind === 'velaros.selfIterationTaskEvaluation' &&isString(evaluation.outcome) &&isString(evaluation.primaryCategory) &&isString(evaluation.confidence) &&isString(evaluation.summary)
+    evaluation.kind === 'velaros.selfIterationTaskEvaluation' &&
+    isString(evaluation.outcome) &&
+    isString(evaluation.primaryCategory) &&
+    isString(evaluation.confidence) &&
+    isString(evaluation.summary)
   )
 }
 
-function isTaskQualityEvidence(value: unknown): value is SelfIterationTaskQualityEvidence {
+function isTaskQualityEvidence(value: any): value is SelfIterationTaskQualityEvidence {
   const evidence = asRecord(value)
   return (
     !!evidence &&
@@ -76,7 +86,7 @@ function isTaskQualityEvidence(value: unknown): value is SelfIterationTaskQualit
   )
 }
 
-function isTaskRunnerExecution(value: unknown): value is SelfIterationTaskRunnerExecution {
+function isTaskRunnerExecution(value: any): value is SelfIterationTaskRunnerExecution {
   const execution = asRecord(value)
   return (
     !!execution &&
@@ -85,7 +95,7 @@ function isTaskRunnerExecution(value: unknown): value is SelfIterationTaskRunner
   )
 }
 
-function requestFromDispatch(value: unknown): Nullable<SelfIterationTaskRequest> {
+function requestFromDispatch(value: any): Nullable<SelfIterationTaskRequest> {
   const dispatch = asRecord(value)
   if (!dispatch) return null
   const objective = asString(dispatch.objective)

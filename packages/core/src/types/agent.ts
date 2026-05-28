@@ -243,7 +243,7 @@ export interface ToolConfirmationDecisionOptions {
 }
 
 export interface ToolExecutionApi {
-  executionId: Nullable<string>
+  executionId: string
   awaitConfirmation: (
     message: string,
     abortSignal?: AbortSignal,
@@ -266,12 +266,12 @@ export interface ToolExecutionApi {
     delegation?: LooseOptional<AgentDelegationContract>
     linkedPlanStepId?: LooseOptional<string>
     parentTaskId?: LooseOptional<string>
-  }) => Nullable<ExecutionTaskRecord>
+  }) => ExecutionTaskRecord
   startTask: (taskId: string) => void
   completeTask: (taskId: string, result?: LooseOptional<string>) => void
   failTask: (taskId: string, error: string) => void
-  getCurrentTaskId: () => Nullable<string>
-  getCurrentTask: () => Nullable<ExecutionTaskRecord>
+  getCurrentTaskId: () => string
+  getCurrentTask: () => ExecutionTaskRecord
   getCurrentPlan: () => ExecutionTaskPlanStep[]
   updateCurrentPlan: (input: ToolExecutionPlanUpdate) => ExecutionTaskPlanStep[]
   getCurrentRecommendedAction: () => ExecutionTaskRecord['recommendedAction']

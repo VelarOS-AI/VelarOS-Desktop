@@ -122,7 +122,7 @@ function adaptLegacyCheck(spec: LegacyCheckSpec): Check {
     async run({ context, report }) {
       process.env.ARCH_GUARD_ROOT = context.rootDir
 
-      const mod = (await import(spec.moduleSpecifier)) as Record<string, unknown>
+      const mod = (await import(spec.moduleSpecifier)) as Record<string, any>
       const fn = mod[spec.exportName] as LegacyCheckFn | undefined
       if (typeof fn !== 'function') {
         throw new Error(

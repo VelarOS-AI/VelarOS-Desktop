@@ -48,7 +48,8 @@ export function normalizeSidebarSessionFolderConfig(
   }
 
   const record = value as Record<string, unknown>
-  const folders = (isArray(record.folders) ? record.folders : [])
+  const rawFolders = isArray(record.folders) ? record.folders : []
+  const folders = rawFolders
     .map(readFolderEntry)
     .filter((folder): folder is SidebarSessionFolder => !!folder)
     .sort((left, right) => left.sortOrder - right.sortOrder || left.createdAt - right.createdAt)

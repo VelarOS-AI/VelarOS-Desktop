@@ -22,7 +22,7 @@ async function runToolFileBoundaryCheck(files: Record<string, string>) {
       config: {
         rootDir: root,
         plugins: [],
-        checks: [toolFileBoundaries as unknown as Check],
+        checks: [toolFileBoundaries as any],
         files: {
           roots: ['src', 'packages'],
           extensions: ['.ts'],

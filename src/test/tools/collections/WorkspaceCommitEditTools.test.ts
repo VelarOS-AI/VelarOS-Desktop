@@ -8,8 +8,9 @@ import { test } from 'bun:test'
 import { createWorkspace, validationPlugin, type WorkspaceKernel } from '@velaros/workspace'
 
 import { workspaceEditTools } from '../../../main/tools/collections/workspace/Collection'
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 
-function createToolContext(rootPath: string, kernel: WorkspaceKernel): never {
+function createToolContext(rootPath: string, kernel: WorkspaceKernel): ToolContext {
   return {
     abortSignal: new AbortController().signal,
     codingSession: {
@@ -52,7 +53,11 @@ function createToolContext(rootPath: string, kernel: WorkspaceKernel): never {
       canStartBackgroundCommands: () => false,
     },
     execution: null,
-  } as never
+    getCurrentVisibleToolNames: () => [],
+    setCurrentVisibleToolNames: () => undefined,
+    getCurrentVisibleToolSurfaceProfile: () => null,
+    setCurrentVisibleToolSurfaceProfiles: () => undefined,
+  } as any
 }
 
 test('commit_edit skips Prettier and ESLint by default', async () => {

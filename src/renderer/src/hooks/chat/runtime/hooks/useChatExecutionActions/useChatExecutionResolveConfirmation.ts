@@ -10,7 +10,7 @@ interface UseChatExecutionResolveConfirmationParams {
   stateRef: { current: ChatState }
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
-  handleExecutionFailureForSession: (sessionId: string, error: unknown) => void
+  handleExecutionFailureForSession: (sessionId: string, error: any) => void
 }
 
 interface ResolveConfirmationOptions {

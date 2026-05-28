@@ -390,7 +390,10 @@ class BrowserPageWaiter {
         return
       }
 
-      webContents.off(eventName as never, listener)
+      const eventEmitter = webContents as {
+        off(eventName: string, listener: (...args: any[]) => void): void
+      }
+      eventEmitter.off(eventName, listener)
     } catch (error) {
       log.debug('清理时移除 WebContents 监听器失败', {
         eventName,
@@ -478,19 +481,19 @@ class BrowserPageWaiter {
         maxTimer = null
         timers.dispose()
         try {
-          webContents?.session?.webRequest?.onBeforeRequest(null as unknown as () => void)
+          webContents?.session?.webRequest?.onBeforeRequest(null)
         } catch (error) {
           log.debug('清理网络空闲 onBeforeRequest 钩子失败', { error })
           /* ignore */
         }
         try {
-          webContents?.session?.webRequest?.onCompleted(null as unknown as () => void)
+          webContents?.session?.webRequest?.onCompleted(null)
         } catch (error) {
           log.debug('清理网络空闲 onCompleted 钩子失败', { error })
           /* ignore */
         }
         try {
-          webContents?.session?.webRequest?.onErrorOccurred(null as unknown as () => void)
+          webContents?.session?.webRequest?.onErrorOccurred(null)
         } catch (error) {
           log.debug('清理网络空闲 onErrorOccurred 钩子失败', { error })
           /* ignore */

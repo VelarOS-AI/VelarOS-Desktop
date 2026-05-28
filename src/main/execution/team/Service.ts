@@ -254,7 +254,7 @@ class TeamExecutionService {
             intent,
             taskSummary,
             execution,
-            rootTaskId: toNullable(execution.currentTaskId ?? execution.tasks[0]?.id),
+            rootTaskId: execution.currentTaskId,
             executionApi,
             config: workerConfig,
             codingSession,
@@ -265,11 +265,11 @@ class TeamExecutionService {
             teamStepBudget,
           })
 
-          // synthesize 节点负责最终汇总；没有结果时使用 fallback，把各节点结果拼成答复。
-          const finalNode = plan.taskNodes.findLast((node) => node.kind === 'synthesize')
-          const finalResult = finalNode ? results.get(finalNode.id) : null
+          // synthesize 节点负责最终汇总；结果文本为空时才把各节点摘要拼成答复。
+          const finalNode = plan.taskNodes.findLast((node) => node.kind === 'synthesize')!
+          const finalResult = results.get(finalNode.id)!
           const finalText =
-            finalResult?.rawText?.trim() ||
+            finalResult.rawText.trim() ||
             this.instructionBuilder.buildFallbackResponse(intent, results)
 
           if (!finalText.isBlank) {

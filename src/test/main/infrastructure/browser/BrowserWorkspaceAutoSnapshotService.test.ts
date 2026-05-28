@@ -51,7 +51,7 @@ test('BrowserAutoSnapshotService only snapshots the latest navigation for a sess
             workspaceRoot,
           }
         },
-      } as never,
+      } as any,
       {
         inspectPage: async (_sessionId: string, context: { url: string }) => {
           inspectedUrls.push(context.url)
@@ -68,7 +68,7 @@ test('BrowserAutoSnapshotService only snapshots the latest navigation for a sess
             capturedAt: 1,
           }
         },
-      } as never,
+      } as any,
       {
         debounceMs: 0,
       }
@@ -125,7 +125,7 @@ test('BrowserAutoSnapshotService ignores stale snapshots after a manual site swi
           workspaceRoot: '/tmp/browser-workspace',
         }
       },
-    } as never,
+    } as any,
     {
       inspectPage: async (_sessionId: string, context: { url: string }) => {
         inspectedUrls.push(context.url)
@@ -142,7 +142,7 @@ test('BrowserAutoSnapshotService ignores stale snapshots after a manual site swi
           capturedAt: 1,
         }
       },
-    } as never,
+    } as any,
     {
       debounceMs: 0,
     }
@@ -170,14 +170,14 @@ test('BrowserAutoSnapshotService ignores aborted snapshot inspections', async ()
           url,
           workspaceRoot,
         }),
-      } as never,
+      } as any,
       {
         inspectPage: async () => {
           throw new AppError('NETWORK', 'ERR_ABORTED (-3) loading page', undefined, {
             errorCode: -3,
           })
         },
-      } as never,
+      } as any,
       {
         debounceMs: 0,
       }
@@ -208,7 +208,7 @@ test('BrowserAutoSnapshotService never switches the active browser site', async 
           enterCalls += 1
           throw new Error('snapshot must not mutate active browser context')
         },
-      } as never,
+      } as any,
       {
         inspectPage: async () => ({
           url: 'https://example.com/page#loaded',
@@ -222,7 +222,7 @@ test('BrowserAutoSnapshotService never switches the active browser site', async 
           formFields: [],
           capturedAt: 1,
         }),
-      } as never,
+      } as any,
       {
         debounceMs: 0,
       }

@@ -135,7 +135,7 @@ class MemoryRepo {
     const placeholders = ids.map(() => '?').join(', ')
     const rows = this.db
       .prepare(`SELECT * FROM memories WHERE id IN (${placeholders})`)
-      .all(...ids) as unknown as MemoryRow[]
+      .all(...ids) as MemoryRow[]
 
     const rowMap = new Map(
       rows.map((row) => [row.id, this.memoryRows.mapMemoryRow(row)])
@@ -155,7 +155,7 @@ class MemoryRepo {
 
     const rows = this.db
       .prepare(sql)
-      .all(...scopeWhere.params, options.limit ?? 20) as unknown as MemoryRow[]
+      .all(...scopeWhere.params, options.limit ?? 20) as MemoryRow[]
 
     return rows.map((row) => this.memoryRows.mapMemoryRow(row))
   }
@@ -167,7 +167,7 @@ class MemoryRepo {
   ): MemoryRecord[] {
     // 具体筛选条件集中在 helper 中拼装，避免维护任务和仓库层各自散落 SQL 片段。
     const query = this.memoryRows.buildMemoryReindexQuery(options, runtime)
-    const rows = this.db.prepare(query.sql).all(...query.params) as unknown as MemoryRow[]
+    const rows = this.db.prepare(query.sql).all(...query.params) as MemoryRow[]
 
     return rows.map((row) => this.memoryRows.mapMemoryRow(row))
   }
@@ -187,7 +187,7 @@ class MemoryRepo {
       LIMIT ?
     `
       )
-      .all(MemoryKinds.SESSION, source, cutoffTimestamp, limit) as unknown as MemoryRow[]
+      .all(MemoryKinds.SESSION, source, cutoffTimestamp, limit) as MemoryRow[]
 
     return rows.map((row) => this.memoryRows.mapMemoryRow(row))
   }
@@ -227,7 +227,7 @@ class MemoryRepo {
         sessionSource,
         normalizedSessionId,
         normalizedSessionId
-      ) as unknown as MemoryRow[]
+      ) as MemoryRow[]
 
     return rows.map((row) => this.memoryRows.mapMemoryRow(row))
   }
@@ -328,7 +328,7 @@ class MemoryRepo {
       LIMIT ?
     `
       )
-      .all(...scopeWhere.params, ftsQuery, limit) as unknown as TextSearchRow[]
+      .all(...scopeWhere.params, ftsQuery, limit) as TextSearchRow[]
 
     return rows
   }
@@ -429,7 +429,7 @@ class MemoryRepo {
         GROUP BY index_status
       `
       )
-      .all() as unknown as MemoryIndexStatusCountRow[]
+      .all() as MemoryIndexStatusCountRow[]
 
     const counts: Record<MemoryIndexStatus, number> = {
       [MemoryIndexStatuses.PENDING]: 0,

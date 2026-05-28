@@ -5,7 +5,6 @@ import {
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
 
-import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,
   UserActionCard,
@@ -80,14 +79,9 @@ const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
     const blockingCards = userActionCards.filter((card) => card.blocking)
 
     if (!blockingCards.isEmpty) {
-      if (!ctx.execution) {
-        throw new AppError(
-          'EXECUTION_CONTEXT_MISSING',
-          'show_user_action_cards blocking=true 需要可暂停的 execution 上下文。'
-        )
-      }
+      const execution = ctx.execution!
 
-      const decision = await ctx.execution.awaitConfirmationDecision(
+      const decision = await execution.awaitConfirmationDecision(
         buildConfirmationMessage(userActionCards),
         ctx.abortSignal,
         {

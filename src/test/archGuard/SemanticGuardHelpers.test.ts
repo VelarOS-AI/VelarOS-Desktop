@@ -22,7 +22,7 @@ async function runSemanticGuardFix(source: string): Promise<string> {
       config: {
         rootDir: root,
         plugins: [],
-        checks: [preferSemanticGuardHelpers as unknown as Check],
+        checks: [preferSemanticGuardHelpers as any],
         fix: true,
       },
       reporters: [],

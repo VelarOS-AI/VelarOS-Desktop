@@ -1,6 +1,6 @@
 import { WorkspaceMutationToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
-import { asRecord, readBoolean } from '@velaros/core/utils/unknownJsonRecord'
+import { asRecord, readBoolean, readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 // ─── 工具名集合（原位于前端 chatStreamToolState，迁移至此） ──────────────────
 
@@ -61,8 +61,7 @@ type NoticeLike = Extract<AgentEvent, { type: 'notice' }>
 
 function readChangedRoot(record: Nullable<Record<string, unknown>>): Nullable<string> {
   if (!record) return null
-  const v = record['_changedRoot']
-  return isNonBlankString(v) ? v : null
+  return readStringScalar(record['_changedRoot'])
 }
 
 function shouldEmitUserActionCardNotice(card: unknown): boolean {

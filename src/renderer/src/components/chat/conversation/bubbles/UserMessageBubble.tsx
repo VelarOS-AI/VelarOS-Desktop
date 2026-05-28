@@ -30,7 +30,7 @@ function formatBrowserElementChipTitle(
     selection.label,
     selection.interactionSteps?.length ? `${selection.interactionSteps.length} ${stepLabel}` : null,
     `${selection.rect.centerX},${selection.rect.centerY}`,
-  ].filter(Boolean)
+  ].filter((value): value is string => !!value)
 
   return parts.join(' · ')
 }

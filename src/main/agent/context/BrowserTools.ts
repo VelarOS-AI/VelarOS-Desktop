@@ -33,7 +33,9 @@ class BrowserToolContext {
       getContext: args.getBrowserContext,
       enterSite: async (url) => args.workspaceRootService.enterBrowserSiteContext(args.browserSessionId, url),
       leaveSite: async () => {
-        await args.browserRuntime?.closeSession(args.browserSessionId)
+        if (args.isBrowserModeActive()) {
+          await args.browserRuntime!.closeSession(args.browserSessionId)
+        }
         args.workspaceRootService.clearBrowserSiteContext(args.browserSessionId)
       },
       showPage: () =>
@@ -218,11 +220,7 @@ class BrowserToolContext {
       throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
     }
 
-    if (!args.browserRuntime) {
-      throw new AppError('VALIDATION', '当前运行时没有可用的浏览器页面会话能力。')
-    }
-
-    await args.browserRuntime.openPage(args.browserSessionId, browserContext, args.abortSignal)
+    await args.browserRuntime!.openPage(args.browserSessionId, browserContext, args.abortSignal)
     return action(browserContext)
   }
 }

@@ -502,7 +502,7 @@ function createBrowserHarness(active = true): {
         }
       },
     },
-  } as never
+  } as any
 
   return {
     ctx,
@@ -1040,7 +1040,7 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
   assert.deepEqual(
     browserTools.browser_perform_target_action.surfaces?.guided?.normalize?.(
       targetAction.data,
-      null as never
+      null as any
     ),
     {
       action: 'fill',
@@ -1063,7 +1063,7 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
   assert.deepEqual(
     browserTools.browser_navigate_page.surfaces?.preset?.normalize?.(
       navigation.data,
-      null as never
+      null as any
     ),
     {
       action: 'goto',
@@ -1079,7 +1079,7 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
   assert.deepEqual(
     browserTools.browser_query_elements.surfaces?.guided?.normalize?.(
       elements.data,
-      null as never
+      null as any
     ),
     {
       selector: 'button',
@@ -1093,7 +1093,7 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
   assert.deepEqual(
     browserTools.browser_get_page_diagnostics.surfaces?.preset?.normalize?.(
       diagnostics.data,
-      null as never
+      null as any
     ),
     {
       limit: 50,
@@ -1108,7 +1108,7 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
   assert.deepEqual(
     browserTools.browser_read_page_storage.surfaces?.guided?.normalize?.(
       storage.data,
-      null as never
+      null as any
     ),
     {
       includeCookies: true,
@@ -1125,7 +1125,7 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
   if (!script?.success) throw new Error('expected guided script preset to parse')
   const normalizedScript = browserTools.browser_evaluate_script.surfaces?.guided?.normalize?.(
     script.data,
-    null as never
+    null as any
   )
   assert.equal(normalizedScript?.mode, 'function-body')
   assert.match(normalizedScript?.script ?? '', /querySelectorAll/)

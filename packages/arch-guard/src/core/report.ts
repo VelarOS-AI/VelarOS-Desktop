@@ -174,8 +174,11 @@ function resolveSeverityOverride(
   if (typeof override === 'string') {
     return coerceSeverity(override, defaultSeverity)
   }
-  if (typeof override === 'object' && 'severity' in (override as Record<string, unknown>)) {
-    return coerceSeverity((override as { severity: unknown }).severity, defaultSeverity)
+  if (typeof override === 'object') {
+    const record = override as { severity?: unknown }
+    if (record.severity !== undefined) {
+      return coerceSeverity(record.severity, defaultSeverity)
+    }
   }
   return defaultSeverity
 }

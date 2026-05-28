@@ -254,7 +254,7 @@ export interface Observation {
   kind: WaitTarget['kind']
   matched: boolean
   summary: string
-  evidence: Nullable<Record<string, unknown>>
+  evidence: Nullable<Record<string, any>>
 }
 
 export interface WaitForObservationResult {
@@ -381,7 +381,7 @@ export function buildBackgroundTaskMissSummary(
   return `Background task ${target.taskId} is ${task.status}; waiting for ${expected}.`
 }
 
-export function backgroundTaskEvidence(task: SystemBackgroundTaskRecord): Record<string, unknown> {
+export function backgroundTaskEvidence(task: SystemBackgroundTaskRecord): Record<string, any> {
   return {
     id: task.id,
     runId: task.runId,
@@ -429,7 +429,7 @@ export async function observeCommandRun(
   }
 }
 
-export function commandRunEvidence(run: SystemCommandRunRecord): Record<string, unknown> {
+export function commandRunEvidence(run: SystemCommandRunRecord): Record<string, any> {
   return {
     id: run.id,
     scope: run.scope,
@@ -471,14 +471,14 @@ export async function observePort(
       : `Port ${target.port} is ${open ? 'open' : 'closed'}; waiting for ${target.expected}.`,
     evidence: {
       port: target.port,
-      host: target.host ?? null,
+      host: toNullable(target.host),
       open,
       entries: matchingPorts.map(portEvidence),
     },
   }
 }
 
-export function portEvidence(port: SystemOpenPortInfo): Record<string, unknown> {
+export function portEvidence(port: SystemOpenPortInfo): Record<string, any> {
   return {
     port: port.port,
     protocol: port.protocol,
@@ -610,7 +610,7 @@ export function createBrowserPageObserver(
     throw new AppError('VALIDATION', 'Browser page wait requires an active browser session.')
   }
 
-  let baselineUrl = target.previousUrl ?? null
+  let baselineUrl = toNullable(target.previousUrl)
 
   return async () => {
     if (target.expected === 'text_visible') {
@@ -650,7 +650,7 @@ export function createBrowserPageObserver(
           baselineUrl,
           title: pageState.title,
           loadState: pageState.loadState,
-          lastNavigationError: pageState.lastNavigationError ?? null,
+          lastNavigationError: toNullable(pageState.lastNavigationError),
         },
       }
     }
@@ -666,7 +666,7 @@ export function createBrowserPageObserver(
         url: pageState.url,
         title: pageState.title,
         loadState: pageState.loadState,
-        lastNavigationError: pageState.lastNavigationError ?? null,
+        lastNavigationError: toNullable(pageState.lastNavigationError),
       },
     }
   }
@@ -699,11 +699,10 @@ export function buildTextExcerpt(text: string, needle: string): string {
   return text.slice(start, start + TEXT_EXCERPT_CHARS)
 }
 
-export function isAbortError(error: unknown): boolean {
+export function isAbortError(error: any): boolean {
   return error instanceof Error && error.name === 'AbortError'
 }
 
-export function errorMessage(error: unknown): string {
+export function errorMessage(error: any): string {
   return error instanceof Error ? error.message : String(error)
 }
-

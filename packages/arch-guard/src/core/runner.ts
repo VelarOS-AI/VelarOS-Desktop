@@ -252,9 +252,11 @@ function mergeCheckOptions(check: Check, config: ResolvedConfig): Readonly<Recor
   }
 
   const userRule = config.rules?.[check.id]
+  const userRuleRecord =
+    typeof userRule === 'object' && userRule !== null ? (userRule as Record<string, unknown>) : null
   const fromUserOptions =
-    typeof userRule === 'object' && userRule !== null && 'options' in userRule
-      ? (userRule as { options?: Record<string, unknown> }).options ?? {}
+    userRuleRecord?.options !== undefined
+      ? (userRuleRecord.options as Record<string, unknown> | undefined) ?? {}
       : {}
 
   return Object.freeze({ ...fromPluginDefaults, ...fromUserOptions })

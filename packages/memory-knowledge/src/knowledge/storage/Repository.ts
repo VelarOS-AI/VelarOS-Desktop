@@ -23,6 +23,7 @@ import {
 
 /** knowledge_search_fts 的 bm25 列权重：路径/标题/摘要/正文/标签分别承担不同召回信号。 */
 const KNOWLEDGE_TEXT_BM25_COLUMN_WEIGHTS = [0, 5, 10, 6, 1.5, 4] as const
+const KNOWN_KNOWLEDGE_SOURCE_KINDS = new Set<string>(['markdown', 'text', 'json', 'config', 'code'])
 
 /**
  * 知识 SQLite 仓库。
@@ -205,7 +206,7 @@ class KnowledgeRepo {
     const placeholders = ids.map(() => '?').join(', ')
     const rows = this.db
       .prepare(`SELECT * FROM knowledge_documents WHERE id IN (${placeholders})`)
-      .all(...ids) as unknown as KnowledgeDocumentRow[]
+      .all(...ids) as KnowledgeDocumentRow[]
 
     const rowMap = new Map(rows.map((row) => [row.id, this.helper.mapKnowledgeRow(row)]))
     return ids.map((id) => rowMap.get(id)).compact()
@@ -232,7 +233,7 @@ class KnowledgeRepo {
       ORDER BY path ASC
     `
       )
-      .all(...params) as unknown as KnowledgeDocumentRow[]
+      .all(...params) as KnowledgeDocumentRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }
@@ -258,7 +259,7 @@ class KnowledgeRepo {
       ORDER BY path ASC
     `
       )
-      .all(...params) as unknown as KnowledgeFileIndexRow[]
+      .all(...params) as KnowledgeFileIndexRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeFileIndexRow(row))
   }
@@ -323,7 +324,7 @@ class KnowledgeRepo {
     `
     const rows = this.db
       .prepare(sql)
-      .all(...params, options.limit ?? 50) as unknown as KnowledgeDocumentRow[]
+      .all(...params, options.limit ?? 50) as KnowledgeDocumentRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }
@@ -567,9 +568,9 @@ class KnowledgeRepo {
 
     const counts = this.helper.createEmptySourceKindCounts()
     for (const row of rows) {
-      const sourceKind = row.source_kind as KnowledgeSourceKind
-      if (sourceKind in counts) {
-        counts[sourceKind] = row.count
+      const sourceKind = row.source_kind
+      if (KNOWN_KNOWLEDGE_SOURCE_KINDS.has(sourceKind)) {
+        counts[sourceKind as KnowledgeSourceKind] = row.count
       }
     }
 

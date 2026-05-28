@@ -125,7 +125,7 @@ export function BrowserWorkspaceStage({
 
     const shouldUseZoomModifier = (event: KeyboardEvent): boolean => event.metaKey || event.ctrlKey
 
-    const isTypingTarget = (target: EventTarget | null): boolean =>
+    const isTypingTarget = (target: Nullable<EventTarget>): boolean =>
       target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
 
     const handleKeyDown = (event: KeyboardEvent): void => {

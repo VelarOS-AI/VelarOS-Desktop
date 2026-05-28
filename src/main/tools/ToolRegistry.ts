@@ -225,7 +225,7 @@ class ToolRegistry {
         inputSchema: zodSchema(selectedSurface.schema),
       })
     }
-    ctx.setCurrentVisibleToolSurfaceProfiles?.(visibleSurfaceProfiles)
+    ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
 
     return result
   }
@@ -250,7 +250,7 @@ class ToolRegistry {
    * 之后每轮直接读缓存累加，开销可忽略且远比常数估计准确。
    */
   public estimateToolsSerializedChars(ctx: ToolContext, allowList?: string[]): number {
-    const activeProfile = ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
     let total = 0
     for (const [name, entry] of this.helper.listAvailableEntries(
       this.registry,
@@ -268,7 +268,7 @@ class ToolRegistry {
     ctx: ToolContext,
     allowList?: string[]
   ): Record<string, number> {
-    const activeProfile = ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
     return Object.fromEntries(
       this.helper
         .listAvailableEntries(this.registry, ctx, allowList, 'enabled')
@@ -347,7 +347,7 @@ class ToolRegistry {
     vela: AnyVelaTool,
     ctx: ToolContext
   ): SelectedToolSurface {
-    const activeProfile = ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
     return this.resolveToolSurfaceForContext(name, vela, activeProfile, ctx)
   }
 
@@ -397,7 +397,7 @@ class ToolRegistry {
     if (activeProfile !== 'direct' && activeProfile !== 'expert') {
       return false
     }
-    if (ctx.codingSession.getBudgetOverrideToolNames?.().includes(name)) {
+    if (ctx.codingSession.getBudgetOverrideToolNames().includes(name)) {
       return false
     }
     if (!this.resolveManifestFirstSurface(vela)) {
@@ -428,7 +428,10 @@ class ToolRegistry {
   private structureDescription(categoryId: ToolCategoryId, description: string): string {
     const structuredDescription = description.trim()
     if (!isStructuredToolDescription(structuredDescription)) {
-      throw new Error(`Tool descriptor in category ${categoryId} is not fully structured`)
+      throw new AppError(
+        'VALIDATION',
+        `Tool descriptor in category ${categoryId} is not fully structured`
+      )
     }
 
     return structuredDescription
@@ -578,10 +581,7 @@ class ToolRegistry {
       return
     }
 
-    const restored = entries.pop()
-    if (!restored) {
-      return
-    }
+    const restored = entries.pop()!
 
     if (!entries.length) {
       this.overriddenRegistry.delete(name)

@@ -67,7 +67,7 @@ const SystemDefaultEditorIdSet = new Set<string>(
   SystemDefaultEditorDefinitions.map((definition) => definition.id)
 )
 
-export function isSystemDefaultEditorId(value: unknown): value is SystemDefaultEditorId {
+export function isSystemDefaultEditorId(value: any): value is SystemDefaultEditorId {
   return isString(value) && SystemDefaultEditorIdSet.has(value)
 }
 

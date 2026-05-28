@@ -47,7 +47,7 @@ interface UseMessageFileChangeSummaryViewModelReturn {
   toggleEntryExpanded: (key: string) => void
 }
 
-function getErrorMessage(error: unknown, fallback: string): string {
+function getErrorMessage(error: any, fallback: string): string {
   const appError = AppError.from(error)
   return appError.message || fallback
 }

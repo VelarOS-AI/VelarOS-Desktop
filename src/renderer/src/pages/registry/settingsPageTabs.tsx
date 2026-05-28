@@ -90,9 +90,10 @@ export type SettingsFocusTarget = (typeof SettingsFocusTargetDefinitions)[number
 export function getVisibleSettingsTabDefinitions(
   debugFeaturesEnabled: boolean
 ): readonly SettingsTabDefinition[] {
-  return SettingsTabDefinitions.filter(
-    (definition) => !('debugOnly' in definition) || !definition.debugOnly || debugFeaturesEnabled
-  )
+  return SettingsTabDefinitions.filter((definition) => {
+    const debugOnly = (definition as { debugOnly?: boolean }).debugOnly
+    return !debugOnly || debugFeaturesEnabled
+  })
 }
 
 export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {

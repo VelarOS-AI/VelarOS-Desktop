@@ -44,7 +44,11 @@ function createMockKernel(
     calls,
     root: rootPath,
     policy: {} as any,
-    providers: {},
+    providers: {
+      command: {
+        run: () => ({ exitCode: 0, stdout: '', stderr: '' }),
+      },
+    },
     observe: async () => { calls.push('observe'); return { root: rootPath, files: [], revision: 'r1', createdAt: Date.now() } },
     listFiles: async (_input?: any) => { calls.push('listFiles'); return [] },
     stat: async (input: any) => {
@@ -95,7 +99,7 @@ function createMockKernel(
 function createDomainService(rootPath: string) {
   const txPreviewCache = new WorkspaceTransactionPreviewCache()
   const mockKernel = createMockKernel(rootPath, (tx) => {
-    txPreviewCache.recordPrepared(rootPath, tx as never)
+    txPreviewCache.recordPrepared(rootPath, tx as any)
   })
 
   const kernelRegistry: WorkspaceKernelRegistry = {
@@ -103,18 +107,18 @@ function createDomainService(rootPath: string) {
     get: () => mockKernel,
     has: () => true,
     getBridge: () => undefined,
-  } as unknown as WorkspaceKernelRegistry
+  } as any
 
   const rootService: WorkspaceRootService = {
     getExecutionRootPath: () => rootPath,
     getActiveRootPath: () => rootPath,
     getCurrentSessionId: () => null,
-  } as unknown as WorkspaceRootService
+  } as any
 
   const domainService = new WorkspaceDomainService(
-    {} as never, // commandRunner
-    {} as never, // gitStore
-    {} as never, // verificationService
+    {} as any, // commandRunner
+    {} as any, // gitStore
+    {} as any, // verificationService
     kernelRegistry,
     rootService,
     txPreviewCache,

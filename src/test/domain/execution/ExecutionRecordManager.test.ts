@@ -96,6 +96,28 @@ test('ExecutionRecords updates the current task plan through the plan ledger API
   }
 })
 
+test('ExecutionRecords asserts the current task exists before updating plan', () => {
+  setTestLogger()
+  const store = new ExecutionStore()
+  const manager = createManager(store)
+  const execution = manager.createExecution({
+    sourceSessionId: 'session-missing-current-task',
+    messages: [{ role: 'user', content: '更新计划' }],
+  })
+  store.save({
+    ...execution,
+    currentTaskId: 'missing-task',
+  })
+
+  assert.throws(
+    () =>
+      manager.updateCurrentPlan(execution.id, {
+        plan: [{ step: '必须失败', status: 'pending' }],
+      }),
+    /Cannot read properties|undefined/
+  )
+})
+
 test('ExecutionRecords links delegated tasks back to plan steps', async () => {
   setTestLogger()
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-plan-'))

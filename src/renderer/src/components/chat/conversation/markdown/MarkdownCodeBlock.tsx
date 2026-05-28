@@ -20,7 +20,7 @@ import styles from '@/styles/components/chat/conversation/markdown/MarkdownCodeB
 interface MarkdownCodeBlockProps extends ComponentPropsWithoutRef<'code'> {
   inline?: boolean
   block?: boolean
-  node?: unknown
+  node?: any
   formatPathForDisplay?: (path: string) => string
 }
 

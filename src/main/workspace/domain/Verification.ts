@@ -19,7 +19,7 @@ import type { CommandRunner } from '../storage/commands/Runner'
 class WorkspaceVerificationService {
   constructor(
     private readonly commandRunner: CommandRunner,
-    private readonly getProjectScripts?: () => Promise<Record<string, string>>,
+    private readonly getProjectScripts: () => Promise<Record<string, string>>,
   ) {}
 
   /**
@@ -66,7 +66,7 @@ class WorkspaceVerificationService {
 
   private async buildPlan(options: WorkspaceRunVerificationOptions): Promise<WorkspaceVerificationPlan> {
     const goal = options.goal ?? 'standard'
-    const scripts = await this.getProjectScripts?.() ?? {}
+    const scripts = await this.getProjectScripts()
 
     const suggestions: WorkspaceVerificationSuggestion[] = []
 

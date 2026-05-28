@@ -13,9 +13,12 @@ import {
 } from '../../ToolDescription'
 import type { VelaTool } from '../../ToolTypes'
 
-export const toolSurfaceProfileSchema = z.enum(
-  ToolSurfaceProfileIds as unknown as [ToolSurfaceProfileId, ...ToolSurfaceProfileId[]]
-)
+const ToolSurfaceProfileEnumValues = [...ToolSurfaceProfileIds] as [
+  ToolSurfaceProfileId,
+  ...ToolSurfaceProfileId[],
+]
+
+export const toolSurfaceProfileSchema = z.enum(ToolSurfaceProfileEnumValues)
 
 export const switchToolSurfaceProfileSchema = z.object({
   profile: toolSurfaceProfileSchema.describe(
@@ -37,4 +40,3 @@ export const switchToolSurfaceProfileSchema = z.object({
 })
 
 export type SwitchToolSurfaceProfileInput = z.infer<typeof switchToolSurfaceProfileSchema>
-

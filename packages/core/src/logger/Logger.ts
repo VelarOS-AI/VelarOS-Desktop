@@ -144,7 +144,7 @@ export class Loggable {
 
   constructor(scope?: string, context: LogContext = {}) {
     const resolvedScope = scope ?? new.target.name
-    const globalLog = (globalThis as unknown as { Log?: { tag: GlobalLogTag } }).Log
+    const globalLog = (globalThis as typeof globalThis & { Log?: { tag: GlobalLogTag } }).Log
     this.log = globalLog?.tag(resolvedScope, context) ?? createNoopScopedLog(resolvedScope)
   }
 }

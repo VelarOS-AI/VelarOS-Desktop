@@ -1,6 +1,6 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils, readStringScalar } from '@utils'
 
 import { ImagePreviewDialog } from '@velaros/ui-foundation'
 
@@ -14,6 +14,7 @@ import { rendererIpc } from '@/ipc'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const log = Log.tag('browser-screenshot-group')
 
 interface BrowserScreenshot {
   id: string
@@ -46,7 +47,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function readString(value: unknown): Nullable<string> {
-  return isNonBlankString(value) ? value : null
+  return readStringScalar(value)
 }
 
 function readNumber(value: unknown): Nullable<number> {
@@ -194,7 +195,7 @@ function readBrowserScreenshotArtifact(
     return null
   }
 
-  if (artifact.ok === false) {
+  if (isFalse(artifact.ok)) {
     return null
   }
 
@@ -364,7 +365,8 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
             )
             createdObjectUrls.push(objectUrl)
             return [displayImage.id, objectUrl]
-          } catch {
+          } catch (error) {
+            log.debug('读取浏览器截图模型图失败，回退到原图路径', { error: String(error) })
             return [displayImage.id, toLocalImageUrl(displayImage.path)]
           }
         })

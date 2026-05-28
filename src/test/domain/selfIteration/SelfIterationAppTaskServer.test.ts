@@ -21,6 +21,7 @@ import type {
   ExecutionProvideInputRequest,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
+  ExecutionTaskRecord,
   SelfIterationAbortRunRequest,
   SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
@@ -42,6 +43,33 @@ import type {
   SelfIterationTaskRunPreparation,
   SelfIterationToolProbeResult,
 } from '../../../shared/types'
+
+function createExecutionTaskRecord(id = 'task-root'): ExecutionTaskRecord {
+  const now = Date.now()
+  return {
+    id,
+    kind: 'root',
+    title: 'Runtime control test task',
+    instruction: 'Runtime control test task.',
+    roleId: null,
+    workflowType: null,
+    expectedOutput: null,
+    delegatedByRoleId: null,
+    delegation: null,
+    suggestedNextRoles: [],
+    executionPlan: [],
+    recommendedAction: null,
+    linkedPlanStepId: null,
+    parentTaskId: null,
+    status: 'completed',
+    createdAt: now,
+    updatedAt: now,
+    startedAt: null,
+    completedAt: now,
+    result: null,
+    error: null,
+  }
+}
 
 function createWorkspaceRoot(): string {
   return mkdtempSync(join(tmpdir(), 'velaros-self-app-server-'))
@@ -95,8 +123,8 @@ function createExecutionRecord(
     awaitingConfirmation: null,
     awaitingInput: null,
     error: null,
-    currentTaskId: null,
-    tasks: [],
+    currentTaskId: 'task-root',
+    tasks: [createExecutionTaskRecord()],
     events: [],
   }
 }

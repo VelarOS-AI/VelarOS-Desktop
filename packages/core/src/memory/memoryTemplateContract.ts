@@ -109,7 +109,7 @@ export function normalizeMemoryTemplateSensitivity(
 }
 
 export function normalizeMemoryTemplateConfidence(value: unknown, fallback = 0.78): number {
-  const numericValue =isNumber(value)
+  const numericValue = isNumber(value)
       ? value
       :isString(value)
         ? Number.parseFloat(value)
@@ -317,7 +317,7 @@ function normalizeEvidenceFieldValue(value: unknown): unknown {
 
   if (isArray(value)) {
     const normalized = value
-      .filter((item): item is string =>isString(item))
+      .filter((item): item is string => isString(item))
       .map((item) => truncateText(item.trim(), MaxEvidenceStringLength))
       .filter((item) => !!item)
       .slice(0, MaxEvidenceArrayItems)
@@ -374,10 +374,10 @@ function inferSensitivityFromMetadata(
 ): MemoryTemplateSensitivity {
   const searchableContent = [
     content ?? '',
-    ...Object.values(metadata).filter((value): value is string =>isString(value)),
+    ...Object.values(metadata).filter((value): value is string => isString(value)),
   ]
     .filter((value) => !!value)
-    .filter((value): value is string =>isString(value))
+    .filter((value): value is string => isString(value))
     .join('\n')
 
   if (searchableContent.includes('[redacted')) {

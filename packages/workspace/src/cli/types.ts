@@ -25,14 +25,14 @@ export class WorkspaceCliError extends Error {
     public readonly code: string,
     message: string,
     public readonly exitCode = 1,
-    public readonly details: Record<string, unknown> = {}
+    public readonly details: Record<string, any> = {}
   ) {
     super(message)
     this.name = 'WorkspaceCliError'
   }
 }
 
-export interface WorkspaceCliRequest<TArgs extends Record<string, unknown> = Record<string, unknown>> {
+export interface WorkspaceCliRequest<TArgs extends Record<string, any> = Record<string, any>> {
   command: WorkspaceCliCommand
   json: boolean
   cwd: string | null
@@ -45,7 +45,7 @@ export interface WorkspaceCliSuccessEnvelope {
   status: Extract<WorkspaceCliStatus, 'ok'>
   workspaceRoot: string
   durationMs: number
-  result: unknown
+  result: any
 }
 
 export interface WorkspaceCliErrorEnvelope {
@@ -55,7 +55,7 @@ export interface WorkspaceCliErrorEnvelope {
   error: {
     code: string
     message: string
-    details: Record<string, unknown>
+    details: Record<string, any>
   }
 }
 
@@ -68,5 +68,5 @@ export interface WorkspaceCliRunResult {
 export interface WorkspaceCliWorkflowStep {
   id: string
   tool: string
-  args?: Record<string, unknown>
+  args?: Record<string, any>
 }

@@ -24,8 +24,15 @@ function createToolCategoryOverview(categoryId: 'general' | 'memory', toolNames:
   }
 }
 
+const fakeWorkspaceAgentSignals = {
+  consumeHintsForAgentTurn: () => ({
+    workspaceFilesystemTouchHint: null,
+    workspaceActiveEditorHint: null,
+  }),
+} as unknown as ConstructorParameters<typeof PromptStateBuilder>[0]
+
 test('PromptStateBuilder filters prompts through exposed tools and keeps tiny minimal', async () => {
-  const builder = new PromptStateBuilder()
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
   const result = await builder.build({
     messages: [],
     roleResolution: {
@@ -34,10 +41,11 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
       workflowType: 'chat',
       allowedTools: ['list_available_tools', 'view_tool_map'],
     },
-    toolContext: {
-      locale: 'zh-CN',
-      sessionId: 'session-test',
-      getEnabledToolCategories: () => ['general', 'memory'],
+      toolContext: {
+        locale: 'zh-CN',
+        sessionId: 'session-test',
+        browserControlMode: 'code-first',
+        getEnabledToolCategories: () => ['general', 'memory'],
       listToolCategories: (scope: string) =>
         scope === 'enabled'
           ? [
@@ -80,7 +88,24 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
         getContext: () => null,
         listFiles: async () => [],
       },
-    } as never,
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
     runProfile: 'tiny',
   })
 

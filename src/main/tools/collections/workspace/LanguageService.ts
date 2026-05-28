@@ -2,7 +2,7 @@ import type { VelaTool } from './Types'
 
 export type LanguageToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
 
-export interface LanguageQueryInput extends Record<string, unknown> {
+export interface LanguageQueryInput extends Record<string, any> {
   path?: string
   limit?: number
   extensions?: string[]

@@ -95,7 +95,7 @@ export function parseContextOSGeneratedMessage(
   if (!isContextOSGeneratedAssistantMessage(message)) {
     return null
   }
-  const content =isString(message.content) ? message.content : ''
+  const content = isString(message.content) ? message.content : ''
   if (!content) {
     return null
   }

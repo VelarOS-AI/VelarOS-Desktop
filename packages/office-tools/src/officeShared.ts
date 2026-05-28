@@ -118,13 +118,13 @@ interface VelaToolSurface<
 > {
   description: string
   schema: z.ZodType<TSurfaceInput>
-  normalize?: (input: TSurfaceInput, ctx: OfficeToolContext) => TBaseInput
+  normalize?(input: TSurfaceInput, ctx: OfficeToolContext): TBaseInput
 }
 
 export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
   description: string
   schema: z.ZodType<TInput>
-  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
+  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<Record<string, unknown>, TInput>>>
   permissions: OfficeToolPermission[]
   capabilities?: ToolCapabilitySchema
   exposure?: ToolExposurePolicy
@@ -360,12 +360,7 @@ export async function getFileStats(
   try {
     return await stat(path)
   } catch (error) {
-    if (
-      isObject(error) &&
-      isPresent(error) &&
-      'code' in error &&
-      (error as { code?: string }).code === 'ENOENT'
-    ) {
+    if (isObject(error) && (error as { code?: unknown }).code === 'ENOENT') {
       return null
     }
     throw error

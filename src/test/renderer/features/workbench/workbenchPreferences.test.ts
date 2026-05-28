@@ -22,21 +22,21 @@ class MemoryLocalStorage {
 }
 
 function storage(): Storage {
-  return new MemoryLocalStorage() as unknown as Storage
+  return new MemoryLocalStorage() as any
 }
 
 function eventTarget(): Window {
-  return { dispatchEvent: () => true } as unknown as Window
+  return { dispatchEvent: () => true } as any
 }
 
 test('workbench preferences normalize invalid values and clamp editor metrics', () => {
   assert.deepEqual(
     normalizeWorkbenchPreferences({
-      accent: 'pink' as never,
-      density: 'huge' as never,
+      accent: 'pink' as any,
+      density: 'huge' as any,
       editorFontSize: 99,
       editorLineHeight: 2,
-      theme: 'neon' as never,
+      theme: 'neon' as any,
     }),
     {
       ...DEFAULT_WORKBENCH_PREFERENCES,

@@ -19,7 +19,7 @@ function createContext(
 ): ToolContext {
   return {
     abortSignal: new AbortController().signal,
-    log: {} as never,
+    log: {} as any,
     windowId: 1,
     sessionId: 'session-1',
     locale: 'zh-CN',
@@ -31,15 +31,15 @@ function createContext(
     isToolSystemEnabled: () => true,
     codingSession: {
       hasToolCategoryAccess: () => true,
-      hasActiveToolCategoryAccess: activeCategories
-        ? (categoryId: ToolCategoryId) => activeCategories.includes(categoryId)
-        : undefined,
+      isToolCategoryAllowed: () => true,
+      hasActiveToolCategoryAccess: (categoryId: ToolCategoryId) =>
+        activeCategories ? activeCategories.includes(categoryId) : true,
       hasPromptFeatureAccess: (feature: ChatPromptFeatureId) =>
         enabledPromptFeatures.includes(feature),
-    } as never,
-    memory: {} as never,
-    knowledge: {} as never,
-    workspace: {} as never,
+    } as any,
+    memory: {} as any,
+    knowledge: {} as any,
+    workspace: {} as any,
     browser: {
       isActive: () => browserModeActive,
       getContext: () =>
@@ -49,7 +49,7 @@ function createContext(
               workspaceRoot: '/tmp/browser/docs-openai',
             }
           : null,
-    } as never,
+    } as any,
     system: {
       listWorkspaceRoots: () => [
         {
@@ -60,9 +60,10 @@ function createContext(
           source: activeRootSource,
         },
       ],
-    } as never,
-    governance: {} as never,
-    activeContext: {} as never,
+    } as any,
+    governance: {} as any,
+    activeContext: {} as any,
+    conversation: {} as any,
     role: {
       id: roleId,
       label: roleId,
@@ -73,6 +74,10 @@ function createContext(
     listTools: () => [],
     listToolCategories: () => [],
     getEnabledToolCategories: () => [],
+    getCurrentVisibleToolNames: () => [],
+    setCurrentVisibleToolNames: () => undefined,
+    getCurrentVisibleToolSurfaceProfile: () => null,
+    setCurrentVisibleToolSurfaceProfiles: () => undefined,
     query: async () => '',
   }
 }

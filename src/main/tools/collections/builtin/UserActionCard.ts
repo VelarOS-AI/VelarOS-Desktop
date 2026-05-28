@@ -23,6 +23,10 @@ import type { ToolContext, VelaTool } from '../../ToolTypes'
 import { getUserActionFormPreset, UserActionFormPresetIds } from './UserActionFormPresets'
 import { parseUserActionFormXml } from './UserActionFormXml'
 
+interface ParsedUserActionCardResults {
+  userActionCardResults?: any
+}
+
 export const promptFeatureSchema = z.enum(
   PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
 )
@@ -468,7 +472,7 @@ export function buildConfirmationMessage(cards: UserActionCard[]): string {
     .join('\n\n')
 }
 
-export function normalizeResultValues(value: unknown): Record<string, UserActionFormValue> | undefined {
+export function normalizeResultValues(value: any): Record<string, UserActionFormValue> | undefined {
   if (!isPlainObject(value)) {
     return undefined
   }
@@ -494,9 +498,10 @@ export function readActionCardResults(message: Nullable<string>): UserActionCard
   }
 
   try {
-    const parsed = JSON.parse(message) as { userActionCardResults?: unknown }
-    return isArray(parsed.userActionCardResults)
-      ? parsed.userActionCardResults.flatMap((item): UserActionCardResult[] => {
+    const parsed = JSON.parse(message)
+    const record = isPlainObject(parsed) ? (parsed as ParsedUserActionCardResults) : null
+    return isArray(record?.userActionCardResults)
+      ? record.userActionCardResults.flatMap((item: any): UserActionCardResult[] => {
           if (!isPlainObject(item)) {
             return []
           }
@@ -540,7 +545,7 @@ export function enablePromptFeatureActions(
     ) as ChatPromptFeatureId[]
 
   if (features.isEmpty) {
-    return ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+    return ctx.codingSession.getEnabledPromptFeatures()
   }
 
   const categories = getToolCategoriesForPromptFeatures(features)
@@ -548,7 +553,7 @@ export function enablePromptFeatureActions(
     ctx.codingSession.enableToolCategories(categories, '用户确认动作卡组')
   }
 
-  return ctx.codingSession.enablePromptFeatures?.(features, '用户确认动作卡组') ?? []
+  return ctx.codingSession.enablePromptFeatures(features, '用户确认动作卡组')
 }
 
 export function normalizePresetCardTone(
@@ -629,4 +634,3 @@ export const showUserActionCardsDescription = toolDescription({
   examples: ['请求确认：show_user_action_cards({ cards: [{ title: "确认", description: "...", tone: "warning", blocking: true, actions: [...] }] })。'],
   notes: ['存在 blocking 卡时会等待用户完成、拒绝或超时后返回。'],
 })
-

@@ -19,7 +19,7 @@ export interface WorkbenchEditorCursorSnapshot {
 interface UseWorkbenchEditorNavigationStateOptions {
   gitChangeItems: WorkbenchGitChangeItem[]
   selectedFilePath: Nullable<string>
-  onSelectFile: (path: string) => Promise<unknown>
+  onSelectFile: (path: string) => Promise<any>
 }
 
 export function useWorkbenchEditorNavigationState({

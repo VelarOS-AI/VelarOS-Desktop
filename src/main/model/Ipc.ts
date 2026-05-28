@@ -28,7 +28,7 @@ class ModelIpc extends IpcEndpoint {
         request: ListProviderModelsRequest | ChatProviderId
       ): Promise<ProviderModelCatalog> => {
         // 兼容旧调用直接传 provider 字符串，新调用传 request 对象。
-        const provider =isString(request) ? request : request.provider
+        const provider = isString(request) ? request : request.provider
         return this.modelService.listProviderModels(provider)
       }
     )

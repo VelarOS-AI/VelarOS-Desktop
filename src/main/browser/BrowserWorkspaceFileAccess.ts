@@ -30,7 +30,7 @@ function clampInteger(value: LooseOptional<number>, min: number, max: number, fa
 }
 
 function isMissingFileError(error: unknown): boolean {
-  return isObject(error) && 'code' in error && error.code === 'ENOENT'
+  return isObject(error) && (error as { code?: unknown }).code === 'ENOENT'
 }
 
 function normalizeRelativePath(path: LooseOptional<string>): string {
@@ -58,7 +58,7 @@ class BrowserWorkspaceFileAccess {
 
   public async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
     const target = await this.resolveExistingPath(options.path ?? '.')
-    const targetStats = await stat(target.path).catch((error: unknown) => {
+    const targetStats = await stat(target.path).catch((error: any) => {
       if (isMissingFileError(error)) {
         return null
       }
@@ -92,7 +92,7 @@ class BrowserWorkspaceFileAccess {
         return
       }
 
-      const dirents = await readdir(directory, { withFileTypes: true }).catch((error: unknown) => {
+      const dirents = await readdir(directory, { withFileTypes: true }).catch((error: any) => {
         if (isMissingFileError(error)) {
           return []
         }
@@ -135,7 +135,7 @@ class BrowserWorkspaceFileAccess {
     maxChars?: number
   ): Promise<WorkspaceReadFileResult> {
     const target = await this.resolveExistingPath(path)
-    const fileStats = await stat(target.path).catch((error: unknown) => {
+    const fileStats = await stat(target.path).catch((error: any) => {
       throw new AppError('NOT_FOUND', '找不到浏览器工作区文件。', error, { path })
     })
 
@@ -178,14 +178,14 @@ class BrowserWorkspaceFileAccess {
     options?: WorkspaceWriteFileOptions
   ): Promise<WorkspaceWriteFileResult> {
     const target = await this.resolveWritablePath(path)
-    const existing = await readFile(target.path, 'utf8').catch((error: unknown) => {
+    const existing = await readFile(target.path, 'utf8').catch((error: any) => {
       if (isMissingFileError(error)) {
         return null
       }
       throw error
     })
 
-    if (existing !== null && !options?.overwrite) {
+    if (isNotNull(existing) && !options?.overwrite) {
       throw new AppError('VALIDATION', '浏览器工作区文件已存在。', undefined, { path })
     }
 
@@ -194,7 +194,7 @@ class BrowserWorkspaceFileAccess {
     return {
       path: target.path,
       bytes: Buffer.byteLength(content, 'utf8'),
-      created: existing === null,
+      created: isNull(existing),
       changed: existing !== content,
     }
   }
@@ -202,7 +202,7 @@ class BrowserWorkspaceFileAccess {
   private async resolveExistingPath(path: string): Promise<BrowserWorkspaceResolvedPath> {
     const root = await this.ensureRoot()
     const resolvedPath = this.resolveInsideRoot(root, path)
-    const existingStats = await lstat(resolvedPath).catch((error: unknown) => {
+    const existingStats = await lstat(resolvedPath).catch((error: any) => {
       if (isMissingFileError(error)) {
         return null
       }
@@ -234,7 +234,7 @@ class BrowserWorkspaceFileAccess {
       })
     }
 
-    const existingStats = await lstat(resolvedPath).catch((error: unknown) => {
+    const existingStats = await lstat(resolvedPath).catch((error: any) => {
       if (isMissingFileError(error)) {
         return null
       }

@@ -6,13 +6,12 @@ import {
   renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
-import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
 import { BrowserArtifactWriteCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
-import type { VelaTool } from './Types'
+import type { BrowserGetPageDiagnosticsInput, BrowserQueryElementsInput } from './Inspection'
 import { browserGetPageDiagnosticsGuidedSchema, browserGetPageDiagnosticsSchema, browserQueryElementsGuidedSchema, browserQueryElementsSchema, normalizeBrowserGetPageDiagnosticsGuided, normalizeBrowserQueryElementsGuided } from './Inspection'
-import type { BrowserGetPageDiagnosticsGuidedInput, BrowserGetPageDiagnosticsInput, BrowserQueryElementsGuidedInput, BrowserQueryElementsInput } from './Inspection'
+import type { VelaTool } from './Types'
 
 /** 读取当前页面轻量状态，不做完整 DOM 抽取。 */
 const browserGetPageState: VelaTool<Record<string, never>> = {
@@ -294,7 +293,7 @@ const browserQueryElements: VelaTool<BrowserQueryElementsInput> = {
         ),
       }),
       normalize: (input) => ({
-        selector: input.selector,
+        selector: isString(input.selector) ? input.selector : '',
         limit: 20,
       }),
     },

@@ -38,7 +38,7 @@ interface StoredTransactionPreviewCache {
   entries: StoredTransactionPreviewEntry[]
 }
 
-function readStoredPreview(value: unknown): Nullable<SystemFileChangePreviewResult> {
+function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> {
   if (!isPlainObject(value)) {
     return null
   }
@@ -74,7 +74,7 @@ function readStoredPreview(value: unknown): Nullable<SystemFileChangePreviewResu
   }
 }
 
-function readStoredEntry(value: unknown): Nullable<StoredTransactionPreviewEntry> {
+function readStoredEntry(value: any): Nullable<StoredTransactionPreviewEntry> {
   if (!isPlainObject(value)) {
     return null
   }

@@ -81,7 +81,7 @@ interface DriftRule {
 function parseRules(value: unknown): DriftRule[] {
   if (!Array.isArray(value)) return []
   const result: DriftRule[] = []
-  for (const item of value as readonly unknown[]) {
+  for (const item of value) {
     if (typeof item !== 'object' || item === null) continue
     const raw = item as {
       id?: unknown

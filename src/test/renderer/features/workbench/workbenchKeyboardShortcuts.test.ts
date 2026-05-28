@@ -25,11 +25,11 @@ class MemoryLocalStorage {
 }
 
 function storage(): Storage {
-  return new MemoryLocalStorage() as unknown as Storage
+  return new MemoryLocalStorage() as any
 }
 
 function eventTarget(): Window {
-  return { dispatchEvent: () => true } as unknown as Window
+  return { dispatchEvent: () => true } as any
 }
 
 test('workbench keyboard shortcuts normalize, persist, and dispatch custom keymaps', () => {

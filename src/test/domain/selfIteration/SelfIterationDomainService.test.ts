@@ -143,8 +143,8 @@ function createService(store: FakeSelfIterationRunStore): SelfIterationDomainSer
     }),
   }
   return new SelfIterationDomainService(
-    store as unknown as SelfIterationRunStore,
-    targetWorkspaceStore as never
+    store as any,
+    targetWorkspaceStore as any
   )
 }
 
@@ -276,7 +276,7 @@ test('SelfIterationDomainService is unavailable outside development mode', () =>
           workspaceRoot: process.cwd(),
           objective: 'Should be blocked',
         }),
-      (error: unknown) =>
+      (error: any) =>
         error instanceof AppError &&
         error.code === 'PERMISSION' &&
         error.message.includes('only available in development mode')

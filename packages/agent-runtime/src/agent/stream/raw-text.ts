@@ -104,14 +104,14 @@ class RawStreamText {
         return ''
     }
 
-    const delta =isPlainObject(record.delta)
+    const delta = isPlainObject(record.delta)
         ? (record.delta)
         : null
-    const contentBlock =isPlainObject(record.content_block)
+    const contentBlock = isPlainObject(record.content_block)
         ? (record.content_block)
         : null
-    const deltaType =isString(delta?.type) ? delta.type : null
-    const contentBlockType =isString(contentBlock?.type) ? contentBlock.type : null
+    const deltaType = isString(delta?.type) ? delta.type : null
+    const contentBlockType = isString(contentBlock?.type) ? contentBlock.type : null
 
     if (deltaType === 'thinking_delta') {
       return (
@@ -167,17 +167,17 @@ class RawStreamText {
         return ''
     }
 
-    const delta =isPlainObject(record.delta)
+    const delta = isPlainObject(record.delta)
         ? (record.delta)
         : null
-    const contentBlock =isPlainObject(record.content_block)
+    const contentBlock = isPlainObject(record.content_block)
         ? (record.content_block)
         : null
-    const message =isPlainObject(record.message)
+    const message = isPlainObject(record.message)
         ? (record.message)
         : null
-    const deltaType =isString(delta?.type) ? delta.type : null
-    const contentBlockType =isString(contentBlock?.type) ? contentBlock.type : null
+    const deltaType = isString(delta?.type) ? delta.type : null
+    const contentBlockType = isString(contentBlock?.type) ? contentBlock.type : null
 
     switch (type) {
       case 'content_block_delta':

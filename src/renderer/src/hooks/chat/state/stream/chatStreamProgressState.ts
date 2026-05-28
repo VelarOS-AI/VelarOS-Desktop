@@ -144,7 +144,7 @@ export function applyReconnectingState(
   payload: StreamReconnectingPayload
 ): ChatStreamSessionUpdateResult {
   const attempt = payload.attempt ?? session.runtime.connectionRetryAttempt ?? 1
-  const maxAttempts =isNumber(payload.maxAttempts)
+  const maxAttempts = isNumber(payload.maxAttempts)
       ? payload.maxAttempts
       : !isPresent(payload.maxAttempts)
         ? null

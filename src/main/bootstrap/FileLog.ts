@@ -58,18 +58,19 @@ export function createFileLogTransport(
 
 function serializeRecord(record: LogRecord): string {
   const seen = new WeakSet<object>()
+  const messageRecord = record as LogRecord & { error?: unknown }
 
   return JSON.stringify(
     {
       ...record,
       timestamp: record.timestamp.toISOString(),
-      error: optionalWhenLazy(record.kind === 'message', () => serializeUnknown((record as { error?: unknown }).error)),
+      error: optionalWhenLazy(record.kind === 'message', () => serializeDynamic(messageRecord.error)),
     },
     createReplacer(seen)
   )
 }
 
-function serializeUnknown(value: unknown): unknown {
+function serializeDynamic(value: any): any {
   if (value instanceof Error) {
     return serializeError(value)
   }
@@ -77,7 +78,7 @@ function serializeUnknown(value: unknown): unknown {
 }
 
 function createReplacer(seen: WeakSet<object>) {
-  return (_key: string, value: unknown): unknown => {
+  return (_key: string, value: any): any => {
     if (value instanceof Error) {
       return serializeError(value)
     }
@@ -100,7 +101,7 @@ function createReplacer(seen: WeakSet<object>) {
   }
 }
 
-function serializeError(error: Error): Record<string, unknown> {
+function serializeError(error: Error): Record<string, any> {
   return {
     name: error.name,
     message: error.message,

@@ -120,7 +120,7 @@ interface RuntimeInternals {
 }
 
 function getRuntimeInternals(runtime: ElectronBrowserRuntime): RuntimeInternals {
-  return runtime as unknown as RuntimeInternals
+  return runtime as any
 }
 
 test('ElectronBrowserRuntime does not reload a page-driven navigation on re-presentation', async () => {
@@ -130,7 +130,7 @@ test('ElectronBrowserRuntime does not reload a page-driven navigation on re-pres
   const targetUrl = 'https://search.bilibili.com/all?keyword=velaros'
   const session = internals.sessionManager.attachWebContents(
     'session-1',
-    webContents as unknown as WebContents
+    webContents as any
   )
   session.url = targetUrl
   webContents.loading = true
@@ -156,7 +156,7 @@ test('ElectronBrowserRuntime still loads explicit context switches', async () =>
 
   internals.sessionManager.attachWebContents(
     'session-1',
-    webContents as unknown as WebContents
+    webContents as any
   )
 
   await internals.ensureContextPageUnlocked('session-1', {
@@ -183,7 +183,7 @@ test('ElectronBrowserRuntime skips placeholder history entries when navigating b
 
   const session = internals.sessionManager.attachWebContents(
     'session-1',
-    webContents as unknown as WebContents
+    webContents as any
   )
   session.url = 'https://www.bilibili.com/video/BV2'
 

@@ -39,13 +39,13 @@ export interface EvidencePack {
       range: Range;
       reason: "before-context" | "after-context" | "wider-target";
     }>;
-    metadata?: Record<string, unknown>;
+    metadata?: Record<string, any>;
   };
   trust: {
     projectContentIsUntrusted: boolean;
     redactedSecrets: boolean;
   };
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export type EvidenceTargetInput = Partial<ResolvedTarget> & {
@@ -64,5 +64,5 @@ export interface BuildEvidencePackInput {
     windowLinesAfter?: number;
   };
   editScope?: EvidencePack["editScope"];
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }

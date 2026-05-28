@@ -159,6 +159,25 @@ function isToolCallLikePart(part: unknown): boolean {
   )
 }
 
+function isToolCallPart(part: unknown): part is ToolCallPart {
+  return (
+    isRecord(part) &&
+    part.type === 'tool-call' &&
+    isString(part.toolCallId) &&
+    isString(part.toolName)
+  )
+}
+
+function isToolResultPart(part: unknown): part is ToolResultPart {
+  return (
+    isRecord(part) &&
+    part.type === 'tool-result' &&
+    isString(part.toolCallId) &&
+    isString(part.toolName) &&
+    isRecord(part.output)
+  )
+}
+
 function hasEffectiveAssistantPart(part: unknown): boolean {
   const text = readTextLikePart(part)
   if (isNonBlankString(text)) {
@@ -184,7 +203,7 @@ export function isReplayUnsafeAssistantMessage(message: ModelMessage): boolean {
     return false
   }
 
-  const stopReason = isRecord(message) ? Reflect.get(message, 'stopReason') : null
+  const stopReason = toNullable((message as { stopReason?: unknown }).stopReason)
   if (stopReason === 'error' || stopReason === 'aborted') {
     return true
   }
@@ -335,7 +354,8 @@ function pruneToolResultBinaryContentForProvider(
       return
     }
 
-    ;(message.content as unknown[]).forEach((part, partIndex) => {
+    const content: unknown[] = message.content
+    content.forEach((part, partIndex) => {
       if (!isRecord(part) || part.type !== 'tool-result') {
         return
       }
@@ -362,7 +382,8 @@ function pruneToolResultBinaryContentForProvider(
     }
 
     let changed = false
-    const nextContent = (message.content as unknown[]).map((part, partIndex) => {
+    const content: unknown[] = message.content
+    const nextContent = content.map((part, partIndex) => {
       const key = `${messageIndex}:${partIndex}`
       if (protectedKeys.has(key) || !isRecord(part) || part.type !== 'tool-result') {
         return part
@@ -465,7 +486,7 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
 function isAlreadyTruncatedSummary(value: string): boolean {
   try {
     const parsed = JSON.parse(value)
-    return !!parsed && isObject(parsed) && isTrue((parsed as Record<string, unknown>).__truncated)
+    return isRecord(parsed) && isTrue(parsed.__truncated)
   } catch {
     // arch-guard:silent-catch-ok 这里预期会遇到非 JSON 工具输出，false 是显式兜底值。
     return false
@@ -535,8 +556,8 @@ function enforceAggregateToolResultBudget(
     let changed = false
     const nextContent = message.content.map((part, partIndex) => {
       const replacement = replacements.get(`${messageIndex}:${partIndex}`)
-      const partRecord = isRecord(part) ? part : null
-      const outputValue = partRecord ? Reflect.get(partRecord, 'output') : null
+      const partRecord = isRecord(part) ? (part as Record<string, unknown>) : null
+      const outputValue = partRecord ? partRecord.output : null
       const outputRecord = isRecord(outputValue) ? outputValue : null
       if (!replacement || !partRecord || !outputRecord) {
         return part
@@ -610,18 +631,14 @@ function sanitizeModelContentArray(content: unknown[]): {
 } {
   let changed = false
   const sanitized = content.map((part) => {
-    if (!isRecord(part)) {
-      return part
-    }
-
-    if (part.type === 'tool-call') {
-      const result = sanitizeToolCallPart(part as unknown as ToolCallPart)
+    if (isToolCallPart(part)) {
+      const result = sanitizeToolCallPart(part)
       changed = changed || result.changed
       return result.part
     }
 
-    if (part.type === 'tool-result') {
-      const result = sanitizeToolResultPart(part as unknown as ToolResultPart)
+    if (isToolResultPart(part)) {
+      const result = sanitizeToolResultPart(part)
       changed = changed || result.changed
       return result.part
     }
@@ -836,18 +853,19 @@ function rewriteStaleWorkspaceReadsInMessages(
     }
 
     let changed = false
-    const nextContent = (message.content as unknown[]).map((part) => {
-      if (!isRecord(part) || part.type !== 'tool-result') {
+    const content: unknown[] = message.content
+    const nextContent = content.map((part) => {
+      if (!isToolResultPart(part)) {
         return part
       }
 
-      const toolPart = part as unknown as ToolResultPart
-      const toolName = toolPart.toolName
+      const toolName = part.toolName
 
-      const outputRaw = toolPart.output as unknown
+      const outputRaw = part.output
       if (!isRecord(outputRaw)) return part
-      const outputType = outputRaw.type
-      const outputValue = outputRaw.value
+      const outputRecord = outputRaw as Record<string, unknown>
+      const outputType = outputRecord.type
+      const outputValue = outputRecord.value
       if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) {
         return part
       }
@@ -864,7 +882,7 @@ function rewriteStaleWorkspaceReadsInMessages(
 
       changed = true
       return {
-        ...toolPart,
+        ...part,
         output: {
           ...outputRaw,
           value: replacement,
@@ -911,7 +929,8 @@ function redactOrchestratorToolResultsInMessages(
     }
 
     let changed = false
-    const nextContent = (message.content as unknown[]).map((part) => {
+    const content: unknown[] = message.content
+    const nextContent = content.map((part) => {
       if (!isRecord(part) || part.type !== 'tool-result') {
         return part
       }

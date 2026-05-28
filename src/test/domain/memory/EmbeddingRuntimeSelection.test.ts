@@ -35,7 +35,7 @@ function createEmbeddingService(input: {
   sessionProvider?: Nullable<ChatProviderId>
 }): Embeddings {
   return new Embeddings(
-    {} as never,
+    {} as any,
     {
       getEmbeddingChatProvider: () => input.sessionProvider ?? null,
       get store() {
@@ -53,7 +53,7 @@ function createEmbeddingService(input: {
         }
       },
     },
-    {} as never
+    {} as any
   )
 }
 

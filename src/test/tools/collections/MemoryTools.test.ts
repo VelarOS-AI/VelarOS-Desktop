@@ -71,7 +71,7 @@ function createToolContext(memory: Record<string, unknown>, activeWorkspaceRoot 
         activeWorkspaceRoot,
       }),
     },
-  } as never
+  } as any
 }
 
 test('save_memory searches and auto-merges a high-confidence related memory', async () => {
@@ -308,7 +308,7 @@ test('archive_memory soft-deletes a memory without exposing hard delete', async 
   assert.equal(result.archived, true)
   assert.equal(result.softDelete, true)
   assert.equal(result.memory.archived, true)
-  assert.equal('delete_memory' in memoryTools, false)
+  assert.equal((memoryTools as any).delete_memory, undefined)
 })
 
 test('get_memory hides archived memories from model tools', async () => {

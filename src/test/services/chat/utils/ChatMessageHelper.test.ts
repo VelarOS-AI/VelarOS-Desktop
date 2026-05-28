@@ -136,7 +136,7 @@ test('toModelMessages rejects tool results without serializedResult', () => {
 
   assert.throws(
     () => helper.toModelMessages(messages),
-    (error: unknown) =>
+    (error: any) =>
       error instanceof AppError &&
       error.code === 'VALIDATION' &&
       error.message.includes('serializedResult'),

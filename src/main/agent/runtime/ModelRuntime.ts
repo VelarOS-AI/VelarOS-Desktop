@@ -18,7 +18,7 @@ class ModelRuntime extends AgentModelRuntime {
   private readonly runtimeEvents = new AgentRuntimeEvents()
 
   public handleStreamError(
-    error: unknown,
+    error: any,
     turn: number,
     abortSignal: AbortSignal,
     events: ExecutionEventBus,

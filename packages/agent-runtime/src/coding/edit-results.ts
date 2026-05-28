@@ -41,9 +41,10 @@ class EditResults {
     }
 
     const paths: string[] = []
+    const record = result as Record<string, unknown>
 
     // @velaros/workspace kernel: applyEdit / rollback / run_batch returns changedFiles: string[]
-    const changedFiles = (result as { changedFiles?: unknown }).changedFiles
+    const changedFiles = record.changedFiles
     if (isArray(changedFiles)) {
       changedFiles.forEach((p) => {
         if (isString(p) && p) paths.push(p)
@@ -52,13 +53,13 @@ class EditResults {
 
     // Legacy result shapes: path, fromPath, toPath
     for (const key of ['path', 'fromPath', 'toPath'] as const) {
-      const value = (result as Record<string, unknown>)[key]
+      const value = record[key]
       if (isString(value) && value) {
         paths.push(value)
       }
     }
 
-    const files = (result as { files?: unknown }).files
+    const files = record.files
     if (isArray(files)) {
       files.forEach((file) => {
         if (!file || !isObject(file)) {

@@ -149,10 +149,10 @@ export function typescriptPatchStrategy(): PatchStrategy {
     id: "velaros.typescript.symbol-patch",
     priority: 100,
     canHandle(input: PatchStrategyInput) {
-      return ["replace_symbol", "insert_around_symbol", "add_import", "remove_import"].includes((input.intent.operation as any).type);
+      return ["replace_symbol", "insert_around_symbol", "add_import", "remove_import"].includes(input.intent.operation.type);
     },
     prepare(input: PatchStrategyInput): PreparedPatch[] {
-      const type = (input.intent.operation as any).type;
+      const type = input.intent.operation.type;
       if (type === "replace_symbol") return replaceSymbol(input);
       if (type === "insert_around_symbol") return insertAroundSymbol(input);
       if (type === "add_import") return addImport(input);

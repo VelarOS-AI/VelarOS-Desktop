@@ -16,7 +16,7 @@ function fixerErrorResult(
   transactionId: string,
   fixerId: string,
   phase: string,
-  error: unknown
+  error: any
 ): FixResult {
   const errorObject = toErrorObject(error)
   const message =

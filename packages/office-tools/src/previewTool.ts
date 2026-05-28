@@ -555,14 +555,21 @@ export function extractDrawingText(xml: string): string[] {
 }
 
 export function cellValueToText(value: CellValue): string {
-  if (!isPresent(value) || !isPresent(value)) return ''
+  if (!isPresent(value)) return ''
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   if (!isObject(value)) return String(value)
-  if ('text' in value && isString(value.text)) return value.text
-  if ('result' in value && isPresent(value.result)) return cellValueToText(value.result)
-  if ('formula' in value && isString(value.formula)) return `=${value.formula}`
-  if ('richText' in value && isArray(value.richText)) {
-    return value.richText.map((part) => String(part.text ?? '')).join('')
+  const record = value as {
+    text?: unknown
+    result?: unknown
+    formula?: unknown
+    richText?: unknown
+  }
+  if (isString(record.text)) return record.text
+  if (isPresent(record.result)) return cellValueToText(record.result as CellValue)
+  if (isString(record.formula)) return `=${record.formula}`
+  if (isArray(record.richText)) {
+    const richText = record.richText as Array<{ text?: unknown }>
+    return richText.map((part) => String(part.text ?? '')).join('')
   }
   return JSON.stringify(value)
 }

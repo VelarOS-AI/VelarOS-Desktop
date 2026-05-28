@@ -127,3 +127,17 @@ test('ExecutionStore persists records and recovers unfinished executions as abor
     await rm(rootDir, { recursive: true, force: true })
   }
 })
+
+test('ExecutionStore throws when updating a missing task', () => {
+  const store = new ExecutionStore()
+  store.save(createExecutionRecord())
+
+  assert.throws(
+    () =>
+      store.updateTask('execution-persisted', 'missing-task', (task) => ({
+        ...task,
+        status: 'running',
+      })),
+    /Execution task not found/
+  )
+})

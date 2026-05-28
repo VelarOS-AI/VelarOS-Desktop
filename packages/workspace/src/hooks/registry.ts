@@ -11,7 +11,7 @@ export class HookRegistry {
     return [...this.hooks];
   }
 
-  public async emit(event: HookEvent, kernel: unknown, data: unknown): Promise<void> {
+  public async emit(event: HookEvent, kernel: any, data: any): Promise<void> {
     for (const hook of this.hooks.filter((h) => h.event === event)) {
       await hook.run({ event, kernel, data });
     }

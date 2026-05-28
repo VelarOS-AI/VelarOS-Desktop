@@ -92,5 +92,3 @@ export class KnowledgeVectorQuery {
     return `'${value.replaceAll("'", "''")}'`
   }
 }
-
-

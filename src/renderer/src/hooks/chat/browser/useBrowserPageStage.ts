@@ -27,6 +27,8 @@ import { rendererIpc } from '@/ipc'
 
 export type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
 
+const log = Log.tag('browser-page-stage')
+
 interface BrowserPageStageOptions {
   sessionId: string
   browserContext: Nullable<BrowserSiteContext>
@@ -142,45 +144,32 @@ export function useBrowserPageStage({
       if (webviewRef.current?.isLoading?.()) {
         beginWebviewLoadingLatest.current()
       }
-    } catch {
-      // Electron may throw while the webview is attaching; the next loading event will retry.
+    } catch (error) {
+      log.debug('浏览器 webview 附加期间读取 loading 状态失败，等待下一次 loading 事件重试', {
+        error: String(error),
+      })
     }
   })
 
-  const {
-    isCapturing,
-    isExiting,
-    isNavigating,
-    isPickingElement,
-    isZooming,
-    isZoomOverlayVisible,
-    pageZoomFactor,
-    navigate,
-    captureScreenshot,
-    pickElement,
-    stopPickingElement,
-    setPageZoom,
-    dismissZoomOverlay,
-    exitBrowser,
-  } = useBrowserPageStageActions({
-      sessionId,
-      browserContext,
-      viewportRef,
-      webviewRef,
-      onExit,
-      setPageState,
-      setPresentationError,
-      resetPageLoadingState,
-      attachment: {
-        browserUrlRef,
-        pendingAttachKeyRef,
-        lastAttachKeyRef,
-        clearAttachRetry,
-        requestAttachBrowserPage,
-      },
-    })
+  const pageActions = useBrowserPageStageActions({
+    sessionId,
+    browserContext,
+    viewportRef,
+    webviewRef,
+    onExit,
+    setPageState,
+    setPresentationError,
+    resetPageLoadingState,
+    attachment: {
+      browserUrlRef,
+      pendingAttachKeyRef,
+      lastAttachKeyRef,
+      clearAttachRetry,
+      requestAttachBrowserPage,
+    },
+  })
   const isPagePending =
-    isPagePresenting || isWebviewLoading || isNavigating || shouldMaskTargetPending
+    isPagePresenting || isWebviewLoading || pageActions.isNavigating || shouldMaskTargetPending
 
   useLayoutEffect(() => {
     if (!hasBrowserContext) {
@@ -250,21 +239,21 @@ export function useBrowserPageStage({
     presentationError,
     addressUrl: addressUrl || undefined,
     addressLabel,
-    isCapturing,
-    isExiting,
-    isNavigating,
+    isCapturing: pageActions.isCapturing,
+    isExiting: pageActions.isExiting,
+    isNavigating: pageActions.isNavigating,
     isPagePending,
-    isPickingElement,
-    isZooming,
-    isZoomOverlayVisible,
-    pageZoomFactor,
+    isPickingElement: pageActions.isPickingElement,
+    isZooming: pageActions.isZooming,
+    isZoomOverlayVisible: pageActions.isZoomOverlayVisible,
+    pageZoomFactor: pageActions.pageZoomFactor,
     pageState,
-    navigate,
-    captureScreenshot,
-    pickElement,
-    stopPickingElement,
-    setPageZoom,
-    dismissZoomOverlay,
-    exitBrowser,
+    navigate: pageActions.navigate,
+    captureScreenshot: pageActions.captureScreenshot,
+    pickElement: pageActions.pickElement,
+    stopPickingElement: pageActions.stopPickingElement,
+    setPageZoom: pageActions.setPageZoom,
+    dismissZoomOverlay: pageActions.dismissZoomOverlay,
+    exitBrowser: pageActions.exitBrowser,
   }
 }

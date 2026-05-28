@@ -76,7 +76,7 @@ function createExecutionRuntime(
   configService: ConfigService,
   toolRegistry: ToolRegistry,
   activeContextStore: ActiveContextStore,
-  contextRetrievalService?: ChatContextRetrievalService
+  contextRetrievalService: ChatContextRetrievalService
 ): ExecutionRuntime {
   // TODO[主链路-14]: ExecutionRuntime 是聊天执行链路的依赖装配点；后面所有“一轮模型调用”都会复用这里创建的 helper/runner/service。
   const contextBuilder = new ContextBuilder()

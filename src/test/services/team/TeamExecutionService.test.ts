@@ -11,6 +11,7 @@ import type { TeamWorkerExecutionResult } from '../../../main/execution/team/Too
 import type {
   AgentConfig,
   ExecutionRecord,
+  ExecutionTaskRecord,
   IntentEnvelope,
   PlanGraphPatch,
   PlanTaskNode,
@@ -165,13 +166,13 @@ function createExecutionHarness(options: { approved?: boolean } = {}) {
     createTask: (input: { linkedPlanStepId?: LooseOptional<string>; title: string }) => {
       const taskId = `task-${input.linkedPlanStepId ?? input.title}`
       taskEvents.push(`create:${taskId}`)
-      return { id: taskId }
+      return { id: taskId } as ExecutionTaskRecord
     },
     startTask: (taskId: string) => taskEvents.push(`start:${taskId}`),
     completeTask: (taskId: string) => taskEvents.push(`complete:${taskId}`),
     failTask: (taskId: string) => taskEvents.push(`fail:${taskId}`),
     getCurrentTaskId: () => 'root-task',
-    getCurrentTask: () => null,
+    getCurrentTask: () => ({ id: 'root-task' }) as ExecutionTaskRecord,
     getCurrentPlan: () => [],
     updateCurrentPlan: (input: unknown) => {
       planUpdates.push(input)
@@ -259,14 +260,14 @@ test('TeamExecutionService asks for approval before running approval point nodes
   const executedNodes: string[] = []
   const phases: string[] = []
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () =>
         createIntent({
@@ -276,14 +277,14 @@ test('TeamExecutionService asks for approval before running approval point nodes
           requiresApproval: true,
         }),
       extractLatestUserText: () => '执行危险命令',
-    } as never,
-    { buildPlan: () => plan } as never,
+    } as any,
+    { buildPlan: () => plan } as any,
     {
       executeNode: async ({ node }: { node: PlanTaskNode }) => {
         executedNodes.push(node.id)
         return createResult(node, `${node.id} done`, 'passed')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -291,14 +292,14 @@ test('TeamExecutionService asks for approval before running approval point nodes
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -327,18 +328,18 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
   const executedNodes: string[] = []
   const instructions = new Map<string, string>()
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent(),
       extractLatestUserText: () => '修改当前项目代码',
-    } as never,
+    } as any,
     planBuilder,
     {
       executeNode: async ({ node, instruction }: { node: PlanTaskNode; instruction: string }) => {
@@ -355,7 +356,7 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
 
         return createResult(node, `${node.id} done`, node.kind === 'verify' ? 'passed' : 'unknown')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -363,14 +364,14 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -422,23 +423,23 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
   const harness = createExecutionHarness()
   const leaseRequests: Array<{ root: Nullable<string>; scope: Nullable<string> }> = []
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/backend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent(),
       extractLatestUserText: () => '修改前端项目',
-    } as never,
-    { buildPlan: () => plan } as never,
+    } as any,
+    { buildPlan: () => plan } as any,
     {
       executeNode: async ({ node }: { node: PlanTaskNode }) =>
         createResult(node, `${node.id} done`, 'passed'),
-    } as never,
+    } as any,
     {
       runWithLease: async (
         root: Nullable<string>,
@@ -449,14 +450,14 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
         leaseRequests.push({ root, scope })
         return action()
       },
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -513,19 +514,19 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
   let activeMutations = 0
   let maxActiveMutations = 0
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent(),
       extractLatestUserText: () => '修改前端和后端项目',
-    } as never,
-    { buildPlan: () => plan } as never,
+    } as any,
+    { buildPlan: () => plan } as any,
     {
       executeNode: async ({ node }: { node: PlanTaskNode }) => {
         if (node.kind === 'mutate') {
@@ -537,7 +538,7 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
 
         return createResult(node, `${node.id} done`, 'passed')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -545,14 +546,14 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -609,19 +610,19 @@ test('TeamExecutionService lets same-root workspace mutations reach kernel file 
   let activeMutations = 0
   let maxActiveMutations = 0
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/app',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent(),
       extractLatestUserText: () => '修改同一个项目里的不同文件',
-    } as never,
-    { buildPlan: () => plan } as never,
+    } as any,
+    { buildPlan: () => plan } as any,
     {
       executeNode: async ({ node }: { node: PlanTaskNode }) => {
         if (node.kind === 'mutate') {
@@ -633,7 +634,7 @@ test('TeamExecutionService lets same-root workspace mutations reach kernel file 
 
         return createResult(node, `${node.id} done`, 'passed')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -641,14 +642,14 @@ test('TeamExecutionService lets same-root workspace mutations reach kernel file 
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -705,19 +706,19 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
   let activeMutations = 0
   let maxActiveMutations = 0
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent({ requiresApproval: true }),
       extractLatestUserText: () => '修改前端和后端项目',
-    } as never,
-    { buildPlan: () => plan } as never,
+    } as any,
+    { buildPlan: () => plan } as any,
     {
       executeNode: async ({ node }: { node: PlanTaskNode }) => {
         if (node.kind === 'mutate') {
@@ -729,7 +730,7 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
 
         return createResult(node, `${node.id} done`, 'passed')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -737,14 +738,14 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -791,19 +792,19 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
   const harness = createExecutionHarness()
   let mutateAttempts = 0
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent(),
       extractLatestUserText: () => '修改当前项目',
-    } as never,
-    { buildPlan: () => plan } as never,
+    } as any,
+    { buildPlan: () => plan } as any,
     {
       executeNode: async ({ node }: { node: PlanTaskNode }) => {
         if (node.id === 'mutate') {
@@ -815,7 +816,7 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
 
         return createResult(node, `${node.id} done`, 'passed')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -823,14 +824,14 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -880,22 +881,22 @@ test('TeamExecutionService routes failed browser verification repairs back to th
   const seenNodes = new Map<string, PlanTaskNode>()
   const planBuilder = new TeamPlanBuilder()
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent({ needsBrowser: true }),
       extractLatestUserText: () => '修复页面登录流程',
-    } as never,
+    } as any,
     {
       buildPlan: () => plan,
       buildRepairPatch: planBuilder.buildRepairPatch.bind(planBuilder),
-    } as never,
+    } as any,
     {
       executeNode: async ({ node }: { node: PlanTaskNode }) => {
         seenNodes.set(node.id, node)
@@ -905,7 +906,7 @@ test('TeamExecutionService routes failed browser verification repairs back to th
 
         return createResult(node, `${node.id} done`, node.kind === 'verify' ? 'passed' : 'unknown')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -913,14 +914,14 @@ test('TeamExecutionService routes failed browser verification repairs back to th
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({
@@ -987,19 +988,19 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
   const harness = createExecutionHarness()
   const instructions = new Map<string, string>()
   const service = new TeamExecutionService(
-    harness.executionService as never,
+    harness.executionService as any,
     {
       hasActiveProjectRoot: () => true,
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
-    } as never,
+    } as any,
     {
       classify: () => createIntent({ needsBrowser: true }),
       extractLatestUserText: () => '根据页面修改当前项目',
-    } as never,
-    { buildPlan: () => plan } as never,
+    } as any,
+    { buildPlan: () => plan } as any,
     {
       executeNode: async ({ node, instruction }: { node: PlanTaskNode; instruction: string }) => {
         instructions.set(node.id, instruction)
@@ -1021,7 +1022,7 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
 
         return createResult(node, `${node.id} done`, 'passed')
       },
-    } as never,
+    } as any,
     {
       runWithLease: async (
         _root: Nullable<string>,
@@ -1029,14 +1030,14 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
-    } as never,
+    } as any,
     {
       get systemConfig() {
         return {
           thinkingDepth: 'balanced',
         }
       },
-    } as never
+    } as any
   )
 
   await service.run({

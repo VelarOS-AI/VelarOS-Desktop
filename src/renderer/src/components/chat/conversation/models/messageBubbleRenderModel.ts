@@ -1,4 +1,4 @@
-import { asRecord } from '@utils'
+import { asRecord, readFirstString } from '@utils'
 
 import type {
   AppLocale,
@@ -40,8 +40,7 @@ export interface VisibleMessageBlockOptions {
 function readWorkspaceEditTransactionId(block: ToolCallBlockType): Nullable<string> {
   const result = asRecord(block.result)
   const args = asRecord(block.args)
-  const transactionId = result?.transactionId ?? args?.transactionId
-  return isNonBlankString(transactionId) ? transactionId : null
+  return readFirstString(result?.transactionId, args?.transactionId)
 }
 
 function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[] {

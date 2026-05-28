@@ -366,15 +366,14 @@ class ExecutionRecords {
         },
       })
     }
-    this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
+    const task = this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'running',
       startedAt: task.startedAt ?? Date.now(),
       updatedAt: Date.now(),
       error: null,
     }))
-    const task = this.taskLedgerHelper.findTask(executionId, taskId)
-    if (task?.parentTaskId && task.linkedPlanStepId) {
+    if (task.parentTaskId && task.linkedPlanStepId) {
       // 子任务开始时，同步父任务里对应计划步骤状态。
       this.taskLedgerHelper.updatePlanStep(executionId, task.parentTaskId, task.linkedPlanStepId, {
         status: 'running',
@@ -388,7 +387,7 @@ class ExecutionRecords {
 
   /** 完成任务，并同步父计划步骤或 own self step。 */
   public completeTask(executionId: string, taskId: string, result?: LooseOptional<string>): void {
-    this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
+    const task = this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'completed',
       result: result ?? task.result,
@@ -396,8 +395,7 @@ class ExecutionRecords {
       updatedAt: Date.now(),
       error: null,
     }))
-    const task = this.taskLedgerHelper.findTask(executionId, taskId)
-    if (task?.parentTaskId && task.linkedPlanStepId) {
+    if (task.parentTaskId && task.linkedPlanStepId) {
       this.taskLedgerHelper.updatePlanStep(executionId, task.parentTaskId, task.linkedPlanStepId, {
         status: 'completed',
         taskId,
@@ -414,15 +412,14 @@ class ExecutionRecords {
 
   /** 标记任务失败，并恢复父任务焦点。 */
   public failTask(executionId: string, taskId: string, error: string): void {
-    this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
+    const task = this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'failed',
       error,
       completedAt: Date.now(),
       updatedAt: Date.now(),
     }))
-    const task = this.taskLedgerHelper.findTask(executionId, taskId)
-    if (task?.parentTaskId && task.linkedPlanStepId) {
+    if (task.parentTaskId && task.linkedPlanStepId) {
       this.taskLedgerHelper.updatePlanStep(executionId, task.parentTaskId, task.linkedPlanStepId, {
         status: 'failed',
         taskId,
@@ -439,15 +436,14 @@ class ExecutionRecords {
 
   /** 标记任务中断；计划步骤层面按 failed 展示，便于 UI 用同一失败路径处理。 */
   public abortTask(executionId: string, taskId: string, reason: string): void {
-    this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
+    const task = this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'aborted',
       error: reason,
       completedAt: Date.now(),
       updatedAt: Date.now(),
     }))
-    const task = this.taskLedgerHelper.findTask(executionId, taskId)
-    if (task?.parentTaskId && task.linkedPlanStepId) {
+    if (task.parentTaskId && task.linkedPlanStepId) {
       this.taskLedgerHelper.updatePlanStep(executionId, task.parentTaskId, task.linkedPlanStepId, {
         status: 'failed',
         taskId,
@@ -465,7 +461,7 @@ class ExecutionRecords {
   /** 直接设置任务状态，供少量低层工具/计划同步场景使用。 */
   public setTaskStatus(
     executionId: string,
-    taskId: Nullable<string>,
+    taskId: string,
     status: ExecutionTaskRecord['status']
   ): void {
     this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
@@ -486,7 +482,8 @@ class ExecutionRecords {
       roleDescription: payload.roleDescription,
       updatedAt: Date.now(),
     }))
-    this.taskLedgerHelper.updateTask(execution.id, execution.currentTaskId, (task) => ({
+    const currentTaskId = execution.currentTaskId
+    this.taskLedgerHelper.updateTask(execution.id, currentTaskId, (task) => ({
       ...task,
       roleId: payload.roleId,
       workflowType: resolvedWorkflow.workflowType,
@@ -499,26 +496,23 @@ class ExecutionRecords {
       updatedAt: Date.now(),
     }))
     // 角色上下文进入后，确保当前任务自己的 self step 已开始。
-    execution.currentTaskId &&
-      this.taskLedgerHelper.startOwnSelfStepIfNeeded(executionId, execution.currentTaskId)
+    this.taskLedgerHelper.startOwnSelfStepIfNeeded(executionId, currentTaskId)
     this.store.emitDebug(executionId)
   }
 
   /** 读取当前任务的执行计划。 */
   public getCurrentPlan(executionId: string): ExecutionTaskPlanStep[] {
     const execution = this.getExecution(executionId)
-    const task = execution.tasks.find((item) => item.id === execution.currentTaskId)
-    return task?.executionPlan ?? []
+    const currentTaskId = execution.currentTaskId
+    const task = execution.tasks.find((item) => item.id === currentTaskId)!
+    return task.executionPlan
   }
 
   /** 用工具传入的计划更新当前任务执行计划，并写入 plan-updated 事件。 */
   public updateCurrentPlan(executionId: string, input: ToolExecutionPlanUpdate): ExecutionTaskPlanStep[] {
     const execution = this.getExecution(executionId)
-    const task = execution.tasks.find((item) => item.id === execution.currentTaskId)
-
-    if (!task) {
-      return []
-    }
+    const currentTaskId = execution.currentTaskId
+    const task = execution.tasks.find((item) => item.id === currentTaskId)!
 
     const now = Date.now()
     const roleId = task.roleId ?? execution.roleId ?? 'chat'

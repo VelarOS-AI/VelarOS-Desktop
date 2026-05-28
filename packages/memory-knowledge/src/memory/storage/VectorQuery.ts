@@ -96,5 +96,3 @@ export class MemoryVectorQuery {
     return `'${value.replaceAll("'", "''")}'`
   }
 }
-
-

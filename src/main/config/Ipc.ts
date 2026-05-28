@@ -21,8 +21,8 @@ class ConfigIpc extends IpcEndpoint {
       this.configService.getConfigByKeyPublic(key)
     )
 
-    this.handleResult(IpcChannel.Config_Set, (_event, key: string, value: unknown): void => {
-      // value 来自 renderer，保持 unknown 传入服务层做 schema 归一化。
+    this.handleResult(IpcChannel.Config_Set, (_event, key: string, value: any): void => {
+      // value 来自 renderer，传入服务层做 schema 归一化。
       this.configService.setConfigByKeyPublic(key, value)
     })
   }

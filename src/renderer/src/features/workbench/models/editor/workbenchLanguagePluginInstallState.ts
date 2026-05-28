@@ -3,12 +3,12 @@ export const WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT =
   'velaros:workbench-language-plugins-changed'
 const log = Log.tag('workbench-language-plugin-install-state')
 
-function readPluginIds(value: unknown): string[] {
+function readPluginIds(value: any): string[] {
   if (!isArray(value)) {
     return []
   }
 
-  return value.filter((item): item is string =>isNonBlankString(item))
+  return value.filter((item): item is string => isNonBlankString(item))
 }
 
 export function readDownloadedWorkbenchLanguagePluginIds(

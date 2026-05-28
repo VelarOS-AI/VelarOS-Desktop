@@ -1411,10 +1411,11 @@ class ElectronBrowserRuntime {
 
     if (!session.webContents.isDestroyed()) {
       try {
-        pageMetadata = (await session.webContents.executeJavaScript(
+        const rawPageMetadata = await session.webContents.executeJavaScript(
           this.buildScreenshotMetadataScript(),
           true
-        )) as Record<string, unknown>
+        )
+        pageMetadata = isPlainObject(rawPageMetadata) ? rawPageMetadata : {}
       } catch (error) {
         this.log.debug('读取浏览器截图元数据失败，使用默认元数据', {
           error: AppError.from(error).message,

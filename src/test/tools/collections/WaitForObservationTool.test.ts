@@ -40,7 +40,7 @@ test('wait_for_observation waits for the requested duration target', async () =>
   const startedAt = Date.now()
   const ctx = {
     abortSignal: new AbortController().signal,
-  } as never
+  } as any
 
   const result = (await waitForObservation.execute(
     {
@@ -79,7 +79,7 @@ test('wait_for_observation observes a background task after polling', async () =
         ]
       },
     },
-  } as never
+  } as any
 
   const result = (await waitForObservation.execute(
     {
@@ -121,7 +121,7 @@ test('wait_for_observation times out with the last background task evidence', as
         }),
       ],
     },
-  } as never
+  } as any
 
   const result = (await waitForObservation.execute(
     {

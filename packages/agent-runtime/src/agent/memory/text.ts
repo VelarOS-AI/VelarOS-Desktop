@@ -105,12 +105,13 @@ class MemoryText {
     }
 
     const text = message.content
-      .filter((part): part is { type: 'text'; text: string } =>isObject(part)
-        && isPresent(part)
-        && 'type' in part
-        && (part as { type?: string }).type === 'text'
-        && 'text' in part,
-      )
+      .filter((part): part is { type: 'text'; text: string } => {
+        if (!isObject(part) || !isPresent(part)) {
+          return false
+        }
+        const record = part as { type?: unknown; text?: unknown }
+        return record.type === 'text' && isString(record.text)
+      })
       .map((part) => part.text)
       .join(' ')
 

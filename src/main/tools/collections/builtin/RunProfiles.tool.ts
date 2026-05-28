@@ -25,8 +25,8 @@ const switchRunProfile: VelaTool<SwitchRunProfileInput> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async ({ profile, reason }, ctx) => {
-    const previousProfile = ctx.codingSession.getRunProfile?.() ?? 'auto'
-    const activeProfile = ctx.codingSession.setRunProfile?.(profile, reason) ?? previousProfile
+    const previousProfile = ctx.codingSession.getRunProfile()
+    const activeProfile = ctx.codingSession.setRunProfile(profile, reason)
     const label = activeProfile === 'auto' ? 'Auto' : RunProfileDefinitions[activeProfile].label
     const previousLabel =
       previousProfile === 'auto' ? 'Auto' : RunProfileDefinitions[previousProfile].label

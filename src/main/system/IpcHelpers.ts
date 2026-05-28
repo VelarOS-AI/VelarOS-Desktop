@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent,shell } from 'electron'
 
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import { AppError } from '@shared/error'
 import type {
@@ -30,11 +31,7 @@ function getSystemIpcSenderWindowId(event: IpcMainInvokeEvent): number | undefin
 }
 
 function resolveSystemIpcSessionId(event: IpcMainInvokeEvent, sessionId?: string): string {
-  if (isNonBlankString(sessionId)) {
-    return sessionId
-  }
-
-  return `window:${getSystemIpcSenderWindowId(event) ?? 0}`
+  return readStringScalar(sessionId) ?? `window:${getSystemIpcSenderWindowId(event) ?? 0}`
 }
 
 function withResolvedSystemSession<TRequest extends SystemIpcSessionRequest>(
@@ -63,7 +60,7 @@ function normalizeSystemBrowserScreenshotRequest(
   }
 }
 
-function normalizeOptionalScreenshotDimension(value: unknown) {
+function normalizeOptionalScreenshotDimension(value: any) {
   return optionalWhen(isFiniteNumber, value)
 }
 

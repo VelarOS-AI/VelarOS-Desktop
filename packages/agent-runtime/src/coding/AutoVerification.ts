@@ -26,17 +26,17 @@ import { hasVerificationRelevantModifiedPaths } from './paths'
 
 interface AutoVerificationCodingSession {
   getSnapshot: () => CodingSessionSnapshot
-  getReminderScheduler?: () => {
+  getReminderScheduler: () => {
     consume: (
       trigger: 'finishing' | 'post-tool' | 'verification-failed',
       input: RuntimeReminderInput
     ) => Nullable<RuntimeReminderConsumeResult>
   }
-  buildReminderInput?: (options?: {
+  buildReminderInput: (options?: {
     autoVerificationMode?: AutoVerificationMode
   }) => RuntimeReminderInput
   finalizeReminderConsumeResult: (result: Nullable<RuntimeReminderConsumeResult>) => void
-  recordVerificationReminderIssued?: () => void
+  recordVerificationReminderIssued: () => void
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
   recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => void
   recordVerificationFailure: (
@@ -60,8 +60,8 @@ interface AutoVerificationToolContext {
       abortSignal?: AbortSignal
     ) => Promise<WorkspaceVerificationRunResult>
   }
-  // 父执行的取消信号；若不传则 verification gate 不参与 abort 推进。
-  abortSignal?: AbortSignal
+  // 父执行的取消信号；verification gate 与本轮执行同生共死。
+  abortSignal: AbortSignal
   listTools: (
     scope?: 'all'
   ) => Array<{
@@ -93,20 +93,10 @@ function buildAutoVerificationReminderInput(
   mode: AutoVerificationMode,
   capabilityToolNames: ReminderCapabilityResolver
 ): RuntimeReminderInput {
-  const input = toolContext.codingSession.buildReminderInput?.({
+  const input = toolContext.codingSession.buildReminderInput({
     autoVerificationMode: mode,
   })
-  if (input) {
-    return input
-  }
-
-  return {
-    toolContext,
-    snapshot: toolContext.codingSession.getSnapshot(),
-    editVersion: 0,
-    autoVerificationMode: mode,
-    capabilityToolNames,
-  }
+  return { ...input, capabilityToolNames }
 }
 
 /**
@@ -192,7 +182,7 @@ export async function runAutomaticVerification(args: {
 }): Promise<AutoVerificationGateResult> {
   const snapshot = args.toolContext.codingSession.getSnapshot()
   const capabilityToolNames = buildCapabilityResolver(args.toolContext)
-  const sched = args.toolContext.codingSession.getReminderScheduler?.()
+  const sched = args.toolContext.codingSession.getReminderScheduler()
 
   const buildInput = (mode: AutoVerificationMode): RuntimeReminderInput =>
     buildAutoVerificationReminderInput(args.toolContext, mode, capabilityToolNames)
@@ -262,7 +252,7 @@ export async function runAutomaticVerification(args: {
         result: null,
       }
     }
-    args.toolContext.codingSession.recordVerificationReminderIssued?.()
+    args.toolContext.codingSession.recordVerificationReminderIssued()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
         renderVerificationReminder({ snapshot, capabilityToolNames }),
@@ -293,7 +283,7 @@ export async function runAutomaticVerification(args: {
         result: null,
       }
     }
-    args.toolContext.codingSession.recordVerificationReminderIssued?.()
+    args.toolContext.codingSession.recordVerificationReminderIssued()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
         renderVerificationPermissionReminder({ snapshot }),
@@ -313,7 +303,7 @@ export async function runAutomaticVerification(args: {
 
   // 入口 abort 短路：用户在本轮模型停下来后立刻取消时，跳过整个 verification plan，
   // 避免触发新的 shell 命令。已经在跑的工具调用由 ToolExecutor 的 abort 流程处理。
-  if (args.toolContext.abortSignal?.aborted) {
+  if (args.toolContext.abortSignal.aborted) {
     return {
       followupMessage: null,
       result: null,
@@ -437,11 +427,7 @@ async function pickLoopReminder(
     return null
   }
 
-  const sched = toolContext.codingSession.getReminderScheduler?.()
-  if (!sched) {
-    return null
-  }
-
+  const sched = toolContext.codingSession.getReminderScheduler()
   const out = sched.consume(trigger, input)
   toolContext.codingSession.finalizeReminderConsumeResult(out)
   if (!out) {
