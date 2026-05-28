@@ -308,7 +308,7 @@ test('ToolExecutor lets a model wrap a visible tool call with an explicit timeou
       },
     } as any
   }
-  toolRegistry.listAvailable = (_ctx, allowList) =>
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
     (allowList ?? []).map((name) => ({ name })) as any
 
   const executor = new ToolExecutor(
@@ -391,6 +391,125 @@ test('ToolExecutor lets a model wrap a visible tool call with an explicit timeou
   )
 })
 
+test('ToolExecutor preserves nested target display when a wrapped tool fails', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const displayEvents: Array<{
+    type: string
+    toolCallId?: string
+    toolName?: string
+    error?: string
+  }> = []
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'call_tool_with_timeout') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          throw new Error('wrapper should be handled by ToolExecutor')
+        },
+      } as any
+    }
+
+    if (toolName !== 'failing_tool') {
+      return undefined
+    }
+
+    return {
+      schema: passthroughSchema,
+      execute: async () => {
+        throw new AppError('VALIDATION', 'target failed visibly')
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
+    (allowList ?? []).map((name) => ({ name })) as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      getCurrentVisibleToolNames: () => ['call_tool_with_timeout', 'failing_tool'],
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub(
+      (event) =>
+        displayEvents.push({
+          type: event.type,
+          toolCallId: event.toolCallId,
+          error: event.error,
+        }),
+      (event) =>
+        displayEvents.push({
+          type: event.type,
+          toolCallId: event.toolCallId,
+          toolName: event.toolName,
+        })
+    ) as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'wrapper-fail',
+    'call_tool_with_timeout',
+    {
+      toolName: 'failing_tool',
+      args: { value: 1 },
+      timeoutMs: 1000,
+      reason: 'exercise nested failure display',
+    },
+    false
+  )
+
+  const results = await executor.collectAll()
+  const result = results[0]
+
+  assert.equal(results.length, 1)
+  assert.equal(result?.toolCallId, 'wrapper-fail')
+  assert.equal(result?.toolName, 'call_tool_with_timeout')
+  assert.equal(result?.error, 'target failed visibly')
+  assert.equal((result?.result as any)?.error, 'tool_execution_failed')
+  assert.equal((result?.result as any)?.toolName, 'failing_tool')
+  assert.equal((result?.result as any)?.wrapperToolName, 'call_tool_with_timeout')
+  assert.equal((result?.result as any)?.timedOut, false)
+  assert.deepEqual(
+    displayEvents.map((event) => ({
+      type: event.type,
+      toolCallId: event.toolCallId,
+      toolName: event.toolName,
+      error: event.error,
+    })),
+    [
+      {
+        type: 'tool-start',
+        toolCallId: 'wrapper-fail:nested',
+        toolName: 'failing_tool',
+        error: undefined,
+      },
+      {
+        type: 'tool-done',
+        toolCallId: 'wrapper-fail:nested',
+        toolName: undefined,
+        error: 'target failed visibly',
+      },
+      {
+        type: 'tool-done',
+        toolCallId: 'wrapper-fail',
+        toolName: undefined,
+        error: 'target failed visibly',
+      },
+    ]
+  )
+})
+
 test('ToolExecutor blocks timeout wrapper targets that are hidden from the current turn', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
@@ -425,7 +544,7 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
       },
     } as any
   }
-  toolRegistry.listAvailable = (_ctx, allowList) =>
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
     (allowList ?? []).map((name) => ({ name })) as any
 
   const executor = new ToolExecutor(
@@ -457,6 +576,228 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
   assert.equal(results[0]?.error, 'Tool is not available in the current model turn: hidden_tool')
   assert.equal((results[0]?.result as any)?.error, 'tool_unavailable')
   assert.equal((results[0]?.result as any)?.toolName, 'hidden_tool')
+})
+
+test('ToolExecutor lets a model execute a visible serial tool chain', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const executed: string[] = []
+  const displayEvents: Array<{
+    type: string
+    toolCallId?: string
+    toolName?: string
+    error?: string
+  }> = []
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'call_tool_chain') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          throw new Error('chain wrapper should be handled by ToolExecutor')
+        },
+      } as any
+    }
+
+    if (toolName !== 'chain_first' && toolName !== 'chain_second') {
+      return undefined
+    }
+
+    return {
+      schema: passthroughSchema,
+      execute: async () => {
+        executed.push(toolName)
+        return { step: toolName }
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
+    (allowList ?? []).map((name) => ({ name })) as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      getCurrentVisibleToolNames: () => ['call_tool_chain', 'chain_first', 'chain_second'],
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub(
+      (event) =>
+        displayEvents.push({
+          type: event.type,
+          toolCallId: event.toolCallId,
+          error: event.error,
+        }),
+      (event) =>
+        displayEvents.push({
+          type: event.type,
+          toolCallId: event.toolCallId,
+          toolName: event.toolName,
+        })
+    ) as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'chain-1',
+    'call_tool_chain',
+    {
+      steps: [
+        { id: 'first', toolName: 'chain_first', args: { value: 1 } },
+        { id: 'second', toolName: 'chain_second', args: { value: 2 } },
+      ],
+      defaultTimeoutMs: 1000,
+      reason: 'exercise serial control wrapper',
+    },
+    false
+  )
+
+  const results = await executor.collectAll()
+  const chainResult = results[0]?.result as any
+
+  assert.deepEqual(executed, ['chain_first', 'chain_second'])
+  assert.equal(results[0]?.toolCallId, 'chain-1')
+  assert.equal(results[0]?.toolName, 'call_tool_chain')
+  assert.equal(results[0]?.error, undefined)
+  assert.equal(chainResult.ok, true)
+  assert.equal(chainResult.totalSteps, 2)
+  assert.equal(chainResult.completedSteps, 2)
+  assert.equal(chainResult.steps[0]?.toolName, 'chain_first')
+  assert.equal(chainResult.steps[1]?.toolName, 'chain_second')
+  assert.deepEqual(
+    displayEvents.map((event) => ({
+      type: event.type,
+      toolCallId: event.toolCallId,
+      toolName: event.toolName,
+      error: event.error,
+    })),
+    [
+      {
+        type: 'tool-start',
+        toolCallId: 'chain-1:step-1',
+        toolName: 'chain_first',
+        error: undefined,
+      },
+      {
+        type: 'tool-done',
+        toolCallId: 'chain-1:step-1',
+        toolName: undefined,
+        error: undefined,
+      },
+      {
+        type: 'tool-start',
+        toolCallId: 'chain-1:step-2',
+        toolName: 'chain_second',
+        error: undefined,
+      },
+      {
+        type: 'tool-done',
+        toolCallId: 'chain-1:step-2',
+        toolName: undefined,
+        error: undefined,
+      },
+      {
+        type: 'tool-done',
+        toolCallId: 'chain-1',
+        toolName: undefined,
+        error: undefined,
+      },
+    ]
+  )
+})
+
+test('ToolExecutor stops a serial tool chain on the first failed step by default', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const executed: string[] = []
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'call_tool_chain') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          throw new Error('chain wrapper should be handled by ToolExecutor')
+        },
+      } as any
+    }
+
+    if (!['chain_ok', 'chain_fail', 'chain_after_fail'].includes(toolName)) {
+      return undefined
+    }
+
+    return {
+      schema: passthroughSchema,
+      execute: async () => {
+        executed.push(toolName)
+        if (toolName === 'chain_fail') {
+          throw new AppError('VALIDATION', 'chain step failed')
+        }
+        return { step: toolName }
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
+    (allowList ?? []).map((name) => ({ name })) as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      getCurrentVisibleToolNames: () => [
+        'call_tool_chain',
+        'chain_ok',
+        'chain_fail',
+        'chain_after_fail',
+      ],
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'chain-fail',
+    'call_tool_chain',
+    {
+      steps: [
+        { toolName: 'chain_ok', args: {} },
+        { toolName: 'chain_fail', args: {} },
+        { toolName: 'chain_after_fail', args: {} },
+      ],
+      defaultTimeoutMs: 1000,
+    },
+    false
+  )
+
+  const results = await executor.collectAll()
+  const chainResult = results[0]?.result as any
+
+  assert.deepEqual(executed, ['chain_ok', 'chain_fail'])
+  assert.equal(results[0]?.error, 'Tool chain stopped at step 2 (chain_fail): chain step failed')
+  assert.equal(chainResult.ok, false)
+  assert.equal(chainResult.error, 'tool_chain_failed')
+  assert.equal(chainResult.completedSteps, 1)
+  assert.equal(chainResult.failedSteps, 1)
+  assert.equal(chainResult.failedStepIndex, 1)
+  assert.equal(chainResult.steps.length, 2)
+  assert.equal(chainResult.steps[1]?.toolName, 'chain_fail')
+  assert.equal(chainResult.steps[1]?.error, 'chain step failed')
 })
 
 test('ToolExecutor extracts pinned evidence from workspace read results', async () => {
@@ -1512,8 +1853,7 @@ test('ToolExecutor only emits non-blocking user action card notices', async () =
         categoryId: 'general',
         systemEnabled: true,
       }) as any
-    toolRegistry.listAvailable = (_ctx, allowList) =>
-      [{ name: allowList?.[0] ?? 'unknown' }] as any
+    toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
     const executor = new ToolExecutor(
       {
@@ -1577,8 +1917,7 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
         categoryId: 'browser',
         systemEnabled: true,
       }) as any
-    toolRegistry.listAvailable = (_ctx, allowList) =>
-      [{ name: allowList?.[0] ?? 'unknown' }] as any
+    toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
     const executor = new ToolExecutor(
       {
@@ -1782,8 +2121,7 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
       categoryId: 'browser',
       systemEnabled: true,
     }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
@@ -1818,10 +2156,7 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
   assert.equal(captureCount, 0)
   assert.deepEqual(phases, [])
   assert.equal(results[0]?.modelImage, undefined)
-  assert.equal(
-    (results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot,
-    undefined
-  )
+  assert.equal((results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot, undefined)
 })
 
 test('ToolExecutor probes read-only browser tools in screen-first mode but skips unchanged screenshots', async () => {
@@ -1852,8 +2187,7 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
       categoryId: 'browser',
       systemEnabled: true,
     }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
@@ -1939,10 +2273,7 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
   assert.equal(captureCount, 1)
   assert.equal(phases[0], 'capturing-browser-screenshot')
   assert.equal(results[0]?.modelImage, undefined)
-  assert.equal(
-    (results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot,
-    undefined
-  )
+  assert.equal((results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot, undefined)
 })
 
 test('ToolExecutor sends a read-only screen-first screenshot when the browser page changed', async () => {
@@ -1972,8 +2303,7 @@ test('ToolExecutor sends a read-only screen-first screenshot when the browser pa
       categoryId: 'browser',
       systemEnabled: true,
     }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
@@ -2088,8 +2418,7 @@ test('ToolExecutor skips unchanged automatic browser screenshots', async () => {
       categoryId: 'browser',
       systemEnabled: true,
     }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
   const executor = new ToolExecutor(
     {
@@ -2257,8 +2586,7 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
         categoryId: 'browser',
         systemEnabled: true,
       }) as any
-    toolRegistry.listAvailable = (_ctx, allowList) =>
-      [{ name: allowList?.[0] ?? 'unknown' }] as any
+    toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
 
     const executor = new ToolExecutor(
       {

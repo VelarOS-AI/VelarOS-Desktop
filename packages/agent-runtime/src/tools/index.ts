@@ -8,17 +8,6 @@ export {
   isToolCategoryAvailable,
   shouldIsolateBrowserMode,
 } from './access-policy'
-export {
-  AllToolCategories,
-  BrowserRestrictedToolCategories,
-  DefaultEnabledToolCategories,
-  expandWorkspaceBundleInCategoryList,
-  isBrowserRestrictedCategory,
-  isWorkspaceCategory,
-  ToolCategoryDefinitions,
-  WorkspaceBundleMemberIds,
-  WorkspaceToolCategories,
-} from '@velaros/core/constants/toolCategories'
 export type { CommandExecutionPlan } from './command-policy'
 export {
   analyzeCommandExecution,
@@ -44,7 +33,7 @@ export {
   validateToolArgsWithNormalization,
 } from './ExecutionPolicy'
 export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
-export { TimedToolCallToolName, ToolExecutor } from './Executor'
+export { SerialToolChainToolName, TimedToolCallToolName, ToolExecutor } from './Executor'
 export {
   optionalReadEndLine,
   optionalReadMaxChars,
@@ -61,7 +50,7 @@ export {
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,
 } from './prompt-features'
-export { ToolRegistryHelper as ToolRegistry,ToolRegistryHelper } from './registry'
+export { ToolRegistryHelper as ToolRegistry, ToolRegistryHelper } from './registry'
 export {
   isWorkspaceFileMutationTool,
   isWorkspaceFileSuccessfulMutationTool,
@@ -74,3 +63,14 @@ export type {
   ToolRegistryCodingSession,
   ToolRegistryContext,
 } from './types'
+export {
+  AllToolCategories,
+  BrowserRestrictedToolCategories,
+  DefaultEnabledToolCategories,
+  expandWorkspaceBundleInCategoryList,
+  isBrowserRestrictedCategory,
+  isWorkspaceCategory,
+  ToolCategoryDefinitions,
+  WorkspaceBundleMemberIds,
+  WorkspaceToolCategories,
+} from '@velaros/core/constants/toolCategories'

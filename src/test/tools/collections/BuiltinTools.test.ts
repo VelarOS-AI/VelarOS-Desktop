@@ -90,6 +90,30 @@ test('call_tool_with_timeout is registered as a builtin control tool', () => {
   assert.equal(parseResult.success, true)
 })
 
+test('call_tool_chain is registered as a builtin control tool', () => {
+  assert.ok(builtinTools.call_tool_chain)
+
+  const parseResult = builtinTools.call_tool_chain.schema.safeParse({
+    steps: [
+      {
+        id: 'read-package',
+        toolName: 'velaros_workspace_read',
+        args: { path: 'package.json' },
+        timeoutMs: 1000,
+      },
+      {
+        toolName: 'velaros_workspace_search',
+        args: { query: 'ToolExecutor' },
+      },
+    ],
+    defaultTimeoutMs: 5000,
+    stopOnError: true,
+    reason: 'batch independent inspection calls',
+  })
+
+  assert.equal(parseResult.success, true)
+})
+
 test('list_available_tools only returns tools exposed in the current model turn', async () => {
   const result = (await builtinTools.list_available_tools.execute({}, {
     codingSession: {},
@@ -358,10 +382,7 @@ test('list_inactive_plugins supports plugin filters and cursor pagination', asyn
   )
   assert.equal(firstPage.plugins[0]?.description, undefined)
   assert.deepEqual(firstPage.inactivePluginIds, ['office-spreadsheet', 'office-presentation'])
-  assert.deepEqual(firstPage.suggestedPromptFeatures, [
-    'office-spreadsheet',
-    'office-presentation',
-  ])
+  assert.deepEqual(firstPage.suggestedPromptFeatures, ['office-spreadsheet', 'office-presentation'])
   assert.deepEqual(firstPage.page, {
     returnedPluginCount: 2,
     totalPluginCount: 5,
