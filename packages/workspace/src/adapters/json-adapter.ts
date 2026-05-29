@@ -21,7 +21,7 @@ export function jsonAdapterFactory(): FileAdapterFactory {
           } catch (error) {
             return {
               ok: false,
-              diagnostics: [{ severity: "error", message: (error as Error).message, path: snapshot.path, source: "core.json" }],
+              diagnostics: [{ severity: "error", message: `JSON 解析失败：${(error as Error).message}`, path: snapshot.path, source: "core.json" }],
             };
           }
         },
@@ -32,7 +32,7 @@ export function jsonAdapterFactory(): FileAdapterFactory {
           } catch (error) {
             return {
               ok: false,
-              diagnostics: [{ severity: "error", message: (error as Error).message, path: snapshot.path, source: "core.json" }],
+              diagnostics: [{ severity: "error", message: `JSON 校验失败：${(error as Error).message}`, path: snapshot.path, source: "core.json" }],
               checks: [{ id: "core.json", ok: false }],
             };
           }

@@ -128,7 +128,7 @@ class BrowserAutoSnapshotService {
       this.log.warn('auto browser page snapshot failed', {
         sessionId,
         url,
-        error: error instanceof Error ? error.message : String(error),
+        error: AppError.getMessage(error),
       })
     }
   }

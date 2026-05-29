@@ -26,6 +26,7 @@ const RuntimeSourceRoots: readonly string[] = [
   'packages/agent-runtime/src/',
   'packages/browser-runtime/src/',
   'packages/browser-tools/src/',
+  'packages/cli/src/',
   'packages/core/src/',
   'packages/memory-knowledge/src/',
   'packages/model-runtime/src/',
@@ -43,13 +44,10 @@ const FrontendSourceRoots: readonly string[] = [
   'packages/ui-velar/src/',
 ]
 
-/** 凡是 arch-guard 自身或其它"可发布的便携包"，统一豁免 VelarOS 项目特有规则。 */
+/** 凡是 arch-guard 自身等工具包，统一豁免 VelarOS 项目特有规则。 */
 const PortableLibraryPrefixes: readonly string[] = [
   'packages/arch-guard/',
   'packages/arch-guard-velaros/',
-  // @velaros/workspace 是面向外部消费者的 publishable package（npm 上的 workspace kernel），
-  // 接口/字符串/注释按设计就是英文，不应被项目级中文规范倒打一耙。
-  'packages/workspace/',
 ]
 
 /**

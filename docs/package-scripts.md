@@ -7,6 +7,9 @@
 ## 查询入口
 
 ```bash
+velaros help
+velaros quality select --json
+velaros agent manifest --json
 bun run scripts:help
 bun run scripts:help -- --package @velaros/core
 bun run scripts:help -- --package packages/core
@@ -18,7 +21,7 @@ bun run scripts:help -- --check
 bun run scripts:run check:architecture:fix
 ```
 
-默认只展示 root `package.json` 里的常用命令和 package 生命周期脚本；`--full` 展示完整 root 命令表。`--json` 给外部 AI / CI 使用，`--check` 用来确认当前展示范围里的命令都有登记说明。
+正式机器/人工 CLI 优先使用 `velaros`。`scripts:help` 默认只展示 root `package.json` 里的常用命令和 package 生命周期脚本；`--full` 展示完整 root 命令表。`--json` 给外部 AI / CI 使用，`--check` 用来确认当前展示范围里的命令都有登记说明。
 
 ## 日常优先入口
 
@@ -26,7 +29,9 @@ bun run scripts:run check:architecture:fix
 | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 启动桌面开发环境             | `bun run dev`                                      | 日常开发入口。                                                                                             |
 | 完整仓库门禁                 | `bun run check`                                    | 发布前或高风险跨层改动再跑。                                                                               |
+| 1.0 发布门禁                 | `bun run scripts:run release:1.0`                  | 全仓类型检查、workspace 1.0 preflight、当前差异架构检查和 diff 空白检查。                                  |
 | 构建桌面应用                 | `bun run build`                                    | 会先跑完整 `check`，只在打包/发布时使用。                                                                  |
+| 使用统一 CLI                 | `velaros help`                                     | `@velaros/cli` 提供的正式命令行门面。                                                                       |
 | 查看脚本说明                 | `bun run scripts:help`                             | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                                          |
 
 ## 完整命令表
@@ -36,20 +41,22 @@ bun run scripts:run check:architecture:fix
 | 需求                         | 命令                                               | 说明                                                                                                       |
 | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 自动修复架构样式             | `bun run scripts:run check:architecture:fix`       | AI 改完代码后优先运行，清理确定性的架构和代码样式问题。                                                    |
+| 运行 1.0 发布门禁            | `bun run scripts:run release:1.0`                  | 固化 1.0 当前发布口径，避免只跑 workspace 包而漏掉 root typecheck 或 changed arch gate。                   |
 | 只查当前差异架构             | `bun run scripts:run check:architecture:changed`   | 类似 eslint 的 changed-files 模式，只覆盖 git diff 和未跟踪文件。                                          |
 | 启动自动重启开发环境         | `bun run scripts:run dev:auto`                     | 低频 dev 变体，不挤在 root scripts 里。                                                                    |
 | 查看完整 root 命令           | `bun run scripts:help -- --full`                   | 展示 `full-root-scripts.mjs` 的完整命令表。                                                                |
 
-## 外部 AI / AIManager 脚本入口
+## VelarOS CLI 入口
 
-这些入口不放进 root `package.json`，也不放进 `packages/*/package.json`；外部 AI、AIManager 或人工调试时直接调用对应 `scripts` 文件，或者通过完整命令表的 `bun run scripts:run <name>` 间接调用：
+质量、Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / self-iteration 脚本入口已经移除，不再作为兼容 runner 暴露：
 
 | 需求                         | 命令                                               | 说明                                                                                                       |
 | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 看当前改动会跑哪些验证       | `node scripts/quality/select.mjs --changed`        | 只做选择分析，不执行测试。                                                                                 |
-| 验证当前改动                 | `node scripts/quality/run.mjs --changed`           | 按 changed files 跑最小质量闭环并输出报告。                                                                |
-| 查看最近质量结果             | `node scripts/quality/explain.mjs`                 | 给外部 AI / AIManager 消费的 Markdown brief。                                                              |
-| 查看内部 AI 监督工具清单     | `node scripts/self-iteration/task-tools.mjs list --json` | 人工调试用直接入口；外部 AI 本地调用走 `scripts/self-iteration/ai-local-cli.mjs`，不要经 package scripts。 |
+| 看当前改动会跑哪些验证       | `velaros quality select --changed`                 | 只做选择分析，不执行测试。                                                                                 |
+| 验证当前改动                 | `velaros quality changed`                          | 按 changed files 跑最小质量闭环并输出报告。                                                                |
+| 查看最近质量结果             | `velaros quality explain`                          | 给 AI / CI 消费的 Markdown brief。                                                                         |
+| 查看 Agent CLI manifest      | `velaros agent manifest --json`                    | 查看内置 Agent CLI 门面的稳定命令清单。                                                                    |
+| 查看 Agent 任务状态          | `velaros agent status --workspace-root . --json`   | 读取 workspace 中最近一次任务 artifact。                                                                    |
 
 ## Packages 通用脚本
 
@@ -67,7 +74,7 @@ bun run scripts:run check:architecture:fix
 
 判断原则：
 
-- 外部 AI / AIManager 需要质量证据时，直接跑 `node scripts/quality/run.mjs --changed`，让注册器选最小验证集合。
+- 外部 AI / AIManager 需要质量证据时，优先跑 `velaros quality changed`，让注册器选最小验证集合。
 - 只想快速查架构规则时用 `bun run scripts:run check:architecture:changed`；指定文件则用 `bun run scripts:run check:architecture -- src/main/foo.ts`。
 - 只有维护某个 package 的发布产物、exports、dist 或 tarball 时，才直接跑 package `build` / `prepack`。
 - 如果只是想知道脚本干嘛，先跑 `bun run scripts:help -- --package <pkg>`。
@@ -84,7 +91,7 @@ bun run scripts:run check:architecture:fix
 | `build`             | dist / app 构建。                                         |
 | `packaging`         | pack / publish 相关生命周期。                             |
 | `component-library` | 组件库 API / docs / browser。                             |
-| `self-iteration`    | 外部 AI 监督 VelarOS 内部 AI 的任务、观测和 repair 网关。 |
+| `agent`             | Agent 的任务、观测、指令和 repair 网关。            |
 | `maintenance`       | 清理、格式化、临时维护。                                  |
 
 ## 新增脚本规则
@@ -97,4 +104,4 @@ bun run scripts:run check:architecture:fix
 4. 如果改了 root `package.json`，同步 `ROOT_PACKAGE_SCRIPT_CONTRACT`。
 5. 跑 `bun run scripts:help -- --check`；完整命令表变更再跑 `bun run scripts:help -- --full --check`。
 
-这让 `package.json` 保持干净。需要稳定机器协议时，Codex、Cursor、Claude Code 等外部 AI 应直接调用对应 `scripts/*` CLI 入口；package scripts 只保留给人类作为快捷命令和发现入口。
+这让 `package.json` 保持干净。需要稳定机器协议时，Codex、Cursor、Claude Code 等外部 AI 应优先调用 `velaros ...`；package scripts 只保留给人类作为快捷命令和发现入口。

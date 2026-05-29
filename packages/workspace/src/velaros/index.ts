@@ -1,4 +1,5 @@
-import { type AgentToolDefinition,createAgentTools } from "../agent-tools.js";
+import { type AgentToolDefinition, createAgentTools } from "../agent-tools.js";
+import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import { createWorkspace, type CreateWorkspaceOptions, type Workspace } from "../core/workspace.js";
 import { createMcpLikeServer, type McpLikeServer } from "../mcp/index.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
@@ -69,15 +70,18 @@ export async function createVelarosWorkspaceBridge(options: CreateVelarosWorkspa
   const workspace = await createWorkspace({ ...options, providers });
   const tools = createAgentTools(workspace);
   const mcp = createMcpLikeServer(workspace);
+  const module: VelarosWorkspaceModule = { name: "workspace", version: WORKSPACE_PACKAGE_VERSION, workspace, tools, mcp };
+  let toolsRegistered = false;
   async function registerTools(): Promise<void> {
+    if (toolsRegistered) return;
     if (velaros?.tools?.registerMany) await velaros.tools.registerMany(tools);
     else if (velaros?.tools?.register) for (const tool of tools) await velaros.tools.register(tool);
+    toolsRegistered = true;
   }
   function asModule(): VelarosWorkspaceModule {
-    return { name: "workspace", version: "0.9.0", workspace, tools, mcp };
+    return module;
   }
   if (options.autoRegisterTools) await registerTools();
-  const module = asModule();
   await velaros?.modules?.register?.(module);
   return { workspace, tools, mcp, registerTools, asModule };
 }

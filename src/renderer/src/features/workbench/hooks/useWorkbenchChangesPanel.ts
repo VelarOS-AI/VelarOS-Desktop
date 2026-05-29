@@ -193,7 +193,7 @@ export function useWorkbenchChangesPanel(
         }
 
         setGitLog(null)
-        setGitLogError(error instanceof Error ? error.message : String(error))
+        setGitLogError(AppError.getMessage(error))
       } finally {
         completeWorkspaceGitLogIfActive(generation, () => setIsLoadingLog(false))
       }
@@ -289,7 +289,7 @@ export function useWorkbenchChangesPanel(
         }
 
         setDiffPreview(null)
-        setDiffError(error instanceof Error ? error.message : String(error))
+        setDiffError(AppError.getMessage(error))
       } finally {
         completeWorkbenchFileDiffIfActive(generation, () => setIsLoadingDiff(false))
       }
@@ -348,7 +348,7 @@ export function useWorkbenchChangesPanel(
         }
 
         setCommitDiffPreview(null)
-        setCommitDiffError(error instanceof Error ? error.message : String(error))
+        setCommitDiffError(AppError.getMessage(error))
       } finally {
         completeWorkbenchCommitDiffIfActive(generation, () => setIsLoadingCommitDiff(false))
       }

@@ -111,7 +111,7 @@ class BrowserWorkspaceArtifactManager {
 
     await this.access.writeFile(
       BrowserWorkspaceManifestPath,
-      `${JSON.stringify(manifest, null, 2)}\n`,
+      `${JSON.stringifyPretty(manifest)}\n`,
       {
         overwrite: true,
       }
@@ -230,7 +230,7 @@ class BrowserWorkspaceArtifactManager {
       context: input.context,
       kind: 'recipe',
       format: 'json',
-      content: `${JSON.stringify(skeleton, null, 2)}\n`,
+      content: `${JSON.stringifyPretty(skeleton)}\n`,
       name:
         input.name || buildBrowserRecipeSkeletonName(input.inspection.url, input.inspection.title),
       overwrite: input.overwrite,

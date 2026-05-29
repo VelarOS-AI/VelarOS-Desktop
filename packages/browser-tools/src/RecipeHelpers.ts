@@ -1,9 +1,8 @@
 import type { BrowserRecipeSkeleton } from '@velaros/core/types'
+import { AppError } from '@velaros/core/error'
 
 /** 把错误值转换成稳定字符串，用于 run/snapshot skippedReason。 */
-export function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+export const getErrorMessage = AppError.getMessage.bind(AppError)
 
 /** 构建 recipe run 相关 artifact 名称。 */
 export function buildRecipeRunArtifactName(

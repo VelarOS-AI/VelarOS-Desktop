@@ -1,3 +1,4 @@
+import { AppError } from "@velaros/core/error";
 import { execa } from "execa";
 
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
@@ -9,7 +10,7 @@ import { detectCommandRunToolRequirements } from "./command-requirements.js";
 export function createFileFilterProvider(options: { include?: Array<string | RegExp>; exclude?: Array<string | RegExp> } = {}): FileFilterProvider {
   return {
     shouldInclude({ path }) {
-      const included = !options.include?.length || options.include.some((rule) => (rule instanceof RegExp ? rule.test(path) : matchesAny(path, [rule])));
+      const included = !options.include || options.include.isEmpty || options.include.some((rule) => (rule instanceof RegExp ? rule.test(path) : matchesAny(path, [rule])));
       const excluded = !!options.exclude?.some((rule) => (rule instanceof RegExp ? rule.test(path) : matchesAny(path, [rule])));
       return included && !excluded;
     },
@@ -68,7 +69,8 @@ export function createNodeCommandProvider(): CommandProvider {
           durationMs: Date.now() - startedAt,
         };
       } catch (error) {
-        const stderr = error instanceof Error ? error.message : String(error);
+        // arch-guard:silent-catch-ok spawn 失败会被转成 CommandRunResult，由调用方根据 exitCode 处理。
+        const stderr = AppError.getMessage(error);
         const toolRequirements = detectCommandRunToolRequirements({ run: input, stderr, error });
         return {
           exitCode: toolRequirements ? 127 : 1,

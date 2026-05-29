@@ -126,7 +126,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
         }
       } catch (validationError: any) {
         const message =
-          validationError instanceof Error ? validationError.message : String(validationError)
+          AppError.getMessage(validationError)
         const nextMessage = message.isBlank
           ? tLatest.current('settings.providerValidationInvalid')
           : message

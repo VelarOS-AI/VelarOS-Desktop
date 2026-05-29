@@ -101,7 +101,7 @@ export function findJsTsSymbols(content: string): SymbolInfo[] {
   const symbols: SymbolInfo[] = []
   const classRanges: Array<{ name: string; start: number; end: number }> = []
 
-  // ── classes ──────────────────────────────────────────────────────────────
+  // ── 类声明 ───────────────────────────────────────────────────────────────
   const classRegex =
     /(?:export\s+default\s+|export\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)\b/g
   let match: Nullable<RegExpExecArray>
@@ -121,7 +121,7 @@ export function findJsTsSymbols(content: string): SymbolInfo[] {
     )
   }
 
-  // ── functions / arrow functions / function expressions ───────────────────
+  // ── 函数、箭头函数和函数表达式 ───────────────────────────────────────────
   const fnPatterns: Array<{ kind: string; regex: RegExp }> = [
     {
       kind: 'function',
@@ -157,7 +157,7 @@ export function findJsTsSymbols(content: string): SymbolInfo[] {
     }
   }
 
-  // ── TypeScript-specific: interface / type alias / enum / namespace ────────
+  // ── TypeScript 专属：interface、type alias、enum、namespace ─────────────
   const tsPatterns: Array<{ kind: string; regex: RegExp }> = [
     { kind: 'interface', regex: /(?:export\s+)?interface\s+([A-Za-z_$][\w$]*)\b/g },
     { kind: 'type', regex: /(?:export\s+)?type\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*=/g },
@@ -182,7 +182,7 @@ export function findJsTsSymbols(content: string): SymbolInfo[] {
     }
   }
 
-  // ── class methods ─────────────────────────────────────────────────────────
+  // ── 类方法 ───────────────────────────────────────────────────────────────
   for (const cls of classRanges) {
     const bodyStart = content.indexOf('{', cls.start)
     if (bodyStart < 0) continue
@@ -199,7 +199,7 @@ export function findJsTsSymbols(content: string): SymbolInfo[] {
     }
   }
 
-  // Deduplicate: same name+start wins by first occurrence
+  // 去重：name+start 相同的符号保留第一次出现的结果。
   const seen = new Set<string>()
   const deduped: SymbolInfo[] = []
   for (const s of symbols.sort((a, b) => (a.range.startOffset ?? 0) - (b.range.startOffset ?? 0))) {
@@ -273,17 +273,17 @@ async function syntaxDiagnostics(
     )
     const diagnostics = (file as ts.SourceFile & { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? []
     return diagnostics.map((d: any) => {
-      const pos = d.start == null ? undefined : file.getLineAndCharacterOfPosition(d.start)
+      const pos = isPresent(d.start) ? file.getLineAndCharacterOfPosition(d.start) : undefined
       return {
         severity: 'error' as const,
-        message: ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+        message: `JS/TS 语法错误：${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`,
         path: snapshot.path,
         source: 'jsts.typescript-parser',
-        line: pos ? pos.line + 1 : undefined,
+        line: isPresent(pos) ? pos.line + 1 : undefined,
       }
     })
   } catch {
-    // Optional dependency is absent. Fall back to a lightweight brace balance check.
+    // arch-guard:silent-catch-ok 可选依赖不可用时回退到轻量括号平衡检查。
     const stack: string[] = []
     const pairs: Record<string, string> = { '}': '{', ')': '(', ']': '[' }
     for (let i = 0; i < source.length; i++) {
@@ -293,18 +293,18 @@ async function syntaxDiagnostics(
         return [
           {
             severity: 'error',
-            message: `Unbalanced token near offset ${i}`,
+            message: `offset ${i} 附近存在未配平的 token`,
             path: snapshot.path,
             source: 'jsts.fallback-parser',
           },
         ]
       }
     }
-    if (stack.length)
+    if (!stack.isEmpty)
       return [
         {
           severity: 'error',
-          message: 'Unbalanced braces/parens/brackets',
+          message: '花括号、圆括号或方括号未配平',
           path: snapshot.path,
           source: 'jsts.fallback-parser',
         },
@@ -347,7 +347,7 @@ export function jsTsAdapterFactory(): FileAdapterFactory {
         resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
           const wanted = input.target?.symbol
           if (!wanted?.name)
-            return { status: 'not_found', reason: 'jsts adapter needs a symbol name' }
+            return { status: 'not_found', reason: 'jsts adapter 需要 symbol name' }
           let matches = findJsTsSymbols(input.snapshot.content ?? '').filter(
             (s) => s.name === wanted.name
           )
@@ -356,15 +356,15 @@ export function jsTsAdapterFactory(): FileAdapterFactory {
               (s) => s.kind === wanted.kind || (wanted.kind === 'function' && s.kind === 'method')
             )
           if (wanted.container) matches = matches.filter((s) => s.container === wanted.container)
-          if (matches.length === 0)
+          if (matches.isEmpty)
             return {
               status: 'not_found',
-              reason: `Symbol not found: ${wanted.container ? `${wanted.container}.` : ''}${wanted.name}`,
+              reason: `未找到符号：${wanted.container ? `${wanted.container}.` : ''}${wanted.name}`,
             }
           if (matches.length > 1)
             return {
               status: 'ambiguous',
-              reason: `Multiple symbols named ${wanted.name}`,
+              reason: `找到多个名为 ${wanted.name} 的符号`,
               candidates: matches.map((s) => makeTarget(input.snapshot, s, 0.82)),
             }
           return { status: 'resolved', target: makeTarget(input.snapshot, matches[0]) }

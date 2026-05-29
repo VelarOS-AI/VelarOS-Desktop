@@ -25,6 +25,12 @@
       "@velaros/browser-tools": [
         "./packages/browser-tools/src/index.ts"
       ],
+      "@velaros/cli": [
+        "./packages/cli/src/index.ts"
+      ],
+      "@velaros/cli/*": [
+        "./packages/cli/src/*"
+      ],
       "@velaros/core": [
         "./packages/core/src/index.ts"
       ],

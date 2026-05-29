@@ -80,10 +80,9 @@ export default defineConfig({
       '**/*.test.tsx',
       '**/*.spec.ts',
       '**/*.spec.tsx',
-      // 便携/工具包自身有独立约束，不套用 VelarOS Desktop 项目架构规则。
+      // arch-guard 工具包自身有独立约束，不套用 VelarOS Desktop 项目架构规则。
       'packages/arch-guard/**',
       'packages/arch-guard-velaros/**',
-      'packages/workspace/**',
       // IPC 契约和第三方声明/全局声明属于生成或环境适配层。
       'packages/ipc/src/contracts.ts',
       'packages/*/src/velaros-globals.d.ts',

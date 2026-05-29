@@ -250,7 +250,7 @@ function jsonResponse(response: ServerResponse, statusCode: number, body: unknow
     'cache-control': 'no-store',
     'content-type': 'application/json; charset=utf-8',
   })
-  response.end(`${JSON.stringify(body, null, 2)}\n`)
+  response.end(`${JSON.stringifyPretty(body)}\n`)
 }
 
 function statusCodeForError(error: AppError): number {
@@ -271,17 +271,13 @@ function methodNotAllowed(response: ServerResponse, allowedMethods: string[]): v
     'content-type': 'application/json; charset=utf-8',
   })
   response.end(
-    `${JSON.stringify(
-      {
+    `${JSON.stringifyPretty({
         ok: false,
         error: {
           code: 'METHOD_NOT_ALLOWED',
           message: `Expected ${allowedMethods.join(' or ')}.`,
         },
-      },
-      null,
-      2
-    )}\n`
+      })}\n`
   )
 }
 

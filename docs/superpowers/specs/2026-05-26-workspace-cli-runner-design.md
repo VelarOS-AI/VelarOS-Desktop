@@ -8,7 +8,7 @@
 
 - `packages/workspace/package.json` already exposes `velaros-workspace` through `dist/cli.js`.
 - `packages/workspace/src/cli.ts` currently contains a small handwritten CLI with `status`, `read`, `search`, `symbols`, `resolve`, `replace`, `json-patch`, and `journal`.
-- `scripts/self-iteration/ai-local-cli.mjs` has a richer machine-oriented workspace tools protocol, but it belongs to self-iteration scripts rather than the publishable workspace package.
+- A previous standalone local-AI entry had a machine-oriented workspace tools protocol, but that concern now belongs to the publishable workspace and unified CLI surfaces rather than a standalone script.
 - `@velaros/workspace` already exports `createRecommendedWorkspace()` and `createAgentTools()`, which are the right foundation for a package-owned CLI protocol.
 
 ## Goals
@@ -18,7 +18,7 @@
 - Support external AI and automation commands with stable JSON envelopes.
 - Keep human commands and machine commands on the same execution path.
 - Replace the old `packages/workspace/src/cli.ts` implementation with a thin entrypoint.
-- Avoid depending on Desktop, Electron IPC, legacy Desktop workspace collections, or self-iteration scripts.
+- Avoid depending on Desktop, Electron IPC, legacy Desktop workspace collections, or removed script gateways.
 
 ## Non-Goals
 
@@ -148,11 +148,11 @@ The current `packages/workspace/src/cli.ts` command implementation should be del
 
 There should be no `legacy` module and no retained duplicate command dispatcher. Existing command names that remain useful are reimplemented through the new runner.
 
-## Relationship To Self-Iteration CLI
+## Relationship To AI Manager CLI
 
-`scripts/self-iteration/ai-local-cli.mjs` should not be imported by `@velaros/workspace`.
+Workspace CLI should not import AI Manager runner scripts.
 
-The first implementation can leave that script unchanged. A later cleanup can either call the formal `velaros-workspace tools ...` protocol from self-iteration or align its envelopes with the package CLI.
+AI Manager workflows that need workspace tools should call the formal `velaros-workspace tools ...` or `velaros workspace tools ...` protocol instead of maintaining a separate local-AI workspace entry.
 
 ## Testing
 

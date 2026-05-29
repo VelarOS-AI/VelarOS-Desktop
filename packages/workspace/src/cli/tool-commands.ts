@@ -1,8 +1,10 @@
+import { AppError } from '@velaros/core/error'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 import { createAgentTools } from '../agent-tools.js'
 import type { Workspace } from '../core/workspace.js'
+import { createWorkspaceToolSchemaBundle } from '../tool-schema.js'
 
 import { WorkspaceCliError, type WorkspaceCliRequest, type WorkspaceCliWorkflowStep } from './types.js'
 
@@ -35,15 +37,9 @@ export async function runWorkspaceToolCommand(
 
   switch (request.command) {
     case 'tools.list':
-      return toolCommandResult(request.command, {
-        tools: tools.map((tool) => ({
-          name: tool.name,
-          description: tool.description,
-          inputSchema: tool.inputSchema,
-        })),
-      })
+      return toolCommandResult(request.command, createWorkspaceToolSchemaBundle(tools))
     case 'tools.call': {
-      const toolName = optionalString(request.args.toolName) ?? ''
+      const toolName = optionalWhen(isString, request.args.toolName, '')
       const tool = tools.find((candidate) => candidate.name === toolName)
       if (!tool) {
         throw new WorkspaceCliError('UNKNOWN_TOOL', `Unknown workspace tool: ${toolName}`, 2, {
@@ -52,8 +48,8 @@ export async function runWorkspaceToolCommand(
       }
 
       const args = await readJsonPayload(cwd, {
-        inlineJson: optionalString(request.args.argsJson),
-        filePath: optionalString(request.args.argsFile),
+        inlineJson: optionalWhen(isString, request.args.argsJson),
+        filePath: optionalWhen(isString, request.args.argsFile),
         defaultValue: {},
       })
       if (!isRecord(args)) {
@@ -65,11 +61,11 @@ export async function runWorkspaceToolCommand(
     }
     case 'tools.workflow': {
       const steps = await readJsonPayload<WorkspaceCliWorkflowStep[]>(cwd, {
-        inlineJson: optionalString(request.args.stepsJson),
-        filePath: optionalString(request.args.stepsFile),
+        inlineJson: optionalWhen(isString, request.args.stepsJson),
+        filePath: optionalWhen(isString, request.args.stepsFile),
         defaultValue: [],
       })
-      if (!Array.isArray(steps)) {
+      if (!isArray(steps)) {
         throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow steps JSON must be an array.', 2)
       }
 
@@ -116,7 +112,7 @@ function validateWorkflowStep(
     })
   }
 
-  const tool = optionalString(step.tool)?.trim()
+  const tool = optionalWhen(isString, step.tool)?.trim()
   if (!tool) {
     throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow step requires a tool.', 2, {
       stepIndex,
@@ -126,7 +122,7 @@ function validateWorkflowStep(
 
   let args: Record<string, any> | undefined
   const stepRecord = step
-  if (stepRecord.args !== undefined) {
+  if (!isUndefined(stepRecord.args)) {
     if (!isRecord(stepRecord.args)) {
       throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow step args must be an object.', 2, {
         stepIndex,
@@ -137,7 +133,7 @@ function validateWorkflowStep(
   }
 
   return {
-    id: optionalString(step.id),
+    id: optionalWhen(isString, step.id),
     tool,
     args,
   }
@@ -145,10 +141,10 @@ function validateWorkflowStep(
 
 async function readJsonPayload<T>(
   cwd: string,
-  input: { inlineJson: string | undefined; filePath: string | undefined; defaultValue: T }
+  input: { inlineJson?: LooseOptional<string>; filePath?: LooseOptional<string>; defaultValue: T }
 ): Promise<T> {
-  const hasInlineJson = typeof input.inlineJson === 'string'
-  const hasFilePath = typeof input.filePath === 'string'
+  const hasInlineJson = isString(input.inlineJson)
+  const hasFilePath = isString(input.filePath)
 
   if (hasInlineJson && hasFilePath) {
     throw new WorkspaceCliError('ARGUMENT_ERROR', 'Use inline JSON or file JSON, not both.', 2)
@@ -159,12 +155,12 @@ async function readJsonPayload<T>(
   }
 
   let text = input.inlineJson
-  if (typeof input.filePath === 'string') {
+  if (isString(input.filePath)) {
     const filePath = input.filePath
     try {
       text = await readFile(resolve(cwd, filePath), 'utf8')
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = AppError.getMessage(error)
       throw new WorkspaceCliError(
         'INPUT_FILE_ERROR',
         `Unable to read input file ${filePath}: ${message}`,
@@ -180,7 +176,7 @@ async function readJsonPayload<T>(
   try {
     return JSON.parse(text ?? '') as T
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = AppError.getMessage(error)
     throw new WorkspaceCliError('INVALID_JSON', 'Invalid JSON payload.', 2, { message })
   }
 }
@@ -189,14 +185,6 @@ function toolCommandResult(command: WorkspaceCliRequest['command'], result: any)
   return {
     kind: `velaros.workspaceCli.${command}`,
     result,
-    text: `${JSON.stringify(result, null, 2)}\n`,
+    text: `${JSON.stringifyPretty(result)}\n`,
   }
-}
-
-function optionalString(value: any): string | undefined {
-  return typeof value === 'string' ? value : undefined
-}
-
-function isRecord(value: any): value is Record<string, any> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

@@ -191,7 +191,7 @@ export async function writeBrowserRecipeRunRecord(input: {
     context: input.currentContext,
     kind: 'run',
     format: 'json',
-    content: `${JSON.stringify(input.runRecord, null, 2)}\n`,
+    content: `${JSON.stringifyPretty(input.runRecord)}\n`,
     name:
       input.runName ||
       `${input.recipe.title || 'recipe'}-${new Date(input.runRecord.finishedAt).toISOString()}-run`,

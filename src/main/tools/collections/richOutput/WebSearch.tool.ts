@@ -101,7 +101,7 @@ const webSearch: VelaTool<WebSearchInput> = {
 
       return {
         error: true,
-        message: `Search failed: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Search failed: ${AppError.getMessage(error)}`,
       }
     }
   },

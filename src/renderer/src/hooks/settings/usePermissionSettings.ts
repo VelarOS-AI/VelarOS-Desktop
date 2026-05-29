@@ -48,7 +48,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
           }
 
           messageLatest.current.error({
-            title: error instanceof Error ? error.message : String(error),
+            title: AppError.getMessage(error),
           })
         })
         .finally(() => {

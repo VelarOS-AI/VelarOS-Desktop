@@ -4,20 +4,22 @@ import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../
 import { id } from "../utils/id.js";
 import { lineToOffset, rangeFromOffsets, uniqueIndexOf } from "../utils/text.js";
 
+/** 用原始 offset 构造绑定 revision 的目标，同时保留文本锚点供后续复核。 */
 function makeTarget(snapshot: FileSnapshot, range: { startOffset: number; endOffset: number }, input: ResolveTargetInput, confidence: number, adapterId = "core.text"): ResolvedTarget {
   const exactSnippet = snapshot.content?.slice(range.startOffset, range.endOffset);
+  const symbol = input.target?.symbol;
   return {
     targetId: id("target"),
     path: snapshot.path,
     baseRevision: snapshot.revision,
     sha256: snapshot.sha256,
-    kind: input.target?.symbol ? "symbol" : "range",
+    kind: symbol ? "symbol" : "range",
     range: rangeFromOffsets(snapshot.content ?? "", range.startOffset, range.endOffset),
-    symbol: input.target?.symbol
+    symbol: symbol
       ? {
-          kind: input.target.symbol.kind ?? "unknown",
-          name: input.target.symbol.name,
-          container: input.target.symbol.container,
+          kind: symbol.kind ?? "unknown",
+          name: symbol.name,
+          container: symbol.container,
         }
       : undefined,
     anchors: {
@@ -34,6 +36,7 @@ function makeTarget(snapshot: FileSnapshot, range: { startOffset: number; endOff
   };
 }
 
+/** 通用纯文本 adapter，负责基础搜索、锚点解析和轻量校验。 */
 export function createTextAdapter(): FileAdapter {
   return {
     id: "core.text",
@@ -44,10 +47,9 @@ export function createTextAdapter(): FileAdapter {
       const content = input.snapshot.content ?? "";
       if (!content) return [];
       const hits: AdapterSearchHit[] = [];
-      const regex = input.regex
-        ? new RegExp(input.query, Object.is(input.caseSensitive, false) ? "gi" : "g")
-        : undefined;
+      const regex = optionalWhen(input.regex, (new RegExp(input.query, isFalse(input.caseSensitive) ? "gi" : "g")));
       if (regex) {
+        // 正则搜索模拟 ripgrep 风格输出，但作为回退路径留在进程内执行。
         let match: Nullable<RegExpExecArray>;
         while ((match = regex.exec(content)) && hits.length < (input.maxResults ?? 20)) {
           const start = match.index;
@@ -65,8 +67,8 @@ export function createTextAdapter(): FileAdapter {
       }
       let from = 0;
       const q = input.query;
-      const haystack = Object.is(input.caseSensitive, false) ? content.toLowerCase() : content;
-      const needle = Object.is(input.caseSensitive, false) ? q.toLowerCase() : q;
+      const haystack = isFalse(input.caseSensitive) ? content.toLowerCase() : content;
+      const needle = isFalse(input.caseSensitive) ? q.toLowerCase() : q;
       while (hits.length < (input.maxResults ?? 20)) {
         const index = haystack.indexOf(needle, from);
         if (index === -1) break;
@@ -85,7 +87,7 @@ export function createTextAdapter(): FileAdapter {
     resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
       const content = input.snapshot.content ?? "";
       if (input.baseRevision && input.baseRevision !== input.snapshot.revision) {
-        return { status: "not_found", reason: `baseRevision mismatch: ${input.baseRevision} != ${input.snapshot.revision}` };
+        return { status: "not_found", reason: `baseRevision 不匹配：${input.baseRevision} != ${input.snapshot.revision}` };
       }
       const exact = input.target?.exactSnippet;
       if (exact) {
@@ -103,45 +105,48 @@ export function createTextAdapter(): FileAdapter {
             candidates.push(makeTarget(input.snapshot, { startOffset: idx, endOffset: idx + exact.length }, input, 0.75));
             from = idx + exact.length;
           }
-          return { status: "ambiguous", candidates, reason: `Expected ${expected} match(es), found ${found.count}` };
+          return { status: "ambiguous", candidates, reason: `预期 ${expected} 个匹配，实际找到 ${found.count} 个` };
         }
-        return { status: "not_found", reason: "Exact snippet not found" };
+        return { status: "not_found", reason: "未找到精确片段" };
       }
       const anchors = input.target?.anchors;
-      if (anchors?.before || anchors?.after || anchors?.mustContain?.length) {
+      if (anchors?.before || anchors?.after || (!!anchors?.mustContain && !anchors.mustContain.isEmpty)) {
+        // 锚点目标先选中 before/after 之间的文本，再校验 mustContain 提示。
         let start = 0;
         let end = content.length;
         if (anchors.before) {
           const idx = content.indexOf(anchors.before);
-          if (idx === -1) return { status: "not_found", reason: "before anchor not found" };
+          if (idx === -1) return { status: "not_found", reason: "未找到 before 锚点" };
           start = idx + anchors.before.length;
         }
         if (anchors.after) {
           const idx = content.indexOf(anchors.after, start);
-          if (idx === -1) return { status: "not_found", reason: "after anchor not found" };
+          if (idx === -1) return { status: "not_found", reason: "未找到 after 锚点" };
           end = idx;
         }
         const slice = content.slice(start, end);
         for (const must of anchors.mustContain ?? []) {
-          if (!slice.includes(must)) return { status: "not_found", reason: `mustContain anchor not found inside range: ${must}` };
+          if (!slice.includes(must)) return { status: "not_found", reason: `范围内未找到 mustContain 锚点：${must}` };
         }
         return { status: "resolved", target: makeTarget(input.snapshot, { startOffset: start, endOffset: end }, input, 0.85) };
       }
       const hint = input.target?.lineHint;
       if (hint) {
+        // 行号提示会随文件变化漂移，因此故意给较低置信度。
         const start = lineToOffset(content, hint.startLine);
         const end = lineToOffset(content, hint.endLine + 1);
         return { status: "resolved", target: makeTarget(input.snapshot, { startOffset: start, endOffset: end }, input, 0.55) };
       }
-      return { status: "not_found", reason: "No exactSnippet, anchors, or lineHint provided" };
+      return { status: "not_found", reason: "未提供 exactSnippet、anchors 或 lineHint" };
     },
     validate(input) {
       const content = input.changedContent ?? input.snapshot.content ?? "";
-      return { ok: typeof content === "string", diagnostics: [], checks: [{ id: "core.text", ok: true }] };
+      return { ok: isString(content), diagnostics: [], checks: [{ id: "core.text", ok: true }] };
     },
   };
 }
 
+/** 面向所有可读非二进制文件的 factory；更强的 adapter 可用 priority 覆盖它。 */
 export function textAdapterFactory(): FileAdapterFactory {
   return {
     id: "core.text.factory",

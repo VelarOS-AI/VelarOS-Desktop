@@ -20,7 +20,7 @@ function hasGlobMagic(pattern: string): boolean {
   return /[*?[\]{}!()]/.test(pattern);
 }
 
-function directoryGlobBase(pattern: string): string | null {
+function directoryGlobBase(pattern: string): Nullable<string> {
   if (!pattern.endsWith("/**")) return null;
   const base = pattern.slice(0, -3);
   return hasGlobMagic(base) ? null : base;
@@ -40,13 +40,13 @@ export function globToRegExp(pattern: string): RegExp {
 }
 
 /**
- * 判断路径是否命中任一 pattern，保留 workspace 一贯的 "directory-prefix + equality + glob" 语义：
+ * 判断路径是否命中任一匹配规则，保留工作区既有的目录前缀、精确相等和通配匹配语义：
  *
- *  1. `pattern` 以 `/` 结尾 → 按目录前缀匹配（startsWith）；
- *  2. `pattern` 不含 glob 特殊字符 → 精确相等或被视为目录前缀（path === pattern || path.startsWith(pattern + '/')）；
+ *  1. 规则以 `/` 结尾时，按目录前缀匹配；
+ *  2. 规则不含通配特殊字符时，按精确相等或目录前缀匹配；
  *  3. 其它（含 *、?、[ ]、{ }、! 等）→ 走 picomatch 全功能匹配。
  *
- * 升级到 picomatch 后，第 3 类 pattern 现在支持否定（`!pattern`）、字符类、`{a,b}` 分组、`extglob` 等更丰富语法。
+ * 升级到 picomatch 后，第 3 类规则支持否定、字符类、分组和扩展通配等更丰富语法。
  */
 export function matchesAny(path: string, patterns: string[] = []): boolean {
   const target = normalizeRel(path);

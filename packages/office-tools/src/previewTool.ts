@@ -1,13 +1,11 @@
 /**
- * previewTool.ts
- *
  * Office 文档解析与 HTML 预览工具。
- * Word 预览委托给成熟的 mammoth（docx → semantic HTML），PPTX/XLSX 则读取 OOXML/ExcelJS
- * 生成结构摘要，给模型和浏览器预览使用。
+ * Word 预览委托给成熟的转换库，演示文稿和表格则读取文档结构
+ * 生成摘要，给模型和浏览器预览使用。
  */
 import { readFile } from 'node:fs/promises'
 
-import { type CellValue, Workbook } from 'exceljs'
+import ExcelJS, { type CellValue } from 'exceljs'
 import JSZip from 'jszip'
 import { z } from 'zod'
 
@@ -135,21 +133,24 @@ export async function normalizePreviewInput(
   | { success: false; result: Record<string, unknown> }
 > {
   const extension = extname(inputPath).toLowerCase()
-  if (extension === '.pptx') return { success: true, path: inputPath, kind: 'pptx' }
-  if (extension === '.xlsx') return { success: true, path: inputPath, kind: 'xlsx' }
-  if (extension === '.docx') {
-    return {
-      success: true,
-      path: inputPath,
-      kind: 'docx',
-      wordInput: {
+  switch (extension) {
+    case '.pptx':
+      return { success: true, path: inputPath, kind: 'pptx' }
+    case '.xlsx':
+      return { success: true, path: inputPath, kind: 'xlsx' }
+    case '.docx':
+      return {
+        success: true,
         path: inputPath,
-        originalPath: inputPath,
-        sourceExtension: '.docx',
-        convertedFromLegacyDoc: false,
-        tempDir: null,
-      },
-    }
+        kind: 'docx',
+        wordInput: {
+          path: inputPath,
+          originalPath: inputPath,
+          sourceExtension: '.docx',
+          convertedFromLegacyDoc: false,
+          tempDir: null,
+        },
+      }
   }
 
   const libreOffice = await resolveLibreOfficeCommand(ctx)
@@ -297,7 +298,7 @@ export async function parsePptxPreview(inputPath: string, maxItems: number): Pro
 }
 
 export async function parseXlsxPreview(inputPath: string, maxItems: number): Promise<ParsedOfficePreview> {
-  const workbook = new Workbook()
+  const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.readFile(inputPath)
   const sheets: PreviewSheet[] = []
   const maxSheets = Math.min(workbook.worksheets.length, maxItems)
@@ -594,10 +595,6 @@ export function htmlToText(html: string): string {
   return decodeHtmlText(html.replace(/<[^>]*>/g, ' '))
 }
 
-export function decodeXmlText(text: string): string {
-  return decodeHtmlText(text)
-}
-
 export function decodeHtmlText(text: string): string {
   return text
     .replace(/&lt;/g, '<')
@@ -608,6 +605,8 @@ export function decodeHtmlText(text: string): string {
     .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCodePoint(Number.parseInt(code, 16)))
 }
+
+export const decodeXmlText = decodeHtmlText
 
 export function escapeHtml(text: string): string {
   return text

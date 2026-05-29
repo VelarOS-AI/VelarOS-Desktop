@@ -55,10 +55,10 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
         parse({ snapshot }) {
           const parsed = parseTs(snapshot.path, snapshot.content ?? "");
           return {
-            ok: parsed.diagnostics.length === 0,
+            ok: parsed.diagnostics.isEmpty,
             diagnostics: parsed.diagnostics.map((diagnostic) => ({
               severity: "error",
-              message: String(diagnostic.messageText),
+              message: `TypeScript AST 解析错误：${String(diagnostic.messageText)}`,
               source: "typescript-ast",
               data: { code: diagnostic.code },
             })),
@@ -68,23 +68,23 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
         },
         search({ snapshot, query, maxResults, caseSensitive }) {
           const parsed = parseTs(snapshot.path, snapshot.content ?? "");
-          const ql = Object.is(caseSensitive, false) ? query.toLowerCase() : query;
+          const ql = isFalse(caseSensitive) ? query.toLowerCase() : query;
           return parsed.symbols
             .filter((symbol) => {
-              const name = Object.is(caseSensitive, false) ? symbol.name.toLowerCase() : symbol.name;
-              const kind = Object.is(caseSensitive, false) ? symbol.kind.toLowerCase() : symbol.kind;
+              const name = isFalse(caseSensitive) ? symbol.name.toLowerCase() : symbol.name;
+              const kind = isFalse(caseSensitive) ? symbol.kind.toLowerCase() : symbol.kind;
               const container = symbol.container ?? "";
-              const c = Object.is(caseSensitive, false) ? container.toLowerCase() : container;
+              const c = isFalse(caseSensitive) ? container.toLowerCase() : container;
               return name.includes(ql) || kind.includes(ql) || c.includes(ql);
             })
             .slice(0, maxResults ?? 50)
             .map((symbol) => {
               const exact =
-                Object.is(caseSensitive, false)
+                isFalse(caseSensitive)
                   ? symbol.name.toLowerCase() === query.toLowerCase()
                   : symbol.name === query;
               const partial =
-                Object.is(caseSensitive, false)
+                isFalse(caseSensitive)
                   ? symbol.name.toLowerCase().includes(query.toLowerCase())
                   : symbol.name.includes(query);
               return {
@@ -99,10 +99,10 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
         },
         resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
           if (input.baseRevision && input.baseRevision !== input.snapshot.revision) {
-            return { status: "not_found", reason: `baseRevision mismatch: ${input.baseRevision} != ${input.snapshot.revision}` };
+            return { status: "not_found", reason: `baseRevision 不匹配：${input.baseRevision} != ${input.snapshot.revision}` };
           }
           const requested = input.target?.symbol;
-          if (!requested) return { status: "not_found", reason: "TypeScript AST resolver requires a symbol target" };
+          if (!requested) return { status: "not_found", reason: "TypeScript AST resolver 需要 symbol target" };
           const parsed = parseTs(input.snapshot.path, input.snapshot.content ?? "");
           const symbols = parsed.symbols.filter((symbol) => {
             if (requested.name !== symbol.name) return false;
@@ -110,20 +110,20 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
             if (requested.container && requested.container !== symbol.container) return false;
             return true;
           });
-          if (symbols.length === 0) return { status: "not_found", reason: `Symbol not found: ${requested.container ? `${requested.container}.` : ""}${requested.name}` };
+          if (symbols.isEmpty) return { status: "not_found", reason: `未找到符号：${requested.container ? `${requested.container}.` : ""}${requested.name}` };
           const targets = symbols.map((symbol) => toTarget(input.snapshot, input, symbol));
           if (targets.length === 1) return { status: "resolved", target: targets[0] };
-          return { status: "ambiguous", candidates: targets, reason: `Found ${targets.length} JS/TS symbols named ${requested.name}` };
+          return { status: "ambiguous", candidates: targets, reason: `找到 ${targets.length} 个名为 ${requested.name} 的 JS/TS 符号` };
         },
         validate({ snapshot }) {
           const parsed = parseTs(snapshot.path, snapshot.content ?? "");
           const diagnostics = parsed.diagnostics.map((diagnostic) => ({
             severity: "error" as const,
-            message: String(diagnostic.messageText),
+            message: `TypeScript AST 校验错误：${String(diagnostic.messageText)}`,
             source: "typescript-ast",
             data: { code: diagnostic.code },
           }));
-          return { ok: diagnostics.length === 0, diagnostics, checks: [{ id: "typescript.syntax", ok: diagnostics.length === 0, diagnostics }] };
+          return { ok: diagnostics.isEmpty, diagnostics, checks: [{ id: "typescript.syntax", ok: diagnostics.isEmpty, diagnostics }] };
         },
       };
       return adapter;

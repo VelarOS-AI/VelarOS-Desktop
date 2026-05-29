@@ -5,7 +5,7 @@
  * 依赖：officeShared（共享类型 + 路径辅助）
  * 复用了 parseMarkdownTableRow / isMarkdownTableSeparator（从 wordTool 内联一份轻量版本）
  */
-import { type CellValue, Workbook } from 'exceljs'
+import ExcelJS, { type CellValue } from 'exceljs'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
@@ -93,7 +93,7 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
 
     return runWithDirectory(ctx, input.cwd, async () => {
       const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.xlsx', input.overwrite)
-      const workbook = new Workbook()
+      const workbook = new ExcelJS.Workbook()
       // 工作簿级元数据写在文件属性里，不影响表格内容。
       workbook.creator = input.author ?? 'VelarOS'
       workbook.lastModifiedBy = input.author ?? 'VelarOS'

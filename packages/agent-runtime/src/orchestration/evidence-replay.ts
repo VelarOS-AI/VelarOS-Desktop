@@ -331,7 +331,7 @@ function stableStringify(value: unknown): string {
   }
 
   try {
-    return JSON.stringify(sortJsonValue(value), null, 2)
+    return JSON.stringifyPretty(sortJsonValue(value))
   } catch {
     // arch-guard:silent-catch-ok Stable stringify intentionally falls back to String for non-serializable evidence.
     return String(value)

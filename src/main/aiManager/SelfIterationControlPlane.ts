@@ -144,13 +144,8 @@ function buildAiManagerManifest(): AiManagerManifest {
       },
       {
         kind: 'local-cli',
-        description: '外部 AI 和未来本地管家进程使用的稳定 CLI。',
-        entrypoint: 'node scripts/ai-manager/manager-cli.mjs directive',
-      },
-      {
-        kind: 'mcp-tool',
-        description: 'MCP-style 工具目录，供外部 AI 工具调用层消费。',
-        entrypoint: 'node scripts/self-iteration/task-tools.mjs list --json',
+        description: 'VelarOS 内置 CLI 发现入口。',
+        entrypoint: 'velaros agent manifest --json',
       },
     ],
     capabilities: SelfIterationRouteTemplates.map(capabilityFor),

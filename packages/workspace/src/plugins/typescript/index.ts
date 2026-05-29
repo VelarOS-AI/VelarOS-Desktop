@@ -1,3 +1,4 @@
+import { WORKSPACE_PACKAGE_VERSION } from "../../core/defaults.js";
 import type { WorkspacePlugin } from "../../types/plugin.js";
 
 import { typescriptAdapterFactory } from "./adapter.js";
@@ -16,7 +17,7 @@ export interface TypeScriptPluginOptions {
 export function typescriptPlugin(options: TypeScriptPluginOptions = {}): WorkspacePlugin {
   return {
     name: "@velaros/workspace-typescript",
-    version: "0.5.0",
+    version: WORKSPACE_PACKAGE_VERSION,
     setup(ctx) {
       ctx.registerAdapterFactory(typescriptAdapterFactory());
       ctx.registerPatchStrategy(typescriptPatchStrategy());

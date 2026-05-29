@@ -9,16 +9,49 @@
  */
 type Nullish = undefined | null
 type Nullable<T> = T | null
+type PlainObject = Record<string, unknown>
+type JsonStringifyReplacerValue =
+  | ((this: any, key: string, value: any) => any)
+  | Array<string | number>
+type JsonStringifyReplacer = Nullable<JsonStringifyReplacerValue>
 
 type LooseOptional<T> = T | Nullish
 
+interface GlobalAppError extends Error {
+  readonly code: string
+  readonly cause?: unknown
+  readonly context: Record<string, unknown>
+}
+
+interface GlobalAppErrorConstructor {
+  new (code: string, message: string, cause?: unknown, context?: Record<string, unknown>): GlobalAppError
+  from(error: unknown, code?: string): GlobalAppError
+  getMessage(error: unknown): string
+  fromJSON(error: { code: string; message: string; context?: Record<string, unknown> }): GlobalAppError
+}
+
+interface JSON {
+  stringifyPretty(
+    value: any,
+    replacer?: JsonStringifyReplacer,
+    space?: string | number,
+  ): string
+}
+
+declare var AppError: GlobalAppErrorConstructor
 declare function toNullable<T>(value: LooseOptional<T>): Nullable<T>
 declare function toOptional<T>(value: LooseOptional<T>): T | undefined
 declare function optionalWhen<T>(
   guard: (value: unknown) => value is T,
   value: unknown,
 ): T | undefined
+declare function optionalWhen<T, F>(
+  guard: (value: unknown) => value is T,
+  value: unknown,
+  fallback: F,
+): T | F
 declare function optionalWhen<T>(condition: unknown, value: T): T | undefined
+declare function optionalWhen<T, F>(condition: unknown, value: T, fallback: F): T | F
 declare function optionalWhenLazy<T>(condition: unknown, value: () => T): T | undefined
 declare function mapDefined<T, R>(value: T | undefined, map: (value: T) => R): R | undefined
 
@@ -41,6 +74,7 @@ declare function isFunction(value: unknown): value is Function
 declare function isBigInt(value: unknown): value is bigint
 declare function isSymbol(value: unknown): value is symbol
 declare function isObject(value: unknown): value is object
-declare function isPlainObject(value: unknown): value is Record<string, unknown>
+declare function isRecord(value: unknown): value is PlainObject
+declare function isPlainObject(value: unknown): value is PlainObject
 declare function isArray(value: unknown): value is unknown[]
 declare function hasArrayItems(value: unknown): value is unknown[]

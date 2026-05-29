@@ -193,7 +193,7 @@ class RuntimeWorkspaceStore {
         throw new AppError(
           'SYSTEM',
           `Failed to link source dependencies into ${this.options.displayName} worktree: ${
-            error instanceof Error ? error.message : String(error)
+            AppError.getMessage(error)
           }`,
           error
         )

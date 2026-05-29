@@ -17,6 +17,8 @@
       "@velaros/agent-runtime": ["./packages/agent-runtime/src/index.ts"],
       "@velaros/browser-runtime": ["./packages/browser-runtime/src/index.ts"],
       "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
+      "@velaros/cli": ["./packages/cli/src/index.ts"],
+      "@velaros/cli/*": ["./packages/cli/src/*"],
       "@velaros/core": ["./packages/core/src/index.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],

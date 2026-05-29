@@ -6,7 +6,7 @@ const log = Log.tag('memory-view-models')
 
 export type MemoryFilterKind = 'all' | MemoryKind
 
-/** UI filter for list/search archive visibility — mapped to IPC MemoryScopeOptions. */
+/** 控制列表和搜索是否展示归档记忆，并映射到进程间调用的范围参数。 */
 export type MemoryArchiveVisibilityFilter = 'active' | 'all' | 'archived'
 
 export type MemoryListItem = MemoryRecord &
@@ -63,7 +63,7 @@ export function createDraft(memory?: LooseOptional<MemoryRecord>): MemoryDraft {
     content: memory?.content ?? '',
     source: memory?.source ?? '',
     tagsText: memory?.tags.join(', ') ?? '',
-    metadataText: JSON.stringify(memory?.metadata ?? {}, null, 2),
+    metadataText: JSON.stringifyPretty(memory?.metadata ?? {}),
   }
 }
 

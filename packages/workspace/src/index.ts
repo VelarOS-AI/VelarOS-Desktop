@@ -2,6 +2,7 @@ import '@velaros/core/extensions'
 
 export type { AgentToolDefinition } from './agent-tools.js'
 export { createAgentTools } from './agent-tools.js'
+export { createWorkspaceToolSchemaBundle, schemaToInputSchema } from './tool-schema.js'
 export type { AuditEvent } from './audit/journal.js'
 export { DEFAULT_CORE_POLICY } from './core/defaults.js'
 export type { WorkspaceLock } from './core/lock-manager.js'

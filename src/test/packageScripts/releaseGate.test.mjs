@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-root-scripts.mjs'
+import { getScriptMetadata } from '../../../scripts/package-scripts/registry.mjs'
+
+test('release 1.0 root gate is registered as one reproducible command', () => {
+  assert.equal(
+    getFullRootScriptCommand('release:1.0'),
+    [
+      'bun run typecheck',
+      'npm --workspace @velaros/workspace run preflight:1.0',
+      'bun --conditions=source packages/arch-guard/src/bin.ts run --changed --no-baseline',
+      'git diff --check',
+    ].join(' && ')
+  )
+
+  const metadata = getScriptMetadata('velaros-desktop', 'release:1.0')
+  assert.equal(metadata.category, 'quality')
+  assert.equal(metadata.audience, 'release')
+  assert.equal(metadata.source, 'root')
+  assert.match(metadata.summary, /1\.0/)
+})

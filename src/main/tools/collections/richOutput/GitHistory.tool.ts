@@ -108,7 +108,7 @@ const getGitCommits: VelaTool<GitCommitsInput> = {
       }
     } catch (error) {
       // git 不可用、非仓库或参数失败时统一转成 AppError。
-      const message = error instanceof Error ? error.message : String(error)
+      const message = AppError.getMessage(error)
       throw new AppError('VALIDATION', `Unable to read git commits: ${message}`)
     }
   },

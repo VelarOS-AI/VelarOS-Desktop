@@ -1,4 +1,5 @@
 import { jsTsAdapterFactory } from "../adapters/jsts-adapter.js";
+import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import { jsTsPatchStrategy } from "../patch/jsts-strategy.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 
@@ -12,7 +13,7 @@ export function jsTsPlugin(options: JsTsPluginOptions = {}): WorkspacePlugin {
   const registerPatchStrategy = options.registerPatchStrategy ?? true;
   return {
     name: "@velaros/workspace/jsts",
-    version: "0.9.0",
+    version: WORKSPACE_PACKAGE_VERSION,
     setup(ctx) {
       if (registerAdapter) ctx.registerAdapterFactory(jsTsAdapterFactory());
       if (registerPatchStrategy) ctx.registerPatchStrategy(jsTsPatchStrategy());

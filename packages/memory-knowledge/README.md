@@ -7,6 +7,7 @@
 ## Public Imports
 
 - `@velaros/memory-knowledge`
+- `@velaros/memory-knowledge/cli`
 
 ## Boundary
 

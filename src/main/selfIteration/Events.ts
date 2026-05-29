@@ -23,7 +23,7 @@ class SelfIterationEventBus {
         log.warn('self-iteration ledger listener failed', {
           runId: event.runId,
           changeKind: event.changeKind,
-          error: error instanceof Error ? error.message : String(error),
+          error: AppError.getMessage(error),
         })
       }
     }

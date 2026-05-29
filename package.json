@@ -85,6 +85,7 @@
     "@velaros/agent-runtime": "workspace:*",
     "@velaros/browser-runtime": "workspace:*",
     "@velaros/browser-tools": "workspace:*",
+    "@velaros/cli": "workspace:*",
     "@velaros/core": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@velaros/memory-knowledge": "workspace:*",

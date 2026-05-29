@@ -1,9 +1,6 @@
 /**
- * officeShared.ts
- *
- * Office 工具集的共享类型、Zod 基础 schema 和文件系统辅助函数。
- * 所有 Office 子模块（Word / PPT / Excel / PDF）均依赖此模块；
- * 本模块不依赖任何具体 Office 子模块。
+ * 办公文档工具集的共享类型、基础 schema 和文件系统辅助函数。
+ * 所有办公文档子模块均依赖此模块；本模块不依赖任何具体子模块。
  *
  * 分层：ToolTypes → officeShared → {wordTool, presentationTool, spreadsheetTool, pdfTools}
  */
@@ -34,7 +31,7 @@ import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHe
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
-// ─── re-export so sub-modules don't need separate imports ──────────────────────
+// 集中再导出常用依赖，减少子模块重复导入。
 export { AppError }
 export { copyFile, mkdir, mkdtemp, readdir, rm, writeFile }
 export { tmpdir }
@@ -162,8 +159,7 @@ export const OfficeDocumentProcessCapability = {
 export type ToolContext = OfficeToolContext
 
 /** 以当前模块为基准创建 require，用于加载 CJS 依赖。 */
-const officeModuleRequireBase = isString(__filename) ? __filename : import.meta.url
-export const requireFromOfficeModule = createRequire(officeModuleRequireBase)
+export const requireFromOfficeModule = createRequire(import.meta.url)
 
 // ─── Shared result helpers ─────────────────────────────────────────────────────
 

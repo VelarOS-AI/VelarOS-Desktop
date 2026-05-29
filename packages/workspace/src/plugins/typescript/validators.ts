@@ -20,14 +20,14 @@ export function typescriptSyntaxValidator(): WorkspaceValidator {
         const parsed = parseTs(path, content ?? "");
         const diagnostics = parsed.diagnostics.map((diagnostic) => ({
           severity: "error" as const,
-          message: String(diagnostic.messageText),
+          message: `TypeScript 语法错误：${String(diagnostic.messageText)}`,
           source: "typescript.syntax",
           data: { code: diagnostic.code },
         }));
         result.diagnostics.push(...diagnostics);
-        result.checks.push({ id: `typescript.syntax:${path}`, ok: diagnostics.length === 0, diagnostics });
+        result.checks.push({ id: `typescript.syntax:${path}`, ok: diagnostics.isEmpty, diagnostics });
       }
-      result.ok = result.diagnostics.length === 0;
+      result.ok = result.diagnostics.isEmpty;
       return result;
     },
   };

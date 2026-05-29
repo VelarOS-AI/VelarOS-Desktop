@@ -3,12 +3,19 @@
   "version": "0.1.0",
   "description": "System control, project discovery, runtime diagnosis, workspace root, and self-iteration tools for VelarOS-compatible runtimes.",
   "type": "module",
+  "bin": {
+    "velaros-system": "./dist/cli.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js"
     }
   },
   "files": [
@@ -18,7 +25,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/copy-velaros-globals-to-dist.mjs",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/fix-esm-extensions.mjs dist && chmod +x dist/cli.js && node ../../scripts/copy-velaros-globals-to-dist.mjs",
+    "test": "bun run build && node --test test/*.mjs",
     "prepack": "bun run --cwd ../core build && bun run build"
   },
   "dependencies": {

@@ -3,9 +3,9 @@ import { runHumanWorkspaceCommand } from './human-commands.js'
 import { formatWorkspaceCliError, formatWorkspaceCliSuccess } from './output.js'
 import { runWorkspaceToolCommand } from './tool-commands.js'
 import type { WorkspaceCliRunResult } from './types.js'
-import { createWorkspaceCliWorkspace } from './workspace-factory.js'
+import { createWorkspaceCliWorkspace, persistWorkspaceCliState } from './workspace-factory.js'
 
-let workspaceRuntimeReady: Promise<any> | null = null
+let workspaceRuntimeReady: Nullable<Promise<any>> = null
 
 export interface RunWorkspaceCliOptions {
   cwd?: string
@@ -27,6 +27,11 @@ export async function runWorkspaceCli(
     const result = isToolsCommand(request.command)
       ? await runWorkspaceToolCommand({ request, workspace, cwd })
       : await runHumanWorkspaceCommand({ request, workspace, cwd })
+    try {
+      await persistWorkspaceCliState(workspace)
+    } catch {
+      // arch-guard:silent-catch-ok CLI 状态只是跨进程缓存，写入失败不能覆盖主命令结果。
+    }
 
     return formatWorkspaceCliSuccess({
       kind: result.kind,

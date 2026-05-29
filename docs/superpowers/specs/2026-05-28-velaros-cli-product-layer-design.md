@@ -8,7 +8,7 @@
 
 - `@velaros/workspace` 已经有正式 `velaros-workspace` bin、CLI runner、稳定 JSON envelope 和测试。
 - `@velaros/system-tools`、`@velaros/browser-tools`、`@velaros/office-tools`、`@velaros/memory-knowledge` 已经有工具集合，但没有 package-level CLI。
-- `scripts/self-iteration/ai-local-cli.mjs`、`task-client.mjs`、`task-tools.mjs` 等脚本承担了外部入口职责，但命名、协议和分发方式仍然是临时脚本形态。
+- 旧的 `scripts/self-iteration/*`、`scripts/agent/*` 和 `scripts/ai-manager/*` 入口是临时脚本形态，不再作为正式 CLI 层保留。
 - `scripts/package-scripts/*` 当前用于根 package scripts 的说明和运行，不应继续作为用户和外部系统的主入口。
 
 ## Chosen Approach
@@ -22,8 +22,8 @@
 - `velaros browser ...` 委托 `@velaros/browser-tools`。
 - `velaros office ...` 委托 `@velaros/office-tools`。
 - `velaros memory ...` 委托 `@velaros/memory-knowledge`。
-- `velaros quality ...` 正规承接现有质量脚本入口。
-- `velaros self-iteration ...` 正规承接现有 self-iteration 入口，并把 external-AI 语义降级为兼容协议或子命令说明，而不是主产品定位。
+- `velaros quality ...` 正规承接现有质量入口。
+- `velaros agent ...` 作为内置 Agent CLI 门面提供 manifest 与 artifact status；`self-iteration` 与 `ai-manager` 语义不再作为公开 CLI 命名。
 
 ## Architecture
 
@@ -72,8 +72,7 @@ export function main(argv?: string[], cwd?: string): Promise<CliRunResult>
 
 - `velaros help` 展示正式命令族。
 - `velaros <namespace> ...` 动态委托到对应 package runner。
-- `velaros scripts ...` 仅作为迁移期的兼容命令，不作为推荐主路径。
-- `velaros self-iteration ...` 包装现有 task schema/client/tools/server 能力，输出协议与其它命令一致。
+- `velaros agent ...` 不再桥接旧 task schema/client/tools/server 脚本；当前内置 `manifest` 与 `status`，后续能力直接在 package CLI 中演进。
 - `velaros quality ...` 包装现有 quality select/run/status/report/explain 能力，逐步替代 root scripts 里的质量入口。
 
 总入口不直接依赖 Electron main、renderer、Desktop IPC 或模型 provider。需要 live app 的能力通过明确错误和帮助文本提示连接方式。
@@ -149,8 +148,8 @@ JSON envelope：
 ## Migration Rules
 
 - 新入口必须优先落在 `packages/*/src/cli*` 或 `packages/cli/src/*`，不再新增面向产品的裸 `scripts/*.mjs` 入口。
-- 现有 scripts 可以保留为兼容层，但帮助文案应指向 `velaros ...`。
-- `scripts/self-iteration/ai-local-cli.mjs` 的 “external-AI local protocol” 定位不再作为主 CLI 定位；正式入口命名为 `velaros self-iteration ...`。
+- 现有 scripts 保留为内部 runner；公开帮助文案应指向 `velaros ...`。
+- 旧的 standalone local-AI protocol 定位已被 workspace/package CLI 取代，不再保留为公开入口。
 - `package.json` root scripts 继续服务本仓库开发，但不再承担外部统一入口职责。
 
 ## Implementation Order
@@ -159,7 +158,7 @@ JSON envelope：
 2. 新建 `@velaros/cli` 包和 `velaros` 总入口，先接通 `workspace`。
 3. 给 `@velaros/system-tools` 增加 `velaros-system` 和 `tools list/call/workflow`。
 4. 用同一模板补 `browser-tools`、`office-tools`、`memory-knowledge`。
-5. 将 self-iteration 和 quality 入口正规挂到 `velaros`，旧 scripts 保留兼容提示。
+5. 将 Agent 和 quality 入口正规挂到 `velaros`，旧 scripts 从公开发现面移除。
 6. 更新 README 和 package script registry，让推荐入口变成 `velaros ...`。
 
 ## Testing
@@ -180,4 +179,4 @@ JSON envelope：
 
 - 不在本轮把 Desktop IPC 或 Electron app 控制能力强行塞进纯包 CLI。
 - 不在本轮重写 workspace kernel CLI；只接入总门面，并按需要共享 helper。
-- 不移除旧 scripts；迁移期保留，待正式入口稳定后再逐步收敛。
+- 不在本轮重命名深层 self-iteration 目录、类型和持久化路径；先收敛公开 CLI 语义并删除旧脚本入口。

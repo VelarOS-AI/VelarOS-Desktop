@@ -164,7 +164,7 @@ function previewOutput(output: any): Nullable<string> {
     return null
   }
 
-  const raw = isString(output) ? output : JSON.stringify(output, null, 2)
+  const raw = isString(output) ? output : JSON.stringifyPretty(output)
   const text = raw.trim()
   if (text.isEmpty) {
     return null

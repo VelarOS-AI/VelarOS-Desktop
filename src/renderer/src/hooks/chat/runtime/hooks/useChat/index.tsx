@@ -386,7 +386,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           ),
         }))
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = AppError.getMessage(error)
         log.debug('上下文压缩失败，已写入会话运行态', {
           sessionId,
           trigger,

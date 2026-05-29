@@ -11,7 +11,7 @@ export interface RecommendedWorkspaceOptions extends CreateWorkspaceOptions {
 export async function createRecommendedWorkspace(options: RecommendedWorkspaceOptions): Promise<Workspace> {
   const plugins = [
     ...(options.plugins ?? []),
-    ...(Object.is(options.jsTs, false) ? [] : [typescriptPlugin()]),
+    ...(isFalse(options.jsTs) ? [] : [typescriptPlugin()]),
     validationPlugin(),
     ...(options.extraPlugins ?? []),
   ];

@@ -1427,10 +1427,10 @@ test('SelfIterationAppTaskServer exposes event tail and abort control routes', a
         requestedBy: 'external-ai',
         qualityRunId: 'supervisor-quality-1',
         status: 'passed',
-        suiteIds: ['self-iteration:task-schema'],
+        suiteIds: ['test:self-iteration'],
         qualityPolicy: 'focused',
         command:
-          'node scripts/quality/run.mjs --run-id supervisor-quality-1 --suite self-iteration:task-schema',
+          'node scripts/quality/run.mjs --run-id supervisor-quality-1 --suite test:self-iteration',
         artifacts: {
           runJson: '.velaros/test-runs/supervisor-quality-1/run.json',
         },

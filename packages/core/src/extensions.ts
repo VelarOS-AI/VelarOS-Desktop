@@ -1,3 +1,4 @@
+import { AppError as CoreAppError } from './error.js'
 import { logRuntime } from './logger/manager.js'
 import type { GlobalLog } from './logger/types.js'
 import { TypeGuards as velarTypeGuards } from './typeGuards.js'
@@ -5,6 +6,7 @@ import { mapDefined } from './utils/mapDefined.js'
 import { optionalWhen, optionalWhenLazy } from './utils/optionalWhen.js'
 
 declare global {
+  var AppError: GlobalAppErrorConstructor
   var Log: GlobalLog
 
   interface ReadonlyArray<T> {
@@ -64,6 +66,15 @@ declare global {
     /** 恢复默认值：返回 `0` */
     reset(): number
   }
+
+  interface JSON {
+    /** 按默认两空格格式化 JSON。 */
+    stringifyPretty(
+      value: any,
+      replacer?: JsonStringifyReplacer,
+      space?: string | number,
+    ): string
+  }
 }
 
 const VelarosExtensionsInstalled = Symbol.for('velaros.extensions.installed')
@@ -84,7 +95,7 @@ type VelarosExtensionsGlobal = typeof globalThis & {
  * 渲染进程：`src/renderer/src/main.tsx` 顶部 `import '@velaros/core/extensions'`。
  * 主进程： `src/main/index.ts` 经 `@shared/extensions` 等价加载。
  *
- * `globalThis` 上的 type 守卫与 **`TypeGuards` 各方法同实现**（宜直调 **`isPresent` / `isString`** 等全局函数）。
+ * `globalThis` 上的 type 守卫与 **`TypeGuards` 各方法同实现**（宜直调 **`isPresent` / `isString` / `isRecord`** 等全局函数）。
  * `mapDefined` 的规范实现在 **`utils/mapDefined`**；`packages/core` 内业务可直 import 该模块，以免未加载本文件的运行时缺少全局。
  */
 
@@ -279,6 +290,21 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
     },
   })
 
+  // ─── JSON ───────────────────────────────────────────────────────────────────
+
+  Object.defineProperty(JSON, 'stringifyPretty', {
+    value(
+      value: any,
+      replacer?: JsonStringifyReplacer,
+      space: string | number = 2
+    ): string {
+      return JSON.stringify(value, replacer as any, space)
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  })
+
   function toNullableValue<T>(value: LooseOptional<T>): Nullable<T> {
     return value ?? null
   }
@@ -288,6 +314,7 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
   }
 
   Object.assign(globalThis, {
+    AppError: CoreAppError,
     Log: logRuntime,
     toNullable: toNullableValue,
     toOptional: toOptionalValue,
@@ -315,6 +342,7 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
   globalThis.isBigInt = velarTypeGuards.isBigInt
   globalThis.isSymbol = velarTypeGuards.isSymbol
   globalThis.isObject = velarTypeGuards.isObject
+  globalThis.isRecord = velarTypeGuards.isRecord
   globalThis.isPlainObject = velarTypeGuards.isPlainObject
   globalThis.isArray = velarTypeGuards.isArray
   globalThis.hasArrayItems = velarTypeGuards.hasArrayItems

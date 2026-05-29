@@ -1,14 +1,16 @@
 import type { RiskLevel } from "./common.js";
 
+/** provider 运行前就会执行的内核静态安全限制和路径策略。 */
 export interface CorePolicy {
   allowFullFileRewrite: boolean;
+  /** 要求调用方证明自己基于最新已知 revision 编辑。 */
   requireBaseRevision: boolean;
   requireUniqueTarget: boolean;
   maxFileSizeToReadBytes: number;
   maxSearchFileSizeBytes: number;
-  /** When true and `WorkspaceProviders.command` is set, try ripgrep before adapter scan (fallback on failure). */
+  /** 为 true 且设置了 `WorkspaceProviders.command` 时，adapter 扫描前优先尝试 ripgrep（失败会回退）。 */
   enableRipgrepSearch: boolean;
-  /** Timeout for ripgrep subprocess via command provider. */
+  /** 通过 command provider 执行 ripgrep 子进程的超时时间。 */
   ripgrepTimeoutMs: number;
   maxChangedFilesPerTransaction: number;
   maxChangedLinesPerFile: number;
@@ -16,6 +18,7 @@ export interface CorePolicy {
   maxConcurrentBatchTasks: number;
   readDeny: string[];
   writeDeny: string[];
+  /** 可读取但未明确策略允许时不应修改的文件。 */
   protectedFiles: string[];
   generatedFiles: string[];
   approval: {
@@ -30,14 +33,17 @@ export interface PolicyDecision {
   allow: boolean;
   reason?: string;
   risk?: RiskLevel;
+  /** 即使动作被允许，也要求 approval provider 再确认。 */
   requireApproval?: boolean;
 }
 
+/** 宿主应用可选的动态策略决策 hook。 */
 export interface PolicyProvider {
   decide(input: PolicyDecisionInput): Promise<PolicyDecision> | PolicyDecision;
 }
 
 export interface PolicyDecisionInput {
+  /** 当前正在授权的内核动作。 */
   action: "read" | "search" | "resolve" | "prepare_edit" | "amend_edit" | "apply_edit" | "validate" | "rollback";
   paths?: string[];
   risk?: RiskLevel;
@@ -48,6 +54,7 @@ export interface ApprovalProvider {
   approve(input: ApprovalRequest): Promise<boolean> | boolean;
 }
 
+/** 策略判断需要更多确认后发出的人类或宿主审批请求。 */
 export interface ApprovalRequest {
   action: string;
   paths?: string[];

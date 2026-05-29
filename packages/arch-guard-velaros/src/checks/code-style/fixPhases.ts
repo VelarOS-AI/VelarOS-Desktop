@@ -13,6 +13,10 @@ const VelarosCodeStyleFixPhase = {
   preferIsPresentLooseNullish: 6,
   /** presence ternary / IIFE → **`toNullable(x)`** */
   preferToNullableOverIsPresentNullTernary: 7,
+  /** `error instanceof Error ? error.message : String(error)` → `AppError.getMessage(error)` */
+  preferAppErrorMessage: 7.5,
+  /** `JSON.stringify(value, null, 2)` → `JSON.stringifyPretty(value)` */
+  preferJsonStringifyPretty: 7.6,
   /** `...(cond ? { field } : {})` → **`field: optionalWhen(cond, value)`** */
   preferToOptionalOverConditionalSpread: 8,
   /** `cond ? value : undefined` → **`optionalWhen(cond, value)`**；`x ? x : undefined` → **`toOptional(x)`** */

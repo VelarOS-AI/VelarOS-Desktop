@@ -291,15 +291,14 @@ export function buildNextSuggestedAction(
   status: WaitForObservationResult['status'],
   observation: Observation
 ): Nullable<string> {
-  if (status === 'observed') {
-    return 'Use the returned observation evidence to decide the next action.'
+  switch (status) {
+    case 'observed':
+      return 'Use the returned observation evidence to decide the next action.'
+    case 'timeout':
+      return `Inspect the latest ${observation.kind} evidence, then either retry with a longer timeout or choose a different diagnostic step.`
+    default:
+      return null
   }
-
-  if (status === 'timeout') {
-    return `Inspect the latest ${observation.kind} evidence, then either retry with a longer timeout or choose a different diagnostic step.`
-  }
-
-  return null
 }
 
 export function buildInitialObservation(target: WaitTarget): Observation {
@@ -703,6 +702,4 @@ export function isAbortError(error: any): boolean {
   return error instanceof Error && error.name === 'AbortError'
 }
 
-export function errorMessage(error: any): string {
-  return error instanceof Error ? error.message : String(error)
-}
+export const errorMessage = AppError.getMessage.bind(AppError)

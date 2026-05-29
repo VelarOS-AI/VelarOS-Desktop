@@ -76,7 +76,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
     } catch (errorValue) {
       noticeLatest.current.error({
         title: tLatest.current('chat.richOpenFailed'),
-        description: errorValue instanceof Error ? errorValue.message : String(errorValue),
+        description: AppError.getMessage(errorValue),
       })
     }
   }

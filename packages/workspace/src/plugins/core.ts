@@ -3,6 +3,7 @@ import { jsonAdapterFactory } from "../adapters/json-adapter.js";
 import { jsTsAdapterFactory } from "../adapters/jsts-adapter.js";
 import { markdownAdapterFactory } from "../adapters/markdown-adapter.js";
 import { textAdapterFactory } from "../adapters/text-adapter.js";
+import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import { jsonPatchStrategy } from "../patch/json-strategy.js";
 import { jsTsPatchStrategy } from "../patch/jsts-strategy.js";
 import { textPatchStrategy } from "../patch/text-strategy.js";
@@ -12,7 +13,7 @@ import { postconditionValidator,scopeValidator } from "../validation/builtin.js"
 export function corePlugin(): WorkspacePlugin {
   return {
     name: "@velaros/workspace/core",
-    version: "0.9.0",
+    version: WORKSPACE_PACKAGE_VERSION,
     setup(ctx) {
       ctx.registerAdapterFactory(textAdapterFactory());
       ctx.registerAdapterFactory(jsonAdapterFactory());

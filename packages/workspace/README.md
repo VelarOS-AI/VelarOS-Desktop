@@ -167,6 +167,17 @@ import { createAgentTools } from '@velaros/workspace'
 const tools = createAgentTools(workspace)
 ```
 
+For model-facing discovery payloads, prefer the compact schema bundle so common
+operation structures are emitted once under `$defs` instead of repeated in every
+tool schema:
+
+```ts
+import { createAgentTools, createWorkspaceToolSchemaBundle } from '@velaros/workspace'
+
+const bundle = createWorkspaceToolSchemaBundle(createAgentTools(workspace))
+// bundle.tools[*].inputSchema may reference bundle.$defs through #/$defs/...
+```
+
 The exported tools include:
 
 - `velaros_workspace_status`
@@ -358,7 +369,24 @@ velaros-workspace tools call velaros_workspace_read --args-json '{"path":"src/in
 velaros-workspace tools workflow --steps-file workflow.json
 ```
 
+`tools list` returns the same compact schema bundle shape as
+`createWorkspaceToolSchemaBundle`: `schemaVersion`, top-level `$defs`, and
+`tools`. This keeps large edit operation schemas model-visible without sending
+the same structure repeatedly.
+
 Every human command also supports `--json` for scripted use.
+
+## 1.0 release gate
+
+Before publishing a 1.0 candidate, run:
+
+```bash
+npm --workspace @velaros/workspace run preflight:1.0
+```
+
+The gate runs the workspace package tests, eval tests, compact schema budget
+check, tool file boundary tests, the changed-file tool boundary arch guard, and
+a whitespace diff check for the workspace and arch-guard changes.
 
 ## Package boundaries
 

@@ -103,7 +103,7 @@ class ProjectMemoryLifecycle {
     })
     void this.ensureProjectIndexed(result, options)
       .catch((error) => {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = AppError.getMessage(error)
         const current = this.inFlightWorkspaceRoots.get(workspaceRoot)
         this.lastFailuresByWorkspaceRoot.set(workspaceRoot, {
           phase: 'failed',

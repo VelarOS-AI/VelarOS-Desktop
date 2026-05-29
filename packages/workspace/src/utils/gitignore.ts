@@ -66,7 +66,7 @@ export function parseGitignore(content: string, baseRel = ""): GitignoreRule[] {
     if (!pattern) continue;
 
     const patterns = buildPatterns(pattern, normalizedBase);
-    if (patterns.length === 0) continue;
+    if (patterns.isEmpty) continue;
     rules.push({ negated, patterns });
   }
 
@@ -80,6 +80,7 @@ export async function readGitignoreRules(rootAbs: string, dirRel: string): Promi
     const content = await readFile(gitignorePath, "utf8");
     return parseGitignore(content, normalizedDirRel === "." ? "" : normalizedDirRel);
   } catch {
+    // arch-guard:silent-catch-ok 缺少 .gitignore 或读取失败时按无规则处理。
     return [];
   }
 }

@@ -52,14 +52,10 @@ class AirJellyGatewaySessionStore {
     mkdirSync(dirname(config.sessionCachePath), { recursive: true })
     writeFileSync(
       config.sessionCachePath,
-      JSON.stringify(
-        {
+      JSON.stringifyPretty({
           ...nextSession,
           saved_at: Math.floor(Date.now() / 1000),
-        },
-        null,
-        2
-      ),
+        }),
       { mode: 0o600 }
     )
 

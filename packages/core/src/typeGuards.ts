@@ -7,9 +7,12 @@
  * - 业务代码禁止直接写 `=== null` / `!== null` / `=== undefined` / `!== undefined`（见 arch-guard），应使用上述守卫。
  * - 宽松 **`== null`** / **`!= null`** / **`== undefined`** / **`!= undefined`**（nullish）：分别用 **`!isPresent(...)`** / **`isPresent(...)`**；仅在**严格只要识别 `null`** 时用 **`isNull`** / **`isNotNull`**。
  *
- * **`isPlainObject`**：`typeof value === 'object'` 且非 `null`、非数组（常用于 JSON/Record 形态）；**`isObject`**：含数组、`Date` 等一切非 null 的 object。
+ * **`isRecord`**：`typeof value === 'object'` 且非 `null`、非数组（常用于 JSON/Record 形态）；**`isPlainObject`** 为同实现别名；**`isObject`**：含数组、`Date` 等一切非 null 的 object。
  * **`isFiniteNumber`**：`typeof value === 'number' && Number.isFinite(value)`（排除 `NaN` / `±Infinity`）。
  */
+const isRecordGuard = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 export const TypeGuards = {
   isNull(value: unknown): value is null {
     return value === null
@@ -97,9 +100,10 @@ export const TypeGuards = {
   },
 
   /** 非 null 的 object 且非数组（字典 / JSON 对象常用）。 */
-  isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-  },
+  isRecord: isRecordGuard,
+
+  /** {@link isRecord} 的历史别名。 */
+  isPlainObject: isRecordGuard,
 
   isArray(value: unknown): value is unknown[] {
     return Array.isArray(value)
@@ -131,6 +135,7 @@ export const {
   isBigInt,
   isSymbol,
   isObject,
+  isRecord,
   isPlainObject,
   isArray,
   hasArrayItems,

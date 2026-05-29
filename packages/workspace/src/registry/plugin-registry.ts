@@ -6,6 +6,7 @@ import type { PipelineStage } from "../types/pipeline.js";
 import type { WorkspacePlugin, WorkspacePluginContext } from "../types/plugin.js";
 import type { WorkspaceValidator } from "../types/validation.js";
 
+/** plugin 安装时可写入的注册入口，由 Workspace 实例实现。 */
 export interface RegistrySink {
   registerAdapterFactory(factory: FileAdapterFactory): void;
   registerPatchStrategy(strategy: PatchStrategy): void;
@@ -15,10 +16,13 @@ export interface RegistrySink {
   registerPipelineStage(stage: PipelineStage): void;
 }
 
+/** 负责安装 plugin，并把 plugin setup 中注册的能力接入内核 registry。 */
 export class PluginRegistry {
   private plugins: WorkspacePlugin[] = [];
 
+  /** 安装一个插件，并把插件注册的能力写入目标 registry。 */
   public async install(plugin: WorkspacePlugin, sink: RegistrySink): Promise<void> {
+    // 只暴露绑定过的注册函数，避免 plugin 直接依赖 Workspace 具体实现。
     const ctx: WorkspacePluginContext = {
       registerAdapterFactory: sink.registerAdapterFactory.bind(sink),
       registerPatchStrategy: sink.registerPatchStrategy.bind(sink),
@@ -31,6 +35,7 @@ export class PluginRegistry {
     this.plugins.push(plugin);
   }
 
+  /** 返回已安装插件的快照列表。 */
   public list(): WorkspacePlugin[] {
     return [...this.plugins];
   }

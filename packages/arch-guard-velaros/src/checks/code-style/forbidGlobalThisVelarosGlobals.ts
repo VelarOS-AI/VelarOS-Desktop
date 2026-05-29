@@ -14,6 +14,7 @@ import { VelarosCodeStyleFixPhase } from './fixPhases'
  */
 
 const ExtensionsAssignedGlobalNames = new Set([
+  'AppError',
   'Log',
   'toNullable',
   'toOptional',
@@ -39,6 +40,7 @@ const ExtensionsAssignedGlobalNames = new Set([
   'isBigInt',
   'isSymbol',
   'isObject',
+  'isRecord',
   'isPlainObject',
   'isArray',
   'hasArrayItems',

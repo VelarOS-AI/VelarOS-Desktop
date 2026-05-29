@@ -3,7 +3,6 @@ const CATEGORY_LABELS = {
   quality: 'quality',
   architecture: 'architecture',
   componentLibrary: 'component-library',
-  selfIteration: 'self-iteration',
   typecheck: 'typecheck',
   test: 'test',
   build: 'build',
@@ -29,6 +28,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
   '@velaros/browser-runtime': '基于 Electron 的浏览器自动化运行时基础能力。',
   '@velaros/browser-tools': '浏览器 Agent 工具集合。',
+  '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/quality/agent。',
   '@velaros/core': '共享契约、错误、常量和运行时工具。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
   '@velaros/memory-knowledge': '记忆、知识召回和上下文工具集合。',
@@ -126,6 +126,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '运行完整仓库验证门禁。',
   },
+  'release:1.0': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.release,
+    summary: '运行 1.0 发布门禁：全仓类型检查、workspace 1.0 preflight、当前差异架构检查和 diff 空白检查。',
+  },
   'check:component-library': {
     category: CATEGORY_LABELS.componentLibrary,
     audience: AUDIENCE_LABELS.ai,
@@ -180,88 +185,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary: '验证数据库 migration 编号和命名。',
-  },
-  'quality:select': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '展示当前 changed files 会选中的验证 suite。',
-  },
-  'quality:changed': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '按 changed files 运行质量管线并写入报告。',
-  },
-  'quality:verify': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: 'changed-files 质量管线的别名。',
-  },
-  'quality:all': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.release,
-    summary: '按资源锁调度运行所有已注册质量 suite。',
-  },
-  'quality:report': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '重建最近一次质量运行的 summary 和 HTML 报告。',
-  },
-  'quality:status': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '输出最近一次质量运行的机器可读状态。',
-  },
-  'quality:explain': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '输出最近一次质量运行的 Markdown 简报。',
-  },
-  'quality:task-template': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '根据质量上下文生成外部 AI 监督内部 AI 的任务请求草稿。',
-  },
-  'self-iteration:task-schema': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary:
-      '人工导出外部监督内部 AI 的任务、观测和证据 schema；机器协议优先直接调用 scripts 入口。',
-  },
-  'self-iteration:task-plan': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '人工规划外部监督任务，但不执行实现；机器协议优先直接调用 scripts 入口。',
-  },
-  'self-iteration:task-dispatch': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '人工把监督任务派发到任务网关；机器协议优先直接调用 scripts 入口。',
-  },
-  'self-iteration:task-run': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '人工通过任务网关运行内部 AI 任务并生成证据；机器协议优先直接调用 scripts 入口。',
-  },
-  'self-iteration:task-status': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '人工查看任务网关状态；机器协议优先直接调用 scripts 入口。',
-  },
-  'self-iteration:task-client': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '运行外部 AI supervisor client，支持 submit/status/watch/observe/repair。',
-  },
-  'self-iteration:task-tools': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary:
-      '人工输出 MCP 风格任务工具清单并执行单个工具调用；外部 AI 本地工具调用走 scripts/self-iteration/ai-local-cli.mjs。',
-  },
-  'self-iteration:task-server': {
-    category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '运行任务网关 server 辅助入口。',
   },
   lint: {
     category: CATEGORY_LABELS.quality,
@@ -399,6 +322,11 @@ const PACKAGE_SCRIPT_OVERRIDES = {
       category: CATEGORY_LABELS.quality,
       audience: AUDIENCE_LABELS.release,
       summary: '运行 build、package 测试和评估测试，验证 workspace 发布就绪状态。',
+    },
+    'preflight:1.0': {
+      category: CATEGORY_LABELS.quality,
+      audience: AUDIENCE_LABELS.release,
+      summary: '运行 workspace 1.0 发布门禁：包测试、eval、schema 契约预算、工具文件架构检查和 diff 空白检查。',
     },
   },
   '@velaros/ui-foundation': {

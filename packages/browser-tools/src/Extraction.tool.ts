@@ -88,7 +88,7 @@ const browserExtractTable: VelaTool<{
         context,
         kind: 'extract',
         format: 'json',
-        content: `${JSON.stringify(result, null, 2)}\n`,
+        content: `${JSON.stringifyPretty(result)}\n`,
         name,
       })
     }
@@ -163,7 +163,7 @@ const browserExtractList: VelaTool<{
         context,
         kind: 'extract',
         format: 'json',
-        content: `${JSON.stringify(result, null, 2)}\n`,
+        content: `${JSON.stringifyPretty(result)}\n`,
         name,
       })
     }
@@ -294,7 +294,7 @@ const browserPaginateExtract: VelaTool<{
         context,
         kind: 'extract',
         format: 'json',
-        content: `${JSON.stringify(summary, null, 2)}\n`,
+        content: `${JSON.stringifyPretty(summary)}\n`,
         name,
       })
     }

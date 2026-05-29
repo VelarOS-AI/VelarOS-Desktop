@@ -80,10 +80,6 @@ const UserActionFormFieldTypes = new Set<UserActionFormFieldType>([
   'checkboxes',
 ])
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return isPlainObject(value)
-}
-
 function getFormFields(form: LooseOptional<UserActionForm>): UserActionFormField[] {
   const fields = form?.fields
   if (!isArray(fields)) {
@@ -122,14 +118,14 @@ function buildInitialFormValues(form: LooseOptional<UserActionForm>): FormDraftV
 
   return Object.fromEntries(
     getFormFields(form).map((field) => {
-      if (field.type === 'checkbox') {
-        return [field.id, booleanDefaultValue(field.defaultValue)]
+      switch (field.type) {
+        case 'checkbox':
+          return [field.id, booleanDefaultValue(field.defaultValue)]
+        case 'checkboxes':
+          return [field.id, arrayDefaultValue(field.defaultValue)]
+        default:
+          return [field.id, stringifyDefaultValue(field.defaultValue)]
       }
-      if (field.type === 'checkboxes') {
-        return [field.id, arrayDefaultValue(field.defaultValue)]
-      }
-
-      return [field.id, stringifyDefaultValue(field.defaultValue)]
     })
   )
 }
@@ -138,11 +134,11 @@ function normalizeFieldValue(
   field: UserActionFormField,
   value: LooseOptional<FormDraftValue>
 ): Nullable<UserActionFormValue> {
-  if (field.type === 'checkbox') {
-    return isBoolean(value) ? value : false
-  }
-  if (field.type === 'checkboxes') {
-    return isArray(value) ? value : []
+  switch (field.type) {
+    case 'checkbox':
+      return isBoolean(value) ? value : false
+    case 'checkboxes':
+      return isArray(value) ? value : []
   }
   if (field.type === 'number') {
     const text = trimmedStringOrEmpty(value)
@@ -296,14 +292,14 @@ function getTextActionLabel(action: UserActionCardAction, t: Translate): string 
     return action.label
   }
 
-  if (action.kind === 'acknowledge') {
-    return t('common.approve')
+  switch (action.kind) {
+    case 'acknowledge':
+      return t('common.approve')
+    case 'reject':
+      return t('common.reject')
+    default:
+      return action.label
   }
-  if (action.kind === 'reject') {
-    return t('common.reject')
-  }
-
-  return action.label
 }
 
 function normalizeTone(tone: UserActionCardTone): ActionCardTone {
@@ -355,10 +351,6 @@ function markActionCompleted(key: string): void {
   }
 }
 
-function optionalString(value: unknown): string | undefined {
-  return optionalWhenLazy(isString(value) && !value.isBlank, () => value as string)
-}
-
 function optionalBoolean(value: unknown): boolean | undefined {
   return optionalWhen(isBoolean, value)
 }
@@ -385,7 +377,7 @@ function normalizeTextInput(value: unknown): UserActionCardTextInput | undefined
   }
 
   return {
-    placeholder: optionalString(value.placeholder),
+    placeholder: optionalWhen(isNonBlankString, value.placeholder),
     required: optionalBoolean(value.required),
     maxLength: toOptional(numberOrNull(value.maxLength)),
   }
@@ -396,16 +388,16 @@ function normalizeUserActionCardAction(value: unknown): Nullable<UserActionCardA
     return null
   }
 
-  const label = optionalString(value.label)
+  const label = optionalWhen(isNonBlankString, value.label)
   if (!label) {
     return null
   }
 
   const base = {
     label,
-    completedLabel: optionalString(value.completedLabel),
+    completedLabel: optionalWhen(isNonBlankString, value.completedLabel),
     icon: normalizeActionIcon(value.icon),
-    completedDescription: optionalString(value.completedDescription),
+    completedDescription: optionalWhen(isNonBlankString, value.completedDescription),
     disableAfterClick: optionalBoolean(value.disableAfterClick),
   }
 
@@ -488,122 +480,54 @@ function UserActionFormFields({
           <div className={styles.formHelp}>{field.help}</div>
         ) : null
 
-        if (field.type === 'textarea') {
-          return (
-            <div key={field.id} className={styles.formField}>
-              {label}
-              <Textarea
-                id={id}
-                size="sm"
-                className={styles.formTextarea}
-                disabled={disabled}
-                value={isString(value) ? value : ''}
-                maxLength={field.maxLength}
-                placeholder={field.placeholder}
-                aria-invalid={!!error}
-                onChange={(event) => onChange(field.id, event.currentTarget.value)}
-              />
-              {help}
-            </div>
-          )
-        }
-
-        if (field.type === 'select') {
-          return (
-            <div key={field.id} className={styles.formField}>
-              {label}
-              <Select
-                id={id}
-                size="sm"
-                disabled={disabled}
-                value={optionalString(value)}
-                placeholder={field.placeholder ?? t('userActionForm.selectPlaceholder')}
-                options={field.options ?? []}
-                onChange={(next) => onChange(field.id, next)}
-              />
-              {help}
-            </div>
-          )
-        }
-
-        if (field.type === 'radio') {
-          return (
-            <div key={field.id} className={styles.formField}>
-              {label}
-              <RadioGroup
-                className={styles.formOptionGroup}
-                value={isString(value) ? value : ''}
-                disabled={disabled}
-                onValueChange={(next) => onChange(field.id, next)}
-              >
-                {(field.options ?? []).map((option) => (
-                  <div key={option.value} className={styles.formOptionRow}>
-                    <Radio size="sm" value={option.value} />
-                    <span className={styles.formOptionText}>
-                      <span className={styles.formOptionLabel}>{option.label}</span>
-                      {option.description ? (
-                        <span className={styles.formOptionDescription}>{option.description}</span>
-                      ) : null}
-                    </span>
-                  </div>
-                ))}
-              </RadioGroup>
-              {help}
-            </div>
-          )
-        }
-
-        if (field.type === 'checkbox') {
-          return (
-            <div key={field.id} className={styles.formField}>
-              <div className={styles.formCheckboxRow}>
-                <Checkbox
+        switch (field.type) {
+          case 'textarea':
+            return (
+              <div key={field.id} className={styles.formField}>
+                {label}
+                <Textarea
                   id={id}
                   size="sm"
-                  checked={isBoolean(value) ? value : false}
+                  className={styles.formTextarea}
                   disabled={disabled}
-                  onCheckedChange={(next) => onChange(field.id, next)}
+                  value={isString(value) ? value : ''}
+                  maxLength={field.maxLength}
+                  placeholder={field.placeholder}
+                  aria-invalid={!!error}
+                  onChange={(event) => onChange(field.id, event.currentTarget.value)}
                 />
-                <span className={styles.formOptionText}>
-                  <span className={styles.formOptionLabel}>{field.label}</span>
-                  {field.required ? (
-                    <span className={styles.formRequired}>{t('userActionForm.required')}</span>
-                  ) : null}
-                  {field.help ? (
-                    <span className={styles.formOptionDescription}>{field.help}</span>
-                  ) : null}
-                </span>
+                {help}
               </div>
-              {error ? <div className={styles.formError}>{error}</div> : null}
-            </div>
-          )
-        }
-
-        if (field.type === 'checkboxes') {
-          const selectedValues = isArray(value) ? value : []
-
-          return (
-            <div key={field.id} className={styles.formField}>
-              {label}
-              <div className={styles.formOptionGroup}>
-                {(field.options ?? []).map((option) => {
-                  const checked = selectedValues.includes(option.value)
-
-                  return (
+            )
+          case 'select':
+            return (
+              <div key={field.id} className={styles.formField}>
+                {label}
+                <Select
+                  id={id}
+                  size="sm"
+                  disabled={disabled}
+                  value={optionalWhen(isNonBlankString, value)}
+                  placeholder={field.placeholder ?? t('userActionForm.selectPlaceholder')}
+                  options={field.options ?? []}
+                  onChange={(next) => onChange(field.id, next)}
+                />
+                {help}
+              </div>
+            )
+          case 'radio':
+            return (
+              <div key={field.id} className={styles.formField}>
+                {label}
+                <RadioGroup
+                  className={styles.formOptionGroup}
+                  value={isString(value) ? value : ''}
+                  disabled={disabled}
+                  onValueChange={(next) => onChange(field.id, next)}
+                >
+                  {(field.options ?? []).map((option) => (
                     <div key={option.value} className={styles.formOptionRow}>
-                      <Checkbox
-                        size="sm"
-                        checked={checked}
-                        disabled={disabled}
-                        onCheckedChange={(next) =>
-                          onChange(
-                            field.id,
-                            next
-                              ? [...selectedValues, option.value]
-                              : selectedValues.filter((item) => item !== option.value)
-                          )
-                        }
-                      />
+                      <Radio size="sm" value={option.value} />
                       <span className={styles.formOptionText}>
                         <span className={styles.formOptionLabel}>{option.label}</span>
                         {option.description ? (
@@ -611,32 +535,94 @@ function UserActionFormFields({
                         ) : null}
                       </span>
                     </div>
-                  )
-                })}
+                  ))}
+                </RadioGroup>
+                {help}
               </div>
-              {help}
-            </div>
-          )
-        }
+            )
+          case 'checkbox':
+            return (
+              <div key={field.id} className={styles.formField}>
+                <div className={styles.formCheckboxRow}>
+                  <Checkbox
+                    id={id}
+                    size="sm"
+                    checked={isBoolean(value) ? value : false}
+                    disabled={disabled}
+                    onCheckedChange={(next) => onChange(field.id, next)}
+                  />
+                  <span className={styles.formOptionText}>
+                    <span className={styles.formOptionLabel}>{field.label}</span>
+                    {field.required ? (
+                      <span className={styles.formRequired}>{t('userActionForm.required')}</span>
+                    ) : null}
+                    {field.help ? (
+                      <span className={styles.formOptionDescription}>{field.help}</span>
+                    ) : null}
+                  </span>
+                </div>
+                {error ? <div className={styles.formError}>{error}</div> : null}
+              </div>
+            )
+          case 'checkboxes': {
+            const selectedValues = isArray(value) ? value : []
 
-        return (
-          <div key={field.id} className={styles.formField}>
-            {label}
-            <Input
-              id={id}
-              size="sm"
-              type="text"
-              inputMode={optionalWhenLazy((field.type === 'number'), () => 'decimal')}
-              disabled={disabled}
-              value={isString(value) ? value : ''}
-              maxLength={field.maxLength}
-              placeholder={field.placeholder}
-              aria-invalid={!!error}
-              onChange={(event) => onChange(field.id, event.currentTarget.value)}
-            />
-            {help}
-          </div>
-        )
+            return (
+              <div key={field.id} className={styles.formField}>
+                {label}
+                <div className={styles.formOptionGroup}>
+                  {(field.options ?? []).map((option) => {
+                    const checked = selectedValues.includes(option.value)
+
+                    return (
+                      <div key={option.value} className={styles.formOptionRow}>
+                        <Checkbox
+                          size="sm"
+                          checked={checked}
+                          disabled={disabled}
+                          onCheckedChange={(next) =>
+                            onChange(
+                              field.id,
+                              next
+                                ? [...selectedValues, option.value]
+                                : selectedValues.filter((item) => item !== option.value)
+                            )
+                          }
+                        />
+                        <span className={styles.formOptionText}>
+                          <span className={styles.formOptionLabel}>{option.label}</span>
+                          {option.description ? (
+                            <span className={styles.formOptionDescription}>{option.description}</span>
+                          ) : null}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+                {help}
+              </div>
+            )
+          }
+          default:
+            return (
+              <div key={field.id} className={styles.formField}>
+                {label}
+                <Input
+                  id={id}
+                  size="sm"
+                  type="text"
+                  inputMode={optionalWhenLazy((field.type === 'number'), () => 'decimal')}
+                  disabled={disabled}
+                  value={isString(value) ? value : ''}
+                  maxLength={field.maxLength}
+                  placeholder={field.placeholder}
+                  aria-invalid={!!error}
+                  onChange={(event) => onChange(field.id, event.currentTarget.value)}
+                />
+                {help}
+              </div>
+            )
+        }
       })}
     </div>
   )

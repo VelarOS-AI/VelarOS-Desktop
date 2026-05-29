@@ -20,9 +20,9 @@ function fixerErrorResult(
 ): FixResult {
   const errorObject = toErrorObject(error)
   const message =
-    typeof errorObject.message === 'string' && errorObject.message.trim()
+    isNonBlankString(errorObject.message)
       ? errorObject.message
-      : `Fixer ${fixerId} failed during ${phase}.`
+      : `Fixer ${fixerId} 在 ${phase} 阶段失败。`
   return {
     ok: false,
     changed: false,
@@ -48,31 +48,34 @@ function mergeFixResults(current: FixResult, next: FixResult, transactionId: str
     changedFiles: [...new Set([...current.changedFiles, ...next.changedFiles])],
     fixes: [...current.fixes, ...next.fixes],
     diagnostics: [...current.diagnostics, ...next.diagnostics],
-    toolRequirements: [...(current.toolRequirements ?? []), ...(next.toolRequirements ?? [])].length
-      ? [...(current.toolRequirements ?? []), ...(next.toolRequirements ?? [])]
-      : undefined,
+    toolRequirements: optionalWhen([...(current.toolRequirements ?? []), ...(next.toolRequirements ?? [])].length, ([...(current.toolRequirements ?? []), ...(next.toolRequirements ?? [])])),
   }
 }
 
+/** 管理事务修复器，并按请求的检查范围依次尝试修复暂存变更。 */
 export class FixerRegistry {
   private fixers: WorkspaceFixer[] = []
 
+  /** 注册一个可参与事务修复的 fixer。 */
   public register(fixer: WorkspaceFixer): void {
     this.fixers.push(fixer)
   }
 
+  /** 返回当前已注册的 fixer id。 */
   public listIds(): string[] {
     return this.fixers.map((fixer) => fixer.id)
   }
 
+  /** 对指定事务运行匹配的 fixer，并合并修复结果与诊断信息。 */
   public async fix(input: FixInput, ctx: WorkspaceFixContext): Promise<FixResult> {
     let result = emptyResult(input.transactionId)
     for (const fixer of this.fixers) {
-      if (input.checks?.length && !input.checks.includes(fixer.id)) continue
+      if (input.checks && !input.checks.isEmpty && !input.checks.includes(fixer.id)) continue
       let canFix = false
       try {
         canFix = await fixer.canFix(input, ctx)
       } catch (error) {
+        // arch-guard:silent-catch-ok fixer canFix 异常会归一化进 FixResult diagnostics。
         result = mergeFixResults(
           result,
           fixerErrorResult(input.transactionId, fixer.id, 'canFix', error),
@@ -86,6 +89,7 @@ export class FixerRegistry {
         const next = await fixer.fix(input, ctx)
         result = mergeFixResults(result, next, input.transactionId)
       } catch (error) {
+        // arch-guard:silent-catch-ok fixer fix 异常会归一化进 FixResult diagnostics。
         result = mergeFixResults(
           result,
           fixerErrorResult(input.transactionId, fixer.id, 'fix', error),

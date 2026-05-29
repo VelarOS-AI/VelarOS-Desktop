@@ -75,10 +75,6 @@ function stripUndefinedFields<T extends object>(value: T): T {
   ) as T
 }
 
-function isRecord(value: any): value is Record<string, any> {
-  return isPlainObject(value)
-}
-
 function parsePluginProfileConfig(value: any): SelfIterationTaskPluginProfile {
   if (!isRecord(value)) {
     throw new AppError('VALIDATION', 'Plugin profile config must be a JSON object.')

@@ -23,18 +23,18 @@ export function scopeValidator(): WorkspaceValidator {
       const tx = input.transactionId ? ctx.getTransaction(input.transactionId) : undefined;
       if (tx) {
         if (tx.changedFiles.length > ctx.policy.maxChangedFilesPerTransaction) {
-          diagnostics.push({ severity: "error", message: `Changed too many files: ${tx.changedFiles.length}`, source: "core.scope" });
+          diagnostics.push({ severity: "error", message: `变更文件过多：${tx.changedFiles.length}`, source: "core.scope" });
         }
         if (tx.changedLines > ctx.policy.maxChangedLinesPerTransaction) {
-          diagnostics.push({ severity: "error", message: `Changed too many lines: ${tx.changedLines}`, source: "core.scope" });
+          diagnostics.push({ severity: "error", message: `变更行数过多：${tx.changedLines}`, source: "core.scope" });
         }
         for (const file of tx.changedFiles) {
           if (matchesAny(file, ctx.policy.protectedFiles)) {
-            diagnostics.push({ severity: "error", message: `Protected file changed: ${file}`, path: file, source: "core.scope" });
+            diagnostics.push({ severity: "error", message: `受保护文件被修改：${file}`, path: file, source: "core.scope" });
           }
         }
       }
-      return { ok: diagnostics.length === 0, diagnostics, checks: [{ id: "core.scope", ok: diagnostics.length === 0, diagnostics }] };
+      return { ok: diagnostics.isEmpty, diagnostics, checks: [{ id: "core.scope", ok: diagnostics.isEmpty, diagnostics }] };
     },
   };
 }
@@ -43,7 +43,7 @@ export function postconditionValidator(): WorkspaceValidator {
   return {
     id: "core.postcondition",
     canValidate(input) {
-      return !!input.postconditions?.length;
+      return !!input.postconditions && !input.postconditions.isEmpty;
     },
     async validate(input: ValidateInput, ctxRaw: any): Promise<ValidationResult> {
       const ctx = ctxRaw as ValidationContextCore;
@@ -53,24 +53,24 @@ export function postconditionValidator(): WorkspaceValidator {
         if (post.type === "changed_files_allowlist" && tx) {
           const allow = post.value as string[];
           for (const file of tx.changedFiles) {
-            if (!allow.includes(file)) diagnostics.push({ severity: "error", message: `Changed file not in allowlist: ${file}`, path: file, source: "core.postcondition" });
+            if (!allow.includes(file)) diagnostics.push({ severity: "error", message: `变更文件不在允许列表中：${file}`, path: file, source: "core.postcondition" });
           }
         }
         if (post.type === "max_changed_lines" && tx) {
           const max = Number(post.value);
-          if (tx.changedLines > max) diagnostics.push({ severity: "error", message: `Changed lines ${tx.changedLines} exceeds max ${max}`, source: "core.postcondition" });
+          if (tx.changedLines > max) diagnostics.push({ severity: "error", message: `变更行数 ${tx.changedLines} 超过上限 ${max}`, source: "core.postcondition" });
         }
         if ((post.type === "must_contain" || post.type === "must_not_contain") && tx) {
           const needle = String(post.value);
           for (const file of tx.changedFiles) {
             const content = await ctx.readFile(file);
             if (!isPresent(content)) continue;
-            if (post.type === "must_contain" && !content.includes(needle)) diagnostics.push({ severity: "error", message: `File must contain: ${needle}`, path: file, source: "core.postcondition" });
-            if (post.type === "must_not_contain" && content.includes(needle)) diagnostics.push({ severity: "error", message: `File must not contain: ${needle}`, path: file, source: "core.postcondition" });
+            if (post.type === "must_contain" && !content.includes(needle)) diagnostics.push({ severity: "error", message: `文件必须包含：${needle}`, path: file, source: "core.postcondition" });
+            if (post.type === "must_not_contain" && content.includes(needle)) diagnostics.push({ severity: "error", message: `文件不能包含：${needle}`, path: file, source: "core.postcondition" });
           }
         }
       }
-      return { ok: diagnostics.length === 0, diagnostics, checks: [{ id: "core.postcondition", ok: diagnostics.length === 0, diagnostics }] };
+      return { ok: diagnostics.isEmpty, diagnostics, checks: [{ id: "core.postcondition", ok: diagnostics.isEmpty, diagnostics }] };
     },
   };
 }

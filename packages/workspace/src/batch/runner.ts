@@ -17,6 +17,7 @@ function depsDone(task: BatchTask, done: Set<string>): boolean {
   return (task.dependsOn ?? []).every((id) => done.has(id));
 }
 
+/** 将批处理任务映射到内核公开方法；custom 任务由调用方提供执行函数。 */
 async function execute(kernel: BatchKernelLike, task: BatchTask): Promise<any> {
   const op = task.op;
   switch (op.kind) {
@@ -28,16 +29,17 @@ async function execute(kernel: BatchKernelLike, task: BatchTask): Promise<any> {
     case "validate": return kernel.validate(op.input);
     case "rollback": return kernel.rollback(op.input);
     case "custom": return op.run();
-    default: throw new Error("Unknown batch op");
+    default: throw new Error("未知批处理操作");
   }
 }
 
+/** 从 prepared transaction 元数据中提取单文件补丁范围，用于冲突检测。 */
 function patchRange(tx: PreparedTransaction, file: string): Array<{ start?: number; end?: number }> {
   return tx.patches.filter((p) => p.path === file).map((p) => ({ start: p.metadata?.startOffset as number | undefined, end: p.metadata?.endOffset as number | undefined }));
 }
 
 function overlaps(a: { start?: number; end?: number }, b: { start?: number; end?: number }): boolean {
-  if (a.start == null || a.end == null || b.start == null || b.end == null) return true;
+  if (!isPresent(a.start) || !isPresent(a.end) || !isPresent(b.start) || !isPresent(b.end)) return true;
   return a.start <= b.end && b.start <= a.end;
 }
 
@@ -52,13 +54,14 @@ export function detectBatchConflicts(items: Array<{ taskId: string; tx: Prepared
         const rangesA = patchRange(a.tx, file);
         const rangesB = patchRange(b.tx, file);
         const hasOverlap = rangesA.some((ra) => rangesB.some((rb) => overlaps(ra, rb)));
-        if (hasOverlap) conflicts.push({ taskA: a.taskId, taskB: b.taskId, file, reason: rangesA.length && rangesB.length ? "OVERLAPPING_RANGE" : "SAME_FILE" });
+        if (hasOverlap) conflicts.push({ taskA: a.taskId, taskB: b.taskId, file, reason: !rangesA.isEmpty && !rangesB.isEmpty ? "OVERLAPPING_RANGE" : "SAME_FILE" });
       }
     }
   }
   return conflicts;
 }
 
+/** 按 DAG 依赖和并发上限执行任务，并记录 apply/prepare 的事务结果。 */
 async function runDag(kernel: BatchKernelLike, input: BatchInput, only?: (task: BatchTask) => boolean): Promise<{ results: BatchTaskResult[]; appliedTransactions: string[]; prepared: Array<{ taskId: string; tx: PreparedTransaction }>; failed: boolean }> {
   const concurrency = Math.max(1, Math.min(input.concurrency ?? 4, kernel.policy?.maxConcurrentBatchTasks ?? 8));
   const selected = input.tasks.filter((task) => !only || only(task));
@@ -92,9 +95,9 @@ async function runDag(kernel: BatchKernelLike, input: BatchInput, only?: (task: 
   while (remaining.size > 0) {
     if (failed && (input.stopOnError ?? true)) break;
     const ready = [...remaining.values()].filter((task) => !running.has(task.id) && depsDone(task, done)).slice(0, Math.max(0, concurrency - running.size));
-    if (ready.length === 0 && running.size === 0) {
+    if (ready.isEmpty && running.size === 0) {
       for (const task of [...remaining.values()]) {
-        results.push({ id: task.id, ok: false, error: { message: "Unsatisfied dependency or cycle" }, startedAt: Date.now(), finishedAt: Date.now() });
+        results.push({ id: task.id, ok: false, error: { message: "存在未满足的依赖或循环依赖" }, startedAt: Date.now(), finishedAt: Date.now() });
         remaining.delete(task.id);
         failed = true;
       }
@@ -113,13 +116,14 @@ export async function runBatch(kernel: BatchKernelLike, input: BatchInput): Prom
   let failed = false;
 
   if (input.mode === "prepare-then-apply") {
+    // prepare-then-apply 先集中生成补丁，再统一检测冲突，最后执行 apply 阶段。
     const nonApply = await runDag(kernel, input, (task) => task.op.kind !== "apply");
     allResults = allResults.concat(nonApply.results);
     failed = nonApply.failed;
     preparedTransactions.push(...nonApply.prepared.map((p) => p.tx));
-    const conflicts = Object.is(input.conflictCheck, false) ? [] : detectBatchConflicts(nonApply.prepared);
-    if (conflicts.length) return { ok: false, results: allResults, conflicts, rolledBackTransactions, preparedTransactions };
-    if (!failed || Object.is(input.stopOnError, false)) {
+    const conflicts = isFalse(input.conflictCheck) ? [] : detectBatchConflicts(nonApply.prepared);
+    if (!conflicts.isEmpty) return { ok: false, results: allResults, conflicts, rolledBackTransactions, preparedTransactions };
+    if (!failed || isFalse(input.stopOnError)) {
       const apply = await runDag(kernel, input, (task) => task.op.kind === "apply");
       allResults = allResults.concat(apply.results);
       appliedTransactions = appliedTransactions.concat(apply.appliedTransactions);
@@ -134,12 +138,13 @@ export async function runBatch(kernel: BatchKernelLike, input: BatchInput): Prom
   }
 
   if (input.atomic && failed) {
+    // atomic 失败时只回滚本批次已经 apply 成功的事务，且按逆序回滚。
     for (const tx of [...appliedTransactions].reverse()) {
       try {
         await kernel.rollback({ transactionId: tx });
         rolledBackTransactions.push(tx);
       } catch {
-        // Keep compact batch output; transaction/journal contain details.
+        // arch-guard:silent-catch-ok rollback 失败不覆盖原 batch 结果，transaction/journal 保留细节。
       }
     }
   }

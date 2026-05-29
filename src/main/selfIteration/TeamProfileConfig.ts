@@ -68,10 +68,6 @@ function stripUndefinedFields<T extends object>(value: T): T {
   ) as T
 }
 
-function isRecord(value: any): value is Record<string, any> {
-  return isPlainObject(value)
-}
-
 function resolveStrategySource(value: Record<string, any>): Record<string, any> {
   if (isRecord(value.strategies)) {
     return value.strategies

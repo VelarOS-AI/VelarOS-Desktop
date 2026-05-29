@@ -32,15 +32,15 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
       if (!ctx) return true
 
       const riskLabel =
-        request.risk === 'high' ? 'High-risk operation' : 'Approval required'
+        request.risk === 'high' ? '高风险操作' : '需要审批'
       const pathList =
-        request.paths && request.paths.length > 0
+        request.paths && !request.paths.isEmpty
           ? `\n${request.paths.map((path) => `  - ${path}`).join('\n')}`
           : ''
 
       const message = [
         `${riskLabel}: ${request.action}`,
-        request.reason ? `Reason: ${request.reason}` : '',
+        request.reason ? `原因：${request.reason}` : '',
         pathList,
       ]
         .filter(Boolean)

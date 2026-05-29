@@ -158,14 +158,14 @@ class ModelService {
       }
     } catch (error) {
       this.log.warn('AirJelly Gateway tier catalog unavailable; falling back to preset catalog', {
-        error: error instanceof Error ? error.message : String(error),
+        error: AppError.getMessage(error),
       })
       return {
         provider: 'airjelly',
         source: 'preset',
         models: this.getPresetModels('airjelly'),
         fetchedAt,
-        error: error instanceof Error ? error.message : String(error),
+        error: AppError.getMessage(error),
       }
     }
   }

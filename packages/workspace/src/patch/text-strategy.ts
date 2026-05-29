@@ -5,10 +5,6 @@ import { unifiedDiff } from "../utils/diff.js";
 import { id } from "../utils/id.js";
 import { countChangedLines, uniqueIndexOf } from "../utils/text.js";
 
-function isPresent<T>(value: T | null | undefined): value is T {
-  return value !== null && value !== undefined;
-}
-
 function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, strategyId: string, metadata?: Record<string, any>): PreparedPatch {
   const diff = unifiedDiff(path, oldContent, newContent);
   const changedLines = countChangedLines(diff);
@@ -50,12 +46,12 @@ export function textPatchStrategy(): PatchStrategy {
       }
       if (op.type === "delete_file") {
         const snap = input.snapshot;
-        if (!snap?.exists) throw new WorkspaceError("TARGET_NOT_FOUND", `Cannot delete missing file: ${op.path}`);
+        if (!snap?.exists) throw new WorkspaceError("TARGET_NOT_FOUND", `无法删除不存在的文件：${op.path}`);
         return [patch(op.path, snap.revision, snap.content ?? "", "", "core.text-patch", { op: "delete_file" })];
       }
       if (op.type === "rename_file") {
         const snap = input.snapshot;
-        if (!snap?.exists) throw new WorkspaceError("TARGET_NOT_FOUND", `Cannot rename missing file: ${op.from}`);
+        if (!snap?.exists) throw new WorkspaceError("TARGET_NOT_FOUND", `无法重命名不存在的文件：${op.from}`);
         return [
           patch(op.from, snap.revision, snap.content ?? "", "", "core.text-patch", { op: "rename_file_delete", to: op.to }),
           patch(op.to, undefined, "", snap.content ?? "", "core.text-patch", { op: "rename_file_create", from: op.from }),
@@ -67,17 +63,17 @@ export function textPatchStrategy(): PatchStrategy {
         const pathHint = input.target?.path ?? op?.path ?? op?.from ?? "(unknown path)";
         throw new WorkspaceError(
           "NOT_SUPPORTED",
-          `Text patch requires a loaded text snapshot; none was available for this operation (path hint: ${pathHint}).`,
+          `text patch 需要已加载的文本 snapshot；当前操作没有可用 snapshot（路径提示：${pathHint}）。`,
           { operationType: op?.type, pathHint },
-          "Ensure the operation resolves to a file path (or targetId). Call velaros_workspace_read for bounded content plus revision, then retry velaros_workspace_prepare_edit."
+          "请确保操作能解析到文件路径或 targetId。先有界读取目标文件获取内容和 revision，再重新准备编辑事务。"
         );
       }
       if (snap.isBinary) {
         throw new WorkspaceError(
           "NOT_SUPPORTED",
-          `Text patch cannot edit binary files (${snap.path}).`,
+          `text patch 不能编辑二进制文件（${snap.path}）。`,
           { path: snap.path },
-          "Use a non-text workflow for binary assets."
+          "请对二进制资源使用非文本工作流。"
         );
       }
       const content = snap.content ?? "";
@@ -91,14 +87,14 @@ export function textPatchStrategy(): PatchStrategy {
           if (found.count !== expected) {
             throw new WorkspaceError(
               found.count === 0 ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET",
-              `replace_text expected ${expected} match(es), found ${found.count}`,
+              `replace_text 预期 ${expected} 个匹配，实际找到 ${found.count} 个`,
               { expected, actual: found.count },
-              "Resolve the target with a more specific anchor or exact snippet."
+              "请使用更具体的锚点或精确片段重新解析目标。"
             );
           }
           start = found.index;
           end = found.index + op.oldText.length;
-          // Validate anchors.mustContain against the matched text window
+          // 针对已匹配文本窗口校验 anchors.mustContain。
           const anchors = op.anchors ?? input.target?.anchors;
           if (anchors?.mustContain) {
             const window = content.slice(start, end);
@@ -106,7 +102,7 @@ export function textPatchStrategy(): PatchStrategy {
               if (!window.includes(required)) {
                 throw new WorkspaceError(
                   "AMBIGUOUS_TARGET",
-                  `replace_text anchor mustContain not satisfied: "${required}" not found in matched text`,
+                  `replace_text 的 mustContain 锚点不满足：匹配文本中未找到 "${required}"`,
                   { required }
                 );
               }
@@ -114,29 +110,29 @@ export function textPatchStrategy(): PatchStrategy {
           }
         }
         if (!isPresent(start) || !isPresent(end)) {
-          throw new WorkspaceError("TARGET_NOT_FOUND", "replace_text requires a resolved target range or oldText");
+          throw new WorkspaceError("TARGET_NOT_FOUND", "replace_text 需要已解析目标范围或 oldText");
         }
         const newContent = content.slice(0, start) + op.newText + content.slice(end);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "replace_text", startOffset: start, endOffset: end })];
       }
 
       if (op.type === "insert_text") {
-        if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "insert_text requires a resolved target range");
+        if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "insert_text 需要已解析目标范围");
         const at = op.position === "before" ? start : end;
         const newContent = content.slice(0, at) + op.text + content.slice(at);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "insert_text", startOffset: at, endOffset: at })];
       }
 
       if (op.type === "insert_text_at_anchor") {
-        if (!op.anchorText) throw new WorkspaceError("INVALID_INPUT", "insert_text_at_anchor requires anchorText");
+        if (!op.anchorText) throw new WorkspaceError("INVALID_INPUT", "insert_text_at_anchor 需要 anchorText");
         const found = uniqueIndexOf(content, op.anchorText);
         const expected = op.expectedMatches ?? 1;
         if (found.count !== expected) {
           throw new WorkspaceError(
             found.count === 0 ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET",
-            `insert_text_at_anchor expected ${expected} anchor match(es), found ${found.count}`,
+            `insert_text_at_anchor 预期 ${expected} 个锚点匹配，实际找到 ${found.count} 个`,
             { expected, actual: found.count },
-            "Use a more specific anchorText or re-read the file and choose another operation."
+            "请使用更具体的 anchorText，或重新读取文件后选择其它操作。"
           );
         }
         if (op.skipIfAlreadyPresent && content.includes(op.text)) {
@@ -168,16 +164,16 @@ export function textPatchStrategy(): PatchStrategy {
       if (op.type === "delete_text") {
         if (op.oldText) {
           const found = uniqueIndexOf(content, op.oldText);
-          if (found.count !== 1) throw new WorkspaceError(found.count === 0 ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET", `delete_text expected one match, found ${found.count}`);
+          if (found.count !== 1) throw new WorkspaceError(found.count === 0 ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET", `delete_text 预期 1 个匹配，实际找到 ${found.count} 个`);
           start = found.index;
           end = found.index + op.oldText.length;
         }
-        if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "delete_text requires a resolved target range or oldText");
+        if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "delete_text 需要已解析目标范围或 oldText");
         const newContent = content.slice(0, start) + content.slice(end);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "delete_text", startOffset: start, endOffset: end })];
       }
 
-      throw new WorkspaceError("NOT_SUPPORTED", `Unsupported text operation: ${op.type}`);
+      throw new WorkspaceError("NOT_SUPPORTED", `不支持的文本操作：${op.type}`);
     },
   };
 }

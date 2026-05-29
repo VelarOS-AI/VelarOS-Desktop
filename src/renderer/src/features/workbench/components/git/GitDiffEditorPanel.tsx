@@ -36,19 +36,16 @@ function diffScopeLabel(
   scope: WorkbenchEditorDiffPreview['scope'],
   t: ReturnType<typeof useI18n>['t']
 ): string {
-  if (scope === 'commit') {
-    return t('workbench.gitDiffCommit')
+  switch (scope) {
+    case 'commit':
+      return t('workbench.gitDiffCommit')
+    case 'staged':
+      return t('workbench.gitDiffStaged')
+    case 'untracked':
+      return t('workbench.gitDiffUntracked')
+    default:
+      return t('workbench.gitDiffWorking')
   }
-
-  if (scope === 'staged') {
-    return t('workbench.gitDiffStaged')
-  }
-
-  if (scope === 'untracked') {
-    return t('workbench.gitDiffUntracked')
-  }
-
-  return t('workbench.gitDiffWorking')
 }
 
 export function GitDiffEditorPanel({
@@ -127,7 +124,7 @@ export function GitDiffEditorPanel({
         }
 
         setPreview(null)
-        setError(loadError instanceof Error ? loadError.message : String(loadError))
+        setError(AppError.getMessage(loadError))
       } finally {
         completeIfActive(generation, () => setIsLoading(false))
       }

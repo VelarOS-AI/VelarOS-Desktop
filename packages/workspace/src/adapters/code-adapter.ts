@@ -43,7 +43,7 @@ function expandCodeBlock(content: string, startOffset: number): { startOffset: n
       }
     }
   }
-  // indentation-based fallback: Python-ish. Expand until next blank then dedent/non-indented def/class.
+  // 缩进式语言的回退逻辑：扩展到空行、反缩进或新的 def/class 之前。
   const after = content.slice(startOffset).split("\n");
   let endLines = 1;
   for (let i = 1; i < after.length; i++) {
@@ -80,10 +80,10 @@ export function codeAdapterFactory(): FileAdapterFactory {
         },
         resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
           const symbol = input.target?.symbol;
-          if (!symbol) return { status: "not_found", reason: "No symbol target provided for code adapter" };
+          if (!symbol) return { status: "not_found", reason: "code adapter 未收到 symbol target" };
           const content = input.snapshot.content ?? "";
           const symbols = findCodeSymbols(content).filter((s) => s.name === symbol.name && (!symbol.kind || s.kind === symbol.kind));
-          if (symbols.length === 0) return { status: "not_found", reason: `Symbol not found: ${symbol.name}` };
+          if (symbols.isEmpty) return { status: "not_found", reason: `未找到符号：${symbol.name}` };
           const candidates: ResolvedTarget[] = symbols.map((s) => {
             const expanded = expandCodeBlock(content, s.range.startOffset ?? 0);
             const exactSnippet = content.slice(expanded.startOffset, expanded.endOffset);
@@ -102,7 +102,7 @@ export function codeAdapterFactory(): FileAdapterFactory {
             };
           });
           if (candidates.length === 1) return { status: "resolved", target: candidates[0] };
-          return { status: "ambiguous", candidates, reason: `Found ${candidates.length} symbols named ${symbol.name}` };
+          return { status: "ambiguous", candidates, reason: `找到 ${candidates.length} 个名为 ${symbol.name} 的符号` };
         },
       };
       return adapter;

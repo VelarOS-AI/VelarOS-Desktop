@@ -207,7 +207,7 @@ export function DevConsolePagePresentation(): ReactElement {
       executeRepairDisabled={devControlBusy}
       onUseRepairRequest={() => {
         if (!latestExternalTaskDecision.repairRequest) return
-        const input = JSON.stringify(latestExternalTaskDecision.repairRequest, null, 2)
+        const input = JSON.stringifyPretty(latestExternalTaskDecision.repairRequest)
         composerInput.onValueChange(input)
         composerInput.onSelectionChange?.({
           start: input.length,

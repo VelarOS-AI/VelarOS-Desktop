@@ -25,6 +25,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'check',
     'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck && bun run test',
   ],
+  [
+    'release:1.0',
+    'bun run typecheck && npm --workspace @velaros/workspace run preflight:1.0 && bun --conditions=source packages/arch-guard/src/bin.ts run --changed --no-baseline && git diff --check',
+  ],
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   ['check:architecture', 'bun --conditions=source packages/arch-guard/src/bin.ts run'],
@@ -63,22 +67,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['cleanup:i18n:write', 'node scripts/cleanupUnusedI18nKeys.mjs --write'],
   ['watch:tailwind', 'node scripts/tailwindProcessWatch.mjs'],
   ['format', 'prettier --write .'],
-  ['quality:select', 'node scripts/quality/select.mjs --changed'],
-  ['quality:changed', 'node scripts/quality/run.mjs --changed'],
-  ['quality:verify', 'node scripts/quality/run.mjs --changed'],
-  ['quality:all', 'node scripts/quality/run.mjs --all'],
-  ['quality:report', 'node scripts/quality/report.mjs'],
-  ['quality:status', 'node scripts/quality/status.mjs'],
-  ['quality:explain', 'node scripts/quality/explain.mjs'],
-  ['quality:task-template', 'node scripts/quality/task-template.mjs'],
-  ['self-iteration:task-schema', 'node scripts/self-iteration/task-schema.mjs'],
-  ['self-iteration:task-plan', 'node scripts/self-iteration/task-gateway.mjs plan'],
-  ['self-iteration:task-dispatch', 'node scripts/self-iteration/task-gateway.mjs dispatch'],
-  ['self-iteration:task-run', 'node scripts/self-iteration/task-gateway.mjs run'],
-  ['self-iteration:task-status', 'node scripts/self-iteration/task-gateway.mjs status'],
-  ['self-iteration:task-client', 'node scripts/self-iteration/task-client.mjs'],
-  ['self-iteration:task-tools', 'node scripts/self-iteration/task-tools.mjs'],
-  ['self-iteration:task-server', 'node scripts/self-iteration/task-server.mjs'],
 ])
 
 function getFullRootScriptEntries() {

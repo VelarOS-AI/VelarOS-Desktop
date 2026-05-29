@@ -7,6 +7,7 @@
 ## Public Imports
 
 - `@velaros/core`
+- `@velaros/core/cli`
 - `@velaros/core/types`
 - `@velaros/core/constants/*`
 - `@velaros/core/extensions`

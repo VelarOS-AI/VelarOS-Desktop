@@ -34,6 +34,7 @@ import { DEFAULT_CORE_POLICY } from "./defaults.js";
 import { FileStore } from "./file-store.js";
 import { LockManager } from "./lock-manager.js";
 
+/** 创建工作区内核的配置；每个内核都锚定在一个根目录下。 */
 export interface CreateWorkspaceOptions {
   root: string;
   corePolicy?: Partial<CorePolicy>;
@@ -43,12 +44,13 @@ export interface CreateWorkspaceOptions {
   metadata?: Record<string, any>;
 }
 
+/** CLI、Agent 工具、MCP 适配层和 Velaros 桥接层共用的内核接口。 */
 export interface WorkspaceKernel {
   readonly root: string;
   readonly policy: CorePolicy;
   readonly providers: WorkspaceRuntimeProviders;
   observe(input?: ObserveInput): Promise<WorkspaceSnapshot>;
-  /** List files and directories relative to the workspace root. */
+  /** 列出相对工作区根目录的文件和目录。 */
   listFiles(input?: ObserveInput): Promise<FileListEntry[]>;
   stat(input: FileStatInput): Promise<FileStatResult>;
   read(input: ReadInput): Promise<ReadResult>;
@@ -67,12 +69,12 @@ export interface WorkspaceKernel {
   status(): Promise<WorkspaceStatus>;
   getJournal(): any[];
   runBatch(input: BatchInput): Promise<BatchResult>;
-  /** Register a hook that observes kernel lifecycle events. */
+  /** 注册监听内核生命周期事件的 hook。 */
   registerHook(hook: WorkspaceHook): void;
 }
 
 const RevisionMismatchSuggestedNextAction =
-  "Re-read the affected file and retry with the latest snapshot.revision.";
+  "请重新读取受影响文件，并使用最新 snapshot.revision 重试。";
 
 function revisionMismatch(message: string, details: any): WorkspaceError {
   return new WorkspaceError(
@@ -97,7 +99,7 @@ const QueueRebaseFriendlyOperations = new Set<string>([
   "insert_text_at_anchor",
 ]);
 
-type StagedFileContent = string | null;
+type StagedFileContent = Nullable<string>;
 
 type WorkspaceRuntimeProviders = WorkspaceProviders & {
   command: CommandProvider;
@@ -108,6 +110,7 @@ interface TransactionContentOverlay {
   diagnostics: Diagnostic[];
 }
 
+/** 事务安全的工作区门面，统一协调 IO、适配器、校验和审计 hook。 */
 export class Workspace implements WorkspaceKernel, RegistrySink {
   readonly root: string;
   readonly policy: CorePolicy;
@@ -143,6 +146,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     );
   }
 
+  /** 安装插件，并记录插件接入事件。 */
   public async install(plugin: WorkspacePlugin): Promise<void> {
     await this.plugins.install(plugin, this);
     this.journal.record({ actor: "system", action: "plugin.install", outputSummary: plugin.name });
@@ -162,19 +166,34 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     risk: "low" | "medium" | "high" = "low",
     options?: { skipHighRiskUserApproval?: boolean },
   ): Promise<void> {
+    // 策略 provider 可以直接拒绝，也可以要求再走一次审批。
     const providerDecision = await this.providers.policy?.decide({ action, paths, risk, data });
     if (providerDecision && !providerDecision.allow) {
       this.journal.record({ actor: "system", action: `policy.${action}`, inputSummary: paths?.join(","), outputSummary: providerDecision.reason, permissionDecision: "deny", risk });
-      throw new WorkspaceError("PERMISSION_DENIED", providerDecision.reason ?? `Policy denied ${action}`);
+      throw new WorkspaceError("PERMISSION_DENIED", providerDecision.reason ?? `策略拒绝执行 ${action}`);
     }
     const needsHighRiskApproval =
       risk === "high" &&
       this.policy.approval.requireForHighRiskPatch &&
       !options?.skipHighRiskUserApproval;
     if (providerDecision?.requireApproval || needsHighRiskApproval) {
-      const approved = await this.providers.approval?.approve({ action, paths, risk, reason: providerDecision?.reason ?? `Approval required for ${action}`, data });
-      if (Object.is(approved, false)) throw new WorkspaceError("PERMISSION_DENIED", `Approval denied for ${action}`);
+      const approved = await this.providers.approval?.approve({ action, paths, risk, reason: providerDecision?.reason ?? `${action} 需要审批`, data });
+      if (isFalse(approved)) throw new WorkspaceError("PERMISSION_DENIED", `${action} 的审批被拒绝`);
     }
+  }
+
+  private async authorizePaths(
+    paths: readonly string[] | undefined,
+    action: "read" | "write" | "search" | "observe",
+    deniedActionLabel: string,
+  ): Promise<string[] | undefined> {
+    if (!paths) return undefined;
+    const authorized: string[] = [];
+    for (const pathValue of paths) {
+      const access = await this.store.authorize(pathValue, action, deniedActionLabel);
+      authorized.push(access.rel);
+    }
+    return [...new Set(authorized)];
   }
 
   private async enrichSnapshot(snapshot: FileSnapshot): Promise<FileSnapshot> {
@@ -199,7 +218,8 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   private async trackCreatedFilesInGit(paths: string[]): Promise<string[]> {
     const files = [...new Set(paths)].filter(Boolean);
-    if (files.length === 0 || !(await this.isInsideGitWorkTree())) return [];
+    if (files.isEmpty || !(await this.isInsideGitWorkTree())) return [];
+    // intent-to-add 让新建文件进入 git diff 视野，但不会暂存文件内容。
     const result = await this.runGit(["add", "--intent-to-add", "--", ...files]);
     if (result.exitCode === 0) return files;
     this.providers.logger?.warn?.("workspace.git.trackCreatedFiles.failed", {
@@ -211,7 +231,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   private async untrackCreatedFilesFromGit(paths: string[]): Promise<string[]> {
     const files = [...new Set(paths)].filter(Boolean);
-    if (files.length === 0 || !(await this.isInsideGitWorkTree())) return [];
+    if (files.isEmpty || !(await this.isInsideGitWorkTree())) return [];
     const result = await this.runGit(["rm", "--cached", "--ignore-unmatch", "--", ...files]);
     if (result.exitCode === 0) return files;
     this.providers.logger?.warn?.("workspace.git.untrackCreatedFiles.failed", {
@@ -223,9 +243,11 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   private defaultExcludeGitignoredForRoot(root?: string): boolean | undefined {
     const normalizedRoot = root?.trim();
-    return normalizedRoot && normalizedRoot !== "." ? false : undefined;
+    // 显式搜索子目录时默认保留 ignored 子项，避免用户点名的目录被整体跳过。
+    return optionalWhen((normalizedRoot && normalizedRoot !== "."), false);
   }
 
+  /** 扫描工作区并返回文件快照列表。 */
   public async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
     await this.decide("search", undefined, input);
     const processed = await this.pipelines.run("observe.input", input, this);
@@ -234,21 +256,28 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
+  /** 列出工作区内符合条件的文件和目录。 */
   public async listFiles(input: ObserveInput = {}): Promise<FileListEntry[]> {
     await this.decide("search", undefined, input);
     return this.store.listFiles(input);
   }
 
+  /** 返回单个路径的轻量状态信息和建议读取范围。 */
   public async stat(input: FileStatInput): Promise<FileStatResult> {
-    await this.decide("read", [input.path], input);
-    return this.store.stat(input);
+    const access = await this.store.authorize(input.path, "read", "读取");
+    const authorizedInput = { ...input, path: access.rel };
+    await this.decide("read", [access.rel], authorizedInput);
+    return this.store.stat(authorizedInput, { skipFileFilter: true });
   }
 
+  /** 读取工作区文件内容，并执行权限、管线和脱敏处理。 */
   public async read(input: ReadInput): Promise<ReadResult> {
     await this.hooks.emit("BeforeRead", this, input);
-    await this.decide("read", [input.path], input);
     const processed = await this.pipelines.run("read.input", input, this);
-    let result = await this.store.read(processed);
+    const access = await this.store.authorize(processed.path, "read", "读取");
+    const authorizedInput = { ...processed, path: access.rel };
+    await this.decide("read", [access.rel], authorizedInput);
+    let result = await this.store.read(authorizedInput, { skipFileFilter: true });
     result.snapshot = await this.enrichSnapshot(result.snapshot);
     if (result.content && this.providers.secretRedaction) {
       const redacted = await this.providers.secretRedaction.redact({ path: result.snapshot.path, content: result.content, trust: input.trust });
@@ -259,6 +288,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
+  /** 在工作区内搜索文本，并优先使用可用的快速搜索后端。 */
   public async search(input: SearchInput): Promise<SearchResult> {
     await this.hooks.emit("BeforeSearch", this, input);
     await this.decide("search", undefined, input);
@@ -290,10 +320,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           command: this.providers.command,
           policy: this.policy,
         });
-        if (rgResult.toolRequirements?.length) {
+        if (rgResult.toolRequirements && !rgResult.toolRequirements.isEmpty) {
           toolRequirements = rgResult.toolRequirements;
         }
-        if (rgResult.hits !== null) {
+        if (isNotNull(rgResult.hits)) {
           backend = "ripgrep";
           const enriched: SearchHit[] = [];
           for (const hit of rgResult.hits) {
@@ -317,6 +347,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
                 trust: { source: "workspace", trust: "untrusted" },
               });
             } catch {
+              // arch-guard:silent-catch-ok 单条搜索命中可能已不可读，跳过后继续处理其它命中。
               continue;
             }
             if (enriched.length >= maxResults) break;
@@ -341,7 +372,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           return result;
         }
       } catch {
-        // fall through to adapters
+        // arch-guard:silent-catch-ok ripgrep 搜索失败时按设计回退到 adapter 搜索。
       }
     }
 
@@ -369,11 +400,12 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
-  /** Fallback search: scan files with adapter pipeline (bounded hits per file, global merge). */
+  /** 回退搜索：通过 adapter 扫描文件，每个文件限制命中数，再做全局合并。 */
   private async searchViaAdapters(
     processed: SearchInput,
     maxResults: number,
   ): Promise<{ hits: SearchHit[]; scannedFiles: number; truncated: boolean }> {
+    // adapter 搜索更慢，但能在没有 ripgrep 或 ripgrep 失败时保持功能可用。
     const entries = await this.store.listFiles({
       path: processed.root,
       include: processed.include,
@@ -394,6 +426,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       try {
         snap = await this.enrichSnapshot(await this.store.snapshot(file, true));
       } catch {
+        // arch-guard:silent-catch-ok 搜索扫描按 best-effort 跳过不可读取文件。
         continue;
       }
       if (snap.isBinary || snap.size > this.policy.maxSearchFileSizeBytes) continue;
@@ -439,6 +472,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     };
   }
 
+  /** 收集指定文件中各适配器解析出的符号列表。 */
   public async listSymbols(pathInput: string): Promise<any[]> {
     const snap = await this.enrichSnapshot(await this.store.snapshot(pathInput, true));
     const adapters = await this.adapters.createAdapters(snap, this);
@@ -450,16 +484,21 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return symbols;
   }
 
+  /** 把路径、符号或文本线索解析成可复用的目标引用。 */
   public async resolveTarget(input: ResolveTargetInput): Promise<ResolveTargetResult> {
     await this.hooks.emit("BeforeResolve", this, input);
-    await this.decide("resolve", [input.path], input);
     const processed = await this.pipelines.run("resolve.input", input, this);
-    const snap = await this.enrichSnapshot(await this.store.snapshot(processed.path, true));
+    const access = await this.store.authorize(processed.path, "read", "读取");
+    const authorizedInput = { ...processed, path: access.rel };
+    await this.decide("resolve", [access.rel], authorizedInput);
+    const snap = await this.enrichSnapshot(await this.store.snapshot(authorizedInput.path, true, {
+      skipFileFilter: true,
+    }));
     const adapters = await this.adapters.createAdapters(snap, this);
     const ambiguous: ResolvedTarget[] = [];
     for (const adapter of adapters) {
       if (!adapter.resolveTarget) continue;
-      const result = await adapter.resolveTarget({ ...processed, snapshot: snap });
+      const result = await adapter.resolveTarget({ ...authorizedInput, snapshot: snap });
       if (result.status === "resolved") {
         this.targets.set(result.target.targetId, result.target);
         await this.hooks.emit("AfterResolve", this, result);
@@ -468,22 +507,26 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       }
       if (result.status === "ambiguous") ambiguous.push(...result.candidates);
     }
-    if (ambiguous.length > 0) return { status: "ambiguous", candidates: ambiguous, reason: `Found ${ambiguous.length} candidate target(s)` };
-    return { status: "not_found", reason: "No adapter resolved the target" };
+    if (!ambiguous.isEmpty) return { status: "ambiguous", candidates: ambiguous, reason: `找到 ${ambiguous.length} 个候选目标` };
+    return { status: "not_found", reason: "没有 adapter 能解析该目标" };
   }
 
+  /** 为一次任务创建带唯一 id 和时间戳的上下文。 */
   public createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext {
     return { ...input, taskId: id("task"), createdAt: Date.now() };
   }
 
+  /** 基于目标或路径范围构建可引用的证据包。 */
   public async buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack> {
     const evidenceId = id("evidence");
-    const storedTarget = input.target?.targetId ? this.getTarget(input.target.targetId) : undefined;
+    const inputTargetId = input.target?.targetId;
+    const storedTarget = inputTargetId ? this.getTarget(inputTargetId) : undefined;
     const target = storedTarget ?? input.target;
     const includeCurrentWindow = input.include?.currentWindow ?? Boolean(target?.path && target?.range);
     let freshContext: EvidencePack["freshContext"];
 
     if (includeCurrentWindow && target?.path && target.range) {
+      // Evidence 只截取目标附近的新鲜窗口，不把整文件塞进上下文。
       const before = Math.max(0, input.include?.windowLinesBefore ?? 5);
       const after = Math.max(0, input.include?.windowLinesAfter ?? 5);
       const contextStart = Math.max(1, target.range.startLine - before);
@@ -540,16 +583,17 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         metadata: input.metadata,
       };
     }
+    const task = input.task
+      ? {
+          goal: input.task.goal,
+          userConstraints: input.task.userConstraints,
+          successCriteria: input.task.successCriteria,
+          riskLevel: input.task.riskLevel,
+        }
+      : undefined;
     let pack: EvidencePack = {
       evidenceId,
-      task: input.task
-        ? {
-            goal: input.task.goal,
-            userConstraints: input.task.userConstraints,
-            successCriteria: input.task.successCriteria,
-            riskLevel: input.task.riskLevel,
-        }
-        : undefined,
+      task,
       target: storedTarget,
       editScope: input.editScope ?? {},
       freshContext,
@@ -557,11 +601,11 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       metadata: input.metadata,
     };
     const builtByContextProvider = await this.providers.context?.buildEvidence?.(pack);
-    if (builtByContextProvider && typeof builtByContextProvider === "object") {
+    if (builtByContextProvider && isObject(builtByContextProvider)) {
       pack = { ...pack, metadata: { ...(pack.metadata ?? {}), contextProvider: builtByContextProvider } };
     }
     const sanitizedByContextProvider = await this.providers.context?.sanitize?.(pack);
-    if (sanitizedByContextProvider && typeof sanitizedByContextProvider === "object") {
+    if (sanitizedByContextProvider && isObject(sanitizedByContextProvider)) {
       pack = { ...(sanitizedByContextProvider as EvidencePack), evidenceId: (sanitizedByContextProvider as EvidencePack).evidenceId ?? evidenceId };
     }
     this.evidence.set(evidenceId, pack);
@@ -595,6 +639,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   private async buildTransactionContentOverlay(
     transactionId?: string,
   ): Promise<TransactionContentOverlay> {
+    // 重放已准备补丁，让校验器和修复器在写盘前看到暂存态内容。
     const contentByPath = new Map<string, StagedFileContent>();
     const diagnostics: Diagnostic[] = [];
     const tx = transactionId ? this.transactions.get(transactionId) : undefined;
@@ -609,22 +654,24 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       let nextContent = patchValue.newContent ?? "";
       if (contentByPath.has(patchValue.path)) {
         const stagedContent = contentByPath.get(patchValue.path);
-        if (typeof stagedContent === "string" && patchValue.baseRevision) {
+        if (isString(stagedContent) && patchValue.baseRevision) {
           const stagedSnapshot = await this.snapshotWithContent(patchValue.path, stagedContent);
           try {
             const rebased = await this.tryRebasePatch(patchValue, stagedSnapshot);
-            if (rebased?.newContent !== undefined) {
-              nextContent = rebased.newContent;
+            const rebasedContent = rebased?.newContent;
+            if (!isUndefined(rebasedContent)) {
+              nextContent = rebasedContent;
             } else {
               diagnostics.push({
                 severity: "error",
                 path: patchValue.path,
                 source: "core.transaction-replay",
                 message:
-                  "Prepared transaction contains multiple patches for this file that cannot be replayed in order before apply.",
+                  "prepared transaction 中同一文件存在多个补丁，apply 前无法按顺序重放。",
               });
             }
           } catch (error) {
+            // arch-guard:silent-catch-ok 这里把重放失败归档为 transaction diagnostic，而不是向外抛出。
             diagnostics.push({
               severity: "error",
               path: patchValue.path,
@@ -632,7 +679,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
               message:
                 error instanceof Error
                   ? error.message
-                  : "Prepared transaction patch replay failed before apply.",
+                  : "apply 前重放 prepared transaction 补丁失败。",
             });
           }
         }
@@ -651,6 +698,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       store?: boolean;
     } = {},
   ): Promise<PreparedTransaction> {
+    // 从文件系统角度看，prepare 只生成补丁预览，不写盘。
     const processed = await this.pipelines.run("prepare.input", input, this);
     const patches: PreparedPatch[] = [];
     const baseSnapshots: FileSnapshot[] = [];
@@ -661,23 +709,25 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       const op: any = intent.operation;
       const pathForOp = target?.path ?? op.path ?? op.from;
       if (pathForOp) {
-        const hasOverlay = options.contentOverlay?.has(pathForOp) ?? false;
-        const stagedContent = hasOverlay ? options.contentOverlay?.get(pathForOp) : undefined;
+        const hasOverlay = !!options.contentOverlay?.has(pathForOp);
+        const stagedContent = optionalWhen(hasOverlay, (options.contentOverlay?.get(pathForOp)));
+        // amendment 读取暂存 overlay，确保锚点能命中前面补丁产生的内容。
         snapshot =
-          typeof stagedContent === "string"
+          isString(stagedContent)
             ? await this.snapshotWithContent(pathForOp, stagedContent)
             : await this.enrichSnapshot(await this.store.snapshot(pathForOp, true));
         if (target && this.policy.requireBaseRevision && !hasOverlay && snapshot.revision !== target.baseRevision) {
-          throw revisionMismatch(`Target revision changed for ${target.path}`, { expected: target.baseRevision, actual: snapshot.revision });
+          throw revisionMismatch(`${target.path} 的目标 revision 已变化`, { expected: target.baseRevision, actual: snapshot.revision });
         }
         if (!target && this.policy.requireBaseRevision && !hasOverlay && processed.baseRevision && snapshot.exists && snapshot.revision !== processed.baseRevision) {
-          throw revisionMismatch(`File revision changed for ${pathForOp}`, { expected: processed.baseRevision, actual: snapshot.revision });
+          throw revisionMismatch(`${pathForOp} 的文件 revision 已变化`, { expected: processed.baseRevision, actual: snapshot.revision });
         }
         baseSnapshots.push(snapshot);
       }
 
       const adapters = snapshot ? await this.adapters.createAdapters(snapshot, this) : [];
       let adapterPrepared: PreparedPatch[] | undefined;
+      // 文件 adapter 优先处理，以便生成更懂语言结构的补丁。
       for (const adapter of adapters) {
         if (adapter.prepareEdit && snapshot) {
           adapterPrepared = await adapter.prepareEdit({ ...processed, operations: [intent], snapshot });
@@ -701,10 +751,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const changedLines = preparedPatches.reduce((sum, p) => sum + p.changedLines, 0);
     const risk = estimateRisk(changedFiles.length, changedLines);
 
-    if (changedFiles.length > this.policy.maxChangedFilesPerTransaction) throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed files: ${changedFiles.length}`);
-    if (changedLines > this.policy.maxChangedLinesPerTransaction) throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed lines: ${changedLines}`);
+    if (changedFiles.length > this.policy.maxChangedFilesPerTransaction) throw new WorkspaceError("SCOPE_VIOLATION", `变更文件过多：${changedFiles.length}`);
+    if (changedLines > this.policy.maxChangedLinesPerTransaction) throw new WorkspaceError("SCOPE_VIOLATION", `变更行数过多：${changedLines}`);
     for (const file of changedFiles) {
-      if (matchesAny(file, this.policy.protectedFiles)) throw new WorkspaceError("PROTECTED_FILE", `Protected file changed: ${file}`);
+      if (matchesAny(file, this.policy.protectedFiles)) throw new WorkspaceError("PROTECTED_FILE", `受保护文件被修改：${file}`);
     }
 
     const tx: PreparedTransaction = {
@@ -732,33 +782,39 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   private assertTransactionScope(tx: PreparedTransaction): void {
     if (tx.changedFiles.length > this.policy.maxChangedFilesPerTransaction) {
-      throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed files: ${tx.changedFiles.length}`);
+      throw new WorkspaceError("SCOPE_VIOLATION", `变更文件过多：${tx.changedFiles.length}`);
     }
     if (tx.changedLines > this.policy.maxChangedLinesPerTransaction) {
-      throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed lines: ${tx.changedLines}`);
+      throw new WorkspaceError("SCOPE_VIOLATION", `变更行数过多：${tx.changedLines}`);
     }
     for (const file of tx.changedFiles) {
-      if (matchesAny(file, this.policy.protectedFiles)) throw new WorkspaceError("PROTECTED_FILE", `Protected file changed: ${file}`);
+      if (matchesAny(file, this.policy.protectedFiles)) throw new WorkspaceError("PROTECTED_FILE", `受保护文件被修改：${file}`);
     }
   }
 
+  /** 根据编辑意图生成待应用事务，但不修改磁盘文件。 */
   public async prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction> {
     await this.hooks.emit("BeforePrepareEdit", this, input);
     await this.decide("prepare_edit", undefined, input);
     const tx = await this.prepareTransaction(input);
     await this.hooks.emit("AfterPrepareEdit", this, tx);
-    this.journal.record({ actor: "system", action: "prepare_edit", transactionId: tx.transactionId, outputSummary: `${tx.changedFiles.length} file(s), ${tx.changedLines} changed lines`, risk: tx.risk });
+    this.journal.record({ actor: "system", action: "prepare_edit", transactionId: tx.transactionId, outputSummary: `${tx.changedFiles.length} 个文件，${tx.changedLines} 行变更`, risk: tx.risk });
     return tx;
   }
 
+  /** 在尚未应用的事务上追加编辑操作并刷新事务摘要。 */
   public async amendEdit(input: AmendEditInput): Promise<PreparedTransaction> {
     await this.hooks.emit("BeforePrepareEdit", this, input);
-    const tx = this.transactions.get(input.transactionId) as PreparedTransaction | undefined;
-    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
+    const tx = this.transactions.get(input.transactionId);
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
+    if (tx.appliedAt || tx.status === "applied" || tx.status === "rolled_back") {
+      throw new WorkspaceError("INVALID_INPUT", `只能修补尚未应用的事务：${input.transactionId}`);
+    }
+    const preparedTx = tx as PreparedTransaction;
     await this.decide("amend_edit", tx.changedFiles, input, tx.risk);
     const overlay = await this.buildTransactionContentOverlay(input.transactionId);
-    if (overlay.diagnostics.length > 0) {
-      throw new WorkspaceError("INVALID_INPUT", "Cannot amend transaction because its current staged patches do not replay cleanly", {
+    if (!overlay.diagnostics.isEmpty) {
+      throw new WorkspaceError("INVALID_INPUT", "无法 amend 该事务：当前暂存补丁不能干净重放", {
         diagnostics: overlay.diagnostics,
       });
     }
@@ -775,36 +831,37 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       },
     );
 
-    tx.patches.push(
+    preparedTx.patches.push(
       ...amendment.patches.map((patchValue) => ({
         ...patchValue,
         metadata: {
           ...(patchValue.metadata ?? {}),
-          amendedFromTransactionId: tx.transactionId,
+          amendedFromTransactionId: preparedTx.transactionId,
         },
       })),
     );
-    tx.baseSnapshots.push(...amendment.baseSnapshots);
-    tx.metadata = {
-      ...(tx.metadata ?? {}),
+    preparedTx.baseSnapshots.push(...amendment.baseSnapshots);
+    preparedTx.metadata = {
+      ...(preparedTx.metadata ?? {}),
       amendmentMetadata: toOptional(input.metadata),
       amendedAt: Date.now(),
-      amendmentCount: Number(tx.metadata?.amendmentCount ?? 0) + 1,
+      amendmentCount: Number(preparedTx.metadata?.amendmentCount ?? 0) + 1,
     };
-    tx.status = "prepared";
-    this.refreshTransactionSummary(tx);
-    this.assertTransactionScope(tx);
-    await this.hooks.emit("AfterPrepareEdit", this, tx);
-    this.journal.record({ actor: "system", action: "amend_edit", transactionId: tx.transactionId, outputSummary: `${input.operations.length} amendment operation(s)`, risk: tx.risk });
-    return tx;
+    preparedTx.status = "prepared";
+    this.refreshTransactionSummary(preparedTx);
+    this.assertTransactionScope(preparedTx);
+    await this.hooks.emit("AfterPrepareEdit", this, preparedTx);
+    this.journal.record({ actor: "system", action: "amend_edit", transactionId: preparedTx.transactionId, outputSummary: `${input.operations.length} amendment operation(s)`, risk: preparedTx.risk });
+    return preparedTx;
   }
 
+  /** 在事务暂存内容上运行修复器，并把修复转成事务修订。 */
   public async fixTransaction(input: FixInput): Promise<FixResult> {
     const tx = this.transactions.get(input.transactionId) as PreparedTransaction | undefined;
-    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
     await this.decide("amend_edit", tx.changedFiles, input, tx.risk);
     const originalOverlay = await this.buildTransactionContentOverlay(input.transactionId);
-    if (originalOverlay.diagnostics.length > 0) {
+    if (!originalOverlay.diagnostics.isEmpty) {
       return {
         ok: false,
         changed: false,
@@ -816,6 +873,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     }
 
     const mutableContent = new Map(originalOverlay.contentByPath);
+    // fixer 在事务暂存态上工作，最后只把真实变化转成 amendment。
     const ctx = {
       getTransaction: (idValue: string) => this.transactions.get(idValue) as PreparedTransaction | undefined,
       root: this.root,
@@ -823,7 +881,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       readFile: async (pathValue: string) => {
         if (mutableContent.has(pathValue)) {
           const stagedContent = mutableContent.get(pathValue);
-          return stagedContent === null ? undefined : stagedContent;
+          return isNull(stagedContent) ? undefined : stagedContent;
         }
         return (await this.read({ path: pathValue })).content;
       },
@@ -849,12 +907,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         changedFiles: [...new Set([...result.changedFiles, ...passResult.changedFiles])],
         fixes: [...result.fixes, ...passResult.fixes],
         diagnostics: [...result.diagnostics, ...passResult.diagnostics],
-        toolRequirements: [
+        toolRequirements: optionalWhen([
           ...(result.toolRequirements ?? []),
           ...(passResult.toolRequirements ?? []),
-        ].length
-          ? [...(result.toolRequirements ?? []), ...(passResult.toolRequirements ?? [])]
-          : undefined,
+        ].length, ([...(result.toolRequirements ?? []), ...(passResult.toolRequirements ?? [])])),
       };
       if (!passResult.changed) break;
       for (const fix of passResult.fixes) {
@@ -863,9 +919,9 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     }
 
     const operations = [...mutableContent.entries()].flatMap(([pathValue, finalContent]) => {
-      if (finalContent === null) return [];
+      if (isNull(finalContent)) return [];
       const originalContent = originalOverlay.contentByPath.get(pathValue);
-      if (typeof originalContent !== "string" || originalContent === finalContent) return [];
+      if (!isString(originalContent) || originalContent === finalContent) return [];
       return [
         {
           operation:
@@ -881,12 +937,12 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
                   path: pathValue,
                   text: finalContent,
                 },
-          reason: "auto-fix staged transaction",
+          reason: "自动修复暂存事务",
         },
       ];
     });
 
-    if (operations.length > 0) {
+    if (!operations.isEmpty) {
       await this.amendEdit({
         transactionId: input.transactionId,
         operations,
@@ -897,15 +953,23 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       });
     }
 
-    this.journal.record({ actor: "validator", action: "fix_transaction", transactionId: input.transactionId, outputSummary: `${result.changedFiles.length} fixed file(s)` });
+    this.journal.record({ actor: "validator", action: "fix_transaction", transactionId: input.transactionId, outputSummary: `${result.changedFiles.length} 个文件已修复` });
     return result;
   }
 
+  /** 应用已准备好的事务，并记录新旧 revision。 */
   public async applyEdit(input: ApplyEditInput): Promise<ApplyResult> {
     await this.hooks.emit("BeforeApplyEdit", this, input);
     const tx = this.transactions.get(input.transactionId);
-    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
-    await this.decide("apply_edit", tx.changedFiles, input, tx.risk);
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
+    if (tx.appliedAt || tx.status === "applied") {
+      throw new WorkspaceError("INVALID_INPUT", `事务已经应用：${input.transactionId}`);
+    }
+    if (tx.status === "rolled_back") {
+      throw new WorkspaceError("INVALID_INPUT", `已回滚事务不能再次应用：${input.transactionId}`);
+    }
+    const authorizedChangedFiles = await this.authorizePaths(tx.changedFiles, "write", "写入");
+    await this.decide("apply_edit", authorizedChangedFiles, input, tx.risk);
     const lock = await this.locks.lock(tx.changedFiles, tx.transactionId);
     try {
       const oldRevisions: Record<string, string> = {};
@@ -915,12 +979,13 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       for (let patchIndex = 0; patchIndex < tx.patches.length; patchIndex += 1) {
         let patch = tx.patches[patchIndex];
         if (patch.baseRevision) {
-          const current = await this.store.snapshot(patch.path, true);
+          const current = await this.store.snapshot(patch.path, true, { skipFileFilter: true });
           oldRevisions[patch.path] = current.revision;
           if (current.exists && current.revision !== patch.baseRevision) {
+            // 只有保留了足够 intent 元数据的操作才允许安全 rebase。
             const rebased = await this.tryRebasePatch(patch, current);
             if (!rebased) {
-              throw revisionMismatch(`Patch base revision changed for ${patch.path}`, { expected: patch.baseRevision, actual: current.revision });
+              throw revisionMismatch(`${patch.path} 的补丁 base revision 已变化`, { expected: patch.baseRevision, actual: current.revision });
             }
             patch = rebased;
             tx.patches[patchIndex] = rebased;
@@ -929,14 +994,18 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         }
         const op = patch.metadata?.op;
         if (op === "delete_file" || op === "rename_file_delete") {
-          await this.store.remove(patch.path);
+          await this.store.remove(patch.path, { skipFileFilter: true });
           newRevisions[patch.path] = "deleted";
         } else {
           if (op === "create_file" || op === "rename_file_create") {
-            const beforeWrite = await this.store.snapshot(patch.path, false);
+            const beforeWrite = await this.store.snapshot(patch.path, false, {
+              skipFileFilter: true,
+            });
             if (!beforeWrite.exists) createdFiles.push(patch.path);
           }
-          const snap = await this.store.write(patch.path, patch.newContent ?? "");
+          const snap = await this.store.write(patch.path, patch.newContent ?? "", {
+            skipFileFilter: true,
+          });
           newRevisions[patch.path] = snap.revision;
         }
       }
@@ -955,8 +1024,8 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         changedFiles: tx.changedFiles,
         oldRevisions,
         newRevisions,
-        rebasedFiles: rebasedFiles.size ? [...rebasedFiles] : undefined,
-        gitTrackedFiles: gitTrackedFiles.length > 0 ? gitTrackedFiles : undefined,
+        rebasedFiles: optionalWhen(rebasedFiles.size, ([...rebasedFiles])),
+        gitTrackedFiles: optionalWhen((gitTrackedFiles.length > 0), gitTrackedFiles),
       };
       await this.hooks.emit("AfterApplyEdit", this, result);
       this.journal.record({ actor: "system", action: "apply_edit", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(","), risk: tx.risk });
@@ -966,10 +1035,15 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     }
   }
 
+  /** 校验当前文件或事务暂存内容，并合并适配器诊断。 */
   public async validate(input: ValidateInput): Promise<ValidationResult> {
     await this.hooks.emit("BeforeValidate", this, input);
+    if (input.transactionId && !this.transactions.has(input.transactionId)) {
+      throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
+    }
     await this.decide("validate", input.paths, input);
     const overlay = await this.buildTransactionContentOverlay(input.transactionId);
+    // validator 优先读取事务暂存内容，再回退到当前工作区文件。
     const ctx = {
       getTransaction: (idValue: string) => this.transactions.get(idValue) as PreparedTransaction | undefined,
       root: this.root,
@@ -978,13 +1052,13 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       readFile: async (pathValue: string) => {
         if (overlay.contentByPath.has(pathValue)) {
           const stagedContent = overlay.contentByPath.get(pathValue);
-          return stagedContent === null ? undefined : stagedContent;
+          return isNull(stagedContent) ? undefined : stagedContent;
         }
         return (await this.read({ path: pathValue })).content;
       },
     };
     let result = await this.validators.validate(input, ctx);
-    if (overlay.diagnostics.length > 0) {
+    if (!overlay.diagnostics.isEmpty) {
       result.diagnostics.push(...overlay.diagnostics);
       result.checks.push({
         id: "core.transaction-replay",
@@ -995,10 +1069,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const paths = input.paths ?? (input.transactionId ? this.transactions.get(input.transactionId)?.changedFiles ?? [] : []);
     for (const pathValue of paths) {
       const hasStagedContent = overlay.contentByPath.has(pathValue);
-      const stagedContent = hasStagedContent ? overlay.contentByPath.get(pathValue) : undefined;
-      if (stagedContent === null) continue;
+      const stagedContent = optionalWhen(hasStagedContent, (overlay.contentByPath.get(pathValue)));
+      if (isNull(stagedContent)) continue;
       const snap =
-        typeof stagedContent === "string"
+        isString(stagedContent)
           ? await this.snapshotWithContent(pathValue, stagedContent)
           : await this.enrichSnapshot(await this.store.snapshot(pathValue, true));
       for (const adapter of await this.adapters.createAdapters(snap, this)) {
@@ -1019,10 +1093,12 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
+  /** 回滚已应用事务，并撤销为新建文件设置的 git 跟踪标记。 */
   public async rollback(input: RollbackInput): Promise<RollbackResult> {
     await this.hooks.emit("BeforeRollback", this, input);
     const tx = this.transactions.get(input.transactionId);
-    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
+    if (!tx.appliedAt) throw new WorkspaceError("INVALID_INPUT", `只能回滚已应用的事务：${input.transactionId}`);
     const lock = await this.locks.lock(tx.changedFiles, `rollback:${tx.transactionId}`);
     try {
       for (const patch of [...tx.patches].reverse()) {
@@ -1033,7 +1109,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           await this.store.write(patch.path, patch.oldContent ?? "");
         }
       }
-      const gitTrackedFiles = Array.isArray(tx.metadata?.gitTrackedFiles)
+      const gitTrackedFiles = isArray(tx.metadata?.gitTrackedFiles)
         ? tx.metadata.gitTrackedFiles.filter(isString)
         : [];
       const gitUntrackedFiles = await this.untrackCreatedFilesFromGit(gitTrackedFiles);
@@ -1042,7 +1118,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         status: "rolled_back",
         transactionId: tx.transactionId,
         changedFiles: tx.changedFiles,
-        gitUntrackedFiles: gitUntrackedFiles.length > 0 ? gitUntrackedFiles : undefined,
+        gitUntrackedFiles: optionalWhen((gitUntrackedFiles.length > 0), gitUntrackedFiles),
       };
       await this.hooks.emit("AfterRollback", this, result);
       this.journal.record({ actor: "system", action: "rollback", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(",") });
@@ -1052,7 +1128,11 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     }
   }
 
+  /** 返回单个事务或全部事务的合并 diff 摘要。 */
   public async diff(input: { transactionId?: string } = {}): Promise<DiffResult> {
+    if (input.transactionId && !this.transactions.has(input.transactionId)) {
+      throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
+    }
     const txs = input.transactionId ? [this.transactions.get(input.transactionId)].filter(Boolean) : [...this.transactions.values()];
     const diff = combineDiffs(txs.map((tx: any) => tx.diff));
     const changedFiles = [...new Set(txs.flatMap((tx: any) => tx.changedFiles))];
@@ -1060,6 +1140,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return { diff, changedFiles, changedLines };
   }
 
+  /** 返回当前 workspace 内核状态快照。 */
   public async status(): Promise<WorkspaceStatus> {
     return {
       root: this.root,
@@ -1073,14 +1154,17 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     };
   }
 
+  /** 返回当前 journal 事件列表。 */
   public getJournal(): any[] {
     return this.journal.list();
   }
 
+  /** 读取指定事务的当前内存状态。 */
   public getTransaction(idValue: string): PreparedTransaction | undefined {
     return this.transactions.get(idValue) as PreparedTransaction | undefined;
   }
 
+  /** 执行批处理任务，并复用同一个 workspace 实例。 */
   public async runBatch(input: BatchInput): Promise<BatchResult> {
     return runBatch(this, input);
   }
@@ -1102,6 +1186,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     patchValue: PreparedPatch,
     currentSnapshot: FileSnapshot,
   ): Promise<Nullable<PreparedPatch>> {
+    // rebase 会用最新快照重新执行原始 intent，同时保留补丁 id。
     const metadata = patchValue.metadata as {
       intentOperation?: EditIntent["operation"];
       intentConstraints?: EditIntent["constraints"];
@@ -1147,11 +1232,13 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         },
       };
     } catch {
+      // arch-guard:silent-catch-ok rebase 失败表示该 patch 不可安全重放，调用方会按 null 处理。
       return null;
     }
   }
 }
 
+/** 创建工作区，并安装 core plugin 与调用方传入的插件。 */
 export async function createWorkspace(options: CreateWorkspaceOptions): Promise<Workspace> {
   const workspace = new Workspace(options);
   if (options.includeBuiltinPlugins ?? true) await workspace.install(corePlugin());

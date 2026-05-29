@@ -7,6 +7,7 @@
 ## Public Imports
 
 - `@velaros/browser-tools`
+- `@velaros/browser-tools/cli`
 
 ## Boundary
 

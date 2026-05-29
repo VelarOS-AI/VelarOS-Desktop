@@ -178,16 +178,14 @@ export interface ToolResult {
 }
 
 /**
- * ToolExecutor — 工具执行编排器
- *
- * 设计来源：Claude Code StreamingToolExecutor
+ * 工具执行编排器。
  *
  * 核心思路：
- * 1. 工具在 stream 进来时立即开始执行，不等 LLM stream 结束
- * 2. 并发安全（isConcurrencySafe=true）的工具之间可以并行
- * 3. 有副作用的工具（isConcurrencySafe=false）必须串行执行
+ * 1. 工具调用片段进入流时立即开始执行，不等待模型流结束
+ * 2. 标记为并发安全的工具之间可以并行
+ * 3. 有副作用的工具必须串行执行
  * 4. 结果按工具接收顺序输出，保证消息历史一致性
- * 5. sibling error：某个工具出错时，取消其他正在执行的工具
+ * 5. 某个工具出错时，取消其他正在执行的同轮工具
  */
 export class ToolExecutor {
   private readonly tools: PendingTool[] = []
@@ -216,7 +214,6 @@ export class ToolExecutor {
       policyOrRegistry instanceof ToolExecutionPolicy
         ? policyOrRegistry
         : new ToolExecutionPolicy(policyOrRegistry)
-    // sibling abort controller — child of parent signal
     // 当某个工具出错时只取消兄弟工具，不影响整个 agent
     this.siblingAbort = new AbortController()
   }
@@ -282,6 +279,7 @@ export class ToolExecutor {
     return this.tools.filter((t) => isPresent(t.result)).map((t) => t.result!)
   }
 
+  /** 返回本轮工具执行过程中记录的终止错误。 */
   public getTerminalError(): LooseOptional<AppError> {
     return this.terminalError
   }
@@ -725,11 +723,9 @@ export class ToolExecutor {
     const elapsedMs = Date.now() - startedAt
     const ok = !failedStep
     const stoppedEarly = stepSummaries.length < chain.steps.length
-    const error = failedStep
-      ? stoppedEarly
+    const error = optionalWhen(failedStep, (stoppedEarly
         ? `Tool chain stopped at step ${failedStep.index + 1} (${failedStep.toolName}): ${failedStep.error ?? failedStep.status}`
-        : `Tool chain completed with ${failedSteps.length} failed step(s).`
-      : undefined
+        : `Tool chain completed with ${failedSteps.length} failed step(s).`))
 
     return {
       toolCallId: wrapperTool.toolCallId,
@@ -737,7 +733,7 @@ export class ToolExecutor {
       error,
       result: {
         ok,
-        error: ok ? undefined : 'tool_chain_failed',
+        error: optionalWhen(!ok, ('tool_chain_failed')),
         reason: toNullable(error),
         toolName: wrapperTool.toolName,
         wrapperToolName: wrapperTool.toolName,
@@ -937,7 +933,7 @@ export class ToolExecutor {
     }
 
     const rawTimeoutMs = args.timeoutMs
-    if (!isNumber(rawTimeoutMs) || !Number.isFinite(rawTimeoutMs) || rawTimeoutMs <= 0) {
+    if (!isFiniteNumber(rawTimeoutMs) || rawTimeoutMs <= 0) {
       return { ok: false, reason: 'timeoutMs must be a positive number of milliseconds.' }
     }
 
@@ -964,7 +960,7 @@ export class ToolExecutor {
     }
 
     const rawSteps = args.steps
-    if (!Array.isArray(rawSteps)) {
+    if (!isArray(rawSteps)) {
       return { ok: false, reason: 'steps must be a non-empty array.' }
     }
     if (rawSteps.length === 0) {
@@ -1022,7 +1018,7 @@ export class ToolExecutor {
       ok: true,
       input: {
         steps,
-        stopOnError: typeof rawStopOnError === 'boolean' ? rawStopOnError : true,
+        stopOnError: isBoolean(rawStopOnError) ? rawStopOnError : true,
         defaultTimeoutMs,
         reason: isString(rawReason) && !rawReason.trim().isEmpty ? rawReason.trim() : null,
       },
@@ -1030,7 +1026,7 @@ export class ToolExecutor {
   }
 
   private parsePositiveTimeoutMs(value: unknown): Nullable<number> {
-    if (!isNumber(value) || !Number.isFinite(value) || value <= 0) {
+    if (!isFiniteNumber(value) || value <= 0) {
       return null
     }
 

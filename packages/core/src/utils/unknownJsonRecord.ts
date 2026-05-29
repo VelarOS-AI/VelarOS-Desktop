@@ -3,9 +3,10 @@
  * 导入本模块会加载 core 的 String 扩展（供 `trimmed.isBlank` 等使用）。
  */
 import '../extensions'
+import { isRecord } from '../typeGuards'
 
 /** 非 null 的纯对象（不含数组），形如 `{ ... }` 时为 true。 */
-export const isRecord = isPlainObject
+export { isPlainObject, isRecord } from '../typeGuards'
 
 export function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return isRecord(value) ? value : null

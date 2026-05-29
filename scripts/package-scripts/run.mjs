@@ -18,7 +18,7 @@ function printHelp() {
 示例：
   bun run scripts:run check:architecture:fix
   bun run scripts:run dev:auto
-  bun run scripts:run quality:changed
+  velaros quality changed
 
 查看完整命令：
   bun run scripts:help -- --full

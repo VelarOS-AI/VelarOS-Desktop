@@ -20,6 +20,7 @@ export type WorkspaceCliStatus = 'ok' | 'error'
 
 export const WorkspaceCliSchemaVersion = 1
 
+/** 表示 workspace 命令行解析或执行阶段产生的稳定错误。 */
 export class WorkspaceCliError extends Error {
   constructor(
     public readonly code: string,
@@ -35,7 +36,7 @@ export class WorkspaceCliError extends Error {
 export interface WorkspaceCliRequest<TArgs extends Record<string, any> = Record<string, any>> {
   command: WorkspaceCliCommand
   json: boolean
-  cwd: string | null
+  cwd: Nullable<string>
   args: TArgs
 }
 

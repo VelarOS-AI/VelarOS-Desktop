@@ -233,13 +233,13 @@ type SoloModeStreamLoopResult =
   | { status: 'aborted' | 'max-steps' | 'error' }
 
 /**
- * Solo 模式流式 Agent loop。
+ * Solo 模式流式智能体循环。
  *
  * 每一轮执行顺序：
  * 1. 检查 abort。
- * 2. 构建 system prompt 和 turn context。
- * 3. 整理/压缩 history，避免超过上下文窗口。
- * 4. 调 AI SDK streamText，并在流式过程中即时执行工具。
+ * 2. 构建系统提示词和本轮上下文。
+ * 3. 整理/压缩历史记录，避免超过上下文窗口。
+ * 4. 调用模型流式接口，并在流式过程中即时执行工具。
  * 5. 若有工具调用，把 tool result 追加回 history 后进入下一轮。
  * 6. 若没有工具调用，运行自动验证 gate，通过后结束。
  */
@@ -316,7 +316,7 @@ class SoloStreamLoop<
         } catch (error) {
           this.log.warn('刷新编码信号失败', {
             turn,
-            error: error instanceof Error ? error.message : String(error),
+            error: AppError.getMessage(error),
           })
         }
       }

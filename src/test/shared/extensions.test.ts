@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import '../../shared/extensions'
+import { AppError as CoreAppError } from '../../../packages/core/src/error'
 
 test('semantic prototype extensions stay non-enumerable', () => {
   assert.equal(Object.prototype.propertyIsEnumerable.call(Array.prototype, 'unique'), false)
@@ -24,6 +25,16 @@ test('isPresent is available at runtime', () => {
   assert.equal(isPresent(undefined), false)
 })
 
+test('AppError is available at runtime', () => {
+  assert.equal(AppError, CoreAppError)
+  assert.equal(AppError.getMessage(new Error('boom')), 'boom')
+})
+
+test('JSON.stringifyPretty formats two-space JSON by default', () => {
+  assert.equal(Object.prototype.propertyIsEnumerable.call(JSON, 'stringifyPretty'), false)
+  assert.equal(JSON.stringifyPretty({ ok: true }), JSON.stringify({ ok: true }, null, 2))
+})
+
 test('collection and positive count guards are available at runtime', () => {
   assert.equal(hasArrayItems(['changed.ts']), true)
   assert.equal(hasArrayItems([]), false)
@@ -33,6 +44,13 @@ test('collection and positive count guards are available at runtime', () => {
   assert.equal(isPositiveNumber(0), false)
   assert.equal(isPositiveNumber(-1), false)
   assert.equal(isPositiveNumber('2'), false)
+})
+
+test('record guard is available at runtime as the plain object alias', () => {
+  assert.equal(isRecord({ path: 'changed.ts' }), true)
+  assert.equal(isRecord([]), false)
+  assert.equal(isRecord(null), false)
+  assert.equal(isRecord, isPlainObject)
 })
 
 test('literal boolean guards are available at runtime', () => {

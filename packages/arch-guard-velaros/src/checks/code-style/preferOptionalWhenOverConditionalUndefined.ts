@@ -22,15 +22,17 @@ import { matchTrimmedStringOrEmptyTernary } from './nonBlankStringGuardChains'
  * - **`x ? x : undefined`** → **`toOptional(x)`**（与 **`forbid-nullish-churn`** 分工）
  * - **`isNumber(x) ? x : undefined`** → **`toOptional(numberOrNull(x))`**（与 **`forbid-nullish-churn`** 同相位）
  * - **`toOptional(cond ? value : undefined)`**（非 self/number）→ 整段 **`optionalWhen(...)`**
+ * - **`optionalWhen(isString, value) ?? fallback`** → **`optionalWhen(isString, value, fallback)`**
  */
 const preferOptionalWhenOverConditionalUndefined = defineCheck({
   id: 'velaros/code-style/prefer-optional-when-over-conditional-undefined',
   title: 'Prefer optionalWhen over conditional undefined ternary',
   description:
-    '业务代码不要写 `cond ? value : undefined`；用全局 optionalWhen(cond, value)。`x ? x : undefined` 用 toOptional(x)。',
+    '业务代码不要写 `cond ? value : undefined`；用全局 optionalWhen(cond, value)。`x ? x : undefined` 用 toOptional(x)。optionalWhen 后接默认值时用第三参。',
   verifies: [
     '识别顶层 `cond ? value : undefined` 与 `cond ? undefined : value`。',
     '识别 `toOptional(cond ? value : undefined)` 并整段替换为 optionalWhen（self/number 守卫交给 forbid-nullish-churn）。',
+    '识别 `optionalWhen(guard, value) ?? fallback` 并替换为 `optionalWhen(guard, value, fallback)`。',
     'arch-guard run --fix 自动替换。',
   ],
   tags: ['code-style', 'nullish-discipline'],
@@ -40,6 +42,10 @@ const preferOptionalWhenOverConditionalUndefined = defineCheck({
     for (const info of collectCodeStyleFiles(context)) {
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
+        if (ts.isBinaryExpression(node)) {
+          reportOptionalWhenFallbackCoalesce(info.relativePath, sourceFile, node, section)
+          return
+        }
         if (ts.isCallExpression(node)) {
           reportToOptionalWrappedTernary(info.relativePath, sourceFile, node, section)
           return
@@ -51,6 +57,69 @@ const preferOptionalWhenOverConditionalUndefined = defineCheck({
     }
   },
 })
+
+const NonNullishGuardFallbackNames = new Set([
+  'isPresent',
+  'isBoolean',
+  'isTrue',
+  'isFalse',
+  'isString',
+  'isNonBlankString',
+  'isNumber',
+  'isPositiveNumber',
+  'isFiniteNumber',
+  'isFunction',
+  'isBigInt',
+  'isSymbol',
+  'isObject',
+  'isRecord',
+  'isPlainObject',
+  'isArray',
+  'hasArrayItems',
+])
+
+function reportOptionalWhenFallbackCoalesce(
+  relativePath: string,
+  sourceFile: ts.SourceFile,
+  node: ts.BinaryExpression,
+  section: CheckReportSection
+): void {
+  const replacement = readOptionalWhenFallbackReplacement(node, sourceFile)
+  if (!replacement) return
+
+  const line = lineOf(sourceFile, node)
+  section.add({
+    ruleId: 'optional-when-fallback-third-arg',
+    file: relativePath,
+    line,
+    message: `${relativePath}:${line}: "${snippetOf(sourceFile, node)}" — \`optionalWhen(...)\` 后接默认值请写成第三参 **\`${replacement}\`**（可 \`arch-guard run --fix\`）。`,
+    fingerprintInput: `${relativePath}::${line}::optional-when-fallback-third-arg`,
+    fixPhase: VelarosCodeStyleFixPhase.preferOptionalWhenOverConditionalUndefined,
+    fixStartOffset: node.getStart(sourceFile),
+    applyFix: fixReplaceText(relativePath, sourceFile, node, replacement),
+  })
+}
+
+function readOptionalWhenFallbackReplacement(
+  node: ts.BinaryExpression,
+  sourceFile: ts.SourceFile
+): string | undefined {
+  if (node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken) return undefined
+  const call = unwrapParensExpression(node.left)
+  if (!ts.isCallExpression(call)) return undefined
+  const callee = unwrapParensExpression(call.expression)
+  if (!ts.isIdentifier(callee) || callee.text !== 'optionalWhen') return undefined
+  if (call.arguments.length !== 2) return undefined
+
+  const guard = unwrapParensExpression(call.arguments[0]!)
+  if (!ts.isIdentifier(guard) || !NonNullishGuardFallbackNames.has(guard.text)) {
+    return undefined
+  }
+
+  const value = call.arguments[1]!.getText(sourceFile)
+  const fallback = node.right.getText(sourceFile)
+  return `optionalWhen(${guard.getText(sourceFile)}, ${value}, ${fallback})`
+}
 
 function reportToOptionalWrappedTernary(
   relativePath: string,
@@ -123,6 +192,23 @@ function reportBareConditionalUndefinedTernary(
 
   const shape = readConditionalUndefinedShape(node)
   if (!shape) return
+  const guardSelf = readNonNullishGuardUndefinedSelfFromShape(shape, sourceFile)
+  if (guardSelf) {
+    const line = lineOf(sourceFile, node)
+    const replacement = `optionalWhen(${guardSelf.guardName}, ${formatOperand(guardSelf.value, sourceFile)})`
+    section.add({
+      ruleId: 'guard-self-undefined-ternary-to-optional-when',
+      file: relativePath,
+      line,
+      message: `${relativePath}:${line}: "${snippetOf(sourceFile, node)}" — \`isX(x) ? x : undefined\` 请写成 **\`${replacement}\`**（可 \`arch-guard run --fix\`）。`,
+      fingerprintInput: `${relativePath}::${line}::guard-self-undefined-ternary`,
+      fixPhase: VelarosCodeStyleFixPhase.preferOptionalWhenOverConditionalUndefined,
+      fixStartOffset: node.getStart(sourceFile),
+      applyFix: fixReplaceText(relativePath, sourceFile, node, replacement),
+    })
+    return
+  }
+  if (shapeDependsOnConditionNarrowing(shape, sourceFile)) return
 
   const line = lineOf(sourceFile, node)
   const replacement = formatOptionalWhenCall(shape, sourceFile)
@@ -220,6 +306,51 @@ function readNumberGuardUndefinedSelfFromShape(
   const whenTrue = unwrapParensExpression(shape.value)
   if (candidate.getText(sourceFile) !== whenTrue.getText(sourceFile)) return undefined
   return candidate
+}
+
+function readNonNullishGuardUndefinedSelfFromShape(
+  shape: ConditionalUndefinedShape,
+  sourceFile: ts.SourceFile
+): { guardName: string; value: ts.Expression } | undefined {
+  if (shape.invert) return undefined
+  const condition = unwrapParensExpression(shape.condition)
+  if (!ts.isCallExpression(condition)) return undefined
+  const callee = unwrapParensExpression(condition.expression)
+  if (!ts.isIdentifier(callee) || !NonNullishGuardFallbackNames.has(callee.text)) {
+    return undefined
+  }
+  if (condition.arguments.length !== 1) return undefined
+  const guardArg = condition.arguments[0]
+  if (!guardArg) return undefined
+  const candidate = unwrapParensExpression(guardArg)
+  const whenTrue = unwrapParensExpression(shape.value)
+  if (candidate.getText(sourceFile) !== whenTrue.getText(sourceFile)) return undefined
+  return { guardName: callee.text, value: candidate }
+}
+
+function shapeDependsOnConditionNarrowing(
+  shape: ConditionalUndefinedShape,
+  sourceFile: ts.SourceFile
+): boolean {
+  const conditionIdentifiers = identifiersIn(shape.condition)
+  if (conditionIdentifiers.size === 0) return false
+  const valueIdentifiers = identifiersIn(shape.value)
+  for (const name of valueIdentifiers) {
+    if (conditionIdentifiers.has(name)) return true
+  }
+  return false
+}
+
+function identifiersIn(node: ts.Node): Set<string> {
+  const names = new Set<string>()
+  function visit(current: ts.Node): void {
+    if (ts.isIdentifier(current)) {
+      names.add(current.text)
+    }
+    ts.forEachChild(current, visit)
+  }
+  visit(node)
+  return names
 }
 
 function readToOptionalUndefinedTernary(call: ts.CallExpression): ConditionalUndefinedShape | undefined {

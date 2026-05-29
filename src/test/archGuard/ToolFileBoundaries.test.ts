@@ -162,3 +162,61 @@ export { fooTools }
 
   assert.deepEqual(result.aggregate.allViolations, [])
 })
+
+test('tool file boundary check rejects workspace tool names inside descriptions', async () => {
+  const result = await runToolFileBoundaryCheck({
+    'packages/workspace/src/Foo.tool.ts': `import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
+import { structureToolDescriptionForModel as toolDescription } from '@velaros/core/utils/ToolDescription'
+import { z } from 'zod'
+import type { AgentToolSpec } from './agent-tools'
+
+const idSchema = z.string().describe('id')
+
+const fooToolSpecs: AgentToolSpec[] = [
+  {
+    name: wsTool.read,
+    description: toolDescription({
+      description: '读取文件。',
+      examples: [\`错误示例：\${wsTool.read}({ path: "src/app.ts" })。\`],
+    }),
+    schema: z.object({ id: idSchema }),
+    execute: async () => ({}),
+  },
+]
+
+export { fooToolSpecs }
+`,
+  })
+
+  const messages = result.aggregate.allViolations.map((violation) => violation.message)
+
+  assert.equal(result.exitCode, 1)
+  assert.ok(messages.some((message) => message.includes('不要插入 workspace 工具名')))
+})
+
+test('tool file boundary check rejects opaque multi-operation schemas', async () => {
+  const result = await runToolFileBoundaryCheck({
+    'packages/workspace/src/Foo.tool.ts': `import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
+import { z } from 'zod'
+import type { AgentToolSpec } from './agent-tools'
+
+const referencedEditOperationsSchema = z.array(z.record(z.string(), z.unknown())).describe('opaque')
+
+const fooToolSpecs: AgentToolSpec[] = [
+  {
+    name: wsTool.prepareEdit,
+    description: '准备编辑。',
+    schema: z.object({ operations: referencedEditOperationsSchema }),
+    execute: async () => ({}),
+  },
+]
+
+export { fooToolSpecs }
+`,
+  })
+
+  const messages = result.aggregate.allViolations.map((violation) => violation.message)
+
+  assert.equal(result.exitCode, 1)
+  assert.ok(messages.some((message) => message.includes('不能用 z.record/z.unknown 代替多操作入口结构')))
+})

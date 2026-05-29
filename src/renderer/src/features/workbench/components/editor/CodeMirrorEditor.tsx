@@ -136,7 +136,7 @@ interface EditorContextMenuState {
   canGoToDefinition: boolean
 }
 
-/** Fold gutter markers (basicSetup uses thin glyphs; DOM markers survive theme overrides). */
+/** 折叠栏标记使用 DOM 节点，避免默认细字形被主题覆盖后难以辨认。 */
 const workbenchFoldGutter = foldGutter({
   markerDOM(open) {
     const span = document.createElement('span')
@@ -147,7 +147,7 @@ const workbenchFoldGutter = foldGutter({
   },
 })
 
-/** Mirrors `codemirror` basicSetup but swaps fold gutter + keeps ordering stable for extensions. */
+/** 对齐基础编辑器配置，同时替换折叠栏并保持扩展顺序稳定。 */
 const workbenchCodeMirrorBaseExtensions: Extension[] = [
   lineNumbers(),
   highlightActiveLineGutter(),
@@ -177,7 +177,7 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
   ]),
 ]
 
-/** Overrides caret + fold gutter sizing after `drawSelection` defaults load. */
+/** 在选择绘制扩展加载后覆盖光标和折叠栏尺寸。 */
 const workbenchEditorChromeTheme = EditorView.theme(
   {
     '.cm-cursor': {
@@ -829,7 +829,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       let nextContent = content
       if (languageSupportRef.current.languageId === 'json') {
         try {
-          nextContent = `${JSON.stringify(JSON.parse(content), null, 2)}\n`
+          nextContent = `${JSON.stringifyPretty(JSON.parse(content))}\n`
         } catch (error) {
           log.debug('格式化 JSON 文档失败', { error })
           return

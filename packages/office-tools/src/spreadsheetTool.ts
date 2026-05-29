@@ -5,7 +5,7 @@
  * 依赖：officeShared（共享类型 + 路径辅助）
  * 复用了 parseMarkdownTableRow / isMarkdownTableSeparator（从 wordTool 内联一份轻量版本）
  */
-import { type CellValue, Workbook } from 'exceljs'
+import type { CellValue, Workbook } from 'exceljs'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'

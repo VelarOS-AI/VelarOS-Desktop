@@ -66,7 +66,7 @@ export function commandValidator(options: CommandValidatorOptions): WorkspaceVal
     id: options.id,
     canValidate(input) {
       if (options.when && !options.when(input)) return false;
-      if (!options.fileExtensions?.length) return true;
+      if (!options.fileExtensions || options.fileExtensions.isEmpty) return true;
       const paths = input.paths ?? [];
       return paths.some((p) => options.fileExtensions!.some((ext) => p.endsWith(ext)));
     },
@@ -75,7 +75,7 @@ export function commandValidator(options: CommandValidatorOptions): WorkspaceVal
       const result = await runCommand(options, ctx);
       const ok = result.exitCode === 0;
       const message = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
-      const diagnostic = ok ? [] : [{ severity: "error" as const, message: message || `${options.command} failed with exit code ${result.exitCode}`, source: options.id }];
+      const diagnostic = ok ? [] : [{ severity: "error" as const, message: message || `${options.command} 执行失败，退出码 ${result.exitCode}`, source: options.id }];
       return {
         ok,
         diagnostics: diagnostic,
@@ -104,8 +104,7 @@ export function prettierFixer(args = ["prettier"]): WorkspaceFixer {
   return {
     id: "external.prettier",
     canFix(input) {
-      if (input.checks?.length && !input.checks.includes("external.prettier")) return false;
-      return true;
+      return !input.checks || input.checks.isEmpty || input.checks.includes("external.prettier")
     },
     async fix(input, ctx): Promise<FixResult> {
       const paths = input.paths?.filter((pathValue) => pathMatchesExtensions(pathValue, fileExtensions)) ?? [];
@@ -115,11 +114,11 @@ export function prettierFixer(args = ["prettier"]): WorkspaceFixer {
         if (!isString(content)) continue;
         const commandResult = await runFixCommand(ctx, {
           command: "npx",
-          args: [...(baseArgs.length ? baseArgs : ["prettier"]), "--stdin-filepath", pathValue],
+          args: [...(!baseArgs.isEmpty ? baseArgs : ["prettier"]), "--stdin-filepath", pathValue],
           stdin: content,
           timeoutMs: 60_000,
         });
-        if (commandResult.toolRequirements?.length) {
+        if (commandResult.toolRequirements && !commandResult.toolRequirements.isEmpty) {
           result.toolRequirements = [...(result.toolRequirements ?? []), ...commandResult.toolRequirements];
         }
         if (commandResult.exitCode !== 0) {
@@ -128,7 +127,7 @@ export function prettierFixer(args = ["prettier"]): WorkspaceFixer {
             severity: "error",
             path: pathValue,
             source: "external.prettier.fix",
-            message: [commandResult.stdout, commandResult.stderr].filter(Boolean).join("\n").trim() || "prettier fix failed",
+            message: [commandResult.stdout, commandResult.stderr].filter(Boolean).join("\n").trim() || "prettier 自动修复失败",
           });
           continue;
         }
@@ -150,8 +149,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
   return {
     id: "external.eslint",
     canFix(input) {
-      if (input.checks?.length && !input.checks.includes("external.eslint")) return false;
-      return true;
+      return !input.checks || input.checks.isEmpty || input.checks.includes("external.eslint")
     },
     async fix(input, ctx): Promise<FixResult> {
       const paths = input.paths?.filter((pathValue) => pathMatchesExtensions(pathValue, fileExtensions)) ?? [];
@@ -162,7 +160,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
         const commandResult = await runFixCommand(ctx, {
           command: "npx",
           args: [
-            ...(baseArgs.length ? baseArgs : ["eslint"]),
+            ...(!baseArgs.isEmpty ? baseArgs : ["eslint"]),
             "--fix-dry-run",
             "--format",
             "json",
@@ -173,7 +171,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
           stdin: content,
           timeoutMs: 60_000,
         });
-        if (commandResult.toolRequirements?.length) {
+        if (commandResult.toolRequirements && !commandResult.toolRequirements.isEmpty) {
           result.toolRequirements = [...(result.toolRequirements ?? []), ...commandResult.toolRequirements];
         }
         const output = [commandResult.stdout, commandResult.stderr].filter(Boolean).join("\n").trim();
@@ -181,9 +179,10 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
         try {
           parsed = commandResult.stdout ? JSON.parse(commandResult.stdout) : [];
         } catch {
+          // arch-guard:silent-catch-ok command stdout 非 JSON 时按空结果继续校验。
           parsed = null;
         }
-        const first = Array.isArray(parsed) && isPlainObject(parsed[0]) ? parsed[0] : null;
+        const first = isArray(parsed) && isPlainObject(parsed[0]) ? parsed[0] : null;
         const fixed = first && isString(first.output) ? first.output : null;
         if (fixed && fixed !== content) {
           result.changed = true;
@@ -196,7 +195,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
             severity: "error",
             path: pathValue,
             source: "external.eslint.fix",
-            message: output || "eslint fix failed",
+            message: output || "eslint 自动修复失败",
           });
         }
       }

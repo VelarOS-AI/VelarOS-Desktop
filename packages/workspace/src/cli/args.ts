@@ -1,3 +1,6 @@
+import { isNull, isUndefined } from '@velaros/core/typeGuards'
+import { optionalWhen } from '@velaros/core/utils/optionalWhen'
+
 import { WorkspaceCliError, type WorkspaceCliRequest } from './types.js'
 
 const JsonCommands = new Set(['tools'])
@@ -29,7 +32,7 @@ function findCommandStartForJsonMode(argv: string[]): number {
   return index
 }
 
-function valueAfter(argv: string[], name: string): string | null {
+function valueAfter(argv: string[], name: string): Nullable<string> {
   const index = argv.indexOf(name)
   if (index < 0) return null
   const value = argv[index + 1]
@@ -40,7 +43,7 @@ function valueAfter(argv: string[], name: string): string | null {
 }
 
 function isMissingFlagValue(name: string, value: string | undefined): boolean {
-  return value === undefined || value.startsWith('--') || (value === '' && !EmptyStringValueFlags.has(name))
+  return isUndefined(value) || value.startsWith('--') || (value.isEmpty && !EmptyStringValueFlags.has(name))
 }
 
 function normalizeGlobalFlags(argv: string[]): string[] {
@@ -118,7 +121,7 @@ function validateArgs(
 
 function numberFlag(argv: string[], name: string): number | undefined {
   const value = valueAfter(argv, name)
-  if (value === null) return undefined
+  if (isNull(value)) return undefined
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) {
     throw new WorkspaceCliError('ARGUMENT_ERROR', `${name} must be a number.`, 2, {
@@ -129,17 +132,17 @@ function numberFlag(argv: string[], name: string): number | undefined {
   return parsed
 }
 
-function stringFlag(argv: string[], name: string): string | null {
+function stringFlag(argv: string[], name: string): Nullable<string> {
   return valueAfter(argv, name)
 }
 
-function splitCsv(value: string | null): string[] | undefined {
+function splitCsv(value: Nullable<string>): string[] | undefined {
   if (!value) return undefined
   const items = value
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
-  return items.length > 0 ? items : undefined
+  return optionalWhen((!items.isEmpty), items)
 }
 
 function baseRequest(

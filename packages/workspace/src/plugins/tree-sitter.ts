@@ -1,3 +1,4 @@
+import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import type { FileSnapshot } from "../types/snapshot.js";
@@ -66,7 +67,7 @@ export function treeSitterAdapterFactory(options: TreeSitterPluginOptions): File
         priority: 100,
         capabilities: ["read", "search", "resolve", "symbols", "validate"],
         async parse({ snapshot }) {
-          if (!options.provider) return { ok: false, diagnostics: [{ severity: "warning", message: "No Tree-sitter provider configured", source: adapterId }] };
+          if (!options.provider) return { ok: false, diagnostics: [{ severity: "warning", message: "未配置 Tree-sitter provider", source: adapterId }] };
           const symbolsRaw = await options.provider.listSymbols({ path: snapshot.path, content: snapshot.content ?? "", extension: ext(snapshot.path) });
           const symbols: SymbolInfo[] = symbolsRaw.map((s) => ({ kind: s.kind, name: s.name, container: s.container, range: rangeFromOffsets(snapshot.content ?? "", s.startOffset, s.endOffset), metadata: s.metadata }));
           const ast = await options.provider.parse?.({ path: snapshot.path, content: snapshot.content ?? "", extension: ext(snapshot.path) });
@@ -74,12 +75,12 @@ export function treeSitterAdapterFactory(options: TreeSitterPluginOptions): File
         },
         async search({ snapshot, query, maxResults, caseSensitive }) {
           const parsed = await adapter.parse!({ snapshot });
-          const ql = Object.is(caseSensitive, false) ? query.toLowerCase() : query;
+          const ql = isFalse(caseSensitive) ? query.toLowerCase() : query;
           return (parsed.symbols ?? [])
             .filter((s) => {
-              const name = Object.is(caseSensitive, false) ? s.name.toLowerCase() : s.name;
+              const name = isFalse(caseSensitive) ? s.name.toLowerCase() : s.name;
               const container = s.container ?? "";
-              const c = Object.is(caseSensitive, false) ? container.toLowerCase() : container;
+              const c = isFalse(caseSensitive) ? container.toLowerCase() : container;
               return name.includes(ql) || c.includes(ql);
             })
             .slice(0, maxResults ?? 20)
@@ -87,13 +88,13 @@ export function treeSitterAdapterFactory(options: TreeSitterPluginOptions): File
         },
         async resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): Promise<ResolveTargetResult> {
           const wanted = input.target?.symbol;
-          if (!wanted?.name) return { status: "not_found", reason: "Tree-sitter target needs a symbol name" };
+          if (!wanted?.name) return { status: "not_found", reason: "Tree-sitter target 需要 symbol name" };
           const parsed = await adapter.parse!({ snapshot: input.snapshot });
           let matches = (parsed.symbols ?? []).filter((s) => s.name === wanted.name);
           if (wanted.kind) matches = matches.filter((s) => s.kind === wanted.kind || (wanted.kind === "function" && s.kind === "method"));
           if (wanted.container) matches = matches.filter((s) => s.container === wanted.container);
-          if (matches.length === 0) return { status: "not_found", reason: `Symbol not found: ${wanted.name}` };
-          if (matches.length > 1) return { status: "ambiguous", reason: `Multiple symbols named ${wanted.name}`, candidates: matches.map((s) => targetFromSymbol(input.snapshot, s, adapterId)) };
+          if (matches.isEmpty) return { status: "not_found", reason: `未找到符号：${wanted.name}` };
+          if (matches.length > 1) return { status: "ambiguous", reason: `找到多个名为 ${wanted.name} 的符号`, candidates: matches.map((s) => targetFromSymbol(input.snapshot, s, adapterId)) };
           return { status: "resolved", target: targetFromSymbol(input.snapshot, matches[0], adapterId) };
         },
       };
@@ -105,7 +106,7 @@ export function treeSitterAdapterFactory(options: TreeSitterPluginOptions): File
 export function treeSitterPlugin(options: TreeSitterPluginOptions = {}): WorkspacePlugin {
   return {
     name: "@velaros/workspace/tree-sitter",
-    version: "0.9.0",
+    version: WORKSPACE_PACKAGE_VERSION,
     setup(ctx) {
       if (options.provider) ctx.registerAdapterFactory(treeSitterAdapterFactory(options));
     },

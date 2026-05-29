@@ -14,6 +14,10 @@
       "types": "./dist/assert.d.ts",
       "import": "./dist/assert.js"
     },
+    "./cli": {
+      "types": "./dist/cli/index.d.ts",
+      "import": "./dist/cli/index.js"
+    },
     "./error": {
       "types": "./dist/error.d.ts",
       "import": "./dist/error.js"
@@ -57,7 +61,7 @@
   ],
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/copy-velaros-globals-to-dist.mjs",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/fix-esm-extensions.mjs dist && node ../../scripts/copy-velaros-globals-to-dist.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prepack": "bun run build"
   },

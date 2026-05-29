@@ -203,20 +203,6 @@ const qualityConfig = {
       timeoutMs: 180_000,
     },
     {
-      id: 'self-iteration:task-schema',
-      title: 'Self-iteration task CLI contracts',
-      domain: 'self-iteration',
-      tier: 'smoke',
-      command: 'node --check scripts/self-iteration/task-gateway.mjs && node --check scripts/self-iteration/task-server.mjs && node --check scripts/self-iteration/task-client.mjs && node --check scripts/self-iteration/task-tools.mjs && node scripts/self-iteration/task-schema.mjs --type bundle --output .velaros/self-iteration/task-schema.latest.json && node scripts/self-iteration/task-schema.mjs --type execution --output .velaros/self-iteration/task-runner-execution.schema.json && node scripts/self-iteration/task-gateway.mjs plan --file scripts/self-iteration/fixtures/verify-task.request.json --output .velaros/self-iteration/task-plan.smoke.json && node scripts/self-iteration/task-gateway.mjs dispatch --file scripts/self-iteration/fixtures/repair-task.request.json --output .velaros/self-iteration/task-dispatch.smoke.json && node scripts/self-iteration/task-tools.mjs list --output .velaros/self-iteration/task-tools.manifest.json && node scripts/self-iteration/task-client.mjs --help && node scripts/self-iteration/task-tools.mjs --help && node scripts/self-iteration/task-server.mjs --smoke && node scripts/self-iteration/task-gateway.mjs --help',
-      paths: ['scripts/self-iteration/**'],
-      relatedDocs: [
-        'docs/harness/ai-dev-quality-pipeline.md',
-        'docs/modules/domain-self-iteration.md',
-      ],
-      canRunInParallel: true,
-      timeoutMs: 30_000,
-    },
-    {
       id: 'test:self-iteration',
       title: 'Self-iteration tests',
       domain: 'self-iteration',

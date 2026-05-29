@@ -91,7 +91,7 @@ export function useWorkspaceGitSummaries(
       setSummaries([])
       setActiveSummary(null)
       setActiveRootPath(null)
-      setError(err instanceof Error ? err.message : String(err))
+      setError(AppError.getMessage(err))
     } finally {
       completeIfActive(generation, () => setIsLoading(false))
     }

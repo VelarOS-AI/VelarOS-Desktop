@@ -1,3 +1,4 @@
+import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";
 import type { Diagnostic } from "../types/common.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
@@ -68,13 +69,13 @@ export function lspAdapterFactory(options: LspPluginOptions): FileAdapterFactory
         },
         async resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): Promise<ResolveTargetResult> {
           const wanted = input.target?.symbol;
-          if (!wanted?.name) return { status: "not_found", reason: "LSP target needs a symbol name" };
+          if (!wanted?.name) return { status: "not_found", reason: "LSP target 需要 symbol name" };
           const parsed = await adapter.parse!({ snapshot: input.snapshot });
           let matches = (parsed.symbols ?? []).filter((s) => s.name === wanted.name);
           if (wanted.kind) matches = matches.filter((s) => s.kind === wanted.kind || (wanted.kind === "function" && s.kind === "method"));
           if (wanted.container) matches = matches.filter((s) => s.container === wanted.container);
-          if (matches.length === 0) return { status: "not_found", reason: `Symbol not found: ${wanted.name}` };
-          if (matches.length > 1) return { status: "ambiguous", reason: `Multiple symbols named ${wanted.name}`, candidates: matches.map((s) => targetFromSymbol(input.snapshot, s, adapterId)) };
+          if (matches.isEmpty) return { status: "not_found", reason: `未找到符号：${wanted.name}` };
+          if (matches.length > 1) return { status: "ambiguous", reason: `找到多个名为 ${wanted.name} 的符号`, candidates: matches.map((s) => targetFromSymbol(input.snapshot, s, adapterId)) };
           return { status: "resolved", target: targetFromSymbol(input.snapshot, matches[0], adapterId) };
         },
         async validate({ snapshot }) {
@@ -90,7 +91,7 @@ export function lspAdapterFactory(options: LspPluginOptions): FileAdapterFactory
 export function lspPlugin(options: LspPluginOptions): WorkspacePlugin {
   return {
     name: "@velaros/workspace/lsp",
-    version: "0.9.0",
+    version: WORKSPACE_PACKAGE_VERSION,
     setup(ctx) {
       ctx.registerAdapterFactory(lspAdapterFactory(options));
     },

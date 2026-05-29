@@ -1,3 +1,6 @@
+import { AppError } from "@velaros/core/error";
+import { isUndefined } from "@velaros/core/typeGuards";
+
 import type {
   CommandRunInput,
   CommandToolRequirement,
@@ -6,7 +9,7 @@ import type {
 interface MissingCommandDetectionInput {
   command: string;
   sourceCommand?: string;
-  exitCode?: number | null;
+  exitCode?: LooseOptional<number>;
   stderr?: string;
   error?: any;
 }
@@ -20,15 +23,15 @@ function createMissingCommandRequirement(input: {
     kind: "missing-command",
     command: input.command,
     sourceCommand: input.sourceCommand,
-    reason: input.reason ?? `${input.command} is not available on PATH.`,
+    reason: input.reason ?? `${input.command} 不在 PATH 中，当前环境无法调用该命令。`,
   };
 }
 
 function detectMissingCommandRequirement(
   input: MissingCommandDetectionInput,
-): CommandToolRequirement | null {
+): Nullable<CommandToolRequirement> {
   const stderr = input.stderr ?? "";
-  const message = input.error instanceof Error ? input.error.message : String(input.error ?? "");
+  const message = AppError.getMessage(input.error ?? "");
   const text = [stderr, message].filter(Boolean).join("\n");
   const code = isErrorWithCode(input.error) ? input.error.code : null;
   const missingByExit = input.exitCode === 127;
@@ -54,7 +57,7 @@ function detectMissingCommandRequirement(
 
 function detectCommandRunToolRequirements(input: {
   run: CommandRunInput;
-  exitCode?: number | null;
+  exitCode?: LooseOptional<number>;
   stderr?: string;
   error?: any;
 }): CommandToolRequirement[] | undefined {
@@ -72,7 +75,7 @@ function formatCommandRunInput(input: CommandRunInput): string {
   return [input.command, ...(input.args ?? [])].join(" ");
 }
 
-function extractCommandFromText(text: string): string | null {
+function extractCommandFromText(text: string): Nullable<string> {
   const patterns = [
     /command not found:\s*([^\s]+)/i,
     /([^\s:]+):\s*command not found/i,
@@ -93,7 +96,7 @@ function extractCommandFromText(text: string): string | null {
 }
 
 function isErrorWithCode(error: unknown): error is Error & { code?: string } {
-  return error instanceof Error && (error as Error & { code?: unknown }).code !== undefined;
+  return error instanceof Error && !isUndefined((error as Error & { code?: unknown }).code);
 }
 
 export {

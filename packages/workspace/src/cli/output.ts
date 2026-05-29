@@ -1,3 +1,7 @@
+import '@velaros/core/extensions'
+import { isPlainObject, isRecord, isString, isUndefined } from '@velaros/core/typeGuards'
+import { optionalWhen } from '@velaros/core/utils/optionalWhen'
+
 import { WorkspaceError } from '../errors.js'
 
 import {
@@ -31,7 +35,7 @@ export function formatWorkspaceCliSuccess(
   }
   return {
     envelope,
-    text: input.json ? `${JSON.stringify(envelope, null, 2)}\n` : input.text,
+    text: input.json ? `${JSON.stringifyPretty(envelope)}\n` : input.text,
     exitCode: input.exitCode ?? 0,
   }
 }
@@ -40,17 +44,9 @@ export function normalizeWorkspaceCliError(error: any): WorkspaceCliError {
   if (error instanceof WorkspaceCliError) return error
   const workspaceError = asWorkspaceDomainError(error)
   if (workspaceError) {
-    return new WorkspaceCliError(workspaceError.reason, workspaceError.message, 1, {
-      ...workspaceError.details,
-      ...(workspaceError.suggestedNextAction
-        ? { suggestedNextAction: workspaceError.suggestedNextAction }
-        : {}),
-    })
+    return new WorkspaceCliError(workspaceError.reason, workspaceError.message, 1, workspaceErrorDetails(workspaceError))
   }
-  if (error instanceof Error) {
-    return new WorkspaceCliError('EXECUTION_ERROR', error.message, 1)
-  }
-  return new WorkspaceCliError('EXECUTION_ERROR', String(error), 1)
+  return new WorkspaceCliError('EXECUTION_ERROR', AppError.getMessage(error), 1)
 }
 
 interface WorkspaceDomainErrorLike {
@@ -60,7 +56,7 @@ interface WorkspaceDomainErrorLike {
   suggestedNextAction?: string
 }
 
-function asWorkspaceDomainError(error: any): WorkspaceDomainErrorLike | null {
+function asWorkspaceDomainError(error: any): Nullable<WorkspaceDomainErrorLike> {
   if (error instanceof WorkspaceError) {
     return {
       reason: error.reason,
@@ -75,7 +71,7 @@ function asWorkspaceDomainError(error: any): WorkspaceDomainErrorLike | null {
     message: error.message,
     details: recordDetails(error.details),
     suggestedNextAction:
-      typeof error.suggestedNextAction === 'string' ? error.suggestedNextAction : undefined,
+      optionalWhen(isString, error.suggestedNextAction),
   }
 }
 
@@ -85,19 +81,27 @@ function isErrorLikeWithReason(value: any): value is {
   details?: any
   suggestedNextAction?: any
 } {
-  const record = typeof value === 'object' && value !== null ? value : null
+  const record = isRecord(value) ? value : null
   return (
     !!record &&
-    typeof record.reason === 'string' &&
-    typeof record.message === 'string'
+    isString(record.reason) &&
+    isString(record.message)
   )
 }
 
 function recordDetails(details: any): Record<string, any> {
-  if (details && typeof details === 'object' && !Array.isArray(details)) {
+  if (isPlainObject(details)) {
     return { ...details }
   }
-  return details === undefined ? {} : { details }
+  return isUndefined(details) ? {} : { details }
+}
+
+function workspaceErrorDetails(error: WorkspaceDomainErrorLike): Record<string, any> {
+  const details = { ...error.details }
+  if (!isUndefined(error.suggestedNextAction)) {
+    details.suggestedNextAction = error.suggestedNextAction
+  }
+  return details
 }
 
 export function formatWorkspaceCliError(error: any, json: boolean): WorkspaceCliRunResult {
@@ -115,7 +119,7 @@ export function formatWorkspaceCliError(error: any, json: boolean): WorkspaceCli
   return {
     envelope,
     text: json
-      ? `${JSON.stringify(envelope, null, 2)}\n`
+      ? `${JSON.stringifyPretty(envelope)}\n`
       : `${normalized.code}: ${normalized.message}\n`,
     exitCode: normalized.exitCode,
   }

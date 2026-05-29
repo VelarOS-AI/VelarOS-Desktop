@@ -1,3 +1,4 @@
+import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import { commandValidator, type CommandValidatorOptions,eslintFixer, eslintValidator, prettierFixer, prettierValidator, tscValidator } from "../validation/command.js";
 
@@ -11,17 +12,22 @@ export interface ValidationPluginOptions {
 export function validationPlugin(options: ValidationPluginOptions = {}): WorkspacePlugin {
   return {
     name: "@velaros/workspace/validation",
-    version: "0.9.0",
+    version: WORKSPACE_PACKAGE_VERSION,
     setup(ctx) {
       if (options.prettier) {
-        ctx.registerValidator(prettierValidator(Array.isArray(options.prettier) ? options.prettier : undefined));
-        ctx.registerFixer(prettierFixer(Array.isArray(options.prettier) ? options.prettier : undefined));
+        const prettierPaths = isArray(options.prettier) ? options.prettier.filter(isString) : undefined;
+        ctx.registerValidator(prettierValidator(prettierPaths));
+        ctx.registerFixer(prettierFixer(prettierPaths));
       }
       if (options.eslint) {
-        ctx.registerValidator(eslintValidator(Array.isArray(options.eslint) ? options.eslint : undefined));
-        ctx.registerFixer(eslintFixer(Array.isArray(options.eslint) ? options.eslint : undefined));
+        const eslintPaths = isArray(options.eslint) ? options.eslint.filter(isString) : undefined;
+        ctx.registerValidator(eslintValidator(eslintPaths));
+        ctx.registerFixer(eslintFixer(eslintPaths));
       }
-      if (options.tsc) ctx.registerValidator(tscValidator(Array.isArray(options.tsc) ? options.tsc : undefined));
+      if (options.tsc) {
+        const tscPaths = isArray(options.tsc) ? options.tsc.filter(isString) : undefined;
+        ctx.registerValidator(tscValidator(tscPaths));
+      }
       for (const command of options.commands ?? []) ctx.registerValidator(commandValidator(command));
     },
   };

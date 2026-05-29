@@ -104,7 +104,7 @@ function collectTaskQualityEvidence(
   } catch (error) {
     return createUnavailableEvidence(
       dispatch,
-      `Failed to read quality status: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to read quality status: ${AppError.getMessage(error)}`
     )
   }
 

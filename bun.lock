@@ -39,6 +39,7 @@
         "@velaros/agent-runtime": "workspace:*",
         "@velaros/browser-runtime": "workspace:*",
         "@velaros/browser-tools": "workspace:*",
+        "@velaros/cli": "workspace:*",
         "@velaros/core": "workspace:*",
         "@velaros/ipc": "workspace:*",
         "@velaros/memory-knowledge": "workspace:*",
@@ -177,10 +178,32 @@
     "packages/browser-tools": {
       "name": "@velaros/browser-tools",
       "version": "0.1.0",
+      "bin": {
+        "velaros-browser": "./dist/cli.js",
+      },
       "dependencies": {
         "@velaros/browser-runtime": "workspace:*",
         "@velaros/core": "workspace:*",
         "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/cli": {
+      "name": "@velaros/cli",
+      "version": "0.1.0",
+      "bin": {
+        "velaros": "./dist/cli.js",
+      },
+      "dependencies": {
+        "@velaros/browser-tools": "workspace:*",
+        "@velaros/core": "workspace:*",
+        "@velaros/memory-knowledge": "workspace:*",
+        "@velaros/office-tools": "workspace:*",
+        "@velaros/system-tools": "workspace:*",
+        "@velaros/workspace": "workspace:*",
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
@@ -213,6 +236,9 @@
     "packages/memory-knowledge": {
       "name": "@velaros/memory-knowledge",
       "version": "0.1.0",
+      "bin": {
+        "velaros-memory": "./dist/cli.js",
+      },
       "dependencies": {
         "@lancedb/lancedb": "^0.27.2",
         "@velaros/core": "workspace:*",
@@ -244,6 +270,9 @@
     "packages/office-tools": {
       "name": "@velaros/office-tools",
       "version": "0.1.0",
+      "bin": {
+        "velaros-office": "./dist/cli.js",
+      },
       "dependencies": {
         "@velaros/core": "workspace:*",
         "docx": "^9.6.1",
@@ -263,6 +292,9 @@
     "packages/system-tools": {
       "name": "@velaros/system-tools",
       "version": "0.1.0",
+      "bin": {
+        "velaros-system": "./dist/cli.js",
+      },
       "dependencies": {
         "@velaros/core": "workspace:*",
         "zod": "^4.3.6",
@@ -321,7 +353,7 @@
     },
     "packages/workspace": {
       "name": "@velaros/workspace",
-      "version": "0.9.0",
+      "version": "1.0.0",
       "bin": {
         "velaros-workspace": "./dist/cli.js",
       },
@@ -329,6 +361,7 @@
         "@velaros/core": "workspace:*",
         "diff": "^8.0.4",
         "typescript": "^5.0.0",
+        "zod": "^4.3.6",
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
@@ -872,6 +905,8 @@
     "@velaros/browser-runtime": ["@velaros/browser-runtime@workspace:packages/browser-runtime"],
 
     "@velaros/browser-tools": ["@velaros/browser-tools@workspace:packages/browser-tools"],
+
+    "@velaros/cli": ["@velaros/cli@workspace:packages/cli"],
 
     "@velaros/core": ["@velaros/core@workspace:packages/core"],
 

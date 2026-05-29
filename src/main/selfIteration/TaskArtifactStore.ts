@@ -73,7 +73,7 @@ function readJsonFile<T>(path: string): T {
 
 function writeJsonFile(path: string, value: any): void {
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf-8')
+  writeFileSync(path, `${JSON.stringifyPretty(value)}\n`, 'utf-8')
 }
 
 function uniqueStrings(values: Array<Nullable<string> | string>): string[] {
@@ -121,7 +121,7 @@ function buildRunnerReference(
     dispatchStatus: dispatch.status,
     executionStatus: execution.runnerExecution.status,
     observeScope: 'workspace',
-    taskStatusCommand: `node scripts/self-iteration/task-gateway.mjs status --task-id ${dispatch.taskId} --full --json`,
+    taskStatusCommand: `velaros agent status --workspace-root ${JSON.stringify(dispatch.workspaceRoot)} --task-id ${dispatch.taskId} --full --json`,
     appIpcMethod: 'selfIteration.executeSelfIterationTaskRun',
     abortIpcMethod: 'selfIteration.abortSelfIterationRun',
     abortRunRequest: runId

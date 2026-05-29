@@ -3,6 +3,7 @@ import type { ReadInput, SearchInput } from "./io.js";
 import type { ResolveTargetInput } from "./target.js";
 import type { ValidateInput } from "./validation.js";
 
+/** runner 可以在依赖图中调度的批处理操作类型。 */
 export type BatchTaskOperation =
   | { kind: "read"; input: ReadInput }
   | { kind: "search"; input: SearchInput }
@@ -15,7 +16,9 @@ export type BatchTaskOperation =
 
 export interface BatchTask {
   id: string;
+  /** 当前任务运行前必须成功完成的任务 id。 */
   dependsOn?: string[];
+  /** custom 操作触碰共享资源时使用的额外逻辑锁。 */
   resources?: string[];
   op: BatchTaskOperation;
 }
@@ -30,12 +33,13 @@ export interface BatchConflict {
 
 export interface BatchInput {
   tasks: BatchTask[];
+  /** runner 内部会再受 CorePolicy.maxConcurrentBatchTasks 约束。 */
   concurrency?: number;
   stopOnError?: boolean;
   atomic?: boolean;
   /**
-   * dag: execute tasks as their dependencies are satisfied.
-   * prepare-then-apply: run all non-apply tasks first, detect conflicts among prepared transactions, then run apply tasks.
+   * dag：依赖满足后立即执行任务。
+   * prepare-then-apply：先运行所有非 apply 任务，检测 prepared transaction 冲突后再运行 apply 任务。
    */
   mode?: "dag" | "prepare-then-apply";
   conflictCheck?: boolean;

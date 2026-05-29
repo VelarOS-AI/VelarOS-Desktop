@@ -42,10 +42,6 @@ interface BrowserScreenshotDisplayImage {
   bytes: number
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return isPlainObject(value)
-}
-
 function readString(value: unknown): Nullable<string> {
   return readStringScalar(value)
 }
@@ -91,29 +87,30 @@ function getRecentEventCount(metadata: Nullable<Record<string, unknown>>): numbe
 function getStabilityLabel(metadata: Nullable<Record<string, unknown>>): string {
   const stability = isRecord(metadata?.stability) ? metadata.stability : null
   const reason = readString(stability?.reason)
-  if (reason === 'stable') {
-    return '页面稳定'
+  switch (reason) {
+    case 'stable':
+      return '页面稳定'
+    case 'timeout':
+      return '稳定超时'
+    default:
+      return ''
   }
-  if (reason === 'timeout') {
-    return '稳定超时'
-  }
-  return ''
 }
 
 function getDiffLabel(diff: Nullable<Record<string, unknown>>): string {
   const reason = readString(diff?.reason)
   const changedRatio = readNumber(diff?.changedRatio)
   const suffix = isNumber(changedRatio) ? ` ${Math.round(changedRatio * 1000) / 10}%` : ''
-  if (reason === 'first-capture') {
-    return '首次截图'
+  switch (reason) {
+    case 'first-capture':
+      return '首次截图'
+    case 'unchanged':
+      return '无变化'
+    case 'changed':
+      return `已变化${suffix}`
+    default:
+      return '已截图'
   }
-  if (reason === 'unchanged') {
-    return '无变化'
-  }
-  if (reason === 'changed') {
-    return `已变化${suffix}`
-  }
-  return '已截图'
 }
 
 function getLoginLabel(

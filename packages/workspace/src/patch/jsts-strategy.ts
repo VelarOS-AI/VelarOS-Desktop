@@ -30,7 +30,7 @@ function importInsertOffset(content: string): number {
   for (const line of lines) {
     const trimmed = line.trim();
     const lineEnd = offset + line.length + 1;
-    if (trimmed.startsWith("#!") || trimmed === "'use strict';" || trimmed === '"use strict";' || trimmed === "") {
+    if (trimmed.startsWith("#!") || trimmed === "'use strict';" || trimmed === '"use strict";' || trimmed.isEmpty) {
       offset = lineEnd;
       continue;
     }
@@ -60,7 +60,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
     prepare(input: PatchStrategyInput): PreparedPatch[] {
       const op: any = input.intent.operation;
       const snap = input.snapshot;
-      if (!snap || snap.isBinary || snap.content == null) throw new WorkspaceError("NOT_SUPPORTED", "JS/TS patch requires a text snapshot");
+      if (!snap || snap.isBinary || !isPresent(snap.content)) throw new WorkspaceError("NOT_SUPPORTED", "JS/TS patch 需要文本 snapshot");
       const content = snap.content;
 
       if (op.type === "add_import") {
@@ -73,14 +73,15 @@ export function jsTsPatchStrategy(): PatchStrategy {
           } else if (op.namespaceImport) {
             rawImport = `import * as ${op.namespaceImport} from "${op.module}"`;
           } else {
-            const defaultPart = op.defaultImport ? `${op.defaultImport}${op.named?.length ? ", " : ""}` : "";
-            const namedPart = op.named?.length ? `{ ${op.named.join(", ")} } ` : "";
+            const hasNamedImports = !!op.named && !op.named.isEmpty;
+            const defaultPart = op.defaultImport ? `${op.defaultImport}${hasNamedImports ? ", " : ""}` : "";
+            const namedPart = hasNamedImports ? `{ ${op.named.join(", ")} } ` : "";
             rawImport = `import ${defaultPart}${namedPart}from "${op.module}"`;
           }
         }
-        if (!rawImport) throw new WorkspaceError("INVALID_INPUT", "add_import requires importStatement or module");
+        if (!rawImport) throw new WorkspaceError("INVALID_INPUT", "add_import 需要 importStatement 或 module");
         const stmt = normalizeImport(rawImport);
-        if (!Object.is(op.dedupe, false) && content.includes(stmt)) return [];
+        if (!isFalse(op.dedupe) && content.includes(stmt)) return [];
         const at = importInsertOffset(content);
         const prefix = at > 0 && !content.slice(0, at).endsWith("\n") ? "\n" : "";
         const suffix = content.slice(at).startsWith("\n") || at === content.length ? "" : "\n";
@@ -96,7 +97,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
           start = content.indexOf(stmt);
           end = start >= 0 ? start + stmt.length : -1;
         } else if (op.moduleSpecifier || op.module) {
-          // op.module is an alias for op.moduleSpecifier
+          // op.module 是 op.moduleSpecifier 的别名。
           const specifier = op.moduleSpecifier ?? op.module;
           const re = new RegExp(`^.*from\\s+["']${String(specifier).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'];?\\s*$`, "m");
           const match = re.exec(content);
@@ -105,7 +106,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
             end = match.index + match[0].length;
           }
         } else if (op.name) {
-          // Remove a specific named import from any import line
+          // 从任意 import 行里移除指定 named import。
           const re = new RegExp(`^(import\\s+.*?)\\b${String(op.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b,?\\s*(.*from.*)$`, "m");
           const match = re.exec(content);
           if (match) {
@@ -118,14 +119,14 @@ export function jsTsPatchStrategy(): PatchStrategy {
             }
           }
         }
-        if (start < 0 || end < 0) throw new WorkspaceError("TARGET_NOT_FOUND", "Import statement not found");
+        if (start < 0 || end < 0) throw new WorkspaceError("TARGET_NOT_FOUND", "未找到 import 语句");
         if (content[end] === "\n") end++;
         const newContent = content.slice(0, start) + content.slice(end);
         return [makePatch(snap.path, snap.revision, content, newContent, { op: "remove_import", startOffset: start, endOffset: end })];
       }
 
-      if (!input.target?.range || input.target.range.startOffset == null || input.target.range.endOffset == null) {
-        throw new WorkspaceError("TARGET_NOT_FOUND", `${op.type} requires a resolved symbol target`);
+      if (!input.target?.range || !isPresent(input.target.range.startOffset) || !isPresent(input.target.range.endOffset)) {
+        throw new WorkspaceError("TARGET_NOT_FOUND", `${op.type} 需要已解析的 symbol target`);
       }
       const start = input.target.range.startOffset;
       const end = input.target.range.endOffset;
@@ -134,13 +135,13 @@ export function jsTsPatchStrategy(): PatchStrategy {
         let replaceStart = start;
         let replaceEnd = end;
         if (op.mode === "body") {
-          // Find the opening brace of the function/method body
+          // 找到函数/方法体的左花括号。
           const bodyOpen = content.indexOf("{", start);
           if (bodyOpen !== -1 && bodyOpen < end) {
             replaceStart = bodyOpen + 1;
-            // Find the matching closing brace (last "}" before end)
+            // 找到匹配的右花括号（end 前最后一个 "}"）。
             replaceEnd = content.lastIndexOf("}", end - 1);
-            // Safety: if degenerate range, fall back to whole replacement
+            // 安全兜底：范围异常时回退为整体替换。
             if (replaceEnd <= replaceStart) { replaceStart = start; replaceEnd = end; }
           }
         }
@@ -155,7 +156,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
         const newContent = content.slice(0, end) + op.text + content.slice(end);
         return [makePatch(snap.path, snap.revision, content, newContent, { op: "insert_after_symbol", targetId: input.target.targetId, startOffset: end, endOffset: end })];
       }
-      throw new WorkspaceError("NOT_SUPPORTED", `Unsupported JS/TS operation: ${op.type}`);
+      throw new WorkspaceError("NOT_SUPPORTED", `不支持的 JS/TS 操作：${op.type}`);
     },
   };
 }

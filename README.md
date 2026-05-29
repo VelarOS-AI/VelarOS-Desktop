@@ -38,6 +38,24 @@ VelarOS 的长期目标是成为面向 AI 产品的 Agent OS Kernel。当前阶�
 - `src/shared`: 跨端共享类型、常量、纯工具
 - `docs`: 产品定位、内核演进计划、工程规范、渲染层与服务层规则
 
+## CLI 入口
+
+正式命令行门面由 `@velaros/cli` 提供，入口为 `velaros`。它统一路由：
+
+```bash
+velaros help
+velaros workspace help
+velaros system tools list
+velaros browser tools list
+velaros office tools list
+velaros memory tools list
+velaros quality select --json
+velaros agent manifest --json
+velaros agent status --workspace-root . --json
+```
+
+各工具包也保留自己的包级 CLI，例如 `velaros-system`、`velaros-browser`、`velaros-office` 和 `velaros-memory`。质量与 Agent 能力优先通过 `velaros quality ...` 与 `velaros agent ...` 使用；旧的 Agent / self-iteration 脚本入口不再保留。
+
 ## WebStorm Tailwind 进程风暴
 
 如果 WebStorm 反复创建 `tailwindcss-language-server` / `oxide-helper.js`，先看 [docs/webstorm-tailwind-process-storm.md](./docs/webstorm-tailwind-process-storm.md)。

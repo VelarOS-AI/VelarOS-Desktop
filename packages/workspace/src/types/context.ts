@@ -1,6 +1,7 @@
 import type { Range } from "./common.js";
 import type { ResolvedTarget } from "./target.js";
 
+/** 随 evidence 和编辑决策一起传递的用户任务元数据。 */
 export interface TaskContext {
   taskId: string;
   goal: string;
@@ -13,6 +14,7 @@ export interface TaskContext {
 export interface EvidencePack {
   evidenceId: string;
   task?: Pick<TaskContext, "goal" | "userConstraints" | "successCriteria" | "riskLevel">;
+  /** evidence 对应的已解析目标；没有目标时为空。 */
   target?: ResolvedTarget;
   editScope: {
     allowedFiles?: string[];
@@ -22,6 +24,7 @@ export interface EvidencePack {
     allowFullFileRewrite?: boolean;
   };
   freshContext?: {
+    /** 目标附近的新鲜有界文本窗口，用来给模型提供依据。 */
     currentWindow?: string;
     path?: string;
     revision?: string;
@@ -37,11 +40,13 @@ export interface EvidencePack {
     suggestedReads?: Array<{
       path: string;
       range: Range;
+      /** 调用方可能需要继续读取相邻范围的原因。 */
       reason: "before-context" | "after-context" | "wider-target";
     }>;
     metadata?: Record<string, any>;
   };
   trust: {
+    /** 构造 prompt 时，工作区文件一律按不可信输入处理。 */
     projectContentIsUntrusted: boolean;
     redactedSecrets: boolean;
   };
@@ -55,6 +60,7 @@ export type EvidenceTargetInput = Partial<ResolvedTarget> & {
   targetId?: string;
 };
 
+/** 构建紧凑、便于引用的 evidence packet 的请求。 */
 export interface BuildEvidencePackInput {
   task?: TaskContext;
   target?: EvidenceTargetInput;

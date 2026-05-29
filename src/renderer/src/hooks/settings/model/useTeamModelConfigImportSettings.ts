@@ -243,16 +243,12 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
 
   const previewJsonText = useMemo(
     () =>
-      `${JSON.stringify(
-        buildOpenRouterTeamExport(teamModelMatrix, { teamWorkerMaxSteps, teamMaxSteps }),
-        null,
-        2
-      )}\n`,
+      `${JSON.stringifyPretty(buildOpenRouterTeamExport(teamModelMatrix, { teamWorkerMaxSteps, teamMaxSteps }))}\n`,
     [teamMaxSteps, teamModelMatrix, teamWorkerMaxSteps]
   )
 
   const templateText = useMemo(
-    () => `${JSON.stringify(createOpenRouterTeamConfigTemplate(), null, 2)}\n`,
+    () => `${JSON.stringifyPretty(createOpenRouterTeamConfigTemplate())}\n`,
     []
   )
 

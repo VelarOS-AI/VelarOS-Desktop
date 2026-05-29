@@ -32,7 +32,13 @@ export async function runWorkspaceEval(workspace: WorkspaceKernel, evalCase: Wor
   for (const step of evalCase.steps) {
     const stepStart = Date.now();
     const result: WorkspaceResult<any> = await asWorkspaceResult(() => step.run(workspace));
-    steps.push({ id: step.id, ok: result.ok, result: result.ok ? result.data : undefined, error: result.ok ? undefined : result.error, durationMs: Date.now() - stepStart });
+    steps.push({
+      id: step.id,
+      ok: result.ok,
+      result: result.ok ? result.data : undefined,
+      error: result.ok ? undefined : result.error,
+      durationMs: Date.now() - stepStart,
+    });
     if (!result.ok) break;
   }
   return { name: evalCase.name, ok: steps.every((s) => s.ok), steps, durationMs: Date.now() - start };

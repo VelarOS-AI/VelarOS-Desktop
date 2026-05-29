@@ -1,13 +1,11 @@
 /**
- * pdfTools.ts
- *
  * PDF 相关工具集合：
- *   - convertWordToPdf  — Word → PDF（依赖 LibreOffice）
- *   - convertPdfToWord  — PDF 文本提取 → Word
- *   - createLatexPdf    — LaTeX 源码编译 → PDF
- *   - editPdfDocument   — PDF 页面操作/文字水印/元数据
+ *   - 将 Word 文档转换为 PDF（依赖 LibreOffice）
+ *   - 从 PDF 提取文本并生成 Word 文档
+ *   - 将 LaTeX 源码编译为 PDF
+ *   - 处理 PDF 页面、文字水印和元数据
  *
- * 依赖：officeShared（共享类型 + 路径/系统辅助）
+ * 依赖共享办公工具模块提供的类型、路径和系统辅助能力。
  */
 import { readFile } from 'node:fs/promises'
 
@@ -34,8 +32,6 @@ import {
 
 export const log = logRuntime.tag('PdfTools')
 
-// ─── Lazy import helper ────────────────────────────────────────────────────────
-// pdfjs-dist is large; only import when actually needed.
 // pdfjs-dist 体积较大且依赖浏览器全局对象，因此只在 PDF 文本提取时按需加载。
 export interface PdfjsModule {
   getDocument(params: Record<string, unknown>): {
@@ -61,9 +57,7 @@ export type PdfjsNodeGlobals = {
 }
 
 // 确保 Node 进程拥有 pdfjs 需要的 DOMMatrix/ImageData/Path2D 全局对象。
-/**
- * Minimal DOMMatrix stub — covers all pdfjs text-extraction code paths.
- */
+/** 提供覆盖文本提取路径所需的最小 DOMMatrix 替身。 */
 export function makeDOMMatrixStub() {
   return class DOMMatrixStub {
     a = 1
@@ -122,18 +116,16 @@ export function makeDOMMatrixStub() {
 }
 
 /**
- * Install the browser globals pdfjs needs when running in Node.
+ * 安装 pdfjs 在 Node 环境中需要的浏览器全局对象。
  *
- * Strategy:
- * 1. Apply lightweight inline stubs — text extraction works without any
- *    native dependency.
- * 2. If @napi-rs/canvas is installed, upgrade with real implementations
- *    for better image-processing support.
+ * 策略：
+ * 1. 先使用轻量内联替身，让文本提取不依赖原生模块。
+ * 2. 如果安装了画布模块，再升级为真实实现以增强图像处理支持。
  */
 export async function ensurePdfjsNodeGlobals(): Promise<void> {
-  const g = globalThis as typeof globalThis & PdfjsNodeGlobals
+  const g = globalThis as unknown as PdfjsNodeGlobals
 
-  // Install inline stubs first (always safe, no external dependency)
+  // 先安装内联替身；这条路径不依赖外部原生模块。
   if (!g.DOMMatrix) g.DOMMatrix = makeDOMMatrixStub()
   if (!g.ImageData) {
     g.ImageData = class ImageData {
@@ -164,7 +156,7 @@ export async function ensurePdfjsNodeGlobals(): Promise<void> {
     }
   }
 
-  // Optionally upgrade to @napi-rs/canvas if installed
+  // 如果安装了画布模块，则升级为真实实现。
   try {
     const canvas = (await import('@napi-rs/canvas')) as {
       DOMMatrix?: unknown

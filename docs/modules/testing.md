@@ -77,7 +77,6 @@ node scripts/quality/run.mjs --all      # 按资源锁调度注册器中的全�
 node scripts/quality/report.mjs   # 重建最近一次质量报告的 summary / html
 node scripts/quality/status.mjs   # 读取 latest.json，输出给外部 AI 使用的质量状态
 node scripts/quality/explain.mjs  # 输出最近一次质量运行的 Markdown brief
-node scripts/quality/task-template.mjs # 生成自我迭代任务请求 JSON 草稿
 ```
 
 最近一次运行的稳定入口是 `.velaros/test-runs/latest.json`。外部 AI、Dev Console 或 CI 应优先读取它，再跳转到对应 `<run-id>/run.json`。

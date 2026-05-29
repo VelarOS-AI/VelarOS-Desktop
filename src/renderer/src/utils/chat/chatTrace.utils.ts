@@ -157,7 +157,7 @@ export function formatDebugValue(value: any): string {
   }
 
   try {
-    return JSON.stringify(value, null, 2)
+    return JSON.stringifyPretty(value)
   } catch (error) {
     log.debug('序列化 trace 调试值失败，使用字符串兜底', {
       error: String(error),
@@ -230,11 +230,10 @@ function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: Nullable<number>)
 }
 
 /**
- * Snapshot still contains `reconnecting` trace rows after a successful resume, but runtime clears
- * `connectionRetryAttempt` on deltas/tools. Omit those rows so live summaries move on while the
- * reconnect attempt counter is absent.
+ * 恢复成功后的快照里可能仍保留重连轨迹，但运行时已经清除了重试计数。
+ * 当计数缺失时跳过这些旧轨迹，让实时摘要回到当前状态。
  *
- * Passing `undefined` keeps legacy visibility (omit only when callers pass `null` explicitly).
+ * 传入 undefined 时保留旧行为；只有调用方显式传 null 才跳过。
  */
 function isStaleReconnectTrace(
   attempt: LooseOptional<number>,
@@ -297,38 +296,31 @@ function getTraceTurnStatus(
     return { text: translateMessage(locale, 'trace.hitError'), tone: 'error' }
   }
 
-  if (latest?.kind === 'awaiting-confirmation') {
-    return {
-      text: latest.summary ?? translateMessage(locale, 'trace.awaitingConfirmationTitle'),
-      tone: 'warning',
-    }
-  }
-
-  if (latest?.kind === 'awaiting-input') {
-    return {
-      text: latest.summary ?? translateMessage(locale, 'trace.awaitingInputTitle'),
-      tone: 'warning',
-    }
-  }
-
-  if (latest?.kind === 'reconnecting') {
-    return {
-      text: latest.summary ?? translateMessage(locale, 'trace.liveReconnecting'),
-      tone: 'warning',
-    }
-  }
-
-  if (latest?.kind === 'context-compaction') {
-    return { text: translateMessage(locale, 'trace.liveCompacting'), tone: 'running' }
-  }
-
-  if (latest?.kind === 'run-start') {
-    return {
-      text: latest.summary
-        ? translateMessage(locale, 'trace.receivedTask', { summary: latest.summary.truncate(48) })
-        : translateMessage(locale, 'trace.runStartTitle'),
-      tone: 'running',
-    }
+  switch (latest?.kind) {
+    case 'awaiting-confirmation':
+      return {
+        text: latest.summary ?? translateMessage(locale, 'trace.awaitingConfirmationTitle'),
+        tone: 'warning',
+      }
+    case 'awaiting-input':
+      return {
+        text: latest.summary ?? translateMessage(locale, 'trace.awaitingInputTitle'),
+        tone: 'warning',
+      }
+    case 'reconnecting':
+      return {
+        text: latest.summary ?? translateMessage(locale, 'trace.liveReconnecting'),
+        tone: 'warning',
+      }
+    case 'context-compaction':
+      return { text: translateMessage(locale, 'trace.liveCompacting'), tone: 'running' }
+    case 'run-start':
+      return {
+        text: latest.summary
+          ? translateMessage(locale, 'trace.receivedTask', { summary: latest.summary.truncate(48) })
+          : translateMessage(locale, 'trace.runStartTitle'),
+        tone: 'running',
+      }
   }
 
   if (latestRunningTool) {
@@ -340,29 +332,24 @@ function getTraceTurnStatus(
     }
   }
 
-  if (latest?.kind === 'turn-start') {
-    return {
-      text: translateMessage(locale, 'trace.analyzingContext'),
-      tone: 'running',
-    }
-  }
-
-  if (latest?.kind === 'turn-context') {
-    return { text: translateMessage(locale, 'trace.sentModelContext'), tone: 'neutral' }
-  }
-
-  if (latest?.kind === 'max-steps') {
-    return {
-      text: latest.summary ?? translateMessage(locale, 'trace.maxStepsTitle'),
-      tone: 'warning',
-    }
-  }
-
-  if (latest?.kind === 'aborted') {
-    return {
-      text: latest.summary ?? translateMessage(locale, 'trace.abortedTitle'),
-      tone: 'warning',
-    }
+  switch (latest?.kind) {
+    case 'turn-start':
+      return {
+        text: translateMessage(locale, 'trace.analyzingContext'),
+        tone: 'running',
+      }
+    case 'turn-context':
+      return { text: translateMessage(locale, 'trace.sentModelContext'), tone: 'neutral' }
+    case 'max-steps':
+      return {
+        text: latest.summary ?? translateMessage(locale, 'trace.maxStepsTitle'),
+        tone: 'warning',
+      }
+    case 'aborted':
+      return {
+        text: latest.summary ?? translateMessage(locale, 'trace.abortedTitle'),
+        tone: 'warning',
+      }
   }
 
   if (latest?.kind === 'done' || latest?.kind === 'turn-end') {

@@ -7,6 +7,7 @@
 ## Public Imports
 
 - `@velaros/office-tools`
+- `@velaros/office-tools/cli`
 
 ## Boundary
 

@@ -1,3 +1,4 @@
+import { AppError } from '@velaros/core/error'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
@@ -82,7 +83,7 @@ export async function runHumanWorkspaceCommand(
       }))
     case 'validate':
       return jsonCommandResult(request.command, await workspace.validate({
-        transactionId: optionalString(request.args.transactionId),
+        transactionId: optionalWhen(isNonBlankString, request.args.transactionId),
         paths: optionalStringArray(request.args.paths),
       }))
     case 'diff':
@@ -110,7 +111,7 @@ async function runRead(
     path: requiredString(request.args.path, 'read requires <path>.'),
     maxBytes: optionalNumber(request.args.maxBytes),
   }
-  if (startLine !== undefined || endLine !== undefined) {
+  if (!isUndefined(startLine) || !isUndefined(endLine)) {
     readInput.range = { startLine, endLine }
   }
 
@@ -122,8 +123,8 @@ async function runResolve(
   request: WorkspaceCliRequest,
   workspace: Workspace
 ): Promise<HumanWorkspaceCommandResult> {
-  const exact = optionalString(request.args.exact)
-  const symbol = optionalString(request.args.symbol)
+  const exact = optionalWhen(isNonBlankString, request.args.exact)
+  const symbol = optionalWhen(isNonBlankString, request.args.symbol)
   if (!exact && !symbol) {
     throw new WorkspaceCliError('ARGUMENT_ERROR', 'resolve requires --exact or --symbol.', 2)
   }
@@ -135,7 +136,7 @@ async function runResolve(
       : {
           symbol: {
             name: symbol!,
-            kind: optionalString(request.args.kind),
+            kind: optionalWhen(isNonBlankString, request.args.kind),
           },
         },
   })
@@ -147,7 +148,7 @@ async function runPrepareEdit(
   workspace: Workspace,
   cwd: string
 ): Promise<HumanWorkspaceCommandResult> {
-  const input = await readJsonFile<PrepareEditInput>(cwd, optionalString(request.args.input))
+  const input = await readJsonFile<PrepareEditInput>(cwd, optionalWhen(isNonBlankString, request.args.input))
   return jsonCommandResult(request.command, await workspace.prepareEdit(input))
 }
 
@@ -157,7 +158,7 @@ async function runCommitEdit(
   cwd: string
 ): Promise<HumanWorkspaceCommandResult> {
   const { autoApply = true, checks, postconditions, ...prepareInput } =
-    await readJsonFile<CommitEditInput>(cwd, optionalString(request.args.input))
+    await readJsonFile<CommitEditInput>(cwd, optionalWhen(isNonBlankString, request.args.input))
   const transaction = await workspace.prepareEdit(prepareInput)
   const validation = await workspace.validate({
     transactionId: transaction.transactionId,
@@ -204,7 +205,7 @@ async function readJsonFile<T>(cwd: string, filePath: string | undefined): Promi
   try {
     text = await readFile(resolve(cwd, filePath), 'utf8')
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = AppError.getMessage(error)
     throw new WorkspaceCliError('INPUT_FILE_ERROR', `Unable to read input file ${filePath}: ${message}`, 2, {
       path: filePath,
       message,
@@ -214,7 +215,7 @@ async function readJsonFile<T>(cwd: string, filePath: string | undefined): Promi
   try {
     return JSON.parse(text) as T
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = AppError.getMessage(error)
     throw new WorkspaceCliError('INVALID_JSON', `Invalid JSON in ${filePath}: ${message}`, 2, {
       message,
     })
@@ -236,7 +237,7 @@ function commandResult(
 }
 
 function jsonCommandResult(command: WorkspaceCliCommand, result: any): HumanWorkspaceCommandResult {
-  return commandResult(command, result, `${JSON.stringify(result, null, 2)}\n`)
+  return commandResult(command, result, `${JSON.stringifyPretty(result)}\n`)
 }
 
 function humanCommands(): WorkspaceCliCommand[] {
@@ -258,20 +259,14 @@ function humanCommands(): WorkspaceCliCommand[] {
 }
 
 function requiredString(value: any, message: string): string {
-  if (typeof value === 'string' && value.length > 0) return value
+  if (isNonBlankString(value)) return value
   throw new WorkspaceCliError('ARGUMENT_ERROR', message, 2)
 }
 
-function optionalString(value: any): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
 function optionalNumber(value: any): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+  return optionalWhen(isFiniteNumber, value)
 }
 
 function optionalStringArray(value: any): string[] | undefined {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
-    ? value
-    : undefined
+  return optionalWhen((isArray(value) && value.every(isString)), value)
 }

@@ -28,7 +28,7 @@ function stringifyPayload(value: any, maxChars: number): string {
   }
 
   try {
-    return truncate(JSON.stringify(value, null, 2), maxChars)
+    return truncate(JSON.stringifyPretty(value), maxChars)
   } catch (error) {
     Log.tag('ContextRetrievalText').debug('failed to stringify context retrieval payload', {
       error,

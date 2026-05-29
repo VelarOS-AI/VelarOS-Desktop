@@ -1,3 +1,6 @@
+import { isNull, isUndefined } from "@velaros/core/typeGuards";
+
+/** workspace 工具和 CLI 输出使用的稳定、机器可读错误原因。 */
 export type WorkspaceErrorCode =
   | 'PERMISSION_DENIED'
   | 'BASE_REVISION_MISMATCH'
@@ -19,6 +22,7 @@ export type WorkspaceErrorCode =
   | 'NOT_SUPPORTED'
   | 'INVALID_INPUT'
 
+/** 带结构化详情和 agent 恢复建议的领域错误。 */
 export class WorkspaceError extends Error {
   reason: WorkspaceErrorCode
   details?: any
@@ -38,6 +42,7 @@ export class WorkspaceError extends Error {
   }
 }
 
+/** 将任意 thrown value 归一化成 JSON 安全的错误对象。 */
 export function toErrorObject(error: any): Record<string, any> {
   if (error instanceof WorkspaceError) {
     return {
@@ -51,19 +56,20 @@ export function toErrorObject(error: any): Record<string, any> {
   if (error instanceof Error) {
     return { name: error.name, message: error.message }
   }
-  if (error === null) {
+  if (isNull(error)) {
     return {
       name: 'NullError',
-      message: 'A null value was thrown or returned where an error object was expected.',
+      message: '预期错误对象，但收到或抛出了 null。',
     }
   }
-  if (error === undefined) {
+  if (isUndefined(error)) {
     return {
       name: 'UndefinedError',
-      message: 'An undefined value was thrown or returned where an error object was expected.',
+      message: '预期错误对象，但收到或抛出了 undefined。',
     }
   }
   return { message: String(error) }
 }
 
+/** 兼容旧调用方的别名。 */
 export type WorkspaceFailureReason = WorkspaceErrorCode

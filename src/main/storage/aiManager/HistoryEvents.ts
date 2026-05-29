@@ -23,7 +23,7 @@ class AiManagerHistoryEventBus {
         log.warn('AI manager history listener failed', {
           recordKind: event.recordKind,
           recordId: event.recordId,
-          error: error instanceof Error ? error.message : String(error),
+          error: AppError.getMessage(error),
         })
       }
     }

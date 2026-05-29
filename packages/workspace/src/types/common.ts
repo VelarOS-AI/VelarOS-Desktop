@@ -1,13 +1,15 @@
 export type JsonValue = Nullable<boolean | number | string | JsonValue[] | { [key: string]: JsonValue }>;
 
+/** 根据变更文件数和变更行数推导出的粗粒度风险等级。 */
 export type RiskLevel = "low" | "medium" | "high";
 
+/** 1-based 行范围，可附带 UTF-16 列号以及字节/JS 字符串 offset。 */
 export interface Range {
   startLine: number;
   endLine: number;
-  /** 1-based UTF-16 column on startLine (when derivable from offsets). */
+  /** startLine 上的 1-based UTF-16 列号（可从 offset 推导时存在）。 */
   startColumn?: number;
-  /** 1-based UTF-16 column on endLine for the match end. */
+  /** 匹配结束位置在 endLine 上的 1-based UTF-16 列号。 */
   endColumn?: number;
   startOffset?: number;
   endOffset?: number;
@@ -21,6 +23,7 @@ export interface OffsetRange {
 export interface Diagnostic {
   severity: "info" | "warning" | "error";
   message: string;
+  /** diagnostic 绑定工作区文件时的相对路径。 */
   path?: string;
   line?: number;
   column?: number;
@@ -36,6 +39,7 @@ export interface DiffResult {
 
 export interface WorkspaceStatus {
   root: string;
+  /** 内存内核当前保留的事务数量。 */
   transactions: number;
   targets: number;
   journalEvents: number;
@@ -48,6 +52,7 @@ export interface WorkspaceStatus {
 export type TrustSource = "system" | "user" | "workspace" | "tool" | "external";
 export type TrustLevel = "trusted" | "untrusted";
 
+/** 标记内容来自可信控制面，还是不可信的项目/用户文本。 */
 export interface TrustLabel {
   source: TrustSource;
   trust: TrustLevel;

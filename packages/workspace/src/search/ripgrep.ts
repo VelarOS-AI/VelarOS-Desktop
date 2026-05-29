@@ -1,3 +1,5 @@
+import { isFalse, isNumber } from "@velaros/core/typeGuards";
+
 import type { SearchHit } from "../types/io.js";
 import type { CorePolicy } from "../types/policy.js";
 import type { CommandProvider, CommandToolRequirement } from "../types/provider.js";
@@ -5,7 +7,7 @@ import { matchesAny } from "../utils/glob.js";
 
 export interface RipgrepSearchContext {
   rootAbs: string;
-  /** Relative directory under rootAbs to narrow search (optional). */
+  /** rootAbs 下用于收窄搜索范围的相对目录（可选）。 */
   subdirRel?: string;
   query: string;
   regex: boolean;
@@ -31,7 +33,7 @@ interface RgMessage {
 }
 
 interface RipgrepSearchResult {
-  hits: SearchHit[] | null;
+  hits: Nullable<SearchHit[]>;
   toolRequirements?: CommandToolRequirement[];
 }
 
@@ -58,7 +60,7 @@ function expandDirectoryExcludeGlob(pattern: string): string[] {
   return base ? [base, pattern] : [pattern];
 }
 
-/** Exported for tests (`dist/search/ripgrep.js`). */
+/** 暴露给测试使用（`dist/search/ripgrep.js`）。 */
 export function parseRipgrepJsonLines(stdout: string, maxResults: number): SearchHit[] {
   const hits: SearchHit[] = [];
   for (const line of stdout.split(/\r?\n/)) {
@@ -67,18 +69,19 @@ export function parseRipgrepJsonLines(stdout: string, maxResults: number): Searc
     try {
       msg = JSON.parse(line) as RgMessage;
     } catch {
+      // arch-guard:silent-catch-ok 单行 rg JSON 解析失败时跳过该行，后续行仍可继续解析。
       continue;
     }
     if (msg.type !== "match" || !msg.data) continue;
     const pathText = msg.data.path?.text;
     const lineText = msg.data.lines?.text;
     const lineNumber = msg.data.line_number;
-    if (!pathText || typeof lineNumber !== "number") continue;
+    if (!pathText || !isNumber(lineNumber)) continue;
 
     const subs = msg.data.submatches ?? [];
     let startCol = 1;
     let endCol = 1;
-    if (subs.length > 0 && typeof subs[0].start === "number") {
+    if (subs.length > 0 && isNumber(subs[0].start)) {
       const start = subs[0].start ?? 0;
       const end = subs[0].end ?? start;
       startCol = start + 1;
@@ -106,13 +109,13 @@ export function parseRipgrepJsonLines(stdout: string, maxResults: number): Searc
 }
 
 /**
- * Run ripgrep via CommandProvider. Returns hits=null on failure so callers can fall back.
- * Exit code 1 = no matches (empty hit list).
+ * 通过 CommandProvider 运行 ripgrep。失败时返回 hits=null，方便调用方回退。
+ * 退出码 1 表示没有命中（空结果列表）。
  */
 export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<RipgrepSearchResult> {
   const maxResults = Math.min(Math.max(1, ctx.maxResults), 500);
   const args: string[] = ["--json", "--max-columns", "400", "--threads", "4", "--hidden"];
-  if (Object.is(ctx.excludeGitignored, false)) args.push("--no-ignore");
+  if (isFalse(ctx.excludeGitignored)) args.push("--no-ignore");
 
   for (const g of normalizeGlobList(ctx.include ?? [])) {
     args.push("--glob", g);
@@ -127,7 +130,7 @@ export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Ripg
   }
 
   if (!ctx.regex) args.push("--fixed-strings");
-  if (Object.is(ctx.caseSensitive, false)) args.push("--ignore-case");
+  if (isFalse(ctx.caseSensitive)) args.push("--ignore-case");
 
   args.push("--max-count", String(Math.min(400, maxResults * 8)));
 
@@ -167,6 +170,7 @@ export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Ripg
       toolRequirements: result.toolRequirements,
     };
   } catch {
+    // arch-guard:silent-catch-ok ripgrep 后端失败时返回 null，让调用方按设计回退到 adapter 搜索。
     return { hits: null };
   }
 }

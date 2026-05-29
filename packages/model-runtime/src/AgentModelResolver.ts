@@ -55,19 +55,19 @@ interface AirJellyRuntimeMetadata {
 }
 
 /**
- * AgentModelResolver — 把 ChatConfig + SystemConfig 解析成一个具体的可调用 LanguageModel。
+ * 把聊天配置和系统配置解析成一个具体的可调用语言模型。
  *
  * 它需要处理几条互相交叉的路径：
- *  1. 当前聊天配置（ChatConfig）所选 provider/model 是否可用：apiKey/baseURL 是否就绪、
- *     模型是否仍在 provider 的可选列表里（不在则走 resolveProviderModelSelection 的 fallback）。
- *  2. AirJelly 网关：调用网关接口拿到具体可用模型 + contextWindow，必要时回退到内置常量。
- *  3. OpenRouter “auto / free”模型：填充路由参数（OpenRouterRoutingConfig），透传给 SDK。
- *  4. 兜底：若 chatConfig 不可用，从 providerRuntimeConfigs 池中按顺序挑选第一个可用的 provider。
+ *  1. 当前聊天配置所选服务商和模型是否可用：密钥、地址是否就绪，
+ *     模型是否仍在服务商的可选列表里；不可用时走模型选择回退。
+ *  2. AirJelly 网关：调用网关接口拿到具体可用模型和上下文窗口，必要时回退到内置常量。
+ *  3. OpenRouter 自动/免费模型：填充路由参数，透传给模型适配层。
+ *  4. 兜底：若聊天配置不可用，从服务商运行配置池中按顺序挑选第一个可用服务商。
  *
- * 解析过程会留下 resolutionTrace，标记每个候选 provider 是 selected 还是 skipped（含 reason），
- * 这条 trace 会随 turn 一起发到 UI 用于 debug 面板。
+ * 解析过程会留下轨迹，标记每个候选服务商是选中还是跳过及原因，
+ * 这条轨迹会随本轮消息一起发到界面用于调试面板。
  *
- * 注意：本 resolver 只做选择 + 元数据生成，真正的 LanguageModel 实例由 modelAdapterRegistry 创建。
+ * 注意：本解析器只做选择和元数据生成，真正的语言模型实例由模型适配器注册表创建。
  */
 class AgentModelResolver {
   private readonly log = logRuntime.tag('AgentModelResolver')
@@ -418,7 +418,7 @@ class AgentModelResolver {
       }
     } catch (error) {
       this.log.warn('airjelly agent model context fallback', {
-        error: error instanceof Error ? error.message : String(error),
+        error: AppError.getMessage(error),
       })
       return {
         model,

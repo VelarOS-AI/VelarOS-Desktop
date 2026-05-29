@@ -59,7 +59,7 @@ export function countChangedLines(diff: string): number {
 }
 
 export function uniqueIndexOf(content: string, needle: string): { index: number; count: number } {
-  if (needle.length === 0) return { index: -1, count: 0 };
+  if (needle.isEmpty) return { index: -1, count: 0 };
   let count = 0;
   let index = -1;
   let from = 0;

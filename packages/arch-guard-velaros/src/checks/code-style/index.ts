@@ -18,6 +18,7 @@ import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictL
 import { forbidSinglePropertyConditionalSpread } from './forbidSinglePropertyConditionalSpread'
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
 import { forbidUselessConditional } from './forbidUselessConditional'
+import { preferAppErrorMessage } from './preferAppErrorMessage'
 import { preferBooleanLiteralGuards } from './preferBooleanLiteralGuards'
 import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
 import { preferEarlyReturn } from './preferEarlyReturn'
@@ -25,6 +26,7 @@ import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
 import { preferIsNonBlankStringGuard } from './preferIsNonBlankStringGuard'
 import { preferIsPlainObjectOverObjectArrayGuard } from './preferIsPlainObjectOverObjectArrayGuard'
 import { preferIsPresentLooseNullish } from './preferIsPresentLooseNullish'
+import { preferJsonStringifyPretty } from './preferJsonStringifyPretty'
 import { preferLooseOptional } from './preferLooseOptional'
 import { preferMeaningfulUseMemo } from './preferMeaningfulUseMemo'
 import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
@@ -59,6 +61,8 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidGlobalThisVelarosGlobals,
   preferIsPresentLooseNullish,
   forbidRedundantIsNullAfterObjectGuard,
+  preferAppErrorMessage,
+  preferJsonStringifyPretty,
   preferIsPlainObjectOverObjectArrayGuard,
   preferIsFiniteNumberGuard,
   preferIsNonBlankStringGuard,
@@ -109,6 +113,7 @@ export {
   forbidSinglePropertyConditionalSpread,
   forbidTrivialFunctionWrapper,
   forbidUselessConditional,
+  preferAppErrorMessage,
   preferBooleanLiteralGuards,
   preferDoubleBangOverNullishFalse,
   preferEarlyReturn,
@@ -116,6 +121,7 @@ export {
   preferIsNonBlankStringGuard,
   preferIsPlainObjectOverObjectArrayGuard,
   preferIsPresentLooseNullish,
+  preferJsonStringifyPretty,
   preferLooseOptional,
   preferMeaningfulUseMemo,
   preferNumberOrNullTernary,
