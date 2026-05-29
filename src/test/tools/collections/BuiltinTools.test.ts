@@ -98,7 +98,7 @@ test('call_tool_chain is registered as a builtin control tool', () => {
       {
         id: 'read-package',
         toolName: 'velaros_workspace_read',
-        args: { path: 'package.json' },
+        args: { paths: ['package.json'], maxChars: 20_000 },
         timeoutMs: 1000,
       },
       {

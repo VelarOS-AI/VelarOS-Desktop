@@ -81,8 +81,8 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
 
   const sizeBefore = target.size
 
-  // @velaros/workspace kernel: applyEdit / rollback returns { changedFiles, newRevisions };
-  // prepareEdit 也带 changedFiles 但仅 staged，未真正写盘，不计入「已编辑」统计。
+  // 工作区内核的 applyEdit / rollback 返回 { changedFiles, newRevisions }；
+  // prepareEdit 也带 changedFiles 但只是暂存补丁，未真正写盘，不计入「已编辑」统计。
   if (isArray(result?.changedFiles) && isPresent(asRecord(result?.newRevisions))) {
     result.changedFiles.forEach((item) => {
       addPath(target, isString(item) ? item : readString(asRecord(item), 'path'))
@@ -132,6 +132,7 @@ function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
       return
     }
     addPath(target, readFirstString(asRecord(result?.snapshot)?.path, args?.path))
+    addPaths(target, readStringArray(args, 'paths'))
     return
   }
 

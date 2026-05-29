@@ -1,6 +1,12 @@
-import { type AgentToolDefinition, createAgentTools } from "../agent-tools.js";
+import type { ToolDescriptionDetail } from "@velaros/core/utils/ToolDescription";
+
+import { type AgentToolDefinition, createAgentTools,type CreateAgentToolsOptions } from "../agent-tools.js";
 import type { WorkspaceKernel } from "../core/workspace.js";
-import { schemaToInputSchema } from "../tool-schema.js";
+import {
+  createWorkspaceToolSchemaBundle,
+  schemaToInputSchema,
+  type WorkspaceToolSchemaBundle,
+} from "../tool-schema.js";
 
 export interface McpToolDescriptor {
   name: string;
@@ -9,28 +15,53 @@ export interface McpToolDescriptor {
 }
 
 export interface McpLikeServer {
-  listTools(): McpToolDescriptor[];
+  listTools(): WorkspaceToolSchemaBundle;
+  listExpandedTools(): McpToolDescriptor[];
   callTool(name: string, args?: any): Promise<any>;
 }
 
 /** 将 agent tool 暴露为 MCP 风格 descriptor，供轻量宿主集成。 */
-export function createMcpTools(workspace: WorkspaceKernel): McpToolDescriptor[] {
-  return createAgentTools(workspace).map(({ name, description, schema }) => ({
+export function createMcpTools(
+  workspace: WorkspaceKernel,
+  options: CreateAgentToolsOptions = {}
+): McpToolDescriptor[] {
+  return createAgentTools(workspace, options).map(({ name, description, schema }) => ({
     name,
     description,
     inputSchema: schemaToInputSchema(schema),
   }));
 }
 
-export function createMcpLikeServer(workspace: WorkspaceKernel): McpLikeServer {
-  const tools = new Map<string, AgentToolDefinition>(createAgentTools(workspace).map((tool) => [tool.name, tool]));
+export interface CreateMcpLikeServerOptions {
+  tools?: AgentToolDefinition[];
+  schemaBundle?: WorkspaceToolSchemaBundle;
+  /** 工具描述详细程度（L4）；仅在未显式传入 tools/schemaBundle 时生效。 */
+  detail?: ToolDescriptionDetail;
+}
+
+function toMcpToolDescriptors(tools: Iterable<AgentToolDefinition>): McpToolDescriptor[] {
+  return [...tools].map(({ name, description, schema }) => ({
+    name,
+    description,
+    inputSchema: schemaToInputSchema(schema),
+  }));
+}
+
+export function createMcpLikeServer(
+  workspace: WorkspaceKernel,
+  options: CreateMcpLikeServerOptions = {}
+): McpLikeServer {
+  const agentTools = options.tools ?? createAgentTools(workspace, { detail: options.detail });
+  const tools = new Map<string, AgentToolDefinition>(agentTools.map((tool) => [tool.name, tool]));
+  const schemaBundle = options.schemaBundle ?? createWorkspaceToolSchemaBundle(agentTools);
+  let expandedTools: McpToolDescriptor[] | undefined;
   return {
     listTools() {
-      return [...tools.values()].map(({ name, description, schema }) => ({
-        name,
-        description,
-        inputSchema: schemaToInputSchema(schema),
-      }));
+      return schemaBundle;
+    },
+    listExpandedTools() {
+      expandedTools ??= toMcpToolDescriptors(tools.values());
+      return expandedTools;
     },
     async callTool(name: string, args?: any): Promise<any> {
       const tool = tools.get(name);

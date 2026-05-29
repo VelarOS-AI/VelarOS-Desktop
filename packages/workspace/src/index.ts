@@ -1,14 +1,19 @@
 import '@velaros/core/extensions'
 
 export type { AgentToolDefinition } from './agent-tools.js'
-export { createAgentTools } from './agent-tools.js'
-export { createWorkspaceToolSchemaBundle, schemaToInputSchema } from './tool-schema.js'
+export {
+  CommitEditFinalizerCheckIds,
+  CommitEditNoDefaultValidatorCheck,
+  createAgentTools,
+  resolveCommitValidationChecks,
+} from './agent-tools.js'
 export type { AuditEvent } from './audit/journal.js'
 export { DEFAULT_CORE_POLICY } from './core/defaults.js'
 export type { WorkspaceLock } from './core/lock-manager.js'
 export type { CreateWorkspaceOptions, WorkspaceKernel } from './core/workspace.js'
 export { createWorkspace, Workspace } from './core/workspace.js'
 export { toErrorObject, WorkspaceError } from './errors.js'
+export type { CreateMcpLikeServerOptions, McpLikeServer, McpToolDescriptor } from './mcp/index.js'
 export { createMcpLikeServer, createMcpTools } from './mcp/index.js'
 export { corePlugin } from './plugins/core.js'
 export { typescriptPlugin } from './plugins/typescript/index.js'
@@ -33,6 +38,21 @@ export {
 } from './providers/index.js'
 export type { WorkspaceResult } from './result.js'
 export { asWorkspaceResult } from './result.js'
+export type { WorkspaceConceptId } from './tool-concepts.js'
+export { concept, WorkspaceConcepts } from './tool-concepts.js'
+export { buildToolDescription, defineWorkspaceTool, getWorkspaceToolExampleInputs } from './tool-factory.js'
+export type { WorkspaceToolSchemaBundle } from './tool-schema.js'
+export { createWorkspaceToolSchemaBundle, schemaToInputSchema } from './tool-schema.js'
+export {
+  editConstraintsSchema,
+  editIntentSchema,
+  editOperationsSchema,
+  editOperationUnion,
+  postconditionSchema,
+  stagedEditOperationsSchema,
+  symbolSelectorSchema,
+  targetHintSchema,
+} from './tool-schemas.js'
 export type * from './types/adapter.js'
 export type * from './types/batch.js'
 export type * from './types/common.js'
@@ -50,4 +70,11 @@ export type * from './types/provider.js'
 export type * from './types/snapshot.js'
 export type * from './types/target.js'
 export type * from './types/validation.js'
+export type {
+  CreateVelarosWorkspaceOptions,
+  VelarosLikeRuntime,
+  VelarosWorkspaceBridge,
+  VelarosWorkspaceModule,
+  VelarosWorkspaceToolRegistrationMetadata,
+} from './velaros/index.js'
 export { createVelarosWorkspace, createVelarosWorkspaceBridge } from './velaros/index.js'

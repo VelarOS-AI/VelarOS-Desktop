@@ -55,7 +55,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
     id: "jsts.patch",
     priority: 90,
     canHandle(input: PatchStrategyInput) {
-      return ["replace_symbol", "insert_before_symbol", "insert_after_symbol", "add_import", "remove_import"].includes(input.intent.operation.type);
+      return ["replace_symbol", "insert_around_symbol", "insert_before_symbol", "insert_after_symbol", "add_import", "remove_import"].includes(input.intent.operation.type);
     },
     prepare(input: PatchStrategyInput): PreparedPatch[] {
       const op: any = input.intent.operation;
@@ -155,6 +155,11 @@ export function jsTsPatchStrategy(): PatchStrategy {
       if (op.type === "insert_after_symbol") {
         const newContent = content.slice(0, end) + op.text + content.slice(end);
         return [makePatch(snap.path, snap.revision, content, newContent, { op: "insert_after_symbol", targetId: input.target.targetId, startOffset: end, endOffset: end })];
+      }
+      if (op.type === "insert_around_symbol") {
+        const at = op.position === "before" ? start : end;
+        const newContent = content.slice(0, at) + op.text + content.slice(at);
+        return [makePatch(snap.path, snap.revision, content, newContent, { op: "insert_around_symbol", targetId: input.target.targetId, startOffset: at, endOffset: at })];
       }
       throw new WorkspaceError("NOT_SUPPORTED", `不支持的 JS/TS 操作：${op.type}`);
     },

@@ -163,7 +163,64 @@ export { fooTools }
   assert.deepEqual(result.aggregate.allViolations, [])
 })
 
-test('tool file boundary check rejects workspace tool names inside descriptions', async () => {
+test('tool file boundary check accepts strictObject discriminated union branches', async () => {
+  const result = await runToolFileBoundaryCheck({
+    'src/main/tools/collections/Foo.tool.ts': `import { z } from 'zod'
+import type { VelaTool } from '../../ToolTypes'
+
+const AInputSchema = z.strictObject({ path: z.string().describe('path') }).describe('input')
+const BInputSchema = z.strictObject({ path: z.string().describe('path') }).describe('input')
+const CInputSchema = z.strictObject({ path: z.string().describe('path') }).describe('input')
+const DInputSchema = z.strictObject({ path: z.string().describe('path') }).describe('input')
+const EInputSchema = z.strictObject({ path: z.string().describe('path') }).describe('input')
+
+const AOperationSchema = z.strictObject({
+  kind: z.literal('a').describe('kind'),
+  input: AInputSchema.describe('input'),
+}).describe('a branch')
+const BOperationSchema = z.strictObject({
+  kind: z.literal('b').describe('kind'),
+  input: BInputSchema.describe('input'),
+}).describe('b branch')
+const COperationSchema = z.strictObject({
+  kind: z.literal('c').describe('kind'),
+  input: CInputSchema.describe('input'),
+}).describe('c branch')
+const DOperationSchema = z.strictObject({
+  kind: z.literal('d').describe('kind'),
+  input: DInputSchema.describe('input'),
+}).describe('d branch')
+const EOperationSchema = z.strictObject({
+  kind: z.literal('e').describe('kind'),
+  input: EInputSchema.describe('input'),
+}).describe('e branch')
+
+const OperationSchema = z.discriminatedUnion('kind', [
+  AOperationSchema,
+  BOperationSchema,
+  COperationSchema,
+  DOperationSchema,
+  EOperationSchema,
+])
+
+const foo: VelaTool<{ operations: unknown[] }> = {
+  description: 'x',
+  schema: z.object({ operations: z.array(OperationSchema) }),
+  execute: async () => ({}),
+}
+
+const fooTools = {
+  foo,
+}
+
+export { fooTools }
+`,
+  })
+
+  assert.deepEqual(result.aggregate.allViolations, [])
+})
+
+test('tool file boundary check accepts dynamic workspace tool names inside descriptions', async () => {
   const result = await runToolFileBoundaryCheck({
     'packages/workspace/src/Foo.tool.ts': `import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import { structureToolDescriptionForModel as toolDescription } from '@velaros/core/utils/ToolDescription'
@@ -188,10 +245,37 @@ export { fooToolSpecs }
 `,
   })
 
-  const messages = result.aggregate.allViolations.map((violation) => violation.message)
+  assert.deepEqual(result.aggregate.allViolations, [])
+})
 
+test('tool file boundary check rejects static workspace tool names inside descriptions', async () => {
+  const result = await runToolFileBoundaryCheck({
+    'packages/workspace/src/Foo.tool.ts': `import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
+import { structureToolDescriptionForModel as toolDescription } from '@velaros/core/utils/ToolDescription'
+import { z } from 'zod'
+import type { AgentToolSpec } from './agent-tools'
+
+const idSchema = z.string().describe('id')
+
+const fooToolSpecs: AgentToolSpec[] = [
+  {
+    name: wsTool.read,
+    description: toolDescription({
+      description: '读取文件。',
+      examples: ['错误示例：velaros_workspace_read({ path: "src/app.ts" })。'],
+    }),
+    schema: z.object({ id: idSchema }),
+    execute: async () => ({}),
+  },
+]
+
+export { fooToolSpecs }
+`,
+  })
+
+  const messages = result.aggregate.allViolations.map((violation) => violation.message)
   assert.equal(result.exitCode, 1)
-  assert.ok(messages.some((message) => message.includes('不要插入 workspace 工具名')))
+  assert.ok(messages.some((message) => message.includes('不要写 workspace 工具名')))
 })
 
 test('tool file boundary check rejects opaque multi-operation schemas', async () => {

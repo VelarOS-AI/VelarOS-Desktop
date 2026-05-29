@@ -14,6 +14,9 @@ export const DEFAULT_CORE_POLICY: CorePolicy = {
   requireUniqueTarget: true,
   maxFileSizeToReadBytes: 5 * 1024 * 1024,
   maxSearchFileSizeBytes: 1024 * 1024,
+  // 默认走轻量元数据 revision：snapshot 不为算哈希整文件读取，换取速度；
+  // 如需识别「同 size+同 mtime」的内容改动，可显式切回 "content"。
+  revisionStrategy: "metadata",
   enableRipgrepSearch: true,
   ripgrepTimeoutMs: 120_000,
   maxChangedFilesPerTransaction: 10,

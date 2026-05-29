@@ -54,10 +54,30 @@ export interface BatchTaskResult {
   finishedAt: number;
 }
 
+/** 批处理工作池的运行指标，用于观测并发利用率与排队压力。 */
+export interface BatchMetrics {
+  /** 进入结果的任务总数。 */
+  totalTasks: number;
+  /** 本次实际生效的并发上限。 */
+  concurrencyLimit: number;
+  /** 同时在飞任务的峰值（反映真实并行度）。 */
+  peakActive: number;
+  /** 因并发上限被迫等待的「就绪任务」峰值（>0 说明提高并发可能有收益）。 */
+  maxQueuedReady: number;
+  /** 整批墙钟耗时（毫秒）。 */
+  durationMs: number;
+}
+
 export interface BatchResult {
   ok: boolean;
   results: BatchTaskResult[];
   conflicts?: BatchConflict[];
   rolledBackTransactions: string[];
+  /**
+   * atomic 回滚阶段中回滚失败的事务（连同错误）。回滚失败不会覆盖原 batch 结果，
+   * 但必须显式上报：否则调用方会误以为 atomic 已完整撤销，而磁盘上仍残留这些事务的写入。
+   */
+  rollbackFailures?: Array<{ transactionId: string; error: any }>;
   preparedTransactions?: PreparedTransaction[];
+  metrics?: BatchMetrics;
 }

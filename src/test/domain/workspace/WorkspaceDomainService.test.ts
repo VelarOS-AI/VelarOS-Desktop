@@ -89,7 +89,7 @@ function createMockKernel(
     validate: async () => { calls.push('validate'); return { ok: true, checks: [], diagnostics: [] } },
     rollback: async () => { calls.push('rollback'); return { status: 'rolled_back', transactionId: txId, changedFiles: [] } },
     diff: async () => { calls.push('diff'); return { diff: '', changedFiles: [], changedLines: 0 } },
-    status: async () => { calls.push('status'); return { root: rootPath, transactions: 0, targets: 0, journalEvents: 0, locks: [], plugins: [], adapters: [], validators: [] } },
+    status: async () => { calls.push('status'); return { root: rootPath, transactions: 0, targets: 0, journalEvents: 0, locks: [], plugins: [], adapters: [], validators: [], runningBatches: 0 } },
     getJournal: () => { calls.push('getJournal'); return [] },
     runBatch: async () => { calls.push('runBatch'); return { results: [] } as any },
     registerHook: () => { calls.push('registerHook') },

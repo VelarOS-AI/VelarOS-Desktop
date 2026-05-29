@@ -1,4 +1,5 @@
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 import { WorkspaceError } from "../errors.js";
@@ -8,7 +9,7 @@ import type { CommandProvider, FileFilterProvider } from "../types/provider.js";
 import type { FileSnapshot, WorkspaceSnapshot } from "../types/snapshot.js";
 import { type GitignoreRule,isGitignored, readGitignoreRules } from "../utils/gitignore.js";
 import { matchesAny } from "../utils/glob.js";
-import { revisionFor,sha256 } from "../utils/hash.js";
+import { metadataFingerprint, metadataRevisionFor, revisionFor,sha256 } from "../utils/hash.js";
 import { normalizeRel,toAbs, toRel } from "../utils/path.js";
 import { isProbablyBinary, sliceLines } from "../utils/text.js";
 
@@ -17,6 +18,8 @@ const RevisionMismatchSuggestedNextAction =
 
 const StatRecommendedMaxLines = 120;
 const StatMaxLineCountBytes = 1024 * 1024;
+const ReadPrefixChunkBytes = 64 * 1024;
+const BinaryDetectionSampleBytes = 8000;
 
 /** 文本切片以及继续有界读取所需的元数据。 */
 interface ByteLimitedContent {
@@ -101,6 +104,90 @@ function countTextLines(content: string): number {
   return content.endsWith("\n") ? newlineMatches : newlineMatches + 1;
 }
 
+async function readLimitedTextPrefix(
+  absPath: string,
+  fileSize: number,
+  limits: { maxBytes?: number; maxChars?: number }
+): Promise<{ content: string; truncated: boolean }> {
+  const handle = await open(absPath, "r");
+  const decoder = new TextDecoder("utf8");
+  const chunk = new Uint8Array(ReadPrefixChunkBytes);
+  let content = "";
+  let bytesReadTotal = 0;
+  let reachedEof = false;
+
+  try {
+    while (true) {
+      const remainingChars = limits.maxChars ? Math.max(1, limits.maxChars - content.length) : undefined;
+      const charByteBudget = remainingChars ? remainingChars * 4 : ReadPrefixChunkBytes;
+      const remainingBytes = limits.maxBytes
+        ? Math.min(limits.maxBytes - bytesReadTotal, charByteBudget)
+        : charByteBudget;
+      if (remainingBytes <= 0) break;
+      const readSize = Math.min(chunk.length, remainingBytes);
+      const { bytesRead } = await handle.read(chunk, 0, readSize, null);
+      if (bytesRead === 0) {
+        reachedEof = true;
+        content += decoder.decode();
+        break;
+      }
+
+      bytesReadTotal += bytesRead;
+      content += decoder.decode(chunk.subarray(0, bytesRead), { stream: true });
+      if (limits.maxChars && content.length >= limits.maxChars) {
+        content = content.slice(0, limits.maxChars);
+        break;
+      }
+      if (limits.maxBytes && bytesReadTotal >= limits.maxBytes) break;
+    }
+  } finally {
+    await handle.close();
+  }
+
+  return {
+    content,
+    truncated: !reachedEof && bytesReadTotal < fileSize,
+  };
+}
+
+async function hashFileAndDetectBinary(absPath: string): Promise<{ hash: string; binary: boolean }> {
+  const handle = await open(absPath, "r");
+  const hash = createHash("sha256");
+  const chunk = new Uint8Array(ReadPrefixChunkBytes);
+  let binarySample: Uint8Array | undefined;
+
+  try {
+    while (true) {
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      if (bytesRead === 0) break;
+      const view = chunk.subarray(0, bytesRead);
+      hash.update(view);
+      if (!binarySample) {
+        binarySample = view.slice(0, BinaryDetectionSampleBytes);
+      }
+    }
+  } finally {
+    await handle.close();
+  }
+
+  return {
+    hash: hash.digest("hex"),
+    binary: isProbablyBinary(binarySample ?? new Uint8Array()),
+  };
+}
+
+/** metadata 模式下只读文件头部样本判定是否二进制，避免为算哈希整文件读取。 */
+async function detectBinaryByPrefix(absPath: string): Promise<boolean> {
+  const handle = await open(absPath, "r");
+  try {
+    const chunk = new Uint8Array(BinaryDetectionSampleBytes);
+    const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+    return isProbablyBinary(chunk.subarray(0, bytesRead));
+  } finally {
+    await handle.close();
+  }
+}
+
 function normalizeFilterList(values: readonly string[] | undefined): string[] {
   return [...new Set((values ?? []).map((value) => value.trim()).filter(Boolean))];
 }
@@ -162,11 +249,13 @@ export class FileStore {
     const { abs, rel } = await this.authorize(pathInput, "read", "读取", {
       skipFileFilter: options?.skipFileFilter,
     });
+    // 用 bigint stat 一次拿到纳秒级 mtime：metadata 模式据此区分相邻写入，content 模式仍按毫秒计算保持兼容。
     let st: any;
     try {
-      st = await stat(abs);
+      st = await stat(abs, { bigint: true });
     } catch {
       // arch-guard:silent-catch-ok stat 失败表示文件当前不可见，按 missing snapshot 返回。
+      const ident = this.identity(rel, 0, "0", 0, sha256("missing"));
       return {
         path: rel,
         absPath: abs,
@@ -174,49 +263,93 @@ export class FileStore {
         isDirectory: false,
         isBinary: false,
         size: 0,
-        sha256: sha256("missing"),
-        revision: revisionFor(rel, sha256("missing"), 0, 0),
+        sha256: ident.sha256,
+        revision: ident.revision,
         mtimeMs: 0,
         adapterIds: [],
       };
     }
+    const size = Number(st.size);
+    const mtimeMs = Number(st.mtimeMs);
+    const mtimeToken = st.mtimeNs.toString();
+    const metadataMode = this.policy.revisionStrategy === "metadata";
+
     const isDirectory = st.isDirectory();
     if (isDirectory) {
-      const contentHash = sha256(`directory:${rel}:${st.mtimeMs}`);
+      const contentHash = sha256(`directory:${rel}:${mtimeMs}`);
+      const ident = this.identity(rel, mtimeMs, mtimeToken, size, contentHash);
       return {
         path: rel,
         absPath: abs,
         exists: true,
         isDirectory: true,
         isBinary: false,
-        size: st.size,
-        sha256: contentHash,
-        revision: revisionFor(rel, contentHash, st.mtimeMs, st.size),
-        mtimeMs: st.mtimeMs,
+        size,
+        sha256: ident.sha256,
+        revision: ident.revision,
+        mtimeMs,
         adapterIds: [],
       };
     }
-    const data = await readFile(abs);
-    const binary = isProbablyBinary(data);
-    const hash = sha256(data);
+    let content: string | undefined;
+    let binary: boolean;
+    // contentHash 仅在 content 模式下参与计算；metadata 模式整文件读取/哈希都被跳过。
+    let contentHash = "";
+    if (includeContent && size <= this.policy.maxFileSizeToReadBytes) {
+      const data = await readFile(abs);
+      binary = isProbablyBinary(data);
+      if (!metadataMode) {
+        contentHash = sha256(data);
+      }
+      if (!binary) {
+        content = data.toString("utf8");
+      }
+    } else if (metadataMode) {
+      // 轻量路径：不读全文，仅取头部样本判定二进制。
+      binary = await detectBinaryByPrefix(abs);
+    } else {
+      const metadata = await hashFileAndDetectBinary(abs);
+      binary = metadata.binary;
+      contentHash = metadata.hash;
+    }
+    const ident = this.identity(rel, mtimeMs, mtimeToken, size, contentHash);
     const base: FileSnapshot = {
       path: rel,
       absPath: abs,
       exists: true,
       isDirectory: false,
       isBinary: binary,
-      size: st.size,
+      size,
       encoding: binary ? "binary" : "utf8",
-      sha256: hash,
-      revision: revisionFor(rel, hash, st.mtimeMs, st.size),
-      mtimeMs: st.mtimeMs,
+      sha256: ident.sha256,
+      revision: ident.revision,
+      mtimeMs,
       adapterIds: [],
     };
-    if (!binary && includeContent && st.size <= this.policy.maxFileSizeToReadBytes) {
-      // 大文本文件先只返回 snapshot，直到调用方请求有界读取窗口。
-      base.content = data.toString("utf8");
+    if (isPresent(content)) {
+      base.content = content;
     }
     return base;
+  }
+
+  /**
+   * 按当前 revisionStrategy 计算 snapshot 的 revision 与 sha256：
+   * metadata 模式只用 path+纳秒 mtime+size，content 模式用传入的内容哈希。
+   */
+  private identity(
+    rel: string,
+    mtimeMs: number,
+    mtimeToken: string,
+    size: number,
+    contentHash: string
+  ): { revision: string; sha256: string } {
+    if (this.policy.revisionStrategy === "metadata") {
+      return {
+        revision: metadataRevisionFor(rel, mtimeToken, size),
+        sha256: metadataFingerprint(rel, mtimeToken, size),
+      };
+    }
+    return { revision: revisionFor(rel, contentHash, mtimeMs, size), sha256: contentHash };
   }
 
   /** 按范围、字节数或字符数限制读取文本内容。 */
@@ -237,7 +370,7 @@ export class FileStore {
       );
     }
     if (!snap.exists || snap.isDirectory || snap.isBinary) return { snapshot: snap };
-    if (isUndefined(snap.content) && !input.maxBytes && !input.range) {
+    if (isUndefined(snap.content) && !input.maxBytes && !input.maxChars && !input.range) {
       throw new WorkspaceError(
         "NOT_SUPPORTED",
         `文件超过完整读取上限：${snap.path}`,
@@ -247,6 +380,23 @@ export class FileStore {
         },
         "请读取有界范围，或传入 maxBytes。",
       );
+    }
+    if (isUndefined(snap.content) && !input.range && (input.maxBytes || input.maxChars)) {
+      const prefix = await readLimitedTextPrefix(snap.absPath, snap.size, {
+        maxBytes: input.maxBytes,
+        maxChars: input.maxChars,
+      });
+      const limited = limitContent(prefix.content, input.maxBytes, input.maxChars);
+      const truncated = prefix.truncated || limited.truncated;
+      const linesInContent = limited.lineCount;
+      return {
+        snapshot: snap,
+        content: limited.content,
+        totalLines: optionalWhen(!truncated, countTextLines(prefix.content)),
+        truncated,
+        hasMore: truncated,
+        nextStartLine: optionalWhen(truncated, (linesInContent + 1)),
+      };
     }
     const rawContent = snap.content ?? await readFile(snap.absPath, "utf8");
     const allLines = rawContent.split("\n");
@@ -295,7 +445,9 @@ export class FileStore {
     options?: { skipFileFilter?: boolean }
   ): Promise<FileStatResult> {
     // stat 比 read 更轻量，并返回推荐的安全读取窗口。
-    const snap = await this.snapshot(input.path, false, options);
+    // 这里取 includeContent=true：对可读文本文件复用同一次读取的正文来数行数，
+    // 避免「先为哈希读一遍、再为行数读一遍」的重复整文件读取。
+    const snap = await this.snapshot(input.path, true, options);
     const warnings: string[] = [];
 
     if (!snap.exists) {
@@ -317,23 +469,27 @@ export class FileStore {
       };
     }
 
-    const st = await stat(snap.absPath);
-    const kind = st.isFile() ? "file" : st.isDirectory() ? "directory" : "other";
-    const estimatedTokens = kind === "file" ? estimateTokensFromBytes(st.size) : null;
+    // 复用 snapshot 已做的 bigint stat：snapshot 已携带 size / mtimeMs / isDirectory，
+    // 不再为 stat 结果重复发一次 stat() 系统调用。snapshot 把存在的非目录项一律按文件读取，
+    // 因此走到这里的「存在且非目录」项即视作常规文件（fifo 等异常项在 snapshot 读取阶段已退化为 missing）。
+    const kind = snap.isDirectory ? "directory" : "file";
+    const sizeBytes = snap.size;
+    const mtimeMs = snap.mtimeMs;
+    const estimatedTokens = kind === "file" ? estimateTokensFromBytes(sizeBytes) : null;
 
     if (kind !== "file") {
       warnings.push(kind === "directory" ? "目标是目录。" : "目标不是常规文件。");
       return {
         path: snap.path,
         absolutePath: snap.absPath,
-        exists: true,
-        kind,
-        sizeBytes: st.size,
-        estimatedTokens,
-        lineCount: null,
-        isBinary: snap.isBinary,
-        readableText: false,
-        mtimeMs: st.mtimeMs,
+      exists: true,
+      kind,
+      sizeBytes,
+      estimatedTokens,
+      lineCount: null,
+      isBinary: snap.isBinary,
+      readableText: false,
+      mtimeMs,
         revision: snap.revision,
         recommendedRead: null,
         warnings,
@@ -347,12 +503,12 @@ export class FileStore {
         absolutePath: snap.absPath,
         exists: true,
         kind,
-        sizeBytes: st.size,
+        sizeBytes,
         estimatedTokens,
         lineCount: null,
         isBinary: true,
         readableText: false,
-        mtimeMs: st.mtimeMs,
+        mtimeMs,
         revision: snap.revision,
         recommendedRead: null,
         warnings,
@@ -360,8 +516,10 @@ export class FileStore {
     }
 
     let lineCount: Nullable<number> = null;
-    if (st.size <= StatMaxLineCountBytes) {
-      lineCount = countTextLines(await readFile(snap.absPath, "utf8"));
+    if (sizeBytes <= StatMaxLineCountBytes) {
+      // 优先复用 snapshot 已读到的正文；仅当宿主把读取上限调得比行数上限更小时才回退到再读一次。
+      const text = snap.content ?? (await readFile(snap.absPath, "utf8"));
+      lineCount = countTextLines(text);
     } else {
       warnings.push("文件较大；stat 阶段未计算行数。");
     }
@@ -373,12 +531,12 @@ export class FileStore {
       absolutePath: snap.absPath,
       exists: true,
       kind,
-      sizeBytes: st.size,
+      sizeBytes,
       estimatedTokens,
       lineCount,
       isBinary: false,
       readableText: true,
-      mtimeMs: st.mtimeMs,
+      mtimeMs,
       revision: snap.revision,
       recommendedRead: endLine > 0 ? { path: snap.path, range: { startLine: 1, endLine } } : null,
       warnings,

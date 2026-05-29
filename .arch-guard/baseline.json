@@ -11,20 +11,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "042acb77a8f2a3aa",
-      "message": "src/renderer/src/features/workbench/components/git/GitDiffEditorPanel.tsx:39: \"scope\" maps 4 outcomes through repeated if branches ('commit', 'staged', 'untracked'). Use switch for three or four outcomes.",
-      "file": "src/renderer/src/features/workbench/components/git/GitDiffEditorPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "04b1703dbe616d74",
-      "message": "src/renderer/src/utils/chat/chatTrace.utils.ts:343: \"latest?.kind\" maps 4 outcomes through repeated if branches ('turn-start', 'turn-context', 'max-steps', 'aborted'). Use switch for three or four outcomes.",
-      "file": "src/renderer/src/utils/chat/chatTrace.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "1f9a427d8ab9dba9",
       "message": "src/renderer/src/hooks/settings/model/useTeamModelMatrixSettings.ts:59: \"providerTarget\" maps 3 outcomes through repeated if branches ('auto', 'chat-config'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/hooks/settings/model/useTeamModelMatrixSettings.ts"
@@ -172,23 +158,9 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
-      "fingerprint": "b2ed875bc43b90ca",
-      "message": "src/renderer/src/utils/chat/chatTrace.utils.ts:300: \"latest?.kind\" maps 5 outcomes through repeated if branches ('awaiting-confirmation', 'awaiting-input', 'reconnecting', 'context-compaction', 'run-start'). Use a table-driven lookup for five or more outcomes.",
-      "file": "src/renderer/src/utils/chat/chatTrace.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
       "fingerprint": "bf08e356845d30e2",
       "message": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx:69: \"id\" maps 6 outcomes through repeated if branches ('fix-problems', 'selected-file', 'verification', 'project-review', 'self-iteration-loop'). Use a table-driven lookup for five or more outcomes.",
       "file": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "00450c18ee0c5f1c",
-      "message": "packages/office-tools/src/officeShared.ts:1: 注释包含英文说明文案 \"officeShared.ts Office 工具集的共享类型、Zod 基础 schema 和文件系统辅助函数。 所有 Office 子模块（Word / PPT / Excel / PDF）均依赖此模块； 本模块不依赖任何具体 Offic\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/officeShared.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -329,13 +301,6 @@
       "fingerprint": "0ee507e618a3d18a",
       "message": "src/renderer/src/hooks/settings/useSettingsTabTableViewportLayout.ts:20: 注释包含英文说明文案 \"Passed to `DataTable` `bodyMaxHeight` so the tbody area scrolls inside the cap.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/hooks/settings/useSettingsTabTableViewportLayout.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "0f4e319e1c490164",
-      "message": "packages/agent-runtime/src/agent/SoloLoop.ts:193: 注释包含英文说明文案 \"Solo 模式流式 Agent loop。 每一轮执行顺序： 1. 检查 abort。 2. 构建 system prompt 和 turn context。 3. 整理/压缩 history，避免超过上下文窗口。 4. 调 AI SDK \"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/agent-runtime/src/agent/SoloLoop.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -487,13 +452,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "26f779ac26cd075b",
-      "message": "src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx:150: 注释包含英文说明文案 \"Mirrors `codemirror` basicSetup but swaps fold gutter + keeps ordering stable for extensions.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "278e79fc692ddb65",
       "message": "src/renderer/src/features/workbench/types/workbenchSurfaceBundles.ts:73: 注释包含英文说明文案 \"Short project identity for editor chrome (name + root).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/workbench/types/workbenchSurfaceBundles.ts"
@@ -504,13 +462,6 @@
       "fingerprint": "27a62f35fb488612",
       "message": "packages/agent-runtime/src/agent/retry.ts:83: 注释包含英文说明文案 \"RetryPolicy — 模型调用层的“瞬态网络错误”重试器。 与 ai-sdk 内置 retry 的关系：把 AiSdkMaxRetries 设为 0，重试由本 Helper 接管， 以便：1) 在 turn 已经产生可见输出 / 工具\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/agent-runtime/src/agent/retry.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "290cf5d279594e69",
-      "message": "src/renderer/src/utils/tool/toolDisplay.utils.ts:6: 注释包含英文说明文案 \"Default max chars before truncation in command stdout/stderr and related debug views.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/utils/tool/toolDisplay.utils.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -606,13 +557,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "32acfeb9ae06e20f",
-      "message": "packages/agent-runtime/src/tools/Executor.ts:93: 注释包含英文说明文案 \"sibling abort controller — child of parent signal\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/agent-runtime/src/tools/Executor.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "32c5a0ff9337a272",
       "message": "src/renderer/src/components/debug/toolRenders/fileChange/FileChangeToolRender.tsx:57: 注释包含英文说明文案 \"@velaros/workspace kernel tool results expose { transactionId, changedFiles, patches[] }\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/components/debug/toolRenders/fileChange/FileChangeToolRender.tsx"
@@ -627,13 +571,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "33ccdb96e1cea363",
-      "message": "packages/office-tools/src/pdfTools.ts:98: 注释包含英文说明文案 \"Install the browser globals pdfjs needs when running in Node. Strategy: 1. Apply lightweight inline stubs — text extract\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/pdfTools.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "341a75d713cd37a2",
       "message": "src/renderer/src/hooks/chat/browser/useChatBrowserWorkspaceSurface/types.ts:17: 注释包含英文说明文案 \"Stable browser-workspace view model for Chat (URLs, layout flag, navigation stage). Returned by `useChatBrowserWorkspace\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/hooks/chat/browser/useChatBrowserWorkspaceSurface/types.ts"
@@ -644,13 +581,6 @@
       "fingerprint": "352d44655755c42b",
       "message": "packages/ui-foundation/src/layout/Disclosure.tsx:17: 注释包含英文说明文案 \"`muted` matches settings-style panels: no border, soft gray fill.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/ui-foundation/src/layout/Disclosure.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "35c0268f5d609660",
-      "message": "packages/office-tools/src/pdfTools.ts:110: 注释包含英文说明文案 \"Install inline stubs first (always safe, no external dependency)\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/pdfTools.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -732,13 +662,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "3e7a8774531a55c7",
-      "message": "packages/agent-runtime/src/tools/Executor.ts:54: 注释包含英文说明文案 \"ToolExecutor — 工具执行编排器 设计来源：Claude Code StreamingToolExecutor 核心思路： 1. 工具在 stream 进来时立即开始执行，不等 LLM stream 结束 2. 并发安全（isC\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/agent-runtime/src/tools/Executor.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "40743c4e6c431773",
       "message": "packages/ui-foundation/src/layout/DataTable.tsx:44: 注释包含英文说明文案 \"Client-side pagination: sorts full `data`, then shows one page.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/ui-foundation/src/layout/DataTable.tsx"
@@ -763,13 +686,6 @@
       "fingerprint": "4504e0f3a4e1238c",
       "message": "src/renderer/src/features/devConsole/DevConsolePageModelContext.tsx:5: 注释包含英文说明文案 \"Runtime payload built by {@link useDevConsolePageModel} (hooks) and supplied via Provider; presentation reads it with {@\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/devConsole/DevConsolePageModelContext.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "4844e4188793e0fe",
-      "message": "src/renderer/src/utils/tool/toolDisplay.utils.ts:25: 注释包含英文说明文案 \"Truncates long text for on-screen tool/debug views. Preserves the slice + blank line + `... [<bracketInner>]` pattern.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/utils/tool/toolDisplay.utils.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -875,13 +791,6 @@
       "fingerprint": "5378367a3b22d87a",
       "message": "src/renderer/src/hooks/settings/useSettingsTabTableViewportLayout.ts:7: 注释包含英文说明文案 \"Matches the previous static `min(58vh, 100dvh - 272px)` feel — used once as a floor.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/hooks/settings/useSettingsTabTableViewportLayout.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "53d1200bea1ff1ce",
-      "message": "packages/office-tools/src/pdfTools.ts:74: 注释包含英文说明文案 \"Minimal DOMMatrix stub — covers all pdfjs text-extraction code paths.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/pdfTools.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1012,13 +921,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "677638c9df8f4a18",
-      "message": "packages/model-runtime/src/AgentModelResolver.ts:53: 注释包含英文说明文案 \"AgentModelResolver — 把 ChatConfig + SystemConfig 解析成一个具体的可调用 LanguageModel。 它需要处理几条互相交叉的路径： 1. 当前聊天配置（ChatConfig）所选 prov\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/model-runtime/src/AgentModelResolver.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "67e90fabb0a92497",
       "message": "packages/ui-foundation/src/layout/Space.tsx:27: 注释包含英文说明文案 \"Inserted between each child, antd-style\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/ui-foundation/src/layout/Space.tsx"
@@ -1113,13 +1015,6 @@
       "fingerprint": "771fc6524c567ac0",
       "message": "packages/agent-runtime/src/agent/history/sanitize.ts:58: 注释包含英文说明文案 \"Tool call ids whose tool-result body must be replaced before provider replay. Used by the coding orchestrator to keep ra\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "7806979287083f48",
-      "message": "packages/office-tools/src/pdfTools.ts:137: 注释包含英文说明文案 \"Optionally upgrade to @napi-rs/canvas if installed\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/pdfTools.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1572,13 +1467,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "a4c5dadce87268a6",
-      "message": "packages/office-tools/src/pdfTools.ts:1: 注释包含英文说明文案 \"pdfTools.ts PDF 相关工具集合： - convertWordToPdf — Word → PDF（依赖 LibreOffice） - convertPdfToWord — PDF 文本提取 → Word - createLat\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/pdfTools.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "a732c976c21c4c01",
       "message": "src/main/workspace/domain/signals/Constants.ts:1: 注释包含英文说明文案 \"Debounce batching fs.watch callbacks before merging into the touch accumulator.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/workspace/domain/signals/Constants.ts"
@@ -1712,23 +1600,9 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "b8600329497fdaab",
-      "message": "packages/office-tools/src/pdfTools.ts:62: 注释包含英文说明文案 \"pdfjs-dist is large; only import when actually needed.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/pdfTools.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "b924b8027bbfd875",
       "message": "src/main/workspace/domain/Verification.ts:62: 注释包含英文说明文案 \"Returns the suggested verification plan without executing any commands.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/workspace/domain/Verification.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "b99103b38ab38ae4",
-      "message": "src/renderer/src/utils/tool/toolDisplay.utils.ts:9: 注释包含英文说明文案 \"Default max chars for generic JSON tool-arg/result dumps in default tool render.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/utils/tool/toolDisplay.utils.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1743,13 +1617,6 @@
       "fingerprint": "bb0162a89573cd69",
       "message": "src/main/workspace/domain/KernelRegistry.ts:32: 注释包含英文说明文案 \"WorkspaceKernelRegistry One @velaros/workspace Workspace instance per project root, lazily created and cached for the pr\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/workspace/domain/KernelRegistry.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "bc3dfe37591713e9",
-      "message": "packages/office-tools/src/previewTool.ts:1: 注释包含英文说明文案 \"previewTool.ts Office 文档解析与 HTML 预览工具。 Word 预览委托给成熟的 mammoth（docx → semantic HTML），PPTX/XLSX 则读取 OOXML/ExcelJS 生成结构摘要，给模\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/previewTool.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1880,30 +1747,9 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "d0acb59f1f201b9c",
-      "message": "src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx:139: 注释包含英文说明文案 \"Fold gutter markers (basicSetup uses thin glyphs; DOM markers survive theme overrides).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "d134203ef7400685",
-      "message": "src/renderer/src/components/business/memory/memoryViewModels.ts:9: 注释包含英文说明文案 \"UI filter for list/search archive visibility — mapped to IPC MemoryScopeOptions.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/components/business/memory/memoryViewModels.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "d30d940e9dc7fa24",
       "message": "src/renderer/src/hooks/settings/useSettingsTabTableViewportLayout.ts:10: 注释包含英文说明文案 \"Lets the table grow when the window is enlarged.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/hooks/settings/useSettingsTabTableViewportLayout.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "d37b4c17f806cf66",
-      "message": "src/renderer/src/utils/tool/toolActivitySummary.utils.ts:83: 注释包含英文说明文案 \"@velaros/workspace kernel: applyEdit / rollback returns { changedFiles, newRevisions };\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/utils/tool/toolActivitySummary.utils.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1971,23 +1817,9 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "db716b6ee21eea19",
-      "message": "src/renderer/src/utils/chat/chatTrace.utils.ts:232: 注释包含英文说明文案 \"Snapshot still contains `reconnecting` trace rows after a successful resume, but runtime clears `connectionRetryAttempt`\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/utils/chat/chatTrace.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "dc05197b0550b3e0",
       "message": "src/renderer/src/features/workbench/components/files/FileTreeRow.tsx:25: 注释包含英文说明文案 \"Extra inset after arborist indent; trimmed by {@link TREE_ROW_CONTENT_LEFT_TRIM_PX} toward panel edge.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/workbench/components/files/FileTreeRow.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "dc326fda8a2b937d",
-      "message": "src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx:180: 注释包含英文说明文案 \"Overrides caret + fold gutter sizing after `drawSelection` defaults load.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -2058,13 +1890,6 @@
       "fingerprint": "e7af43d246562aea",
       "message": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts:11: 注释包含英文说明文案 \"OpenAI-compatible provider 适配器。 用于直连兼容 OpenAI Chat Completions 的 provider； 某些本地/私有 provider API Key 可选，因此需要处理空 Authoriza\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "ea6a6c050bee5dea",
-      "message": "packages/office-tools/src/officeShared.ts:34: 注释包含英文说明文案 \"─── re-export so sub-modules don't need separate imports ──────────────────────\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/office-tools/src/officeShared.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -2401,13 +2226,6 @@
       "fingerprint": "1107442bf80a7f2c",
       "message": "src/main/system/service/SystemService.ts:279: SystemService.getWorkspaceGitSummaries public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/system/service/SystemService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "147317a2180c3613",
-      "message": "packages/agent-runtime/src/tools/Executor.ts:158: ToolExecutor.getTerminalError public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/agent-runtime/src/tools/Executor.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -3357,13 +3175,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "cb16278ae4776b6f",
-      "message": "src/main/tools/ToolRegistry.ts:214: ToolRegistry.listAvailable public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "src/main/tools/ToolRegistry.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "cc358e0fda35f689",
       "message": "src/main/chat/Service.ts:78: ChatService.handleResolveConfirmation public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/Service.ts"
@@ -3521,13 +3332,6 @@
       "fingerprint": "e727667da6f78f71",
       "message": "src/main/chat/ContextRetrievalService.ts:70: ChatContextRetrievalService.retrieveContextPayload public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "e729e9c78233faa4",
-      "message": "src/main/tools/ToolRegistry.ts:266: ToolRegistry.listCategories public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "src/main/tools/ToolRegistry.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",

@@ -26,6 +26,9 @@ import type { WorkspacePaths } from '../storage/Paths'
 
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 
+/** 内核 revision 计算策略：'metadata' 轻量快速（默认），'content' 读全文做内容哈希。 */
+export type WorkspaceRevisionStrategy = 'metadata' | 'content'
+
 /**
  * WorkspaceKernelRegistry
  *
@@ -43,7 +46,9 @@ class WorkspaceKernelRegistry {
     private readonly commandRunner: CommandRunner,
     private readonly logger: Logger,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
-    private readonly trackNewFiles: (rootPath: string, paths: readonly string[]) => Promise<void>
+    private readonly trackNewFiles: (rootPath: string, paths: readonly string[]) => Promise<void>,
+    // revision 计算策略：由 App 入口（createWorkspaceRuntime）透传，缺省走轻量 metadata。
+    private readonly revisionStrategy: WorkspaceRevisionStrategy = 'metadata'
   ) {}
 
   /**
@@ -120,6 +125,8 @@ class WorkspaceKernelRegistry {
         maxChangedFilesPerTransaction: 20,
         enableRipgrepSearch: true,
         ripgrepTimeoutMs: 120_000,
+        // 由 App 入口透传的 revision 策略开关（默认 metadata 轻量快速）。
+        revisionStrategy: this.revisionStrategy,
       },
       providers: {
         fileFilter: this.buildFileFilterProvider(),

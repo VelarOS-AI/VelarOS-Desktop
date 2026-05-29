@@ -59,7 +59,7 @@ const callToolChain: VelaTool<ToolChainInput> = {
       '传 steps、defaultTimeoutMs、stopOnError；每个 step 包含 toolName、args、可选 timeoutMs。',
     ],
     examples: [
-      '连续检查：call_tool_chain({ steps: [{ toolName: "velaros_workspace_read", args: { path: "package.json" } }, { toolName: "velaros_workspace_search", args: { query: "ToolExecutor" } }], defaultTimeoutMs: 10000 })。',
+      '连续检查：call_tool_chain({ steps: [{ toolName: "velaros_workspace_read", args: { paths: ["package.json"], maxChars: 20000 } }, { toolName: "velaros_workspace_search", args: { query: "ToolExecutor" } }], defaultTimeoutMs: 10000 })。',
     ],
     notes: ['这是受控串行执行入口；每个步骤仍会作为独立具体工具调用展示。'],
   }),

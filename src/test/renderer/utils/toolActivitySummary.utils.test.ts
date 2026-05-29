@@ -41,7 +41,7 @@ test('tool activity summaries combine edited files, searches, and commands', () 
     'zh-CN'
   )
 
-  assert.equal(summary, '已编辑 2 个文件，1 次搜索，运行 3 条命令')
+  assert.equal(summary, '已编辑 2 个文件，进行了 1 次搜索，运行 3 条命令')
 })
 
 test('tool activity summaries dedupe explored files', () => {
@@ -55,6 +55,20 @@ test('tool activity summaries dedupe explored files', () => {
   )
 
   assert.equal(summary, 'explored 2 files, ran 1 command')
+})
+
+test('tool activity summaries collect workspace read paths from paths args', () => {
+  const summary = getToolActivityGroupSummary(
+    [
+      createToolBlock({
+        toolName: 'velaros_workspace_read',
+        args: { paths: ['src/a.ts', 'src/b.ts'], maxChars: 20_000 },
+      }),
+    ],
+    'en-US'
+  )
+
+  assert.equal(summary, 'explored 2 files')
 })
 
 test('tool activity summaries name completed user interactions', () => {
@@ -99,5 +113,5 @@ test('tool activity summaries ignore dry-run edits', () => {
     'zh-CN'
   )
 
-  assert.equal(summary, '使用了 1 个工具')
+  assert.equal(summary, '进行了 1 次搜索')
 })

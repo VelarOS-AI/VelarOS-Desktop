@@ -1,19 +1,21 @@
 import * as path from "node:path";
 
+import { AppError } from "@velaros/core/error";
+
 import { AuditJournal } from "../audit/journal.js";
 import { runBatch } from "../batch/runner.js";
 import { WorkspaceError } from "../errors.js";
 import { HookRegistry } from "../hooks/registry.js";
 import { PipelineRegistry } from "../pipeline/registry.js";
 import { corePlugin } from "../plugins/core.js";
+import { createNodeCommandProvider } from "../providers/index.js";
 import { AdapterRegistry } from "../registry/adapter-registry.js";
 import { FixerRegistry } from "../registry/fixer-registry.js";
 import { PatchStrategyRegistry } from "../registry/patch-registry.js";
 import { PluginRegistry, type RegistrySink } from "../registry/plugin-registry.js";
 import { ValidatorRegistry } from "../registry/validator-registry.js";
-import { createNodeCommandProvider } from "../providers/index.js";
 import { searchWithRipgrep } from "../search/ripgrep.js";
-import type { BatchInput, BatchResult } from "../types/batch.js";
+import type { BatchInput, BatchMetrics, BatchResult } from "../types/batch.js";
 import type { Diagnostic, DiffResult,WorkspaceStatus } from "../types/common.js";
 import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types/context.js";
 import type { AmendEditInput, ApplyEditInput, ApplyResult, EditIntent, PreparedPatch,PreparedTransaction, PrepareEditInput, RollbackInput, RollbackResult } from "../types/edit.js";
@@ -101,6 +103,20 @@ const QueueRebaseFriendlyOperations = new Set<string>([
 
 type StagedFileContent = Nullable<string>;
 
+// 内存治理上限：长会话内核常驻时，避免 target/evidence/已结束事务无界增长。
+const MaxRetainedTargets = 500;
+const MaxRetainedEvidence = 500;
+const MaxRetainedTerminalTransactions = 200;
+// 全部事务（含已准备未应用的）总量兜底；正常 prepare→apply 不受影响。
+const MaxRetainedTransactions = 1000;
+
+/** applyEdit 失败回滚所需的单个路径原始状态。 */
+interface ApplyRestoreState {
+  existedBefore: boolean;
+  oldContent?: string;
+  restorable: boolean;
+}
+
 type WorkspaceRuntimeProviders = WorkspaceProviders & {
   command: CommandProvider;
 };
@@ -130,6 +146,13 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   private targets = new Map<string, ResolvedTarget>();
   private evidence = new Map<string, EvidencePack>();
   private transactions = new Map<string, Omit<PreparedTransaction, "status"> & { status: PreparedTransaction["status"] | "applied" | "validated" | "rolled_back"; appliedAt?: number }>();
+  // 已结束（applied/rolled_back）事务的淘汰队列；超过上限时移除最旧的，避免内存无界增长。
+  private terminalTransactionOrder: string[] = [];
+  // 工作区根目录是否在 git work tree 内（会话内恒定，惰性探测一次后缓存）。
+  private gitWorkTreeCache?: boolean;
+  // 批处理工作池观测：当前在跑的批次数 + 最近一次批次的指标。
+  private runningBatches = 0;
+  private lastBatchMetrics?: BatchMetrics;
 
   constructor(options: CreateWorkspaceOptions) {
     this.root = path.resolve(options.root);
@@ -212,8 +235,11 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   }
 
   private async isInsideGitWorkTree(): Promise<boolean> {
+    // 工作区根目录的 git 仓库归属在会话内是恒定的；缓存结果避免每次 apply/rollback 都新起 git 子进程。
+    if (isPresent(this.gitWorkTreeCache)) return this.gitWorkTreeCache;
     const result = await this.runGit(["rev-parse", "--is-inside-work-tree"], 5_000);
-    return result.exitCode === 0 && result.stdout.trim() === "true";
+    this.gitWorkTreeCache = result.exitCode === 0 && result.stdout.trim() === "true";
+    return this.gitWorkTreeCache;
   }
 
   private async trackCreatedFilesInGit(paths: string[]): Promise<string[]> {
@@ -326,10 +352,16 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         if (isNotNull(rgResult.hits)) {
           backend = "ripgrep";
           const enriched: SearchHit[] = [];
+          // 同一文件可能有多条命中：按路径缓存 revision，避免对同一文件重复整文件读取 + 哈希。
+          const revisionByPath = new Map<string, string>();
           for (const hit of rgResult.hits) {
             if (matchesAny(hit.path, this.policy.readDeny)) continue;
             try {
-              const snap = await this.store.snapshot(hit.path, false);
+              let revision = revisionByPath.get(hit.path);
+              if (isUndefined(revision)) {
+                revision = (await this.store.snapshot(hit.path, false)).revision;
+                revisionByPath.set(hit.path, revision);
+              }
               let snippet = hit.snippet;
               if (snippet && this.providers.secretRedaction) {
                 snippet = (
@@ -342,7 +374,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
               }
               enriched.push({
                 ...hit,
-                revision: snap.revision,
+                revision,
                 snippet,
                 trust: { source: "workspace", trust: "untrusted" },
               });
@@ -419,6 +451,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const perFileCap = Math.min(120, Math.max(maxResults * 2, 24));
     const hits: SearchHit[] = [];
     let scannedFiles = 0;
+    let stoppedEarly = false;
 
     for (const file of files) {
       scannedFiles++;
@@ -461,10 +494,16 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           });
         }
       }
+      // 命中已够：不再扫描剩余文件（这是 ripgrep 不可用时的回退路径，停止整树读取+脱敏，
+      // 避免命中很早就满足却仍把整个工作区读一遍）。停止即视为可能截断。
+      if (hits.length >= maxResults) {
+        stoppedEarly = true;
+        break;
+      }
     }
 
     hits.sort((a, b) => b.score - a.score);
-    const truncated = hits.length > maxResults;
+    const truncated = stoppedEarly || hits.length > maxResults;
     return {
       hits: hits.slice(0, maxResults),
       scannedFiles,
@@ -501,6 +540,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       const result = await adapter.resolveTarget({ ...authorizedInput, snapshot: snap });
       if (result.status === "resolved") {
         this.targets.set(result.target.targetId, result.target);
+        this.capInsertionOrderedMap(this.targets, MaxRetainedTargets);
         await this.hooks.emit("AfterResolve", this, result);
         this.journal.record({ actor: "system", action: "resolve_target", path: result.target.path, targetId: result.target.targetId, outputSummary: `${result.target.kind}:${result.target.confidence}` });
         return result;
@@ -609,12 +649,84 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       pack = { ...(sanitizedByContextProvider as EvidencePack), evidenceId: (sanitizedByContextProvider as EvidencePack).evidenceId ?? evidenceId };
     }
     this.evidence.set(evidenceId, pack);
+    this.capInsertionOrderedMap(this.evidence, MaxRetainedEvidence);
     this.journal.record({ actor: "system", action: "build_evidence", targetId: input.target?.targetId, outputSummary: evidenceId });
     return pack;
   }
 
   private getTarget(targetId?: string): ResolvedTarget | undefined {
     return targetId ? this.targets.get(targetId) : undefined;
+  }
+
+  /** 按插入顺序淘汰最旧的条目，把 Map 体积约束在上限内（Map 保留插入顺序）。 */
+  private capInsertionOrderedMap(map: Map<string, unknown>, maxSize: number): void {
+    while (map.size > maxSize) {
+      const oldest = map.keys().next().value;
+      if (isUndefined(oldest)) break;
+      map.delete(oldest);
+    }
+  }
+
+  /** 记录已结束事务，并在超过保留上限时淘汰最旧的事务记录（保留磁盘外的内存治理）。 */
+  private retainTerminalTransaction(transactionId: string): void {
+    this.terminalTransactionOrder.push(transactionId);
+    while (this.terminalTransactionOrder.length > MaxRetainedTerminalTransactions) {
+      const oldest = this.terminalTransactionOrder.shift();
+      if (isPresent(oldest) && oldest !== transactionId) this.transactions.delete(oldest);
+    }
+  }
+
+  /** 写盘前捕获每个受影响路径的原始状态，供 apply 失败时回滚（只读，不改写盘语义）。 */
+  private async captureApplyRestoreState(
+    paths: readonly string[],
+  ): Promise<Map<string, ApplyRestoreState>> {
+    const restoreByPath = new Map<string, ApplyRestoreState>();
+    for (const file of paths) {
+      if (restoreByPath.has(file)) continue;
+      const before = await this.store.snapshot(file, true, { skipFileFilter: true });
+      restoreByPath.set(file, {
+        existedBefore: before.exists && !before.isDirectory,
+        // 仅文本文件可按字符串还原；二进制/超限文件无法捕获正文，回滚时尽力而为。
+        oldContent: optionalWhen(isString(before.content), before.content),
+        restorable: isString(before.content) || !before.exists || before.isDirectory,
+      });
+    }
+    return restoreByPath;
+  }
+
+  /** apply 写盘失败时，按逆序把已写文件还原到本次 apply 前的状态，使多文件写入保持原子性。 */
+  private async restoreAppliedFiles(
+    writtenOrder: readonly string[],
+    restoreByPath: Map<string, ApplyRestoreState>,
+    transactionId: string,
+  ): Promise<void> {
+    for (const file of [...writtenOrder].reverse()) {
+      const restore = restoreByPath.get(file);
+      if (!restore) continue;
+      try {
+        if (restore.existedBefore) {
+          if (isString(restore.oldContent)) {
+            await this.store.write(file, restore.oldContent, { skipFileFilter: true });
+          } else {
+            // 无法捕获旧正文（二进制/超限文件），只能记录而非静默放过。
+            this.providers.logger?.warn?.("workspace.apply.restore.skippedBinaryOrOversize", {
+              transactionId,
+              path: file,
+            });
+          }
+        } else {
+          // 原本不存在的文件在回滚中删除，撤销本次创建。
+          await this.store.remove(file, { skipFileFilter: true });
+        }
+      } catch (restoreError) {
+        // arch-guard:silent-catch-ok 还原失败不覆盖原始写入错误；记录后继续还原其余文件。
+        this.providers.logger?.warn?.("workspace.apply.restore.failed", {
+          transactionId,
+          path: file,
+          error: AppError.getMessage(restoreError),
+        });
+      }
+    }
   }
 
   private isDeletePatch(patchValue: PreparedPatch): boolean {
@@ -769,7 +881,12 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       baseSnapshots,
       metadata: processed.metadata,
     };
-    if (options.store ?? true) this.transactions.set(tx.transactionId, tx);
+    if (options.store ?? true) {
+      this.transactions.set(tx.transactionId, tx);
+      // 兜底上限：约束「已准备但从未 apply/rollback」的被遗弃事务无界增长。
+      // 刚写入的事务在插入顺序中最新，正常 prepare→apply 流程不会被淘汰。
+      this.capInsertionOrderedMap(this.transactions, MaxRetainedTransactions);
+    }
     return tx;
   }
 
@@ -976,38 +1093,51 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       const newRevisions: Record<string, string> = {};
       const rebasedFiles = new Set<string>();
       const createdFiles: string[] = [];
-      for (let patchIndex = 0; patchIndex < tx.patches.length; patchIndex += 1) {
-        let patch = tx.patches[patchIndex];
-        if (patch.baseRevision) {
-          const current = await this.store.snapshot(patch.path, true, { skipFileFilter: true });
-          oldRevisions[patch.path] = current.revision;
-          if (current.exists && current.revision !== patch.baseRevision) {
-            // 只有保留了足够 intent 元数据的操作才允许安全 rebase。
-            const rebased = await this.tryRebasePatch(patch, current);
-            if (!rebased) {
-              throw revisionMismatch(`${patch.path} 的补丁 base revision 已变化`, { expected: patch.baseRevision, actual: current.revision });
+
+      // 写盘前先为每个受影响路径捕获原始状态，供失败回滚使用。
+      // 注意：这里只读不写，不改变下面补丁的顺序写入与 rebase 语义。
+      const restoreByPath = await this.captureApplyRestoreState(tx.changedFiles);
+      const writtenOrder: string[] = [];
+
+      try {
+        for (let patchIndex = 0; patchIndex < tx.patches.length; patchIndex += 1) {
+          let patch = tx.patches[patchIndex];
+          if (patch.baseRevision) {
+            const current = await this.store.snapshot(patch.path, true, { skipFileFilter: true });
+            oldRevisions[patch.path] = current.revision;
+            if (current.exists && current.revision !== patch.baseRevision) {
+              // 只有保留了足够 intent 元数据的操作才允许安全 rebase。
+              const rebased = await this.tryRebasePatch(patch, current);
+              if (!rebased) {
+                throw revisionMismatch(`${patch.path} 的补丁 base revision 已变化`, { expected: patch.baseRevision, actual: current.revision });
+              }
+              patch = rebased;
+              tx.patches[patchIndex] = rebased;
+              rebasedFiles.add(rebased.path);
             }
-            patch = rebased;
-            tx.patches[patchIndex] = rebased;
-            rebasedFiles.add(rebased.path);
           }
-        }
-        const op = patch.metadata?.op;
-        if (op === "delete_file" || op === "rename_file_delete") {
-          await this.store.remove(patch.path, { skipFileFilter: true });
-          newRevisions[patch.path] = "deleted";
-        } else {
-          if (op === "create_file" || op === "rename_file_create") {
-            const beforeWrite = await this.store.snapshot(patch.path, false, {
+          const op = patch.metadata?.op;
+          if (op === "delete_file" || op === "rename_file_delete") {
+            await this.store.remove(patch.path, { skipFileFilter: true });
+            newRevisions[patch.path] = "deleted";
+          } else {
+            if (op === "create_file" || op === "rename_file_create") {
+              const beforeWrite = await this.store.snapshot(patch.path, false, {
+                skipFileFilter: true,
+              });
+              if (!beforeWrite.exists) createdFiles.push(patch.path);
+            }
+            const snap = await this.store.write(patch.path, patch.newContent ?? "", {
               skipFileFilter: true,
             });
-            if (!beforeWrite.exists) createdFiles.push(patch.path);
+            newRevisions[patch.path] = snap.revision;
           }
-          const snap = await this.store.write(patch.path, patch.newContent ?? "", {
-            skipFileFilter: true,
-          });
-          newRevisions[patch.path] = snap.revision;
+          if (!writtenOrder.includes(patch.path)) writtenOrder.push(patch.path);
         }
+      } catch (writeError) {
+        // 多文件写入原子化：任一补丁失败时，按逆序把已写文件还原到本次 apply 前的状态。
+        await this.restoreAppliedFiles(writtenOrder, restoreByPath, tx.transactionId);
+        throw writeError;
       }
       const gitTrackedFiles = await this.trackCreatedFilesInGit(createdFiles);
       if (gitTrackedFiles.length > 0) {
@@ -1018,6 +1148,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       }
       tx.status = "applied";
       tx.appliedAt = Date.now();
+      this.retainTerminalTransaction(tx.transactionId);
       const result: ApplyResult = {
         status: "applied",
         transactionId: tx.transactionId,
@@ -1114,6 +1245,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         : [];
       const gitUntrackedFiles = await this.untrackCreatedFilesFromGit(gitTrackedFiles);
       tx.status = "rolled_back";
+      this.retainTerminalTransaction(tx.transactionId);
       const result: RollbackResult = {
         status: "rolled_back",
         transactionId: tx.transactionId,
@@ -1151,6 +1283,8 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       plugins: this.plugins.list().map((p) => p.name),
       adapters: this.adapters.listFactoryIds(),
       validators: this.validators.listIds(),
+      runningBatches: this.runningBatches,
+      lastBatch: this.lastBatchMetrics,
     };
   }
 
@@ -1164,9 +1298,27 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return this.transactions.get(idValue) as PreparedTransaction | undefined;
   }
 
-  /** 执行批处理任务，并复用同一个 workspace 实例。 */
+  /** 执行批处理任务，并复用同一个 workspace 实例；记录工作池指标供 status/telemetry 观测。 */
   public async runBatch(input: BatchInput): Promise<BatchResult> {
-    return runBatch(this, input);
+    this.runningBatches += 1;
+    try {
+      const result = await runBatch(this, input);
+      if (isPresent(result.metrics)) {
+        this.lastBatchMetrics = result.metrics;
+        void this.providers.telemetry?.emit?.({
+          name: "workspace.batch",
+          properties: { ok: result.ok, ...result.metrics },
+        });
+        this.journal.record({
+          actor: "system",
+          action: "batch",
+          outputSummary: `${result.metrics.totalTasks} tasks, peak ${result.metrics.peakActive}/${result.metrics.concurrencyLimit}, ${result.metrics.durationMs}ms`,
+        });
+      }
+      return result;
+    } finally {
+      this.runningBatches -= 1;
+    }
   }
 
   private withIntentMetadata(patches: PreparedPatch[], intent: EditIntent): PreparedPatch[] {

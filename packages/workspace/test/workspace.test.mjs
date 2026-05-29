@@ -17,10 +17,12 @@ import {
   createRecommendedWorkspace,
   createSecretRedactionProvider,
   createVelarosWorkspaceBridge,
-  createWorkspaceToolSchemaBundle,
   createWorkspace,
+  createWorkspaceToolSchemaBundle,
+  getWorkspaceToolExampleInputs,
   typescriptPlugin,
   validationPlugin,
+  WorkspaceConcepts,
 } from '../dist/index.js'
 import { jsTsPlugin, treeSitterPlugin } from '../dist/plugins/index.js'
 import { lspPlugin } from '../dist/plugins/lsp.js'
@@ -71,6 +73,33 @@ function collectSchemaRefs(value, refs = []) {
     }
   }
   return refs
+}
+
+function hasJsonReadBoundRequirement(value) {
+  if (!value || typeof value !== 'object') return false
+  if (Array.isArray(value.anyOf)) {
+    const requiredFields = new Set(value.anyOf.flatMap((branch) => (
+      branch && typeof branch === 'object' && Array.isArray(branch.required)
+        ? branch.required
+        : []
+    )))
+    if (
+      requiredFields.has('range') &&
+      requiredFields.has('maxBytes') &&
+      requiredFields.has('maxChars') &&
+      requiredFields.has('allowUnbounded')
+    ) {
+      return true
+    }
+  }
+  for (const nested of Object.values(value)) {
+    if (Array.isArray(nested)) {
+      if (nested.some((item) => hasJsonReadBoundRequirement(item))) return true
+    } else if (hasJsonReadBoundRequirement(nested)) {
+      return true
+    }
+  }
+  return false
 }
 
 function testRangeFromOffsets(content, startOffset, endOffset) {
@@ -203,6 +232,23 @@ test('MCP workspace server treats omitted args as an empty object for no-arg too
   assert.ok(Array.isArray(status.plugins))
 })
 
+test('MCP workspace server lists compact shared-def tool schemas by default', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const server = createMcpLikeServer(workspace)
+
+  const compact = server.listTools()
+  const expanded = server.listExpandedTools()
+
+  assert.equal(compact.schemaVersion, 1)
+  assert.equal(compact.tools.length, expanded.length)
+  assert.ok(Object.keys(compact.$defs).length > 0)
+  assert.ok(JSON.stringify(compact.tools).includes('#/$defs/'))
+  assert.ok(JSON.stringify(compact).length <= 40_000)
+  assert.ok(JSON.stringify(expanded).length > JSON.stringify(compact).length)
+  assert.equal(expanded.some((tool) => tool.name === wsTool.read), true)
+})
+
 test('workspace tool execution adapters share schema parsing and runtime behavior', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'src'), { recursive: true })
@@ -213,26 +259,56 @@ test('workspace tool execution adapters share schema parsing and runtime behavio
   const mcp = createMcpLikeServer(workspace)
 
   assert.equal(agentTools.size, mcpDescriptors.size)
-  assert.equal(mcp.listTools().length, agentTools.size)
+  assert.equal(mcp.listTools().tools.length, agentTools.size)
   assert.equal(mcpDescriptors.get(wsTool.prepareEdit).inputSchema.properties.operations.items.properties.operation.oneOf.length, 17)
 
   const agentRead = await agentTools.get(wsTool.read).execute({
-    path: 'src/exec.ts',
+    paths: ['src/exec.ts'],
     maxBytes: 1000,
   })
   const mcpRead = await mcp.callTool(wsTool.read, {
-    path: 'src/exec.ts',
+    paths: ['src/exec.ts'],
     maxBytes: 1000,
   })
-  assert.equal(agentRead.content, mcpRead.content)
-  assert.match(mcpRead.content, /value = 1/)
+  assert.equal(agentRead.files[0].content, mcpRead.files[0].content)
+  assert.match(mcpRead.files[0].content, /value = 1/)
+
+  const mcpBatchRead = await mcp.callTool(wsTool.runBatch, {
+    tasks: [{
+      id: 'read-exec',
+      op: {
+        kind: 'read',
+        input: {
+          paths: ['src/exec.ts'],
+          maxBytes: 1000,
+        },
+      },
+    }],
+  })
+  assert.equal(mcpBatchRead.ok, true)
+  assert.match(mcpBatchRead.results[0].result.files[0].content, /value = 1/)
 
   await assert.rejects(
-    () => agentTools.get(wsTool.read).execute({ path: 123 }),
+    () => mcp.callTool(wsTool.runBatch, {
+      tasks: [{
+        id: 'read-exec',
+        op: {
+          kind: 'read',
+          input: {
+            path: 'src/exec.ts',
+          },
+        },
+      }],
+    }),
+    /paths|expected array/i
+  )
+
+  await assert.rejects(
+    () => agentTools.get(wsTool.read).execute({ paths: [123] }),
     /expected string/i
   )
   await assert.rejects(
-    () => mcp.callTool(wsTool.read, { path: 123 }),
+    () => mcp.callTool(wsTool.read, { paths: [123] }),
     /expected string/i
   )
 
@@ -300,6 +376,78 @@ test('workspace agent tool descriptions keep the progressive evidence protocol l
   }
 })
 
+test('workspace tool typed examples parse against their own schema (L3/L5 guardrail)', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const tools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
+  const exampleInputs = getWorkspaceToolExampleInputs()
+
+  assert.equal(exampleInputs.size, tools.size, 'every tool must register at least one typed example')
+  for (const [name, tool] of tools) {
+    const examples = exampleInputs.get(name)
+    assert.ok(examples && examples.length > 0, `${name} should register typed examples`)
+    for (const example of examples) {
+      const parsed = tool.schema.safeParse(example)
+      assert.equal(parsed.success, true, `${name} example must satisfy its schema: ${JSON.stringify(example)}`)
+    }
+  }
+})
+
+test('workspace tool descriptions reference every shared concept (L1 single-source)', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const descriptions = createAgentTools(workspace).map((tool) => tool.description)
+  const haystack = descriptions.join('\n')
+
+  for (const [conceptId, text] of Object.entries(WorkspaceConcepts)) {
+    assert.ok(
+      haystack.includes(text),
+      `concept ${conceptId} is defined but never referenced by any tool description`
+    )
+  }
+})
+
+test('workspace compact tool descriptions stay structured but shrink token cost (L4)', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const fullTools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
+  const compactTools = new Map(
+    createAgentTools(workspace, { detail: 'compact' }).map((tool) => [tool.name, tool])
+  )
+
+  assert.equal(compactTools.size, fullTools.size, 'compact mode must expose the same tools')
+
+  let fullChars = 0
+  let compactChars = 0
+  for (const [name, compact] of compactTools) {
+    const full = fullTools.get(name)
+    fullChars += full.description.length
+    compactChars += compact.description.length
+
+    // Compact stays a valid structured description: keeps every required section in order.
+    assert.match(compact.description, /^描述：/, `${name} compact description must keep 描述`)
+    for (const section of ['适合', '禁止', '用法', '示例', '注意']) {
+      assert.match(
+        compact.description,
+        new RegExp(`${section}：\\n- `),
+        `${name} compact description must keep at least one ${section} bullet`
+      )
+    }
+    // Compact must never be longer than full.
+    assert.ok(
+      compact.description.length <= full.description.length,
+      `${name} compact description must not exceed full length`
+    )
+  }
+
+  // The whole point of L4: meaningfully fewer characters overall. The package surface
+  // is already lean, so the floor is modest here; the App kernel tools save much more.
+  assert.ok(
+    compactChars < fullChars * 0.9,
+    `compact descriptions should cut >=10% chars (full=${fullChars}, compact=${compactChars})`
+  )
+})
+
 test('workspace agent tool examples are concrete parameter objects', async () => {
   const root = await tmp()
   const workspace = await createWorkspace({ root })
@@ -326,11 +474,16 @@ test('workspace agent tools expose zod schemas and derived json schemas', async 
   const mcpTools = new Map(createMcpTools(workspace).map((tool) => [tool.name, tool]))
   const readDescriptor = mcpTools.get(wsTool.read)
   assert.equal(readDescriptor?.inputSchema?.type, 'object')
-  assert.equal(readDescriptor?.inputSchema?.properties?.path?.type, 'string')
+  assert.equal(Object.hasOwn(readDescriptor?.inputSchema?.properties ?? {}, 'path'), false)
+  assert.equal(readDescriptor?.inputSchema?.properties?.paths?.type, 'array')
 
   assert.throws(() => readTool.schema.parse(null), /expected object/i)
-  const result = await readTool.execute({ path: 'src/a.ts', maxBytes: 1000, extra: true })
-  assert.equal(result.snapshot.path, 'src/a.ts')
+  await assert.rejects(
+    () => readTool.execute({ paths: ['src/a.ts'], maxBytes: 1000, extra: true }),
+    /extra|Unrecognized/i
+  )
+  const result = await readTool.execute({ paths: ['src/a.ts'], maxBytes: 1000 })
+  assert.equal(result.files[0].snapshot.path, 'src/a.ts')
 })
 
 test('workspace read honors maxChars from the generated schema', async () => {
@@ -340,10 +493,89 @@ test('workspace read honors maxChars from the generated schema', async () => {
   const workspace = await createWorkspace({ root })
   const tools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
 
-  const result = await tools.get(wsTool.read).execute({ path: 'src/a.ts', maxChars: 3 })
+  const result = await tools.get(wsTool.read).execute({ paths: ['src/a.ts'], maxChars: 3 })
 
-  assert.equal(result.content, 'abc')
+  assert.equal(result.files[0].content, 'abc')
+  assert.equal(result.files[0].truncated, true)
+})
+
+test('workspace read and stat honor bounds for files above the full-read limit', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'big.txt'), `${'x'.repeat(2048)}\n`)
+  const workspace = await createWorkspace({
+    root,
+    corePolicy: { maxFileSizeToReadBytes: 64 },
+  })
+
+  const stat = await workspace.stat({ path: 'big.txt' })
+  const result = await workspace.read({ path: 'big.txt', maxChars: 12 })
+
+  assert.equal(stat.readableText, true)
+  assert.equal(typeof stat.revision, 'string')
+  assert.equal(result.content, 'x'.repeat(12))
   assert.equal(result.truncated, true)
+  assert.equal(result.hasMore, true)
+})
+
+test('workspace read agent tool requires paths only', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'a.txt'), 'a\n')
+  const workspace = await createWorkspace({ root })
+  const tools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
+  const readTool = tools.get(wsTool.read)
+
+  await assert.rejects(
+    () => readTool.execute({}),
+    /paths|expected array/i
+  )
+  await assert.rejects(
+    () => readTool.execute({ path: 'a.txt' }),
+    /paths|expected array/i
+  )
+  await assert.rejects(
+    () => readTool.execute({ paths: ['a.txt'] }),
+    /allowUnbounded|range|maxBytes|maxChars|无界/i
+  )
+  await assert.rejects(
+    () =>
+      readTool.execute({
+        paths: ['a.txt'],
+        range: { startOffset: 1, endOffset: 2 },
+        allowUnbounded: true,
+      }),
+    /startOffset|endOffset|Unrecognized/i
+  )
+
+  const unbounded = await readTool.execute({ paths: ['a.txt'], allowUnbounded: true })
+  assert.equal(unbounded.files[0].content, 'a\n')
+})
+
+test('workspace read agent tool accepts per-path base revisions', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'a.txt'), 'a\n')
+  await fs.writeFile(path.join(root, 'b.txt'), 'b\n')
+  const workspace = await createWorkspace({ root })
+  const tools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
+  const readTool = tools.get(wsTool.read)
+  const revA = (await workspace.read({ path: 'a.txt' })).snapshot.revision
+  const revB = (await workspace.read({ path: 'b.txt' })).snapshot.revision
+
+  const result = await readTool.execute({
+    paths: ['a.txt', 'b.txt'],
+    baseRevisions: { 'a.txt': revA, 'b.txt': revB },
+    maxChars: 10,
+  })
+
+  assert.deepEqual(result.files.map((file) => file.snapshot.path), ['a.txt', 'b.txt'])
+  await assert.rejects(
+    () =>
+      readTool.execute({
+        paths: ['a.txt', 'b.txt'],
+        baseRevision: revA,
+        maxChars: 10,
+      }),
+    /baseRevision|Unrecognized|Expected/i
+  )
 })
 
 test('workspace agent tool input schemas describe model-facing parameters', async () => {
@@ -352,9 +584,18 @@ test('workspace agent tool input schemas describe model-facing parameters', asyn
   const tools = new Map(createMcpTools(workspace).map((tool) => [tool.name, tool]))
 
   const readSchema = tools.get(wsTool.read).inputSchema
-  assert.match(readSchema.properties.path.description, /描述：/)
+  assert.equal(Object.hasOwn(readSchema.properties, 'path'), false)
+  assert.equal(Object.hasOwn(readSchema.properties, 'baseRevision'), false)
+  assert.ok(Object.hasOwn(readSchema.properties, 'baseRevisions'))
+  assert.ok(Object.hasOwn(readSchema.properties, 'allowUnbounded'))
+  assert.match(readSchema.properties.paths.description, /描述：/)
+  assert.equal(readSchema.properties.paths.maxItems, 20)
   assert.match(readSchema.properties.range.description, /有界/)
+  assert.equal(Object.hasOwn(readSchema.properties.range.properties, 'startOffset'), false)
   assert.match(readSchema.properties.maxBytes.description, /字节/)
+  assert.equal(readSchema.properties.maxBytes.maximum, 5 * 1024 * 1024)
+  assert.equal(readSchema.properties.maxChars.maximum, 500_000)
+  assert.equal(hasJsonReadBoundRequirement(readSchema), true)
 
   const listSchema = tools.get(wsTool.listFiles).inputSchema
   assert.match(listSchema.properties.include.description, /glob/)
@@ -489,6 +730,8 @@ test('workspace agent tool input schemas describe model-facing parameters', asyn
 
   const batchSchema = tools.get(wsTool.runBatch).inputSchema
   assert.match(batchSchema.properties.tasks.description, /任务/)
+  assert.equal(batchSchema.properties.tasks.minItems, 1)
+  assert.equal(batchSchema.properties.concurrency.type, 'integer')
   const batchOperation = batchSchema.properties.tasks.items.properties.op
   assert.match(batchOperation.description, /按 kind 选择/)
   assert.equal(batchOperation.oneOf.length, 7)
@@ -496,7 +739,14 @@ test('workspace agent tool input schemas describe model-facing parameters', asyn
     batchOperation.oneOf.map((branch) => [branch.properties.kind.const, branch])
   )
   assert.deepEqual([...batchBranchByKind.keys()], ['read', 'search', 'resolve', 'prepare', 'apply', 'validate', 'rollback'])
-  assert.match(batchBranchByKind.get('read').properties.input.properties.maxChars.description, /字符数/)
+  const batchReadInput = batchBranchByKind.get('read').properties.input
+  assert.equal(Object.hasOwn(batchReadInput.properties, 'path'), false)
+  assert.equal(batchReadInput.properties.paths.type, 'array')
+  assert.equal(batchReadInput.properties.paths.maxItems, 20)
+  assert.equal(Object.hasOwn(batchReadInput.properties.range.properties, 'startOffset'), false)
+  assert.match(batchReadInput.properties.paths.description, /路径列表/)
+  assert.match(batchReadInput.properties.maxChars.description, /字符数/)
+  assert.equal(hasJsonReadBoundRequirement(batchReadInput), true)
   assert.match(batchBranchByKind.get('prepare').properties.input.properties.operations.description, /编辑 intent/)
   assert.equal(batchBranchByKind.has('custom'), false)
   assert.match(batchSchema.properties.mode.description, /执行模式/)
@@ -544,6 +794,15 @@ test('workspace compact tool schema bundle freezes the 1.0 model-facing contract
   assert.ok(Object.keys(bundle.$defs).length > 0)
   assert.ok(JSON.stringify(bundle.tools).includes('#/$defs/'))
   assert.equal(JSON.stringify(bundle).includes('velaros_workspace_prepare_edit#/$defs'), false)
+  for (const tool of bundle.tools) {
+    for (const [propertyName, propertySchema] of Object.entries(tool.inputSchema.properties ?? {})) {
+      assert.equal(
+        typeof propertySchema.description,
+        'string',
+        `${tool.name}.${propertyName} should keep a local description even when it uses $ref`
+      )
+    }
+  }
   for (const description of collectSchemaDescriptions(bundle)) {
     assert.doesNotMatch(description, /velaros_workspace_/)
   }
@@ -554,6 +813,21 @@ test('workspace compact tool schema bundle freezes the 1.0 model-facing contract
   assert.ok(
     JSON.stringify(bundle).length <= 40_000,
     `schema bundle is too large: ${JSON.stringify(bundle).length}`
+  )
+  const bundleToolByName = new Map(bundle.tools.map((tool) => [tool.name, tool]))
+  assert.equal(
+    hasJsonReadBoundRequirement({
+      ...bundleToolByName.get(wsTool.read).inputSchema,
+      $defs: bundle.$defs,
+    }),
+    true
+  )
+  assert.equal(
+    hasJsonReadBoundRequirement({
+      ...bundleToolByName.get(wsTool.runBatch).inputSchema,
+      $defs: bundle.$defs,
+    }),
+    true
   )
 
   const contractSnapshot = {
@@ -1539,20 +1813,24 @@ test('recommended workspace, LSP plugin, and Velaros bridge expose optional inte
   assert.equal(registeredModules[0], bridge.asModule())
   assert.equal(bridge.asModule(), bridge.asModule())
   assert.equal((await bridge.workspace.read({ path: 'bridge.txt' })).content, 'bridge\n')
-  assert.equal(bridge.asModule().mcp.listTools().length, bridge.tools.length)
+  assert.equal(bridge.asModule().mcp.listTools().tools.length, bridge.tools.length)
+  assert.equal(bridge.asModule().toolSchemaBundle.tools.length, bridge.tools.length)
+  assert.ok(JSON.stringify(bridge.asModule().toolSchemaBundle).length <= 40_000)
 })
 
 test('Velaros bridge tool registration is idempotent', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'bridge.txt'), 'bridge\n')
   const registeredToolNames = []
+  const registrationMetadata = []
   const bridge = await createVelarosWorkspaceBridge({
     root,
     autoRegisterTools: true,
     velaros: {
       tools: {
-        registerMany(tools) {
+        registerMany(tools, metadata) {
           registeredToolNames.push(...tools.map((tool) => tool.name))
+          registrationMetadata.push(metadata)
         },
       },
     },
@@ -1563,6 +1841,9 @@ test('Velaros bridge tool registration is idempotent', async () => {
 
   assert.equal(registeredToolNames.filter((name) => name === wsTool.read).length, 1)
   assert.equal(registeredToolNames.length, bridge.tools.length)
+  assert.equal(registrationMetadata.length, 1)
+  assert.equal(registrationMetadata[0].schemaBundle, bridge.toolSchemaBundle)
+  assert.equal(registrationMetadata[0].schemaBundle, bridge.asModule().toolSchemaBundle)
 })
 
 test('Velaros bridge and built-in plugins source their version from package metadata', async () => {
@@ -1830,6 +2111,118 @@ test('prepareEdit rejects stale input.baseRevision without resolveTarget', async
   assert.equal(applied.status, 'applied')
 })
 
+test('default revisionStrategy is metadata: snapshot skips content hash but still tracks edits', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'meta.txt'), 'alpha\n')
+  const workspace = await createWorkspace({ root })
+  assert.equal(workspace.policy.revisionStrategy, 'metadata')
+
+  const read1 = await workspace.read({ path: 'meta.txt' })
+  const rev1 = read1.snapshot.revision
+  assert.ok(rev1)
+  // metadata 模式下 sha256 是元数据指纹，而非内容哈希。
+  assert.notEqual(read1.snapshot.sha256, sha256Hex('alpha\n'))
+
+  const tx = await workspace.prepareEdit({
+    operations: [{ operation: { type: 'replace_text', path: 'meta.txt', oldText: 'alpha', newText: 'beta-text' } }],
+    baseRevision: rev1,
+  })
+  const applied = await workspace.applyEdit({ transactionId: tx.transactionId })
+  assert.equal(applied.status, 'applied')
+
+  const read2 = await workspace.read({ path: 'meta.txt' })
+  // 内容/大小变化 -> revision 变化，正常编辑流转可被识别。
+  assert.notEqual(read2.snapshot.revision, rev1)
+})
+
+test('content revisionStrategy can be selected and exposes the real content hash', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'exact.txt'), 'alpha\n')
+  const workspace = await createWorkspace({ root, corePolicy: { revisionStrategy: 'content' } })
+  assert.equal(workspace.policy.revisionStrategy, 'content')
+
+  const read1 = await workspace.read({ path: 'exact.txt' })
+  // content 模式下 sha256 必须等于文件内容的真实哈希。
+  assert.equal(read1.snapshot.sha256, sha256Hex('alpha\n'))
+
+  const tx = await workspace.prepareEdit({
+    operations: [{ operation: { type: 'replace_text', path: 'exact.txt', oldText: 'alpha', newText: 'omega' } }],
+    baseRevision: read1.snapshot.revision,
+  })
+  const applied = await workspace.applyEdit({ transactionId: tx.transactionId })
+  assert.equal(applied.status, 'applied')
+  const read2 = await workspace.read({ path: 'exact.txt' })
+  assert.equal(read2.snapshot.sha256, sha256Hex('omega\n'))
+  assert.notEqual(read2.snapshot.revision, read1.snapshot.revision)
+})
+
+test('metadata revisionStrategy misses a same-size change pinned to the same mtime (documented limitation)', async () => {
+  const root = await tmp()
+  const file = path.join(root, 'pin.txt')
+  await fs.writeFile(file, 'AAAA')
+  const fixed = new Date('2026-01-01T00:00:00.000Z')
+  await fs.utimes(file, fixed, fixed)
+
+  const workspace = await createWorkspace({ root })
+  assert.equal(workspace.policy.revisionStrategy, 'metadata')
+  const rev1 = (await workspace.read({ path: 'pin.txt' })).snapshot.revision
+
+  // 同字节数改写，并把 mtime 钉回同一时刻：metadata 模式只看 path+mtimeNs+size，
+  // 因此察觉不到这次内容变化。这是为跳过整文件哈希而接受的已知风险，固化在此防回归。
+  await fs.writeFile(file, 'BBBB')
+  await fs.utimes(file, fixed, fixed)
+  const rev2 = (await workspace.read({ path: 'pin.txt' })).snapshot.revision
+  assert.equal(rev2, rev1)
+})
+
+test('content revisionStrategy detects the same-size same-mtime change that metadata misses', async () => {
+  const root = await tmp()
+  const file = path.join(root, 'pin.txt')
+  await fs.writeFile(file, 'AAAA')
+  const fixed = new Date('2026-01-01T00:00:00.000Z')
+  await fs.utimes(file, fixed, fixed)
+
+  const workspace = await createWorkspace({ root, corePolicy: { revisionStrategy: 'content' } })
+  const rev1 = (await workspace.read({ path: 'pin.txt' })).snapshot.revision
+
+  await fs.writeFile(file, 'BBBB')
+  await fs.utimes(file, fixed, fixed)
+  const rev2 = (await workspace.read({ path: 'pin.txt' })).snapshot.revision
+  // content 模式重新哈希内容，能识别 metadata 模式漏掉的等长同时刻改写。
+  assert.notEqual(rev2, rev1)
+})
+
+test('runBatch atomic surfaces rollback failures instead of swallowing them', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'a.txt'), 'a\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [{ operation: { type: 'replace_text', path: 'a.txt', oldText: 'a', newText: 'A' } }],
+  })
+
+  // 强制回滚失败，验证 atomic 回滚阶段把失败上报到 rollbackFailures，而不是静默吞掉。
+  workspace.rollback = async () => {
+    throw new Error('rollback boom')
+  }
+
+  const result = await workspace.runBatch({
+    atomic: true,
+    stopOnError: false,
+    tasks: [
+      { id: 'apply', op: { kind: 'apply', input: { transactionId: tx.transactionId } } },
+      { id: 'fail', op: { kind: 'custom', run: async () => { throw new Error('task boom') } } },
+    ],
+  })
+
+  assert.equal(result.ok, false)
+  assert.ok(Array.isArray(result.rollbackFailures))
+  assert.equal(result.rollbackFailures.length, 1)
+  assert.equal(result.rollbackFailures[0].transactionId, tx.transactionId)
+  // 回滚失败的事务不应出现在 rolledBackTransactions（避免误报已撤销）。
+  assert.equal(result.rolledBackTransactions.includes(tx.transactionId), false)
+})
+
 test('applyEdit queues same-file writers and reports stale follower revision', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'shared.txt'), 'one\n')
@@ -2028,4 +2421,213 @@ test('batch scheduler supports dependencies and concurrency', async () => {
   })
   assert.equal(batch.ok, true)
   assert.equal(batch.results.length, 2)
+})
+
+test('batch scheduler blocks dependents of failed tasks while continuing independent work', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  let dependentRan = false
+  let independentRan = false
+
+  const batch = await workspace.runBatch({
+    stopOnError: false,
+    tasks: [
+      {
+        id: 'fail',
+        op: {
+          kind: 'custom',
+          run() {
+            throw new Error('boom')
+          },
+        },
+      },
+      {
+        id: 'dependent',
+        dependsOn: ['fail'],
+        op: {
+          kind: 'custom',
+          run() {
+            dependentRan = true
+          },
+        },
+      },
+      {
+        id: 'independent',
+        op: {
+          kind: 'custom',
+          run() {
+            independentRan = true
+          },
+        },
+      },
+    ],
+  })
+
+  const dependent = batch.results.find((result) => result.id === 'dependent')
+  assert.equal(batch.ok, false)
+  assert.equal(dependentRan, false)
+  assert.equal(independentRan, true)
+  assert.equal(dependent.ok, false)
+  assert.equal(dependent.error.code, 'DEPENDENCY_FAILED')
+})
+
+test('batch worker pool caps concurrency and continuously backfills slots', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  let active = 0
+  let maxActive = 0
+  let completed = 0
+  const makeTask = (id) => ({
+    id,
+    op: {
+      kind: 'custom',
+      async run() {
+        active += 1
+        maxActive = Math.max(maxActive, active)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        active -= 1
+        completed += 1
+      },
+    },
+  })
+
+  const batch = await workspace.runBatch({
+    concurrency: 3,
+    tasks: Array.from({ length: 9 }, (_unused, index) => makeTask(`t${index}`)),
+  })
+
+  assert.equal(batch.ok, true)
+  // 全部任务都跑完 → 槽位被持续回填（不是「整波等齐」）。
+  assert.equal(completed, 9)
+  assert.equal(batch.results.length, 9)
+  // 并发上限被尊重，且确实并行（不是退化成串行）。
+  assert.ok(maxActive <= 3, `maxActive ${maxActive} 超过并发上限`)
+  assert.ok(maxActive >= 2, `maxActive ${maxActive} 未体现并行`)
+
+  // 工作池指标随结果返回。
+  assert.ok(batch.metrics)
+  assert.equal(batch.metrics.totalTasks, 9)
+  assert.equal(batch.metrics.concurrencyLimit, 3)
+  assert.ok(batch.metrics.peakActive >= 2 && batch.metrics.peakActive <= 3)
+  assert.ok(batch.metrics.maxQueuedReady >= 1) // 9 任务 / 并发 3，必有就绪任务在排队
+  assert.ok(batch.metrics.durationMs >= 0)
+
+  // status() 暴露最近一次批次指标，且没有遗留在跑的批次。
+  const status = await workspace.status()
+  assert.equal(status.runningBatches, 0)
+  assert.deepEqual(status.lastBatch, batch.metrics)
+})
+
+test('batch default concurrency uses the policy cap', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const batch = await workspace.runBatch({
+    tasks: Array.from({ length: 5 }, (_unused, index) => ({
+      id: `t${index}`,
+      op: { kind: 'custom', run() {} },
+    })),
+  })
+  assert.equal(batch.ok, true)
+  // 未显式传 concurrency → 默认取 policy.maxConcurrentBatchTasks（默认 8）。
+  assert.equal(batch.metrics.concurrencyLimit, 8)
+})
+
+test('batch scheduler reports unsatisfiable or cyclic dependencies', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+
+  const batch = await workspace.runBatch({
+    stopOnError: false,
+    tasks: [
+      { id: 'a', dependsOn: ['b'], op: { kind: 'custom', run() {} } },
+      { id: 'b', dependsOn: ['a'], op: { kind: 'custom', run() {} } },
+    ],
+  })
+
+  assert.equal(batch.ok, false)
+  assert.equal(batch.results.length, 2)
+  assert.ok(batch.results.every((result) => !result.ok))
+})
+
+test('applyEdit is atomic: a mid-commit write failure restores already-written files', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  // x.ts 是一个文件；后续把它当作目录写子文件会触发 ENOTDIR，从而让第二个补丁在写盘阶段失败。
+  await fs.writeFile(path.join(root, 'src/x.ts'), 'OLD\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'src/x.ts',
+          oldText: 'OLD',
+          newText: 'NEW',
+        },
+      },
+      {
+        operation: {
+          type: 'create_file',
+          path: 'src/x.ts/child.ts',
+          content: 'child',
+        },
+      },
+    ],
+  })
+  assert.equal(tx.status, 'prepared')
+
+  await assert.rejects(() => workspace.applyEdit({ transactionId: tx.transactionId }))
+
+  // 第一个文件必须被还原为旧内容，工作区不能留下「半改」状态。
+  assert.equal(await fs.readFile(path.join(root, 'src/x.ts'), 'utf8'), 'OLD\n')
+  const status = await workspace.status()
+  assert.equal(status.locks.length, 0)
+})
+
+test('applyEdit rolls back earlier writes when a later patch hits a base revision mismatch', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/a.ts'), 'const a = 1\n')
+  await fs.writeFile(path.join(root, 'src/b.ts'), 'const b = 1\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      { operation: { type: 'replace_text', path: 'src/a.ts', oldText: 'const a = 1', newText: 'const a = 2' } },
+      { operation: { type: 'replace_text', path: 'src/b.ts', oldText: 'const b = 1', newText: 'const b = 2' } },
+    ],
+  })
+
+  // 在 apply 前从外部改动 b.ts，使其内容与 revision 漂移且无法 rebase（oldText 不再存在）。
+  await fs.writeFile(path.join(root, 'src/b.ts'), 'const b = 999\n')
+
+  await assert.rejects(() => workspace.applyEdit({ transactionId: tx.transactionId }))
+
+  // a.ts 先被写入又被回滚，最终仍是原始内容，工作区不留「半改」状态。
+  assert.equal(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), 'const a = 1\n')
+  // b.ts 的外部改动不应被覆盖。
+  assert.equal(await fs.readFile(path.join(root, 'src/b.ts'), 'utf8'), 'const b = 999\n')
+})
+
+test('kernel bounds retained terminal transactions to avoid unbounded growth', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const iterations = 230
+
+  for (let index = 0; index < iterations; index += 1) {
+    const tx = await workspace.prepareEdit({
+      operations: [
+        { operation: { type: 'create_file', path: `notes/file-${index}.txt`, content: `note ${index}\n` } },
+      ],
+    })
+    await workspace.applyEdit({ transactionId: tx.transactionId })
+  }
+
+  const status = await workspace.status()
+  // 已结束事务保留上限为 200；事务 Map 不应随应用次数无界增长。
+  assert.ok(
+    status.transactions <= 200,
+    `expected retained transactions <= 200, got ${status.transactions}`
+  )
 })

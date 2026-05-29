@@ -1790,7 +1790,7 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_read', { path: 'a.ts', maxChars: 1000 }, true)
+  executor.enqueue('tool-1', 'velaros_workspace_read', { paths: ['a.ts'], maxChars: 1000 }, true)
   const results = await executor.collectAll()
 
   assert.match(results[0]?.error ?? '', /orchestrator status is paused/)

@@ -202,6 +202,77 @@ function structureToolDescriptionForModel(
   })
 }
 
+/**
+ * 工具描述详细程度（渐进式披露 / progressive disclosure）。
+ * - full：保留作者写下的全部条目。
+ * - compact：保留结构与每个分节的首条要点，作为 tier-1 精简描述，降低 token 成本。
+ */
+type ToolDescriptionDetail = 'full' | 'compact'
+
+/**
+ * 把一段“完整结构化工具描述”压缩成 tier-1 精简版：
+ * - 保留 `描述：` 段落与分节顺序；
+ * - 保留 `强制流程：`（这是被刻意强制的执行门禁，必须完整保留）；
+ * - 其余建议性分节（适合/禁止/用法/示例/注意）只保留第一条要点。
+ *
+ * 结果仍是合法的结构化描述（每个必需分节至少保留一条），因此可继续通过
+ * `isStructuredToolDescription` 校验与各宿主的分类整理流程。非结构化输入原样返回。
+ */
+function compactStructuredToolDescription(description: string): string {
+  const trimmed = description.trim()
+  if (!isStructuredToolDescription(trimmed)) {
+    return trimmed
+  }
+
+  const blocks = trimmed.split(/\n{2,}/)
+  return blocks
+    .map((block, index) => {
+      if (index === 0) {
+        return block
+      }
+      const lines = block.split('\n')
+      const title = lines[0] ?? ''
+      if (title === '强制流程：') {
+        return block
+      }
+      const firstBullet = lines.slice(1).find((line) => line.startsWith('- '))
+      return isString(firstBullet) ? `${title}\n${firstBullet}` : block
+    })
+    .join('\n\n')
+}
+
+/**
+ * 把一段“完整结构化参数描述”压缩成 tier-1 精简版：
+ * - 保留 `描述：` 段落与分节顺序；
+ * - 保留 `取值：`（枚举/合法取值说明是模型选对入参的依据，必须完整保留）；
+ * - 其余建议性分节（用法/注意）只保留第一条要点。
+ *
+ * 结果仍是合法的结构化参数描述，可继续通过 `isStructuredParameterDescription`。
+ * 非结构化输入原样返回。
+ */
+function compactStructuredParameterDescription(description: string): string {
+  const trimmed = description.trim()
+  if (!isStructuredParameterDescription(trimmed)) {
+    return trimmed
+  }
+
+  const blocks = trimmed.split(/\n{2,}/)
+  return blocks
+    .map((block, index) => {
+      if (index === 0) {
+        return block
+      }
+      const lines = block.split('\n')
+      const title = lines[0] ?? ''
+      if (title === '取值：') {
+        return block
+      }
+      const firstBullet = lines.slice(1).find((line) => line.startsWith('- '))
+      return isString(firstBullet) ? `${title}\n${firstBullet}` : block
+    })
+    .join('\n\n')
+}
+
 function structureToolDescriptionsForCategory<
   TTool extends ToolDescriptionLike,
   TMap extends Record<string, TTool>,
@@ -225,6 +296,8 @@ function structureToolDescriptionsForCategory<
 }
 
 export {
+  compactStructuredParameterDescription,
+  compactStructuredToolDescription,
   isStructuredParameterDescription,
   isStructuredToolDescription,
   renderParameterDescription,
@@ -232,4 +305,8 @@ export {
   structureToolDescriptionForModel,
   structureToolDescriptionsForCategory,
 }
-export type { StructuredParameterDescriptionSpec, StructuredToolDescriptionSpec }
+export type {
+  StructuredParameterDescriptionSpec,
+  StructuredToolDescriptionSpec,
+  ToolDescriptionDetail,
+}

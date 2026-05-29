@@ -42,6 +42,108 @@ interface ContentSearchInput {
   maxResultsPerFile?: number
 }
 
+type JsonSchemaObject = Record<string, unknown>
+
+const ReadBoundJsonSchemaAnyOf = [
+  {
+    required: ['range'],
+    properties: {
+      range: {
+        required: ['endLine'],
+      },
+    },
+  },
+  {
+    required: ['maxBytes'],
+  },
+  {
+    required: ['maxChars'],
+  },
+  {
+    required: ['allowUnbounded'],
+    properties: {
+      allowUnbounded: {
+        const: true,
+      },
+    },
+  },
+] as const
+
+function isJsonSchemaObject(value: unknown): value is JsonSchemaObject {
+  return isPlainObject(value)
+}
+
+function cloneJsonSchemaValue(value: unknown): unknown {
+  if (isArray(value)) return value.map(cloneJsonSchemaValue)
+  if (!isJsonSchemaObject(value)) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, nested]) => [key, cloneJsonSchemaValue(nested)])
+  )
+}
+
+function schemaHasProperty(schema: JsonSchemaObject, propertyName: string): boolean {
+  return isJsonSchemaObject(schema.properties) && Object.hasOwn(schema.properties, propertyName)
+}
+
+function isReadInputJsonSchema(schema: JsonSchemaObject): boolean {
+  if (!isJsonSchemaObject(schema.properties)) return false
+  return (
+    schemaHasProperty(schema, 'paths') &&
+    schemaHasProperty(schema, 'range') &&
+    schemaHasProperty(schema, 'maxBytes') &&
+    schemaHasProperty(schema, 'maxChars') &&
+    schemaHasProperty(schema, 'allowUnbounded')
+  )
+}
+
+function hasReadBoundJsonSchemaAnyOf(schema: JsonSchemaObject): boolean {
+  if (!isArray(schema.anyOf)) return false
+  const requiredFields = new Set(
+    schema.anyOf.flatMap((branch) => (
+      isJsonSchemaObject(branch) && isArray(branch.required)
+        ? branch.required.filter(isString)
+        : []
+    ))
+  )
+  return (
+    requiredFields.has('range') &&
+    requiredFields.has('maxBytes') &&
+    requiredFields.has('maxChars') &&
+    requiredFields.has('allowUnbounded')
+  )
+}
+
+function addReadBoundJsonSchemaAnyOf(schema: JsonSchemaObject): JsonSchemaObject {
+  if (hasReadBoundJsonSchemaAnyOf(schema)) return schema
+  return {
+    ...schema,
+    anyOf: [
+      ...(isArray(schema.anyOf) ? schema.anyOf : []),
+      ...(cloneJsonSchemaValue(ReadBoundJsonSchemaAnyOf) as unknown[]),
+    ],
+  }
+}
+
+/**
+ * 把“读取必须有上界”的运行时约束补进模型可见的参数结构。
+ *
+ * 额外校验不会自动出现在工具参数结构里；模型入口和宿主只看结构时，
+ * 会误以为 `{ paths:["..."] }` 合法。这里按字段形态识别读取输入，
+ * 追加等价的分支要求，并保持原有字段平铺形态。
+ */
+function withReadBoundJsonSchemaConstraints(value: unknown): unknown {
+  if (isArray(value)) return value.map(withReadBoundJsonSchemaConstraints)
+  if (!isJsonSchemaObject(value)) return value
+
+  const next = Object.fromEntries(
+    Object.entries(value).map(([key, nested]) => [
+      key,
+      withReadBoundJsonSchemaConstraints(nested),
+    ])
+  )
+  return isReadInputJsonSchema(next) ? addReadBoundJsonSchemaAnyOf(next) : next
+}
+
 /** 往 zod refinement 上追加自定义问题，统一 path/message 写法。 */
 function addCustomIssue(refinementContext: z.RefinementCtx, path: string[], message: string): void {
   refinementContext.addIssue({
@@ -137,4 +239,5 @@ export {
   requiredPositiveMaxDepth,
   requiredResultLimit,
   ToolInputBoundMessages,
+  withReadBoundJsonSchemaConstraints,
 }

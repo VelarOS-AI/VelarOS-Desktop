@@ -1,12 +1,29 @@
-import { z } from 'zod'
+import { type z } from 'zod'
+
+import {
+  compactStructuredToolDescription,
+  type ToolDescriptionDetail,
+} from '@velaros/core/utils/ToolDescription'
 
 import type { WorkspaceKernel } from './core/workspace.js'
+import type { BatchInput, BatchTask } from './types/batch.js'
 import type { ReadInput } from './types/io.js'
 import { WorkspaceAgentToolSpecs } from './Workspace.tool.js'
 export { createWorkspaceToolSchemaBundle, schemaToInputSchema } from './tool-schema.js'
 
-const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
-const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
+export const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
+export const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
+
+type AgentReadInput = Omit<ReadInput, 'path' | 'baseRevision'> & {
+  paths: string[]
+  baseRevisions?: Record<string, string>
+  allowUnbounded?: boolean
+}
+type AgentBatchTaskOperation =
+  | Exclude<BatchTask['op'], { kind: 'read' }>
+  | { kind: 'read'; input: AgentReadInput }
+type AgentBatchTask = Omit<BatchTask, 'op'> & { op: AgentBatchTaskOperation }
+type AgentBatchInput = Omit<BatchInput, 'tasks'> & { tasks: AgentBatchTask[] }
 
 export interface AgentToolDefinition<TInput = unknown> {
   name: string
@@ -24,9 +41,19 @@ export interface AgentToolSpec<TInput = any> extends Omit<
   execute(workspace: WorkspaceKernel, input: TInput): Promise<unknown> | unknown
 }
 
-export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinition[] {
-  return WorkspaceAgentToolSpecs.map(({ execute, schema, executeSchema, ...tool }) => ({
+export interface CreateAgentToolsOptions {
+  /** 工具描述详细程度（L4 渐进式披露）；默认 'full'，'compact' 仅保留每个分节首条要点。 */
+  detail?: ToolDescriptionDetail
+}
+
+export function createAgentTools(
+  workspace: WorkspaceKernel,
+  options: CreateAgentToolsOptions = {}
+): AgentToolDefinition[] {
+  const detail = options.detail ?? 'full'
+  return WorkspaceAgentToolSpecs.map(({ execute, schema, executeSchema, description, ...tool }) => ({
     ...tool,
+    description: detail === 'compact' ? compactStructuredToolDescription(description) : description,
     schema,
     execute: async (input: any) => execute(workspace, (executeSchema ?? schema).parse(input ?? {})),
   }))
@@ -34,14 +61,32 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
 
 export async function executeWorkspaceRead(
   workspace: WorkspaceKernel,
-  input: ReadInput & { paths?: string[] }
+  input: AgentReadInput
 ) {
-  if (hasArrayItems(input.paths)) {
-    const { paths, ...rest } = input
-    const files = await Promise.all(paths.map((path: string) => workspace.read({ ...rest, path })))
-    return { count: files.length, files }
+  const { paths, baseRevisions, allowUnbounded: _allowUnbounded, ...rest } = input
+  const files = await Promise.all(
+    paths.map((path: string) => workspace.read({ ...rest, path, baseRevision: baseRevisions?.[path] }))
+  )
+  return { count: files.length, files }
+}
+
+export async function executeWorkspaceRunBatch(workspace: WorkspaceKernel, input: AgentBatchInput) {
+  return workspace.runBatch({
+    ...input,
+    tasks: input.tasks.map((task) => normalizeAgentBatchTask(workspace, task)),
+  })
+}
+
+function normalizeAgentBatchTask(workspace: WorkspaceKernel, task: AgentBatchTask): BatchTask {
+  if (task.op.kind !== 'read') return task as BatchTask
+  const input = task.op.input
+  return {
+    ...task,
+    op: {
+      kind: 'custom',
+      run: () => executeWorkspaceRead(workspace, input),
+    },
   }
-  return workspace.read(input)
 }
 
 export async function executeWorkspaceCommitEdit(workspace: WorkspaceKernel, input: any) {
@@ -89,7 +134,12 @@ export async function executeWorkspaceCommitEdit(workspace: WorkspaceKernel, inp
   }
 }
 
-async function resolveCommitValidationChecks(
+/**
+ * 解析 commit_edit 的默认校验器集合（单一事实来源，供包侧与消费端共享）：
+ * 显式 checks 直接透传；否则用 status().validators 去掉 Prettier/ESLint 收尾校验，
+ * 把它们挪到 deferredFinalizerChecks，避免每次编辑都触发重格式化。
+ */
+export async function resolveCommitValidationChecks(
   workspace: WorkspaceKernel,
   checks: string[] | undefined
 ): Promise<{ checks?: string[]; deferredFinalizerChecks: string[] }> {

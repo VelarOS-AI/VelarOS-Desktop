@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isArray, isRecord, isString } from '@velaros/core/typeGuards'
+import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
 
 export interface ToolSchemaSource {
   name: string
@@ -25,7 +26,9 @@ const InlineSharedDefMaxChars = 120
 
 /** 将单个 Zod schema 转为自包含 JSON schema，供 MCP 等标准工具描述使用。 */
 export function schemaToInputSchema(schema: z.ZodType): Record<string, unknown> {
-  return stripSchemaMetadata(z.toJSONSchema(schema)) as Record<string, unknown>
+  return withReadBoundJsonSchemaConstraints(
+    stripSchemaMetadata(z.toJSONSchema(schema))
+  ) as Record<string, unknown>
 }
 
 /** 生成面向模型的紧凑工具 schema 包；公共结构只放在顶层 $defs 中一次。 */
@@ -41,7 +44,9 @@ export function createWorkspaceToolSchemaBundle(
     reused: 'ref',
     uri: (schemaId) => schemaId === SharedSchemaId ? SharedSchemaExternalUri : schemaId,
   }).schemas
-  const sharedSchema = normalizeSharedSchemaRefs(stripSchemaMetadata(schemas[SharedSchemaId] ?? {}))
+  const sharedSchema = withReadBoundJsonSchemaConstraints(
+    normalizeSharedSchemaRefs(stripSchemaMetadata(schemas[SharedSchemaId] ?? {}))
+  )
   const sharedDefs = isRecord(sharedSchema) && isRecord(sharedSchema.$defs) ? sharedSchema.$defs : {}
 
   return slimWorkspaceToolSchemaBundle({
@@ -50,13 +55,17 @@ export function createWorkspaceToolSchemaBundle(
     tools: tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
-      inputSchema: normalizeSharedSchemaRefs(stripSchemaMetadata(schemas[tool.name] ?? {})) as Record<string, unknown>,
+      inputSchema: withReadBoundJsonSchemaConstraints(
+        normalizeSharedSchemaRefs(stripSchemaMetadata(schemas[tool.name] ?? {}))
+      ) as Record<string, unknown>,
     })),
   })
 }
 
 function slimWorkspaceToolSchemaBundle(bundle: WorkspaceToolSchemaBundle): WorkspaceToolSchemaBundle {
-  return shortenSharedDefinitionNames(inlineSingleUseSharedDefinitions(bundle))
+  return attachSharedReferenceDescriptions(
+    shortenSharedDefinitionNames(inlineSingleUseSharedDefinitions(bundle))
+  )
 }
 
 function inlineSingleUseSharedDefinitions(bundle: WorkspaceToolSchemaBundle): WorkspaceToolSchemaBundle {
@@ -102,6 +111,46 @@ function shortenSharedDefinitionNames(bundle: WorkspaceToolSchemaBundle): Worksp
     ),
     tools: rewriteSharedDefinitionRefs(bundle.tools, renamed) as WorkspaceToolSchemaBundle['tools'],
   }
+}
+
+function attachSharedReferenceDescriptions(bundle: WorkspaceToolSchemaBundle): WorkspaceToolSchemaBundle {
+  return {
+    ...bundle,
+    tools: bundle.tools.map((tool) => ({
+      ...tool,
+      inputSchema: attachInputPropertyReferenceDescriptions(tool.inputSchema, bundle.$defs),
+    })),
+  }
+}
+
+function attachInputPropertyReferenceDescriptions(
+  inputSchema: Record<string, unknown>,
+  definitions: Record<string, unknown>
+): Record<string, unknown> {
+  if (!isRecord(inputSchema.properties)) return inputSchema
+  return {
+    ...inputSchema,
+    properties: Object.fromEntries(
+      Object.entries(inputSchema.properties).map(([propertyName, propertySchema]) => [
+        propertyName,
+        attachReferenceDescription(propertySchema, definitions),
+      ])
+    ),
+  }
+}
+
+function attachReferenceDescription(
+  value: unknown,
+  definitions: Record<string, unknown>
+): unknown {
+  if (isRecord(value) && isString(value.$ref) && value.$ref.startsWith(BundleSharedSchemaRefPrefix) && !isString(value.description)) {
+    const definitionName = value.$ref.slice(BundleSharedSchemaRefPrefix.length)
+    const definition = definitions[definitionName]
+    if (isRecord(definition) && isString(definition.description)) {
+      return { ...value, description: definition.description }
+    }
+  }
+  return value
 }
 
 function collectSharedDefinitionRefCounts(value: unknown, counts = new Map<string, number>()): Map<string, number> {

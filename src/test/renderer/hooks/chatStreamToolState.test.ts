@@ -81,7 +81,7 @@ test('tool result evidence is appended to the runtime ledger and trace', () => {
   const session = applyToolCallToSession(createSession('session-evidence-ledger', 1), {
     toolCallId: 'tool-1',
     toolName: 'velaros_workspace_read',
-    args: { path: '/repo/src/app.ts' },
+    args: { paths: ['/repo/src/app.ts'], maxChars: 20_000 },
   })
   const evidence: ChatContextEvidenceRecord[] = [
     {

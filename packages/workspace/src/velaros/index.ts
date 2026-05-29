@@ -2,6 +2,7 @@ import { type AgentToolDefinition, createAgentTools } from "../agent-tools.js";
 import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import { createWorkspace, type CreateWorkspaceOptions, type Workspace } from "../core/workspace.js";
 import { createMcpLikeServer, type McpLikeServer } from "../mcp/index.js";
+import { createWorkspaceToolSchemaBundle, type WorkspaceToolSchemaBundle } from "../tool-schema.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import type { WorkspaceProviders } from "../types/provider.js";
 export type { ApprovalExecutionApi, ApprovalExecutionContext } from "./approval-context.js";
@@ -18,8 +19,8 @@ export interface VelarosLikeRuntime {
   sandbox?: WorkspaceProviders["sandbox"];
   logger?: WorkspaceProviders["logger"];
   tools?: {
-    register?(tool: AgentToolDefinition): void | Promise<void>;
-    registerMany?(tools: AgentToolDefinition[]): void | Promise<void>;
+    register?(tool: AgentToolDefinition, metadata?: VelarosWorkspaceToolRegistrationMetadata): void | Promise<void>;
+    registerMany?(tools: AgentToolDefinition[], metadata?: VelarosWorkspaceToolRegistrationMetadata): void | Promise<void>;
   };
   modules?: {
     register?(module: VelarosWorkspaceModule): void | Promise<void>;
@@ -36,9 +37,14 @@ export interface CreateVelarosWorkspaceOptions extends Omit<CreateWorkspaceOptio
 export interface VelarosWorkspaceBridge {
   workspace: Workspace;
   tools: AgentToolDefinition[];
+  toolSchemaBundle: WorkspaceToolSchemaBundle;
   mcp: McpLikeServer;
   registerTools(): Promise<void>;
   asModule(): VelarosWorkspaceModule;
+}
+
+export interface VelarosWorkspaceToolRegistrationMetadata {
+  schemaBundle: WorkspaceToolSchemaBundle;
 }
 
 export interface VelarosWorkspaceModule {
@@ -46,6 +52,7 @@ export interface VelarosWorkspaceModule {
   version: string;
   workspace: Workspace;
   tools: AgentToolDefinition[];
+  toolSchemaBundle: WorkspaceToolSchemaBundle;
   mcp: McpLikeServer;
   dispose?(): Promise<void> | void;
 }
@@ -69,13 +76,22 @@ export async function createVelarosWorkspaceBridge(options: CreateVelarosWorkspa
   const providers = mergeProviders(velaros, options.providers);
   const workspace = await createWorkspace({ ...options, providers });
   const tools = createAgentTools(workspace);
-  const mcp = createMcpLikeServer(workspace);
-  const module: VelarosWorkspaceModule = { name: "workspace", version: WORKSPACE_PACKAGE_VERSION, workspace, tools, mcp };
+  const toolSchemaBundle = createWorkspaceToolSchemaBundle(tools);
+  const toolRegistrationMetadata: VelarosWorkspaceToolRegistrationMetadata = { schemaBundle: toolSchemaBundle };
+  const mcp = createMcpLikeServer(workspace, { tools, schemaBundle: toolSchemaBundle });
+  const module: VelarosWorkspaceModule = {
+    name: "workspace",
+    version: WORKSPACE_PACKAGE_VERSION,
+    workspace,
+    tools,
+    toolSchemaBundle,
+    mcp,
+  };
   let toolsRegistered = false;
   async function registerTools(): Promise<void> {
     if (toolsRegistered) return;
-    if (velaros?.tools?.registerMany) await velaros.tools.registerMany(tools);
-    else if (velaros?.tools?.register) for (const tool of tools) await velaros.tools.register(tool);
+    if (velaros?.tools?.registerMany) await velaros.tools.registerMany(tools, toolRegistrationMetadata);
+    else if (velaros?.tools?.register) for (const tool of tools) await velaros.tools.register(tool, toolRegistrationMetadata);
     toolsRegistered = true;
   }
   function asModule(): VelarosWorkspaceModule {
@@ -83,7 +99,7 @@ export async function createVelarosWorkspaceBridge(options: CreateVelarosWorkspa
   }
   if (options.autoRegisterTools) await registerTools();
   await velaros?.modules?.register?.(module);
-  return { workspace, tools, mcp, registerTools, asModule };
+  return { workspace, tools, toolSchemaBundle, mcp, registerTools, asModule };
 }
 
 export async function createVelarosWorkspace(options: CreateVelarosWorkspaceOptions): Promise<Workspace> {

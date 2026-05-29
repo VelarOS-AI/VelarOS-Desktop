@@ -32,6 +32,35 @@ test('built-in JS/TS fallback resolves and replaces JS symbols without external 
   assert.match(next, /:new/)
 })
 
+test('built-in JS/TS fallback inserts around symbols exposed by the tool schema', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'module.js'), `export function target() {
+  return 1
+}
+`)
+  const ws = await createWorkspace({ root })
+  const resolved = await ws.resolveTarget({
+    path: 'module.js',
+    target: { symbol: { kind: 'function', name: 'target' } },
+  })
+  assert.equal(resolved.status, 'resolved')
+
+  const tx = await ws.prepareEdit({
+    operations: [{
+      targetId: resolved.target.targetId,
+      operation: {
+        type: 'insert_around_symbol',
+        position: 'before',
+        text: '// before target\n',
+      },
+    }],
+  })
+  await ws.applyEdit({ transactionId: tx.transactionId })
+
+  const next = await fs.readFile(path.join(root, 'module.js'), 'utf8')
+  assert.match(next, /^\/\/ before target\nexport function target/)
+})
+
 test('tree-sitter provider plugin can own symbol resolution via standard adapter contract', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'module.ts'), `export function target() {

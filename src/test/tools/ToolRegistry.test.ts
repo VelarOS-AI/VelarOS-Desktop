@@ -298,6 +298,78 @@ test('ToolRegistry exposes the active tool surface schema to the model', () => {
   assert.ok(JSON.stringify(expertFallbackTool?.inputSchema).includes('baseValue'))
 })
 
+test('ToolRegistry preserves record schemas when exposing tools to the model', async () => {
+  const registry = new ToolRegistry()
+  const recordTool: VelaTool<{ baseRevisions: Record<string, string> }> = {
+    description: createToolDescription('record tool'),
+    schema: z.strictObject({
+      baseRevisions: z.record(z.string(), z.string()),
+    }),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('record_tool', recordTool, 'general')
+
+  const exposedTool = registry.toAiTools(createToolContext()).record_tool
+  const inputSchema = exposedTool?.inputSchema as any
+  const baseRevisionsSchema = inputSchema.jsonSchema.properties.baseRevisions
+
+  assert.deepEqual(baseRevisionsSchema.additionalProperties, { type: 'string' })
+  assert.equal(
+    (await inputSchema.validate({
+      baseRevisions: { 'src/a.ts': 'rev-a' },
+    })).success,
+    true
+  )
+})
+
+test('ToolRegistry exposes read upper-bound constraints in JSON schema', async () => {
+  const registry = new ToolRegistry()
+  const readLikeTool: VelaTool<{
+    paths: string[]
+    range?: { startLine?: number; endLine?: number }
+    maxBytes?: number
+    maxChars?: number
+    allowUnbounded?: boolean
+  }> = {
+    description: createToolDescription('read-like tool'),
+    schema: z.strictObject({
+      paths: z.array(z.string()).min(1),
+      range: z.strictObject({
+        startLine: z.number().optional(),
+        endLine: z.number().optional(),
+      }).optional(),
+      maxBytes: z.number().optional(),
+      maxChars: z.number().optional(),
+      allowUnbounded: z.boolean().optional(),
+    }).superRefine((value, ctx) => {
+      if (!value.range?.endLine && !value.maxBytes && !value.maxChars && !value.allowUnbounded) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['allowUnbounded'],
+          message: 'bounded read required',
+        })
+      }
+    }),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('read_like_tool', readLikeTool, 'general')
+
+  const inputSchema = registry.toAiTools(createToolContext()).read_like_tool?.inputSchema as any
+  const requiredFields = new Set(
+    inputSchema.jsonSchema.anyOf.flatMap((branch: any) => branch.required ?? [])
+  )
+
+  assert.equal(requiredFields.has('range'), true)
+  assert.equal(requiredFields.has('maxBytes'), true)
+  assert.equal(requiredFields.has('maxChars'), true)
+  assert.equal(requiredFields.has('allowUnbounded'), true)
+  assert.equal((await inputSchema.validate({ paths: ['a.ts'] })).success, false)
+})
+
 test('ToolRegistry structures descriptions without injecting category defaults', () => {
   const registry = new ToolRegistry()
   registry.register('project_search', visibleTool, 'workspace-inspect')

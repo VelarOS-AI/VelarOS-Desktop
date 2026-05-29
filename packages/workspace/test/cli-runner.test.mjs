@@ -34,7 +34,7 @@ test('parse machine tool call command', () => {
       'call',
       'velaros_workspace_read',
       '--args-json',
-      '{"path":"src/index.ts","maxBytes":4000}',
+      '{"paths":["src/index.ts"],"maxBytes":4000}',
       '--json',
     ]),
     {
@@ -43,7 +43,7 @@ test('parse machine tool call command', () => {
       cwd: null,
       args: {
         toolName: 'velaros_workspace_read',
-        argsJson: '{"path":"src/index.ts","maxBytes":4000}',
+        argsJson: '{"paths":["src/index.ts"],"maxBytes":4000}',
         argsFile: null,
       },
     }
@@ -446,12 +446,12 @@ test('runner calls a workspace agent tool', async () => {
     'call',
     'velaros_workspace_read',
     '--args-json',
-    '{"path":"src/index.ts","maxBytes":2000}',
+    '{"paths":["src/index.ts"],"maxBytes":2000}',
   ], { cwd: root })
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.workspaceCli.tools.call')
-  assert.match(parsed.result.content, /hello/)
+  assert.match(parsed.result.files[0].content, /hello/)
 })
 
 test('runner persists target ids across machine tool CLI invocations', async () => {
@@ -597,7 +597,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
       id: 'read-window',
       tool: 'velaros_workspace_read',
       args: {
-        path: 'src/large.txt',
+        paths: ['src/large.txt'],
         range: { startLine: 8101, endLine: 8101 },
         maxBytes: 2000,
       },
@@ -639,7 +639,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
   assert.deepEqual(workflowEnvelope.result.results.map((step) => step.id), workflowSteps.map((step) => step.id))
   assert.equal(workflowEnvelope.result.results.every((step) => step.status === 'ok'), true)
   assert.match(
-    workflowEnvelope.result.results.find((step) => step.id === 'read-window').result.content,
+    workflowEnvelope.result.results.find((step) => step.id === 'read-window').result.files[0].content,
     /LARGE_REPLACE_TARGET=before/
   )
   assert.match(
@@ -654,7 +654,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
         op: {
           kind: 'read',
           input: {
-            path: 'src/large.txt',
+            paths: ['src/large.txt'],
             range: { startLine: 8101, endLine: 8101 },
             maxBytes: 2000,
           },
@@ -697,7 +697,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
   assert.equal(batch.ok, true)
   assert.equal(batch.results.length, 4)
   const batchById = new Map(batch.results.map((result) => [result.id, result]))
-  assert.match(batchById.get('read-large-window').result.content, /LARGE_REPLACE_TARGET=before/)
+  assert.match(batchById.get('read-large-window').result.files[0].content, /LARGE_REPLACE_TARGET=before/)
   assert.ok(batchById.get('search-large-marker').result.hits.some((hit) => hit.path === 'src/large.txt'))
   assert.equal(batchById.get('resolve-doc-target').result.status, 'resolved')
   assert.equal(batchById.get('validate-json-file').result.ok, true)
@@ -769,7 +769,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
     'call',
     'velaros_workspace_read',
     '--args-json',
-    '{"path":".velaros-workspace/state.json","maxBytes":1000}',
+    '{"paths":[".velaros-workspace/state.json"],"maxBytes":1000}',
   ], { cwd: root })
   assert.equal(stateRead.exitCode, 1)
   assert.equal(JSON.parse(stateRead.text).error.code, 'PERMISSION_DENIED')
@@ -784,13 +784,13 @@ test('runner treats CLI state cache write failures as non-fatal', async () => {
     'call',
     'velaros_workspace_read',
     '--args-json',
-    '{"path":"src/index.ts","maxBytes":2000}',
+    '{"paths":["src/index.ts"],"maxBytes":2000}',
   ], { cwd: root })
 
   assert.equal(result.exitCode, 0, result.text)
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.workspaceCli.tools.call')
-  assert.match(parsed.result.content, /hello/)
+  assert.match(parsed.result.files[0].content, /hello/)
 })
 
 test('runner ignores malformed CLI state cache payloads', async () => {
@@ -811,11 +811,11 @@ test('runner ignores malformed CLI state cache payloads', async () => {
     'call',
     'velaros_workspace_read',
     '--args-json',
-    '{"path":"src/index.ts","maxBytes":2000}',
+    '{"paths":["src/index.ts"],"maxBytes":2000}',
   ], { cwd: root })
 
   assert.equal(result.exitCode, 0, result.text)
-  assert.match(JSON.parse(result.text).result.content, /hello/)
+  assert.match(JSON.parse(result.text).result.files[0].content, /hello/)
 })
 
 test('runner exercises every built-in edit operation through CLI on large and multi-file inputs', async () => {
@@ -837,11 +837,11 @@ test('runner exercises every built-in edit operation through CLI on large and mu
   assert.ok(stat.lineCount > 10_000)
 
   const read = await callWorkspaceTool(root, 'velaros_workspace_read', {
-    path: 'src/large.txt',
+    paths: ['src/large.txt'],
     range: { startLine: 8000, endLine: 8005 },
     maxBytes: 2000,
   })
-  assert.match(read.content, /large-line-08000/)
+  assert.match(read.files[0].content, /large-line-08000/)
 
   const search = await callWorkspaceTool(root, 'velaros_workspace_search', {
     query: 'LARGE_REPLACE_TARGET=before',
@@ -1140,7 +1140,7 @@ test('runner exercises every built-in edit operation through CLI on large and mu
       op: {
         kind: 'read',
         input: {
-          path: 'src/large.txt',
+          paths: ['src/large.txt'],
           range: { startLine: 7000 + index, endLine: 7000 + index },
           maxBytes: 2000,
         },
@@ -1204,7 +1204,7 @@ test('runner rejects non-object tool call JSON payloads', async () => {
 test('runner rejects inline and file tool call JSON payloads together', async () => {
   const root = await makeCliFixture()
   const argsPath = path.join(root, 'args.json')
-  await fs.writeFile(argsPath, '{"path":"src/index.ts","maxBytes":2000}')
+  await fs.writeFile(argsPath, '{"paths":["src/index.ts"],"maxBytes":2000}')
 
   const result = await runWorkspaceCli([
     'tools',
@@ -1227,7 +1227,7 @@ test('runner executes a sequential tools workflow', async () => {
     'tools',
     'workflow',
     '--steps-json',
-    '[{"id":"read","tool":"velaros_workspace_read","args":{"path":"src/index.ts","maxBytes":2000}}]',
+    '[{"id":"read","tool":"velaros_workspace_read","args":{"paths":["src/index.ts"],"maxBytes":2000}}]',
   ], { cwd: root })
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
@@ -1240,7 +1240,7 @@ test('runner executes machine tool calls and workflows from JSON files', async (
   const root = await makeCliFixture()
   const argsPath = path.join(root, 'read-args.json')
   await fs.writeFile(argsPath, JSON.stringify({
-    path: 'src/index.ts',
+    paths: ['src/index.ts'],
     maxBytes: 2000,
   }))
 
@@ -1254,14 +1254,14 @@ test('runner executes machine tool calls and workflows from JSON files', async (
   assert.equal(callResult.exitCode, 0)
   const callEnvelope = parseCliJson(callResult)
   assert.equal(callEnvelope.kind, 'velaros.workspaceCli.tools.call')
-  assert.match(callEnvelope.result.content, /export const value/)
+  assert.match(callEnvelope.result.files[0].content, /export const value/)
 
   const stepsPath = path.join(root, 'workflow-steps.json')
   await fs.writeFile(stepsPath, JSON.stringify([
     {
       id: 'read-index',
       tool: 'velaros_workspace_read',
-      args: { path: 'src/index.ts', maxBytes: 2000 },
+      args: { paths: ['src/index.ts'], maxBytes: 2000 },
     },
     {
       id: 'resolve-return',

@@ -1,3 +1,5 @@
+import type { BatchMetrics } from "./batch.js";
+
 export type JsonValue = Nullable<boolean | number | string | JsonValue[] | { [key: string]: JsonValue }>;
 
 /** 根据变更文件数和变更行数推导出的粗粒度风险等级。 */
@@ -47,6 +49,10 @@ export interface WorkspaceStatus {
   plugins: string[];
   adapters: string[];
   validators: string[];
+  /** 当前正在运行的批处理数量。 */
+  runningBatches: number;
+  /** 最近一次批处理的工作池指标（用于观测并发利用率/排队压力）。 */
+  lastBatch?: BatchMetrics;
 }
 
 export type TrustSource = "system" | "user" | "workspace" | "tool" | "external";

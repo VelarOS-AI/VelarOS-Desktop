@@ -1,13 +1,13 @@
 import type { ToolSet } from 'ai'
-import { tool, zodSchema } from 'ai'
+import { jsonSchema, tool } from 'ai'
 import { z } from 'zod'
 
 import { type RegisteredTool, ToolRegistryHelper } from '@velaros/agent-runtime'
 import {
-  DefaultToolSurfaceProfileId,
   getToolSurfaceFallbackChain,
 } from '@velaros/core/constants/toolSurfaceProfiles'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
+import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
 
 import { AppError } from '@shared/error'
 import type {
@@ -63,6 +63,13 @@ class ToolRegistry {
    * Schema 在工具注册期间就固定，所以一次测量后缓存；register/restore 会清掉对应工具所有 profile 缓存。
    */
   private readonly schemaSerializedCharsCache = new Map<string, number>()
+
+  /**
+   * `${toolName}:${surfaceProfile}` -> 该工具发往模型的 JSON schema（已套 read 上界约束）。
+   * 与序列化字节数缓存同周期：schema 在注册期固定，register/restore 时按工具名清理。
+   * 避免每轮 toAiTools 都对大体量 workspace schema 重复跑 z.toJSONSchema。
+   */
+  private readonly schemaJsonCache = new Map<string, unknown>()
 
   /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
   private overrideSequence = 0
@@ -222,7 +229,7 @@ class ToolRegistry {
       visibleSurfaceProfiles[name] = selectedSurface.profileId
       result[name] = tool({
         description: this.structureDescription(entry.categoryId, selectedSurface.description),
-        inputSchema: zodSchema(selectedSurface.schema),
+        inputSchema: this.toAiInputSchema(name, selectedSurface),
       })
     }
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
@@ -230,6 +237,39 @@ class ToolRegistry {
     return result
   }
 
+  private toAiInputSchema(name: string, selectedSurface: SelectedToolSurface) {
+    const schema = selectedSurface.schema
+    return jsonSchema(
+      () => this.getOrComputeJsonSchema(name, selectedSurface) as any,
+      {
+        validate: async (value) => {
+          const result = await schema.safeParseAsync(value)
+          return result.success
+            ? { success: true, value: result.data }
+            : { success: false, error: result.error }
+        },
+      }
+    )
+  }
+
+  /**
+   * 按 (toolName, profile) 缓存模型可见 JSON schema。schema 在注册期固定，重复 toAiTools
+   * 不应每轮对大体量 workspace schema 重跑 z.toJSONSchema + 上界约束改写。
+   */
+  private getOrComputeJsonSchema(name: string, selectedSurface: SelectedToolSurface): unknown {
+    const cacheKey = `${name}:${selectedSurface.profileId}`
+    const cached = this.schemaJsonCache.get(cacheKey)
+    if (isPresent(cached)) {
+      return cached
+    }
+    const computed = withReadBoundJsonSchemaConstraints(
+      z.toJSONSchema(selectedSurface.schema, { target: 'draft-7', io: 'input' })
+    )
+    this.schemaJsonCache.set(cacheKey, computed)
+    return computed
+  }
+
+  /** 列出当前上下文可见的工具描述，供模型入口和设置页复用。 */
   public listAvailable(
     ctx: ToolContext,
     allowList?: string[],
@@ -446,13 +486,20 @@ class ToolRegistry {
 
   private clearSchemaSerializedCharsCache(name: string): void {
     this.schemaSerializedCharsCache.delete(name)
+    this.schemaJsonCache.delete(name)
     for (const key of [...this.schemaSerializedCharsCache.keys()]) {
       if (key.startsWith(`${name}:`)) {
         this.schemaSerializedCharsCache.delete(key)
       }
     }
+    for (const key of [...this.schemaJsonCache.keys()]) {
+      if (key.startsWith(`${name}:`)) {
+        this.schemaJsonCache.delete(key)
+      }
+    }
   }
 
+  /** 按类别列出当前上下文可见的工具概览，供工具面板展示。 */
   public listCategories(
     ctx: ToolContext,
     allowList?: string[],

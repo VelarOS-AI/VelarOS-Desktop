@@ -1,6 +1,6 @@
 import { WorkspaceDomainService } from './Service'
 export { WorkspaceDomainService }
-export { WorkspaceKernelRegistry } from './KernelRegistry'
+export { WorkspaceKernelRegistry, type WorkspaceRevisionStrategy } from './KernelRegistry'
 export { WorkspaceTransactionPreviewCache } from './PreviewCache'
 export type { WorkspaceRootKind } from './Roots'
 export { WorkspaceRootService } from './Roots'

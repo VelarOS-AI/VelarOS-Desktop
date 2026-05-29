@@ -101,7 +101,7 @@ test('ExecutionService mirrors structured agent events into the execution ledger
         events.emitToolStart({
           toolCallId: 'tool-1',
           toolName: 'velaros_workspace_read',
-          args: { path: 'src/main/index.ts' },
+          args: { paths: ['src/main/index.ts'], maxChars: 20_000 },
         })
         events.emitToolDone({
           toolCallId: 'tool-1',

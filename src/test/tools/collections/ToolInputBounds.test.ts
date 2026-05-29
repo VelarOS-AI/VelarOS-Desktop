@@ -15,6 +15,7 @@ import {
   validateToolArgsWithNormalization,
 } from '@velaros/agent-runtime'
 import { browserTools } from '@velaros/browser-tools'
+import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
 import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
@@ -56,6 +57,36 @@ const toolSourceRoots = [
   'packages/system-tools/src',
   'src/main/tools/collections',
 ]
+
+function hasJsonReadBoundRequirement(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const schema = value as Record<string, unknown>
+  if (Array.isArray(schema.anyOf)) {
+    const requiredFields = new Set(
+      schema.anyOf.flatMap((branch) => (
+        branch && typeof branch === 'object' && Array.isArray((branch as Record<string, unknown>).required)
+          ? (branch as Record<string, unknown>).required as string[]
+          : []
+      ))
+    )
+    if (
+      requiredFields.has('range') &&
+      requiredFields.has('maxBytes') &&
+      requiredFields.has('maxChars') &&
+      requiredFields.has('allowUnbounded')
+    ) {
+      return true
+    }
+  }
+  for (const nested of Object.values(schema)) {
+    if (Array.isArray(nested)) {
+      if (nested.some((item) => hasJsonReadBoundRequirement(item))) return true
+    } else if (hasJsonReadBoundRequirement(nested)) {
+      return true
+    }
+  }
+  return false
+}
 
 interface ToolSurfaceForTest {
   schema: z.ZodType
@@ -293,11 +324,17 @@ test('tool source descriptions do not spread category defaults', () => {
   assert.deepEqual(defaultSpreads, [])
 })
 
-test('velaros_workspace_read requires an upper bound and exactly one of path or paths', () => {
+test('velaros_workspace_read external schema only accepts paths with an upper bound', () => {
+  const readJsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(
+    workspaceInspectTools.velaros_workspace_read.schema,
+    { target: 'draft-7', io: 'input' }
+  ))
+  assert.equal(hasJsonReadBoundRequirement(readJsonSchema), true)
+
   assert.equal(
     workspaceInspectTools.velaros_workspace_read.schema.safeParse({
       path: 'src/index.ts',
-      startLine: 10,
+      range: { endLine: 120 },
     }).success,
     false
   )
@@ -313,8 +350,53 @@ test('velaros_workspace_read requires an upper bound and exactly one of path or 
 
   assert.equal(
     workspaceInspectTools.velaros_workspace_read.schema.safeParse({
-      path: 'src/index.ts',
+      paths: ['src/index.ts'],
       range: { endLine: 120 },
+    }).success,
+    true
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      paths: ['src/index.ts'],
+    }).success,
+    false
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      paths: ['src/index.ts'],
+      allowUnbounded: true,
+    }).success,
+    true
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      paths: ['src/index.ts'],
+      range: { startOffset: 1, endOffset: 20 },
+      allowUnbounded: true,
+    }).success,
+    false
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      paths: ['src/a.ts', 'src/b.ts'],
+      baseRevision: 'rev-1',
+      maxChars: 4000,
+    }).success,
+    false
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      paths: ['src/a.ts', 'src/b.ts'],
+      baseRevisions: {
+        'src/a.ts': 'rev-a',
+        'src/b.ts': 'rev-b',
+      },
+      maxChars: 4000,
     }).success,
     true
   )
@@ -323,6 +405,107 @@ test('velaros_workspace_read requires an upper bound and exactly one of path or 
     workspaceInspectTools.velaros_workspace_read.schema.safeParse({
       paths: ['src/a.ts', 'src/b.ts'],
       maxChars: 4000,
+    }).success,
+    true
+  )
+})
+
+test('velaros_workspace_run_batch external schema has per-operation read structure', () => {
+  const batchSchema = workspaceEditTools.velaros_workspace_run_batch.schema
+  const jsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(batchSchema)) as any
+  const task = jsonSchema.properties.tasks.items
+
+  assert.equal(hasJsonReadBoundRequirement(jsonSchema), true)
+  assert.equal(Boolean(task.properties.type), false)
+  assert.equal(task.properties.op.oneOf.some((branch: any) => branch.properties.kind.const === 'read'), true)
+
+  assert.equal(
+    batchSchema.safeParse({
+      tasks: [
+        {
+          id: 'read-old',
+          type: 'read',
+          input: { path: 'src/index.ts', maxChars: 100 },
+        },
+      ],
+    }).success,
+    false
+  )
+  assert.equal(
+    batchSchema.safeParse({
+      tasks: [
+        {
+          id: 'read-new',
+          op: {
+            kind: 'read',
+            input: { paths: ['src/index.ts'], maxChars: 100 },
+          },
+        },
+      ],
+    }).success,
+    true
+  )
+  assert.equal(
+    batchSchema.safeParse({
+      tasks: [
+        {
+          id: 'read-unbounded',
+          op: {
+            kind: 'read',
+            input: { paths: ['src/index.ts'] },
+          },
+        },
+      ],
+    }).success,
+    false
+  )
+  assert.equal(
+    batchSchema.safeParse({
+      tasks: [
+        {
+          id: 'read-unbounded',
+          op: {
+            kind: 'read',
+            input: { paths: ['src/index.ts'], allowUnbounded: true },
+          },
+        },
+      ],
+    }).success,
+    true
+  )
+  assert.equal(
+    batchSchema.safeParse({
+      tasks: [
+        {
+          id: 'read-offset',
+          op: {
+            kind: 'read',
+            input: {
+              paths: ['src/index.ts'],
+              range: { startOffset: 1, endOffset: 20 },
+              allowUnbounded: true,
+            },
+          },
+        },
+      ],
+    }).success,
+    false
+  )
+  assert.equal(
+    batchSchema.safeParse({
+      tasks: [
+        {
+          id: 'read-with-revisions',
+          op: {
+            kind: 'read',
+            input: {
+              paths: ['src/a.ts', 'src/b.ts'],
+              baseRevisions: { 'src/a.ts': 'rev-a', 'src/b.ts': 'rev-b' },
+              maxChars: 100,
+            },
+          },
+        },
+      ],
     }).success,
     true
   )
@@ -389,7 +572,7 @@ test('workspace inspect tool descriptions include the forced progressive evidenc
     assert.match(description, /强制流程/)
     assert.match(
       description,
-      /list_files\/search -> file_stat\/read\(bounded\) -> resolve_target -> build_evidence/
+      /路径发现\/正文搜索 -> 元数据检查\/有界读取 -> 目标解析 -> 证据构建/
     )
     assert.match(description, /EvidencePack/)
     assert.match(description, /citation/)
@@ -453,6 +636,37 @@ test('velaros_workspace_prepare_edit schema accepts wrapped operations only', ()
     ]),
   })
   assert.equal(jsonString.success, false)
+})
+
+// 单一事实来源守卫：App 的编辑 schema 直接消费 @velaros/workspace 的共享联合，
+// 因此必须接受只在包侧定义的 insert_around_symbol，并执行共享的 superRefine 守卫。
+test('velaros_workspace_prepare_edit consumes the shared package edit union', () => {
+  const schema = workspaceEditTools.velaros_workspace_prepare_edit.schema
+
+  const aroundSymbol = schema.safeParse({
+    operations: [
+      {
+        targetId: 'target_1',
+        operation: { type: 'insert_around_symbol', position: 'after', text: '\n// note\n' },
+      },
+    ],
+  })
+  assert.equal(aroundSymbol.success, true)
+
+  const missingTarget = schema.safeParse({
+    operations: [{ operation: { type: 'replace_text', newText: 'x' } }],
+  })
+  assert.equal(missingTarget.success, false)
+})
+
+// 漂移挡板：App 的编辑 schema 必须与 @velaros/workspace 是同一对象引用（别名而非复制）。
+// 一旦有人重新在 App 内联一份本地联合/intent schema，引用相等会被打破并在此失败，
+// 从而强制把「双份来源」回归到包侧单一事实来源。
+test('App edit schemas are identity-equal to the @velaros/workspace single source', async () => {
+  const pkg = await import('@velaros/workspace')
+  const app = await import('../../../main/tools/collections/workspace/KernelTools')
+  assert.equal(app.WorkspaceEditOperationSchema, pkg.editOperationUnion)
+  assert.equal(app.WorkspacePrepareEditOperationItemSchema, pkg.editIntentSchema)
 })
 
 test('velaros_workspace_prepare_edit tool surfaces accept compact edit inputs', () => {
@@ -652,7 +866,7 @@ test('tool argument normalizer restores object strings such as read ranges', () 
   const normalized = validateToolArgsWithNormalization(
     workspaceInspectTools.velaros_workspace_read.schema,
     {
-      path: 'src/app.ts',
+      paths: ['src/app.ts'],
       range: JSON.stringify({ endLine: '120' }),
     }
   )

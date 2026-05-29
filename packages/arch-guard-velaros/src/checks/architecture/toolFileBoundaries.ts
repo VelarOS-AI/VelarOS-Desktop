@@ -15,7 +15,7 @@ const toolFileBoundaries = defineCheck({
   verifies: [
     '声明 VelaTool 或 AgentToolSpec 的源码文件是否都以 .tool.ts 结尾。',
     '.tool.ts 是否只用于工具定义文件。',
-    '.tool.ts 顶层是否只包含工具 const、schema const、一个聚合对象或数组，以及末尾聚合导出。',
+    '.tool.ts 顶层是否只包含工具 const、schema const、一个聚合对象或数组、对聚合做一次整体变换后的派生 const，以及末尾聚合导出。',
     'AgentToolSpec .tool.ts 描述文本是否避免硬编码 workspace 工具名。',
     '复杂多操作入口是否使用 discriminatedUnion 聚合单独 schema，并为每个操作与字段补充说明。',
   ],
@@ -110,6 +110,18 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
         isAgentToolSpecArrayDeclaration(declaration, sourceFile)
       )
       if (allAggregateConsts) {
+        for (const declaration of declarations) {
+          if (ts.isIdentifier(declaration.name)) {
+            aggregateConstNames.add(declaration.name.text)
+          }
+        }
+        continue
+      }
+
+      const allDerivedAggregateConsts = declarations.every((declaration) =>
+        isDerivedAggregateDeclaration(declaration, aggregateConstNames)
+      )
+      if (allDerivedAggregateConsts) {
         for (const declaration of declarations) {
           if (ts.isIdentifier(declaration.name)) {
             aggregateConstNames.add(declaration.name.text)
@@ -228,6 +240,22 @@ function isAggregateToolMapDeclaration(
   })
 }
 
+/**
+ * 末尾对已聚合的工具对象/数组做一次整体变换后再导出，例如统一描述详细程度
+ * （applyWorkspaceToolDescriptionDetail(rawAggregate, detail)）。要求初始化器是
+ * 函数调用，且至少有一个实参引用了此前已登记的聚合 const，避免成为放任意逻辑的口子。
+ */
+function isDerivedAggregateDeclaration(
+  declaration: ts.VariableDeclaration,
+  aggregateConstNames: ReadonlySet<string>
+): boolean {
+  if (!ts.isIdentifier(declaration.name) || !declaration.initializer) return false
+  if (!ts.isCallExpression(declaration.initializer)) return false
+  return declaration.initializer.arguments.some(
+    (argument) => ts.isIdentifier(argument) && aggregateConstNames.has(argument.text)
+  )
+}
+
 function isSchemaStructureDeclaration(
   declaration: ts.VariableDeclaration,
   sourceFile: ts.SourceFile
@@ -317,7 +345,7 @@ function validateComplexDiscriminatedUnionBranches(
     if (!objectCall || !objectArg || !ts.isObjectLiteralExpression(objectArg)) {
       violations.push({
         line: getLineNumber(sourceFile, branchDeclaration.getStart(sourceFile)),
-        message: `${element.text} 必须使用 z.object 或 z.looseObject 定义具体分支结构。`,
+        message: `${element.text} 必须使用 z.object、z.strictObject 或 z.looseObject 定义具体分支结构。`,
       })
       continue
     }
@@ -387,18 +415,6 @@ function findWorkspaceToolNameDescriptionViolations(sourceFile: ts.SourceFile): 
         line: getLineNumber(sourceFile, node.getStart(sourceFile)),
         message:
           '工具描述中不要写 workspace 工具名；描述只说明当前工具输入和行为，工具名由 name 字段承载。',
-      })
-      return
-    }
-    if (
-      ts.isPropertyAccessExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === 'wsTool'
-    ) {
-      violations.push({
-        line: getLineNumber(sourceFile, node.getStart(sourceFile)),
-        message:
-          '工具描述中不要插入 workspace 工具名；示例请只写具体参数对象。',
       })
       return
     }
@@ -546,7 +562,11 @@ function getZodCall(expression: ts.Expression, methodName: string): ts.CallExpre
 }
 
 function getObjectSchemaCall(expression: ts.Expression): ts.CallExpression | undefined {
-  return getZodCall(expression, 'object') ?? getZodCall(expression, 'looseObject')
+  return (
+    getZodCall(expression, 'object') ??
+    getZodCall(expression, 'strictObject') ??
+    getZodCall(expression, 'looseObject')
+  )
 }
 
 function hasDescribeCall(expression: ts.Expression): boolean {

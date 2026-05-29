@@ -58,7 +58,31 @@ function hasExportModifier(node: ts.Node): boolean {
   )
 }
 
+// 解析结果按 (path, 内容哈希) 内容寻址缓存：resolve→prepare→validate 常对同一文件反复解析。
+// 内容寻址保证不会返回陈旧 AST；带 LRU 上限避免常驻内存无界增长。结果仅被只读消费（取 symbols/positions/fileName）。
+const MaxCachedParseResults = 200;
+const parseCache = new Map<string, ParseTsResult>();
+
 export function parseTs(path: string, content: string): ParseTsResult {
+  const cacheKey = `${path}\u0000${sha256(content)}`;
+  const cached = parseCache.get(cacheKey);
+  if (cached) {
+    // LRU：命中后挪到队尾，保证最近使用的最后被淘汰。
+    parseCache.delete(cacheKey);
+    parseCache.set(cacheKey, cached);
+    return cached;
+  }
+  const result = parseTsUncached(path, content);
+  parseCache.set(cacheKey, result);
+  while (parseCache.size > MaxCachedParseResults) {
+    const oldest = parseCache.keys().next().value;
+    if (isUndefined(oldest)) break;
+    parseCache.delete(oldest);
+  }
+  return result;
+}
+
+function parseTsUncached(path: string, content: string): ParseTsResult {
   const sourceFile = ts.createSourceFile(
     path,
     content,

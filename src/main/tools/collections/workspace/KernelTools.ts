@@ -20,48 +20,39 @@ import {
   isArray,
   isFalse,
   isNonBlankString,
-  isNumber,
   isPlainObject,
   isString,
 } from '@velaros/core/typeGuards'
 import type { ToolCapabilitySchema } from '@velaros/core/types'
-import {
-  optionalReadEndLine,
-  optionalReadMaxChars,
-  optionalReadStartLine,
-  refineRecursiveTraversalInput,
-  requiredResultLimit,
-  ToolInputBoundMessages,
-} from '@velaros/core/utils/ToolInputBounds'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 import type {
   ApplyResult,
-  BatchInput,
-  BuildEvidencePackInput,
   Diagnostic,
   FixResult,
   PreparedTransaction,
-  ValidateInput,
+  TrustLabel,
   ValidationResult,
   WorkspaceKernel,
 } from '@velaros/workspace'
-import { toErrorObject, WorkspaceError } from '@velaros/workspace'
-import { withApprovalContext } from '@velaros/workspace/velaros'
+import {
+  editIntentSchema,
+  editOperationUnion,
+  postconditionSchema,
+  toErrorObject,
+  WorkspaceError,
+} from '@velaros/workspace'
 
 import {
-  renderParameterDescription as parameterDescription,
+  compactStructuredParameterDescription,
+  compactStructuredToolDescription,
+  renderParameterDescription,
   renderToolDescription,
+  type StructuredParameterDescriptionSpec,
   type StructuredToolDescriptionSpec,
   structureToolDescriptionForModel,
+  type ToolDescriptionDetail,
 } from '../../ToolDescription'
 
-import {
-  buildWorkspaceMutationSkippedResult,
-  prepareWorkspaceMutation,
-  runWithDirectory,
-} from './Helpers'
-import { codingToolHelper } from './Tool'
-import { attachSystemToolSuggestion } from './ToolRequirements'
 import type { VelaTool } from './Types'
 
 export const wsTool = WorkspaceKernelToolNames
@@ -76,9 +67,114 @@ export function toolDescription(
     : renderToolDescription(spec)
 }
 
+/**
+ * 工作区内核工具面向模型的描述详细程度（L4 渐进式披露）。这是单一开关，一行即可回退：
+ * 'compact'（默认）压缩工具描述与参数描述里的建议性分节；'full' 保留作者写下的全部要点。
+ * 始终完整保留：工具级 `强制流程` 门禁、参数级 `取值` 枚举。
+ */
+export const WorkspaceToolDescriptionDetail: ToolDescriptionDetail = 'compact'
+
+/** 渲染结构化参数描述；compact 模式下保留 描述/取值，仅压缩 用法/注意 到首条。 */
+export function parameterDescription(spec: StructuredParameterDescriptionSpec): string {
+  const rendered = renderParameterDescription(spec)
+  return WorkspaceToolDescriptionDetail === 'compact'
+    ? compactStructuredParameterDescription(rendered)
+    : rendered
+}
+
+/** 按详细程度处理单个工具及其 surfaces 的结构化描述。 */
+function withToolDescriptionDetail<T extends VelaTool<any>>(
+  tool: T,
+  detail: ToolDescriptionDetail
+): T {
+  if (detail === 'full') return tool
+  const next: T = { ...tool, description: compactStructuredToolDescription(tool.description) }
+  if (isPresent(next.surfaces)) {
+    next.surfaces = Object.fromEntries(
+      Object.entries(next.surfaces).map(([id, surface]) => [
+        id,
+        isPresent(surface)
+          ? { ...surface, description: compactStructuredToolDescription(surface.description) }
+          : surface,
+      ])
+    ) as T['surfaces']
+  }
+  return next
+}
+
+/** 对整组工作区内核工具应用统一的描述详细程度，保留精确的逐键类型。 */
+export function applyWorkspaceToolDescriptionDetail<T extends Record<string, VelaTool<any>>>(
+  tools: T,
+  detail: ToolDescriptionDetail
+): T {
+  if (detail === 'full') return tools
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, tool]) => [name, withToolDescriptionDetail(tool, detail)])
+  ) as T
+}
+
 export const workspaceCwdDescription = parameterDescription({
   description: '当前工作区内的执行目录。',
   usage: ['传相对工作区根目录的子目录；只有指向其它项目时才进入或切换目标工作区。'],
+})
+
+// ---------------------------------------------------------------------------
+// 复用型参数描述（单一来源）—— 同一参数在多个工具/批处理 schema 里出现时，
+// 统一从这里取，避免手抄多份、措辞漂移，降低维护成本（对齐 tool-concepts 思路）。
+// ---------------------------------------------------------------------------
+
+export const workspaceExtensionsParam = parameterDescription({
+  description: '扩展名过滤。',
+  usage: ['传不带点号的扩展名，如 ts、tsx。'],
+  notes: ['内部会转换成对应 glob。'],
+})
+
+export const workspaceExcludePresetsParam = parameterDescription({
+  description: '常用排除预设。',
+  values: [
+    'vcs：版本控制目录，例如 .git。',
+    'dependencies：依赖目录，例如 node_modules、.pnpm、.yarn。',
+    'build-output：构建产物目录，例如 dist、build、out。',
+    'test-artifacts：测试产物目录，例如 coverage、test-results、playwright-report。',
+    'common-source-noise：上述常见源码噪声合集。',
+  ],
+})
+
+export const workspaceExcludeParam = parameterDescription({
+  description: '额外排除的 glob。',
+  usage: ['例如 **/*.snap 或 fixtures/**。'],
+  notes: ['会叠加在默认 .gitignore 排除之后。'],
+})
+
+export const workspaceExcludeGitignoredParam = parameterDescription({
+  description: '是否遵守 .gitignore 与 git exclude。',
+  notes: ['根目录默认 true；明确 path 子树时默认 false。'],
+})
+
+export const workspaceAllowUnboundedParam = parameterDescription({
+  description: '是否显式允许无界读取。',
+  usage: [
+    '只有确认文件足够小或调用方能承受完整内容时才传 true；默认必须提供 range、maxBytes 或 maxChars。',
+  ],
+})
+
+export const workspaceBaseRevisionsParam = parameterDescription({
+  description: '期望的文件 revision 映射。',
+  usage: ['键是 paths 中的工作区相对路径，值是该路径期望的 revision。'],
+})
+
+export const workspaceRegexParam = parameterDescription({
+  description: '是否把 query 当作正则表达式。',
+})
+
+export const workspaceCaseSensitiveParam = parameterDescription({
+  description: '是否区分大小写。',
+  notes: ['文本模式默认 true。'],
+})
+
+export const workspaceMaxResultsParam = parameterDescription({
+  description: '最多返回的命中条数。',
+  notes: ['最大 500。'],
 })
 
 export const BASE_REVISION_MISMATCH_AGENT_HINT =
@@ -194,9 +290,9 @@ export function riskyPathAdvisories(
 }
 
 export const WorkspaceInspectEvidenceProtocol = [
-  `按 ${wsTool.listFiles}/${wsTool.search} -> ${wsTool.stat}/${wsTool.read}(bounded) -> ${wsTool.resolveTarget} -> ${wsTool.buildEvidence} 渐进执行；不要跳到整文件读取。`,
-  `${wsTool.listFiles}/${wsTool.search} 只负责定位候选；${wsTool.stat} 只取轻量 metadata；${wsTool.read} 必须有 range/maxBytes/maxChars 上界。`,
-  `${wsTool.resolveTarget} 把目标变成带 revision 的 targetId；${wsTool.buildEvidence} 负责目标附近上下文、revision、citation 与 EvidencePack。`,
+  '按路径发现/正文搜索 -> 元数据检查/有界读取 -> 目标解析 -> 证据构建渐进执行；不要跳到整文件读取。',
+  '路径发现和正文搜索只负责定位候选；元数据检查只取轻量 metadata；有界读取必须有 range/maxBytes/maxChars 上界。',
+  '目标解析把目标变成带 revision 的稳定引用；证据构建负责目标附近上下文、revision、citation 与 EvidencePack。',
   '证据不足、低置信或互相矛盾时，改写 query、收窄 filter、读取邻近 bounded range 后再回答或编辑。',
 ] as const
 
@@ -594,386 +690,21 @@ export const WorkspaceSymbolSelectorSchema = z
     })
   )
 
-export const WorkspaceEditOperationSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('replace_text'),
-    path: z.string().optional().describe(
-      parameterDescription({
-        description: '目标文件。',
-        notes: ['未提供 targetId 时必填。'],
-      })
-    ),
-    oldText: z.string().optional().describe(
-      parameterDescription({
-        description: '要替换的唯一旧文本。',
-        notes: ['未提供 targetId 或 range 时必填。'],
-      })
-    ),
-    newText: z.string().describe(
-      parameterDescription({
-        description: '替换后的文本。',
-      })
-    ),
-    anchors: z
-      .object({
-        before: z.string().optional(),
-        after: z.string().optional(),
-        mustContain: z.array(z.string()).optional(),
-      })
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '锚点约束。',
-          notes: ['用于降低旧文本误命中的风险。'],
-        })
-      ),
-  }),
-  z.object({
-    type: z.literal('delete_text'),
-    path: z.string().optional().describe(
-      parameterDescription({
-        description: '目标文件。',
-        notes: ['未提供 targetId 时必填。'],
-      })
-    ),
-    oldText: z.string().optional().describe(
-      parameterDescription({
-        description: '要删除的唯一旧文本。',
-        notes: ['未提供 targetId 或 range 时必填。'],
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('insert_text'),
-    path: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '目标文件。',
-          notes: ['通常配合 operations[].targetId 提供插入 range。'],
-        })
-      ),
-    position: z.enum(['before', 'after']).describe(
-      parameterDescription({
-        description: '插入位置。',
-        values: ['before：插入到 target range 前。', 'after：插入到 target range 后。'],
-      })
-    ),
-    text: z.string().describe(
-      parameterDescription({
-        description: '要插入的文本。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('insert_text_at_anchor'),
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '目标文件。',
-      })
-    ),
-    anchorText: z.string().min(1).describe(
-      parameterDescription({
-        description: '唯一锚点文本。',
-      })
-    ),
-    position: z.enum(['before', 'after']).describe(
-      parameterDescription({
-        description: '插入位置。',
-        values: ['before：插入到 anchorText 前。', 'after：插入到 anchorText 后。'],
-      })
-    ),
-    text: z.string().describe(
-      parameterDescription({
-        description: '要插入的文本。',
-      })
-    ),
-    expectedMatches: z.number().int().positive().optional().describe(
-      parameterDescription({
-        description: '期望锚点命中次数。',
-        notes: ['默认 1。'],
-      })
-    ),
-    skipIfAlreadyPresent: z.boolean().optional().describe(
-      parameterDescription({
-        description: '文本已存在时是否跳过。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('append_text'),
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '目标文件。',
-      })
-    ),
-    text: z.string().describe(
-      parameterDescription({
-        description: '追加文本。',
-      })
-    ),
-    skipIfAlreadyPresent: z.boolean().optional().describe(
-      parameterDescription({
-        description: '文本已存在时是否跳过。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('prepend_text'),
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '目标文件。',
-      })
-    ),
-    text: z.string().describe(
-      parameterDescription({
-        description: '前置文本。',
-      })
-    ),
-    skipIfAlreadyPresent: z.boolean().optional().describe(
-      parameterDescription({
-        description: '文本已存在时是否跳过。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('create_file'),
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '要创建的文件路径。',
-      })
-    ),
-    content: z.string().describe(
-      parameterDescription({
-        description: '文件内容。',
-      })
-    ),
-    overwrite: z
-      .boolean()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '是否允许覆盖已有文件。',
-          notes: ['普通文本修改不要使用 create_file overwrite。'],
-        })
-      ),
-  }),
-  z.object({
-    type: z.literal('delete_file'),
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '要删除的文件路径。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('rename_file'),
-    from: z.string().min(1).describe(
-      parameterDescription({
-        description: '原文件路径。',
-      })
-    ),
-    to: z.string().min(1).describe(
-      parameterDescription({
-        description: '新文件路径。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('replace_symbol'),
-    symbol: WorkspaceSymbolSelectorSchema.optional(),
-    replacement: z.string().describe(
-      parameterDescription({
-        description: '替换后的符号或函数体文本。',
-      })
-    ),
-    mode: z
-      .enum(['whole', 'body'])
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '符号替换模式。',
-          values: ['whole：替换整个符号。', 'body：仅替换函数或方法体。'],
-        })
-      ),
-  }),
-  z.object({
-    type: z.literal('insert_before_symbol'),
-    symbol: WorkspaceSymbolSelectorSchema.optional(),
-    text: z.string().describe(
-      parameterDescription({
-        description: '插入到符号前的文本。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('insert_after_symbol'),
-    symbol: WorkspaceSymbolSelectorSchema.optional(),
-    text: z.string().describe(
-      parameterDescription({
-        description: '插入到符号后的文本。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('add_import'),
-    path: z.string().optional().describe(
-      parameterDescription({
-        description: '目标 JS/TS 文件。',
-        notes: ['未提供 targetId 时必填。'],
-      })
-    ),
-    importStatement: z.string().optional().describe(
-      parameterDescription({
-        description: '完整 import 语句。',
-      })
-    ),
-    module: z.string().optional().describe(
-      parameterDescription({
-        description: '模块路径。',
-        usage: ['例如 ./auth。'],
-      })
-    ),
-    named: z.array(z.string()).optional().describe(
-      parameterDescription({
-        description: '命名导入列表。',
-      })
-    ),
-    defaultImport: z.string().optional().describe(
-      parameterDescription({
-        description: '默认导入名。',
-      })
-    ),
-    namespaceImport: z.string().optional().describe(
-      parameterDescription({
-        description: '命名空间导入名。',
-      })
-    ),
-    sideEffectOnly: z.boolean().optional().describe(
-      parameterDescription({
-        description: '是否为 side-effect import。',
-      })
-    ),
-    dedupe: z.boolean().optional().describe(
-      parameterDescription({
-        description: '是否去重。',
-        notes: ['默认去重。'],
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('remove_import'),
-    path: z.string().optional().describe(
-      parameterDescription({
-        description: '目标 JS/TS 文件。',
-        notes: ['未提供 targetId 时必填。'],
-      })
-    ),
-    importStatement: z.string().optional().describe(
-      parameterDescription({
-        description: '完整 import 语句。',
-      })
-    ),
-    moduleSpecifier: z.string().optional().describe(
-      parameterDescription({
-        description: '要移除的模块 specifier。',
-      })
-    ),
-    module: z.string().optional().describe(
-      parameterDescription({
-        description: 'moduleSpecifier 的别名。',
-      })
-    ),
-    name: z.string().optional().describe(
-      parameterDescription({
-        description: '要移除的命名导入。',
-      })
-    ),
-  }),
-  z.object({
-    type: z.literal('json_patch'),
-    path: z.string().optional().describe(
-      parameterDescription({
-        description: '目标 JSON 文件。',
-        notes: ['未提供 targetId 时必填。'],
-      })
-    ),
-    patches: z
-      .array(
-        z.object({
-          op: z.enum(['add', 'remove', 'replace']).describe(
-            parameterDescription({
-              description: 'JSON Patch 操作类型。',
-              values: [
-                'add：新增路径对应的值。',
-                'remove：删除路径对应的值。',
-                'replace：替换路径对应的值。',
-              ],
-            })
-          ),
-          path: z.string().describe(
-            parameterDescription({
-              description: 'JSON Pointer。',
-              usage: ['例如 /enabled。'],
-            })
-          ),
-          value: z.unknown().optional(),
-        })
-      )
-      .min(1)
-      .describe(
-        parameterDescription({
-          description: 'JSON Patch 操作列表。',
-        })
-      ),
-  }),
-  z.object({
-    type: z.literal('custom'),
-    adapterId: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '目标 adapter 或 strategy id。',
-          notes: ['只有注册扩展处理器时才使用。'],
-        })
-      ),
-    payload: z.unknown().describe(
-      parameterDescription({
-        description: '扩展处理器私有 payload。',
-        notes: ['不是内置通用编辑方式。'],
-      })
-    ),
-  }),
-])
+/**
+ * 编辑操作判别联合 —— 直接复用 @velaros/workspace 的单一事实来源
+ * （editOperationUnion）。这样消费端与内核包不会出现 schema 漂移：
+ * insert_around_symbol、looseObject 透传、字段说明都来自同一处定义。
+ */
+export const WorkspaceEditOperationSchema = editOperationUnion
 
 export type WorkspaceEditOperationInput = z.infer<typeof WorkspaceEditOperationSchema>
 
-export const WorkspacePrepareEditOperationItemSchema = z.object({
-  operation: WorkspaceEditOperationSchema.describe(
-    parameterDescription({
-      description: '具体编辑操作对象。',
-      notes: ['按 type 选择对应字段。'],
-    })
-  ),
-  targetId: z.string().optional().describe(
-    parameterDescription({
-      description: '稳定目标 id。',
-      notes: [`来自 ${wsTool.resolveTarget} 的结果。`],
-    })
-  ),
-  constraints: z.record(z.string(), z.unknown()).optional().describe(
-    parameterDescription({
-      description: '额外编辑约束。',
-    })
-  ),
-  reason: z.string().optional().describe(
-    parameterDescription({
-      description: '本项编辑原因。',
-    })
-  ),
-})
+/**
+ * 单个编辑 intent —— 直接复用 @velaros/workspace 的 editIntentSchema：
+ * 它带有 superRefine 守卫（targetId 缺失时校验 operation.path / oldText）和 typed constraints，
+ * 与内核包共用同一份校验语义，零 token 成本（refinement 不进 JSON schema）。
+ */
+export const WorkspacePrepareEditOperationItemSchema = editIntentSchema
 
 export const WorkspacePrepareEditSchema = z.object({
   operations: z.array(WorkspacePrepareEditOperationItemSchema).min(1).describe(
@@ -996,6 +727,11 @@ export const WorkspacePrepareEditSchema = z.object({
         notes: ['来自最近一次带版本快照的读取；磁盘已变更时返回 BASE_REVISION_MISMATCH。'],
       })
     ),
+  metadata: z.record(z.string(), z.unknown()).optional().describe(
+    parameterDescription({
+      description: '调用方附加到事务的元数据。',
+    })
+  ),
   dryRun: z.boolean().optional().default(false).describe(
     parameterDescription({
       description: '是否只预览不写盘。',
@@ -1097,7 +833,7 @@ export const WorkspaceCommitEditSchema = WorkspacePrepareEditSchema.omit({ dryRu
       })
     ),
   postconditions: z
-    .array(z.object({ type: z.string(), value: z.unknown() }))
+    .array(postconditionSchema)
     .optional()
     .describe(
       parameterDescription({
@@ -1290,10 +1026,11 @@ export function editOperationPaths(operation: WorkspaceEditOperationInput): Arra
     case 'add_import':
     case 'remove_import':
     case 'json_patch':
-      return [operation.path]
     case 'replace_symbol':
+    case 'insert_around_symbol':
     case 'insert_before_symbol':
     case 'insert_after_symbol':
+      return [operation.path]
     case 'custom':
       return []
   }
@@ -1377,8 +1114,13 @@ export function flattenApplyResult(applyResult: ApplyResult) {
 
 export const CommitAutoApplyMaxChangedFiles = 1
 export const CommitAutoApplyMaxChangedLines = 200
-export const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
-export const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
+// commit_edit 默认校验器解析与收尾检查常量直接复用 @velaros/workspace 单一事实来源，
+// 避免 App 侧与内核包对 Prettier/ESLint 收尾策略 / 无默认校验器哨兵产生漂移。
+export {
+  CommitEditFinalizerCheckIds,
+  CommitEditNoDefaultValidatorCheck,
+  resolveCommitValidationChecks,
+} from '@velaros/workspace'
 
 export interface CommitEditPreparedGroup {
   groupId: string
@@ -1386,6 +1128,46 @@ export interface CommitEditPreparedGroup {
   tx: PreparedTransaction
   validation: ValidationResult
   fix?: FixResult
+}
+
+export const workspaceTrustParam = parameterDescription({
+  description: '输入信任标签，用于密钥脱敏判定。',
+  usage: ['形如 { source: "user"|"workspace"|"tool"|"external"|"system", trust: "trusted"|"untrusted" }。'],
+  notes: ['省略时按工作区默认（项目内容不可信）处理。'],
+})
+
+export interface WorkspaceReadPathsInput {
+  paths: string[]
+  range?: { startLine?: number; endLine?: number }
+  maxBytes?: number
+  maxChars?: number
+  baseRevisions?: Record<string, string>
+  trust?: Record<string, unknown>
+}
+
+/**
+ * 读取多个工作区路径并聚合为 { rootPath, count, files }。read 工具与 run_batch 的
+ * read 任务共用这一处实现，避免两份 paths→Promise.all(kernel.read) 聚合逻辑漂移
+ * （包括 trust 透传到密钥脱敏）。
+ */
+export async function readWorkspacePaths(
+  kernel: WorkspaceKernel,
+  rootPath: string,
+  input: WorkspaceReadPathsInput
+) {
+  const files = await Promise.all(
+    input.paths.map((path) =>
+      kernel.read({
+        path,
+        range: input.range,
+        maxBytes: input.maxBytes,
+        maxChars: input.maxChars,
+        baseRevision: input.baseRevisions?.[path],
+        trust: input.trust as TrustLabel | undefined,
+      })
+    )
+  )
+  return { rootPath, count: files.length, files }
 }
 
 export function modelVisibleErrorMessage(error: any): string {
@@ -1421,28 +1203,21 @@ export function buildToolErrorResult(action: string, error: any, extra: Record<s
   }
 }
 
-export async function resolveCommitValidationChecks(
-  kernel: WorkspaceKernel,
-  checks: WorkspaceCommitEditInput['checks']
-): Promise<{ checks?: string[]; deferredFinalizerChecks: string[] }> {
-  if (checks?.length) {
-    return {
-      checks,
-      deferredFinalizerChecks: [],
-    }
-  }
-
-  const status = await kernel.status()
-  const checksWithoutFinalizers = status.validators.filter(
-    (validator) => !CommitEditFinalizerCheckIds.has(validator)
-  )
-  return {
-    checks: !checksWithoutFinalizers.isEmpty
-      ? checksWithoutFinalizers
-      : [CommitEditNoDefaultValidatorCheck],
-    deferredFinalizerChecks: status.validators.filter((validator) =>
-      CommitEditFinalizerCheckIds.has(validator)
-    ),
+/**
+ * 统一的工具执行包装：捕获 kernel 抛出的异常并转成模型可读的结构化错误结果
+ * （buildToolErrorResult），避免 status/symbols/resolve_target/build_evidence/diff/
+ * rollback/search/list_files/run_batch 这些工具裸 throw、把内部栈直接抛给执行框架。
+ * 中止信号（AbortError）应在调用本包装前用 throwIfAborted() 处理，让其按取消语义向上传播。
+ */
+export async function runWorkspaceTool<T>(
+  action: string,
+  run: () => Promise<T> | T,
+  extra: Record<string, any> = {}
+): Promise<T | ReturnType<typeof buildToolErrorResult>> {
+  try {
+    return await run()
+  } catch (error) {
+    return buildToolErrorResult(action, error, extra)
   }
 }
 
@@ -1479,11 +1254,18 @@ export function preflightToModelReview(preflight: ReturnType<typeof buildModelPr
 }
 
 export function operationRequiresReview(operation: WorkspaceEditOperationInput): Nullable<string> {
-  if (operation.type === 'delete_file') return '包含删除文件操作'
-  if (operation.type === 'rename_file') return '包含重命名文件操作'
-  if (operation.type === 'create_file' && operation.overwrite) return '包含覆盖式创建文件操作'
-  if (operation.type === 'custom') return '包含 custom 扩展编辑操作'
-  return null
+  switch (operation.type) {
+    case 'delete_file':
+      return '包含删除文件操作'
+    case 'rename_file':
+      return '包含重命名文件操作'
+    case 'create_file':
+      return operation.overwrite ? '包含覆盖式创建文件操作' : null
+    case 'custom':
+      return '包含 custom 扩展编辑操作'
+    default:
+      return null
+  }
 }
 
 export function commitGroupKey(
@@ -1567,35 +1349,3 @@ export function combineWorkspaceDiffResults(results: WorkspaceDiffResult[]): Wor
     changedLines: results.reduce((sum, result) => sum + result.changedLines, 0),
   }
 }
-
-export type WorkspaceBatchTaskType =
-  | 'read'
-  | 'search'
-  | 'resolve'
-  | 'prepare'
-  | 'apply'
-  | 'validate'
-  | 'rollback'
-
-export const WorkspaceBatchTaskTypeSchema = z.enum([
-  'read',
-  'search',
-  'resolve',
-  'prepare',
-  'apply',
-  'validate',
-  'rollback',
-]).describe(
-  parameterDescription({
-    description: '批处理任务类型。',
-    values: [
-      'read：读取文件内容。',
-      'search：搜索文件正文。',
-      'resolve：解析稳定目标。',
-      'prepare：准备编辑事务。',
-      'apply：应用事务。',
-      'validate：运行校验。',
-      'rollback：回滚已应用事务。',
-    ],
-  })
-)
