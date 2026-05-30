@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -9,8 +11,6 @@ import type {
   ChatProviderId,
   EmbeddingProviderTarget,
 } from '@shared/types'
-
-import '../../../shared/extensions'
 
 const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
   {

@@ -1,3 +1,5 @@
+import '@shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -12,8 +14,6 @@ import {
   buildSummaryParts,
   getErrorMessage,
 } from '@/components/debug/toolRenders/fileChange/batchEditRenderModel'
-
-import '@shared/extensions'
 
 function echoTranslate(key: string, params?: Record<string, string | number>): string {
   return params ? `${key}:${JSON.stringify(params)}` : key

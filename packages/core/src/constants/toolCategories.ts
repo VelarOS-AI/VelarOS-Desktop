@@ -90,6 +90,14 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
+  'code-intelligence': {
+    id: 'code-intelligence',
+    label: '代码智能',
+    description:
+      '基于 CodeGraph 的符号检索、调用关系、影响面、依赖与死代码分析；仅在 Workbench 完成项目 AI 索引后可用。',
+    defaultEnabled: false,
+    requiresExplicitEnable: true,
+  },
 }
 
 const DefaultEnabledToolCategories = Object.values(ToolCategoryDefinitions)

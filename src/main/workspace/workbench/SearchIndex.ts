@@ -21,8 +21,19 @@ const DEFAULT_SEARCH_MAX_DEPTH = 8
 const MAX_SEARCH_MAX_DEPTH = 12
 const DEFAULT_INDEX_MAX_DEPTH = 4
 const MAX_INDEX_MAX_DEPTH = 8
-const DEFAULT_INDEX_MAX_FILES = 120
+const DEFAULT_INDEX_MAX_FILES = 48
 const MAX_INDEX_MAX_FILES = 400
+const MAX_INDEX_CANDIDATES = 800
+
+const PROFILE_FILE_PATTERNS = [
+  /^package\.json$/i,
+  /^README\.md$/i,
+  /^AGENTS\.md$/i,
+  /^CLAUDE\.md$/i,
+  /^tsconfig(\..+)?\.json$/i,
+  /^electron\.vite\.config\./i,
+  /^(bun\.lock|bun\.lockb|pnpm-lock\.yaml|yarn\.lock|package-lock\.json)$/i,
+]
 const DEFAULT_INDEX_MAX_FILE_BYTES = 160_000
 const MAX_INDEX_MAX_FILE_BYTES = 500_000
 const DEFAULT_INDEX_MAX_CHARS_PER_FILE = 24_000
@@ -33,8 +44,17 @@ interface WorkbenchSearchCandidate {
   score: number
 }
 
+interface WorkbenchIndexCandidate {
+  requestedPath: string
+  realPath: string
+  size: number
+  modifiedAt: number
+  isProfile: boolean
+}
+
 interface WorkbenchIndexCollectionState {
   files: WorkbenchIndexedTextFile[]
+  candidates: WorkbenchIndexCandidate[]
   scannedFiles: number
   skippedFiles: number
   truncated: boolean
@@ -58,22 +78,31 @@ class SearchIndex {
 
     const state: WorkbenchIndexCollectionState = {
       files: [],
+      candidates: [],
       scannedFiles: 0,
       skippedFiles: 0,
       truncated: false,
       visitedRealPaths: new Set<string>(),
     }
 
+    const maxFiles = this.normalizeIndexFileLimit(request.maxFiles)
     await this.collectIndexFiles({
       projectRoot,
       requestedPath: indexRoot.requestedPath,
       realPath: indexRoot.realPath,
       includeHidden: !!request.includeHidden,
       maxDepth: this.normalizeIndexDepth(request.maxDepth),
-      maxFiles: this.normalizeIndexFileLimit(request.maxFiles),
+      maxFiles,
+      maxFileBytes: this.normalizeIndexFileBytes(request.maxFileBytes),
+      depth: 0,
+      state,
+    })
+
+    await this.materializeIndexFiles({
+      projectRoot,
+      maxFiles,
       maxFileBytes: this.normalizeIndexFileBytes(request.maxFileBytes),
       maxCharsPerFile: this.normalizeIndexCharsPerFile(request.maxCharsPerFile),
-      depth: 0,
       state,
     })
 
@@ -279,6 +308,52 @@ class SearchIndex {
     return Math.min(MAX_INDEX_MAX_CHARS_PER_FILE, Math.max(1, Math.round(value)))
   }
 
+  private isProfileIndexPath(relativePath: string): boolean {
+    return PROFILE_FILE_PATTERNS.some((pattern) => pattern.test(relativePath))
+  }
+
+  private async materializeIndexFiles(options: {
+    projectRoot: string
+    maxFiles: number
+    maxFileBytes: number
+    maxCharsPerFile: number
+    state: WorkbenchIndexCollectionState
+  }): Promise<void> {
+    const sorted = [...options.state.candidates].sort((left, right) => {
+      if (left.isProfile !== right.isProfile) {
+        return left.isProfile ? -1 : 1
+      }
+      return left.requestedPath.localeCompare(right.requestedPath, 'en')
+    })
+
+    if (sorted.length > options.maxFiles) {
+      options.state.truncated = true
+    }
+
+    for (const candidate of sorted.slice(0, options.maxFiles)) {
+      if (candidate.size > options.maxFileBytes) {
+        options.state.skippedFiles += 1
+        continue
+      }
+
+      const indexedFile = await this.readIndexedTextFile({
+        projectRoot: options.projectRoot,
+        requestedPath: candidate.requestedPath,
+        realPath: candidate.realPath,
+        size: candidate.size,
+        modifiedAt: candidate.modifiedAt,
+        maxCharsPerFile: options.maxCharsPerFile,
+      })
+
+      if (!indexedFile) {
+        options.state.skippedFiles += 1
+        continue
+      }
+
+      options.state.files.push(indexedFile)
+    }
+  }
+
   private async collectIndexFiles(options: {
     projectRoot: string
     requestedPath: string
@@ -287,11 +362,10 @@ class SearchIndex {
     maxDepth: number
     maxFiles: number
     maxFileBytes: number
-    maxCharsPerFile: number
     depth: number
     state: WorkbenchIndexCollectionState
   }): Promise<void> {
-    if (options.state.files.length >= options.maxFiles) {
+    if (options.state.candidates.length >= MAX_INDEX_CANDIDATES) {
       options.state.truncated = true
       return
     }
@@ -315,7 +389,7 @@ class SearchIndex {
       })
 
     for (const entry of visibleEntries) {
-      if (options.state.files.length >= options.maxFiles) {
+      if (options.state.candidates.length >= MAX_INDEX_CANDIDATES) {
         options.state.truncated = true
         return
       }
@@ -350,7 +424,7 @@ class SearchIndex {
           options.state.truncated = true
         }
 
-        if (options.state.truncated && options.state.files.length >= options.maxFiles) {
+        if (options.state.truncated && options.state.candidates.length >= MAX_INDEX_CANDIDATES) {
           return
         }
         continue
@@ -361,26 +435,17 @@ class SearchIndex {
       }
 
       options.state.scannedFiles += 1
-      if (entryStats.size > options.maxFileBytes) {
-        options.state.skippedFiles += 1
-        continue
-      }
-
-      const indexedFile = await this.readIndexedTextFile({
-        projectRoot: options.projectRoot,
+      const relativePath = this.pathResolver.toProjectRelativePath(
+        options.projectRoot,
+        requestedEntryPath
+      )
+      options.state.candidates.push({
         requestedPath: requestedEntryPath,
         realPath: realEntryPath,
         size: entryStats.size,
         modifiedAt: entryStats.mtimeMs,
-        maxCharsPerFile: options.maxCharsPerFile,
+        isProfile: this.isProfileIndexPath(relativePath),
       })
-
-      if (!indexedFile) {
-        options.state.skippedFiles += 1
-        continue
-      }
-
-      options.state.files.push(indexedFile)
     }
   }
 

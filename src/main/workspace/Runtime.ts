@@ -5,6 +5,7 @@ import { IpcChannel } from '@velaros/ipc'
 import type { SystemWorkspaceFilesChangedEvent } from '@shared/types'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
+import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
@@ -76,6 +77,8 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     async (rootPath, paths) => {
       await gitNewFileTracker.trackNewFiles(rootPath, paths)
     },
+    'metadata',
+    codeIntelligenceService
   )
 
   const workspaceVerificationService = new WorkspaceVerificationService(

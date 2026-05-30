@@ -43,7 +43,12 @@ export default defineConfig(({ mode }) => {
         rollupOptions: {
           treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external
-          external: ['@napi-rs/canvas', 'gpt-tokenizer/encoding/o200k_base'],
+          external: (id: string) =>
+            id === '@napi-rs/canvas' ||
+            id === 'gpt-tokenizer/encoding/o200k_base' ||
+            id === '@colbymchenry/codegraph' ||
+            id.startsWith('@colbymchenry/codegraph-') ||
+            id.startsWith('@modelcontextprotocol/sdk'),
         },
       },
       resolve: {

@@ -278,6 +278,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Workbench_GetProjectAiIndexStatus, request),
     getWorkbenchProjectAiRules: (request) =>
       invokeIpc(IpcChannel.Workbench_GetProjectAiRules, request),
+    getWorkbenchCodeGraph: (request) => invokeIpc(IpcChannel.Workbench_GetCodeGraph, request),
     reportWorkbenchAgentWorkspaceSignals: (request) =>
       invokeIpc(IpcChannel.Workbench_ReportAgentWorkspaceSignals, request),
   },

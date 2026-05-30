@@ -1,3 +1,5 @@
+import '../extensions'
+
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@velaros/core/types'
 
 import {
@@ -9,8 +11,6 @@ import {
   type ModelProviderOperationalManifest,
   ModelProviderOperationalManifests,
 } from './modelProviderManifest'
-
-import '../extensions'
 
 export type { ProviderModelResolution } from './modelCatalog'
 export {

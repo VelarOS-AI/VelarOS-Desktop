@@ -956,7 +956,7 @@ test('runner exercises every built-in edit operation through CLI on large and mu
     },
   }])
   const afterBodyReplace = await readWorkspaceFile(root, 'src/symbols.ts')
-  assert.match(afterBodyReplace, /export function replaceBody\(value: number\) \{\n  return value \+ 10;\n\}/)
+  assert.match(afterBodyReplace, /export function replaceBody\(value: number\) \{\n {2}return value \+ 10;\n\}/)
   assert.doesNotMatch(afterBodyReplace, /return value \+ 1;/)
 
   const aroundTarget = await resolveWorkspaceTarget(root, 'src/symbols.ts', {

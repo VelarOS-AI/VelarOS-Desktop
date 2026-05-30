@@ -1,19 +1,19 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import {
-  KnowledgeDomain,
-  KnowledgeIngestion,
-  KnowledgeMaintenance,
-} from '@velaros/memory-knowledge'
 import type {
   KnowledgeFileIndexRecord,
   KnowledgeRecord,
   KnowledgeWorkspaceFileEntry,
 } from '@velaros/memory-knowledge'
-
-import '../../../shared/extensions'
+import {
+  KnowledgeDomain,
+  KnowledgeIngestion,
+  KnowledgeMaintenance,
+} from '@velaros/memory-knowledge'
 
 function createKnowledgeRecord(overrides: Partial<KnowledgeRecord> = {}): KnowledgeRecord {
   const now = Date.now()

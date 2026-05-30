@@ -535,6 +535,33 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   /** 收集指定文件中各适配器解析出的符号列表。 */
   public async listSymbols(pathInput: string): Promise<any[]> {
     const snap = await this.enrichSnapshot(await this.store.snapshot(pathInput, true));
+    const codeIntel = this.providers.codeIntelligence;
+    // 仅当项目被 Workbench 激活时才用代码智能；聊天页未激活项目，回退本地 adapter。
+    if (codeIntel?.isProjectEnabled(this.root)) {
+      try {
+        const graphSymbols = await codeIntel.listSymbols({
+          projectRoot: this.root,
+          path: snap.path,
+        });
+        if (graphSymbols.length > 0) {
+          return graphSymbols.map((symbol) => ({
+            name: symbol.name,
+            kind: symbol.kind,
+            line: symbol.line,
+            column: symbol.column,
+            endLine: symbol.endLine,
+            endColumn: symbol.endColumn,
+            exported: symbol.exported,
+            nodeId: symbol.nodeId,
+            signature: symbol.signature,
+            adapterId: "code-intelligence",
+            path: snap.path,
+          }));
+        }
+      } catch {
+        // arch-guard:silent-catch-ok 代码智能不可用时回退本地 adapter 符号解析。
+      }
+    }
     const adapters = await this.adapters.createAdapters(snap, this);
     const symbols: any[] = [];
     for (const adapter of adapters) {
@@ -554,6 +581,52 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const snap = await this.enrichSnapshot(await this.store.snapshot(authorizedInput.path, true, {
       skipFileFilter: true,
     }));
+    const codeIntel = this.providers.codeIntelligence;
+    const symbolName = authorizedInput.target?.symbol?.name;
+    // 仅当项目被 Workbench 激活时才用代码智能解析目标；否则回退 adapter resolveTarget。
+    if (codeIntel?.isProjectEnabled(this.root) && symbolName) {
+      try {
+        const lineHint = authorizedInput.target?.lineHint;
+        const locations = await codeIntel.getDefinition({
+          projectRoot: this.root,
+          path: snap.path,
+          line: lineHint?.startLine ?? 1,
+          column: 1,
+          symbol: symbolName,
+        });
+        const match = locations[0];
+        if (match) {
+          const target: ResolvedTarget = {
+            targetId: `code-intel:${match.nodeId ?? match.path}:${match.line}`,
+            path: match.path,
+            kind: "symbol",
+            symbol: {
+              kind: authorizedInput.target?.symbol?.kind ?? "symbol",
+              name: symbolName,
+              container: authorizedInput.target?.symbol?.container,
+            },
+            range: {
+              startLine: match.line,
+              startColumn: match.column,
+              endLine: match.endLine,
+              endColumn: match.endColumn,
+            },
+            anchors: {},
+            confidence: 0.9,
+            baseRevision: snap.revision,
+            sha256: snap.sha256 ?? "",
+            expectedMatches: authorizedInput.expectedMatches ?? 1,
+            adapterId: "code-intelligence",
+          };
+          this.targets.set(target.targetId, target);
+          const resolved = { status: "resolved" as const, target };
+          await this.hooks.emit("AfterResolve", this, resolved);
+          return resolved;
+        }
+      } catch {
+        // arch-guard:silent-catch-ok 代码智能解析失败时回退 adapter resolveTarget。
+      }
+    }
     const adapters = await this.adapters.createAdapters(snap, this);
     const ambiguous: ResolvedTarget[] = [];
     for (const adapter of adapters) {

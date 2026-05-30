@@ -1,3 +1,5 @@
+import { readStringScalar } from '@utils'
+
 import type {
   AppLocale,
   ChatAttachmentMeta,
@@ -7,7 +9,6 @@ import type {
   SerializedMessage,
 } from '@shared/types'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
-import { readStringScalar } from '@utils'
 import { translateMessage } from '@/i18n'
 
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {

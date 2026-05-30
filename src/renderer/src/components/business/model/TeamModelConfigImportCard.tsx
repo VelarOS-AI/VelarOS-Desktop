@@ -1,7 +1,7 @@
 import {
   type ChangeEvent,
-  type MouseEvent,
   memo,
+  type MouseEvent,
   type ReactElement,
   useCallback,
   useRef,

@@ -7,6 +7,8 @@ import type {
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
   WorkbenchEntryMutationResult,
+  WorkbenchGetCodeGraphRequest,
+  WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
   WorkbenchLanguageServiceCompletionResult,
@@ -120,6 +122,12 @@ class WorkbenchIpc extends IpcEndpoint {
       IpcChannel.Workbench_GetProjectAiRules,
       (_event, request: WorkbenchProjectAiRulesRequest): Promise<WorkbenchProjectAiRulesResult> =>
         this.workbenchService.getProjectAiRules(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetCodeGraph,
+      (_event, request: WorkbenchGetCodeGraphRequest): Promise<WorkbenchGetCodeGraphResult> =>
+        this.workbenchService.getCodeGraph(request)
     )
 
     // ─── 文件/目录变更 ──────────────────────────────────────────────────

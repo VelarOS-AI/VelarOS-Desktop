@@ -1,5 +1,6 @@
-import { AppError } from "@velaros/core/error";
 import { execa } from "execa";
+
+import { AppError } from "@velaros/core/error";
 
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
 import type { CommandProvider, FileFilterProvider, SecretRedactionProvider } from "../types/provider.js";

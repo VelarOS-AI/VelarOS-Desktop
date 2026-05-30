@@ -8,7 +8,6 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import { SelfIterationDomainService } from '../../../main/selfIteration/Domain'
-import { type SelfIterationRunStore } from '../../../main/selfIteration/RunStore'
 import { AppError } from '../../../shared/error'
 import type {
   SelfIterationAppendEventRequest,

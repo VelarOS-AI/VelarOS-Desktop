@@ -10,8 +10,8 @@ import type {
   WorkspaceGitLineStats,
   WorkspaceGitLogEntry,
   WorkspaceGitLogOptions,
-  WorkspaceGitRemoteActionResult,
   WorkspaceGitRemoteActionOptions,
+  WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
 } from '@shared/types'

@@ -5,6 +5,8 @@ import type {
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
   WorkbenchEntryMutationResult,
+  WorkbenchGetCodeGraphRequest,
+  WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
   WorkbenchLanguageServiceCompletionResult,
@@ -93,6 +95,7 @@ class WorkbenchService {
     const projectIndex = await this.parts.search.indexProject(request)
     this.projectMemoryLifecycle.scheduleProjectIndex(projectIndex, {
       force: !!request.force,
+      forceCodeGraph: !!request.forceCodeGraph,
     })
     const status = await this.getProjectAiIndexStatus({
       projectRoot: request.projectRoot,
@@ -132,6 +135,13 @@ class WorkbenchService {
       truncatedFiles: context?.truncatedFiles ?? 0,
       omittedFiles: context?.omittedFiles ?? 0,
     }
+  }
+
+  public async getCodeGraph(
+    request: WorkbenchGetCodeGraphRequest
+  ): Promise<WorkbenchGetCodeGraphResult> {
+    // 文件依赖图供 Workbench 可视化；仅对已激活项目返回数据（生命周期内部门控）。
+    return this.projectMemoryLifecycle.getCodeGraph(request)
   }
 
   public async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {

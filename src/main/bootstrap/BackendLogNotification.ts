@@ -2,7 +2,7 @@ import { BrowserWindow } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
 
-import type { LogLevel, LogMessageRecord, LogRecord, LogTransport } from '@shared/logger'
+import type { LogLevel, LogMessageRecord, LogTransport } from '@shared/logger'
 import type { BackendLogNotificationEvent } from '@shared/types'
 
 import { typedIpc } from '../ipc/TypedIpc'

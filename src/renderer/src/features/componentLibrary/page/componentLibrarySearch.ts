@@ -1,8 +1,8 @@
+import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import type {
   ComponentLibraryEntry,
   ComponentLibrarySection,
 } from '../models/componentLibraryTypes'
-import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 
 import type { ComponentLibraryListEntry, ComponentLibraryTranslate } from './componentLibraryPageTypes'
 

@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { beforeEach, test } from 'bun:test'
@@ -9,8 +11,6 @@ import {
   applyToolResultToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
 import type { ChatContextEvidenceRecord, ContentBlock, ToolCallBlock } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 const LS_SUPPRESS_CAPABILITY = 'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
 

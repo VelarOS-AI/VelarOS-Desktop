@@ -1,6 +1,5 @@
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import {
-  DefaultToolSurfaceProfileId,
   getToolSurfaceFallbackChain,
 } from '@velaros/core/constants/toolSurfaceProfiles'
 import { AppError } from '@velaros/core/error'

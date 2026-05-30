@@ -133,6 +133,8 @@ import type {
   WorkbenchLanguageServiceResolveResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
+  WorkbenchGetCodeGraphRequest,
+  WorkbenchGetCodeGraphResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -223,6 +225,9 @@ export interface RendererIpcMethodTable {
   getWorkbenchProjectAiRules: (
     request: WorkbenchProjectAiRulesRequest
   ) => Promise<Result<WorkbenchProjectAiRulesResult>>
+  getWorkbenchCodeGraph: (
+    request: WorkbenchGetCodeGraphRequest
+  ) => Promise<Result<WorkbenchGetCodeGraphResult>>
   saveWorkbenchFile: (request: WorkbenchSaveFileRequest) => Promise<Result<WorkbenchSaveFileResult>>
   saveWorkbenchFileSync: (request: WorkbenchSaveFileRequest) => Result<WorkbenchSaveFileResult>
   createWorkbenchEntry: (
@@ -556,6 +561,7 @@ export interface RendererIpcApi {
     | 'startWorkbenchProjectAiIndex'
     | 'getWorkbenchProjectAiIndexStatus'
     | 'getWorkbenchProjectAiRules'
+    | 'getWorkbenchCodeGraph'
     | 'reportWorkbenchAgentWorkspaceSignals'
   >
   workspace: RendererIpcMethodPick<

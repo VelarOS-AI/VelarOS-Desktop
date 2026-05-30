@@ -5,7 +5,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import type { Check } from '../../../packages/arch-guard/src/core/defineCheck'
 import { runArchGuard } from '../../../packages/arch-guard/src/core/runner'
 import { preferSemanticGuardHelpers } from '../../../packages/arch-guard-velaros/src/checks/code-style/preferSemanticGuardHelpers'
 

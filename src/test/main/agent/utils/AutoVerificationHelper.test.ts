@@ -1,3 +1,5 @@
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -9,7 +11,6 @@ import {
   shouldRequestVerificationReminder,
 } from '@velaros/agent-runtime'
 
-import type { ExecutionEventBus } from '../../../../main/execution/Events'
 import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
 import type {
   AutoVerificationMode,
@@ -20,8 +21,6 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '../../../../shared/types'
-
-import '../../../../shared/extensions'
 
 function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingSessionSnapshot {
   return {

@@ -4,8 +4,8 @@ import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStor
 import type { ChatMessageRunMarker, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
-import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
 import { getRunMarkerTurnMeta } from '../../../state/stream/chatStreamRuntime.shared'
+import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'

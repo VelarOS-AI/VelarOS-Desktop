@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -5,7 +7,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import '../../../shared/extensions'
 import { SystemSearchStore } from '../../../main/system/storage/search/Store'
 
 function createStore(): SystemSearchStore {

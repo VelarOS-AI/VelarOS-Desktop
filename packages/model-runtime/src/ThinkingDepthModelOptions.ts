@@ -1,10 +1,10 @@
-import type { LanguageModel } from 'ai'
 import type {
   LanguageModelV3,
   LanguageModelV3CallOptions,
   LanguageModelV3GenerateResult,
   LanguageModelV3StreamResult,
 } from '@ai-sdk/provider'
+import type { LanguageModel } from 'ai'
 
 import type { ChatProviderId, ThinkingDepth } from '@velaros/core/types'
 

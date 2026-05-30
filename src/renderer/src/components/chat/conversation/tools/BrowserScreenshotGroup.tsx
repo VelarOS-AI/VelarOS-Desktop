@@ -1,6 +1,6 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { StyleUtils, readStringScalar } from '@utils'
+import { readStringScalar,StyleUtils } from '@utils'
 
 import { ImagePreviewDialog } from '@velaros/ui-foundation'
 

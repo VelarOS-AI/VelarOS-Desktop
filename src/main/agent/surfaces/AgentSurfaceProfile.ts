@@ -181,8 +181,14 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
     sessionNamespace: 'workbench-ai',
     defaultPromptProfile: 'workbench-coding',
     toolPolicy: {
-      baseCategories: ['general', ...WorkspaceBundleMemberIds, 'memory'],
-      allowedCategories: ['general', ...WorkspaceBundleMemberIds, 'memory', 'knowledge'],
+      baseCategories: ['general', ...WorkspaceBundleMemberIds, 'code-intelligence', 'memory'],
+      allowedCategories: [
+        'general',
+        ...WorkspaceBundleMemberIds,
+        'code-intelligence',
+        'memory',
+        'knowledge',
+      ],
       includeWorkspaceBundleWhenActive: false,
       includeMemoryWhenAutoEnabled: false,
       includePromptFeatureCategories: false,

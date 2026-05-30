@@ -155,6 +155,8 @@ import type {
   WorkbenchLanguageServiceResolveResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
+  WorkbenchGetCodeGraphRequest,
+  WorkbenchGetCodeGraphResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -417,6 +419,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Workbench_GetProjectAiRules]: IpcRequestContract<
     WorkbenchProjectAiRulesRequest,
     Result<WorkbenchProjectAiRulesResult>
+  >
+  [IpcChannel.Workbench_GetCodeGraph]: IpcRequestContract<
+    WorkbenchGetCodeGraphRequest,
+    Result<WorkbenchGetCodeGraphResult>
   >
   [IpcChannel.Workbench_SaveFile]: IpcRequestContract<
     WorkbenchSaveFileRequest,

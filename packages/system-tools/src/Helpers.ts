@@ -39,10 +39,10 @@ const PROJECT_CONTEXT_INCLUDE_FIELD_ENTRIES = [
   { field: 'recentCommandRuns', include: ['recentCommandRuns', 'commands'] },
   { field: 'recentFailedCommandRuns', include: ['recentFailedCommandRuns', 'failedCommands'] },
   { field: 'suggestedNextStep', include: ['suggestedNextStep'] },
-] as const satisfies readonly {
+] as const satisfies ReadonlyArray<{
   field: keyof SystemProjectContextSummary
   include: readonly ProjectContextInclude[]
-}[]
+}>
 
 // summarize_current_dev_environment 的 sections 白名单，避免默认返回过大的运行态摘要。
 export const devEnvironmentSectionSchema = z.enum([

@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { afterEach, beforeEach, test } from 'bun:test'
@@ -9,8 +11,6 @@ import {
 } from '../../../renderer/src/hooks/workspace/sessionWorkspacePersistence'
 import { Result } from '../../../shared/result'
 import type { SystemOverview, WorkspaceRootEntry } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 // ─── localStorage fake ───────────────────────────────────────────────────────
 // sessionWorkspacePersistence 通过 window.localStorage 读写持久化数据。

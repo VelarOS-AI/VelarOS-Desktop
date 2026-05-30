@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -12,8 +14,6 @@ import {
 } from '@velaros/core/memory/memoryTemplateContract'
 
 import { MemoryKinds } from '@shared/constants/storage'
-
-import '../../../shared/extensions'
 
 test('buildMemoryTemplateMetadata infers qa template fields and evidence', () => {
   const metadata = buildMemoryTemplateMetadata({

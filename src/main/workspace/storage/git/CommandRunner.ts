@@ -1,6 +1,7 @@
-import { execa } from 'execa'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+
+import { execa } from 'execa'
 
 import { AppError } from '@shared/error'
 import type { WorkspaceGitRemoteActionOptions } from '@shared/types'

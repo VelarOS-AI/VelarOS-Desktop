@@ -3,6 +3,7 @@ import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
 import { ChatService } from '../chat/Service'
+import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
 import { createExecutionRuntime } from '../execution/Runtime'
@@ -113,7 +114,8 @@ class MainComposition {
         new ProjectMemoryLifecycle(
           memoryRuntime.memoryDomainService,
           knowledgeRuntime.knowledgeDomainService,
-          configService
+          configService,
+          codeIntelligenceService
         )
       ),
       selfIterationService: new SelfIterationService(

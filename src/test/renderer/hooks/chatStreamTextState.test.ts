@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -5,8 +7,6 @@ import { test } from 'bun:test'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { applyReasoningDeltaToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamTextState'
 import type { ThinkingBlock } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function getThinkingBlocks(session: ReturnType<typeof createSession>): ThinkingBlock[] {
   return session.messages

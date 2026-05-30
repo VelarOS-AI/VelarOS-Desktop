@@ -1,8 +1,9 @@
+import '../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import '../../shared/extensions'
 import { AppError as CoreAppError } from '../../../packages/core/src/error'
 
 test('semantic prototype extensions stay non-enumerable', () => {

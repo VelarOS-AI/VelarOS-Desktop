@@ -1,3 +1,5 @@
+import { readStringScalar } from '@utils'
+
 import type {
   ChatMessageRunMarkerStatus,
   ChatMessageRunMarkerTurnKind,
@@ -6,8 +8,6 @@ import type {
   ChatTraceEvent,
   ChatTraceEventKind,
 } from '@hooks/chat'
-
-import { readStringScalar } from '@utils'
 
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 

@@ -68,6 +68,12 @@ export interface WorkbenchIndexProjectResult {
 
 export interface WorkbenchStartProjectAiIndexRequest extends WorkbenchIndexProjectRequest {
   force?: boolean
+  /**
+   * 强制构建 CodeGraph，绕过「有效代码行数门槛」的默认跳过。
+   *
+   * 默认按规模自动决定是否建图；置 true 时即使是小项目也强制建图。
+   */
+  forceCodeGraph?: boolean
 }
 
 export interface WorkbenchStartProjectAiIndexResult {
@@ -95,6 +101,25 @@ export interface WorkbenchProjectAiIndexStatusRequest {
   projectRoot: string
 }
 
+export interface WorkbenchProjectAiCodeIndexDiagnostics {
+  providerId: string
+  providerLabel: string
+  version: Nullable<string>
+  initialized: boolean
+  indexing: boolean
+  watching: boolean
+  fileCount: number
+  nodeCount: number
+  edgeCount: number
+  frameworks: string[]
+  backend: Nullable<string>
+  journalMode: Nullable<string>
+  pendingFileCount: number
+  lastError: Nullable<string>
+  /** 因有效代码行数未达门槛而跳过 CodeGraph 建图（additive，旧 renderer 可忽略）。 */
+  skipped?: boolean
+}
+
 export interface WorkbenchProjectAiIndexStatus {
   projectRoot: string
   projectId: string
@@ -116,11 +141,49 @@ export interface WorkbenchProjectAiIndexStatus {
   likelyCommandCount: number
   sourceRootCount: number
   languages: string[]
+  /** 可选：CodeGraph / 代码智能后端诊断（additive，旧 renderer 可忽略）。 */
+  codeIndex?: Nullable<WorkbenchProjectAiCodeIndexDiagnostics>
 }
 
 export interface WorkbenchProjectAiIndexStatusChangedEvent {
   kind: 'velaros.workbenchProjectAiIndexStatusChanged'
   status: WorkbenchProjectAiIndexStatus
+}
+
+export type WorkbenchCodeGraphMode = 'full' | 'local'
+
+export interface WorkbenchCodeGraphNode {
+  id: string
+  label: string
+  path: string
+  language: string
+  kind: string
+}
+
+export interface WorkbenchCodeGraphEdge {
+  from: string
+  to: string
+  kind: string
+}
+
+export interface WorkbenchGetCodeGraphRequest {
+  projectRoot: string
+  /** full：全项目文件依赖图（限量）；local：以中心文件为起点按 depth 跳 BFS。 */
+  mode: WorkbenchCodeGraphMode
+  /** local 模式的中心文件（项目相对路径）。 */
+  centerPath?: string
+  /** local 模式的 BFS 跳数。 */
+  depth?: number
+  /** 节点上限。 */
+  maxNodes?: number
+}
+
+export interface WorkbenchGetCodeGraphResult {
+  projectRoot: string
+  mode: WorkbenchCodeGraphMode
+  nodes: WorkbenchCodeGraphNode[]
+  edges: WorkbenchCodeGraphEdge[]
+  truncated: boolean
 }
 
 export type WorkbenchProjectAiRuleSource =

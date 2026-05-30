@@ -1,3 +1,5 @@
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -10,8 +12,6 @@ import {
   summarizeVerificationEvidence,
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
 import type { ChatTraceEvent } from '../../../../renderer/src/hooks/chat'
-
-import '../../../../shared/extensions'
 
 function toolStart(
   toolCallId: string,

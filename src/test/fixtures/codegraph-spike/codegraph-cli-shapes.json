@@ -1,0 +1,42 @@
+{
+  "status": {
+    "initialized": true,
+    "projectPath": "/path/to/project",
+    "fileCount": 1,
+    "nodeCount": 3,
+    "edgeCount": 2,
+    "dbSizeBytes": 143360,
+    "backend": "node-sqlite",
+    "journalMode": "wal",
+    "nodesByKind": { "file": 1, "function": 2 },
+    "languages": ["typescript"],
+    "pendingChanges": { "added": 0, "modified": 0, "removed": 0 },
+    "worktreeMismatch": null
+  },
+  "query": [
+    {
+      "node": {
+        "id": "function:4f442d4b6cdf2acc08b1572de63dff57",
+        "kind": "function",
+        "name": "greet",
+        "qualifiedName": "greet",
+        "filePath": "sample.ts",
+        "language": "typescript",
+        "startLine": 1,
+        "endLine": 3,
+        "startColumn": 7,
+        "endColumn": 1,
+        "signature": "(name: string): string",
+        "visibility": null,
+        "isExported": true,
+        "isAsync": false,
+        "isStatic": false,
+        "isAbstract": false,
+        "updatedAt": 1780123213156
+      },
+      "score": 91.06848033794128
+    }
+  ],
+  "callers": { "symbol": "greet", "callers": [] },
+  "files": [{ "path": "sample.ts", "language": "typescript", "nodeCount": 3, "size": 130 }]
+}

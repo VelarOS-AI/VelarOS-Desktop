@@ -1,5 +1,5 @@
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type { CodingContextCoordinator, SoloProfile } from '@velaros/agent-runtime'
+import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type {
   KnowledgeDomain,
   KnowledgeVectors,
@@ -7,14 +7,14 @@ import type {
   MemoryVectors,
 } from '@velaros/memory-knowledge'
 
+import type { RunContext } from '../agent/context/RunContext'
+import type { ToolContextBuilder } from '../agent/context/ToolContext'
+import type { ModelRuntime } from '../agent/runtime/ModelRuntime'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
 import type { SoloExecutionService } from '../execution/Solo'
 import type { TeamExecutionService } from '../execution/team/Service'
-import type { ToolContextBuilder } from '../agent/context/ToolContext'
-import type { RunContext } from '../agent/context/RunContext'
-import type { ModelRuntime } from '../agent/runtime/ModelRuntime'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'

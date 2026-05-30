@@ -18,6 +18,7 @@ export interface VelarosLikeRuntime {
   telemetry?: WorkspaceProviders["telemetry"];
   sandbox?: WorkspaceProviders["sandbox"];
   logger?: WorkspaceProviders["logger"];
+  codeIntelligence?: WorkspaceProviders["codeIntelligence"];
   tools?: {
     register?(tool: AgentToolDefinition, metadata?: VelarosWorkspaceToolRegistrationMetadata): void | Promise<void>;
     registerMany?(tools: AgentToolDefinition[], metadata?: VelarosWorkspaceToolRegistrationMetadata): void | Promise<void>;
@@ -68,6 +69,7 @@ function mergeProviders(runtime?: VelarosLikeRuntime, explicit?: WorkspaceProvid
     telemetry: explicit?.telemetry ?? runtime?.telemetry,
     sandbox: explicit?.sandbox ?? runtime?.sandbox,
     logger: explicit?.logger ?? runtime?.logger,
+    codeIntelligence: explicit?.codeIntelligence ?? runtime?.codeIntelligence,
   };
 }
 

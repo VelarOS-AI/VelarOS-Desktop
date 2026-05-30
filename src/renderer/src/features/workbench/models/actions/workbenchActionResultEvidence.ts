@@ -1,9 +1,9 @@
 import {
   asRecord,
   readBoolean,
+  readFirstString,
   readNumber,
   readRecordsArray,
-  readFirstString,
   readString,
 } from '@utils'
 

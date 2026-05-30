@@ -78,14 +78,29 @@ class KnowledgeChunks {
   /** 构建代码文档 chunk。 */
   private buildCodeChunks(knowledge: KnowledgeRecord): string[] {
     const lines = knowledge.content.replace(/\r\n/g, '\n').split('\n')
-    // 代码搜索要尽量命中具体符号，所以先抽取函数/类/变量等结构信息。
+    const providerRange = this.readProviderLineRange(knowledge.tags)
+    if (providerRange) {
+      const sectionContent = lines
+        .slice(providerRange.startLine - 1, providerRange.endLine)
+        .join('\n')
+        .trim()
+      if (!sectionContent.isBlank) {
+        const prefix = this.buildChunkPrefix(knowledge, providerRange.label)
+        return [`${prefix}\n内容:\n${sectionContent}`.trim()]
+      }
+    }
+    // 无 provider 元数据时仅保留固定行窗口 fallback，不再维护正则符号解析为主路径。
     const symbols = extractSymbols(knowledge.path, knowledge.content)
       .sort((left, right) => left.line - right.line || left.column - right.column)
+    const sections =
+      symbols.length > 0
+        ? this.buildCodeSections(lines, symbols)
+        : this.buildFallbackCodeSections(lines)
 
-    const sections = this.buildCodeSections(lines, symbols)
+    const sectionsResolved = sections
     const chunks: string[] = []
 
-    for (const section of sections) {
+    for (const section of sectionsResolved) {
       const prefix = this.buildChunkPrefix(knowledge, section.label)
       const maxBodyLength = Math.max(
         MemoryConfig.MIN_CHUNK_LENGTH,
@@ -99,6 +114,31 @@ class KnowledgeChunks {
     }
 
     return chunks
+  }
+
+  private readProviderLineRange(
+    tags: string[]
+  ): Nullable<{ startLine: number; endLine: number; label: string }> {
+    const lineTag = tags.find((tag) => tag.startsWith('lines:'))
+    if (!lineTag) {
+      return null
+    }
+    const match = /^lines:(\d+)-(\d+)$/.exec(lineTag)
+    if (!match) {
+      return null
+    }
+    const startLine = Number(match[1])
+    const endLine = Number(match[2])
+    if (!Number.isFinite(startLine) || !Number.isFinite(endLine)) {
+      return null
+    }
+    const nodeTag = tags.find((tag) => tag.startsWith('codegraph-node:'))
+    const symbolTag = tags.find((tag) => tag.startsWith('symbol:'))
+    return {
+      startLine,
+      endLine,
+      label: symbolTag ?? nodeTag ?? lineTag,
+    }
   }
 
   /** 构建每个 chunk 的统一上下文前缀。 */

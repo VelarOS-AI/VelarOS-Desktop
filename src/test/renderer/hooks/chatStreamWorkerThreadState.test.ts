@@ -1,11 +1,11 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { applyWorkerThreadEventToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamWorkerThreadState'
-
-import '../../../shared/extensions'
 
 test('worker thread deltas append output and final output replaces it', () => {
   const session = createSession('session-worker-thread', 1)

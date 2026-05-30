@@ -2,8 +2,8 @@ export { collectFiles, findProjectRoot } from './fs'
 export { compileGlob, matchesAnyGlob, matchesGlob } from './glob'
 export type { AliasResolverOptions, ImportAlias } from './imports'
 export { createAliasResolver, extractImports, getPackageNameFromSpecifier } from './imports'
-export { replaceModuleSpecifierLiterals } from './replaceModuleSpecifier'
 export { isAbsoluteLikePath, isInsideDirectory, normalizePathSeparators, toRelativePosix } from './paths'
+export { replaceModuleSpecifierLiterals } from './replaceModuleSpecifier'
 export {
   deleteLineAt,
   escapeRegExp,

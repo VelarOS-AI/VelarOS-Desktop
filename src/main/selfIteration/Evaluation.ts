@@ -1,4 +1,5 @@
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
+
 import type {
   SelfIterationTaskEvaluation,
   SelfIterationTaskEvaluationCategory,

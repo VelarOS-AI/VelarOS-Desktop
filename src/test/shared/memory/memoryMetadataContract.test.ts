@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -10,8 +12,6 @@ import {
 } from '@velaros/core/memory/memoryMetadataContract'
 
 import { MemoryPromotionStates } from '@shared/constants/storage'
-
-import '../../../shared/extensions'
 
 test('parseMemoryPromotionMeta returns null for missing or invalid blocks', () => {
   assert.equal(parseMemoryPromotionMeta(undefined), null)

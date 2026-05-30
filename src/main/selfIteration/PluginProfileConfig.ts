@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 
+import { normalizePromptFeatures, PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
-import { normalizePromptFeatures, PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,

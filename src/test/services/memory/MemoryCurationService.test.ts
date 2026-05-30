@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
@@ -8,8 +10,6 @@ import { MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
 
 import { MemoryCurationService } from '../../../main/memory/Curation'
-
-import '../../../shared/extensions'
 
 function createMemoryRecord(input: MemoryUpsertInput, id = input.id ?? 'memory-id'): MemoryRecord {
   const now = Date.now()

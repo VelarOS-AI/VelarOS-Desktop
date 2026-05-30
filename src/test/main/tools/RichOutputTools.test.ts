@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,8 +19,6 @@ import {
   MemoryKinds,
   MemoryMatchTypes,
 } from '../../../shared/constants/storage'
-
-import '../../../shared/extensions'
 
 function createAbortSignal(): AbortSignal {
   return new AbortController().signal

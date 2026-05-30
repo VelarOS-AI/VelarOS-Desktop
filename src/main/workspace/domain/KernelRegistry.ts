@@ -21,6 +21,7 @@ import { installApprovalProvider } from '@velaros/workspace/velaros'
 import { AppError } from '@shared/error'
 import type { Logger } from '@shared/logger'
 
+import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { WorkspacePaths } from '../storage/Paths'
 
@@ -47,7 +48,8 @@ class WorkspaceKernelRegistry {
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
     private readonly trackNewFiles: (rootPath: string, paths: readonly string[]) => Promise<void>,
     // 修订计算策略：由应用入口透传，缺省走轻量元数据模式。
-    private readonly revisionStrategy: WorkspaceRevisionStrategy = 'metadata'
+    private readonly revisionStrategy: WorkspaceRevisionStrategy = 'metadata',
+    private readonly codeIntelligenceService?: CodeIntelligenceService
   ) {}
 
   /**
@@ -131,6 +133,7 @@ class WorkspaceKernelRegistry {
         secretRedaction: createSecretRedactionProvider(),
         command: this.buildCommandProvider(),
         logger: this.buildLoggerProvider(log),
+        codeIntelligence: this.codeIntelligenceService,
         // 审批与策略按每次执行通过 providers 对象注入（见 WorkspaceExecutionContext），
         // 以便携带当轮 agent 的 abortSignal 与执行 API。
       },

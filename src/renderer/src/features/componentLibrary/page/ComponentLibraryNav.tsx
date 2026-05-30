@@ -2,9 +2,9 @@ import { memo, type ReactElement } from 'react'
 
 import { CollapsibleNav } from '@velaros/ui-velar'
 
+import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import type { ComponentLibrarySection } from '../models/componentLibraryTypes'
 
-import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import { formatLayer } from './componentLibraryFormatters'
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
 

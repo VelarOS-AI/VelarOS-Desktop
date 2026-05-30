@@ -48,6 +48,7 @@ import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock }
 export * from './agent'
 export * from './aiManager'
 export * from './chatRuntime'
+export * from './codeIntelligence'
 export * from './execution'
 export * from './knowledge'
 export * from './selfIteration'

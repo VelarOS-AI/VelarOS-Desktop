@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -8,8 +10,6 @@ import {
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
 } from '../../../renderer/src/utils/workspace/workspacePath.utils'
-
-import '../../../shared/extensions'
 
 test('resolveWorkspacePath joins relative paths to the active workspace root', () => {
   assert.equal(

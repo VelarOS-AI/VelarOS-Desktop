@@ -1,10 +1,10 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
 import { splitStreamingMarkdownChunks } from '../../../renderer/src/components/chat/conversation/markdown/messageBubbleMarkdownModel'
-
-import '../../../shared/extensions'
 
 test('streaming markdown chunks split complete tables before following text', () => {
   const chunks = splitStreamingMarkdownChunks(

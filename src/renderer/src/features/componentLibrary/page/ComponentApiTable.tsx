@@ -1,8 +1,8 @@
 import { memo, type ReactElement } from 'react'
 
+import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import type { ComponentLibraryEntry } from '../models/componentLibraryTypes'
 
-import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import { getDefaultApiRows } from './componentLibraryApiRows'
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
 

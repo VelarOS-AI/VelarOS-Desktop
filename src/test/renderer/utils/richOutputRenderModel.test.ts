@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -15,8 +17,6 @@ import {
   readString,
 } from '../../../renderer/src/components/debug/toolRenders/richOutput/richOutputRenderModel'
 import type { MessageKey } from '../../../renderer/src/i18n'
-
-import '../../../shared/extensions'
 
 test('read helpers narrow unknown JSON shapes safely', () => {
   assert.equal(readRecord(null), null)

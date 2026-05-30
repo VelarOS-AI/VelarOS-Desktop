@@ -1,10 +1,10 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
 import { readFirstString } from '@velaros/core/utils/unknownJsonRecord'
-
-import '../../../shared/extensions'
 
 test('readFirstString returns the first trimmed non-blank string scalar', () => {
   assert.equal(

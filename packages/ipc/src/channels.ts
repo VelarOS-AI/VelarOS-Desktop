@@ -94,6 +94,7 @@ export enum IpcChannel {
   Workbench_GetProjectAiIndexStatus = 'workbench:get-project-ai-index-status',
   Workbench_ProjectAiIndexStatusChanged = 'workbench:project-ai-index-status-changed',
   Workbench_GetProjectAiRules = 'workbench:get-project-ai-rules',
+  Workbench_GetCodeGraph = 'workbench:get-code-graph',
   Workbench_SaveFile = 'workbench:save-file',
   Workbench_SaveFileSync = 'workbench:save-file-sync',
   Workbench_CreateEntry = 'workbench:create-entry',

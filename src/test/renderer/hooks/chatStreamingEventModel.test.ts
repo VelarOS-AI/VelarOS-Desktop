@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -9,8 +11,6 @@ import {
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
 import { AirJellyAutoModelId } from '../../../shared/constants/modelCatalog'
 import type { ChatStreamEvent, StreamTurnContextPayload } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
 

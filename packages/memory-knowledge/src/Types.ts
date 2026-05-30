@@ -84,12 +84,34 @@ export interface EmbeddingRequestFactory {
   ) => EmbeddingRequest
 }
 
+import type {
+  CodeFileNodeRequest,
+  CodeNode,
+  CodeNodeRequest,
+  CodeNodeSearchRequest,
+  CodeRelevantContextRequest,
+  CodeSearchResult,
+  CodeSubgraph,
+} from '@velaros/core/types'
+
+/** 由主进程注入的代码智能 API（包内不依赖 main）。 */
+export interface MemoryKnowledgeCodeIntelligenceApi {
+  readonly available: boolean
+  /** 项目是否已被 Workbench 激活；未激活时知识库代码候选回退文件系统扫描。 */
+  isProjectEnabled: (projectRoot: string) => boolean
+  searchNodes: (input: CodeNodeSearchRequest) => Promise<CodeSearchResult[]>
+  getNodesInFile: (input: CodeFileNodeRequest) => Promise<CodeNode[]>
+  findRelevantContext: (input: CodeRelevantContextRequest) => Promise<CodeSubgraph>
+  getCodeForNode: (input: CodeNodeRequest) => Promise<Nullable<string>>
+}
+
 export interface MemoryKnowledgeRuntimeProviders {
   configStore: MemoryKnowledgeConfigStore
   httpClient: MemoryKnowledgeHttpClient
   databaseProvider: MemoryKnowledgeDatabaseProvider
   storagePathProvider: MemoryKnowledgeStoragePathProvider
   embeddingRequestFactory: EmbeddingRequestFactory
+  codeIntelligence?: MemoryKnowledgeCodeIntelligenceApi
 }
 
 export interface MemoryKnowledgeMemoryApi {

@@ -16,11 +16,6 @@ export type {
   CodingSessionTrackerOptions,
 } from './CodingSessionTracker'
 export { CodingSessionTracker } from './CodingSessionTracker'
-export {
-  applyRunProfileToolExposure,
-  RunProfileDefinitions,
-  resolveRunProfileForRuntime,
-} from './RunProfile'
 export type { BuiltContext, ContextSegment } from './ContextBuilder'
 export {
   ContextBuilder,
@@ -128,6 +123,11 @@ export type {
   ResolveAgentRoleOptions,
   WorkflowType,
 } from './RoleTypes'
+export {
+  applyRunProfileToolExposure,
+  resolveRunProfileForRuntime,
+  RunProfileDefinitions,
+} from './RunProfile'
 export type { AgentRuntimeContextCompactionPayload, AgentRuntimeEventBus } from './RuntimeEvents'
 export { AgentRuntimeEvents } from './RuntimeEvents'
 export type {

@@ -2,10 +2,11 @@ import { strict as assert } from 'node:assert'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { test } from 'bun:test'
 
-import { createWorkspace } from '../../../../packages/workspace/src/core/workspace'
 import { DEFAULT_CORE_POLICY } from '../../../../packages/workspace/src/core/defaults'
+import { createWorkspace } from '../../../../packages/workspace/src/core/workspace'
 import { searchWithRipgrep } from '../../../../packages/workspace/src/search/ripgrep'
 import type { CommandProvider, FileFilterProvider } from '../../../../packages/workspace/src/types/provider'
 import { matchesAny } from '../../../../packages/workspace/src/utils/glob'

@@ -1,9 +1,9 @@
-import { AppError as CoreAppError } from './error.js'
 import { logRuntime } from './logger/manager.js'
 import type { GlobalLog } from './logger/types.js'
-import { TypeGuards as velarTypeGuards } from './typeGuards.js'
 import { mapDefined } from './utils/mapDefined.js'
 import { optionalWhen, optionalWhenLazy } from './utils/optionalWhen.js'
+import { AppError as CoreAppError } from './error.js'
+import { TypeGuards as velarTypeGuards } from './typeGuards.js'
 
 declare global {
   var AppError: GlobalAppErrorConstructor

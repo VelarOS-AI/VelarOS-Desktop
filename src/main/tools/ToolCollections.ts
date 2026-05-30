@@ -12,6 +12,7 @@ import { builtinTools } from './collections/builtin/Collection'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'
 import { widgetTools } from './collections/Widget.tool'
 import {
+  codeIntelligenceWorkspaceTools,
   workspaceEditTools,
   workspaceExecuteTools,
   workspaceInspectTools,
@@ -47,6 +48,7 @@ const ToolCollectionsByCategory = {
   'workspace-inspect': workspaceInspectTools,
   'workspace-edit': workspaceEditTools,
   'workspace-execute': workspaceExecuteTools,
+  'code-intelligence': codeIntelligenceWorkspaceTools,
 } satisfies Record<ToolCategoryId, ToolCollection>
 
 /** 根据核心 metadata 解析工具最终类别；没有覆盖时使用集合所属类别。 */

@@ -9,7 +9,6 @@ import type {
 } from '@velaros/core/types'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
-import { MemoryReadCapability, MemoryWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** 对模型开放的记忆类型 schema。 */

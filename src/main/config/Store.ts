@@ -3,7 +3,6 @@ import { join } from 'node:path'
 
 import ElectronStoreImport from 'electron-store'
 
-import { env } from '../env/schema'
 import { storagePathService } from '../storage/core/PathService'
 
 import { ConfigStoreNormalizer, type ConfigStoreShape } from './Normalizer'

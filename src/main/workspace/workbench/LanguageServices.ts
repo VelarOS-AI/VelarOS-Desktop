@@ -37,6 +37,9 @@ import {
   type WorkbenchLanguageServiceDescriptor,
 } from '@shared/workbenchLanguageServices'
 
+import { extractIdentifierAtPosition } from '../../codeIntelligence/codegraph/symbolExtraction'
+import { codeIntelligenceService } from '../../codeIntelligence/Runtime'
+
 import type { PathResolver } from './PathResolver'
 
 const TypeScriptExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.cts', '.mts', '.cjs', '.mjs'])
@@ -90,7 +93,12 @@ class WorkbenchLanguageServices {
   ): Promise<WorkbenchLanguageServiceDefinitionResult> {
     const resolved = await this.resolveLanguageService(request)
     if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, locations: [] }
+      const fallback = await this.getCodeGraphDefinitionFallback(resolved.projectRoot, request)
+      return {
+        projectRoot: resolved.projectRoot,
+        path: request.path,
+        locations: fallback,
+      }
     }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
@@ -101,14 +109,25 @@ class WorkbenchLanguageServices {
     const definitions =
       snapshot.service.getDefinitionAtPosition(snapshot.requestAbsolutePath, offset) ?? []
 
+    const locations = definitions
+      .map((definition) =>
+        this.locationFromTextSpan(snapshot, definition.fileName, definition.textSpan)
+      )
+      .filter((location): location is WorkbenchLanguageServiceLocation => isPresent(location))
+
+    if (locations.length > 0) {
+      return {
+        projectRoot: snapshot.projectRoot,
+        path: snapshot.requestPath,
+        locations,
+      }
+    }
+
+    const fallback = await this.getCodeGraphDefinitionFallback(resolved.projectRoot, request)
     return {
       projectRoot: snapshot.projectRoot,
       path: snapshot.requestPath,
-      locations: definitions
-        .map((definition) =>
-          this.locationFromTextSpan(snapshot, definition.fileName, definition.textSpan)
-        )
-        .filter((location): location is WorkbenchLanguageServiceLocation => isPresent(location)),
+      locations: fallback,
     }
   }
 
@@ -603,6 +622,47 @@ class WorkbenchLanguageServices {
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
       source: 'typescript',
       range,
+    }
+  }
+
+  private async getCodeGraphDefinitionFallback(
+    projectRoot: string,
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceLocation[]> {
+    if (!codeIntelligenceService.available) {
+      return []
+    }
+    try {
+      const absolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
+      const content = this.safeReadFile(absolutePath) ?? ''
+      const symbol = extractIdentifierAtPosition(
+        content,
+        request.position.line,
+        request.position.column
+      )
+      if (!symbol.trim()) {
+        return []
+      }
+      const graphLocations = await codeIntelligenceService.getDefinition({
+        projectRoot,
+        path: request.path,
+        line: request.position.line,
+        column: request.position.column,
+        symbol,
+      })
+      return graphLocations.map((loc) => ({
+        path: loc.path,
+        line: loc.line,
+        column: loc.column,
+        range: {
+          startLine: loc.line,
+          startColumn: loc.column,
+          endLine: loc.endLine,
+          endColumn: loc.endColumn,
+        },
+      }))
+    } catch {
+      return []
     }
   }
 

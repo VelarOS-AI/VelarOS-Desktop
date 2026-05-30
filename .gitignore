@@ -25,3 +25,4 @@ Thumbs.db
 !.arch-guard/
 !.arch-guard/baseline.json
 .tmp
+.codegraph/

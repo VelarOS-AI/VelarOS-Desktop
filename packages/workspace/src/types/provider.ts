@@ -1,3 +1,5 @@
+import type { CodeIntelligenceHostApi } from "@velaros/core/types";
+
 import type { TrustLabel } from "./common.js";
 import type { ApprovalProvider,PolicyProvider } from "./policy.js";
 
@@ -94,4 +96,6 @@ export interface WorkspaceProviders {
   command?: CommandProvider;
   telemetry?: TelemetryProvider;
   sandbox?: SandboxProvider;
+  /** 可选代码智能后端（由宿主注入，例如 CodeGraph MCP）。 */
+  codeIntelligence?: CodeIntelligenceHostApi;
 }

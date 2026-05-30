@@ -84,9 +84,9 @@ function workspaceCliStatePath(root: string): string {
   return join(root, WorkspaceCliStateDir, WorkspaceCliStateFile)
 }
 
-function stateEntriesById(values: unknown, idKey: string): [string, any][] {
+function stateEntriesById(values: unknown, idKey: string): Array<[string, any]> {
   if (!isArray(values)) return []
-  const entries: [string, any][] = []
+  const entries: Array<[string, any]> = []
   for (const value of values) {
     if (!isStateRecord(value)) continue
     const idValue = value[idKey]

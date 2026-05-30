@@ -1,5 +1,5 @@
-import type { ChatPromptFeatureId } from '@shared/types'
 import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
+import type { ChatPromptFeatureId } from '@shared/types'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
 const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'

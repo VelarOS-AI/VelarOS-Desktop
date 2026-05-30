@@ -15,6 +15,7 @@ import {
   FileTextIcon,
   GearSixIcon,
   GlobeHemisphereWestIcon,
+  GraphIcon,
   KeyboardIcon,
   MagnifyingGlassIcon,
   PaintBrushIcon,
@@ -33,6 +34,7 @@ import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
   AppLocale,
+  WorkbenchProjectAiCodeIndexDiagnostics,
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
 } from '@shared/types'
@@ -72,6 +74,7 @@ type WorkbenchSettingsSectionId =
   | 'appearance'
   | 'editor'
   | 'ai-rules'
+  | 'code-graph'
   | 'keymap'
   | 'language'
   | 'plugins'
@@ -91,6 +94,9 @@ interface WorkbenchSettingsDialogProps {
     name: string
     rootPath: string
   }>
+  codeIndex?: LooseOptional<WorkbenchProjectAiCodeIndexDiagnostics>
+  isBuildingCodeGraph?: boolean
+  onForceBuildCodeGraph?: () => void
   onCreateProjectAiRulesFile?: () => Promise<void>
   onLocaleChange: (locale: AppLocale) => void | Promise<void>
   onOpenProjectFile?: (path: string) => void | Promise<void>
@@ -219,6 +225,9 @@ export function WorkbenchSettingsDialog({
   preferences,
   projectGitSshKeyPath,
   project = null,
+  codeIndex = null,
+  isBuildingCodeGraph = false,
+  onForceBuildCodeGraph,
   onCreateProjectAiRulesFile,
   onLocaleChange,
   onOpenProjectFile,
@@ -262,6 +271,11 @@ export function WorkbenchSettingsDialog({
         id: 'ai-rules' as const,
         icon: <SparkleIcon size={17} />,
         label: t('workbench.settingsAiRules'),
+      },
+      {
+        id: 'code-graph' as const,
+        icon: <GraphIcon size={17} />,
+        label: t('workbench.settingsCodeGraph'),
       },
       {
         id: 'keymap' as const,
@@ -682,6 +696,72 @@ export function WorkbenchSettingsDialog({
     )
   }
 
+  function renderCodeGraphSection(): ReactElement {
+    const initialized = !!codeIndex?.initialized
+    const skipped = !!codeIndex?.skipped
+    const statusTone = initialized ? 'success' : skipped ? 'warning' : 'default'
+    const statusLabel = initialized
+      ? t('workbench.settingsCodeGraphReady')
+      : skipped
+        ? t('workbench.settingsCodeGraphSkipped')
+        : t('workbench.settingsCodeGraphNotBuilt')
+
+    return (
+      <div className={styles.workbenchSettingsSectionPanel}>
+        <SettingRow
+          title={t('workbench.settingsCodeGraphStatus')}
+          description={t('workbench.settingsCodeGraphStatusDescription')}
+        >
+          <WorkbenchSettingsPill tone={statusTone}>{statusLabel}</WorkbenchSettingsPill>
+        </SettingRow>
+
+        {codeIndex && (initialized || skipped) ? (
+          <div className={styles.workbenchSettingsAiRulesSummary}>
+            <WorkbenchSettingsPill>
+              {t('workbench.settingsCodeGraphFiles', { count: String(codeIndex.fileCount) })}
+            </WorkbenchSettingsPill>
+            <WorkbenchSettingsPill>
+              {t('workbench.settingsCodeGraphNodes', { count: String(codeIndex.nodeCount) })}
+            </WorkbenchSettingsPill>
+            <WorkbenchSettingsPill>
+              {t('workbench.settingsCodeGraphEdges', { count: String(codeIndex.edgeCount) })}
+            </WorkbenchSettingsPill>
+            {codeIndex.watching ? (
+              <WorkbenchSettingsPill tone="success">
+                {t('workbench.settingsCodeGraphWatching')}
+              </WorkbenchSettingsPill>
+            ) : null}
+          </div>
+        ) : null}
+
+        {codeIndex?.lastError ? (
+          <div className={styles.workbenchSettingsWarning}>
+            <WarningCircleIcon size={15} />
+            <Text>{codeIndex.lastError}</Text>
+          </div>
+        ) : null}
+
+        <SettingRow
+          title={t('workbench.settingsCodeGraphForceBuild')}
+          description={t('workbench.settingsCodeGraphForceBuildDescription')}
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            className={styles.workbenchSettingsInlineButton}
+            disabled={!project || !onForceBuildCodeGraph || isBuildingCodeGraph}
+            onClick={() => onForceBuildCodeGraph?.()}
+          >
+            <GraphIcon size={14} />
+            {isBuildingCodeGraph
+              ? t('workbench.settingsCodeGraphBuilding')
+              : t('workbench.settingsCodeGraphForceBuildAction')}
+          </Button>
+        </SettingRow>
+      </div>
+    )
+  }
+
   function renderKeymapSection(): ReactElement {
     return (
       <div className={styles.workbenchSettingsSectionPanel}>
@@ -900,6 +980,9 @@ export function WorkbenchSettingsDialog({
       }
       case 'ai-rules': {
         return renderAiRulesSection()
+      }
+      case 'code-graph': {
+        return renderCodeGraphSection()
       }
       case 'keymap': {
         return renderKeymapSection()

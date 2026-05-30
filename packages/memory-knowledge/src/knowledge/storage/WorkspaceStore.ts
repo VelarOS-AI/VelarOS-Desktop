@@ -14,6 +14,7 @@ import {
 } from '@velaros/core/utils/PathContainmentHelper'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
+import type { MemoryKnowledgeCodeIntelligenceApi } from '../../Types'
 import {
   createImportTargetCandidates,
   extractImports,
@@ -101,6 +102,7 @@ interface KnowledgeIndexedFileInspection {
  * 以及根据 path/symbol/import 信号选择少量代码文件作为搜索候选。
  */
 class KnowledgeWorkspace {
+  constructor(private readonly codeIntelligence?: MemoryKnowledgeCodeIntelligenceApi) {}
 
   /** 扫描普通文档文件。 */
   public async listDocumentFiles(workspaceRoot: string): Promise<KnowledgeWorkspaceFileEntry[]> {
@@ -144,6 +146,10 @@ class KnowledgeWorkspace {
   /** 根据路径/符号提示选择代码候选并读取成知识文档。 */
   public async listCodeCandidates(input: CodeCandidateInput): Promise<KnowledgeWorkspaceCodeCandidate[]> {
     const workspaceRoot = resolve(input.workspaceRoot)
+    const providerCandidates = await this.listCodeCandidatesViaProvider(workspaceRoot, input)
+    if (providerCandidates.length > 0) {
+      return providerCandidates
+    }
     // 用户传入的路径提示统一转成工作区内 portable 相对路径。
     const pathHints = input.pathHints
       .map((hint) => platformCompatibility.toPortablePathText(hint.trim()).replace(/^\.?\//, ''))
@@ -179,6 +185,110 @@ class KnowledgeWorkspace {
       )
       .slice(0, limit)
       .map((candidate) => candidate.candidate)
+  }
+
+  private async listCodeCandidatesViaProvider(
+    workspaceRoot: string,
+    input: CodeCandidateInput
+  ): Promise<KnowledgeWorkspaceCodeCandidate[]> {
+    const api = this.codeIntelligence
+    if (!api?.isProjectEnabled(workspaceRoot)) {
+      return []
+    }
+
+    const limit = input.limit ?? DEFAULT_CODE_CANDIDATE_LIMIT
+    const pathHints = input.pathHints
+      .map((hint) => platformCompatibility.toPortablePathText(hint.trim()).replace(/^\.?\//, ''))
+      .filter((hint) => !hint.isBlank)
+    const symbolHints = input.symbolHints
+      .map((hint) => hint.trim())
+      .filter((hint) => !hint.isBlank)
+
+    const nodeIds = new Set<string>()
+    const nodes: Array<{
+      id: string
+      filePath: string
+      name: string
+      kind: string
+      range: { startLine: number; endLine: number }
+    }> = []
+
+    for (const hint of symbolHints.slice(0, 8)) {
+      const hits = await api.searchNodes({ projectRoot: workspaceRoot, query: hint, limit: 8 })
+      for (const hit of hits) {
+        if (!nodeIds.has(hit.node.id)) {
+          nodeIds.add(hit.node.id)
+          nodes.push(hit.node)
+        }
+      }
+    }
+
+    if (symbolHints.isEmpty && pathHints.length > 0) {
+      const subgraph = await api.findRelevantContext({
+        projectRoot: workspaceRoot,
+        query: pathHints.join(' '),
+        maxNodes: limit,
+      })
+      for (const node of subgraph.nodes) {
+        if (!nodeIds.has(node.id)) {
+          nodeIds.add(node.id)
+          nodes.push(node)
+        }
+      }
+    }
+
+    for (const pathHint of pathHints.slice(0, 6)) {
+      const fileNodes = await api.getNodesInFile({ projectRoot: workspaceRoot, path: pathHint })
+      for (const node of fileNodes) {
+        if (!nodeIds.has(node.id)) {
+          nodeIds.add(node.id)
+          nodes.push(node)
+        }
+      }
+    }
+
+    const candidates: KnowledgeWorkspaceCodeCandidate[] = []
+    for (const node of nodes.slice(0, limit)) {
+      const code = await api.getCodeForNode({
+        projectRoot: workspaceRoot,
+        nodeId: node.id,
+      })
+      const content =
+        code ??
+        (await readFile(resolve(workspaceRoot, node.filePath), 'utf-8').catch(() => ''))
+      if (content.isBlank) {
+        continue
+      }
+      const absolutePath = resolve(workspaceRoot, node.filePath)
+      const fileStats = await stat(absolutePath).catch(() => null)
+      candidates.push({
+        file: {
+          workspaceRoot,
+          absolutePath,
+          path: node.filePath,
+          sourceKind: 'code',
+          fileSize: fileStats?.size ?? content.length,
+          modifiedAt: fileStats?.mtimeMs ?? Date.now(),
+        },
+        document: {
+          workspaceRoot,
+          path: node.filePath,
+          title: `${node.name} (${node.kind})`,
+          summary: `${node.kind} ${node.name} in ${node.filePath}`,
+          content,
+          sourceKind: 'code',
+          tags: [
+            'code',
+            `symbol:${node.name}`,
+            `codegraph-node:${node.id}`,
+            `lines:${node.range.startLine}-${node.range.endLine}`,
+          ],
+        },
+        contentHash: this.buildContentHash(content),
+      })
+    }
+
+    return candidates
   }
 
   /** 检查数据库里记录的文件是否仍存在且可索引。 */

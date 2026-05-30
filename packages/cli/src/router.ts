@@ -1,3 +1,4 @@
+import { runBrowserToolsCli } from '@velaros/browser-tools/cli'
 import {
   formatVelarosCliError,
   formatVelarosCliSuccess,
@@ -5,7 +6,6 @@ import {
   type VelarosCliRunOptions,
   type VelarosCliRunResult,
 } from '@velaros/core/cli'
-import { runBrowserToolsCli } from '@velaros/browser-tools/cli'
 import { runMemoryKnowledgeCli } from '@velaros/memory-knowledge/cli'
 import { runOfficeToolsCli } from '@velaros/office-tools/cli'
 import { runSystemToolsCli } from '@velaros/system-tools/cli'

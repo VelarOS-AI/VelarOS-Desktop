@@ -1,4 +1,4 @@
-import { createArtifactManager, getActiveBrowserContext } from './Context'
+import { createArtifactManager } from './Context'
 import { buildRecipeExecutionPlan } from './RecipePlan'
 import {
   readCurrentBrowserPageSnapshot,

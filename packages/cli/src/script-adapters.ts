@@ -6,10 +6,10 @@ import {
   formatVelarosCliError,
   formatVelarosCliSuccess,
   VelarosCliError,
-  VelarosCliSchemaVersion,
   type VelarosCliErrorEnvelope,
   type VelarosCliRunOptions,
   type VelarosCliRunResult,
+  VelarosCliSchemaVersion,
 } from '@velaros/core/cli'
 
 interface ScriptCommand {

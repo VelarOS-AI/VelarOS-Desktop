@@ -1,8 +1,9 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import '../../../shared/extensions'
 import { ExecutionEventBus } from '../../../main/execution/Events'
 import type { AgentEvent, StreamStatePayload } from '../../../shared/types'
 

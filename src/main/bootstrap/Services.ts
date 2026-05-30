@@ -1,6 +1,7 @@
 import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
 
+import { disposeCodeIntelligenceRuntime } from '../codeIntelligence/Runtime'
 import type { IpcAdapter } from '../ipc/Base'
 import { SelfIterationAppTaskServer } from '../selfIteration/AppTaskServer'
 
@@ -64,6 +65,7 @@ class MainServices {
     await this.services.chatService.flushPendingWrites()
     await this.services.executionService.disposeAsync()
     await this.services.workbenchService.closeAllTerminalSessions()
+    await disposeCodeIntelligenceRuntime()
     await this.selfIterationAppTaskServer.stop()
     this.dispose()
   }

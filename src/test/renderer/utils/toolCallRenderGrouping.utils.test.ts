@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -11,8 +13,6 @@ import {
   TOOL_GROUP_COLLAPSE_MIN,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
 import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function createToolBlock(
   toolName: string,

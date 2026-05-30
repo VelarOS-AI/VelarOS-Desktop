@@ -26,9 +26,9 @@ import {
   Title,
 } from '@velaros/ui-foundation'
 
+import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import type {
   SystemFileChangePreviewResult,
   WorkbenchProjectAiIndexStatus,
@@ -36,8 +36,8 @@ import type {
 } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { useChat } from '@hooks/chat'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChat } from '@hooks/chat'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { getPagePath } from '@utils/app/layout.utils'
@@ -63,18 +63,18 @@ import {
   useWorkbenchKeymapController,
   useWorkbenchLayoutController,
   useWorkbenchPreferences,
-  useWorkbenchProjectGitSettings,
   useWorkbenchProjectController,
+  useWorkbenchProjectGitSettings,
   useWorkbenchProjectWindowActions,
   useWorkbenchStandaloneProjectSync,
   useWorkbenchSurfaceState,
   useWorkbenchTopRunControl,
 } from '@/features/workbench'
 import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
+import { CodeGraphDialog } from '@/features/workbench/components/codeGraph/CodeGraphDialog'
 import { EditorPanel } from '@/features/workbench/components/editor/EditorPanel'
 import { WorkbenchSettingsDialog } from '@/features/workbench/components/settings/WorkbenchSettingsDialog'
 import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 import {
   clearWorkbenchProjectAiIndexDecision,
   getWorkbenchProjectAiIndexDecision,
@@ -294,6 +294,57 @@ function ProjectAiIndexDetailsDialog({
       label: t('workbench.aiIndexDetailsLanguages'),
       value: status && !status.languages.isEmpty ? status.languages.join(', ') : null,
     },
+    ...(status?.codeIndex
+      ? [
+          {
+            label: 'Code index provider',
+            value: `${status.codeIndex.providerLabel} (${status.codeIndex.providerId})`,
+          },
+          {
+            label: 'Code index version',
+            value: status.codeIndex.version,
+          },
+          {
+            label: 'Code index initialized',
+            value: status.codeIndex.initialized ? 'yes' : 'no',
+          },
+          {
+            label: 'Code index skipped (below line threshold)',
+            value: status.codeIndex.skipped ? 'yes' : null,
+          },
+          {
+            label: 'Code index watching',
+            value: status.codeIndex.watching ? 'yes' : 'no',
+          },
+          {
+            label: 'Code graph stats',
+            value: `${status.codeIndex.fileCount} files / ${status.codeIndex.nodeCount} nodes / ${status.codeIndex.edgeCount} edges`,
+          },
+          {
+            label: 'Code index frameworks',
+            value:
+              !status.codeIndex.frameworks.isEmpty
+                ? status.codeIndex.frameworks.join(', ')
+                : null,
+          },
+          {
+            label: 'Code index backend',
+            value: status.codeIndex.backend,
+          },
+          {
+            label: 'Code index journal',
+            value: status.codeIndex.journalMode,
+          },
+          {
+            label: 'Code index pending files',
+            value: String(status.codeIndex.pendingFileCount),
+          },
+          {
+            label: 'Code index last error',
+            value: status.codeIndex.lastError,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -440,6 +491,7 @@ function StandaloneWorkbenchPage({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [aiIndexPromptOpen, setAiIndexPromptOpen] = useState(false)
   const [aiIndexDetailsOpen, setAiIndexDetailsOpen] = useState(false)
+  const [codeGraphOpen, setCodeGraphOpen] = useState(false)
   const [aiIndexDecisionVersion, setAiIndexDecisionVersion] = useState(0)
   const gitState = useWorkbenchGitState({
     activeProject: workbench.activeProject,
@@ -482,6 +534,9 @@ function StandaloneWorkbenchPage({
     [aiIndexDecisionVersion, workbench.activeProject]
   )
   const projectAiIndexSkipped = aiIndexDecision === 'skipped'
+  const canOpenCodeGraph =
+    workbench.projectAiIndexStatus?.status === 'ready' &&
+    !!workbench.projectAiIndexStatus?.codeIndex?.initialized
 
   /** `titleBarStyle: hiddenInset`: reserve horizontal inset for macOS traffic lights on the standalone window */
   const macTitleInset =
@@ -1040,6 +1095,8 @@ function StandaloneWorkbenchPage({
                 isStartingProjectAiIndex: workbench.isStartingProjectAiIndex,
                 onStartProjectAiIndex: startProjectAiIndex,
                 onOpenProjectMemory: openProjectMemory,
+                canOpenCodeGraph,
+                onOpenCodeGraph: () => setCodeGraphOpen(true),
               }}
               workbenchTheme={workbenchPreferences.preferences.theme}
               workbenchProject={{
@@ -1259,6 +1316,14 @@ function StandaloneWorkbenchPage({
           onOpenProjectMemory={openProjectMemory}
           onStartProjectAiIndex={startProjectAiIndex}
         />
+        <CodeGraphDialog
+          open={codeGraphOpen}
+          onOpenChange={setCodeGraphOpen}
+          projectRoot={workbench.activeProject.rootPath}
+          projectName={workbench.activeProject.name}
+          currentFilePath={workbench.selectedFilePath}
+          onOpenFile={(path) => void editorNavigation.selectFile(path)}
+        />
         <Dialog
           open={aiIndexPromptOpen}
           onOpenChange={(open) => {
@@ -1306,6 +1371,9 @@ function StandaloneWorkbenchPage({
                 }
               : null
           }
+          codeIndex={workbench.projectAiIndexStatus?.codeIndex}
+          isBuildingCodeGraph={workbench.isStartingProjectAiIndex}
+          onForceBuildCodeGraph={() => void workbench.startProjectAiIndex(true, true)}
           onCreateProjectAiRulesFile={createProjectAiRulesFile}
           onOpenProjectFile={(path) => void workbench.selectFile(path)}
           onOpenChange={setSettingsOpen}

@@ -5,7 +5,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import type { ConfigService } from '../../../main/config/Service'
 import type { ExecutionService } from '../../../main/execution/domain/ExecutionService'
 import type { SoloExecutionService } from '../../../main/execution/Solo'
 import type { TeamExecutionService } from '../../../main/execution/team/Service'
@@ -21,7 +20,6 @@ import {
   SelfIterationTaskGatewayAdapter,
 } from '../../../main/selfIteration/TaskGateway'
 import type { SelfIterationToolProbeService } from '../../../main/selfIteration/ToolProbe'
-import type { WorkspaceRootService } from '../../../main/workspace/domain'
 import { DefaultTeamMaxStepCount, DefaultTeamWorkerStepCount } from '../../../shared/constants/steps'
 import type {
   ExecutionRecord,

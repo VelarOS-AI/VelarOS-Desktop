@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -6,8 +8,6 @@ import {
   getFileExtension,
   getFilePresentationKind,
 } from '@velaros/ui-foundation/utils/filePresentation'
-
-import '../../../shared/extensions'
 
 test('file presentation detects common media and document types', () => {
   assert.equal(getFilePresentationKind({ fileName: 'chennuo_love_bgm.mp4' }), 'video')

@@ -147,6 +147,8 @@ export type ToolCategoryId =
   | 'workspace-inspect'
   | 'workspace-edit'
   | 'workspace-execute'
+  /** 代码智能（CodeGraph）：仅 Workbench 场景启用，聊天页不暴露。 */
+  | 'code-intelligence'
 
 export type ToolAvailabilityScope = 'enabled' | 'all'
 

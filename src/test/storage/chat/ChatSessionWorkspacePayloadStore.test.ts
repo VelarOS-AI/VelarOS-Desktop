@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -5,7 +7,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import '../../../shared/extensions'
 import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
 
 import { ChatPayloadStore } from '../../../main/storage/chat/PayloadStore'

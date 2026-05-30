@@ -2,6 +2,7 @@ import {
   ArchiveBoxIcon,
   BrainIcon,
   GearSixIcon,
+  GraphIcon,
   MagnifyingGlassIcon,
   PlayIcon,
   SpinnerGapIcon,
@@ -39,6 +40,8 @@ export interface TopToolbarProps {
   isStartingProjectAiIndex: boolean
   onStartProjectAiIndex: () => void
   onOpenProjectMemory: () => void
+  canOpenCodeGraph: boolean
+  onOpenCodeGraph: () => void
 }
 
 export function WorkbenchTopLeading({
@@ -101,6 +104,8 @@ export function WorkbenchTopTrailing({
   isStartingProjectAiIndex,
   onStartProjectAiIndex,
   onOpenProjectMemory,
+  canOpenCodeGraph,
+  onOpenCodeGraph,
 }: Pick<
   TopToolbarProps,
   | 'onOpenQuickOpen'
@@ -112,6 +117,8 @@ export function WorkbenchTopTrailing({
   | 'isStartingProjectAiIndex'
   | 'onStartProjectAiIndex'
   | 'onOpenProjectMemory'
+  | 'canOpenCodeGraph'
+  | 'onOpenCodeGraph'
 >): ReactElement {
   const { t } = useI18n()
   const aiIndexRunning = isStartingProjectAiIndex || projectAiIndexStatus?.status === 'indexing'
@@ -164,6 +171,21 @@ export function WorkbenchTopTrailing({
         )}
         {aiIndexActionLabel}
       </Button>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={styles.topToolbarIconButton}
+        title={
+          canOpenCodeGraph
+            ? t('workbench.codeGraphOpenTitle')
+            : t('workbench.codeGraphDisabledTitle')
+        }
+        label={t('workbench.codeGraphOpenTitle')}
+        disabled={!canOpenCodeGraph}
+        onClick={onOpenCodeGraph}
+      >
+        <GraphIcon size={17} />
+      </IconButton>
       <select
         className={styles.topRunSelect}
         value={topRun.activeCommand}

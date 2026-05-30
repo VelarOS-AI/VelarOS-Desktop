@@ -4,11 +4,12 @@ import {
 } from '@velaros/memory-knowledge'
 import { modelAdapterRegistry } from '@velaros/model-runtime'
 
+import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { ConfigStore } from '../config/Store'
+import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import { databaseManager } from '../storage/core/Database'
 import type { HttpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
-import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 
 /**
  * 创建知识库 runtime。
@@ -34,6 +35,7 @@ function createKnowledgeRuntime(
     databaseProvider: databaseManager,
     storagePathProvider: storagePathService,
     embeddingRequestFactory: modelAdapterRegistry,
+    codeIntelligence: codeIntelligenceService,
   })
 }
 

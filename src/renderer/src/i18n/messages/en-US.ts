@@ -1358,6 +1358,20 @@ export const enUSMessages = {
     aiIndexReadyTitle: 'Last indexed: {time}. Click to rebuild',
     aiIndexFailedWithReason: 'Last AI index failed: {reason}',
     aiIndexStartFailed: 'Failed to start AI indexing',
+    codeGraphTitle: 'Code Graph',
+    codeGraphOpenTitle: 'View the project code graph',
+    codeGraphDisabledTitle: 'Available after the project AI index is built',
+    codeGraphModeLocal: 'Local',
+    codeGraphModeFull: 'Full',
+    codeGraphDepth: 'Depth',
+    codeGraphNodes: '{nodes} files · {edges} deps',
+    codeGraphTruncated: 'Truncated',
+    codeGraphReload: 'Reload',
+    codeGraphLoading: 'Building graph…',
+    codeGraphError: 'Failed to load the code graph',
+    codeGraphEmpty: 'No dependency relationships found',
+    codeGraphLocalNeedsFile: 'Open a file to center the local graph on it',
+    codeGraphHint: 'Scroll to zoom · drag to pan · click a node to open the file',
     aiIndexPromptTitle: 'Build long-term AI memory for this project?',
     aiIndexPromptDescription:
       'VelarOS can scan "{project}", sync the knowledge store, and write project-level long-term memory. Skipping is fine; you can warm it later from the Workbench top bar.',
@@ -1689,6 +1703,22 @@ export const enUSMessages = {
     settingsAppearance: 'Appearance & Behavior',
     settingsEditor: 'Editor',
     settingsAiRules: 'AI Rules',
+    settingsCodeGraph: 'Code Graph',
+    settingsCodeGraphStatus: 'Index status',
+    settingsCodeGraphStatusDescription:
+      'Small projects skip the code graph by default; large projects build it automatically during AI indexing.',
+    settingsCodeGraphReady: 'Built',
+    settingsCodeGraphSkipped: 'Skipped (below line threshold)',
+    settingsCodeGraphNotBuilt: 'Not built',
+    settingsCodeGraphFiles: '{count} files',
+    settingsCodeGraphNodes: '{count} symbols',
+    settingsCodeGraphEdges: '{count} relations',
+    settingsCodeGraphWatching: 'Watching',
+    settingsCodeGraphForceBuild: 'Force build',
+    settingsCodeGraphForceBuildDescription:
+      'Build the code graph for this project even if it is below the line threshold.',
+    settingsCodeGraphForceBuildAction: 'Build code graph',
+    settingsCodeGraphBuilding: 'Building…',
     settingsKeymap: 'Keymap',
     settingsLanguage: 'Language',
     settingsPlugins: 'Plugins',
@@ -2506,6 +2536,7 @@ export const enUSMessages = {
       'workspace-inspect': 'Workspace inspect',
       'workspace-edit': 'Workspace edit',
       'workspace-execute': 'Workspace execute',
+      'code-intelligence': 'Code intelligence',
     },
     categoryDescriptions: {
       general:
@@ -2527,6 +2558,8 @@ export const enUSMessages = {
         'Tools for writing, deleting, moving files, and making precise patch-based edits.',
       'workspace-execute':
         'Tools for running commands, executing verification plans, and collecting project-level check results.',
+      'code-intelligence':
+        'CodeGraph-powered symbol search, call relationships, impact analysis, dependencies, and dead-code detection; available only after the Workbench finishes project AI indexing.',
     },
     permissionNames: {
       'fs:read': 'File read',
@@ -2668,6 +2701,22 @@ export const enUSMessages = {
       git_diff: 'Git diff',
       analyze_symbol_impact: 'Symbol impact',
       get_session_edit_log: 'Edit log',
+      // Code intelligence (CodeGraph)
+      code_search_symbols: 'Search symbols',
+      code_build_context: 'Build code context',
+      code_explore: 'Explore code',
+      code_trace: 'Trace path',
+      code_read_node: 'Read code node',
+      code_callers: 'Find callers',
+      code_callees: 'Find callees',
+      code_impact: 'Impact analysis',
+      code_index_status: 'Code index status',
+      code_build_index: 'Build code index',
+      code_type_hierarchy: 'Type hierarchy',
+      code_file_dependencies: 'File dependencies',
+      code_find_cycles: 'Find dependency cycles',
+      code_find_dead_code: 'Find dead code',
+      code_routing_manifest: 'Routing manifest',
       // @velaros/workspace kernel tools
       velaros_workspace_status: 'Workspace status',
       velaros_workspace_read: 'Workspace read',
@@ -2881,6 +2930,24 @@ export const enUSMessages = {
       analyze_symbol_impact:
         'Return declarations, references, and importers for a symbol in one call — use before refactoring to understand full impact.',
       get_session_edit_log: 'List all workspace file changes recorded in this agent run.',
+      // Code intelligence (CodeGraph) descriptions
+      code_search_symbols: 'Search the code graph for symbols matching a name or query.',
+      code_build_context:
+        'Assemble a task-focused code context pack (relevant snippets and relationships) from the code graph.',
+      code_explore: 'Explore code around given graph nodes and return related files and snippets.',
+      code_trace: 'Trace a call or dependency path between two symbols.',
+      code_read_node: 'Read the source code for a specific code graph node.',
+      code_callers: 'List callers of a symbol from the code graph.',
+      code_callees: 'List callees (functions called by) a symbol from the code graph.',
+      code_impact: 'Estimate the impact surface (affected nodes) of changing a symbol.',
+      code_index_status: 'Report the code intelligence index status and statistics.',
+      code_build_index:
+        'Force-build the CodeGraph index for the current project, bypassing the small-project skip threshold.',
+      code_type_hierarchy: 'Return the type hierarchy (extends/implements) for a type.',
+      code_file_dependencies: 'List the files a given file depends on (its imports).',
+      code_find_cycles: 'Detect circular dependencies among files in the project.',
+      code_find_dead_code: 'Find likely unused (dead) symbols across the project.',
+      code_routing_manifest: 'Extract a routing manifest (routes and handlers) for the project.',
       // @velaros/workspace kernel tool descriptions
       velaros_workspace_status:
         'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',

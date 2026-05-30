@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,8 +14,6 @@ import type {
   ChatContextRetrievalIndexStore,
 } from '../../../main/storage/chat/ContextRetrievalIndexStore'
 import type { ChatContextEvidenceRecord, ChatMessage } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 test('ChatContextRetrievalService retrieves tool payloads and flags repeated handles', async () => {
   const service = new ChatContextRetrievalService(

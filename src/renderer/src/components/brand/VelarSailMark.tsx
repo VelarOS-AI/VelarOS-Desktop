@@ -1,5 +1,5 @@
+import { type ReactElement,useEffect, useState } from 'react'
 import { StyleUtils } from '@utils'
-import { useEffect, useState, type ReactElement } from 'react'
 
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 

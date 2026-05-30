@@ -1,0 +1,126 @@
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.modeSwitch {
+  display: inline-flex;
+  border: 1px solid var(--velar-border, rgba(140, 150, 170, 0.3));
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.modeButton {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--velar-text-secondary, rgba(220, 224, 232, 0.7));
+  padding: 5px 14px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.modeButton[data-active='true'] {
+  background: var(--velar-accent, #3b6cff);
+  color: #fff;
+}
+
+.modeButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.depthControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--velar-text-secondary, rgba(220, 224, 232, 0.7));
+}
+
+.depthSelect {
+  background: var(--velar-surface, rgba(30, 34, 44, 0.6));
+  color: inherit;
+  border: 1px solid var(--velar-border, rgba(140, 150, 170, 0.3));
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+
+.stats {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--velar-text-secondary, rgba(220, 224, 232, 0.7));
+}
+
+.truncatedBadge {
+  color: #e0a44a;
+}
+
+.canvasWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--velar-border, rgba(140, 150, 170, 0.22));
+  border-radius: 10px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(60, 80, 130, 0.12), transparent 70%),
+    var(--velar-surface-sunken, rgba(18, 20, 28, 0.55));
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.tooltip {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: 70%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: rgba(10, 12, 18, 0.82);
+  color: rgba(230, 234, 242, 0.92);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusPane {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--velar-text-secondary, rgba(220, 224, 232, 0.6));
+  font-size: 13px;
+  padding: 24px;
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--velar-text-secondary, rgba(220, 224, 232, 0.55));
+}

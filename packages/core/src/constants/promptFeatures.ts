@@ -1,6 +1,6 @@
-import { getToolPromptFeatureGate as getRequiredPromptFeatureForTool } from './toolMetadataCatalog'
-
 import type { ChatPromptFeatureId, ToolCategoryId } from '../types'
+
+import { getToolPromptFeatureGate as getRequiredPromptFeatureForTool } from './toolMetadataCatalog'
 
 export type PromptFeatureIconId =
   | 'office'
@@ -254,6 +254,6 @@ export function getPromptFeatureLabel(feature: ChatPromptFeatureId): string {
 export {
   getToolCategoriesForPromptFeatures as getCategoriesForFeatures,
   getPromptFeaturesForToolCategories as getFeaturesForCategories,
-  getRequiredPromptFeatureForTool,
   getRequiredPromptFeatureForTool as getRequiredFeatureForTool,
+  getRequiredPromptFeatureForTool,
 }

@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 
-
 import { useMemoizedFn } from '@hooks/ahooks'
 import { STREAM_TYPING_INTERVAL_MS } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'

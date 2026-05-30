@@ -1,6 +1,6 @@
-import { z } from 'zod'
-
 import '../extensions.js'
+
+import { z } from 'zod'
 
 import {
   parseVelarosCliGlobalFlags,

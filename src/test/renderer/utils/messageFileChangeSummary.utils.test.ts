@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -11,8 +13,6 @@ import type {
   SystemFileChangePreviewResult,
   ToolCallBlock,
 } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {

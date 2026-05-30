@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import type { SelectOption } from '@velaros/ui-foundation'
+
 import { ChatProviderPresets } from '@shared/constants/chat'
 import type { EmbeddingProviderTarget } from '@shared/types'
 import type { EmbeddingModelSettingsCardProps } from '@components/business/model/EmbeddingModelSettingsCard'
-import type { SelectOption } from '@velaros/ui-foundation'
-
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
@@ -17,8 +17,7 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
     setModelDraft(memoryEmbedding.model)
   }, [memoryEmbedding.model])
 
-  const providerOptions = useMemo((): SelectOption<EmbeddingProviderTarget>[] => {
-    return [
+  const providerOptions = useMemo((): Array<SelectOption<EmbeddingProviderTarget>> => [
       {
         value: 'auto',
         label: t('settings.embeddingProviderAuto'),
@@ -34,8 +33,7 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
         label: preset.label,
         description: preset.description,
       })),
-    ]
-  }, [t])
+    ], [t])
 
   const optionValueSet = useMemo(
     () => new Set(providerOptions.map((opt) => opt.value)),

@@ -4,12 +4,13 @@
  * 只负责：规范化后的 {@link PersistedSessionWorkspace} 读写、与 {@link SystemOverview} 的投影（toPersisted）。
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
+import { readStringScalar } from '@utils'
+
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
   SystemOverview,
 } from '@shared/types'
-import { readStringScalar } from '@utils'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 const log = Log.tag('session-workspace-persistence')

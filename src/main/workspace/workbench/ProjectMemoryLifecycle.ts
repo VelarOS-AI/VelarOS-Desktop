@@ -1,10 +1,10 @@
-import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
 import { AgentMemoryHelper } from '@velaros/agent-runtime'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import { MemoryKinds } from '@shared/constants/storage'
@@ -12,17 +12,39 @@ import type {
   JsonObject,
   MemoryRecord,
   MemoryUpsertInput,
+  WorkbenchGetCodeGraphRequest,
+  WorkbenchGetCodeGraphResult,
   WorkbenchIndexedTextFile,
   WorkbenchIndexProjectResult,
+  WorkbenchProjectAiCodeIndexDiagnostics,
   WorkbenchProjectAiIndexPhase,
   WorkbenchProjectAiIndexStatus,
 } from '@shared/types'
 
+import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { ConfigService } from '../../config/Service'
 
 const log = Log.tag('ProjectMemoryLifecycle')
 const ProjectIndexSchemaVersion = 1
 const MaxProjectContentChars = 10_000
+
+/**
+ * 统计扫描结果的「有效代码行数」——即所有已扫描文件去除空白行后的行数之和。
+ *
+ * 不做按语言剥离注释（跨语言成本高且收益有限），仅排除纯空白行；
+ * 用于判定项目规模是否值得自动构建 CodeGraph。
+ */
+function countEffectiveCodeLines(files: readonly WorkbenchIndexedTextFile[]): number {
+  let total = 0
+  for (const file of files) {
+    for (const line of file.content.split('\n')) {
+      if (!line.isBlank) {
+        total += 1
+      }
+    }
+  }
+  return total
+}
 
 interface ProjectIdentity {
   projectId: string
@@ -47,6 +69,8 @@ interface ProjectScanProfile {
 
 interface ProjectMemoryIndexOptions {
   force?: boolean
+  /** 强制构建 CodeGraph，绕过有效代码行数门槛的默认跳过。 */
+  forceCodeGraph?: boolean
 }
 
 type ProjectMemoryLifecycleStatusListener = (status: WorkbenchProjectAiIndexStatus) => void
@@ -78,7 +102,8 @@ class ProjectMemoryLifecycle {
   constructor(
     private readonly memoryDomainService: MemoryDomain,
     private readonly knowledgeDomainService: KnowledgeDomain,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly codeIntelligenceService?: CodeIntelligenceService
   ) {}
 
   public addStatusListener(listener: ProjectMemoryLifecycleStatusListener): () => void {
@@ -167,8 +192,59 @@ class ProjectMemoryLifecycle {
       likelyCommandCount: this.readStringArray(initialIndex?.likelyCommands).length,
       sourceRootCount: this.readStringArray(initialIndex?.sourceRoots).length,
       languages: this.readStringArray(initialIndex?.languages).slice(0, 8),
+      codeIndex: this.codeIndexCache.get(identity.workspaceRoot) ?? null,
     }
   }
+
+  /**
+   * 文件依赖图（Workbench 可视化）。仅对已激活（完成 AI 索引）的项目返回数据；
+   * 未激活时返回空图，绝不在聊天/未索引场景触发后端启动。
+   */
+  public async getCodeGraph(
+    request: WorkbenchGetCodeGraphRequest
+  ): Promise<WorkbenchGetCodeGraphResult> {
+    const { projectRoot, mode } = request
+    const empty: WorkbenchGetCodeGraphResult = {
+      projectRoot,
+      mode,
+      nodes: [],
+      edges: [],
+      truncated: false,
+    }
+
+    const service = this.codeIntelligenceService
+    if (!service?.isProjectEnabled(projectRoot)) {
+      return empty
+    }
+
+    const subgraph = await service.getDependencyGraph({
+      projectRoot,
+      mode,
+      centerPath: request.centerPath,
+      depth: request.depth,
+      maxNodes: request.maxNodes,
+    })
+
+    return {
+      projectRoot,
+      mode,
+      nodes: subgraph.nodes.map((node) => ({
+        id: node.id,
+        label: node.name,
+        path: node.filePath,
+        language: node.language,
+        kind: node.kind,
+      })),
+      edges: subgraph.edges.map((edge) => ({
+        from: edge.fromNodeId,
+        to: edge.toNodeId,
+        kind: edge.kind,
+      })),
+      truncated: subgraph.truncated ?? false,
+    }
+  }
+
+  private readonly codeIndexCache = new Map<string, WorkbenchProjectAiCodeIndexDiagnostics>()
 
   private async ensureProjectIndexed(
     result: WorkbenchIndexProjectResult,
@@ -187,6 +263,25 @@ class ProjectMemoryLifecycle {
     const scanProfile = this.buildScanProfile(identity, result)
     const previousFingerprint = this.readInitialIndexFingerprint(existingProjectMemory)
     const isFirstScan = !previousFingerprint
+
+    const codeIntelligence = this.codeIntelligenceService
+    if (codeIntelligence?.available) {
+      const shouldIndex =
+        !!options.forceCodeGraph ||
+        codeIntelligence.shouldIndexProjectScale({
+          effectiveLines: countEffectiveCodeLines(result.files),
+          scanComplete: !result.truncated,
+        })
+      if (shouldIndex) {
+        await this.warmupCodeGraphIndex(
+          codeIntelligence,
+          identity.workspaceRoot,
+          isFirstScan || !!options.force
+        )
+      } else {
+        this.recordSkippedCodeIndex(identity.workspaceRoot, result.scannedFiles)
+      }
+    }
 
     await this.knowledgeDomainService.ensureWorkspaceSynced(identity.workspaceRoot, {
       force: isFirstScan || options.force,
@@ -222,6 +317,77 @@ class ProjectMemoryLifecycle {
       indexedFiles: result.files.length,
       firstScan: isFirstScan,
     })
+  }
+
+  private async warmupCodeGraphIndex(
+    codeIntelligence: CodeIntelligenceService,
+    workspaceRoot: string,
+    force: boolean
+  ): Promise<void> {
+    try {
+      const warmup = await codeIntelligence.warmupProject({ projectRoot: workspaceRoot, force })
+      const diag = warmup.diagnostics
+      this.codeIndexCache.set(workspaceRoot, {
+        providerId: diag.providerId,
+        providerLabel: diag.providerLabel,
+        version: diag.version ?? null,
+        initialized: diag.initialized,
+        indexing: diag.indexing,
+        watching: diag.watching,
+        fileCount: diag.stats?.fileCount ?? 0,
+        nodeCount: diag.stats?.nodeCount ?? 0,
+        edgeCount: diag.stats?.edgeCount ?? 0,
+        frameworks: diag.stats?.frameworks ?? [],
+        backend: diag.backend ?? null,
+        journalMode: diag.journalMode ?? null,
+        pendingFileCount: diag.pendingFiles.length,
+        lastError: diag.lastError ?? null,
+      })
+      this.emitStatusChanged(workspaceRoot)
+    } catch (error) {
+      const message = AppError.getMessage(error)
+      this.codeIndexCache.set(workspaceRoot, {
+        providerId: 'codegraph',
+        providerLabel: 'CodeGraph',
+        version: null,
+        initialized: false,
+        indexing: false,
+        watching: false,
+        fileCount: 0,
+        nodeCount: 0,
+        edgeCount: 0,
+        frameworks: [],
+        backend: null,
+        journalMode: null,
+        pendingFileCount: 0,
+        lastError: message,
+      })
+      this.emitStatusChanged(workspaceRoot)
+      log.warn('code intelligence warmup failed', { workspaceRoot, error: message })
+    }
+  }
+
+  /** 有效代码行数未达门槛的小项目：记录 skipped 诊断，图谱入口保持禁用且状态可解释。 */
+  private recordSkippedCodeIndex(workspaceRoot: string, scannedFiles: number): void {
+    this.codeIndexCache.set(workspaceRoot, {
+      providerId: 'codegraph',
+      providerLabel: 'CodeGraph',
+      version: null,
+      initialized: false,
+      indexing: false,
+      watching: false,
+      fileCount: scannedFiles,
+      nodeCount: 0,
+      edgeCount: 0,
+      frameworks: [],
+      backend: null,
+      journalMode: null,
+      pendingFileCount: 0,
+      lastError: null,
+      skipped: true,
+    })
+    this.emitStatusChanged(workspaceRoot)
+    log.info('skip code graph index for small project', { workspaceRoot, scannedFiles })
   }
 
   private setProgress(

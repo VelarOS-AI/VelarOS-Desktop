@@ -137,7 +137,7 @@ export function useWorkbenchProjectIndexController({
   ])
 
   const startProjectAiIndex = useCallback(
-    async (force = true): Promise<void> => {
+    async (force = true, forceCodeGraph = false): Promise<void> => {
       const owningProject = activeProjectRef.current
       if (!owningProject) {
         return
@@ -166,6 +166,7 @@ export function useWorkbenchProjectIndexController({
             maxFileBytes: 160_000,
             maxCharsPerFile: 24_000,
             force,
+            forceCodeGraph,
           })
         )
 

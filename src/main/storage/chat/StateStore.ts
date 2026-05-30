@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { StoragePaths } from '@velaros/core/constants/storage'
 import type {
   ChatContextEvidenceRecord,
   ChatLoadOlderMessagesResponse,
@@ -15,7 +16,6 @@ import {
 } from '@velaros/core/utils/FilePersistence'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
-import { StoragePaths } from '@velaros/core/constants/storage'
 import { storagePathService } from '../core/PathService'
 
 const ChatSessionStateFileName = 'chat-state-v1.json'

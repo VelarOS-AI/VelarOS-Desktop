@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 
 import { test } from 'bun:test'
-import type { WebContents } from 'electron'
 
 import { BrowserPageWaiter } from '@velaros/browser-runtime'
 

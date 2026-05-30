@@ -1,5 +1,4 @@
 import type { RuntimePromptFeaturePolicy } from '@velaros/agent-runtime'
-
 import {
   getPromptFeatureLabel,
   getPromptFeaturesForToolCategories,

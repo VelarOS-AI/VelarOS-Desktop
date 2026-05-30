@@ -1,3 +1,5 @@
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -9,8 +11,6 @@ import {
 import type { MessageKey } from '../../../../renderer/src/i18n/messages'
 import { MemoryKinds } from '../../../../shared/constants/storage'
 import type { MemoryRecord } from '../../../../shared/types'
-
-import '../../../../shared/extensions'
 
 function t(key: MessageKey, params?: Record<string, string | number>): string {
   if (params?.value) {

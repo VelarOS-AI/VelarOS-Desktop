@@ -104,7 +104,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "Alert.showIcon",
-      "description": "When false, no leading icon is shown unless `icon` is passed",
+      "description": "为假时不显示前置图标，除非显式传入图标。",
       "type": "boolean",
       "defaultValue": "true"
     },
@@ -281,7 +281,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "AppShell.embedded",
-      "description": "When true, root/main avoid `100vh` so the shell fits a parent height (component library, stories).\nPair with a wrapper `style={{ height: … }}` or `className=\"h-[…]\"` on the parent.\n为 true 时不使用 100vh，便于嵌入 Story/组件库外层定高容器。",
+      "description": "为 true 时不使用 100vh，便于嵌入 Story/组件库外层定高容器。\n父级需要通过样式或类名提供明确高度。",
       "type": "boolean",
       "defaultValue": "false"
     }
@@ -303,7 +303,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
   BreadcrumbItem: [
     {
       "name": "BreadcrumbItem.current",
-      "description": "Marks the current page for assistive tech",
+      "description": "为辅助技术标记当前页。",
       "type": "boolean",
       "defaultValue": "false"
     }
@@ -375,13 +375,13 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
   BusinessSurface: [
     {
       "name": "BusinessSurface.variant",
-      "description": "Semantic tone: default block, monospace code scroll, or destructive tint",
+      "description": "语义色调：默认块、代码滚动块或危险提示色。",
       "type": "BusinessSurfaceVariant",
       "defaultValue": "'default'"
     },
     {
       "name": "BusinessSurface.padded",
-      "description": "Adds comfortable padding; turn off for flush composition",
+      "description": "添加舒适内边距；贴边组合时可关闭。",
       "type": "boolean",
       "defaultValue": "true"
     }
@@ -611,7 +611,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "Checkbox.indeterminate",
-      "description": "Tri-state header checkbox (e.g. table select-all).",
+      "description": "三态表头复选框，例如表格全选。",
       "type": "boolean",
       "defaultValue": "false"
     },
@@ -853,7 +853,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "DataTable.emptyIcon",
-      "description": "Empty-state leading visual. Omit for the default table icon; pass `null` to hide (fully custom `emptySlot`).",
+      "description": "空状态前置视觉元素。省略时使用默认表格图标；传空值可隐藏，适合完全自定义空状态。",
       "type": "LooseOptional<ReactNode>"
     },
     {
@@ -878,7 +878,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "DataTable.borderless",
-      "description": "Remove outer/table cell borders; use with memory-style flat tables.",
+      "description": "移除外框和单元格边框，适合记忆列表这类扁平表格。",
       "type": "boolean"
     },
     {
@@ -898,17 +898,17 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "DataTable.defaultSort",
-      "description": "Initial client-side sort; user can change via sortable headers",
+      "description": "初始客户端排序；用户仍可通过可排序表头切换。",
       "type": "LooseOptional<DataTableSortState>"
     },
     {
       "name": "DataTable.headerSlot",
-      "description": "Toolbar / title row rendered above `<thead>` (sticky header stays on the table block).",
+      "description": "渲染在表头上方的工具栏或标题行；吸顶表头仍停留在表格块内。",
       "type": "ReactNode"
     },
     {
       "name": "DataTable.footerSlot",
-      "description": "Extra footer above built-in pagination (if any).",
+      "description": "内置分页上方的额外页脚。",
       "type": "ReactNode"
     },
     {
@@ -923,17 +923,17 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "DataTable.tableToolbar",
-      "description": "Full-width bar above the table body (e.g. Ant Design–style column filters).",
+      "description": "表格主体上方的全宽工具条，例如列筛选。",
       "type": "ReactNode"
     },
     {
       "name": "DataTable.scrollableBody",
-      "description": "When true, the table fills remaining height in a flex parent and only the table body area\nscrolls vertically (thead stays sticky inside the scroll region).",
+      "description": "为真时，表格填满弹性父容器剩余高度，且只有表格主体区域纵向滚动。\n表头会在滚动区域内保持吸顶。",
       "type": "boolean"
     },
     {
       "name": "DataTable.bodyMaxHeight",
-      "description": "Caps the table block height (px number or CSS length). Body scrolls inside when combined with\n`scrollableBody`, or gets vertical overflow on the table wrapper when `scrollableBody` is false.",
+      "description": "限制表格块高度，可传像素数字或样式长度。\n与主体滚动组合时由内部主体滚动；否则在表格包裹层产生纵向溢出。",
       "type": "string | number"
     }
   ],
@@ -976,7 +976,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "DeleteOutlineIconButton.bordered",
-      "description": "When true, use a red outline border. When false (default), borderless red “ghost” delete.",
+      "description": "为真时使用红色描边；为假时使用默认的无边框红色删除样式。",
       "type": "boolean",
       "defaultValue": "false"
     }
@@ -989,7 +989,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "DescriptionItem.spanFull",
-      "description": "Full-width stacked row (antd `span` style)",
+      "description": "全宽堆叠行，类似表单项跨列。",
       "type": "boolean",
       "defaultValue": "false"
     }
@@ -1003,7 +1003,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "DescriptionList.columns",
-      "description": "`1` stacks label over value; `2` uses label | value columns on wide screens",
+      "description": "单列时标签堆叠在值上方；双列时宽屏使用标签和值分列。",
       "type": "1 | 2",
       "defaultValue": "1"
     }
@@ -1091,7 +1091,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "Disclosure.surface",
-      "description": "`muted` matches settings-style panels: no border, soft gray fill.",
+      "description": "柔和表面匹配设置面板：无边框、浅灰底。",
       "type": "\"muted\" | \"card\" | null",
       "defaultValue": "'card'"
     }
@@ -1203,7 +1203,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
   Grid: [
     {
       "name": "Grid.columns",
-      "description": "Equal columns when `minChildWidth` is not set.",
+      "description": "未设置最小子项宽度时使用等宽列。",
       "type": "number",
       "defaultValue": "2"
     },
@@ -1364,7 +1364,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "ImagePreviewDialog.messages",
-      "description": "Host-provided copy (e.g. i18n). Defaults to English.",
+      "description": "宿主提供的文案，例如本地化消息；默认使用英文文案。",
       "type": "Partial<ImagePreviewDialogMessages>"
     }
   ],
@@ -1524,13 +1524,13 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "NumberInput.decrementLabel",
-      "description": "Icon button `label` / `aria-label` for the decrement control",
+      "description": "递减控制图标按钮的标签和无障碍标签。",
       "type": "string",
       "defaultValue": "'Decrease value'"
     },
     {
       "name": "NumberInput.incrementLabel",
-      "description": "Icon button `label` / `aria-label` for the increment control",
+      "description": "递增控制图标按钮的标签和无障碍标签。",
       "type": "string",
       "defaultValue": "'Increase value'"
     },
@@ -1741,7 +1741,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "RadioGroup.name",
-      "description": "Override generated `name` for the native radio group",
+      "description": "覆盖原生单选组自动生成的名称。",
       "type": "string"
     },
     {
@@ -1905,7 +1905,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "SettingsPanelDialog.titleAddon",
-      "description": "Shown immediately after the title (e.g. status pills).",
+      "description": "紧随标题展示的附加内容，例如状态标签。",
       "type": "ReactNode"
     },
     {
@@ -1915,7 +1915,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "SettingsPanelDialog.chroming",
-      "description": "`soft`: borderless header/body/footer bands with a light fill (Velar settings / inspect dialogs).\n`standard`: hairline dividers between chrome regions.",
+      "description": "柔和样式：页眉、正文、页脚使用无边框浅底分区。\n标准样式：各外壳区域之间使用细分隔线。",
       "type": "\"standard\" | \"soft\"",
       "defaultValue": "'standard'"
     },
@@ -1974,14 +1974,14 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "SettingsSection.titleAddon",
-      "description": "Inline controls to the right of the section title (e.g. refresh).",
+      "description": "展示在分区标题右侧的行内控件，例如刷新按钮。",
       "type": "ReactNode"
     }
   ],
   Skeleton: [
     {
       "name": "Skeleton.width",
-      "description": "When set with `height`, bypasses preset text line heights",
+      "description": "与高度一起设置时，跳过预设文本行高。",
       "type": "string | number"
     },
     {
@@ -1999,7 +1999,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
   Space: [
     {
       "name": "Space.split",
-      "description": "Inserted between each child, antd-style",
+      "description": "插入到每个子元素之间的分隔内容。",
       "type": "React.ReactNode"
     },
     {

@@ -1,4 +1,4 @@
-import { asRecord, readBoolean, readNumber, readString, readStringArray } from '@utils'
+import { asRecord, readNumber, readString, readStringArray } from '@utils'
 
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'

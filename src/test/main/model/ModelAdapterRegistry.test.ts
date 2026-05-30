@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -5,8 +7,6 @@ import { test } from 'bun:test'
 import { modelAdapterRegistry } from '@velaros/model-runtime'
 
 import { ChatProviderPresets } from '../../../shared/constants/chat'
-
-import '../../../shared/extensions'
 
 test('model adapter registry supports every configured chat provider', () => {
   ChatProviderPresets.forEach((preset) => {

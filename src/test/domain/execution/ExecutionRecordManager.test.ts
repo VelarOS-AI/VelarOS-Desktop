@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,8 +17,6 @@ import {
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
 import type { StreamExecutionGraphPayload } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

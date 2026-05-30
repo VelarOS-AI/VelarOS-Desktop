@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -15,8 +17,6 @@ import {
   type ToolActivitySummaryExclusionPredicate,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function createToolBlock(toolName: string, id: string): ToolCallBlock {
   return {

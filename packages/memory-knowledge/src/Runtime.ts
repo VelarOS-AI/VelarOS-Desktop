@@ -86,7 +86,7 @@ function createKnowledgeRuntime(providers: MemoryKnowledgeRuntimeProviders): Kno
   )
   const ingestionService = new KnowledgeIngestion(
     repository,
-    new KnowledgeWorkspace(),
+    new KnowledgeWorkspace(providers.codeIntelligence),
     mutationService
   )
   const maintenanceService = new KnowledgeMaintenance(

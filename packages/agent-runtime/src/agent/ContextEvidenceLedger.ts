@@ -11,9 +11,9 @@ import type {
 import {
   asRecord,
   readFirstString,
-  readStringScalar,
   readNumber,
   readString,
+  readStringScalar,
 } from '@velaros/core/utils/unknownJsonRecord'
 
 import {

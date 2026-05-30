@@ -17,6 +17,7 @@ export const WorkspaceInternalEntryNameList: string[] = [
 ]
 
 export const WorkspaceToolExcludedDirectoryNames: string[] = [
+  '.codegraph',
   '.data',
   '.git',
   'build',
@@ -26,6 +27,7 @@ export const WorkspaceToolExcludedDirectoryNames: string[] = [
 ]
 
 export const WorkspaceDiscoverySkippedDirectoryNames: string[] = [
+  '.codegraph',
   '.git',
   'node_modules',
   '.next',

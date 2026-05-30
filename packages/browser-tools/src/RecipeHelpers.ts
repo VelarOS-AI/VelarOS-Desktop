@@ -1,5 +1,5 @@
-import type { BrowserRecipeSkeleton } from '@velaros/core/types'
 import { AppError } from '@velaros/core/error'
+import type { BrowserRecipeSkeleton } from '@velaros/core/types'
 
 /** 把错误值转换成稳定字符串，用于 run/snapshot skippedReason。 */
 export const getErrorMessage = AppError.getMessage.bind(AppError)

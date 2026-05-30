@@ -27,6 +27,7 @@ const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
   'workspace-inspect': { exposure: { tier: 'common', rank: 200 } },
   'workspace-edit': { exposure: { tier: 'common', rank: 300 } },
   'workspace-execute': { exposure: { tier: 'common', rank: 400 } },
+  'code-intelligence': { exposure: { tier: 'situational', rank: 250 } },
   memory: { exposure: { tier: 'situational', rank: 600 } },
   knowledge: { exposure: { tier: 'situational', rank: 650 } },
   browser: {
