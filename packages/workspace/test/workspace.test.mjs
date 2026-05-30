@@ -6,6 +6,7 @@ import * as path from 'node:path'
 import { test } from 'node:test'
 
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
+import { createToolSchemaBundle } from '@velaros/core/tool-contract'
 
 import {
   asWorkspaceResult,
@@ -247,6 +248,17 @@ test('MCP workspace server lists compact shared-def tool schemas by default', as
   assert.ok(JSON.stringify(compact).length <= 40_000)
   assert.ok(JSON.stringify(expanded).length > JSON.stringify(compact).length)
   assert.equal(expanded.some((tool) => tool.name === wsTool.read), true)
+})
+
+test('workspace schema bundle delegates to the global tool contract bundler', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const tools = createAgentTools(workspace)
+
+  assert.deepEqual(
+    createWorkspaceToolSchemaBundle(tools),
+    createToolSchemaBundle(tools, { sharedSchemaExternalUri: 'workspace-shared' })
+  )
 })
 
 test('workspace tool execution adapters share schema parsing and runtime behavior', async () => {

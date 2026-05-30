@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+import { test } from 'bun:test'
+
+test('workspace tool schema bundle delegates to core tool-contract', () => {
+  const source = readFileSync('packages/workspace/src/tool-schema.ts', 'utf8')
+
+  assert.match(source, /@velaros\/core\/tool-contract/)
+  assert.doesNotMatch(source, /z\.registry/)
+  assert.doesNotMatch(source, /function stripSchemaMetadata/)
+})
+
+test('workspace tool factory delegates descriptions and examples to core tool-contract', () => {
+  const source = readFileSync('packages/workspace/src/tool-factory.ts', 'utf8')
+
+  assert.match(source, /@velaros\/core\/tool-contract/)
+  assert.match(source, /buildToolContractDescription/)
+  assert.match(source, /ToolContractExampleRegistry/)
+})
