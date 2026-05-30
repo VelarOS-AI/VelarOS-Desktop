@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 
+import type { ToolContractSurface } from '@velaros/core/tool-contract'
 import type {
   SystemToolInstallSuggestion,
   ToolCapabilitySchema,
@@ -126,14 +127,10 @@ export interface WorkspaceToolContext {
 
 export type ToolContext = WorkspaceToolContext
 
-export interface VelaToolSurface<
+export type VelaToolSurface<
   TSurfaceInput extends Record<string, any> = Record<string, any>,
   TBaseInput extends Record<string, any> = Record<string, any>,
-> {
-  description: string
-  schema: z.ZodType<TSurfaceInput>
-  normalize?: (input: TSurfaceInput, ctx: WorkspaceToolContext) => TBaseInput
-}
+> = ToolContractSurface<TSurfaceInput, TBaseInput, WorkspaceToolContext>
 
 export interface VelaTool<TInput extends Record<string, any> = Record<string, any>> {
   description: string

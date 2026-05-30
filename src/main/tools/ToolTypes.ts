@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 
 import type { ToolEffectDescriptor } from '@velaros/agent-runtime'
+import type { ToolContractSurface } from '@velaros/core/tool-contract'
 import type {
   ToolCapabilitySchema,
   ToolExposurePolicy,
@@ -13,17 +14,10 @@ export type * from './ToolContextTypes'
 
 // ─── 工具定义 ─────────────────────────────────────────────────────────────────
 
-export interface VelaToolSurface<
+export type VelaToolSurface<
   TSurfaceInput extends Record<string, any> = Record<string, any>,
   TBaseInput extends Record<string, any> = Record<string, any>,
-> {
-  /** 当前 surface 暴露给模型的工具说明。 */
-  description: string
-  /** 当前 surface 暴露给模型的入参 schema。 */
-  schema: z.ZodType<TSurfaceInput>
-  /** 把当前 surface 入参转换为工具内部主 schema；不得执行副作用。 */
-  normalize?: (input: TSurfaceInput, ctx: ToolContext) => TBaseInput
-}
+> = ToolContractSurface<TSurfaceInput, TBaseInput, ToolContext>
 
 /**
  * 主进程工具定义。
