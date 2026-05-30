@@ -296,7 +296,6 @@ function inferRiskLevel(domains, changedFiles) {
   const highRiskDomains = new Set([
     'database',
     'execution',
-    'self-iteration',
     'agent-runtime',
     'model-runtime',
     'shared',

@@ -50,7 +50,14 @@ export function jsonPatchStrategy(): PatchStrategy {
         throw new WorkspaceError("VALIDATION_FAILED", `补丁前 JSON 无效：${(error as Error).message}`);
       }
       const op: any = input.intent.operation;
-      for (const p of op.patches) data = setAt(data, p.path, p.value, p.op);
+      for (const p of op.patches) {
+        // schema 只允许 add/replace/remove。防御直连 kernel 的非法 op：显式拒绝，
+        // 不能落到 replace 分支用错误语义静默改 JSON（RFC6902 的 move/copy/test 目前不在契约内）。
+        if (p.op !== "add" && p.op !== "replace" && p.op !== "remove") {
+          throw new WorkspaceError("INVALID_INPUT", `不支持的 json_patch 操作：${String(p.op)}（仅支持 add/replace/remove）`);
+        }
+        data = setAt(data, p.path, p.value, p.op);
+      }
       const newContent = `${JSON.stringifyPretty(data)}\n`;
       const diff = unifiedDiff(snap.path, snap.content, newContent);
       const changedLines = countChangedLines(diff);

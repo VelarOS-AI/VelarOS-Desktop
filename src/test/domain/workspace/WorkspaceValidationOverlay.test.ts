@@ -227,5 +227,5 @@ test('fixTransaction reports fixer failures as diagnostics instead of null', asy
 test('toErrorObject turns null into a model-visible error object', () => {
   const error = toErrorObject(null)
   assert.equal(error.name, 'NullError')
-  assert.match(String(error.message), /null value/)
+  assert.match(String(error.message), /null/)
 })

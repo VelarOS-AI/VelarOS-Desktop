@@ -13,48 +13,64 @@
  *
  * 本模块面向模型的工具描述和 schema `.describe()` 文案统一使用中文。
  */
-import { z } from 'zod'
+import { type z } from 'zod'
 
-import {
-  isNumber,
-} from '@velaros/core/typeGuards'
-import {
-  optionalReadEndLine,
-  optionalReadMaxChars,
-  optionalReadStartLine,
-  refineRecursiveTraversalInput,
-  requiredResultLimit,
-  ToolInputBoundMessages,
-} from '@velaros/core/utils/ToolInputBounds'
-import type {
-  ApplyResult,
-  BatchInput,
-  BuildEvidencePackInput,
-  FixResult,
-  PreparedTransaction,
-  ValidateInput,
-  ValidationResult,
-} from '@velaros/workspace'
-import { toErrorObject, WorkspaceError } from '@velaros/workspace'
-import { withApprovalContext } from '@velaros/workspace/velaros'
+import { executeWorkspaceRead, executeWorkspaceRunBatch } from '@velaros/workspace'
 
+import { executeCommitEditWithGating } from './commitGating'
+import type { WorkspaceAmendEditInput, WorkspaceCommitEditInput, WorkspacePrepareEditInput } from './KernelTools'
 import {
-  buildWorkspaceMutationSkippedResult,
-  prepareWorkspaceMutation,
-  runWithDirectory,
-} from './Helpers'
-import type { CommitEditPreparedGroup, WorkspaceAmendEditInput, WorkspaceCommitEditInput, WorkspacePrepareEditInput, WorkspaceSearchExcludePreset } from './KernelTools'
-import { applyWorkspaceToolDescriptionDetail, augmentPrepareEditSnapshotHints, augmentRevisionMismatchMessage, buildDiscoveryPreflight, buildEditPreflight, buildModelPreflightResult, buildModelReviewResult, buildToolErrorResult, buildWorkspaceFileTree, combineWorkspaceDiffResults, flattenApplyResult, modelVisibleErrorDiagnostic, modelVisibleErrorMessage, normalizeWorkspacePrepareEditGuided, normalizeWorkspacePrepareEditPreset, parameterDescription, preflightToModelReview, readWorkspacePaths, requireKernel, resolveCommitValidationChecks, resolveWorkspaceSearchExcludes, runWorkspaceTool, splitCommitOperations, summarizeCommitGroup, summarizePreparedTransaction, toolDescription, transactionPreflightAdvisories, transactionRequiresModelReview, uniqueValues, workspaceAllowUnboundedParam, WorkspaceAmendEditSchema, workspaceBaseRevisionsParam, workspaceCaseSensitiveParam, WorkspaceCommitEditSchema, workspaceCwdDescription, workspaceExcludeGitignoredParam, workspaceExcludeParam, workspaceExcludePresetsParam, workspaceExtensionsParam, WorkspaceInspectEvidenceProtocol, workspaceMaxResultsParam, WorkspacePrepareEditGuidedSchema, WorkspacePrepareEditOperationItemSchema, WorkspacePrepareEditPresetSchema, WorkspacePrepareEditSchema, WorkspaceReadCapability, workspaceRegexParam, WorkspaceSearchExcludePresetIds, WorkspaceToolDescriptionDetail, WorkspaceTransactionAmendCapability, WorkspaceTransactionApplyCapability, WorkspaceTransactionBatchCapability, WorkspaceTransactionCommitCapability, WorkspaceTransactionInspectCapability, WorkspaceTransactionPrepareCapability, WorkspaceTransactionRollbackCapability, WorkspaceTransactionValidateCapability, workspaceTrustParam, wsTool } from './KernelTools'
+  applyWorkspaceToolDescriptionDetail,
+  buildWorkspaceFileTree,
+  combineWorkspaceDiffResults,
+  normalizeWorkspacePrepareEditGuided,
+  normalizeWorkspacePrepareEditPreset,
+  resolveWorkspaceSearchExcludes,
+  toolDescription,
+  WorkspaceAmendEditSchema,
+  WorkspaceCommitEditSchema,
+  WorkspaceInspectEvidenceProtocol,
+  WorkspacePrepareEditGuidedSchema,
+  WorkspacePrepareEditPresetSchema,
+  WorkspacePrepareEditSchema,
+  WorkspaceReadCapability,
+  WorkspaceToolDescriptionDetail,
+  WorkspaceTransactionAmendCapability,
+  WorkspaceTransactionApplyCapability,
+  WorkspaceTransactionBatchCapability,
+  WorkspaceTransactionCommitCapability,
+  WorkspaceTransactionInspectCapability,
+  WorkspaceTransactionPrepareCapability,
+  WorkspaceTransactionRollbackCapability,
+  WorkspaceTransactionValidateCapability,
+  wsTool,
+} from './KernelTools'
 import { codingToolHelper } from './Tool'
 import { attachSystemToolSuggestion } from './ToolRequirements'
 import type { VelaTool } from './Types'
+import {
+  desktopApplyEditSchema,
+  desktopBuildEvidenceSchema,
+  desktopDiffSchema,
+  desktopListFilesSchema,
+  desktopReadSchema,
+  desktopResolveTargetSchema,
+  desktopRollbackSchema,
+  desktopRunBatchSchema,
+  desktopSearchSchema,
+  desktopStatSchema,
+  desktopSymbolsSchema,
+  desktopValidateSchema,
+  workspaceDesktopInputSchemas,
+} from './workspaceDesktopExtensions'
+import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 // ---------------------------------------------------------------------------
 // Read / inspect tools
 // ---------------------------------------------------------------------------
 
 /** velaros_workspace_status */
-const workspaceStatus: VelaTool<Record<string, never>> = {
+const workspaceStatus: VelaTool<Record<string, never>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description:
@@ -71,28 +87,16 @@ const workspaceStatus: VelaTool<Record<string, never>> = {
     examples: ['检查当前 root 与 locks，确认同一路径是否正被某个 apply/rollback 短暂持锁。'],
     notes: ['返回的是调用瞬间的状态快照。'],
   }),
-  schema: z.object({}),
+  schema: workspaceDesktopInputSchemas[wsTool.status],
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (_input, ctx) =>
-    runWorkspaceTool(wsTool.status, async () => {
-      const kernel = await requireKernel(ctx)
-      return kernel.status()
-    }),
-}
+  middleware: { action: wsTool.status },
+  execute: async ({ kernel }) => kernel.status(),
+})
 
 /** 统一的工作区读取工具：单文件读取也走 paths 数组。 */
-const workspaceRead: VelaTool<{
-  cwd?: string
-  paths: string[]
-  range?: { startLine?: number; endLine?: number }
-  baseRevisions?: Record<string, string>
-  maxBytes?: number
-  maxChars?: number
-  allowUnbounded?: boolean
-  trust?: Record<string, unknown>
-}> = {
+const workspaceRead: VelaTool<z.infer<typeof desktopReadSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description:
@@ -120,113 +124,33 @@ const workspaceRead: VelaTool<{
     ],
     notes: ['返回 snapshot.revision，后续编辑应使用它锚定版本。'],
   }),
-  schema: z
-    .strictObject({
-      cwd: z.string().optional().describe(workspaceCwdDescription),
-      paths: z
-        .array(z.string().min(1))
-        .min(1)
-        .max(20)
-        .describe(
-          parameterDescription({
-            description: '要读取的工作区相对路径列表。',
-            usage: ['即使只读取一个文件，也传单元素数组。'],
-            notes: ['最多 20 个。'],
-          })
-        ),
-      range: z
-        .strictObject({
-          startLine: optionalReadStartLine('可选，起始行（从 1 计）'),
-          endLine: optionalReadEndLine('可选，结束行（从 1 计）'),
-        })
-        .optional(),
-      baseRevisions: z
-        .record(z.string(), z.string())
-        .optional()
-        .describe(workspaceBaseRevisionsParam),
-      maxBytes: z
-        .number()
-        .int()
-        .positive()
-        .max(5 * 1024 * 1024)
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '按行截取后的 UTF-8 字节上限。',
-            notes: ['最大 5 MiB。'],
-          })
-        ),
-      maxChars: optionalReadMaxChars(
-        500_000,
-        '字符上限；大文件请显式设置，禁止无界读取'
-      ),
-      allowUnbounded: z.boolean().optional().describe(workspaceAllowUnboundedParam),
-      trust: z.record(z.string(), z.unknown()).optional().describe(workspaceTrustParam),
-    })
-    .superRefine((value, ctx) => {
-      const endLine = value.range?.endLine
-      if (
-        isNumber(value.range?.startLine) &&
-        isNumber(endLine) &&
-        value.range.startLine > endLine
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['range', 'endLine'],
-          message: ToolInputBoundMessages.lineRangeOrder,
-        })
-      }
-      const hasBound = isNumber(endLine) || isNumber(value.maxBytes) || isNumber(value.maxChars)
-      if (!hasBound && !value.allowUnbounded) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['allowUnbounded'],
-          message: '无界读取必须显式传 allowUnbounded:true',
-        })
-      }
-      for (const path of Object.keys(value.baseRevisions ?? {})) {
-        if (!value.paths.includes(path)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['baseRevisions', path],
-            message: 'baseRevisions 只能包含 paths 中的路径',
-          })
-        }
-      }
-    }),
+  schema: desktopReadSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    const range = input.range
-    try {
-      const readOne = async () => {
-        const kernel = await requireKernel(ctx)
-        return readWorkspacePaths(kernel, ctx.workspace.getRootPath(), {
-          paths: input.paths,
-          range,
-          maxBytes: input.maxBytes,
-          maxChars: input.maxChars,
-          baseRevisions: input.baseRevisions,
-          trust: input.trust,
-        })
-      }
-      return await runWithDirectory(ctx, input.cwd, readOne)
-    } catch (error) {
-      augmentRevisionMismatchMessage(error)
-      return buildToolErrorResult(wsTool.read, error, {
-        paths: toOptional(input.paths),
-      })
-    }
+  middleware: {
+    action: wsTool.read,
+    directory: true,
+    revisionMismatchHints: true,
+    normalizeErrors: { extra: (input) => ({ paths: toOptional(input.paths) }) },
   },
-}
+  execute: async ({ input, ctx, kernel }) =>
+    executeWorkspaceRead(
+      kernel,
+      {
+        paths: input.paths,
+        range: input.range,
+        maxBytes: input.maxBytes,
+        maxChars: input.maxChars,
+        baseRevisions: input.baseRevisions,
+        trust: input.trust,
+      },
+      { rootPath: ctx.workspace.getRootPath() }
+    ),
+})
 
 /** velaros_workspace_file_stat */
-const workspaceFileStat: VelaTool<{
-  cwd?: string
-  path: string
-}> = {
+const workspaceFileStat: VelaTool<z.infer<typeof desktopStatSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description:
@@ -244,46 +168,20 @@ const workspaceFileStat: VelaTool<{
     examples: ['先检查 src/app.ts 的 sizeBytes、lineCount、revision，再决定读取哪一段。'],
     notes: ['不返回正文内容。'],
   }),
-  schema: z.object({
-    cwd: z.string().optional().describe(workspaceCwdDescription),
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '要检查的工作区路径。',
-        usage: ['传相对工作区根目录的路径。'],
-      })
-    ),
-  }),
+  schema: desktopStatSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    try {
-      return await runWithDirectory(ctx, input.cwd, async () => {
-        const kernel = await requireKernel(ctx)
-        return kernel.stat({ path: input.path })
-      })
-    } catch (error) {
-      return buildToolErrorResult(wsTool.stat, error, { path: input.path })
-    }
+  middleware: {
+    action: wsTool.stat,
+    directory: true,
+    normalizeErrors: { extra: (input) => ({ path: input.path }) },
   },
-}
+  execute: async ({ input, kernel }) => kernel.stat({ path: input.path }),
+})
 
 /** velaros_workspace_search — single canonical content search tool. */
-const workspaceSearch: VelaTool<{
-  cwd?: string
-  query: string
-  regex?: boolean
-  caseSensitive?: boolean
-  maxResults?: number
-  glob?: string
-  extensions?: string[]
-  excludePresets?: WorkspaceSearchExcludePreset[]
-  exclude?: string[]
-  excludeGitignored?: boolean
-  path?: string
-  confirmRisk?: boolean
-}> = {
+const workspaceSearch: VelaTool<z.infer<typeof desktopSearchSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description:
@@ -304,7 +202,7 @@ const workspaceSearch: VelaTool<{
       '用 path 指定相对子树根，用 glob/extensions/excludePresets/exclude 过滤文件集合，用 maxResults 控制返回量。',
       '默认遵守 .gitignore；如需搜索被忽略文件，明确传 excludeGitignored:false，并同时用 path/glob/extensions 收窄范围。',
       'coverage 通常是测试覆盖率生成物，只有在本轮不需要分析覆盖率报告时才用 test-artifacts/common-source-noise 排除。',
-      '只有在关闭默认 .gitignore 且宽范围扫描时，才可能返回 needs_model_confirmation；请缩小范围或补排除项后重试。',
+      '只有在关闭默认 .gitignore 且宽范围扫描时，才可能返回 needs_model_review；请缩小范围或补排除项后重试。',
       'caseSensitive 控制大小写；不确定时先用较窄 query 搜，再扩大范围。',
     ],
     examples: [
@@ -313,124 +211,41 @@ const workspaceSearch: VelaTool<{
     ],
     notes: ['搜索对象是文件正文，不是路径名。'],
   }),
-  schema: z.object({
-    cwd: z.string().optional().describe(workspaceCwdDescription),
-    query: z
-      .string()
-      .min(1)
-      .describe(
-        parameterDescription({
-          description: '文件正文查询条件。',
-          notes: ['不是路径过滤器；按路径或文件名发现请使用路径列出能力。'],
-        })
-      ),
-    regex: z.boolean().optional().describe(workspaceRegexParam),
-    caseSensitive: z.boolean().optional().describe(workspaceCaseSensitiveParam),
-    maxResults: z
-      .number()
-      .int()
-      .positive()
-      .max(500)
-      .optional()
-      .describe(workspaceMaxResultsParam),
-    glob: z.string().optional().describe(
-      parameterDescription({
-        description: '文件 glob 过滤。',
-        usage: ['例如 *.ts、**/*.spec.ts。'],
-      })
-    ),
-    extensions: z
-      .array(z.string().min(1))
-      .max(20)
-      .optional()
-      .describe(workspaceExtensionsParam),
-    excludePresets: z
-      .array(z.enum(WorkspaceSearchExcludePresetIds))
-      .max(5)
-      .optional()
-      .describe(workspaceExcludePresetsParam),
-    exclude: z
-      .array(z.string().min(1))
-      .max(50)
-      .optional()
-      .describe(workspaceExcludeParam),
-    excludeGitignored: z
-      .boolean()
-      .optional()
-      .describe(workspaceExcludeGitignoredParam),
-    path: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '正文搜索的相对子树根。',
-          notes: ['仍然搜索文件内容，不列目录。'],
-        })
-      ),
-    confirmRisk: z
-      .boolean()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '是否确认执行风险预检拦截的搜索。',
-          notes: ['仅当返回 needs_model_confirmation 后仍需执行时传 true。'],
-        })
-      ),
-  }),
+  schema: desktopSearchSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    const preflight = buildDiscoveryPreflight(wsTool.search, input)
-    if (preflight) return preflight
+  middleware: {
+    action: wsTool.search,
+    directory: true,
+    discoveryPreflight: (input) => input,
+  },
+  execute: async ({ input, ctx, kernel }) => {
     const extGlobs = (input.extensions ?? []).map((ext) => `**/*.${ext.replace(/^\./, '')}`)
     const include = [...(input.glob ? [input.glob] : []), ...extGlobs]
     const exclude = resolveWorkspaceSearchExcludes(input.excludePresets, input.exclude)
-    return runWorkspaceTool(wsTool.search, () =>
-      runWithDirectory(ctx, input.cwd, async () => {
-        const kernel = await requireKernel(ctx)
-        const result = await kernel.search({
-          query: input.query,
-          regex: input.regex,
-          maxResults: input.maxResults,
-          include: optionalWhen((!include.isEmpty), include),
-          exclude,
-          excludeGitignored: input.excludeGitignored,
-          root: input.path,
-          caseSensitive: input.caseSensitive,
-        })
-        const decorated = attachSystemToolSuggestion(result, ctx)
-        return decorated.truncated
-          ? {
-              ...decorated,
-              hint: '结果已截断（触达条数上限）；请收窄 glob/path/extensions 或增大 maxResults，优先缩小范围再分页手工搜。',
-            }
-          : decorated
-      })
-    )
+    const result = await kernel.search({
+      query: input.query,
+      regex: input.regex,
+      maxResults: input.maxResults,
+      include: optionalWhen(!include.isEmpty, include),
+      exclude,
+      excludeGitignored: input.excludeGitignored,
+      root: input.path,
+      caseSensitive: input.caseSensitive,
+    })
+    const decorated = attachSystemToolSuggestion(result, ctx)
+    return decorated.truncated
+      ? {
+          ...decorated,
+          hint: '结果已截断（触达条数上限）；请收窄 glob/path/extensions 或增大 maxResults，优先缩小范围再分页手工搜。',
+        }
+      : decorated
   },
-}
+})
 
 /** velaros_workspace_list_files — list directory entries or discover paths by name/glob/extension. */
-const workspaceListFiles: VelaTool<{
-  cwd?: string
-  path?: string
-  recursive?: boolean
-  maxDepth?: number
-  limit: number
-  query?: string
-  glob?: string
-  extensions?: string[]
-  include?: string[]
-  excludePresets?: WorkspaceSearchExcludePreset[]
-  exclude?: string[]
-  excludeGitignored?: boolean
-  view?: 'flat' | 'tree'
-  entryTypes?: Array<'file' | 'directory'>
-  pathMatchMode?: 'contains' | 'exact' | 'fuzzy'
-  confirmRisk?: boolean
-}> = {
+const workspaceListFiles: VelaTool<z.infer<typeof desktopListFilesSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description: '在工作区根下列目录，或按路径/文件名/目录名/glob/扩展名发现文件与目录。',
@@ -452,7 +267,7 @@ const workspaceListFiles: VelaTool<{
       'include 用来收窄候选集合，exclude/excludePresets 用来额外排除。',
       'view:"tree" 会把返回结果组织成目录树；默认 view:"flat" 返回扁平路径列表。',
       '用 pathMatchMode 在 contains、exact、fuzzy 间选择路径匹配策略。',
-      '只有在关闭默认 .gitignore 且宽范围扫描时，才可能返回 needs_model_confirmation；请缩小范围或补排除项后重试。',
+      '只有在关闭默认 .gitignore 且宽范围扫描时，才可能返回 needs_model_review；请缩小范围或补排除项后重试。',
     ],
     examples: [
       '找 pages 目录：query="pages", entryTypes=["directory"], maxDepth=10, limit=50。',
@@ -460,216 +275,89 @@ const workspaceListFiles: VelaTool<{
     ],
     notes: ['发现路径和列目录统一使用这一入口。'],
   }),
-  schema: z
-    .object({
-      cwd: z.string().optional().describe(workspaceCwdDescription),
-      path: z.string().optional().describe(
-        parameterDescription({
-          description: '列目录或路径发现的起点目录。',
-          usage: ['传相对工作区根目录的路径。'],
-          notes: ['默认 "."。'],
-        })
-      ),
-      recursive: z.boolean().optional().describe(
-        parameterDescription({
-          description: '是否递归遍历子目录。',
-        })
-      ),
-      maxDepth: z
-        .number()
-        .int()
-        .positive()
-        .max(12)
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '从 path 起算的遍历深度。',
-            notes: ['使用 query、glob 或 extensions 时必填，最大 12。'],
-          })
-        ),
-      limit: requiredResultLimit(500, '最多返回多少条'),
-      query: z
-        .string()
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '路径或名称子串过滤。',
-            notes: ['发现模式使用，需配合 maxDepth；不搜索文件正文。'],
-          })
-        ),
-      glob: z
-        .string()
-        .min(1)
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '路径发现 glob。',
-            usage: ['例如 **/pages/**。'],
-            notes: ['与其他过滤条件一并使用时需要 maxDepth。'],
-          })
-        ),
-      extensions: z
-        .array(z.string().min(1))
-        .max(20)
-        .optional()
-        .describe(workspaceExtensionsParam),
-      include: z
-        .array(z.string().min(1))
-        .max(50)
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '包含路径的 glob 列表。',
-            usage: ['例如 src/** 或 **/*.test.ts。'],
-          })
-        ),
-      excludePresets: z
-        .array(z.enum(WorkspaceSearchExcludePresetIds))
-        .max(5)
-        .optional()
-        .describe(workspaceExcludePresetsParam),
-      exclude: z
-        .array(z.string().min(1))
-        .max(50)
-        .optional()
-        .describe(workspaceExcludeParam),
-      excludeGitignored: z
-        .boolean()
-        .optional()
-        .describe(workspaceExcludeGitignoredParam),
-      view: z
-        .enum(['flat', 'tree'])
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '返回形态。',
-            values: ['flat：返回扁平 entries。', 'tree：返回目录树结构。'],
-            notes: ['默认 flat。'],
-          })
-        ),
-      entryTypes: z
-        .array(z.enum(['file', 'directory']))
-        .max(2)
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '路径发现返回的条目类型。',
-            values: ['file：只返回文件。', 'directory：只返回目录。'],
-            notes: ['省略时返回文件和目录。'],
-          })
-        ),
-      pathMatchMode: z
-        .enum(['contains', 'exact', 'fuzzy'])
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '路径匹配方式。',
-            values: [
-              'contains：路径包含 query 即匹配。',
-              'exact：路径或名称精确匹配 query。',
-              'fuzzy：按模糊匹配候选路径。',
-            ],
-          })
-        ),
-      confirmRisk: z
-        .boolean()
-        .optional()
-        .describe(
-          parameterDescription({
-            description: '是否确认执行风险预检拦截的路径发现。',
-            notes: ['仅当返回 needs_model_confirmation 后仍需执行时传 true。'],
-          })
-        ),
-    })
-    .superRefine(refineRecursiveTraversalInput)
-    .superRefine((value, ctx) => {
-      const hasFilters = !!(value.query?.trim() || value.glob?.trim() || value.extensions?.length)
-      if (hasFilters && !isNumber(value.maxDepth)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['maxDepth'],
-          message: '使用 query、glob 或 extensions 过滤时必须提供 maxDepth',
-        })
-      }
-    }),
+  schema: desktopListFilesSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    const hasFilters = !!(input.query?.trim() || input.glob?.trim() || input.extensions?.length)
-    const preflight = buildDiscoveryPreflight(wsTool.listFiles, {
+  middleware: {
+    action: wsTool.listFiles,
+    directory: true,
+    discoveryPreflight: (input) => ({
       ...input,
-      recursive: input.recursive || hasFilters,
-    })
-    if (preflight) return preflight
+      recursive: input.recursive || !!(input.query?.trim() || input.glob?.trim() || input.extensions?.length),
+    }),
+  },
+  execute: async ({ input, ctx }) => {
+    const hasFilters = !!(input.query?.trim() || input.glob?.trim() || input.extensions?.length)
     const exclude = resolveWorkspaceSearchExcludes(input.excludePresets, input.exclude)
     const view = input.view ?? 'flat'
 
-    return runWorkspaceTool(wsTool.listFiles, () =>
-      runWithDirectory(ctx, input.cwd, async () => {
-        if (hasFilters) {
-          const {
-            confirmRisk: _confirmRisk,
-            cwd: _cwd,
-            exclude: _exclude,
-            excludePresets: _excludePresets,
-            limit: _limit,
-            maxDepth: _maxDepth,
-            recursive: _recursive,
-            view: _view,
-            ...discoveryInput
-          } = input
-          const entries = await ctx.workspace.findFiles({
-            ...discoveryInput,
-            exclude,
-            limit: input.limit * 8,
-            maxDepth: input.maxDepth ?? 12,
-          })
-          const mapped = entries.map((entry) => ({ path: entry.path, type: entry.type }))
-          // 尊重调用方传入的 limit（旧实现硬编码 20，忽略 limit 且 count 上报的是
-          // 过量抓取的 entries.length，与实际返回条数不一致）。count == 返回条数。
-          const { results, truncated } = codingToolHelper.limitResults(mapped, input.limit)
-          return {
-            rootPath: ctx.workspace.getRootPath(),
-            mode: 'find' as const,
-            view,
-            count: results.length,
-            truncated,
-            ...(view === 'tree'
-              ? { tree: buildWorkspaceFileTree(results, input.path) }
-              : { entries: results }),
-          }
-        }
-
-        const entriesWithSentinel = await ctx.workspace.listFiles({
-          path: input.path,
-          include: input.include,
-          exclude,
-          excludeGitignored: input.excludeGitignored,
-          recursive: input.recursive,
-          maxDepth: input.maxDepth,
-          limit: input.limit + 1,
-        })
-        const truncated = entriesWithSentinel.length > input.limit
-        const slice = truncated ? entriesWithSentinel.slice(0, input.limit) : entriesWithSentinel
-        return {
-          rootPath: ctx.workspace.getRootPath(),
-          mode: 'list' as const,
-          view,
-          count: slice.length,
-          truncated,
-          ...(view === 'tree'
-            ? { tree: buildWorkspaceFileTree(slice, input.path) }
-            : { entries: slice.map((entry) => ({ path: entry.path, type: entry.type })) }),
-        }
+    if (hasFilters) {
+      const {
+        confirmRisk: _confirmRisk,
+        cwd: _cwd,
+        exclude: _exclude,
+        excludePresets: _excludePresets,
+        limit: _limit,
+        maxDepth: _maxDepth,
+        recursive: _recursive,
+        view: _view,
+        ...discoveryInput
+      } = input
+      void _confirmRisk
+      void _cwd
+      void _exclude
+      void _excludePresets
+      void _limit
+      void _maxDepth
+      void _recursive
+      void _view
+      const entries = await ctx.workspace.findFiles({
+        ...discoveryInput,
+        exclude,
+        limit: input.limit * 8,
+        maxDepth: input.maxDepth ?? 12,
       })
-    )
+      const mapped = entries.map((entry) => ({ path: entry.path, type: entry.type }))
+      const { results, truncated } = codingToolHelper.limitResults(mapped, input.limit)
+      return {
+        rootPath: ctx.workspace.getRootPath(),
+        mode: 'find' as const,
+        view,
+        count: results.length,
+        truncated,
+        ...(view === 'tree'
+          ? { tree: buildWorkspaceFileTree(results, input.path) }
+          : { entries: results }),
+      }
+    }
+
+    const entriesWithSentinel = await ctx.workspace.listFiles({
+      path: input.path,
+      include: input.include,
+      exclude,
+      excludeGitignored: input.excludeGitignored,
+      recursive: input.recursive,
+      maxDepth: input.maxDepth,
+      limit: input.limit + 1,
+    })
+    const truncated = entriesWithSentinel.length > input.limit
+    const slice = truncated ? entriesWithSentinel.slice(0, input.limit) : entriesWithSentinel
+    return {
+      rootPath: ctx.workspace.getRootPath(),
+      mode: 'list' as const,
+      view,
+      count: slice.length,
+      truncated,
+      ...(view === 'tree'
+        ? { tree: buildWorkspaceFileTree(slice, input.path) }
+        : { entries: slice.map((entry) => ({ path: entry.path, type: entry.type })) }),
+    }
   },
-}
+})
 
 /** velaros_workspace_symbols */
-const workspaceSymbols: VelaTool<{ path: string }> = {
+const workspaceSymbols: VelaTool<z.infer<typeof desktopSymbolsSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description: '列出单个文件中由适配器抽取的代码符号，例如函数、类、变量、类型等。',
@@ -690,38 +378,19 @@ const workspaceSymbols: VelaTool<{ path: string }> = {
     ],
     notes: ['符号质量取决于对应语言适配器。'],
   }),
-  schema: z.object({
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '要抽取符号的文件路径。',
-        usage: ['传相对工作区根目录的路径。'],
-      })
-    ),
-  }),
+  schema: desktopSymbolsSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) =>
-    runWorkspaceTool(
-      wsTool.symbols,
-      async () => {
-        const kernel = await requireKernel(ctx)
-        return kernel.listSymbols(input.path)
-      },
-      { path: input.path }
-    ),
-}
+  middleware: {
+    action: wsTool.symbols,
+    normalizeErrors: { extra: (input) => ({ path: input.path }) },
+  },
+  execute: async ({ input, kernel }) => kernel.listSymbols(input.path),
+})
 
 /** velaros_workspace_resolve_target */
-const workspaceResolveTarget: VelaTool<{
-  path: string
-  target?: {
-    symbol?: { name: string; kind?: string; container?: string }
-    range?: { startLine?: number; endLine?: number }
-    text?: string
-  }
-  expectedMatches?: number
-}> = {
+const workspaceResolveTarget: VelaTool<z.infer<typeof desktopResolveTargetSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description: '把符号名、行范围或文本锚点解析成带版本的 targetId，用于后续证据收集和编辑事务。',
@@ -737,126 +406,30 @@ const workspaceResolveTarget: VelaTool<{
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
     usage: [
-      '传 path，并在 target 里提供 symbol、range 或 text；expectedMatches 可要求唯一或指定匹配数。',
+      '传 path，并在 target 里提供 symbol、exactSnippet、anchors 或 lineHint；expectedMatches 可要求唯一或指定匹配数。',
       `将返回的 targetId 传给 ${wsTool.buildEvidence} 或 ${wsTool.prepareEdit}.operations[].targetId。`,
       '如果 expectedMatches 失败，先缩小 target 或重新读取上下文。',
     ],
     examples: [
       '按符号定位：target={ symbol:{ name:"runWithLease", kind:"function" } }, expectedMatches=1。',
-      '按唯一文本锚点定位：target={ text:"const WorkspaceReadCapability =" }, expectedMatches=1。',
+      '按唯一文本片段定位：target={ exactSnippet:"const WorkspaceReadCapability =" }, expectedMatches=1。',
+      '按行范围定位：target={ lineHint:{ startLine:10, endLine:20 } }。',
     ],
     notes: ['返回的 targetId 只在文件 revision 未变化时可靠。'],
   }),
-  schema: z.object({
-    path: z.string().min(1).describe(
-      parameterDescription({
-        description: '目标文件路径。',
-        usage: ['传相对工作区根目录的路径。'],
-      })
-    ),
-    target: z
-      .object({
-        symbol: z
-          .object({
-            name: z.string().describe(
-              parameterDescription({
-                description: '符号名。',
-              })
-            ),
-            kind: z.string().optional().describe(
-              parameterDescription({
-                description: '符号类型。',
-                usage: ['例如 function、class、method、interface。'],
-              })
-            ),
-            container: z.string().optional().describe(
-              parameterDescription({
-                description: '符号所在容器。',
-                usage: ['例如类名或命名空间名。'],
-              })
-            ),
-          })
-          .optional(),
-        range: z
-          .object({
-            startLine: z.number().int().optional().describe(
-              parameterDescription({
-                description: '目标起始行。',
-                notes: ['从 1 计。'],
-              })
-            ),
-            endLine: z.number().int().optional().describe(
-              parameterDescription({
-                description: '目标结束行。',
-                notes: ['从 1 计。'],
-              })
-            ),
-          })
-          .optional(),
-        text: z.string().optional().describe(
-          parameterDescription({
-            description: '唯一文本锚点。',
-          })
-        ),
-      })
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '解析目标。',
-          usage: ['提供 symbol、range 或 text 之一。'],
-        })
-      ),
-    expectedMatches: z.number().int().optional().describe(
-      parameterDescription({
-        description: '期望匹配数量。',
-        notes: ['用于要求唯一匹配或固定匹配数。'],
-      })
-    ),
-  }),
+  schema: desktopResolveTargetSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) =>
-    runWorkspaceTool(
-      wsTool.resolveTarget,
-      async () => {
-        const kernel = await requireKernel(ctx)
-        return kernel.resolveTarget(input)
-      },
-      { path: input.path }
-    ),
-}
+  middleware: {
+    action: wsTool.resolveTarget,
+    normalizeErrors: { extra: (input) => ({ path: input.path }) },
+  },
+  execute: async ({ input, kernel }) => kernel.resolveTarget(input),
+})
 
 /** velaros_workspace_build_evidence */
-const workspaceBuildEvidence: VelaTool<{
-  cwd?: string
-  task?: {
-    description?: string
-    goal?: string
-    userConstraints?: string[]
-    successCriteria?: string[]
-    riskLevel?: string
-  }
-  target?: {
-    targetId?: string
-    path?: string
-    baseRevision?: string
-    range?: { startLine: number; endLine: number }
-  }
-  include?: {
-    currentWindow?: boolean
-    windowLinesBefore?: number
-    windowLinesAfter?: number
-  }
-  editScope?: {
-    allowedFiles?: string[]
-    forbiddenFiles?: string[]
-    maxChangedFiles?: number
-    maxChangedLines?: number
-    allowFullFileRewrite?: boolean
-  }
-  metadata?: Record<string, any>
-}> = {
+const workspaceBuildEvidence: VelaTool<z.infer<typeof desktopBuildEvidenceSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description:
@@ -883,64 +456,20 @@ const workspaceBuildEvidence: VelaTool<{
     ],
     notes: ['EvidencePack 用于聚焦后续编辑，不替代完整读取。'],
   }),
-  schema: z.object({
-    cwd: z.string().optional(),
-    task: z
-      .object({
-        description: z.string().optional(),
-        goal: z.string().optional(),
-        userConstraints: z.array(z.string()).optional(),
-        successCriteria: z.array(z.string()).optional(),
-        riskLevel: z.string().optional(),
-      })
-      .optional(),
-    target: z
-      .object({
-        targetId: z.string().optional(),
-        path: z.string().optional(),
-        baseRevision: z.string().optional(),
-        range: z
-          .object({
-            startLine: z.number().int().positive(),
-            endLine: z.number().int().positive(),
-          })
-          .optional(),
-      })
-      .optional(),
-    include: z
-      .object({
-        currentWindow: z.boolean().optional(),
-        windowLinesBefore: z.number().int().min(0).max(200).optional(),
-        windowLinesAfter: z.number().int().min(0).max(200).optional(),
-      })
-      .optional(),
-    editScope: z
-      .object({
-        allowedFiles: z.array(z.string()).optional(),
-        forbiddenFiles: z.array(z.string()).optional(),
-        maxChangedFiles: z.number().int().positive().optional(),
-        maxChangedLines: z.number().int().positive().optional(),
-        allowFullFileRewrite: z.boolean().optional(),
-      })
-      .optional(),
-    metadata: z.record(z.string(), z.unknown()).optional(),
-  }),
+  schema: desktopBuildEvidenceSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    const { cwd, ...evidenceInput } = input
-    return runWorkspaceTool(wsTool.buildEvidence, () =>
-      runWithDirectory(ctx, cwd, async () => {
-        const kernel = await requireKernel(ctx)
-        return kernel.buildEvidencePack(evidenceInput as BuildEvidencePackInput)
-      })
-    )
+  middleware: { action: wsTool.buildEvidence, directory: true },
+  execute: async ({ input, kernel }) => {
+    const { cwd: _cwd, ...evidenceInput } = input
+    void _cwd
+    return kernel.buildEvidencePack(evidenceInput)
   },
-}
+})
 
 /** velaros_workspace_prepare_edit */
-const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
+const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-edit',
     description: `将一项或多项编辑操作暂存为事务并返回完整 diff；本工具不写盘，真正写入由 ${wsTool.applyEdit} 完成。`,
@@ -963,7 +492,7 @@ const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
       '排队可重放候选：replace_text(oldText 唯一)、delete_text(oldText 唯一)、符号类 operation、insert_text_at_anchor(anchorText 唯一)、add_import/remove_import、append_text/prepend_text。apply 时若 revision 已变，内核会尝试在最新快照上重放；失败会要求重新读取。',
       '非并发或不适合重放时，可以使用更直接的 targetId/range/json_patch/custom；关键是 diff 要准确、可审阅。',
       'custom 是扩展点，不是内置通用编辑方式；只有当前工作区注册了能处理该 payload 的 adapter/strategy 时才使用。',
-      '如果返回 needs_model_confirmation，表示工具尚未生成事务；请缩小编辑范围/更换 operation，或确认必要后带 confirmRisk:true 重试。',
+      '如果返回 needs_model_review，表示工具尚未生成事务；请缩小编辑范围/更换 operation，或确认必要后带 confirmRisk:true 重试。',
       `baseRevision 应来自最近一次 ${wsTool.read} 的 snapshot.revision；dryRun:true 只看 diff，不暂存事务。`,
     ],
     examples: [
@@ -1020,34 +549,30 @@ const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionPrepareCapability,
   isConcurrencySafe: () => false,
-  execute: async ({ cwd, confirmRisk, ...input }, ctx) => {
-    const denied = await prepareWorkspaceMutation(ctx, {
-      cwd,
-      operation: 'prepare edit transaction',
-    })
-    if (denied) return buildWorkspaceMutationSkippedResult(denied)
-
-    const preflight = buildEditPreflight(wsTool.prepareEdit, {
-      ...input,
-      confirmRisk,
-    })
-    if (preflight) return preflight
-
-    return runWithDirectory(ctx, cwd, async () => {
-      try {
-        const kernel = await requireKernel(ctx)
-        return await kernel.prepareEdit(input)
-      } catch (error) {
-        augmentRevisionMismatchMessage(error)
-        augmentPrepareEditSnapshotHints(error)
-        return buildToolErrorResult(wsTool.prepareEdit, error)
-      }
-    })
+  middleware: {
+    action: wsTool.prepareEdit,
+    mutation: { operation: 'prepare edit transaction' },
+    editPreflight: (input) => input,
+    directory: true,
+    revisionMismatchHints: 'prepare',
   },
-}
+  execute: async ({ input, kernel }) => {
+    const { cwd: _cwd, confirmRisk: _confirmRisk, ...prepareInput } = input
+    void _cwd
+    void _confirmRisk
+    const prepared = await kernel.prepareEdit(prepareInput)
+    if (input.dryRun && prepared?.transactionId) {
+      kernel.discardTransaction(prepared.transactionId)
+      const { transactionId: _discardedTxId, ...preview } = prepared
+      void _discardedTxId
+      return { ...preview, dryRun: true, discarded: true }
+    }
+    return prepared
+  },
+})
 
 /** velaros_workspace_amend_edit */
-const workspaceAmendEdit: VelaTool<WorkspaceAmendEditInput> = {
+const workspaceAmendEdit: VelaTool<WorkspaceAmendEditInput> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-edit',
     description:
@@ -1077,27 +602,23 @@ const workspaceAmendEdit: VelaTool<WorkspaceAmendEditInput> = {
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionAmendCapability,
   isConcurrencySafe: () => false,
-  execute: async ({ confirmRisk, ...input }, ctx) => {
-    const preflight = buildEditPreflight(wsTool.amendEdit, {
+  middleware: {
+    action: wsTool.amendEdit,
+    editPreflight: (input) => ({
+      confirmRisk: input.confirmRisk,
       operations: input.operations,
-      confirmRisk,
-    })
-    if (preflight) return preflight
-
-    try {
-      const kernel = await requireKernel(ctx)
-      return await kernel.amendEdit(input)
-    } catch (error) {
-      augmentRevisionMismatchMessage(error)
-      augmentPrepareEditSnapshotHints(error)
-      return buildToolErrorResult(wsTool.amendEdit, error, {
-        transactionId: input.transactionId,
-      })
-    }
+    }),
+    revisionMismatchHints: 'prepare',
+    normalizeErrors: { extra: (input) => ({ transactionId: input.transactionId }) },
   },
-}
+  execute: async ({ input, kernel }) => {
+    const { confirmRisk: _confirmRisk, ...amendInput } = input
+    void _confirmRisk
+    return kernel.amendEdit(amendInput)
+  },
+})
 
-const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolean }> = {
+const workspaceApplyEdit: VelaTool<z.infer<typeof desktopApplyEditSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-edit',
     description: '提交已暂存的编辑事务；内核获取文件锁、检查 revision，并将补丁写入磁盘。',
@@ -1113,7 +634,7 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolea
     ],
     usage: [
       `传 ${wsTool.prepareEdit} 返回的 transactionId。`,
-      '如果返回 needs_model_confirmation，表示工具尚未写盘；请先审阅 diff/validate，或确认必要后带 confirmRisk:true 重试。',
+      '如果返回 needs_model_review，表示工具尚未写盘；请先审阅 diff/validate，或确认必要后带 confirmRisk:true 重试。',
       '同一路径 apply 会排队持锁；如果等待期间文件 revision 变化，内核会对可重放 operation 尝试重放，否则报 BASE_REVISION_MISMATCH。',
       '读取返回的 changedFiles、oldRevisions、newRevisions；若有 rebasedFiles，继续编辑前重新读取这些文件。',
     ],
@@ -1123,56 +644,21 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolea
     ],
     notes: ['真正写盘发生在本工具。'],
   }),
-  schema: z.object({
-    transactionId: z.string().min(1).describe(
-      parameterDescription({
-        description: '要应用的编辑事务 ID。',
-        notes: [`来自 ${wsTool.prepareEdit}。`],
-      })
-    ),
-    confirmRisk: z
-      .boolean()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '是否确认提交风险预检拦截的事务。',
-          notes: ['仅当返回 needs_model_confirmation 后仍需提交时传 true。'],
-        })
-      ),
-  }),
+  schema: desktopApplyEditSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionApplyCapability,
   isConcurrencySafe: () => false,
-  execute: async (input, ctx) => {
-    const kernel = await requireKernel(ctx)
-    if (!input.confirmRisk) {
-      const transactionLookup = (kernel as { getTransaction?: (transactionId: string) => unknown }).getTransaction
-      const tx =
-        transactionLookup
-          ? transactionLookup(input.transactionId)
-          : null
-      const advisories = transactionPreflightAdvisories(tx)
-      if (!advisories.isEmpty) return buildModelPreflightResult(wsTool.applyEdit, advisories)
-    }
-    try {
-      return await withApprovalContext(
-        {
-          execution: ctx.execution!,
-          abortSignal: ctx.abortSignal,
-        },
-        () => kernel.applyEdit({ transactionId: input.transactionId })
-      )
-    } catch (error) {
-      augmentRevisionMismatchMessage(error)
-      return buildToolErrorResult(wsTool.applyEdit, error, {
-        transactionId: input.transactionId,
-      })
-    }
+  middleware: {
+    action: wsTool.applyEdit,
+    transactionPreflight: true,
+    approval: true,
+    normalizeErrors: { extra: (input) => ({ transactionId: input.transactionId }) },
   },
-}
+  execute: async ({ input, kernel }) => kernel.applyEdit({ transactionId: input.transactionId }),
+})
 
 /** velaros_workspace_commit_edit */
-const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = {
+const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-edit',
     description:
@@ -1207,248 +693,32 @@ const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = {
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionCommitCapability,
   isConcurrencySafe: () => false,
-  execute: async (
-    { cwd, confirmRisk, autoApply, autoFix, split, checks, postconditions, ...prepareInput },
-    ctx
-  ) => {
-    const shouldAutoApply = autoApply ?? true
-    const shouldAutoFix = autoFix ?? true
-    const splitMode = split ?? 'auto'
-    const denied = await prepareWorkspaceMutation(ctx, {
-      cwd,
-      operation: 'commit edit transaction',
-    })
-    if (denied) return buildWorkspaceMutationSkippedResult(denied)
-
-    const preflight = buildEditPreflight(wsTool.commitEdit, {
-      ...prepareInput,
-      confirmRisk,
-    })
-    if (preflight) return preflightToModelReview(preflight)
-
-    return runWithDirectory(ctx, cwd, async () => {
-      const kernel = await requireKernel(ctx)
-      const { checks: validationChecks, deferredFinalizerChecks } =
-        await resolveCommitValidationChecks(kernel, checks)
-      const pendingGroups = splitCommitOperations(prepareInput.operations, splitMode)
-      const preparedGroups: CommitEditPreparedGroup[] = []
-
-      for (let index = 0; index < pendingGroups.length; index += 1) {
-        const group = pendingGroups[index]
-        let tx: PreparedTransaction
-        try {
-          tx = await kernel.prepareEdit({
-            ...prepareInput,
-            operations: group.operations,
-          })
-        } catch (error) {
-          if (
-            splitMode === 'auto' &&
-            group.operations.length > 1 &&
-            error instanceof WorkspaceError &&
-            error.reason === 'SCOPE_VIOLATION'
-          ) {
-            pendingGroups.splice(
-              index,
-              1,
-              ...group.operations.map((operation, operationIndex) => ({
-                groupId: `${group.groupId}:operation:${operationIndex}`,
-                operations: [operation],
-              }))
-            )
-            index -= 1
-            continue
-          }
-          if (error instanceof WorkspaceError && error.reason === 'SCOPE_VIOLATION') {
-            return buildModelReviewResult(wsTool.commitEdit, [error.message], {
-              failedGroupId: group.groupId,
-              error: { reason: error.reason, message: error.message, details: error.details },
-            })
-          }
-          augmentRevisionMismatchMessage(error)
-          augmentPrepareEditSnapshotHints(error)
-          return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {
-            failedGroupId: group.groupId,
-            error: toErrorObject(error),
-            diagnostics: [modelVisibleErrorDiagnostic(`${wsTool.commitEdit}.prepare`, error)],
-          })
-        }
-
-        let validation: ValidationResult
-        let fix: FixResult | undefined
-        try {
-          validation = await attachSystemToolSuggestion(
-            await kernel.validate({
-              transactionId: tx.transactionId,
-              checks: validationChecks,
-              postconditions,
-            }),
-            ctx
-          )
-          if (!validation.ok && shouldAutoFix) {
-            fix = await attachSystemToolSuggestion(
-              await kernel.fixTransaction({
-                transactionId: tx.transactionId,
-                checks: validationChecks,
-                maxPasses: 2,
-              }),
-              ctx
-            )
-            if (fix.changed) {
-              validation = await attachSystemToolSuggestion(
-                await kernel.validate({
-                  transactionId: tx.transactionId,
-                  checks: validationChecks,
-                  postconditions,
-                }),
-                ctx
-              )
-            }
-          }
-        } catch (error) {
-          augmentRevisionMismatchMessage(error)
-          return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {
-            failedGroupId: group.groupId,
-            transactionId: tx.transactionId,
-            prepared: summarizePreparedTransaction(tx),
-            error: toErrorObject(error),
-            diagnostics: [modelVisibleErrorDiagnostic(`${wsTool.commitEdit}.validate`, error)],
-          })
-        }
-        preparedGroups.push({
-          groupId: group.groupId,
-          operations: group.operations,
-          tx,
-          validation,
-          fix,
-        })
-      }
-
-      const transactionSummaries = preparedGroups.map(summarizeCommitGroup)
-      const changedFiles = uniqueValues(preparedGroups.flatMap((group) => group.tx.changedFiles))
-      const changedLines = preparedGroups.reduce((sum, group) => sum + group.tx.changedLines, 0)
-      const risk = preparedGroups.some((group) => group.tx.risk === 'high')
-        ? 'high'
-        : preparedGroups.some((group) => group.tx.risk === 'medium')
-          ? 'medium'
-          : 'low'
-      const baseResult = {
-        transactionId:
-          optionalWhen((preparedGroups.length === 1), preparedGroups[0]?.tx.transactionId),
-        transactionIds: preparedGroups.map((group) => group.tx.transactionId),
-        changedFiles,
-        changedLines,
-        risk,
-        transactions: transactionSummaries,
-        prepared: optionalWhen((preparedGroups.length === 1), transactionSummaries[0]?.prepared),
-        validation: optionalWhen((preparedGroups.length === 1), transactionSummaries[0]?.validation),
-        ...(deferredFinalizerChecks.length > 0
-          ? {
-              deferredFinalizerChecks,
-              finalizerNote:
-                'commit_edit 默认跳过 Prettier/ESLint；这些检查应在最终整理阶段运行，或显式通过 checks 请求。',
-            }
-          : {}),
-      }
-
-      const failedGroups = preparedGroups.filter((group) => !group.validation.ok)
-      if (!failedGroups.isEmpty) {
-        return buildModelReviewResult(
-          wsTool.commitEdit,
-          failedGroups.map((group) => `子事务 ${group.tx.transactionId} 校验失败`),
-          {
-            ...baseResult,
-            failedTransactions: failedGroups.map(summarizeCommitGroup),
-          }
-        )
-      }
-
-      if (!shouldAutoApply) {
-        return {
-          ...baseResult,
-          status: 'validated' as const,
-          changed: false,
-          applied: false,
-        }
-      }
-
-      const reviewReasons = preparedGroups.flatMap((group) => [
-        ...transactionRequiresModelReview(group.tx, group.operations),
-        ...transactionPreflightAdvisories(group.tx).map((advisory) => advisory.message),
-      ])
-      if (!reviewReasons.isEmpty && !confirmRisk) {
-        return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), baseResult)
-      }
-
-      const applyResults: ApplyResult[] = []
-      try {
-        for (const group of preparedGroups) {
-          const applyResult = await withApprovalContext(
-            {
-              execution: ctx.execution!,
-              abortSignal: ctx.abortSignal,
-            },
-            () => kernel.applyEdit({ transactionId: group.tx.transactionId })
-          )
-          applyResults.push(applyResult)
-        }
-
-        if (applyResults.length === 1 && preparedGroups[0]) {
-          const [applyResult] = applyResults
-          return {
-            ...baseResult,
-            ...flattenApplyResult(applyResult),
-            status: 'applied' as const,
-            changed: true,
-            applied: true,
-            apply: applyResult,
-          }
-        }
-
-        return {
-          ...baseResult,
-          oldRevisions: Object.assign({}, ...applyResults.map((result) => result.oldRevisions)),
-          newRevisions: Object.assign({}, ...applyResults.map((result) => result.newRevisions)),
-          status: 'applied' as const,
-          changed: true,
-          applied: true,
-          applyResults,
-        }
-      } catch (error) {
-        const rolledBackTransactions: string[] = []
-        for (const applied of [...applyResults].reverse()) {
-          try {
-            await kernel.rollback({ transactionId: applied.transactionId })
-            rolledBackTransactions.push(applied.transactionId)
-          } catch (rollbackError) {
-            Log.tag('WorkspaceKernelTools').warn('回滚已应用子事务失败', {
-              transactionId: applied.transactionId,
-              error: rollbackError,
-            })
-          }
-        }
-        if (!rolledBackTransactions.isEmpty && error instanceof Error) {
-          error.message = `${error.message} 已尝试回滚已应用子事务：${rolledBackTransactions.join(', ')}。`
-        }
-        return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {
-          ...baseResult,
-          error: toErrorObject(error),
-          diagnostics: [modelVisibleErrorDiagnostic(`${wsTool.commitEdit}.apply`, error)],
-          rolledBackTransactions,
-          appliedTransactionsBeforeFailure: applyResults.map((result) => result.transactionId),
-        })
-      }
+  middleware: {
+    action: wsTool.commitEdit,
+    mutation: { operation: 'commit edit transaction' },
+    editPreflight: (input) => ({
+      confirmRisk: input.confirmRisk,
+      operations: input.operations,
+    }),
+    directory: true,
+  },
+  execute: async ({ input, ctx, kernel }) => {
+    const shouldAutoApply = input.autoApply ?? true
+    const shouldAutoFix = input.autoFix ?? true
+    const splitMode = input.split ?? 'auto'
+    return executeCommitEditWithGating({
+      kernel,
+      ctx,
+      input,
+      shouldAutoApply,
+      shouldAutoFix,
+      splitMode,
     })
   },
-}
+})
 
 /** velaros_workspace_validate */
-const workspaceValidate: VelaTool<{
-  transactionId?: string
-  paths?: string[]
-  checks?: string[]
-  postconditions?: Array<{ type: string; value: any }>
-}> = {
+const workspaceValidate: VelaTool<z.infer<typeof desktopValidateSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description: '对已暂存事务或一组路径运行工作区注册的校验器，返回诊断和检查结果。',
@@ -1473,47 +743,24 @@ const workspaceValidate: VelaTool<{
     ],
     notes: ['只运行已注册校验器。'],
   }),
-  schema: z.object({
-    transactionId: z.string().optional().describe(
-      parameterDescription({
-        description: '要校验的暂存事务 ID。',
-      })
-    ),
-    paths: z.array(z.string()).optional().describe(
-      parameterDescription({
-        description: '要校验的相对路径列表。',
-      })
-    ),
-    checks: z.array(z.string().min(1)).optional().describe(
-      parameterDescription({
-        description: '要运行的注册校验器名称。',
-      })
-    ),
-    postconditions: z
-      .array(z.object({ type: z.string(), value: z.unknown() }))
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '额外后置条件检查。',
-        })
-      ),
-  }),
+  schema: desktopValidateSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceTransactionValidateCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    const kernel = await requireKernel(ctx)
-    try {
-      const result = await kernel.validate(input as ValidateInput)
-      return attachSystemToolSuggestion(result, ctx)
-    } catch (error) {
-      return buildToolErrorResult(wsTool.validate, error, {
+  middleware: {
+    action: wsTool.validate,
+    normalizeErrors: {
+      extra: (input) => ({
         transactionId: toOptional(input.transactionId),
         paths: toOptional(input.paths),
-      })
-    }
+      }),
+    },
   },
-}
+  execute: async ({ input, ctx, kernel }) => {
+    const result = await kernel.validate(input)
+    return attachSystemToolSuggestion(result, ctx)
+  },
+})
 
 /**
  * velaros_workspace_rollback
@@ -1522,7 +769,7 @@ const workspaceValidate: VelaTool<{
  * prepareWorkspaceMutation 弹出确认——但仍依赖 kernel 内部的事务状态校验，
  * 只有 status='applied' 的事务才能回滚成功。
  */
-const workspaceRollback: VelaTool<{ transactionId: string }> = {
+const workspaceRollback: VelaTool<z.infer<typeof desktopRollbackSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-edit',
     description: '回滚一项已应用的事务，按事务补丁历史恢复受影响文件。',
@@ -1540,29 +787,19 @@ const workspaceRollback: VelaTool<{ transactionId: string }> = {
     examples: ['撤销刚应用的事务：transactionId="tx_abc123"。'],
     notes: ['只能回滚 status=applied 的内核事务。'],
   }),
-  schema: z.object({
-    transactionId: z.string().min(1).describe(
-      parameterDescription({
-        description: '要回滚的已应用事务 ID。',
-      })
-    ),
-  }),
+  schema: desktopRollbackSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionRollbackCapability,
   isConcurrencySafe: () => false,
-  execute: async (input, ctx) =>
-    runWorkspaceTool(
-      wsTool.rollback,
-      async () => {
-        const kernel = await requireKernel(ctx)
-        return kernel.rollback(input)
-      },
-      { transactionId: input.transactionId }
-    ),
-}
+  middleware: {
+    action: wsTool.rollback,
+    normalizeErrors: { extra: (input) => ({ transactionId: input.transactionId }) },
+  },
+  execute: async ({ input, kernel }) => kernel.rollback(input),
+})
 
 /** velaros_workspace_diff */
-const workspaceDiff: VelaTool<{ transactionId?: string; sessionTransactionIds?: string[] }> = {
+const workspaceDiff: VelaTool<z.infer<typeof desktopDiffSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-inspect',
     description: '返回指定事务或会话事务集合的统一 diff、变更文件和变更行数。',
@@ -1587,41 +824,26 @@ const workspaceDiff: VelaTool<{ transactionId?: string; sessionTransactionIds?: 
     ],
     notes: ['返回 diff、变更文件和变更行数。'],
   }),
-  schema: z.object({
-    transactionId: z.string().optional().describe(
-      parameterDescription({
-        description: '要查看的事务 ID。',
-      })
-    ),
-    sessionTransactionIds: z
-      .array(z.string().min(1))
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '当前 orchestrator 会话事务 ID 集合。',
-          notes: ['只合并查看这些事务的 diff。'],
-        })
-      ),
-  }),
+  schema: desktopDiffSchema,
   permissions: ['fs:read'],
   capabilities: WorkspaceTransactionInspectCapability,
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) =>
-    runWorkspaceTool(
-      wsTool.diff,
-      async () => {
-        const kernel = await requireKernel(ctx)
-        if (input.sessionTransactionIds && !input.sessionTransactionIds.isEmpty) {
-          const results = await Promise.all(
-            input.sessionTransactionIds.map((transactionId) => kernel.diff({ transactionId }))
-          )
-          return combineWorkspaceDiffResults(results)
-        }
-        return kernel.diff({ transactionId: input.transactionId })
-      },
-      { transactionId: toOptional(input.transactionId) }
-    ),
-}
+  middleware: {
+    action: wsTool.diff,
+    normalizeErrors: {
+      extra: (input) => ({ transactionId: toOptional(input.transactionId) }),
+    },
+  },
+  execute: async ({ input, kernel }) => {
+    if (input.sessionTransactionIds && !input.sessionTransactionIds.isEmpty) {
+      const results = await Promise.all(
+        input.sessionTransactionIds.map((transactionId) => kernel.diff({ transactionId }))
+      )
+      return combineWorkspaceDiffResults(results)
+    }
+    return kernel.diff({ transactionId: input.transactionId })
+  },
+})
 
 /**
  * velaros_workspace_run_batch
@@ -1630,371 +852,7 @@ const workspaceDiff: VelaTool<{ transactionId?: string; sessionTransactionIds?: 
  * prepare/apply 任务在自身路径上完成审批；外层不再统一弹一次工作区授权，
  * 由 kernel 在每个写任务前根据 withApprovalContext 注入的执行环境处理。
  */
-const WorkspaceBatchRangeSchema = z.strictObject({
-  startLine: optionalReadStartLine('可选，起始行（从 1 计）'),
-  endLine: optionalReadEndLine('可选，结束行（从 1 计）'),
-})
-
-const WorkspaceBatchReadInputSchema = z
-  .strictObject({
-    paths: z.array(z.string().min(1)).min(1).max(20).describe(
-      parameterDescription({
-        description: '要读取的工作区相对路径列表。',
-        usage: ['单文件读取也传单元素数组。'],
-      })
-    ),
-    range: WorkspaceBatchRangeSchema.optional().describe(
-      parameterDescription({
-        description: '有界读取窗口。',
-      })
-    ),
-    baseRevisions: z.record(z.string(), z.string()).optional().describe(workspaceBaseRevisionsParam),
-    maxBytes: z.number().int().positive().max(5 * 1024 * 1024).optional().describe(
-      parameterDescription({
-        description: '读取结果允许返回的最大字节数。',
-      })
-    ),
-    maxChars: optionalReadMaxChars(500_000, '读取结果允许返回的最大字符数'),
-    allowUnbounded: z.boolean().optional().describe(workspaceAllowUnboundedParam),
-  })
-  .superRefine((value, ctx) => {
-    const endLine = value.range?.endLine
-    if (
-      isNumber(value.range?.startLine) &&
-      isNumber(endLine) &&
-      value.range.startLine > endLine
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['range', 'endLine'],
-        message: ToolInputBoundMessages.lineRangeOrder,
-      })
-    }
-    if (
-      !isNumber(endLine) &&
-      !isNumber(value.maxBytes) &&
-      !isNumber(value.maxChars) &&
-      !value.allowUnbounded
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['allowUnbounded'],
-        message: '无界读取必须显式传 allowUnbounded:true',
-      })
-    }
-    for (const path of Object.keys(value.baseRevisions ?? {})) {
-      if (!value.paths.includes(path)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['baseRevisions', path],
-          message: 'baseRevisions 只能包含 paths 中的路径',
-        })
-      }
-    }
-  })
-
-const WorkspaceBatchSearchInputSchema = z.strictObject({
-  query: z.string().min(1).describe(
-    parameterDescription({
-      description: '要搜索的文件正文字符串或正则表达式。',
-    })
-  ),
-  regex: z.boolean().optional().describe(workspaceRegexParam),
-  root: z.string().optional().describe(
-    parameterDescription({
-      description: '搜索的相对子树根。',
-    })
-  ),
-  include: z.array(z.string().min(1)).optional().describe(
-    parameterDescription({
-      description: '包含路径的 glob 列表。',
-    })
-  ),
-  exclude: z.array(z.string().min(1)).optional().describe(
-    parameterDescription({
-      description: '排除路径的 glob 列表。',
-    })
-  ),
-  excludeGitignored: z.boolean().optional().describe(workspaceExcludeGitignoredParam),
-  caseSensitive: z.boolean().optional().describe(workspaceCaseSensitiveParam),
-  maxResults: z.number().int().positive().max(500).optional().describe(workspaceMaxResultsParam),
-})
-
-const WorkspaceBatchResolveInputSchema = z.strictObject({
-  path: z.string().min(1).describe(
-    parameterDescription({
-      description: '目标所在工作区相对路径。',
-    })
-  ),
-  target: z.record(z.string(), z.unknown()).describe(
-    parameterDescription({
-      description: '目标选择器，例如 symbol、exactSnippet 或 range。',
-    })
-  ),
-  expectedMatches: z.number().int().positive().optional().describe(
-    parameterDescription({
-      description: '期望匹配数量。',
-    })
-  ),
-  baseRevision: z.string().optional().describe(
-    parameterDescription({
-      description: '调用方期望的文件 revision。',
-    })
-  ),
-})
-
-const WorkspaceBatchPrepareInputSchema = z.strictObject({
-  operations: z.array(WorkspacePrepareEditOperationItemSchema).min(1).describe(
-    parameterDescription({
-      description: '要准备的编辑操作列表。',
-    })
-  ),
-  evidenceId: z.string().optional().describe(
-    parameterDescription({
-      description: '证据包 id。',
-    })
-  ),
-  baseRevision: z.string().optional().describe(
-    parameterDescription({
-      description: '期望的文件 revision。',
-    })
-  ),
-})
-
-const WorkspaceBatchApplyInputSchema = z.strictObject({
-  transactionId: z.string().min(1).describe(
-    parameterDescription({
-      description: '已准备事务的 id。',
-    })
-  ),
-})
-
-const WorkspaceBatchValidateInputSchema = z.strictObject({
-  transactionId: z.string().optional().describe(
-    parameterDescription({
-      description: '要校验的事务 id。',
-    })
-  ),
-  paths: z.array(z.string().min(1)).optional().describe(
-    parameterDescription({
-      description: '要校验的工作区相对路径列表。',
-    })
-  ),
-  checks: z.array(z.string().min(1)).optional().describe(
-    parameterDescription({
-      description: '要运行的 workspace 校验器 id 列表。',
-    })
-  ),
-  postconditions: z.array(z.object({ type: z.string(), value: z.unknown() })).optional().describe(
-    parameterDescription({
-      description: '要验证的后置条件列表。',
-    })
-  ),
-})
-
-const WorkspaceBatchRollbackInputSchema = z.strictObject({
-  transactionId: z.string().min(1).describe(
-    parameterDescription({
-      description: '已应用事务的 id。',
-    })
-  ),
-})
-
-const WorkspaceBatchReadOperationSchema = z.strictObject({
-  kind: z.literal('read').describe(
-    parameterDescription({
-      description: '读取工作区文件内容。',
-    })
-  ),
-  input: WorkspaceBatchReadInputSchema.describe(
-    parameterDescription({
-      description: 'read 操作参数；传 paths，并提供 range.endLine、maxBytes、maxChars 或显式 allowUnbounded:true。',
-    })
-  ),
-}).describe(
-  parameterDescription({
-    description: 'read 批处理操作结构。',
-  })
-)
-
-const WorkspaceBatchSearchOperationSchema = z.strictObject({
-  kind: z.literal('search').describe(
-    parameterDescription({
-      description: '搜索工作区文件正文。',
-    })
-  ),
-  input: WorkspaceBatchSearchInputSchema.describe(
-    parameterDescription({
-      description: 'search 操作参数；传 query，可按需指定 regex、root、include、exclude 与 maxResults。',
-    })
-  ),
-}).describe(
-  parameterDescription({
-    description: 'search 批处理操作结构。',
-  })
-)
-
-const WorkspaceBatchResolveOperationSchema = z.strictObject({
-  kind: z.literal('resolve').describe(
-    parameterDescription({
-      description: '解析可复用的编辑目标。',
-    })
-  ),
-  input: WorkspaceBatchResolveInputSchema.describe(
-    parameterDescription({
-      description: 'resolve 操作参数；传 path、target，并可提供 expectedMatches 或 baseRevision。',
-    })
-  ),
-}).describe(
-  parameterDescription({
-    description: 'resolve 批处理操作结构。',
-  })
-)
-
-const WorkspaceBatchPrepareOperationSchema = z.strictObject({
-  kind: z.literal('prepare').describe(
-    parameterDescription({
-      description: '准备编辑事务但不写盘。',
-    })
-  ),
-  input: WorkspaceBatchPrepareInputSchema.describe(
-    parameterDescription({
-      description: 'prepare 操作参数；传 operations，可附带 evidenceId 或 baseRevision。',
-    })
-  ),
-}).describe(
-  parameterDescription({
-    description: 'prepare 批处理操作结构。',
-  })
-)
-
-const WorkspaceBatchApplyOperationSchema = z.strictObject({
-  kind: z.literal('apply').describe(
-    parameterDescription({
-      description: '应用已准备的编辑事务。',
-    })
-  ),
-  input: WorkspaceBatchApplyInputSchema.describe(
-    parameterDescription({
-      description: 'apply 操作参数；传 transactionId。',
-    })
-  ),
-}).describe(
-  parameterDescription({
-    description: 'apply 批处理操作结构。',
-  })
-)
-
-const WorkspaceBatchValidateOperationSchema = z.strictObject({
-  kind: z.literal('validate').describe(
-    parameterDescription({
-      description: '运行工作区校验。',
-    })
-  ),
-  input: WorkspaceBatchValidateInputSchema.describe(
-    parameterDescription({
-      description: 'validate 操作参数；传 transactionId、paths、checks 或 postconditions。',
-    })
-  ),
-}).describe(
-  parameterDescription({
-    description: 'validate 批处理操作结构。',
-  })
-)
-
-const WorkspaceBatchRollbackOperationSchema = z.strictObject({
-  kind: z.literal('rollback').describe(
-    parameterDescription({
-      description: '回滚已应用事务。',
-    })
-  ),
-  input: WorkspaceBatchRollbackInputSchema.describe(
-    parameterDescription({
-      description: 'rollback 操作参数；传 transactionId。',
-    })
-  ),
-}).describe(
-  parameterDescription({
-    description: 'rollback 批处理操作结构。',
-  })
-)
-
-const WorkspaceBatchOperationSchema = z.discriminatedUnion('kind', [
-  WorkspaceBatchReadOperationSchema,
-  WorkspaceBatchSearchOperationSchema,
-  WorkspaceBatchResolveOperationSchema,
-  WorkspaceBatchPrepareOperationSchema,
-  WorkspaceBatchApplyOperationSchema,
-  WorkspaceBatchValidateOperationSchema,
-  WorkspaceBatchRollbackOperationSchema,
-]).describe(
-  parameterDescription({
-    description: '批处理任务操作结构；按 kind 选择对应 input 参数结构。',
-  })
-)
-
-const WorkspaceRunBatchSchema = z.strictObject({
-  tasks: z
-    .array(
-      z.strictObject({
-        id: z.string().describe(
-          parameterDescription({
-            description: '本批次内唯一任务 ID。',
-          })
-        ),
-        op: WorkspaceBatchOperationSchema,
-        dependsOn: z.array(z.string()).optional().describe(
-          parameterDescription({
-            description: '须先完成的任务 ID 列表。',
-          })
-        ),
-      })
-    )
-    .min(1)
-    .describe(
-      parameterDescription({
-        description: '批处理任务列表。',
-        usage: ['每个任务传 id 与 op；op.kind 决定 op.input 的结构。'],
-      })
-    ),
-  concurrency: z.number().int().positive().optional().describe(
-    parameterDescription({
-      description: '最大并发任务数。',
-      notes: ['默认 4。'],
-    })
-  ),
-  stopOnError: z.boolean().optional().describe(
-    parameterDescription({
-      description: '任务失败后是否停止后续任务。',
-      notes: ['默认 true。'],
-    })
-  ),
-  atomic: z.boolean().optional().describe(
-    parameterDescription({
-      description: '失败时是否整批回滚已应用部分。',
-    })
-  ),
-  mode: z
-    .enum(['dag', 'prepare-then-apply'])
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '批处理模式。',
-        values: [
-          'dag：直接按依赖执行任务图。',
-          'prepare-then-apply：先准备并检查冲突，再应用事务。',
-        ],
-      })
-    ),
-  conflictCheck: z.boolean().optional().describe(
-    parameterDescription({
-      description: '是否检查准备事务冲突。',
-      notes: ['仅 prepare-then-apply 模式相关。'],
-    })
-  ),
-})
-
-const workspaceRunBatch: VelaTool<z.infer<typeof WorkspaceRunBatchSchema>> = {
+const workspaceRunBatch: VelaTool<z.infer<typeof desktopRunBatchSchema>> = defineWorkspaceVelaTool({
   description: toolDescription({
     categoryId: 'workspace-execute',
     description:
@@ -2020,56 +878,19 @@ const workspaceRunBatch: VelaTool<z.infer<typeof WorkspaceRunBatchSchema>> = {
     ],
     notes: ['外层不替代每个写任务自身的审批与校验。'],
   }),
-  schema: WorkspaceRunBatchSchema,
+  schema: desktopRunBatchSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionBatchCapability,
   isConcurrencySafe: () => false,
-  execute: async (input, ctx) => {
-    const kernel = await requireKernel(ctx)
-    const batchInput: BatchInput = {
-      tasks: input.tasks.map((task) => {
-        if (task.op.kind === 'read') {
-          const readInput = task.op.input
-          return {
-            id: task.id,
-            dependsOn: task.dependsOn,
-            resources: readInput.paths,
-            op: {
-              kind: 'custom',
-              run: () =>
-                readWorkspacePaths(kernel, ctx.workspace.getRootPath(), {
-                  paths: readInput.paths,
-                  range: readInput.range,
-                  baseRevisions: readInput.baseRevisions,
-                  maxBytes: readInput.maxBytes,
-                  maxChars: readInput.maxChars,
-                }),
-            },
-          }
-        }
-        return {
-          id: task.id,
-          dependsOn: task.dependsOn,
-          op: task.op as BatchInput['tasks'][number]['op'],
-        }
-      }),
-      concurrency: input.concurrency,
-      stopOnError: input.stopOnError,
-      atomic: input.atomic,
-      mode: input.mode,
-      conflictCheck: input.conflictCheck,
-    }
-    return runWorkspaceTool(wsTool.runBatch, () =>
-      withApprovalContext(
-        {
-          execution: ctx.execution!,
-          abortSignal: ctx.abortSignal,
-        },
-        () => kernel.runBatch(batchInput)
-      )
-    )
+  middleware: {
+    action: wsTool.runBatch,
+    approval: true,
   },
-}
+  execute: async ({ input, ctx, kernel }) =>
+    executeWorkspaceRunBatch(kernel, input, {
+      rootPath: ctx.workspace.getRootPath(),
+    }),
+})
 
 // ---------------------------------------------------------------------------
 // Export

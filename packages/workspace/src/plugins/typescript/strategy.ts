@@ -47,7 +47,43 @@ function findSymbolRange(input: PatchStrategyInput): { start: number; end: numbe
   return { start: matches[0].range.startOffset ?? 0, end: matches[0].range.endOffset ?? 0 };
 }
 
-function findBodyContentRange(content: string, symbolRange: { start: number; end: number }): { start: number; end: number } | undefined {
+/** 把 body 节点的 `{...}` 区间（含花括号）转成「花括号之间」的内容区间。 */
+function innerBody(body: { startOffset?: number; endOffset?: number } | undefined): { start: number; end: number } | undefined {
+  if (!isPresent(body?.startOffset) || !isPresent(body?.endOffset)) return undefined;
+  // body 至少形如 `{}`（长度 2）才有意义；内容区间为开括号后到闭括号前。
+  if (body.endOffset < body.startOffset + 2) return undefined;
+  return { start: body.startOffset + 1, end: body.endOffset - 1 };
+}
+
+/**
+ * 解析 replace_symbol mode=body 的「函数/方法体」内容区间。
+ * 顺序：已解析目标里 adapter 算好的 AST bodyRange → 现解析 AST → 朴素花括号兜底。
+ * 朴素法对默认参数对象 `= {}`、返回类型对象字面量 `): { x } {` 会取错花括号，
+ * 因此优先用 AST 的真实 body 节点区间，避免改坏代码。
+ */
+function findBodyContentRange(
+  input: PatchStrategyInput,
+  content: string,
+  symbolRange: { start: number; end: number },
+): { start: number; end: number } | undefined {
+  const fromTarget = innerBody(input.target?.metadata?.bodyRange as { startOffset?: number; endOffset?: number } | undefined);
+  if (fromTarget) return fromTarget;
+
+  if (input.snapshot) {
+    const parsed = parseTs(input.snapshot.path, content);
+    const matched =
+      parsed.symbols.find((symbol) => symbol.range.startOffset === symbolRange.start && symbol.range.endOffset === symbolRange.end) ??
+      parsed.symbols.find(
+        (symbol) =>
+          (symbol.range.startOffset ?? 0) <= symbolRange.start &&
+          (symbol.range.endOffset ?? 0) >= symbolRange.end &&
+          isPresent(symbol.bodyRange?.startOffset),
+      );
+    const fromAst = innerBody(matched?.bodyRange);
+    if (fromAst) return fromAst;
+  }
+
+  // 兜底：AST 无 body（例如箭头函数 const 当前未携带 bodyRange）时退回朴素花括号匹配。
   const bodyOpen = content.indexOf("{", symbolRange.start);
   if (bodyOpen === -1 || bodyOpen >= symbolRange.end) return undefined;
   const bodyClose = content.lastIndexOf("}", symbolRange.end - 1);
@@ -61,7 +97,7 @@ function replaceSymbol(input: PatchStrategyInput): PreparedPatch[] {
   const content = input.snapshot.content ?? "";
   let { start, end } = findSymbolRange(input);
   if (op.mode === "body" || op.replaceBodyOnly) {
-    const bodyRange = findBodyContentRange(content, { start, end });
+    const bodyRange = findBodyContentRange(input, content, { start, end });
     if (!bodyRange) throw new WorkspaceError("TARGET_NOT_FOUND", "replace_symbol mode=body 需要可解析的函数或方法 body 范围");
     start = bodyRange.start;
     end = bodyRange.end;
@@ -81,6 +117,11 @@ function insertAroundSymbol(input: PatchStrategyInput): PreparedPatch[] {
 }
 
 function importStatement(op: any): string {
+  // importStatement 优先（与 schema 契约一致）：调用方给了完整语句就原样使用，只补分号。
+  if (op.importStatement) {
+    const raw = String(op.importStatement).trim();
+    return raw.endsWith(";") ? raw : `${raw};`;
+  }
   if (op.sideEffectOnly) return `import "${op.module}";`;
   if (op.namespaceImport) return `import * as ${op.namespaceImport} from "${op.module}";`;
   const named = op.named && !op.named.isEmpty ? `{ ${[...new Set(op.named)].join(", ")} }` : "";

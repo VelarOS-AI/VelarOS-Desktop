@@ -164,7 +164,15 @@ export function textPatchStrategy(): PatchStrategy {
       if (op.type === "delete_text") {
         if (op.oldText) {
           const found = uniqueIndexOf(content, op.oldText);
-          if (found.count !== 1) throw new WorkspaceError(found.count === 0 ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET", `delete_text 预期 1 个匹配，实际找到 ${found.count} 个`);
+          const expected = input.intent.constraints?.expectedMatches ?? input.target?.expectedMatches ?? 1;
+          if (found.count !== expected) {
+            throw new WorkspaceError(
+              found.count === 0 ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET",
+              `delete_text 预期 ${expected} 个匹配，实际找到 ${found.count} 个`,
+              { expected, actual: found.count },
+              "请使用更具体的锚点或精确片段重新解析目标。"
+            );
+          }
           start = found.index;
           end = found.index + op.oldText.length;
         }

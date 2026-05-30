@@ -81,7 +81,11 @@ export function jsTsPatchStrategy(): PatchStrategy {
         }
         if (!rawImport) throw new WorkspaceError("INVALID_INPUT", "add_import 需要 importStatement 或 module");
         const stmt = normalizeImport(rawImport);
-        if (!isFalse(op.dedupe) && content.includes(stmt)) return [];
+        // 去重命中：返回显式 noop 补丁（与 TS 策略一致），而不是空数组——
+        // 空数组会让该操作从事务里凭空消失，易被误读为成功执行。
+        if (!isFalse(op.dedupe) && content.includes(stmt)) {
+          return [makePatch(snap.path, snap.revision, content, content, { op: "add_import", noop: true })];
+        }
         const at = importInsertOffset(content);
         const prefix = at > 0 && !content.slice(0, at).endsWith("\n") ? "\n" : "";
         const suffix = content.slice(at).startsWith("\n") || at === content.length ? "" : "\n";
@@ -135,14 +139,21 @@ export function jsTsPatchStrategy(): PatchStrategy {
         let replaceStart = start;
         let replaceEnd = end;
         if (op.mode === "body") {
-          // 找到函数/方法体的左花括号。
-          const bodyOpen = content.indexOf("{", start);
-          if (bodyOpen !== -1 && bodyOpen < end) {
+          // 优先用已解析目标携带的 AST body 区间（含花括号）。核心 jsts 策略不引入 TS 编译器，
+          // 无元数据时退回朴素花括号匹配；但若无法可靠定位 body，必须显式报错——
+          // 绝不静默把「只改 body」退化成替换整个声明（旧兜底会悄悄改坏代码）。
+          const metaBody = input.target.metadata?.bodyRange as { startOffset?: number; endOffset?: number } | undefined;
+          if (isPresent(metaBody?.startOffset) && isPresent(metaBody?.endOffset) && metaBody.endOffset >= metaBody.startOffset + 2) {
+            replaceStart = metaBody.startOffset + 1;
+            replaceEnd = metaBody.endOffset - 1;
+          } else {
+            const bodyOpen = content.indexOf("{", start);
+            const bodyClose = bodyOpen !== -1 && bodyOpen < end ? content.lastIndexOf("}", end - 1) : -1;
+            if (bodyOpen === -1 || bodyOpen >= end || bodyClose <= bodyOpen) {
+              throw new WorkspaceError("TARGET_NOT_FOUND", "replace_symbol mode=body 需要可解析的函数或方法 body 范围");
+            }
             replaceStart = bodyOpen + 1;
-            // 找到匹配的右花括号（end 前最后一个 "}"）。
-            replaceEnd = content.lastIndexOf("}", end - 1);
-            // 安全兜底：范围异常时回退为整体替换。
-            if (replaceEnd <= replaceStart) { replaceStart = start; replaceEnd = end; }
+            replaceEnd = bodyClose;
           }
         }
         const newContent = content.slice(0, replaceStart) + op.replacement + content.slice(replaceEnd);

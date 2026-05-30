@@ -1,13 +1,8 @@
 import type { ToolSet } from 'ai'
-import { jsonSchema, tool } from 'ai'
-import { z } from 'zod'
+import { tool } from 'ai'
 
 import { type RegisteredTool, ToolRegistryHelper } from '@velaros/agent-runtime'
-import {
-  getToolSurfaceFallbackChain,
-} from '@velaros/core/constants/toolSurfaceProfiles'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
-import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
 
 import { AppError } from '@shared/error'
 import type {
@@ -22,21 +17,14 @@ import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
 import { isStructuredToolDescription } from './ToolDescription'
+import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
 import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
 type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
-interface SelectedToolSurface {
-  profileId: ToolSurfaceProfileId | 'base'
-  description: string
-  schema: z.ZodType
-}
 interface ToolRegistrationOptions {
   override?: boolean
 }
-
-const ManifestFirstSurfaceThresholdChars = 6_000
-const ManifestFirstSurfaceFallbacks: readonly ToolSurfaceProfileId[] = ['preset', 'guided']
 
 /**
  * 工具注册表。
@@ -58,18 +46,8 @@ class ToolRegistry {
   private readonly providerToolNames = new Map<string, Set<string>>()
   /** 复杂的过滤/分类/概览逻辑下沉到 helper，Registry 保持薄一点。 */
   private readonly helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
-  /**
-   * `${toolName}:${surfaceProfile}` -> 该工具序列化进 LLM 调用时的 JSON 字节数。
-   * Schema 在工具注册期间就固定，所以一次测量后缓存；register/restore 会清掉对应工具所有 profile 缓存。
-   */
-  private readonly schemaSerializedCharsCache = new Map<string, number>()
-
-  /**
-   * `${toolName}:${surfaceProfile}` -> 该工具发往模型的 JSON schema（已套 read 上界约束）。
-   * 与序列化字节数缓存同周期：schema 在注册期固定，register/restore 时按工具名清理。
-   * 避免每轮 toAiTools 都对大体量 workspace schema 重复跑 z.toJSONSchema。
-   */
-  private readonly schemaJsonCache = new Map<string, unknown>()
+  /** Surface 选择和模型 schema 派生缓存下沉到独立 catalog。 */
+  private readonly surfaceCatalog = new ToolSurfaceCatalog(this.log)
 
   /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
   private overrideSequence = 0
@@ -101,7 +79,7 @@ class ToolRegistry {
       providerKind: provider?.kind,
       registrationStatus: 'active',
     })
-    this.clearSchemaSerializedCharsCache(name)
+    this.clearSurfaceCache(name)
     if (provider) {
       // provider 索引用来支持卸载整个 provider 和展示 provider 工具数量。
       const names = this.providerToolNames.get(provider.id) ?? new Set<string>()
@@ -160,10 +138,10 @@ class ToolRegistry {
       const entry = this.registry.get(toolName)
       if (entry?.providerId === providerId) {
         this.registry.delete(toolName)
-        // schema 字节缓存按 toolName 索引；这条路径不会走 register()，
+        // surface/schema 缓存按 toolName 索引；这条路径不会走 register()，
         // 必须在删除注册条目和触发可能的 restore 之前显式清缓存，
         // 否则 restore 出来的旧 provider 工具会沿用本 provider 的字节数估算。
-        this.clearSchemaSerializedCharsCache(toolName)
+        this.clearSurfaceCache(toolName)
         this.restoreLatestOverriddenTool(toolName)
       }
     }
@@ -225,48 +203,16 @@ class ToolRegistry {
       allowList,
       'enabled'
     )) {
-      const selectedSurface = this.resolveToolSurface(name, entry.tool, ctx)
+      const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
       visibleSurfaceProfiles[name] = selectedSurface.profileId
       result[name] = tool({
         description: this.structureDescription(entry.categoryId, selectedSurface.description),
-        inputSchema: this.toAiInputSchema(name, selectedSurface),
+        inputSchema: this.surfaceCatalog.createInputSchema(name, selectedSurface),
       })
     }
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
 
     return result
-  }
-
-  private toAiInputSchema(name: string, selectedSurface: SelectedToolSurface) {
-    const schema = selectedSurface.schema
-    return jsonSchema(
-      () => this.getOrComputeJsonSchema(name, selectedSurface) as any,
-      {
-        validate: async (value) => {
-          const result = await schema.safeParseAsync(value)
-          return result.success
-            ? { success: true, value: result.data }
-            : { success: false, error: result.error }
-        },
-      }
-    )
-  }
-
-  /**
-   * 按 (toolName, profile) 缓存模型可见 JSON schema。schema 在注册期固定，重复 toAiTools
-   * 不应每轮对大体量 workspace schema 重跑 z.toJSONSchema + 上界约束改写。
-   */
-  private getOrComputeJsonSchema(name: string, selectedSurface: SelectedToolSurface): unknown {
-    const cacheKey = `${name}:${selectedSurface.profileId}`
-    const cached = this.schemaJsonCache.get(cacheKey)
-    if (isPresent(cached)) {
-      return cached
-    }
-    const computed = withReadBoundJsonSchemaConstraints(
-      z.toJSONSchema(selectedSurface.schema, { target: 'draft-7', io: 'input' })
-    )
-    this.schemaJsonCache.set(cacheKey, computed)
-    return computed
   }
 
   /** 列出当前上下文可见的工具描述，供模型入口和设置页复用。 */
@@ -298,7 +244,7 @@ class ToolRegistry {
       allowList,
       'enabled'
     )) {
-      total += this.getOrComputeSerializedCharsForContext(name, entry.tool, ctx, activeProfile)
+      total += this.surfaceCatalog.estimateForContext(name, entry.tool, ctx, activeProfile)
     }
     return total
   }
@@ -314,7 +260,7 @@ class ToolRegistry {
         .listAvailableEntries(this.registry, ctx, allowList, 'enabled')
         .map(([name, entry]) => [
           name,
-          this.getOrComputeSerializedCharsForContext(name, entry.tool, ctx, activeProfile),
+          this.surfaceCatalog.estimateForContext(name, entry.tool, ctx, activeProfile),
         ])
     )
   }
@@ -332,137 +278,9 @@ class ToolRegistry {
       allowList,
       'enabled'
     )) {
-      total += this.getOrComputeSerializedChars(name, entry.tool, profile)
+      total += this.surfaceCatalog.estimateForProfile(name, entry.tool, profile)
     }
     return total
-  }
-
-  private getOrComputeSerializedChars(
-    name: string,
-    vela: AnyVelaTool,
-    profile: ToolSurfaceProfileId
-  ): number {
-    const selectedSurface = this.resolveToolSurfaceForProfile(vela, profile)
-    return this.getOrComputeSerializedCharsForSurface(name, selectedSurface)
-  }
-
-  private getOrComputeSerializedCharsForContext(
-    name: string,
-    vela: AnyVelaTool,
-    ctx: ToolContext,
-    profile: ToolSurfaceProfileId
-  ): number {
-    const selectedSurface = this.resolveToolSurfaceForContext(name, vela, profile, ctx)
-    return this.getOrComputeSerializedCharsForSurface(name, selectedSurface)
-  }
-
-  private getOrComputeSerializedCharsForSurface(
-    name: string,
-    selectedSurface: SelectedToolSurface
-  ): number {
-    const cacheKey = `${name}:${selectedSurface.profileId}`
-    const cached = this.schemaSerializedCharsCache.get(cacheKey)
-    if (isPresent(cached)) {
-      return cached
-    }
-
-    let chars = name.length + (selectedSurface.description?.length ?? 0) + 50
-    try {
-      chars += JSON.stringify(z.toJSONSchema(selectedSurface.schema)).length
-    } catch (error) {
-      // 少数自定义 schema 不被 z.toJSONSchema 支持时回落到旧的 800 字节估算；
-      // 一次失败就缓存并不再重试，避免每轮都报 warn。
-      chars += 800
-      this.log.warn('计算工具结构大小失败，使用兜底估算', {
-        name,
-        error: AppError.from(error).message,
-      })
-    }
-    this.schemaSerializedCharsCache.set(cacheKey, chars)
-    return chars
-  }
-
-  private resolveToolSurface(
-    name: string,
-    vela: AnyVelaTool,
-    ctx: ToolContext
-  ): SelectedToolSurface {
-    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
-    return this.resolveToolSurfaceForContext(name, vela, activeProfile, ctx)
-  }
-
-  private resolveToolSurfaceForContext(
-    name: string,
-    vela: AnyVelaTool,
-    activeProfile: ToolSurfaceProfileId,
-    ctx: ToolContext
-  ): SelectedToolSurface {
-    const selectedSurface = this.resolveToolSurfaceForProfile(vela, activeProfile)
-    if (!this.shouldDemoteLargeToolSurface(name, vela, activeProfile, selectedSurface, ctx)) {
-      return selectedSurface
-    }
-
-    return this.resolveManifestFirstSurface(vela) ?? selectedSurface
-  }
-
-  private resolveToolSurfaceForProfile(
-    vela: AnyVelaTool,
-    activeProfile: ToolSurfaceProfileId
-  ): SelectedToolSurface {
-    for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
-      const surface = vela.surfaces?.[profileId]
-      if (surface) {
-        return {
-          profileId,
-          description: surface.description,
-          schema: surface.schema,
-        }
-      }
-    }
-
-    return {
-      profileId: 'base',
-      description: vela.description,
-      schema: vela.schema as z.ZodType,
-    }
-  }
-
-  private shouldDemoteLargeToolSurface(
-    name: string,
-    vela: AnyVelaTool,
-    activeProfile: ToolSurfaceProfileId,
-    selectedSurface: SelectedToolSurface,
-    ctx: ToolContext
-  ): boolean {
-    if (activeProfile !== 'direct' && activeProfile !== 'expert') {
-      return false
-    }
-    if (ctx.codingSession.getBudgetOverrideToolNames().includes(name)) {
-      return false
-    }
-    if (!this.resolveManifestFirstSurface(vela)) {
-      return false
-    }
-
-    return (
-      this.getOrComputeSerializedCharsForSurface(name, selectedSurface) >
-      ManifestFirstSurfaceThresholdChars
-    )
-  }
-
-  private resolveManifestFirstSurface(vela: AnyVelaTool): Nullable<SelectedToolSurface> {
-    for (const profileId of ManifestFirstSurfaceFallbacks) {
-      const surface = vela.surfaces?.[profileId]
-      if (surface) {
-        return {
-          profileId,
-          description: surface.description,
-          schema: surface.schema,
-        }
-      }
-    }
-
-    return null
   }
 
   private structureDescription(categoryId: ToolCategoryId, description: string): string {
@@ -484,19 +302,8 @@ class ToolRegistry {
     }
   }
 
-  private clearSchemaSerializedCharsCache(name: string): void {
-    this.schemaSerializedCharsCache.delete(name)
-    this.schemaJsonCache.delete(name)
-    for (const key of [...this.schemaSerializedCharsCache.keys()]) {
-      if (key.startsWith(`${name}:`)) {
-        this.schemaSerializedCharsCache.delete(key)
-      }
-    }
-    for (const key of [...this.schemaJsonCache.keys()]) {
-      if (key.startsWith(`${name}:`)) {
-        this.schemaJsonCache.delete(key)
-      }
-    }
+  private clearSurfaceCache(name: string): void {
+    this.surfaceCatalog.clearTool(name)
   }
 
   /** 按类别列出当前上下文可见的工具概览，供工具面板展示。 */
@@ -643,7 +450,7 @@ class ToolRegistry {
     })
     // restore 不走 register()，需要显式清掉旧字节数缓存，
     // 让下次估算重新对 restored.tool 的 schema 序列化。
-    this.clearSchemaSerializedCharsCache(name)
+    this.clearSurfaceCache(name)
 
     if (restored.providerId) {
       const names = this.providerToolNames.get(restored.providerId) ?? new Set<string>()

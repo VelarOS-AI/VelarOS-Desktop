@@ -1,0 +1,176 @@
+import type { ModelMessage } from 'ai'
+
+import type { ExecutionRecords, ExecutionStore, SourceSessionGuard } from '@velaros/agent-runtime'
+
+import { AppError } from '@shared/error'
+import type { Logger } from '@shared/logger'
+import type {
+  AgentEvent,
+  ExecutionRecord,
+  StreamStatePayload,
+  ToolExecutionApi,
+} from '@shared/types'
+import { ChatRuntimeEvents } from '@shared/types'
+
+import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain'
+import type { ExecutionEventBus } from '../Events'
+
+interface ManagedExecutionController {
+  /** 已创建并写入 store 的执行记录。 */
+  execution: ExecutionRecord
+  /** 当前执行的取消控制器，会透传给 Agent 和工具。 */
+  abortController: AbortController
+  /** 工具可调用的执行 API，用于创建任务、等待确认、更新计划等。 */
+  executionApi: ToolExecutionApi
+  /** 已加上 agent tap 的事件总线。 */
+  events: ExecutionEventBus
+  /** 手动刷新 debug payload，供计划/任务变化后立即同步 UI。 */
+  emitDebug: () => void
+}
+
+interface RunManagedExecutionParams {
+  /** renderer/source 会话 id。 */
+  sourceSessionId: string
+  /** 原始模型消息。 */
+  messages: ModelMessage[]
+  /** 调用方提供的事件总线。 */
+  events: ExecutionEventBus
+  /** 真正执行业务的回调，由 solo/team 注入。 */
+  run: (controller: ManagedExecutionController) => Promise<void>
+}
+
+interface ManagedExecutionRunnerDependencies {
+  log: Pick<Logger, 'info'>
+  records: ExecutionRecords
+  sourceSessionGuard: SourceSessionGuard
+  store: ExecutionStore
+  workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
+  createToolExecutionApi: (execution: ExecutionRecord) => ToolExecutionApi
+  handleAgentEvent: (executionId: string, event: AgentEvent) => void
+  emitExecutionState: (executionId: string, payload: StreamStatePayload) => void
+  emitExecutionDebug: (executionId: string) => void
+  getExecution: (executionId: string) => ExecutionRecord
+  abortExecution: (executionId: string, reason: string) => ExecutionRecord
+  completeExecution: (executionId: string) => ExecutionRecord
+  failExecution: (executionId: string, error: string) => ExecutionRecord
+  isTerminalStatus: (status: ExecutionRecord['status']) => boolean
+}
+
+/** Runs the managed execution lifecycle around solo/team execution callbacks. */
+class ManagedExecutionRunner {
+  constructor(private readonly dependencies: ManagedExecutionRunnerDependencies) {}
+
+  public async run(params: RunManagedExecutionParams): Promise<ExecutionRecord> {
+    const {
+      abortExecution,
+      completeExecution,
+      createToolExecutionApi,
+      emitExecutionDebug,
+      emitExecutionState,
+      failExecution,
+      getExecution,
+      handleAgentEvent,
+      isTerminalStatus,
+      log,
+      records,
+      sourceSessionGuard,
+      store,
+      workspaceAgentSignals,
+    } = this.dependencies
+    const startedAt = Date.now()
+    // TODO[主链路-20]: 托管执行模板第一步创建 execution record；后续 state/debug/工具等待都围绕这个 executionId 展开。
+    const execution = records.createExecution({
+      sourceSessionId: params.sourceSessionId,
+      messages: params.messages,
+    })
+    // TODO[主链路-21]: 同一 chat session 只保留一个活跃执行；新一轮消息会中断旧执行并复用同一 sourceSessionId。
+    const { abortController, generation, supersededExecutionId } = sourceSessionGuard.start(
+      params.sourceSessionId,
+      execution.id
+    )
+    // withAgentTap 会在所有 agent 事件转发前先写入 ledger。
+    const events = params.events.withAgentTap((event) => handleAgentEvent(execution.id, event))
+    // Store listener 是 executionId 级别的，只在本次执行期间绑定。
+    store.setStateListener(execution.id, (payload) => events.emitState(payload))
+    store.setDebugListener(execution.id, (payload) => events.emitDebug(payload))
+    emitExecutionDebug(execution.id)
+    records.transition(execution.id, 'running')
+    // 每个 execution 默认至少有一个 root task，启动后标记为 running。
+    const rootTaskId = execution.currentTaskId
+    records.startTask(execution.id, rootTaskId)
+    events.emitState(ChatRuntimeEvents.phase('creating-task'))
+    log.info('execution task created', {
+      executionId: execution.id,
+      sourceSessionId: params.sourceSessionId,
+      taskId: rootTaskId,
+    })
+    const releaseWorkspaceSignalSession = workspaceAgentSignals.beginExecutionSession(
+      params.sourceSessionId
+    )
+    log.info('managed execution start', {
+      executionId: execution.id,
+      sourceSessionId: params.sourceSessionId,
+    })
+
+    if (supersededExecutionId) {
+      emitExecutionState(
+        supersededExecutionId,
+        ChatRuntimeEvents.aborted(
+          '运行被新的请求取代。',
+          supersededExecutionId,
+          'EXECUTION_ABORTED'
+        )
+      )
+      log.info('source session execution superseded', {
+        sourceSessionId: params.sourceSessionId,
+        previousExecutionId: supersededExecutionId,
+        nextExecutionId: execution.id,
+      })
+    }
+
+    try {
+      // TODO[主链路-22]: 这里回调到 SoloExecutionService 注入的 run，携带 abortController、executionApi 和带 ledger tap 的事件总线。
+      await params.run({
+        execution,
+        abortController,
+        executionApi: createToolExecutionApi(execution),
+        events,
+        emitDebug: () => emitExecutionDebug(execution.id),
+      })
+
+      // run 回调正常返回后，根据当前状态决定 completed 还是 aborted。
+      const latest = getExecution(execution.id)
+      if (abortController.signal.aborted && !isTerminalStatus(latest.status)) {
+        abortExecution(execution.id, '运行被终止')
+      } else if (latest.status === 'running') {
+        completeExecution(execution.id)
+      }
+    } catch (error) {
+      // AppError code 决定是用户/系统中断还是执行失败。
+      const appError = AppError.from(error)
+      if (appError.code === 'EXECUTION_ABORTED') {
+        abortExecution(execution.id, appError.message)
+      } else {
+        failExecution(execution.id, appError.message)
+      }
+      throw error
+    } finally {
+      const latest = getExecution(execution.id)
+      log.info('managed execution end', {
+        executionId: execution.id,
+        status: latest.status,
+        durationMs: Date.now() - startedAt,
+      })
+      // generation 防止旧执行 finally 把新执行的 session guard 清掉。
+      sourceSessionGuard.finish(params.sourceSessionId, generation)
+      store.clearStateListener(execution.id)
+      store.clearDebugListener(execution.id)
+      releaseWorkspaceSignalSession?.()
+    }
+
+    return getExecution(execution.id)
+  }
+}
+
+export { ManagedExecutionRunner }
+export type { ManagedExecutionController, RunManagedExecutionParams }

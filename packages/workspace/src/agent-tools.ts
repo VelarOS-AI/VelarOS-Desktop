@@ -6,8 +6,10 @@ import {
 } from '@velaros/core/utils/ToolDescription'
 
 import type { WorkspaceKernel } from './core/workspace.js'
-import type { BatchInput, BatchTask } from './types/batch.js'
+import type { BatchTask } from './types/batch.js'
 import type { ReadInput } from './types/io.js'
+import type { batchTaskSchema } from './tool-schemas.js'
+import type { RunBatchToolInput } from './tool-schemas.js'
 import { WorkspaceAgentToolSpecs } from './Workspace.tool.js'
 export { createWorkspaceToolSchemaBundle, schemaToInputSchema } from './tool-schema.js'
 
@@ -19,11 +21,12 @@ type AgentReadInput = Omit<ReadInput, 'path' | 'baseRevision'> & {
   baseRevisions?: Record<string, string>
   allowUnbounded?: boolean
 }
-type AgentBatchTaskOperation =
-  | Exclude<BatchTask['op'], { kind: 'read' }>
-  | { kind: 'read'; input: AgentReadInput }
-type AgentBatchTask = Omit<BatchTask, 'op'> & { op: AgentBatchTaskOperation }
-type AgentBatchInput = Omit<BatchInput, 'tasks'> & { tasks: AgentBatchTask[] }
+type SchemaBatchTask = z.infer<typeof batchTaskSchema>
+type AgentBatchInput = RunBatchToolInput
+
+export interface ExecuteWorkspaceRunBatchOptions {
+  rootPath?: string
+}
 
 export interface AgentToolDefinition<TInput = unknown> {
   name: string
@@ -61,31 +64,63 @@ export function createAgentTools(
 
 export async function executeWorkspaceRead(
   workspace: WorkspaceKernel,
-  input: AgentReadInput
+  input: AgentReadInput,
+  options: ExecuteWorkspaceRunBatchOptions = {}
 ) {
   const { paths, baseRevisions, allowUnbounded: _allowUnbounded, ...rest } = input
   const files = await Promise.all(
     paths.map((path: string) => workspace.read({ ...rest, path, baseRevision: baseRevisions?.[path] }))
   )
-  return { count: files.length, files }
+  const rootPath = options.rootPath ?? (await workspace.status()).root
+  return { rootPath, count: files.length, files }
 }
 
-export async function executeWorkspaceRunBatch(workspace: WorkspaceKernel, input: AgentBatchInput) {
+export async function executeWorkspaceRunBatch(
+  workspace: WorkspaceKernel,
+  input: AgentBatchInput,
+  options: ExecuteWorkspaceRunBatchOptions = {}
+) {
   return workspace.runBatch({
     ...input,
-    tasks: input.tasks.map((task) => normalizeAgentBatchTask(workspace, task)),
+    tasks: input.tasks.map((task) => normalizeAgentBatchTask(workspace, task, options)),
   })
 }
 
-function normalizeAgentBatchTask(workspace: WorkspaceKernel, task: AgentBatchTask): BatchTask {
-  if (task.op.kind !== 'read') return task as BatchTask
-  const input = task.op.input
-  return {
-    ...task,
-    op: {
-      kind: 'custom',
-      run: () => executeWorkspaceRead(workspace, input),
-    },
+function normalizeAgentBatchTask(
+  workspace: WorkspaceKernel,
+  task: SchemaBatchTask,
+  options: ExecuteWorkspaceRunBatchOptions
+): BatchTask {
+  const { id, dependsOn } = task
+  switch (task.op.kind) {
+    case 'read': {
+      const input = task.op.input
+      return {
+        id,
+        dependsOn,
+        resources: input.paths,
+        op: {
+          kind: 'custom',
+          run: () => executeWorkspaceRead(workspace, input, options),
+        },
+      }
+    }
+    case 'search':
+      return { id, dependsOn, op: { kind: 'search', input: task.op.input } }
+    case 'resolve':
+      return { id, dependsOn, op: { kind: 'resolve', input: task.op.input } }
+    case 'prepare':
+      return { id, dependsOn, op: { kind: 'prepare', input: task.op.input } }
+    case 'apply':
+      return { id, dependsOn, op: { kind: 'apply', input: task.op.input } }
+    case 'validate':
+      return { id, dependsOn, op: { kind: 'validate', input: task.op.input } }
+    case 'rollback':
+      return { id, dependsOn, op: { kind: 'rollback', input: task.op.input } }
+    default: {
+      const unknownOp: never = task.op
+      throw new Error(`未知批处理操作: ${(unknownOp as { kind: string }).kind}`)
+    }
   }
 }
 
@@ -149,12 +184,12 @@ export async function resolveCommitValidationChecks(
   const checksWithoutFinalizers = status.validators.filter(
     (validator) => !CommitEditFinalizerCheckIds.has(validator)
   )
+  const deferredFinalizerChecks = status.validators.filter((validator) =>
+    CommitEditFinalizerCheckIds.has(validator)
+  )
   return {
-    checks: !checksWithoutFinalizers.isEmpty
-      ? checksWithoutFinalizers
-      : [CommitEditNoDefaultValidatorCheck],
-    deferredFinalizerChecks: status.validators.filter((validator) =>
-      CommitEditFinalizerCheckIds.has(validator)
-    ),
+    checks:
+      checksWithoutFinalizers.length > 0 ? checksWithoutFinalizers : [CommitEditNoDefaultValidatorCheck],
+    deferredFinalizerChecks,
   }
 }

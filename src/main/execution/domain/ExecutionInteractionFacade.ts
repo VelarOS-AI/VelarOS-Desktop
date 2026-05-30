@@ -1,0 +1,114 @@
+import type {
+  ExecutionInteractions,
+  ExecutionRecords,
+  ExecutionStore,
+  SourceSessionGuard,
+} from '@velaros/agent-runtime'
+
+import { AppError } from '@shared/error'
+import type {
+  ExecutionProvideInputRequest,
+  ExecutionRecord,
+  ExecutionResolveConfirmationRequest,
+  ToolConfirmationDecisionOptions,
+} from '@shared/types'
+
+/** Groups user input and confirmation flow helpers around ExecutionInteractions. */
+class ExecutionInteractionFacade {
+  constructor(
+    private readonly interactions: ExecutionInteractions,
+    private readonly records: ExecutionRecords,
+    private readonly sourceSessionGuard: SourceSessionGuard,
+    private readonly store: ExecutionStore
+  ) {}
+
+  public async awaitConfirmation(
+    executionId: string,
+    message: string,
+    abortSignal?: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
+  ): Promise<void> {
+    return this.interactions.awaitConfirmation(executionId, message, abortSignal, options)
+  }
+
+  public async awaitConfirmationDecision(
+    executionId: string,
+    message: string,
+    abortSignal?: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
+  ): Promise<{ approved: boolean; message: Nullable<string> }> {
+    return this.interactions.awaitConfirmationDecision(executionId, message, abortSignal, {
+      ...options,
+      rejectTerminatesExecution: false,
+    })
+  }
+
+  public async awaitUserInput(
+    executionId: string,
+    question: string,
+    abortSignal?: AbortSignal
+  ): Promise<string> {
+    return this.interactions.awaitUserInput(executionId, question, abortSignal)
+  }
+
+  public resolveConfirmation(
+    executionId: string,
+    approved: boolean,
+    rejectionMessage?: LooseOptional<string>
+  ): ExecutionRecord {
+    return this.interactions.resolveConfirmation(executionId, approved, rejectionMessage)
+  }
+
+  public provideInput(executionId: string, answer: string): ExecutionRecord {
+    return this.interactions.provideInput(executionId, answer)
+  }
+
+  public provideInputForSourceSession(request: ExecutionProvideInputRequest): ExecutionRecord {
+    const execution = this.findExecutionForSourceSession(request.sessionId, ['awaiting_input'])
+
+    if (!execution) {
+      throw new AppError('NOT_FOUND', '当前会话没有等待输入的执行。')
+    }
+
+    return this.provideInput(execution.id, request.answer)
+  }
+
+  public resolveConfirmationForSourceSession(
+    request: ExecutionResolveConfirmationRequest
+  ): ExecutionRecord {
+    const execution = this.findExecutionForSourceSession(request.sessionId, [
+      'awaiting_confirmation',
+    ])
+
+    if (!execution) {
+      throw new AppError('NOT_FOUND', '当前会话没有等待确认的执行。')
+    }
+    const expectedCardIds = new Set(
+      (execution.awaitingConfirmation?.userActionCards ?? []).map((card) => card.id)
+    )
+    const resultCardIds = request.userActionCardResults?.map((result) => result.cardId.trim()) ?? []
+    if (!resultCardIds.isEmpty && resultCardIds.some((cardId) => !expectedCardIds.has(cardId))) {
+      throw new AppError('VALIDATION', '确认卡片已过期，请忽略这组旧卡片。')
+    }
+
+    return this.resolveConfirmation(execution.id, request.approved, request.rejectionMessage)
+  }
+
+  private findExecutionForSourceSession(
+    sourceSessionId: string,
+    statuses: Array<ExecutionRecord['status']>
+  ): Nullable<ExecutionRecord> {
+    const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceSessionId)
+    if (activeExecutionId) {
+      const activeExecution = this.store.require(activeExecutionId)
+      if (statuses.includes(activeExecution.status)) {
+        return activeExecution
+      }
+      return null
+    }
+
+    return this.records.findLatestBySourceSession(sourceSessionId, statuses)
+  }
+}
+
+export { ExecutionInteractionFacade }

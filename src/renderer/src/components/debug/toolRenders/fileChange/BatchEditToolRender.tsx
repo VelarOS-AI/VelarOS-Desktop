@@ -187,7 +187,8 @@ function getPrepareStatusText(
   }
   if (
     isTrue(result?.blocked) ||
-    (isString(result?.status) && result?.status === 'needs_model_confirmation')
+    (isString(result?.status) &&
+      (result?.status === 'needs_model_review' || result?.status === 'needs_model_confirmation'))
   ) {
     return zh ? '待确认' : 'Pending confirmation'
   }

@@ -192,7 +192,8 @@ function getTransactionId(
 function isWorkspaceApplyPreflight(result: Nullable<Record<string, unknown>>): boolean {
   return (
     isTrue(result?.blocked) ||
-    (isString(result?.status) && result?.status === 'needs_model_confirmation')
+    (isString(result?.status) &&
+      (result?.status === 'needs_model_review' || result?.status === 'needs_model_confirmation'))
   )
 }
 

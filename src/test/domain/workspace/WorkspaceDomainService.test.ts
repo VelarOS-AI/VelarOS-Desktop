@@ -83,6 +83,7 @@ function createMockKernel(
       onPrepared?.(mockTx)
       return mockTx as any
     },
+    discardTransaction: () => { calls.push('discardTransaction'); return { discarded: true } },
     amendEdit: async () => { calls.push('amendEdit'); return mockTx as any },
     fixTransaction: async () => { calls.push('fixTransaction'); return { ok: true, changed: false, transactionId: txId, changedFiles: [], fixes: [], diagnostics: [] } },
     applyEdit: async () => { calls.push('applyEdit'); return { status: 'applied', transactionId: txId, changedFiles: [], oldRevisions: {}, newRevisions: {} } },

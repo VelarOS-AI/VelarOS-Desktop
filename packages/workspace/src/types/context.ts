@@ -1,9 +1,15 @@
+import type { BuildEvidenceToolInput, EvidenceTaskInput } from "../tool-schemas.js";
+
 import type { Range } from "./common.js";
 import type { ResolvedTarget } from "./target.js";
+
+export type { BuildEvidenceToolInput, EvidenceTaskInput };
 
 /** 随 evidence 和编辑决策一起传递的用户任务元数据。 */
 export interface TaskContext {
   taskId: string;
+  /** 任务的人类可读简述；随 evidence 记录，便于追溯上下文。 */
+  description?: string;
   goal: string;
   userConstraints: string[];
   successCriteria: string[];
@@ -13,7 +19,7 @@ export interface TaskContext {
 
 export interface EvidencePack {
   evidenceId: string;
-  task?: Pick<TaskContext, "goal" | "userConstraints" | "successCriteria" | "riskLevel">;
+  task?: EvidenceTaskInput;
   /** evidence 对应的已解析目标；没有目标时为空。 */
   target?: ResolvedTarget;
   editScope: {
@@ -53,22 +59,12 @@ export interface EvidencePack {
   metadata?: Record<string, any>;
 }
 
-export type EvidenceTargetInput = Partial<ResolvedTarget> & {
+export type EvidenceTargetInput = {
+  targetId?: string;
   path?: string;
   baseRevision?: string;
-  range?: Range;
-  targetId?: string;
+  range?: Partial<Range>;
 };
 
 /** 构建紧凑、便于引用的 evidence packet 的请求。 */
-export interface BuildEvidencePackInput {
-  task?: TaskContext;
-  target?: EvidenceTargetInput;
-  include?: {
-    currentWindow?: boolean;
-    windowLinesBefore?: number;
-    windowLinesAfter?: number;
-  };
-  editScope?: EvidencePack["editScope"];
-  metadata?: Record<string, any>;
-}
+export type BuildEvidencePackInput = BuildEvidenceToolInput;

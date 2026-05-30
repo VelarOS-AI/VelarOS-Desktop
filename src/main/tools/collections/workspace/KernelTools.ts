@@ -30,14 +30,14 @@ import type {
   Diagnostic,
   FixResult,
   PreparedTransaction,
-  TrustLabel,
   ValidationResult,
-  WorkspaceKernel,
 } from '@velaros/workspace'
 import {
+  amendEditInputSchema,
+  commitEditInputSchema,
   editIntentSchema,
   editOperationUnion,
-  postconditionSchema,
+  prepareEditInputSchema,
   toErrorObject,
   WorkspaceError,
 } from '@velaros/workspace'
@@ -204,13 +204,17 @@ export interface ModelPreflightAdvisory {
 }
 
 export function buildModelPreflightResult(action: string, advisories: ModelPreflightAdvisory[]) {
+  const reasons = advisories.map((advisory) => advisory.message)
   return {
-    status: 'needs_model_confirmation' as const,
+    status: 'needs_model_review' as const,
     action,
+    changed: false,
+    applied: false,
     blocked: true,
     confirmField: MODEL_PREFLIGHT_CONFIRM_FIELD,
     message:
       '本次调用命中工作区风险预检。工具尚未执行；模型可以修改参数后重试，或在确认必要性后带 confirmRisk:true 强制执行。',
+    reasons,
     advisories,
     nextActions: [
       '若风险来自未排除目录，请补充 excludePresets 或 exclude 后重试。',
@@ -706,32 +710,7 @@ export type WorkspaceEditOperationInput = z.infer<typeof WorkspaceEditOperationS
  */
 export const WorkspacePrepareEditOperationItemSchema = editIntentSchema
 
-export const WorkspacePrepareEditSchema = z.object({
-  operations: z.array(WorkspacePrepareEditOperationItemSchema).min(1).describe(
-    parameterDescription({
-      description: '要准备的编辑操作列表。',
-    })
-  ),
-  evidenceId: z.string().optional().describe(
-    parameterDescription({
-      description: '证据包 id。',
-      notes: [`来自 ${wsTool.buildEvidence}。`],
-    })
-  ),
-  baseRevision: z
-    .string()
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '期望的文件 revision。',
-        notes: ['来自最近一次带版本快照的读取；磁盘已变更时返回 BASE_REVISION_MISMATCH。'],
-      })
-    ),
-  metadata: z.record(z.string(), z.unknown()).optional().describe(
-    parameterDescription({
-      description: '调用方附加到事务的元数据。',
-    })
-  ),
+export const WorkspacePrepareEditSchema = prepareEditInputSchema.extend({
   dryRun: z.boolean().optional().default(false).describe(
     parameterDescription({
       description: '是否只预览不写盘。',
@@ -744,59 +723,36 @@ export const WorkspacePrepareEditSchema = z.object({
     .describe(
       parameterDescription({
         description: '是否确认执行风险预检拦截的编辑。',
-        notes: ['仅当返回 needs_model_confirmation 后仍需执行时传 true。'],
+        notes: ['仅当返回 needs_model_review 后仍需执行时传 true。'],
       })
     ),
 })
 
 export type WorkspacePrepareEditInput = z.infer<typeof WorkspacePrepareEditSchema>
 
-export const WorkspaceAmendEditSchema = z.object({
-  transactionId: z.string().min(1).describe(
-    parameterDescription({
-      description: '要修补的已准备事务 ID。',
-    })
-  ),
-  operations: z
-    .array(WorkspacePrepareEditOperationItemSchema)
-    .min(1)
-    .describe(
-      parameterDescription({
-        description: '追加到事务上的修补操作。',
-      })
-    ),
-  evidenceId: z.string().optional().describe(
-    parameterDescription({
-      description: '证据包 id。',
-    })
-  ),
-  metadata: z.record(z.string(), z.unknown()).optional().describe(
-    parameterDescription({
-      description: '附加元数据。',
-    })
-  ),
+export const WorkspaceAmendEditSchema = amendEditInputSchema.extend({
   confirmRisk: z
     .boolean()
     .optional()
     .describe(
       parameterDescription({
         description: '是否确认执行风险预检拦截的修补。',
-        notes: ['仅当返回 needs_model_confirmation 后仍需执行时传 true。'],
+        notes: ['仅当返回 needs_model_review 后仍需执行时传 true。'],
       })
     ),
 })
 
 export type WorkspaceAmendEditInput = z.infer<typeof WorkspaceAmendEditSchema>
 
-export const WorkspaceCommitEditSchema = WorkspacePrepareEditSchema.omit({ dryRun: true }).extend({
-  autoApply: z
+export const WorkspaceCommitEditSchema = commitEditInputSchema.extend({
+  cwd: z.string().optional().describe(workspaceCwdDescription),
+  confirmRisk: z
     .boolean()
     .optional()
-    .default(true)
     .describe(
       parameterDescription({
-        description: '校验通过后是否自动应用事务。',
-        notes: ['默认 true；设为 false 时只预览和校验，不写盘。'],
+        description: '是否确认执行风险预检拦截的提交。',
+        notes: ['仅当返回 needs_model_review 后仍需执行时传 true。'],
       })
     ),
   autoFix: z
@@ -821,24 +777,6 @@ export const WorkspaceCommitEditSchema = WorkspacePrepareEditSchema.omit({ dryRu
         description: '大变更拆分策略。',
         values: ['auto：必要时自动拆分子事务。', 'off：不自动拆分。'],
         notes: ['默认 auto。'],
-      })
-    ),
-  checks: z
-    .array(z.string().min(1))
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '要运行的注册校验器名称。',
-        notes: ['默认跳过 external.prettier/external.eslint；显式传入时才运行。'],
-      })
-    ),
-  postconditions: z
-    .array(postconditionSchema)
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '额外后置条件检查。',
-        notes: ['基于事务暂存后的内容执行。'],
       })
     ),
 })
@@ -1136,40 +1074,6 @@ export const workspaceTrustParam = parameterDescription({
   notes: ['省略时按工作区默认（项目内容不可信）处理。'],
 })
 
-export interface WorkspaceReadPathsInput {
-  paths: string[]
-  range?: { startLine?: number; endLine?: number }
-  maxBytes?: number
-  maxChars?: number
-  baseRevisions?: Record<string, string>
-  trust?: Record<string, unknown>
-}
-
-/**
- * 读取多个工作区路径并聚合为 { rootPath, count, files }。read 工具与 run_batch 的
- * read 任务共用这一处实现，避免两份 paths→Promise.all(kernel.read) 聚合逻辑漂移
- * （包括 trust 透传到密钥脱敏）。
- */
-export async function readWorkspacePaths(
-  kernel: WorkspaceKernel,
-  rootPath: string,
-  input: WorkspaceReadPathsInput
-) {
-  const files = await Promise.all(
-    input.paths.map((path) =>
-      kernel.read({
-        path,
-        range: input.range,
-        maxBytes: input.maxBytes,
-        maxChars: input.maxChars,
-        baseRevision: input.baseRevisions?.[path],
-        trust: input.trust as TrustLabel | undefined,
-      })
-    )
-  )
-  return { rootPath, count: files.length, files }
-}
-
 export function modelVisibleErrorMessage(error: any): string {
   const errorObject = toErrorObject(error)
   const message = errorObject.message
@@ -1212,11 +1116,16 @@ export function buildToolErrorResult(action: string, error: any, extra: Record<s
 export async function runWorkspaceTool<T>(
   action: string,
   run: () => Promise<T> | T,
-  extra: Record<string, any> = {}
+  extra: Record<string, any> = {},
+  hooks?: { beforeErrorReturn?: (error: unknown) => void }
 ): Promise<T | ReturnType<typeof buildToolErrorResult>> {
   try {
     return await run()
   } catch (error) {
+    // 与 read/prepare/commit 路径一致：给 BASE_REVISION_MISMATCH 补上 agent 恢复提示，
+    // 否则经本包装的 symbols/rollback/diff/run_batch 等会返回缺提示的裸错误码。
+    augmentRevisionMismatchMessage(error)
+    hooks?.beforeErrorReturn?.(error)
     return buildToolErrorResult(action, error, extra)
   }
 }
@@ -1241,16 +1150,6 @@ export function buildModelReviewResult(
     ],
     ...extra,
   }
-}
-
-export function preflightToModelReview(preflight: ReturnType<typeof buildModelPreflightResult>) {
-  return buildModelReviewResult(
-    preflight.action,
-    preflight.advisories.map((advisory) => advisory.message),
-    {
-      advisories: preflight.advisories,
-    }
-  )
 }
 
 export function operationRequiresReview(operation: WorkspaceEditOperationInput): Nullable<string> {

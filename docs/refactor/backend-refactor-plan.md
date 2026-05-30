@@ -12,7 +12,7 @@ main 已收敛为按能力聚合的 `src/main/*`，通用实现进入可独立�
 - browser runtime -> `packages/browser-runtime`
 - browser/workspace/system/office tools -> `packages/*-tools`
 
-main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 workspace/system/self-iteration 这类 desktop-bound 能力。
+main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 workspace/system 这类 desktop-bound 能力。`src/main/selfIteration/**` 和 AI manager 命名保留为 legacy compatibility 区域，只做兼容维护和清退，不再作为后端重构投资方向。
 
 ## 已完成
 
@@ -28,12 +28,13 @@ main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 worksp
 
 继续拆时只处理真实偏重模块，不再为了“少文件”机械拆：
 
-1. `src/main/memory/Curation.ts`：适合继续抽出 curation planner / scoring / batching。
-2. `src/main/tools/ToolContextTypes.ts`：适合按 workspace/system/browser/execution API 类型分组。
-3. `src/main/system/domain/Project.ts`：适合抽出 project evidence / repo scoring / runtime summary。
-4. `src/main/workspace/domain/Roots.ts`：适合抽出 root admission / browser-site context / cwd authorization。
-5. `src/main/execution/domain/ExecutionService.ts`：适合继续分离 source-session lifecycle 和 interaction handling。
-6. `src/main/workspace/storage/commands/Runner.ts`：适合抽 command policy / streaming / journal integration。
+1. `src/main/tools/ToolContextTypes.ts`：适合按 workspace/system/browser/execution/memory/governance API 类型分组，为 Capability Registry 铺路。
+2. `src/main/execution/domain/ExecutionService.ts`：适合继续分离 source-session lifecycle、interaction handling、event projection 和 tool execution API。
+3. `src/main/tools/ToolRegistry.ts` + `packages/agent-runtime/src/tools/**`：适合从 tool registry 继续演进 capability manifest、provider lifecycle、audit 和 policy decision。
+4. `src/main/memory/Curation.ts`：适合继续抽出 curation planner / scoring / batching。
+5. `src/main/system/domain/Project.ts`：适合抽出 project evidence / repo scoring / runtime summary。
+6. `src/main/workspace/domain/Roots.ts`：适合抽出 root admission / browser-site context / cwd authorization。
+7. `src/main/workspace/storage/commands/Runner.ts`：适合抽 command policy / streaming / journal integration。
 
 ## 不做
 
@@ -41,6 +42,7 @@ main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 worksp
 - 不为每个 package 增加 main 桥接文件。
 - 不把只有一两个文件的工具拆成独立 npm 包。
 - 不为了目录美观移动稳定代码。
+- 不在 `selfIteration` / AI manager 旧命名下新增现役执行、监督、质量或能力控制面；需要新增时落到 execution/tools/agent-runtime/capability 方向。
 
 ## 验收
 
@@ -49,4 +51,3 @@ main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 worksp
 - `bun run scripts:run check:architecture`
 - 对应目标测试
 - 同步 `docs/modules/*` 和 `docs/architecture-map.md`
-

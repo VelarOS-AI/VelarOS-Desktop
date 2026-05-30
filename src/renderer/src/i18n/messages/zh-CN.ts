@@ -2513,6 +2513,8 @@ export const zhCNMessages = {
       request_confirmation: '请求确认',
       suggest_system_tool_install: '建议安装系统工具',
       wait_for_observation: '等待观察结果',
+      call_tool_with_timeout: '带超时调用工具',
+      call_tool_chain: '串行工具链',
       save_memory: '保存记忆',
       search_memories: '搜索记忆',
       get_memory: '读取记忆',
@@ -2682,6 +2684,10 @@ export const zhCNMessages = {
         '提交系统工具安装申请；用户同意后执行安装命令，并把安装结果回给模型。',
       wait_for_observation:
         '短暂停顿并等待一个有界、可观察的条件，例如后台输出、端口、HTTP 就绪、文件变化或浏览器页面状态。',
+      call_tool_with_timeout:
+        '用显式超时包装一次当前可见的工具调用，到点后把控制权交还给模型继续判断。',
+      call_tool_chain:
+        '按顺序执行一组当前可见的工具调用，适用于步骤已明确、且后一步不依赖前一步输出的场景。',
       save_memory: '把可长期复用的信息保存到记忆库中。',
       search_memories: '在记忆库中搜索与当前任务相关的信息。',
       get_memory: '按 id 读取一条记忆的完整内容。',

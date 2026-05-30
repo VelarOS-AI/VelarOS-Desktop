@@ -2631,3 +2631,84 @@ test('kernel bounds retained terminal transactions to avoid unbounded growth', a
     `expected retained transactions <= 200, got ${status.transactions}`
   )
 })
+
+test('toAbs rejects sibling paths that share the root name prefix', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'inside.txt'), 'ok\n')
+  const workspace = await createWorkspace({ root })
+  // 正常根内读取仍然工作。
+  const inside = await workspace.read({ path: 'inside.txt' })
+  assert.equal(inside.content, 'ok\n')
+  // 兄弟目录 `<root>-evil` 经 ../ 解析后与 root 共享前缀；裸 startsWith 会误判为「在内」，
+  // 带分隔符边界后必须拒绝。
+  const base = path.basename(root)
+  await assert.rejects(
+    () => workspace.read({ path: `../${base}-evil/secret.txt` }),
+    /越出工作区根目录/
+  )
+})
+
+test('discardTransaction drops a prepared transaction so it no longer applies or shows in diff', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'a.txt'), 'hello\n')
+  const workspace = await createWorkspace({ root })
+  const tx = await workspace.prepareEdit({
+    operations: [{ operation: { type: 'replace_text', path: 'a.txt', oldText: 'hello', newText: 'bye' } }],
+  })
+  const before = await workspace.diff()
+  assert.ok(before.diff.includes('bye'))
+
+  const discarded = workspace.discardTransaction(tx.transactionId)
+  assert.equal(discarded.discarded, true)
+
+  // 丢弃后不再出现在 diff() 合并里，也不能再 apply。
+  const after = await workspace.diff()
+  assert.ok(!after.diff.includes('bye'))
+  await assert.rejects(() => workspace.applyEdit({ transactionId: tx.transactionId }), /未知事务/)
+
+  // 磁盘内容未变。
+  assert.equal(await fs.readFile(path.join(root, 'a.txt'), 'utf8'), 'hello\n')
+})
+
+test('delete_text honors expectedMatches instead of hardcoding 1', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'd.txt'), 'x\nDROP\ny\nDROP\n')
+  const workspace = await createWorkspace({ root })
+
+  // 默认 expected=1，两个匹配 → 歧义报错（与 replace_text 一致）。
+  await assert.rejects(
+    () => workspace.prepareEdit({
+      operations: [{ operation: { type: 'delete_text', path: 'd.txt', oldText: 'DROP' } }],
+    }),
+    /delete_text 预期 1 个匹配，实际找到 2 个/
+  )
+
+  // 显式给 constraints.expectedMatches=2 后通过校验（不再无视该参数）。
+  const tx = await workspace.prepareEdit({
+    operations: [{ operation: { type: 'delete_text', path: 'd.txt', oldText: 'DROP' }, constraints: { expectedMatches: 2 } }],
+  })
+  assert.equal(tx.status, 'prepared')
+})
+
+test('rollback restores every changed file (atomic capture path)', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/a.ts'), 'const a = 1\n')
+  await fs.writeFile(path.join(root, 'src/b.ts'), 'const b = 1\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      { operation: { type: 'replace_text', path: 'src/a.ts', oldText: 'const a = 1', newText: 'const a = 2' } },
+      { operation: { type: 'replace_text', path: 'src/b.ts', oldText: 'const b = 1', newText: 'const b = 2' } },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+  assert.equal(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), 'const a = 2\n')
+
+  await workspace.rollback({ transactionId: tx.transactionId })
+
+  // 两个文件都必须还原为旧正文，且不会被 oldContent ?? "" 截断为空。
+  assert.equal(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), 'const a = 1\n')
+  assert.equal(await fs.readFile(path.join(root, 'src/b.ts'), 'utf8'), 'const b = 1\n')
+})

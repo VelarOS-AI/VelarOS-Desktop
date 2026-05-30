@@ -1,6 +1,7 @@
 import * as path from "node:path";
 
 import { AppError } from "@velaros/core/error";
+import { isPresent } from "@velaros/core/typeGuards";
 
 import { AuditJournal } from "../audit/journal.js";
 import { runBatch } from "../batch/runner.js";
@@ -16,7 +17,7 @@ import { PluginRegistry, type RegistrySink } from "../registry/plugin-registry.j
 import { ValidatorRegistry } from "../registry/validator-registry.js";
 import { searchWithRipgrep } from "../search/ripgrep.js";
 import type { BatchInput, BatchMetrics, BatchResult } from "../types/batch.js";
-import type { Diagnostic, DiffResult,WorkspaceStatus } from "../types/common.js";
+import type { Diagnostic, DiffResult, Range, WorkspaceStatus } from "../types/common.js";
 import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types/context.js";
 import type { AmendEditInput, ApplyEditInput, ApplyResult, EditIntent, PreparedPatch,PreparedTransaction, PrepareEditInput, RollbackInput, RollbackResult } from "../types/edit.js";
 import type { FixInput, FixResult, WorkspaceFixer } from "../types/fix.js";
@@ -35,6 +36,22 @@ import { id } from "../utils/id.js";
 import { DEFAULT_CORE_POLICY } from "./defaults.js";
 import { FileStore } from "./file-store.js";
 import { LockManager } from "./lock-manager.js";
+
+function resolveEvidenceTargetRange(
+  storedTarget: ResolvedTarget | undefined,
+  inputRange: Partial<Range> | undefined
+): Range | undefined {
+  if (storedTarget?.range) return storedTarget.range;
+  if (!inputRange || !isPresent(inputRange.startLine) || !isPresent(inputRange.endLine)) return undefined;
+  return {
+    startLine: inputRange.startLine,
+    endLine: inputRange.endLine,
+    startColumn: inputRange.startColumn,
+    endColumn: inputRange.endColumn,
+    startOffset: inputRange.startOffset,
+    endOffset: inputRange.endOffset,
+  };
+}
 
 /** 创建工作区内核的配置；每个内核都锚定在一个根目录下。 */
 export interface CreateWorkspaceOptions {
@@ -62,12 +79,16 @@ export interface WorkspaceKernel {
   createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext;
   buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack>;
   prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction>;
+  /** 丢弃一个尚未应用的已暂存事务（dryRun 预览用）；已应用的事务请用 rollback。 */
+  discardTransaction(transactionId: string): { discarded: boolean };
   amendEdit(input: AmendEditInput): Promise<PreparedTransaction>;
   fixTransaction(input: FixInput): Promise<FixResult>;
   applyEdit(input: ApplyEditInput): Promise<ApplyResult>;
   validate(input: ValidateInput): Promise<ValidationResult>;
   rollback(input: RollbackInput): Promise<RollbackResult>;
   diff(input?: { transactionId?: string }): Promise<DiffResult>;
+  /** 读取内存中已暂存/已应用事务；apply 前预检与 amend 路径使用。 */
+  getTransaction(transactionId: string): PreparedTransaction | undefined;
   status(): Promise<WorkspaceStatus>;
   getJournal(): any[];
   runBatch(input: BatchInput): Promise<BatchResult>;
@@ -290,7 +311,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   /** 返回单个路径的轻量状态信息和建议读取范围。 */
   public async stat(input: FileStatInput): Promise<FileStatResult> {
-    const access = await this.store.authorize(input.path, "read", "读取");
+    const access = await this.store.authorize(input.path, "read", "读取", { skipFileFilter: true });
     const authorizedInput = { ...input, path: access.rel };
     await this.decide("read", [access.rel], authorizedInput);
     return this.store.stat(authorizedInput, { skipFileFilter: true });
@@ -300,7 +321,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   public async read(input: ReadInput): Promise<ReadResult> {
     await this.hooks.emit("BeforeRead", this, input);
     const processed = await this.pipelines.run("read.input", input, this);
-    const access = await this.store.authorize(processed.path, "read", "读取");
+    const access = await this.store.authorize(processed.path, "read", "读取", { skipFileFilter: true });
     const authorizedInput = { ...processed, path: access.rel };
     await this.decide("read", [access.rel], authorizedInput);
     let result = await this.store.read(authorizedInput, { skipFileFilter: true });
@@ -561,23 +582,25 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const evidenceId = id("evidence");
     const inputTargetId = input.target?.targetId;
     const storedTarget = inputTargetId ? this.getTarget(inputTargetId) : undefined;
-    const target = storedTarget ?? input.target;
-    const includeCurrentWindow = input.include?.currentWindow ?? Boolean(target?.path && target?.range);
+    const targetPath = storedTarget?.path ?? input.target?.path;
+    const targetRange = resolveEvidenceTargetRange(storedTarget, input.target?.range);
+    const targetBaseRevision = storedTarget?.baseRevision ?? input.target?.baseRevision;
+    const includeCurrentWindow = input.include?.currentWindow ?? Boolean(targetPath && targetRange);
     let freshContext: EvidencePack["freshContext"];
 
-    if (includeCurrentWindow && target?.path && target.range) {
+    if (includeCurrentWindow && targetPath && targetRange) {
       // Evidence 只截取目标附近的新鲜窗口，不把整文件塞进上下文。
       const before = Math.max(0, input.include?.windowLinesBefore ?? 5);
       const after = Math.max(0, input.include?.windowLinesAfter ?? 5);
-      const contextStart = Math.max(1, target.range.startLine - before);
-      const contextEnd = Math.max(contextStart, target.range.endLine + after);
+      const contextStart = Math.max(1, targetRange.startLine - before);
+      const contextEnd = Math.max(contextStart, targetRange.endLine + after);
       const read = await this.read({
-        path: target.path,
-        baseRevision: target.baseRevision,
+        path: targetPath,
+        baseRevision: targetBaseRevision,
         range: { startLine: contextStart, endLine: contextEnd },
         maxBytes: 80_000,
       });
-      const revision = read.snapshot.revision ?? target.baseRevision;
+      const revision = read.snapshot.revision ?? targetBaseRevision;
       const contextRange = read.range ?? { startLine: contextStart, endLine: contextEnd };
       let currentWindow = read.content;
       if (currentWindow && this.providers.secretRedaction) {
@@ -610,12 +633,12 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         currentWindow,
         path: read.snapshot.path,
         revision,
-        targetRange: target.range,
+        targetRange,
         contextRange,
         citation: {
           path: read.snapshot.path,
           revision,
-          range: target.range,
+          range: targetRange,
         },
         hasMoreBefore: contextRange.startLine > 1,
         hasMoreAfter: !!read.hasMore,
@@ -625,6 +648,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     }
     const task = input.task
       ? {
+          description: input.task.description,
           goal: input.task.goal,
           userConstraints: input.task.userConstraints,
           successCriteria: input.task.successCriteria,
@@ -917,6 +941,21 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     await this.hooks.emit("AfterPrepareEdit", this, tx);
     this.journal.record({ actor: "system", action: "prepare_edit", transactionId: tx.transactionId, outputSummary: `${tx.changedFiles.length} 个文件，${tx.changedLines} 行变更`, risk: tx.risk });
     return tx;
+  }
+
+  /**
+   * 丢弃一个尚未应用的已暂存事务，把它从内存事务表移除。
+   * 用于 dryRun 预览：预览只想看 diff，不该留下可被 commit 或污染 `diff()` 合并的暂存事务。
+   * 已应用的事务不能用本方法（应走 rollback）。
+   */
+  public discardTransaction(transactionId: string): { discarded: boolean } {
+    const tx = this.transactions.get(transactionId);
+    if (!tx) return { discarded: false };
+    if (tx.appliedAt || tx.status === "applied") {
+      throw new WorkspaceError("INVALID_INPUT", `只能丢弃尚未应用的事务：${transactionId}`);
+    }
+    this.transactions.delete(transactionId);
+    return { discarded: true };
   }
 
   /** 在尚未应用的事务上追加编辑操作并刷新事务摘要。 */
@@ -1232,13 +1271,37 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     if (!tx.appliedAt) throw new WorkspaceError("INVALID_INPUT", `只能回滚已应用的事务：${input.transactionId}`);
     const lock = await this.locks.lock(tx.changedFiles, `rollback:${tx.transactionId}`);
     try {
-      for (const patch of [...tx.patches].reverse()) {
+      const reversed = [...tx.patches].reverse();
+      // 预检：非新建补丁必须带可还原的旧正文。否则用 "" 写盘会把文件截断为空（静默丢数据），
+      // 宁可整体失败也不半改。
+      for (const patch of reversed) {
         const op = patch.metadata?.op;
-        if (op === "create_file" || op === "rename_file_create") {
-          await this.store.remove(patch.path);
-        } else {
-          await this.store.write(patch.path, patch.oldContent ?? "");
+        const isCreate = op === "create_file" || op === "rename_file_create";
+        if (!isCreate && !isString(patch.oldContent)) {
+          throw new WorkspaceError(
+            "PATCH_APPLY_ERROR",
+            `无法回滚事务 ${tx.transactionId}：补丁缺少可还原的旧正文（${patch.path}）`,
+            { path: patch.path, op },
+          );
         }
+      }
+      // 捕获回滚前状态；任一步写盘失败时按逆序还原，保持 rollback 自身的原子性
+      //（与 applyEdit 一致，并用 skipFileFilter 还原 apply 时绕过 fileFilter 的文件）。
+      const restoreByPath = await this.captureApplyRestoreState(tx.changedFiles);
+      const writtenOrder: string[] = [];
+      try {
+        for (const patch of reversed) {
+          const op = patch.metadata?.op;
+          if (op === "create_file" || op === "rename_file_create") {
+            await this.store.remove(patch.path, { skipFileFilter: true });
+          } else {
+            await this.store.write(patch.path, patch.oldContent ?? "", { skipFileFilter: true });
+          }
+          writtenOrder.push(patch.path);
+        }
+      } catch (rollbackError) {
+        await this.restoreAppliedFiles(writtenOrder, restoreByPath, tx.transactionId);
+        throw rollbackError;
       }
       const gitTrackedFiles = isArray(tx.metadata?.gitTrackedFiles)
         ? tx.metadata.gitTrackedFiles.filter(isString)

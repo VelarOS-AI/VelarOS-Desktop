@@ -2615,6 +2615,8 @@ export const enUSMessages = {
       request_confirmation: 'Request confirmation',
       suggest_system_tool_install: 'Suggest tool install',
       wait_for_observation: 'Wait for observation',
+      call_tool_with_timeout: 'Call tool with timeout',
+      call_tool_chain: 'Call tool chain',
       save_memory: 'Save memory',
       search_memories: 'Search memories',
       get_memory: 'Get memory',
@@ -2809,6 +2811,10 @@ export const enUSMessages = {
         'Submit a system-tool install request; if approved, run the install command and return the result to the model.',
       wait_for_observation:
         'Pause briefly for a bounded, observable condition such as background output, a port, HTTP readiness, a file change, or browser page state.',
+      call_tool_with_timeout:
+        'Wrap a single currently visible tool call with an explicit timeout, then return control to the model when it elapses.',
+      call_tool_chain:
+        'Run a sequence of currently visible tool calls in order, when steps are known ahead of time and do not depend on each other’s output.',
       save_memory: 'Save reusable information into the memory store.',
       search_memories: 'Search the memory store for information relevant to the current task.',
       get_memory: 'Read the full content of a memory by id.',

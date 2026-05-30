@@ -5,7 +5,8 @@
 ## 总原则
 
 - `src/main/bootstrap/**` 只做对象图装配和生命周期。
-- `src/main/{chat,config,knowledge,memory,model,selfIteration,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
+- `src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
+- `src/main/selfIteration/**` 是 legacy compatibility 区域，只接受兼容维护和清退改动；不要在这里新增现役内核能力。
 - 通用能力优先进入 `packages/*`，确保未来可以作为 npm 包独立安装。
 - `src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper 放 `packages/agent-runtime`。
 - 工具集合按真实能力来源聚合，不再为每个 package 留 main 桥接文件。
@@ -40,7 +41,6 @@ src/main/execution/
 src/main/knowledge/
 src/main/memory/
 src/main/model/
-src/main/selfIteration/
 src/main/system/
 src/main/tools/
 src/main/workspace/
@@ -49,6 +49,14 @@ src/main/workspace/
 适合：Electron/main 依赖注入、请求级编排、与 storage/runtime/package 组合。
 
 不适合：可复用算法、模型 provider、browser session runtime、workspace tool schema、memory/knowledge domain 这类可独立成包的实现。
+
+Legacy compatibility：
+
+```text
+src/main/selfIteration/
+```
+
+只用于旧 Dev Console / 外部任务网关兼容和迁移清退。新的执行、监督、质量和能力控制面应落在 `src/main/execution/**`、`src/main/tools/**`、`packages/agent-runtime/**` 或后续 Capability Registry，而不是继续扩展 self-iteration / AI manager 命名。
 
 ## Packages
 

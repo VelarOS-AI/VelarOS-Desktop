@@ -145,11 +145,15 @@ function parseTsUncached(path: string, content: string): ParseTsResult {
       push('import', moduleName, node, container)
     } else if (ts.isVariableStatement(node)) {
       const exported = hasExportModifier(node)
-      for (const decl of node.declarationList.declarations) {
+      const declarations = node.declarationList.declarations
+      for (const decl of declarations) {
         const name = nameText(decl.name)
         const init = decl.initializer
         const isCallable = !!init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
-        push(isCallable ? 'function' : 'variable', name, node, container, exported)
+        // 单声明用整条语句范围（含 const/;）；多声明 `const a = …, b = …` 时每个绑定用自身声明范围，
+        // 避免 replace_symbol 改其中一个变量却连带替换同一语句里的其它变量。
+        const rangeNode = declarations.length > 1 ? decl : node
+        push(isCallable ? 'function' : 'variable', name, rangeNode, container, exported)
       }
     }
     ts.forEachChild(node, (child) => visit(child, container))
