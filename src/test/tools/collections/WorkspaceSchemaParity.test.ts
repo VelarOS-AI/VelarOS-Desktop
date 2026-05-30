@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
+import { z } from 'zod'
 
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import {
@@ -20,6 +21,10 @@ import {
   WorkspaceToolDescriptionDetail,
 } from '../../../main/tools/collections/workspace/KernelToolShared'
 import { workspaceDesktopInputSchemas } from '../../../main/tools/collections/workspace/workspaceDesktopExtensions'
+import {
+  defineDesktopWorkspaceTool,
+  getWorkspaceAgentToolSpec,
+} from '../../../main/tools/collections/workspace/workspaceKernelToolAdapter'
 
 /** 桌面端最终 schema：inspect/execute 来自 workspaceDesktopExtensions，edit 来自 KernelToolShared（包基础 + 桌面增量）。 */
 const expectedDesktopSchemas = {
@@ -54,6 +59,49 @@ test('desktop workspace tool descriptions come from @velaros/workspace agent spe
     assert.ok(packageTool, `missing package agent spec for: ${toolName}`)
     assert.equal(tool.description, packageTool.description, `${toolName} description drifted`)
   }
+})
+
+test('desktop workspace adapter defaults to package description while preserving desktop overlay fields', () => {
+  const packageSpec = getWorkspaceAgentToolSpec(wsTool.status)
+  const overlaySchema = z.strictObject({ cwd: z.string().optional() })
+  const overlayCapabilities = {
+    effectKind: 'read',
+    readScopes: ['workspace'],
+    concurrency: 'safe',
+  } as const
+
+  const tool = defineDesktopWorkspaceTool(wsTool.status, {
+    schema: overlaySchema,
+    permissions: ['fs:read'],
+    capabilities: overlayCapabilities,
+    isConcurrencySafe: () => true,
+    middleware: { action: wsTool.status, kernel: false },
+    execute: async () => ({ ok: true }),
+  })
+
+  assert.equal(tool.description, packageSpec.description)
+  assert.equal(tool.schema, overlaySchema)
+  assert.deepEqual(tool.permissions, ['fs:read'])
+  assert.equal(tool.capabilities, overlayCapabilities)
+  assert.equal(tool.isConcurrencySafe?.({}), true)
+})
+
+test('desktop workspace adapter allows narrow desktop-only description patches', () => {
+  const packageSpec = getWorkspaceAgentToolSpec(wsTool.read)
+  const overlaySchema = z.strictObject({ paths: z.array(z.string()) })
+
+  const tool = defineDesktopWorkspaceTool(wsTool.read, {
+    description: (spec) => `${spec.description}\n\n桌面补充：会根据 cwd 进入当前项目。`,
+    schema: overlaySchema,
+    permissions: ['fs:read'],
+    middleware: { action: wsTool.read, kernel: false },
+    execute: async () => ({ ok: true }),
+  })
+
+  assert.equal(packageSpec.description.length > 0, true)
+  assert.equal(tool.description.startsWith(packageSpec.description), true)
+  assert.match(tool.description, /桌面补充/)
+  assert.equal(tool.schema, overlaySchema)
 })
 
 test('package workspaceToolInputSchemas covers kernel tool names used by desktop inspect/execute layer', () => {
