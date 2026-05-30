@@ -39,3 +39,12 @@ test('ToolRegistry delegates surface selection and schema caching to ToolSurface
     )
   }
 })
+
+test('ToolSurfaceCatalog uses the global tool-contract schema adapter', () => {
+  const catalogSource = readFileSync(ToolSurfaceCatalogPath, 'utf-8')
+
+  assert.match(catalogSource, /@velaros\/core\/tool-contract/)
+  assert.match(catalogSource, /schemaToInputSchema/)
+  assert.equal(catalogSource.includes('withReadBoundJsonSchemaConstraints'), false)
+  assert.equal(catalogSource.includes('z.toJSONSchema'), false)
+})

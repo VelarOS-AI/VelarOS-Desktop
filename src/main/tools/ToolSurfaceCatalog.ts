@@ -1,9 +1,9 @@
 import { jsonSchema } from 'ai'
-import { z } from 'zod'
+import type { z } from 'zod'
 
 import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurfaceProfiles'
+import { schemaToInputSchema } from '@velaros/core/tool-contract'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
-import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
 
 import { AppError } from '@shared/error'
 import type { Logger } from '@shared/logger'
@@ -104,9 +104,7 @@ class ToolSurfaceCatalog {
     if (this.schemaJsonCache.has(cacheKey)) {
       return this.schemaJsonCache.get(cacheKey)
     }
-    const computed = withReadBoundJsonSchemaConstraints(
-      z.toJSONSchema(selectedSurface.schema, { target: 'draft-7', io: 'input' })
-    )
+    const computed = schemaToInputSchema(selectedSurface.schema)
     this.schemaJsonCache.set(cacheKey, computed)
     return computed
   }
@@ -120,9 +118,9 @@ class ToolSurfaceCatalog {
 
     let chars = name.length + (selectedSurface.description?.length ?? 0) + 50
     try {
-      chars += JSON.stringify(z.toJSONSchema(selectedSurface.schema)).length
+      chars += JSON.stringify(this.schemaJsonForSurface(name, selectedSurface)).length
     } catch (error) {
-      // A few custom schemas cannot be converted by z.toJSONSchema. Cache the fallback so one
+      // A few custom schemas cannot be converted to JSON schema. Cache the fallback so one
       // unsupported schema does not warn on every model turn.
       chars += 800
       this.log.warn('计算工具结构大小失败，使用兜底估算', {
