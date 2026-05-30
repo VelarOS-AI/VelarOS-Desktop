@@ -17,7 +17,6 @@ import {
   type IRunOptions,
   type ITableCellOptions,
   LineRuleType,
-  Packer,
   PageNumber,
   Paragraph,
   ShadingType,
@@ -37,22 +36,16 @@ import { z } from 'zod'
 import { AppError } from '@velaros/core/error'
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
 import {
-  buildWorkspaceMutationSkippedResult,
   dirname,
   getFileStats,
   mkdir,
   normalizeExtensionPath,
-  OfficeDocumentWriteCapability,
   type OfficeOutput,
   type OfficeToolContext,
   outputPathSchema,
-  runWithDirectory,
-  toolRequiresWorkspace,
-  type VelaTool,
   writeOfficeBuffer,
 } from './officeShared'
 

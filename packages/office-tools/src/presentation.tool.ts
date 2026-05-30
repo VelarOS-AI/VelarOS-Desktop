@@ -7,65 +7,54 @@
 import { stat } from 'node:fs/promises'
 
 import PptxGenJS from 'pptxgenjs'
-import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
 
 import {
   buildWorkspaceMutationSkippedResult,
+  defineOfficeTool,
   OfficeDocumentWriteCapability,
   type OfficeOutput,
   type OfficeToolContext,
-  outputPathSchema,
   prepareOfficeOutputPath,
   runWithDirectory,
   toolRequiresWorkspace,
-  type VelaTool,
 } from './officeShared'
-import { PresentationTemplatePalettes, PresentationTextMaxCharsPerSlide, PresentationWideHeight, PresentationWideWidth, addSlideElements, buildPresentationCardGrid, buildPresentationSlideFromLines, buildPresentationTheme, buildTemplatePresentationSlide, createPresentationGuidedSchema, createPresentationPresetSchema, createPresentationSchema, normalizeCreatePresentationGuided, normalizeCreatePresentationPreset, normalizePresentationSlides, parsePresentationContentToSlides, pptElementSchema, pptTextPropsSchema, presentationSlidesInputSchema, splitPresentationContent } from './presentationTool'
-import type { CreatePresentationGuidedInput, CreatePresentationInput, CreatePresentationPresetInput, PptElement, PptTextProps, PresentationSlideInput, PresentationTemplate, PresentationTemplatePalette } from './presentationTool'
+import type { CreatePresentationInput } from './presentationTool'
+import { addSlideElements, buildPresentationTheme, createPresentationGuidedSchema, createPresentationPresetSchema, createPresentationSchema, normalizeCreatePresentationGuided, normalizeCreatePresentationPreset, normalizePresentationSlides } from './presentationTool'
 
 // ─── Tool definition ────────────────────────────────────────────────────────────
 
-const createPresentation: VelaTool<CreatePresentationInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description: '生成 .pptx PowerPoint 演示文稿。',
-    suitable: ['需要生成自动排版幻灯片，或用结构化元素精细控制 PPTX。'],
-    forbidden: ['不要用它生成电子表格或 Word 文档。'],
-    usage: ['传 outputPath，并提供 slides 或 content；模板用 template 选择。'],
-    examples: ['生成演示稿：create_presentation({ outputPath: "deck.pptx", content: "# Title\\n---\\n## Agenda" })。'],
-    notes: ['direct/expert 可用 elements 控制 text、table、shape、image、chart。'],
-  }),
+const createPresentation = defineOfficeTool<CreatePresentationInput>({
+  name: 'create_presentation',
+  role: 'render',
+  summary: '生成 .pptx PowerPoint 演示文稿。',
+  suitable: ['需要生成自动排版幻灯片，或用结构化元素精细控制 PPTX。'],
+  forbidden: ['不要用它生成电子表格或 Word 文档。'],
+  usage: ['传 outputPath，并提供 slides 或 content；模板用 template 选择。'],
+  examples: [{ outputPath: "deck.pptx", content: "# Title\n---\n## Agenda" }],
+  notes: ['direct/expert 可用 elements 控制 text、table、shape、image、chart。'],
   schema: createPresentationSchema,
   surfaces: {
     preset: {
-      description: toolDescription({
-        categoryId: 'office',
-        description: '用文本内容快速生成 PowerPoint。',
-        suitable: ['只需要 outputPath、content 和少量元数据。'],
-        forbidden: ['不要用于自定义坐标、图片或图表。'],
-        usage: ['传 outputPath 和 content；可传 title、template、overwrite。'],
-        examples: ['preset({ outputPath: "brief.pptx", content: "# Brief\\n---\\nDetails" })。'],
-        notes: ['content 会用 # 标题和 --- 自动拆页。'],
-      }),
+      role: 'render',
+      summary: '用文本内容快速生成 PowerPoint。',
+      suitable: ['只需要 outputPath、content 和少量元数据。'],
+      forbidden: ['不要用于自定义坐标、图片或图表。'],
+      usage: ['传 outputPath 和 content；可传 title、template、overwrite。'],
+      examples: [{ outputPath: "brief.pptx", content: "# Brief\n---\nDetails" }],
+      notes: ['content 会用 # 标题和 --- 自动拆页。'],
       schema: createPresentationPresetSchema,
       normalize: normalizeCreatePresentationPreset,
     },
     guided: {
-      description: toolDescription({
-        categoryId: 'office',
-        description: '用文本内容和常见选项生成 PowerPoint。',
-        suitable: ['需要选择模板、布局、作者或 RTL 模式。'],
-        forbidden: ['不要用于精细元素坐标和复杂主题对象。'],
-        usage: ['传 outputPath 和 content；按需传 layout、template、rtlMode。'],
-        examples: ['guided({ outputPath: "deck.pptx", content: "# Plan", template: "consulting" })。'],
-        notes: ['复杂元素保留给 direct/expert。'],
-      }),
+      role: 'render',
+      summary: '用文本内容和常见选项生成 PowerPoint。',
+      suitable: ['需要选择模板、布局、作者或 RTL 模式。'],
+      forbidden: ['不要用于精细元素坐标和复杂主题对象。'],
+      usage: ['传 outputPath 和 content；按需传 layout、template、rtlMode。'],
+      examples: [{ outputPath: "deck.pptx", content: "# Plan", template: "consulting" }],
+      notes: ['复杂元素保留给 direct/expert。'],
       schema: createPresentationGuidedSchema,
       normalize: normalizeCreatePresentationGuided,
     },
@@ -121,7 +110,7 @@ const createPresentation: VelaTool<CreatePresentationInput> = {
       } satisfies OfficeOutput
     })
   },
-}
+})
 const presentationTools = {
   create_presentation: createPresentation,
 }

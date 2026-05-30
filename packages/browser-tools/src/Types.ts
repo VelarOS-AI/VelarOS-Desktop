@@ -1,4 +1,9 @@
-import type { ToolContractRuntimeSpec, ToolContractSurface } from '@velaros/core/tool-contract'
+import {
+  defineToolRuntimeSpec,
+  type DefineToolRuntimeSpecInput,
+  type ToolContractRuntimeSpec,
+  type ToolContractSurface,
+} from '@velaros/core/tool-contract'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -108,3 +113,14 @@ export type VelaToolSurface<
 
 export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
   ToolContractRuntimeSpec<TInput, BrowserToolContext, unknown, ToolPermission>
+
+type DefineBrowserToolInput<TInput extends Record<string, unknown>> = Omit<
+  DefineToolRuntimeSpecInput<TInput, BrowserToolContext, unknown, ToolPermission>,
+  'category'
+>
+
+export function defineBrowserTool<TInput extends Record<string, unknown>>(
+  input: DefineBrowserToolInput<TInput>
+): VelaTool<TInput> {
+  return defineToolRuntimeSpec({ ...input, category: 'browser' })
+}

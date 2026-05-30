@@ -64,6 +64,36 @@ export interface ToolContractRuntimeSpec<
   execute: ToolContractExecute<TInput, TContext, TResult>
 }
 
+export interface DefineToolContractSurfaceInput<
+  TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
+  TBaseInput extends Record<string, unknown> = Record<string, unknown>,
+  TContext = unknown,
+> extends ToolContractDescriptionSpec {
+  schema: z.ZodType<TSurfaceInput>
+  normalize?: (input: TSurfaceInput, ctx: TContext) => TBaseInput
+}
+
+export interface DefineToolRuntimeSpecInput<
+  TInput extends Record<string, unknown> = Record<string, unknown>,
+  TContext = unknown,
+  TResult = unknown,
+  TPermission extends string = ToolPermission,
+> extends ToolContractDescriptionSpec {
+  name: string
+  category: ToolCategoryId
+  schema: z.ZodType<TInput>
+  surfaces?: Partial<
+    Record<ToolSurfaceProfileId, DefineToolContractSurfaceInput<any, TInput, TContext>>
+  >
+  permissions: TPermission[]
+  capabilities?: ToolCapabilitySchema
+  exposure?: ToolExposurePolicy
+  isAvailable?: (ctx: TContext) => boolean
+  isConcurrencySafe?: (input: TInput) => boolean
+  resolveToolEffect?: (input: TInput, ctx: TContext) => ToolEffectDescriptor
+  execute: ToolContractExecute<TInput, TContext, TResult>
+}
+
 export interface DefineToolContractInput<
   TInput extends Record<string, unknown> = Record<string, unknown>,
   TContext = unknown,

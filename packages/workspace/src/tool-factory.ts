@@ -18,12 +18,12 @@ const RoleToCategoryId: Record<WorkspaceToolRole, ToolCategoryId> = {
   execute: 'workspace-execute',
 }
 
-interface ToolDescriptionSpec extends Omit<ToolContractDescriptionSpec, 'role' | 'examples'> {
+export interface WorkspaceToolDescriptionSpec extends Omit<ToolContractDescriptionSpec, 'role' | 'examples'> {
   role: WorkspaceToolRole
   examples: NonEmptyToolContractList<Record<string, unknown>>
 }
 
-interface DefineWorkspaceToolInput<TInput> extends ToolDescriptionSpec {
+interface DefineWorkspaceToolInput<TInput> extends WorkspaceToolDescriptionSpec {
   name: string
   schema: z.ZodType<TInput>
   executeSchema?: z.ZodType<TInput>
@@ -32,7 +32,7 @@ interface DefineWorkspaceToolInput<TInput> extends ToolDescriptionSpec {
 
 const WorkspaceToolExampleRegistry = new ToolContractExampleRegistry()
 
-export function buildToolDescription(name: string, spec: ToolDescriptionSpec): string {
+export function buildToolDescription(name: string, spec: WorkspaceToolDescriptionSpec): string {
   return buildToolContractDescription(
     name,
     RoleToCategoryId[spec.role],
@@ -44,8 +44,20 @@ export function buildToolDescription(name: string, spec: ToolDescriptionSpec): s
 export function defineWorkspaceTool<TInput extends Record<string, unknown>>(
   input: DefineWorkspaceToolInput<TInput>
 ): AgentToolSpec<TInput> {
+  const descriptionSpec: ToolContractDescriptionSpec = {
+    role: input.role,
+    summary: input.summary,
+    suitable: input.suitable,
+    forbidden: input.forbidden,
+    protocol: input.protocol,
+    usage: input.usage,
+    examples: input.examples,
+    notes: input.notes,
+  }
+
   return {
     name: input.name,
+    descriptionSpec,
     description: buildToolDescription(input.name, input),
     schema: input.schema,
     executeSchema: input.executeSchema,

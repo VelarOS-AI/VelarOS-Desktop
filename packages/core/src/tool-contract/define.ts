@@ -8,8 +8,11 @@ import {
 } from './examples'
 import type {
   DefineToolContractInput,
+  DefineToolRuntimeSpecInput,
   ToolContractDescriptionSpec,
+  ToolContractRuntimeSpec,
   ToolContractSpec,
+  ToolContractSurface,
 } from './types'
 
 function buildToolContractDescription(
@@ -68,6 +71,71 @@ function defineToolContract<
   }
 }
 
+function defineToolRuntimeSpec<
+  TInput extends Record<string, unknown>,
+  TContext = unknown,
+  TResult = unknown,
+  TPermission extends string = string,
+>(
+  input: DefineToolRuntimeSpecInput<TInput, TContext, TResult, TPermission>,
+  examples: ToolContractExampleRegistry = DefaultToolContractExampleRegistry
+): ToolContractRuntimeSpec<TInput, TContext, TResult, TPermission> {
+  const descriptionSpec: ToolContractDescriptionSpec = {
+    role: input.role,
+    summary: input.summary,
+    suitable: input.suitable,
+    forbidden: input.forbidden,
+    protocol: input.protocol,
+    usage: input.usage,
+    examples: input.examples,
+    notes: input.notes,
+  }
+
+  const surfaces = input.surfaces
+    ? (Object.fromEntries(
+        Object.entries(input.surfaces).map(([profile, surface]) => {
+          if (!surface) return [profile, surface]
+          const surfaceSpec: ToolContractDescriptionSpec = {
+            role: surface.role,
+            summary: surface.summary,
+            suitable: surface.suitable,
+            forbidden: surface.forbidden,
+            protocol: surface.protocol,
+            usage: surface.usage,
+            examples: surface.examples,
+            notes: surface.notes,
+          }
+          return [
+            profile,
+            {
+              description: buildToolContractDescription(
+                `${input.name}.${profile}`,
+                input.category,
+                surfaceSpec,
+                examples
+              ),
+              schema: surface.schema,
+              normalize: surface.normalize,
+            } satisfies ToolContractSurface<any, TInput, TContext>,
+          ]
+        })
+      ) as ToolContractRuntimeSpec<TInput, TContext, TResult, TPermission>['surfaces'])
+    : undefined
+
+  return {
+    description: buildToolContractDescription(input.name, input.category, descriptionSpec, examples),
+    schema: input.schema,
+    surfaces,
+    permissions: input.permissions,
+    capabilities: input.capabilities,
+    exposure: input.exposure,
+    isAvailable: input.isAvailable,
+    isConcurrencySafe: input.isConcurrencySafe,
+    resolveToolEffect: input.resolveToolEffect,
+    execute: input.execute,
+  }
+}
+
 function isToolContractSpec(value: unknown): value is ToolContractSpec<Record<string, unknown>, unknown> {
   return (
     isObject(value) &&
@@ -80,4 +148,4 @@ function isToolContractSpec(value: unknown): value is ToolContractSpec<Record<st
   )
 }
 
-export { buildToolContractDescription, defineToolContract, isToolContractSpec }
+export { buildToolContractDescription, defineToolContract, defineToolRuntimeSpec, isToolContractSpec }

@@ -1,27 +1,23 @@
 import { z } from 'zod'
 
-import { AppError } from '@velaros/core/error'
 import type { KnowledgeSourceKind } from '@velaros/core/types'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { KnowledgeReadCapability, KnowledgeWriteCapability } from './Capabilities'
-import type { VelaTool } from './Types'
 import { knowledgeSourceKindSchema, resolveWorkspaceRoot } from './KnowledgeTools'
+import { defineMemoryKnowledgeTool } from './Types'
 
 /** 查看 knowledge 索引健康状态。 */
-const getKnowledgeDiagnostics: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'knowledge',
-    description: '查看 knowledge 索引诊断信息。',
-    suitable: ['需要确认文档总量、索引状态、过期数量、快照追踪或向量索引状态。'],
-    forbidden: ['不要用它同步或搜索知识。'],
-    usage: ['无需参数。'],
-    examples: ['查看诊断：get_knowledge_diagnostics({})。'],
-    notes: ['只返回索引健康信息。'],
-  }),
+const getKnowledgeDiagnostics = defineMemoryKnowledgeTool<Record<string, never>>({
+  name: 'get_knowledge_diagnostics',
+  role: 'memory',
+  category: 'knowledge',
+  summary: '查看 knowledge 索引诊断信息。',
+  suitable: ['需要确认文档总量、索引状态、过期数量、快照追踪或向量索引状态。'],
+  forbidden: ['不要用它同步或搜索知识。'],
+  usage: ['无需参数。'],
+  examples: [{}],
+  notes: ['只返回索引健康信息。'],
   schema: z.object({}),
   permissions: ['memory:read'],
   capabilities: KnowledgeReadCapability,
@@ -35,22 +31,22 @@ const getKnowledgeDiagnostics: VelaTool<Record<string, never>> = {
       diagnostics,
     }
   },
-}
+})
 
-const syncKnowledgeWorkspace: VelaTool<{
+const syncKnowledgeWorkspace = defineMemoryKnowledgeTool<{
   workspaceRoot?: string
   force?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'knowledge',
-    description: '同步工作区 knowledge 文档索引。',
-    suitable: ['需要让当前工作区文档、配置或代码知识进入可检索索引。'],
-    forbidden: ['不要把它当作全文搜索工具。'],
-    protocol: ['先确认 workspaceRoot；同步完成后再 search_knowledge 检索。'],
-    usage: ['可传 workspaceRoot；需要跳过短时 TTL 时传 force=true。'],
-    examples: ['强制同步：sync_knowledge_workspace({ workspaceRoot: "/repo", force: true })。'],
-    notes: ['会增量扫描并清理已删除或不可见的旧知识记录。'],
-  }),
+}>({
+  name: 'sync_knowledge_workspace',
+  role: 'memory',
+  category: 'knowledge',
+  summary: '同步工作区 knowledge 文档索引。',
+  suitable: ['需要让当前工作区文档、配置或代码知识进入可检索索引。'],
+  forbidden: ['不要把它当作全文搜索工具。'],
+  protocol: ['先确认 workspaceRoot；同步完成后再 search_knowledge 检索。'],
+  usage: ['可传 workspaceRoot；需要跳过短时 TTL 时传 force=true。'],
+  examples: [{ workspaceRoot: "/repo", force: true }],
+  notes: ['会增量扫描并清理已删除或不可见的旧知识记录。'],
   schema: z.object({
     workspaceRoot: z
       .string()
@@ -82,9 +78,9 @@ const syncKnowledgeWorkspace: VelaTool<{
       result,
     }
   },
-}
+})
 
-const searchKnowledge: VelaTool<{
+const searchKnowledge = defineMemoryKnowledgeTool<{
   query: string
   workspaceRoot?: string
   sourceKinds?: KnowledgeSourceKind[]
@@ -92,16 +88,16 @@ const searchKnowledge: VelaTool<{
   symbolHints?: string[]
   documentIds?: string[]
   limit?: number
-}> = {
-  description: toolDescription({
-    categoryId: 'knowledge',
-    description: '按文本和语义相关性搜索工作区 knowledge。',
-    suitable: ['需要显式召回文档知识、代码知识，或解释命中的知识片段。'],
-    forbidden: ['不要用它代替直接读取已知文件。'],
-    usage: ['传 query；可用 sourceKinds、pathHints、symbolHints 或 documentIds 缩小范围。'],
-    examples: ['搜索认证知识：search_knowledge({ query: "auth token refresh", limit: 5 })。'],
-    notes: ['搜索绑定一个明确工作区。'],
-  }),
+}>({
+  name: 'search_knowledge',
+  role: 'memory',
+  category: 'knowledge',
+  summary: '按文本和语义相关性搜索工作区 knowledge。',
+  suitable: ['需要显式召回文档知识、代码知识，或解释命中的知识片段。'],
+  forbidden: ['不要用它代替直接读取已知文件。'],
+  usage: ['传 query；可用 sourceKinds、pathHints、symbolHints 或 documentIds 缩小范围。'],
+  examples: [{ query: "auth token refresh", limit: 5 }],
+  notes: ['搜索绑定一个明确工作区。'],
   schema: z.object({
     query: z.string().trim().min(1).describe(
       parameterDescription({
@@ -194,7 +190,7 @@ const searchKnowledge: VelaTool<{
       results,
     }
   },
-}
+})
 
 /** knowledge 类别公开工具集合。 */
 const knowledgeTools = {

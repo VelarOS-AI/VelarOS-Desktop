@@ -1,61 +1,97 @@
-import { z } from 'zod'
 
-import {
-  getToolCategoriesForPromptFeatures,
-  PluginPromptFeatures,
-} from '@velaros/core/constants/promptFeatures'
 
-import type {
-  ChatPromptFeatureId,
-  UserActionCard,
-  UserActionCardResult,
-  UserActionForm,
-  UserActionFormValue,
-} from '@shared/types'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-import type { ToolContext, VelaTool } from '../../ToolTypes'
 
-import { getUserActionFormPreset, UserActionFormPresetIds } from './UserActionFormPresets'
-import { parseUserActionFormXml } from './UserActionFormXml'
-import { DefaultNonBlockingCardTimeoutMs, actionIconSchema, actionInputSchema, buildCardForm, buildConfirmationMessage, buildUserActionCards, cardActionSchema, cardIconSchema, cardToneSchema, enablePromptFeatureActions, formPresetSchema, guidedUserActionCardSchema, guidedUserActionCardsSchema, normalizeGuidedUserActionCards, normalizePresetCardIcon, normalizePresetCardTone, normalizePresetUserActionCards, normalizeResultValues, presetCardKindSchema, presetUserActionCardSchema, presetUserActionCardsSchema, promptFeatureSchema, readActionCardResults, showUserActionCardsDescription, userActionCardSchema, userActionCardsSchema } from './UserActionCard'
-import type { BuildCardFormResult, BuildUserActionCardsError, BuildUserActionCardsResult, GuidedShowUserActionCardsInput, PresetShowUserActionCardsInput, ShowUserActionCardsInput } from './UserActionCard'
 
-const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
-  description: showUserActionCardsDescription,
+
+
+
+
+import { defineVelaTool } from '../../ToolTypes'
+
+import type { ShowUserActionCardsInput } from './UserActionCard'
+import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
+
+const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
+  name: 'show_user_action_cards',
+  role: 'control',
+  category: 'general',
+  summary: '展示一组通用用户动作卡片。',
+  suitable: ['需要请求用户确认、开启插件、收集输入或展示可选操作。'],
+  forbidden: ['不要把它当作普通通知刷屏；没有用户决策价值时不要调用。'],
+  protocol: ['需要表单时传 formPreset 或 formXml，并提供 submit_form action。'],
+  usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
+  examples: [
+    {
+      cards: [
+        {
+          title: '确认',
+          description: '请确认是否继续。',
+          tone: 'warning',
+          blocking: true,
+          actions: [{ kind: 'acknowledge', label: '确认' }],
+        },
+      ],
+    },
+  ],
+  notes: ['存在 blocking 卡时会等待用户完成、拒绝或超时后返回。'],
   schema: userActionCardsSchema,
   surfaces: {
     preset: {
-      description: toolDescription({
-        categoryId: 'general',
-        description: '用预制形态展示用户动作卡片。',
-        suitable: ['低成本模型需要快速生成插件、表单、确认或信息卡。'],
-        forbidden: ['不要用于自定义表单 XML。'],
-        usage: ['传 cards；按 kind 补 formPreset 或 promptFeatures。'],
-        examples: ['开启插件卡：preset({ cards: [{ kind: "plugin", title: "开启浏览器", description: "...", blocking: true, promptFeatures: ["browser"] }] })。'],
-        notes: ['复杂卡片使用 guided 或 expert。'],
-      }),
+      role: 'control',
+      summary: '用预制形态展示用户动作卡片。',
+      suitable: ['低成本模型需要快速生成插件、表单、确认或信息卡。'],
+      forbidden: ['不要用于自定义表单 XML。'],
+      usage: ['传 cards；按 kind 补 formPreset 或 promptFeatures。'],
+      examples: [{ cards: [{ kind: "plugin", title: "开启浏览器", description: "...", blocking: true, promptFeatures: ["browser"] }] }],
+      notes: ['复杂卡片使用 guided 或 expert。'],
       schema: presetUserActionCardsSchema,
       normalize: normalizePresetUserActionCards,
     },
     guided: {
-      description: toolDescription({
-        categoryId: 'general',
-        description: '展示结构化用户动作卡片组。',
-        suitable: ['需要常用按钮、插件开启或内置 formPreset 表单。'],
-        forbidden: ['不要传自定义 XML；需要 raw XML 时切到 expert。'],
-        usage: ['传 cards；action.kind 使用支持的五类动作。'],
-        examples: ['表单卡：guided({ cards: [{ title: "补充需求", description: "...", blocking: true, formPreset: "project_brief", actions: [...] }] })。'],
-        notes: ['支持 enable_prompt_features、acknowledge、reject、submit_input、submit_form。'],
-      }),
+      role: 'control',
+      summary: '展示结构化用户动作卡片组。',
+      suitable: ['需要常用按钮、插件开启或内置 formPreset 表单。'],
+      forbidden: ['不要传自定义 XML；需要 raw XML 时切到 expert。'],
+      usage: ['传 cards；action.kind 使用支持的五类动作。'],
+      examples: [
+        {
+          cards: [
+            {
+              title: '补充需求',
+              description: '请补充项目背景。',
+              blocking: true,
+              formPreset: 'project_brief',
+              actions: [{ kind: 'submit_form', label: '提交' }],
+            },
+          ],
+        },
+      ],
+      notes: ['支持 enable_prompt_features、acknowledge、reject、submit_input、submit_form。'],
       schema: guidedUserActionCardsSchema,
       normalize: normalizeGuidedUserActionCards,
     },
     expert: {
-      description: showUserActionCardsDescription,
+      role: 'control',
+      summary: '展示完整结构的用户动作卡片组。',
+      suitable: ['需要自定义表单 XML、完整 action 配置或精细卡片字段。'],
+      forbidden: ['不要用它发送普通无交互通知。'],
+      protocol: ['需要表单时传 formPreset 或 formXml，并提供 submit_form action。'],
+      usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
+      examples: [
+        {
+          cards: [
+            {
+              title: '确认',
+              description: '请确认是否继续。',
+              tone: 'warning',
+              blocking: true,
+              actions: [{ kind: 'acknowledge', label: '确认' }],
+            },
+          ],
+        },
+      ],
+      notes: ['存在 blocking 卡时会等待用户完成、拒绝或超时后返回。'],
       schema: userActionCardsSchema,
     },
   },
@@ -123,7 +159,7 @@ const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
       message: '已展示非阻塞式用户动作卡片组；模型可以继续根据任务需要推进。',
     }
   },
-}
+})
 const userActionCardTools = {
   show_user_action_cards: showUserActionCards,
 }

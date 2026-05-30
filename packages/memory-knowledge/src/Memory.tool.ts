@@ -1,33 +1,23 @@
 import { z } from 'zod'
 
-import { MemoryKinds } from '@velaros/core/constants/storage'
-import type {
-  MemoryKind,
-  MemoryRecord,
-  MemorySearchResult,
-  MemoryUpsertInput,
-} from '@velaros/core/types'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { MemoryReadCapability, MemoryWriteCapability } from './Capabilities'
-import type { VelaTool } from './Types'
-import { AutoMergeCandidateLimit, AutoMergeConfidenceThreshold, applyMemoryScopeMetadata, buildMemorySearchQuery, buildMergedMemoryInput, buildSessionMemoryMetadata, calculateOverlapScore, calculateTagOverlapScore, compactRelatedMemory, containsComparableText, ensureMemoryScopeCompatible, extractMemoryTokens, findAutoMergeCandidate, getActiveWorkspaceRoot, memoryKindSchema, mergeMemoryContent, mergeMemoryMetadata, mergeMemorySummary, mergeUniqueStrings, normalizeMemoryKeyText, normalizeMemoryMatchText, readStringMetadata, resolveMemoryMergeDecision, resolveSaveMemoryScope, resolveSearchMemoryScope, scoreMemoryMergeCandidate, shouldDefaultWorkspaceScopeForKind, shouldDefaultWorkspaceScopeForSearch } from './MemoryTools'
-import type { ArchiveMemoryInput, MemoryMergeDecision, MemoryScope, MemoryToolContext, SaveMemoryInput, SearchMemoriesInput } from './MemoryTools'
+import type { ArchiveMemoryInput, SaveMemoryInput, SearchMemoriesInput } from './MemoryTools'
+import { applyMemoryScopeMetadata, buildMergedMemoryInput, buildSessionMemoryMetadata, compactRelatedMemory, memoryKindSchema, resolveMemoryMergeDecision, resolveSaveMemoryScope, resolveSearchMemoryScope } from './MemoryTools'
+import { defineMemoryKnowledgeTool } from './Types'
 
-const saveMemory: VelaTool<SaveMemoryInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '保存可长期复用的信息到记忆。',
-    suitable: ['需要保存稳定用户偏好、项目事实、决策、纠错或任务上下文。'],
-    forbidden: ['不要保存无意义寒暄、一次性填充内容或未经确认的临时猜测。'],
-    protocol: ['保存前先考虑是否已有同主题记忆；找到候选时传 mergeWithMemoryId 合并。'],
-    usage: ['传 kind、title 和 content；项目或任务记忆按需传 workspaceRoot、taskKey。'],
-    examples: ['保存项目决策：save_memory({ kind: "project", title: "API auth decision", content: "..." })。'],
-    notes: ['未传 mergeWithMemoryId 时也会自动查找高置信候选，减少重复记忆。'],
-  }),
+const saveMemory = defineMemoryKnowledgeTool<SaveMemoryInput>({
+  name: 'save_memory',
+  role: 'memory',
+  category: 'memory',
+  summary: '保存可长期复用的信息到记忆。',
+  suitable: ['需要保存稳定用户偏好、项目事实、决策、纠错或任务上下文。'],
+  forbidden: ['不要保存无意义寒暄、一次性填充内容或未经确认的临时猜测。'],
+  protocol: ['保存前先考虑是否已有同主题记忆；找到候选时传 mergeWithMemoryId 合并。'],
+  usage: ['传 kind、title 和 content；项目或任务记忆按需传 workspaceRoot、taskKey。'],
+  examples: [{ kind: "project", title: "API auth decision", content: "..." }],
+  notes: ['未传 mergeWithMemoryId 时也会自动查找高置信候选，减少重复记忆。'],
   schema: z.object({
     kind: memoryKindSchema.describe(
       parameterDescription({
@@ -147,18 +137,18 @@ const saveMemory: VelaTool<SaveMemoryInput> = {
       memory,
     }
   },
-}
+})
 
-const searchMemories: VelaTool<SearchMemoriesInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '按语义和文本相关性搜索已保存记忆。',
-    suitable: ['答案可能已在记忆里，或保存前需要查找同主题记忆。'],
-    forbidden: ['不要在未搜索记忆时重复询问用户已保存的信息。'],
-    usage: ['传 query；按需用 kinds、workspaceRoot、taskKey 或 createdAfter 缩小范围。'],
-    examples: ['搜索项目事实：search_memories({ query: "auth decision", kinds: ["project"], limit: 5 })。'],
-    notes: ['只检索 project/task 且省略 workspaceRoot 时会默认使用当前激活工作区。'],
-  }),
+const searchMemories = defineMemoryKnowledgeTool<SearchMemoriesInput>({
+  name: 'search_memories',
+  role: 'memory',
+  category: 'memory',
+  summary: '按语义和文本相关性搜索已保存记忆。',
+  suitable: ['答案可能已在记忆里，或保存前需要查找同主题记忆。'],
+  forbidden: ['不要在未搜索记忆时重复询问用户已保存的信息。'],
+  usage: ['传 query；按需用 kinds、workspaceRoot、taskKey 或 createdAfter 缩小范围。'],
+  examples: [{ query: "auth decision", kinds: ["project"], limit: 5 }],
+  notes: ['只检索 project/task 且省略 workspaceRoot 时会默认使用当前激活工作区。'],
   schema: z.object({
     query: z.string().min(1).describe(
       parameterDescription({
@@ -229,18 +219,18 @@ const searchMemories: VelaTool<SearchMemoriesInput> = {
       results,
     }
   },
-}
+})
 
-const getMemory: VelaTool<{ id: string }> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '按精确 id 获取单条记忆。',
-    suitable: ['search_memories 返回候选后，需要读取完整记录。'],
-    forbidden: ['不要用它搜索未知记忆；搜索用 search_memories。'],
-    usage: ['传精确 id。'],
-    examples: ['读取记忆：get_memory({ id: "mem_123" })。'],
-    notes: ['已归档记忆不可见。'],
-  }),
+const getMemory = defineMemoryKnowledgeTool<{ id: string }>({
+  name: 'get_memory',
+  role: 'memory',
+  category: 'memory',
+  summary: '按精确 id 获取单条记忆。',
+  suitable: ['search_memories 返回候选后，需要读取完整记录。'],
+  forbidden: ['不要用它搜索未知记忆；搜索用 search_memories。'],
+  usage: ['传精确 id。'],
+  examples: [{ id: "mem_123" }],
+  notes: ['已归档记忆不可见。'],
   schema: z.object({
     id: z.string().min(1).describe(
       parameterDescription({
@@ -260,18 +250,18 @@ const getMemory: VelaTool<{ id: string }> = {
     }
     return { memory }
   },
-}
+})
 
-const archiveMemory: VelaTool<ArchiveMemoryInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '归档一条记忆。',
-    suitable: ['需要让某条记忆对模型默认不可见。'],
-    forbidden: ['不要把归档描述成真删除。'],
-    usage: ['传记忆 id；可传 reason 说明本次归档原因。'],
-    examples: ['归档过期记忆：archive_memory({ id: "mem_123", reason: "outdated" })。'],
-    notes: ['归档是软删除；真正删除只能由用户在记忆管理页面执行。'],
-  }),
+const archiveMemory = defineMemoryKnowledgeTool<ArchiveMemoryInput>({
+  name: 'archive_memory',
+  role: 'memory',
+  category: 'memory',
+  summary: '归档一条记忆。',
+  suitable: ['需要让某条记忆对模型默认不可见。'],
+  forbidden: ['不要把归档描述成真删除。'],
+  usage: ['传记忆 id；可传 reason 说明本次归档原因。'],
+  examples: [{ id: "mem_123", reason: "outdated" }],
+  notes: ['归档是软删除；真正删除只能由用户在记忆管理页面执行。'],
   schema: z.object({
     id: z.string().min(1).describe(
       parameterDescription({
@@ -300,7 +290,7 @@ const archiveMemory: VelaTool<ArchiveMemoryInput> = {
       memory,
     }
   },
-}
+})
 
 /** memory 类别公开工具集合。 */
 const memoryTools = {

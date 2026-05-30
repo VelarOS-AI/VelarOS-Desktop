@@ -1,6 +1,10 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
-import type { ToolContractRuntimeSpec } from '@velaros/core/tool-contract'
+import {
+  defineToolRuntimeSpec,
+  type DefineToolRuntimeSpecInput,
+  type ToolContractRuntimeSpec,
+} from '@velaros/core/tool-contract'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -125,3 +129,15 @@ export type ToolContext = MemoryKnowledgeToolContext
 
 export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
   ToolContractRuntimeSpec<TInput, MemoryKnowledgeToolContext, unknown, ToolPermission>
+
+export type DefineMemoryKnowledgeToolInput<
+  TInput extends Record<string, unknown> = Record<string, unknown>,
+> = DefineToolRuntimeSpecInput<TInput, MemoryKnowledgeToolContext, unknown, ToolPermission> & {
+  category: 'memory' | 'knowledge'
+}
+
+export function defineMemoryKnowledgeTool<TInput extends Record<string, unknown>>(
+  input: DefineMemoryKnowledgeToolInput<TInput>
+): VelaTool<TInput> {
+  return defineToolRuntimeSpec(input)
+}

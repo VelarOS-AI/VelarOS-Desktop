@@ -1,36 +1,22 @@
-import { stat } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
 
-import { z } from 'zod'
 
-import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { AppError } from '@shared/error'
-import type {
-  SystemBackgroundTaskRecord,
-  SystemCommandRunRecord,
-  SystemOpenPortInfo,
-} from '@shared/types'
+import { defineVelaTool } from '../../ToolTypes'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-import type { ToolContext, VelaTool } from '../../ToolTypes'
-import { DEFAULT_INTERVAL_MS, DEFAULT_TIMEOUT_MS, HTTP_REQUEST_TIMEOUT_MS, MAX_INTERVAL_MS, MAX_TIMEOUT_MS, TEXT_EXCERPT_CHARS, backgroundTaskEvidence, backgroundTaskTargetSchema, browserPageTargetSchema, buildBackgroundTaskMissSummary, buildHttpMissSummary, buildInitialObservation, buildNextSuggestedAction, buildResult, buildTextExcerpt, commandRunEvidence, commandRunTargetSchema, createBrowserPageObserver, createObserver, durationTargetSchema, errorMessage, fileTargetSchema, httpTargetSchema, isAbortError, observeBackgroundTask, observeCommandRun, observeFile, observeHttp, observePort, portEvidence, portTargetSchema, requireWorkspaceRoot, resolveWorkspaceFilePath, waitForObservationSchema, waitTargetSchema } from './WaitForObservation'
-import type { Observation, Observer, WaitForObservationInput, WaitForObservationResult, WaitTarget } from './WaitForObservation'
+import type { WaitForObservationInput, WaitForObservationResult } from './WaitForObservation'
+import { buildInitialObservation, buildResult, createObserver, DEFAULT_INTERVAL_MS, DEFAULT_TIMEOUT_MS, isAbortError, waitForObservationSchema } from './WaitForObservation'
 
-const waitForObservation: VelaTool<WaitForObservationInput> = {
-  description: toolDescription({
-    categoryId: 'general',
-    description: '等待一个短时可观察条件。',
-    suitable: ['需要等待 dev server、后台输出、端口、HTTP、文件变化或浏览器页面稳定。'],
-    forbidden: ['不要用它创建定时任务或长期自动化。'],
-    usage: ['传明确 reason、timeoutMs 和 target；按 target.kind 选择对应字段。'],
-    examples: ['等端口开放：wait_for_observation({ reason: "server boot", target: { kind: "port", port: 5173, expected: "open" } })。'],
-    notes: ['返回最新观察证据给模型继续决策。'],
-  }),
+const waitForObservation = defineVelaTool<WaitForObservationInput>({
+  name: 'wait_for_observation',
+  role: 'control',
+  category: 'general',
+  summary: '等待一个短时可观察条件。',
+  suitable: ['需要等待 dev server、后台输出、端口、HTTP、文件变化或浏览器页面稳定。'],
+  forbidden: ['不要用它创建定时任务或长期自动化。'],
+  usage: ['传明确 reason、timeoutMs 和 target；按 target.kind 选择对应字段。'],
+  examples: [{ reason: "server boot", target: { kind: "port", port: 5173, expected: "open" } }],
+  notes: ['返回最新观察证据给模型继续决策。'],
   schema: waitForObservationSchema,
   permissions: [],
   isConcurrencySafe: () => false,
@@ -99,7 +85,7 @@ const waitForObservation: VelaTool<WaitForObservationInput> = {
       timers.dispose()
     }
   },
-}
+})
 const waitForObservationTools = {
   wait_for_observation: waitForObservation,
 }

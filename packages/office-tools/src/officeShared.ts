@@ -17,7 +17,11 @@ import {
   WorkspaceInternalEntryNameSet,
 } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
-import type { ToolContractRuntimeSpec } from '@velaros/core/tool-contract'
+import {
+  defineToolRuntimeSpec,
+  type DefineToolRuntimeSpecInput,
+  type ToolContractRuntimeSpec,
+} from '@velaros/core/tool-contract'
 import type {
   SystemCommandResult,
   SystemEnvironmentCommandAvailability,
@@ -110,6 +114,17 @@ export interface OfficeToolContext {
 
 export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
   ToolContractRuntimeSpec<TInput, OfficeToolContext, unknown, OfficeToolPermission>
+
+type DefineOfficeToolInput<TInput extends Record<string, unknown>> = Omit<
+  DefineToolRuntimeSpecInput<TInput, OfficeToolContext, unknown, OfficeToolPermission>,
+  'category'
+>
+
+export function defineOfficeTool<TInput extends Record<string, unknown>>(
+  input: DefineOfficeToolInput<TInput>
+): VelaTool<TInput> {
+  return defineToolRuntimeSpec({ ...input, category: 'office' })
+}
 
 export const OfficeDocumentWriteCapability = {
   effectKind: 'write',

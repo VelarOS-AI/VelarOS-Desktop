@@ -8,23 +8,13 @@
 import type { CellValue, Workbook } from 'exceljs'
 import { z } from 'zod'
 
-import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
 import {
-  buildWorkspaceMutationSkippedResult,
-  OfficeDocumentWriteCapability,
-  type OfficeToolContext,
   outputPathSchema,
-  prepareOfficeOutputPath,
-  runWithDirectory,
-  toolRequiresWorkspace,
-  type VelaTool,
-  writeOfficeBuffer,
 } from './officeShared'
 
 export const log = logRuntime.tag('SpreadsheetTool')
@@ -458,7 +448,7 @@ export function parseDelimitedSpreadsheetLine(line: string, delimiter: string): 
 export function coerceSpreadsheetDynamicCell(value: unknown): ExcelCellInput {
   if (isString(value) || isNumber(value) || isBoolean(value) || !isPresent(value)) return value
   if (value instanceof Date) return { dateValue: value.toISOString() }
-  if (isObject(value)) return value as ExcelCellInput
+  if (isObject(value)) return value
   return String(value ?? '')
 }
 

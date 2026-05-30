@@ -16,10 +16,7 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
@@ -29,29 +26,28 @@ import {
   browserTargetHintSchema,
   normalizeBrowserTargetHint,
 } from './Target'
-import type { VelaTool } from './Types'
+import { defineBrowserTool } from './Types'
 
 /** 对 inspect/query 得到的 target 执行点击或填充。 */
-const browserPerformTargetAction: VelaTool<{
+const browserPerformTargetAction = defineBrowserTool<{
   action: 'click' | 'fill'
   target: BrowserTargetHintInput
   value?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '操作当前页面上的目标元素。',
-    suitable: [
+}>({
+  name: 'browser_perform_target_action',
+  role: 'control',
+  summary: '操作当前页面上的目标元素。',
+  suitable: [
       '需要点击或填写已经定位到的页面元素。',
       'target 来自页面检查、元素查询或 recipe 草稿。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它执行任意脚本或跨站点操作。',
       '不要在 target 不稳定时强行操作；先重新查询元素。',
     ],
-    usage: ['传 action 和 target；action=fill 时必须传 value。'],
-    examples: ['点击按钮：browser_perform_target_action({ action: "click", target: { css: "button[type=submit]" } })。'],
-    notes: ['只作用于当前受控页面。'],
-  }),
+  usage: ['传 action 和 target；action=fill 时必须传 value。'],
+  examples: [{ action: "click", target: { css: "button[type=submit]" } }],
+  notes: ['只作用于当前受控页面。'],
   schema: z
     .object({
       action: z.enum(['click', 'fill']).describe(
@@ -88,28 +84,24 @@ const browserPerformTargetAction: VelaTool<{
   capabilities: BrowserControlCapability,
   surfaces: {
     guided: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description: '用扁平参数操作页面元素。',
-        suitable: ['需要用 css、文本、名称或属性直接定位元素。'],
-        forbidden: ['不要在缺少定位线索时调用。'],
-        usage: ['传 action 和至少一种定位字段；fill 还要传 value。'],
-        examples: ['填写输入框：guided({ action: "fill", css: "input[name=q]", value: "VelarOS" })。'],
-        notes: ['normalize 会把扁平字段转换为 target。'],
-      }),
+      role: 'control',
+      summary: '用扁平参数操作页面元素。',
+      suitable: ['需要用 css、文本、名称或属性直接定位元素。'],
+      forbidden: ['不要在缺少定位线索时调用。'],
+      usage: ['传 action 和至少一种定位字段；fill 还要传 value。'],
+      examples: [{ action: "fill", css: "input[name=q]", value: "VelarOS" }],
+      notes: ['normalize 会把扁平字段转换为 target。'],
       schema: browserPerformTargetActionGuidedSchema,
       normalize: normalizeBrowserPerformTargetActionGuided,
     },
     preset: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description: '按 CSS selector 点击页面元素。',
-        suitable: ['只需要点击一个 CSS selector 明确的元素。'],
-        forbidden: ['不要用于填写输入框或多线索定位。'],
-        usage: ['传 css。'],
-        examples: ['点击提交按钮：preset({ css: "button[type=submit]" })。'],
-        notes: ['需要 fill 时使用 guided 或 direct。'],
-      }),
+      role: 'control',
+      summary: '按 CSS selector 点击页面元素。',
+      suitable: ['只需要点击一个 CSS selector 明确的元素。'],
+      forbidden: ['不要用于填写输入框或多线索定位。'],
+      usage: ['传 css。'],
+      examples: [{ css: "button[type=submit]" }],
+      notes: ['需要 fill 时使用 guided 或 direct。'],
       schema: z.object({
         css: z.string().min(1).max(1000).describe(
           parameterDescription({
@@ -138,22 +130,21 @@ const browserPerformTargetAction: VelaTool<{
       value,
     })
   },
-}
+})
 
 /** 控制当前页面导航：后退、前进、刷新或 goto。 */
-const browserNavigatePage: VelaTool<{
+const browserNavigatePage = defineBrowserTool<{
   action: BrowserPageNavigationOptions['action']
   url?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '控制当前页面导航。',
-    suitable: ['需要后退、前进、刷新或跳转 URL。'],
-    forbidden: ['不要用它进入新站点工作区；新站点用 enter_browser_site。'],
-    usage: ['传 action；action=goto 时传 url。'],
-    examples: ['跳转页面：browser_navigate_page({ action: "goto", url: "https://example.com" })。'],
-    notes: ['导航后会同步当前 browser context。'],
-  }),
+}>({
+  name: 'browser_navigate_page',
+  role: 'control',
+  summary: '控制当前页面导航。',
+  suitable: ['需要后退、前进、刷新或跳转 URL。'],
+  forbidden: ['不要用它进入新站点工作区；新站点用 enter_browser_site。'],
+  usage: ['传 action；action=goto 时传 url。'],
+  examples: [{ action: "goto", url: "https://example.com" }],
+  notes: ['导航后会同步当前 browser context。'],
   schema: z
     .object({
       action: z.enum(['back', 'forward', 'reload', 'goto']).describe(
@@ -189,15 +180,13 @@ const browserNavigatePage: VelaTool<{
   capabilities: BrowserControlCapability,
   surfaces: {
     preset: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description: '跳转到指定 URL。',
-        suitable: ['需要直接打开当前站点内的某个 URL。'],
-        forbidden: ['不要用于后退、前进或刷新。'],
-        usage: ['传 url。'],
-        examples: ['preset({ url: "https://example.com/search" })。'],
-        notes: ['跨主站点切换优先使用 enter_browser_site。'],
-      }),
+      role: 'control',
+      summary: '跳转到指定 URL。',
+      suitable: ['需要直接打开当前站点内的某个 URL。'],
+      forbidden: ['不要用于后退、前进或刷新。'],
+      usage: ['传 url。'],
+      examples: [{ url: "https://example.com/search" }],
+      notes: ['跨主站点切换优先使用 enter_browser_site。'],
       schema: z.object({
         url: z.string().min(1).max(2048).describe(
           parameterDescription({
@@ -214,15 +203,13 @@ const browserNavigatePage: VelaTool<{
       },
     },
     guided: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description: '用紧凑参数控制页面导航。',
-        suitable: ['需要 url 默认 goto，或显式 back、forward、reload。'],
-        forbidden: ['不要同时表达互相冲突的导航意图。'],
-        usage: ['传 url 可省略 action；否则传 action。'],
-        examples: ['guided({ url: "https://example.com" })。'],
-        notes: ['normalize 会把仅 url 的输入转换为 goto。'],
-      }),
+      role: 'control',
+      summary: '用紧凑参数控制页面导航。',
+      suitable: ['需要 url 默认 goto，或显式 back、forward、reload。'],
+      forbidden: ['不要同时表达互相冲突的导航意图。'],
+      usage: ['传 url 可省略 action；否则传 action。'],
+      examples: [{ url: "https://example.com" }],
+      notes: ['normalize 会把仅 url 的输入转换为 goto。'],
       schema: browserNavigatePageGuidedSchema,
       normalize: normalizeBrowserNavigatePageGuided,
     },
@@ -239,24 +226,23 @@ const browserNavigatePage: VelaTool<{
       url,
     })
   },
-}
+})
 
 /** 滚动当前页面。 */
-const browserScrollPage: VelaTool<{
+const browserScrollPage = defineBrowserTool<{
   direction?: BrowserPageScrollOptions['direction']
   amount?: number
   x?: number
   y?: number
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '滚动当前页面。',
-    suitable: ['需要查看页面其他区域或触发懒加载内容。'],
-    forbidden: ['不要用滚动替代导航或元素定位。'],
-    usage: ['传 direction/amount，或传 x/y 像素偏移。'],
-    examples: ['向下滚动：browser_scroll_page({ direction: "down", amount: 800 })。'],
-    notes: ['返回滚动后的位置和页面可滚动范围。'],
-  }),
+}>({
+  name: 'browser_scroll_page',
+  role: 'control',
+  summary: '滚动当前页面。',
+  suitable: ['需要查看页面其他区域或触发懒加载内容。'],
+  forbidden: ['不要用滚动替代导航或元素定位。'],
+  usage: ['传 direction/amount，或传 x/y 像素偏移。'],
+  examples: [{ direction: "down", amount: 800 }],
+  notes: ['返回滚动后的位置和页面可滚动范围。'],
   schema: z.object({
     direction: z
       .enum(['up', 'down', 'left', 'right', 'top', 'bottom'])
@@ -307,21 +293,20 @@ const browserScrollPage: VelaTool<{
       y,
     })
   },
-}
+})
 
 /** 向当前焦点输入文本。 */
-const browserTypeText: VelaTool<{
+const browserTypeText = defineBrowserTool<{
   text: string
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '向当前焦点元素输入文本。',
-    suitable: ['需要模拟真实键盘输入。'],
-    forbidden: ['不要在未确认焦点位置时输入敏感或破坏性内容。'],
-    usage: ['先点击或 Tab 到目标控件，再传 text。'],
-    examples: ['输入搜索词：browser_type_text({ text: "VelarOS" })。'],
-    notes: ['不会直接修改 DOM value。'],
-  }),
+}>({
+  name: 'browser_type_text',
+  role: 'control',
+  summary: '向当前焦点元素输入文本。',
+  suitable: ['需要模拟真实键盘输入。'],
+  forbidden: ['不要在未确认焦点位置时输入敏感或破坏性内容。'],
+  usage: ['先点击或 Tab 到目标控件，再传 text。'],
+  examples: [{ text: "VelarOS" }],
+  notes: ['不会直接修改 DOM value。'],
   schema: z.object({
     text: z.string().min(1).max(20000).describe(
       parameterDescription({
@@ -342,24 +327,23 @@ const browserTypeText: VelaTool<{
       text,
     })
   },
-}
+})
 
 /** 发送键盘按键。 */
-const browserPressKey: VelaTool<{
+const browserPressKey = defineBrowserTool<{
   key: string
   modifiers?: BrowserPressKeyOptions['modifiers']
   repeat?: number
   waitForNavigation?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '向当前页面发送键盘按键。',
-    suitable: ['需要提交表单、切换焦点或触发键盘快捷键。'],
-    forbidden: ['不要在不清楚焦点位置时发送破坏性快捷键。'],
-    usage: ['传 key；需要组合键时传 modifiers。'],
-    examples: ['按 Enter：browser_press_key({ key: "Enter" })。'],
-    notes: ['按键作用于当前页面焦点。'],
-  }),
+}>({
+  name: 'browser_press_key',
+  role: 'control',
+  summary: '向当前页面发送键盘按键。',
+  suitable: ['需要提交表单、切换焦点或触发键盘快捷键。'],
+  forbidden: ['不要在不清楚焦点位置时发送破坏性快捷键。'],
+  usage: ['传 key；需要组合键时传 modifiers。'],
+  examples: [{ key: "Enter" }],
+  notes: ['按键作用于当前页面焦点。'],
   schema: z.object({
     key: z.string().min(1).max(80).describe(
       parameterDescription({
@@ -417,22 +401,21 @@ const browserPressKey: VelaTool<{
       waitForNavigation,
     })
   },
-}
+})
 
 /** 移动虚拟鼠标。 */
-const browserMoveMouse: VelaTool<{
+const browserMoveMouse = defineBrowserTool<{
   x: number
   y: number
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '移动当前页面的虚拟鼠标。',
-    suitable: ['需要悬停触发 UI，或在坐标点击前移动光标。'],
-    forbidden: ['不要用它点击；点击用 browser_click_coordinates。'],
-    usage: ['传视口坐标 x 和 y。'],
-    examples: ['移动到按钮中心：browser_move_mouse({ x: 120, y: 240 })。'],
-    notes: ['坐标基于当前 viewport。'],
-  }),
+}>({
+  name: 'browser_move_mouse',
+  role: 'control',
+  summary: '移动当前页面的虚拟鼠标。',
+  suitable: ['需要悬停触发 UI，或在坐标点击前移动光标。'],
+  forbidden: ['不要用它点击；点击用 browser_click_coordinates。'],
+  usage: ['传视口坐标 x 和 y。'],
+  examples: [{ x: 120, y: 240 }],
+  notes: ['坐标基于当前 viewport。'],
   schema: z.object({
     x: z.number().int().min(0).max(10000).describe(
       parameterDescription({
@@ -449,15 +432,13 @@ const browserMoveMouse: VelaTool<{
   capabilities: BrowserControlCapability,
   surfaces: {
     preset: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description: '按视口坐标移动鼠标。',
-        suitable: ['需要用简化参数移动光标。'],
-        forbidden: ['不要用于点击页面。'],
-        usage: ['传 x 和 y。'],
-        examples: ['preset({ x: 80, y: 160 })。'],
-        notes: ['坐标基于当前 viewport。'],
-      }),
+      role: 'control',
+      summary: '按视口坐标移动鼠标。',
+      suitable: ['需要用简化参数移动光标。'],
+      forbidden: ['不要用于点击页面。'],
+      usage: ['传 x 和 y。'],
+      examples: [{ x: 80, y: 160 }],
+      notes: ['坐标基于当前 viewport。'],
       schema: z.object({
         x: z.number().int().min(0).max(10000).describe(
           parameterDescription({
@@ -476,15 +457,13 @@ const browserMoveMouse: VelaTool<{
       }),
     },
     guided: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description: '用紧凑参数移动鼠标。',
-        suitable: ['截图定位后需要把鼠标移到固定坐标。'],
-        forbidden: ['不要用它点击页面。'],
-        usage: ['传 x 和 y。'],
-        examples: ['guided({ x: 120, y: 240 })。'],
-        notes: ['坐标基于当前 viewport。'],
-      }),
+      role: 'control',
+      summary: '用紧凑参数移动鼠标。',
+      suitable: ['截图定位后需要把鼠标移到固定坐标。'],
+      forbidden: ['不要用它点击页面。'],
+      usage: ['传 x 和 y。'],
+      examples: [{ x: 120, y: 240 }],
+      notes: ['坐标基于当前 viewport。'],
       schema: browserClickCoordinatesGuidedSchema,
       normalize: normalizeBrowserClickCoordinatesGuided,
     },
@@ -501,25 +480,24 @@ const browserMoveMouse: VelaTool<{
       y,
     })
   },
-}
+})
 
 /** 以 viewport 坐标点击页面。 */
-const browserClickCoordinates: VelaTool<{
+const browserClickCoordinates = defineBrowserTool<{
   x: number
   y: number
   button?: BrowserClickCoordinatesOptions['button']
   clickCount?: number
   waitForNavigation?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '按视口坐标点击页面。',
-    suitable: ['无法稳定定位元素，只能按截图坐标点击。'],
-    forbidden: ['不要优先使用坐标点击；能定位元素时用 target action。'],
-    usage: ['传 x、y；按需传 button、clickCount 和 waitForNavigation。'],
-    examples: ['点击坐标：browser_click_coordinates({ x: 200, y: 320 })。'],
-    notes: ['坐标基于当前 viewport。'],
-  }),
+}>({
+  name: 'browser_click_coordinates',
+  role: 'control',
+  summary: '按视口坐标点击页面。',
+  suitable: ['无法稳定定位元素，只能按截图坐标点击。'],
+  forbidden: ['不要优先使用坐标点击；能定位元素时用 target action。'],
+  usage: ['传 x、y；按需传 button、clickCount 和 waitForNavigation。'],
+  examples: [{ x: 200, y: 320 }],
+  notes: ['坐标基于当前 viewport。'],
   schema: z.object({
     x: z.number().int().min(0).max(10000).describe(
       parameterDescription({
@@ -574,23 +552,22 @@ const browserClickCoordinates: VelaTool<{
       waitForNavigation,
     })
   },
-}
+})
 
 /** 等待页面中某个 selector 达到期望状态。 */
-const browserWaitForSelector: VelaTool<{
+const browserWaitForSelector = defineBrowserTool<{
   selector: string
   visible?: boolean
   timeoutMs?: number
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '等待页面元素出现。',
-    suitable: ['点击、跳转、输入或异步加载后等待页面稳定。'],
-    forbidden: ['不要用它等待任意文本；文本检查用页面查询或检查工具。'],
-    usage: ['传 selector；需要可见元素时传 visible=true。'],
-    examples: ['等待结果列表：browser_wait_for_selector({ selector: ".results", visible: true })。'],
-    notes: ['等待期间不应并发执行其他页面操作。'],
-  }),
+}>({
+  name: 'browser_wait_for_selector',
+  role: 'control',
+  summary: '等待页面元素出现。',
+  suitable: ['点击、跳转、输入或异步加载后等待页面稳定。'],
+  forbidden: ['不要用它等待任意文本；文本检查用页面查询或检查工具。'],
+  usage: ['传 selector；需要可见元素时传 visible=true。'],
+  examples: [{ selector: ".results", visible: true }],
+  notes: ['等待期间不应并发执行其他页面操作。'],
   schema: z.object({
     selector: z.string().min(1).max(1000).describe(
       parameterDescription({
@@ -631,22 +608,21 @@ const browserWaitForSelector: VelaTool<{
       timeoutMs,
     })
   },
-}
+})
 
 /** 设置当前页面 viewport 尺寸。 */
-const browserSetViewport: VelaTool<{
+const browserSetViewport = defineBrowserTool<{
   width: number
   height: number
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '设置当前页面视口尺寸。',
-    suitable: ['复现移动端或桌面端布局，或截图前固定尺寸。'],
-    forbidden: ['不要用它缩放页面内容；缩放用 browser_set_page_zoom。'],
-    usage: ['传 width 和 height。'],
-    examples: ['设置桌面视口：browser_set_viewport({ width: 1440, height: 900 })。'],
-    notes: ['会影响后续截图和坐标操作。'],
-  }),
+}>({
+  name: 'browser_set_viewport',
+  role: 'control',
+  summary: '设置当前页面视口尺寸。',
+  suitable: ['复现移动端或桌面端布局，或截图前固定尺寸。'],
+  forbidden: ['不要用它缩放页面内容；缩放用 browser_set_page_zoom。'],
+  usage: ['传 width 和 height。'],
+  examples: [{ width: 1440, height: 900 }],
+  notes: ['会影响后续截图和坐标操作。'],
   schema: z.object({
     width: z.number().int().min(320).max(3840).describe(
       parameterDescription({
@@ -673,23 +649,22 @@ const browserSetViewport: VelaTool<{
       height,
     })
   },
-}
+})
 
 /** 设置当前页面缩放比例。 */
-const browserSetPageZoom: VelaTool<{
+const browserSetPageZoom = defineBrowserTool<{
   action: BrowserPageZoomOptions['action']
   zoomFactor?: number
   step?: number
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '调整当前页面缩放比例。',
-    suitable: ['文字过小、坐标点击困难，或需要缩小查看页面宽度。'],
-    forbidden: ['不要用它改变 viewport 尺寸；视口尺寸用 browser_set_viewport。'],
-    usage: ['传 action；action=set 时传 zoomFactor。'],
-    examples: ['重置缩放：browser_set_page_zoom({ action: "reset" })。'],
-    notes: ['缩放影响视觉呈现和坐标映射。'],
-  }),
+}>({
+  name: 'browser_set_page_zoom',
+  role: 'control',
+  summary: '调整当前页面缩放比例。',
+  suitable: ['文字过小、坐标点击困难，或需要缩小查看页面宽度。'],
+  forbidden: ['不要用它改变 viewport 尺寸；视口尺寸用 browser_set_viewport。'],
+  usage: ['传 action；action=set 时传 zoomFactor。'],
+  examples: [{ action: "reset" }],
+  notes: ['缩放影响视觉呈现和坐标映射。'],
   schema: z
     .object({
       action: z
@@ -748,7 +723,7 @@ const browserSetPageZoom: VelaTool<{
       step: toOptional(numberOrNull(step)),
     })
   },
-}
+})
 
 /** 页面交互类工具出口。 */
 const browserInteractionTools = {

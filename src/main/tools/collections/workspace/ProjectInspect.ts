@@ -1,14 +1,7 @@
-import { z } from 'zod'
 
 import { logRuntime } from '@velaros/core/logger'
 import { isArray, isObject, isPlainObject, isPresent, isString } from '@velaros/core/typeGuards'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-
-import { runWithDirectory } from './Helpers'
 import type { VelaTool } from './Types'
 
 export const log = logRuntime.tag('ProjectInspectTools')

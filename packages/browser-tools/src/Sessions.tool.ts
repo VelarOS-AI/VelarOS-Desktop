@@ -1,9 +1,6 @@
 import { z } from 'zod'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import {
   BrowserArtifactReadCapability,
@@ -12,29 +9,28 @@ import {
   BrowserSessionCapability,
 } from './Capabilities'
 import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
-import type { VelaTool } from './Types'
+import { defineBrowserTool } from './Types'
 
 /** 进入或切换当前 session 的 browser site 工作区。 */
-const enterBrowserSite: VelaTool<{ url: string }> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '打开网站并进入浏览器会话。',
-    suitable: [
+const enterBrowserSite = defineBrowserTool<{ url: string }>({
+  name: 'enter_browser_site',
+  role: 'control',
+  summary: '打开网站并进入浏览器会话。',
+  suitable: [
       '用户要求打开、访问、分析或操作某个网页。',
       '当前浏览器会话绑定的网站与目标网站不一致。',
     ],
-    forbidden: [
+  forbidden: [
       '不要在没有目标网站时调用。',
       '不要用它访问本地项目文件；项目文件使用 workspace 工具。',
     ],
-    protocol: [
+  protocol: [
       '先进入目标网站，再使用 inspect、query、click、screenshot 等浏览器工具。',
       '切换主站点时保留旧站点工作区，并为新站点创建独立工作区。',
     ],
-    usage: ['传目标 URL；调用成功后后续 browser 工具绑定该站点。'],
-    examples: ['打开本地页面：enter_browser_site({ url: "http://localhost:3000" })。'],
-    notes: ['浏览器工作区按站点隔离，不能跨站点直接读写。'],
-  }),
+  usage: ['传目标 URL；调用成功后后续 browser 工具绑定该站点。'],
+  examples: [{ url: "http://localhost:3000" }],
+  notes: ['浏览器工作区按站点隔离，不能跨站点直接读写。'],
   schema: z.object({
     url: z
       .string()
@@ -64,19 +60,18 @@ const enterBrowserSite: VelaTool<{ url: string }> = {
       message: '已打开并进入当前网站的浏览器会话；如果之前已绑定其他网站，则已同步切换。',
     }
   },
-}
+})
 
 /** 退出当前 browser site 模式。 */
-const leaveBrowserSite: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '退出当前浏览器网站会话。',
-    suitable: ['不再需要当前网站的浏览器能力。'],
-    forbidden: ['不要在仍需继续操作当前网页时调用。'],
-    usage: ['调用时传空对象。'],
-    examples: ['退出浏览器会话：leave_browser_site({})。'],
-    notes: ['退出不会删除该站点已有浏览器工作区产物。'],
-  }),
+const leaveBrowserSite = defineBrowserTool<Record<string, never>>({
+  name: 'leave_browser_site',
+  role: 'control',
+  summary: '退出当前浏览器网站会话。',
+  suitable: ['不再需要当前网站的浏览器能力。'],
+  forbidden: ['不要在仍需继续操作当前网页时调用。'],
+  usage: ['调用时传空对象。'],
+  examples: [{}],
+  notes: ['退出不会删除该站点已有浏览器工作区产物。'],
   schema: z.object({}),
   permissions: [],
   capabilities: BrowserControlCapability,
@@ -92,19 +87,18 @@ const leaveBrowserSite: VelaTool<Record<string, never>> = {
       message: '已退出当前浏览器网站工作区。',
     }
   },
-}
+})
 
 /** 显示并连接当前受控浏览器页面。 */
-const browserShowPage: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '显示并连接当前受控浏览器页面。',
-    suitable: ['需要让当前已绑定网页在内嵌浏览器中可见。'],
-    forbidden: ['不要用它切换网站；切换网站用 enter_browser_site。'],
-    usage: ['调用前必须已有 active browser site。'],
-    examples: ['显示当前页面：browser_show_page({})。'],
-    notes: ['只连接当前受控页面，不提供任意脚本执行。'],
-  }),
+const browserShowPage = defineBrowserTool<Record<string, never>>({
+  name: 'browser_show_page',
+  role: 'control',
+  summary: '显示并连接当前受控浏览器页面。',
+  suitable: ['需要让当前已绑定网页在内嵌浏览器中可见。'],
+  forbidden: ['不要用它切换网站；切换网站用 enter_browser_site。'],
+  usage: ['调用前必须已有 active browser site。'],
+  examples: [{}],
+  notes: ['只连接当前受控页面，不提供任意脚本执行。'],
   schema: z.object({}),
   permissions: ['network'],
   capabilities: BrowserControlCapability,
@@ -117,19 +111,18 @@ const browserShowPage: VelaTool<Record<string, never>> = {
 
     return ctx.browser.showPage()
   },
-}
+})
 
 /** 隐藏当前受控浏览器页面。 */
-const browserHidePage: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '隐藏当前受控浏览器页面。',
-    suitable: ['需要收起可视页面但保留站点会话。'],
-    forbidden: ['不要用它退出 browser mode；退出用 leave_browser_site。'],
-    usage: ['调用前必须已有 active browser site。'],
-    examples: ['隐藏当前页面：browser_hide_page({})。'],
-    notes: ['隐藏后可用 browser_show_page 重新显示。'],
-  }),
+const browserHidePage = defineBrowserTool<Record<string, never>>({
+  name: 'browser_hide_page',
+  role: 'control',
+  summary: '隐藏当前受控浏览器页面。',
+  suitable: ['需要收起可视页面但保留站点会话。'],
+  forbidden: ['不要用它退出 browser mode；退出用 leave_browser_site。'],
+  usage: ['调用前必须已有 active browser site。'],
+  examples: [{}],
+  notes: ['隐藏后可用 browser_show_page 重新显示。'],
   schema: z.object({}),
   permissions: [],
   capabilities: BrowserControlCapability,
@@ -142,19 +135,18 @@ const browserHidePage: VelaTool<Record<string, never>> = {
 
     return ctx.browser.hidePage()
   },
-}
+})
 
 /** 读取当前 browser mode 状态和绑定站点信息。 */
-const getBrowserSiteContext: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '查看当前浏览器会话状态。',
-    suitable: ['需要判断 browser mode 是否激活或查看绑定站点信息。'],
-    forbidden: ['不要用它打开或切换网站。'],
-    usage: ['可在 browser mode 未激活时调用。'],
-    examples: ['查看浏览器状态：get_browser_site_context({})。'],
-    notes: ['返回 active 和当前 browserContext。'],
-  }),
+const getBrowserSiteContext = defineBrowserTool<Record<string, never>>({
+  name: 'get_browser_site_context',
+  role: 'inspect',
+  summary: '查看当前浏览器会话状态。',
+  suitable: ['需要判断 browser mode 是否激活或查看绑定站点信息。'],
+  forbidden: ['不要用它打开或切换网站。'],
+  usage: ['可在 browser mode 未激活时调用。'],
+  examples: [{}],
+  notes: ['返回 active 和当前 browserContext。'],
   schema: z.object({}),
   permissions: [],
   capabilities: BrowserObserveCapability,
@@ -164,19 +156,18 @@ const getBrowserSiteContext: VelaTool<Record<string, never>> = {
     active: ctx.browser.isActive(),
     browserContext: ctx.browser.getContext(),
   }),
-}
+})
 
 /** 读取或创建当前站点工作区 manifest。 */
-const getBrowserWorkspaceManifest: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '读取当前站点浏览器工作区清单。',
-    suitable: ['需要确认站点工作区路径和标准 artifact 目录。'],
-    forbidden: ['不要在 browser mode 未激活时调用。'],
-    usage: ['调用前必须已有 active browser site。'],
-    examples: ['读取工作区清单：get_browser_workspace_manifest({})。'],
-    notes: ['manifest 缺失时会被幂等创建。'],
-  }),
+const getBrowserWorkspaceManifest = defineBrowserTool<Record<string, never>>({
+  name: 'get_browser_workspace_manifest',
+  role: 'inspect',
+  summary: '读取当前站点浏览器工作区清单。',
+  suitable: ['需要确认站点工作区路径和标准 artifact 目录。'],
+  forbidden: ['不要在 browser mode 未激活时调用。'],
+  usage: ['调用前必须已有 active browser site。'],
+  examples: [{}],
+  notes: ['manifest 缺失时会被幂等创建。'],
   schema: z.object({}),
   permissions: ['fs:read', 'fs:write'],
   capabilities: BrowserArtifactReadCapability,
@@ -187,7 +178,7 @@ const getBrowserWorkspaceManifest: VelaTool<Record<string, never>> = {
     // ensureManifest 是幂等操作，缺失时会补齐标准目录说明。
     return createArtifactManager(ctx).ensureManifest(getActiveBrowserContext(ctx))
   },
-}
+})
 
 /** session 类 browser 工具出口。 */
 const browserSessionTools = {

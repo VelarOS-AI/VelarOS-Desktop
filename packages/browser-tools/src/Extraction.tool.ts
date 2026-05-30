@@ -2,32 +2,28 @@ import { z } from 'zod'
 
 import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { BrowserArtifactWriteCapability, BrowserControlCapability } from './Capabilities'
 import { createArtifactManager, requireActiveBrowserSite } from './Context'
-import type { VelaTool } from './Types'
+import { defineBrowserTool } from './Types'
 
 /** 从页面表格提取 headers/rows 结构。 */
-const browserExtractTable: VelaTool<{
+const browserExtractTable = defineBrowserTool<{
   selector?: string
   tableIndex?: number
   maxRows?: number
   save?: boolean
   name?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '从当前页面提取表格数据。',
-    suitable: ['需要把页面表格转成 headers 和 rows 的结构化结果。'],
-    forbidden: ['不要用它解析非表格列表；列表用 browser_extract_list。'],
-    usage: ['可传 selector 或 tableIndex；需要保存时传 save=true。'],
-    examples: ['提取第一张表：browser_extract_table({ maxRows: 200, save: true })。'],
-    notes: ['提取脚本在当前网页上下文中运行。'],
-  }),
+}>({
+  name: 'browser_extract_table',
+  role: 'inspect',
+  summary: '从当前页面提取表格数据。',
+  suitable: ['需要把页面表格转成 headers 和 rows 的结构化结果。'],
+  forbidden: ['不要用它解析非表格列表；列表用 browser_extract_list。'],
+  usage: ['可传 selector 或 tableIndex；需要保存时传 save=true。'],
+  examples: [{ maxRows: 200, save: true }],
+  notes: ['提取脚本在当前网页上下文中运行。'],
   schema: z.object({
     selector: z.string().optional().describe(
       parameterDescription({
@@ -94,24 +90,23 @@ const browserExtractTable: VelaTool<{
     }
     return result
   },
-}
+})
 
 /** 从页面列表/搜索结果提取结构化条目。 */
-const browserExtractList: VelaTool<{
+const browserExtractList = defineBrowserTool<{
   selector?: string
   maxItems?: number
   save?: boolean
   name?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '从当前页面提取列表条目。',
-    suitable: ['需要提取新闻、电商、搜索结果等列表的标题、链接和描述。'],
-    forbidden: ['不要用它提取表格；表格用 browser_extract_table。'],
-    usage: ['可传 selector 限定列表容器；需要保存时传 save=true。'],
-    examples: ['提取搜索结果：browser_extract_list({ selector: ".result", maxItems: 50 })。'],
-    notes: ['省略 selector 时会自动检测常见列表结构。'],
-  }),
+}>({
+  name: 'browser_extract_list',
+  role: 'inspect',
+  summary: '从当前页面提取列表条目。',
+  suitable: ['需要提取新闻、电商、搜索结果等列表的标题、链接和描述。'],
+  forbidden: ['不要用它提取表格；表格用 browser_extract_table。'],
+  usage: ['可传 selector 限定列表容器；需要保存时传 save=true。'],
+  examples: [{ selector: ".result", maxItems: 50 }],
+  notes: ['省略 selector 时会自动检测常见列表结构。'],
   schema: z.object({
     selector: z
       .string()
@@ -169,27 +164,26 @@ const browserExtractList: VelaTool<{
     }
     return result
   },
-}
+})
 
 /** 翻页提取列表数据，并合并多页结果。 */
-const browserPaginateExtract: VelaTool<{
+const browserPaginateExtract = defineBrowserTool<{
   selector?: string
   maxPages?: number
   maxItemsPerPage?: number
   nextPageSelector?: string
   save?: boolean
   name?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description: '翻页提取列表数据并合并结果。',
-    suitable: ['需要跨多页收集搜索结果、商品列表或文章列表。'],
-    forbidden: ['不要在会产生不可逆提交的分页流程中使用。'],
-    protocol: ['先确认当前页是列表第一页；必要时提供 nextPageSelector；运行后读取 pagesVisited 和 totalItems。'],
-    usage: ['设置 maxPages、maxItemsPerPage；需要自定义下一页按钮时传 nextPageSelector。'],
-    examples: ['翻 3 页结果：browser_paginate_extract({ maxPages: 3, maxItemsPerPage: 40 })。'],
-    notes: ['默认会把合并结果保存为 extract 产物。'],
-  }),
+}>({
+  name: 'browser_paginate_extract',
+  role: 'inspect',
+  summary: '翻页提取列表数据并合并结果。',
+  suitable: ['需要跨多页收集搜索结果、商品列表或文章列表。'],
+  forbidden: ['不要在会产生不可逆提交的分页流程中使用。'],
+  protocol: ['先确认当前页是列表第一页；必要时提供 nextPageSelector；运行后读取 pagesVisited 和 totalItems。'],
+  usage: ['设置 maxPages、maxItemsPerPage；需要自定义下一页按钮时传 nextPageSelector。'],
+  examples: [{ maxPages: 3, maxItemsPerPage: 40 }],
+  notes: ['默认会把合并结果保存为 extract 产物。'],
   schema: z.object({
     selector: z.string().optional().describe(
       parameterDescription({
@@ -300,7 +294,7 @@ const browserPaginateExtract: VelaTool<{
     }
     return summary
   },
-}
+})
 
 /** 页面结构化抽取工具出口。 */
 const browserExtractionTools = {

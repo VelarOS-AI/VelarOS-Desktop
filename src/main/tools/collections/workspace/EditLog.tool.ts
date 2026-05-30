@@ -7,23 +7,20 @@
  */
 import { z } from 'zod'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
+import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 
-import type { VelaTool } from './Types'
+import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
-const getSessionEditLog: VelaTool<{ limit?: number }> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description: '列出本次 agent run 的工作区文件变更记录。',
-    suitable: ['编辑后需要快速确认自己刚才改了哪些文件。'],
-    forbidden: ['不要用它替代最终 diff 或测试验证。'],
-    usage: ['可传 limit 限制返回条数。'],
-    examples: ['查看最近变更：get_session_edit_log({ limit: 20 })。'],
-    notes: ['只包含通过编辑工具写入且成功记录的变更。'],
-  }),
+const getSessionEditLog = defineWorkspaceVelaTool<{ limit?: number }>({
+  name: 'get_session_edit_log',
+  role: 'inspect',
+  category: 'workspace-inspect',
+  summary: '列出本次 agent run 的工作区文件变更记录。',
+  suitable: ['编辑后需要快速确认自己刚才改了哪些文件。'],
+  forbidden: ['不要用它替代最终 diff 或测试验证。'],
+  usage: ['可传 limit 限制返回条数。'],
+  examples: [{ limit: 20 }],
+  notes: ['只包含通过编辑工具写入且成功记录的变更。'],
   schema: z.object({
     limit: z
       .number()
@@ -73,7 +70,7 @@ const getSessionEditLog: VelaTool<{ limit?: number }> = {
       })),
     }
   },
-}
+})
 
 const codingSessionEditLogTools = {
   get_session_edit_log: getSessionEditLog,

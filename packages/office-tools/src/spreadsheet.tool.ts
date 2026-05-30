@@ -5,67 +5,56 @@
  * 依赖：officeShared（共享类型 + 路径辅助）
  * 复用了 parseMarkdownTableRow / isMarkdownTableSeparator（从 wordTool 内联一份轻量版本）
  */
-import ExcelJS, { type CellValue } from 'exceljs'
-import { z } from 'zod'
+import ExcelJS from 'exceljs'
+import { type z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
 
 import {
   buildWorkspaceMutationSkippedResult,
+  defineOfficeTool,
   OfficeDocumentWriteCapability,
   type OfficeToolContext,
-  outputPathSchema,
   prepareOfficeOutputPath,
   runWithDirectory,
   toolRequiresWorkspace,
-  type VelaTool,
   writeOfficeBuffer,
 } from './officeShared'
-import { applyAutoWidths, applyExcelAlignment, applyExcelBorder, applyExcelFill, applyExcelFont, buildExcelCellValue, coerceSpreadsheetDynamicCell, coerceSpreadsheetTextCell, createSpreadsheetGuidedSchema, createSpreadsheetPresetSchema, createSpreadsheetSchema, excelCellObjectSchema, excelCellSchema, excelColumnDefSchema, excelFontSchema, isMarkdownTableSeparatorLine, log, normalizeCreateSpreadsheetGuided, normalizeCreateSpreadsheetPreset, normalizeSheetName, normalizeSpreadsheetSheets, parseDelimitedSpreadsheetLine, parseJsonSpreadsheetRows, parseMarkdownSpreadsheetRows, parseMarkdownTableRowLine, parseSpreadsheetContentRows, spreadsheetSheetArraySchema, spreadsheetSheetsInputSchema, toArgbColor } from './spreadsheetTool'
-import type { CreateSpreadsheetGuidedInput, CreateSpreadsheetInput, CreateSpreadsheetPresetInput, ExcelAlignment, ExcelBorderSide, ExcelBorders, ExcelCellBuildResult, ExcelCellInput, ExcelColumnDef, ExcelFill, ExcelFont, SpreadsheetSheetInput } from './spreadsheetTool'
+import type { CreateSpreadsheetInput } from './spreadsheetTool'
+import { applyAutoWidths, buildExcelCellValue, createSpreadsheetGuidedSchema, createSpreadsheetPresetSchema, createSpreadsheetSchema, normalizeCreateSpreadsheetGuided, normalizeCreateSpreadsheetPreset, normalizeSheetName, normalizeSpreadsheetSheets, toArgbColor } from './spreadsheetTool'
 
 // ─── Tool definition ────────────────────────────────────────────────────────────
 
-const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description: '生成 .xlsx Excel 工作簿。',
-    suitable: ['需要生成表格、公式、多工作表或带格式的 Excel 文件。'],
-    forbidden: ['不要用它生成 Word、PowerPoint 或 PDF 文档。'],
-    usage: ['传 outputPath，并提供 sheets 或 content；复杂样式用结构化 sheets。'],
-    examples: ['生成表格：create_spreadsheet({ outputPath: "data.xlsx", content: "name,value\\nA,1" })。'],
-    notes: ['结构化单元格支持字体、填充、边框、数字格式、富文本、链接和合并。'],
-  }),
+const createSpreadsheet = defineOfficeTool<CreateSpreadsheetInput>({
+  name: 'create_spreadsheet',
+  role: 'render',
+  summary: '生成 .xlsx Excel 工作簿。',
+  suitable: ['需要生成表格、公式、多工作表或带格式的 Excel 文件。'],
+  forbidden: ['不要用它生成 Word、PowerPoint 或 PDF 文档。'],
+  usage: ['传 outputPath，并提供 sheets 或 content；复杂样式用结构化 sheets。'],
+  examples: [{ outputPath: "data.xlsx", content: "name,value\nA,1" }],
+  notes: ['结构化单元格支持字体、填充、边框、数字格式、富文本、链接和合并。'],
   schema: createSpreadsheetSchema as z.ZodType<CreateSpreadsheetInput>,
   surfaces: {
     preset: {
-      description: toolDescription({
-        categoryId: 'office',
-        description: '用文本内容快速生成 Excel 工作簿。',
-        suitable: ['只需要 outputPath、content 和少量元数据。'],
-        forbidden: ['不要用于多工作表或精细单元格样式。'],
-        usage: ['传 outputPath 和 content；可传 title、overwrite。'],
-        examples: ['preset({ outputPath: "table.xlsx", content: "a,b\\n1,2" })。'],
-        notes: ['content 支持 CSV、TSV、Markdown 表格或 JSON rows。'],
-      }),
+      role: 'render',
+      summary: '用文本内容快速生成 Excel 工作簿。',
+      suitable: ['只需要 outputPath、content 和少量元数据。'],
+      forbidden: ['不要用于多工作表或精细单元格样式。'],
+      usage: ['传 outputPath 和 content；可传 title、overwrite。'],
+      examples: [{ outputPath: "table.xlsx", content: "a,b\n1,2" }],
+      notes: ['content 支持 CSV、TSV、Markdown 表格或 JSON rows。'],
       schema: createSpreadsheetPresetSchema,
       normalize: normalizeCreateSpreadsheetPreset,
     },
     guided: {
-      description: toolDescription({
-        categoryId: 'office',
-        description: '用文本内容和常见元数据生成 Excel 工作簿。',
-        suitable: ['需要设置 cwd、title、author 或覆盖策略。'],
-        forbidden: ['不要用于多工作表、公式对象或精细样式。'],
-        usage: ['传 outputPath 和 content；按需传 title、author、overwrite。'],
-        examples: ['guided({ outputPath: "metrics.xlsx", content: "| k | v |\\n|---|---|\\n| a | 1 |" })。'],
-        notes: ['复杂工作簿保留给 direct/expert。'],
-      }),
+      role: 'render',
+      summary: '用文本内容和常见元数据生成 Excel 工作簿。',
+      suitable: ['需要设置 cwd、title、author 或覆盖策略。'],
+      forbidden: ['不要用于多工作表、公式对象或精细样式。'],
+      usage: ['传 outputPath 和 content；按需传 title、author、overwrite。'],
+      examples: [{ outputPath: "metrics.xlsx", content: "| k | v |\n|---|---|\n| a | 1 |" }],
+      notes: ['复杂工作簿保留给 direct/expert。'],
       schema: createSpreadsheetGuidedSchema,
       normalize: normalizeCreateSpreadsheetGuided,
     },
@@ -185,7 +174,7 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
       return writeOfficeBuffer(output, Buffer.from(buffer), 'xlsx')
     })
   },
-}
+})
 const spreadsheetTools = {
   create_spreadsheet: createSpreadsheet,
 }

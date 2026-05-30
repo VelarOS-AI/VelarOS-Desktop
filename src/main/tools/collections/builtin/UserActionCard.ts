@@ -5,7 +5,6 @@ import {
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
 
-import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,
   UserActionCard,
@@ -14,11 +13,8 @@ import type {
   UserActionFormValue,
 } from '@shared/types'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-import type { ToolContext, VelaTool } from '../../ToolTypes'
+import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
+import type { ToolContext } from '../../ToolTypes'
 
 import { getUserActionFormPreset, UserActionFormPresetIds } from './UserActionFormPresets'
 import { parseUserActionFormXml } from './UserActionFormXml'
@@ -623,14 +619,3 @@ export function normalizeGuidedUserActionCards(
 ): ShowUserActionCardsInput {
   return { cards: input.cards }
 }
-
-export const showUserActionCardsDescription = toolDescription({
-  categoryId: 'general',
-  description: '展示一组通用用户动作卡片。',
-  suitable: ['需要请求用户确认、开启插件、收集输入或展示可选操作。'],
-  forbidden: ['不要把它当作普通通知刷屏；没有用户决策价值时不要调用。'],
-  protocol: ['需要表单时传 formPreset 或 formXml，并提供 submit_form action。'],
-  usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
-  examples: ['请求确认：show_user_action_cards({ cards: [{ title: "确认", description: "...", tone: "warning", blocking: true, actions: [...] }] })。'],
-  notes: ['存在 blocking 卡时会等待用户完成、拒绝或超时后返回。'],
-})

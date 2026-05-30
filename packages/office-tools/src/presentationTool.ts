@@ -4,27 +4,16 @@
  * PowerPoint (.pptx) 演示文稿生成工具。
  * 依赖：officeShared（共享类型 + 路径辅助）
  */
-import { stat } from 'node:fs/promises'
 
-import PptxGenJS from 'pptxgenjs'
+import type PptxGenJS from 'pptxgenjs'
 import { z } from 'zod'
 
-import { AppError } from '@velaros/core/error'
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
 import {
-  buildWorkspaceMutationSkippedResult,
-  OfficeDocumentWriteCapability,
-  type OfficeOutput,
-  type OfficeToolContext,
   outputPathSchema,
-  prepareOfficeOutputPath,
-  runWithDirectory,
-  toolRequiresWorkspace,
-  type VelaTool,
 } from './officeShared'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────

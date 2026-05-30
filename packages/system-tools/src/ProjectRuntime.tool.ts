@@ -1,9 +1,6 @@
 import { z } from 'zod'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import type { DevEnvironmentSection } from './Helpers'
 import {
@@ -12,32 +9,31 @@ import {
   optionalProjectDiscoveryLimit,
   projectDiscoveryScanBaseSchema,
 } from './Helpers'
-import type { VelaTool } from './Types'
+import { defineSystemTool } from './Types'
 
 // 读取与开发现场相关的近期日志线索：后台任务、命令运行和应用日志。
-const readRecentLogs: VelaTool<{
+const readRecentLogs = defineSystemTool<{
   limit?: number
   sources?: Array<'background-task' | 'command-run' | 'application'>
   projectPath?: string
   taskId?: string
   runId?: string
   onlyErrors?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '读取近期开发日志线索。',
-    suitable: [
+}>({
+  name: 'read_recent_logs',
+  role: 'inspect',
+  summary: '读取近期开发日志线索。',
+  suitable: [
       '排查服务无响应、构建失败或后台任务异常。',
       '需要汇总后台任务、命令运行和应用日志中的错误线索。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它读取任意日志文件正文；文件内容用 read_any_file。',
       '不要把历史日志当成当前运行状态；需要状态时查看后台任务或端口。',
     ],
-    usage: ['按项目、任务、命令运行或错误级别过滤日志。'],
-    examples: ['只看项目错误日志：read_recent_logs({ projectPath: "/repo", onlyErrors: true, limit: 20 })。'],
-    notes: ['返回的是系统汇总后的近期线索，不是完整日志流。'],
-  }),
+  usage: ['按项目、任务、命令运行或错误级别过滤日志。'],
+  examples: [{ projectPath: "/repo", onlyErrors: true, limit: 20 }],
+  notes: ['返回的是系统汇总后的近期线索，不是完整日志流。'],
   schema: z.object({
     limit: z.number().int().positive().max(50).optional().describe(
       parameterDescription({
@@ -107,10 +103,10 @@ const readRecentLogs: VelaTool<{
       logs,
     }
   },
-}
+})
 
 // 将当前系统进程尽量归属到项目，帮助判断某个 dev server 属于哪个仓库。
-const associateProcessesWithProjects: VelaTool<{
+const associateProcessesWithProjects = defineSystemTool<{
   limit?: number
   pid?: number
   name?: string
@@ -121,22 +117,21 @@ const associateProcessesWithProjects: VelaTool<{
   maxDepth?: number
   excludeNames?: string[]
   refresh?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '将本机进程关联到项目。',
-    suitable: [
+}>({
+  name: 'associate_processes_with_projects',
+  role: 'inspect',
+  summary: '将本机进程关联到项目。',
+  suitable: [
       '判断某个 dev server 或进程属于哪个仓库。',
       '需要按 pid、进程名或命令关键字筛选进程并查看 evidence。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它杀进程或修改进程状态。',
       '不要把低置信关联当作用户确认的项目选择。',
     ],
-    usage: ['传 pid、name 或 commandContains 收窄进程；必要时限定 rootPaths。'],
-    examples: ['关联 Vite 进程：associate_processes_with_projects({ commandContains: "vite", limit: 20 })。'],
-    notes: ['匹配基于 cwd、端口、后台任务和项目扫描结果。'],
-  }),
+  usage: ['传 pid、name 或 commandContains 收窄进程；必要时限定 rootPaths。'],
+  examples: [{ commandContains: "vite", limit: 20 }],
+  notes: ['匹配基于 cwd、端口、后台任务和项目扫描结果。'],
   schema: z.object({
     limit: z.number().int().positive().max(100).optional().describe(
       parameterDescription({
@@ -213,10 +208,10 @@ const associateProcessesWithProjects: VelaTool<{
       associations,
     }
   },
-}
+})
 
 // 汇总当前开发现场，默认只返回高信号字段，避免普通调用过重。
-const summarizeCurrentDevEnvironment: VelaTool<{
+const summarizeCurrentDevEnvironment = defineSystemTool<{
   rootPaths?: string[]
   maxDepth?: number
   limit?: number
@@ -226,22 +221,21 @@ const summarizeCurrentDevEnvironment: VelaTool<{
   processLimit?: number
   portLimit?: number
   sections?: DevEnvironmentSection[]
-}> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '汇总当前开发现场。',
-    suitable: [
+}>({
+  name: 'summarize_current_dev_environment',
+  role: 'inspect',
+  summary: '汇总当前开发现场。',
+  suitable: [
       '需要快速判断当前可能在做哪个项目以及下一步风险。',
       '需要把项目、进程、端口、日志和系统指标合成摘要。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它替代针对性排障；已知端口、pid 或项目时用更具体工具。',
       '不要把默认摘要当作完整上下文；需要明细时传 sections。',
     ],
-    usage: ['默认返回 headline、project、risks、nextStep；传 sections 控制板块。'],
-    examples: ['查看项目和端口摘要：summarize_current_dev_environment({ sections: ["project", "ports", "risks", "nextStep"] })。'],
-    notes: ['sections 为空时使用高信号默认板块。'],
-  }),
+  usage: ['默认返回 headline、project、risks、nextStep；传 sections 控制板块。'],
+  examples: [{ sections: ["project", "ports", "risks", "nextStep"] }],
+  notes: ['sections 为空时使用高信号默认板块。'],
   schema: z.object({
     ...projectDiscoveryScanBaseSchema,
     limit: optionalProjectDiscoveryLimit('项目发现与活跃度推断时的候选项目数量'),
@@ -336,10 +330,10 @@ const summarizeCurrentDevEnvironment: VelaTool<{
     // sections 为空时会使用 helper 中定义的默认板块。
     return filterDevEnvironmentSummary(summary, sections)
   },
-}
+})
 
 // 面向排障的一站式诊断：可围绕项目路径、端口或 pid 收集运行态证据。
-const diagnoseDevRuntime: VelaTool<{
+const diagnoseDevRuntime = defineSystemTool<{
   path?: string
   port?: number
   pid?: number
@@ -348,22 +342,21 @@ const diagnoseDevRuntime: VelaTool<{
   limit?: number
   excludeNames?: string[]
   refresh?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '诊断开发运行态问题。',
-    suitable: [
+}>({
+  name: 'diagnose_dev_runtime',
+  role: 'inspect',
+  summary: '诊断开发运行态问题。',
+  suitable: [
       '围绕项目路径、端口或 pid 收集排障证据。',
       '需要一次性查看进程、端口、后台任务、日志、指标和建议。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它修改项目或重启服务；本工具只诊断。',
       '不要在已有明确失败日志时替代直接读取日志和运行验证命令。',
     ],
-    usage: ['传 path、port 或 pid 作为诊断锚点；没有锚点时结合项目发现参数推断。'],
-    examples: ['诊断 5173：diagnose_dev_runtime({ port: 5173, limit: 5 })。'],
-    notes: ['诊断结果是建议和证据集合，不会自动执行修复。'],
-  }),
+  usage: ['传 path、port 或 pid 作为诊断锚点；没有锚点时结合项目发现参数推断。'],
+  examples: [{ port: 5173, limit: 5 }],
+  notes: ['诊断结果是建议和证据集合，不会自动执行修复。'],
   schema: z.object({
     path: z
       .string()
@@ -403,7 +396,7 @@ const diagnoseDevRuntime: VelaTool<{
       excludeNames,
       refresh,
     }),
-}
+})
 
 // 项目运行态工具注册表，供 systemProjectTools 聚合。
 const systemProjectRuntimeTools = {

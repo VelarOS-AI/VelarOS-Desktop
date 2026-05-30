@@ -1,27 +1,11 @@
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
-import { z } from 'zod'
-
-import { AppError } from '@velaros/core/error'
 import { isString } from '@velaros/core/typeGuards'
-import {
-  analyzeCommandExecution,
-  buildBackgroundCommandConfirmationMessage,
-  isParallelCommandExecutionSafe,
-} from '@velaros/core/utils/CommandExecutionPolicy'
 
 import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-
-import {
-  buildWorkspaceMutationSkippedResult,
-  prepareWorkspaceMutation,
-  runWithDirectory,
+  type prepareWorkspaceMutation,
 } from './Helpers'
-import { codingToolHelper } from './Tool'
-import type { VelaTool, WorkspaceToolContext } from './Types'
+import type { WorkspaceToolContext } from './Types'
 
 export async function shouldPrepareCommandWorkspaceMutation(
   ctx: WorkspaceToolContext,

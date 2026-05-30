@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-import { decideToolCategoryAccess } from '@velaros/agent-runtime'
 import {
   getPromptFeatureLabel,
   getPromptFeatureManifest,
@@ -9,8 +8,6 @@ import {
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
 import {
-  DefaultEnabledToolCategories,
-  expandWorkspaceBundleInCategoryList,
   ToolCategoryDefinitions,
 } from '@velaros/core/constants/toolCategories'
 
@@ -22,9 +19,8 @@ import type {
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { ToolContext, VelaTool } from '../../ToolTypes'
+import type { ToolContext } from '../../ToolTypes'
 
 export const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['browser', 'office'])
 

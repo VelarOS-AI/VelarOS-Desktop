@@ -2,12 +2,7 @@ import { z } from 'zod'
 
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@velaros/core/types'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
 
-import { MemoryReadCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** 可查询/浏览的记忆类型 schema。 */

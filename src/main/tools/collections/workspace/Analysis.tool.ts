@@ -6,37 +6,35 @@
  */
 import { z } from 'zod'
 
-import { logRuntime } from '@velaros/core/logger'
 import { isTrue } from '@velaros/core/typeGuards'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 
-import type { VelaTool } from './Types'
 import { log } from './Analysis'
+import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 // ---------------------------------------------------------------------------
 // find_unused_exports — 查找没有 importer 的导出（死代码预警）
 // ---------------------------------------------------------------------------
 
-const findUnusedExports: VelaTool<{
+const findUnusedExports = defineWorkspaceVelaTool<{
   path?: string
   extensions?: string[]
   excludeIndexFiles?: boolean
   excludePatterns?: string[]
   cwd?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description: '查找工作区内疑似未使用的导出符号。',
-    suitable: ['重构前需要初步定位可能可删除的导出。'],
-    forbidden: ['不要把结果当作删除许可；入口文件、动态引用和反射可能误报。'],
-    usage: ['可传 path、extensions、excludeIndexFiles、excludePatterns、cwd。'],
-    examples: ['查 TS 导出：find_unused_exports({ path: "src", extensions: ["ts", "tsx"] })。'],
-    notes: ['删除前仍需人工或测试确认。'],
-  }),
+}>({
+  name: 'find_unused_exports',
+  role: 'inspect',
+  category: 'workspace-inspect',
+  summary: '查找工作区内疑似未使用的导出符号。',
+  suitable: ['重构前需要初步定位可能可删除的导出。'],
+  forbidden: ['不要把结果当作删除许可；入口文件、动态引用和反射可能误报。'],
+  usage: ['可传 path、extensions、excludeIndexFiles、excludePatterns、cwd。'],
+  examples: [{ path: "src", extensions: ["ts", "tsx"] }],
+  notes: ['删除前仍需人工或测试确认。'],
   permissions: ['fs:read'],
   schema: z.object({
     path: z.string().optional().describe(
@@ -176,27 +174,27 @@ const findUnusedExports: VelaTool<{
 
     return input.cwd ? ctx.workspace.runInDirectory(input.cwd, runAction) : runAction()
   },
-}
+})
 
 // ---------------------------------------------------------------------------
 // read_symbol — 按符号名精确读取函数/类/变量代码块（不需要知道行号）
 // ---------------------------------------------------------------------------
 
-const readSymbol: VelaTool<{
+const readSymbol = defineWorkspaceVelaTool<{
   path: string
   symbol: string
   context?: number
   cwd?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description: '按符号名读取对应代码块。',
-    suitable: ['知道函数、类或变量名，但不知道行号。'],
-    forbidden: ['不要用它做跨文件引用分析。'],
-    usage: ['传 path 和 symbol；可传 context 增加前后文。'],
-    examples: ['读取函数：read_symbol({ path: "src/app.ts", symbol: "buildPlan", context: 3 })。'],
-    notes: ['返回 startLine、endLine 和 content。'],
-  }),
+}>({
+  name: 'read_symbol',
+  role: 'inspect',
+  category: 'workspace-inspect',
+  summary: '按符号名读取对应代码块。',
+  suitable: ['知道函数、类或变量名，但不知道行号。'],
+  forbidden: ['不要用它做跨文件引用分析。'],
+  usage: ['传 path 和 symbol；可传 context 增加前后文。'],
+  examples: [{ path: "src/app.ts", symbol: "buildPlan", context: 3 }],
+  notes: ['返回 startLine、endLine 和 content。'],
   permissions: ['fs:read'],
   schema: z.object({
     path: z.string().min(1).describe(
@@ -304,7 +302,7 @@ const readSymbol: VelaTool<{
 
     return input.cwd ? ctx.workspace.runInDirectory(input.cwd, runAction) : runAction()
   },
-}
+})
 
 // ---------------------------------------------------------------------------
 // 导出

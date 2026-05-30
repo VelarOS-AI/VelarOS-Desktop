@@ -48,6 +48,9 @@ test('defineToolContract renders structured descriptions and records typed examp
   assert.deepEqual(renderToolExampleInputs([{ paths: ['src/app.ts'], maxChars: 1000 }]), [
     "调用参数示例：{ paths: ['src/app.ts'], maxChars: 1000 }。",
   ])
+  assert.deepEqual(renderToolExampleInputs([{ content: 'first\nsecond' }]), [
+    "调用参数示例：{ content: 'first\\nsecond' }。",
+  ])
 })
 
 test('tool concept lookup composes package-specific concepts without hard-coding domains in core', () => {

@@ -5,24 +5,23 @@ import { AppError } from '@shared/error'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
+import { defineVelaTool } from '../../ToolTypes'
 
-import { toolRequiresWorkspace } from './Helpers'
 import type { GitCommitsInput } from './GitHistory'
+import { toolRequiresWorkspace } from './Helpers'
 
 /** 读取当前工作区最近 Git 提交。 */
-const getGitCommits: VelaTool<GitCommitsInput> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description: '列出当前工作区最近 Git 提交。',
-    suitable: ['需要查看提交历史、作者、日期、主题或 refs。'],
-    forbidden: ['不要用它读取工作树 diff；diff 用对应 Git 工具。'],
-    usage: ['可传 limit、author、since 或 path 过滤。'],
-    examples: ['查看最近提交：get_git_commits({ limit: 20, since: "2 weeks ago" })。'],
-    notes: ['在 active workspace 内执行 git log。'],
-  }),
+const getGitCommits = defineVelaTool<GitCommitsInput>({
+  name: 'get_git_commits',
+  role: 'inspect',
+  category: 'workspace-inspect',
+  summary: '列出当前工作区最近 Git 提交。',
+  suitable: ['需要查看提交历史、作者、日期、主题或 refs。'],
+  forbidden: ['不要用它读取工作树 diff；diff 用对应 Git 工具。'],
+  usage: ['可传 limit、author、since 或 path 过滤。'],
+  examples: [{ limit: 20, since: "2 weeks ago" }],
+  notes: ['在 active workspace 内执行 git log。'],
   schema: z.object({
     limit: z.number().int().positive().max(100).optional().describe(
       parameterDescription({
@@ -112,7 +111,7 @@ const getGitCommits: VelaTool<GitCommitsInput> = {
       throw new AppError('VALIDATION', `Unable to read git commits: ${message}`)
     }
   },
-}
+})
 
 /** Git 历史工具出口。 */
 const gitHistoryTools = {

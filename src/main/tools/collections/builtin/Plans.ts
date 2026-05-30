@@ -1,13 +1,7 @@
 import { z } from 'zod'
 
-import { AppError } from '@shared/error'
 import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@shared/types'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
 
 export type UserPlanStatus = Extract<
   ToolExecutionPlanItemStatus,

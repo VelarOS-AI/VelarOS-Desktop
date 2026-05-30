@@ -1,13 +1,7 @@
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
-import type { KnowledgeSourceKind } from '@velaros/core/types'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
 
-import { KnowledgeReadCapability, KnowledgeWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** Knowledge 文档来源类型 schema，限制模型只能传后端支持的类型。 */

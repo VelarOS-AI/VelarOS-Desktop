@@ -1,34 +1,15 @@
 import { z } from 'zod'
 
 import type {
-  BrowserClickCoordinatesOptions,
-  BrowserClickCoordinatesResult,
-  BrowserMoveMouseResult,
   BrowserPageNavigationOptions,
-  BrowserPageNavigationResult,
-  BrowserPageScrollOptions,
-  BrowserPageScrollResult,
-  BrowserPageZoomOptions,
-  BrowserPageZoomResult,
-  BrowserPressKeyOptions,
-  BrowserPressKeyResult,
-  BrowserTypeTextResult,
-  BrowserViewportResult,
-  BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
-import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
-import { requireActiveBrowserSite } from './Context'
 import {
   type BrowserTargetHintInput,
-  browserTargetHintSchema,
-  normalizeBrowserTargetHint,
 } from './Target'
-import type { VelaTool } from './Types'
 
 export const browserPerformTargetActionGuidedSchema = z
   .object({

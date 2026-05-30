@@ -1,21 +1,11 @@
-import { z } from 'zod'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
+
+
 
 import { normalizeSnippet, truncateText } from './Helpers'
 import {
-  getCachedSource,
   normalizeUrlForDedup,
-  pruneSourceCache,
-  saveCachedSource,
-  upsertCachedSource,
 } from './WebCache'
-import { loadFullSourceContent } from './WebRead'
-import { tavilySearch } from './WebTavily'
 
 export const WebSearchMaxResultsHardLimit = 8
 export const WebSearchScoreThreshold = 0.12

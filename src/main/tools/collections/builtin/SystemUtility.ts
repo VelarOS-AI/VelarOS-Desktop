@@ -1,12 +1,7 @@
-import { z } from 'zod'
 
-import { AppError } from '@shared/error'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
+
+
 
 /** 构建系统工具安装申请的确认文案。 */
 export function buildSystemToolInstallApplicationMessage(input: {

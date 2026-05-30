@@ -1,13 +1,11 @@
 import { z } from 'zod'
 
-import { RunProfileDefinitions, RunProfileSelectionIds } from '@shared/constants/runProfiles'
+import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
 import type { RunProfileSelectionId } from '@shared/types'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
 
 const RunProfileSelectionEnumValues = [...RunProfileSelectionIds] as [
   RunProfileSelectionId,

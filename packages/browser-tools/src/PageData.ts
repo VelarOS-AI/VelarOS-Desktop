@@ -1,15 +1,10 @@
 import { z } from 'zod'
 
-import type { BrowserEvaluateScriptResult, BrowserPageStorageResult } from '@velaros/core/types'
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
-import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
-import { requireActiveBrowserSite } from './Context'
-import type { VelaTool } from './Types'
 
 export const browserReadPageStorageSchema = z.object({
   includeLocalStorage: z.boolean().optional().describe(

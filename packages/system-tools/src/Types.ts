@@ -1,4 +1,8 @@
-import type { ToolContractRuntimeSpec } from '@velaros/core/tool-contract'
+import {
+  defineToolRuntimeSpec,
+  type DefineToolRuntimeSpecInput,
+  type ToolContractRuntimeSpec,
+} from '@velaros/core/tool-contract'
 import type {
   AgentDeveloperContext,
   SystemActiveProjectInference,
@@ -125,3 +129,14 @@ export type ToolContext = SystemToolContext
 
 export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
   ToolContractRuntimeSpec<TInput, SystemToolContext, unknown, ToolPermission>
+
+type DefineSystemToolInput<TInput extends Record<string, unknown>> = Omit<
+  DefineToolRuntimeSpecInput<TInput, SystemToolContext, unknown, ToolPermission>,
+  'category'
+>
+
+export function defineSystemTool<TInput extends Record<string, unknown>>(
+  input: DefineSystemToolInput<TInput>
+): VelaTool<TInput> {
+  return defineToolRuntimeSpec({ ...input, category: 'system-control' })
+}

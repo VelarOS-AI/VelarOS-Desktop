@@ -91,7 +91,9 @@ test('desktop workspace adapter allows narrow desktop-only description patches',
   const overlaySchema = z.strictObject({ paths: z.array(z.string()) })
 
   const tool = defineDesktopWorkspaceTool(wsTool.read, {
-    description: (spec) => `${spec.description}\n\n桌面补充：会根据 cwd 进入当前项目。`,
+    descriptionPatch: (spec) => ({
+      notes: [...spec.descriptionSpec.notes, '桌面补充：会根据 cwd 进入当前项目。'],
+    }),
     schema: overlaySchema,
     permissions: ['fs:read'],
     middleware: { action: wsTool.read, kernel: false },
@@ -99,7 +101,7 @@ test('desktop workspace adapter allows narrow desktop-only description patches',
   })
 
   assert.equal(packageSpec.description.length > 0, true)
-  assert.equal(tool.description.startsWith(packageSpec.description), true)
+  assert.equal(tool.description.startsWith('描述：'), true)
   assert.match(tool.description, /桌面补充/)
   assert.equal(tool.schema, overlaySchema)
 })

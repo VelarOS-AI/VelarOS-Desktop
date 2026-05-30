@@ -235,7 +235,9 @@ export default [
       '@typescript-eslint/no-misused-promises': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-redundant-type-constituents': 'off',
-      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      // This rule can autofix guarded non-null assertions inside callbacks into TS errors
+      // (for example optionalWhenLazy(value, () => value!)). TypeScript is the safer guard here.
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/prefer-for-of': 'off',
       '@typescript-eslint/prefer-nullish-coalescing': 'off',

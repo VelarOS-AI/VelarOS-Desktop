@@ -13,16 +13,10 @@
  *
  * 本模块面向模型的工具描述和 schema `.describe()` 文案统一使用中文。
  */
-import { type z } from 'zod'
 
 import { executeWorkspaceRead, executeWorkspaceRunBatch } from '@velaros/workspace'
 
 import { executeCommitEditWithGating } from './commitGating'
-import type {
-  WorkspaceAmendEditInput,
-  WorkspaceCommitEditInput,
-  WorkspacePrepareEditInput,
-} from './KernelToolShared'
 import {
   applyWorkspaceToolDescriptionDetail,
   buildWorkspaceFileTree,
@@ -30,7 +24,6 @@ import {
   normalizeWorkspacePrepareEditGuided,
   normalizeWorkspacePrepareEditPreset,
   resolveWorkspaceSearchExcludes,
-  toolDescription,
   WorkspaceAmendEditSchema,
   WorkspaceCommitEditSchema,
   WorkspacePrepareEditGuidedSchema,
@@ -50,7 +43,6 @@ import {
 } from './KernelToolShared'
 import { codingToolHelper } from './Tool'
 import { attachSystemToolSuggestion } from './ToolRequirements'
-import type { VelaTool } from './Types'
 import {
   desktopApplyEditSchema,
   desktopBuildEvidenceSchema,
@@ -73,7 +65,7 @@ import { defineDesktopWorkspaceTool } from './workspaceKernelToolAdapter'
 // ---------------------------------------------------------------------------
 
 /** velaros_workspace_status */
-const workspaceStatus: VelaTool<Record<string, never>> = defineDesktopWorkspaceTool(wsTool.status, {
+const workspaceStatus = defineDesktopWorkspaceTool(wsTool.status, {
   schema: workspaceDesktopInputSchemas[wsTool.status],
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
@@ -83,7 +75,7 @@ const workspaceStatus: VelaTool<Record<string, never>> = defineDesktopWorkspaceT
 })
 
 /** 统一的工作区读取工具：单文件读取也走 paths 数组。 */
-const workspaceRead: VelaTool<z.infer<typeof desktopReadSchema>> = defineDesktopWorkspaceTool(
+const workspaceRead = defineDesktopWorkspaceTool(
   wsTool.read,
   {
     schema: desktopReadSchema,
@@ -113,7 +105,7 @@ const workspaceRead: VelaTool<z.infer<typeof desktopReadSchema>> = defineDesktop
 )
 
 /** velaros_workspace_file_stat */
-const workspaceFileStat: VelaTool<z.infer<typeof desktopStatSchema>> = defineDesktopWorkspaceTool(
+const workspaceFileStat = defineDesktopWorkspaceTool(
   wsTool.stat,
   {
     schema: desktopStatSchema,
@@ -130,7 +122,7 @@ const workspaceFileStat: VelaTool<z.infer<typeof desktopStatSchema>> = defineDes
 )
 
 /** velaros_workspace_search — 唯一正文搜索工具。 */
-const workspaceSearch: VelaTool<z.infer<typeof desktopSearchSchema>> = defineDesktopWorkspaceTool(
+const workspaceSearch = defineDesktopWorkspaceTool(
   wsTool.search,
   {
     schema: desktopSearchSchema,
@@ -168,8 +160,7 @@ const workspaceSearch: VelaTool<z.infer<typeof desktopSearchSchema>> = defineDes
 )
 
 /** velaros_workspace_list_files — list directory entries or discover paths by name/glob/extension. */
-const workspaceListFiles: VelaTool<z.infer<typeof desktopListFilesSchema>> =
-  defineDesktopWorkspaceTool(wsTool.listFiles, {
+const workspaceListFiles = defineDesktopWorkspaceTool(wsTool.listFiles, {
     schema: desktopListFilesSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,
@@ -254,7 +245,7 @@ const workspaceListFiles: VelaTool<z.infer<typeof desktopListFilesSchema>> =
   })
 
 /** velaros_workspace_symbols */
-const workspaceSymbols: VelaTool<z.infer<typeof desktopSymbolsSchema>> = defineDesktopWorkspaceTool(
+const workspaceSymbols = defineDesktopWorkspaceTool(
   wsTool.symbols,
   {
     schema: desktopSymbolsSchema,
@@ -270,8 +261,7 @@ const workspaceSymbols: VelaTool<z.infer<typeof desktopSymbolsSchema>> = defineD
 )
 
 /** velaros_workspace_resolve_target */
-const workspaceResolveTarget: VelaTool<z.infer<typeof desktopResolveTargetSchema>> =
-  defineDesktopWorkspaceTool(wsTool.resolveTarget, {
+const workspaceResolveTarget = defineDesktopWorkspaceTool(wsTool.resolveTarget, {
     schema: desktopResolveTargetSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,
@@ -284,8 +274,7 @@ const workspaceResolveTarget: VelaTool<z.infer<typeof desktopResolveTargetSchema
   })
 
 /** velaros_workspace_build_evidence */
-const workspaceBuildEvidence: VelaTool<z.infer<typeof desktopBuildEvidenceSchema>> =
-  defineDesktopWorkspaceTool(wsTool.buildEvidence, {
+const workspaceBuildEvidence = defineDesktopWorkspaceTool(wsTool.buildEvidence, {
     schema: desktopBuildEvidenceSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,
@@ -299,53 +288,41 @@ const workspaceBuildEvidence: VelaTool<z.infer<typeof desktopBuildEvidenceSchema
   })
 
 /** velaros_workspace_prepare_edit */
-const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = defineDesktopWorkspaceTool(
+const workspacePrepareEdit = defineDesktopWorkspaceTool(
   wsTool.prepareEdit,
   {
     schema: WorkspacePrepareEditSchema,
     surfaces: {
       preset: {
-        description: toolDescription({
-          categoryId: 'workspace-edit',
-          description: '准备一个简单 replace_text 编辑事务。',
-          suitable: ['只需要把文件中的唯一旧文本替换为新文本。'],
-          forbidden: ['不要用于符号、import、JSON 或多操作编辑。'],
-          usage: ['传 path、oldText、newText；可传 baseRevision。'],
-          examples: [
-            'preset({ path: "src/a.ts", oldText: "return false", newText: "return true" })。',
-          ],
-          notes: ['只生成 diff，不写盘。'],
-        }),
+        role: 'edit',
+        summary: '准备一个简单 replace_text 编辑事务。',
+        suitable: ['只需要把文件中的唯一旧文本替换为新文本。'],
+        forbidden: ['不要用于符号、import、JSON 或多操作编辑。'],
+        usage: ['传 path、oldText、newText；可传 baseRevision。'],
+        examples: [{ path: "src/a.ts", oldText: "return false", newText: "return true" }],
+        notes: ['只生成 diff，不写盘。'],
         schema: WorkspacePrepareEditPresetSchema,
         normalize: normalizeWorkspacePrepareEditPreset,
       },
       guided: {
-        description: toolDescription({
-          categoryId: 'workspace-edit',
-          description: '准备常用文本或文件编辑事务。',
-          suitable: ['需要常见 replace、delete、anchor insert、append、prepend 或 create_file。'],
-          forbidden: ['不要用于符号、import、JSON 或 custom 高级操作。'],
-          usage: ['传 edits；每项选择对应 type 字段。'],
-          examples: [
-            'guided({ edits: [{ type: "append_text", path: "CHANGELOG.md", text: "\\n- Fix.\\n" }] })。',
-          ],
-          notes: ['高级操作切换 direct 或 expert。'],
-        }),
+        role: 'edit',
+        summary: '准备常用文本或文件编辑事务。',
+        suitable: ['需要常见 replace、delete、anchor insert、append、prepend 或 create_file。'],
+        forbidden: ['不要用于符号、import、JSON 或 custom 高级操作。'],
+        usage: ['传 edits；每项选择对应 type 字段。'],
+        examples: [{ edits: [{ type: "append_text", path: "CHANGELOG.md", text: "\n- Fix.\n" }] }],
+        notes: ['高级操作切换 direct 或 expert。'],
         schema: WorkspacePrepareEditGuidedSchema,
         normalize: normalizeWorkspacePrepareEditGuided,
       },
       expert: {
-        description: toolDescription({
-          categoryId: 'workspace-edit',
-          description: '准备完整 workspace kernel 编辑事务。',
-          suitable: ['需要 targetId、constraints、evidenceId、符号、import、JSON 或 custom 编辑。'],
-          forbidden: ['不要在简单替换时过度使用复杂 operation。'],
-          usage: ['传 operations；每项包含 operation 和可选 targetId。'],
-          examples: [
-            'expert({ operations: [{ operation: { type: "add_import", path: "src/a.ts", module: "./b", named: ["B"] } }] })。',
-          ],
-          notes: ['完整能力仍只暂存事务，不写盘。'],
-        }),
+        role: 'edit',
+        summary: '准备完整 workspace kernel 编辑事务。',
+        suitable: ['需要 targetId、constraints、evidenceId、符号、import、JSON 或 custom 编辑。'],
+        forbidden: ['不要在简单替换时过度使用复杂 operation。'],
+        usage: ['传 operations；每项包含 operation 和可选 targetId。'],
+        examples: [{ operations: [{ operation: { type: "add_import", path: "src/a.ts", module: "./b", named: ["B"] } }] }],
+        notes: ['完整能力仍只暂存事务，不写盘。'],
         schema: WorkspacePrepareEditSchema,
       },
     },
@@ -376,7 +353,7 @@ const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = defineDesktopW
 )
 
 /** velaros_workspace_amend_edit */
-const workspaceAmendEdit: VelaTool<WorkspaceAmendEditInput> = defineDesktopWorkspaceTool(
+const workspaceAmendEdit = defineDesktopWorkspaceTool(
   wsTool.amendEdit,
   {
     schema: WorkspaceAmendEditSchema,
@@ -400,8 +377,7 @@ const workspaceAmendEdit: VelaTool<WorkspaceAmendEditInput> = defineDesktopWorks
   }
 )
 
-const workspaceApplyEdit: VelaTool<z.infer<typeof desktopApplyEditSchema>> =
-  defineDesktopWorkspaceTool(wsTool.applyEdit, {
+const workspaceApplyEdit = defineDesktopWorkspaceTool(wsTool.applyEdit, {
     schema: desktopApplyEditSchema,
     permissions: ['fs:read', 'fs:write'],
     capabilities: WorkspaceTransactionApplyCapability,
@@ -416,7 +392,7 @@ const workspaceApplyEdit: VelaTool<z.infer<typeof desktopApplyEditSchema>> =
   })
 
 /** velaros_workspace_commit_edit */
-const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = defineDesktopWorkspaceTool(
+const workspaceCommitEdit = defineDesktopWorkspaceTool(
   wsTool.commitEdit,
   {
     schema: WorkspaceCommitEditSchema,
@@ -449,8 +425,7 @@ const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = defineDesktopWor
 )
 
 /** velaros_workspace_validate */
-const workspaceValidate: VelaTool<z.infer<typeof desktopValidateSchema>> =
-  defineDesktopWorkspaceTool(wsTool.validate, {
+const workspaceValidate = defineDesktopWorkspaceTool(wsTool.validate, {
     schema: desktopValidateSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceTransactionValidateCapability,
@@ -477,8 +452,7 @@ const workspaceValidate: VelaTool<z.infer<typeof desktopValidateSchema>> =
  * prepareWorkspaceMutation 弹出确认——但仍依赖 kernel 内部的事务状态校验，
  * 只有 status='applied' 的事务才能回滚成功。
  */
-const workspaceRollback: VelaTool<z.infer<typeof desktopRollbackSchema>> =
-  defineDesktopWorkspaceTool(wsTool.rollback, {
+const workspaceRollback = defineDesktopWorkspaceTool(wsTool.rollback, {
     schema: desktopRollbackSchema,
     permissions: ['fs:read', 'fs:write'],
     capabilities: WorkspaceTransactionRollbackCapability,
@@ -491,7 +465,7 @@ const workspaceRollback: VelaTool<z.infer<typeof desktopRollbackSchema>> =
   })
 
 /** velaros_workspace_diff */
-const workspaceDiff: VelaTool<z.infer<typeof desktopDiffSchema>> = defineDesktopWorkspaceTool(
+const workspaceDiff = defineDesktopWorkspaceTool(
   wsTool.diff,
   {
     schema: desktopDiffSchema,
@@ -523,8 +497,7 @@ const workspaceDiff: VelaTool<z.infer<typeof desktopDiffSchema>> = defineDesktop
  * prepare/apply 任务在自身路径上完成审批；外层不再统一弹一次工作区授权，
  * 由 kernel 在每个写任务前根据 withApprovalContext 注入的执行环境处理。
  */
-const workspaceRunBatch: VelaTool<z.infer<typeof desktopRunBatchSchema>> =
-  defineDesktopWorkspaceTool(wsTool.runBatch, {
+const workspaceRunBatch = defineDesktopWorkspaceTool(wsTool.runBatch, {
     schema: desktopRunBatchSchema,
     permissions: ['fs:read', 'fs:write'],
     capabilities: WorkspaceTransactionBatchCapability,

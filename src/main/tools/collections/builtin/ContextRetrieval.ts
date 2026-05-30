@@ -1,14 +1,10 @@
 import { z } from 'zod'
 
-import { DynamicHandlesMarker, PinnedEvidenceMarker } from '@velaros/agent-runtime'
-
-import { AppError } from '@shared/error'
+import { DynamicHandlesMarker } from '@velaros/agent-runtime'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
 
 export const searchConversationHistorySchema = z.object({
   query: z

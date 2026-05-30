@@ -1,26 +1,24 @@
 import { z } from 'zod'
 
-import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@shared/types'
-
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
+import { defineVelaTool } from '../../ToolTypes'
+
+import type { UpdatePlanInput } from './Plans'
 import { formatActivePlanContent, planLifecycleSchema, planStatusSchema, resolvePlanLifecycle } from './Plans'
-import type { UpdatePlanInput, UserPlanStatus } from './Plans'
 
 /** 更新当前 execution 的可见计划。 */
-const updatePlan: VelaTool<UpdatePlanInput> = {
-  description: toolDescription({
-    categoryId: 'general',
-    description: '更新当前 execution 的可见执行计划。',
-    suitable: ['任务需要多个具体步骤，或需要同步现有计划进度。'],
-    forbidden: ['不要为简单单步任务创建计划。'],
-    usage: ['传完整 plan 列表，而不是增量 patch；可传 explanation 和 lifecycle。'],
-    examples: ['更新进度：update_plan({ plan: [{ step: "实现", status: "in_progress" }] })。'],
-    notes: ['同一轮还要执行工具时，尽量同批发出。'],
-  }),
+const updatePlan = defineVelaTool<UpdatePlanInput>({
+  name: 'update_plan',
+  role: 'control',
+  category: 'general',
+  summary: '更新当前 execution 的可见执行计划。',
+  suitable: ['任务需要多个具体步骤，或需要同步现有计划进度。'],
+  forbidden: ['不要为简单单步任务创建计划。'],
+  usage: ['传完整 plan 列表，而不是增量 patch；可传 explanation 和 lifecycle。'],
+  examples: [{ plan: [{ step: "实现", status: "in_progress" }] }],
+  notes: ['同一轮还要执行工具时，尽量同批发出。'],
   schema: z.object({
     explanation: z.string().min(1).max(500).optional().describe(
       parameterDescription({
@@ -118,19 +116,19 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       plan,
     }
   },
-}
+})
 
 /** 读取当前 execution 的计划和执行建议。 */
-const getPlan: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'general',
-    description: '读取当前 execution 的可见执行计划。',
-    suitable: ['需要确认当前任务步骤、状态或系统推荐下一步。'],
-    forbidden: ['不要用它修改计划。'],
-    usage: ['无需参数。'],
-    examples: ['读取计划：get_plan({})。'],
-    notes: ['需要 execution 上下文。'],
-  }),
+const getPlan = defineVelaTool<Record<string, never>>({
+  name: 'get_plan',
+  role: 'inspect',
+  category: 'general',
+  summary: '读取当前 execution 的可见执行计划。',
+  suitable: ['需要确认当前任务步骤、状态或系统推荐下一步。'],
+  forbidden: ['不要用它修改计划。'],
+  usage: ['无需参数。'],
+  examples: [{}],
+  notes: ['需要 execution 上下文。'],
   schema: z.object({}),
   permissions: [],
   isConcurrencySafe: () => true,
@@ -145,7 +143,7 @@ const getPlan: VelaTool<Record<string, never>> = {
       executionAdvice: execution.getCurrentExecutionAdvice(),
     }
   },
-}
+})
 const plansTools = {
   update_plan: updatePlan,
   get_plan: getPlan,

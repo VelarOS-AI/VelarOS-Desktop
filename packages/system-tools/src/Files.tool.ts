@@ -1,15 +1,9 @@
-import { readFile, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { isAbsolute, resolve } from 'node:path'
+import { writeFile } from 'node:fs/promises'
 
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import {
   optionalReadEndLine,
   optionalReadMaxChars,
@@ -17,8 +11,8 @@ import {
   refineBoundedReadInput,
 } from '@velaros/core/utils/ToolInputBounds'
 
-import type { VelaTool } from './Types'
-import { countOccurrences, isBinaryBuffer, readSystemTextFileBuffer, resolveSystemPathInput, truncateToChars } from './Files'
+import { countOccurrences, readSystemTextFileBuffer, resolveSystemPathInput, truncateToChars } from './Files'
+import { defineSystemTool } from './Types'
 
 /**
  * 系统级无限制文件读取。
@@ -27,37 +21,36 @@ import { countOccurrences, isBinaryBuffer, readSystemTextFileBuffer, resolveSyst
  * 可以读取用户有权限访问的任意文件，例如 /tmp、~/.config、其他项目目录等。
  * 支持行范围和字符上限裁剪，以及 hasMore/nextStartLine 分段续读。
  */
-const readSystemFile: VelaTool<{
+const readSystemFile = defineSystemTool<{
   path: string
   startLine?: number
   endLine?: number
   maxChars?: number
-}> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '有界读取系统上的任意文本文件。',
-    suitable: [
+}>({
+  name: 'read_system_file',
+  role: 'inspect',
+  summary: '有界读取系统上的任意文本文件。',
+  suitable: [
       '需要读取当前工作区之外的文本文件、日志、配置或命令输出落盘文件。',
       '需要按行范围或字符预算分页查看系统路径内容。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它替代 workspace 读文件；当前项目内文件优先用 workspace inspect 工具。',
       '不要读取二进制文件、目录或没有明确范围的大文件。',
     ],
-    protocol: [
+  protocol: [
       '先确认目标路径来自用户、命令结果或可信上下文；再用 endLine 或 maxChars 做有界读取。',
       '返回 hasMore=true 时，用 nextStartLine 继续分页，不要假设已读完整文件。',
       '需要编辑同一文件时，先用本工具确认 oldText，再调用 edit_any_file。',
     ],
-    usage: [
+  usage: [
       '传 path，并提供 endLine 或 maxChars；startLine 只用于续读或局部定位。',
       '读取结果要保留 path、startLine、endLine、truncated、hasMore 和 nextStartLine。',
     ],
-    examples: ['读取 /tmp/build.log 的前 120 行；或从 nextStartLine 继续读取命令截断日志。'],
-    notes: [
+  examples: [{ path: '/tmp/build.log', startLine: 1, endLine: 120 }],
+  notes: [
       '本工具只读取文本内容；读取失败会按 NOT_FOUND、PERMISSION 或 VALIDATION 返回明确错误。',
     ],
-  }),
   schema: z
     .object({
       path: z.string().min(1).describe(
@@ -151,40 +144,39 @@ const readSystemFile: VelaTool<{
       nextStartLine,
     }
   },
-}
+})
 
-const editSystemFile: VelaTool<{
+const editSystemFile = defineSystemTool<{
   path: string
   oldText: string
   newText: string
   expectedReplacements?: number
   maxFileBytes?: number
-}> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '对系统文本文件执行一次精确替换。',
-    suitable: [
+}>({
+  name: 'edit_system_file',
+  role: 'edit',
+  summary: '对系统文本文件执行一次精确替换。',
+  suitable: [
       '需要对工作区外的小型文本文件做一次精确替换。',
       '需要修改用户明确给出的绝对路径、~ 路径、临时文件或系统配置片段。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用于项目代码的大范围修改；项目内文件优先使用 workspace-edit 事务工具。',
       '不要用于二进制文件、大文件、不确定命中次数或需要 diff/校验保护的复杂补丁。',
     ],
-    protocol: [
+  protocol: [
       '先用 read_any_file 有界读取确认 oldText、路径和上下文。',
       '默认 expectedReplacements=1；多处替换必须显式给出 expectedReplacements。',
       '写入后需要确认时，用 read_any_file 有界复核目标片段。',
     ],
-    usage: [
+  usage: [
       '传 path、oldText、newText；可传 expectedReplacements 和 maxFileBytes 收紧风险。',
       '实际命中次数与 expectedReplacements 不一致时工具会拒绝写入。',
     ],
-    examples: ['把 ~/.config/tool/config.json 中唯一一处旧字段名替换为新字段名。'],
-    notes: [
+  examples: [{ path: '~/.config/tool/config.json', search: 'oldField', replace: 'newField', dryRun: true }],
+  notes: [
       '本工具没有 workspace 事务和 revision 保护；写项目代码时应优先使用 workspace-edit。',
     ],
-  }),
   schema: z.object({
     path: z.string().min(1).describe(
       parameterDescription({
@@ -293,7 +285,7 @@ const editSystemFile: VelaTool<{
       changed: updatedContent !== fullContent,
     }
   },
-}
+})
 
 /** 系统文件读取工具出口。 */
 const systemFileTools = {

@@ -46,26 +46,13 @@ import {
   compactStructuredParameterDescription,
   compactStructuredToolDescription,
   renderParameterDescription,
-  renderToolDescription,
   type StructuredParameterDescriptionSpec,
-  type StructuredToolDescriptionSpec,
-  structureToolDescriptionForModel,
   type ToolDescriptionDetail,
 } from '../../ToolDescription'
 
 import type { VelaTool } from './Types'
 
 export const wsTool = WorkspaceKernelToolNames
-
-export type CategorizedToolDescriptionSpec = Parameters<typeof structureToolDescriptionForModel>[0]
-
-export function toolDescription(
-  spec: StructuredToolDescriptionSpec | CategorizedToolDescriptionSpec
-): string {
-  return isString((spec as Partial<CategorizedToolDescriptionSpec>).categoryId)
-    ? structureToolDescriptionForModel(spec as CategorizedToolDescriptionSpec)
-    : renderToolDescription(spec)
-}
 
 /**
  * 工作区内核工具面向模型的描述详细程度（L4 渐进式披露）。这是单一开关，一行即可回退：

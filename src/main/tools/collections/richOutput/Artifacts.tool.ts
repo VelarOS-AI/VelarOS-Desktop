@@ -1,5 +1,5 @@
 import { access, copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join, normalize } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { z } from 'zod'
 
@@ -7,25 +7,24 @@ import { AppError } from '@shared/error'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
+import { defineVelaTool } from '../../ToolTypes'
 
-import { toolRequiresWorkspace } from './Helpers'
-import { artifactExtensionByType, artifactTypeSchema, normalizeArtifactType, resolveArtifactPath, resolveSourcePath, sanitizeFilename } from './Artifacts'
 import type { ProduceArtifactInput } from './Artifacts'
+import { artifactTypeSchema, normalizeArtifactType, resolveArtifactPath, resolveSourcePath } from './Artifacts'
+import { toolRequiresWorkspace } from './Helpers'
 
 /** 生成或复制可复用 artifact 文件。 */
-const produceArtifact: VelaTool<ProduceArtifactInput> = {
-  description: toolDescription({
-    categoryId: 'general',
-    description: '生成或复制可复用 artifact 文件。',
-    suitable: ['需要保存 HTML 报告、Markdown、JSON/CSV、SVG、图片或后续可引用文件。'],
-    forbidden: ['不要用它修改项目源码；项目文件修改用工作区编辑工具。'],
-    usage: ['传 content 或 source_path；可传 type、filename、title、encoding。'],
-    examples: ['保存报告：produce_artifact({ type: "html", filename: "report.html", content: "<h1>Report</h1>" })。'],
-    notes: ['文件写入当前工作区的 .velaros/artifacts 目录。'],
-  }),
+const produceArtifact = defineVelaTool<ProduceArtifactInput>({
+  name: 'produce_artifact',
+  role: 'render',
+  category: 'general',
+  summary: '生成或复制可复用 artifact 文件。',
+  suitable: ['需要保存 HTML 报告、Markdown、JSON/CSV、SVG、图片或后续可引用文件。'],
+  forbidden: ['不要用它修改项目源码；项目文件修改用工作区编辑工具。'],
+  usage: ['传 content 或 source_path；可传 type、filename、title、encoding。'],
+  examples: [{ type: "html", filename: "report.html", content: "<h1>Report</h1>" }],
+  notes: ['文件写入当前工作区的 .velaros/artifacts 目录。'],
   schema: z.object({
     type: artifactTypeSchema
       .optional()
@@ -128,7 +127,7 @@ const produceArtifact: VelaTool<ProduceArtifactInput> = {
       bytes: fileStats.size,
     }
   },
-}
+})
 
 /** rich-output artifact 工具出口。 */
 const artifactTools = {

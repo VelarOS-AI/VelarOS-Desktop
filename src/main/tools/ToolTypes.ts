@@ -1,4 +1,9 @@
-import type { ToolContractRuntimeSpec, ToolContractSurface } from '@velaros/core/tool-contract'
+import {
+  defineToolRuntimeSpec,
+  type DefineToolRuntimeSpecInput,
+  type ToolContractRuntimeSpec,
+  type ToolContractSurface,
+} from '@velaros/core/tool-contract'
 
 import type { ToolContext, ToolPermission } from './ToolContextTypes'
 
@@ -19,6 +24,15 @@ export type VelaToolSurface<
  */
 export type VelaTool<TInput extends Record<string, any> = Record<string, any>> =
   ToolContractRuntimeSpec<TInput, ToolContext, any, ToolPermission>
+
+export type DefineVelaToolInput<TInput extends Record<string, any> = Record<string, any>> =
+  DefineToolRuntimeSpecInput<TInput, ToolContext, any, ToolPermission>
+
+export function defineVelaTool<TInput extends Record<string, any>>(
+  input: DefineVelaToolInput<TInput>
+): VelaTool<TInput> {
+  return defineToolRuntimeSpec(input)
+}
 
 // ─── Loop 内部 Turn 状态（对应 Claude Code query.ts State） ───────────────────
 

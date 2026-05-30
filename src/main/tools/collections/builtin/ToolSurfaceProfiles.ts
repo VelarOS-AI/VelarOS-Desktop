@@ -1,17 +1,13 @@
 import { z } from 'zod'
 
 import {
-  DefaultToolSurfaceProfileId,
-  ToolSurfaceProfileDefinitions,
   ToolSurfaceProfileIds,
 } from '@shared/constants/toolSurfaceProfiles'
 import type { ToolSurfaceProfileId } from '@shared/types'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
 
 const ToolSurfaceProfileEnumValues = [...ToolSurfaceProfileIds] as [
   ToolSurfaceProfileId,

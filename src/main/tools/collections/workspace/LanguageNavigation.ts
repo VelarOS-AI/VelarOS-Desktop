@@ -2,24 +2,16 @@ import { z } from 'zod'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 
-import { runWithDirectory } from './Helpers'
 import { jsTsLanguageService } from './JsTsNavigation'
 import {
-  type FindImportersInput,
-  type FindImportsInput,
-  type FindReferencesInput,
-  type FindSymbolsInput,
-  type LanguageExportRecord,
   type LanguageImportRecord,
   type LanguageNavigationService,
   type LanguageReferenceRecord,
   languageServiceRegistry,
   type LanguageSymbolRecord,
   type LanguageToolsPlugin,
-  type ListExportsInput,
 } from './LanguageService'
 import { pythonLanguageService } from './PythonNavigation'
 import type { VelaTool } from './Types'

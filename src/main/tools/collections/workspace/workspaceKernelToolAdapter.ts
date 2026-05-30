@@ -1,5 +1,7 @@
 import type { WorkspaceKernelToolName } from '@velaros/core/constants/workspaceToolNames'
+import type { ToolContractDescriptionSpec } from '@velaros/core/tool-contract'
 import { isFunction } from '@velaros/core/typeGuards'
+import type { ToolCategoryId } from '@velaros/core/types'
 import { type AgentToolSpec, WorkspaceAgentToolSpecs } from '@velaros/workspace'
 
 import { AppError } from '@shared/error'
@@ -7,15 +9,36 @@ import { AppError } from '@shared/error'
 import {
   defineWorkspaceVelaTool,
   type DefineWorkspaceVelaToolOptions,
+  type WorkspaceToolRunContext,
 } from './workspaceToolMiddleware'
 
 type WorkspaceAgentToolSpecFor<TInput extends Record<string, any>> = AgentToolSpec<TInput>
+type DesktopWorkspaceDescriptionPatch = Partial<Omit<ToolContractDescriptionSpec, 'role'>>
 
 type DesktopWorkspaceToolOptions<TInput extends Record<string, any>> = Omit<
   DefineWorkspaceVelaToolOptions<TInput>,
-  'description'
+  | 'name'
+  | 'category'
+  | 'role'
+  | 'summary'
+  | 'suitable'
+  | 'forbidden'
+  | 'protocol'
+  | 'usage'
+  | 'examples'
+  | 'notes'
+  | 'execute'
 > & {
-  description?: string | ((spec: WorkspaceAgentToolSpecFor<TInput>) => string)
+  descriptionPatch?:
+    | DesktopWorkspaceDescriptionPatch
+    | ((spec: WorkspaceAgentToolSpecFor<TInput>) => DesktopWorkspaceDescriptionPatch)
+  execute: (run: WorkspaceToolRunContext<TInput>) => Promise<unknown>
+}
+
+const WorkspaceRoleToCategory: Partial<Record<ToolContractDescriptionSpec['role'], ToolCategoryId>> = {
+  inspect: 'workspace-inspect',
+  edit: 'workspace-edit',
+  execute: 'workspace-execute',
 }
 
 const WorkspaceAgentToolSpecsByName = new Map<string, AgentToolSpec>(
@@ -35,12 +58,22 @@ export function defineDesktopWorkspaceTool<TInput extends Record<string, any>>(
   options: DesktopWorkspaceToolOptions<TInput>
 ) {
   const spec = getWorkspaceAgentToolSpec(toolName) as WorkspaceAgentToolSpecFor<TInput>
-  const description = isFunction(options.description)
-    ? options.description(spec)
-    : (options.description ?? spec.description)
+  const patch = isFunction(options.descriptionPatch)
+    ? options.descriptionPatch(spec)
+    : options.descriptionPatch
+  const descriptionSpec: ToolContractDescriptionSpec = {
+    ...spec.descriptionSpec,
+    ...patch,
+  }
+  const category = WorkspaceRoleToCategory[descriptionSpec.role]
+  if (!category) {
+    throw new AppError('INVARIANT', `Unsupported workspace tool role: ${descriptionSpec.role}`)
+  }
 
   return defineWorkspaceVelaTool({
     ...options,
-    description,
+    name: toolName,
+    category,
+    ...descriptionSpec,
   })
 }

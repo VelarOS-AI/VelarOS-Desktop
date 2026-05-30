@@ -2,34 +2,32 @@ import { z } from 'zod'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
+import { defineVelaTool } from '../../ToolTypes'
 
 import { normalizeSnippet, truncateText } from './Helpers'
 import {
   getCachedSource,
-  normalizeUrlForDedup,
   pruneSourceCache,
   saveCachedSource,
   upsertCachedSource,
 } from './WebCache'
 import { loadFullSourceContent } from './WebRead'
+import type { WebReadInput, WebSearchInput } from './WebSearch'
+import { decideSearchResultCount, sanitizeSearchResults,WebSearchAnswerMaxChars, WebSearchMaxResultsHardLimit } from './WebSearch'
 import { tavilySearch } from './WebTavily'
-import { WebSearchAnswerMaxChars, WebSearchDefaultMaxResults, WebSearchMaxResultsHardLimit, WebSearchMinResultsFallback, WebSearchResultContentMaxChars, WebSearchScoreThreshold, WebSearchTotalContentMaxChars, decideSearchResultCount, sanitizeSearchResults } from './WebSearch'
-import type { SanitizedSearchMeta, SearchResult, WebReadInput, WebSearchInput } from './WebSearch'
 
 /** 搜索网页并返回带 source_id 的紧凑结果。 */
-const webSearch: VelaTool<WebSearchInput> = {
-  description: toolDescription({
-    categoryId: 'web',
-    description: '搜索网页并返回紧凑结果列表。',
-    suitable: ['需要来源链接、当前事实或网页检索结果。'],
-    forbidden: ['不要用它读取已知本地文件或替代用户给出的文档内容。'],
-    usage: ['传 query；需要更多结果时传 max_results。'],
-    examples: ['搜索文档：web_search({ query: "VelarOS toolDescription structured descriptions" })。'],
-    notes: ['每条结果会返回 source_id，片段不足时用 web_read。'],
-  }),
+const webSearch = defineVelaTool<WebSearchInput>({
+  name: 'web_search',
+  role: 'inspect',
+  category: 'web',
+  summary: '搜索网页并返回紧凑结果列表。',
+  suitable: ['需要来源链接、当前事实或网页检索结果。'],
+  forbidden: ['不要用它读取已知本地文件或替代用户给出的文档内容。'],
+  usage: ['传 query；需要更多结果时传 max_results。'],
+  examples: [{ query: "VelarOS toolDescription structured descriptions" }],
+  notes: ['每条结果会返回 source_id，片段不足时用 web_read。'],
   schema: z.object({
     query: z.string().min(1).max(500).describe(
       parameterDescription({
@@ -105,19 +103,19 @@ const webSearch: VelaTool<WebSearchInput> = {
       }
     }
   },
-}
+})
 
 /** 读取 web_search 缓存 source 的下一段正文。 */
-const webRead: VelaTool<WebReadInput> = {
-  description: toolDescription({
-    categoryId: 'web',
-    description: '读取 web_search 返回来源的更多内容。',
-    suitable: ['搜索片段不足，需要继续读取同一来源正文。'],
-    forbidden: ['不要在没有 source_id 时调用；先用 web_search。'],
-    usage: ['传 web_search 返回的 source_id。'],
-    examples: ['读取来源：web_read({ source_id: "src_abc" })。'],
-    notes: ['has_more=true 时可用同一 source_id 继续读取。'],
-  }),
+const webRead = defineVelaTool<WebReadInput>({
+  name: 'web_read',
+  role: 'inspect',
+  category: 'web',
+  summary: '读取 web_search 返回来源的更多内容。',
+  suitable: ['搜索片段不足，需要继续读取同一来源正文。'],
+  forbidden: ['不要在没有 source_id 时调用；先用 web_search。'],
+  usage: ['传 web_search 返回的 source_id。'],
+  examples: [{ source_id: "src_abc" }],
+  notes: ['has_more=true 时可用同一 source_id 继续读取。'],
   schema: z.object({
     source_id: z.string().min(1).max(80).describe(
       parameterDescription({
@@ -171,7 +169,7 @@ const webRead: VelaTool<WebReadInput> = {
       has_more: cached.nextChunkIndex < chunks.length,
     }
   },
-}
+})
 
 /** web 搜索/读取工具出口。 */
 const webTools = {

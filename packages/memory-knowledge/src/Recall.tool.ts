@@ -1,28 +1,24 @@
 import { z } from 'zod'
 
 import { MemoryKinds } from '@velaros/core/constants/storage'
-import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@velaros/core/types'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { MemoryReadCapability } from './Capabilities'
-import type { VelaTool } from './Types'
-import { compactMemory, memoryKindSchema, resolveMemoryRecallScope, shouldDefaultWorkspaceScope } from './RecallTools'
-import type { BrowseMemoryInput, LookupEntityInput, MemoryRecallInput, MemoryRecallScope, RichMemoryRecord } from './RecallTools'
+import type { BrowseMemoryInput, LookupEntityInput, MemoryRecallInput } from './RecallTools'
+import { compactMemory, memoryKindSchema, resolveMemoryRecallScope } from './RecallTools'
+import { defineMemoryKnowledgeTool } from './Types'
 
 /** 按语义查询召回相关记忆。 */
-const recallMemory: VelaTool<MemoryRecallInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '召回可能相关的已保存记忆。',
-    suitable: ['需要按当前任务语义召回记忆，并保留 score、snippet 等搜索信息。'],
-    forbidden: ['不要用它保存或修改记忆。'],
-    usage: ['传 query；按需传 kinds、workspaceRoot、taskKey 和 limit。'],
-    examples: ['召回偏好：recall_memory({ query: "user coding preferences", kinds: ["user"] })。'],
-    notes: ['这是面向 rich-output 的记忆搜索别名。'],
-  }),
+const recallMemory = defineMemoryKnowledgeTool<MemoryRecallInput>({
+  name: 'recall_memory',
+  role: 'memory',
+  category: 'memory',
+  summary: '召回可能相关的已保存记忆。',
+  suitable: ['需要按当前任务语义召回记忆，并保留 score、snippet 等搜索信息。'],
+  forbidden: ['不要用它保存或修改记忆。'],
+  usage: ['传 query；按需传 kinds、workspaceRoot、taskKey 和 limit。'],
+  examples: [{ query: "user coding preferences", kinds: ["user"] }],
+  notes: ['这是面向 rich-output 的记忆搜索别名。'],
   schema: z.object({
     query: z.string().min(1).max(500).describe(
       parameterDescription({
@@ -82,19 +78,19 @@ const recallMemory: VelaTool<MemoryRecallInput> = {
       memories: results.map(compactMemory),
     }
   },
-}
+})
 
 /** 不需要语义 query，直接浏览最近保存的记忆。 */
-const browseMemory: VelaTool<BrowseMemoryInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '按类型浏览最近保存的记忆。',
-    suitable: ['需要不用语义 query 直接查看近期记忆。'],
-    forbidden: ['不要用它做相关性搜索；搜索用 recall_memory 或 search_memories。'],
-    usage: ['可传 kind、limit、workspaceRoot 或 taskKey。'],
-    examples: ['浏览项目记忆：browse_memory({ kind: "project", limit: 10 })。'],
-    notes: ['kind 为空时浏览所有类型。'],
-  }),
+const browseMemory = defineMemoryKnowledgeTool<BrowseMemoryInput>({
+  name: 'browse_memory',
+  role: 'memory',
+  category: 'memory',
+  summary: '按类型浏览最近保存的记忆。',
+  suitable: ['需要不用语义 query 直接查看近期记忆。'],
+  forbidden: ['不要用它做相关性搜索；搜索用 recall_memory 或 search_memories。'],
+  usage: ['可传 kind、limit、workspaceRoot 或 taskKey。'],
+  examples: [{ kind: "project", limit: 10 }],
+  notes: ['kind 为空时浏览所有类型。'],
   schema: z.object({
     kind: memoryKindSchema.optional().describe(
       parameterDescription({
@@ -149,19 +145,19 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
       memories: memories.map(compactMemory),
     }
   },
-}
+})
 
 /** 用实体名和可选类型拼成搜索 query 进行记忆查找。 */
-const lookupEntity: VelaTool<LookupEntityInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '按实体名查找相关记忆。',
-    suitable: ['需要查找人物、项目、产品、组织或其他命名实体的已保存信息。'],
-    forbidden: ['不要用它保存新的实体信息。'],
-    usage: ['传 name；可用 entity_type 提示实体类别。'],
-    examples: ['查项目记忆：lookup_entity({ name: "VelarOS", entity_type: "project" })。'],
-    notes: ['entity_type 只作为搜索提示，不是结构化过滤。'],
-  }),
+const lookupEntity = defineMemoryKnowledgeTool<LookupEntityInput>({
+  name: 'lookup_entity',
+  role: 'memory',
+  category: 'memory',
+  summary: '按实体名查找相关记忆。',
+  suitable: ['需要查找人物、项目、产品、组织或其他命名实体的已保存信息。'],
+  forbidden: ['不要用它保存新的实体信息。'],
+  usage: ['传 name；可用 entity_type 提示实体类别。'],
+  examples: [{ name: "VelarOS", entity_type: "project" }],
+  notes: ['entity_type 只作为搜索提示，不是结构化过滤。'],
   schema: z.object({
     name: z.string().min(1).max(200).describe(
       parameterDescription({
@@ -216,19 +212,19 @@ const lookupEntity: VelaTool<LookupEntityInput> = {
       memories: results.map(compactMemory),
     }
   },
-}
+})
 
 /** 汇总 user 类型记忆，形成轻量用户画像。 */
-const getUserProfile: VelaTool<Record<string, never>> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description: '返回已保存的用户画像记忆。',
-    suitable: ['需要读取用户偏好、稳定事实或工作风格。'],
-    forbidden: ['不要用它读取项目或任务上下文。'],
-    usage: ['无需参数。'],
-    examples: ['读取用户画像：get_user_profile({})。'],
-    notes: ['只汇总 user 类型记忆。'],
-  }),
+const getUserProfile = defineMemoryKnowledgeTool<Record<string, never>>({
+  name: 'get_user_profile',
+  role: 'memory',
+  category: 'memory',
+  summary: '返回已保存的用户画像记忆。',
+  suitable: ['需要读取用户偏好、稳定事实或工作风格。'],
+  forbidden: ['不要用它读取项目或任务上下文。'],
+  usage: ['无需参数。'],
+  examples: [{}],
+  notes: ['只汇总 user 类型记忆。'],
   schema: z.object({}),
   permissions: ['memory:read'],
   capabilities: MemoryReadCapability,
@@ -246,7 +242,7 @@ const getUserProfile: VelaTool<Record<string, never>> = {
       memories: memories.map(compactMemory),
     }
   },
-}
+})
 
 /** memory 召回类工具出口。 */
 const memoryRecallTools = {

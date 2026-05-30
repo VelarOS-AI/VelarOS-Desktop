@@ -3,7 +3,16 @@ import { isArray, isBoolean, isNull, isNumber, isRecord, isString } from '../typ
 import type { NonEmptyToolContractList } from './types'
 
 function serializeToolExampleInput(value: unknown): string {
-  if (isString(value)) return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+  if (isString(value)) {
+    const escaped = value
+      .replace(/\\/g, '\\\\')
+      .replace(/\r/g, '\\r')
+      .replace(/\n/g, '\\n')
+      .replace(/\t/g, '\\t')
+      .replace(/'/g, "\\'")
+
+    return `'${escaped}'`
+  }
   if (isNumber(value) || isBoolean(value)) return String(value)
   if (isNull(value)) return 'null'
   if (isArray(value)) return `[${value.map(serializeToolExampleInput).join(', ')}]`

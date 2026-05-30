@@ -10,23 +10,21 @@ import nodePath from 'node:path'
 
 import { z } from 'zod'
 
-import type { ToolCapabilitySchema } from '@velaros/core/types'
 import { withApprovalContext } from '@velaros/workspace/velaros'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 
 import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation } from './Helpers'
-import type { VelaTool } from './Types'
-import { NonTransactionalWorkspaceWriteCapability, escapeRegex, toRelativeImportPath } from './Refactor'
+import { escapeRegex, NonTransactionalWorkspaceWriteCapability, toRelativeImportPath } from './Refactor'
+import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 // ---------------------------------------------------------------------------
 // 1. search_replace_in_files
 // ---------------------------------------------------------------------------
 
-const searchReplaceInFiles: VelaTool<{
+const searchReplaceInFiles = defineWorkspaceVelaTool<{
   search: string
   replace: string
   glob?: string
@@ -38,17 +36,17 @@ const searchReplaceInFiles: VelaTool<{
   dryRun?: boolean
   limit?: number
   cwd?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-edit',
-    description: '跨工作区文件批量搜索替换文本。',
-    suitable: ['需要重命名常量、接口名、路径前缀等大范围文本重构。'],
-    forbidden: ['不要在未预览影响面时执行高风险替换。'],
-    protocol: ['先 dryRun=true 预览；确认范围后再写入。'],
-    usage: ['传 search 和 replace；用 glob、path 或 extensions 缩小范围。'],
-    examples: ['预览替换：search_replace_in_files({ search: "oldName", replace: "newName", dryRun: true })。'],
-    notes: ['写入时会作为单个事务提交。'],
-  }),
+}>({
+  name: 'search_replace_in_files',
+  role: 'edit',
+  category: 'workspace-edit',
+  summary: '跨工作区文件批量搜索替换文本。',
+  suitable: ['需要重命名常量、接口名、路径前缀等大范围文本重构。'],
+  forbidden: ['不要在未预览影响面时执行高风险替换。'],
+  protocol: ['先 dryRun=true 预览；确认范围后再写入。'],
+  usage: ['传 search 和 replace；用 glob、path 或 extensions 缩小范围。'],
+  examples: [{ search: "oldName", replace: "newName", dryRun: true }],
+  notes: ['写入时会作为单个事务提交。'],
   schema: z.object({
     search: z.string().min(1).describe(
       parameterDescription({
@@ -240,13 +238,13 @@ const searchReplaceInFiles: VelaTool<{
 
     return input.cwd ? ctx.workspace.runInDirectory(input.cwd, runAction) : runAction()
   },
-}
+})
 
 // ---------------------------------------------------------------------------
 // 2. rename_symbol
 // ---------------------------------------------------------------------------
 
-const renameSymbol: VelaTool<{
+const renameSymbol = defineWorkspaceVelaTool<{
   oldName: string
   newName: string
   extensions?: string[]
@@ -255,17 +253,17 @@ const renameSymbol: VelaTool<{
   includeStrings?: boolean
   dryRun?: boolean
   cwd?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-edit',
-    description: '跨项目重命名符号。',
-    suitable: ['需要重命名变量、函数、类、接口或常量。'],
-    forbidden: ['不要用它重命名非标识符文本或文件路径。'],
-    protocol: ['先 dryRun=true 查看影响范围；确认后再提交。'],
-    usage: ['传 oldName 和 newName；可用 path 或 extensions 限定范围。'],
-    examples: ['预览重命名：rename_symbol({ oldName: "Foo", newName: "Bar", dryRun: true })。'],
-    notes: ['使用标识符边界匹配，并作为单个事务提交。'],
-  }),
+}>({
+  name: 'rename_symbol',
+  role: 'edit',
+  category: 'workspace-edit',
+  summary: '跨项目重命名符号。',
+  suitable: ['需要重命名变量、函数、类、接口或常量。'],
+  forbidden: ['不要用它重命名非标识符文本或文件路径。'],
+  protocol: ['先 dryRun=true 查看影响范围；确认后再提交。'],
+  usage: ['传 oldName 和 newName；可用 path 或 extensions 限定范围。'],
+  examples: [{ oldName: "Foo", newName: "Bar", dryRun: true }],
+  notes: ['使用标识符边界匹配，并作为单个事务提交。'],
   schema: z.object({
     oldName: z.string().min(1).describe(
       parameterDescription({
@@ -427,29 +425,29 @@ const renameSymbol: VelaTool<{
 
     return input.cwd ? ctx.workspace.runInDirectory(input.cwd, runAction) : runAction()
   },
-}
+})
 
 // ---------------------------------------------------------------------------
 // 3. move_file
 // ---------------------------------------------------------------------------
 
-const moveFileUpdateImports: VelaTool<{
+const moveFileUpdateImports = defineWorkspaceVelaTool<{
   fromPath: string
   toPath: string
   updateImports?: boolean
   dryRun?: boolean
   cwd?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-edit',
-    description: '移动或重命名文件并更新引用路径。',
-    suitable: ['需要搬移文件，同时修正 import 或 require 路径。'],
-    forbidden: ['不要用它做目录级大迁移。'],
-    protocol: ['先 dryRun=true 预览影响；确认后再提交。'],
-    usage: ['传 fromPath 和 toPath；默认 updateImports=true。'],
-    examples: ['预览移动：move_file_update_imports({ fromPath: "src/a.ts", toPath: "src/core/a.ts", dryRun: true })。'],
-    notes: ['文件移动和引用更新会作为单个事务提交。'],
-  }),
+}>({
+  name: 'move_file_update_imports',
+  role: 'edit',
+  category: 'workspace-edit',
+  summary: '移动或重命名文件并更新引用路径。',
+  suitable: ['需要搬移文件，同时修正 import 或 require 路径。'],
+  forbidden: ['不要用它做目录级大迁移。'],
+  protocol: ['先 dryRun=true 预览影响；确认后再提交。'],
+  usage: ['传 fromPath 和 toPath；默认 updateImports=true。'],
+  examples: [{ fromPath: "src/a.ts", toPath: "src/core/a.ts", dryRun: true }],
+  notes: ['文件移动和引用更新会作为单个事务提交。'],
   schema: z.object({
     fromPath: z.string().min(1).describe(
       parameterDescription({
@@ -614,7 +612,7 @@ const moveFileUpdateImports: VelaTool<{
 
     return input.cwd ? ctx.workspace.runInDirectory(input.cwd, runAction) : runAction()
   },
-}
+})
 
 // ---------------------------------------------------------------------------
 // Exports

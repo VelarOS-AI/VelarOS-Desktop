@@ -8,18 +8,8 @@
  */
 import nodePath from 'node:path'
 
-import { z } from 'zod'
-
 import type { ToolCapabilitySchema } from '@velaros/core/types'
-import { withApprovalContext } from '@velaros/workspace/velaros'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-
-import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation } from './Helpers'
-import type { VelaTool } from './Types'
 
 export const NonTransactionalWorkspaceWriteCapability = {
   effectKind: 'write',

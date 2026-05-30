@@ -1,16 +1,10 @@
 import { z } from 'zod'
 
-import type { BrowserElementQueryResult, BrowserPageDiagnostics } from '@velaros/core/types'
-import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
-import { BrowserArtifactWriteCapability, BrowserObserveCapability } from './Capabilities'
-import { requireActiveBrowserSite } from './Context'
-import type { VelaTool } from './Types'
 
 export const browserQueryElementsSchema = z.object({
   selector: z

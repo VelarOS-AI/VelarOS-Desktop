@@ -4,25 +4,24 @@ import { AppError } from '@shared/error'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../ToolDescription'
-import type { VelaTool } from '../ToolTypes'
+import { defineVelaTool } from '../ToolTypes'
 
-import { getGuidelines } from './WidgetGuidelines'
-import { guidelineModuleSchema } from './Widget'
 import type { ShowWidgetInput, VisualizeReadMeInput } from './Widget'
+import { guidelineModuleSchema } from './Widget'
+import { getGuidelines } from './WidgetGuidelines'
 
 /** 返回 show_widget 设计/实现指南的内部准备工具。 */
-const visualizeReadMe: VelaTool<VisualizeReadMeInput> = {
-  description: toolDescription({
-    categoryId: 'general',
-    description: '读取 show_widget 的设计与实现指南。',
-    suitable: ['本轮第一次渲染 widget 前，需要加载相关指南模块。'],
-    forbidden: ['不要把这个内部准备步骤告诉用户。'],
-    usage: ['传需要的 modules。'],
-    examples: ['加载图表指南：visualize_read_me({ modules: ["chart"] })。'],
-    notes: ['show_widget 前必须先调用一次。'],
-  }),
+const visualizeReadMe = defineVelaTool<VisualizeReadMeInput>({
+  name: 'visualize_read_me',
+  role: 'inspect',
+  category: 'general',
+  summary: '读取 show_widget 的设计与实现指南。',
+  suitable: ['本轮第一次渲染 widget 前，需要加载相关指南模块。'],
+  forbidden: ['不要把这个内部准备步骤告诉用户。'],
+  usage: ['传需要的 modules。'],
+  examples: [{ modules: ["chart"] }],
+  notes: ['show_widget 前必须先调用一次。'],
   schema: z.object({
     modules: z
       .array(guidelineModuleSchema)
@@ -48,20 +47,20 @@ const visualizeReadMe: VelaTool<VisualizeReadMeInput> = {
     modules,
     content: getGuidelines(modules),
   }),
-}
+})
 
 /** 在对话中渲染一个 sandboxed widget。 */
-const showWidget: VelaTool<ShowWidgetInput> = {
-  description: toolDescription({
-    categoryId: 'general',
-    description: '在对话中渲染 sandboxed widget。',
-    suitable: ['需要展示 SVG、图表、仪表盘、表单、计算器、小游戏或交互式 HTML。'],
-    forbidden: ['不要在未调用 visualize_read_me 时直接渲染复杂 widget。'],
-    protocol: ['先调用 visualize_read_me；再传 i_have_seen_read_me=true 和 widget_code。'],
-    usage: ['传 title、widget_code；按需传 display_title、width、height。'],
-    examples: ['展示图表：show_widget({ i_have_seen_read_me: true, title: "sales_chart", widget_code: "<svg>...</svg>" })。'],
-    notes: ['HTML widget 可通过 sendPrompt(text) 请求后续对话。'],
-  }),
+const showWidget = defineVelaTool<ShowWidgetInput>({
+  name: 'show_widget',
+  role: 'control',
+  category: 'general',
+  summary: '在对话中渲染 sandboxed widget。',
+  suitable: ['需要展示 SVG、图表、仪表盘、表单、计算器、小游戏或交互式 HTML。'],
+  forbidden: ['不要在未调用 visualize_read_me 时直接渲染复杂 widget。'],
+  protocol: ['先调用 visualize_read_me；再传 i_have_seen_read_me=true 和 widget_code。'],
+  usage: ['传 title、widget_code；按需传 display_title、width、height。'],
+  examples: [{ i_have_seen_read_me: true, title: "sales_chart", widget_code: "<svg>...</svg>" }],
+  notes: ['HTML widget 可通过 sendPrompt(text) 请求后续对话。'],
   schema: z.object({
     i_have_seen_read_me: z
       .boolean()
@@ -156,7 +155,7 @@ const showWidget: VelaTool<ShowWidgetInput> = {
       height: height ?? 400,
     }
   },
-}
+})
 
 /** general 类别下的 widget 工具集合。 */
 const widgetTools = {

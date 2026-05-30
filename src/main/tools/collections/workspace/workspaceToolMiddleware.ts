@@ -1,4 +1,10 @@
+import {
+  buildToolContractDescription,
+  type DefineToolContractSurfaceInput,
+  type ToolContractDescriptionSpec,
+} from '@velaros/core/tool-contract'
 import { isFalse, isFunction, isPlainObject } from '@velaros/core/typeGuards'
+import type { ToolCategoryId } from '@velaros/core/types'
 import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 import type { WorkspaceKernel } from '@velaros/workspace'
 import { withApprovalContext } from '@velaros/workspace/velaros'
@@ -28,6 +34,13 @@ export interface WorkspaceToolRunContext<TInput extends Record<string, any>> {
   kernel: WorkspaceKernel
 }
 
+type WorkspaceToolExecute<TInput extends Record<string, any>> =
+  | VelaTool<TInput>['execute']
+  | ((run: WorkspaceToolRunContext<TInput>) => Promise<unknown>)
+
+type WorkspaceToolSurfaceOption<TInput extends Record<string, any>> =
+  DefineToolContractSurfaceInput<any, TInput, WorkspaceToolContext>
+
 export interface WorkspaceToolMiddlewareConfig<TInput extends Record<string, any>> {
   /** 工具名，用于错误归一与 preflight 文案。 */
   action: string
@@ -51,15 +64,18 @@ export interface WorkspaceToolMiddlewareConfig<TInput extends Record<string, any
   approval?: boolean
 }
 
-export interface DefineWorkspaceVelaToolOptions<TInput extends Record<string, any>> {
-  description: string
+export interface DefineWorkspaceVelaToolOptions<TInput extends Record<string, any>>
+  extends ToolContractDescriptionSpec {
+  name: string
+  category: ToolCategoryId
   schema: VelaTool<TInput>['schema']
   permissions: VelaTool<TInput>['permissions']
   capabilities?: VelaTool<TInput>['capabilities']
+  isAvailable?: VelaTool<TInput>['isAvailable']
   isConcurrencySafe?: VelaTool<TInput>['isConcurrencySafe']
-  surfaces?: VelaTool<TInput>['surfaces']
+  surfaces?: Partial<Record<string, WorkspaceToolSurfaceOption<TInput>>>
   middleware?: WorkspaceToolMiddlewareConfig<TInput>
-  execute: (run: WorkspaceToolRunContext<TInput>) => Promise<unknown>
+  execute: WorkspaceToolExecute<TInput>
 }
 
 function resolveErrorExtra<TInput extends Record<string, any>>(
@@ -68,6 +84,42 @@ function resolveErrorExtra<TInput extends Record<string, any>>(
 ): Record<string, any> {
   if (isFalse(normalizeErrors) || !isPlainObject(normalizeErrors)) return {}
   return normalizeErrors.extra?.(input) ?? {}
+}
+
+function buildWorkspaceToolDescription<TInput extends Record<string, any>>(
+  options: DefineWorkspaceVelaToolOptions<TInput>
+): string {
+  return buildToolContractDescription(options.name, options.category, options)
+}
+
+function buildWorkspaceToolSurfaces<TInput extends Record<string, any>>(
+  options: DefineWorkspaceVelaToolOptions<TInput>
+): VelaTool<TInput>['surfaces'] {
+  if (!options.surfaces) return undefined
+
+  return Object.fromEntries(
+    Object.entries(options.surfaces).map(([profile, surface]) => {
+      if (!surface) return [profile, surface]
+
+      return [
+        profile,
+        {
+          description: buildToolContractDescription(`${options.name}.${profile}`, options.category, {
+            role: surface.role,
+            summary: surface.summary,
+            suitable: surface.suitable,
+            forbidden: surface.forbidden,
+            protocol: surface.protocol,
+            usage: surface.usage,
+            examples: surface.examples,
+            notes: surface.notes,
+          }),
+          schema: surface.schema,
+          normalize: surface.normalize,
+        },
+      ]
+    })
+  ) as VelaTool<TInput>['surfaces']
 }
 
 function applyRevisionHints(
@@ -84,6 +136,18 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
   options: DefineWorkspaceVelaToolOptions<TInput>
 ) {
   const middleware = options.middleware
+  if (!middleware) {
+    return {
+      description: buildWorkspaceToolDescription(options),
+      schema: options.schema,
+      permissions: options.permissions,
+      capabilities: options.capabilities,
+      isAvailable: options.isAvailable,
+      isConcurrencySafe: options.isConcurrencySafe,
+      surfaces: buildWorkspaceToolSurfaces(options),
+      execute: options.execute as VelaTool<TInput>['execute'],
+    }
+  }
   const useKernel = middleware?.kernel ?? true
   const normalizeErrors = middleware?.normalizeErrors ?? true
 
@@ -125,7 +189,12 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
         }
       }
 
-      const run = () => options.execute({ input, ctx, kernel })
+      const run = () =>
+        (options.execute as (run: WorkspaceToolRunContext<TInput>) => Promise<unknown>)({
+          input,
+          ctx,
+          kernel,
+        })
 
       if (middleware?.approval) {
         return withApprovalContext(
@@ -170,13 +239,17 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
     )
   }
 
+  const description = buildWorkspaceToolDescription(options)
+  const surfaces = buildWorkspaceToolSurfaces(options)
+
   return {
-    description: options.description,
+    description,
     schema: options.schema,
     permissions: options.permissions,
     capabilities: options.capabilities,
+    isAvailable: options.isAvailable,
     isConcurrencySafe: options.isConcurrencySafe,
-    surfaces: options.surfaces,
+    surfaces,
     execute,
   }
 }

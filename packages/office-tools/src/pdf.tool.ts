@@ -11,17 +11,10 @@
  */
 import { readFile } from 'node:fs/promises'
 
-import { degrees, PDFDocument, type PDFPage, type RGB, rgb, StandardFonts } from 'pdf-lib'
-import { z } from 'zod'
+import { degrees, PDFDocument, StandardFonts } from 'pdf-lib'
 
 import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
-import type { SystemCommandResult, SystemEnvironmentCommandAvailability } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
 
 import {
   basename,
@@ -32,9 +25,9 @@ import {
   copyOfficeOutput,
   createBrowserOnlineAlternative,
   createCommandFailureResult,
+  defineOfficeTool,
   dirname,
   extname,
-  findAvailableCommand,
   findGeneratedPdf,
   join,
   mkdtemp,
@@ -42,9 +35,7 @@ import {
   OfficeDocumentProcessCapability,
   OfficeDocumentWriteCapability,
   type OfficeToolContext,
-  outputPathSchema,
   prepareOfficeOutputPath,
-  requireFromOfficeModule,
   resolveLibreOfficeCommand,
   resolveOfficeInputPath,
   resolveOfficeInputPathWithExtensions,
@@ -53,26 +44,24 @@ import {
   runWithDirectory,
   tmpdir,
   toolRequiresWorkspace,
-  type VelaTool,
   writeFile,
   writeOfficeBuffer,
 } from './officeShared'
+import type { ConvertPdfToWordInput, ConvertWordToPdfInput, CreateLatexPdfInput, EditPdfDocumentInput } from './pdfTools'
+import { applyPdfMetadata, applyPdfTextStamp, buildLatexCompileCommands, convertPdfToWordSchema, convertWordToPdfSchema, createLatexPdfSchema, editPdfDocumentSchema, extractPdfTextPages, getDefaultLatexSourcePath, resolveLatexCompiler, resolvePdfPageNumbers, runLatexCompileCommands } from './pdfTools'
 import { buildWordChildren } from './wordTool'
-import { applyPdfMetadata, applyPdfTextStamp, buildLatexCompileCommands, convertPdfToWordSchema, convertWordToPdfSchema, createLatexPdfSchema, editPdfDocumentSchema, ensurePdfjsNodeGlobals, extractPdfTextPages, getDefaultLatexSourcePath, getPdfjsStandardFontDataUrl, inputPdfPathSchema, inputWordPathSchema, latexSourcePathSchema, loadPdfjs, log, makeDOMMatrixStub, parsePdfColor, pdfTextStampSchema, resolveLatexCompiler, resolveLatexCompilerCandidates, resolvePdfPageNumbers, runLatexCompileCommands } from './pdfTools'
-import type { ConvertPdfToWordInput, ConvertWordToPdfInput, CreateLatexPdfInput, EditPdfDocumentInput, LatexCompiler, PdfMetadataInput, PdfTextStampInput, PdfjsModule, PdfjsNodeGlobals } from './pdfTools'
 
 // ─── Tool: convertWordToPdf ────────────────────────────────────────────────────
 
-const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description: '将 Word 文档转换为 PDF。',
-    suitable: ['需要把 .docx 或 .doc 文件导出为 .pdf 并尽量保留排版。'],
-    forbidden: ['不要用于扫描图片 OCR 或 PDF 编辑。'],
-    usage: ['传 inputPath 和 outputPath；覆盖已有文件时传 overwrite=true。'],
-    examples: ['转换 Word：convert_word_to_pdf({ inputPath: "report.docx", outputPath: "report.pdf" })。'],
-    notes: ['旧版 .doc 会先临时归一化为 .docx；转换依赖本机 LibreOffice。'],
-  }),
+const convertWordToPdf = defineOfficeTool<ConvertWordToPdfInput>({
+  name: 'convert_word_to_pdf',
+  role: 'render',
+  summary: '将 Word 文档转换为 PDF。',
+  suitable: ['需要把 .docx 或 .doc 文件导出为 .pdf 并尽量保留排版。'],
+  forbidden: ['不要用于扫描图片 OCR 或 PDF 编辑。'],
+  usage: ['传 inputPath 和 outputPath；覆盖已有文件时传 overwrite=true。'],
+  examples: [{ inputPath: "report.docx", outputPath: "report.pdf" }],
+  notes: ['旧版 .doc 会先临时归一化为 .docx；转换依赖本机 LibreOffice。'],
   schema: convertWordToPdfSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
   capabilities: OfficeDocumentProcessCapability,
@@ -188,20 +177,19 @@ const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
       }
     })
   },
-}
+})
 
 // ─── Tool: convertPdfToWord ────────────────────────────────────────────────────
 
-const convertPdfToWord: VelaTool<ConvertPdfToWordInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description: '将 PDF 可提取文本转换为 Word 文档。',
-    suitable: ['需要把 PDF 文本抽取到 .docx 中继续编辑。'],
-    forbidden: ['不要期待它对扫描件或图片型 PDF 做 OCR。'],
-    usage: ['传 inputPath 和 outputPath；可传 maxPages 限制页数。'],
-    examples: ['转换前 20 页：convert_pdf_to_word({ inputPath: "paper.pdf", outputPath: "paper.docx", maxPages: 20 })。'],
-    notes: ['输出按页生成 Word 段落。'],
-  }),
+const convertPdfToWord = defineOfficeTool<ConvertPdfToWordInput>({
+  name: 'convert_pdf_to_word',
+  role: 'render',
+  summary: '将 PDF 可提取文本转换为 Word 文档。',
+  suitable: ['需要把 PDF 文本抽取到 .docx 中继续编辑。'],
+  forbidden: ['不要期待它对扫描件或图片型 PDF 做 OCR。'],
+  usage: ['传 inputPath 和 outputPath；可传 maxPages 限制页数。'],
+  examples: [{ inputPath: "paper.pdf", outputPath: "paper.docx", maxPages: 20 }],
+  notes: ['输出按页生成 Word 段落。'],
   schema: convertPdfToWordSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: OfficeDocumentWriteCapability,
@@ -246,21 +234,20 @@ const convertPdfToWord: VelaTool<ConvertPdfToWordInput> = {
       return writeOfficeBuffer(output, buffer, 'docx')
     })
   },
-}
+})
 
 // ─── Tool: createLatexPdf ──────────────────────────────────────────────────────
 
-const createLatexPdf: VelaTool<CreateLatexPdfInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description: '编译 LaTeX 源码并输出 PDF。',
-    suitable: ['需要生成论文、数学公式、严肃排版或依赖 LaTeX 的 PDF。'],
-    forbidden: ['不要用于普通文本转 PDF；普通文档优先生成 Word 或演示稿。'],
-    protocol: ['先写入 .tex 源码；编译失败时读取命令输出后修正源码再重试。'],
-    usage: ['传 outputPath 和 latexSource；可指定 compiler、sourcePath 和 runs。'],
-    examples: ['生成 PDF：create_latex_pdf({ outputPath: "paper.pdf", latexSource: "\\\\documentclass{article}..." })。'],
-    notes: ['会尝试 tectonic、latexmk、xelatex、pdflatex。'],
-  }),
+const createLatexPdf = defineOfficeTool<CreateLatexPdfInput>({
+  name: 'create_latex_pdf',
+  role: 'render',
+  summary: '编译 LaTeX 源码并输出 PDF。',
+  suitable: ['需要生成论文、数学公式、严肃排版或依赖 LaTeX 的 PDF。'],
+  forbidden: ['不要用于普通文本转 PDF；普通文档优先生成 Word 或演示稿。'],
+  protocol: ['先写入 .tex 源码；编译失败时读取命令输出后修正源码再重试。'],
+  usage: ['传 outputPath 和 latexSource；可指定 compiler、sourcePath 和 runs。'],
+  examples: [{ outputPath: "paper.pdf", latexSource: "\\documentclass{article}..." }],
+  notes: ['会尝试 tectonic、latexmk、xelatex、pdflatex。'],
   schema: createLatexPdfSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
   capabilities: OfficeDocumentProcessCapability,
@@ -361,20 +348,19 @@ const createLatexPdf: VelaTool<CreateLatexPdfInput> = {
       }
     })
   },
-}
+})
 
 // ─── Tool: editPdfDocument ─────────────────────────────────────────────────────
 
-const editPdfDocument: VelaTool<EditPdfDocumentInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description: '编辑现有 PDF 并输出新 PDF。',
-    suitable: ['需要复制、拆分、重排、删除、旋转页面，添加文字戳或修改元数据。'],
-    forbidden: ['不要用它直接覆盖原文件，除非明确传 overwrite=true 且输出路径可覆盖。'],
-    usage: ['传 inputPath 和 outputPath；按需传 pageSelection、removePages、rotatePages、textStamps 或 metadata。'],
-    examples: ['删除首页：edit_pdf_document({ inputPath: "in.pdf", outputPath: "out.pdf", removePages: [1] })。'],
-    notes: ['页码使用 1-based 编号。'],
-  }),
+const editPdfDocument = defineOfficeTool<EditPdfDocumentInput>({
+  name: 'edit_pdf_document',
+  role: 'edit',
+  summary: '编辑现有 PDF 并输出新 PDF。',
+  suitable: ['需要复制、拆分、重排、删除、旋转页面，添加文字戳或修改元数据。'],
+  forbidden: ['不要用它直接覆盖原文件，除非明确传 overwrite=true 且输出路径可覆盖。'],
+  usage: ['传 inputPath 和 outputPath；按需传 pageSelection、removePages、rotatePages、textStamps 或 metadata。'],
+  examples: [{ inputPath: "in.pdf", outputPath: "out.pdf", removePages: [1] }],
+  notes: ['页码使用 1-based 编号。'],
   schema: editPdfDocumentSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: OfficeDocumentWriteCapability,
@@ -438,7 +424,7 @@ const editPdfDocument: VelaTool<EditPdfDocumentInput> = {
       return writeOfficeBuffer(output, Buffer.from(buffer), 'pdf')
     })
   },
-}
+})
 const pdfTools = {
   convert_pdf_to_word: convertPdfToWord,
   convert_word_to_pdf: convertWordToPdf,

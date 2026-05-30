@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,6 +21,36 @@ const ToolRuntimeTypePaths = [
   resolve(RootDir, 'packages/system-tools/src/Types.ts'),
   resolve(RootDir, 'packages/memory-knowledge/src/Types.ts'),
 ]
+const ExternalToolDefinitionGlobs = [
+  {
+    dir: 'src/main/tools/collections',
+    helper: 'defineVelaTool|defineWorkspaceVelaTool|defineDesktopWorkspaceTool',
+  },
+  {
+    dir: 'packages/browser-tools/src',
+    helper: 'defineBrowserTool',
+  },
+  {
+    dir: 'packages/office-tools/src',
+    helper: 'defineOfficeTool',
+  },
+  {
+    dir: 'packages/system-tools/src',
+    helper: 'defineSystemTool',
+  },
+  {
+    dir: 'packages/memory-knowledge/src',
+    helper: 'defineMemoryKnowledgeTool',
+  },
+]
+const ToolSourceDirs = ExternalToolDefinitionGlobs.map(({ dir }) => dir)
+
+function listFilesRecursive(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = resolve(dir, entry)
+    return statSync(path).isDirectory() ? listFilesRecursive(path) : [path]
+  })
+}
 
 const ExtractedRegistryMembers = [
   'schemaSerializedCharsCache',
@@ -81,4 +111,45 @@ test('tool implementation types alias the global runtime contract', () => {
     assert.equal(source.includes('interface VelaTool<'), false, path)
     assert.equal(source.includes('interface VelaToolSurface'), false, path)
   }
+})
+
+test('external package tools use canonical runtime factories at definition sites', () => {
+  const definitionFiles = new Set<string>()
+
+  for (const { dir, helper } of ExternalToolDefinitionGlobs) {
+    const absoluteDir = resolve(RootDir, dir)
+    const files = listFilesRecursive(absoluteDir)
+
+    for (const file of files) {
+      if (!/\.tool\.ts$/i.test(file)) continue
+      const source = readFileSync(file, 'utf-8')
+      if (!new RegExp(helper).test(source) && !source.includes(': VelaTool<')) continue
+
+      definitionFiles.add(file)
+      assert.match(source, new RegExp(`\\b(?:${helper})\\b`), file)
+      assert.equal(source.includes(': VelaTool<'), false, file)
+      assert.equal(source.includes('import type { VelaTool }'), false, file)
+      assert.equal(source.includes('toolDescription('), false, file)
+      assert.equal(source.includes('structureToolDescriptionForModel as toolDescription'), false, file)
+      assert.doesNotMatch(source, /examples:\s*\[\s*['"`]/, file)
+    }
+  }
+
+  assert.equal(definitionFiles.size > 0, true)
+})
+
+test('tool source units do not use legacy description authoring', () => {
+  const sourceFiles = ToolSourceDirs.flatMap((dir) =>
+    listFilesRecursive(resolve(RootDir, dir)).filter((file) => /\.ts$/i.test(file))
+  )
+
+  for (const file of sourceFiles) {
+    const source = readFileSync(file, 'utf-8')
+
+    assert.equal(source.includes('structureToolDescriptionForModel as toolDescription'), false, file)
+    assert.equal(source.includes('toolDescription('), false, file)
+    assert.doesNotMatch(source, /examples:\s*\[\s*['"`]/, file)
+  }
+
+  assert.equal(sourceFiles.length > 0, true)
 })

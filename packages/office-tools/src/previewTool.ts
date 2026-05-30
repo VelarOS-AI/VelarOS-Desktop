@@ -11,30 +11,22 @@ import { z } from 'zod'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
 import {
   buildMissingSystemToolResult,
-  buildWorkspaceMutationSkippedResult,
-  cleanupNormalizedWordInput,
   createBrowserOnlineAlternative,
   createCommandFailureResult,
   extname,
   getFileStats,
   type NormalizedWordInput,
   normalizeWordInputToDocx,
-  OfficeDocumentProcessCapability,
   type OfficeToolContext,
   outputPathSchema,
   prepareOfficeOutputPath,
   requireFromOfficeModule,
   resolveLibreOfficeCommand,
-  resolveOfficeInputPathWithExtensions,
   rm,
-  runWithDirectory,
-  toolRequiresWorkspace,
-  type VelaTool,
   writeFile,
 } from './officeShared'
 

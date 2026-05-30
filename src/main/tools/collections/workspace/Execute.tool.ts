@@ -1,9 +1,7 @@
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
-import { isString } from '@velaros/core/typeGuards'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
@@ -12,37 +10,36 @@ import {
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 
+import { shouldPrepareCommandWorkspaceMutation, shouldPrepareExternalProjectMutation } from './Execute'
 import {
   buildWorkspaceMutationSkippedResult,
   prepareWorkspaceMutation,
   runWithDirectory,
 } from './Helpers'
 import { codingToolHelper } from './Tool'
-import type { VelaTool, WorkspaceToolContext } from './Types'
-import { GitReadOnlySubcommands, ReadOnlyShellCommands, isKnownUserWorkspacePath, isLikelyProjectDirectory, isLikelyReadOnlyCommand, isLikelyReadOnlyCommandSegment, isSameOrChild, resolveCommandCwd, shouldPrepareCommandWorkspaceMutation, shouldPrepareExternalProjectMutation } from './Execute'
+import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 /** 执行项目验证计划。 */
-const runVerificationPlan: VelaTool<{
+const runVerificationPlan = defineWorkspaceVelaTool<{
   cwd?: string
   changedPaths?: string[]
   goal?: 'quick' | 'standard' | 'thorough'
   maxCommands?: number
   stopOnFailure?: boolean
   allowRepeat?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-execute',
-    description: '执行项目验证计划。',
-    suitable: ['实现完成后需要真正运行推荐检查，而不只是给建议。'],
-    forbidden: ['不要在每次小改后反复运行完整验证。'],
-    protocol: ['完成实现并检查 diff 后再运行；快速验证时限制 maxCommands。'],
-    usage: ['可传 changedPaths、goal、maxCommands、stopOnFailure、cwd。'],
-    examples: ['快速验证：run_verification_plan({ goal: "quick", maxCommands: 3 })。'],
-    notes: ['不传 maxCommands 时最多执行 10 条推荐命令。'],
-  }),
+}>({
+  name: 'run_verification_plan',
+  role: 'execute',
+  category: 'workspace-execute',
+  summary: '执行项目验证计划。',
+  suitable: ['实现完成后需要真正运行推荐检查，而不只是给建议。'],
+  forbidden: ['不要在每次小改后反复运行完整验证。'],
+  protocol: ['完成实现并检查 diff 后再运行；快速验证时限制 maxCommands。'],
+  usage: ['可传 changedPaths、goal、maxCommands、stopOnFailure、cwd。'],
+  examples: [{ goal: "quick", maxCommands: 3 }],
+  notes: ['不传 maxCommands 时最多执行 10 条推荐命令。'],
   schema: z.object({
     cwd: z.string().optional().describe(
       parameterDescription({
@@ -144,10 +141,10 @@ const runVerificationPlan: VelaTool<{
       stepsTruncated: truncated,
     }
   },
-}
+})
 
 /** 在工作区运行任意 shell 命令。 */
-const runCommand: VelaTool<{
+const runCommand = defineWorkspaceVelaTool<{
   command: string
   cwd?: string
   timeoutMs?: number
@@ -155,17 +152,17 @@ const runCommand: VelaTool<{
   maxOutputChars?: number
   parallel?: boolean
   allowRepeat?: boolean
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-execute',
-    description: '在工作区中运行 shell 命令。',
-    suitable: ['需要构建、测试、类型检查、lint、git 操作、包管理或启动 dev server。'],
-    forbidden: ['不要用 shell find 替代已有路径发现，除非内置过滤不够或用户明确要求。'],
-    protocol: ['命令可能长期运行或危险时等待确认；truncated=true 时补读输出或 logPath。'],
-    usage: ['传 command；按需传 cwd、timeoutMs、background、maxOutputChars。'],
-    examples: ['运行测试：run_command({ command: "bun test", timeoutMs: 120000, maxOutputChars: 20000 })。'],
-    notes: ['cwd 指向其他项目时会先进入或切换工作区并请求授权。'],
-  }),
+}>({
+  name: 'run_command',
+  role: 'execute',
+  category: 'workspace-execute',
+  summary: '在工作区中运行 shell 命令。',
+  suitable: ['需要构建、测试、类型检查、lint、git 操作、包管理或启动 dev server。'],
+  forbidden: ['不要用 shell find 替代已有路径发现，除非内置过滤不够或用户明确要求。'],
+  protocol: ['命令可能长期运行或危险时等待确认；truncated=true 时补读输出或 logPath。'],
+  usage: ['传 command；按需传 cwd、timeoutMs、background、maxOutputChars。'],
+  examples: [{ command: "bun test", timeoutMs: 120000, maxOutputChars: 20000 }],
+  notes: ['cwd 指向其他项目时会先进入或切换工作区并请求授权。'],
   schema: z.object({
     command: z.string().min(1).describe(
       parameterDescription({
@@ -309,7 +306,7 @@ const runCommand: VelaTool<{
       },
     }
   },
-}
+})
 
 /** 工作区执行类工具出口。 */
 const codingExecuteTools = {

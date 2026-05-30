@@ -1,5 +1,6 @@
 import { type z } from 'zod'
 
+import type { ToolContractDescriptionSpec } from '@velaros/core/tool-contract'
 import {
   compactStructuredToolDescription,
   type ToolDescriptionDetail,
@@ -30,6 +31,7 @@ export interface ExecuteWorkspaceRunBatchOptions {
 
 export interface AgentToolDefinition<TInput = unknown> {
   name: string
+  descriptionSpec: ToolContractDescriptionSpec
   description: string
   schema: z.ZodType<TInput>
 

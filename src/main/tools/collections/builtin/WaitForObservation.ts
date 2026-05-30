@@ -15,9 +15,8 @@ import type {
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
-import type { ToolContext, VelaTool } from '../../ToolTypes'
+import type { ToolContext } from '../../ToolTypes'
 
 export const DEFAULT_TIMEOUT_MS = 10_000
 export const DEFAULT_INTERVAL_MS = 1_000

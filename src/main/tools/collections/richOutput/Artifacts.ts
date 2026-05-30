@@ -1,17 +1,10 @@
-import { access, copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, normalize } from 'node:path'
 
 import { z } from 'zod'
 
-import { AppError } from '@shared/error'
 
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '../../ToolDescription'
-import type { VelaTool } from '../../ToolTypes'
 
-import { toolRequiresWorkspace } from './Helpers'
+
 
 export const artifactTypeSchema = z.enum([
   'html',

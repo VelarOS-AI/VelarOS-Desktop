@@ -1,47 +1,40 @@
 import { z } from 'zod'
 
 import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolCategories'
-import {
-  renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
-} from '@velaros/core/utils/ToolDescription'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
-import type { VelaTool } from './Types'
+import { defineSystemTool } from './Types'
 
 // 工作区根目录管理工具：负责 list/add/remove/switch 四种动作。
-const manageWorkspaceRoots: VelaTool<{
+const manageWorkspaceRoots = defineSystemTool<{
   action: 'list' | 'add' | 'remove' | 'switch'
   path?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '管理当前会话的工作区根目录。',
-    suitable: [
+}>({
+  name: 'manage_workspace_roots',
+  role: 'control',
+  summary: '管理当前会话的工作区根目录。',
+  suitable: [
       '需要查看当前 session root、用户项目 root 和 active root 状态。',
       '需要加入、移除或切换项目工作区，以便后续 workspace 工具绑定正确项目。',
     ],
-    forbidden: [
+  forbidden: [
       '不要为了读取或写入 session 工区临时文件而切换 active 项目 root；session 工区可直接用系统文件工具访问。',
       '不要把浏览器工作区当作普通项目 root 加入；浏览器工作区由浏览器工具单独管理。',
     ],
-    protocol: [
+  protocol: [
       '修改项目文件前先确认目标项目 root；不是当前 active root 时先 add 或 switch。',
       'add 和 switch 可能改变后续 workspace 工具的执行根，调用后读取返回的 activeRoot 确认。',
     ],
-    usage: [
+  usage: [
       'action=list 不传 path，只查看 root 列表。',
       'action=add、remove、switch 必须传 path；path 支持绝对路径或相对于当前工作区的路径。',
     ],
-    examples: [
-      '列出 roots：manage_workspace_roots({ action: "list" })。',
-      '切换到已授权项目：manage_workspace_roots({ action: "switch", path: "/Users/mac/project" })。',
-    ],
-    notes: [
+  examples: [{ action: "list" }, { action: "switch", path: "/Users/mac/project" }],
+  notes: [
       'workspace 工具始终绑定当前 active 项目 root。',
       'session root 会出现在 root 列表中但不可移除；用户项目 root 才可 remove。',
       '进入项目工作区后会自动启用 workspace inspect/edit/execute 类工具。',
     ],
-  }),
   schema: z
     .object({
       action: z
@@ -160,25 +153,24 @@ const manageWorkspaceRoots: VelaTool<{
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
     }
   },
-}
+})
 
 // 用系统默认方式打开路径，通常用于把生成的文档/目录交给用户查看。
-const openPath: VelaTool<{ path: string }> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '用系统默认方式打开一个文件或目录。可用于打开文档、目录、图片或其他本地资源。',
-    suitable: [
+const openPath = defineSystemTool<{ path: string }>({
+  name: 'open_path',
+  role: 'control',
+  summary: '用系统默认方式打开一个文件或目录。可用于打开文档、目录、图片或其他本地资源。',
+  suitable: [
       '需要把本地文件或目录交给系统默认应用打开给用户查看。',
       '生成文档、图片或导出产物后需要直接展示结果。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它读取文件内容；读取内容用 read_any_file 或 workspace inspect。',
       '不要用它执行命令或打开需要额外安全确认的脚本。',
     ],
-    usage: ['传 path 指向要打开的文件或目录。'],
-    examples: ['打开导出的 PDF：open_path({ path: "/tmp/report.pdf" })。'],
-    notes: ['实际打开方式由操作系统决定，例如 macOS open 或 Windows shell open。'],
-  }),
+  usage: ['传 path 指向要打开的文件或目录。'],
+  examples: [{ path: "/tmp/report.pdf" }],
+  notes: ['实际打开方式由操作系统决定，例如 macOS open 或 Windows shell open。'],
   schema: z.object({
     path: z.string().min(1).describe(
       parameterDescription({
@@ -200,25 +192,24 @@ const openPath: VelaTool<{ path: string }> = {
   execute: async ({ path }, ctx) =>
     // 具体平台差异由 system provider 处理，例如 macOS open、Windows shell open。
     ctx.system.openPath(path),
-}
+})
 
 // 在文件管理器中定位路径，比直接打开文件更适合让用户查看所在目录。
-const revealPath: VelaTool<{ path: string }> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '在系统文件管理器中定位一个文件或目录，便于用户直接查看或后续手动操作。',
-    suitable: [
+const revealPath = defineSystemTool<{ path: string }>({
+  name: 'reveal_path',
+  role: 'control',
+  summary: '在系统文件管理器中定位一个文件或目录，便于用户直接查看或后续手动操作。',
+  suitable: [
       '需要让用户在 Finder、Explorer 或文件管理器中看到某个产物所在位置。',
       '需要定位生成目录而不是直接打开文件内容。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它读取或修改文件。',
       '不要用它替代 open_path 打开用户需要查看的具体文件。',
     ],
-    usage: ['传 path 指向要在文件管理器中定位的文件或目录。'],
-    examples: ['定位导出目录：reveal_path({ path: "/tmp/exported" })。'],
-    notes: ['reveal 只请求系统展示目标位置，不改变文件内容。'],
-  }),
+  usage: ['传 path 指向要在文件管理器中定位的文件或目录。'],
+  examples: [{ path: "/tmp/exported" }],
+  notes: ['reveal 只请求系统展示目标位置，不改变文件内容。'],
   schema: z.object({
     path: z.string().min(1).describe(
       parameterDescription({
@@ -240,28 +231,27 @@ const revealPath: VelaTool<{ path: string }> = {
   execute: async ({ path }, ctx) =>
     // reveal 不修改文件，只请求系统文件管理器展示目标位置。
     ctx.system.revealPath(path),
-}
+})
 
 // 启动本地应用，或把目标文件交给指定应用打开。
-const openApplication: VelaTool<{ application: string; targetPath?: string; args?: string[] }> = {
-  description: toolDescription({
-    categoryId: 'system-control',
-    description: '启动一个本地应用；也可以附带目标文件路径，让系统用指定应用打开它。',
-    suitable: [
+const openApplication = defineSystemTool<{ application: string; targetPath?: string; args?: string[] }>({
+  name: 'open_application',
+  role: 'control',
+  summary: '启动一个本地应用；也可以附带目标文件路径，让系统用指定应用打开它。',
+  suitable: [
       '需要启动用户本机应用，或用指定应用打开一个目标文件。',
       '需要把生成产物交给特定应用查看，例如 TextEdit、Word 或 VS Code。',
     ],
-    forbidden: [
+  forbidden: [
       '不要用它运行 shell 命令；命令执行用 run_command。',
       '不要在未明确需要 GUI 应用时启动应用干扰用户桌面。',
     ],
-    usage: [
+  usage: [
       '传 application 指定应用名称；需要打开文件时同时传 targetPath。',
       '只有应用需要启动参数时才传 args。',
     ],
-    examples: ['用 TextEdit 打开文本：open_application({ application: "TextEdit", targetPath: "/tmp/note.txt" })。'],
-    notes: ['应用名称和参数解释由系统 provider 和操作系统决定。'],
-  }),
+  examples: [{ application: "TextEdit", targetPath: "/tmp/note.txt" }],
+  notes: ['应用名称和参数解释由系统 provider 和操作系统决定。'],
   schema: z.object({
     application: z
       .string()
@@ -300,7 +290,7 @@ const openApplication: VelaTool<{ application: string; targetPath?: string; args
   execute: async ({ application, targetPath, args }, ctx) =>
     // targetPath/args 只作为启动参数传下去，具体命令拼接由 provider 负责。
     ctx.system.openApplication(application, { targetPath, args }),
-}
+})
 
 // 对外注册的工作区/系统打开类工具集合。
 const systemWorkspaceTools = {

@@ -2,11 +2,10 @@ import { z } from 'zod'
 
 import {
   renderParameterDescription as parameterDescription,
-  structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 
 import { isGitToolAvailable, runWithDirectory } from './Helpers'
-import type { VelaTool } from './Types'
+import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 // readChangedFiles / listChangedFiles 工具实现已删除（审查报告 m12 死代码清理）：
 // 它们既没在 codingGitTools 注册表里登记，也没有被任何上层 re-export，确认为零引用。
@@ -14,16 +13,16 @@ import type { VelaTool } from './Types'
 // 请同步在 codingGitTools 中登记并在 i18n / 类别配置里加上对应入口。
 
 /** 获取 Git 工作树状态。 */
-const gitStatus: VelaTool<{ cwd?: string }> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description: '返回当前工作区 Git 状态。',
-    suitable: ['需要确认当前分支、追踪信息或工作区是否 clean。'],
-    forbidden: ['不要用它查看具体 diff 内容。'],
-    usage: ['可传 cwd 检查子项目。'],
-    examples: ['查看状态：git_status({})。'],
-    notes: ['具体改动内容用 git_diff。'],
-  }),
+const gitStatus = defineWorkspaceVelaTool<{ cwd?: string }>({
+  name: 'git_status',
+  role: 'inspect',
+  category: 'workspace-inspect',
+  summary: '返回当前工作区 Git 状态。',
+  suitable: ['需要确认当前分支、追踪信息或工作区是否 clean。'],
+  forbidden: ['不要用它查看具体 diff 内容。'],
+  usage: ['可传 cwd 检查子项目。'],
+  examples: [{}],
+  notes: ['具体改动内容用 git_diff。'],
   schema: z.object({
     cwd: z.string().optional().describe(
       parameterDescription({
@@ -54,24 +53,24 @@ const gitStatus: VelaTool<{ cwd?: string }> = {
     ctx.abortSignal.throwIfAborted()
     return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitStatus())
   },
-}
+})
 
 /** 读取工作树或暂存区 diff。 */
-const gitDiff: VelaTool<{
+const gitDiff = defineWorkspaceVelaTool<{
   cwd?: string
   staged?: boolean
   path?: string
   maxChars?: number
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description: '显示工作区或指定路径的 Git diff。',
-    suitable: ['需要查看工作树或暂存区具体改动。'],
-    forbidden: ['不要用它查看提交历史；提交历史用 get_git_commits 或命令。'],
-    usage: ['可传 staged、path、maxChars 和 cwd。'],
-    examples: ['查看暂存 diff：git_diff({ staged: true, maxChars: 20000 })。'],
-    notes: ['staged=true 时读取暂存区 diff。'],
-  }),
+}>({
+  name: 'git_diff',
+  role: 'inspect',
+  category: 'workspace-inspect',
+  summary: '显示工作区或指定路径的 Git diff。',
+  suitable: ['需要查看工作树或暂存区具体改动。'],
+  forbidden: ['不要用它查看提交历史；提交历史用 get_git_commits 或命令。'],
+  usage: ['可传 staged、path、maxChars 和 cwd。'],
+  examples: [{ staged: true, maxChars: 20000 }],
+  notes: ['staged=true 时读取暂存区 diff。'],
   schema: z.object({
     cwd: z.string().optional().describe(
       parameterDescription({
@@ -127,7 +126,7 @@ const gitDiff: VelaTool<{
     // maxChars 由 workspace 层裁剪，并在结果里提示是否截断。
     return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitDiff({ staged, path, maxChars }))
   },
-}
+})
 
 /**
  * Git 检查类工具出口。
