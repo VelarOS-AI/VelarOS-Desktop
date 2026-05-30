@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+import { test } from 'bun:test'
+
+import {
+  createToolSchemaBundle,
+  defineToolContract,
+} from '@velaros/core'
+
+test('@velaros/core publishes the tool-contract subpath', () => {
+  const packageJson = JSON.parse(readFileSync('packages/core/package.json', 'utf8')) as {
+    exports: Record<string, unknown>
+  }
+
+  assert.deepEqual(packageJson.exports['./tool-contract'], {
+    types: './dist/tool-contract/index.d.ts',
+    import: './dist/tool-contract/index.js',
+  })
+})
+
+test('@velaros/core source root re-exports tool-contract primitives', () => {
+  assert.equal(typeof defineToolContract, 'function')
+  assert.equal(typeof createToolSchemaBundle, 'function')
+})
