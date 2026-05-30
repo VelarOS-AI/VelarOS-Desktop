@@ -1,3 +1,4 @@
+import { isNumber, isString } from '../typeGuards'
 import type { ToolCategoryId } from '../types/tool'
 
 type NonEmptyDescriptionItems = readonly [string, ...string[]]

@@ -50,6 +50,10 @@
       "types": "./dist/types/index.d.ts",
       "import": "./dist/types/index.js"
     },
+    "./tool-contract": {
+      "types": "./dist/tool-contract/index.d.ts",
+      "import": "./dist/tool-contract/index.js"
+    },
     "./utils/*": {
       "types": "./dist/utils/*.d.ts",
       "import": "./dist/utils/*.js"
