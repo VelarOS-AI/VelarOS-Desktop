@@ -18,10 +18,10 @@ import {
   WorkspacePrepareEditOperationItemSchema,
   WorkspacePrepareEditSchema,
   WorkspaceToolDescriptionDetail,
-} from '../../../main/tools/collections/workspace/KernelTools'
+} from '../../../main/tools/collections/workspace/KernelToolShared'
 import { workspaceDesktopInputSchemas } from '../../../main/tools/collections/workspace/workspaceDesktopExtensions'
 
-/** 桌面端最终 schema：inspect/execute 来自 workspaceDesktopExtensions，edit 来自 KernelTools（包基础 + 桌面增量）。 */
+/** 桌面端最终 schema：inspect/execute 来自 workspaceDesktopExtensions，edit 来自 KernelToolShared（包基础 + 桌面增量）。 */
 const expectedDesktopSchemas = {
   ...workspaceDesktopInputSchemas,
   [wsTool.prepareEdit]: WorkspacePrepareEditSchema,

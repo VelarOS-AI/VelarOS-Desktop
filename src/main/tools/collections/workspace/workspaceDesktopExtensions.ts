@@ -39,7 +39,7 @@ import {
   workspaceRegexParam,
   WorkspaceSearchExcludePresetIds,
   workspaceTrustParam,
-} from './KernelTools'
+} from './KernelToolShared'
 
 /** 多数 inspect/edit 工具共用的 cwd 字段。 */
 export const desktopCwdField = {

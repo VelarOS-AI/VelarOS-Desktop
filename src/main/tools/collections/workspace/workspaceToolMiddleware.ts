@@ -19,7 +19,7 @@ import {
   runWorkspaceTool,
   transactionPreflightAdvisories,
   type WorkspaceSearchExcludePreset,
-} from './KernelTools'
+} from './KernelToolShared'
 import type { VelaTool, WorkspaceToolContext } from './Types'
 
 export interface WorkspaceToolRunContext<TInput extends Record<string, any>> {

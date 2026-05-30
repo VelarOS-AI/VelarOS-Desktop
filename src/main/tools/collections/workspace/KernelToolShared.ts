@@ -1,8 +1,8 @@
 /**
- * WorkspaceKernelTools。
+ * Workspace kernel tool shared definitions。
  *
- * 这里把 @velaros/workspace 内核能力包装成 VelaTool，替代旧的 CodingEditTools /
- * CodingAdvancedEditTools / FuzzyPatchTools / CodeSymbolTools，统一走内核事务模型。
+ * 这里集中保存桌面 workspace VelaTool overlay 复用的 schema、参数描述、capability、
+ * normalize helper 与错误提示；真正的 VelaTool 注册在 Kernel.tool.ts。
  *
  * 内核事务编辑流程：
  *   1. 准备编辑 —— 暂存操作、生成 diff，不写盘

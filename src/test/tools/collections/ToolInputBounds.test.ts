@@ -664,7 +664,7 @@ test('velaros_workspace_prepare_edit consumes the shared package edit union', ()
 // 从而强制把「双份来源」回归到包侧单一事实来源。
 test('App edit schemas are identity-equal to the @velaros/workspace single source', async () => {
   const pkg = await import('@velaros/workspace')
-  const app = await import('../../../main/tools/collections/workspace/KernelTools')
+  const app = await import('../../../main/tools/collections/workspace/KernelToolShared')
   assert.equal(app.WorkspaceEditOperationSchema, pkg.editOperationUnion)
   assert.equal(app.WorkspacePrepareEditOperationItemSchema, pkg.editIntentSchema)
 })

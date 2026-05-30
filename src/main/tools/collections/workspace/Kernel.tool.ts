@@ -1,5 +1,5 @@
 /**
- * WorkspaceKernelTools。
+ * Workspace kernel tools。
  *
  * 这里把 @velaros/workspace 内核能力包装成 VelaTool，替代旧的 CodingEditTools /
  * CodingAdvancedEditTools / FuzzyPatchTools / CodeSymbolTools，统一走内核事务模型。
@@ -22,7 +22,7 @@ import type {
   WorkspaceAmendEditInput,
   WorkspaceCommitEditInput,
   WorkspacePrepareEditInput,
-} from './KernelTools'
+} from './KernelToolShared'
 import {
   applyWorkspaceToolDescriptionDetail,
   buildWorkspaceFileTree,
@@ -47,7 +47,7 @@ import {
   WorkspaceTransactionRollbackCapability,
   WorkspaceTransactionValidateCapability,
   wsTool,
-} from './KernelTools'
+} from './KernelToolShared'
 import { codingToolHelper } from './Tool'
 import { attachSystemToolSuggestion } from './ToolRequirements'
 import type { VelaTool } from './Types'

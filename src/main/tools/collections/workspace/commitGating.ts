@@ -12,7 +12,7 @@ import type {
 import { toErrorObject, WorkspaceError } from '@velaros/workspace'
 import { withApprovalContext } from '@velaros/workspace/velaros'
 
-import type { CommitEditPreparedGroup, WorkspaceCommitEditInput } from './KernelTools'
+import type { CommitEditPreparedGroup, WorkspaceCommitEditInput } from './KernelToolShared'
 import {
   augmentPrepareEditSnapshotHints,
   augmentRevisionMismatchMessage,
@@ -28,7 +28,7 @@ import {
   transactionRequiresModelReview,
   uniqueValues,
   wsTool,
-} from './KernelTools'
+} from './KernelToolShared'
 import { attachSystemToolSuggestion } from './ToolRequirements'
 import type { WorkspaceToolContext } from './Types'
 
