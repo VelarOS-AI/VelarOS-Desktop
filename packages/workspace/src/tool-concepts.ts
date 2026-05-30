@@ -14,6 +14,13 @@ export const WorkspaceConcepts = defineToolConcepts({
   validatorsFromStatus: '可用校验器 id 见 status().validators。',
 } as const)
 
+export const WorkspaceInspectEvidenceProtocol = [
+  '路径发现/正文搜索 -> 元数据检查/有界读取 -> 目标解析 -> 证据构建。',
+  '路径发现和正文搜索只负责定位候选；元数据检查只取轻量信息；读取必须按 range、maxBytes 或 maxChars 有界。',
+  '目标解析产生带 revision 的 targetId；证据构建产生目标附近上下文、revision、citation 与 EvidencePack。',
+  '证据不足、低置信或互相矛盾时，改写 query、收窄 filter 或读取相邻 bounded range 后再回答或编辑。',
+] as const
+
 export type WorkspaceConceptId = keyof typeof WorkspaceConcepts
 
 export const concept = createToolConceptLookup(WorkspaceConcepts)

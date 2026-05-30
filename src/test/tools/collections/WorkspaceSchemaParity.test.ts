@@ -4,6 +4,7 @@ import { test } from 'bun:test'
 
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import {
+  createAgentTools,
   editIntentSchema,
   editOperationUnion,
   workspaceToolInputSchemas,
@@ -16,6 +17,7 @@ import {
   WorkspaceEditOperationSchema,
   WorkspacePrepareEditOperationItemSchema,
   WorkspacePrepareEditSchema,
+  WorkspaceToolDescriptionDetail,
 } from '../../../main/tools/collections/workspace/KernelTools'
 import { workspaceDesktopInputSchemas } from '../../../main/tools/collections/workspace/workspaceDesktopExtensions'
 
@@ -36,6 +38,23 @@ for (const toolName of Object.values(wsTool)) {
     assert.equal(tool.schema, expected, `${toolName} schema drifted from desktop SSOT`)
   })
 }
+
+test('desktop workspace tool descriptions come from @velaros/workspace agent specs', () => {
+  const packageToolsByName = new Map(
+    createAgentTools(null as never, { detail: WorkspaceToolDescriptionDetail }).map((tool) => [
+      tool.name,
+      tool,
+    ])
+  )
+
+  for (const toolName of Object.values(wsTool)) {
+    const tool = workspaceKernelTools[toolName as keyof typeof workspaceKernelTools]
+    const packageTool = packageToolsByName.get(toolName)
+    assert.ok(tool, `missing registered tool: ${toolName}`)
+    assert.ok(packageTool, `missing package agent spec for: ${toolName}`)
+    assert.equal(tool.description, packageTool.description, `${toolName} description drifted`)
+  }
+})
 
 test('package workspaceToolInputSchemas covers kernel tool names used by desktop inspect/execute layer', () => {
   for (const name of [

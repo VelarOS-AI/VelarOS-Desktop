@@ -5,6 +5,7 @@ import { codingSessionEditLogTools } from './EditLog.tool'
 import { codingExecuteTools } from './Execute.tool'
 import { codingGitTools } from './Git.tool'
 import { workspaceKernelTools } from './Kernel.tool'
+import { wsTool } from './KernelTools'
 import { codingLanguageNavigationTools } from './LanguageNavigation.tool'
 import { codingProjectInspectTools } from './ProjectInspect.tool'
 import { ideRefactorTools } from './Refactor.tool'
@@ -33,15 +34,15 @@ const rawWorkspaceInspectTools = {
   get_session_edit_log: codingSessionEditLogTools.get_session_edit_log,
   git_status: codingGitTools.git_status,
   git_diff: codingGitTools.git_diff,
-  velaros_workspace_status: workspaceKernelTools.velaros_workspace_status,
-  velaros_workspace_read: workspaceKernelTools.velaros_workspace_read,
-  velaros_workspace_file_stat: workspaceKernelTools.velaros_workspace_file_stat,
-  velaros_workspace_search: workspaceKernelTools.velaros_workspace_search,
-  velaros_workspace_list_files: workspaceKernelTools.velaros_workspace_list_files,
-  velaros_workspace_symbols: workspaceKernelTools.velaros_workspace_symbols,
-  velaros_workspace_resolve_target: workspaceKernelTools.velaros_workspace_resolve_target,
-  velaros_workspace_build_evidence: workspaceKernelTools.velaros_workspace_build_evidence,
-  velaros_workspace_diff: workspaceKernelTools.velaros_workspace_diff,
+  [wsTool.status]: workspaceKernelTools[wsTool.status],
+  [wsTool.read]: workspaceKernelTools[wsTool.read],
+  [wsTool.stat]: workspaceKernelTools[wsTool.stat],
+  [wsTool.search]: workspaceKernelTools[wsTool.search],
+  [wsTool.listFiles]: workspaceKernelTools[wsTool.listFiles],
+  [wsTool.symbols]: workspaceKernelTools[wsTool.symbols],
+  [wsTool.resolveTarget]: workspaceKernelTools[wsTool.resolveTarget],
+  [wsTool.buildEvidence]: workspaceKernelTools[wsTool.buildEvidence],
+  [wsTool.diff]: workspaceKernelTools[wsTool.diff],
 }
 
 export const workspaceInspectTools = structureToolDescriptionsForCategory(
@@ -53,13 +54,13 @@ export const workspaceInspectTools = structureToolDescriptionsForCategory(
  * 工作区编辑工具 —— 基于内核事务模型的写入路径。
  */
 const rawWorkspaceEditTools = {
-  velaros_workspace_prepare_edit: workspaceKernelTools.velaros_workspace_prepare_edit,
-  velaros_workspace_amend_edit: workspaceKernelTools.velaros_workspace_amend_edit,
-  velaros_workspace_commit_edit: workspaceKernelTools.velaros_workspace_commit_edit,
-  velaros_workspace_apply_edit: workspaceKernelTools.velaros_workspace_apply_edit,
-  velaros_workspace_validate: workspaceKernelTools.velaros_workspace_validate,
-  velaros_workspace_rollback: workspaceKernelTools.velaros_workspace_rollback,
-  velaros_workspace_run_batch: workspaceKernelTools.velaros_workspace_run_batch,
+  [wsTool.prepareEdit]: workspaceKernelTools[wsTool.prepareEdit],
+  [wsTool.amendEdit]: workspaceKernelTools[wsTool.amendEdit],
+  [wsTool.commitEdit]: workspaceKernelTools[wsTool.commitEdit],
+  [wsTool.applyEdit]: workspaceKernelTools[wsTool.applyEdit],
+  [wsTool.validate]: workspaceKernelTools[wsTool.validate],
+  [wsTool.rollback]: workspaceKernelTools[wsTool.rollback],
+  [wsTool.runBatch]: workspaceKernelTools[wsTool.runBatch],
   move_file: ideRefactorTools.move_file,
   search_replace_in_files: ideRefactorTools.search_replace_in_files,
   rename_symbol: ideRefactorTools.rename_symbol,

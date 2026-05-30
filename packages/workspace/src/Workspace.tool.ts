@@ -6,7 +6,7 @@ import {
   executeWorkspaceRead,
   executeWorkspaceRunBatch,
 } from './agent-tools.js'
-import { WorkspaceConcepts as C } from './tool-concepts.js'
+import { WorkspaceConcepts as C, WorkspaceInspectEvidenceProtocol } from './tool-concepts.js'
 import { buildToolDescription } from './tool-factory.js'
 import {
   amendEditInputSchema,
@@ -50,6 +50,7 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       summary: '读取已定位文件内容并附带 snapshot.revision。',
       suitable: ['需要读取已定位文件的有界正文窗口。', '编辑前需要取得最新 revision。'],
       forbidden: ['不要用于路径发现或正文搜索。', '不要默认无界读取整文件。'],
+      protocol: WorkspaceInspectEvidenceProtocol,
       usage: [C.boundedRead, '单文件读取也使用 paths: ["..."]。'],
       examples: [{ paths: ['src/app.ts'], range: { startLine: 1, endLine: 120 }, maxBytes: 40000 }],
       notes: ['结果统一返回 { count, files }，files 内每项是单文件 read 结果。', C.revisionGuard],
@@ -64,6 +65,7 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       summary: '获取单个路径的轻量元数据。',
       suitable: ['未知文件大小、类型、行数或 revision 时先检查。'],
       forbidden: ['不要用它获取正文。', '不要用它做正文搜索。'],
+      protocol: WorkspaceInspectEvidenceProtocol,
       usage: ['传相对 path；有 recommendedRead 时作为后续 read 的起点。'],
       examples: [{ path: 'src/app.ts' }],
       notes: ['行数只在成本较低时返回。'],
@@ -78,8 +80,11 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       summary: '列目录或按文件名、目录名与 glob 发现路径。',
       suitable: ['需要按文件名、目录名、glob 或扩展名发现路径。'],
       forbidden: ['不要用它搜索文件正文。', '不要递归遍历时省略限制。'],
+      protocol: WorkspaceInspectEvidenceProtocol,
       usage: ['用 path、recursive、maxDepth、maxFiles 和 include/exclude 控制范围。'],
-      examples: [{ path: 'src', include: ['**/*.test.ts'], recursive: true, maxDepth: 4, maxFiles: 50 }],
+      examples: [
+        { path: 'src', include: ['**/*.test.ts'], recursive: true, maxDepth: 4, maxFiles: 50 },
+      ],
       notes: [C.pathDiscovery],
     }),
     schema: listFilesInputSchema,
@@ -92,8 +97,11 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       summary: '在文件正文内搜索字面量或正则。',
       suitable: ['需要定位真实出现在文件内容里的字符串、符号片段或正则。'],
       forbidden: ['不要用路径片段当正文查询。', '不要在整仓库运行过宽正则。'],
+      protocol: WorkspaceInspectEvidenceProtocol,
       usage: ['用 query 搜正文，并用 root/include/exclude/maxResults 收窄候选。'],
-      examples: [{ query: 'function normalizePath', root: 'src', include: ['**/*.ts'], maxResults: 20 }],
+      examples: [
+        { query: 'function normalizePath', root: 'src', include: ['**/*.ts'], maxResults: 20 },
+      ],
       notes: [C.pathDiscovery],
     }),
     schema: searchInputSchema,
@@ -106,6 +114,7 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       summary: '列出单文件中由适配器抽取的符号列表。',
       suitable: ['需要按函数、类、变量或类型名定位目标。'],
       forbidden: ['不要用它跨文件搜索正文。', '无符号适配器时改用正文搜索或有界读取。'],
+      protocol: WorkspaceInspectEvidenceProtocol,
       usage: ['传相对 path，根据返回 name/kind/container 继续解析稳定目标。'],
       examples: [{ path: 'src/config.ts' }],
       notes: ['返回质量取决于当前语言适配器。'],
@@ -117,12 +126,18 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     name: wsTool.resolveTarget,
     description: buildToolDescription(wsTool.resolveTarget, {
       role: 'inspect',
-      summary:
-        '将用户或模型给出的目标解析为带版本的 targetId；编辑应优先用 targetId 而非裸行号。',
+      summary: '将用户或模型给出的目标解析为带版本的 targetId；编辑应优先用 targetId 而非裸行号。',
       suitable: ['需要把符号、文本锚点或行范围变成稳定目标。'],
       forbidden: ['不要用它发现文件路径或搜索正文全集。', '不要沿用旧 revision 的 targetId。'],
+      protocol: WorkspaceInspectEvidenceProtocol,
       usage: ['传 path 和 target；expectedMatches 可要求唯一匹配。'],
-      examples: [{ path: 'src/workspace.ts', target: { symbol: { name: 'runWithLease' } }, expectedMatches: 1 }],
+      examples: [
+        {
+          path: 'src/workspace.ts',
+          target: { symbol: { name: 'runWithLease' } },
+          expectedMatches: 1,
+        },
+      ],
       notes: [C.targetIdBindsRevision],
     }),
     schema: resolveTargetInputSchema,
@@ -135,14 +150,14 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       summary: '生成紧凑且可追溯的 EvidencePack。',
       suitable: ['复杂补丁、综合回答或编辑前需要紧凑且可追溯的证据包。'],
       forbidden: ['不要把它当完整文件读取。', '不要用过宽范围制造低信号 EvidencePack。'],
-      protocol: [
-        '路径发现或正文搜索 -> 轻量元数据或有界读取 -> 目标解析 -> evidence 构建。',
-        '路径发现和正文搜索只负责定位候选；元数据检查只取轻量信息；读取必须按 range、maxBytes 或 maxChars 有界。',
-        '目标解析产生带 revision 的 targetId；evidence 构建产生目标附近上下文、revision、citation 与 EvidencePack。',
-        '证据不足、低置信或互相矛盾时，改写 query、收窄 filter 或读取相邻 bounded range 后再回答或编辑。',
-      ],
+      protocol: WorkspaceInspectEvidenceProtocol,
       usage: ['优先传 targetId；没有 targetId 时传 path+range 和 include.currentWindow。'],
-      examples: [{ target: { targetId: 'target_123' }, include: { currentWindow: true, windowLinesBefore: 8, windowLinesAfter: 8 } }],
+      examples: [
+        {
+          target: { targetId: 'target_123' },
+          include: { currentWindow: true, windowLinesBefore: 8, windowLinesAfter: 8 },
+        },
+      ],
       notes: ['EvidencePack 应来自已定位的目标或有界范围。'],
     }),
     schema: buildEvidenceInputSchema,
@@ -156,7 +171,20 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       suitable: ['需要先审阅补丁再决定是否写盘。', '需要生成 transactionId 供后续校验或应用。'],
       forbidden: ['不要把它当成实际写盘操作。', '不要在无证据的情况下准备高风险修改。'],
       usage: ['operations 每项使用 { operation } 或 { targetId, operation }。'],
-      examples: [{ operations: [{ operation: { type: 'replace_text', path: 'src/auth.ts', oldText: 'return false', newText: 'return true' } }] }],
+      examples: [
+        {
+          operations: [
+            {
+              operation: {
+                type: 'replace_text',
+                path: 'src/auth.ts',
+                oldText: 'return false',
+                newText: 'return true',
+              },
+            },
+          ],
+        },
+      ],
       notes: [C.pathInOperation, C.preferTargetId],
     }),
     schema: prepareEditInputSchema,
@@ -170,7 +198,20 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       suitable: ['预览后发现需要追加局部修改。', '需要在同一个 transactionId 内合并补丁。'],
       forbidden: ['不要用于已经应用或回滚的事务。', '不要用旧文件内容作为 staged overlay 的锚点。'],
       usage: ['传 transactionId 与增量 operations。'],
-      examples: [{ transactionId: 'tx_123', operations: [{ operation: { type: 'add_import', path: 'src/app.ts', importStatement: "import { foo } from './foo'" } }] }],
+      examples: [
+        {
+          transactionId: 'tx_123',
+          operations: [
+            {
+              operation: {
+                type: 'add_import',
+                path: 'src/app.ts',
+                importStatement: "import { foo } from './foo'",
+              },
+            },
+          ],
+        },
+      ],
       notes: ['oldText 与 anchor 应针对事务暂存后的内容。'],
     }),
     schema: amendEditInputSchema,
@@ -187,7 +228,21 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
         '不要把格式整理检查误当作默认最终验证。',
       ],
       usage: ['传 operations；autoApply 为 false 时只返回校验结果。', C.editLifecycle],
-      examples: [{ operations: [{ operation: { type: 'replace_text', path: 'src/auth.ts', oldText: 'return false', newText: 'return true' } }], postconditions: [{ type: 'must_contain', value: 'return true' }] }],
+      examples: [
+        {
+          operations: [
+            {
+              operation: {
+                type: 'replace_text',
+                path: 'src/auth.ts',
+                oldText: 'return false',
+                newText: 'return true',
+              },
+            },
+          ],
+          postconditions: [{ type: 'must_contain', value: 'return true' }],
+        },
+      ],
       notes: ['Prettier/ESLint 默认延后，显式放入 checks 时才运行。', C.postconditionDefault],
     }),
     schema: commitEditInputSchema,
@@ -218,7 +273,13 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
         '不要把通过校验等同于完整测试套件通过。',
       ],
       usage: ['传 transactionId、paths 或 postconditions。'],
-      examples: [{ transactionId: 'tx_123', checks: ['core.postcondition'], postconditions: [{ type: 'must_contain', value: 'return true' }] }],
+      examples: [
+        {
+          transactionId: 'tx_123',
+          checks: ['core.postcondition'],
+          postconditions: [{ type: 'must_contain', value: 'return true' }],
+        },
+      ],
       notes: [C.validatorsFromStatus],
     }),
     schema: validateInputSchema,
@@ -260,7 +321,19 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
       suitable: ['需要批量读取、搜索、解析、准备、应用或校验。'],
       forbidden: ['不要把互相依赖的任务省略 dependsOn。', '不要用过高并发压测工作区。'],
       usage: ['传 tasks，并用 concurrency、dependsOn、atomic 控制执行。'],
-      examples: [{ tasks: [{ id: 'read-a', op: { kind: 'read', input: { paths: ['src/a.ts'], maxBytes: 20000 } } }, { id: 'validate-a', dependsOn: ['read-a'], op: { kind: 'validate', input: { paths: ['src/a.ts'] } } }], concurrency: 2 }],
+      examples: [
+        {
+          tasks: [
+            { id: 'read-a', op: { kind: 'read', input: { paths: ['src/a.ts'], maxBytes: 20000 } } },
+            {
+              id: 'validate-a',
+              dependsOn: ['read-a'],
+              op: { kind: 'validate', input: { paths: ['src/a.ts'] } },
+            },
+          ],
+          concurrency: 2,
+        },
+      ],
       notes: ['任务图按 DAG 依赖执行。'],
     }),
     schema: runBatchInputSchema,

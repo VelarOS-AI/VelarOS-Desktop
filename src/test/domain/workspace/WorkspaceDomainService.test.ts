@@ -24,20 +24,31 @@ import { WorkspaceDomainService } from '../../../main/workspace/domain/Service'
 
 function createMockKernel(
   rootPath: string,
-  onPrepared?: (tx: unknown) => void,
+  onPrepared?: (tx: unknown) => void
 ): WorkspaceKernel & { calls: string[] } {
   const calls: string[] = []
   const txId = 'tx-test-001'
 
   const mockPatch = {
-    patchId: 'patch-1', strategyId: 'core.text-patch', path: 'test.ts',
-    diff: '+new line\n', changedLines: 1, risk: 'low' as const,
-    oldContent: '', newContent: 'new line\n',
+    patchId: 'patch-1',
+    strategyId: 'core.text-patch',
+    path: 'test.ts',
+    diff: '+new line\n',
+    changedLines: 1,
+    risk: 'low' as const,
+    oldContent: '',
+    newContent: 'new line\n',
   }
   const mockTx = {
-    transactionId: txId, status: 'prepared' as const, patches: [mockPatch],
-    changedFiles: [join(rootPath, 'test.ts')], diff: '+new line\n',
-    changedLines: 1, risk: 'low' as const, createdAt: Date.now(), baseSnapshots: [],
+    transactionId: txId,
+    status: 'prepared' as const,
+    patches: [mockPatch],
+    changedFiles: [join(rootPath, 'test.ts')],
+    diff: '+new line\n',
+    changedLines: 1,
+    risk: 'low' as const,
+    createdAt: Date.now(),
+    baseSnapshots: [],
   }
 
   return {
@@ -49,8 +60,14 @@ function createMockKernel(
         run: () => ({ exitCode: 0, stdout: '', stderr: '' }),
       },
     },
-    observe: async () => { calls.push('observe'); return { root: rootPath, files: [], revision: 'r1', createdAt: Date.now() } },
-    listFiles: async (_input?: any) => { calls.push('listFiles'); return [] },
+    observe: async () => {
+      calls.push('observe')
+      return { root: rootPath, files: [], revision: 'r1', createdAt: Date.now() }
+    },
+    listFiles: async (_input?: any) => {
+      calls.push('listFiles')
+      return []
+    },
     stat: async (input: any) => {
       calls.push('stat')
       return {
@@ -71,29 +88,118 @@ function createMockKernel(
     },
     read: async (input: any) => {
       calls.push('read')
-      return { snapshot: { path: input.path, absPath: input.path, exists: true, isDirectory: false, isBinary: false, size: 0, sha256: '', revision: 'r1', mtimeMs: 0, adapterIds: [] }, content: 'test', totalLines: 1 }
+      return {
+        snapshot: {
+          path: input.path,
+          absPath: input.path,
+          exists: true,
+          isDirectory: false,
+          isBinary: false,
+          size: 0,
+          sha256: '',
+          revision: 'r1',
+          mtimeMs: 0,
+          adapterIds: [],
+        },
+        content: 'test',
+        totalLines: 1,
+      }
     },
-    search: async () => { calls.push('search'); return { query: '', hits: [] } },
-    listSymbols: async () => { calls.push('listSymbols'); return [] },
-    resolveTarget: async () => { calls.push('resolveTarget'); return { status: 'not_found', reason: 'mock' } as any },
-    createTaskContext: () => { calls.push('createTaskContext'); return {} as any },
-    buildEvidencePack: async () => { calls.push('buildEvidencePack'); return {} as any },
+    search: async () => {
+      calls.push('search')
+      return { query: '', hits: [] }
+    },
+    listSymbols: async () => {
+      calls.push('listSymbols')
+      return []
+    },
+    resolveTarget: async () => {
+      calls.push('resolveTarget')
+      return { status: 'not_found', reason: 'mock' } as any
+    },
+    createTaskContext: () => {
+      calls.push('createTaskContext')
+      return {} as any
+    },
+    buildEvidencePack: async () => {
+      calls.push('buildEvidencePack')
+      return {} as any
+    },
     prepareEdit: async () => {
       calls.push('prepareEdit')
       onPrepared?.(mockTx)
       return mockTx as any
     },
-    discardTransaction: () => { calls.push('discardTransaction'); return { discarded: true } },
-    amendEdit: async () => { calls.push('amendEdit'); return mockTx as any },
-    fixTransaction: async () => { calls.push('fixTransaction'); return { ok: true, changed: false, transactionId: txId, changedFiles: [], fixes: [], diagnostics: [] } },
-    applyEdit: async () => { calls.push('applyEdit'); return { status: 'applied', transactionId: txId, changedFiles: [], oldRevisions: {}, newRevisions: {} } },
-    validate: async () => { calls.push('validate'); return { ok: true, checks: [], diagnostics: [] } },
-    rollback: async () => { calls.push('rollback'); return { status: 'rolled_back', transactionId: txId, changedFiles: [] } },
-    diff: async () => { calls.push('diff'); return { diff: '', changedFiles: [], changedLines: 0 } },
-    status: async () => { calls.push('status'); return { root: rootPath, transactions: 0, targets: 0, journalEvents: 0, locks: [], plugins: [], adapters: [], validators: [], runningBatches: 0 } },
-    getJournal: () => { calls.push('getJournal'); return [] },
-    runBatch: async () => { calls.push('runBatch'); return { results: [] } as any },
-    registerHook: () => { calls.push('registerHook') },
+    discardTransaction: () => {
+      calls.push('discardTransaction')
+      return { discarded: true }
+    },
+    amendEdit: async () => {
+      calls.push('amendEdit')
+      return mockTx as any
+    },
+    fixTransaction: async () => {
+      calls.push('fixTransaction')
+      return {
+        ok: true,
+        changed: false,
+        transactionId: txId,
+        changedFiles: [],
+        fixes: [],
+        diagnostics: [],
+      }
+    },
+    applyEdit: async () => {
+      calls.push('applyEdit')
+      return {
+        status: 'applied',
+        transactionId: txId,
+        changedFiles: [],
+        oldRevisions: {},
+        newRevisions: {},
+      }
+    },
+    validate: async () => {
+      calls.push('validate')
+      return { ok: true, checks: [], diagnostics: [] }
+    },
+    rollback: async () => {
+      calls.push('rollback')
+      return { status: 'rolled_back', transactionId: txId, changedFiles: [] }
+    },
+    diff: async () => {
+      calls.push('diff')
+      return { diff: '', changedFiles: [], changedLines: 0 }
+    },
+    getTransaction: () => {
+      calls.push('getTransaction')
+      return mockTx as any
+    },
+    status: async () => {
+      calls.push('status')
+      return {
+        root: rootPath,
+        transactions: 0,
+        targets: 0,
+        journalEvents: 0,
+        locks: [],
+        plugins: [],
+        adapters: [],
+        validators: [],
+        runningBatches: 0,
+      }
+    },
+    getJournal: () => {
+      calls.push('getJournal')
+      return []
+    },
+    runBatch: async () => {
+      calls.push('runBatch')
+      return { results: [] } as any
+    },
+    registerHook: () => {
+      calls.push('registerHook')
+    },
   }
 }
 
@@ -122,7 +228,7 @@ function createDomainService(rootPath: string) {
     {} as any, // verificationService
     kernelRegistry,
     rootService,
-    txPreviewCache,
+    txPreviewCache
   )
 
   return { domainService, mockKernel }

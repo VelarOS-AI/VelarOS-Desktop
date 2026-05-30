@@ -1,3 +1,4 @@
+import { isObject } from '../typeGuards'
 import { structureToolDescriptionForModel } from '../utils/ToolDescription'
 
 import {
@@ -69,8 +70,7 @@ function defineToolContract<
 
 function isToolContractSpec(value: unknown): value is ToolContractSpec<Record<string, unknown>, unknown> {
   return (
-    typeof value === 'object' &&
-    value !== null &&
+    isObject(value) &&
     'name' in value &&
     'category' in value &&
     'role' in value &&

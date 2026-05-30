@@ -1,6 +1,6 @@
 import '@velaros/core/extensions'
 
-export type { AgentToolDefinition } from './agent-tools.js'
+export type { AgentToolDefinition, AgentToolSpec } from './agent-tools.js'
 export {
   CommitEditFinalizerCheckIds,
   CommitEditNoDefaultValidatorCheck,
@@ -41,10 +41,20 @@ export {
 export type { WorkspaceResult } from './result.js'
 export { asWorkspaceResult } from './result.js'
 export type { WorkspaceConceptId } from './tool-concepts.js'
-export { concept, WorkspaceConcepts } from './tool-concepts.js'
-export { buildToolDescription, defineWorkspaceTool, getWorkspaceToolExampleInputs } from './tool-factory.js'
+export { concept, WorkspaceConcepts, WorkspaceInspectEvidenceProtocol } from './tool-concepts.js'
+export {
+  buildToolDescription,
+  defineWorkspaceTool,
+  getWorkspaceToolExampleInputs,
+} from './tool-factory.js'
 export type { WorkspaceToolSchemaBundle } from './tool-schema.js'
 export { createWorkspaceToolSchemaBundle, schemaToInputSchema } from './tool-schema.js'
+export type {
+  BuildEvidenceToolInput,
+  EvidenceTaskInput,
+  ResolveTargetToolInput,
+  RunBatchToolInput,
+} from './tool-schemas.js'
 export {
   amendEditInputSchema,
   applyEditInputSchema,
@@ -85,20 +95,14 @@ export {
   stagedEditOperationsSchema,
   statInputSchema,
   statusInputSchema,
-  symbolsInputSchema,
   symbolSelectorSchema,
+  symbolsInputSchema,
   targetHintSchema,
   trustLabelSchema,
   trustLevelSchema,
   trustSourceSchema,
   validateInputSchema,
   workspaceToolInputSchemas,
-} from './tool-schemas.js'
-export type {
-  BuildEvidenceToolInput,
-  EvidenceTaskInput,
-  ResolveTargetToolInput,
-  RunBatchToolInput,
 } from './tool-schemas.js'
 export type * from './types/adapter.js'
 export type * from './types/batch.js'
@@ -125,3 +129,4 @@ export type {
   VelarosWorkspaceToolRegistrationMetadata,
 } from './velaros/index.js'
 export { createVelarosWorkspace, createVelarosWorkspaceBridge } from './velaros/index.js'
+export { WorkspaceAgentToolSpecs } from './Workspace.tool.js'

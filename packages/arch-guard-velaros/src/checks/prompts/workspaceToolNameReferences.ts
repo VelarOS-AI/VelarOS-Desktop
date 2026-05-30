@@ -1,10 +1,14 @@
 import ts from 'typescript'
 
-import { type CheckReportSection,defineCheck } from '@velaros/arch-guard'
+import { type CheckReportSection, defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from '../code-style/_shared'
 
-const WorkspaceKernelToolsFile = 'src/main/tools/collections/workspace/KernelTools.ts'
+const WorkspaceToolPromptFiles = new Set([
+  'src/main/tools/collections/workspace/KernelTools.ts',
+  'src/main/tools/collections/workspace/Kernel.tool.ts',
+  'src/main/tools/collections/workspace/Collection.ts',
+])
 
 const ForbiddenModelVisibleToolNamePatterns: Array<{
   pattern: RegExp
@@ -23,9 +27,10 @@ const ForbiddenModelVisibleToolNamePatterns: Array<{
 /**
  * Workspace tool descriptions are model-facing prompt text.
  *
- * Tool ids drift quickly when descriptions hard-code names or mention retired aliases such as
- * `list_files`. KernelTools must inject names from `WorkspaceKernelToolNames`, keeping the
- * prompt surface coupled to the registry's single source of truth.
+ * Tool ids drift quickly when descriptions or registration maps hard-code names or mention retired
+ * aliases such as `list_files`. Workspace tool files must inject names from
+ * `WorkspaceKernelToolNames`, keeping the prompt surface coupled to the registry's single source of
+ * truth.
  */
 const workspaceToolNameReferences = defineCheck({
   id: 'velaros/prompts/workspace-tool-name-references',
@@ -33,7 +38,7 @@ const workspaceToolNameReferences = defineCheck({
   description:
     'Workspace kernel tool descriptions must not hard-code canonical ids or retired aliases.',
   verifies: [
-    '扫描 src/main/tools/collections/workspace/KernelTools.ts 中的字符串字面量。',
+    '扫描 workspace kernel tool 共享层、桌面工具层和分类集合中的字符串字面量。',
     '禁止在模型可见描述里硬编码 velaros_workspace_* 或 list_files/prepare_edit 等旧短名。',
     '要求通过 WorkspaceKernelToolNames 动态注入真实工具名。',
   ],
@@ -41,19 +46,19 @@ const workspaceToolNameReferences = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Workspace tool name references')
-    const target = collectCodeStyleFiles(context, {
+    const targets = collectCodeStyleFiles(context, {
       runtimeOnly: false,
       excludePortableLibraries: false,
-    }).find((info) => info.relativePath === WorkspaceKernelToolsFile)
+    }).filter((info) => WorkspaceToolPromptFiles.has(info.relativePath))
 
-    if (!target) return
-
-    const sourceFile = getCachedSourceFile(context, target)
-    walk(sourceFile, (node) => {
-      for (const literal of readStringLiteralSegments(node)) {
-        addForbiddenMatches(section, target.relativePath, literal)
-      }
-    })
+    for (const target of targets) {
+      const sourceFile = getCachedSourceFile(context, target)
+      walk(sourceFile, (node) => {
+        for (const literal of readStringLiteralSegments(node)) {
+          addForbiddenMatches(section, target.relativePath, literal)
+        }
+      })
+    }
   },
 })
 
@@ -66,7 +71,9 @@ function readStringLiteralSegments(node: ts.Node): Array<{ text: string; node: t
     return []
   }
 
-  const segments: Array<{ text: string; node: ts.Node }> = [{ text: node.head.text, node: node.head }]
+  const segments: Array<{ text: string; node: ts.Node }> = [
+    { text: node.head.text, node: node.head },
+  ]
   for (const span of node.templateSpans) {
     segments.push({ text: span.literal.text, node: span.literal })
   }

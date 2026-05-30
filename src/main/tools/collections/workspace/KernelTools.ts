@@ -293,13 +293,6 @@ export function riskyPathAdvisories(
   })
 }
 
-export const WorkspaceInspectEvidenceProtocol = [
-  '按路径发现/正文搜索 -> 元数据检查/有界读取 -> 目标解析 -> 证据构建渐进执行；不要跳到整文件读取。',
-  '路径发现和正文搜索只负责定位候选；元数据检查只取轻量 metadata；有界读取必须有 range/maxBytes/maxChars 上界。',
-  '目标解析把目标变成带 revision 的稳定引用；证据构建负责目标附近上下文、revision、citation 与 EvidencePack。',
-  '证据不足、低置信或互相矛盾时，改写 query、收窄 filter、读取邻近 bounded range 后再回答或编辑。',
-] as const
-
 export const WorkspaceReadCapability = {
   effectKind: 'read',
   readScopes: ['workspace'],

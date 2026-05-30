@@ -101,7 +101,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
     if (middleware?.editPreflight) {
       const preflightInput = isFunction(middleware.editPreflight)
         ? middleware.editPreflight(input)
-        : (input as Parameters<typeof buildEditPreflight>[1])
+        : (input as unknown as Parameters<typeof buildEditPreflight>[1])
       const preflight = buildEditPreflight(middleware.action, preflightInput)
       if (preflight) return preflight
     }
