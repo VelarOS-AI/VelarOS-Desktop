@@ -13,7 +13,7 @@ VelarOS currently has several overlapping code indexing paths:
 
 This spreads code intelligence across bespoke implementations. It is costly to maintain, shallow across languages, and cannot expose richer graph features such as callers, callees, impact, route manifests, or dependency cycles.
 
-CodeGraph provides a local SQLite-backed code graph, tree-sitter extraction, framework-aware resolution, file watching, context building, and MCP/CLI tools. The npm main package is a launcher with platform optional dependencies. The platform package includes an importable `lib/dist/index.js` and `lib/dist/index.d.ts` API, so VelarOS can use CodeGraph as a library while keeping CLI/MCP as fallback and tool-behavior references.
+CodeGraph provides a local SQLite-backed code graph, tree-sitter extraction, framework-aware resolution, file watching, context building, and MCP/CLI tools. VelarOS should integrate it through the project-local npm dependency, not through a global install or installer script. The npm main package declares platform optional dependencies, and the platform package includes an importable `lib/dist/index.js` and `lib/dist/index.d.ts` API. VelarOS can therefore use the locally installed platform bundle as a library while treating CLI/MCP behavior as reference material only.
 
 ## Goals
 
@@ -128,16 +128,16 @@ interface CodeIntelligenceProvider {
 
 ### CodeGraph Backend
 
-Use a library backend as the primary integration path:
+Use the project-local npm package as the integration path:
 
-1. Depend on `@colbymchenry/codegraph`.
-2. Let its optional platform dependency install the matching bundle.
-3. Resolve the platform package for the current OS/CPU.
-4. Dynamically import `lib/dist/index.js`.
+1. Add `@colbymchenry/codegraph` to the VelarOS workspace dependencies and pin it through the lockfile.
+2. Let the normal package install resolve the matching `@colbymchenry/codegraph-<platform>-<arch>` optional dependency.
+3. Resolve CodeGraph only from this repository's local `node_modules`; do not depend on a globally installed `codegraph` binary.
+4. Dynamically import the local platform package's `lib/dist/index.js`.
 5. Keep one opened CodeGraph instance per canonical project root.
 6. Use `CodeGraph.isInitialized`, `init`, `open`, `indexAll`, `sync`, `watch`, and `close` for lifecycle.
 
-CLI fallback remains available for installation diagnostics and recovery:
+CLI commands remain useful for manual diagnostics during development, but they are not the product integration path:
 
 - `codegraph init -i`
 - `codegraph index`
@@ -148,7 +148,7 @@ CLI fallback remains available for installation diagnostics and recovery:
 - `codegraph callees`
 - `codegraph impact`
 
-The MCP tool descriptions are useful for model-facing tool semantics, especially `codegraph_context`, `codegraph_explore`, `codegraph_trace`, and `codegraph_node`, but VelarOS tools should call the provider directly rather than spawning an MCP server internally.
+The MCP tool descriptions are useful for model-facing tool semantics, especially `codegraph_context`, `codegraph_explore`, `codegraph_trace`, and `codegraph_node`, but VelarOS tools should call the local npm-backed provider directly rather than spawning an MCP server internally.
 
 ### Capability Mapping
 
@@ -341,7 +341,8 @@ codeIntelligence: {
 
 - Add shared code intelligence types and capability ids.
 - Add `CodeIntelligenceService` and provider registry.
-- Add `CodeGraphCodeIntelligenceProvider` with library backend resolution.
+- Add `@colbymchenry/codegraph` as a local npm dependency and commit the lockfile update.
+- Add `CodeGraphCodeIntelligenceProvider` with project-local platform package resolution.
 - Add unit tests for provider normalization using a small fixture repo.
 - Add diagnostics for missing optional platform bundle.
 
@@ -398,13 +399,13 @@ Run focused tests first, then typecheck. Full `bun run check` is the final verif
 
 ## Risk Management
 
-### Package Shape
+### Local NPM Package Shape
 
-The top-level npm package is a launcher. The platform optional package carries the importable API. The provider must resolve that platform package explicitly and report a clear diagnostic when it is missing. This avoids relying on undocumented paths from renderer or app code.
+The top-level npm package is a launcher. The platform optional package carries the importable API. The provider must resolve that platform package explicitly from the VelarOS local dependency tree and report a clear diagnostic when it is missing. This avoids relying on global PATH state, `npx`, install scripts, renderer imports, or ad hoc downloads at runtime.
 
 ### Bundle Size
 
-The platform package is large because it bundles its runtime and grammars. Electron packaging should include it intentionally, and development installs should avoid repeated downloads through lockfile pinning.
+The platform package is large because it bundles its runtime and grammars. Electron packaging should include the locally installed optional dependency intentionally, and development installs should avoid repeated downloads through lockfile pinning.
 
 ### Index Freshness
 
