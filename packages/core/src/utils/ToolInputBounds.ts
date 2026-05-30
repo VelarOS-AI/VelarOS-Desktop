@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { isArray, isNumber, isPlainObject, isString } from '../typeGuards'
+
 import { renderParameterDescription as parameterDescription } from './ToolDescription'
 
 /**
