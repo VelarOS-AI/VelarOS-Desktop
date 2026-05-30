@@ -15,7 +15,7 @@ export interface MemoryRecordDetailBadge {
   id: string
   label: ReactNode
   variant?: BadgeProps['variant']
-  /** Tint for status pills (e.g. inspect dialog header). */
+  /** 状态标签的色调，例如检查弹窗头部。 */
   pillTone?: MemoryRecordListPillTone
 }
 
@@ -54,9 +54,9 @@ export interface MemoryRecordDetailProps {
   className?: string
   surface?: 'card' | 'plain'
   hideActions?: boolean
-  /** When true, omit the title line (badges still show). Use when a dialog header repeats the same title. */
+  /** 为真时省略标题行，但仍显示标签；适用于弹窗头部已重复同一标题的场景。 */
   hideTitle?: boolean
-  /** Relax internal max-height so the parent dialog owns vertical scrolling. */
+  /** 放宽内部最大高度，让父级弹窗接管纵向滚动。 */
   embeddedInDialog?: boolean
 }
 

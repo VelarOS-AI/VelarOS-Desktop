@@ -1,8 +1,7 @@
 /**
- * Shared input contract for ChatPage composer surface hooks.
+ * 聊天页组合器表面钩子的共享输入契约。
  *
- * Depends on: `@shared/types`, `@hooks/chat/runtime/models/chatTypes`,
- * `@components/chat/composer/chatInputTypes`, `@utils/model/modelOptions.utils`.
+ * 依赖共享类型、聊天运行时类型、聊天输入类型和模型选项工具。
  */
 import type {
   AgentDeveloperContext,

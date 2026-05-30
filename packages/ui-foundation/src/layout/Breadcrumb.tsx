@@ -14,7 +14,7 @@ export const Breadcrumb = memo(
 Breadcrumb.displayName = 'Breadcrumb'
 
 export interface BreadcrumbItemProps extends React.ComponentProps<'li'> {
-  /** Marks the current page for assistive tech */
+  /** 为辅助技术标记当前页。 */
   current?: boolean
 }
 

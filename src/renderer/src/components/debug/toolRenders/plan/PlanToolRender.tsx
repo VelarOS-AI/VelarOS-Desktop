@@ -78,23 +78,23 @@ function getStatusLabel(status: string, t: ReturnType<typeof useI18n>['t']): str
 }
 
 function getStepIcon(tone: PlanStepTone): React.ReactElement {
-  if (tone === 'completed') {
-    return <CheckCircleIcon size={14} weight="fill" />
+  switch (tone) {
+    case 'completed': {
+      return <CheckCircleIcon size={14} weight="fill" />
+    }
+    case 'failed': {
+      return <XCircleIcon size={14} weight="fill" />
+    }
+    case 'running': {
+      return <span className={styles.runningStatusDot} aria-hidden="true" />
+    }
+    case 'skipped': {
+      return <WarningCircleIcon size={14} weight="fill" />
+    }
+    default: {
+      return <CircleIcon size={14} weight="bold" />
+    }
   }
-
-  if (tone === 'failed') {
-    return <XCircleIcon size={14} weight="fill" />
-  }
-
-  if (tone === 'running') {
-    return <span className={styles.runningStatusDot} aria-hidden="true" />
-  }
-
-  if (tone === 'skipped') {
-    return <WarningCircleIcon size={14} weight="fill" />
-  }
-
-  return <CircleIcon size={14} weight="bold" />
 }
 
 function isDuplicateStepObjective(step: PlanStepPreview): boolean {

@@ -40,16 +40,16 @@ type AssistantRawContentPart =
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
 
 /**
- * TurnHistory — 把单轮 turn 的产物落到 ModelMessage history。
+ * 轮次历史：把单轮产物落到模型消息历史。
  *
  * 分两类写回：
- * - assistant 消息：保留 text 与 tool-call，剔除 reasoning（reasoning 仅给 UI 展示，
- *   重放给模型会引发某些 provider 的 schema 冲突），且 `replayable === false` 的文本
+ * - 助手消息：保留文本与工具调用，剔除推理内容（推理内容仅给界面展示，
+ *   重放给模型会引发某些供应方的结构冲突），且 `replayable === false` 的文本
  *   （如自动注入的提示）不会进入历史。
- * - tool 消息：从 ToolExecutor 收齐所有结果后批量写入；遇到 terminalError 立即抛出，
- *   终止当前 query/stream loop，由上层决定是否清洗后重试。
+ * - 工具消息：从工具执行器收齐所有结果后批量写入；遇到终止错误立即抛出，
+ *   终止当前查询或流式循环，由上层决定是否清洗后重试。
  *
- * 注意：当前轮工具执行使用原始 input；写入 replay history 时只压缩超大字段值，
+ * 注意：当前轮工具执行使用原始输入；写入可回放历史时只压缩超大字段值，
  * 不能破坏模型传入对象的结构。
  */
 class TurnHistory {
@@ -154,19 +154,21 @@ class TurnHistory {
     assistantContent: AssistantContentPart[]
   ): AssistantRawContentPart[] {
     return assistantContent.map((part) => {
-      if (part.type === 'text') {
-        return { type: 'text', text: part.text ?? '' }
-      }
-
-      if (part.type === 'reasoning') {
-        return { type: 'reasoning', text: part.text ?? '' }
-      }
-
-      return {
+      switch (part.type) {
+        case 'text': {
+          return { type: 'text', text: part.text ?? '' }
+        }
+        case 'reasoning': {
+          return { type: 'reasoning', text: part.text ?? '' }
+        }
+        default: {
+          return {
         type: 'tool-call',
         toolCallId: part.toolCallId ?? '',
         toolName: part.toolName ?? '',
         input: part.input ?? {},
+      }
+        }
       }
     })
   }

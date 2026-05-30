@@ -8,14 +8,14 @@ import type { SystemFileChangePreviewResult } from '@shared/types'
 const log = Log.tag('WorkspaceTransactionPreviewCache')
 
 /**
- * 内存中的已 prepare/apply 工作区事务索引。
+ * 内存中的已准备或已应用工作区事务索引。
  *
- * 渲染层通过 transactionId 查询 diff 预览或调用回滚/重放接口。该缓存独立于
- * WorkspaceDomainService 存在，便于 WorkspaceKernelRegistry 在内核 hook 里
- * 直接登记事务，不再依赖 domain service 路径里的 cacheTransaction 调用。
+ * 渲染层通过事务标识查询差异预览或调用回滚、重放接口。该缓存独立于
+ * 工作区领域服务存在，便于内核注册表在内核钩子里
+ * 直接登记事务，不再依赖领域服务路径里的缓存事务调用。
  *
- * 一个事务以「准备阶段拿到的 patch.path / patch.oldContent / patch.newContent」
- * 作为快照入库；后续 apply / rollback / restore 仅刷新 rolledBack 标记。
+ * 一个事务以“准备阶段拿到的路径、旧内容和新内容”作为快照入库；
+ * 后续应用、回滚和恢复仅刷新回滚标记。
  */
 interface TransactionPreviewEntry {
   rootPath: string
@@ -112,12 +112,11 @@ class WorkspaceTransactionPreviewCache {
   }
 
   /**
-   * 在 AfterPrepareEdit 时调用。每个 transaction 只看第一份 patch（与
-   * 既有 UI 渲染保持一致；多文件事务保留 transactionId 作为入口供未来扩展）。
+   * 在准备编辑之后调用。每个事务只看第一份补丁，
+   * 与既有界面渲染保持一致；多文件事务保留事务标识作为入口供未来扩展。
    *
-   * 同一 transactionId 重复调用直接 no-op：如果直接 set，Map 会把 key 重排到末尾，
-   * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前 markApplied/
-   * markRolledBack 留下的状态。
+   * 同一事务标识重复调用直接跳过：如果直接写入，映射会把键重排到末尾，
+   * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前记录的应用或回滚状态。
    */
   public recordPrepared(
     rootPath: string,

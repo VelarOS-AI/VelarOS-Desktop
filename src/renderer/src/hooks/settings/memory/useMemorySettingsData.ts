@@ -18,13 +18,17 @@ function memoryFetchFilters(
   limit: number
 ): Parameters<typeof rendererIpc.settings.listMemories>[0] {
   const base = { limit }
-  if (archiveVisibility === 'all') {
-    return { ...base, includeArchived: true }
+  switch (archiveVisibility) {
+    case 'all': {
+      return { ...base, includeArchived: true }
+    }
+    case 'archived': {
+      return { ...base, archivedOnly: true }
+    }
+    default: {
+      return base
+    }
   }
-  if (archiveVisibility === 'archived') {
-    return { ...base, archivedOnly: true }
-  }
-  return base
 }
 
 interface UseMemorySettingsDataReturn {

@@ -1,7 +1,7 @@
 import type { Text } from '@codemirror/state'
 
 export interface WorkbenchIndentGuideDescriptor {
-  /** 0-based, end-exclusive, matching IntelliJ's IndentGuideDescriptor model. */
+  /** 零基、结束行不包含，匹配缩进引导描述模型。 */
   startLine: number
   endLine: number
   indentLevel: number

@@ -927,6 +927,31 @@ test('enable_tool_categories expands workspace bundle to all three workspace cat
   assert.equal(enabledCategories.has('workspace'), false)
 })
 
+test('enable_tool_categories schema exposes workspace bundle instead of workspace child categories', () => {
+  assert.equal(
+    builtinTools.enable_tool_categories.schema.safeParse({
+      categories: ['workspace'],
+      reason: 'Need workspace tools',
+    }).success,
+    true
+  )
+
+  for (const category of [
+    'workspace-inspect',
+    'workspace-edit',
+    'workspace-execute',
+  ] as ToolCategoryId[]) {
+    assert.equal(
+      builtinTools.enable_tool_categories.schema.safeParse({
+        categories: [category],
+        reason: 'Need one workspace child category',
+      }).success,
+      false,
+      `${category} should not be model-requestable directly`
+    )
+  }
+})
+
 test('enable_tool_categories categories payload lists tool names without descriptions', async () => {
   const longDesc = 'z'.repeat(400)
   const listToolCategories = () => [
@@ -996,6 +1021,73 @@ test('enable_tool_categories categories payload lists tool names without descrip
   assert.ok(snap)
   assert.equal('label' in (snap ?? {}), false)
   assert.deepEqual(snap?.tools, ['velaros_workspace_read'])
+})
+
+test('view_tool_map uses workspace as the requestable id while preserving workspace subgroups', async () => {
+  const makeTool = (name: string, categoryId: ToolCategoryId) => ({
+    name,
+    description: 'omitted from manifest',
+    permissions: ['fs:read'] as const,
+    categoryId,
+    systemEnabled: true,
+  })
+
+  const result = (await builtinTools.view_tool_map.execute(
+    {
+      categoryIds: ['workspace'],
+      limit: 20,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      log: Log.tag('Test'),
+      listToolCategories: () => [
+        {
+          category: {
+            id: 'workspace-inspect',
+            label: 'Inspect',
+            description: 'inspect',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: true,
+          tools: [makeTool('velaros_workspace_read', 'workspace-inspect')],
+        },
+        {
+          category: {
+            id: 'workspace-edit',
+            label: 'Edit',
+            description: 'edit',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: false,
+          tools: [makeTool('velaros_workspace_apply_edit', 'workspace-edit')],
+        },
+        {
+          category: {
+            id: 'workspace-execute',
+            label: 'Execute',
+            description: 'execute',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: false,
+          tools: [makeTool('velaros_workspace_run_command', 'workspace-execute')],
+        },
+      ],
+    } as any
+  )) as {
+    enabled: Array<{ categoryId: string; toolNames: string[] }>
+    requestableCategoryIds: string[]
+  }
+
+  assert.deepEqual(result.enabled, [
+    {
+      categoryId: 'workspace-inspect',
+      toolNames: ['velaros_workspace_read'],
+    },
+  ])
+  assert.deepEqual(result.requestableCategoryIds, ['workspace'])
 })
 
 test('view_tool_map returns category ids and tool names without prose fields', async () => {

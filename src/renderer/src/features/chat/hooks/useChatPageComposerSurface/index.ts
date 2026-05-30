@@ -1,9 +1,9 @@
 /**
- * Composer surface for Chat — dependency tree:
+ * 聊天组合器表面依赖树：
  *
  *   useChatPageComposerSurface
- *   ├─ useChatPageComposerDraftQueueSubmission  → draft / queue / submit / bridges
- *   └─ buildChatPageComposerControl             → maps wiring → ChatComposerControl
+ *   ├─ useChatPageComposerDraftQueueSubmission  → 草稿、队列、提交和桥接
+ *   └─ buildChatPageComposerControl             → 将接线映射为组合器控制对象
  */
 
 import type { BrowserElementSelection, ChatMessage, UserActionCardResult } from '@shared/types'

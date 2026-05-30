@@ -1,11 +1,13 @@
 /**
- * 会话工作区 — 与主进程对齐（hydration）
+ * 会话工作区：与主进程对齐。
  *
  * 策略分两支：
- * 1) 主进程尚无用户项目根、但 localStorage 有记录 → 把 roots/active 推回主进程（冷启动恢复）。
- * 2) 主进程已有用户根 → 只做「活动根」协调（见 reconcileActiveWorkspaceWithPersist）：Persist 仍指向会话根而主进程已激活某个 **尚未写入 persist.roots** 的用户目录（典型：刚 addWorkspaceRoot）时，信任主进程，避免把绑定拉回旧会话根。
+ * 1) 主进程尚无用户项目根、但本地存储有记录：把根列表和活动根推回主进程，用于冷启动恢复。
+ * 2) 主进程已有用户根：只做活动根协调。当持久化状态仍指向会话根，
+ *    而主进程已激活某个尚未写入持久化根列表的用户目录时，信任主进程，
+ *    避免把绑定拉回旧会话根。
  *
- * 对齐结束后通过 {@link persistSessionWorkspaceOverview} 写回 localStorage 并通知订阅方。
+ * 对齐结束后写回本地存储并通知订阅方。
  */
 import { Result, type Result as ResultValue } from '@shared/result'
 import type { SystemOverview } from '@shared/types'

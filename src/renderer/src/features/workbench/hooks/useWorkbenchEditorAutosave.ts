@@ -15,7 +15,7 @@ interface UseWorkbenchEditorAutosaveParams {
   saveEditorTab: (tab: WorkbenchOpenEditorTab, options?: { notify?: boolean }) => Promise<void>
 }
 
-/** Debounced save for the first dirty non-truncated open tab while the project editor is mounted. */
+/** 项目编辑器挂载期间，对第一个未截断且已修改的打开标签做防抖保存。 */
 export function useWorkbenchEditorAutosave({
   activeProject,
   isSavingFile,

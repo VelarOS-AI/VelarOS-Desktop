@@ -10,7 +10,7 @@ import { cn } from '@velaros/ui-foundation/lib/cn'
 export interface SettingsSectionProps extends ComponentPropsWithoutRef<'section'> {
   title: string
   description?: string
-  /** Inline controls to the right of the section title (e.g. refresh). */
+  /** 展示在分区标题右侧的行内控件，例如刷新按钮。 */
   titleAddon?: ReactNode
 }
 

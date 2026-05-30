@@ -24,7 +24,7 @@ const spaceVariants = cva('velar-space', {
 })
 
 export interface SpaceProps extends React.ComponentProps<'div'>, VariantProps<typeof spaceVariants> {
-  /** Inserted between each child, antd-style */
+  /** 插入到每个子元素之间的分隔内容。 */
   split?: React.ReactNode
   wrap?: boolean
 }

@@ -75,16 +75,16 @@ function dedupeSerializedToolCalls(
 }
 
 /**
- * Chat 历史消息转换器。
+ * 聊天历史消息转换器。
  *
- * 把 renderer 持久化的 SerializedMessage（含富文本、工具调用、附件等）转成
- * AI SDK 接受的 ModelMessage 序列，并在过程中做：
- *  - 重复 text block 折叠（应对模型“重发同段落”问题）；
- *  - tool call 去重（按 toolCallId）；
- *  - replay 给模型的历史 tool input 仅压缩超大字段值。
+ * 把渲染进程持久化的序列化消息（含富文本、工具调用、附件等）转成
+ * 模型接口接受的消息序列，并在过程中做：
+ *  - 重复文本块折叠，应对模型“重发同段落”问题；
+ *  - 工具调用按标识去重；
+ *  - 回放给模型的历史工具输入仅压缩超大字段值。
  *
- * 转换结果会作为模型 history 直接喂给 LLM，因此需要严格保留 user/assistant/tool
- * 三种角色的交替顺序和 toolCallId 对应关系，否则会触发模型侧报错。
+ * 转换结果会作为模型历史直接喂给大模型，因此需要严格保留用户、助手、工具
+ * 三种角色的交替顺序和工具调用标识对应关系，否则会触发模型侧报错。
  */
 class ChatMessages {
   /**

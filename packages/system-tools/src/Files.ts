@@ -16,16 +16,20 @@ export async function readSystemTextFileBuffer(resolvedPath: string): Promise<Bu
     contentBuffer = await readFile(resolvedPath)
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') {
-      throw new AppError('NOT_FOUND', `File not found: ${resolvedPath}`)
+    switch (code) {
+      case 'ENOENT': {
+        throw new AppError('NOT_FOUND', `File not found: ${resolvedPath}`)
+      }
+      case 'EACCES': {
+        throw new AppError('PERMISSION', `Permission denied reading file: ${resolvedPath}`)
+      }
+      case 'EISDIR': {
+        throw new AppError('VALIDATION', `Path is a directory, not a file: ${resolvedPath}`)
+      }
+      default: {
+        throw err
+      }
     }
-    if (code === 'EACCES') {
-      throw new AppError('PERMISSION', `Permission denied reading file: ${resolvedPath}`)
-    }
-    if (code === 'EISDIR') {
-      throw new AppError('VALIDATION', `Path is a directory, not a file: ${resolvedPath}`)
-    }
-    throw err
   }
 
   if (isBinaryBuffer(contentBuffer)) {

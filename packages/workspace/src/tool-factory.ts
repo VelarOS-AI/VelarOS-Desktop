@@ -44,24 +44,21 @@ export function buildToolDescription(name: string, spec: WorkspaceToolDescriptio
 export function defineWorkspaceTool<TInput extends Record<string, unknown>>(
   input: DefineWorkspaceToolInput<TInput>
 ): AgentToolSpec<TInput> {
-  const descriptionSpec: ToolContractDescriptionSpec = {
-    role: input.role,
-    summary: input.summary,
-    suitable: input.suitable,
-    forbidden: input.forbidden,
-    protocol: input.protocol,
-    usage: input.usage,
-    examples: input.examples,
-    notes: input.notes,
-  }
+  const {
+    name,
+    schema,
+    executeSchema,
+    execute,
+    ...descriptionSpec
+  } = input
 
   return {
-    name: input.name,
+    name,
     descriptionSpec,
-    description: buildToolDescription(input.name, input),
-    schema: input.schema,
-    executeSchema: input.executeSchema,
-    execute: input.execute,
+    description: buildToolDescription(name, descriptionSpec),
+    schema,
+    executeSchema,
+    execute,
   }
 }
 

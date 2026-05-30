@@ -155,7 +155,9 @@ export const OfficeDocumentProcessCapability = {
 export type ToolContext = OfficeToolContext
 
 /** 以当前模块为基准创建 require，用于加载 CJS 依赖。 */
-export const requireFromOfficeModule = createRequire(import.meta.url)
+export const requireFromOfficeModule = createRequire(
+  typeof __filename === 'string' ? __filename : import.meta.url
+)
 
 // ─── Shared result helpers ─────────────────────────────────────────────────────
 

@@ -1,15 +1,8 @@
 /**
- * Chat page surface — dependency tree (calls only; read top-down):
+ * 聊天页表面依赖说明，只列调用关系，自上而下阅读。
  *
- *   useChatPageSurface
- *   ├─ useChatPageChatContextSlice      → i18n / prefs / `useChat` pick / `useChatPagePreflightSlice` / config / refresh key
- *   ├─ useChatPageWorkspaceBrowserSlice → `useSessionWorkspace` + `useChatBrowserWorkspaceSurface`
- *   ├─ useChatPageSessionVmSlice        → chrome + composer + conversation VM
- *   └─ execution + debug passthrough from slices / params
- *
- * Exported shape is grouped (browser/composer/conversation/session/execution/debug) so ChatPage stays a thin layout.
- *
- * 中文：聚合聊天页所需切片；对外分组字段让 `ChatPage` 只做布局拼装。
+ * 本钩子聚合聊天上下文、工作区浏览器、会话视图模型、执行和调试切片。
+ * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
 import type { AgentDeveloperContext, AgentSurfaceId } from '@shared/types'
@@ -25,7 +18,7 @@ import { useChatPageSessionVmSlice } from './useChatPageSessionVmSlice'
 import { useChatPageWorkspaceBrowserSlice } from './useChatPageWorkspaceBrowserSlice'
 
 export interface UseChatPageSurfaceResult {
-  /** Workspace webview + URLs + layout flag; pair with `chrome` for header/popout. */
+  /** 工作区网页视图、地址和布局标记；与外壳字段配合用于头部和浮窗。 */
   browser: {
     workspace: ChatBrowserWorkspaceSurfaceModel
     chrome: ReturnType<typeof useChatPageChromeState>

@@ -319,15 +319,17 @@ function getGovernanceAcceptLabel(
   suggestion: ActiveContextGovernanceSuggestion,
   locale: AppLocale
 ): string {
-  if (suggestion.action === 'suggest-archive') {
-    return translateMessage(locale, 'debug.contextGovernanceArchiveSuggestion')
+  switch (suggestion.action) {
+    case 'suggest-archive': {
+      return translateMessage(locale, 'debug.contextGovernanceArchiveSuggestion')
+    }
+    case 'suggest-complete': {
+      return translateMessage(locale, 'debug.contextGovernanceCompleteSuggestion')
+    }
+    default: {
+      return translateMessage(locale, 'debug.contextGovernanceAccept')
+    }
   }
-
-  if (suggestion.action === 'suggest-complete') {
-    return translateMessage(locale, 'debug.contextGovernanceCompleteSuggestion')
-  }
-
-  return translateMessage(locale, 'debug.contextGovernanceAccept')
 }
 
 function renderGovernanceSuggestions(

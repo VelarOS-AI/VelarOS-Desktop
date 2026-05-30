@@ -14,13 +14,13 @@ export interface RuntimeReminderConsumeResult {
 /**
  * 运行时提醒调度器。
  *
- * - 接收声明式 producer 注册。
- * - 在 consume(trigger, input) 时挑选最高优先级、scope 满足、when 谓词通过、且渲染非空的 producer。
- * - 按 scope 做去重：per-edit-version 以 editVersion 为 key；one-shot 永久标记；always 不去重。
- * - peek 与 consume 等价，但不更新已发标记，用于"先看再决定要不要走"的场景。
+ * - 接收声明式生产器注册。
+ * - 消费时挑选最高优先级、范围满足、条件谓词通过且渲染非空的生产器。
+ * - 按范围做去重：每编辑版本以编辑版本为键；一次性提醒永久标记；始终提醒不去重。
+ * - 查看与消费等价，但不更新已发标记，用于“先看再决定要不要走”的场景。
  *
- * 该调度器是 per-session 实例。CodingSessionTracker 内部持有一个；
- * 其它编排器需要时也可以独立构造（例如未来 browser 模式专属调度器）。
+ * 该调度器是每会话实例。编码会话跟踪器内部持有一个；
+ * 其它编排器需要时也可以独立构造，例如未来浏览器模式专属调度器。
  */
 export class ReminderScheduler {
   private readonly producers = new Map<string, RuntimeReminderProducer>()

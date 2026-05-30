@@ -14,7 +14,7 @@ interface UseWorkbenchAgentWorkspaceSignalsReportingOptions {
 }
 
 /**
- * Sync Workbench editor focus into the main-process workspace-agent pipeline (debounced IPC).
+ * 将工作台编辑器聚焦信息同步到主进程工作区智能体流水线，进程通信会防抖。
  */
 export function useWorkbenchAgentWorkspaceSignalsReporting({
   projectRoot,

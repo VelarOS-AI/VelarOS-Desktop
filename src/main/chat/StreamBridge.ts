@@ -27,11 +27,10 @@ interface ChatStreamBridgeOptions {
 }
 
 /**
- * Desktop chat stream 桥接。
+ * 桌面聊天流桥接。
  *
- * 把 agent runtime 产生的 AgentEvent/execution state/debug 事件转成 renderer 可消费
- * 的 Chat_StreamEvent，并同步写入 StreamSnapshots，让断线/重连的 UI
- * 能拿到尚未消费的 delta/event。
+ * 把智能体运行时产生的智能体事件、执行状态和调试事件转成渲染进程可消费的聊天流事件，
+ * 并同步写入流快照，让断线或重连的界面能拿到尚未消费的增量和事件。
  */
 class ChatStreamBridge {
   private readonly log = Log.tag('ChatRuntime')
@@ -134,8 +133,8 @@ class ChatStreamBridge {
           message: payload.message,
         }
         this.log.error('stream failed', serializedError)
-        // The terminal error event already updates renderer failed state; a
-        // preceding state:error would render the same failure twice.
+        // 终止错误事件已经会更新渲染进程失败状态；
+        // 如果前面再发一次错误状态，会把同一失败渲染两遍。
         this.sendStreamEvent({ type: 'error', payload: serializedError })
         this.sendStreamEvent({ type: 'end' })
         return

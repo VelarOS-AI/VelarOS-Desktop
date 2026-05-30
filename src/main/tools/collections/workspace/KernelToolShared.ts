@@ -1,8 +1,8 @@
 /**
- * Workspace kernel tool shared definitions。
+ * 工作区内核工具共享定义。
  *
- * 这里集中保存桌面 workspace VelaTool overlay 复用的 schema、参数描述、capability、
- * normalize helper 与错误提示；真正的 VelaTool 注册在 Kernel.tool.ts。
+ * 这里集中保存桌面工作区工具覆写层复用的结构、参数描述、能力声明、
+ * 归一化辅助函数与错误提示；真正的工具注册在 `Kernel.tool.ts`。
  *
  * 内核事务编辑流程：
  *   1. 准备编辑 —— 暂存操作、生成 diff，不写盘
@@ -11,27 +11,15 @@
  *   4. 一步提交 —— 准备、校验，通过后应用
  *   5. 回滚 —— 撤销已应用的事务
  *
- * 本模块面向模型的工具描述和 schema `.describe()` 文案统一使用中文。
+ * 本模块面向模型的工具描述和结构说明文案统一使用中文。
  */
 import { z } from 'zod'
 
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
-import {
-  isArray,
-  isFalse,
-  isNonBlankString,
-  isPlainObject,
-  isString,
-} from '@velaros/core/typeGuards'
+import { isArray, isFalse, isNonBlankString, isPlainObject, isString } from '@velaros/core/typeGuards'
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
-import type {
-  ApplyResult,
-  Diagnostic,
-  FixResult,
-  PreparedTransaction,
-  ValidationResult,
-} from '@velaros/workspace'
+import type { ApplyResult, Diagnostic, FixResult, PreparedTransaction, ValidationResult } from '@velaros/workspace'
 import {
   amendEditInputSchema,
   commitEditInputSchema,
@@ -1006,8 +994,7 @@ export function buildEditPreflight(
 export function transactionPreflightAdvisories(tx: any): ModelPreflightAdvisory[] {
   if (!isPlainObject(tx)) return []
   const changedFiles = isArray(tx.changedFiles) ? tx.changedFiles.filter(isString) : []
-  const advisories = [...riskyPathAdvisories(changedFiles, '事务提交')]
-  return advisories
+  return [...riskyPathAdvisories(changedFiles, '事务提交')]
 }
 
 export function summarizePreparedTransaction(tx: PreparedTransaction) {

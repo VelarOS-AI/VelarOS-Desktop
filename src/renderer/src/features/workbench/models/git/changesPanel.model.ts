@@ -16,15 +16,17 @@ export function workbenchGitChangeGroupLabel(
   group: WorkbenchGitChangeGroupId,
   t: I18nContextValue['t']
 ): string {
-  if (group === 'staged') {
-    return t('workbench.gitGroupStaged')
+  switch (group) {
+    case 'staged': {
+      return t('workbench.gitGroupStaged')
+    }
+    case 'untracked': {
+      return t('workbench.gitGroupUntracked')
+    }
+    default: {
+      return t('workbench.gitGroupUnstaged')
+    }
   }
-
-  if (group === 'untracked') {
-    return t('workbench.gitGroupUntracked')
-  }
-
-  return t('workbench.gitGroupUnstaged')
 }
 
 export function workbenchGitChangeStatusTitle(item: WorkbenchGitChangeItem): string {
@@ -37,19 +39,20 @@ export function workbenchGitDiffScopeLabel(
   scope: WorkbenchGitDiffPreviewScope,
   t: I18nContextValue['t']
 ): string {
-  if (scope === 'commit') {
-    return t('workbench.gitDiffCommit')
+  switch (scope) {
+    case 'commit': {
+      return t('workbench.gitDiffCommit')
+    }
+    case 'staged': {
+      return t('workbench.gitDiffStaged')
+    }
+    case 'untracked': {
+      return t('workbench.gitDiffUntracked')
+    }
+    default: {
+      return t('workbench.gitDiffWorking')
+    }
   }
-
-  if (scope === 'staged') {
-    return t('workbench.gitDiffStaged')
-  }
-
-  if (scope === 'untracked') {
-    return t('workbench.gitDiffUntracked')
-  }
-
-  return t('workbench.gitDiffWorking')
 }
 
 export function filterWorkbenchGitLogCommits(

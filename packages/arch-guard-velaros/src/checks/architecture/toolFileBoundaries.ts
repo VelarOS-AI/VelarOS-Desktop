@@ -153,7 +153,6 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
   const hasToolDefinition =
     toolConstNames.size > 0 ||
     hasAgentToolSpecArray(sourceFile) ||
-    hasFunctionReturningVelaTool(sourceFile) ||
     hasVelaToolSatisfies(source)
 
   boundaryViolations.push(...findComplexDiscriminatedUnionSchemaViolations(sourceFile))
@@ -197,7 +196,9 @@ function isVelaToolDeclaration(
 ): boolean {
   return (
     (!!declaration.type && /\b(?:VelaTool|AgentToolSpec)\b/.test(declaration.type.getText(sourceFile))) ||
-    (!!declaration.initializer && isToolSatisfiesExpression(declaration.initializer, sourceFile))
+    (!!declaration.initializer &&
+      (isToolSatisfiesExpression(declaration.initializer, sourceFile) ||
+        isToolFactoryCallExpression(declaration.initializer)))
   )
 }
 
@@ -208,17 +209,22 @@ function isToolSatisfiesExpression(
   return ts.isSatisfiesExpression(expression) && /\b(?:VelaTool|AgentToolSpec)\b/.test(expression.type.getText(sourceFile))
 }
 
-function hasFunctionReturningVelaTool(sourceFile: ts.SourceFile): boolean {
-  return sourceFile.statements.some(
-    (statement) =>
-      ts.isFunctionDeclaration(statement) &&
-      !!statement.type &&
-      /\bVelaTool\b/.test(statement.type.getText(sourceFile))
-  )
-}
-
 function hasVelaToolSatisfies(source: string): boolean {
   return /\bsatisfies\s+(?:VelaTool|AgentToolSpec)\b/.test(source)
+}
+
+function isToolFactoryCallExpression(expression: ts.Expression): boolean {
+  const call = unwrapToolFactoryCall(expression)
+  if (!call) return false
+  return ts.isIdentifier(call.expression) && /^define[A-Z]\w*Tool$/.test(call.expression.text)
+}
+
+function unwrapToolFactoryCall(expression: ts.Expression): ts.CallExpression | null {
+  if (ts.isCallExpression(expression)) return expression
+  if (ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) {
+    return unwrapToolFactoryCall(expression.expression)
+  }
+  return null
 }
 
 function isAggregateToolMapDeclaration(
@@ -374,7 +380,7 @@ function validateComplexDiscriminatedUnionBranches(
 
     for (const property of objectArg.properties) {
       if (!ts.isPropertyAssignment(property)) continue
-      if (!schemaPropertyHasDescription(property.initializer, declarations, sourceFile)) {
+      if (!schemaPropertyHasDescription(property.initializer, declarations)) {
         violations.push({
           line: getLineNumber(sourceFile, property.getStart(sourceFile)),
           message: `${element.text}.${propertyNameText(property.name) ?? '<unknown>'} 必须补充 .describe(...)，复杂 ${discriminator} 分支字段不能缺说明。`,
@@ -605,8 +611,7 @@ function discriminatedLiteralValue(objectLiteral: ts.ObjectLiteralExpression, di
 
 function schemaPropertyHasDescription(
   expression: ts.Expression,
-  declarations: ReadonlyMap<string, ts.VariableDeclaration>,
-  sourceFile: ts.SourceFile
+  declarations: ReadonlyMap<string, ts.VariableDeclaration>
 ): boolean {
   if (hasDescribeCall(expression)) return true
   const root = rootSchemaIdentifier(expression)

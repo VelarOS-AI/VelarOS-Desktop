@@ -130,8 +130,8 @@ const BatchEditToolRender = memo(
 BatchEditToolRender.displayName = 'BatchEditToolRender'
 
 // ---------------------------------------------------------------------------
-// WorkspacePrepareEditRender — velaros_workspace_prepare_edit result display
-// Shows the prepared transaction: file list, risk, changed lines, dry-run flag.
+// 工作区准备编辑结果展示。
+// 展示已准备事务：文件列表、风险、变更行数和试运行标记。
 // ---------------------------------------------------------------------------
 
 type CompactToolTone = NonNullable<React.ComponentProps<typeof CompactToolRow>['tone']>

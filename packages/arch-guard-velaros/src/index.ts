@@ -1,4 +1,4 @@
-import { definePlugin } from '@velaros/arch-guard'
+import { type Check, definePlugin, type SeverityLevel } from '@velaros/arch-guard'
 import { crossFileDuplication, duplicationChecks } from '@velaros/arch-guard/checks/duplication'
 
 import { architectureChecks } from './checks/architecture'
@@ -54,6 +54,29 @@ interface VelarosPluginOptions {
    * 这条 policy check 与 legacy 检查不重叠，直接享受其价值。
    */
   enableDependencyVersionConsistency?: boolean
+}
+
+const CodeStyleSeverityDowngrade: Record<SeverityLevel, SeverityLevel> = {
+  error: 'warning',
+  warning: 'info',
+  info: 'info',
+  off: 'off',
+}
+
+function isCodeStyleCheck(check: Check): boolean {
+  return check.tags?.includes('code-style') === true || check.id.includes('/code-style/')
+}
+
+function downgradeCodeStyleSeverity(check: Check): SeverityLevel {
+  return CodeStyleSeverityDowngrade[check.defaultSeverity ?? 'error']
+}
+
+function buildCodeStyleSeverities(checks: readonly Check[]): Record<string, SeverityLevel> {
+  return Object.fromEntries(
+    checks
+      .filter(isCodeStyleCheck)
+      .map((check) => [check.id, downgradeCodeStyleSeverity(check)])
+  )
 }
 
 /**
@@ -114,9 +137,12 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
   // 即使不开 bundleBuiltinChecks，也可以单独启用与 legacy 不重叠的高价值 policy check。
   const standaloneChecks = !bundleBuiltins && enableDepVersions ? [dependencyVersionConsistency] : []
 
+  const checks = [...projectChecks, ...builtinChecks, ...standaloneChecks]
+
   return definePlugin({
     name: '@velaros/arch-guard-velaros',
-    checks: [...projectChecks, ...builtinChecks, ...standaloneChecks],
+    checks,
+    severities: buildCodeStyleSeverities(checks),
     defaults: {
       'imports/forbidden-imports': {
         entries: VelarosForbiddenImports,

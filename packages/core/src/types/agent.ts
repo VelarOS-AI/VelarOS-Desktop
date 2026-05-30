@@ -313,8 +313,8 @@ export interface AgentConfig {
   abortController?: AbortController
   execution?: LooseOptional<ToolExecutionApi>
   /**
-   * Solo coding workflow orchestrator gate.
-   * off/undefined keeps legacy Solo behavior; on enables phase policy enforcement.
+   * 单人编码工作流编排器开关。
+   * 关闭或未设置时沿用旧行为；开启后启用阶段策略约束。
    */
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]

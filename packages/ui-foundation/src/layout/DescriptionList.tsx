@@ -3,7 +3,7 @@ import React, { memo } from 'react'
 import { cn } from '../lib/cn'
 export interface DescriptionListProps extends React.ComponentProps<'div'> {
   bordered?: boolean
-  /** `1` stacks label over value; `2` uses label | value columns on wide screens */
+  /** 单列时标签堆叠在值上方；双列时宽屏使用标签和值分列。 */
   columns?: 1 | 2
 }
 
@@ -34,7 +34,7 @@ DescriptionList.displayName = 'DescriptionList'
 
 export interface DescriptionItemProps extends React.ComponentProps<'div'> {
   label: React.ReactNode
-  /** Full-width stacked row (antd `span` style) */
+  /** 全宽堆叠行，类似表单项跨列。 */
   spanFull?: boolean
 }
 

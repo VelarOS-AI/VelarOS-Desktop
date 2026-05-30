@@ -72,9 +72,9 @@ function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDesc
   }
 }
 
-// @velaros/workspace kernel tool results expose { transactionId, changedFiles, patches[] }
-// instead of the legacy { changeId, path, created } descriptor. Treat the transactionId as
-// the changeId and pick a representative path from changedFiles/patches.
+// 工作区内核工具结果会暴露事务标识、变更文件和补丁列表，
+// 不再使用旧的变更标识、路径、创建标记描述符。这里把事务标识当作变更标识，
+// 并从变更文件或补丁里选一个代表路径。
 function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
   if (!result || !isObject(result)) {
     return null
@@ -219,14 +219,16 @@ function getWorkspaceApplyStatusText(
   if (isWorkspaceApplyPreflight(result)) {
     return zh ? '待确认' : 'Pending confirmation'
   }
-  if (result?.status === 'needs_model_review') {
-    return zh ? '待模型审核' : 'Needs review'
-  }
-  if (result?.status === 'validation_failed') {
-    return zh ? '校验失败' : 'Validation failed'
-  }
-  if (result?.status === 'validated') {
-    return zh ? '已校验' : 'Validated'
+  switch (result?.status) {
+    case 'needs_model_review': {
+      return zh ? '待模型审核' : 'Needs review'
+    }
+    case 'validation_failed': {
+      return zh ? '校验失败' : 'Validation failed'
+    }
+    case 'validated': {
+      return zh ? '已校验' : 'Validated'
+    }
   }
   if (isFalse(result?.changed)) {
     return zh ? '无变化' : 'No changes'
@@ -241,11 +243,13 @@ function getWorkspaceApplyTone(
   if (block.error) {
     return 'error'
   }
-  if (result?.status === 'validation_failed') {
-    return 'error'
-  }
-  if (result?.status === 'needs_model_review') {
-    return 'neutral'
+  switch (result?.status) {
+    case 'validation_failed': {
+      return 'error'
+    }
+    case 'needs_model_review': {
+      return 'neutral'
+    }
   }
   if (isWorkspaceApplyRejected(result) || isFalse(result?.changed)) {
     return 'neutral'

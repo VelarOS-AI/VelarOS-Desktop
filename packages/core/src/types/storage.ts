@@ -63,7 +63,7 @@ export interface MemoryRecord {
 export interface MemoryScopeOptions {
   kinds?: MemoryKind[]
   includeArchived?: boolean
-  /** When true, only archived memories. Takes precedence over the default active-only filter and over includeArchived. */
+  /** 为真时只取已归档记忆，优先级高于默认活跃过滤和包含归档开关。 */
   archivedOnly?: boolean
   source?: string
   workspaceRoot?: string

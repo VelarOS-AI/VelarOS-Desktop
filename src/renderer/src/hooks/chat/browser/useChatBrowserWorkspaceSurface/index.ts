@@ -1,5 +1,5 @@
 /**
- * Browser workspace slice for chat — dependency tree:
+ * 聊天浏览器工作区切片依赖树：
  *
  *   useChatBrowserWorkspaceSurface
  *   ├─ useMemo (`deriveChatBrowserSiteUrls`)

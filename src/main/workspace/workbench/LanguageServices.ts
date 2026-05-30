@@ -379,13 +379,17 @@ class WorkbenchLanguageServices {
   }
 
   private cssLanguageServiceForLanguageId(languageId: 'css' | 'less' | 'scss'): CssLanguageService {
-    if (languageId === 'less') {
-      return getLESSLanguageService()
+    switch (languageId) {
+      case 'less': {
+        return getLESSLanguageService()
+      }
+      case 'scss': {
+        return getSCSSLanguageService()
+      }
+      default: {
+        return getCSSLanguageService()
+      }
     }
-    if (languageId === 'scss') {
-      return getSCSSLanguageService()
-    }
-    return getCSSLanguageService()
   }
 
   private async createTypeScriptProjectSnapshot(

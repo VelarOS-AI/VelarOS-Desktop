@@ -27,21 +27,21 @@ interface StoredChatPayloadFile {
 const WorkspacePayloadFileName = WorkspaceInternalEntryNames.CHAT_SESSION_PAYLOADS
 
 /**
- * 会话工作区 payload 持久化。
+ * 会话工作区载荷持久化。
  *
- * 保存某个 session 下用户/助手消息内容以及工具结果的“大对象”——这些数据被故意从
- * ChatStateStore 里抽出来单独存储，目的是把高频更新（最近一条消息、工具流式结果）
- * 与整体 session 元数据分离，减小每次写盘体积。文件格式 version=2，整张表全量覆盖写入；
- * 三类映射全空时直接删除文件，避免遗留空 JSON。
+ * 保存某个会话下用户、助手消息内容以及工具结果的“大对象”。
+ * 这些数据被故意从聊天状态存储里抽出来单独存储，目的是把高频更新
+ * 与整体会话元数据分离，减小每次写盘体积。文件格式版本为 2，整张表全量覆盖写入；
+ * 三类映射全空时直接删除文件，避免遗留空对象文件。
  *
  * 数据格式约束：
- *  - userMessages：键为消息 id，value 必须 role === 'user'。
- *  - assistantMessages：键为消息 id，value 必须 role === 'assistant'。
- *  - toolResults：键为 toolCallId，value 必须含 serializedResult 字符串和 displayResult 字段；
- *    其中 displayResult 会再经 compactToolResultForDisplay 缩减，便于回放时控制内存。
+ *  - 用户消息：键为消息标识，值必须是用户角色。
+ *  - 助手消息：键为消息标识，值必须是助手角色。
+ *  - 工具结果：键为工具调用标识，值必须含序列化结果字符串和展示结果字段；
+ *    其中展示结果会再经压缩，便于回放时控制内存。
  *
- * 与 ChatStateStore 的协作：状态机/列表用 ChatStateStore；当某条消息或工具
- * 卡片需要展开“完整内容”时再去这里加载，按需触发 Chat_LoadSessionWorkspacePayloads。
+ * 与聊天状态存储的协作：状态机和列表使用聊天状态存储；当某条消息或工具
+ * 卡片需要展开完整内容时再从这里加载，并按需触发载荷加载通道。
  */
 class ChatPayloadStore {
   /**

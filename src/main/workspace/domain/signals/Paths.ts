@@ -4,8 +4,8 @@ import {
 } from '@shared/constants/workspaceVisibility'
 
 /**
- * Normalise a workspace-relative path for agent signal bookkeeping (posix slashes, safe segments).
- * Returns null when empty or path-traversal unsafe.
+ * 归一化用于智能体信号记录的工作区相对路径。
+ * 空路径或存在路径穿越风险时返回空值。
  */
 export function normalizeWorkspaceRelativePath(raw: string): Nullable<string> {
   const rel = raw.replace(/\\/g, '/').replace(/^\/+/, '').trim()
@@ -15,7 +15,7 @@ export function normalizeWorkspaceRelativePath(raw: string): Nullable<string> {
   return rel
 }
 
-/** Coarse ignore rules before touches hit the agent hint pipeline. */
+/** 触达进入智能体提示流水线前使用的粗粒度忽略规则。 */
 export function shouldIgnoreRelativeWorkspacePath(rel: string): boolean {
   const norm = rel.replace(/\\/g, '/')
   const segments = norm.split('/').filter(Boolean)

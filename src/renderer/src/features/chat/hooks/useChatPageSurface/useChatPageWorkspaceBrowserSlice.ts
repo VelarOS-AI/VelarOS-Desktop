@@ -1,5 +1,5 @@
 /**
- * Chat page surface — session workspace payloads plus browser webview surface.
+ * 聊天页表面：会话工作区载荷和浏览器网页视图表面。
  *
  *   useChatPageWorkspaceBrowserSlice
  *   ├─ useSessionWorkspace

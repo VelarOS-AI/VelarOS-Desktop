@@ -57,7 +57,7 @@ function tokenizeShellCommand(command: string): string[] {
     if (isOperatorStart(char)) {
       pushCurrent()
       const nextChar = command[index + 1] ?? ''
-      // Handle << (heredoc): push the '<<' token then skip body content.
+      // 处理 heredoc：先推入 `<<` 标记，再跳过正文内容。
       if (char === '<' && nextChar === '<') {
         tokens.push('<<')
         index += 1

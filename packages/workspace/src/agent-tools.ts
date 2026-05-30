@@ -148,7 +148,7 @@ export async function executeWorkspaceCommitEdit(workspace: WorkspaceKernel, inp
     ...transactionSummary,
     patchCount: patches.length,
     validation,
-    ...(deferredFinalizerChecks.length > 0
+    ...(!deferredFinalizerChecks.isEmpty
       ? {
           deferredFinalizerChecks,
           finalizerNote:
@@ -191,7 +191,7 @@ export async function resolveCommitValidationChecks(
   )
   return {
     checks:
-      checksWithoutFinalizers.length > 0 ? checksWithoutFinalizers : [CommitEditNoDefaultValidatorCheck],
+      !checksWithoutFinalizers.isEmpty ? checksWithoutFinalizers : [CommitEditNoDefaultValidatorCheck],
     deferredFinalizerChecks,
   }
 }

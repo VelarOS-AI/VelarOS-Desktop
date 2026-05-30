@@ -59,55 +59,52 @@ export function CodeInsightPanel({
   const count = isOutline ? outlineItems.length : problemLocations.length
 
   function outlineKindLabel(kind: WorkbenchEditorOutlineKind): string {
-    if (kind === 'class') {
-      return t('workbench.outlineKindClass')
+    switch (kind) {
+      case 'class': {
+        return t('workbench.outlineKindClass')
+      }
+      case 'constant': {
+        return t('workbench.outlineKindConstant')
+      }
+      case 'enum': {
+        return t('workbench.outlineKindEnum')
+      }
+      case 'function': {
+        return t('workbench.outlineKindFunction')
+      }
+      case 'heading': {
+        return t('workbench.outlineKindHeading')
+      }
+      case 'interface': {
+        return t('workbench.outlineKindInterface')
+      }
+      case 'method': {
+        return t('workbench.outlineKindMethod')
+      }
+      default: {
+        return t('workbench.outlineKindType')
+      }
     }
-
-    if (kind === 'constant') {
-      return t('workbench.outlineKindConstant')
-    }
-
-    if (kind === 'enum') {
-      return t('workbench.outlineKindEnum')
-    }
-
-    if (kind === 'function') {
-      return t('workbench.outlineKindFunction')
-    }
-
-    if (kind === 'heading') {
-      return t('workbench.outlineKindHeading')
-    }
-
-    if (kind === 'interface') {
-      return t('workbench.outlineKindInterface')
-    }
-
-    if (kind === 'method') {
-      return t('workbench.outlineKindMethod')
-    }
-
-    return t('workbench.outlineKindType')
   }
 
   function problemKindLabel(kind: WorkbenchProblemLocationKind): string {
-    if (kind === 'console') {
-      return t('workbench.problemConsole')
+    switch (kind) {
+      case 'console': {
+        return t('workbench.problemConsole')
+      }
+      case 'debugger': {
+        return t('workbench.problemDebugger')
+      }
+      case 'todo': {
+        return t('workbench.problemTodo')
+      }
+      case 'command': {
+        return t('workbench.problemCommand')
+      }
+      default: {
+        return t('workbench.problemTrailingWhitespace')
+      }
     }
-
-    if (kind === 'debugger') {
-      return t('workbench.problemDebugger')
-    }
-
-    if (kind === 'todo') {
-      return t('workbench.problemTodo')
-    }
-
-    if (kind === 'command') {
-      return t('workbench.problemCommand')
-    }
-
-    return t('workbench.problemTrailingWhitespace')
   }
 
   return (

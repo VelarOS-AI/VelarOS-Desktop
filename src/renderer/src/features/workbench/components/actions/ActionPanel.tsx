@@ -66,27 +66,26 @@ interface ActionPanelProps {
 }
 
 function actionIcon(id: WorkbenchActionPromptId): ReactElement {
-  if (id === 'fix-problems') {
-    return <WarningCircleIcon size={13} />
+  switch (id) {
+    case 'fix-problems': {
+      return <WarningCircleIcon size={13} />
+    }
+    case 'selected-file': {
+      return <FileIcon size={13} />
+    }
+    case 'verification': {
+      return <CheckCircleIcon size={13} />
+    }
+    case 'project-review': {
+      return <TerminalWindowIcon size={13} />
+    }
+    case 'self-iteration-loop': {
+      return <ArrowsClockwiseIcon size={13} />
+    }
+    default: {
+      return <SparkleIcon size={13} />
+    }
   }
-
-  if (id === 'selected-file') {
-    return <FileIcon size={13} />
-  }
-
-  if (id === 'verification') {
-    return <CheckCircleIcon size={13} />
-  }
-
-  if (id === 'project-review') {
-    return <TerminalWindowIcon size={13} />
-  }
-
-  if (id === 'self-iteration-loop') {
-    return <ArrowsClockwiseIcon size={13} />
-  }
-
-  return <SparkleIcon size={13} />
 }
 
 export function ActionPanel({
@@ -230,27 +229,26 @@ export function ActionPanel({
   useEventListener('storage', handleWorkbenchActionRunsStorage)
 
   function actionLabel(id: WorkbenchActionPromptId): string {
-    if (id === 'fix-problems') {
-      return t('workbench.actionFixProblems')
+    switch (id) {
+      case 'fix-problems': {
+        return t('workbench.actionFixProblems')
+      }
+      case 'project-review': {
+        return t('workbench.actionProjectReview')
+      }
+      case 'selected-file': {
+        return t('workbench.actionSelectedFile')
+      }
+      case 'verification': {
+        return t('workbench.actionVerification')
+      }
+      case 'self-iteration-loop': {
+        return t('workbench.actionSelfIteration')
+      }
+      default: {
+        return t('workbench.actionImplementationPass')
+      }
     }
-
-    if (id === 'project-review') {
-      return t('workbench.actionProjectReview')
-    }
-
-    if (id === 'selected-file') {
-      return t('workbench.actionSelectedFile')
-    }
-
-    if (id === 'verification') {
-      return t('workbench.actionVerification')
-    }
-
-    if (id === 'self-iteration-loop') {
-      return t('workbench.actionSelfIteration')
-    }
-
-    return t('workbench.actionImplementationPass')
   }
 
   function actionTitle(action: WorkbenchActionPrompt): string {
@@ -266,19 +264,20 @@ export function ActionPanel({
   }
 
   function actionStatusLabel(status: WorkbenchActionRunStatus): string {
-    if (status === 'completed') {
-      return t('workbench.actionStatusCompleted')
+    switch (status) {
+      case 'completed': {
+        return t('workbench.actionStatusCompleted')
+      }
+      case 'failed': {
+        return t('workbench.actionStatusFailed')
+      }
+      case 'dispatched': {
+        return t('workbench.actionStatusDispatched')
+      }
+      default: {
+        return t('workbench.actionStatusDrafted')
+      }
     }
-
-    if (status === 'failed') {
-      return t('workbench.actionStatusFailed')
-    }
-
-    if (status === 'dispatched') {
-      return t('workbench.actionStatusDispatched')
-    }
-
-    return t('workbench.actionStatusDrafted')
   }
 
   function actionRunTitle(run: WorkbenchActionRunRecord): string {

@@ -14,9 +14,9 @@ export interface ComposerFilePreviewProps {
   disabled: boolean
   imageOpenPreviewLabel: string
   removeFileLabel: string
-  /** Index within the image subset (parallel to `imageSourceFiles`). */
+  /** 图片子集内的索引，与图片来源文件列表平行。 */
   onPreviewImageSubsetIndex: (imageSubsetIndex: number) => void
-  /** Index within the full `files` array — used for removals. */
+  /** 完整文件数组内的索引，用于移除文件。 */
   onRemoveFileAtFilesIndex: (filesIndex: number) => void
 }
 

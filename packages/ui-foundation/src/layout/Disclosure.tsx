@@ -14,7 +14,7 @@ const disclosureVariants = cva('velar-disclosure', {
       warning: 'velar-disclosure-tone-warning',
       error: 'velar-disclosure-tone-error',
     },
-    /** `muted` matches settings-style panels: no border, soft gray fill. */
+    /** 柔和表面匹配设置面板：无边框、浅灰底。 */
     surface: {
       card: '',
       muted: 'velar-disclosure-surface-muted',

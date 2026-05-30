@@ -11,11 +11,11 @@ import { ExecPlanState } from './plan-state'
 import type { ResolvedTaskRoute } from './routing-types'
 
 /**
- * Workflow 路由辅助器。
+ * 工作流路由辅助器。
  *
- * 把“角色 → workflow 类型 → 期望产出 → 默认执行计划 → 下游可委派角色”这条规则链集中维护。
- * 计划模板是硬编码的常量（architecture / coding / system / chat 四类），便于审阅；
- * 真正运行时计划可被 turn context、手动 update_plan 或委派合约覆盖。
+ * 把“角色 → 工作流类型 → 期望产出 → 默认执行计划 → 下游可委派角色”这条规则链集中维护。
+ * 计划模板是硬编码的常量，便于审阅；
+ * 真正运行时计划可被轮次上下文、手动计划更新或委派合约覆盖。
  */
 class ExecWorkflowRoute {
   constructor(private readonly planStateHelper = new ExecPlanState()) {}

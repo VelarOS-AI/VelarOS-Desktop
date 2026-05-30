@@ -57,10 +57,10 @@ class ConfigService {
   }
 
   /**
-   * 按 prompt segment id 持久化启停覆盖。
+   * 按提示段标识持久化启停覆盖。
    *
-   * Agent 构建 system prompt 时会读取 system.prompt.segmentOverrides：
-   * enabled=false 的段会被跳过，并把 reason 展示到 prompt trace/调试面板里。
+   * 智能体构建系统提示时会读取覆盖配置：
+   * 被关闭的段会跳过，并把原因展示到提示追踪和调试面板里。
    */
   public upsertPromptSegmentOverride(input: {
     id: string

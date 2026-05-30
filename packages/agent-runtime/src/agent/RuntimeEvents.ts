@@ -20,10 +20,10 @@ interface AgentRuntimeContextCompactionPayload {
 }
 
 /**
- * Agent loop runtime event helper.
+ * 智能体循环运行时事件辅助器。
  *
- * This keeps abort/max-step/context-compaction/error mapping outside host-specific runtime
- * wiring. Hosts only need to provide an event bus with emitRuntime.
+ * 把中断、步数上限、上下文压缩和错误映射留在宿主运行时接线之外。
+ * 宿主只需要提供带运行时事件发送能力的事件总线。
  */
 class AgentRuntimeEvents {
   public handleStreamError(

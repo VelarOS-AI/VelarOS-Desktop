@@ -164,7 +164,7 @@ export interface WorkspaceWriteFileOptions {
   overwrite?: boolean
 }
 
-/** @deprecated MutationCoordinator removed — workspace kernel handles locking internally. */
+/** @deprecated 变更协调器已移除，工作区内核会在内部处理锁。 */
 export interface WorkspaceMutationCoordinationInfo {
   queued: boolean
   waitedMs: number

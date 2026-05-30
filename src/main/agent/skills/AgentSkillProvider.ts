@@ -1,11 +1,10 @@
 import type { AgentRoleId, AgentSkillDescriptor, AgentSkillSourceKind } from '@shared/types'
 
 /**
- * Agent 技能定义。
- * - 继承 AgentSkillDescriptor（id / label / roleIds / priority / sourceKind / sourceId），
- *   增加完整 markdown 内容（注入 system prompt 时使用）。
- * - sourceKind = 'builtin' 时由 BuiltinRoleProvider 注册，始终启用；
- *   其他来源（如 ConfigSkillProvider）必须显式选中才会注入。
+ * 智能体技能定义。
+ * - 继承技能描述，增加完整文档内容，用于注入系统提示。
+ * - 内置来源由内置角色供应方注册，始终启用；
+ *   其他来源必须显式选中才会注入。
  */
 interface AgentSkillDefinition extends AgentSkillDescriptor {
   markdown: string

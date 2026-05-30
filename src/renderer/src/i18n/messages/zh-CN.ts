@@ -2231,7 +2231,7 @@ export const zhCNMessages = {
     issueMemories: '异常索引',
     listTitle: '记忆列表',
     listCount: '共 {count} 条',
-    /** Table pagination footer (bottom-left total). */
+    /** 表格分页页脚左下角总数。 */
     paginationFooterTotal: '共 {count} 条',
     kindFilterAriaLabel: '打开记忆筛选',
     kindFilterMenuTitle: '类型',
@@ -2584,7 +2584,7 @@ export const zhCNMessages = {
       velaros_workspace_diff: '查看事务 Diff',
       velaros_workspace_run_batch: '批量事务执行',
       velaros_workspace_run_command: 'Workspace 命令',
-      // legacy names kept for back-compat with stored sessions
+      // 保留旧名称，用于兼容已存储会话。
       write_file: '写入文件',
       edit_file: '编辑文件',
       delete_file: '删除文件',
@@ -2744,7 +2744,7 @@ export const zhCNMessages = {
       git_diff: '查看当前 Git 差异内容。',
       analyze_symbol_impact: '一次返回符号的声明、引用和 importer，供重构前了解完整影响范围。',
       get_session_edit_log: '列出本次 run 内所有工作区文件变更记录。',
-      // @velaros/workspace kernel tool descriptions
+      // 工作区内核工具描述。
       velaros_workspace_status:
         '返回 workspace kernel 状态，包括已安装插件、验证器、文件锁和事务计数。',
       velaros_workspace_read: '读取文件内容，返回内容、版本快照和可选的行号范围。',
@@ -2768,7 +2768,7 @@ export const zhCNMessages = {
       velaros_workspace_run_batch:
         '执行一批具有依赖关系的 workspace 任务，支持并发执行和原子性回滚。',
       velaros_workspace_run_command: '在当前工作区环境中运行有界命令，必须显式设置超时和输出预算。',
-      // legacy descriptions kept for back-compat
+      // 保留旧描述，用于向后兼容。
       write_file: '新建文本文件；覆盖已有文件时需要设置 overwrite=true。',
       edit_file: '在单个文件中替换一个或多个精确文本块。',
       delete_file: '删除文件。',

@@ -10,13 +10,13 @@ import { createIpcAdapters } from './IpcAdapters'
 const log = logRuntime.tag('MainServices')
 
 /**
- * MainServices — 主进程服务生命周期管理器
+ * 主进程服务生命周期管理器。
  *
  * 职责：
- *  1. 通过 MainComposition 创建全部 Service 实例
- *  2. warmup() — 启动预热（toolBootstrap、knowledge、memory）
- *  3. registerHandlers() — 通过 IPC 适配器层注册所有 ipcMain.handle
- *  4. dispose() — 释放资源
+ *  1. 通过主进程组合根创建全部服务实例。
+ *  2. 启动预热，包括工具、知识和记忆。
+ *  3. 通过进程通信适配器层注册所有处理器。
+ *  4. 释放资源。
  *
  * IPC 注册已从各 Service 迁移到 src/main/ipc/ 适配器层，
  * Service 层不再直接依赖 Electron ipcMain，可独立单测。

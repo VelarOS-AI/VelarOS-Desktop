@@ -7,7 +7,7 @@ export interface UseSkillSettingsPaginationReturn {
   setPageSize: (size: number) => void
 }
 
-/** Keeps table page in range when the filtered row count or page size changes; resets to page 1 when `filterResetKey` changes. */
+/** 筛选行数或页大小变化时保持页码有效；筛选重置键变化时回到第一页。 */
 export function useSkillSettingsPagination(
   filterResetKey: string,
   filteredItemCount: number

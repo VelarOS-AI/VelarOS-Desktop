@@ -1,11 +1,6 @@
 /**
- * Preflight slice — dependency tree:
- *
- *   useProviderPreflightValidation
- *   ├─ useI18n
- *   ├─ useSystemConfig          (provider runtime configs)
- *   ├─ useChatConfig
- *   └─ useChat                  (current session model)
+ * 预检切片：读取本地化、系统配置、聊天配置和当前会话模型，
+ * 检查供应方密钥与运行时可达性。
  */
 
 import { useCallback } from 'react'

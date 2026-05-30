@@ -9,12 +9,11 @@ import type {
 import type { CommandRunner } from '../storage/commands/Runner'
 
 /**
- * WorkspaceVerificationService
+ * 工作区验证服务。
  *
- * Suggests verification commands based on project scripts detected from
- * package.json (read via the workspace kernel), then executes them.
- * No longer depends on WorkspaceProjectStore — project detection is
- * inlined here using a lightweight heuristic.
+ * 根据项目脚本建议验证命令，然后执行这些命令。
+ * 项目脚本通过工作区内核读取配置文件得到。
+ * 这里不再依赖项目存储，而是内联使用轻量启发式检测。
  */
 class WorkspaceVerificationService {
   constructor(
@@ -59,7 +58,7 @@ class WorkspaceVerificationService {
     return { plan, steps, overallStatus, stoppedEarly }
   }
 
-  /** Returns the suggested verification plan without executing any commands. */
+  /** 返回建议的验证计划，但不执行任何命令。 */
   public async suggestPlan(options: WorkspaceRunVerificationOptions = {}): Promise<WorkspaceVerificationPlan> {
     return this.buildPlan(options)
   }
@@ -70,7 +69,7 @@ class WorkspaceVerificationService {
 
     const suggestions: WorkspaceVerificationSuggestion[] = []
 
-    // Prefer targeted scripts; fall back to standard names
+    // 优先使用目标脚本，否则退回标准脚本名。
     const typecheck = scripts['typecheck'] ? 'bun run typecheck'
       : scripts['tsc'] ? 'bun run tsc'
       : null

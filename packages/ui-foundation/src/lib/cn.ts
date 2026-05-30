@@ -1,7 +1,7 @@
 import { type ClassValue,clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
-/** Merge class names; `tailwind-merge` drops conflicting utilities when host passes Tailwind. 合并类名并消解 Tailwind 冲突。 */
+/** 合并类名；宿主传入工具类时会消解冲突项。 */
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs))
 }

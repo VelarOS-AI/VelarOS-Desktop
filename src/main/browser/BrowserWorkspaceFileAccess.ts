@@ -43,11 +43,10 @@ function normalizeRelativePath(path: LooseOptional<string>): string {
 }
 
 /**
- * Direct file access for browser artifacts.
+ * 为浏览器制品提供直接文件访问。
  *
- * Browser snapshots, recipes, and extracts are runtime artifacts, not model-authored workspace edits.
- * This adapter keeps them inside the browser workspace root without going through workspace edit
- * transactions or changed-line policy.
+ * 浏览器快照、方案和提取结果属于运行时制品，不是模型写入的工作区编辑。
+ * 这个适配器把它们限制在浏览器工作区根目录下，不经过工作区编辑事务和改动行策略。
  */
 class BrowserWorkspaceFileAccess {
   private readonly workspaceRoot: string

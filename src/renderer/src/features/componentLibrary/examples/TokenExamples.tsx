@@ -13,9 +13,9 @@ interface TokenMeta {
     en: string
     zh: string
   }
-  /** Swatch column uses `background: var(--name)`; only for tokens that resolve to colors. */
+  /** 色块列使用变量背景，仅适用于可解析为颜色的令牌。 */
   hasSwatch?: boolean
-  /** Hairline border on very light swatches (e.g. white). */
+  /** 很浅的色块使用细边框，例如白色。 */
   lightSwatch?: boolean
 }
 

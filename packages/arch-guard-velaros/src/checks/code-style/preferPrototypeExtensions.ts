@@ -27,7 +27,7 @@ const preferPrototypeExtensions = defineCheck({
   description: '业务代码用 .isEmpty / .isBlank 表达空检查，避免 .length === 0 / "" 比较等样板。',
   verifies: [
     '识别 `xs.length === 0` / `> 0` / `!xs.length` 等；空 → **`.isEmpty`**，非空 → **`!.isEmpty`**（与 `> 0` 常见写法一致）。',
-    '无 **可选链** 的此类比较可 **`arch-guard run --fix`**（可选链保留手写：`!!x && !x.isEmpty`）。',
+    '无 **可选链** 的此类比较可 **`arch-guard run --fix`**；可选链场景保持手写，避免为提示引入更啰嗦的 undefined 语义表达。',
     '识别 `s === ""` / `s.trim() === ""` 等检查并提示用 .isEmpty / .isBlank。',
     'extensions.ts 实现自身豁免；**`SkippedFilePatterns`** 另含 **logger** / **typeGuards** 等（见 `_shared`）；portable 包整体豁免。',
   ],
@@ -95,27 +95,20 @@ function detectViolation(
 
   const pattern = readLengthIsEmptyPattern(node)
   if (!pattern) return undefined
+  if (pattern.lengthAccess.getText(sourceFile).includes('?.')) return undefined
 
   const helper = helperFor(pattern.lengthAccess.expression, hints)
   if (!helper) return undefined
-
-  const optionalGuidance = pattern.lengthAccess.getText(sourceFile).includes('?.')
-    ? ` For optional values, preserve absent-as-false semantics with "!!base && !base.${helper}".`
-    : ''
 
   const wantsNonEmpty = pattern.preferNonEmpty
   const example = wantsNonEmpty ? `!base.${helper}` : `base.${helper}`
   const baseText = pattern.lengthAccess.expression.getText(sourceFile)
   const replacement = wantsNonEmpty ? `!${baseText}.${helper}` : `${baseText}.${helper}`
-  const fix =
-    pattern.lengthAccess.questionDotToken === undefined
-      ? { replaceNode: pattern.replaceNode, replacement }
-      : undefined
 
   return {
     ruleId: 'length-empty-check',
-    text: `checks emptiness through .length. Prefer **\`${example}\`** (replace base with the real receiver).${optionalGuidance}`,
-    fix,
+    text: `checks emptiness through .length. Prefer **\`${example}\`** (replace base with the real receiver).`,
+    fix: { replaceNode: pattern.replaceNode, replacement },
   }
 }
 

@@ -1,7 +1,7 @@
 /**
- * Pure assembly of `ChatComposerControl` from wiring outputs + chrome-only props (placeholder, tests).
+ * 从接线输出和外壳专用属性纯组装聊天组合器控制对象。
  *
- * Depends on: `@components/chat/composer/ChatComposer`, `./useChatPageComposerDraftQueueSubmission`.
+ * 依赖聊天组合器组件和草稿队列提交钩子。
  */
 import type { ChatPromptFeatureId } from '@shared/types'
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'

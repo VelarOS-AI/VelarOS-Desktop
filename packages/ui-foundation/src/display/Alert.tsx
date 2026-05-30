@@ -44,7 +44,7 @@ export interface AlertProps
   title?: React.ReactNode
   description?: React.ReactNode
   icon?: React.ReactNode
-  /** When false, no leading icon is shown unless `icon` is passed */
+  /** 为假时不显示前置图标，除非显式传入图标。 */
   showIcon?: boolean
   closable?: boolean
   onClose?: () => void

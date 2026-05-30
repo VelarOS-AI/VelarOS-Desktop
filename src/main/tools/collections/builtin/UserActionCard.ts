@@ -555,17 +555,33 @@ export function enablePromptFeatureActions(
 export function normalizePresetCardTone(
   kind: PresetShowUserActionCardsInput['cards'][number]['kind']
 ): ShowUserActionCardsInput['cards'][number]['tone'] {
-  if (kind === 'plugin') return 'warning'
-  if (kind === 'confirm') return 'info'
-  return 'info'
+  switch (kind) {
+    case 'plugin': {
+      return 'warning'
+    }
+    case 'confirm': {
+      return 'info'
+    }
+    default: {
+      return 'info'
+    }
+  }
 }
 
 export function normalizePresetCardIcon(
   kind: PresetShowUserActionCardsInput['cards'][number]['kind']
 ): ShowUserActionCardsInput['cards'][number]['icon'] {
-  if (kind === 'plugin') return 'plugin'
-  if (kind === 'form') return 'tool'
-  return 'info'
+  switch (kind) {
+    case 'plugin': {
+      return 'plugin'
+    }
+    case 'form': {
+      return 'tool'
+    }
+    default: {
+      return 'info'
+    }
+  }
 }
 
 export function normalizePresetUserActionCards(

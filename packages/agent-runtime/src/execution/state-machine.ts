@@ -4,11 +4,11 @@ import type { ExecutionStatus } from '@velaros/core/types'
 /**
  * 合法状态迁移表。
  *
- * - pending:               起始态，可进入等待确认/运行/中断/失败。
- * - awaiting_confirmation: 等待用户确认（同意 -> running，拒绝 -> failed，取消 -> aborted）。
- * - running:               进行中，可暂停等待输入/确认，也可正常完成或异常结束。
- * - awaiting_input:        等待用户文本输入，提交后回到 running。
- * - aborted/completed/failed: 终态，不再允许任何迁移。
+ * - 待开始：起始态，可进入等待确认、运行、中断或失败。
+ * - 等待确认：等待用户确认，同意后运行，拒绝后失败，取消后中断。
+ * - 运行中：可暂停等待输入或确认，也可正常完成或异常结束。
+ * - 等待输入：等待用户文本输入，提交后回到运行中。
+ * - 中断、完成、失败：终态，不再允许任何迁移。
  */
 const AllowedTransitions: Record<ExecutionStatus, ExecutionStatus[]> = {
   pending: ['awaiting_confirmation', 'running', 'aborted', 'failed'],

@@ -107,20 +107,19 @@ export function getWorkbenchTreeKeyboardAction({
   const effectiveIndex = selectedIndex
   const selectedNode = visibleNodes[effectiveIndex]
 
-  if (key === 'ArrowDown') {
-    return selectNodeAtIndex(visibleNodes, Math.min(effectiveIndex + 1, visibleNodes.length - 1))
-  }
-
-  if (key === 'ArrowUp') {
-    return selectNodeAtIndex(visibleNodes, Math.max(effectiveIndex - 1, 0))
-  }
-
-  if (key === 'Home') {
-    return selectNodeAtIndex(visibleNodes, 0)
-  }
-
-  if (key === 'End') {
-    return selectNodeAtIndex(visibleNodes, visibleNodes.length - 1)
+  switch (key) {
+    case 'ArrowDown': {
+      return selectNodeAtIndex(visibleNodes, Math.min(effectiveIndex + 1, visibleNodes.length - 1))
+    }
+    case 'ArrowUp': {
+      return selectNodeAtIndex(visibleNodes, Math.max(effectiveIndex - 1, 0))
+    }
+    case 'Home': {
+      return selectNodeAtIndex(visibleNodes, 0)
+    }
+    case 'End': {
+      return selectNodeAtIndex(visibleNodes, visibleNodes.length - 1)
+    }
   }
 
   if (!selectedNode) {

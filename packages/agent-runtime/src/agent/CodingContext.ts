@@ -647,7 +647,7 @@ class CodingContextCoordinator {
     symbolHints: string[],
     _currentPaths: string[]
   ): Promise<string[]> {
-    // Use workspace kernel search to find files containing symbol hints
+    // 使用工作区内核搜索包含符号提示的文件。
     const structuralPaths = new Set<string>()
 
     try {

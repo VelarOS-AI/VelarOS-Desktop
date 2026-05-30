@@ -9,7 +9,7 @@ export interface ComponentLibraryExample {
   label: string
   node: ReactNode
   code?: string
-  /** Live props / state controls — surfaced in the doc chrome as an interactive sandbox. */
+  /** 实时属性和状态控件，会在文档外壳中作为交互沙箱展示。 */
   interactive?: boolean
 }
 
@@ -26,7 +26,7 @@ export interface ComponentLibraryRecommendation {
   title: string
   description: string
   code: string
-  /** Live render paired with {@link code}; keep in sync with the snippet. */
+  /** 与代码片段配对的实时渲染，需要保持同步。 */
   preview?: ReactNode
 }
 
@@ -38,17 +38,17 @@ export interface ComponentLibraryEntry {
   domain: string
   source: string
   origin?: string
-  /** Optional markdown body loaded from a colocated `?raw` doc module. */
+  /** 可选文档正文，从同目录原始文档模块加载。 */
   documentation?: string
   exampleMode?: ComponentLibraryExampleMode
   usage: string
   avoid: string
-  /** Business: full-component fixtures shown under recommended usage. UI: shown under general usage. */
+  /** 业务组件：完整组件示例展示在推荐用法下；基础界面组件展示在通用用法下。 */
   examples: ComponentLibraryExample[]
-  /** Optional foundation-style patterns under general usage (e.g. business control + base primitives). */
+  /** 通用用法下的可选基础模式，例如业务控件加基础组件。 */
   generalExamples?: ComponentLibraryExample[]
   recommendations?: ComponentLibraryRecommendation[]
-  /** Component names whose generated TypeScript props should populate the API table. */
+  /** 用于生成接口表格的组件名称。 */
   apiComponents?: string[]
   api?: ComponentLibraryApiRow[]
 }

@@ -1,10 +1,10 @@
-/** Prompt-facing hints produced once per agent turn from workspace signals. */
+/** 每个智能体轮次由工作区信号生成的提示线索。 */
 export interface WorkspaceAgentTurnHints {
   workspaceFilesystemTouchHint: Nullable<string>
   workspaceActiveEditorHint: Nullable<string>
 }
 
-/** Minimal coding-session hook used by coordinator (domain layer stays independent of ToolTypes). */
+/** 协调器使用的最小编码会话钩子，让领域层保持独立。 */
 export interface WorkspaceAgentCodingSessionSink {
   notifyExternalFilesystemTouches: (relativePaths: readonly string[]) => void
 }

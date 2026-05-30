@@ -38,29 +38,31 @@ export function useWorkbenchLayoutController(): WorkbenchLayoutController {
     onResizeStart: () => layoutSizes,
     onResize: useCallback((pane, move, startSizes) => {
       setLayoutSizes((currentSizes) => {
-        if (pane === 'file') {
-          return {
+        switch (pane) {
+          case 'file': {
+            return {
             ...currentSizes,
             filePaneWidth: clampWorkbenchPaneSize('file', startSizes.filePaneWidth + move.deltaX),
           }
-        }
-
-        if (pane === 'right') {
-          return {
+          }
+          case 'right': {
+            return {
             ...currentSizes,
             rightPaneWidth: clampWorkbenchPaneSize(
               'right',
               startSizes.rightPaneWidth - move.deltaX
             ),
           }
-        }
-
-        return {
+          }
+          default: {
+            return {
           ...currentSizes,
           commandPanelHeight: clampWorkbenchPaneSize(
             'command',
             startSizes.commandPanelHeight - move.deltaY
           ),
+        }
+          }
         }
       })
     }, []),
@@ -68,23 +70,25 @@ export function useWorkbenchLayoutController(): WorkbenchLayoutController {
 
   function resetPaneSize(pane: WorkbenchResizablePane): void {
     setLayoutSizes((currentSizes) => {
-      if (pane === 'file') {
-        return {
+      switch (pane) {
+        case 'file': {
+          return {
           ...currentSizes,
           filePaneWidth: DEFAULT_WORKBENCH_LAYOUT_SIZES.filePaneWidth,
         }
-      }
-
-      if (pane === 'right') {
-        return {
+        }
+        case 'right': {
+          return {
           ...currentSizes,
           rightPaneWidth: DEFAULT_WORKBENCH_LAYOUT_SIZES.rightPaneWidth,
         }
-      }
-
-      return {
+        }
+        default: {
+          return {
         ...currentSizes,
         commandPanelHeight: DEFAULT_WORKBENCH_LAYOUT_SIZES.commandPanelHeight,
+      }
+        }
       }
     })
   }

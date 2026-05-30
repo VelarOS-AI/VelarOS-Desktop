@@ -56,15 +56,17 @@ function canUseOpenRouterRouting(
   providerTarget: TeamModelProviderTarget,
   chatProvider: ChatProviderId
 ): boolean {
-  if (providerTarget === 'auto') {
-    return true
+  switch (providerTarget) {
+    case 'auto': {
+      return true
+    }
+    case 'chat-config': {
+      return isOpenRouterCompatibleProvider(chatProvider)
+    }
+    default: {
+      return isOpenRouterCompatibleProvider(providerTarget)
+    }
   }
-
-  if (providerTarget === 'chat-config') {
-    return isOpenRouterCompatibleProvider(chatProvider)
-  }
-
-  return isOpenRouterCompatibleProvider(providerTarget)
 }
 
 function resolveWorkerLabel(

@@ -1,7 +1,7 @@
 /**
- * Lazy-load `ChatConversationPane` with shared module-level cache + monotonic generation guards.
+ * 使用模块级共享缓存和单调代际守卫懒加载聊天会话面板。
  *
- * Dependency tree:
+ * 依赖树：
  *   useChatConversationPaneLazyLoad
  *   └─ useMonotonicAsyncRequest (`@hooks/generic`)
  */

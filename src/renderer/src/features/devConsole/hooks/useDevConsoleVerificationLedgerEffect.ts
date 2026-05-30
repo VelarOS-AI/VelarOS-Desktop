@@ -14,7 +14,7 @@ export interface UseDevConsoleVerificationLedgerEffectInput {
   selfIteration: Pick<ReturnType<typeof useSelfIterationLedger>, 'refresh'>
 }
 
-/** Mirrors the latest workspace verification trace into the self-iteration ledger once per trace id. */
+/** 按追踪标识把最新工作区验证追踪同步到自迭代账本，每个标识只同步一次。 */
 export function useDevConsoleVerificationLedgerEffect(
   input: UseDevConsoleVerificationLedgerEffectInput,
 ): void {

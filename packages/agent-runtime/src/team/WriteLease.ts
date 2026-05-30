@@ -20,9 +20,9 @@ class WriteLeaseCoordinator {
     action: () => Promise<T>
   ): Promise<T> {
     if (scope === 'workspace') {
-      // Workspace code writes are coordinated by the shared kernel's per-file queue.
-      // Keeping a coarse worker lease here would serialize unrelated files and hide
-      // stale-snapshot conflicts from the worker that owns the edit.
+      // 工作区代码写入由共享内核的单文件队列协调。
+      // 如果这里保留粗粒度工作者租约，会串行化无关文件，
+      // 也会让真正持有编辑的工作者看不到过期快照冲突。
       return action()
     }
 

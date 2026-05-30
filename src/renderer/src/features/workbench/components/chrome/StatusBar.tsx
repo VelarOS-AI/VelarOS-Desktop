@@ -124,27 +124,27 @@ function getProjectAiIndexLabel(
     return null
   }
 
-  if (status.status === 'indexing') {
-    return t(projectAiIndexPhaseKey(status.phase), {
+  switch (status.status) {
+    case 'indexing': {
+      return t(projectAiIndexPhaseKey(status.phase), {
       count: status.indexedFiles,
     })
-  }
-
-  if (status.status === 'ready') {
-    return status.autoMemoryEnabled
+    }
+    case 'ready': {
+      return status.autoMemoryEnabled
       ? t('workbench.aiIndexReady')
       : t('workbench.aiIndexReadyReadonly')
+    }
+    case 'failed': {
+      return t('workbench.aiIndexFailed')
+    }
+    case 'disabled': {
+      return t('workbench.aiIndexOff')
+    }
+    default: {
+      return skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending')
+    }
   }
-
-  if (status.status === 'failed') {
-    return t('workbench.aiIndexFailed')
-  }
-
-  if (status.status === 'disabled') {
-    return t('workbench.aiIndexOff')
-  }
-
-  return skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending')
 }
 
 function getProjectAiIndexTitle(status: LooseOptional<WorkbenchProjectAiIndexStatus>): string | undefined {

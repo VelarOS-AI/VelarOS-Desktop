@@ -35,7 +35,8 @@ interface UseSelfIterationLedgerRuntimeSyncOptions {
 }
 
 /**
- * Mirrors live runtime phase/status into the persisted run row and tails new trace rows into ledger events.
+ * 将实时运行阶段和状态同步到已持久化的运行记录，
+ * 并把新的追踪行追加到账本事件。
  */
 export function useSelfIterationLedgerRuntimeSync({
   activeRun,

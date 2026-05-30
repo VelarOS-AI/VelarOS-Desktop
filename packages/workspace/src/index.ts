@@ -10,7 +10,7 @@ export {
   resolveCommitValidationChecks,
 } from './agent-tools.js'
 export type { AuditEvent } from './audit/journal.js'
-export { DEFAULT_CORE_POLICY } from './core/defaults.js'
+export { DEFAULT_CORE_POLICY, WORKSPACE_PACKAGE_VERSION } from './core/defaults.js'
 export type { WorkspaceLock } from './core/lock-manager.js'
 export type { CreateWorkspaceOptions, WorkspaceKernel } from './core/workspace.js'
 export { createWorkspace, Workspace } from './core/workspace.js'

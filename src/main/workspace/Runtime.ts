@@ -35,17 +35,16 @@ function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): voi
 }
 
 /**
- * Creates the workspace runtime.
+ * 创建工作区运行时。
  *
- * All file I/O (reads, writes, search, symbols) now goes through the
- * @velaros/workspace kernel. The storage layer retains only what the
- * kernel doesn't cover: Git operations and shell command execution.
+ * 所有文件读写、搜索和符号能力现在都经过工作区内核。
+ * 存储层只保留内核未覆盖的能力：版本控制操作和命令执行。
  *
- * WorkspaceKernelRegistry — one Workspace instance per project root (lazy).
- *   Covers: file read/write/search/symbols, transactions, validation,
- *            locking, rollback, plugins (typescript, jsts, lsp, …)
+ * 工作区内核注册表会为每个项目根目录懒创建一个实例。
+ *   覆盖：文件读写、搜索、符号、事务和校验。
+ *            锁、回滚和插件能力。
  *
- * WorkspaceDomainService — thin façade exposing kernel + git + commands.
+ * 工作区领域服务是暴露内核、版本控制和命令能力的轻量门面。
  */
 function createWorkspaceRuntime(): WorkspaceRuntime {
   const workspaceRootService = new WorkspaceRootService()
@@ -82,7 +81,7 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
   const workspaceVerificationService = new WorkspaceVerificationService(
     commandRunner,
     async () => {
-      // Lazy project script detection via kernel (kernel created on demand)
+      // 通过内核懒检测项目脚本，内核会按需创建。
       try {
         const kernel = await workspaceKernelRegistry.getOrCreate(
           workspaceRootService.getExecutionRootPath(),

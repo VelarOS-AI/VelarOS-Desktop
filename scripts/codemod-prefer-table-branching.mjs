@@ -37,7 +37,7 @@ function listViolations() {
   }
   const byFile = new Map()
   for (const line of output.split('\n')) {
-    const match = line.match(/^\s*\[error\]\s+(\S+):(\d+):/)
+    const match = line.match(/^\s*\[(?:error|warning|info)\]\s+(\S+):(\d+):/)
     if (!match) continue
     const filePath = match[1]
     const lineNumber = Number(match[2])

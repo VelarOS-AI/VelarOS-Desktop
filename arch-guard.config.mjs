@@ -29,7 +29,6 @@ import velaros from '@velaros/arch-guard-velaros'
  *
  * 按需关闭某条 check：
  *   rules: {
- *     'velaros/code-style/require-class-comment': false,        // 完全关掉
  *     'velaros/code-style/forbid-raw-timers':   { severity: 'warning' },  // 降级
  *   },
  *
@@ -46,13 +45,9 @@ import velaros from '@velaros/arch-guard-velaros'
  * 详细规则列表见 packages/arch-guard-velaros/README.md。
  */
 export default defineConfig({
-  // 注释和分支风格为建议级别（引擎里仅 severity: error 会 fail；此处显式写出便于查阅）
+  // 代码风格类规则在 VelarOS plugin 内统一降一级，保留提示但不阻断架构检查。
   rules: {
     'comments/responsibility-comment-drift': { severity: 'warning' },
-    'velaros/code-style/require-chinese-comments': { severity: 'warning' },
-    'velaros/code-style/require-class-comment': { severity: 'warning' },
-    'velaros/code-style/require-public-method-comment': { severity: 'warning' },
-    'velaros/code-style/prefer-table-branching': { severity: 'info' },
   },
   files: {
     // 架构检查只覆盖项目源码：应用 src + monorepo packages。

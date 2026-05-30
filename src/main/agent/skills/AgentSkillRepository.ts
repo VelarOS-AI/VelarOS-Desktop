@@ -3,14 +3,14 @@ import type { AgentRoleId, AgentSkillDescriptor } from '@shared/types'
 import type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvider'
 
 /**
- * AgentSkillRepository — 聚合内置与用户配置的 Agent 技能，按角色生成可注入的 Markdown 段。
+ * 智能体技能仓库：聚合内置与用户配置的技能，按角色生成可注入的文档段。
  *
  * 技能合并规则：
- *  - 多个 provider 注册同 id 的技能时，后注册者覆盖先注册者（reload 顺序按 providers 数组）。
- *  - builtin 技能始终启用；非 builtin 技能（如 ConfigSkillProvider）必须出现在 selectedSkillIds 才会注入。
- *  - 输出按 priority 升序 + id 字母序排序，保证 prompt 结构稳定，利于缓存。
+ *  - 多个供应方注册同一技能时，后注册者覆盖先注册者，重载顺序按供应方数组。
+ *  - 内置技能始终启用；非内置技能必须出现在已选技能集合里才会注入。
+ *  - 输出按优先级升序加标识字母序排序，保证提示结构稳定，利于缓存。
  *
- * 每次 listSkillsForRole / getSkillMarkdownForRole 都会 reload，
+ * 每次按角色列出技能或读取技能文档时都会重载，
  * 这是 trade-off：用户在运行时调整技能配置可以即时生效，代价是 hot path 上有少量重复构建。
  */
 class AgentSkillRepository {
@@ -55,11 +55,10 @@ class AgentSkillRepository {
   }
 
   /**
-   * 只在任一 provider 的 getVersion 发生变化时 reload。
+   * 只在任一供应方版本发生变化时重载。
    *
-   * 这是 hot path 优化：之前每次 listSkillsForRole/getSkillMarkdownForRole 都
-   * 会无条件 reload，对 ConfigSkillProvider 之类需要 JSON 序列化的 provider
-   * 是不必要的开销。Provider 没实现 getVersion 时保留旧的“总是 reload”行为。
+   * 这是热路径优化：之前每次读取技能都会无条件重载，
+   * 对需要序列化配置的供应方是不必要的开销。供应方没实现版本接口时保留旧的“总是重载”行为。
    */
   private reloadIfNeeded(): void {
     if (!this.lastProviderVersions) {

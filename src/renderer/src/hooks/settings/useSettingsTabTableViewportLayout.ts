@@ -2,22 +2,22 @@ import { type CSSProperties, type MutableRefObject,useRef, useState } from 'reac
 
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 
-/** Space for settings chrome, tabs, section header, batch dock margin, etc. */
+/** 设置外壳、标签、分区标题和批量停靠区等预留空间。 */
 const RESERVED_VIEWPORT_PX = 212
-/** Matches the previous static `min(58vh, 100dvh - 272px)` feel — used once as a floor. */
+/** 匹配旧静态高度手感，仅作为一次性下限。 */
 const BASELINE_FRAC = 0.58
 const BASELINE_SUBTRACT = 272
-/** Lets the table grow when the window is enlarged. */
+/** 窗口变大时允许表格随之增长。 */
 const DYNAMIC_FRAC = 0.74
-/** Never let the computed block exceed the visible viewport minus a small margin. */
+/** 计算块高度不能超过可见视口减去少量边距。 */
 const VIEWPORT_MARGIN = 88
-/** Pagination bar + borders inside `DataTable` (approximate). */
+/** 表格内部分页条和边框的大致高度。 */
 const TABLE_CHROME_BELOW_BODY_PX = 58
 
 export interface SettingsTabTableViewportLayout {
-  /** Applied to the table outer region (`minHeight` + `maxHeight`). */
+  /** 应用于表格外层区域的最小和最大高度。 */
   tableRegionStyle: CSSProperties
-  /** Passed to `DataTable` `bodyMaxHeight` so the tbody area scrolls inside the cap. */
+  /** 传给表格主体最大高度，让主体区域在上限内滚动。 */
   bodyScrollMaxHeightPx: number
 }
 

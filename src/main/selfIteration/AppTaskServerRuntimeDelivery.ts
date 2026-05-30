@@ -35,7 +35,7 @@ function summarizeRuntimeExecution(execution: ExecutionRecord): Record<string, u
   }
 }
 
-/** Bridges supervisor controls into an active internal runtime when one is waiting. */
+/** 在内部运行时等待时，把监督者控制指令转交给它。 */
 class AppTaskServerRuntimeDelivery {
   constructor(
     private readonly service: AppTaskServerRuntimeDeliveryServicePort,

@@ -38,7 +38,7 @@ const gridVariants = cva('velar-grid', {
 })
 
 export interface GridProps extends React.ComponentProps<'div'>, VariantProps<typeof gridVariants> {
-  /** Equal columns when `minChildWidth` is not set. */
+  /** 未设置最小子项宽度时使用等宽列。 */
   columns?: number
   /** Responsive-friendly `repeat(auto-fill, minmax(...))` when set. */
   minChildWidth?: string

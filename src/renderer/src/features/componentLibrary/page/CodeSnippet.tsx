@@ -11,7 +11,7 @@ interface CodeSnippetProps {
   showLineNumbers?: boolean
 }
 
-/** Syntax highlighting block for docs; Prism token colors → style object; chrome → CSS module. */
+/** 文档用语法高亮块：令牌颜色来自样式对象，外壳来自样式模块。 */
 export const CodeSnippet = memo(function CodeSnippet({
   code,
   language = 'tsx',

@@ -1,9 +1,9 @@
+import { isFalse } from '../typeGuards'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserDomStabilityOptions,
   BrowserScreenshotModelImageOptions,
 } from '../types'
-import { isFalse } from '../typeGuards'
 
 export const BrowserScreenshotDefaultNetworkIdleMs = 700
 
@@ -22,8 +22,8 @@ export const BrowserScreenshotDefaultModelImage: Required<BrowserScreenshotModel
 
 export interface BrowserScreenshotPolicyOptions extends BrowserCaptureScreenshotOptions {
   /**
-   * Model-facing screenshots always include a compressed marked image for provider input.
-   * The saved artifact path remains the clean original screenshot.
+   * 面向模型的截图会额外携带压缩后的标记图片，用作供应商输入。
+   * 保存到磁盘的制品路径仍指向干净的原始截图。
    */
   modelFacing?: boolean
 }

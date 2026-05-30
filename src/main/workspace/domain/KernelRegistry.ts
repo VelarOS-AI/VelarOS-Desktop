@@ -26,15 +26,14 @@ import type { WorkspacePaths } from '../storage/Paths'
 
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 
-/** 内核 revision 计算策略：'metadata' 轻量快速（默认），'content' 读全文做内容哈希。 */
+/** 内核修订计算策略：元数据模式轻量快速，内容模式读取全文做内容哈希。 */
 export type WorkspaceRevisionStrategy = 'metadata' | 'content'
 
 /**
- * WorkspaceKernelRegistry
+ * 工作区内核注册表。
  *
- * One @velaros/workspace Workspace instance per project root, lazily created
- * and cached for the process lifetime. Providers are wired at creation time;
- * approval + policy are injected per-execution via WorkspaceExecutionContext.
+ * 每个项目根目录对应一个工作区实例，按需创建并在进程生命周期内缓存。
+ * 各供应方在创建时接线；审批和策略通过执行上下文按次注入。
  */
 class WorkspaceKernelRegistry {
   private readonly bridges = new Map<string, VelarosWorkspaceBridge>()
@@ -47,13 +46,13 @@ class WorkspaceKernelRegistry {
     private readonly logger: Logger,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
     private readonly trackNewFiles: (rootPath: string, paths: readonly string[]) => Promise<void>,
-    // revision 计算策略：由 App 入口（createWorkspaceRuntime）透传，缺省走轻量 metadata。
+    // 修订计算策略：由应用入口透传，缺省走轻量元数据模式。
     private readonly revisionStrategy: WorkspaceRevisionStrategy = 'metadata'
   ) {}
 
   /**
-   * Returns the kernel for rootPath, creating it if needed.
-   * Concurrent calls for the same root are deduplicated.
+   * 返回根路径对应的内核，必要时创建。
+   * 同一根路径的并发调用会去重。
    */
   public async getOrCreate(rootPath: string): Promise<WorkspaceKernel> {
     const existing = this.bridges.get(rootPath)
@@ -78,8 +77,8 @@ class WorkspaceKernelRegistry {
   }
 
   /**
-   * Synchronous get — throws if kernel has not been initialised yet.
-   * Always call getOrCreate on first access.
+   * 同步获取；如果内核尚未初始化则抛错。
+   * 首次访问请始终调用异步获取方法。
    */
   public get(rootPath: string): WorkspaceKernel {
     const bridge = this.bridges.get(rootPath)
@@ -95,18 +94,18 @@ class WorkspaceKernelRegistry {
     return bridge.workspace
   }
 
-  /** True if a kernel has already been created for this root. */
+  /** 该根路径已经创建过内核时返回真。 */
   public has(rootPath: string): boolean {
     return this.bridges.has(rootPath)
   }
 
-  /** Returns the full bridge (workspace + agent tools + mcp) for a root. */
+  /** 返回根路径对应的完整桥接对象，包含工作区、智能体工具和外部服务。 */
   public getBridge(rootPath: string): VelarosWorkspaceBridge | undefined {
     return this.bridges.get(rootPath)
   }
 
   // ---------------------------------------------------------------------------
-  // Private: kernel creation
+  // 私有：内核创建
   // ---------------------------------------------------------------------------
 
   private async createBridge(rootPath: string): Promise<VelarosWorkspaceBridge> {
@@ -116,16 +115,15 @@ class WorkspaceKernelRegistry {
     const bridge = await createVelarosWorkspaceBridge({
       root: rootPath,
       corePolicy: {
-        // Desktop agents routinely rewrite entire files (create_file with overwrite).
+        // 桌面智能体经常整文件重写，例如创建文件并覆盖。
         allowFullFileRewrite: true,
-        // Relax line limits slightly for larger refactors; the approval provider
-        // will prompt the user for high-risk patches regardless.
+        // 为较大重构略微放宽行数限制；高风险补丁仍会由审批供应方提示用户。
         maxChangedLinesPerFile: 500,
         maxChangedLinesPerTransaction: 2000,
         maxChangedFilesPerTransaction: 20,
         enableRipgrepSearch: true,
         ripgrepTimeoutMs: 120_000,
-        // 由 App 入口透传的 revision 策略开关（默认 metadata 轻量快速）。
+        // 由应用入口透传的修订策略开关，默认元数据模式轻量快速。
         revisionStrategy: this.revisionStrategy,
       },
       providers: {
@@ -145,9 +143,9 @@ class WorkspaceKernelRegistry {
           // tsc 仅作用于 TypeScript/TSX 等扩展，避免在无关变更（Markdown/JSON 等）上浪费。
           tsc: ['ts', 'tsx', 'mts', 'cts'],
         }),
-        // Placeholder adapters: no-op until native bindings are provided.
+        // 占位适配器：原生绑定提供前不执行实际操作。
         treeSitterPlugin(),
-        // lspPlugin: register when a real LSP provider is available
+        // 真实语言服务供应方可用时再注册对应插件。
         // lspPlugin({ provider: myLspProvider })
       ],
     })
@@ -159,9 +157,8 @@ class WorkspaceKernelRegistry {
   }
 
   /**
-   * 让内核每次 prepare/apply/rollback 后都把事务快照写入预览缓存。
-   * 这样工具直链（velaros_workspace_apply_edit 等）也能让 UI 还原 diff，不再依赖
-   * domain service 的 writeFile 路径。
+   * 让内核每次准备、应用或回滚后都把事务快照写入预览缓存。
+   * 这样工具直链也能让界面还原差异，不再依赖领域服务的写文件路径。
    */
   private registerTransactionCacheHooks(kernel: WorkspaceKernel, rootPath: string): void {
     kernel.registerHook({
@@ -238,10 +235,10 @@ class WorkspaceKernelRegistry {
   }
 
   // ---------------------------------------------------------------------------
-  // Private: provider builders
+  // 私有：供应方构造器
   // ---------------------------------------------------------------------------
 
-  /** Delegate path visibility checks to the existing WorkspacePaths rules. */
+  /** 将路径可见性检查委托给既有工作区路径规则。 */
   private buildFileFilterProvider(): FileFilterProvider {
     const pathHelper = this.workspacePaths
     return {
@@ -257,7 +254,7 @@ class WorkspaceKernelRegistry {
     }
   }
 
-  /** Wrap CommandRunner so workspace validators can run shell commands. */
+  /** 包装命令运行器，让工作区校验器可以执行命令。 */
   private buildCommandProvider(): CommandProvider {
     const runner = this.commandRunner
     return {

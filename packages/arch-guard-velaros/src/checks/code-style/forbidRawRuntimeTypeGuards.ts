@@ -43,6 +43,7 @@ const forbidRawRuntimeTypeGuards = defineCheck({
     const section = report.section('Raw runtime type guards')
     for (const info of collectCodeStyleFiles(context)) {
       const sourceFile = getCachedSourceFile(context, info)
+      const declaredIdentifiers = collectRuntimeDeclaredIdentifiers(sourceFile)
 
       walk(sourceFile, (node) => {
         if (
@@ -106,6 +107,7 @@ const forbidRawRuntimeTypeGuards = defineCheck({
         if (!typeofPrim) return
 
         if (typeofPrim.primitive === 'undefined') return
+        if (isUndeclaredIdentifierProbe(typeofPrim.operand, declaredIdentifiers)) return
 
         const line = lineOf(sourceFile, node)
 
@@ -329,6 +331,70 @@ function readTypeofComparedToNonUndefinedString(
   }
 
   return { operand: typeofExpr.expression, primitive: lit.text }
+}
+
+function isUndeclaredIdentifierProbe(
+  operand: ts.Expression,
+  declaredIdentifiers: ReadonlySet<string>
+): boolean {
+  return ts.isIdentifier(operand) && !declaredIdentifiers.has(operand.text)
+}
+
+function collectRuntimeDeclaredIdentifiers(sourceFile: ts.SourceFile): ReadonlySet<string> {
+  const names = new Set<string>()
+
+  const addBindingName = (name: ts.BindingName): void => {
+    if (ts.isIdentifier(name)) {
+      names.add(name.text)
+      return
+    }
+    for (const element of name.elements) {
+      if (ts.isOmittedExpression(element)) continue
+      addBindingName(element.name)
+    }
+  }
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause
+      if (clause && !clause.isTypeOnly) {
+        if (clause.name) names.add(clause.name.text)
+        const bindings = clause.namedBindings
+        if (bindings) {
+          if (ts.isNamespaceImport(bindings)) {
+            names.add(bindings.name.text)
+          } else {
+            for (const element of bindings.elements) {
+              if (!element.isTypeOnly) names.add(element.name.text)
+            }
+          }
+        }
+      }
+      return
+    }
+    if (ts.isImportEqualsDeclaration(node) && !node.isTypeOnly) {
+      names.add(node.name.text)
+      return
+    }
+    if (
+      (ts.isFunctionDeclaration(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isEnumDeclaration(node)) &&
+      node.name
+    ) {
+      names.add(node.name.text)
+    }
+    if (ts.isVariableDeclaration(node)) {
+      addBindingName(node.name)
+    }
+    if (ts.isParameter(node)) {
+      addBindingName(node.name)
+    }
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return names
 }
 
 function formatGuardOperand(expression: ts.Expression, sourceFile: ts.SourceFile): string {

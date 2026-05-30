@@ -145,15 +145,17 @@ function buildCommandProblemLocations({
 }
 
 function severityRank(severity: WorkbenchProblemLocationSeverity): number {
-  if (severity === 'error') {
-    return 0
+  switch (severity) {
+    case 'error': {
+      return 0
+    }
+    case 'warning': {
+      return 1
+    }
+    default: {
+      return 2
+    }
   }
-
-  if (severity === 'warning') {
-    return 1
-  }
-
-  return 2
 }
 
 export function buildWorkbenchProblemLocations({

@@ -5,17 +5,17 @@ export interface UseDismissOnWindowInteractOptions {
   onDismiss: () => void
   /** @default true */
   mouseDown?: boolean
-  /** Capture-phase window scroll; matches existing workbench overlay dismiss behavior. @default true */
+  /** 捕获阶段的窗口滚动监听；匹配现有工作台浮层关闭行为。默认开启。 */
   scroll?: boolean
   /** @default true */
   escapeKey?: boolean
-  /** When true, mousedown does not trigger dismiss (scroll / Escape unchanged). */
+  /** 为真时鼠标按下不会触发关闭；滚动和退出键行为不变。 */
   ignoreMouseDown?: (event: globalThis.MouseEvent) => boolean
 }
 
 /**
- * Dismiss floating UI on outside mousedown, window scroll, or Escape.
- * Centralizes the workbench context-menu / toolbar-menu pattern.
+ * 在外部鼠标按下、窗口滚动或退出键时关闭浮动界面。
+ * 集中维护工作台上下文菜单和工具栏菜单模式。
  */
 export function useDismissOnWindowInteract({
   enabled,

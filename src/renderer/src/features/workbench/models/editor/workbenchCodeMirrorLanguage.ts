@@ -49,23 +49,23 @@ function createDownloadedLanguagePluginExtension(
   plugin: WorkbenchLanguagePluginDescriptor,
   _token: string
 ): Nullable<Extension> {
-  if (plugin.id === 'java') {
-    return java()
+  switch (plugin.id) {
+    case 'java': {
+      return java()
+    }
+    case 'cpp': {
+      return cpp()
+    }
+    case 'go': {
+      return go()
+    }
+    case 'rust': {
+      return rust()
+    }
+    default: {
+      return null
+    }
   }
-
-  if (plugin.id === 'cpp') {
-    return cpp()
-  }
-
-  if (plugin.id === 'go') {
-    return go()
-  }
-
-  if (plugin.id === 'rust') {
-    return rust()
-  }
-
-  return null
 }
 
 function createBuiltinLanguageExtension(token: string): Nullable<Extension> {

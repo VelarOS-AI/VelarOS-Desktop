@@ -30,17 +30,20 @@ class BrowserDiagnosticsRecorder {
       return 'info'
     }
 
-    if (level === 1) {
-      return 'warning'
+    switch (level) {
+      case 1: {
+        return 'warning'
+      }
+      case 2: {
+        return 'error'
+      }
+      case 3: {
+        return 'debug'
+      }
+      default: {
+        return 'info'
+      }
     }
-    if (level === 2) {
-      return 'error'
-    }
-    if (level === 3) {
-      return 'debug'
-    }
-
-    return 'info'
   }
 }
 

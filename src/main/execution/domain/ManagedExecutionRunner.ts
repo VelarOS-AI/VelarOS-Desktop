@@ -56,7 +56,7 @@ interface ManagedExecutionRunnerDependencies {
   isTerminalStatus: (status: ExecutionRecord['status']) => boolean
 }
 
-/** Runs the managed execution lifecycle around solo/team execution callbacks. */
+/** 执行单人或团队回调外层的托管生命周期。 */
 class ManagedExecutionRunner {
   constructor(private readonly dependencies: ManagedExecutionRunnerDependencies) {}
 

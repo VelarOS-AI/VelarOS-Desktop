@@ -23,24 +23,46 @@ const forbidTrivialFunctionWrapper = defineCheck({
     const section = report.section('Trivial function forward')
     for (const info of collectCodeStyleFiles(context)) {
       const sourceFile = getCachedSourceFile(context, info)
+      const importedValueNames = collectImportedValueNames(sourceFile)
       for (const stmt of sourceFile.statements) {
         if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
           const mods = ts.getCombinedModifierFlags(stmt)
           if (mods & (ts.ModifierFlags.Export | ts.ModifierFlags.Default)) {
-            reportIfTrivialForwarder(section, info.relativePath, sourceFile, stmt, stmt.name.text)
+            reportIfTrivialForwarder(
+              section,
+              info.relativePath,
+              sourceFile,
+              stmt,
+              stmt.name.text,
+              importedValueNames
+            )
           }
         } else if (ts.isVariableStatement(stmt)) {
           if (!hasExportModifier(stmt)) continue
           for (const decl of stmt.declarationList.declarations) {
             if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
             if (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer)) {
-              reportIfTrivialForwarder(section, info.relativePath, sourceFile, decl.initializer, decl.name.text)
+              reportIfTrivialForwarder(
+                section,
+                info.relativePath,
+                sourceFile,
+                decl.initializer,
+                decl.name.text,
+                importedValueNames
+              )
             }
           }
         } else if (ts.isExportAssignment(stmt) && !stmt.isExportEquals && stmt.expression) {
           const expr = stmt.expression
           if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) {
-            reportIfTrivialForwarder(section, info.relativePath, sourceFile, expr, 'default')
+            reportIfTrivialForwarder(
+              section,
+              info.relativePath,
+              sourceFile,
+              expr,
+              'default',
+              importedValueNames
+            )
           }
         }
       }
@@ -64,7 +86,8 @@ function reportIfTrivialForwarder(
   relativePath: string,
   sourceFile: ts.SourceFile,
   fn: ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration,
-  declaredName: string
+  declaredName: string,
+  importedValueNames: ReadonlySet<string>
 ): void {
   if (functionLikeIsAsync(fn)) {
     return
@@ -77,6 +100,7 @@ function reportIfTrivialForwarder(
 
   const call = extractSingleCallFromBody(body)
   if (!call) return
+  if (isBoundaryAliasCall(call, importedValueNames)) return
 
   if (!argsMatchParamsInOrder(call.arguments, paramNames)) return
 
@@ -90,6 +114,44 @@ function reportIfTrivialForwarder(
     fingerprintInput: `${relativePath}::${line}::${declaredName}::${calleeText}`,
     suggestion: `删除 ${declaredName}，从定义 ${calleeText} 的模块 import；或 \`export { ${calleeText} as ${declaredName} } from '…'\`（若需稳定对外名称）。`,
   })
+}
+
+function collectImportedValueNames(sourceFile: ts.SourceFile): ReadonlySet<string> {
+  const names = new Set<string>()
+  for (const statement of sourceFile.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const clause = statement.importClause
+      if (!clause || clause.isTypeOnly) continue
+      if (clause.name) names.add(clause.name.text)
+      const bindings = clause.namedBindings
+      if (!bindings) continue
+      if (ts.isNamespaceImport(bindings)) {
+        names.add(bindings.name.text)
+        continue
+      }
+      for (const element of bindings.elements) {
+        if (!element.isTypeOnly) names.add(element.name.text)
+      }
+    } else if (ts.isImportEqualsDeclaration(statement) && !statement.isTypeOnly) {
+      names.add(statement.name.text)
+    }
+  }
+  return names
+}
+
+function isBoundaryAliasCall(
+  call: ts.CallExpression,
+  importedValueNames: ReadonlySet<string>
+): boolean {
+  if (ts.isPropertyAccessExpression(call.expression)) return true
+  const root = rootIdentifier(call.expression)
+  return !!root && importedValueNames.has(root.text)
+}
+
+function rootIdentifier(expression: ts.Expression): ts.Identifier | undefined {
+  if (ts.isIdentifier(expression)) return expression
+  if (ts.isPropertyAccessExpression(expression)) return rootIdentifier(expression.expression)
+  return undefined
 }
 
 function collectSimpleBindingParamNames(parameters: readonly ts.ParameterDeclaration[]): string[] | undefined {

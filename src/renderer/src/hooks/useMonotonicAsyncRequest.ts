@@ -3,26 +3,26 @@ import { type MutableRefObject,useRef } from 'react'
 import { useMemoizedFn } from '@hooks/ahooks'
 
 export interface UseMonotonicAsyncRequestResult {
-  /** Begin a logical async request generation; marks an in-flight refresh. */
+  /** 开始一次逻辑异步请求代际，并标记刷新进行中。 */
   start: () => number
-  /** True when `generation` matches the latest `start()` result. */
+  /** 传入代际匹配最近一次开始结果时返回真。 */
   isActive: (generation: number) => boolean
   /**
-   * Clears in-flight marker and runs `finalize` only when no newer `start()` happened.
-   * Use in `finally` so overlapping runs do not wipe loading/UI state belonging to newer work.
+   * 只有没有更新请求开始时，才清理进行中标记并运行收尾回调。
+   * 放在最终清理中使用，避免重叠执行抹掉更新工作的加载或界面状态。
    */
   completeIfActive: (generation: number, finalize?: () => void) => void
-  /** True while this gate's generation is open (between `start` and paired `completeIfActive`). */
+  /** 当前闸门代际处于打开期间时为真，也就是开始和配对完成之间。 */
   inFlightRef: MutableRefObject<boolean>
   /**
-   * Advances generation and clears `inFlight` without attaching a tracked completion callback.
-   * Use when cancelling a scope so stale completions are ignored (`completeIfActive` no-ops).
+   * 推进代际并清理进行中标记，不附加跟踪完成回调。
+   * 取消作用域时使用，让过期完成被忽略。
    */
   abandonInFlightRequests: () => void
 }
 
 /**
- * Request-generation guard for overlapping async refresh work (rapid params changes, broadcasts, etc.).
+ * 请求代际守卫，用于参数快速变化或广播触发导致的重叠异步刷新。
  */
 export function useMonotonicAsyncRequest(): UseMonotonicAsyncRequestResult {
   const generationRef = useRef(0)

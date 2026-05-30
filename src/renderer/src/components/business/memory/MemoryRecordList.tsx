@@ -30,7 +30,7 @@ export interface MemoryRecordListBadge {
   id: string
   label: ReactNode
   variant?: BadgeProps['variant']
-  /** Colored pill in the memory table; overrides flat Badge fill */
+  /** 记忆表格中的彩色标签，会覆盖扁平徽标填充。 */
   pillTone?: MemoryRecordListPillTone
 }
 
@@ -38,13 +38,13 @@ export interface MemoryRecordListItem {
   id: string
   title: ReactNode
   summary: ReactNode
-  /** Trimmed `MemoryRecord.source`. */
+  /** 已裁剪的记忆来源。 */
   sourceRecord: string
-  /** Workspace folder from metadata when known. */
+  /** 元数据中已知的工作区文件夹。 */
   sourceWorkspaceFolder: Nullable<string>
-  /** Full workspace path for tooltip on folder line. */
+  /** 文件夹行提示使用的完整工作区路径。 */
   sourceWorkspaceTitle: Nullable<string>
-  /** Combined key for locale-aware sorting of the source column. */
+  /** 来源列本地化排序使用的组合键。 */
   sourceSortKey: string
   badges?: MemoryRecordListBadge[]
   footerItems?: ReactNode[]

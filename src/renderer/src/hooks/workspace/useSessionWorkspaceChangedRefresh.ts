@@ -10,12 +10,12 @@ import {
 export interface SessionWorkspaceChangedRefreshOptions {
   sessionId: string
   enabled?: boolean
-  /** When true, ignores broadcast-triggered refresh (primary fetch owns UX). */
+  /** 为真时忽略广播触发的刷新，由主请求接管用户体验。 */
   refreshInFlightRef: MutableRefObject<boolean>
   refresh: () => void | Promise<void>
 }
 
-/** Subscribes to session workspace hydration broadcasts and kicks a scoped refresh. */
+/** 订阅会话工作区水合广播，并触发当前作用域刷新。 */
 export function useSessionWorkspaceChangedRefresh(
   options: SessionWorkspaceChangedRefreshOptions,
 ): void {

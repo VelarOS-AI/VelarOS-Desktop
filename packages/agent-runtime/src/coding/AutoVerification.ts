@@ -100,14 +100,14 @@ function buildAutoVerificationReminderInput(
 }
 
 /**
- * 自动验证 (Auto-Verification) 模块说明
+ * 自动验证模块说明。
  *
- * 该模块基于 `AutoVerificationMode` + `CodingSessionSnapshot` 决定在 turn 收尾时如何处理验证：
- *  - off：完全不参与；
- *  - remind：仅在“有相关编辑但还没发过 reminder”时插入一条 verification reminder，
- *    引导模型自行调用 velaros_workspace_run_command / run_verification_plan；
- *  - quick / standard：尝试自动调用内置 auto_verify 工具运行验证脚本，并把结果作为
- *    followupMessage 注入下一轮，让模型基于结果决定下一步。
+ * 该模块基于自动验证模式和编码会话快照，决定在轮次收尾时如何处理验证：
+ *  - 关闭：完全不参与；
+ *  - 提醒：仅在“有相关编辑但还没发过提醒”时插入一条验证提醒，
+ *    引导模型自行调用工作区命令或验证计划工具；
+ *  - 快速或标准：尝试自动调用内置验证工具运行验证脚本，并把结果作为
+ *    后续消息注入下一轮，让模型基于结果决定下一步。
  *
  * 用 `hasVerificationRelevantModifiedPaths` 过滤掉只改了非代码资产（如 .png、随机文本）的场景，
  * 避免对非验证相关编辑插入噪声 reminder。

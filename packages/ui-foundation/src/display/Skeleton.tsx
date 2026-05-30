@@ -19,7 +19,7 @@ const skeletonVariants = cva('velar-skeleton', {
 })
 
 export interface SkeletonProps extends React.ComponentProps<'div'>, VariantProps<typeof skeletonVariants> {
-  /** When set with `height`, bypasses preset text line heights */
+  /** 与高度一起设置时，跳过预设文本行高。 */
   width?: number | string
   height?: number | string
 }

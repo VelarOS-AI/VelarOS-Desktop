@@ -9,10 +9,10 @@ import {
 import type { ExecutionEventBus } from '../../execution/Events'
 
 /**
- * Main-process agent runtime bridge.
+ * 主进程智能体运行时桥接。
  *
- * Model selection/provider creation lives in @velaros/model-runtime; loop event mapping lives in
- * @velaros/agent-runtime. This class only combines those capabilities for main-process wiring.
+ * 模型选择和供应方创建位于模型运行时包；循环事件映射位于智能体运行时包。
+ * 本类只为主进程接线组合这些能力。
  */
 class ModelRuntime extends AgentModelRuntime {
   private readonly runtimeEvents = new AgentRuntimeEvents()

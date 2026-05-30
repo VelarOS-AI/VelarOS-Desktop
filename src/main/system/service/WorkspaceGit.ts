@@ -61,9 +61,9 @@ class WorkspaceGitService {
   }
 
   /**
-   * 并行查询当前会话所有已注册 user root 的 Git 摘要。
-   * 每个 root 单独 try/catch，部分失败不影响其他 root。
-   * activeSummary 从 summaries 中派生，避免重复 IPC。
+   * 并行查询当前会话所有已注册用户根目录的版本控制摘要。
+   * 每个根目录单独兜底，部分失败不影响其他根目录。
+   * 活跃摘要从摘要列表中派生，避免重复进程通信。
    */
   public async getWorkspaceGitSummaries(
     sessionId: string

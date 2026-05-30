@@ -107,9 +107,9 @@ class ShellEnvService extends Singleton {
       let settled = false
 
       /**
-       * 防止用户 .bashrc / .zshrc 中阻塞脚本拖慢或卡死整条登录 shell 环境抓取流程；
-       * 曾遇到 nvm/oh-my-zsh 等在网络拉取与大量 I/O 时长时间不返回。
-       * 超时后对子进程 SIGKILL，并以 SHELL_ENV_TIMEOUT 拒绝 Promise，供上层回退到 process.env。
+       * 防止用户启动脚本拖慢或卡死整条登录环境抓取流程；
+       * 曾遇到版本管理器和终端插件在网络拉取与大量读写时长时间不返回。
+       * 超时后杀掉子进程，并以上层可识别的超时错误拒绝，供调用方回退到当前进程环境。
        */
       const timeout = timers.after(SHELL_ENV_CAPTURE_TIMEOUT_MS, () => {
         if (settled) return

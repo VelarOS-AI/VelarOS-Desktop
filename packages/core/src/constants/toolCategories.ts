@@ -103,6 +103,8 @@ const WorkspaceBundleMemberIds: ToolCategoryId[] = [
   'workspace-execute',
 ]
 
+const WorkspaceBundleMemberIdSet = new Set<ToolCategoryId>(WorkspaceBundleMemberIds)
+
 /** 需要工作区 root 才能安全运行的工具类别。 */
 const WorkspaceToolCategories: ToolCategoryId[] = [
   'office',
@@ -120,7 +122,9 @@ const BrowserRestrictedToolCategories: ToolCategoryId[] = [
 /**
  * 将虚拟 `workspace` 类别展开为三个具体工作区类别；其它 id 原样保留并去重。
  */
-function expandWorkspaceBundleInCategoryList(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+function expandWorkspaceBundleInCategoryList(
+  categories: readonly ToolCategoryId[]
+): ToolCategoryId[] {
   const result: ToolCategoryId[] = []
   const seen = new Set<ToolCategoryId>()
   let includeBundle = false
@@ -148,6 +152,29 @@ function expandWorkspaceBundleInCategoryList(categories: readonly ToolCategoryId
   return result
 }
 
+/** 判断某个类别是否是 workspace 虚拟总开关的内部子能力。 */
+function isWorkspaceBundleMemberCategory(categoryId: ToolCategoryId): boolean {
+  return WorkspaceBundleMemberIdSet.has(categoryId)
+}
+
+/** 将 workspace 内部子能力折叠成模型/用户侧可申请的 `workspace` 总入口。 */
+function collapseWorkspaceBundleInCategoryList(
+  categories: readonly ToolCategoryId[]
+): ToolCategoryId[] {
+  const result: ToolCategoryId[] = []
+  const seen = new Set<ToolCategoryId>()
+
+  for (const id of categories) {
+    const collapsedId = isWorkspaceBundleMemberCategory(id) ? 'workspace' : id
+    if (!seen.has(collapsedId)) {
+      seen.add(collapsedId)
+      result.push(collapsedId)
+    }
+  }
+
+  return result
+}
+
 /** 所有「挂载工具」的类别 id；虚拟 workspace 不包含在内，避免自动批准等逻辑误写入会话。 */
 const AllToolCategories: ToolCategoryId[] = Object.values(ToolCategoryDefinitions)
   .map((category) => category.id)
@@ -166,9 +193,11 @@ function isBrowserRestrictedCategory(categoryId: ToolCategoryId): boolean {
 export {
   AllToolCategories,
   BrowserRestrictedToolCategories,
+  collapseWorkspaceBundleInCategoryList,
   DefaultEnabledToolCategories,
   expandWorkspaceBundleInCategoryList,
   isBrowserRestrictedCategory,
+  isWorkspaceBundleMemberCategory,
   isWorkspaceCategory,
   ToolCategoryDefinitions,
   WorkspaceBundleMemberIds,

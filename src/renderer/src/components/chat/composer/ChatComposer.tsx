@@ -17,7 +17,7 @@ export interface ChatComposerModelSelectorControl {
   onChange: (provider: ChatProviderId, model: string) => void
 }
 
-/** Same shape as `ChatInputControl` except shell chrome merges in from `ChatComposerControl`. */
+/** 与聊天输入控制形态一致，但外壳控制由聊天组合器控制合入。 */
 export type ChatComposerInputControl = Omit<ChatInputControl, 'chrome'> & {
   chrome?: Pick<ChatInputChromeControl, 'hideSubmit' | 'submitSlot'>
 }

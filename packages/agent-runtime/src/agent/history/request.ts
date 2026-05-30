@@ -52,7 +52,7 @@ function sanitizeHistoryForProvider(
   return providerHistory
 }
 
-/** Merge kernel revision hints + external FS touches for provider history sanitize. */
+/** 合并内核修订提示和外部文件改动，用于供应方历史清洗。 */
 function workspaceSanitizeOptions(
   codingSession: AgentHistoryCodingSession
 ): SanitizeModelHistoryOptions | undefined {

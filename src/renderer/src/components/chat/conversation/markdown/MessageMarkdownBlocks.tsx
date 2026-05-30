@@ -36,10 +36,10 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-/** Slots reserved so caret / run marker attaches to only one AST node (`li` + inner `p` often share EOF). */
+/** 预留槽位，确保光标和运行标记只挂到一个语法节点上。 */
 type MarkdownTailUiSlot = { consumed: boolean }
 
-/** Block tags eligible for tail UI (caret / run marker). */
+/** 可承载尾部界面的块级标签，例如光标和运行标记。 */
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const WebLinkPattern = /^https?:\/\//i
 const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i

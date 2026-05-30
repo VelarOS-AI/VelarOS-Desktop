@@ -9,8 +9,8 @@ export interface UseWorkspaceSessionRootSwitcherOptions {
 }
 
 /**
- * Sequences `leaveBrowserSite` then optional `setActiveRoot` under a monotonic generation
- * so overlapping UI selections do not apply stale results.
+ * 在单调代际下先离开浏览器站点，再可选设置活动根，
+ * 避免重叠界面选择应用过期结果。
  */
 export function useWorkspaceSessionRootSwitcher({
   browserSiteContext,

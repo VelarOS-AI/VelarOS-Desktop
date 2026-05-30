@@ -68,10 +68,20 @@ export function detectScriptGroups(scripts: Record<string, string>): Record<stri
 }
 
 export function packageRunCommand(packageManager: Nullable<string>, scriptName: string): string {
-  if (packageManager === 'bun') return `bun run ${scriptName}`
-  if (packageManager === 'pnpm') return `pnpm ${scriptName}`
-  if (packageManager === 'yarn') return `yarn ${scriptName}`
-  return `npm run ${scriptName}`
+  switch (packageManager) {
+    case 'bun': {
+      return `bun run ${scriptName}`
+    }
+    case 'pnpm': {
+      return `pnpm ${scriptName}`
+    }
+    case 'yarn': {
+      return `yarn ${scriptName}`
+    }
+    default: {
+      return `npm run ${scriptName}`
+    }
+  }
 }
 
 export function detectNotablePackages(pkg: JsonObject): string[] {

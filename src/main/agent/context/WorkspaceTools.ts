@@ -11,15 +11,14 @@ import {
 
 interface BuildWorkspaceToolContextArgs extends WorkspaceAuthorizationArgs {
   workspaceDomainService: WorkspaceDomainService
-  /** Registry for workspace kernel instances — used to expose kernel() on ToolWorkspaceApi. */
+  /** 工作区内核实例注册表，用于向工具工作区接口暴露内核访问能力。 */
   workspaceKernelRegistry: WorkspaceKernelRegistry
 }
 
 /**
- * Builds the ToolWorkspaceApi exposed to tools.
+ * 构造暴露给工具的工作区接口。
  *
- * Authorization is delegated to WorkspaceAuthorization; this class keeps the main workspace
- * capability surface easy to scan.
+ * 授权逻辑委派给工作区授权器；本类只保留主要工作区能力表面，便于扫读。
  */
 class WorkspaceToolContext {
   constructor(private readonly authorization = new WorkspaceAuthorization()) {}
@@ -32,8 +31,8 @@ class WorkspaceToolContext {
       runInDirectory: (path, action) =>
         args.workspaceRootService.runWithRootOverride(args.sessionId, path, action),
       kernel: () => {
-        // getRootPath() reads from AsyncLocalStorage, so this correctly
-        // returns the overridden root when called inside runInDirectory().
+        // 根路径读取来自异步本地存储，因此在目录覆写内部调用时，
+        // 可以正确返回覆写后的根路径。
         const rootPath = args.workspaceDomainService.getRootPath()
         return args.workspaceKernelRegistry.getOrCreate(rootPath)
       },

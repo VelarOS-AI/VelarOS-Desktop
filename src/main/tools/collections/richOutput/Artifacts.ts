@@ -71,9 +71,17 @@ export function normalizeArtifactType(
   if (ext === '.html' || ext === '.htm') return 'html'
   if (ext === '.svg') return 'svg'
   if (ext === '.md' || ext === '.markdown') return 'markdown'
-  if (ext === '.json') return 'json'
-  if (ext === '.csv') return 'csv'
-  if (ext === '.txt') return 'text'
+  switch (ext) {
+    case '.json': {
+      return 'json'
+    }
+    case '.csv': {
+      return 'csv'
+    }
+    case '.txt': {
+      return 'text'
+    }
+  }
   if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif'].includes(ext)) return 'image'
   if (ext === '.pdf') return 'pdf'
   return 'other'

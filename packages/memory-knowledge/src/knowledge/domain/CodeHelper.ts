@@ -1,13 +1,11 @@
 /**
- * KnowledgeCodeHelper
+ * 知识代码辅助器。
  *
- * Lightweight code analysis utilities for the knowledge indexing pipeline.
- * These are standalone helpers (no workspace kernel dependency) since the
- * knowledge store scans files directly during indexing.
+ * 面向知识索引流水线的轻量代码分析工具。
+ * 这些辅助函数不依赖工作区内核，因为知识存储在索引期间会直接扫描文件。
  *
- * Note: This is intentionally separate from the workspace kernel's adapter
- * system. The knowledge pipeline needs to batch-scan many files synchronously;
- * the kernel's async adapter pipeline is optimised for interactive edits.
+ * 注意：这里刻意与工作区内核适配器系统分离。
+ * 知识流水线需要同步批量扫描大量文件，而内核适配器流水线偏向交互式编辑。
  */
 
 import { dirname, join, relative, resolve } from 'node:path'
@@ -25,10 +23,10 @@ const CODE_EXTENSIONS = new Set([
 ])
 
 // ---------------------------------------------------------------------------
-// Binary detection
+// 二进制检测
 // ---------------------------------------------------------------------------
 
-/** Returns true if the buffer is likely a text file (no null bytes in first 512 bytes). */
+/** 若缓冲区看起来像文本文件则返回真，判断依据是前 512 字节没有空字节。 */
 export function isLikelyTextFile(buffer: Buffer): boolean {
   const sample = buffer.subarray(0, Math.min(512, buffer.length))
   for (let i = 0; i < sample.length; i++) {
@@ -52,7 +50,7 @@ export function isCodeFile(filePath: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Symbol extraction (regex-based, good enough for indexing)
+// 符号提取：基于正则，足够支撑索引。
 // ---------------------------------------------------------------------------
 
 const SYMBOL_PATTERNS: Array<{ pattern: RegExp; kind: WorkspaceCodeSymbol['kind'] }> = [
@@ -125,7 +123,7 @@ export function extractImports(filePath: string, content: string): ImportRecord[
   return results
 }
 
-/** Resolve relative import specifiers to candidate absolute paths. */
+/** 将相对导入说明符解析成候选绝对路径。 */
 export function createImportTargetCandidates(
   specifier: string,
   importerPath: string,

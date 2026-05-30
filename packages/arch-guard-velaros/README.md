@@ -34,7 +34,7 @@ export default defineConfig({
 
 That single-line wiring contributes:
 
-- **VelarOS code-style pack** (33 granular checks under `velaros/code-style/*`) — see below.
+- **VelarOS code-style pack** (37 granular checks under `velaros/code-style/*`) — see below.
 - **Prompt/tool-schema guardrails** for model-facing tool descriptions.
 - **4 native project architecture checks**: `velaros/model-provider-bindings`, `velaros/centralized-runtime-config`, `velaros/shared-core-single-source`, `velaros/renderer-styles`.
 - **5 remaining legacy project architecture checks** (IPC, renderer registries, object assembly, publishable package boundaries, source layer boundaries) — still bridged from `src/legacy/architecture*.mjs` until those are also split.
@@ -50,7 +50,7 @@ That single-line wiring contributes:
 velaros({
   includeProjectArchitectureChecks: true, // 4 native project architecture checks
   includeLegacyVelarosChecks: true, // 5 remaining historical project-specific checks
-  includeVelarosCodeStyleChecks: true, // 33 granular velaros/code-style/* checks
+  includeVelarosCodeStyleChecks: true, // 37 granular velaros/code-style/* checks
   bundleBuiltinChecks: false, // turn on the rest of the VelarOS-hosted policy packs
   enableDependencyVersionConsistency: true, // monorepo dependency version drift
 })
@@ -60,7 +60,9 @@ Defaults are deliberately conservative: only the checks we KNOW carry their weig
 
 ## VelarOS code-style pack
 
-The old monolithic `velaros/code-style-guardrails` was split into 33 focused checks, each with its own id, baseline entries, and severity level — so you can disable / configure / explain them individually via `arch-guard explain <id>`.
+The old monolithic `velaros/code-style-guardrails` was split into 37 focused checks, each with its own id, baseline entries, and severity level — so you can disable / configure / explain them individually via `arch-guard explain <id>`.
+
+**Effective severity:** VelarOS registers code-style checks one level lower than their source default (`error` → `warning`, `warning` → `info`, `info` stays `info`). Style problems still show up in reports, including English prose comments, but they do not block architecture checks unless a repo explicitly raises a rule in `arch-guard.config`.
 
 **Scan scope:** all checks that use `collectCodeStyleFiles` share `SkippedFilePatterns` in `src/checks/code-style/_shared.ts` (automatically excludes tests/generated/d.ts, `packages/core/src/extensions.ts`, `packages/core/src/logger/**`, `packages/core/src/typeGuards.ts`, `src/shared/extensions.ts`, etc.). Add paths there when a file must load before globals exist or is definition-only for guards/constants.
 
@@ -103,8 +105,6 @@ The old monolithic `velaros/code-style-guardrails` was split into 33 focused che
 | `velaros/code-style/forbid-trivial-function-wrapper`                | （建议 / `info`）`export function f(x) { return g(x) }` 式纯透传 — 直调 `g` 或 `export { g as f }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `velaros/code-style/prefer-meaningful-use-memo`                     | （建议 / `info`）`useMemo(() => ({ ... }), deps)` / `useMemo(() => [ ... ], deps)` 只做轻量字面量装配且依赖较长时提示直接构造；真正需要引用稳定性时保留并说明 consumer 边界                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `velaros/code-style/require-chinese-comments`                       | English prose in comments must be Chinese; string scanning is opt-in via `scanStrings`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `velaros/code-style/require-class-comment`                          | exported/API-surface classes need a Chinese doc-comment above                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `velaros/code-style/require-public-method-comment`                  | public methods on exported/API-surface classes need a Chinese doc-comment above                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `velaros/code-style/forbid-redundant-else-after-return`             | `if (cond) return; else { ... }` → drop the `else`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `velaros/code-style/forbid-single-property-conditional-spread`      | `...(cond ? { field } : {})` → `field: optionalWhen(cond, value)`；`arch-guard run --fix`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `velaros/code-style/forbid-useless-conditional`                     | `cond ? true : false`, `if (cond) return true; return false` → boolean-preserving `!!cond` / `!cond`；`arch-guard run --fix`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -128,7 +128,6 @@ export default defineConfig({
   plugins: [velaros()],
   rules: {
     'velaros/code-style/forbid-raw-timers': { severity: 'warning' },
-    'velaros/code-style/require-class-comment': false,
   },
 })
 ```

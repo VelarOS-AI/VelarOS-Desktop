@@ -1,12 +1,12 @@
 /**
- * Browser-linked chat shell — composition tree:
+ * 浏览器联动聊天外壳组合树：
  *
  *   ChatBrowserWindowSurface
- *   ├─ BrowserWorkspaceStage | chatPane           (`ChatBrowserMainPane`)
- *   ├─ BrowserLinkedChatPane | debugPane          (`ChatBrowserSideSlot`)
- *   ├─ BrowserLinkedChatPopout                    (floating chat when layout active)
- *   ├─ BrowserHeaderControls → portal               (`ChatBrowserHeaderPortal`)
- *   └─ ChatWindow                                   (grid + session transition overlay)
+ *   ├─ 浏览器工作区舞台或聊天面板
+ *   ├─ 浏览器联动聊天面板或调试面板
+ *   ├─ 浏览器联动聊天浮窗
+ *   ├─ 浏览器头部控件传送门
+ *   └─ 聊天窗口网格和会话过渡遮罩
  */
 
 import { createPortal } from 'react-dom'

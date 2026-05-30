@@ -24,15 +24,17 @@ function renderNoticeIcon({
 }: {
   tone: 'running' | 'warning' | 'error'
 }): Nullable<ReactElement> {
-  if (tone === 'running') {
-    return null
+  switch (tone) {
+    case 'running': {
+      return null
+    }
+    case 'error': {
+      return <XCircleIcon size={16} weight="fill" />
+    }
+    default: {
+      return <WarningCircleIcon size={16} weight="fill" />
+    }
   }
-
-  if (tone === 'error') {
-    return <XCircleIcon size={16} weight="fill" />
-  }
-
-  return <WarningCircleIcon size={16} weight="fill" />
 }
 
 export function ChatNoticeCard({

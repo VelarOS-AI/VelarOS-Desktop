@@ -48,25 +48,24 @@ export function getWorkbenchFileSearchKeyboardAction(
     return null
   }
 
-  if (key === 'ArrowDown') {
-    return { kind: 'set-active', index: (activeIndex + 1) % itemCount }
+  switch (key) {
+    case 'ArrowDown': {
+      return { kind: 'set-active', index: (activeIndex + 1) % itemCount }
+    }
+    case 'ArrowUp': {
+      return { kind: 'set-active', index: (activeIndex + itemCount - 1) % itemCount }
+    }
+    case 'Home': {
+      return { kind: 'set-active', index: 0 }
+    }
+    case 'End': {
+      return { kind: 'set-active', index: itemCount - 1 }
+    }
+    case 'Enter': {
+      return { kind: 'open-active' }
+    }
+    default: {
+      return null
+    }
   }
-
-  if (key === 'ArrowUp') {
-    return { kind: 'set-active', index: (activeIndex + itemCount - 1) % itemCount }
-  }
-
-  if (key === 'Home') {
-    return { kind: 'set-active', index: 0 }
-  }
-
-  if (key === 'End') {
-    return { kind: 'set-active', index: itemCount - 1 }
-  }
-
-  if (key === 'Enter') {
-    return { kind: 'open-active' }
-  }
-
-  return null
 }

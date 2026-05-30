@@ -1,8 +1,8 @@
 /**
- * Browser chrome beside chat — delegates:
- *   useSessionTransitionReady (RAF readiness)
- *   useBrowserTopBarControlsHost (header portal anchor)
- *   useBrowserLayoutActiveCallbackBridge (parent layout callback + unmount cleanup)
+ * 聊天旁侧的浏览器外壳，委托：
+ *   会话过渡就绪检测。
+ *   浏览器顶栏控件宿主。
+ *   浏览器布局激活回调桥接和卸载清理。
  */
 
 import { useEffect, useState } from 'react'

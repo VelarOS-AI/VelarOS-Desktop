@@ -22,7 +22,7 @@ interface ExecutionTaskCreateInput {
   parentTaskId?: LooseOptional<string>
 }
 
-/** Groups task, plan, and delegation helpers around ExecutionRecords. */
+/** 围绕执行记录聚合任务、计划与委派辅助能力。 */
 class ExecutionTaskFacade {
   constructor(
     private readonly records: ExecutionRecords,

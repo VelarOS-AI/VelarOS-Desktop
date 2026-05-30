@@ -8,13 +8,13 @@ import type {
 } from '@velaros/core/types'
 
 /**
- * 调试图 payload 构造器。
+ * 调试图载荷构造器。
  *
  * 把 ExecutionRecord 转成调试面板需要的扁平化结构：
- * - planView 选用“拥有 executionPlan 的最具体祖先任务”作为视图，
+ * - 计划视图选用“拥有执行计划的最具体祖先任务”作为视图，
  *   保证子任务运行时仍能看到父任务的整体计划。
- * - activeStepId 优先采用绑定子任务的 step、然后是 recommendedAction，最后才退化到 running/delegated。
- * - events 只取最近 80 条，避免长执行的 debug payload 过大。
+ * - 活跃步骤标识优先采用绑定子任务的步骤，然后是推荐动作，最后才退化到运行或委派状态。
+ * - 事件只取最近 80 条，避免长执行的调试载荷过大。
  */
 class ExecDebugPayload {
   public build(execution: ExecutionRecord): StreamExecutionGraphPayload {

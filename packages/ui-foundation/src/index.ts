@@ -1,11 +1,9 @@
 import '@velaros/core/extensions'
 
 /**
- * Cross-project UI foundation: layout/primitives, forms, overlays.
- * Global `.velar-*` classes (historic prefix); tokens in `./styles/design-tokens.css`.
- * Product-specific chrome lives in `@velaros/ui-velar`.
- *
- * 中文：跨应用的布局 / 表单 / 浮层基元；产品与业务壳详见 `@velaros/ui-velar`。
+ * 跨应用界面基础包：布局、基础组件、表单和浮层。
+ * 全局样式类沿用历史前缀；设计令牌位于样式令牌文件。
+ * 产品和业务外壳位于 `@velaros/ui-velar`。
  */
 export * from './buttons/Button'
 export * from './buttons/IconButton'

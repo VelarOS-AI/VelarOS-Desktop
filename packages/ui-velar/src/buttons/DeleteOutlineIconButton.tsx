@@ -6,14 +6,14 @@ import { IconButton, type IconButtonProps } from '@velaros/ui-foundation/buttons
 export type DeleteOutlineIconButtonProps = Omit<IconButtonProps, 'variant' | 'children'> & {
   children?: ReactNode
   /**
-   * When true, use a red outline border. When false (default), borderless red “ghost” delete.
+   * 为真时使用红色描边；为假时使用默认的无边框红色删除样式。
    */
   bordered?: boolean
 }
 
 /**
- * Delete control for toolbars and docks. Default is borderless red (`destructiveGhost`);
- * set `bordered` for a red outline (`destructiveOutline`).
+ * 工具栏和停靠区使用的删除控件。
+ * 默认是无边框红色样式；设置描边后使用红色描边样式。
  */
 export const DeleteOutlineIconButton = memo(function DeleteOutlineIconButton({
   children,

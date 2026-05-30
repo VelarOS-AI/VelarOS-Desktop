@@ -95,7 +95,7 @@ const findUnusedExports = defineWorkspaceVelaTool<{
         return defaultExclude.some((p) => filePath.includes(p))
       }
 
-      // 1. List all code files, extract exported symbols via kernel
+      // 1. 列出全部代码文件，并通过内核提取导出符号。
       const ext = input.extensions ?? ['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs']
       const files = await kernel.listFiles({
         path: input.path,

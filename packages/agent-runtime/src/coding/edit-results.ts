@@ -43,7 +43,7 @@ class EditResults {
     const paths: string[] = []
     const record = result as Record<string, unknown>
 
-    // @velaros/workspace kernel: applyEdit / rollback / run_batch returns changedFiles: string[]
+    // 工作区内核：应用编辑、回滚和批处理会返回变更文件列表。
     const changedFiles = record.changedFiles
     if (isArray(changedFiles)) {
       changedFiles.forEach((p) => {
@@ -51,7 +51,7 @@ class EditResults {
       })
     }
 
-    // Legacy result shapes: path, fromPath, toPath
+    // 旧结果形态：单路径、来源路径、目标路径。
     for (const key of ['path', 'fromPath', 'toPath'] as const) {
       const value = record[key]
       if (isString(value) && value) {

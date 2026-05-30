@@ -15,7 +15,7 @@ function readNestedWorkspaceRoot(metadata: MemoryRecord['metadata']): Nullable<s
   return readMemoryMetaString((promotion).workspaceRoot)
 }
 
-/** Resolved workspace / repo directory stored on metadata or promotions. */
+/** 从元数据或晋升记录中解析出的工作区或仓库目录。 */
 export function getMemoryWorkspaceRoot(memory: MemoryRecord): Nullable<string> {
   return (
     readMemoryMetaString(memory.metadata.workspaceRoot) ??

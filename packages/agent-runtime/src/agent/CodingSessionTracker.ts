@@ -72,16 +72,16 @@ function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<st
 }
 
 /**
- * CodingSessionTracker — 单次 Agent 执行内的编辑/检查/验证状态机。
+ * 编码会话跟踪器：单次智能体执行内的编辑、检查、验证状态机。
  *
  * 主要职责：
- * 1. 用 `editVersion` 标记“当前这一批改动”：每次成功的 workspace-edit 工具调用 +1，
- *    随后 inspection / verification 工具会把 lastXxxVersion 推进到当前版本。
+ * 1. 用 `editVersion` 标记“当前这一批改动”：每次成功的工作区编辑工具调用加一，
+ *    随后检查和验证工具会把对应版本推进到当前版本。
  *    当 `editVersion > lastInspectionVersion / lastVerificationVersion` 时，
- *    说明最新一批改动还没有检查或验证过，由此驱动 reminder / verification gate。
- * 2. 跟踪本会话已启用的工具类别、prompt feature 和会话级授权，
- *    供 ToolExecutionPolicy / ToolRegistry / prompt 段实时读取。
- * 3. 维护工具调用去重（CodingToolCallDeduper）、验证 fingerprint 去重和
+ *    说明最新一批改动还没有检查或验证过，由此驱动提醒和验证闸门。
+ * 2. 跟踪本会话已启用的工具类别、提示能力和会话级授权，
+ *    供执行策略、工具注册表和提示段实时读取。
+ * 3. 维护工具调用去重、验证指纹去重和
  *    auto-approval notice 一次性消费机制。
  * 4. 把所有信号汇总成 CodingSessionSnapshot，供 prompt 上下文和自动验证 gate 使用。
  *

@@ -1,6 +1,6 @@
 /**
- * Derived layout flags and CSS tokens for Chat's browser-linked window shell.
- * Keeps pane vs popout vs debug slot rules centralized for `ChatBrowserWindowSurface`.
+ * 为聊天浏览器联动窗口外壳派生布局标记和样式令牌。
+ * 将面板、浮窗和调试槽规则集中在这里。
  */
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'

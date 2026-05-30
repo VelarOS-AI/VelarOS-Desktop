@@ -1,4 +1,4 @@
-/** Returns true when the sample contains no null bytes and is likely readable text. */
+/** 样本不含空字节且看起来像可读文本时返回真。 */
 function isLikelyTextFile(buffer: Buffer): boolean {
   const sample = buffer.subarray(0, Math.min(512, buffer.length))
   for (let index = 0; index < sample.length; index += 1) {

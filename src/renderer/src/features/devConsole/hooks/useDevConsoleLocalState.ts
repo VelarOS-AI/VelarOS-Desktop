@@ -102,7 +102,7 @@ function createDevConsoleInitialSharedState(sessionId: string): DevConsoleShared
   return shared
 }
 
-/** Page-local Dev Console UI + side-effect bookkeeping in one ahooks-managed object. */
+/** 页面本地开发控制台界面状态和副作用账本，集中在一个状态对象中管理。 */
 export function useDevConsoleLocalState(
   sessionId: string
 ): readonly [DevConsoleLocalStateSnapshot, DevConsoleLocalStateSetter, DevConsoleMutableRefs] {

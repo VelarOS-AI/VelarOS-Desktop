@@ -53,7 +53,7 @@ export interface ImagePreviewDialogProps {
   items: ImagePreviewItem[]
   openIndex: Nullable<number>
   onOpenIndexChange: (index: Nullable<number>) => void
-  /** Host-provided copy (e.g. i18n). Defaults to English. */
+  /** 宿主提供的文案，例如本地化消息；默认使用英文文案。 */
   messages?: Partial<ImagePreviewDialogMessages>
 }
 

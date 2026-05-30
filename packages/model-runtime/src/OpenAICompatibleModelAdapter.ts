@@ -10,10 +10,10 @@ type OpenAIFetch = NonNullable<OpenAIProviderSettings['fetch']>
 type OpenAIFetchInit = Parameters<OpenAIFetch>[1]
 
 /**
- * OpenAI-compatible provider 适配器。
+ * 兼容开放接口的模型供应方适配器。
  *
- * 用于直连兼容 OpenAI Chat Completions 的 provider；
- * 某些本地/私有 provider API Key 可选，因此需要处理空 Authorization。
+ * 用于直连兼容聊天补全接口的供应方；
+ * 某些本地或私有供应方的密钥可选，因此需要处理空授权头。
  */
 class OpenAICompatibleModelAdapter extends ModelAdapter {
   constructor(providerIds: readonly ChatProviderId[]) {

@@ -12,7 +12,7 @@ export function getWidgetCodeLanguage(widgetCode: string): string {
   return /^<svg[\s>]/i.test(trimmedCode) ? 'svg' : 'html'
 }
 
-/** Inline script injected in widget iframe `<head>`: bridge to host via postMessage. */
+/** 注入组件沙箱头部的内联脚本，通过消息桥接到宿主。 */
 function bridgeHeadScript(): string {
   return (
     `window.sendPrompt=function(text){window.parent.postMessage({type:'${WIDGET_MSG_SEND_PROMPT}',prompt:String(text||'')},'*')};` +
@@ -22,7 +22,7 @@ function bridgeHeadScript(): string {
   )
 }
 
-/** Inline script before `</body>`: ResizeObserver + load/resize callbacks → host height sync. */
+/** 注入主体末尾的内联脚本，通过观察和窗口事件同步宿主高度。 */
 function resizeTailScript(): string {
   return (
     `(function(){` +

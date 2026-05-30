@@ -15,9 +15,9 @@ import { Select } from '@velaros/ui-foundation/forms/Select'
 
 import { cn } from '../lib/cn'
 /**
- * Semantic HTML table with project styling.
- * Radix does not ship a table primitive; row interactions compose with native `<tr>` / `<td>`.
- * Optional **client-side sorting** via `column.sortable` + `column.sorter` (header buttons).
+ * 带项目样式的语义化表格。
+ * 交互行基于原生表格行与单元格组合。
+ * 可通过列排序配置启用客户端排序，表头会渲染排序按钮。
  */
 export type DataTableSortOrder = 'asc' | 'desc'
 
@@ -41,42 +41,42 @@ export interface DataTableColumn<T> {
   render: (record: T, rowIndex: number) => ReactNode
 }
 
-/** Client-side pagination: sorts full `data`, then shows one page. */
+/** 客户端分页：先对完整数据排序，再展示当前页。 */
 export interface DataTablePaginationConfig {
   page: number
   pageSize: number
   onPageChange: (page: number) => void
   onPageSizeChange?: (pageSize: number) => void
   pageSizeOptions?: readonly number[]
-  /** Localized summary for the current slice, e.g. "1–10 / 42". Omit to hide the left pagination caption. */
+  /** 当前分页片段的本地化摘要；省略时隐藏左侧分页说明。 */
   summaryText?: string
   previousPageLabel: string
   nextPageLabel: string
   pageSizeLabel?: string
 }
 
-/** Passed to `rowSelection.renderSelectionHeader` to build a custom selection column header. */
+/** 传给选择列表头渲染器，用于构造自定义选择列表头。 */
 export interface DataTableSelectionHeaderApi {
   allPageSelected: boolean
   somePageSelected: boolean
   disabled: boolean
   loading: boolean
   visibleRowCount: number
-  /** Toggle between "all on page selected" and "none on page selected". */
+  /** 在当前页全选与当前页全不选之间切换。 */
   togglePageSelection: () => void
   selectAllAriaLabel?: string
 }
 
-/** Ant Design–style row selection: checkboxes + header select-all for the current page. */
+/** 表格行选择：复选框加表头当前页全选。 */
 export interface DataTableRowSelection<T> {
   selectedRowKeys: readonly string[]
   onChange: (nextKeys: string[]) => void
   getCheckboxProps?: (record: T, rowIndex: number) => { disabled?: boolean }
-  /** Omit so the selection column sizes to its content (see `.colSelectionFit` + `.thSelectionFit`). Pass a number for a fixed pixel `<col>` width. */
+  /** 省略时选择列按内容自适应；传数字时作为固定像素列宽。 */
   columnWidth?: number
-  /** a11y label for the header "select current page" control */
+  /** 表头“选择当前页”控件的无障碍标签。 */
   selectAllAriaLabel?: string
-  /** When set, replaces the default header checkbox (e.g. filter menu + select page). */
+  /** 设置后替换默认表头复选框，例如筛选菜单加选择当前页。 */
   renderSelectionHeader?: (api: DataTableSelectionHeaderApi) => ReactNode
 }
 
@@ -86,37 +86,37 @@ export interface DataTableProps<T> {
   getRowKey: (record: T, rowIndex: number) => string
   emptySlot?: ReactNode
   /**
-   * Empty-state leading visual. Omit for the default table icon; pass `null` to hide (fully custom `emptySlot`).
+   * 空状态前置视觉元素。省略时使用默认表格图标；传空值可隐藏，适合完全自定义空状态。
    */
   emptyIcon?: LooseOptional<ReactNode>
   loading?: boolean
   loadingSlot?: ReactNode
   size?: 'sm' | 'md'
   striped?: boolean
-  /** Remove outer/table cell borders; use with memory-style flat tables. */
+  /** 移除外框和单元格边框，适合记忆列表这类扁平表格。 */
   borderless?: boolean
   className?: string
   tableClassName?: string
   selectedRowKey?: LooseOptional<string>
   onRowClick?: (record: T, rowIndex: number) => void
-  /** Initial client-side sort; user can change via sortable headers */
+  /** 初始客户端排序；用户仍可通过可排序表头切换。 */
   defaultSort?: LooseOptional<DataTableSortState>
-  /** Toolbar / title row rendered above `<thead>` (sticky header stays on the table block). */
+  /** 渲染在表头上方的工具栏或标题行；吸顶表头仍停留在表格块内。 */
   headerSlot?: ReactNode
-  /** Extra footer above built-in pagination (if any). */
+  /** 内置分页上方的额外页脚。 */
   footerSlot?: ReactNode
   pagination?: DataTablePaginationConfig
   rowSelection?: DataTableRowSelection<T>
-  /** Full-width bar above the table body (e.g. Ant Design–style column filters). */
+  /** 表格主体上方的全宽工具条，例如列筛选。 */
   tableToolbar?: ReactNode
   /**
-   * When true, the table fills remaining height in a flex parent and only the table body area
-   * scrolls vertically (thead stays sticky inside the scroll region).
+   * 为真时，表格填满弹性父容器剩余高度，且只有表格主体区域纵向滚动。
+   * 表头会在滚动区域内保持吸顶。
    */
   scrollableBody?: boolean
   /**
-   * Caps the table block height (px number or CSS length). Body scrolls inside when combined with
-   * `scrollableBody`, or gets vertical overflow on the table wrapper when `scrollableBody` is false.
+   * 限制表格块高度，可传像素数字或样式长度。
+   * 与主体滚动组合时由内部主体滚动；否则在表格包裹层产生纵向溢出。
    */
   bodyMaxHeight?: number | string
 }

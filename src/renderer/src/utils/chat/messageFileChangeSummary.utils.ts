@@ -60,9 +60,9 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
 
   const descriptors: MessageFileChangeDescriptor[] = []
 
-  // @velaros/workspace kernel: applyEdit returns { transactionId, changedFiles, newRevisions }；
-  // prepareEdit 也带 transactionId + changedFiles，但只是 staged，没有真正写盘，UI 不应展示。
-  // 用 newRevisions（仅 apply 才有）来区分两者。
+  // 工作区内核应用编辑会返回事务标识、变更文件和新修订。
+  // 准备编辑也带事务标识和变更文件，但只是暂存，没有真正写盘，界面不应展示。
+  // 用新修订（仅应用后才有）来区分两者。
   if (
     isString(result.transactionId) &&
     isArray(result.changedFiles) &&
@@ -125,8 +125,7 @@ export function extractMessageFileChangeDescriptors(
     }
 
     readFileChangeDescriptors(block).forEach((descriptor) => {
-      // Use changeId + path as key so multiple files in the same workspace
-      // kernel transaction (same transactionId) are all preserved.
+      // 使用变更标识和路径作为键，确保同一个工作区内核事务里的多个文件都被保留。
       const key = `${descriptor.changeId}\0${descriptor.path}`
       if (!descriptors.has(key)) {
         descriptors.set(key, descriptor)

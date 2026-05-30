@@ -1,7 +1,7 @@
 /**
- * Conversation column: landing vs lazy-loaded ChatConversationPane + skeleton fallback.
+ * 会话列：落地页、懒加载会话面板和骨架兜底。
  *
- * Dependency tree:
+ * 依赖树：
  *   ChatConversationSurface
  *   ├─ useChatConversationPaneLazyLoad (when !isLanding)
  *   ├─ ChatLandingPane | ChatConversationPane

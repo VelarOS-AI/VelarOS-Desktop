@@ -88,8 +88,9 @@ export function buildWorkbenchUnifiedDiffRows(
         }
       }
 
-      if (kind === 'addition') {
-        return {
+      switch (kind) {
+        case 'addition': {
+          return {
           id: `${index}:add:${newLine}`,
           kind,
           oldLine: null,
@@ -97,10 +98,9 @@ export function buildWorkbenchUnifiedDiffRows(
           marker: '+',
           text: line.slice(1) || ' ',
         }
-      }
-
-      if (kind === 'deletion') {
-        return {
+        }
+        case 'deletion': {
+          return {
           id: `${index}:del:${oldLine}`,
           kind,
           oldLine: oldLine++,
@@ -108,10 +108,9 @@ export function buildWorkbenchUnifiedDiffRows(
           marker: '-',
           text: line.slice(1) || ' ',
         }
-      }
-
-      if (kind === 'context') {
-        return {
+        }
+        case 'context': {
+          return {
           id: `${index}:ctx:${oldLine}:${newLine}`,
           kind,
           oldLine: oldLine++,
@@ -119,15 +118,17 @@ export function buildWorkbenchUnifiedDiffRows(
           marker: '',
           text: line.startsWith(' ') ? line.slice(1) || ' ' : line || ' ',
         }
-      }
-
-      return {
+        }
+        default: {
+          return {
         id: `${index}:meta:${line.slice(0, 24)}`,
         kind,
         oldLine: null,
         newLine: null,
         marker: '',
         text: line || ' ',
+      }
+        }
       }
     })
 }

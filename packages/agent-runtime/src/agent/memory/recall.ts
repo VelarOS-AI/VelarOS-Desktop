@@ -13,15 +13,15 @@ import type {
 } from './types'
 
 /**
- * AgentMemory — 编码任务记忆系统的入口 Facade。
+ * 智能体记忆：编码任务记忆系统的入口门面。
  *
- * 把零散的子模块（文本、元数据、工具流、回忆上下文、持久化）聚合成统一 API，
- * 供 AgentRunContextHelper / AgentCodingContextCoordinator 等上层使用，
- * 避免上层直接依赖各 helper 内部实现：
- *  - 文本工具（hash key / 任务键归一化 / 路径与符号 hints 抽取）：textHelper
- *  - metadata 合并与会话记忆排序：metadataHelper
- *  - 建议工具调用顺序：toolFlowHelper
- *  - 召回、策略、preflight、guardrail、失败恢复等 prompt 段：contextHelper
+ * 把零散的子模块（文本、元数据、工具流、回忆上下文、持久化）聚合成统一接口，
+ * 供运行上下文辅助器和编码上下文协调器等上层使用，
+ * 避免上层直接依赖各辅助器内部实现：
+ *  - 文本工具（哈希键、任务键归一化、路径与符号提示抽取）：文本辅助器
+ *  - 元数据合并与会话记忆排序：元数据辅助器
+ *  - 建议工具调用顺序：工具流辅助器
+ *  - 召回、策略、预检、护栏、失败恢复等提示段：上下文辅助器
  *
  * `getProjectMemoryId / getTaskMemoryId` 是 hash 派生的稳定 id，跨次启动可重现，
  * 使同一项目 / 同一任务的会话能持续追加记忆。

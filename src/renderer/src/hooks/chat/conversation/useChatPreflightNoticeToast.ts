@@ -1,5 +1,5 @@
 /**
- * Preflight notice → global message — dependency tree:
+ * 预检通知到全局消息的依赖树：
  *
  *   useChatPreflightNoticeToast
  *   ├─ useStableGlobalMessageTranslate

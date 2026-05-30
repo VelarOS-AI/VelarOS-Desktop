@@ -5,7 +5,7 @@ import type {
   ComponentLibrarySection,
 } from '../models/componentLibraryTypes'
 
-/** Same as `useI18n().t` — used by page subcomponents. */
+/** 与本地化翻译函数形态一致，供页面子组件使用。 */
 export type ComponentLibraryTranslate = I18nContextValue['t']
 
 export interface ComponentLibraryListEntry {

@@ -300,9 +300,17 @@ function normalizeStringForExpectedType(
   }
 
   if (expected === 'boolean') {
-    if (trimmed === 'true') return { changed: true, value: true }
-    if (trimmed === 'false') return { changed: true, value: false }
-    return { changed: false, value }
+    switch (trimmed) {
+      case 'true': {
+        return { changed: true, value: true }
+      }
+      case 'false': {
+        return { changed: true, value: false }
+      }
+      default: {
+        return { changed: false, value }
+      }
+    }
   }
 
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {

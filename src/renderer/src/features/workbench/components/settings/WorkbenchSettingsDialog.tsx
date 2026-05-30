@@ -891,26 +891,29 @@ export function WorkbenchSettingsDialog({
   }
 
   function renderActiveSection(): ReactElement {
-    if (activeSection === 'appearance') {
-      return renderAppearanceSection()
+    switch (activeSection) {
+      case 'appearance': {
+        return renderAppearanceSection()
+      }
+      case 'editor': {
+        return renderEditorSection()
+      }
+      case 'ai-rules': {
+        return renderAiRulesSection()
+      }
+      case 'keymap': {
+        return renderKeymapSection()
+      }
+      case 'language': {
+        return renderLanguageSection()
+      }
+      case 'plugins': {
+        return renderPluginsSection()
+      }
+      default: {
+        return renderAdvancedSection()
+      }
     }
-    if (activeSection === 'editor') {
-      return renderEditorSection()
-    }
-    if (activeSection === 'ai-rules') {
-      return renderAiRulesSection()
-    }
-    if (activeSection === 'keymap') {
-      return renderKeymapSection()
-    }
-    if (activeSection === 'language') {
-      return renderLanguageSection()
-    }
-    if (activeSection === 'plugins') {
-      return renderPluginsSection()
-    }
-
-    return renderAdvancedSection()
   }
 
   const activeSectionMeta = sections.find((section) => section.id === activeSection) ?? sections[0]

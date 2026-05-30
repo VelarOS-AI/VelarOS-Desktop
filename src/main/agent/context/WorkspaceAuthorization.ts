@@ -14,7 +14,7 @@ interface WorkspaceAuthorizationArgs {
   workspaceRootService: WorkspaceRootService
 }
 
-/** Handles workspace switch and mutation authorization for tool calls. */
+/** 处理工具调用的工作区切换和变更授权。 */
 class WorkspaceAuthorization {
   public build(
     args: WorkspaceAuthorizationArgs

@@ -4,9 +4,9 @@ import { cn } from '@velaros/ui-foundation/lib/cn'
 export type BusinessSurfaceVariant = 'default' | 'code' | 'danger'
 
 export interface BusinessSurfaceProps extends ComponentPropsWithoutRef<'div'> {
-  /** Semantic tone: default block, monospace code scroll, or destructive tint */
+  /** 语义色调：默认块、代码滚动块或危险提示色。 */
   variant?: BusinessSurfaceVariant
-  /** Adds comfortable padding; turn off for flush composition */
+  /** 添加舒适内边距；贴边组合时可关闭。 */
   padded?: boolean
 }
 
@@ -17,9 +17,8 @@ const variantClass: Record<BusinessSurfaceVariant, string> = {
 }
 
 /**
- * Borderless read-only / form block: light fill only (Velar settings & dialog pattern).
- * Use inside `SettingsPanelDialog` bodies and inspect panels instead of ad-hoc bordered boxes.
- * 无描边业务块：浅底容器，用于设置/检查面板，避免各处手写边框盒子。
+ * 无描边业务块：浅底容器，用于设置和检查面板。
+ * 在设置面板正文与检查面板内使用它，避免各处手写边框盒子。
  */
 export const BusinessSurface = memo(function BusinessSurface({
   variant = 'default',

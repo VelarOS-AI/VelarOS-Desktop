@@ -5,7 +5,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import type { Check } from '../../../packages/arch-guard/src/core/defineCheck'
 import { runArchGuard } from '../../../packages/arch-guard/src/core/runner'
 import { toolFileBoundaries } from '../../../packages/arch-guard-velaros/src/checks/architecture/toolFileBoundaries'
 
@@ -157,6 +156,35 @@ const fooTools = {
 }
 
 export { fooTools }
+`,
+  })
+
+  assert.deepEqual(result.aggregate.allViolations, [])
+})
+
+test('tool file boundary check accepts package tool factory calls without flagging factories', async () => {
+  const result = await runToolFileBoundaryCheck({
+    'packages/browser-tools/src/Types.ts': `import type { VelaTool } from '@shared/types'
+
+export function defineBrowserTool<TInput>(tool: VelaTool<TInput>): VelaTool<TInput> {
+  return tool
+}
+`,
+    'packages/browser-tools/src/Artifacts.tool.ts': `import { z } from 'zod'
+
+import { defineBrowserTool } from './Types'
+
+const browserReadFile = defineBrowserTool({
+  description: '读取文件。',
+  schema: z.object({ path: z.string() }),
+  execute: async () => ({}),
+})
+
+const browserArtifactTools = {
+  browser_read_file: browserReadFile,
+}
+
+export { browserArtifactTools }
 `,
   })
 

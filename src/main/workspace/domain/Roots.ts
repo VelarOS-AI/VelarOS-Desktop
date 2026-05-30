@@ -46,11 +46,11 @@ type WorkspaceRootKind = 'project' | 'session' | 'browser' | 'detached'
 /**
  * 工作区根上下文服务。
  *
- * 这个类负责 session -> workspace root 的状态：
- * - 普通聊天有一个 session 临时工作区。
- * - 用户可以添加多个项目 root，并选择 active root。
- * - browser 模式会把网页相关 artifact 放到独立 browser workspace。
- * - AsyncLocalStorage 让深层 Store/Helper 不必层层传 sessionId。
+ * 这个类负责会话到工作区根的状态：
+ * - 普通聊天有一个会话临时工作区。
+ * - 用户可以添加多个项目根目录，并选择活动根目录。
+ * - 浏览器模式会把网页相关制品放到独立浏览器工作区。
+ * - 异步本地存储让深层存储和辅助器不必层层传会话标识。
  */
 class WorkspaceRootService {
   /** 所有会话的工作区状态。 */

@@ -1,10 +1,10 @@
 /**
- * Chat page surface — chrome state, composer control assembly, conversation VM.
+ * 聊天页表面：外壳状态、组合器控制组装和会话视图模型。
  *
  *   useChatPageSessionVmSlice
- *   ├─ useChatPageChromeState           → session transition / top-bar host / popout
- *   ├─ useChatPageComposerSurface       → draft / queue / submit
- *   └─ useChatConversationViewModel     → conversationState + scroll
+ *   ├─ useChatPageChromeState           → 会话过渡、顶栏宿主和浮窗
+ *   ├─ useChatPageComposerSurface       → 草稿、队列和提交
+ *   └─ useChatConversationViewModel     → 会话状态和滚动
  */
 
 import { useEffect, useRef } from 'react'

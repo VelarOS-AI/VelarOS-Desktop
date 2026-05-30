@@ -1,17 +1,6 @@
 /**
- * Draft state, IPC/widget bridges, queued drafts, send interactions, restore-message wiring.
- *
- * Dependency tree:
- *   useChatPageComposerDraftQueueSubmission
- *   ├─ useMonotonicAsyncRequest (+ useChatPageComposerMonotonicSessionSync)
- *   ├─ useChatComposerOptions
- *   ├─ useChatComposerDraftState
- *   ├─ useWorkbenchChatActionBridge
- *   ├─ useWidgetPromptBridge + usePromptFeaturesEnabledBridge
- *   ├─ useChatComposerSubmission
- *   ├─ useQueuedComposerDrafts
- *   ├─ useChatPageComposerDraftInteractions
- *   └─ useChatPageComposerRestoreMessage
+ * 草稿状态、进程通信与组件桥接、草稿队列、发送交互和恢复消息接线。
+ * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
 import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
 import type {

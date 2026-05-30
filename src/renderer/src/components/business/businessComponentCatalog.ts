@@ -11,7 +11,7 @@ export interface BusinessComponentCatalogEntry {
   avoid: string
 }
 
-/** Catalog leaves: domain-specific surfaces, not thin compositions of a single foundation primitive. */
+/** 目录叶子项是领域专用表面，不是单个基础组件的薄封装。 */
 export const businessComponentCatalog: BusinessComponentCatalogEntry[] = [
   {
     id: 'workspace-session-control',

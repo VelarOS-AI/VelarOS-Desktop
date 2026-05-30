@@ -95,7 +95,7 @@ class GitFileActions {
     await this.gitCommandRunner.runGit(['restore', '--worktree', '--', relativePath])
   }
 
-  /** Rename/copy entries need both old and new paths for file-level git commands. */
+  /** 重命名和复制条目需要同时提供旧路径与新路径，供文件级版本控制命令使用。 */
   private getEntryPathspecs(
     entry: Nullable<WorkspaceGitFileStatusEntry>,
     fallbackPath: string

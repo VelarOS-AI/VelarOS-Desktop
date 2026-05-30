@@ -19,7 +19,7 @@ export interface CheckboxProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'onChange'>,
     VariantProps<typeof checkboxVariants> {
   checked: boolean
-  /** Tri-state header checkbox (e.g. table select-all). */
+  /** 三态表头复选框，例如表格全选。 */
   indeterminate?: boolean
   onCheckedChange?: (checked: boolean) => void
 }

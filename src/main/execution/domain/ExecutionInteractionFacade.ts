@@ -13,7 +13,7 @@ import type {
   ToolConfirmationDecisionOptions,
 } from '@shared/types'
 
-/** Groups user input and confirmation flow helpers around ExecutionInteractions. */
+/** 围绕执行交互聚合用户输入与确认流程辅助能力。 */
 class ExecutionInteractionFacade {
   constructor(
     private readonly interactions: ExecutionInteractions,

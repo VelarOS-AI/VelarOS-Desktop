@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-/** Creates an object URL for a blob and revokes it on replace/unmount. */
+/** 为二进制对象创建对象地址，并在替换或卸载时释放。 */
 export function useObjectUrl(blob: Blob | undefined): string | undefined {
   const [url, setUrl] = useState<string | undefined>(undefined)
 
@@ -21,7 +21,7 @@ export function useObjectUrl(blob: Blob | undefined): string | undefined {
   return url
 }
 
-/** Creates object URLs for a list of blobs; revokes prior URLs when the list changes or on unmount. */
+/** 为二进制对象列表创建对象地址；列表变化或卸载时释放旧地址。 */
 export function useObjectUrls(blobs: readonly Blob[]): string[] {
   const [urls, setUrls] = useState<string[]>([])
 

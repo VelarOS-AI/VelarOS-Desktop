@@ -1,10 +1,9 @@
 /**
- * IDE-level refactor tools: search-replace across files, symbol rename, move file.
+ * 工作区级重构工具：跨文件搜索替换、符号重命名和文件移动。
  *
- * All file mutations now use the @velaros/workspace kernel transaction model:
- * collect all file changes in memory → single prepareEdit → single applyEdit.
- * This gives the user one approval dialog and one rollback point for the whole
- * operation instead of a stream of individual file writes.
+ * 所有文件变更都使用工作区内核事务模型：
+ * 先在内存中收集全部文件改动，再统一准备编辑并统一应用编辑。
+ * 这样整次操作只有一次用户审批和一个回滚点。
  */
 import nodePath from 'node:path'
 

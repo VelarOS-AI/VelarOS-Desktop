@@ -16,7 +16,7 @@ interface ExecutionAgentEventFacadeDependencies {
   failExecution: (executionId: string, error: string) => ExecutionRecord
 }
 
-/** Owns agent event ledger writes and turn-context side effects. */
+/** 负责写入智能体事件账本，并处理轮次上下文副作用。 */
 class ExecutionAgentEventFacade {
   private readonly latestTurnContextByExecutionId = new Map<string, StreamTurnContextPayload>()
   private readonly agentEventLedger: ExecutionAgentEventLedger

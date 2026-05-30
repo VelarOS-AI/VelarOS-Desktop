@@ -1,12 +1,9 @@
 /**
- * previewTool.ts
+ * 文档解析与预览工具。
  *
- * Office 文档解析与 HTML 预览工具。
- * Word 预览委托给成熟的 mammoth（docx → semantic HTML），PPTX/XLSX 则读取 OOXML/ExcelJS
- * 生成结构摘要，给模型和浏览器预览使用。
+ * `Word` 预览委托给 `mammoth` 生成语义化 `HTML`，演示文稿和表格则读取底层结构，
+ * 生成摘要供模型与浏览器预览使用。
  */
-
-
 
 import {
   buildWorkspaceMutationSkippedResult,

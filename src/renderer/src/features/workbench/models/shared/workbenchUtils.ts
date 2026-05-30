@@ -3,7 +3,7 @@ import type { WorkbenchProject } from '@/features/workbench/models/project/workb
 
 export const ROOT_PATH = '.'
 
-/** Synthetic project root row in the file tree (`path` is always {@link ROOT_PATH}). */
+/** 文件树中的合成项目根行，路径始终为根路径常量。 */
 export function isWorkbenchTreeRoot(entry: Pick<WorkbenchDirectoryEntry, 'path'>): boolean {
   return entry.path === ROOT_PATH
 }

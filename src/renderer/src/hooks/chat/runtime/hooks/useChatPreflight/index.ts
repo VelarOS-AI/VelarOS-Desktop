@@ -1,10 +1,10 @@
 /**
- * Send-time chat preflight — dependency tree:
+ * 发送时聊天预检依赖树：
  *
  *   useChatPreflight
- *   ├─ useProviderPreflightValidation   (provider key / reachability checks)
- *   ├─ local notice state + bump key      (toast hook consumes key)
- *   └─ effect: clear notice on config/session drift
+ *   ├─ useProviderPreflightValidation   供应方密钥和可达性检查
+ *   ├─ 本地通知状态和递增键
+ *   └─ 配置或会话漂移时清理通知的副作用
  */
 
 import { useCallback, useEffect, useState } from 'react'

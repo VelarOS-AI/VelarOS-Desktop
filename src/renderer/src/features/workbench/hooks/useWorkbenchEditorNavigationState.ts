@@ -67,8 +67,8 @@ export function useWorkbenchEditorNavigationState({
       return
     }
 
-    // Refresh rebuilds rows; merge to the latest entry so staged/unstaged/untracked stays correct,
-    // but do **not** require statusCode parity — formatting can drift and would spuriously close diff.
+    // 刷新会重建行；合并到最新条目，确保暂存、未暂存和未跟踪状态正确。
+    // 但不要求状态码完全一致，格式可能漂移，否则会误关差异视图。
     if (
       next.group !== diffItem.group ||
       next.statusCode !== diffItem.statusCode ||

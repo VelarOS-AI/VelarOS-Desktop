@@ -24,6 +24,15 @@ export interface ToolCatalogCategory {
   description?: string
   meta?: string
   tools: ToolCatalogItem[]
+  groups?: ToolCatalogGroup[]
+}
+
+export interface ToolCatalogGroup {
+  id: string
+  title: string
+  description?: string
+  meta?: string
+  tools: ToolCatalogItem[]
 }
 
 export interface ToolCatalogPanelProps {
@@ -49,29 +58,45 @@ function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProp
           showDot={false}
           title={category.title}
         >
-          {category.tools.map((tool) => (
-            <div
-              key={tool.id}
-              className={cx("toolRow", tool.overridden && "toolRowOverridden")}
-            >
-              <Stack className={styles.toolCopy} gap="xs">
-                <p className={styles.toolName}>{tool.name}</p>
-                <p className={styles.toolDescription}>{tool.description}</p>
-                {!!tool.meta && <p className={styles.toolMeta}>{tool.meta}</p>}
-              </Stack>
-
-              <Checkbox
-                className={styles.toolCheckbox}
-                checked={tool.enabled}
-                size="sm"
-                disabled={tool.disabled}
-                onCheckedChange={tool.onEnabledChange}
-              />
-            </div>
-          ))}
+          {category.groups
+            ? category.groups.map((group) => (
+                <div key={group.id} className={styles.groupSection}>
+                  <div className={styles.groupHeader}>
+                    <p className={styles.groupTitle}>{group.title}</p>
+                    {!!group.meta && <p className={styles.groupMeta}>{group.meta}</p>}
+                  </div>
+                  {!!group.description && (
+                    <p className={styles.groupDescription}>{group.description}</p>
+                  )}
+                  {group.tools.map((tool) => (
+                    <ToolCatalogRow key={tool.id} tool={tool} />
+                  ))}
+                </div>
+              ))
+            : category.tools.map((tool) => <ToolCatalogRow key={tool.id} tool={tool} />)}
         </Disclosure>
       ))}
     </Stack>
+  )
+}
+
+function ToolCatalogRow({ tool }: { tool: ToolCatalogItem }): ReactElement {
+  return (
+    <div className={cx('toolRow', tool.overridden && 'toolRowOverridden')}>
+      <Stack className={styles.toolCopy} gap="xs">
+        <p className={styles.toolName}>{tool.name}</p>
+        <p className={styles.toolDescription}>{tool.description}</p>
+        {!!tool.meta && <p className={styles.toolMeta}>{tool.meta}</p>}
+      </Stack>
+
+      <Checkbox
+        className={styles.toolCheckbox}
+        checked={tool.enabled}
+        size="sm"
+        disabled={tool.disabled}
+        onCheckedChange={tool.onEnabledChange}
+      />
+    </div>
   )
 }
 

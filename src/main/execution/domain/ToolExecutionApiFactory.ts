@@ -47,7 +47,7 @@ interface ToolExecutionApiHost {
   ) => ReturnType<ToolExecutionApi['validateDelegation']>
 }
 
-/** Binds the public execution domain methods to the current execution for tools. */
+/** 将公开执行域方法绑定到当前执行，供工具调用。 */
 function createToolExecutionApi(
   execution: ExecutionRecord,
   host: ToolExecutionApiHost

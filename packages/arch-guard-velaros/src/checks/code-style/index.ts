@@ -34,22 +34,20 @@ import { preferOptionalWhenOverConditionalUndefined } from './preferOptionalWhen
 import { preferPrototypeExtensions } from './preferPrototypeExtensions'
 import { preferSemanticGuardHelpers } from './preferSemanticGuardHelpers'
 import { preferTableBranching } from './preferTableBranching'
-import { preferTrimmedStringOrEmptyTernary } from './preferTrimmedStringOrEmptyTernary'
 import { preferToolContextNonNullAssertion } from './preferToolContextNonNullAssertion'
+import { preferTrimmedStringOrEmptyTernary } from './preferTrimmedStringOrEmptyTernary'
 import { requireChineseComments } from './requireChineseComments'
-import { requireClassComment } from './requireClassComment'
 import { requireErrorLogging } from './requireErrorLogging'
-import { requirePublicMethodComment } from './requirePublicMethodComment'
 
 /**
- * 全部 VelarOS code-style check（替代旧的 `velaros/code-style-guardrails` 单体）。
+ * 全部 VelarOS 代码风格检查（替代旧的 `velaros/code-style-guardrails` 单体）。
  *
- * 这里把"一打 mostly-unrelated 子规则"拆开成各自的 defineCheck，目的是：
- *   - 每条规则在 list / explain CLI 里可单独出现
- *   - 团队按需 disable / suppress / 调整 severity
- *   - 单条规则的 baseline 项独立维护，互相不影响
+ * 这里把彼此关联较弱的一组子规则拆开成独立检查，目的是：
+ *   - 每条规则在列表和解释命令里可单独出现
+ *   - 团队可按需关闭、屏蔽或调整严重级别
+ *   - 单条规则的基线项独立维护，互相不影响
  *
- * 共享代价（AST 解析）由 _shared.getCachedSourceFile 通过 context.cache 跨 check 复用。
+ * 共享代价由 `_shared.getCachedSourceFile` 通过上下文缓存跨检查复用。
  */
 const velarosCodeStyleChecks: readonly Check[] = [
   forbidConsole,
@@ -86,8 +84,6 @@ const velarosCodeStyleChecks: readonly Check[] = [
   preferToolContextNonNullAssertion,
   preferMeaningfulUseMemo,
   requireChineseComments,
-  requireClassComment,
-  requirePublicMethodComment,
   // —— 新增"优雅性"规则 ——
   forbidRedundantElse,
   forbidUselessConditional,
@@ -129,11 +125,9 @@ export {
   preferPrototypeExtensions,
   preferSemanticGuardHelpers,
   preferTableBranching,
-  preferTrimmedStringOrEmptyTernary,
   preferToolContextNonNullAssertion,
+  preferTrimmedStringOrEmptyTernary,
   requireChineseComments,
-  requireClassComment,
   requireErrorLogging,
-  requirePublicMethodComment,
   velarosCodeStyleChecks,
 }

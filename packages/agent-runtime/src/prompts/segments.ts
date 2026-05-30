@@ -105,9 +105,9 @@ interface RuntimePromptSnapshot {
     remainingAfterCurrent: number
   }>
   devEnvironmentContext: Nullable<string>
-  /** External filesystem watcher drained touches for this turn (English hint text). */
+  /** 外部文件系统监听器在本轮排空的触达路径提示。 */
   workspaceFilesystemTouchHint: Nullable<string>
-  /** Workbench focused editor snapshot for this workspace root. */
+  /** 当前工作区根对应的工作台聚焦编辑器快照。 */
   workspaceActiveEditorHint: Nullable<string>
 }
 

@@ -15,8 +15,8 @@ export interface UseChatBrowserWorkspaceSurfaceOptions {
 }
 
 /**
- * Stable browser-workspace view model for Chat (URLs, layout flag, navigation stage).
- * Returned by `useChatBrowserWorkspaceSurface` for wiring into surfaces and chrome hooks.
+ * 聊天使用的稳定浏览器工作区视图模型，包含地址、布局标记和导航舞台。
+ * 由浏览器工作区表面钩子返回，用于接入表面和外壳钩子。
  */
 export interface ChatBrowserWorkspaceSurfaceModel {
   browserContext: Nullable<BrowserSiteContext>

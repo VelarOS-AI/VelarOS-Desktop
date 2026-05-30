@@ -33,13 +33,13 @@ interface WorkbenchTerminalSession {
 }
 
 /**
- * Workbench 终端服务。
+ * 工作台终端服务。
  *
- * 为 Workbench UI 提供持久化 shell 会话：renderer 通过 IPC 启动一个 shell
- * 子进程，写入键入内容并订阅 stdout/stderr。所有会话都保存在进程内 Map 中，
+ * 为工作台界面提供持久化终端会话：渲染进程通过进程通信启动一个终端
+ * 子进程，写入键入内容并订阅标准输出和标准错误。所有会话都保存在进程内映射中，
  * 进程退出/出错时自动清理。
  *
- * 注意：当前实现没有 service 级 dispose，主进程关闭时仅依赖 OS 回收子进程；
+ * 注意：当前实现没有服务级释放，主进程关闭时仅依赖操作系统回收子进程；
  * 详见审查报告中“资源管理”章节。
  */
 class TerminalSessions {

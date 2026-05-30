@@ -18,10 +18,10 @@ interface AgentModelRuntimeConfig {
 }
 
 /**
- * Agent model runtime facade.
+ * 智能体模型运行时门面。
  *
- * It keeps provider factory creation, role runtime resolution, and max-step defaults in the
- * model package. Hosts can compose it with their own event/runtime wiring.
+ * 它把供应方工厂创建、角色运行时解析和默认步数上限留在模型包内。
+ * 宿主可以把它与自己的事件和运行时接线组合使用。
  */
 class AgentModelRuntime {
   private readonly defaultMaxSteps = MaxExecutionStepCount

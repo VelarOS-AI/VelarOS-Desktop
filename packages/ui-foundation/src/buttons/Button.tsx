@@ -19,7 +19,7 @@ const buttonVariants = cva('velar-button', {
       default: 'velar-button-size-default',
       sm: 'velar-button-size-sm',
       lg: 'velar-button-size-lg',
-      /** Full-width list/toolbar rows (menus, pickers); no fixed height; children default to one row */
+      /** 全宽列表或工具栏行；不固定高度，子元素默认单行展示。 */
       block: 'velar-button-size-block',
       icon: 'velar-button-size-icon',
       'icon-sm': 'velar-button-size-icon-sm',
@@ -66,7 +66,7 @@ export const Button = memo(
         data-size={size}
         data-active={optionalWhenLazy(active, () => 'true')}
         className={cn(buttonVariants({ variant, size, hoverBackground }), className)}
-        // Default type avoids implicit submit inside <form>; pass type="submit" when needed.
+        // 默认类型避免表单内隐式提交；需要提交时显式传入提交类型。
         {...(asChild ? (!isPresent(type) ? {} : { type }) : { type: type ?? 'button' })}
         {...props}
       />

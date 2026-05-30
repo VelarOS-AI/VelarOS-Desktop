@@ -22,20 +22,20 @@ const ManifestFirstSurfaceThresholdChars = 6_000
 const ManifestFirstSurfaceFallbacks: readonly ToolSurfaceProfileId[] = ['preset', 'guided']
 
 /**
- * Resolves the tool surface exposed to the model and caches expensive schema derivations.
+ * 解析要暴露给模型的工具表面，并缓存代价较高的结构推导结果。
  *
- * ToolRegistry owns registration/provider state; this class owns per-tool surface selection and
- * model-facing schema size/JSON materialization.
+ * 工具注册表负责注册状态和供应方状态；这个类负责每个工具的表面选择，
+ * 以及面向模型的结构大小估算和可发送数据生成。
  */
 class ToolSurfaceCatalog {
   /**
-   * `${toolName}:${surfaceProfile}` -> serialized JSON size estimate for model budgeting.
-   * Tool schemas are fixed at registration time, so values are stable until the tool is replaced.
+   * `${toolName}:${surfaceProfile}` 到序列化字符数估算，用于模型预算。
+   * 工具结构在注册时固定，因此替换工具前这些值保持稳定。
    */
   private readonly serializedCharsCache = new Map<string, number>()
 
   /**
-   * `${toolName}:${surfaceProfile}` -> JSON schema sent to the model after read-bound rewrites.
+   * `${toolName}:${surfaceProfile}` 到面向模型发送的结构数据，已应用只读边界改写。
    */
   private readonly schemaJsonCache = new Map<string, unknown>()
 

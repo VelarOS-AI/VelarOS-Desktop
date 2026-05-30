@@ -4,6 +4,36 @@
   @apply overflow-hidden;
 }
 
+.groupSection {
+  @apply relative;
+  padding-block: 6px;
+}
+
+.groupSection:not(:last-child) {
+  border-bottom: 1px solid rgba(15, 15, 15, 0.055);
+}
+
+.groupHeader {
+  @apply flex items-center justify-between gap-3 px-0;
+  padding-block: 6px 2px;
+}
+
+.groupTitle {
+  @apply font-medium text-foreground;
+  font-size: var(--ui-font-body-sm);
+}
+
+.groupDescription,
+.groupMeta {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-xs);
+  line-height: var(--ui-line-compact);
+}
+
+.groupDescription {
+  padding-bottom: 4px;
+}
+
 .toolRow {
   @apply relative flex items-start justify-between;
   gap: 14px;

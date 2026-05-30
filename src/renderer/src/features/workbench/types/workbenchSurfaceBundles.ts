@@ -17,27 +17,27 @@ import type {
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
-/** Active project plus indexed files for prompts, completions, and context. */
+/** 活动项目和已索引文件，用于提示、补全和上下文。 */
 export interface WorkbenchProjectBundle {
   project: WorkbenchProject
   projectContextIndex: WorkbenchProjectContextIndex
 }
 
-/** File tree selection and the loaded editor file metadata. */
+/** 文件树选择状态和已加载编辑器文件元数据。 */
 export interface WorkbenchSelectionBundle {
   selectedEntry: Nullable<WorkbenchDirectoryEntry>
   selectedFilePath: Nullable<string>
   selectedFile: Nullable<WorkbenchReadFileResult>
 }
 
-/** Open tabs, buffer text, and dirty state shared across editor-side panels. */
+/** 编辑器侧面板共享的打开标签、缓冲文本和脏状态。 */
 export interface WorkbenchEditorDocumentBundle {
   editorContent: string
   openTabs: WorkbenchOpenEditorTab[]
   hasUnsavedChanges: boolean
 }
 
-/** Full editor pane state including loading, saving, and project index. */
+/** 完整编辑器面板状态，包括加载、保存和项目索引。 */
 export interface WorkbenchEditorSurfaceBundle extends WorkbenchEditorDocumentBundle {
   selectedFilePath: Nullable<string>
   selectedFile: Nullable<WorkbenchReadFileResult>
@@ -47,7 +47,7 @@ export interface WorkbenchEditorSurfaceBundle extends WorkbenchEditorDocumentBun
   isSavingFile: boolean
 }
 
-/** Command input, last run result, suggestions, and runner flags. */
+/** 命令输入、上次运行结果、建议和运行器标记。 */
 export interface WorkbenchCommandBundle {
   commandInput: string
   commandResult: Nullable<WorkbenchRunCommandResult>
@@ -57,7 +57,7 @@ export interface WorkbenchCommandBundle {
   isRunningCommand: boolean
 }
 
-/** Run output + history + configs + file list for run/terminal completions. */
+/** 供运行和终端补全使用的运行输出、历史、配置和文件列表。 */
 export interface WorkbenchRunToolBundle {
   runOutputLines: WorkbenchRunOutputLine[]
   commandHistory: WorkbenchCommandHistoryItem[]
@@ -70,7 +70,7 @@ export interface WorkbenchTerminalToolBundle {
   activeTerminalSessionId: Nullable<string>
 }
 
-/** Short project identity for editor chrome (name + root). */
+/** 编辑器外壳使用的短项目身份，包括名称和根路径。 */
 export interface WorkbenchEditorProjectBundle {
   name: string
   rootPath: string

@@ -87,9 +87,9 @@ export interface ToolWorkspaceApi {
   /** 临时切到某个目录执行 action。 */
   runInDirectory: <T>(path: string, action: () => Promise<T>) => Promise<T>
   /**
-   * 返回当前 root 对应的 @velaros/workspace kernel 实例。
-   * 工具通过这里调用 prepareEdit / applyEdit / rollback / validate 等事务操作。
-   * 注意：kernel 是 async 懒初始化的，首次调用可能触发实例创建。
+   * 返回当前根路径对应的工作区内核实例。
+   * 工具通过这里调用准备编辑、应用编辑、回滚和校验等事务操作。
+   * 注意：内核是异步懒初始化的，首次调用可能触发实例创建。
    */
   kernel: () => Promise<WorkspaceKernel>
   /** 写入/切换工作区前的授权检查。 */

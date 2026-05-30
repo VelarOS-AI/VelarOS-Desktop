@@ -49,28 +49,28 @@ interface HistoryCompactionPolicy {
 }
 
 /**
- * HistoryHelper — 模型消息历史的“清洗 + 压缩”双层保险。
+ * 历史辅助器：模型消息历史的“清洗 + 压缩”双层保险。
  *
  * 设计动机：
- * - 不同 provider（Anthropic / OpenAI 等）对历史结构的容忍度不同，
- *   sanitizeHistory 负责修复 tool-call/result 配对错乱、回放不安全的 reasoning 段、
+ * - 不同模型供应方对历史结构的容忍度不同，
+ *   清洗流程负责修复工具调用与工具结果配对错乱、回放不安全的推理段、
  *   以及超长二进制内容；这一步是请求模型前的强制前置。
- * - 当估算的 context 使用率超过 ContextUsageCompactionPercent 时，
- *   触发 compactHistory：将较老的 turn 折叠成 compaction summary（系统消息），
- *   保留最近若干轮 turn 的原文，直到估算用量低于 ContextUsageCompactionPercent。
+ * - 当估算的上下文使用率超过 `ContextUsageCompactionPercent` 时，
+ *   触发历史压缩：将较老轮次折叠成压缩摘要系统消息，
+ *   保留最近若干轮原文，直到估算用量低于 `ContextUsageCompactionPercent`。
  *
  * 整轮流程：
- *   sanitizeHistory → estimateContextUsage → 若超阈值 compactHistory（保留 minRecentTurnsToKeep
- *   并通过 maxCompactionPasses 次二分逼近目标用量） → 由调用方更新 history 引用。
+ *   清洗历史 → 估算上下文用量 → 若超阈值则压缩历史，
+ *   并通过有限轮二分逼近目标用量 → 由调用方更新历史引用。
  *
  * 与外部协作：
- * - AgentRuntimeHelper 在每个 turn 开始前调用 compactHistory；
- * - AgentSoloModeStreamLoop / AgentQueryLoop 在 stream 失败或检测到非法结构时调用 sanitizeHistory。
+ * - 智能体运行时辅助器在每个轮次开始前调用压缩流程；
+ * - 流式循环和查询循环在流失败或检测到非法结构时调用清洗流程。
  */
 class HistoryHelper {
-  /** 触发 compaction 的上限百分比（>= 该值开始压缩）。 */
+  /** 触发压缩的上限百分比，达到该值开始压缩。 */
   private readonly highWatermarkPercent = ContextUsageHighWatermarkPercent
-  /** compaction 目标百分比：压缩后应落到该值以下。 */
+  /** 压缩目标百分比：压缩后应落到该值以下。 */
   private readonly compactionPercent = ContextUsageCompactionPercent
   /**
    * 至少保留的最近 turn 数。设为 2 是为了在工具输出大、单轮就触发 compaction 的场景里

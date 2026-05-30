@@ -22,10 +22,10 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-/** Extra inset after arborist indent; trimmed by {@link TREE_ROW_CONTENT_LEFT_TRIM_PX} toward panel edge. */
+/** 树缩进之后的额外内缩，会再按内容左侧裁剪量向面板边缘收紧。 */
 const TREE_ROW_SIDE_GUTTER = 4
 const TREE_ROW_ROOT_SIDE_GUTTER = 2
-/** Pull directory rows further left (subtract from leading gutter only; trailing gutter unchanged). */
+/** 将目录行进一步左移；只扣减前导留白，尾部留白不变。 */
 const TREE_ROW_CONTENT_LEFT_TRIM_PX = 4
 
 function arboristTreeRowOuterStyle(

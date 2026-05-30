@@ -161,9 +161,9 @@ function trimRuleContent(content: string): string {
 }
 
 /**
- * Reads only the beginning of a rule file. Project rule files are user-authored
- * context, not executable configuration, so a bounded preview is enough for
- * prompt assembly and avoids oversized contexts.
+ * 只读取规则文件开头。
+ * 项目规则文件是用户编写的上下文，不是可执行配置，因此有界预览足够用于组装提示，
+ * 也能避免上下文过大。
  */
 async function readFilePreview(
   filePath: string,

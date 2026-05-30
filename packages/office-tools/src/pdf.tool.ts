@@ -1,13 +1,12 @@
 /**
- * pdfTools.ts
+ * PDF 工具集合：
  *
- * PDF 相关工具集合：
- *   - convertWordToPdf  — Word → PDF（依赖 LibreOffice）
- *   - convertPdfToWord  — PDF 文本提取 → Word
- *   - createLatexPdf    — LaTeX 源码编译 → PDF
- *   - editPdfDocument   — PDF 页面操作/文字水印/元数据
+ *   - `convertWordToPdf`：`Word` 转 `PDF`（依赖 `LibreOffice`）
+ *   - `convertPdfToWord`：提取 `PDF` 文本并生成 `Word`
+ *   - `createLatexPdf`：编译 `LaTeX` 源码生成 `PDF`
+ *   - `editPdfDocument`：处理 `PDF` 页面、文字水印和元数据
  *
- * 依赖：officeShared（共享类型 + 路径/系统辅助）
+ * 依赖：`officeShared`，提供共享类型、路径处理和系统辅助能力。
  */
 import { readFile } from 'node:fs/promises'
 

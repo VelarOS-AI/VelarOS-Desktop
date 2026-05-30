@@ -13,10 +13,10 @@ import {
 } from './Watcher'
 
 /**
- * Facade for Agent-facing workspace awareness:
- * - filesystem watcher → touch accumulator
- * - Workbench IPC → editor focus snapshot
- * - model turn → drain touches into coding session + build prompt hints
+ * 面向智能体的工作区感知门面：
+ * - 文件系统监听器到触达累加器。
+ * - 工作台进程通信到编辑器聚焦快照。
+ * - 模型轮次排空触达到编码会话，并构建提示用线索。
  */
 class WorkspaceAgentSignalsCoordinator {
   private readonly store = new WorkspaceAgentSignalsStore()
@@ -48,7 +48,7 @@ class WorkspaceAgentSignalsCoordinator {
     this.store.clear()
   }
 
-  /** Renderer / IPC: merge Workbench editor focus into the store for the resolved project root. */
+  /** 渲染进程上报：把工作台编辑器聚焦信息合并到解析出的项目根存储里。 */
   public recordFromWorkbench(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
     const root = resolve(request.projectRoot.trim())
     this.store.recordEditorSnapshot((toNullable(request.chatSessionId)), root, {
@@ -58,8 +58,8 @@ class WorkspaceAgentSignalsCoordinator {
   }
 
   /**
-   * Once per model turn when assembling runtime prompt state: drain filesystem touches for the active
-   * workspace root into the coding-session history pipeline, then return English hints for prompts.
+   * 组装运行时提示状态时，每个模型轮次执行一次：
+   * 将活动工作区根的文件触达排入编码会话历史流水线，然后返回提示线索。
    */
   public consumeHintsForAgentTurn(
     codingSession: WorkspaceAgentCodingSessionSink,

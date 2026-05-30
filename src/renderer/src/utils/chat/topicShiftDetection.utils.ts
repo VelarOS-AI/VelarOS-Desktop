@@ -1,15 +1,15 @@
 /**
- * 话题偏移检测（renderer-only 启发式）。
+ * 话题偏移检测（仅渲染进程启发式）。
  *
  * 设计目标：在用户点击发送、但模型还没看到该消息时，判断「这条新问题是否
- * 与当前会话已在做的事情明显无关」。如果是，应让用户决定是否新开 session
+ * 与当前会话已在做的事情明显无关”。如果是，应让用户决定是否新开会话，
  * 而不是把无关问题混进当前会话历史污染上下文。
  *
  * 设计原则：
  *
- * 1. 纯 renderer / 无 IPC：发送前路径要稳，不能引入网络/模型调用延迟。
+ * 1. 纯渲染进程、无进程通信：发送前路径要稳，不能引入网络或模型调用延迟。
  * 2. 保守触发：宁可漏报也不要误报。除非明显新话题，否则不打扰用户。
- * 3. 可解释：返回原因码，便于 UI 显示和后续单测覆盖。
+ * 3. 可解释：返回原因码，便于界面显示和后续单测覆盖。
  *
  * 启发式：
  *
@@ -239,13 +239,13 @@ function isAsciiIdentifierToken(token: string): boolean {
 }
 
 /**
- * 计算 draft token 加权 containment：
+ * 计算草稿词元加权包含度：
  *
- *   numerator   = Σ weight(t)  for t ∈ unique(draft) ∩ context
- *   denominator = Σ weight(t)  for t ∈ unique(draft)
+ *   分子：草稿唯一词元与上下文交集的权重总和。
+ *   分母：草稿唯一词元的权重总和。
  *
- * ASCII 标识符权重高于 CJK 2-gram，让「共享同一 hook / 文件路径 / 类名」
- * 这类强信号显著抬高分数，避免被大量 CJK 噪音 2-gram 稀释。
+ * 英文标识符权重高于中文二元片段，让“共享同一钩子、文件路径或类名”
+ * 这类强信号显著抬高分数，避免被大量中文噪音片段稀释。
  */
 function computeWeightedContainment(draftTokens: string[], contextSet: Set<string>): number {
   const uniqueDraft = new Set(draftTokens)

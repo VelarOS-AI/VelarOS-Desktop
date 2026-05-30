@@ -1,7 +1,7 @@
 import type { SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 
-/** Prism token colors plus panel-friendly pre/code (SyntaxHighlighter still needs a `style`). */
+/** 代码高亮令牌颜色，并补充适合面板展示的预格式化代码样式。 */
 export const componentLibraryPrismStyle: NonNullable<SyntaxHighlighterProps['style']> = {
   ...oneLight,
   'pre[class*="language-"]': {

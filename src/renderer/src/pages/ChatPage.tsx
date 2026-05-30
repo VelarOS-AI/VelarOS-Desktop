@@ -1,10 +1,8 @@
 /**
- * Chat route entry: composes `useChatPageSurface` and three presentational surfaces.
+ * 聊天路由入口：组合聊天页表面钩子和三块展示表面。
  *
- * 中文：聊天页路由入口组合 surface hook 与会话区/浏览器/调试三块展示壳。
- *
- * Read flow: `useChatPageSurface` (see hook header for hook tree) → grouped fields
- * `browser` / `composer` / `conversation` / `session` / `execution` / `debug`.
+ * 阅读流向：先看聊天页表面钩子，再看分组字段：
+ * 浏览器、组合器、会话区、会话、执行和调试。
  */
 import type { ReactElement } from 'react'
 

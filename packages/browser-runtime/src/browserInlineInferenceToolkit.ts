@@ -1,4 +1,4 @@
-/** Shared fragment injected into page contexts (normalize → buildCssPath → inferRole → isVisible). */
+/** 注入页面上下文的共享片段，包含归一化、路径构造、角色推断和可见性判断。 */
 
 export function buildBrowserInlineInferenceToolkitSnippet(
   includeAriaLabelCssPathInBuilder = false

@@ -55,7 +55,7 @@ export interface RadioGroupProps
     VariantProps<typeof groupVariants> {
   value: string
   onValueChange: (value: string) => void
-  /** Override generated `name` for the native radio group */
+  /** 覆盖原生单选组自动生成的名称。 */
   name?: string
   disabled?: boolean
 }

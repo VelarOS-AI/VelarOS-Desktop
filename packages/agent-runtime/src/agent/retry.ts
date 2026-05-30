@@ -84,21 +84,21 @@ interface ConnectionRetryOptions {
 }
 
 /**
- * RetryPolicy — 模型调用层的“瞬态网络错误”重试器。
+ * 重试策略：模型调用层的“瞬态网络错误”重试器。
  *
- * 与 ai-sdk 内置 retry 的关系：把 AiSdkMaxRetries 设为 0，重试由本 Helper 接管，
- * 以便：1) 在 turn 已经产生可见输出 / 工具调用时禁止重试（避免重复 emit），
- *       2) 用 fingerprint 精确区分“连接错误”（值得重试）与“鉴权/配额/上下文超限”（应直接抛）。
+ * 与内置重试的关系：把最大重试次数设为 0，重试由本辅助器接管，
+ * 以便：1) 在轮次已经产生可见输出或工具调用时禁止重试，避免重复发送事件；
+ *       2) 用指纹精确区分“连接错误”（值得重试）与“鉴权、配额、上下文超限”（应直接抛）。
  *
- * 重试条件（shouldRetryConnectionError 全部满足才重试）：
- *  - abortSignal 未触发；
- *  - 错误不是 abort/cancelled；
+ * 重试条件全部满足才重试：
+ *  - 中断信号未触发；
+ *  - 错误不是中断或取消；
  *  - 重试次数 ≤ MaxConnectionRetryAttempts（5 次）；
- *  - 当前 turn 还没有 visible output / tool use（参数校验失败例外，可能是流被截断）；
- *  - 错误 fingerprint 不命中显式的非连接错误（401/403/billing/quota/context length 等）；
- *  - 错误命中网络相关的 code / 关键词（ECONNRESET、socket hang up、timeout 等）。
+ *  - 当前轮次还没有可见输出或工具调用（参数校验失败例外，可能是流被截断）；
+ *  - 错误指纹不命中显式的非连接错误，例如鉴权、计费、配额和上下文长度；
+ *  - 错误命中网络相关的错误码或关键词。
  *
- * Abort 处理：waitForRetry 监听 abortSignal，触发时立即抛 EXECUTION_ABORTED，
+ * 中断处理：等待重试时监听中断信号，触发时立即抛出执行中断错误，
  * 避免在用户已取消的情况下还在等下一次重试。
  */
 class RetryPolicy {
@@ -157,12 +157,9 @@ class RetryPolicy {
       return false
     }
 
-    // Tool argument schema failures can be caused by a truncated stream, so the
-    // original heuristic let them retry even after visible output. But once a
-    // tool call has already been emitted to the model history, replaying the
-    // stream would duplicate tool-use entries and corrupt the conversation.
-    // Therefore the `hasToolUse` check always wins, regardless of validation
-    // failures.
+    // 工具参数结构失败可能来自被截断的流，因此旧启发式允许已有可见输出后继续重试。
+    // 但工具调用一旦已经写入模型历史，重放流就会复制工具调用条目并破坏对话。
+    // 所以不论是否存在校验失败，`hasToolUse` 检查都优先。
     if (options.hasToolUse?.()) {
       return false
     }

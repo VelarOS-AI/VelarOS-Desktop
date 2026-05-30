@@ -16,15 +16,15 @@ export const BUILT_IN_CODING_REMINDER_PRODUCER_IDS = {
 } as const
 
 /**
- * 内置 coding 类提醒 producer 集合。
+ * 内置编码类提醒生产器集合。
  *
- * 这些 producer 是声明式的：
- * - 自己声明触发器（finishing / post-tool / verification-failed）。
- * - 自己声明优先级（数字越小越靠前）。
- * - 自己声明 scope（per-edit-version 表示每批新编辑可触发一次）。
- * - render 内部完全从 CodingSessionSnapshot 派生文案，不直接 import 工具名。
+ * 这些生产器是声明式的：
+ * - 自己声明触发器。
+ * - 自己声明优先级，数字越小越靠前。
+ * - 自己声明范围，每批新编辑可触发一次。
+ * - 渲染逻辑完全从编码会话快照派生文案，不直接导入工具名。
  *
- * 接入新提醒只需 push 到这里。
+ * 接入新提醒只需追加到这里。
  */
 export function createCodingReminderProducers(): RuntimeReminderProducer[] {
   const postEditFinishing: RuntimeReminderProducer = {

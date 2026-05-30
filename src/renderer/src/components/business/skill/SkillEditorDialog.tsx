@@ -35,7 +35,7 @@ import memoryFormStyles from '@/styles/components/settings/memory/MemorySettings
 
 const cx = StyleUtils.bindCx(styles)
 
-/** Text-based skill / config sources shown in the file picker (extensions + common MIME hints). */
+/** 文件选择器展示的文本类技能和配置来源，包含扩展名与常见媒体类型提示。 */
 const SKILL_FILE_ACCEPT =
   '.md,.markdown,.txt,.yaml,.yml,.json,.toml,.xml,.ini,.conf,.cfg,.properties,.env,.editorconfig,' +
   'text/plain,text/markdown,text/yaml,text/x-yaml,application/x-yaml,application/json,application/toml'

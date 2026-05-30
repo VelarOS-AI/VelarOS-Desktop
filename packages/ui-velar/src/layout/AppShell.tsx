@@ -8,12 +8,11 @@ interface AppShellProps {
   sidebarCollapsed?: boolean
   children: React.ReactNode
   /**
-   * When true, root/main avoid `100vh` so the shell fits a parent height (component library, stories).
-   * Pair with a wrapper `style={{ height: … }}` or `className="h-[…]"` on the parent.
    * 为 true 时不使用 100vh，便于嵌入 Story/组件库外层定高容器。
+   * 父级需要通过样式或类名提供明确高度。
    */
   embedded?: boolean
-  /** Merged onto the root node (e.g. constrain height in embeds / previews). */
+  /** 合并到根节点上，例如在嵌入和预览场景中限制高度。 */
   className?: string
 }
 

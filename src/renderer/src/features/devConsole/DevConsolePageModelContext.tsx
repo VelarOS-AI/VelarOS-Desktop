@@ -3,7 +3,8 @@ import { createContext, type ReactElement, type ReactNode, useContext } from 're
 import type { DevConsolePageSnapshot } from '@/features/devConsole/hooks/useDevConsolePageModel'
 
 /**
- * Runtime payload built by {@link useDevConsolePageModel} (hooks) and supplied via Provider; presentation reads it with {@link useDevConsolePageContext}.
+ * 由开发控制台页面模型钩子构造、通过上下文供应方提供的运行时载荷；
+ * 展示层通过页面上下文读取。
  */
 
 export const DevConsolePageModelContext = createContext<Nullable<DevConsolePageSnapshot>>(null)

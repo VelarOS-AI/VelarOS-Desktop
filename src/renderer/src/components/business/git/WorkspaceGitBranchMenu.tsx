@@ -30,7 +30,7 @@ const BRANCH_TREE_INDENT_STEP_PX = 10
 
 interface BranchTrieNode {
   segment: string
-  /** Full path prefix for this segment; used as collapse/expand keys. */
+  /** 当前片段的完整路径前缀，用作折叠和展开键。 */
   pathPrefix: string
   branch?: WorkspaceGitBranch
   children: Map<string, BranchTrieNode>

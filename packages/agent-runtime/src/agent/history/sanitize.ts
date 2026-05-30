@@ -46,18 +46,18 @@ interface AggregateToolResultBudgetResult {
   bytesSaved: number
 }
 
-/** Options for {@link sanitizeModelHistory}. */
+/** `sanitizeModelHistory` 的选项。 */
 export interface SanitizeModelHistoryOptions {
-  /** Latest known file revision per path (workspace kernel) after successful mutations. */
+  /** 成功变更后，工作区内核已知的各路径最新文件修订。 */
   workspaceRevisionByPath?: Readonly<Record<string, string>>
   /**
-   * Paths touched on disk outside kernel-tracked revisions (e.g. editor saves, external tools).
-   * Matching workspace read tool snapshots are rewritten as stale hints.
+   * 在内核修订跟踪之外被磁盘改动的路径，例如编辑器保存或外部工具写入。
+   * 匹配的工作区读取快照会被改写为过期提示。
    */
   workspaceExternallyTouchedPaths?: readonly string[]
   /**
-   * Tool call ids whose tool-result body must be replaced before provider replay.
-   * Used by the coding orchestrator to keep raw Discovery outputs out of Mutate/Verify/Synthesis.
+   * 供应方回放前必须替换工具结果正文的工具调用标识。
+   * 编码编排器用它避免原始发现阶段输出流入变更、验证和综合阶段。
    */
   orchestratorRedactedToolCallIds?: readonly string[]
 }

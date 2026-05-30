@@ -29,10 +29,9 @@ export type ComposerSubmenuId =
 
 export type ChatInputPromptFeatureLabelKey = PromptFeatureLabelKey
 
-// ─── Icon component type ─────────────────────────────────────────────────────
-// ComponentType<P> excludes ForwardRefExoticComponent (used by phosphor icons).
-// Define as a plain callable interface so both regular components and forwardRef
-// icons are structurally assignable.
+// ─── 图标组件类型 ─────────────────────────────────────────────────────────────
+// 通用组件类型不包含转发引用组件，因此这里定义成普通可调用接口，
+// 让常规组件和转发引用图标都能按结构赋值。
 export interface ChatInputIconComponent {
   (props: { size?: number | string; weight?: IconWeight }): React.ReactNode
 }

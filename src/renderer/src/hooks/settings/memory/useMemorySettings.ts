@@ -69,7 +69,7 @@ interface UseMemorySettingsOptions {
   memoryFilter?: (memory: MemoryRecord) => boolean
   filterResetKey?: string
   emptyLabel?: string
-  /** Hide funnel filters (selection header / toolbar); pins kind filter to “all”. */
+  /** 隐藏漏斗筛选器，并将类型筛选固定为全部。 */
   hideKindFilter?: boolean
 }
 

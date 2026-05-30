@@ -3,7 +3,7 @@ import type { ExecutionInteractions, ExecutionRecords } from '@velaros/agent-run
 import type { ExecutionRecord, StreamStatePayload } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
-/** Owns terminal execution state transitions and related cleanup side effects. */
+/** 负责终态执行状态流转及相关清理副作用。 */
 class ExecutionStateFacade {
   constructor(
     private readonly records: ExecutionRecords,

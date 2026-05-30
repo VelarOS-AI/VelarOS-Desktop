@@ -63,8 +63,9 @@ export function getDefaultApiRows(
     return generatedRows
   }
 
-  if (entry.layer === 'UI') {
-    return [
+  switch (entry.layer) {
+    case 'UI': {
+      return [
       {
         name: 'variant',
         description: t('componentLibrary.apiVariantDescription'),
@@ -86,10 +87,9 @@ export function getDefaultApiRows(
         defaultValue: 'false',
       },
     ]
-  }
-
-  if (entry.layer === 'Business') {
-    return [
+    }
+    case 'Business': {
+      return [
       {
         name: 'viewModel',
         description: t('componentLibrary.apiViewModelDescription'),
@@ -109,10 +109,9 @@ export function getDefaultApiRows(
         recommended: t('componentLibrary.apiRecommendedLocalizedCopy'),
       },
     ]
-  }
-
-  if (entry.layer === 'Feature') {
-    return [
+    }
+    case 'Feature': {
+      return [
       {
         name: 'surfaceState',
         description: t('componentLibrary.apiSurfaceStateDescription'),
@@ -124,10 +123,9 @@ export function getDefaultApiRows(
         type: 'object',
       },
     ]
-  }
-
-  if (entry.layer === 'Token') {
-    return [
+    }
+    case 'Token': {
+      return [
       {
         name: 'token',
         description: t('componentLibrary.apiTokenDescription'),
@@ -139,9 +137,9 @@ export function getDefaultApiRows(
         type: "'root' | 'workbench' | string",
       },
     ]
-  }
-
-  return [
+    }
+    default: {
+      return [
     {
       name: 'scope',
       description: t('componentLibrary.apiVisualScopeDescription'),
@@ -153,4 +151,6 @@ export function getDefaultApiRows(
       type: 'CSS variable set',
     },
   ]
+    }
+  }
 }

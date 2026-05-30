@@ -34,12 +34,12 @@ interface WorkerExecutionStreamOptions {
 /**
  * 执行事件总线。
  *
- * ExecutionService、AgentRunner、ToolExecutor 不直接依赖 BrowserWindow；
- * 它们只向这个总线 emit 事件。ChatExecutionCoordinator 再把事件转给 renderer。
+ * 执行服务、智能体运行器和工具执行器不直接依赖浏览器窗口；
+ * 它们只向这个总线发送事件。聊天执行协调器再把事件转给渲染进程。
  *
  * 事件分三类通道：
- *  - `agent`：模型文本/工具调用/runtime/notice 等流式片段，对应 renderer 的 stream 协议。
- *  - `state`：执行阶段、等待输入、完成态等状态机切换，用于 UI 控制态。
+ *  - `agent`：模型文本、工具调用、运行时和通知等流式片段，对应渲染进程的流协议。
+ *  - `state`：执行阶段、等待输入、完成态等状态机切换，用于界面控制态。
  *  - `debug`：执行图调试快照，仅在调试面板订阅时使用。
  *
  * 总线本身是同步派发——handler 抛错会冒泡到调用方；调用方（如 streamHelper）必须

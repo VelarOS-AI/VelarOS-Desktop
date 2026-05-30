@@ -14,12 +14,12 @@ export interface SettingsPanelDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: ReactNode
-  /** Shown immediately after the title (e.g. status pills). */
+  /** 紧随标题展示的附加内容，例如状态标签。 */
   titleAddon?: ReactNode
   description?: ReactNode
   /**
-   * `soft`: borderless header/body/footer bands with a light fill (Velar settings / inspect dialogs).
-   * `standard`: hairline dividers between chrome regions.
+   * 柔和样式：页眉、正文、页脚使用无边框浅底分区。
+   * 标准样式：各外壳区域之间使用细分隔线。
    */
   chroming?: 'standard' | 'soft'
   /** 默认 `md`；宽表单应显式使用 `lg`、`xl` 或 `wide`。 */

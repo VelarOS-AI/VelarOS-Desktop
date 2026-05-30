@@ -1,17 +1,17 @@
-/** Debounce batching fs.watch callbacks before merging into the touch accumulator. */
+/** 文件监听回调先防抖成批，再合并到触达累加器。 */
 export const WorkspaceFilesystemWatcherDebounceMs = 320
 
-/** Drop Workbench-reported editor snapshots older than this (avoid stale focus hints). */
+/** 丢弃早于该时长的工作台编辑器快照，避免过期聚焦提示。 */
 export const WorkspaceAgentEditorSnapshotTtlMs = 120_000
 
 /**
- * After a successful workspace-edit tool, ignore external FS touches briefly so watcher bursts
- * do not race `newRevisions` merged into {@link CodingSessionTracker}.
+ * 工作区编辑工具成功后，短暂忽略外部文件触达，
+ * 避免监听器突发事件与合并到编码会话跟踪器的新修订发生竞态。
  */
 export const WorkspaceKernelExternalTouchCooldownMs = 750
 
 /**
- * Editor snapshots without an associated chat session (e.g. Workbench while dev console session is active).
+ * 没有关联聊天会话的编辑器快照，例如开发控制台会话活跃时的工作台。
  */
 export const WorkspaceAgentEditorSnapshotSessionNoneKey = '__none__'
 

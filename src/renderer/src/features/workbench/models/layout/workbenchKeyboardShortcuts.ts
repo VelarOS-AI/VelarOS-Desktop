@@ -147,10 +147,20 @@ function toMatchableEvent(event: WorkbenchKeyboardEventLike): KeyboardEvent {
     code: '',
     getModifierState(name: string): boolean {
       if (name === 'Alt' || name === 'AltGraph') return event.altKey
-      if (name === 'Control') return event.ctrlKey
-      if (name === 'Meta') return event.metaKey
-      if (name === 'Shift') return event.shiftKey
-      return false
+      switch (name) {
+        case 'Control': {
+          return event.ctrlKey
+        }
+        case 'Meta': {
+          return event.metaKey
+        }
+        case 'Shift': {
+          return event.shiftKey
+        }
+        default: {
+          return false
+        }
+      }
     },
   }
   return shim as KeyboardEvent
@@ -175,20 +185,19 @@ function normalizeShortcutKey(key: string): string {
     return 'Enter'
   }
 
-  if (lower === 'arrowup') {
-    return 'ArrowUp'
-  }
-
-  if (lower === 'arrowdown') {
-    return 'ArrowDown'
-  }
-
-  if (lower === 'arrowleft') {
-    return 'ArrowLeft'
-  }
-
-  if (lower === 'arrowright') {
-    return 'ArrowRight'
+  switch (lower) {
+    case 'arrowup': {
+      return 'ArrowUp'
+    }
+    case 'arrowdown': {
+      return 'ArrowDown'
+    }
+    case 'arrowleft': {
+      return 'ArrowLeft'
+    }
+    case 'arrowright': {
+      return 'ArrowRight'
+    }
   }
 
   if (/^f\d{1,2}$/i.test(normalized)) {

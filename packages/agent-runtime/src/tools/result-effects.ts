@@ -50,7 +50,7 @@ export function isWorkspaceFileMutationTool(toolName: string): boolean {
   return WorkspaceFileMutationTools.has(toolName) || LegacyWorkspaceFileMutationTools.has(toolName)
 }
 
-/** @deprecated Legacy shim kept for backward compat — all mutations now go through kernel. */
+/** @deprecated 旧兼容垫片；所有变更现在都经过内核。 */
 export function isWorkspaceFileSuccessfulMutationTool(toolName: string): boolean {
   return WorkspaceFileMutationTools.has(toolName) || LegacyWorkspaceFileMutationTools.has(toolName)
 }
@@ -70,8 +70,7 @@ function shouldEmitUserActionCardNotice(card: unknown): boolean {
     return false
   }
 
-  // blocking action cards must be delivered through awaiting-confirmation so the
-  // run is paused and the card remains tied to the active assistant turn.
+  // 阻塞型行动卡必须走等待确认流程，这样执行会暂停，并继续绑定到当前助手轮次。
   return !isTrue(record?.blocking)
 }
 
@@ -155,9 +154,9 @@ function computeEffects(
     if (isFalse(changed)) return {}
     const fileChanged =
       isTrue(changed) ||
-      // @velaros/workspace kernel: changedFiles is string[]
+      // 工作区内核：变更文件字段是字符串数组。
       hasArrayItems(record?.changedFiles) ||
-      // Legacy: changedFiles was a number
+      // 旧形态：变更文件字段曾是数字。
       isPositiveNumber(record?.changedFiles)
     if (!fileChanged) return {}
     const changedRoot = readChangedRoot(record)

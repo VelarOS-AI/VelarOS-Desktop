@@ -8,6 +8,9 @@ import {
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
 import {
+  collapseWorkspaceBundleInCategoryList,
+  expandWorkspaceBundleInCategoryList,
+  isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
 } from '@velaros/core/constants/toolCategories'
 
@@ -17,9 +20,7 @@ import type {
   ToolCategoryId,
 } from '@shared/types'
 
-import {
-  renderParameterDescription as parameterDescription,
-} from '../../ToolDescription'
+import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
 
 export const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['browser', 'office'])
@@ -29,7 +30,9 @@ export function isPluginBackedToolCategory(categoryId: ToolCategoryId): boolean 
 }
 
 export const toolMapCategorySchema = z.enum(
-  Object.keys(ToolCategoryDefinitions).sort() as [ToolCategoryId, ...ToolCategoryId[]]
+  Object.keys(ToolCategoryDefinitions)
+    .filter((categoryId) => !isWorkspaceBundleMemberCategory(categoryId as ToolCategoryId))
+    .sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
 
 export const viewToolMapSchema = z.object({
@@ -55,11 +58,17 @@ export const viewToolMapSchema = z.object({
         usage: ['适合已知道大致工具名前缀时缩小 manifest。'],
       })
     ),
-  limit: z.number().int().min(1).max(100).default(80).describe(
-    parameterDescription({
-      description: '本页最多返回多少个工具名。',
-    })
-  ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(80)
+    .describe(
+      parameterDescription({
+        description: '本页最多返回多少个工具名。',
+      })
+    ),
   cursor: z
     .string()
     .regex(/^\d+$/)
@@ -122,11 +131,17 @@ export const listAvailableToolsSchema = z.object({
         description: '按工具名前缀过滤当前可见工具。',
       })
     ),
-  limit: z.number().int().min(1).max(100).default(80).describe(
-    parameterDescription({
-      description: '本页最多返回多少个工具。',
-    })
-  ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(80)
+    .describe(
+      parameterDescription({
+        description: '本页最多返回多少个工具。',
+      })
+    ),
   cursor: z
     .string()
     .regex(/^\d+$/)
@@ -191,11 +206,16 @@ export const loadToolSchemasSchema = z.object({
         notes: ['不要猜工具名。'],
       })
     ),
-  reason: z.string().trim().min(1).max(240).describe(
-    parameterDescription({
-      description: '为什么当前任务需要这些具体工具 schema。',
-    })
-  ),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .describe(
+      parameterDescription({
+        description: '为什么当前任务需要这些具体工具 schema。',
+      })
+    ),
 })
 
 export type LoadToolSchemasInput = z.infer<typeof loadToolSchemasSchema>
@@ -206,7 +226,8 @@ export const toolCategorySchema = z.enum(
     .filter(
       (categoryId) =>
         ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable &&
-        !isPluginBackedToolCategory(categoryId as ToolCategoryId)
+        !isPluginBackedToolCategory(categoryId as ToolCategoryId) &&
+        !isWorkspaceBundleMemberCategory(categoryId as ToolCategoryId)
     )
     .sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
@@ -232,11 +253,14 @@ export const enableToolCategoriesSchema = z
           notes: ['插件能力不要通过本工具启用。'],
         })
       ),
-    reason: z.string().min(1).describe(
-      parameterDescription({
-        description: '为什么需要这些能力的简短说明。',
-      })
-    ),
+    reason: z
+      .string()
+      .min(1)
+      .describe(
+        parameterDescription({
+          description: '为什么需要这些能力的简短说明。',
+        })
+      ),
   })
   .superRefine((value, issueCtx) => {
     // categories 至少要申请一个，否则工具调用没有意义。
@@ -276,11 +300,14 @@ export const disableToolCategoriesSchema = z
           notes: ['与聊天插件 prompt feature 同源。'],
         })
       ),
-    reason: z.string().min(1).describe(
-      parameterDescription({
-        description: '为什么不再需要这些能力的简短说明。',
-      })
-    ),
+    reason: z
+      .string()
+      .min(1)
+      .describe(
+        parameterDescription({
+          description: '为什么不再需要这些能力的简短说明。',
+        })
+      ),
   })
   .superRefine((value, issueCtx) => {
     if (!value.categories.isEmpty || !value.promptFeatures.isEmpty) {
@@ -339,11 +366,14 @@ export const listInactivePluginsSchema = z.object({
         notes: ['例如 office-。'],
       })
     ),
-  includeEnabled: z.boolean().default(false).describe(
-    parameterDescription({
-      description: '是否同时返回已经开启的插件。',
-    })
-  ),
+  includeEnabled: z
+    .boolean()
+    .default(false)
+    .describe(
+      parameterDescription({
+        description: '是否同时返回已经开启的插件。',
+      })
+    ),
   includeDescriptions: z
     .boolean()
     .default(true)
@@ -353,11 +383,17 @@ export const listInactivePluginsSchema = z.object({
         usage: ['只需要 id/label 时设为 false 以节省上下文。'],
       })
     ),
-  limit: z.number().int().min(1).max(50).default(20).describe(
-    parameterDescription({
-      description: '本页最多返回多少个插件。',
-    })
-  ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .default(20)
+    .describe(
+      parameterDescription({
+        description: '本页最多返回多少个插件。',
+      })
+    ),
   cursor: z
     .string()
     .regex(/^\d+$/)
@@ -447,7 +483,9 @@ export function selectSuggestedPromptFeatures(
 }
 
 /** 用户确认卡片中的工具分类一行；含 workspace 虚拟总开关时用人话描述。 */
-export function formatCategoryLineForConfirmation(rawCategories: ToolCategoryId[]): Nullable<string> {
+export function formatCategoryLineForConfirmation(
+  rawCategories: ToolCategoryId[]
+): Nullable<string> {
   if (rawCategories.isEmpty) {
     return null
   }
@@ -497,6 +535,18 @@ export function summarizeToolCategoriesForModel(ctx: ToolContext) {
   }))
 }
 
+export function expandWorkspaceCategoryFilter(
+  categoryIds: readonly ToolCategoryId[]
+): ToolCategoryId[] {
+  return expandWorkspaceBundleInCategoryList(categoryIds)
+}
+
+export function collapseRequestableCategoryIds(
+  categoryIds: readonly ToolCategoryId[]
+): ToolCategoryId[] {
+  return collapseWorkspaceBundleInCategoryList(categoryIds)
+}
+
 export function buildCapabilityAutoApprovalNotice(input: {
   categories: ToolCategoryId[]
   promptFeatures: ChatPromptFeatureId[]
@@ -517,4 +567,3 @@ export function buildCapabilityAutoApprovalNotice(input: {
     approvedAt,
   }
 }
-

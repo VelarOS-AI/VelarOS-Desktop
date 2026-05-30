@@ -1,22 +1,43 @@
-
 import { decideToolCategoryAccess } from '@velaros/agent-runtime'
-import {
-  normalizePromptFeatures,
-} from '@velaros/core/constants/promptFeatures'
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   DefaultEnabledToolCategories,
   expandWorkspaceBundleInCategoryList,
 } from '@velaros/core/constants/toolCategories'
 
-import type {
-  CapabilityAutoApprovalNotice,
-  ToolCategoryId,
-} from '@shared/types'
+import type { CapabilityAutoApprovalNotice, ToolCategoryId } from '@shared/types'
 
 import { defineVelaTool } from '../../ToolTypes'
 
-import type { DisableToolCategoriesInput, EnableToolCategoriesInput, ListAvailableToolsInput, ListInactivePluginsInput, LoadToolSchemasInput, ViewToolMapInput } from './Categories'
-import { buildCapabilityAutoApprovalNotice, buildPluginEntries, disableToolCategoriesSchema, ENABLE_TOOL_CATEGORIES_SCHEMA_HINT, enableToolCategoriesSchema, formatEnableToolConfirmationMessage, groupAvailableToolEntries, groupToolMapEntries, isPluginBackedToolCategory, listAvailableToolsSchema, listInactivePluginsSchema, loadToolSchemasSchema, parseToolMapCursor, PluginIntentFeatureMap, selectSuggestedPromptFeatures, summarizeToolCategoriesForModel, viewToolMapSchema } from './Categories'
+import type {
+  DisableToolCategoriesInput,
+  EnableToolCategoriesInput,
+  ListAvailableToolsInput,
+  ListInactivePluginsInput,
+  LoadToolSchemasInput,
+  ViewToolMapInput,
+} from './Categories'
+import {
+  buildCapabilityAutoApprovalNotice,
+  buildPluginEntries,
+  collapseRequestableCategoryIds,
+  disableToolCategoriesSchema,
+  ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
+  enableToolCategoriesSchema,
+  expandWorkspaceCategoryFilter,
+  formatEnableToolConfirmationMessage,
+  groupAvailableToolEntries,
+  groupToolMapEntries,
+  isPluginBackedToolCategory,
+  listAvailableToolsSchema,
+  listInactivePluginsSchema,
+  loadToolSchemasSchema,
+  parseToolMapCursor,
+  PluginIntentFeatureMap,
+  selectSuggestedPromptFeatures,
+  summarizeToolCategoriesForModel,
+  viewToolMapSchema,
+} from './Categories'
 
 const viewToolMap = defineVelaTool<ViewToolMapInput>({
   name: 'view_tool_map',
@@ -26,14 +47,17 @@ const viewToolMap = defineVelaTool<ViewToolMapInput>({
   suitable: ['需要查找可申请的按需分类或已启用分类里的工具名。'],
   forbidden: ['不要用它推断工具参数结构。'],
   usage: ['可传 categoryIds、toolNamePrefix、limit、cursor。'],
-  examples: [{ categoryIds: ["workspace-inspect"], limit: 40 }],
+  examples: [{ categoryIds: ['workspace'], limit: 40 }],
   notes: ['只返回 categoryId、toolNames 和 requestableCategoryIds，不含参数。'],
   schema: viewToolMapSchema,
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async ({ categoryIds = [], toolNamePrefix, limit = 80, cursor }, ctx) => {
     const allCategories = ctx.listToolCategories('all')
-    const categoryFilter = categoryIds.isEmpty ? null : new Set<ToolCategoryId>(categoryIds)
+    const expandedCategoryIds = expandWorkspaceCategoryFilter(categoryIds)
+    const categoryFilter = expandedCategoryIds.isEmpty
+      ? null
+      : new Set<ToolCategoryId>(expandedCategoryIds)
     const normalizedPrefix = toolNamePrefix?.trim()
     // 全局分类始终在 schema 中；插件分类只能由用户手动开启，也不列入 enable_tool_categories 索引。
     const requestableNonPluginCategories = allCategories.filter(
@@ -74,7 +98,9 @@ const viewToolMap = defineVelaTool<ViewToolMapInput>({
         nextCursor: nextOffset < filteredEnabledEntries.length ? String(nextOffset) : null,
       },
       enabled: groupToolMapEntries(pageEntries),
-      requestableCategoryIds: requestableCategories.map((entry) => entry.category.id),
+      requestableCategoryIds: collapseRequestableCategoryIds(
+        requestableCategories.map((entry) => entry.category.id)
+      ),
     }
   },
 })
@@ -83,19 +109,20 @@ const listAvailableTools = defineVelaTool<ListAvailableToolsInput>({
   name: 'list_available_tools',
   role: 'inspect',
   category: 'general',
-  summary: '分页列出当前上下文真实可用的工具清单，可按分类、工具名前缀过滤，并可省略说明以节省上下文。' +
-      '用户询问“你能用哪些工具/工具列表/有哪些能力”时必须先调用本工具；只能根据返回值回答，不要编造未返回的工具名。',
+  summary:
+    '分页列出当前上下文真实可用的工具清单，可按分类、工具名前缀过滤，并可省略说明以节省上下文。' +
+    '用户询问“你能用哪些工具/工具列表/有哪些能力”时必须先调用本工具；只能根据返回值回答，不要编造未返回的工具名。',
   suitable: [
-      '回答用户询问当前可用工具、核对某类工具是否已暴露、或在调用前确认工具名。',
-      '当前可见工具很多时，用 categoryIds/toolNamePrefix/limit/cursor 分页缩小返回。',
-    ],
+    '回答用户询问当前可用工具、核对某类工具是否已暴露、或在调用前确认工具名。',
+    '当前可见工具很多时，用 categoryIds/toolNamePrefix/limit/cursor 分页缩小返回。',
+  ],
   forbidden: [
-      '不要把未返回的工具说成可用；不要用本工具推断参数结构，参数只看本轮 schema 或 load_tool_schemas 后的 schema。',
-    ],
+    '不要把未返回的工具说成可用；不要用本工具推断参数结构，参数只看本轮 schema 或 load_tool_schemas 后的 schema。',
+  ],
   usage: [
-      '无参数调用会返回第一页当前可见工具；hasMore=true 时用 nextCursor 继续翻页。',
-      '只需要工具名时传 includeDescriptions=false；需要尚未启用的按需分类索引用 view_tool_map。',
-    ],
+    '无参数调用会返回第一页当前可见工具；hasMore=true 时用 nextCursor 继续翻页。',
+    '只需要工具名时传 includeDescriptions=false；需要尚未启用的按需分类索引用 view_tool_map。',
+  ],
   examples: [{}, {}],
   notes: ['只能根据返回值回答当前可用工具。'],
   schema: listAvailableToolsSchema,
@@ -108,7 +135,10 @@ const listAvailableTools = defineVelaTool<ListAvailableToolsInput>({
     const visibleToolNames = ctx.getCurrentVisibleToolNames()
     const visibleToolSet =
       visibleToolNames && !visibleToolNames.isEmpty ? new Set(visibleToolNames) : null
-    const categoryFilter = categoryIds.isEmpty ? null : new Set<ToolCategoryId>(categoryIds)
+    const expandedCategoryIds = expandWorkspaceCategoryFilter(categoryIds)
+    const categoryFilter = expandedCategoryIds.isEmpty
+      ? null
+      : new Set<ToolCategoryId>(expandedCategoryIds)
     const normalizedPrefix = toolNamePrefix?.trim()
     const availableToolEntries = ctx
       .listToolCategories('enabled')
@@ -154,16 +184,17 @@ const loadToolSchemas = defineVelaTool<LoadToolSchemasInput>({
   name: 'load_tool_schemas',
   role: 'inspect',
   category: 'general',
-  summary: '按工具名请求后续轮次注入具体工具 schema，并把这些工具加入运行模式预算保护。' +
-      '适合已经通过 view_tool_map 定位到工具名，但当前 run profile/schema 预算没有暴露对应工具参数时使用。' +
-      '本工具只做加载请求和轻量 manifest 返回，不返回完整参数 schema；调用后下一轮再按新的本轮工具 schema 使用目标工具。',
+  summary:
+    '按工具名请求后续轮次注入具体工具 schema，并把这些工具加入运行模式预算保护。' +
+    '适合已经通过 view_tool_map 定位到工具名，但当前 run profile/schema 预算没有暴露对应工具参数时使用。' +
+    '本工具只做加载请求和轻量 manifest 返回，不返回完整参数 schema；调用后下一轮再按新的本轮工具 schema 使用目标工具。',
   suitable: ['compact/tiny 或工具很多时，先看 manifest，再只加载少量真正需要调用的工具 schema。'],
   forbidden: [
-      '不要用来开启插件；不要猜工具名；不要一次加载整类工具。缺分类时用 enable_tool_categories，缺插件时用 list_inactive_plugins。',
-    ],
+    '不要用来开启插件；不要猜工具名；不要一次加载整类工具。缺分类时用 enable_tool_categories，缺插件时用 list_inactive_plugins。',
+  ],
   usage: [
-      '从 view_tool_map.enabled[].toolNames 或 list_available_tools 返回里挑 1-8 个工具名，传 toolNames 和 reason；下一轮根据实际暴露的 schema 调用。',
-    ],
+    '从 view_tool_map.enabled[].toolNames 或 list_available_tools 返回里挑 1-8 个工具名，传 toolNames 和 reason；下一轮根据实际暴露的 schema 调用。',
+  ],
   examples: [{}, {}],
   notes: ['本工具只记录加载请求，下一轮再按实际暴露 schema 调用目标工具。'],
   schema: loadToolSchemasSchema,
@@ -229,20 +260,21 @@ const listInactivePlugins = defineVelaTool<ListInactivePluginsInput>({
   name: 'list_inactive_plugins',
   role: 'inspect',
   category: 'general',
-  summary: '分页查询当前对话尚未手动开启的插件 manifest，可按意图、插件 id、前缀过滤，并可省略说明以节省上下文。此工具只读，不会开启插件，也不会触发自动批准。' +
-      '只有任务确实需要缺失插件时再用；例如网页/URL 操作用 browser，Office 产物用 office/document/spreadsheet/presentation/pdf，Widget 可有可无时不要主动推。' +
-      '若需要让用户点击开启，请再调用 show_user_action_cards，并由模型自行决定 blocking=true/false 以及卡片文案、图标和动作参数；当前任务必须依赖插件时显式传 blocking=true。',
+  summary:
+    '分页查询当前对话尚未手动开启的插件 manifest，可按意图、插件 id、前缀过滤，并可省略说明以节省上下文。此工具只读，不会开启插件，也不会触发自动批准。' +
+    '只有任务确实需要缺失插件时再用；例如网页/URL 操作用 browser，Office 产物用 office/document/spreadsheet/presentation/pdf，Widget 可有可无时不要主动推。' +
+    '若需要让用户点击开启，请再调用 show_user_action_cards，并由模型自行决定 blocking=true/false 以及卡片文案、图标和动作参数；当前任务必须依赖插件时显式传 blocking=true。',
   suitable: [
-      '需要确认 Browser Use、Office 或 Widget 插件是否已经开启，或需要给用户构造开启插件卡片前查询准确 prompt feature。',
-      '插件清单很多或只需 id 时，用 pluginIds/pluginIdPrefix/limit/cursor/includeDescriptions 缩小返回。',
-    ],
+    '需要确认 Browser Use、Office 或 Widget 插件是否已经开启，或需要给用户构造开启插件卡片前查询准确 prompt feature。',
+    '插件清单很多或只需 id 时，用 pluginIds/pluginIdPrefix/limit/cursor/includeDescriptions 缩小返回。',
+  ],
   forbidden: [
-      '不要用它开启插件；不要在插件不属于当前任务硬依赖时主动推销；不要把未读取页面里的插件说成已确认可用。',
-    ],
+    '不要用它开启插件；不要在插件不属于当前任务硬依赖时主动推销；不要把未读取页面里的插件说成已确认可用。',
+  ],
   usage: [
-      '先按 intent 查询；hasMore=true 时用 nextCursor 继续翻页。只需要 prompt feature 时传 includeDescriptions=false。',
-      '必须依赖缺失插件时，再用 show_user_action_cards 构造 blocking=true 的插件开启卡；可选插件用 blocking=false。',
-    ],
+    '先按 intent 查询；hasMore=true 时用 nextCursor 继续翻页。只需要 prompt feature 时传 includeDescriptions=false。',
+    '必须依赖缺失插件时，再用 show_user_action_cards 构造 blocking=true 的插件开启卡；可选插件用 blocking=false。',
+  ],
   examples: [{}, {}],
   notes: ['本工具只读，不会开启插件。'],
   schema: listInactivePluginsSchema,
@@ -263,14 +295,18 @@ const listInactivePlugins = defineVelaTool<ListInactivePluginsInput>({
     const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures())
     const requestedPluginIds = normalizePromptFeatures(pluginIds)
     const normalizedPrefix = pluginIdPrefix?.trim()
-    const features = requestedPluginIds.isEmpty ? PluginIntentFeatureMap[intent] : requestedPluginIds
+    const features = requestedPluginIds.isEmpty
+      ? PluginIntentFeatureMap[intent]
+      : requestedPluginIds
     const plugins = buildPluginEntries(features, enabledFeatures, includeEnabled).filter(
       (plugin) => !normalizedPrefix || plugin.id.startsWith(normalizedPrefix)
     )
     const offset = parseToolMapCursor(cursor)
     const pagePlugins = plugins.slice(offset, offset + limit)
     const nextOffset = offset + pagePlugins.length
-    const inactiveFeatures = pagePlugins.filter((plugin) => !plugin.enabled).map((plugin) => plugin.id)
+    const inactiveFeatures = pagePlugins
+      .filter((plugin) => !plugin.enabled)
+      .map((plugin) => plugin.id)
     const totalInactivePluginCount = plugins.filter((plugin) => !plugin.enabled).length
     const suggestedPromptFeatures =
       normalizedPrefix || !requestedPluginIds.isEmpty
@@ -304,9 +340,10 @@ const listInactivePlugins = defineVelaTool<ListInactivePluginsInput>({
       },
       inactivePluginIds: inactiveFeatures,
       suggestedPromptFeatures,
-      message: totalInactivePluginCount === 0
-        ? '当前筛选范围内的插件都已经开启；请直接使用本轮已暴露的具体工具。'
-        : '这些插件尚未开启。若当前任务必须依赖它们，请调用 show_user_action_cards 构造用户动作卡片，并显式传 blocking=true；不要尝试自动开启。hasMore=true 时用 nextCursor 继续翻页。',
+      message:
+        totalInactivePluginCount === 0
+          ? '当前筛选范围内的插件都已经开启；请直接使用本轮已暴露的具体工具。'
+          : '这些插件尚未开启。若当前任务必须依赖它们，请调用 show_user_action_cards 构造用户动作卡片，并显式传 blocking=true；不要尝试自动开启。hasMore=true 时用 nextCursor 继续翻页。',
     }
   },
 })
@@ -321,7 +358,7 @@ const enableToolCategories = defineVelaTool<EnableToolCategoriesInput>({
   forbidden: ['不要用它开启 Office、Browser Use 或 Widget 插件。'],
   protocol: ['先用 view_tool_map 确认分类；再申请 categories；获批后按本轮 schema 使用具体工具。'],
   usage: ['传 categories 和 reason。'],
-  examples: [{ categories: ["workspace"], reason: "需要读取并修改项目文件" }],
+  examples: [{ categories: ['workspace'], reason: '需要读取并修改项目文件' }],
   notes: ['项目 workspace 工具在进入项目工作区后通常会自动启用。'],
   schema: enableToolCategoriesSchema,
   permissions: [],
@@ -468,7 +505,7 @@ const disableToolCategories = defineVelaTool<DisableToolCategoriesInput>({
   suitable: ['不再需要某些按需工具分类或插件 prompt feature。'],
   forbidden: ['不要尝试卸载 general 等默认保护类别。'],
   usage: ['传 categories、promptFeatures 中至少一类，并说明 reason。'],
-  examples: [{ categories: ["workspace"], reason: "任务已结束" }],
+  examples: [{ categories: ['workspace'], reason: '任务已结束' }],
   notes: ['卸载后对应工具会从后续工具列表移除。'],
   schema: disableToolCategoriesSchema,
   permissions: [],
@@ -485,9 +522,7 @@ const disableToolCategories = defineVelaTool<DisableToolCategoriesInput>({
     const categoriesToDisable = expandedCategories.filter((id) => !protectedSet.has(id))
 
     const enabledCategoriesBefore = new Set(ctx.codingSession.getEnabledToolCategories())
-    const enabledPromptFeaturesBefore = new Set(
-      ctx.codingSession.getEnabledPromptFeatures()
-    )
+    const enabledPromptFeaturesBefore = new Set(ctx.codingSession.getEnabledPromptFeatures())
 
     const categoriesRemoved = categoriesToDisable.filter((id) => enabledCategoriesBefore.has(id))
     const featuresRemoved = requestedPromptFeatures.filter((f) =>
@@ -503,10 +538,9 @@ const disableToolCategories = defineVelaTool<DisableToolCategoriesInput>({
     if (!categoriesRemoved.isEmpty) {
       ctx.codingSession.disableToolCategories(categoriesRemoved, reason)
     }
-    const enabledPromptFeaturesAfter =
-      requestedPromptFeatures.length
-        ? ctx.codingSession.disablePromptFeatures(requestedPromptFeatures, reason)
-        : ctx.codingSession.getEnabledPromptFeatures()
+    const enabledPromptFeaturesAfter = requestedPromptFeatures.length
+      ? ctx.codingSession.disablePromptFeatures(requestedPromptFeatures, reason)
+      : ctx.codingSession.getEnabledPromptFeatures()
 
     const disabledSomething = !categoriesRemoved.isEmpty || !featuresRemoved.isEmpty
 

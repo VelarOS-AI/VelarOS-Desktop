@@ -21,9 +21,9 @@ export interface NumberInputProps
   step?: number
   integer?: boolean
   onChange: (value: number) => void
-  /** Icon button `label` / `aria-label` for the decrement control */
+  /** 递减控制图标按钮的标签和无障碍标签。 */
   decrementLabel?: string
-  /** Icon button `label` / `aria-label` for the increment control */
+  /** 递增控制图标按钮的标签和无障碍标签。 */
   incrementLabel?: string
 }
 

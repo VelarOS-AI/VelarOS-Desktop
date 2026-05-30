@@ -224,19 +224,20 @@ function getProjectAiIndexActionLabel({
     return t(projectAiIndexPhaseKey(status?.phase ?? 'scanning-project'))
   }
 
-  if (status?.status === 'ready') {
-    return t('workbench.aiIndexRewarm')
+  switch (status?.status) {
+    case 'ready': {
+      return t('workbench.aiIndexRewarm')
+    }
+    case 'failed': {
+      return t('workbench.aiIndexRetry')
+    }
+    case 'disabled': {
+      return t('workbench.aiIndexOff')
+    }
+    default: {
+      return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')
+    }
   }
-
-  if (status?.status === 'failed') {
-    return t('workbench.aiIndexRetry')
-  }
-
-  if (status?.status === 'disabled') {
-    return t('workbench.aiIndexOff')
-  }
-
-  return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')
 }
 
 function getProjectAiIndexActionTitle({
@@ -287,7 +288,7 @@ function projectAiIndexPhaseKey(
   }
 }
 
-/** Legacy standalone title row (Workbench now composes Leading + Tabs + Trailing in `EditorPanel`). */
+/** 旧的独立标题行；工作台现在在编辑器面板中组合左侧、标签和右侧区域。 */
 export function TopToolbar(props: TopToolbarProps): ReactElement {
   return (
     <header className={styles.workbenchTopToolbar}>

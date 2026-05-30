@@ -148,14 +148,16 @@ function readDefaultValue(
     return undefined
   }
 
-  if (fieldType === 'checkbox') {
-    return ['true', '1', 'yes', 'checked'].includes(raw.toLowerCase())
-  }
-  if (fieldType === 'checkboxes') {
-    return raw
+  switch (fieldType) {
+    case 'checkbox': {
+      return ['true', '1', 'yes', 'checked'].includes(raw.toLowerCase())
+    }
+    case 'checkboxes': {
+      return raw
       .split(',')
       .map((item) => item.trim())
       .filter((item) => !item.isBlank)
+    }
   }
   if (fieldType === 'number') {
     const parsed = Number(raw)

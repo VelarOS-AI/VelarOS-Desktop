@@ -51,7 +51,7 @@ const DEFAULT_LIST_MAX_DEPTH = 3
 const log = Log.tag('WorkspaceDomainService')
 
 // ---------------------------------------------------------------------------
-// Adapters: workspace kernel types → desktop types
+// 适配器：工作区内核类型到桌面类型。
 // ---------------------------------------------------------------------------
 
 function kernelEntryToFileEntry(entry: FileListEntry): WorkspaceFileEntry {
@@ -66,7 +66,7 @@ function kernelReadToFileResult(
   const startLine = result.range?.startLine ?? 1
   const totalLines = result.totalLines ?? fileContent.split('\n').length
   const endLine = result.range?.endLine ?? totalLines
-  // totalChars reflects full file size (from snapshot); returnedChars is the chunk returned.
+  // 总字符数来自完整文件快照，返回字符数是本次返回片段。
   const totalChars = result.snapshot?.size ?? fileContent.length
   return {
     path: result.snapshot?.path ?? requestedPath,
@@ -94,7 +94,7 @@ function kernelHitToSearchMatch(hit: SearchHit, _contextLines: number): Workspac
   }
 }
 
-/** Minimal glob match: supports * and ** wildcards. */
+/** 最小通配匹配：支持单星和双星通配符。 */
 function simpleGlobMatch(path: string, glob: string): boolean {
   const pattern = glob
     .replace(/[.+^${}()|[\]\\]/g, '\\$&')
