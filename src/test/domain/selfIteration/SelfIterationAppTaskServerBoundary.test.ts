@@ -40,6 +40,10 @@ const AppTaskServerSupervisorRuntimeControlPath = resolve(
   RootDir,
   'src/main/selfIteration/AppTaskServerSupervisorRuntimeControl.ts'
 )
+const AppTaskServerSupervisorLedgerControlPath = resolve(
+  RootDir,
+  'src/main/selfIteration/AppTaskServerSupervisorLedgerControl.ts'
+)
 const AppTaskServerSupervisorRuntimeGatewayPath = resolve(
   RootDir,
   'src/main/selfIteration/AppTaskServerSupervisorRuntimeGateway.ts'
@@ -346,6 +350,8 @@ test('AppTaskServerSupervisorControls delegates runtime delivery control result 
   )
   const runtimeControlSource = readFileSync(AppTaskServerSupervisorRuntimeControlPath, 'utf-8')
 
+  assert.match(runtimeControlSource, /function recordSupervisorMessageControl/)
+  assert.match(runtimeControlSource, /function recordSupervisorApprovalControl/)
   assert.match(runtimeControlSource, /function resolveSupervisorRuntimeControlDelivery/)
   assert.match(runtimeControlSource, /function buildSupervisorRuntimeControlPayload/)
   assert.match(runtimeControlSource, /function buildSupervisorMessageControlNextActions/)
@@ -361,6 +367,54 @@ test('AppTaskServerSupervisorControls delegates runtime delivery control result 
     controlsSource.includes('summarizeRuntimeExecution('),
     false,
     'AppTaskServerSupervisorControls should not inline runtime execution summaries'
+  )
+  assert.equal(
+    controlsSource.includes('Supervisor message delivered to runtime'),
+    false,
+    'AppTaskServerSupervisorControls should not inline supervisor message runtime event copy'
+  )
+  assert.equal(
+    controlsSource.includes('Supervisor approval applied to runtime'),
+    false,
+    'AppTaskServerSupervisorControls should not inline supervisor approval runtime event copy'
+  )
+})
+
+test('AppTaskServerSupervisorControls delegates ledger-only supervisor control recording', () => {
+  const controlsSource = readFileSync(AppTaskServerSupervisorControlsPath, 'utf-8')
+
+  assert.equal(
+    existsSync(AppTaskServerSupervisorLedgerControlPath),
+    true,
+    'AppTaskServerSupervisorLedgerControl.ts should exist'
+  )
+  const ledgerControlSource = readFileSync(AppTaskServerSupervisorLedgerControlPath, 'utf-8')
+
+  assert.match(ledgerControlSource, /function recordSupervisorTurnControl/)
+  assert.match(ledgerControlSource, /function recordSupervisorEvaluationControl/)
+  assert.match(ledgerControlSource, /function recordSupervisorProfileControl/)
+  assert.match(ledgerControlSource, /function recordSupervisorQualityControl/)
+  assert.match(ledgerControlSource, /profileControlRuntimeSkippedReason/)
+  assert.match(controlsSource, /from '\.\/AppTaskServerSupervisorLedgerControl'/)
+  assert.equal(
+    controlsSource.includes('Supervisor turn recorded'),
+    false,
+    'AppTaskServerSupervisorControls should not inline supervisor turn ledger event copy'
+  )
+  assert.equal(
+    controlsSource.includes('Supervisor evaluation recorded'),
+    false,
+    'AppTaskServerSupervisorControls should not inline supervisor evaluation ledger event copy'
+  )
+  assert.equal(
+    controlsSource.includes('Supervisor quality run recorded'),
+    false,
+    'AppTaskServerSupervisorControls should not inline supervisor quality ledger event copy'
+  )
+  assert.equal(
+    controlsSource.includes('Use the Supervisor Lane'),
+    false,
+    'AppTaskServerSupervisorControls should not inline ledger-only next action copy'
   )
 })
 

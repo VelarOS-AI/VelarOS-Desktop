@@ -1,12 +1,37 @@
 import type {
+  SelfIterationAppendEventRequest,
+  SelfIterationEventRecord,
+  SelfIterationSupervisorAppendMessageRequest,
   SelfIterationSupervisorApprovalDecision,
   SelfIterationSupervisorControlResult,
+  SelfIterationSupervisorProvideApprovalRequest,
 } from '@shared/types'
 
 import {
   type SelfIterationSupervisorRuntimeDelivery,
   summarizeRuntimeExecution,
 } from './AppTaskServerRuntimeDelivery'
+import { messagePreview } from './AppTaskServerSupervisorControlPresentation'
+
+interface SupervisorRuntimeControlServicePort {
+  appendEvent(request: SelfIterationAppendEventRequest): SelfIterationEventRecord
+}
+
+type SupervisorAppendMessageControlRequest = Omit<
+  SelfIterationSupervisorAppendMessageRequest,
+  'requestedBy' | 'runId'
+> & {
+  requestedBy: string
+  runId: string
+}
+
+type SupervisorProvideApprovalControlRequest = Omit<
+  SelfIterationSupervisorProvideApprovalRequest,
+  'requestedBy' | 'runId'
+> & {
+  requestedBy: string
+  runId: string
+}
 
 function resolveSupervisorRuntimeControlDelivery(
   runtimeDelivery: SelfIterationSupervisorRuntimeDelivery
@@ -69,10 +94,104 @@ function buildSupervisorApprovalControlNextActions(
       ]
 }
 
+function recordSupervisorMessageControl({
+  service,
+  request,
+  runtimeDelivery,
+}: {
+  service: SupervisorRuntimeControlServicePort
+  request: SupervisorAppendMessageControlRequest
+  runtimeDelivery: SelfIterationSupervisorRuntimeDelivery
+}): SelfIterationSupervisorControlResult {
+  const delivery = resolveSupervisorRuntimeControlDelivery(runtimeDelivery)
+  const event = service.appendEvent({
+    runId: request.runId,
+    kind: 'user-command',
+    title: runtimeDelivery.execution
+      ? 'Supervisor message delivered to runtime'
+      : 'Supervisor message appended',
+    summary: messagePreview(request.message),
+    payload: {
+      action: 'append-message',
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      requestedBy: request.requestedBy,
+      target: request.target,
+      delivery,
+      message: request.message,
+      ...buildSupervisorRuntimeControlPayload(runtimeDelivery),
+    },
+  })
+
+  return {
+    schemaVersion: 1,
+    kind: 'velaros.selfIterationSupervisorControlResult',
+    generatedAt: new Date().toISOString(),
+    action: 'append-message',
+    taskId: request.taskId,
+    runId: request.runId,
+    status: 'recorded',
+    delivery,
+    event,
+    nextActions: buildSupervisorMessageControlNextActions(runtimeDelivery),
+  }
+}
+
+function recordSupervisorApprovalControl({
+  service,
+  request,
+  runtimeDelivery,
+}: {
+  service: SupervisorRuntimeControlServicePort
+  request: SupervisorProvideApprovalControlRequest
+  runtimeDelivery: SelfIterationSupervisorRuntimeDelivery
+}): SelfIterationSupervisorControlResult {
+  const delivery = resolveSupervisorRuntimeControlDelivery(runtimeDelivery)
+  const event = service.appendEvent({
+    runId: request.runId,
+    kind: 'user-command',
+    title: buildSupervisorApprovalControlTitle(runtimeDelivery, request.decision),
+    summary: request.reason ?? `${request.decision} ${request.riskLevel} risk request`,
+    payload: {
+      action: 'provide-approval',
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      requestedBy: request.requestedBy,
+      delivery,
+      decision: request.decision,
+      riskLevel: request.riskLevel,
+      approvalId: toNullable(request.approvalId),
+      target: toNullable(request.target),
+      reason: toNullable(request.reason),
+      ...buildSupervisorRuntimeControlPayload(runtimeDelivery),
+    },
+  })
+
+  return {
+    schemaVersion: 1,
+    kind: 'velaros.selfIterationSupervisorControlResult',
+    generatedAt: new Date().toISOString(),
+    action: 'provide-approval',
+    taskId: request.taskId,
+    runId: request.runId,
+    status: 'recorded',
+    delivery,
+    event,
+    nextActions: buildSupervisorApprovalControlNextActions(runtimeDelivery),
+  }
+}
+
 export {
   buildSupervisorApprovalControlNextActions,
   buildSupervisorApprovalControlTitle,
   buildSupervisorMessageControlNextActions,
   buildSupervisorRuntimeControlPayload,
+  recordSupervisorApprovalControl,
+  recordSupervisorMessageControl,
   resolveSupervisorRuntimeControlDelivery,
+}
+export type {
+  SupervisorAppendMessageControlRequest,
+  SupervisorProvideApprovalControlRequest,
+  SupervisorRuntimeControlServicePort,
 }

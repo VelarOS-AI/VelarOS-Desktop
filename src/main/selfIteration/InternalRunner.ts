@@ -7,30 +7,33 @@ import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
 import type {
   ExecutionRecord,
-  ExecutionStatus,
   SelfIterationAppendEventRequest,
   SelfIterationEventRecord,
   SelfIterationTaskRunnerDispatch,
   SelfIterationTaskRunnerExecution,
   SelfIterationUpdateRunRequest,
-  SessionPermissionApprovalMode,
 } from '@shared/types'
 
-import { ChatStreamBroadcastBridge } from '../chat/StreamBroadcastBridge'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
-import { ExecutionEventBus } from '../execution/Events'
 import type { SoloExecutionService } from '../execution/Solo'
 import type { TeamExecutionService } from '../execution/team/Service'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { WorkspaceRootService } from '../workspace/domain'
 
+import { createSelfIterationRunnerEventBus } from './InternalRunnerEventBus'
+import {
+  buildSkippedRunnerExecution,
+  DefaultSelfIterationRunnerTimeoutMs,
+  mapExecutionStatus,
+  nowIso,
+  resolveSelfIterationRunnerOrchestratorMode,
+  resolveSelfIterationRunnerPermissionApprovalMode,
+  trimSelfIterationRunnerTextPreview,
+} from './InternalRunnerSupport'
 import { resolvePluginPromptFeatures } from './PluginProfileConfig'
 import { resolveTeamProfileConfig } from './TeamProfileConfig'
-
-const DefaultRunnerTimeoutMs = 30 * 60 * 1000
-const MaxTextPreviewChars = 6_000
 
 interface SelfIterationRunnerLedgerPort {
   appendEvent(request: SelfIterationAppendEventRequest): SelfIterationEventRecord
@@ -47,88 +50,6 @@ interface SelfIterationTaskRunnerPort {
     ledger: SelfIterationRunnerLedgerPort,
     options?: ExecuteSelfIterationTaskDispatchOptions
   ): Promise<SelfIterationTaskRunnerExecution>
-}
-
-interface RunnerEventBusState {
-  eventCounts: Record<string, number>
-  textFragments: string[]
-  getExecutionId: () => Nullable<string>
-  setExecutionId: (value: Nullable<string>) => void
-  setRuntimeError: (value: Nullable<string>) => void
-}
-
-function nowIso(): string {
-  return new Date().toISOString()
-}
-
-function incrementCount(counts: Record<string, number>, key: string): void {
-  counts[key] = (counts[key] ?? 0) + 1
-}
-
-function trimTextPreview(text: string): Nullable<string> {
-  const normalized = text.trim()
-  if (!normalized) {
-    return null
-  }
-
-  return normalized.length > MaxTextPreviewChars
-    ? `${normalized.slice(0, MaxTextPreviewChars)}\n...[truncated]`
-    : normalized
-}
-
-function mapExecutionStatus(status: ExecutionStatus): SelfIterationTaskRunnerExecution['status'] {
-  switch (status) {
-    case 'completed':
-      return 'completed'
-    case 'failed':
-      return 'failed'
-    case 'aborted':
-      return 'aborted'
-    case 'awaiting_input':
-      return 'awaiting-input'
-    case 'awaiting_confirmation':
-      return 'awaiting-confirmation'
-    case 'pending':
-    case 'running':
-      return 'running'
-  }
-}
-
-function resolvePermissionApprovalMode(
-  dispatch: SelfIterationTaskRunnerDispatch
-): SessionPermissionApprovalMode {
-  return dispatch.permissionProfile?.approvalMode === 'full-access' ? 'full-access' : 'low-risk'
-}
-
-function resolveOrchestratorMode(dispatch: SelfIterationTaskRunnerDispatch): 'off' | 'on' {
-  const profile = dispatch.executionProfile
-  return profile?.agentMode === 'team' || profile?.orchestratorMode === 'on' ? 'on' : 'off'
-}
-
-function buildSkippedRunnerExecution(
-  dispatch: SelfIterationTaskRunnerDispatch,
-  status: Extract<SelfIterationTaskRunnerExecution['status'], 'not-required' | 'blocked'>,
-  nextActions: string[]
-): SelfIterationTaskRunnerExecution {
-  const generatedAt = nowIso()
-  return {
-    schemaVersion: 1,
-    kind: 'velaros.selfIterationTaskRunnerExecution',
-    generatedAt,
-    taskId: dispatch.taskId,
-    runId: dispatch.runId,
-    sessionId: dispatch.sessionId,
-    status,
-    dispatchStatus: dispatch.status,
-    executionId: null,
-    startedAt: null,
-    completedAt: generatedAt,
-    textPreview: null,
-    eventCounts: {},
-    error:
-      status === 'blocked' ? (dispatch.blockingReasons[0] ?? 'Runner dispatch is blocked.') : null,
-    nextActions,
-  }
 }
 
 class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort {
@@ -163,11 +84,13 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     let executionId: Nullable<string> = null
     let runtimeError: Nullable<string> = null
     const timeoutMs =
-      options.timeoutMs ?? dispatch.executionProfile?.timeoutMs ?? DefaultRunnerTimeoutMs
+      options.timeoutMs ??
+      dispatch.executionProfile?.timeoutMs ??
+      DefaultSelfIterationRunnerTimeoutMs
     this.log.info('internal ai runner start', {
       taskId: dispatch.taskId,
       sessionId: dispatch.sessionId,
-      mode: resolveOrchestratorMode(dispatch),
+      mode: resolveSelfIterationRunnerOrchestratorMode(dispatch),
     })
 
     if (dispatch.runId) {
@@ -217,7 +140,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
                 // The app-local task gateway has no originating renderer window.
                 // Broadcast the same stream protocol used by normal chats so a
                 // Dev Session opened from the gateway can display tool activity.
-                events: this.createRunnerEventBus({
+                events: createSelfIterationRunnerEventBus({
                   sessionId: dispatch.sessionId,
                   eventCounts,
                   textFragments,
@@ -248,7 +171,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
         status: mapExecutionStatus(execution.status),
         startedAt,
         eventCounts,
-        textPreview: trimTextPreview(textFragments.join('')),
+        textPreview: trimSelfIterationRunnerTextPreview(textFragments.join('')),
         error: execution.error ?? runtimeError,
       })
       this.log.info('internal ai runner end', {
@@ -266,7 +189,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
         status: runtimeError.includes('timeout') ? 'aborted' : 'failed',
         startedAt,
         eventCounts,
-        textPreview: trimTextPreview(textFragments.join('')),
+        textPreview: trimSelfIterationRunnerTextPreview(textFragments.join('')),
         error: runtimeError,
       })
       this.log.warn('internal ai runner end', {
@@ -319,57 +242,13 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
       sessionId: dispatch.sessionId,
       windowId: 0,
       promptFeatures: resolvePluginPromptFeatures(dispatch),
-      orchestratorMode: resolveOrchestratorMode(dispatch),
+      orchestratorMode: resolveSelfIterationRunnerOrchestratorMode(dispatch),
       thinkingDepth: executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth,
-      permissionApprovalMode: resolvePermissionApprovalMode(dispatch),
+      permissionApprovalMode: resolveSelfIterationRunnerPermissionApprovalMode(dispatch),
       selectedSkillIds: [],
       developerContext: dispatch.developerContext,
       grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
     }
-  }
-
-  private createRunnerEventBus(
-    state: RunnerEventBusState & { sessionId: string }
-  ): ExecutionEventBus {
-    const streamBridge = new ChatStreamBroadcastBridge({ sourceSessionId: state.sessionId })
-
-    return new ExecutionEventBus({
-      agent: (event) => {
-        streamBridge.handleEvent(event)
-        incrementCount(state.eventCounts, event.type)
-        if (event.type === 'text-delta') {
-          state.textFragments.push(event.text)
-        }
-        if (event.type === 'runtime') {
-          incrementCount(state.eventCounts, `runtime:${event.payload.kind}`)
-          if (event.payload.kind === 'error' || event.payload.kind === 'aborted') {
-            state.setRuntimeError(event.payload.message)
-          }
-          if (
-            event.payload.kind === 'awaiting-confirmation' ||
-            event.payload.kind === 'awaiting-input' ||
-            event.payload.kind === 'aborted'
-          ) {
-            state.setExecutionId(event.payload.executionId ?? state.getExecutionId())
-          }
-        }
-      },
-      state: (payload) => {
-        streamBridge.handleExecutionState(payload)
-        incrementCount(state.eventCounts, `state:${payload.kind}`)
-        if (
-          payload.kind === 'awaiting-confirmation' ||
-          payload.kind === 'awaiting-input' ||
-          payload.kind === 'aborted'
-        ) {
-          state.setExecutionId(payload.executionId ?? state.getExecutionId())
-        }
-      },
-      debug: (payload) => {
-        streamBridge.handleExecutionDebug(payload)
-        incrementCount(state.eventCounts, 'debug')
-      },
-    })
   }
 
   private finish(

@@ -18,10 +18,8 @@ import type {
   SelfIterationRuntimeContextProbeResult,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
-  SelfIterationSupervisorControlAction,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
-  SelfIterationSupervisorEventSummary,
   SelfIterationSupervisorProbeToolRequest,
   SelfIterationSupervisorRuntimeContextRequest,
   SelfIterationSupervisorTakeoverTurnRequest,
@@ -47,58 +45,16 @@ import type { SelfIterationDomainService } from './Domain'
 import { evaluateSelfIterationTaskResult } from './Evaluation'
 import type { SelfIterationTaskRunnerPort } from './InternalRunner'
 import { collectTaskQualityEvidence } from './QualityEvidence'
+import {
+  buildSelfIterationRunEventTail,
+  buildSelfIterationSupervisorEventStream,
+} from './ServiceEventStreams'
 import { SelfIterationTaskArtifactStore } from './TaskArtifactStore'
 import {
   type PrepareSelfIterationTaskRunOptions,
   SelfIterationTaskGatewayAdapter,
 } from './TaskGateway'
 import type { SelfIterationToolProbeService } from './ToolProbe'
-
-const SupervisorControlActions: readonly SelfIterationSupervisorControlAction[] = [
-  'abort-run',
-  'append-message',
-  'inspect-runtime-context',
-  'probe-tool',
-  'provide-approval',
-  'record-supervisor-turn',
-  'record-supervisor-evaluation',
-  'run-quality',
-  'set-execution-profile',
-  'set-permission-profile',
-  'set-plugin-profile',
-  'takeover-turn',
-]
-
-function isSupervisorControlAction(value: any): value is SelfIterationSupervisorControlAction {
-  return (
-    isString(value) &&
-    SupervisorControlActions.includes(value as SelfIterationSupervisorControlAction)
-  )
-}
-
-function extractSupervisorEventSummaries(
-  events: readonly SelfIterationEventRecord[]
-): SelfIterationSupervisorEventSummary[] {
-  return events.flatMap((event) => {
-    const payload = isPlainObject(event.payload) ? event.payload : {}
-    const action = payload.action
-    if (!isSupervisorControlAction(action)) return []
-
-    return [
-      {
-        eventId: toNullable(event.id),
-        runId: toNullable(event.runId),
-        action,
-        title: event.title,
-        summary: toNullable(event.summary),
-        requestedBy: isString(payload.requestedBy) ? payload.requestedBy : null,
-        delivery: isString(payload.delivery) ? payload.delivery : null,
-        createdAt: Number.isFinite(event.createdAt) ? event.createdAt : null,
-        payload,
-      },
-    ]
-  })
-}
 
 /**
  * 自迭代应用服务。
@@ -206,99 +162,17 @@ class SelfIterationService {
 
   /** 获取外部 AI 可轮询的 run 事件尾部。 */
   public getRunEventTail(request: SelfIterationRunEventTailRequest): SelfIterationRunEventTail {
-    const snapshot = this.getSnapshot(request)
-    const afterEventCreatedAt = request.afterEventCreatedAt
-    const events = isNumber(afterEventCreatedAt)
-      ? snapshot.events.filter((event) => event.createdAt > afterEventCreatedAt)
-      : snapshot.events
-    const latestEventCreatedAt = snapshot.events.reduce<Nullable<number>>(
-      (latest, event) => (isNull(latest) || event.createdAt > latest ? event.createdAt : latest),
-      null
-    )
-    const nextPollRequest: SelfIterationRunEventTailRequest = {
-      ...request,
-      afterEventCreatedAt: toOptional(latestEventCreatedAt ?? afterEventCreatedAt),
-    }
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationRunEventTail',
-      generatedAt: new Date().toISOString(),
-      request,
-      activeRun: snapshot.activeRun,
-      recentRuns: snapshot.recentRuns,
-      events,
-      eventCount: events.length,
-      latestEventCreatedAt,
-      resumeBrief: snapshot.resumeBrief,
-      nextPollRequest,
-    }
+    return buildSelfIterationRunEventTail(request, this.getSnapshot(request))
   }
 
   /** 获取 Dev Console 和外部 AI 共用的 supervisor 事件流。 */
   public getSupervisorEventStream(
     request: SelfIterationSupervisorEventStreamRequest
   ): SelfIterationSupervisorEventStream {
-    const probeSessionId = request.sessionId ?? `supervisor:${request.taskId}`
-    const probeRequest: SelfIterationSnapshotRequest = {
-      sessionId: probeSessionId,
-      workspaceRoot: request.workspaceRoot,
-      runId: toOptional(request.runId),
-      scope: 'workspace',
-      eventLimit: toOptional(request.eventLimit),
-      runLimit: toOptional(request.runLimit),
-    }
-
-    const probeSnapshot = this.getSnapshot(probeRequest)
-    const sessionId = request.sessionId ?? probeSnapshot.activeRun?.sessionId ?? probeSessionId
-    const runId = request.runId ?? probeSnapshot.activeRun?.id
-    const streamRequest: SelfIterationSupervisorEventStreamRequest = {
-      taskId: request.taskId,
-      workspaceRoot: request.workspaceRoot,
-      sessionId,
-      runId: toOptional(runId),
-      afterEventCreatedAt: toOptional(request.afterEventCreatedAt),
-      eventLimit: toOptional(request.eventLimit),
-      runLimit: toOptional(request.runLimit),
-    }
-
-    const eventTailRequest: SelfIterationRunEventTailRequest = {
-      sessionId,
-      workspaceRoot: request.workspaceRoot,
-      runId: toOptional(runId),
-      scope: 'workspace',
-      afterEventCreatedAt: toOptional(request.afterEventCreatedAt),
-      eventLimit: toOptional(request.eventLimit),
-      runLimit: toOptional(request.runLimit),
-    }
-
-    const eventTail = this.getRunEventTail(eventTailRequest)
-    const controls = extractSupervisorEventSummaries(eventTail.events)
-    const nextPollRequest: SelfIterationSupervisorEventStreamRequest = {
-      taskId: request.taskId,
-      workspaceRoot: request.workspaceRoot,
-      sessionId,
-      runId: toOptional(runId),
-      eventLimit: toOptional(request.eventLimit),
-      runLimit: toOptional(request.runLimit),
-      afterEventCreatedAt: toOptional(eventTail.latestEventCreatedAt),
-    }
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorEventStream',
-      generatedAt: new Date().toISOString(),
-      taskId: request.taskId,
-      workspaceRoot: request.workspaceRoot,
-      runId: toNullable(runId),
-      sessionId,
-      request: streamRequest,
-      eventTail,
-      controls,
-      controlCount: controls.length,
-      latestEventCreatedAt: eventTail.latestEventCreatedAt,
-      nextPollRequest,
-    }
+    return buildSelfIterationSupervisorEventStream(request, {
+      getSnapshot: (snapshotRequest) => this.getSnapshot(snapshotRequest),
+      getRunEventTail: (eventTailRequest) => this.getRunEventTail(eventTailRequest),
+    })
   }
 
   /** 读取 AI 管家 directive 账本，供 Dev Console 观测外部 AI 的接管意图。 */

@@ -1,15 +1,10 @@
 import type {
   SelfIterationAppendEventRequest,
   SelfIterationEventRecord,
-  SelfIterationSupervisorAppendMessageRequest,
   SelfIterationSupervisorApprovalDecision,
   SelfIterationSupervisorApprovalRiskLevel,
   SelfIterationSupervisorControlResult,
-  SelfIterationSupervisorProvideApprovalRequest,
   SelfIterationSupervisorQualityStatus,
-  SelfIterationSupervisorRecordEvaluationRequest,
-  SelfIterationSupervisorRecordTurnRequest,
-  SelfIterationSupervisorRunQualityRequest,
   SelfIterationTaskQualityPolicy,
 } from '@shared/types'
 
@@ -22,10 +17,6 @@ import {
   requireStringValue,
 } from './AppTaskServerRequest'
 import type { SelfIterationSupervisorProfileControlRoute } from './AppTaskServerRoutes'
-import {
-  profileControlRuntimeSkippedReason,
-  type SelfIterationSupervisorProfileControlRequest,
-} from './AppTaskServerRoutes'
 import type { AppTaskServerRuntimeDelivery } from './AppTaskServerRuntimeDelivery'
 import {
   type AppTaskServerSupervisorControlArtifactStore,
@@ -33,14 +24,21 @@ import {
   resolveSupervisorRuntimeControlContext,
 } from './AppTaskServerSupervisorControlRequest'
 import {
-  buildSupervisorApprovalControlNextActions,
-  buildSupervisorApprovalControlTitle,
-  buildSupervisorMessageControlNextActions,
-  buildSupervisorRuntimeControlPayload,
-  resolveSupervisorRuntimeControlDelivery,
+  recordSupervisorEvaluationControl,
+  recordSupervisorProfileControl,
+  recordSupervisorQualityControl,
+  recordSupervisorTurnControl,
+  type SupervisorEvaluationControlRequest,
+  type SupervisorProfileControlRequest,
+  type SupervisorQualityControlRequest,
+  type SupervisorTurnControlRequest,
+} from './AppTaskServerSupervisorLedgerControl'
+import {
+  recordSupervisorApprovalControl,
+  recordSupervisorMessageControl,
+  type SupervisorAppendMessageControlRequest,
+  type SupervisorProvideApprovalControlRequest,
 } from './AppTaskServerSupervisorRuntimeControl'
-
-const MessagePreviewMaxLength = 240
 
 interface AppTaskServerSupervisorControlsServicePort {
   appendEvent(request: SelfIterationAppendEventRequest): SelfIterationEventRecord
@@ -50,12 +48,6 @@ interface AppTaskServerSupervisorControlsOptions {
   service: AppTaskServerSupervisorControlsServicePort
   artifactStore: AppTaskServerSupervisorControlArtifactStore
   runtimeDelivery: AppTaskServerRuntimeDelivery
-}
-
-function messagePreview(message: string): string {
-  return message.length > MessagePreviewMaxLength
-    ? `${message.slice(0, MessagePreviewMaxLength)}...[truncated]`
-    : message
 }
 
 class AppTaskServerSupervisorControls {
@@ -81,7 +73,7 @@ class AppTaskServerSupervisorControls {
     const result = optionalStringValue(body.result, 'result')
     const nextWatch = optionalStringValue(body.nextWatch, 'nextWatch')
 
-    const turnRequest: SelfIterationSupervisorRecordTurnRequest = {
+    const turnRequest: SupervisorTurnControlRequest = {
       taskId,
       workspaceRoot,
       runId,
@@ -94,41 +86,7 @@ class AppTaskServerSupervisorControls {
       nextWatch: toOptional(nextWatch),
     }
 
-    const event = this.options.service.appendEvent({
-      runId,
-      kind: 'note',
-      title: 'Supervisor turn recorded',
-      summary: messagePreview(decision),
-      payload: {
-        action: 'record-supervisor-turn',
-        taskId,
-        workspaceRoot,
-        requestedBy,
-        delivery: 'ledger-only',
-        observed: turnRequest.observed,
-        decision: turnRequest.decision,
-        actionSummary: toNullable(turnRequest.actionSummary),
-        reasonSummary: toNullable(turnRequest.reasonSummary),
-        result: toNullable(turnRequest.result),
-        nextWatch: toNullable(turnRequest.nextWatch),
-      },
-    })
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorControlResult',
-      generatedAt: new Date().toISOString(),
-      action: 'record-supervisor-turn',
-      taskId,
-      runId,
-      status: 'recorded',
-      delivery: 'ledger-only',
-      event,
-      nextActions: [
-        'Use the Supervisor Lane or observe_task to review this external AI loop turn next to the internal AI run events.',
-        'Keep one supervisor turn per observe-decision-act cycle so future external agents can replay the debugging chain.',
-      ],
-    }
+    return recordSupervisorTurnControl(this.options.service, turnRequest)
   }
 
   public appendEvaluation(
@@ -150,7 +108,7 @@ class AppTaskServerSupervisorControls {
       optionalStringValue(body.summary, 'summary') ??
       optionalStringValue(evaluation.summary, 'evaluation.summary') ??
       `Supervisor evaluation: ${optionalStringValue(evaluation.outcome, 'evaluation.outcome') ?? 'unknown'}`
-    const evaluationRequest: SelfIterationSupervisorRecordEvaluationRequest = {
+    const evaluationRequest: SupervisorEvaluationControlRequest = {
       taskId,
       workspaceRoot,
       runId,
@@ -159,46 +117,7 @@ class AppTaskServerSupervisorControls {
       evaluation,
       loop,
     }
-    const event = this.options.service.appendEvent({
-      runId,
-      kind: 'note',
-      title: 'Supervisor evaluation recorded',
-      summary: messagePreview(summary),
-      payload: {
-        action: 'record-supervisor-evaluation',
-        taskId,
-        workspaceRoot,
-        requestedBy,
-        delivery: 'ledger-only',
-        evaluation: evaluationRequest.evaluation,
-        loop: evaluationRequest.loop ?? {},
-        outcome: toNullable(evaluation.outcome),
-        stopReason: toNullable(evaluation.stopReason),
-        repairActions: toNullable(evaluation.repairActions),
-        qualityRuns: toNullable(evaluation.qualityRuns),
-        latestQualityStatus: toNullable(evaluation.latestQualityStatus),
-        latestQualityRunId: toNullable(evaluation.latestQualityRunId),
-        finalTaskId: toNullable(evaluation.finalTaskId),
-        issues: toNullable(evaluation.issues),
-        nextActions: toNullable(evaluation.nextActions),
-      },
-    })
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorControlResult',
-      generatedAt: new Date().toISOString(),
-      action: 'record-supervisor-evaluation',
-      taskId,
-      runId,
-      status: 'recorded',
-      delivery: 'ledger-only',
-      event,
-      nextActions: [
-        'Use the Supervisor Lane or observe_task to review the external supervisor evaluation.',
-        'Use the recorded outcome, stop reason, and issues to decide the next control action.',
-      ],
-    }
+    return recordSupervisorEvaluationControl(this.options.service, evaluationRequest)
   }
 
   public appendMessage(
@@ -219,7 +138,7 @@ class AppTaskServerSupervisorControls {
     const message = requireStringValue(body.message, 'message')
     const target = optionalStringValue(body.target, 'target') ?? 'internal-ai-debug-session'
 
-    const appendRequest: SelfIterationSupervisorAppendMessageRequest = {
+    const appendRequest: SupervisorAppendMessageControlRequest = {
       taskId,
       workspaceRoot,
       runId,
@@ -231,38 +150,11 @@ class AppTaskServerSupervisorControls {
       taskStatus,
       appendRequest
     )
-    const delivery = resolveSupervisorRuntimeControlDelivery(runtimeDelivery)
-    const event = this.options.service.appendEvent({
-      runId,
-      kind: 'user-command',
-      title: runtimeDelivery.execution
-        ? 'Supervisor message delivered to runtime'
-        : 'Supervisor message appended',
-      summary: messagePreview(message),
-      payload: {
-        action: 'append-message',
-        taskId,
-        workspaceRoot,
-        requestedBy,
-        target: appendRequest.target,
-        delivery,
-        message,
-        ...buildSupervisorRuntimeControlPayload(runtimeDelivery),
-      },
+    return recordSupervisorMessageControl({
+      service: this.options.service,
+      request: appendRequest,
+      runtimeDelivery,
     })
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorControlResult',
-      generatedAt: new Date().toISOString(),
-      action: 'append-message',
-      taskId,
-      runId,
-      status: 'recorded',
-      delivery,
-      event,
-      nextActions: buildSupervisorMessageControlNextActions(runtimeDelivery),
-    }
   }
 
   public appendProfileControl(
@@ -281,50 +173,14 @@ class AppTaskServerSupervisorControls {
     })
     const profile = requirePlainObjectValue(body.profile, 'profile')
 
-    const controlRequest: SelfIterationSupervisorProfileControlRequest = {
+    const controlRequest: SupervisorProfileControlRequest = {
       taskId,
       workspaceRoot,
       runId,
       requestedBy,
       profile,
     }
-    const runtimeDeliverySkippedReason = profileControlRuntimeSkippedReason(route)
-    const event = this.options.service.appendEvent({
-      runId,
-      kind: 'user-command',
-      title: route.title,
-      summary: route.summary,
-      payload: {
-        action: route.action,
-        taskId,
-        workspaceRoot,
-        requestedBy,
-        delivery: 'ledger-only',
-        profile: controlRequest.profile,
-        profileKind: route.profileKind,
-        hotUpdateSupported: false,
-        appliesTo: 'next-repair-task',
-        effectiveScope: 'next-dispatched-internal-run',
-        runtimeDeliverySkippedReason,
-      },
-    })
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorControlResult',
-      generatedAt: new Date().toISOString(),
-      action: route.action,
-      taskId,
-      runId,
-      status: 'recorded',
-      delivery: 'ledger-only',
-      event,
-      nextActions: [
-        'Use observe_task or POST /runs/events to confirm the profile control is visible in the run ledger.',
-        'The next repair or dispatched internal AI runner will consume this profile event; active executions are not hot-swapped.',
-        runtimeDeliverySkippedReason,
-      ],
-    }
+    return recordSupervisorProfileControl(this.options.service, controlRequest, route)
   }
 
   public appendQualityRun(
@@ -358,7 +214,7 @@ class AppTaskServerSupervisorControls {
     const suiteIds = optionalStringArrayValue(body.suiteIds, 'suiteIds')
     const artifacts = optionalPlainObjectValue(body.artifacts, 'artifacts') ?? {}
     const result = optionalPlainObjectValue(body.result, 'result') ?? {}
-    const qualityRequest: SelfIterationSupervisorRunQualityRequest = {
+    const qualityRequest: SupervisorQualityControlRequest = {
       taskId,
       workspaceRoot,
       runId,
@@ -372,42 +228,7 @@ class AppTaskServerSupervisorControls {
       command: toOptional(command),
     }
 
-    const event = this.options.service.appendEvent({
-      runId,
-      kind: 'verification',
-      title: 'Supervisor quality run recorded',
-      summary: `${qualityRunId}: ${status}`,
-      payload: {
-        action: 'run-quality',
-        taskId,
-        workspaceRoot,
-        requestedBy,
-        delivery: 'external-executed',
-        qualityRunId: qualityRequest.qualityRunId,
-        status: qualityRequest.status,
-        suiteIds: qualityRequest.suiteIds ?? [],
-        qualityPolicy: toNullable(qualityRequest.qualityPolicy),
-        command: toNullable(qualityRequest.command),
-        artifacts: qualityRequest.artifacts ?? {},
-        result: qualityRequest.result ?? {},
-      },
-    })
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorControlResult',
-      generatedAt: new Date().toISOString(),
-      action: 'run-quality',
-      taskId,
-      runId,
-      status: 'recorded',
-      delivery: 'external-executed',
-      event,
-      nextActions: [
-        'Use observe_task to confirm the external quality run is visible in the internal run ledger.',
-        'Use the recorded quality artifacts to decide whether to repair code, prompts, tools, permissions, or docs.',
-      ],
-    }
+    return recordSupervisorQualityControl(this.options.service, qualityRequest)
   }
 
   public appendApproval(
@@ -439,7 +260,7 @@ class AppTaskServerSupervisorControls {
     const approvalId = optionalStringValue(body.approvalId, 'approvalId')
     const target = optionalStringValue(body.target, 'target')
 
-    const approvalRequest: SelfIterationSupervisorProvideApprovalRequest = {
+    const approvalRequest: SupervisorProvideApprovalControlRequest = {
       taskId,
       workspaceRoot,
       runId,
@@ -455,39 +276,11 @@ class AppTaskServerSupervisorControls {
       taskStatus,
       approvalRequest
     )
-    const delivery = resolveSupervisorRuntimeControlDelivery(runtimeDelivery)
-    const event = this.options.service.appendEvent({
-      runId,
-      kind: 'user-command',
-      title: buildSupervisorApprovalControlTitle(runtimeDelivery, decision),
-      summary: reason ?? `${decision} ${riskLevel} risk request`,
-      payload: {
-        action: 'provide-approval',
-        taskId,
-        workspaceRoot,
-        requestedBy,
-        delivery,
-        decision: approvalRequest.decision,
-        riskLevel: approvalRequest.riskLevel,
-        approvalId: toNullable(approvalRequest.approvalId),
-        target: toNullable(approvalRequest.target),
-        reason: toNullable(approvalRequest.reason),
-        ...buildSupervisorRuntimeControlPayload(runtimeDelivery),
-      },
+    return recordSupervisorApprovalControl({
+      service: this.options.service,
+      request: approvalRequest,
+      runtimeDelivery,
     })
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorControlResult',
-      generatedAt: new Date().toISOString(),
-      action: 'provide-approval',
-      taskId,
-      runId,
-      status: 'recorded',
-      delivery,
-      event,
-      nextActions: buildSupervisorApprovalControlNextActions(runtimeDelivery),
-    }
   }
 }
 

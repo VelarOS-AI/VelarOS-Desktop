@@ -30,6 +30,20 @@ export const projectContextIncludeSchema = z.enum([
 
 export type ProjectContextInclude = z.infer<typeof projectContextIncludeSchema>
 
+const PROJECT_CONTEXT_INCLUDE_FIELD_ENTRIES = [
+  { field: 'project', include: ['project'] },
+  { field: 'gitStatus', include: ['git', 'gitStatus'] },
+  { field: 'changedFiles', include: ['changedFiles'] },
+  { field: 'runningTasks', include: ['runningTasks'] },
+  { field: 'openPorts', include: ['openPorts'] },
+  { field: 'recentCommandRuns', include: ['recentCommandRuns', 'commands'] },
+  { field: 'recentFailedCommandRuns', include: ['recentFailedCommandRuns', 'failedCommands'] },
+  { field: 'suggestedNextStep', include: ['suggestedNextStep'] },
+] as const satisfies readonly {
+  field: keyof SystemProjectContextSummary
+  include: readonly ProjectContextInclude[]
+}[]
+
 // summarize_current_dev_environment 的 sections 白名单，避免默认返回过大的运行态摘要。
 export const devEnvironmentSectionSchema = z.enum([
   'all',
@@ -54,6 +68,22 @@ const DEFAULT_DEV_ENVIRONMENT_SECTIONS: DevEnvironmentSection[] = [
   'risks',
   'nextStep',
 ]
+
+const DEV_ENVIRONMENT_SECTION_FIELD_MAP = {
+  headline: 'headline',
+  project: 'activeProject',
+  projectContext: 'projectContext',
+  metrics: 'systemMetrics',
+  processes: 'relatedProcesses',
+  tasks: 'runningTasks',
+  ports: 'openPorts',
+  logs: 'recentLogs',
+  risks: 'risks',
+  nextStep: 'suggestedNextStep',
+} as const satisfies Record<
+  Exclude<DevEnvironmentSection, 'all'>,
+  keyof SystemDevEnvironmentSummary
+>
 
 // 项目发现/扫描工具共用的根目录、深度、黑名单与缓存刷新参数。
 export const projectDiscoveryScanBaseSchema = {
@@ -274,22 +304,12 @@ export function filterProjectContextSummary(
 
   const includeSet = new Set(include)
   const output: Partial<SystemProjectContextSummary> = {}
-  // 支持别名字段，例如 git -> gitStatus、commands -> recentCommandRuns。
-  const shouldInclude = (...keys: ProjectContextInclude[]) =>
-    keys.some((key) => includeSet.has(key))
 
-  if (shouldInclude('project')) output.project = summary.project
-  if (shouldInclude('git', 'gitStatus')) output.gitStatus = summary.gitStatus
-  if (shouldInclude('changedFiles')) output.changedFiles = summary.changedFiles
-  if (shouldInclude('runningTasks')) output.runningTasks = summary.runningTasks
-  if (shouldInclude('openPorts')) output.openPorts = summary.openPorts
-  if (shouldInclude('recentCommandRuns', 'commands')) {
-    output.recentCommandRuns = summary.recentCommandRuns
+  for (const { field, include: keys } of PROJECT_CONTEXT_INCLUDE_FIELD_ENTRIES) {
+    if (keys.some((key) => includeSet.has(key))) {
+      ;(output as Record<string, unknown>)[field] = summary[field]
+    }
   }
-  if (shouldInclude('recentFailedCommandRuns', 'failedCommands')) {
-    output.recentFailedCommandRuns = summary.recentFailedCommandRuns
-  }
-  if (shouldInclude('suggestedNextStep')) output.suggestedNextStep = summary.suggestedNextStep
 
   return output
 }
@@ -313,7 +333,6 @@ export function filterDevEnvironmentSummary(
   // 没传 sections 时使用保守默认值，降低普通调用的噪声和 token 占用。
   const includedSections =
     sections && !sections.isEmpty ? sections : DEFAULT_DEV_ENVIRONMENT_SECTIONS
-  const sectionSet = new Set(includedSections)
   const output: Partial<SystemDevEnvironmentSummary> & {
     generatedAt: number
     includedSections: DevEnvironmentSection[]
@@ -322,16 +341,11 @@ export function filterDevEnvironmentSummary(
     includedSections,
   }
 
-  if (sectionSet.has('headline')) output.headline = summary.headline
-  if (sectionSet.has('project')) output.activeProject = summary.activeProject
-  if (sectionSet.has('projectContext')) output.projectContext = summary.projectContext
-  if (sectionSet.has('metrics')) output.systemMetrics = summary.systemMetrics
-  if (sectionSet.has('processes')) output.relatedProcesses = summary.relatedProcesses
-  if (sectionSet.has('tasks')) output.runningTasks = summary.runningTasks
-  if (sectionSet.has('ports')) output.openPorts = summary.openPorts
-  if (sectionSet.has('logs')) output.recentLogs = summary.recentLogs
-  if (sectionSet.has('risks')) output.risks = summary.risks
-  if (sectionSet.has('nextStep')) output.suggestedNextStep = summary.suggestedNextStep
+  for (const section of includedSections) {
+    if (section === 'all') continue
+    const field = DEV_ENVIRONMENT_SECTION_FIELD_MAP[section]
+    ;(output as Record<string, unknown>)[field] = summary[field]
+  }
 
   return output
 }
