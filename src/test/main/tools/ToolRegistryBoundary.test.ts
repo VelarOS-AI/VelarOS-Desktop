@@ -13,6 +13,14 @@ const WorkspaceToolTypesPath = resolve(
   RootDir,
   'src/main/tools/collections/workspace/Types.ts'
 )
+const ToolRuntimeTypePaths = [
+  ToolTypesPath,
+  WorkspaceToolTypesPath,
+  resolve(RootDir, 'packages/browser-tools/src/Types.ts'),
+  resolve(RootDir, 'packages/office-tools/src/officeShared.ts'),
+  resolve(RootDir, 'packages/system-tools/src/Types.ts'),
+  resolve(RootDir, 'packages/memory-knowledge/src/Types.ts'),
+]
 
 const ExtractedRegistryMembers = [
   'schemaSerializedCharsCache',
@@ -61,5 +69,16 @@ test('desktop tool surface types alias the global tool-contract surface', () => 
     assert.match(source, /@velaros\/core\/tool-contract/)
     assert.match(source, /ToolContractSurface/)
     assert.equal(source.includes('interface VelaToolSurface'), false)
+  }
+})
+
+test('tool implementation types alias the global runtime contract', () => {
+  for (const path of ToolRuntimeTypePaths) {
+    const source = readFileSync(path, 'utf-8')
+
+    assert.match(source, /@velaros\/core\/tool-contract/, path)
+    assert.match(source, /ToolContractRuntimeSpec/, path)
+    assert.equal(source.includes('interface VelaTool<'), false, path)
+    assert.equal(source.includes('interface VelaToolSurface'), false, path)
   }
 })

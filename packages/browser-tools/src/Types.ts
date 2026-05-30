@@ -1,5 +1,4 @@
-import type { z } from 'zod'
-
+import type { ToolContractRuntimeSpec, ToolContractSurface } from '@velaros/core/tool-contract'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -20,9 +19,9 @@ import type {
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
+  BrowserPageWindowState,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
-  BrowserPageWindowState,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
@@ -35,10 +34,7 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
-  ToolCapabilitySchema,
-  ToolExposurePolicy,
   ToolPermission,
-  ToolSurfaceProfileId,
   WorkspaceFileEntry,
   WorkspaceListOptions,
   WorkspaceReadFileResult,
@@ -105,23 +101,10 @@ export interface BrowserToolContext {
 
 export type ToolContext = BrowserToolContext
 
-export interface VelaToolSurface<
+export type VelaToolSurface<
   TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
   TBaseInput extends Record<string, unknown> = Record<string, unknown>,
-> {
-  description: string
-  schema: z.ZodType<TSurfaceInput>
-  normalize?(input: TSurfaceInput, ctx: BrowserToolContext): TBaseInput
-}
+> = ToolContractSurface<TSurfaceInput, TBaseInput, BrowserToolContext>
 
-export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
-  description: string
-  schema: z.ZodType<TInput>
-  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<Record<string, unknown>, TInput>>>
-  permissions: ToolPermission[]
-  capabilities?: ToolCapabilitySchema
-  exposure?: ToolExposurePolicy
-  isAvailable?: (ctx: BrowserToolContext) => boolean
-  isConcurrencySafe?: (input: TInput) => boolean
-  execute: (input: TInput, ctx: BrowserToolContext) => Promise<unknown>
-}
+export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
+  ToolContractRuntimeSpec<TInput, BrowserToolContext, unknown, ToolPermission>

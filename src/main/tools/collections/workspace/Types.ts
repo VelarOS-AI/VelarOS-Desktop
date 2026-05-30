@@ -1,14 +1,8 @@
-import type { z } from 'zod'
-
-import type { ToolContractSurface } from '@velaros/core/tool-contract'
+import type { ToolContractRuntimeSpec, ToolContractSurface } from '@velaros/core/tool-contract'
 import type {
   SystemToolInstallSuggestion,
-  ToolCapabilitySchema,
-  ToolEffectDescriptor,
   ToolExecutionApi,
-  ToolExposurePolicy,
   ToolPermission,
-  ToolSurfaceProfileId,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
@@ -132,15 +126,5 @@ export type VelaToolSurface<
   TBaseInput extends Record<string, any> = Record<string, any>,
 > = ToolContractSurface<TSurfaceInput, TBaseInput, WorkspaceToolContext>
 
-export interface VelaTool<TInput extends Record<string, any> = Record<string, any>> {
-  description: string
-  schema: z.ZodType<TInput>
-  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
-  permissions: ToolPermission[]
-  capabilities?: ToolCapabilitySchema
-  exposure?: ToolExposurePolicy
-  isAvailable?: (ctx: WorkspaceToolContext) => boolean
-  isConcurrencySafe?: (input: TInput) => boolean
-  resolveToolEffect?: (input: TInput, ctx: WorkspaceToolContext) => ToolEffectDescriptor
-  execute: (input: TInput, ctx: WorkspaceToolContext) => Promise<any>
-}
+export type VelaTool<TInput extends Record<string, any> = Record<string, any>> =
+  ToolContractRuntimeSpec<TInput, WorkspaceToolContext, any, ToolPermission>

@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
-import type { z } from 'zod'
 
+import type { ToolContractRuntimeSpec } from '@velaros/core/tool-contract'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -18,8 +18,6 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   SystemOverview,
-  ToolCapabilitySchema,
-  ToolExposurePolicy,
   ToolPermission,
 } from '@velaros/core/types'
 
@@ -125,13 +123,5 @@ export interface MemoryKnowledgeToolContext {
 
 export type ToolContext = MemoryKnowledgeToolContext
 
-export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
-  description: string
-  schema: z.ZodType<TInput>
-  permissions: ToolPermission[]
-  capabilities?: ToolCapabilitySchema
-  exposure?: ToolExposurePolicy
-  isAvailable?: (ctx: MemoryKnowledgeToolContext) => boolean
-  isConcurrencySafe?: (input: TInput) => boolean
-  execute: (input: TInput, ctx: MemoryKnowledgeToolContext) => Promise<unknown>
-}
+export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
+  ToolContractRuntimeSpec<TInput, MemoryKnowledgeToolContext, unknown, ToolPermission>

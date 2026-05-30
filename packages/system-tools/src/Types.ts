@@ -1,5 +1,4 @@
-import type { z } from 'zod'
-
+import type { ToolContractRuntimeSpec } from '@velaros/core/tool-contract'
 import type {
   AgentDeveloperContext,
   SystemActiveProjectInference,
@@ -32,11 +31,8 @@ import type {
   SystemRevealPathResult,
   SystemRunCommandOptions,
   SystemShellEnvironmentRefreshResult,
-  ToolCapabilitySchema,
   ToolCategoryId,
-  ToolEffectDescriptor,
   ToolExecutionApi,
-  ToolExposurePolicy,
   ToolPermission,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
@@ -127,14 +123,5 @@ export interface SystemToolContext {
 
 export type ToolContext = SystemToolContext
 
-export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
-  description: string
-  schema: z.ZodType<TInput>
-  permissions: ToolPermission[]
-  capabilities?: ToolCapabilitySchema
-  exposure?: ToolExposurePolicy
-  isAvailable?: (ctx: SystemToolContext) => boolean
-  isConcurrencySafe?: (input: TInput) => boolean
-  resolveToolEffect?: (input: TInput, ctx: SystemToolContext) => ToolEffectDescriptor
-  execute: (input: TInput, ctx: SystemToolContext) => Promise<unknown>
-}
+export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
+  ToolContractRuntimeSpec<TInput, SystemToolContext, unknown, ToolPermission>

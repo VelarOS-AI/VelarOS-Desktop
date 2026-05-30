@@ -17,6 +17,7 @@ import {
   WorkspaceInternalEntryNameSet,
 } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
+import type { ToolContractRuntimeSpec } from '@velaros/core/tool-contract'
 import type {
   SystemCommandResult,
   SystemEnvironmentCommandAvailability,
@@ -24,8 +25,6 @@ import type {
   SystemToolInstallAlternative,
   SystemToolInstallSuggestion,
   ToolCapabilitySchema,
-  ToolExposurePolicy,
-  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
@@ -109,26 +108,8 @@ export interface OfficeToolContext {
   system: OfficeSystemApi
 }
 
-interface VelaToolSurface<
-  TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
-  TBaseInput extends Record<string, unknown> = Record<string, unknown>,
-> {
-  description: string
-  schema: z.ZodType<TSurfaceInput>
-  normalize?(input: TSurfaceInput, ctx: OfficeToolContext): TBaseInput
-}
-
-export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
-  description: string
-  schema: z.ZodType<TInput>
-  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<Record<string, unknown>, TInput>>>
-  permissions: OfficeToolPermission[]
-  capabilities?: ToolCapabilitySchema
-  exposure?: ToolExposurePolicy
-  isAvailable?: (ctx: OfficeToolContext) => boolean
-  isConcurrencySafe?: (input: TInput) => boolean
-  execute: (input: TInput, ctx: OfficeToolContext) => Promise<unknown>
-}
+export type VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> =
+  ToolContractRuntimeSpec<TInput, OfficeToolContext, unknown, OfficeToolPermission>
 
 export const OfficeDocumentWriteCapability = {
   effectKind: 'write',
