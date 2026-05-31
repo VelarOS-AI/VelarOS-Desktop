@@ -23,6 +23,13 @@ export {
   contextBuilderHelper,
   ContextBuilderParts,
 } from './ContextBuilder'
+export type { ContextDegradeAction, ContextDegradeActionKind, ContextDegradeChain } from './ContextDegradeLadder'
+export {
+  contextDegradeStaircaseLength,
+  HardCompactionTargetPercent,
+  resolveContextDegradeAction,
+  SoftCompactionTargetPercent,
+} from './ContextDegradeLadder'
 export type { ExtractToolEvidenceInput } from './ContextEvidenceLedger'
 export { ContextEvidenceLedger, contextEvidenceLedger } from './ContextEvidenceLedger'
 export type {
@@ -36,6 +43,12 @@ export type {
 export { ContextPipelineFactory, contextPipelineFactory } from './ContextPipelineFactory'
 export type { BuildContextRetrievalHandlesInput } from './ContextRetrievalPlanner'
 export { ContextRetrievalPlanner, contextRetrievalPlanner } from './ContextRetrievalPlanner'
+export {
+  ContextUsageCalibrator,
+  DefaultCalibrationFactor,
+  MaxCalibrationFactor,
+  MinCalibrationFactor,
+} from './ContextUsageCalibrator'
 export * from './history'
 export type {
   AgentLoopContextCompactionPayload,
@@ -43,7 +56,12 @@ export type {
   AgentLoopRuntime,
   AgentLoopToolDescriptor,
   AgentLoopToolRegistry,
+  DropHistoryToFallbackArgs,
+  DropHistoryToFallbackResult,
+  EmergencyCompactArgs,
+  EmergencyCompactResult,
   PrepareAgentLoopHistoryArgs,
+  PrepareAgentLoopHistoryResult,
 } from './LoopHistory'
 export { AgentLoopHistoryManager } from './LoopHistory'
 export type {
@@ -107,6 +125,7 @@ export {
   AgentConnectionRetryHelper,
   AiSdkMaxRetries,
   type ConnectionRetryOptions,
+  isContextOverflowError,
   MaxConnectionRetryAttempts,
   AgentConnectionRetryHelper as RetryPolicy,
 } from './retry'

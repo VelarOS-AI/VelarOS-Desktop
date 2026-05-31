@@ -1,5 +1,6 @@
 import { resolveModelContextWindow } from '../constants/chat'
 
+import { resolveUsableContextWindow } from './contextBudget'
 import { mapDefined } from './mapDefined'
 import { countTokensTiktoken, resolveTokenizerEngine } from './tokenizer'
 
@@ -7,6 +8,10 @@ export interface ContextUsageEstimate {
   estimatedTokens: number
   estimatedChars: number
   contextWindow: number
+  /** 扣除输出预留与安全余量后的可用窗口；未启用预算调优时等于 contextWindow。 */
+  usableContextWindow: number
+  /** 本次计量采用的输出预留 token 数（未启用时为 0）。 */
+  reservedOutputTokens: number
   tokenPercent: number
   payloadPercent: number
   percent: number
@@ -17,6 +22,18 @@ export interface EstimateContextUsageOptions {
   extraContext?: unknown
   extraEstimatedTokens?: LooseOptional<number>
   extraEstimatedChars?: LooseOptional<number>
+  /**
+   * 为模型本轮输出预留的 token 数；提供后 tokenPercent 改对“可用窗口”计量。
+   * 不提供时退化为旧行为（usable == contextWindow），保持向后兼容。
+   */
+  reservedOutputTokens?: LooseOptional<number>
+  /** 安全余量百分比，吸收本地估算与供应方计费口径偏差；与 reservedOutputTokens 同为可选。 */
+  safetyMarginPercent?: LooseOptional<number>
+  /**
+   * MMU 校准系数：由 ContextUsageCalibrator 依据“估算↔真实”残差学习得到，
+   * 乘到 estimatedTokens 上以贴近供应方真实输入用量。缺省/非法时按 1 处理。
+   */
+  calibrationFactor?: LooseOptional<number>
 }
 
 export const ContextUsageManualCompactionPercent = 50
@@ -429,10 +446,29 @@ export function estimateContextUsage(
     estimatedTokens = Math.ceil(estimatedChars / 4)
   }
 
+  // MMU 校准：把“估算→真实”学到的残差系数乘进估算值，使其贴近供应方真实输入用量。
+  const calibrationFactor = options.calibrationFactor
+  if (isFiniteNumber(calibrationFactor) && calibrationFactor > 0) {
+    estimatedTokens = Math.max(1, Math.ceil(estimatedTokens * calibrationFactor))
+  }
+
   const contextWindow = isFiniteNumber(options.contextWindow)
       ? Math.max(1, Math.floor(options.contextWindow))
       : resolveModelContextWindow(model)
-  const tokenPercent = Number(((estimatedTokens / contextWindow) * 100).toFixed(2))
+  // 预算调优为可选项：仅当调用方提供输出预留/安全余量时，才把百分比改对“可用窗口”计量；
+  // 否则退化为旧行为（usable == contextWindow），保证既有调用与测试不变。
+  const hasBudgetTuning =
+    isFiniteNumber(options.reservedOutputTokens) || isFiniteNumber(options.safetyMarginPercent)
+  const reservedOutputTokens = hasBudgetTuning
+    ? Math.max(0, Math.floor(options.reservedOutputTokens ?? 0))
+    : 0
+  const safetyMarginPercent = hasBudgetTuning
+    ? (options.safetyMarginPercent ?? 0).clamp(0, 90)
+    : 0
+  const usableContextWindow = hasBudgetTuning
+    ? resolveUsableContextWindow({ contextWindow, reservedOutputTokens, safetyMarginPercent })
+    : contextWindow
+  const tokenPercent = Number(((estimatedTokens / usableContextWindow) * 100).toFixed(2))
   const payloadPercent = Number(
     ((estimatedChars / ContextUsagePayloadWindowChars) * 100).toFixed(2)
   )
@@ -441,6 +477,8 @@ export function estimateContextUsage(
     estimatedTokens,
     estimatedChars,
     contextWindow,
+    usableContextWindow,
+    reservedOutputTokens,
     tokenPercent,
     payloadPercent,
     percent: tokenPercent,

@@ -40,6 +40,23 @@ interface NonConnectionApiErrorMatcher {
   reason: string
 }
 
+/** 上下文超限专用错误码：与 NonConnectionApiErrorCodes 的“context”子集对应。 */
+const ContextOverflowErrorCodes = new Set([
+  'context_length_exceeded',
+])
+
+/** 上下文超限专用消息匹配器：仅命中“窗口/上下文/token 过多”这一类语义。 */
+const ContextOverflowMessageMatchers: RegExp[] = [
+  /context length/i,
+  /context window/i,
+  /maximum context/i,
+  /too many tokens/i,
+  /reduce the length/i,
+  /prompt is too long/i,
+  /input is too long/i,
+  /string too long/i,
+]
+
 /**
  * 命中以下匹配器即视为“鉴权/配额/上下文超限”类错误，不应重试。
  *
@@ -178,6 +195,40 @@ class RetryPolicy {
     }
 
     return this.isTransientConnectionError(appError)
+  }
+
+  /**
+   * 判定是否为“上下文超限”类错误（缺页中断信号）。
+   *
+   * 与连接错误重试相互独立：连接错误重发同样请求即可；上下文超限重发同样历史只会再次失败，
+   * 必须先做应急压缩腾出空间再重试。调用方据此决定是否进入缺页兜底闭环。
+   */
+  public isContextOverflowError(error: unknown, depth = 0): boolean {
+    if (depth > 5 || !isPresent(error)) {
+      return false
+    }
+
+    const fingerprint = this.buildErrorFingerprint(error).toLowerCase()
+    if (ContextOverflowMessageMatchers.some((pattern) => pattern.test(fingerprint))) {
+      return true
+    }
+
+    const appError = AppError.from(error)
+    if (isString(appError.code) && ContextOverflowErrorCodes.has(appError.code.toLowerCase())) {
+      return true
+    }
+
+    if (isObject(error)) {
+      const record = error as Record<string, unknown>
+      const code = isString(record.code) ? record.code.toLowerCase() : null
+      const type = isString(record.type) ? record.type.toLowerCase() : null
+      if ((code && ContextOverflowErrorCodes.has(code)) ||
+        (type && ContextOverflowErrorCodes.has(type))) {
+        return true
+      }
+    }
+
+    return false
   }
 
   public isTransientConnectionError(error: AppError): boolean {
@@ -404,5 +455,21 @@ class RetryPolicy {
   }
 }
 
-export { AiSdkMaxRetries, type ConnectionRetryOptions, MaxConnectionRetryAttempts, RetryPolicy }
+const sharedRetryPolicy = new RetryPolicy()
+
+/**
+ * 独立的“上下文超限”判定函数：供 agent loop 在不持有 RetryPolicy 实例时直接复用同一套分类规则，
+ * 决定是否进入缺页兜底（应急压缩 + 重试一次）。
+ */
+function isContextOverflowError(error: unknown): boolean {
+  return sharedRetryPolicy.isContextOverflowError(error)
+}
+
+export {
+  AiSdkMaxRetries,
+  type ConnectionRetryOptions,
+  isContextOverflowError,
+  MaxConnectionRetryAttempts,
+  RetryPolicy,
+}
 export { RetryPolicy as AgentConnectionRetryHelper }

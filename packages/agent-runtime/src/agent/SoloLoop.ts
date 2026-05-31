@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import {
   AgentTurnCapWindDownMargin,
   SoloLoopMaxTurnsHardCap,
@@ -21,6 +22,12 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
+import {
+  allocateContextZones,
+  type ContextZoneAllocation,
+  resolveToolSchemaCharBudget,
+} from '@velaros/core/utils/contextZones'
 
 import {
   type AutoVerificationEvents,
@@ -38,6 +45,10 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import {
+  type ContextDegradeAction,
+  resolveContextDegradeAction,
+} from './ContextDegradeLadder'
+import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
   createInternalFollowUpMessage,
@@ -48,6 +59,7 @@ import {
   type AgentLoopToolRegistry,
 } from './LoopHistory'
 import { resolveSoloLoopTools } from './LoopRuntime'
+import { isContextOverflowError } from './retry'
 import type { AgentRoleResolution } from './RoleTypes'
 import {
   applyRunProfileToolExposure,
@@ -93,6 +105,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
       enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
       getBudgetOverrideToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolNames: () => string[]
+      getToolUsageScores?: () => Readonly<Record<string, number>>
     }
     setCurrentVisibleToolNames: (toolNames: string[]) => void
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
@@ -377,6 +390,10 @@ class SoloStreamLoop<
         roleAllowedTools: args.resolution.allowedTools,
         enabledToolNames: enabledToolDescriptors.map((tool) => tool.name),
       })
+      // 分区分配：把可用窗口切成 system/tools/recall/history，工具分区上限随真实窗口动态伸缩。
+      const zoneAllocation: ContextZoneAllocation = allocateContextZones({
+        contextWindow: roleRuntime.contextWindow ?? resolveModelContextWindow(roleRuntime.model),
+      })
       const toolExposure = applyRunProfileToolExposure(baseAllowedTools, runProfile, {
         protectedTools,
         toolDescriptors: enabledToolDescriptors,
@@ -384,8 +401,11 @@ class SoloStreamLoop<
           args.toolContext,
           baseAllowedTools
         ),
+        maxToolSchemaCharsOverride: resolveToolSchemaCharBudget(zoneAllocation),
+        toolUsageScores: args.toolContext.codingSession.getToolUsageScores?.(),
       })
-      const allowedTools = toolExposure.allowedTools
+      // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
+      let allowedTools = toolExposure.allowedTools
       args.toolContext.setCurrentVisibleToolNames(allowedTools)
       const promptBudget = isNumber(runProfileDefinition.budget.maxSystemPromptChars)
         ? {
@@ -426,13 +446,14 @@ class SoloStreamLoop<
         promptBudget,
       })
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
+        roleRuntime.model,
         args.toolContext,
         allowedTools,
         roleRuntime.contextWindow
       )
 
       // TODO[主链路-29]: 调模型前清洗/压缩 history，并把工具 schema 预估进上下文预算。
-      this.loopHistory.prepareHistory({
+      const preparedHistory = this.loopHistory.prepareHistory({
         mode: 'solo',
         model: roleRuntime.model,
         systemPrompt,
@@ -493,22 +514,74 @@ class SoloStreamLoop<
 
       // ToolExecutor 在单轮内收集并执行 tool calls；每轮新建，避免跨轮状态污染。
       // 注入 loop 级共享的 ExecutionPolicy，避免每轮多 new 一个无状态策略对象。
-      const executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy)
+      let executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy)
       try {
         // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会调用 AI SDK streamText。
-        const turnResult = await this.turnHelper.executeStreamTurn({
-          provider: roleRuntime.provider,
-          model: roleRuntime.model,
-          modelRequestOptions: roleRuntime.modelRequestOptions,
-          systemPrompt,
-          history: args.history,
-          toolContext: args.toolContext,
-          allowTools: allowedTools,
-          executor,
-          events: args.events,
-          abortSignal: args.abortController.signal,
-          turn,
-        })
+        // 缺页兜底：若模型因上下文超限报错，沿降级阶梯逐级释放压力后用同一轮重试（不计入对外步数）。
+        let turnResult: StreamTurnResult
+        let overflowAttempt = 0
+        for (;;) {
+          try {
+            turnResult = await this.turnHelper.executeStreamTurn({
+              provider: roleRuntime.provider,
+              model: roleRuntime.model,
+              modelRequestOptions: roleRuntime.modelRequestOptions,
+              systemPrompt,
+              history: args.history,
+              toolContext: args.toolContext,
+              allowTools: allowedTools,
+              executor,
+              events: args.events,
+              abortSignal: args.abortController.signal,
+              turn,
+            })
+            break
+          } catch (error) {
+            if (args.abortController.signal.aborted || !isContextOverflowError(error)) {
+              throw error
+            }
+            // 沿阶梯前进，直到某一级真正改变了状态（腾出空间/收窄工具/丢历史）再重试；
+            // 阶梯耗尽（surrender）则原样抛出，交由外层 handleStreamError 优雅收口为 error 状态。
+            let stateChanged = false
+            while (!stateChanged) {
+              const action = resolveContextDegradeAction('solo', overflowAttempt)
+              overflowAttempt += 1
+              if (action.kind === 'surrender') {
+                this.log.error('solo loop exhausted context degrade ladder; surrendering', {
+                  turn,
+                  attempts: overflowAttempt,
+                })
+                throw error
+              }
+              stateChanged = this.applySoloContextDegradeAction(action, {
+                roleRuntime,
+                systemPrompt,
+                history: args.history,
+                turn,
+                events: args.events,
+                contextUsageOptions,
+                baseAllowedTools,
+                protectedTools,
+                enabledToolDescriptors,
+                zoneAllocation,
+                toolContext: args.toolContext,
+                currentAllowedTools: allowedTools,
+                onToolsNarrowed: (next) => {
+                  allowedTools = next
+                },
+              })
+            }
+            // 上下文超限发生在请求建立阶段、工具尚未执行，重置 executor 以确保干净重放。
+            executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy)
+            continue
+          }
+        }
+        // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
+        this.loopHistory.recordActualUsage(
+          roleRuntime.model,
+          preparedHistory.estimate.estimatedTokens,
+          toNullable(turnResult.inputTokens)
+        )
         if (turnResult.hasToolUse) {
           // TODO[主链路-31]: 如果本轮模型发起工具调用，先把工具结果写回 history，然后 continue 进入下一轮 LLM。
           await this.turnHelper.appendToolResultsToHistory(args.history, executor)
@@ -600,6 +673,93 @@ class SoloStreamLoop<
       args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
       this.log.debug('agent done', { turns: turn })
       return { status: 'completed' }
+    }
+  }
+
+  /**
+   * 执行一级缺页降级动作；返回 true 表示该级真正改变了状态（可以重试本轮），
+   * 返回 false 表示该级无法腾出空间，调用方应继续走下一级阶梯。
+   */
+  private applySoloContextDegradeAction(
+    action: ContextDegradeAction,
+    ctx: {
+      roleRuntime: { model: string }
+      systemPrompt: string
+      history: ModelMessage[]
+      turn: number
+      events: TEvents
+      contextUsageOptions: EstimateContextUsageOptions
+      baseAllowedTools: string[]
+      protectedTools: string[]
+      enabledToolDescriptors: ToolDescriptor[]
+      zoneAllocation: ContextZoneAllocation
+      toolContext: TContext
+      currentAllowedTools: string[]
+      onToolsNarrowed: (next: string[]) => void
+    }
+  ): boolean {
+    switch (action.kind) {
+      case 'compact-soft':
+      case 'compact-hard': {
+        const recovery = this.loopHistory.emergencyCompact({
+          mode: 'solo',
+          model: ctx.roleRuntime.model,
+          systemPrompt: ctx.systemPrompt,
+          history: ctx.history,
+          turn: ctx.turn,
+          events: ctx.events,
+          contextUsageOptions: ctx.contextUsageOptions,
+          targetPercent: action.targetPercent,
+        })
+        if (recovery.recovered) {
+          this.log.warn('solo loop recovered context overflow via compaction', {
+            turn: ctx.turn,
+            level: action.level,
+            targetPercent: action.targetPercent,
+            removedMessages: recovery.removedMessages,
+            percentBefore: recovery.percentBefore,
+            percentAfter: recovery.percentAfter,
+          })
+        }
+        return recovery.recovered
+      }
+      case 'narrow-tools': {
+        const profile = action.narrowToProfile ?? 'tiny'
+        const narrowed = applyRunProfileToolExposure(ctx.baseAllowedTools, profile, {
+          protectedTools: ctx.protectedTools,
+          toolDescriptors: ctx.enabledToolDescriptors,
+          toolSchemaChars: this.toolRegistry.estimateToolSerializedCharsByName?.(
+            ctx.toolContext,
+            ctx.baseAllowedTools
+          ),
+          maxToolSchemaCharsOverride: resolveToolSchemaCharBudget(ctx.zoneAllocation),
+          toolUsageScores: ctx.toolContext.codingSession.getToolUsageScores?.(),
+        })
+        if (narrowed.allowedTools.length >= ctx.currentAllowedTools.length) {
+          return false
+        }
+
+        ctx.toolContext.setCurrentVisibleToolNames(narrowed.allowedTools)
+        ctx.onToolsNarrowed(narrowed.allowedTools)
+        this.log.warn('solo loop narrowed tools for context overflow', {
+          turn: ctx.turn,
+          level: action.level,
+          profile,
+          before: ctx.currentAllowedTools.length,
+          after: narrowed.allowedTools.length,
+        })
+        return true
+      }
+      case 'drop-history': {
+        const dropped = this.loopHistory.dropHistoryToFallback({
+          mode: 'solo',
+          history: ctx.history,
+          turn: ctx.turn,
+        })
+        return dropped.dropped
+      }
+      default:
+        return false
     }
   }
 

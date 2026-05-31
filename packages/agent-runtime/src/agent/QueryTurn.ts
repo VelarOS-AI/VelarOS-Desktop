@@ -70,6 +70,8 @@ export interface ExecuteQueryTurnArgs {
 export interface QueryTurnResult {
   hasToolUse: boolean
   text: string
+  /** 供应方返回的真实输入 token 数（若有）；用于 MMU 用量校准反馈。 */
+  inputTokens?: LooseOptional<number>
 }
 
 /**
@@ -265,7 +267,11 @@ class QueryTurn {
 
       this.emitUsageTelemetry(diagnostics, args)
 
-      return { hasToolUse: turnState.hasToolUse, text: accumulatedText }
+      return {
+        hasToolUse: turnState.hasToolUse,
+        text: accumulatedText,
+        inputTokens: diagnostics.inputTokens,
+      }
     } catch (error) {
       if (!didLogTurnEnd) {
         this.log.info('model query turn end', {

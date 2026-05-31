@@ -53,6 +53,7 @@ const RunProfileDefinitions: Record<
     budget: {
       maxToolCount: 6,
       maxSystemPromptChars: 4_000,
+      maxToolSchemaChars: null,
     },
     defaults: {
       thinkingDepth: 'fast',
@@ -70,6 +71,7 @@ const RunProfileDefinitions: Record<
     budget: {
       maxToolCount: 18,
       maxSystemPromptChars: 16_000,
+      maxToolSchemaChars: null,
     },
     defaults: {
       thinkingDepth: 'fast',
@@ -86,6 +88,9 @@ const RunProfileDefinitions: Record<
     budget: {
       maxToolCount: null,
       maxSystemPromptChars: 60_000,
+      // 不限制工具“数量”，但限制工具 schema“字节总量”（约 30K tokens）：
+      // 这样无论启用多少插件/工具，单轮工具暴露占用的上下文都有硬上限。
+      maxToolSchemaChars: 120_000,
     },
     defaults: {
       thinkingDepth: 'balanced',
@@ -103,6 +108,8 @@ const RunProfileDefinitions: Record<
     budget: {
       maxToolCount: null,
       maxSystemPromptChars: null,
+      // 大窗口实验档放宽到约 80K tokens 的工具 schema 预算，但仍保留硬上限以防无界增长。
+      maxToolSchemaChars: 320_000,
     },
     defaults: {
       thinkingDepth: 'deep',

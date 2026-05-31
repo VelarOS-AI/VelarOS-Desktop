@@ -100,6 +100,44 @@ test('estimateContextUsage uses total context tokens as the primary percent', ()
   assert.equal(usage.percent, usage.tokenPercent)
 })
 
+test('estimateContextUsage keeps usable window equal to context window when no budget tuning is given', () => {
+  const history = [{ role: 'user', content: 'x'.repeat(2_000) }]
+  const usage = estimateContextUsage('gpt-5.4', '', history, { contextWindow: 100_000 })
+
+  assert.equal(usage.usableContextWindow, 100_000)
+  assert.equal(usage.reservedOutputTokens, 0)
+  assert.equal(usage.percent, usage.tokenPercent)
+})
+
+test('estimateContextUsage measures percent against the usable window when output is reserved', () => {
+  const history = [{ role: 'user', content: 'x'.repeat(4_000) }]
+  const base = estimateContextUsage('gpt-5.4', '', history, { contextWindow: 100_000 })
+  const reserved = estimateContextUsage('gpt-5.4', '', history, {
+    contextWindow: 100_000,
+    reservedOutputTokens: 20_000,
+    safetyMarginPercent: 10,
+  })
+
+  // floor(100000 * 0.9) - 20000 = 70000
+  assert.equal(reserved.usableContextWindow, 70_000)
+  assert.equal(reserved.reservedOutputTokens, 20_000)
+  assert.equal(reserved.estimatedTokens, base.estimatedTokens)
+  // 同样的内容、更小的可用窗口 → 占用百分比更高，会更早触发压缩。
+  assert.ok(reserved.tokenPercent > base.tokenPercent)
+})
+
+test('estimateContextUsage applies the MMU calibration factor to estimated tokens', () => {
+  const history = [{ role: 'user', content: 'x'.repeat(4_000) }]
+  const base = estimateContextUsage('gpt-5.4', '', history, { contextWindow: 100_000 })
+  const calibrated = estimateContextUsage('gpt-5.4', '', history, {
+    contextWindow: 100_000,
+    calibrationFactor: 2,
+  })
+
+  assert.ok(calibrated.estimatedTokens > base.estimatedTokens)
+  assert.ok(calibrated.estimatedTokens >= base.estimatedTokens * 2 - 1)
+})
+
 test('estimateContextUsage adds multimodal overhead without counting raw base64 payload size', () => {
   const textOnlyHistory = [
     {

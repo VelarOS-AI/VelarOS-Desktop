@@ -19,6 +19,7 @@ import type {
 import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
 
 import type { CodingContextSignals } from './CodingContext'
+import { resolveContextDegradeAction } from './ContextDegradeLadder'
 import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
@@ -44,6 +45,7 @@ import type {
   QueryTurnResult,
   QueryTurnToolContext,
 } from './QueryTurn'
+import { isContextOverflowError } from './retry'
 import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
 
 interface QueryLoopSubAgentRuntimeOverride {
@@ -336,13 +338,14 @@ class QueryLoop<
         thinkingDepth: args.opts.runtimeOverride?.thinkingDepth ?? args.systemConfig.thinkingDepth,
       })
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
+        roleRuntime.model,
         childCtx,
         allowedTools,
         roleRuntime.contextWindow
       )
 
       // 子 Agent 也需要清洗/压缩 history，只是不一定有事件总线可通知 UI。
-      this.loopHistory.prepareHistory({
+      const preparedHistory = this.loopHistory.prepareHistory({
         mode: 'query',
         model: roleRuntime.model,
         systemPrompt,
@@ -354,18 +357,78 @@ class QueryLoop<
       })
 
       // query turn 是非流式调用；有工具调用时结果会直接追加到 history。
-      const result = await this.turnHelper.executeQueryTurn({
-        provider: roleRuntime.provider,
-        model: roleRuntime.model,
-        turn,
-        modelRequestOptions: roleRuntime.modelRequestOptions,
-        systemPrompt,
-        history,
-        toolContext: childCtx,
-        allowedTools,
-        events: args.opts.events,
-        streamTextDeltas: !!args.opts.streamTextDeltas,
-      })
+      // 缺页兜底：上下文超限时沿降级阶梯逐级释放压力后用同一轮重试，耗尽则优雅抛出。
+      let result: QueryTurnResult
+      let overflowAttempt = 0
+      for (;;) {
+        try {
+          result = await this.turnHelper.executeQueryTurn({
+            provider: roleRuntime.provider,
+            model: roleRuntime.model,
+            turn,
+            modelRequestOptions: roleRuntime.modelRequestOptions,
+            systemPrompt,
+            history,
+            toolContext: childCtx,
+            allowedTools,
+            events: args.opts.events,
+            streamTextDeltas: !!args.opts.streamTextDeltas,
+          })
+          break
+        } catch (error) {
+          if (args.parentCtx.abortSignal.aborted || !isContextOverflowError(error)) {
+            throw error
+          }
+          let stateChanged = false
+          while (!stateChanged) {
+            const action = resolveContextDegradeAction('query', overflowAttempt)
+            overflowAttempt += 1
+            if (action.kind === 'surrender') {
+              this.log.error('sub-agent exhausted context degrade ladder; surrendering', {
+                turn,
+                attempts: overflowAttempt,
+              })
+              throw error
+            }
+            if (action.kind === 'drop-history') {
+              stateChanged = this.loopHistory.dropHistoryToFallback({
+                mode: 'query',
+                history,
+                turn,
+              }).dropped
+              continue
+            }
+            const recovery = this.loopHistory.emergencyCompact({
+              mode: 'query',
+              model: roleRuntime.model,
+              systemPrompt,
+              history,
+              turn,
+              events: args.opts.events,
+              contextUsageOptions,
+              targetPercent: action.targetPercent,
+            })
+            stateChanged = recovery.recovered
+            if (recovery.recovered) {
+              this.log.warn('sub-agent recovered context overflow via compaction', {
+                turn,
+                level: action.level,
+                targetPercent: action.targetPercent,
+                removedMessages: recovery.removedMessages,
+                percentBefore: recovery.percentBefore,
+                percentAfter: recovery.percentAfter,
+              })
+            }
+          }
+          continue
+        }
+      }
+      // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
+      this.loopHistory.recordActualUsage(
+        roleRuntime.model,
+        preparedHistory.estimate.estimatedTokens,
+        toNullable(result.inputTokens)
+      )
 
       if (!result.hasToolUse) {
         // 收尾轮：模型停止工具调用，此时才允许注入 postEditReminder。

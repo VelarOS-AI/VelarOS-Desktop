@@ -94,6 +94,14 @@ export type ExperimentalRunFeatureId = 'team' | 'orchestrator'
 export interface RunProfileBudget {
   maxToolCount: Nullable<number>
   maxSystemPromptChars: Nullable<number>
+  /**
+   * 本轮直接暴露给模型的工具 JSON Schema 总字节上限（含 name/description/wrapper）。
+   * 作为“工具换页”的硬天花板：即便某档不限制工具数量（balanced/expanded），
+   * 也不会因插件/工具持续增多而无上限地挤占上下文窗口。
+   * 为 null 表示不施加字节预算（如 tiny/compact 已由 maxToolCount 约束数量）。
+   * 仅当调用方提供各工具的 schema 字节实测时才会生效。
+   */
+  maxToolSchemaChars: Nullable<number>
 }
 
 export interface RunProfileDefaults {

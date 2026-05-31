@@ -76,6 +76,8 @@ export interface ExecuteStreamTurnArgs {
 export interface StreamTurnResult {
   /** 本轮 assistant 是否产生过 tool call。 */
   hasToolUse: boolean
+  /** 供应方返回的真实输入 token 数（若有）；用于 MMU 用量校准反馈。 */
+  inputTokens?: LooseOptional<number>
 }
 
 /**
@@ -181,7 +183,7 @@ class StreamTurn {
         turn: args.turn,
         content: this.turnHistoryHelper.toAssistantRawContent(assistantContent),
       })
-      return { hasToolUse: turnState.hasToolUse }
+      return { hasToolUse: turnState.hasToolUse, inputTokens: toNullable(turnState.inputTokens) }
     } catch (error) {
       if (!didLogTurnEnd) {
         this.log.info('model stream turn end', {

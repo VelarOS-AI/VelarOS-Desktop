@@ -1,0 +1,179 @@
+/**
+ * @test-meta
+ * title: 上下文内存兜底与校准
+ * summary: 主进程 · 智能体：验证上下文超限分类、应急压缩兜底与 MMU 用量校准。
+ * area: main
+ */
+import assert from 'node:assert/strict'
+
+import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
+
+import {
+  AgentHistoryHelper,
+  AgentLoopHistoryManager,
+  contextDegradeStaircaseLength,
+  ContextUsageCalibrator,
+  HardCompactionTargetPercent,
+  isContextOverflowError,
+  MaxCalibrationFactor,
+  resolveContextDegradeAction,
+  SoftCompactionTargetPercent,
+} from '@velaros/agent-runtime'
+
+function createLargeUserTurn(turnId: string, size: number): ModelMessage[] {
+  return [{ role: 'user', content: `${turnId} ${'x'.repeat(size)}` }]
+}
+
+test('isContextOverflowError recognizes context-length failures and ignores transient errors', () => {
+  assert.equal(
+    isContextOverflowError(new Error('This model maximum context length is 128000 tokens')),
+    true
+  )
+  assert.equal(isContextOverflowError({ code: 'context_length_exceeded' }), true)
+  assert.equal(isContextOverflowError('prompt is too long'), true)
+  assert.equal(isContextOverflowError(new Error('socket hang up')), false)
+  assert.equal(isContextOverflowError(new Error('429 too many requests')), false)
+  assert.equal(isContextOverflowError(null), false)
+})
+
+test('emergencyCompact frees space by forcing compaction regardless of watermark', () => {
+  const helper = new AgentHistoryHelper()
+  let compactionEvents = 0
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    {
+      emitContextCompaction: () => {
+        compactionEvents += 1
+      },
+    },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const history: ModelMessage[] = [
+    ...createLargeUserTurn('turn-1', 100_000),
+    ...createLargeUserTurn('turn-2', 100_000),
+    ...createLargeUserTurn('turn-3', 100_000),
+    ...createLargeUserTurn('turn-4', 100_000),
+    ...createLargeUserTurn('turn-5', 100_000),
+  ]
+
+  const result = manager.emergencyCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+  })
+
+  assert.equal(result.recovered, true)
+  assert.ok(result.removedMessages > 0)
+  assert.ok(result.estimatedTokensAfter < result.estimatedTokensBefore)
+  // 历史被原地压缩：摘要 + 最近若干轮。
+  assert.ok(history.length < 5)
+  assert.equal(history[0]?.role, 'assistant')
+  assert.equal(compactionEvents, 1)
+})
+
+test('emergencyCompact reports no recovery when history cannot be compacted further', () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  // 仅一轮，无法折叠出更老的轮次。
+  const history: ModelMessage[] = [...createLargeUserTurn('only', 50)]
+  const result = manager.emergencyCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+  })
+
+  assert.equal(result.recovered, false)
+  assert.equal(history.length, 1)
+})
+
+test('resolveContextDegradeAction walks the staircase from soft compaction to surrender', () => {
+  // solo 链路：compact-soft → compact-hard → narrow-tools → drop-history → surrender
+  assert.deepEqual(resolveContextDegradeAction('solo', 0), {
+    kind: 'compact-soft',
+    level: 1,
+    targetPercent: SoftCompactionTargetPercent,
+  })
+  assert.deepEqual(resolveContextDegradeAction('solo', 1), {
+    kind: 'compact-hard',
+    level: 2,
+    targetPercent: HardCompactionTargetPercent,
+  })
+  assert.equal(resolveContextDegradeAction('solo', 2).kind, 'narrow-tools')
+  assert.equal(resolveContextDegradeAction('solo', 3).kind, 'drop-history')
+  assert.equal(resolveContextDegradeAction('solo', 4).kind, 'surrender')
+  // 越界后恒为 surrender，保证调用方永远拿得到收口动作。
+  assert.equal(resolveContextDegradeAction('solo', 99).kind, 'surrender')
+
+  // query 链路无 narrow-tools。
+  assert.equal(resolveContextDegradeAction('query', 0).kind, 'compact-soft')
+  assert.equal(resolveContextDegradeAction('query', 2).kind, 'drop-history')
+  assert.equal(resolveContextDegradeAction('query', 3).kind, 'surrender')
+  assert.ok(contextDegradeStaircaseLength('solo') > contextDegradeStaircaseLength('query'))
+})
+
+test('dropHistoryToFallback collapses history to the minimal working set', () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const history: ModelMessage[] = [
+    ...createLargeUserTurn('turn-1', 100),
+    { role: 'assistant', content: 'older answer' },
+    ...createLargeUserTurn('turn-2', 100),
+    { role: 'assistant', content: 'recent answer' },
+  ]
+
+  const result = manager.dropHistoryToFallback({ mode: 'solo', history, turn: 1 })
+  assert.equal(result.dropped, true)
+  assert.ok(result.removedMessages > 0)
+  // 仅保留最近一条用户消息。
+  assert.equal(history.length, 1)
+  assert.equal(history[0]?.role, 'user')
+
+  // 已是最小集时不再丢。
+  const second = manager.dropHistoryToFallback({ mode: 'solo', history, turn: 2 })
+  assert.equal(second.dropped, false)
+})
+
+test('ContextUsageCalibrator converges toward the observed residual', () => {
+  const calibrator = new ContextUsageCalibrator()
+  assert.equal(calibrator.getFactor('m'), 1)
+
+  // 真实输入是估算的两倍：系数应朝 2 收敛（夹在上限以内）。
+  for (let i = 0; i < 40; i += 1) {
+    calibrator.record('m', 1_000, 2_000)
+  }
+  const factor = calibrator.getFactor('m')
+  assert.ok(factor > 1.5, `expected factor > 1.5, got ${factor}`)
+  assert.ok(factor <= MaxCalibrationFactor)
+
+  // 非法样本被忽略。
+  const before = calibrator.getFactor('m')
+  calibrator.record('m', 0, 1_000)
+  calibrator.record('m', 1_000, 0)
+  assert.equal(calibrator.getFactor('m'), before)
+
+  calibrator.reset()
+  assert.equal(calibrator.getFactor('m'), 1)
+})

@@ -182,6 +182,98 @@ test('applyRunProfileToolExposure penalizes large schemas when compact mode must
   assert.equal(result.allowedTools.includes('aaa_big_schema_tool'), false)
 })
 
+test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced profile', () => {
+  // balanced 不限制工具数量，但限制 schema 字节总量（120_000）。
+  // 构造 4 个各 50_000 字节的工具：累计 200_000 超出预算，应淘汰最“冷”的若干个。
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
+  const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
+    toolDescriptors: candidateTools.map((name) =>
+      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+    ),
+    toolSchemaChars: {
+      tool_a: 50_000,
+      tool_b: 50_000,
+      tool_c: 50_000,
+      tool_d: 50_000,
+    },
+  })
+
+  // 120_000 预算下最多容纳 2 个 50_000 的工具。
+  assert.equal(result.allowedTools.length, 2)
+  assert.equal(result.droppedTools.length, 2)
+})
+
+test('applyRunProfileToolExposure keeps protected tools even when they bust the schema budget', () => {
+  const candidateTools = ['protected_big', 'tool_b', 'tool_c']
+  const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
+    protectedTools: ['protected_big'],
+    toolDescriptors: candidateTools.map((name) =>
+      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+    ),
+    toolSchemaChars: {
+      protected_big: 200_000,
+      tool_b: 50_000,
+      tool_c: 50_000,
+    },
+  })
+
+  // 受保护工具即便单个就超预算也必须保留。
+  assert.ok(result.allowedTools.includes('protected_big'))
+})
+
+test('applyRunProfileToolExposure honors a dynamic schema byte budget override', () => {
+  // maxToolSchemaCharsOverride 覆盖档位静态上限：把预算压到 60_000，只容得下 1 个 50_000 工具。
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
+  const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
+    toolDescriptors: candidateTools.map((name) =>
+      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+    ),
+    toolSchemaChars: {
+      tool_a: 50_000,
+      tool_b: 50_000,
+      tool_c: 50_000,
+      tool_d: 50_000,
+    },
+    maxToolSchemaCharsOverride: 60_000,
+  })
+
+  assert.equal(result.allowedTools.length, 1)
+})
+
+test('applyRunProfileToolExposure keeps hot (recently used) tools when paging out under budget', () => {
+  // 同 tier/同体积下，本会话用过的“热”工具应在字节预算淘汰中优先存活。
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
+  const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
+    toolDescriptors: candidateTools.map((name) =>
+      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+    ),
+    toolSchemaChars: {
+      tool_a: 50_000,
+      tool_b: 50_000,
+      tool_c: 50_000,
+      tool_d: 50_000,
+    },
+    // 120_000 预算只容得下 2 个；tool_d 是热工具，应挤掉一个冷工具留下来。
+    toolUsageScores: { tool_d: 9 },
+  })
+
+  assert.equal(result.allowedTools.length, 2)
+  assert.ok(result.allowedTools.includes('tool_d'))
+})
+
+test('applyRunProfileToolExposure leaves balanced exposure unchanged without schema measurements', () => {
+  // 不提供 toolSchemaChars 时字节预算不生效，退回旧行为（全部暴露）。
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
+  const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
+    toolDescriptors: candidateTools.map((name) =>
+      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+    ),
+  })
+
+  assert.equal(result.allowedTools.length, 4)
+  assert.equal(result.droppedTools.length, 0)
+})
+
 test('applyRunProfileToolExposure respects tool definition exposure metadata', () => {
   const result = applyRunProfileToolExposure(
     ['list_available_tools', 'custom_tiny_tool', 'custom_discoverable_tool'],

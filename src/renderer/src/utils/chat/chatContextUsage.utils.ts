@@ -97,6 +97,8 @@ function mapRuntimeContextUsageEstimate(
     estimatedTokens: estimate.estimatedTokens,
     estimatedChars: estimate.estimatedChars ?? 0,
     contextWindow: estimate.contextWindow,
+    usableContextWindow: estimate.contextWindow,
+    reservedOutputTokens: 0,
     tokenPercent,
     payloadPercent: estimate.payloadPercent ?? 0,
     percent: tokenPercent,

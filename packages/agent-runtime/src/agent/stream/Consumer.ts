@@ -21,6 +21,8 @@ interface StreamConsumerTurnState {
   hasToolUse: boolean
   accumulatedText: string
   hasVisibleOutput: boolean
+  /** 供应方返回的真实输入 token 数（若有）；用于 MMU 用量校准反馈。 */
+  inputTokens?: LooseOptional<number>
 }
 
 interface StreamConsumerToolExecutor {
@@ -250,6 +252,9 @@ class StreamConsumer {
     if (!hasProviderUsage) {
       return
     }
+
+    // 把真实输入 token 暴露给上层 turn helper，用于 MMU 用量校准反馈。
+    turnState.inputTokens = diagnostics.inputTokens
 
     args.events.emitRuntime?.(
       ChatRuntimeEvents.usageTelemetry({

@@ -124,19 +124,44 @@ function getSchemaSizePenalty(
   return Math.ceil(chars / 1_000)
 }
 
+/** 单个工具最多可获得的“热度”分数减免；上限约一个 tier，避免热工具完全压倒能力分级。 */
+const MaxToolHotnessBoost = 80
+const ToolHotnessUnit = 8
+
+/**
+ * 冷热感知减分：本会话用过越多次的工具分数越低（排序越靠前 → 越不易被换出）。
+ * 这让“工作集”在触达字节预算时优先存活，类似 OS 的 LRU/工作集页面置换。
+ */
+function getToolHotnessBoost(
+  toolName: string,
+  toolUsageScores?: Readonly<Record<string, number>>
+): number {
+  const uses = toolUsageScores?.[toolName]
+  if (!isNumber(uses) || uses <= 0) {
+    return 0
+  }
+
+  return Math.min(MaxToolHotnessBoost, uses * ToolHotnessUnit)
+}
+
 function sortToolsByBudgetPriority(
   tools: string[],
   profile: RunProfileId,
   toolDescriptorByName: ReadonlyMap<string, ToolDescriptor>,
-  toolSchemaChars?: Readonly<Record<string, number>>
+  toolSchemaChars?: Readonly<Record<string, number>>,
+  toolUsageScores?: Readonly<Record<string, number>>
 ): string[] {
   return [...tools].sort((left, right) => {
     const leftExposure = resolveToolExposure(left, profile, toolDescriptorByName.get(left))
     const rightExposure = resolveToolExposure(right, profile, toolDescriptorByName.get(right))
     const leftScore =
-      getToolExposureScore(leftExposure) + getSchemaSizePenalty(left, toolSchemaChars)
+      getToolExposureScore(leftExposure) +
+      getSchemaSizePenalty(left, toolSchemaChars) -
+      getToolHotnessBoost(left, toolUsageScores)
     const rightScore =
-      getToolExposureScore(rightExposure) + getSchemaSizePenalty(right, toolSchemaChars)
+      getToolExposureScore(rightExposure) +
+      getSchemaSizePenalty(right, toolSchemaChars) -
+      getToolHotnessBoost(right, toolUsageScores)
     if (leftScore !== rightScore) {
       return leftScore - rightScore
     }
@@ -156,6 +181,13 @@ function applyRunProfileToolExposure(
     protectedTools?: readonly string[]
     toolDescriptors?: readonly ToolDescriptor[]
     toolSchemaChars?: Readonly<Record<string, number>>
+    /**
+     * 由分区分配器（ContextZoneAllocator）按真实窗口算出的工具分区字节预算。
+     * 提供时覆盖档位静态 maxToolSchemaChars，使工具换页随模型窗口动态伸缩。
+     */
+    maxToolSchemaCharsOverride?: LooseOptional<number>
+    /** 工具运行时使用计数（冷热感知换页用，热工具在淘汰时优先存活）。 */
+    toolUsageScores?: Readonly<Record<string, number>>
   } = {}
 ): {
   allowedTools: string[]
@@ -164,10 +196,17 @@ function applyRunProfileToolExposure(
 } {
   const definition = RunProfileDefinitions[profile]
   const maxToolCount = definition.budget.maxToolCount
+  const maxToolSchemaChars = isNumber(options.maxToolSchemaCharsOverride)
+    ? options.maxToolSchemaCharsOverride
+    : definition.budget.maxToolSchemaChars
   const protectedToolSet = new Set(options.protectedTools ?? [])
   const toolDescriptorByName = new Map(
     (options.toolDescriptors ?? []).map((tool) => [tool.name, tool])
   )
+  // 工具 schema 字节预算只有在“档位配置了字节上限”且“调用方提供了各工具实测字节”时才生效；
+  // 二者缺一则退回旧的数量/优先级裁剪逻辑，保证既有行为与测试不变。
+  const schemaBudgetActive =
+    isNumber(maxToolSchemaChars) && isPresent(options.toolSchemaChars)
   const protectedTools = allowedTools.filter((toolName) => protectedToolSet.has(toolName))
   const candidateTools = allowedTools.filter((toolName) =>
     shouldDirectlyExposeTool({
@@ -176,22 +215,32 @@ function applyRunProfileToolExposure(
       exposure: resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName)),
     })
   )
+  // tiny/compact 本就按预算优先级排序；当字节预算生效时，无数量上限的档位也需要排序，
+  // 以便在触达字节上限时优先保留高价值（低分）工具，淘汰最“冷”的大 schema 工具。
   const orderedTools =
-    profile === 'tiny' || profile === 'compact'
+    profile === 'tiny' || profile === 'compact' || schemaBudgetActive
       ? sortToolsByBudgetPriority(
           candidateTools,
           profile,
           toolDescriptorByName,
-          options.toolSchemaChars
+          options.toolSchemaChars,
+          options.toolUsageScores
         )
       : candidateTools
   const protectedFirstTools = [
     ...protectedTools,
     ...orderedTools.filter((toolName) => !protectedToolSet.has(toolName)),
   ]
-  const exposedTools = isNumber(maxToolCount)
+  const countCappedTools = isNumber(maxToolCount)
     ? protectedFirstTools.slice(0, Math.max(maxToolCount, protectedTools.length))
     : protectedFirstTools
+  const exposedTools = schemaBudgetActive
+    ? applyToolSchemaCharBudget(countCappedTools, {
+        maxToolSchemaChars: maxToolSchemaChars!,
+        toolSchemaChars: options.toolSchemaChars!,
+        protectedToolSet,
+      })
+    : countCappedTools
   const exposedSet = new Set(exposedTools)
 
   return {
@@ -199,6 +248,42 @@ function applyRunProfileToolExposure(
     droppedTools: allowedTools.filter((toolName) => !exposedSet.has(toolName)),
     maxToolCount,
   }
+}
+
+/**
+ * 工具换页：在已按优先级排序的工具上，按累计 schema 字节预算逐个保留，超出即淘汰。
+ * 受保护工具（用户启用类别 / load_tool_schemas 请求）永不淘汰，但其字节仍计入累计，
+ * 以反映真实占用。这是“无论加多少工具，窗口占用恒有上限”的硬保证。
+ */
+function applyToolSchemaCharBudget(
+  tools: string[],
+  options: {
+    maxToolSchemaChars: number
+    toolSchemaChars: Readonly<Record<string, number>>
+    protectedToolSet: ReadonlySet<string>
+  }
+): string[] {
+  const budget = Math.max(0, options.maxToolSchemaChars)
+  let used = 0
+  const kept: string[] = []
+
+  for (const toolName of tools) {
+    const cost = Math.max(0, options.toolSchemaChars[toolName] ?? 0)
+    if (options.protectedToolSet.has(toolName)) {
+      kept.push(toolName)
+      used += cost
+      continue
+    }
+
+    if (used + cost > budget && !kept.isEmpty) {
+      continue
+    }
+
+    kept.push(toolName)
+    used += cost
+  }
+
+  return kept
 }
 
 export { applyRunProfileToolExposure, resolveRunProfileForRuntime, RunProfileDefinitions }

@@ -112,6 +112,12 @@ class CodingSessionTracker {
    */
   private consecutiveVerificationFailures = 0
   private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
+  /**
+   * 工具运行时使用计数（冷热感知换页用）：每次工具成功执行 +1。
+   * 工具换页在触达分区字节预算时，据此优先保留“工作集”（本会话用过的热工具），
+   * 淘汰从未被调用的冷工具——类似操作系统按访问频率/近度做页面置换。
+   */
+  private readonly toolUsageCounts = new Map<string, number>()
   private readonly enabledToolCategories: Set<ToolCategoryId>
   private readonly activeToolCategories: Set<ToolCategoryId>
   private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
@@ -462,6 +468,9 @@ class CodingSessionTracker {
   }
 
   public recordToolResult(toolName: string, result: unknown): void {
+    // 工作集计数：无论结果是否“有效编辑”，工具被实际调用就记一次热度。
+    this.toolUsageCounts.set(toolName, (this.toolUsageCounts.get(toolName) ?? 0) + 1)
+
     if (this.editResultHelper.isSkippedOrUnchangedResult(result)) {
       return
     }
@@ -822,6 +831,11 @@ class CodingSessionTracker {
 
   public getBudgetOverrideToolNames(): string[] {
     return [...this.budgetOverrideToolNames]
+  }
+
+  /** 工具运行时使用计数快照（冷热感知换页用，值为本会话累计调用次数）。 */
+  public getToolUsageScores(): Record<string, number> {
+    return Object.fromEntries(this.toolUsageCounts)
   }
 
   public setRunProfile(profile: RunProfileSelectionId, _reason?: string): RunProfileSelectionId {

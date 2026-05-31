@@ -1,13 +1,31 @@
 import type { ModelMessage } from 'ai'
 
+import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import type { ToolCategoryId } from '@velaros/core/types'
-import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
+import {
+  ContextOverflowRecoveryTargetPercent,
+  DefaultContextSafetyMarginPercent,
+  resolveReservedOutputTokens,
+} from '@velaros/core/utils/contextBudget'
+import {
+  ContextUsageCompactionPercent,
+  type ContextUsageEstimate,
+  type EstimateContextUsageOptions,
+} from '@velaros/core/utils/contextUsage'
 
+import { ContextUsageCalibrator } from './ContextUsageCalibrator'
 import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
   buildModelHistorySanitizeOptions,
 } from './history'
+
+/** 预测式压缩：上一轮用量与常规阈值差距小于该值时才考虑提前压缩。 */
+const PredictiveLookaheadMarginPercent = 12
+/** 预测式压缩阈值前移后的下限，避免提前到过低水位反复压缩。 */
+const MinPredictiveTriggerPercent = 55
+/** 逐轮用量增速 EMA 学习率。 */
+const UsageGrowthEmaRate = 0.5
 
 interface AgentLoopLogger {
   info(message: string, details?: Record<string, unknown>): void
@@ -55,7 +73,66 @@ interface PrepareAgentLoopHistoryArgs<TEvents, TToolContext extends AgentHistory
   toolContext: TToolContext
 }
 
+interface PrepareAgentLoopHistoryResult {
+  /**
+   * 本轮发送前对上下文用量的估算（压缩后若发生压缩则为压缩后的值）。
+   * 调用方在拿到供应方真实用量后用它喂给校准器（MMU 反馈）。
+   */
+  estimate: ContextUsageEstimate
+}
+
+interface EmergencyCompactArgs<TEvents> {
+  mode: 'query' | 'solo'
+  model: string
+  systemPrompt: string
+  history: ModelMessage[]
+  turn: number
+  events?: TEvents
+  contextUsageOptions: EstimateContextUsageOptions
+  /**
+   * 降级阶梯指定的压缩目标用量；缺省回落 ContextOverflowRecoveryTargetPercent。
+   * 阶梯越往后该值越小（压缩越激进）。
+   */
+  targetPercent?: LooseOptional<number>
+}
+
+interface DropHistoryToFallbackArgs {
+  mode: 'query' | 'solo'
+  history: ModelMessage[]
+  turn: number
+}
+
+interface DropHistoryToFallbackResult {
+  /** 是否真正缩短了历史。false 表示历史已是最小集，无法再丢。 */
+  dropped: boolean
+  removedMessages: number
+}
+
+interface EmergencyCompactResult {
+  /** 是否真正腾出了空间（历史被压缩）。false 表示无法再压缩，调用方应放弃重试。 */
+  recovered: boolean
+  estimatedTokensBefore: number
+  estimatedTokensAfter: number
+  percentBefore: number
+  percentAfter: number
+  removedMessages: number
+}
+
 class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolContext> {
+  /**
+   * MMU 校准器：跨轮、按模型学习“估算↔真实”偏差。
+   * 由本管理器持有；SoloLoop/QueryLoop 在 Runtime 中各构造一次后长期复用，因此学习可跨请求累积。
+   */
+  private readonly calibrator = new ContextUsageCalibrator()
+
+  /**
+   * 预测式回收（proactive reclamation）状态：跟踪上一轮压缩前用量百分比与其逐轮增速 EMA。
+   * 当“上一轮已接近水位 + 增速陡峭 → 预计下一轮将越过常规压缩阈值”时，本轮提前压缩，
+   * 避免恰好撞墙触发缺页。无历史/无增长时不介入，保持既有行为。
+   */
+  private lastUsagePercent: Nullable<number> = null
+  private usageGrowthEma = 0
+
   constructor(
     private readonly historyHelper: AgentHistoryHelper,
     private readonly runtimeHelper: AgentLoopRuntime<TEvents>,
@@ -63,7 +140,9 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     private readonly log: AgentLoopLogger
   ) {}
 
-  public prepareHistory(args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>): void {
+  public prepareHistory(
+    args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>
+  ): PrepareAgentLoopHistoryResult {
     const originalHistory = [...args.history]
     // 这里只做结构性清洗（孤儿 tool-call/result 配对修复）；per-message 截断/预算交给 streamText 调用前的
     // sanitizeHistoryForProvider 一次完成，避免每个 turn 双重 sanitize 同一份消息体。
@@ -85,12 +164,15 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
 
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
 
+    const predictiveTrigger = this.resolvePredictiveCompactionTrigger()
     const compaction = this.historyHelper.compactHistory(
       args.model,
       args.systemPrompt,
       args.history,
-      args.contextUsageOptions
+      args.contextUsageOptions,
+      isNumber(predictiveTrigger) ? { triggerPercent: predictiveTrigger } : {}
     )
+    this.updateUsageGrowthTracker(compaction.estimatedBefore.percent)
     if (compaction.compacted) {
       args.history.splice(0, args.history.length, ...compaction.history)
       if (args.events) {
@@ -121,7 +203,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         targetPercent: compaction.targetPercent,
       })
       this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
-      return
+      return { estimate: compaction.estimatedAfter }
     }
 
     if (compaction.estimatedBefore.percent >= this.historyHelper.getHighWatermarkPercent()) {
@@ -131,15 +213,128 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         estimatedTokens: compaction.estimatedBefore.estimatedTokens,
         estimatedChars: compaction.estimatedBefore.estimatedChars,
         contextWindow: compaction.estimatedBefore.contextWindow,
+        usableContextWindow: compaction.estimatedBefore.usableContextWindow,
+        reservedOutputTokens: compaction.estimatedBefore.reservedOutputTokens,
         percent: compaction.estimatedBefore.percent,
         tokenPercent: compaction.estimatedBefore.tokenPercent,
         payloadPercent: compaction.estimatedBefore.payloadPercent,
         historyMessages: args.history.length,
       })
     }
+
+    return { estimate: compaction.estimatedBefore }
+  }
+
+  /**
+   * 缺页中断处理：在模型因上下文超限报错后，强制对历史做一次激进压缩（目标 ~60%），
+   * 不论当前估算水位是否达标。腾出空间后由调用方原样重试本轮请求。
+   * 返回 recovered=false 表示已无可压缩内容（如仅剩最近两轮且本身超大），调用方应放弃重试。
+   */
+  public emergencyCompact(
+    args: EmergencyCompactArgs<TEvents>
+  ): EmergencyCompactResult {
+    const originalHistory = [...args.history]
+    const compaction = this.historyHelper.compactHistory(
+      args.model,
+      args.systemPrompt,
+      args.history,
+      args.contextUsageOptions,
+      {
+        // triggerPercent=0：无视常规水位，强制压缩。
+        triggerPercent: 0,
+        targetPercent: isNumber(args.targetPercent)
+          ? args.targetPercent
+          : ContextOverflowRecoveryTargetPercent,
+      }
+    )
+
+    if (!compaction.compacted) {
+      return {
+        recovered: false,
+        estimatedTokensBefore: compaction.estimatedBefore.estimatedTokens,
+        estimatedTokensAfter: compaction.estimatedAfter.estimatedTokens,
+        percentBefore: compaction.estimatedBefore.percent,
+        percentAfter: compaction.estimatedAfter.percent,
+        removedMessages: 0,
+      }
+    }
+
+    args.history.splice(0, args.history.length, ...compaction.history)
+    this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
+    if (args.events) {
+      this.runtimeHelper.emitContextCompaction(
+        {
+          turn: args.turn,
+          estimatedTokensBefore: compaction.estimatedBefore.estimatedTokens,
+          estimatedTokensAfter: compaction.estimatedAfter.estimatedTokens,
+          percentBefore: compaction.estimatedBefore.percent,
+          percentAfter: compaction.estimatedAfter.percent,
+          removedMessages: compaction.removedMessages,
+          passes: compaction.passes,
+          targetPercent: compaction.targetPercent,
+        },
+        args.events
+      )
+    }
+    this.log.warn('context overflow emergency compaction', {
+      mode: args.mode,
+      turn: args.turn,
+      removedMessages: compaction.removedMessages,
+      passes: compaction.passes,
+      estimatedTokensBefore: compaction.estimatedBefore.estimatedTokens,
+      estimatedTokensAfter: compaction.estimatedAfter.estimatedTokens,
+      percentBefore: compaction.estimatedBefore.percent,
+      percentAfter: compaction.estimatedAfter.percent,
+    })
+
+    return {
+      recovered: true,
+      estimatedTokensBefore: compaction.estimatedBefore.estimatedTokens,
+      estimatedTokensAfter: compaction.estimatedAfter.estimatedTokens,
+      percentBefore: compaction.estimatedBefore.percent,
+      percentAfter: compaction.estimatedAfter.percent,
+      removedMessages: compaction.removedMessages,
+    }
+  }
+
+  /**
+   * 降级阶梯末端动作：把历史压到“仅保留最近用户消息”的兜底集。
+   * 当应急压缩仍无法腾出空间时使用——相当于 OOM killer 杀掉除必要工作集外的一切。
+   */
+  public dropHistoryToFallback(
+    args: DropHistoryToFallbackArgs
+  ): DropHistoryToFallbackResult {
+    const before = args.history.length
+    const fallback = this.historyHelper.buildFallbackHistory(args.history)
+    if (fallback.length >= before) {
+      return { dropped: false, removedMessages: 0 }
+    }
+
+    args.history.splice(0, args.history.length, ...fallback)
+    this.log.warn('context overflow dropped history to fallback', {
+      mode: args.mode,
+      turn: args.turn,
+      removedMessages: before - args.history.length,
+      remainingMessages: args.history.length,
+    })
+    return { dropped: true, removedMessages: before - args.history.length }
+  }
+
+  /** 用供应方真实输入 token 更新该模型的校准系数（MMU 反馈闭环）。 */
+  public recordActualUsage(
+    model: string,
+    predictedInputTokens: number,
+    actualInputTokens: Nullable<number>
+  ): void {
+    if (!isNumber(actualInputTokens)) {
+      return
+    }
+
+    this.calibrator.record(model, predictedInputTokens, actualInputTokens)
   }
 
   public buildContextUsageOptions(
+    model: string,
     toolContext: TToolContext,
     allowedTools: string[],
     contextWindow?: number
@@ -154,6 +349,11 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     const schemaReserveChars =
       this.toolRegistry.estimateToolsSerializedChars?.(toolContext, allowedTools) ??
       tools.length * 800
+    // 输出预留按“有效窗口”推导：优先用 runtime 解析出的 contextWindow，否则回落模型目录值。
+    const effectiveWindow = isNumber(contextWindow)
+      ? contextWindow
+      : resolveModelContextWindow(model)
+    const reservedOutputTokens = resolveReservedOutputTokens(effectiveWindow)
 
     return {
       contextWindow,
@@ -162,7 +362,51 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       },
       extraEstimatedChars: schemaReserveChars,
       extraEstimatedTokens: Math.ceil(schemaReserveChars / 4),
+      reservedOutputTokens,
+      safetyMarginPercent: DefaultContextSafetyMarginPercent,
+      calibrationFactor: this.calibrator.getFactor(model),
     }
+  }
+
+  /**
+   * 据上一轮用量与增速预测本轮是否应提前压缩；返回提前后的触发阈值，或 null（保持默认）。
+   * 仅在“上一轮已逼近常规阈值（差距 < PredictiveLookaheadMargin）且按当前增速预计下一轮越过阈值”
+   * 时介入，避免在小会话里过度压缩。
+   */
+  private resolvePredictiveCompactionTrigger(): Nullable<number> {
+    const last = this.lastUsagePercent
+    if (!isNumber(last) || this.usageGrowthEma <= 0) {
+      return null
+    }
+
+    if (last < ContextUsageCompactionPercent - PredictiveLookaheadMarginPercent) {
+      return null
+    }
+
+    if (last + this.usageGrowthEma < ContextUsageCompactionPercent) {
+      return null
+    }
+
+    // 把触发阈值前移一个增速身位，让本轮就压，而不是等下轮撞阈值。
+    return Math.max(
+      MinPredictiveTriggerPercent,
+      ContextUsageCompactionPercent - Math.ceil(this.usageGrowthEma)
+    )
+  }
+
+  /** 用本轮压缩前用量更新逐轮增速 EMA（只累计正增长）。 */
+  private updateUsageGrowthTracker(currentPercent: number): void {
+    if (!isNumber(currentPercent)) {
+      return
+    }
+
+    if (isNumber(this.lastUsagePercent)) {
+      const delta = Math.max(0, currentPercent - this.lastUsagePercent)
+      this.usageGrowthEma =
+        this.usageGrowthEma * (1 - UsageGrowthEmaRate) + delta * UsageGrowthEmaRate
+    }
+
+    this.lastUsagePercent = currentPercent
   }
 
   private ensureNonEmptyHistory(
@@ -191,5 +435,10 @@ export type {
   AgentLoopRuntime,
   AgentLoopToolDescriptor,
   AgentLoopToolRegistry,
+  DropHistoryToFallbackArgs,
+  DropHistoryToFallbackResult,
+  EmergencyCompactArgs,
+  EmergencyCompactResult,
   PrepareAgentLoopHistoryArgs,
+  PrepareAgentLoopHistoryResult,
 }
