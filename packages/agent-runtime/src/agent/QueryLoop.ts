@@ -20,6 +20,7 @@ import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
 
 import type { CodingContextSignals } from './CodingContext'
 import { resolveContextDegradeAction } from './ContextDegradeLadder'
+import { summarizeOlderHistory } from './ContextSemanticSummarizer'
 import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
@@ -29,6 +30,7 @@ import {
   AgentLoopHistoryManager,
   type AgentLoopRuntime,
   type AgentLoopToolRegistry,
+  type SemanticHistorySummarizeFn,
 } from './LoopHistory'
 import {
   buildSubAgentInstruction,
@@ -344,6 +346,16 @@ class QueryLoop<
         roleRuntime.contextWindow
       )
 
+      // 语义摘要器：用子 Agent 已解析的 provider 现场构造一次性补全调用。
+      const semanticSummarize: SemanticHistorySummarizeFn = (input) =>
+        summarizeOlderHistory({
+          model: roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+          olderMessages: input.olderMessages,
+          ruleSummary: input.ruleSummary,
+          targetChars: input.targetChars,
+          signal: input.signal,
+        })
+
       // 子 Agent 也需要清洗/压缩 history，只是不一定有事件总线可通知 UI。
       const preparedHistory = this.loopHistory.prepareHistory({
         mode: 'query',
@@ -355,6 +367,27 @@ class QueryLoop<
         contextUsageOptions,
         toolContext: childCtx,
       })
+      // 多级压缩第二级：规则压缩后仍高水位时，花一次模型调用做语义摘要。
+      let predictedInputTokens = preparedHistory.estimate.estimatedTokens
+      if (
+        preparedHistory.estimate.percent >=
+        this.loopHistory.getSemanticCompactionTriggerPercent()
+      ) {
+        const semantic = await this.loopHistory.semanticCompact({
+          mode: 'query',
+          model: roleRuntime.model,
+          systemPrompt,
+          history,
+          turn,
+          events: args.opts.events,
+          contextUsageOptions,
+          summarize: semanticSummarize,
+          signal: args.parentCtx.abortSignal,
+        })
+        if (semantic.compacted) {
+          predictedInputTokens = semantic.estimatedTokensAfter
+        }
+      }
 
       // query turn 是非流式调用；有工具调用时结果会直接追加到 history。
       // 缺页兜底：上下文超限时沿降级阶梯逐级释放压力后用同一轮重试，耗尽则优雅抛出。
@@ -398,6 +431,22 @@ class QueryLoop<
               }).dropped
               continue
             }
+            if (action.kind === 'semantic-compact') {
+              stateChanged = (
+                await this.loopHistory.semanticCompact({
+                  mode: 'query',
+                  model: roleRuntime.model,
+                  systemPrompt,
+                  history,
+                  turn,
+                  events: args.opts.events,
+                  contextUsageOptions,
+                  summarize: semanticSummarize,
+                  signal: args.parentCtx.abortSignal,
+                })
+              ).compacted
+              continue
+            }
             const recovery = this.loopHistory.emergencyCompact({
               mode: 'query',
               model: roleRuntime.model,
@@ -426,7 +475,7 @@ class QueryLoop<
       // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
       this.loopHistory.recordActualUsage(
         roleRuntime.model,
-        preparedHistory.estimate.estimatedTokens,
+        predictedInputTokens,
         toNullable(result.inputTokens)
       )
 

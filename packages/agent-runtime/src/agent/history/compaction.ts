@@ -8,6 +8,10 @@ import {
   type EstimateContextUsageOptions,
 } from '@velaros/core/utils/contextUsage'
 
+import {
+  CompactionSummaryInstruction,
+  CompactionSummaryMarker,
+} from './contextOSMessage'
 import { HistoryMessages } from './messages'
 import {
   isReplayUnsafeAssistantMessage,
@@ -46,6 +50,17 @@ interface HistoryCompactionCandidate {
 interface HistoryCompactionPolicy {
   triggerPercent?: LooseOptional<number>
   targetPercent?: LooseOptional<number>
+}
+
+interface SemanticCompactionPlan {
+  /** 待折叠的较老历史消息（已剔除既有压缩摘要消息）。 */
+  olderMessages: ModelMessage[]
+  /** 需保留的最近若干轮原文消息。 */
+  recentMessages: ModelMessage[]
+  /** 规则式摘要（作为语义摘要的种子/兜底）。 */
+  ruleSummary: Nullable<string>
+  keptRecentTurns: number
+  estimatedBefore: ContextUsageEstimate
 }
 
 /**
@@ -277,6 +292,61 @@ class HistoryHelper {
     }
   }
 
+  /**
+   * 为语义级压缩构建计划：尽量多折叠（仅保留 minRecentTurnsToKeep 个最近 turn），
+   * 给出待折叠的较老消息、需保留的最近消息、规则摘要种子和当前估算。
+   * 无可折叠的较老 turn 时返回 null（调用方应放弃语义压缩）。
+   */
+  public buildSemanticCompactionPlan(
+    model: string,
+    systemPrompt: string,
+    history: ModelMessage[],
+    options: EstimateContextUsageOptions = {},
+  ): Nullable<SemanticCompactionPlan> {
+    const existingSummarySections =
+      this.summaryHelper.extractExistingCompactionSummarySections(history)
+    const turns = this.splitHistoryIntoTurns(
+      history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message)),
+    )
+    if (turns.length <= this.minRecentTurnsToKeep) {
+      return null
+    }
+
+    const olderTurns = turns.slice(0, turns.length - this.minRecentTurnsToKeep)
+    const recentTurns = turns.slice(-this.minRecentTurnsToKeep)
+    const olderMessages = olderTurns.flatMap((turn) => turn.messages)
+    if (olderMessages.isEmpty) {
+      return null
+    }
+
+    return {
+      olderMessages,
+      recentMessages: recentTurns.flatMap((turn) => turn.messages),
+      ruleSummary: this.summaryHelper.buildCompactionSummary(existingSummarySections, olderTurns),
+      keptRecentTurns: this.minRecentTurnsToKeep,
+      estimatedBefore: this.estimateContextUsage(model, systemPrompt, history, options),
+    }
+  }
+
+  /** 把语义摘要正文包裹成可被后续压缩流程识别的压缩摘要消息文本。 */
+  public wrapSemanticSummary(body: string): string {
+    return [CompactionSummaryMarker, CompactionSummaryInstruction, body.trim()].join('\n')
+  }
+
+  /** 用语义摘要 + 保留的最近消息组装新历史。 */
+  public assembleSemanticHistory(
+    wrappedSummary: string,
+    recentMessages: ModelMessage[],
+  ): ModelMessage[] {
+    return [
+      {
+        role: 'assistant',
+        content: wrappedSummary,
+      },
+      ...recentMessages,
+    ]
+  }
+
   public buildFallbackHistory(history: ModelMessage[]): ModelMessage[] {
     const lastUserMessage = [...history].reverse().find((message) => message.role === 'user')
     if (lastUserMessage) {
@@ -438,6 +508,7 @@ export type {
   HistoryCompactionPolicy,
   HistoryCompactionResult,
   HistorySanitizationResult,
+  SemanticCompactionPlan,
 }
 export { HistoryHelper }
 export { HistoryHelper as AgentHistoryHelper }

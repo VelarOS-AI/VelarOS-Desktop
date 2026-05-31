@@ -20,6 +20,12 @@ import {
   buildModelHistorySanitizeOptions,
 } from './history'
 
+/**
+ * 语义级压缩触发水位：规则压缩跑完后仍 >= 该值，才花一次模型调用做语义摘要。
+ * 这把第二级压缩的成本约束在“规则压缩压不到目标”的边界场景，而非每轮都调。
+ */
+const SemanticCompactionTriggerPercent = 70
+
 /** 预测式压缩：上一轮用量与常规阈值差距小于该值时才考虑提前压缩。 */
 const PredictiveLookaheadMarginPercent = 12
 /** 预测式压缩阈值前移后的下限，避免提前到过低水位反复压缩。 */
@@ -105,6 +111,41 @@ interface DropHistoryToFallbackArgs {
 interface DropHistoryToFallbackResult {
   /** 是否真正缩短了历史。false 表示历史已是最小集，无法再丢。 */
   dropped: boolean
+  removedMessages: number
+}
+
+/**
+ * 语义摘要回调：把较老消息压成结构化摘要正文（不含 marker），失败/为空时返回 null。
+ * 由调用方用其已解析的 provider 现场构造（见 ContextSemanticSummarizer）。
+ */
+interface SemanticHistorySummarizeFn {
+  (input: {
+    olderMessages: ModelMessage[]
+    ruleSummary: Nullable<string>
+    targetChars: number
+    signal?: LooseOptional<AbortSignal>
+  }): Promise<Nullable<string>>
+}
+
+interface SemanticCompactArgs<TEvents> {
+  mode: 'query' | 'solo'
+  model: string
+  systemPrompt: string
+  history: ModelMessage[]
+  turn: number
+  events?: TEvents
+  contextUsageOptions: EstimateContextUsageOptions
+  summarize: SemanticHistorySummarizeFn
+  signal?: LooseOptional<AbortSignal>
+}
+
+interface SemanticCompactResult {
+  /** 是否真正用语义摘要替换了较老历史并腾出空间。 */
+  compacted: boolean
+  estimatedTokensBefore: number
+  estimatedTokensAfter: number
+  percentBefore: number
+  percentAfter: number
   removedMessages: number
 }
 
@@ -320,6 +361,98 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     return { dropped: true, removedMessages: before - args.history.length }
   }
 
+  /** 规则压缩后用量仍达到该水位才值得花一次模型调用做语义压缩。 */
+  public getSemanticCompactionTriggerPercent(): number {
+    return SemanticCompactionTriggerPercent
+  }
+
+  /**
+   * 多级压缩第二级：用一次模型调用把较老历史压成语义摘要，替换规则摘要 + 较老原文。
+   * 仅在调用方判断“规则压缩仍不够”或缺页降级到该档时调用；失败/无收益时原样返回 false。
+   */
+  public async semanticCompact(
+    args: SemanticCompactArgs<TEvents>
+  ): Promise<SemanticCompactResult> {
+    const plan = this.historyHelper.buildSemanticCompactionPlan(
+      args.model,
+      args.systemPrompt,
+      args.history,
+      args.contextUsageOptions
+    )
+    const noop = (): SemanticCompactResult => ({
+      compacted: false,
+      estimatedTokensBefore: plan?.estimatedBefore.estimatedTokens ?? 0,
+      estimatedTokensAfter: plan?.estimatedBefore.estimatedTokens ?? 0,
+      percentBefore: plan?.estimatedBefore.percent ?? 0,
+      percentAfter: plan?.estimatedBefore.percent ?? 0,
+      removedMessages: 0,
+    })
+    if (!plan) {
+      return noop()
+    }
+
+    // 语义摘要正文目标长度：对齐规则摘要的体量（~3200 字符）。
+    const summaryBody = await args.summarize({
+      olderMessages: plan.olderMessages,
+      ruleSummary: plan.ruleSummary,
+      targetChars: 3_200,
+      signal: args.signal,
+    })
+    if (!isPresent(summaryBody) || summaryBody.isBlank) {
+      return noop()
+    }
+
+    const wrapped = this.historyHelper.wrapSemanticSummary(summaryBody)
+    const nextHistory = this.historyHelper.assembleSemanticHistory(wrapped, plan.recentMessages)
+    const estimatedAfter = this.historyHelper.estimateContextUsage(
+      args.model,
+      args.systemPrompt,
+      nextHistory,
+      args.contextUsageOptions
+    )
+    // 只有确实更小才提交；否则保留规则压缩结果，避免语义摘要反而变大。
+    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) {
+      return noop()
+    }
+
+    const originalHistory = [...args.history]
+    args.history.splice(0, args.history.length, ...nextHistory)
+    this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
+    if (args.events) {
+      this.runtimeHelper.emitContextCompaction(
+        {
+          turn: args.turn,
+          estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
+          estimatedTokensAfter: estimatedAfter.estimatedTokens,
+          percentBefore: plan.estimatedBefore.percent,
+          percentAfter: estimatedAfter.percent,
+          removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+          passes: 1,
+          targetPercent: estimatedAfter.percent,
+        },
+        args.events
+      )
+    }
+    this.log.warn('semantic compaction applied', {
+      mode: args.mode,
+      turn: args.turn,
+      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+      estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
+      estimatedTokensAfter: estimatedAfter.estimatedTokens,
+      percentBefore: plan.estimatedBefore.percent,
+      percentAfter: estimatedAfter.percent,
+    })
+
+    return {
+      compacted: true,
+      estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
+      estimatedTokensAfter: estimatedAfter.estimatedTokens,
+      percentBefore: plan.estimatedBefore.percent,
+      percentAfter: estimatedAfter.percent,
+      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+    }
+  }
+
   /** 用供应方真实输入 token 更新该模型的校准系数（MMU 反馈闭环）。 */
   public recordActualUsage(
     model: string,
@@ -441,4 +574,7 @@ export type {
   EmergencyCompactResult,
   PrepareAgentLoopHistoryArgs,
   PrepareAgentLoopHistoryResult,
+  SemanticCompactArgs,
+  SemanticCompactResult,
+  SemanticHistorySummarizeFn,
 }

@@ -2,6 +2,7 @@ export type {
   ContextUsageEstimate,
   HistoryCompactionResult,
   HistorySanitizationResult,
+  SemanticCompactionPlan,
 } from './compaction'
 export {
   AgentHistoryHelper,

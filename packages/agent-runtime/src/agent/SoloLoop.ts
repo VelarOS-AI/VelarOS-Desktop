@@ -48,6 +48,7 @@ import {
   type ContextDegradeAction,
   resolveContextDegradeAction,
 } from './ContextDegradeLadder'
+import { summarizeOlderHistory } from './ContextSemanticSummarizer'
 import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
@@ -57,6 +58,7 @@ import {
   AgentLoopHistoryManager,
   type AgentLoopRuntime,
   type AgentLoopToolRegistry,
+  type SemanticHistorySummarizeFn,
 } from './LoopHistory'
 import { resolveSoloLoopTools } from './LoopRuntime'
 import { isContextOverflowError } from './retry'
@@ -452,6 +454,16 @@ class SoloStreamLoop<
         roleRuntime.contextWindow
       )
 
+      // 语义摘要器：用本轮已解析的 provider 现场构造一次性补全调用（仅在需要时触发）。
+      const semanticSummarize: SemanticHistorySummarizeFn = (input) =>
+        summarizeOlderHistory({
+          model: roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+          olderMessages: input.olderMessages,
+          ruleSummary: input.ruleSummary,
+          targetChars: input.targetChars,
+          signal: input.signal,
+        })
+
       // TODO[主链路-29]: 调模型前清洗/压缩 history，并把工具 schema 预估进上下文预算。
       const preparedHistory = this.loopHistory.prepareHistory({
         mode: 'solo',
@@ -463,6 +475,27 @@ class SoloStreamLoop<
         contextUsageOptions,
         toolContext: args.toolContext,
       })
+      // 多级压缩第二级：规则压缩后仍高水位时，花一次模型调用做语义摘要（成本可控）。
+      let predictedInputTokens = preparedHistory.estimate.estimatedTokens
+      if (
+        preparedHistory.estimate.percent >=
+        this.loopHistory.getSemanticCompactionTriggerPercent()
+      ) {
+        const semantic = await this.loopHistory.semanticCompact({
+          mode: 'solo',
+          model: roleRuntime.model,
+          systemPrompt,
+          history: args.history,
+          turn,
+          events: args.events,
+          contextUsageOptions,
+          summarize: semanticSummarize,
+          signal: args.abortController.signal,
+        })
+        if (semantic.compacted) {
+          predictedInputTokens = semantic.estimatedTokensAfter
+        }
+      }
       this.log.info('prompt build end', {
         turn,
         promptSegments: promptSegments.length,
@@ -553,7 +586,7 @@ class SoloStreamLoop<
                 })
                 throw error
               }
-              stateChanged = this.applySoloContextDegradeAction(action, {
+              stateChanged = await this.applySoloContextDegradeAction(action, {
                 roleRuntime,
                 systemPrompt,
                 history: args.history,
@@ -566,6 +599,8 @@ class SoloStreamLoop<
                 zoneAllocation,
                 toolContext: args.toolContext,
                 currentAllowedTools: allowedTools,
+                summarize: semanticSummarize,
+                signal: args.abortController.signal,
                 onToolsNarrowed: (next) => {
                   allowedTools = next
                 },
@@ -579,7 +614,7 @@ class SoloStreamLoop<
         // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
         this.loopHistory.recordActualUsage(
           roleRuntime.model,
-          preparedHistory.estimate.estimatedTokens,
+          predictedInputTokens,
           toNullable(turnResult.inputTokens)
         )
         if (turnResult.hasToolUse) {
@@ -680,7 +715,7 @@ class SoloStreamLoop<
    * 执行一级缺页降级动作；返回 true 表示该级真正改变了状态（可以重试本轮），
    * 返回 false 表示该级无法腾出空间，调用方应继续走下一级阶梯。
    */
-  private applySoloContextDegradeAction(
+  private async applySoloContextDegradeAction(
     action: ContextDegradeAction,
     ctx: {
       roleRuntime: { model: string }
@@ -695,9 +730,11 @@ class SoloStreamLoop<
       zoneAllocation: ContextZoneAllocation
       toolContext: TContext
       currentAllowedTools: string[]
+      summarize: SemanticHistorySummarizeFn
+      signal: AbortSignal
       onToolsNarrowed: (next: string[]) => void
     }
-  ): boolean {
+  ): Promise<boolean> {
     switch (action.kind) {
       case 'compact-soft':
       case 'compact-hard': {
@@ -722,6 +759,20 @@ class SoloStreamLoop<
           })
         }
         return recovery.recovered
+      }
+      case 'semantic-compact': {
+        const semantic = await this.loopHistory.semanticCompact({
+          mode: 'solo',
+          model: ctx.roleRuntime.model,
+          systemPrompt: ctx.systemPrompt,
+          history: ctx.history,
+          turn: ctx.turn,
+          events: ctx.events,
+          contextUsageOptions: ctx.contextUsageOptions,
+          summarize: ctx.summarize,
+          signal: ctx.signal,
+        })
+        return semantic.compacted
       }
       case 'narrow-tools': {
         const profile = action.narrowToProfile ?? 'tiny'

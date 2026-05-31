@@ -115,16 +115,18 @@ test('resolveContextDegradeAction walks the staircase from soft compaction to su
     level: 2,
     targetPercent: HardCompactionTargetPercent,
   })
-  assert.equal(resolveContextDegradeAction('solo', 2).kind, 'narrow-tools')
-  assert.equal(resolveContextDegradeAction('solo', 3).kind, 'drop-history')
-  assert.equal(resolveContextDegradeAction('solo', 4).kind, 'surrender')
+  assert.equal(resolveContextDegradeAction('solo', 2).kind, 'semantic-compact')
+  assert.equal(resolveContextDegradeAction('solo', 3).kind, 'narrow-tools')
+  assert.equal(resolveContextDegradeAction('solo', 4).kind, 'drop-history')
+  assert.equal(resolveContextDegradeAction('solo', 5).kind, 'surrender')
   // 越界后恒为 surrender，保证调用方永远拿得到收口动作。
   assert.equal(resolveContextDegradeAction('solo', 99).kind, 'surrender')
 
   // query 链路无 narrow-tools。
   assert.equal(resolveContextDegradeAction('query', 0).kind, 'compact-soft')
-  assert.equal(resolveContextDegradeAction('query', 2).kind, 'drop-history')
-  assert.equal(resolveContextDegradeAction('query', 3).kind, 'surrender')
+  assert.equal(resolveContextDegradeAction('query', 2).kind, 'semantic-compact')
+  assert.equal(resolveContextDegradeAction('query', 3).kind, 'drop-history')
+  assert.equal(resolveContextDegradeAction('query', 4).kind, 'surrender')
   assert.ok(contextDegradeStaircaseLength('solo') > contextDegradeStaircaseLength('query'))
 })
 
@@ -154,6 +156,87 @@ test('dropHistoryToFallback collapses history to the minimal working set', () =>
   // 已是最小集时不再丢。
   const second = manager.dropHistoryToFallback({ mode: 'solo', history, turn: 2 })
   assert.equal(second.dropped, false)
+})
+
+test('semanticCompact replaces older history with the injected semantic summary', async () => {
+  const helper = new AgentHistoryHelper()
+  let compactionEvents = 0
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    {
+      emitContextCompaction: () => {
+        compactionEvents += 1
+      },
+    },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const history: ModelMessage[] = [
+    ...createLargeUserTurn('turn-1', 60_000),
+    { role: 'assistant', content: 'a'.repeat(60_000) },
+    ...createLargeUserTurn('turn-2', 60_000),
+    { role: 'assistant', content: 'b'.repeat(60_000) },
+    ...createLargeUserTurn('turn-3', 200),
+  ]
+
+  let summarizeCalls = 0
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async (input) => {
+      summarizeCalls += 1
+      assert.ok(input.olderMessages.length > 0)
+      assert.ok(input.targetChars > 0)
+      return '目标：完成上下文压缩\n进展：已折叠较早历史'
+    },
+  })
+
+  assert.equal(summarizeCalls, 1)
+  assert.equal(result.compacted, true)
+  assert.ok(result.estimatedTokensAfter < result.estimatedTokensBefore)
+  assert.ok(result.removedMessages > 0)
+  // 历史头部变为可被后续压缩识别的语义摘要消息（带压缩 marker 前缀）。
+  assert.equal(history[0]?.role, 'assistant')
+  const head = history[0]?.content
+  assert.ok(typeof head === 'string' && head.startsWith('[自动压缩的早期上下文]'))
+  assert.equal(compactionEvents, 1)
+})
+
+test('semanticCompact is a no-op when the summarizer yields nothing', async () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const history: ModelMessage[] = [
+    ...createLargeUserTurn('turn-1', 5_000),
+    ...createLargeUserTurn('turn-2', 5_000),
+    ...createLargeUserTurn('turn-3', 5_000),
+  ]
+  const lengthBefore = history.length
+
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async () => null,
+  })
+
+  assert.equal(result.compacted, false)
+  assert.equal(history.length, lengthBefore)
 })
 
 test('ContextUsageCalibrator converges toward the observed residual', () => {

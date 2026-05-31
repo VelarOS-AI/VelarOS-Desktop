@@ -6,11 +6,12 @@
  * 直到请求能被接受；若所有级别都用尽仍无法恢复，则“优雅终止”而非裸崩。
  *
  * 阶梯（数字越大越激进）：
- *  1. compact-soft   —— 应急压缩历史到较温和目标（保留更多上下文）。
- *  2. compact-hard   —— 应急压缩到更激进目标（牺牲更多历史细节）。
- *  3. narrow-tools   —— 把工具暴露收窄到最小档（tiny），释放工具分区。
- *  4. drop-history   —— 仅保留最近用户消息的兜底历史（丢弃几乎全部历史）。
- *  5. surrender      —— 阶梯耗尽，优雅终止本次执行并向用户说明。
+ *  1. compact-soft     —— 应急压缩历史到较温和目标（保留更多上下文）。
+ *  2. compact-hard     —— 应急压缩到更激进目标（牺牲更多历史细节）。
+ *  3. semantic-compact —— 用一次模型调用把较老历史压成语义摘要（比规则摘要更紧致）。
+ *  4. narrow-tools     —— 把工具暴露收窄到最小档（tiny），释放工具分区。
+ *  5. drop-history     —— 仅保留最近用户消息的兜底历史（丢弃几乎全部历史）。
+ *  6. surrender        —— 阶梯耗尽，优雅终止本次执行并向用户说明。
  *
  * 本模块只描述“在第 N 次缺页时应采取哪种动作”的纯策略；具体执行（压缩、改工具、
  * 重建历史、终止）由调用方（SoloLoop / QueryLoop）落地。
@@ -19,6 +20,7 @@
 export type ContextDegradeActionKind =
   | 'compact-soft'
   | 'compact-hard'
+  | 'semantic-compact'
   | 'narrow-tools'
   | 'drop-history'
   | 'surrender'
@@ -44,9 +46,10 @@ export const HardCompactionTargetPercent = 35
 const SoloDegradeStaircase: readonly ContextDegradeAction[] = [
   { kind: 'compact-soft', level: 1, targetPercent: SoftCompactionTargetPercent },
   { kind: 'compact-hard', level: 2, targetPercent: HardCompactionTargetPercent },
-  { kind: 'narrow-tools', level: 3, narrowToProfile: 'tiny' },
-  { kind: 'drop-history', level: 4 },
-  { kind: 'surrender', level: 5 },
+  { kind: 'semantic-compact', level: 3 },
+  { kind: 'narrow-tools', level: 4, narrowToProfile: 'tiny' },
+  { kind: 'drop-history', level: 5 },
+  { kind: 'surrender', level: 6 },
 ]
 
 /**
@@ -55,8 +58,9 @@ const SoloDegradeStaircase: readonly ContextDegradeAction[] = [
 const QueryDegradeStaircase: readonly ContextDegradeAction[] = [
   { kind: 'compact-soft', level: 1, targetPercent: SoftCompactionTargetPercent },
   { kind: 'compact-hard', level: 2, targetPercent: HardCompactionTargetPercent },
-  { kind: 'drop-history', level: 3 },
-  { kind: 'surrender', level: 4 },
+  { kind: 'semantic-compact', level: 3 },
+  { kind: 'drop-history', level: 4 },
+  { kind: 'surrender', level: 5 },
 ]
 
 export type ContextDegradeChain = 'solo' | 'query'

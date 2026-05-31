@@ -43,6 +43,8 @@ export type {
 export { ContextPipelineFactory, contextPipelineFactory } from './ContextPipelineFactory'
 export type { BuildContextRetrievalHandlesInput } from './ContextRetrievalPlanner'
 export { ContextRetrievalPlanner, contextRetrievalPlanner } from './ContextRetrievalPlanner'
+export type { SemanticSummaryRequest } from './ContextSemanticSummarizer'
+export { MaxSummarizerInputChars, summarizeOlderHistory } from './ContextSemanticSummarizer'
 export {
   ContextUsageCalibrator,
   DefaultCalibrationFactor,
@@ -62,6 +64,9 @@ export type {
   EmergencyCompactResult,
   PrepareAgentLoopHistoryArgs,
   PrepareAgentLoopHistoryResult,
+  SemanticCompactArgs,
+  SemanticCompactResult,
+  SemanticHistorySummarizeFn,
 } from './LoopHistory'
 export { AgentLoopHistoryManager } from './LoopHistory'
 export type {
