@@ -1,9 +1,9 @@
 import { lazy, type ReactElement, Suspense } from 'react'
 
-import { ComponentLibraryPreferencesProvider } from '@/features/componentLibrary/providers/ComponentLibraryPreferencesProvider'
 import { emptyChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilities.shared'
 import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
+import { ComponentLibraryPreferencesProvider } from '@/features/componentLibrary/providers/ComponentLibraryPreferencesProvider'
 import { I18nProvider } from '@/i18n'
 
 const LazyComponentLibraryPage = lazy(() => import('../pages/ComponentLibraryPage'))

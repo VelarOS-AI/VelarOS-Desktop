@@ -1,4 +1,4 @@
-import { ListBulletsIcon, GitBranchIcon } from '@phosphor-icons/react'
+import { GitBranchIcon,ListBulletsIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 

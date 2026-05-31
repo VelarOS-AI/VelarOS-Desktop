@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import electron from 'electron'
 
@@ -146,6 +146,17 @@ class StoragePathService extends Singleton {
   /** 主进程日志路径。 */
   public getMainLogPath(): string {
     return join(this.getLogsDir(), 'main.log')
+  }
+
+  /**
+   * 会话级分支 worktree 的 app 受管容器目录（按源根哈希分桶）。
+   * 放进 app 存储而非用户项目父目录，避免污染/可见性/父目录写权限问题。
+   */
+  public getBranchWorktreesBaseDir(sourceRoot: string): string {
+    const digest = createHash('sha1').update(resolve(sourceRoot)).digest('hex').slice(0, 12)
+    return this.ensureDir(
+      join(this.getRootDir(), StoragePaths.BRANCH_WORKTREE_DIR, `repo-${digest}`)
+    )
   }
 
   /** session workspace 基础路径；sessionId 会哈希，避免泄露原始 id 或生成非法路径。 */

@@ -1,0 +1,132 @@
+import type {
+  ChatSession,
+  ChatSessionHeadSnapshot,
+  ConversationCheckpoint,
+} from '../../runtime/models/chatTypes'
+
+import { createRuntimeState } from './chatSessionFactories'
+import { forkAtCheckpoint } from './conversationCheckpoints.pure'
+
+/**
+ * 会话级时间旅行的纯状态变换（作用于 ChatSession）。
+ *
+ * 核心是非破坏式：后退到过去检查点时把当前「头部」完整数组存进 `headSnapshot`，可见数组裁到检查点
+ * 边界；前进/重做从 `headSnapshot` 重新切片或恢复头部；在过去发新消息时 fork（丢弃旧未来分支）。
+ * 时间旅行只改「视图 + 工作区」，不删消息/记忆，因而可来回。
+ */
+
+function headSourceOf(
+  session: ChatSession,
+  headWorkspace: HeadWorkspaceCapture
+): ChatSessionHeadSnapshot {
+  // 已在时间旅行中则以保存的头部为基准切片；否则以当前可见数组为头部。
+  return (
+    session.headSnapshot ?? {
+      messages: session.messages,
+      messageRunMarkers: session.messageRunMarkers,
+      trace: session.trace,
+      turnContexts: session.turnContexts,
+      workspaceRef: headWorkspace.ref,
+      workspaceCheckpointId: headWorkspace.checkpointId,
+    }
+  )
+}
+
+/** 进入时间旅行（headSnapshot 为空）时由调用方捕获的头部工作区引用。 */
+export interface HeadWorkspaceCapture {
+  ref: ChatSessionHeadSnapshot['workspaceRef']
+  checkpointId: Nullable<string>
+}
+
+const UnsupportedHeadWorkspace: HeadWorkspaceCapture = {
+  ref: { kind: 'unsupported' },
+  checkpointId: null,
+}
+
+function clearedRuntimeFields(session: ChatSession): Partial<ChatSession> {
+  return {
+    isStreaming: false,
+    runtime: createRuntimeState(),
+    executionGraph: null,
+    workerThreads: [],
+    contextView: null,
+    contextViewStore: {
+      ...session.contextViewStore,
+      activeViewId: null,
+      views: [],
+    },
+  }
+}
+
+/** 把会话视图还原到某检查点（保留头部到 headSnapshot，可前进/重做）。 */
+export function restoreSessionToCheckpoint(
+  session: ChatSession,
+  checkpoint: ConversationCheckpoint,
+  headWorkspace: HeadWorkspaceCapture = UnsupportedHeadWorkspace,
+  now: number = Date.now()
+): ChatSession {
+  const head = headSourceOf(session, headWorkspace)
+  const messages = head.messages.slice(0, checkpoint.messageCount)
+  const keptMessageIds = new Set(messages.map((message) => message.id))
+  return {
+    ...session,
+    ...clearedRuntimeFields(session),
+    messages,
+    messageRunMarkers: head.messageRunMarkers.filter((marker) =>
+      keptMessageIds.has(marker.messageId)
+    ),
+    trace: head.trace.filter((event) => event.timestamp < checkpoint.cutoffTimestamp),
+    turnContexts: head.turnContexts.filter(
+      (context) => context.timestamp < checkpoint.cutoffTimestamp
+    ),
+    headSnapshot: head,
+    checkpoints: { ...session.checkpoints, activeCheckpointId: checkpoint.id },
+    updatedAt: now,
+  }
+}
+
+/** 从时间旅行回到「活动头部」（恢复完整头部并清空快照）。 */
+export function restoreSessionToHead(
+  session: ChatSession,
+  now: number = Date.now()
+): ChatSession {
+  const head = session.headSnapshot
+  if (!isPresent(head)) {
+    return {
+      ...session,
+      checkpoints: { ...session.checkpoints, activeCheckpointId: null },
+    }
+  }
+  return {
+    ...session,
+    ...clearedRuntimeFields(session),
+    messages: head.messages,
+    messageRunMarkers: head.messageRunMarkers,
+    trace: head.trace,
+    turnContexts: head.turnContexts,
+    headSnapshot: null,
+    checkpoints: { ...session.checkpoints, activeCheckpointId: null },
+    updatedAt: now,
+  }
+}
+
+export interface ForkOnSendResult {
+  checkpoints: ChatSession['checkpoints']
+  headSnapshot: ChatSession['headSnapshot']
+  /** 因 fork 丢弃的未来分支检查点（调用方据此清理工作区快照）。 */
+  evicted: ConversationCheckpoint[]
+}
+
+/**
+ * 在「过去某检查点」发出新消息时 fork：丢弃该点之后的未来分支检查点、丢弃 headSnapshot（放弃旧未来）。
+ *
+ * 未在时间旅行时原样返回。可见消息的截断由发送流程（用裁过的 messages 续接新消息）天然完成。
+ */
+export function forkSessionTimelineOnSend(session: ChatSession): ForkOnSendResult {
+  const activeId = session.checkpoints.activeCheckpointId
+  if (!isPresent(activeId)) {
+    return { checkpoints: session.checkpoints, headSnapshot: session.headSnapshot, evicted: [] }
+  }
+  const fork = forkAtCheckpoint(session.checkpoints, activeId)
+  return { checkpoints: fork.timeline, headSnapshot: null, evicted: fork.evicted }
+}

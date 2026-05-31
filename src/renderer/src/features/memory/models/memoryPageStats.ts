@@ -1,13 +1,11 @@
-import type { MemoryRecord } from '@shared/types'
-
 import { MemoryIndexStatuses, MemoryKinds } from '@shared/constants/storage'
-
-import type { useI18n } from '@/i18n'
+import type { MemoryRecord } from '@shared/types'
 import {
   getMemoryTaskOrBranchKey,
   getMemoryWorkspaceRoot,
   shortWorkspaceFolderLabel,
 } from '@utils/memory'
+import type { useI18n } from '@/i18n'
 
 export interface MemoryKindMetric {
   kind: MemoryRecord['kind']

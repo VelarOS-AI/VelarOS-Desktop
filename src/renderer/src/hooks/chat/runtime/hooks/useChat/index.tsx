@@ -492,6 +492,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     resolveConfirmation,
     stopStreaming,
     rewindToMessage: rewindSessionToMessage,
+    travelToCheckpoint,
+    travelStepBack,
+    travelStepForward,
+    travelToHead,
+    sessionBranchActions,
   } = useChatExecutionActions({
     locale,
     stateRef,
@@ -706,6 +711,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
     ensureSessionWorkspacePayloadsHydrated,
+    getSession: () => getActiveSession(stateRef.current),
   })
 
   useEffect(() => {
@@ -830,6 +836,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       stopStreaming,
       translateThinkingBlock,
       rewindToMessage,
+      travelToCheckpoint,
+      travelStepBack,
+      travelStepForward,
+      travelToHead,
+      sessionBranchActions,
       appendMemorySaveCard,
       dismissStickyDockItem,
     },

@@ -9,6 +9,8 @@ import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
+import { SessionBranchWorktreeService } from './snapshot/SessionBranchWorktreeService'
+import { WorkspaceSnapshotService } from './snapshot/WorkspaceSnapshotService'
 import { CommandHelper } from './storage/commands/Helpers'
 import { CommandRunner } from './storage/commands/Runner'
 import { CommandVerification } from './storage/commands/Verification'
@@ -99,6 +101,9 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     },
   )
 
+  const workspaceSnapshotService = new WorkspaceSnapshotService()
+  const sessionBranchWorktreeService = new SessionBranchWorktreeService()
+
   const workspaceDomainService = new WorkspaceDomainService(
     commandRunner,
     gitStore,
@@ -106,6 +111,8 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceKernelRegistry,
     workspaceRootService,
     workspaceTransactionPreviewCache,
+    workspaceSnapshotService,
+    sessionBranchWorktreeService,
   )
 
   const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(

@@ -251,6 +251,7 @@ export function ChatInput({
   const effectiveTeamModeAvailable = false
   const effectiveTeamModeUnavailableReason = t('chat.composerSubAgentViaDispatch')
   const effectiveCanUseOrchestrator = canUseOrchestrator
+  // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
     browserControlMode = 'code-first',
     browserElementSelections = [],
@@ -260,6 +261,8 @@ export function ChatInput({
     selectedSkillIds = [],
     manualTestPrompts = [],
     quickPrompts = [],
+  } = control.features ?? {}
+  const {
     onBrowserControlModeChange,
     onRemoveBrowserElementSelection,
     onPromptFeaturesChange,

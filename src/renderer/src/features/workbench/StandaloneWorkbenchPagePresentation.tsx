@@ -38,7 +38,7 @@ import { CommitPanel } from '@/features/workbench/components/git/CommitPanel'
 import { ProjectAiIndexDetailsDialog } from '@/features/workbench/components/project/ProjectAiIndexDetailsDialog'
 import { QuickOpen } from '@/features/workbench/components/project/QuickOpen'
 import { WorkbenchSettingsDialog } from '@/features/workbench/components/settings/WorkbenchSettingsDialog'
-import { CommandPanel, type BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
+import { type BottomTool,CommandPanel } from '@/features/workbench/components/terminal/CommandPanel'
 import { useWorkbenchPageContext } from '@/features/workbench/WorkbenchPageModelContext'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

@@ -12,7 +12,12 @@ import type {
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
   SystemBrowserWorkspaceArtifactsRequest,
+  SystemCaptureWorkspaceCheckpointRequest,
+  SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
+  SystemDeleteWorkspaceCheckpointRequest,
+  SystemEnsureSessionBranchWorktreeRequest,
+  SystemEnsureSessionBranchWorktreeResult,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -22,7 +27,10 @@ import type {
   SystemPathActionRequest,
   SystemProjectRescanResult,
   SystemRelaunchAppRequest,
+  SystemRemoveSessionBranchWorktreeRequest,
   SystemRestoreFileChangeResult,
+  SystemRestoreWorkspaceCheckpointRequest,
+  SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
   SystemSessionRequest,
@@ -227,6 +235,45 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_RestoreFileChange,
       (event, request: SystemFileChangeRequest): Promise<SystemRestoreFileChangeResult> =>
         this.systemService.restoreFileChange(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_CaptureWorkspaceCheckpoint,
+      (
+        event,
+        request: SystemCaptureWorkspaceCheckpointRequest
+      ): Promise<SystemCaptureWorkspaceCheckpointResult> =>
+        this.systemService.captureWorkspaceCheckpoint(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_RestoreWorkspaceCheckpoint,
+      (
+        event,
+        request: SystemRestoreWorkspaceCheckpointRequest
+      ): Promise<SystemRestoreWorkspaceCheckpointResult> =>
+        this.systemService.restoreWorkspaceCheckpoint(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_DeleteWorkspaceCheckpoint,
+      (event, request: SystemDeleteWorkspaceCheckpointRequest): Promise<void> =>
+        this.systemService.deleteWorkspaceCheckpoint(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_EnsureSessionBranchWorktree,
+      (
+        event,
+        request: SystemEnsureSessionBranchWorktreeRequest
+      ): Promise<SystemEnsureSessionBranchWorktreeResult> =>
+        this.systemService.ensureSessionBranchWorktree(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_RemoveSessionBranchWorktree,
+      (event, request: SystemRemoveSessionBranchWorktreeRequest): Promise<void> =>
+        this.systemService.removeSessionBranchWorktree(withResolvedSystemSession(event, request))
     )
   }
 

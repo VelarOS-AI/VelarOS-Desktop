@@ -1,5 +1,5 @@
+export { type MemoryPageModel,useMemoryPageModel } from './hooks/useMemoryPageModel'
 export { MemoryPagePresentation } from './MemoryPagePresentation'
-export { useMemoryPageModel, type MemoryPageModel } from './hooks/useMemoryPageModel'
 export {
   buildMemoryPageStats,
   isProjectScopedMemory,

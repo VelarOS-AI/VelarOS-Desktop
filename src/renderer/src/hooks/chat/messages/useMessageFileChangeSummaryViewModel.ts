@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@shared/types'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   buildMessageFileChangeSummaryModel,

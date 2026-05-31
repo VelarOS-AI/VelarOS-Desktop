@@ -39,6 +39,7 @@ import type {
   SystemToolInstallResult,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
+  SystemWorkspaceRootScope,
   WorkspaceRootEntry,
 } from '@shared/types'
 
@@ -183,8 +184,12 @@ class SystemDomainService {
   }
 
   /** 设置活动工作区根，后续相对路径和命令默认落在这里。 */
-  public setActiveWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
-    return this.workspaceSessions.setActiveWorkspaceRoot(sessionId, path)
+  public setActiveWorkspaceRoot(
+    sessionId: string,
+    path: string,
+    scope: SystemWorkspaceRootScope = 'user'
+  ): WorkspaceRootEntry[] {
+    return this.workspaceSessions.setActiveWorkspaceRoot(sessionId, path, scope)
   }
 
   /** 删除 session 相关的工作区状态。 */

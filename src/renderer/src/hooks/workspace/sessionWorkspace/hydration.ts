@@ -10,7 +10,7 @@
  * 对齐结束后写回本地存储并通知订阅方。
  */
 import { Result, type Result as ResultValue } from '@shared/result'
-import type { SystemOverview } from '@shared/types'
+import type { SystemOverview, SystemWorkspaceRootScope } from '@shared/types'
 
 import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'
@@ -24,7 +24,8 @@ export interface SessionWorkspaceHydrationApi {
   getSystemOverview: (sessionId: string) => Promise<ResultValue<SystemOverview>>
   setActiveWorkspaceRoot: (
     sessionId: string,
-    path: string
+    path: string,
+    scope?: SystemWorkspaceRootScope
   ) => Promise<ResultValue<SystemOverview>>
 }
 

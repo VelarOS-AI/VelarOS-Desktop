@@ -45,6 +45,18 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  DevWorkbenchAbortRunRequest,
+  DevWorkbenchAbortRunResult,
+  DevWorkbenchAppendEventRequest,
+  DevWorkbenchCreateRunRequest,
+  DevWorkbenchEventRecord,
+  DevWorkbenchLedgerChangedEvent,
+  DevWorkbenchRunEventTail,
+  DevWorkbenchRunEventTailRequest,
+  DevWorkbenchRunRecord,
+  DevWorkbenchSnapshot,
+  DevWorkbenchSnapshotRequest,
+  DevWorkbenchUpdateRunRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
@@ -69,18 +81,6 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
-  DevWorkbenchAbortRunRequest,
-  DevWorkbenchAbortRunResult,
-  DevWorkbenchAppendEventRequest,
-  DevWorkbenchCreateRunRequest,
-  DevWorkbenchEventRecord,
-  DevWorkbenchLedgerChangedEvent,
-  DevWorkbenchRunEventTail,
-  DevWorkbenchRunEventTailRequest,
-  DevWorkbenchRunRecord,
-  DevWorkbenchSnapshot,
-  DevWorkbenchSnapshotRequest,
-  DevWorkbenchUpdateRunRequest,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
@@ -88,7 +88,12 @@ import type {
   SystemBrowserSiteChangedEvent,
   SystemBrowserSiteRequest,
   SystemBrowserWorkspaceArtifactsRequest,
+  SystemCaptureWorkspaceCheckpointRequest,
+  SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
+  SystemDeleteWorkspaceCheckpointRequest,
+  SystemEnsureSessionBranchWorktreeRequest,
+  SystemEnsureSessionBranchWorktreeResult,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -98,7 +103,10 @@ import type {
   SystemPathActionRequest,
   SystemProjectRescanResult,
   SystemRelaunchAppRequest,
+  SystemRemoveSessionBranchWorktreeRequest,
   SystemRestoreFileChangeResult,
+  SystemRestoreWorkspaceCheckpointRequest,
+  SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
   SystemSessionRequest,
@@ -133,6 +141,8 @@ import type {
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
   WorkbenchEntryMutationResult,
+  WorkbenchGetCodeGraphRequest,
+  WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
   WorkbenchLanguageServiceCompletionResult,
@@ -145,8 +155,6 @@ import type {
   WorkbenchLanguageServiceResolveResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
-  WorkbenchGetCodeGraphRequest,
-  WorkbenchGetCodeGraphResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -533,6 +541,26 @@ export type IpcRequestContracts = {
   [IpcChannel.System_RestoreFileChange]: IpcRequestContract<
     SystemFileChangeRequest,
     Result<SystemRestoreFileChangeResult>
+  >
+  [IpcChannel.System_CaptureWorkspaceCheckpoint]: IpcRequestContract<
+    SystemCaptureWorkspaceCheckpointRequest,
+    Result<SystemCaptureWorkspaceCheckpointResult>
+  >
+  [IpcChannel.System_RestoreWorkspaceCheckpoint]: IpcRequestContract<
+    SystemRestoreWorkspaceCheckpointRequest,
+    Result<SystemRestoreWorkspaceCheckpointResult>
+  >
+  [IpcChannel.System_DeleteWorkspaceCheckpoint]: IpcRequestContract<
+    SystemDeleteWorkspaceCheckpointRequest,
+    Result<void>
+  >
+  [IpcChannel.System_EnsureSessionBranchWorktree]: IpcRequestContract<
+    SystemEnsureSessionBranchWorktreeRequest,
+    Result<SystemEnsureSessionBranchWorktreeResult>
+  >
+  [IpcChannel.System_RemoveSessionBranchWorktree]: IpcRequestContract<
+    SystemRemoveSessionBranchWorktreeRequest,
+    Result<void>
   >
   [IpcChannel.System_RefreshShellEnvironment]: IpcRequestContract<
     void,

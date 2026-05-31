@@ -39,6 +39,18 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  DevWorkbenchAbortRunRequest,
+  DevWorkbenchAbortRunResult,
+  DevWorkbenchAppendEventRequest,
+  DevWorkbenchCreateRunRequest,
+  DevWorkbenchEventRecord,
+  DevWorkbenchLedgerChangedEvent,
+  DevWorkbenchRunEventTail,
+  DevWorkbenchRunEventTailRequest,
+  DevWorkbenchRunRecord,
+  DevWorkbenchSnapshot,
+  DevWorkbenchSnapshotRequest,
+  DevWorkbenchUpdateRunRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
@@ -62,21 +74,14 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
-  DevWorkbenchAbortRunRequest,
-  DevWorkbenchAbortRunResult,
-  DevWorkbenchAppendEventRequest,
-  DevWorkbenchCreateRunRequest,
-  DevWorkbenchEventRecord,
-  DevWorkbenchLedgerChangedEvent,
-  DevWorkbenchRunEventTail,
-  DevWorkbenchRunEventTailRequest,
-  DevWorkbenchRunRecord,
-  DevWorkbenchSnapshot,
-  DevWorkbenchSnapshotRequest,
-  DevWorkbenchUpdateRunRequest,
   SystemBrowserSiteChangedEvent,
+  SystemCaptureWorkspaceCheckpointRequest,
+  SystemCaptureWorkspaceCheckpointResult,
   SystemConfig,
   SystemDefaultEditorOption,
+  SystemDeleteWorkspaceCheckpointRequest,
+  SystemEnsureSessionBranchWorktreeRequest,
+  SystemEnsureSessionBranchWorktreeResult,
   SystemFileChangePreviewResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
@@ -84,7 +89,10 @@ import type {
   SystemOverview,
   SystemProjectRescanResult,
   SystemRelaunchAppRequest,
+  SystemRemoveSessionBranchWorktreeRequest,
   SystemRestoreFileChangeResult,
+  SystemRestoreWorkspaceCheckpointRequest,
+  SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
   SystemShellEnvironmentRefreshResult,
@@ -106,11 +114,14 @@ import type {
   SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchResult,
+  SystemWorkspaceRootScope,
   ToolOverview,
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
   WorkbenchEntryMutationResult,
+  WorkbenchGetCodeGraphRequest,
+  WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
   WorkbenchLanguageServiceCompletionResult,
@@ -123,8 +134,6 @@ import type {
   WorkbenchLanguageServiceResolveResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
-  WorkbenchGetCodeGraphRequest,
-  WorkbenchGetCodeGraphResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -412,13 +421,32 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     changeId: string
   ) => Promise<Result<SystemRestoreFileChangeResult>>
+  captureWorkspaceCheckpoint: (
+    request: SystemCaptureWorkspaceCheckpointRequest
+  ) => Promise<Result<SystemCaptureWorkspaceCheckpointResult>>
+  restoreWorkspaceCheckpoint: (
+    request: SystemRestoreWorkspaceCheckpointRequest
+  ) => Promise<Result<SystemRestoreWorkspaceCheckpointResult>>
+  deleteWorkspaceCheckpoint: (
+    request: SystemDeleteWorkspaceCheckpointRequest
+  ) => Promise<Result<void>>
+  ensureSessionBranchWorktree: (
+    request: SystemEnsureSessionBranchWorktreeRequest
+  ) => Promise<Result<SystemEnsureSessionBranchWorktreeResult>>
+  removeSessionBranchWorktree: (
+    request: SystemRemoveSessionBranchWorktreeRequest
+  ) => Promise<Result<void>>
   refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
   rescanProjectDiscovery: (sessionId?: string) => Promise<Result<SystemProjectRescanResult>>
   addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
   removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
-  setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+  setActiveWorkspaceRoot: (
+    sessionId: string,
+    path: string,
+    scope?: SystemWorkspaceRootScope
+  ) => Promise<Result<SystemOverview>>
   getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
   getWorkspaceGitSummaryAtPath: (
     sessionId: string,
@@ -555,6 +583,11 @@ export interface RendererIpcApi {
     | 'getFileChangePreview'
     | 'restoreFileChange'
     | 'rollbackFileChange'
+    | 'captureWorkspaceCheckpoint'
+    | 'restoreWorkspaceCheckpoint'
+    | 'deleteWorkspaceCheckpoint'
+    | 'ensureSessionBranchWorktree'
+    | 'removeSessionBranchWorktree'
     | 'getWorkspaceGitSummary'
     | 'getWorkspaceGitSummaries'
     | 'getWorkspaceGitSummaryAtPath'

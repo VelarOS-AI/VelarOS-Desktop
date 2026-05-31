@@ -19,6 +19,7 @@ import { normalizeRunProfileSelectionId } from '@shared/constants/runProfiles'
 import { normalizeToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
   AgentExperienceMode,
+  ChatMessage,
   ChatProviderId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
@@ -33,6 +34,10 @@ import type {
   ChatSessionKind,
   ChatState,
   ChatWorkerThread,
+  ConversationBranch,
+  ConversationBranchState,
+  ConversationCheckpoint,
+  ConversationCheckpointTimeline,
   StickyDockItem,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
@@ -40,6 +45,8 @@ import type {
 import { createFreshSession, createRuntimeState } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
+import { createCheckpointTimeline, reconcileCheckpointTimelineWithHead } from './conversationCheckpoints.pure'
+import { createMainBranch } from './sessionBranches.pure'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
 
@@ -398,6 +405,154 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
     }))
 }
 
+function normalizeStoredWorkspaceCheckpointRef(
+  value: unknown
+): ConversationCheckpoint['workspaceRef'] {
+  if (isObject(value) && (value as { kind?: unknown }).kind === 'git') {
+    const commitId = (value as { commitId?: unknown }).commitId
+    if (isString(commitId) && !commitId.isBlank) {
+      return { kind: 'git', commitId }
+    }
+  }
+  return { kind: 'unsupported' }
+}
+
+function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpoint> {
+  if (!isObject(value)) {
+    return null
+  }
+  const candidate = value as Partial<ConversationCheckpoint>
+  if (!isString(candidate.id) || candidate.id.isBlank) {
+    return null
+  }
+  const ref = normalizeStoredWorkspaceCheckpointRef(candidate.workspaceRef)
+  return {
+    id: candidate.id,
+    label: isString(candidate.label) ? candidate.label : '',
+    createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
+    messageCount: isNumber(candidate.messageCount) ? Math.max(0, candidate.messageCount) : 0,
+    cutoffTimestamp: isNumber(candidate.cutoffTimestamp) ? candidate.cutoffTimestamp : 0,
+    workspaceRef: ref,
+    workspaceSupported: ref.kind === 'git',
+  }
+}
+
+function normalizeStoredHeadSnapshot(value: unknown): ChatSession['headSnapshot'] {
+  if (!isObject(value)) {
+    return null
+  }
+  const candidate = value as Partial<NonNullable<ChatSession['headSnapshot']>>
+  if (!isArray(candidate.messages)) {
+    return null
+  }
+  return {
+    messages: candidate.messages,
+    messageRunMarkers: isArray(candidate.messageRunMarkers) ? candidate.messageRunMarkers : [],
+    trace: isArray(candidate.trace) ? candidate.trace : [],
+    turnContexts: isArray(candidate.turnContexts) ? candidate.turnContexts : [],
+    workspaceRef: normalizeStoredWorkspaceCheckpointRef(candidate.workspaceRef),
+    workspaceCheckpointId: isString(candidate.workspaceCheckpointId)
+      ? candidate.workspaceCheckpointId
+      : null,
+  }
+}
+
+function normalizeStoredMessageArray(value: unknown): ChatMessage[] {
+  return isArray(value) ? (value as ChatMessage[]) : []
+}
+
+function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranchState> {
+  if (!isObject(value)) {
+    return null
+  }
+  const candidate = value as Partial<ConversationBranchState>
+  const ref = normalizeStoredWorkspaceCheckpointRef(candidate.workspaceRef)
+  return {
+    messages: normalizeStoredMessageArray(candidate.messages),
+    messageRunMarkers: isArray(candidate.messageRunMarkers)
+      ? (candidate.messageRunMarkers as ConversationBranchState['messageRunMarkers'])
+      : [],
+    trace: isArray(candidate.trace) ? (candidate.trace as ConversationBranchState['trace']) : [],
+    turnContexts: isArray(candidate.turnContexts)
+      ? (candidate.turnContexts as ConversationBranchState['turnContexts'])
+      : [],
+    checkpoints: normalizeStoredCheckpoints(candidate.checkpoints),
+    headSnapshot: normalizeStoredHeadSnapshot(candidate.headSnapshot),
+    workspaceRef: ref,
+    workspaceCheckpointId: isString(candidate.workspaceCheckpointId)
+      ? candidate.workspaceCheckpointId
+      : null,
+  }
+}
+
+function normalizeStoredBranch(value: unknown): Nullable<ConversationBranch> {
+  if (!isObject(value)) {
+    return null
+  }
+  const candidate = value as Partial<ConversationBranch>
+  if (!isString(candidate.id) || candidate.id.isBlank) {
+    return null
+  }
+  return {
+    id: candidate.id,
+    name: isString(candidate.name) ? candidate.name : '',
+    parentBranchId: isString(candidate.parentBranchId) ? candidate.parentBranchId : null,
+    forkedFromCheckpointId: isString(candidate.forkedFromCheckpointId)
+      ? candidate.forkedFromCheckpointId
+      : null,
+    createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
+    updatedAt: isNumber(candidate.updatedAt) ? candidate.updatedAt : 0,
+    worktreePath: isNonBlankString(candidate.worktreePath) ? candidate.worktreePath : null,
+    state: normalizeStoredBranchState(candidate.state),
+  }
+}
+
+function normalizeStoredBranches(
+  branchesValue: unknown,
+  activeValue: unknown,
+  createdAt: number
+): { branches: ConversationBranch[]; activeBranchId: string } {
+  const branches = (isArray(branchesValue) ? branchesValue : [])
+    .map((branch) => normalizeStoredBranch(branch))
+    .filter((branch): branch is ConversationBranch => isPresent(branch))
+
+  if (branches.isEmpty) {
+    const main = createMainBranch(createdAt)
+    return { branches: [main], activeBranchId: main.id }
+  }
+
+  const activeBranchId =
+    isString(activeValue) && branches.some((branch) => branch.id === activeValue)
+      ? activeValue
+      : branches[0].id
+
+  // 强约束：活动分支状态必为 null（其状态即 session 活动字段），其余分支必须携带状态。
+  const reconciled = branches
+    .map((branch) =>
+      branch.id === activeBranchId ? { ...branch, state: null } : branch
+    )
+    .filter((branch) => branch.id === activeBranchId || isPresent(branch.state))
+
+  return { branches: reconciled, activeBranchId }
+}
+
+function normalizeStoredCheckpoints(value: unknown): ConversationCheckpointTimeline {
+  if (!isObject(value)) {
+    return createCheckpointTimeline()
+  }
+  const stored = value as Partial<ConversationCheckpointTimeline>
+  const checkpoints = (isArray(stored.checkpoints) ? stored.checkpoints : [])
+    .map((checkpoint) => normalizeStoredCheckpoint(checkpoint))
+    .filter((checkpoint): checkpoint is ConversationCheckpoint => isPresent(checkpoint))
+  // 游标只在仍存在的检查点上有效，否则停回头部。
+  const activeCheckpointId =
+    isString(stored.activeCheckpointId) &&
+    checkpoints.some((checkpoint) => checkpoint.id === stored.activeCheckpointId)
+      ? stored.activeCheckpointId
+      : null
+  return { checkpoints, activeCheckpointId }
+}
+
 // ─── 工作区自动批准：从旧版消息块提升到 runtime，避免重复渲染与进入模型上下文 ───
 
 function extractFirstWorkspaceAutoApprovalNotice(
@@ -478,6 +633,11 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     messagePaging = { loadedFromIndex: alignedStart, totalCount }
   }
   const contextView = normalizeRestoredContextView(stored.contextView)
+  const headSnapshot = normalizeStoredHeadSnapshot(stored.headSnapshot)
+  const checkpoints = reconcileCheckpointTimelineWithHead(
+    normalizeStoredCheckpoints(stored.checkpoints),
+    headSnapshot
+  )
 
   return liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
@@ -494,6 +654,16 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       turnContexts: stored.turnContexts ?? [],
       executionGraph: null,
       workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
+      checkpoints,
+      headSnapshot,
+      ...normalizeStoredBranches(
+        stored.branches,
+        stored.activeBranchId,
+        isNumber(stored.createdAt) ? stored.createdAt : Date.now()
+      ),
+      workspaceSourceRoot: isNonBlankString(stored.workspaceSourceRoot)
+        ? stored.workspaceSourceRoot
+        : null,
       isStreaming: false,
       runtime: normalizeRestoredRuntime(stored),
       contextView,

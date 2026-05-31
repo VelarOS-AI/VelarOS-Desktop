@@ -273,6 +273,9 @@ export default [
       '@typescript-eslint/no-unnecessary-type-assertion': 'off',
       '@typescript-eslint/return-await': 'off',
       'unicorn/no-empty-file': 'off',
+      // ambient 全局增强必须用 `declare var`（与 extensions.ts 的全局 var 对齐）；no-var 的 autofix
+      // 会把它改成 block-scoped 的 let，导致与全局声明冲突而编译失败。.d.ts 内一律关闭该规则。
+      'no-var': 'off',
     },
   },
   {

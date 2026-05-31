@@ -15,8 +15,8 @@ import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
 } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 

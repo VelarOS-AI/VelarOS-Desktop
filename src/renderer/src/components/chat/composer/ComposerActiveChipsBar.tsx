@@ -6,7 +6,6 @@ import {
   ListChecksIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
-  UsersThreeIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'

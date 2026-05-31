@@ -260,8 +260,12 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_AddWorkspaceRoot, { sessionId, path }),
     removeWorkspaceRoot: (sessionId, path) =>
       invokeIpc(IpcChannel.System_RemoveWorkspaceRoot, { sessionId, path }),
-    setActiveWorkspaceRoot: (sessionId, path) =>
-      invokeIpc(IpcChannel.System_SetActiveWorkspaceRoot, { sessionId, path }),
+    setActiveWorkspaceRoot: (sessionId, path, scope?) =>
+      invokeIpc(IpcChannel.System_SetActiveWorkspaceRoot, {
+        sessionId,
+        path,
+        scope: toOptional(scope),
+      }),
     enterBrowserSite: (sessionId, url) =>
       invokeIpc(IpcChannel.System_EnterBrowserSite, { sessionId, url }),
     leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.System_LeaveBrowserSite, { sessionId }),
@@ -277,6 +281,16 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_RestoreFileChange, { sessionId, changeId }),
     rollbackFileChange: (sessionId, changeId) =>
       invokeIpc(IpcChannel.System_RollbackFileChange, { sessionId, changeId }),
+    captureWorkspaceCheckpoint: (request) =>
+      invokeIpc(IpcChannel.System_CaptureWorkspaceCheckpoint, request),
+    restoreWorkspaceCheckpoint: (request) =>
+      invokeIpc(IpcChannel.System_RestoreWorkspaceCheckpoint, request),
+    deleteWorkspaceCheckpoint: (request) =>
+      invokeIpc(IpcChannel.System_DeleteWorkspaceCheckpoint, request),
+    ensureSessionBranchWorktree: (request) =>
+      invokeIpc(IpcChannel.System_EnsureSessionBranchWorktree, request),
+    removeSessionBranchWorktree: (request) =>
+      invokeIpc(IpcChannel.System_RemoveSessionBranchWorktree, request),
     getWorkspaceGitSummary: (sessionId) =>
       invokeIpc(IpcChannel.System_GetWorkspaceGitSummary, { sessionId }),
     getWorkspaceGitSummaries: (sessionId) =>

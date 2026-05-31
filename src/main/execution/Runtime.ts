@@ -26,10 +26,10 @@ import { ModelRuntime } from '../agent/runtime/ModelRuntime'
 import { AgentSkillRepository, BuiltinRoleProvider, ConfigSkillProvider } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type {
+  DevWorkbenchRuntime,
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
-  DevWorkbenchRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 } from '../bootstrap/RuntimeTypes'

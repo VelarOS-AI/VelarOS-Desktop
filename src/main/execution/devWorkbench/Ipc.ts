@@ -6,11 +6,13 @@ import { BrowserWindow } from 'electron'
 import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 
 import type {
+  ChatDevSessionUpsertEvent,
   DevWorkbenchAbortRunRequest,
   DevWorkbenchAbortRunResult,
   DevWorkbenchAppendEventRequest,
   DevWorkbenchCreateRunRequest,
   DevWorkbenchEventRecord,
+  DevWorkbenchLedgerChangedEvent,
   DevWorkbenchRunEventTail,
   DevWorkbenchRunEventTailRequest,
   DevWorkbenchRunRecord,
@@ -93,7 +95,35 @@ class DevWorkbenchIpc extends IpcEndpoint {
   private registerDevWorkbenchPushEvents(): void {
     devWorkbenchEventBus.subscribeLedger((event) => {
       this.sendToAllWindows(IpcChannel.DevWorkbench_LedgerChanged, event)
+      this.broadcastDevSessionUpsert(event)
     })
+  }
+
+  /**
+   * 把开发工作台 run 投影成「dev 会话」推给 renderer 侧边栏。
+   *
+   * 仅在 run 创建/状态变化时推送（event-appended 噪声大且对会话条目无增量信息），
+   * renderer 的 upsert 是幂等的：据 sessionId 建/更新一个 kind:'dev' 会话并维护其网关任务消息。
+   * 仅在「首次创建」时激活该会话，避免后台 run 更新反复抢占焦点。
+   */
+  private broadcastDevSessionUpsert(event: DevWorkbenchLedgerChangedEvent): void {
+    if (event.changeKind === 'event-appended') {
+      return
+    }
+    const run = event.run
+    const isStreaming = run.status === 'running' || run.status === 'awaiting-confirmation'
+    const payload: ChatDevSessionUpsertEvent = {
+      sessionId: run.sessionId,
+      title: run.objective,
+      objective: run.objective,
+      workspaceRoot: run.workspaceRoot,
+      taskId: run.id,
+      runId: run.id,
+      createdAt: run.createdAt,
+      activate: event.changeKind === 'run-created',
+      isStreaming,
+    }
+    this.sendToAllWindows(IpcChannel.Chat_DevSessionUpsert, payload)
   }
 
   private sendToAllWindows<C extends IpcEventChannel>(

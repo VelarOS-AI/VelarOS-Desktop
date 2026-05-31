@@ -13,7 +13,6 @@ import {
   QuestionMarkIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
-  UsersThreeIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'

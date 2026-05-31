@@ -1,0 +1,194 @@
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  background: var(--color-surface-muted, rgba(255, 255, 255, 0.03));
+  font-size: 12px;
+}
+
+.root.traveling {
+  border-color: var(--color-accent-border, rgba(120, 170, 255, 0.45));
+  background: var(--color-accent-surface, rgba(120, 170, 255, 0.08));
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-secondary, rgba(255, 255, 255, 0.7));
+}
+
+.summaryText {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.activeLabel {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
+}
+
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.iconButton,
+.textButton,
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.1));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary, rgba(255, 255, 255, 0.7));
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.iconButton {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+}
+
+.iconButton:hover:not(:disabled),
+.textButton:hover:not(:disabled),
+.toggle:hover {
+  background: var(--color-surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
+}
+
+.iconButton:disabled,
+.textButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toggleOn {
+  border-color: var(--color-accent-border, rgba(120, 170, 255, 0.5));
+  color: var(--color-accent-text, rgba(160, 195, 255, 0.95));
+  background: var(--color-accent-surface, rgba(120, 170, 255, 0.1));
+}
+
+.list {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.listItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.listItem:hover:not(:disabled) {
+  background: var(--color-surface-hover, rgba(255, 255, 255, 0.06));
+}
+
+.listItem:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.listItemActive {
+  background: var(--color-accent-surface, rgba(120, 170, 255, 0.12));
+}
+
+.listItemLabel {
+  font-size: 12px;
+  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listItemMeta {
+  font-size: 11px;
+  color: var(--color-text-tertiary, rgba(255, 255, 255, 0.5));
+}
+
+.branchPanel {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.branchCreate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px dashed var(--color-border-subtle, rgba(255, 255, 255, 0.18));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary, rgba(255, 255, 255, 0.75));
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.branchCreate:hover:not(:disabled) {
+  background: var(--color-surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
+}
+
+.branchCreate:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.branchRow,
+.branchRenameRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.branchRow .listItem {
+  flex: 1;
+  min-width: 0;
+}
+
+.branchRenameInput {
+  flex: 1;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--color-accent-border, rgba(120, 170, 255, 0.5));
+  border-radius: 6px;
+  background: var(--color-surface-muted, rgba(255, 255, 255, 0.04));
+  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
+  font-size: 12px;
+}

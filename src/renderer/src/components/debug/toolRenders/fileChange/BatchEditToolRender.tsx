@@ -10,13 +10,13 @@ import { Flex, Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 
 import type { ToolCallBlock } from '@shared/types'
+import { useBatchEditPreviews } from '@hooks/chat/toolRender/useBatchEditPreviews'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
 import { BatchEditPreviewList } from './BatchEditPreviewList'
 import { buildBatchEditModel, buildSummaryParts, getErrorMessage } from './batchEditRenderModel'
-import { useBatchEditPreviews } from '@hooks/chat/toolRender/useBatchEditPreviews'
 
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 

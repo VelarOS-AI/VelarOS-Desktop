@@ -2,10 +2,13 @@ import type {
   UseChatExecutionActionsOptions,
   UseChatExecutionActionsReturn,
 } from './types'
+import { useChatExecutionBranches } from './useChatExecutionBranches'
+import { useChatExecutionCheckpointTravel } from './useChatExecutionCheckpointTravel'
 import { useChatExecutionFailureHandler } from './useChatExecutionFailureHandler'
 import { useChatExecutionResolveConfirmation } from './useChatExecutionResolveConfirmation'
 import { useChatExecutionSendMessage } from './useChatExecutionSendMessage'
 import { useChatExecutionStopRewind } from './useChatExecutionStopRewind'
+import { useWorkspaceMutationLock } from './workspaceMutationLock'
 
 export type { UseChatExecutionActionsOptions, UseChatExecutionActionsReturn } from './types'
 
@@ -32,6 +35,8 @@ export function useChatExecutionActions({
     discardSessionStreamState,
   })
 
+  const workspaceMutationLock = useWorkspaceMutationLock(locale)
+
   const sendMessage = useChatExecutionSendMessage({
     locale,
     stateRef,
@@ -44,6 +49,7 @@ export function useChatExecutionActions({
     markSessionStreaming,
     setPendingClientRequest,
     handleExecutionFailureForSession,
+    runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
   })
 
   const resolveConfirmation = useChatExecutionResolveConfirmation({
@@ -63,10 +69,34 @@ export function useChatExecutionActions({
     updateSession,
   })
 
+  const { travelToCheckpoint, travelStepBack, travelStepForward, travelToHead } =
+    useChatExecutionCheckpointTravel({
+      locale,
+      stateRef,
+      streamingRef,
+      bumpConversationVersion,
+      updateSession,
+      withWorkspaceMutationLock: workspaceMutationLock.runExclusive,
+    })
+
+  const sessionBranchActions = useChatExecutionBranches({
+    locale,
+    stateRef,
+    streamingRef,
+    bumpConversationVersion,
+    updateSession,
+    withWorkspaceMutationLock: workspaceMutationLock.runExclusive,
+  })
+
   return {
     sendMessage,
     resolveConfirmation,
     stopStreaming,
     rewindToMessage,
+    travelToCheckpoint,
+    travelStepBack,
+    travelStepForward,
+    travelToHead,
+    sessionBranchActions,
   }
 }

@@ -13,6 +13,8 @@ export const StoragePaths = {
   VECTOR_DIR: 'vector',
   LANCE_DATABASE_DIR: 'lancedb',
   SESSION_WORKSPACE_DIR: 'sessions',
+  /** 会话级分支 worktree 的 app 受管容器目录（避免污染用户项目父目录）。 */
+  BRANCH_WORKTREE_DIR: 'branch-worktrees',
 } as const
 
 /**

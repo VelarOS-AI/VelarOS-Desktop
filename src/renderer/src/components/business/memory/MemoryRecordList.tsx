@@ -1,7 +1,5 @@
-import { DatabaseIcon } from '@phosphor-icons/react'
 import { type CSSProperties, memo, type ReactElement, type ReactNode, useMemo } from 'react'
-
-import { MemoryRecordListEmptyState } from './MemoryRecordListEmptyState'
+import { DatabaseIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
 import {
@@ -14,6 +12,8 @@ import {
 import { BusinessDataTable } from '@velaros/ui-velar'
 
 import { useI18n } from '@/i18n'
+
+import { MemoryRecordListEmptyState } from './MemoryRecordListEmptyState'
 
 import styles from '@/styles/components/business/memory/MemoryRecordList.module.css'
 

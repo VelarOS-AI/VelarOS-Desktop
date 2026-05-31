@@ -16,7 +16,12 @@ import {
   type SystemBrowserPagePresentationRequest,
   type SystemBrowserScreenshotRequest,
   type SystemBrowserSiteRequest,
+  type SystemCaptureWorkspaceCheckpointRequest,
+  type SystemCaptureWorkspaceCheckpointResult,
   type SystemDefaultEditorOption,
+  type SystemDeleteWorkspaceCheckpointRequest,
+  type SystemEnsureSessionBranchWorktreeRequest,
+  type SystemEnsureSessionBranchWorktreeResult,
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
   type SystemLocalAttachmentFileRequest,
@@ -25,7 +30,10 @@ import {
   type SystemOverview,
   type SystemPathActionRequest,
   type SystemProjectRescanResult,
+  type SystemRemoveSessionBranchWorktreeRequest,
   type SystemRestoreFileChangeResult,
+  type SystemRestoreWorkspaceCheckpointRequest,
+  type SystemRestoreWorkspaceCheckpointResult,
   type SystemRevealPathResult,
   type SystemRollbackFileChangeResult,
   type SystemShellEnvironmentRefreshResult,
@@ -176,6 +184,62 @@ class SystemService {
     )
   }
 
+  public captureWorkspaceCheckpoint(
+    request: SystemCaptureWorkspaceCheckpointRequest
+  ): Promise<SystemCaptureWorkspaceCheckpointResult> {
+    // 会话级时间旅行的工作区快照属于 workspace domain；这里只负责按 session 包上下文。
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.captureWorkspaceCheckpoint({
+        sessionId: request.sessionId,
+        checkpointId: request.checkpointId,
+        label: request.label,
+      })
+    )
+  }
+
+  public restoreWorkspaceCheckpoint(
+    request: SystemRestoreWorkspaceCheckpointRequest
+  ): Promise<SystemRestoreWorkspaceCheckpointResult> {
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.restoreWorkspaceCheckpoint(request.ref)
+    )
+  }
+
+  public deleteWorkspaceCheckpoint(request: SystemDeleteWorkspaceCheckpointRequest): Promise<void> {
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.deleteWorkspaceCheckpoint({
+        sessionId: request.sessionId,
+        checkpointId: request.checkpointId,
+        ref: request.ref,
+      })
+    )
+  }
+
+  public ensureSessionBranchWorktree(
+    request: SystemEnsureSessionBranchWorktreeRequest
+  ): Promise<SystemEnsureSessionBranchWorktreeResult> {
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.ensureSessionBranchWorktree({
+        sessionId: request.sessionId,
+        sourceRoot: request.sourceRoot,
+        branchId: request.branchId,
+        baseCommit: request.baseCommit,
+      })
+    )
+  }
+
+  public removeSessionBranchWorktree(
+    request: SystemRemoveSessionBranchWorktreeRequest
+  ): Promise<void> {
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.removeSessionBranchWorktree({
+        sessionId: request.sessionId,
+        sourceRoot: request.sourceRoot,
+        branchId: request.branchId,
+      })
+    )
+  }
+
   public async readLocalAttachmentFile(
     request: SystemLocalAttachmentFileRequest
   ): Promise<SystemLocalAttachmentFileResult> {
@@ -267,7 +331,11 @@ class SystemService {
 
   public setActiveWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
     // active root 决定后续工具/Workbench 默认操作的项目。
-    this.systemDomainService.setActiveWorkspaceRoot(request.sessionId, request.path)
+    this.systemDomainService.setActiveWorkspaceRoot(
+      request.sessionId,
+      request.path,
+      request.scope ?? 'user'
+    )
     return this.systemDomainService.getOverview(request.sessionId)
   }
 

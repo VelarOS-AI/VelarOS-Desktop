@@ -1,4 +1,5 @@
 import type { CodingContextCoordinator, SoloProfile } from '@velaros/agent-runtime'
+import type { WriteLeaseCoordinator } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type {
   Embeddings,
@@ -11,17 +12,16 @@ import type {
 import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { ModelRuntime } from '../agent/runtime/ModelRuntime'
+import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
+import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
+import type { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
-import type { WriteLeaseCoordinator } from '@velaros/agent-runtime'
-import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { SoloExecutionService } from '../execution/Solo'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
-import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
-import type { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { SystemService } from '../system/service/SystemService'
 import type { ToolService } from '../tools/Service'
@@ -106,10 +106,10 @@ interface ExecutionRuntime {
 }
 
 export type {
+  DevWorkbenchRuntime,
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
-  DevWorkbenchRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,

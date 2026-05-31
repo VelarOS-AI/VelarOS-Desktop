@@ -1,9 +1,9 @@
 import { type MutableRefObject,useEffect } from 'react'
 
 import type { DevWorkbenchRunRecord } from '@shared/types'
-import type { useDevWorkbenchLedger } from '@/features/devWorkbench/hooks/useDevWorkbenchLedger'
 import type { DevWorkbenchVerificationEvidence } from '@/features/devWorkbench/devWorkbench/devWorkbenchVerification'
 import { summarizeVerificationEvidence } from '@/features/devWorkbench/devWorkbench/devWorkbenchVerification'
+import type { useDevWorkbenchLedger } from '@/features/devWorkbench/hooks/useDevWorkbenchLedger'
 import { rendererIpc } from '@/ipc'
 
 export interface UseDevWorkbenchVerificationLedgerEffectInput {

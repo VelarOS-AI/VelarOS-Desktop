@@ -1,6 +1,5 @@
 import { type ReactElement } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react'
-
 import { StyleUtils } from '@utils'
 
 import { IconButton, Title } from '@velaros/ui-foundation'

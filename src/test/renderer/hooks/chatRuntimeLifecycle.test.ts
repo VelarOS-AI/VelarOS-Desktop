@@ -77,6 +77,22 @@ function createSession(
     turnContexts: [],
     executionGraph: null,
     workerThreads: [],
+    checkpoints: { checkpoints: [], activeCheckpointId: null },
+    headSnapshot: null,
+    branches: [
+      {
+        id: 'branch-main',
+        name: 'main',
+        parentBranchId: null,
+        forkedFromCheckpointId: null,
+        createdAt: 1,
+        updatedAt: 1,
+        worktreePath: null,
+        state: null,
+      },
+    ],
+    activeBranchId: 'branch-main',
+    workspaceSourceRoot: null,
     messagePaging: null,
   }
 }

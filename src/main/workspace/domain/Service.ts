@@ -37,7 +37,15 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceWriteFileOptions,
 } from '@shared/types'
+import type {
+  SystemCaptureWorkspaceCheckpointResult,
+  SystemEnsureSessionBranchWorktreeResult,
+  SystemRestoreWorkspaceCheckpointResult,
+  WorkspaceCheckpointRef,
+} from '@shared/types'
 
+import type { SessionBranchWorktreeService } from '../snapshot/SessionBranchWorktreeService'
+import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { GitStore } from '../storage/git/Store'
 
@@ -203,7 +211,9 @@ class WorkspaceDomainService {
     private readonly workspaceVerificationService: WorkspaceVerificationService,
     private readonly kernelRegistry: WorkspaceKernelRegistry,
     private readonly workspaceRootService: WorkspaceRootService,
-    private readonly txPreviewCache: WorkspaceTransactionPreviewCache
+    private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
+    private readonly snapshotService: WorkspaceSnapshotService,
+    private readonly branchWorktreeService: SessionBranchWorktreeService
   ) {}
 
   // ── Kernel access ──────────────────────────────────────────────────────
@@ -543,6 +553,86 @@ class WorkspaceDomainService {
     if (isFalse(entry.preview.revertAvailable)) {
       throw new AppError('NOT_FOUND', message)
     }
+  }
+
+  // ── 会话级时间旅行：工作区检查点（git 影子快照）─────────────────────────
+
+  /**
+   * 捕获当前工作区为一个会话检查点。
+   *
+   * 非 git 根（或捕获失败）时返回 `unsupported`，检查点退化为仅对话时间旅行（不报错）。
+   * 底层只写私有 ref、用隔离 index，绝不触碰用户分支/HEAD/index/stash。
+   */
+  public async captureWorkspaceCheckpoint(input: {
+    sessionId: string
+    checkpointId: string
+    label?: LooseOptional<string>
+  }): Promise<SystemCaptureWorkspaceCheckpointResult> {
+    const ref = await this.snapshotService.capture({
+      root: this.getRootPath(),
+      sessionId: input.sessionId,
+      checkpointId: input.checkpointId,
+      label: input.label,
+    })
+    return {
+      checkpointId: input.checkpointId,
+      ref,
+      supported: ref.kind !== 'unsupported',
+    }
+  }
+
+  /** 把工作区文件还原到某检查点引用对应的状态。 */
+  public async restoreWorkspaceCheckpoint(
+    ref: WorkspaceCheckpointRef
+  ): Promise<SystemRestoreWorkspaceCheckpointResult> {
+    return this.snapshotService.restore({ root: this.getRootPath(), ref })
+  }
+
+  /** 删除某检查点对应的底层快照对象（会话删除或超出保留上限时调用，幂等）。 */
+  public async deleteWorkspaceCheckpoint(input: {
+    sessionId: string
+    checkpointId: string
+    ref: WorkspaceCheckpointRef
+  }): Promise<void> {
+    await this.snapshotService.deleteCheckpoint({
+      root: this.getRootPath(),
+      sessionId: input.sessionId,
+      checkpointId: input.checkpointId,
+      ref: input.ref,
+    })
+  }
+
+  /**
+   * 确保会话级分支的隔离 worktree 存在并返回其路径。
+   *
+   * `sourceRoot` 必须是 main 分支的真实项目根（由会话层在首个检查点时捕获并稳定持有），不可传入
+   * 其它分支的 worktree 路径。非 git 根返回 `supported: false`，由会话层退化为仅对话分支。
+   */
+  public async ensureSessionBranchWorktree(input: {
+    sessionId: string
+    sourceRoot: string
+    branchId: string
+    baseCommit?: LooseOptional<string>
+  }): Promise<SystemEnsureSessionBranchWorktreeResult> {
+    return this.branchWorktreeService.ensure({
+      sourceRoot: input.sourceRoot,
+      sessionId: input.sessionId,
+      branchId: input.branchId,
+      baseCommit: input.baseCommit,
+    })
+  }
+
+  /** 删除会话级分支的隔离 worktree 及其后备分支（删除分支或会话时调用，幂等）。 */
+  public async removeSessionBranchWorktree(input: {
+    sessionId: string
+    sourceRoot: string
+    branchId: string
+  }): Promise<void> {
+    await this.branchWorktreeService.remove({
+      sourceRoot: input.sourceRoot,
+      sessionId: input.sessionId,
+      branchId: input.branchId,
+    })
   }
 }
 

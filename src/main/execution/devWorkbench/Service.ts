@@ -12,8 +12,8 @@ import type {
   DevWorkbenchUpdateRunRequest,
 } from '@shared/types'
 
-import { buildDevWorkbenchRunEventTail } from './ServiceEventStreams'
 import type { DevWorkbenchDomainService } from './Domain'
+import { buildDevWorkbenchRunEventTail } from './ServiceEventStreams'
 
 /**
  * 开发工作台应用服务。

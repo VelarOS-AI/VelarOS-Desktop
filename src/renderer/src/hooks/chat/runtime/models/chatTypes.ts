@@ -24,6 +24,7 @@ import type {
   ToolSurfaceProfileId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
+  WorkspaceCheckpointRef,
 } from '@shared/types'
 import type { TeamExecutionPhase, ThinkingDepth } from '@shared/types'
 
@@ -205,6 +206,88 @@ export interface ChatWorkerThread {
   error: Nullable<string>
 }
 
+/**
+ * 会话级时间旅行检查点（轻量、按边界而非快照消息）。
+ *
+ * 不复制 transcript：`messageCount` / `cutoffTimestamp` 记录捕获时的边界，配合保留完整的
+ * `messages` / `trace` / `turnContexts` 数组，即可非破坏式地来回还原视图（前进/后退）。
+ * `workspaceRef` 对应 git 影子快照（或 unsupported 时退化为仅对话还原）。
+ */
+export interface ConversationCheckpoint {
+  id: string
+  label: string
+  createdAt: number
+  /** 捕获时 messages 的长度（还原视图时 = messages.slice(0, messageCount)）。 */
+  messageCount: number
+  /** 捕获边界时间戳，用于按时间过滤 trace / turnContexts。 */
+  cutoffTimestamp: number
+  /** 工作区文件快照引用（git 影子快照提交，或 unsupported）。 */
+  workspaceRef: WorkspaceCheckpointRef
+  /** 工作区是否支持文件级还原（false 表示仅对话时间旅行）。 */
+  workspaceSupported: boolean
+}
+
+export interface ConversationCheckpointTimeline {
+  checkpoints: ConversationCheckpoint[]
+  /** 正在时间旅行时指向的检查点 id；null 表示停在最新的「活动头部」。 */
+  activeCheckpointId: Nullable<string>
+}
+
+/**
+ * 时间旅行期间保存的「头部」会话状态快照，用于非破坏式前进/重做。
+ *
+ * 后退到过去检查点时，把当前头部的完整会话数组存入此处；`messages` 等可见数组被裁到检查点边界。
+ * 前进越过最后一个检查点即从此恢复头部；在过去发新消息（fork）时丢弃本快照（放弃旧未来分支）。
+ */
+export interface ChatSessionHeadSnapshot {
+  messages: ChatMessage[]
+  messageRunMarkers: ChatMessageRunMarker[]
+  trace: ChatTraceEvent[]
+  turnContexts: ChatTurnContextSnapshot[]
+  /** 进入时间旅行时捕获的「头部」工作区快照引用，用于回到头部时复原文件。 */
+  workspaceRef: WorkspaceCheckpointRef
+  /** 头部工作区快照的检查点 id（回到头部后据此清理底层 git ref）。 */
+  workspaceCheckpointId: Nullable<string>
+}
+
+/**
+ * 会话内分支（session 级的「类 git」分支）的完整状态快照。
+ *
+ * 归档分支（非活动）整份保存自己的对话数组 + 检查点时间线 + 工作区 tip 引用；活动分支的状态即
+ * session 的活动字段（messages / checkpoints / headSnapshot 等），其 `state` 为 null。
+ */
+export interface ConversationBranchState {
+  messages: ChatMessage[]
+  messageRunMarkers: ChatMessageRunMarker[]
+  trace: ChatTraceEvent[]
+  turnContexts: ChatTurnContextSnapshot[]
+  checkpoints: ConversationCheckpointTimeline
+  headSnapshot: Nullable<ChatSessionHeadSnapshot>
+  /** 分支 tip 的工作区快照引用（切走该分支时捕获）。 */
+  workspaceRef: WorkspaceCheckpointRef
+  /** 分支 tip 工作区快照的检查点 id（删除分支时据此清理底层 git ref）。 */
+  workspaceCheckpointId: Nullable<string>
+}
+
+export interface ConversationBranch {
+  id: string
+  name: string
+  /** 派生自哪个分支（main 为 null）。 */
+  parentBranchId: Nullable<string>
+  /** 在父分支的哪个检查点处分叉（用于展示血缘）。 */
+  forkedFromCheckpointId: Nullable<string>
+  createdAt: number
+  updatedAt: number
+  /**
+   * 分支的隔离 worktree 目录（文件层隔离）。
+   * main 分支为 null（停留在用户真实源根原地）；非 main 分支切入时设为其 worktree 路径，
+   * 切到该分支即把会话活动根指向此目录。非 git 根全部为 null（退化为仅对话分支）。
+   */
+  worktreePath: Nullable<string>
+  /** null = 当前活动分支（状态即 session 活动字段）；非 null = 归档分支的完整状态。 */
+  state: Nullable<ConversationBranchState>
+}
+
 export interface ChatSession {
   id: string
   kind: ChatSessionKind
@@ -229,6 +312,19 @@ export interface ChatSession {
   turnContexts: ChatTurnContextSnapshot[]
   executionGraph: Nullable<StreamExecutionGraphPayload>
   workerThreads: ChatWorkerThread[]
+  /** 会话级时间旅行：检查点时间线（非破坏式前进/后退）。属于当前活动分支。 */
+  checkpoints: ConversationCheckpointTimeline
+  /** 时间旅行期间暂存的头部状态；null 表示停在头部（未在时间旅行）。属于当前活动分支。 */
+  headSnapshot: Nullable<ChatSessionHeadSnapshot>
+  /** 会话内分支（类 git）：全部分支元信息 + 归档分支状态；活动分支状态即上方活动字段。 */
+  branches: ConversationBranch[]
+  /** 当前活动分支 id。 */
+  activeBranchId: string
+  /**
+   * 该会话 main 分支的真实项目根（首个检查点时活动根必为 main，据此稳定捕获一次）。
+   * 分支 worktree 的建/删都以此为源根，避免在分支 worktree 内再套娃。null = 尚未捕获或非项目根会话。
+   */
+  workspaceSourceRoot: Nullable<string>
   /**
    * 存在则表示该 session 的消息仅被部分加载，尚有更老的内容在磁盘上等待加载。
    * null 表示全量加载完毕。

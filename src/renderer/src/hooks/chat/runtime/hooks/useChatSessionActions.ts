@@ -7,8 +7,10 @@ import type {
   ChatProviderId,
   ToolSurfaceProfileId,
 } from '@shared/types'
+import { removeBranchWorktree } from '@hooks/chat/runtime/effects/chatExecutionBranchEffects'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { isMainBranch } from '@hooks/chat/state/session/sessionBranches.pure'
 import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 import { readMessage } from '@/i18n'
 
@@ -367,10 +369,22 @@ export function useChatSessionActions({
       if (!currentState.sessions.some((session) => session.id === sessionId)) {
         return
       }
+      if (!isPresent(targetSession)) {
+        return
+      }
 
       setDeletingSessionId(sessionId)
 
       try {
+        const sourceRoot = targetSession.workspaceSourceRoot
+        if (isPresent(sourceRoot)) {
+          for (const branch of targetSession.branches) {
+            if (!isMainBranch(branch)) {
+              await removeBranchWorktree({ sessionId, sourceRoot, branchId: branch.id })
+            }
+          }
+        }
+
         await deletePersistedChatSession(sessionId)
 
         const shouldRefreshConversation = stateRef.current.activeSessionId === sessionId

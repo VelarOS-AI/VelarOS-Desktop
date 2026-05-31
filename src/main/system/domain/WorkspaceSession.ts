@@ -1,4 +1,9 @@
-import type { SystemIntegrationDescriptor, SystemOverview, WorkspaceRootEntry } from '@shared/types'
+import type {
+  SystemIntegrationDescriptor,
+  SystemOverview,
+  SystemWorkspaceRootScope,
+  WorkspaceRootEntry,
+} from '@shared/types'
 
 import { env } from '../../env/schema'
 import type { WorkspaceRootService } from '../../workspace/domain'
@@ -43,8 +48,14 @@ class WorkspaceSessions {
   }
 
   /** 设置当前活动 workspace root。 */
-  public setActiveWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
-    return this.workspaceRootService.setActiveRoot(sessionId, path)
+  public setActiveWorkspaceRoot(
+    sessionId: string,
+    path: string,
+    scope: SystemWorkspaceRootScope = 'user'
+  ): WorkspaceRootEntry[] {
+    return scope === 'branch-managed'
+      ? this.workspaceRootService.setBranchManagedActiveRoot(sessionId, path)
+      : this.workspaceRootService.setActiveRoot(sessionId, path)
   }
 
   /** 删除 session 关联的 root 和浏览器站点上下文。 */

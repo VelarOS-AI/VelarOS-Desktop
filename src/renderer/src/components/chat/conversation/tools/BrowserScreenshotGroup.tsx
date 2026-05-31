@@ -6,9 +6,9 @@ import { ImagePreviewDialog } from '@velaros/ui-foundation'
 
 import { Result } from '@shared/result'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'

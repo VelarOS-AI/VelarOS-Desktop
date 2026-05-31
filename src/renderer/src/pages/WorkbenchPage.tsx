@@ -4,9 +4,9 @@
 import { type ReactElement } from 'react'
 
 import { ProjectManager } from '@/features/workbench/components/project/ProjectManager'
+import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 import { useWorkbenchProjectController } from '@/features/workbench/hooks/useWorkbenchProjectController'
 import { useWorkbenchProjectWindowActions } from '@/features/workbench/hooks/useWorkbenchProjectWindowActions'
-import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 import { StandaloneWorkbenchPagePresentation } from '@/features/workbench/StandaloneWorkbenchPagePresentation'
 import { WorkbenchPageModelProvider } from '@/features/workbench/WorkbenchPageModelContext'
 

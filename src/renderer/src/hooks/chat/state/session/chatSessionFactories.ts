@@ -17,6 +17,9 @@ import type {
 } from '@shared/types'
 import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
 
+import { createCheckpointTimeline } from './conversationCheckpoints.pure'
+import { createMainBranch } from './sessionBranches.pure'
+
 let msgCounter = 0
 let traceCounter = 0
 let sessionCounter = 0
@@ -179,10 +182,18 @@ export function createSession(
     turnContexts: [],
     executionGraph: null,
     workerThreads: [],
+    checkpoints: createCheckpointTimeline(),
+    headSnapshot: null,
     messagePaging: {
       loadedFromIndex: 0,
       totalCount: 0,
     },
+  }
+  const mainBranch = createMainBranch(createdAt)
+  const sessionBranches = {
+    branches: [mainBranch],
+    activeBranchId: mainBranch.id,
+    workspaceSourceRoot: null,
   }
 
   return {
@@ -190,6 +201,7 @@ export function createSession(
     ...sessionConfiguration,
     ...sessionConversation,
     ...sessionRuntime,
+    ...sessionBranches,
   }
 }
 

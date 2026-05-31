@@ -5,7 +5,7 @@
  *   ChatSessionPaneSurface
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
-import { useMemo, type ReactElement, type ReactNode, type RefObject } from 'react'
+import { type ReactElement, type ReactNode, type RefObject,useMemo } from 'react'
 
 import type { ChatMessage, UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
@@ -15,8 +15,8 @@ import type {
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
+import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
 type ResolveConfirmationArgs = Parameters<

@@ -21,8 +21,8 @@ import {
   readString,
 } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 

@@ -2,20 +2,19 @@ import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import type { MemoryRecord } from '@shared/types'
-
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
-import {
-  buildMemoryPageStats,
-  isProjectScopedMemory,
-  isReviewCandidate,
-} from '@/features/memory/models/memoryPageStats'
-import { useI18n } from '@/i18n'
 import {
   getMemoryWorkspaceRoot,
   normalizeWorkspaceRootPath,
   readMemoryMetaString,
   shortWorkspaceFolderLabel,
 } from '@utils/memory'
+import {
+  buildMemoryPageStats,
+  isProjectScopedMemory,
+  isReviewCandidate,
+} from '@/features/memory/models/memoryPageStats'
+import { useI18n } from '@/i18n'
 
 export function useMemoryPageModel() {
   const { locale, t } = useI18n()

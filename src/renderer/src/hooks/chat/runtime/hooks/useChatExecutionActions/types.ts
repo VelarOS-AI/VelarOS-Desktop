@@ -33,4 +33,20 @@ export interface UseChatExecutionActionsReturn {
   ) => Promise<void>
   stopStreaming: () => void
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
+  travelToCheckpoint: (
+    checkpointId: string,
+    options?: { restoreFiles?: boolean }
+  ) => Promise<void>
+  travelStepBack: (options?: { restoreFiles?: boolean }) => Promise<void>
+  travelStepForward: (options?: { restoreFiles?: boolean }) => Promise<void>
+  travelToHead: (options?: { restoreFiles?: boolean }) => Promise<void>
+  /** 会话内分支动作按域分组，避免在消费侧打散成扁平字段。 */
+  sessionBranchActions: SessionBranchActions
+}
+
+export interface SessionBranchActions {
+  createSessionBranch: (name?: LooseOptional<string>) => Promise<void>
+  switchSessionBranch: (branchId: string) => Promise<void>
+  renameSessionBranch: (branchId: string, name: string) => void
+  deleteSessionBranch: (branchId: string) => Promise<void>
 }

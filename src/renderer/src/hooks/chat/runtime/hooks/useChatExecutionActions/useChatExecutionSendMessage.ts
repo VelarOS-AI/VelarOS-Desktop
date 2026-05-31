@@ -1,6 +1,10 @@
 import type { AppLocale, ChatMessage, ChatProviderId, ChatSendContextView } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
+  captureWorkspaceCheckpoint,
+  deleteWorkspaceCheckpoints,
+} from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import {
   provideChatExecutionInput,
   sendChatExecutionRequest,
 } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
@@ -17,6 +21,7 @@ import type {
   ChatComposerSubmission,
   ChatSession,
   ChatState,
+  ConversationCheckpoint,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
@@ -32,6 +37,12 @@ import {
   makeTextBlock,
   serializeMessages,
 } from '../../../state/session/chatSessionState'
+import { forkSessionTimelineOnSend } from '../../../state/session/chatSessionTimeTravel.pure'
+import {
+  appendCheckpoint,
+  buildCheckpointLabel,
+} from '../../../state/session/conversationCheckpoints.pure'
+import { buildBranchName, divergeIntoNewBranch } from '../../../state/session/sessionBranches.pure'
 
 function createUserMessage(
   submission: ChatComposerSubmission,
@@ -101,6 +112,8 @@ interface UseChatExecutionSendMessageParams {
     request: Nullable<ReturnType<typeof serializeMessages>>
   ) => void
   handleExecutionFailureForSession: (sessionId: string, error: any) => void
+  /** 排队式工作区锁：发送前快照捕获需等待在跑的 travel / branch 完成，避免并发改工作树。 */
+  runWorkspaceMutationQueued: <T>(action: () => Promise<T>) => Promise<T>
 }
 
 export function useChatExecutionSendMessage({
@@ -115,6 +128,7 @@ export function useChatExecutionSendMessage({
   markSessionStreaming,
   setPendingClientRequest,
   handleExecutionFailureForSession,
+  runWorkspaceMutationQueued,
 }: UseChatExecutionSendMessageParams): (submission: ChatComposerSubmission) => Promise<void> {
   return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
     const currentSession = getActiveSession(stateRef.current)
@@ -223,6 +237,63 @@ export function useChatExecutionSendMessage({
     )
     markSessionStreaming(sessionId, true)
     setPendingClientRequest(sessionId, requestPayload)
+
+    // 会话级时间旅行：本回合开始前（编辑发生前）全自动捕获工作区 + 对话边界检查点（自动命名）。
+    const checkpointId = genId()
+    const checkpointLabel = buildCheckpointLabel(
+      submission.summary || normalizedText,
+      userMessage.timestamp
+    )
+    const checkpointBoundaryCount = currentSession.messages.length
+    // 排队式锁：若此刻仍有 travel / branch 的 git 操作在跑，等其完成再捕获，避免并发改工作树。
+    const checkpointCapture = await runWorkspaceMutationQueued(() =>
+      captureWorkspaceCheckpoint({
+        sessionId,
+        checkpointId,
+        label: checkpointLabel,
+      })
+    )
+    // 首个支持的工作区检查点时活动根必为 main，据此稳定捕获一次 main 源根（供分支 worktree 建/删）。
+    const persistedActiveRoot = toNullable(loadPersistedSessionWorkspace(sessionId).activeRoot)
+    updateSession(sessionId, (session) => {
+      // worktree 是否可用（git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支（保留其
+      // 工作区快照）；非 git 根分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其快照），避免产生
+      // 看不见、无法切入的分支。两条路径在「未时间旅行」时都为 no-op。
+      const branchingSupported = isPresent(session.workspaceSourceRoot)
+      let base = session
+      let futureEvicted: ConversationCheckpoint[] = []
+      if (branchingSupported) {
+        base = divergeIntoNewBranch(session, {
+          id: genId(),
+          name: buildBranchName(checkpointLabel, userMessage.timestamp),
+        })
+      } else {
+        const fork = forkSessionTimelineOnSend(session)
+        base = { ...session, checkpoints: fork.checkpoints, headSnapshot: fork.headSnapshot }
+        futureEvicted = fork.evicted
+      }
+      const { timeline, evicted } = appendCheckpoint(base.checkpoints, {
+        id: checkpointId,
+        label: checkpointLabel,
+        createdAt: userMessage.timestamp,
+        messageCount: checkpointBoundaryCount,
+        cutoffTimestamp: userMessage.timestamp,
+        workspaceRef: checkpointCapture.ref,
+        workspaceSupported: checkpointCapture.supported,
+      })
+      const evictedAll = [...futureEvicted, ...evicted]
+      if (!evictedAll.isEmpty) {
+        void deleteWorkspaceCheckpoints(
+          sessionId,
+          evictedAll.map((entry) => ({ checkpointId: entry.id, ref: entry.workspaceRef }))
+        )
+      }
+      const sourceRoot =
+        isPresent(session.workspaceSourceRoot) || !checkpointCapture.supported
+          ? session.workspaceSourceRoot
+          : persistedActiveRoot
+      return { ...base, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
+    })
 
     if (currentSession.kind === 'dev') {
       const activeRoot = loadPersistedSessionWorkspace(sessionId).activeRoot

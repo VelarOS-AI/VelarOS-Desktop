@@ -958,8 +958,12 @@ export interface SystemBrowserSiteRequest extends SystemSessionRequest {
 export interface SystemBrowserScreenshotRequest
   extends SystemSessionRequest, BrowserCaptureScreenshotOptions {}
 
+/** 活动根切换语义：`user` 写入用户 roots；`branch-managed` 仅切 agent 活动根，不污染 roots 列表。 */
+export type SystemWorkspaceRootScope = 'user' | 'branch-managed'
+
 export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {
   path: string
+  scope?: SystemWorkspaceRootScope
 }
 
 export interface SystemWorkspaceGitCommitRequest extends SystemSessionRequest {
@@ -1140,6 +1144,63 @@ export interface SystemRestoreFileChangeResult {
   path: string
   rolledBack: boolean
   alreadyRestored: boolean
+}
+
+/**
+ * 工作区检查点引用：随会话检查点一起持久化，把「对话时间旅行」与「工作区文件还原」对齐。
+ *
+ * - `git`：git 影子快照提交 id（`refs/velaros/checkpoints/*` 私有 ref 可达，
+ *   捕获/还原全程不触碰用户分支、HEAD、index、stash）。
+ * - `unsupported`：当前根不支持文件级快照（如非 git 根），检查点退化为仅对话时间旅行。
+ */
+export type WorkspaceCheckpointRef = { kind: 'git'; commitId: string } | { kind: 'unsupported' }
+
+export interface SystemCaptureWorkspaceCheckpointRequest extends SystemSessionRequest {
+  checkpointId: string
+  label?: string
+}
+
+export interface SystemCaptureWorkspaceCheckpointResult {
+  checkpointId: string
+  ref: WorkspaceCheckpointRef
+  supported: boolean
+}
+
+export interface SystemRestoreWorkspaceCheckpointRequest extends SystemSessionRequest {
+  ref: WorkspaceCheckpointRef
+}
+
+export interface SystemRestoreWorkspaceCheckpointResult {
+  restored: boolean
+}
+
+export interface SystemDeleteWorkspaceCheckpointRequest extends SystemSessionRequest {
+  checkpointId: string
+  ref: WorkspaceCheckpointRef
+}
+
+/**
+ * 会话级分支 worktree 请求。
+ *
+ * `sourceRoot` 为 main 分支的真实项目根（会话层稳定持有），`branchId` 为会话内分支标识；
+ * `baseCommit` 可选，指向分叉点的影子快照 commit，使新分支 worktree 起始文件等于分叉时刻状态。
+ */
+export interface SystemEnsureSessionBranchWorktreeRequest extends SystemSessionRequest {
+  sourceRoot: string
+  branchId: string
+  baseCommit?: string
+}
+
+export interface SystemEnsureSessionBranchWorktreeResult {
+  /** 当前源工作区是否支持 worktree 隔离（非 git 根为 false）。 */
+  supported: boolean
+  /** 分支独立 worktree 目录；不支持时为 null。 */
+  worktreePath: Nullable<string>
+}
+
+export interface SystemRemoveSessionBranchWorktreeRequest extends SystemSessionRequest {
+  sourceRoot: string
+  branchId: string
 }
 
 export interface SystemOpenApplicationOptions {
