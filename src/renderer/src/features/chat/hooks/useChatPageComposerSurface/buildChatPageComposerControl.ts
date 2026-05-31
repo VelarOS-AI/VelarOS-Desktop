@@ -9,7 +9,41 @@ import type { ChatInputManualTestPromptOption } from '@components/chat/composer/
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
+/**
+ * 组合器「+」菜单各能力的可见性开关。
+ *
+ * 用于让专用 agent surface（如记忆管理台）只暴露自身需要的控制，其余聊天页能力在「+」菜单隐藏。
+ * 每一项关闭后，对应的回调不会写入组合器控制对象，`ChatInput` 据此隐藏菜单条目与活动芯片。
+ */
+export interface ChatComposerCapabilities {
+  attachFiles: boolean
+  promptFeatures: boolean
+  skills: boolean
+  manualTests: boolean
+  toolSurface: boolean
+  runProfile: boolean
+  teamMode: boolean
+  orchestrator: boolean
+  permissions: boolean
+  thinkingDepth: boolean
+}
+
+/** 聊天页默认拥有全部组合器能力。 */
+export const FullChatComposerCapabilities: ChatComposerCapabilities = {
+  attachFiles: true,
+  promptFeatures: true,
+  skills: true,
+  manualTests: true,
+  toolSurface: true,
+  runProfile: true,
+  teamMode: true,
+  orchestrator: true,
+  permissions: true,
+  thinkingDepth: true,
+}
+
 export interface BuildChatPageComposerControlArgs {
+  capabilities?: ChatComposerCapabilities
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   placeholder: string
@@ -31,6 +65,7 @@ export interface BuildChatPageComposerControlArgs {
 }
 
 export function buildChatPageComposerControl({
+  capabilities = FullChatComposerCapabilities,
   lockedPromptFeatures,
   manualTestPrompts,
   placeholder,
@@ -66,8 +101,10 @@ export function buildChatPageComposerControl({
       },
       attachments: {
         files: draft.files,
-        onFilesChange:
-          optionalWhen(!(isAwaitingInput || isPlanModePreflightPending), composerDraft.setFiles),
+        onFilesChange: optionalWhen(
+          capabilities.attachFiles && !(isAwaitingInput || isPlanModePreflightPending),
+          composerDraft.setFiles
+        ),
       },
       queue: {
         queuedDrafts: queuedComposerDrafts.drafts,
@@ -79,20 +116,37 @@ export function buildChatPageComposerControl({
         onQueuedDraftReturnToInput: returnQueuedComposerDraftToInput,
         onQueuedDraftRunNow: queuedComposerDrafts.runDraftNow,
       },
-      execution: composerOptions.execution,
+      execution: {
+        ...composerOptions.execution,
+        onAgentExperienceModeChange: optionalWhen(
+          capabilities.teamMode,
+          composerOptions.execution.onAgentExperienceModeChange
+        ),
+        onThinkingDepthChange: optionalWhen(
+          capabilities.thinkingDepth,
+          composerOptions.execution.onThinkingDepthChange
+        ),
+        onPermissionApprovalModeChange: optionalWhen(
+          capabilities.permissions,
+          composerOptions.execution.onPermissionApprovalModeChange
+        ),
+      },
       orchestrator: {
         orchestratorMode: draft.orchestratorMode,
         canUseOrchestrator,
-        onOrchestratorModeChange: composerDraft.setOrchestratorMode,
+        onOrchestratorModeChange: optionalWhen(
+          capabilities.orchestrator,
+          composerDraft.setOrchestratorMode
+        ),
       },
-      toolSurface: {
+      toolSurface: optionalWhen(capabilities.toolSurface, {
         toolSurfaceProfile: draft.toolSurfaceProfile,
         onToolSurfaceProfileChange: composerDraft.setToolSurfaceProfile,
-      },
-      runProfile: {
+      }),
+      runProfile: optionalWhen(capabilities.runProfile, {
         runProfile: draft.runProfile,
         onRunProfileChange: composerDraft.setRunProfile,
-      },
+      }),
       features: {
         browserControlMode: draft.browserControlMode,
         browserElementSelections: draft.browserElementSelections,
@@ -100,11 +154,20 @@ export function buildChatPageComposerControl({
         promptFeatures: draft.promptFeatures,
         availableSkills: composerOptions.availableSkillOptions,
         selectedSkillIds: draft.selectedSkillIds,
-        manualTestPrompts,
-        onBrowserControlModeChange: composerDraft.setBrowserControlMode,
+        manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),
+        onBrowserControlModeChange: optionalWhen(
+          capabilities.promptFeatures,
+          composerDraft.setBrowserControlMode
+        ),
         onRemoveBrowserElementSelection: composerDraft.removeBrowserElementSelection,
-        onPromptFeaturesChange: composerDraft.setPromptFeatures,
-        onSelectedSkillIdsChange: composerDraft.setSelectedSkillIds,
+        onPromptFeaturesChange: optionalWhen(
+          capabilities.promptFeatures,
+          composerDraft.setPromptFeatures
+        ),
+        onSelectedSkillIdsChange: optionalWhen(
+          capabilities.skills,
+          composerDraft.setSelectedSkillIds
+        ),
       },
       streaming: {
         isStreaming,

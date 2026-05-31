@@ -1,6 +1,6 @@
 # Run Profiles
 
-> 状态：第一阶段运行时落地。Run Profile 是聊天页 `+` 菜单里的总开关：先选择一组默认运行策略，再允许用户用思考深度、工具模式、插件等单独开关覆盖。Team 和编排属于实验能力，只能在 `expanded`（用户侧显示为“实验模式”）中使用。
+> 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`dispatch_agent`）在所有 profile 下默认可用；编排模式不再要求 `expanded`。
 
 ## 背景
 
@@ -36,7 +36,9 @@
 
 用户或模型显式选择具体 profile 时，优先于自动判断；重新选择 `auto` 会恢复自动判断。
 
-选择 Profile 只是设置一组默认值。用户随后单独打开插件、工具模式或其它开关时，显式选择优先于 Profile 的默认策略；预算裁剪会保留这些显式开启能力对应的工具。实验能力例外：Team 和编排必须先切到“实验模式”，避免小模型或省上下文模式误入高成本链路。
+选择 Profile 只是设置一组默认值。用户随后单独打开插件、工具模式或其它开关时，显式选择优先于 Profile 的默认策略；预算裁剪会保留这些显式开启能力对应的工具。
+
+**Team 模式变更：** 旧版静态 DAG Team 已从主路径移除。复杂任务由主 Agent 通过 `dispatch_agent` 工具按需并行派发子 Agent；详见 [team-agent.md](./modules/team-agent.md)。
 
 ## Tiny Global Tools
 

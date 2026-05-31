@@ -24,7 +24,6 @@ import {
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
 } from '@shared/constants/skills'
-import { normalizeExecutionStepCount, normalizeTeamStepCount } from '@shared/constants/steps'
 import {
   createDefaultTeamModelMatrix,
   TeamWorkerOrder,
@@ -180,12 +179,6 @@ class ConfigNormalizer {
         input.defaultEditor !== SystemDefaultEditorSystemId
           ? input.defaultEditor
           : DefaultSystemConfig.defaultEditor,
-      maxSteps: normalizeExecutionStepCount(input?.maxSteps, DefaultSystemConfig.maxSteps),
-      teamMaxSteps: normalizeTeamStepCount(input?.teamMaxSteps, DefaultSystemConfig.teamMaxSteps),
-      teamWorkerMaxSteps: normalizeTeamStepCount(
-        input?.teamWorkerMaxSteps,
-        DefaultSystemConfig.teamWorkerMaxSteps
-      ),
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
@@ -241,7 +234,6 @@ class ConfigNormalizer {
       provider?: string
       model?: string
       allowedModels?: string[]
-      maxSteps?: number
     }>
   ): TeamWorkerModelConfig {
     const provider = this.normalizeTeamModelProviderTarget(input?.provider) ?? fallback.provider
@@ -252,21 +244,6 @@ class ConfigNormalizer {
       allowedModels: !isPresent(input?.allowedModels)
         ? [...fallback.allowedModels]
         : this.normalizeStringList(input.allowedModels),
-      ...(isPresent(input?.maxSteps)
-        ? {
-            maxSteps: normalizeTeamStepCount(
-              input.maxSteps,
-              fallback.maxSteps ?? DefaultSystemConfig.teamWorkerMaxSteps
-            ),
-          }
-        : isPresent(fallback.maxSteps)
-          ? {
-              maxSteps: normalizeTeamStepCount(
-                fallback.maxSteps,
-                DefaultSystemConfig.teamWorkerMaxSteps
-              ),
-            }
-          : {}),
     }
   }
 

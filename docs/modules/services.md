@@ -34,7 +34,7 @@
 chat/Ipc.ts
   -> ChatService.handleSend()
   -> ChatExecutionCoordinator.run()
-  -> SoloExecutionService / TeamExecutionService
+  -> SoloExecutionService
   -> ExecutionService
 ```
 

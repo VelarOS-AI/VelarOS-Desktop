@@ -6,7 +6,6 @@ import {
   getVisibleProviderModels,
 } from '@shared/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
-import { MaxTeamStepCount, MinExecutionStepCount } from '@shared/constants/steps'
 import { TeamWorkerOrder,ThinkingDepthOrder } from '@shared/constants/team'
 import type {
   AgentProviderRuntimeConfig,
@@ -166,7 +165,7 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
   const { t } = useI18n()
   const { modelProvider, teamModel } = useSystemConfig()
   const { providerRuntimeConfigs } = modelProvider
-  const { teamModelMatrix, teamWorkerMaxSteps, setTeamWorkerModelConfig } = teamModel
+  const { teamModelMatrix, setTeamWorkerModelConfig } = teamModel
   const { config: chatConfig } = useChatConfig()
   const [editingStrategy, setEditingStrategy] = useState<ThinkingDepth>('balanced')
 
@@ -251,16 +250,6 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
                   })
                 },
               },
-          maxSteps: {
-            value: workerConfig.maxSteps ?? teamWorkerMaxSteps,
-            min: MinExecutionStepCount,
-            max: MaxTeamStepCount,
-            onChange: (value) => {
-              void setTeamWorkerModelConfig(editingStrategy, workerType, {
-                maxSteps: value,
-              })
-            },
-          },
         }
       }),
     [
@@ -271,7 +260,6 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
       setTeamWorkerModelConfig,
       t,
       teamModelMatrix,
-      teamWorkerMaxSteps,
     ]
   )
 
@@ -282,7 +270,6 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
       workerColumnLabel: t('settings.teamMatrixWorkerLabel'),
       providerColumnLabel: t('settings.teamMatrixProviderLabel'),
       modelColumnLabel: t('settings.teamMatrixAllowedModelsLabel'),
-      maxStepsColumnLabel: t('settings.teamMatrixMaxStepsLabel'),
     },
     strategy: editingStrategy,
     strategyOptions,

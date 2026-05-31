@@ -240,6 +240,43 @@ class CodingSessionTracker {
     })
   }
 
+  /**
+   * 为子 Agent 派生一个隔离的会话追踪器。
+   *
+   * 复制「配置类」状态（启用/激活的工具类别、prompt 特性、思考深度、profile、
+   * 以及当前会话审批的只读快照），但**重置所有易变运行态**：editVersion、
+   * modifiedPaths、工具调用去重指纹、验证熔断计数、提醒版本、boundToolContext 等。
+   *
+   * 这样并发子 Agent 之间、以及子与父之间互不串味——单个子 Agent 的编辑/验证/
+   * 去重/审批状态不会污染兄弟或父。写文件等**持久副作用**仍由共享的 workspace
+   * 服务与 WriteLeaseCoordinator 协调，不在此隔离。
+   *
+   * 子 Agent 对自身追踪器的审批变更不会回灌父的审批集合。
+   */
+  public forkForSubAgent(): CodingSessionTracker {
+    return new CodingSessionTracker(
+      [...this.enabledToolCategories],
+      [...this.enabledPromptFeatures],
+      [...this.sessionApprovedToolCategories],
+      [],
+      {
+        promptFeaturePolicy: this.promptFeaturePolicy,
+        toolCategoryToolNames: this.toolCategoryToolNames,
+        memoryAutonomyEnabled: this.memoryAutonomyEnabled,
+        thinkingDepth: this.thinkingDepth,
+        allowedToolCategories: this.allowedToolCategories
+          ? [...this.allowedToolCategories]
+          : undefined,
+        suppressMemoryCategoryOnFast: this.suppressMemoryCategoryOnFast,
+        toolSurfaceProfile: this.activeToolSurfaceProfile,
+        runProfile: this.activeRunProfile,
+        activeToolCategories: [...this.activeToolCategories],
+        workspaceKernelExternalTouchCooldownMs: this.workspaceKernelExternalTouchCooldownMs,
+        normalizeWorkspaceRelativePath: this.normalizeWorkspaceRelativePath,
+      }
+    )
+  }
+
   private readonly recentFileChanges: Array<{
     toolName: string
     path: string

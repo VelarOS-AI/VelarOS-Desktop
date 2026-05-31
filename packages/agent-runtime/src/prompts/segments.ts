@@ -98,12 +98,6 @@ interface RuntimePromptSnapshot {
   autoMemoryEnabled: boolean
   projectExecutionWorkflow: Nullable<string>
   projectAiRulesPrompt: Nullable<string>
-  stepBudget: LooseOptional<{
-    turn: number
-    maxSteps: number
-    remainingIncludingCurrent: number
-    remainingAfterCurrent: number
-  }>
   devEnvironmentContext: Nullable<string>
   /** 外部文件系统监听器在本轮排空的触达路径提示。 */
   workspaceFilesystemTouchHint: Nullable<string>
@@ -988,22 +982,6 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           `- 近期失败：${snapshot.recentToolFailures.slice(0, 3).join(' | ')}`,
           '- 如果下一步仍不明确，优先向用户说明卡点并请求补充信息、替代工具或偏好；不要在同一失败路径继续空转。',
         ].join('\n'),
-    },
-    {
-      id: 'runtime.step-budget',
-      label: 'Step Budget',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: 9030,
-      when: () => !!snapshot.stepBudget,
-      render: () => {
-        const budget = snapshot.stepBudget
-        if (!budget) {
-          return null
-        }
-
-        return `步数预算：第 ${budget.turn} / ${budget.maxSteps} 轮`
-      },
     },
     {
       id: 'runtime.dev-environment',

@@ -135,7 +135,17 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
   return { allowedTools, allowedCategories }
 }
 
-/** 组装子 Agent 宿主上下文；继承父上下文，但替换角色、工具可见性和 query 边界。 */
+/**
+ * 组装子 Agent 宿主上下文；继承父上下文，但替换角色、工具可见性和 query 边界。
+ *
+ * 隔离边界约定：
+ * - 这里的展开**有意共享持久基底**（workspace/服务/abortSignal 等），并显式覆盖
+ *   角色、工具可见性与递归 query。
+ * - 易变的 agent 运行态（如 codingSession 追踪器）应由调用方在进入子 loop 前
+ *   先行隔离（见 AgentRunner.query 的 forkForSubAgent），不要依赖此处的浅展开来共享。
+ *   新增任何「按子 Agent 应当独立」的可变字段时，需在 query 入口处显式处理，
+ *   避免静默经由展开被父子共享。
+ */
 function createSubAgentContext<TContext extends SubAgentContextBase>(
   args: CreateSubAgentContextArgs<TContext>
 ): TContext {
@@ -173,6 +183,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
     setCurrentVisibleToolSurfaceProfiles: () => {
       // 子 Agent 的 surface 边界由父上下文实际暴露结果决定。
     },
+    dispatchSubAgent: undefined,
     query: async () => {
       throw new AppError('VALIDATION', 'Sub-agent cannot spawn further agents')
     },

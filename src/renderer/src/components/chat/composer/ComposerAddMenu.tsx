@@ -2,6 +2,7 @@ import React, { Fragment, useEffect, useState } from 'react'
 import {
   BrainIcon,
   CaretRightIcon,
+  ChatsCircleIcon,
   FileCodeIcon,
   FlaskIcon,
   FlowArrowIcon,
@@ -144,6 +145,7 @@ export interface ComposerAddMenuOrchestratorProps {
 
 export interface ComposerAddMenuExecutionProps {
   showExecutionModeControl: boolean
+  showThinkingDepthControl: boolean
   showPermissionControl: boolean
   agentExperienceMode: AgentExperienceMode
   teamModeAvailable: boolean
@@ -173,12 +175,14 @@ export interface ComposerAddMenuFeaturesProps {
   showPluginsSubmenu: boolean
   showSkillsSubmenu: boolean
   showTestsSubmenu: boolean
+  showQuickPromptsSubmenu: boolean
   composerOfficeDetailOpen: boolean
   setComposerOfficeDetailOpen: (open: boolean) => void
   selectedPromptFeatures: ReadonlySet<ChatPromptFeatureId>
   hasOfficeFeatureSelected: boolean
   availableSkills: ChatInputSkillOption[]
   manualTestPrompts: ChatInputManualTestPromptOption[]
+  quickPrompts: ChatInputManualTestPromptOption[]
   browserControlMode: BrowserControlMode
   selectedSkillIdSet: ReadonlySet<string>
   updatePromptFeature: (feature: ChatPromptFeatureId, enabled: boolean) => void
@@ -187,6 +191,7 @@ export interface ComposerAddMenuFeaturesProps {
   updateSelectedSkill: (skillId: string, enabled: boolean) => void
   handleTogglePluginFeature: (feature: ChatPromptFeatureId) => void
   handleSelectManualTestPrompt: (option: ChatInputManualTestPromptOption) => void
+  handleSelectQuickPrompt: (option: ChatInputManualTestPromptOption) => void
 }
 
 export interface ComposerAddMenuProps {
@@ -212,6 +217,7 @@ export function ComposerAddMenu({
   attachments: { showAddFilesItem, onSelectFilesClick },
   execution: {
     showExecutionModeControl,
+    showThinkingDepthControl,
     showPermissionControl,
     agentExperienceMode,
     teamModeAvailable,
@@ -240,12 +246,14 @@ export function ComposerAddMenu({
     showPluginsSubmenu,
     showSkillsSubmenu,
     showTestsSubmenu,
+    showQuickPromptsSubmenu,
     composerOfficeDetailOpen,
     setComposerOfficeDetailOpen,
     selectedPromptFeatures,
     hasOfficeFeatureSelected,
     availableSkills,
     manualTestPrompts,
+    quickPrompts,
     browserControlMode,
     selectedSkillIdSet,
     updatePromptFeature,
@@ -254,6 +262,7 @@ export function ComposerAddMenu({
     updateSelectedSkill,
     handleTogglePluginFeature,
     handleSelectManualTestPrompt,
+    handleSelectQuickPrompt,
   },
 }: ComposerAddMenuProps): ReactElement {
   const [fullAccessConfirmOpen, setFullAccessConfirmOpen] = useState(false)
@@ -340,6 +349,21 @@ export function ComposerAddMenu({
         {(menu) => {
           function primaryPanelSlotNode(slot: ComposerPrimaryPanelSlotId): ReactNode {
             switch (slot) {
+              case 'quick-prompts':
+                return showQuickPromptsSubmenu ? (
+                  <Button
+                    variant="ghost"
+                    size="block"
+                    {...menu.getSubmenuTriggerProps<HTMLButtonElement>('quick-prompts', {
+                      className: menu.classes.item,
+                    })}
+                    disabled={disabled}
+                  >
+                    <ChatsCircleIcon size={14} />
+                    <Text className={menu.classes.itemLabel}>{t('chat.composerQuickPrompts')}</Text>
+                    <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
+                  </Button>
+                ) : null
               case 'attachments':
                 return showAddFilesItem ? (
                   <Button
@@ -375,34 +399,6 @@ export function ComposerAddMenu({
                     />
                   </div>
                 ) : null
-              case 'team':
-                return showExecutionModeControl ? (
-                  <div
-                    {...menu.getLeafItemProps<HTMLDivElement>({
-                      className: menu.classes.item,
-                      title: agentExperienceTitle,
-                    })}
-                    aria-disabled={!teamModeAvailable && agentExperienceMode !== 'team'}
-                    data-selected={optionalWhenLazy((agentExperienceMode === 'team'), () => 'true')}
-                  >
-                    <UsersThreeIcon size={14} />
-                    <Text className={menu.classes.itemLabel}>{t('settings.agentExperienceTeam')}</Text>
-                    <Switch
-                      size="sm"
-                      tone="neutral"
-                      checked={agentExperienceMode === 'team'}
-                      disabled={disabled || (!teamModeAvailable && agentExperienceMode !== 'team')}
-                      onCheckedChange={(checked) => {
-                        if (checked && !teamModeAvailable) {
-                          return
-                        }
-
-                        updateAgentExperienceMode(checked ? 'team' : 'solo')
-                      }}
-                      className={styles.composerMenuSwitch}
-                    />
-                  </div>
-                ) : null
               case 'orchestrator':
                 return showOrchestratorToggle ? (
                   <div
@@ -432,7 +428,7 @@ export function ComposerAddMenu({
                   </div>
                 ) : null
               case 'thinking-depth':
-                return showExecutionModeControl ? (
+                return showThinkingDepthControl ? (
                   <Button
                     variant="ghost"
                     size="block"
@@ -559,6 +555,29 @@ export function ComposerAddMenu({
             })}
           </div>
 
+          {showQuickPromptsSubmenu && activeSubmenuId === 'quick-prompts' && (
+            <BusinessCascadingSubmenuSection
+              menu={menu}
+              submenuWidth="18rem"
+              header={t('chat.composerQuickPromptCount', { count: quickPrompts.length })}
+            >
+              {quickPrompts.map((option) => (
+                <BusinessCascadingMenuItem
+                  menu={menu}
+                  key={option.id}
+                  title={option.description || option.title}
+                  onClick={() => handleSelectQuickPrompt(option)}
+                  disabled={disabled}
+                >
+                  <span className={menu.classes.icon}>
+                    <ChatsCircleIcon size={13} weight="fill" />
+                  </span>
+                  <Text className={menu.classes.itemLabel}>{option.title}</Text>
+                </BusinessCascadingMenuItem>
+              ))}
+            </BusinessCascadingSubmenuSection>
+          )}
+
           {activeSubmenuId === 'tests' && !!manualTestPrompts.length && (
             <BusinessCascadingSubmenuSection
               menu={menu}
@@ -580,7 +599,7 @@ export function ComposerAddMenu({
             </BusinessCascadingSubmenuSection>
           )}
 
-          {showExecutionModeControl && activeSubmenuId === 'thinking-depth' && (
+          {showThinkingDepthControl && activeSubmenuId === 'thinking-depth' && (
             <BusinessCascadingSubmenuSection
               menu={menu}
               submenuWidth="13rem"

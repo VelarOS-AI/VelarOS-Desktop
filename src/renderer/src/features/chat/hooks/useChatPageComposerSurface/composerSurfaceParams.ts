@@ -22,8 +22,11 @@ import type {
   ChatSession,
 } from '@hooks/chat/runtime/models/chatTypes'
 
+import type { ChatComposerCapabilities } from './buildChatPageComposerControl'
+
 export interface UseChatPageComposerSurfaceParams {
   agentExperienceMode: AgentExperienceMode
+  composerCapabilities?: ChatComposerCapabilities
   clearPreflightNotice: () => void
   config: ChatConfig
   currentSession: ChatSession

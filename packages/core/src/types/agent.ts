@@ -298,9 +298,6 @@ export interface AgentConfig {
   locale?: AppLocale
   sessionId?: string
   tools?: string[]
-  maxSteps?: number
-  teamMaxSteps?: number
-  teamWorkerMaxSteps?: number
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
   permissionApprovalMode?: SessionPermissionApprovalMode

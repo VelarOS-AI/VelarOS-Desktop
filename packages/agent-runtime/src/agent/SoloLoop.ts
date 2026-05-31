@@ -1,5 +1,9 @@
 import type { ModelMessage } from 'ai'
 
+import {
+  AgentTurnCapWindDownMargin,
+  SoloLoopMaxTurnsHardCap,
+} from '@velaros/core/constants/subAgent'
 import { logRuntime, type ScopedLog } from '@velaros/core/logger'
 import type {
   AgentConfig,
@@ -110,7 +114,6 @@ interface SoloLoopRuntime<TEvents extends SoloLoopEvents> extends AgentLoopRunti
     log: ScopedLog
   ): void
   emitAbort(events: TEvents, message?: string): void
-  emitMaxStepsReached(steps: number, events: TEvents, log: ScopedLog): void
 }
 
 interface SoloLoopTurnRunner<TContext extends SoloLoopToolContext, TEvents extends SoloLoopEvents> {
@@ -135,10 +138,6 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     toolContext: TContext
     codingSignals?: LooseOptional<CodingContextSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
-    stepBudget?: {
-      turn: number
-      maxSteps: number
-    }
     promptFeatures?: AgentConfig['promptFeatures']
     runProfile?: RunProfileId
     promptBudget?: LooseOptional<{
@@ -211,8 +210,6 @@ interface ExecuteSoloModeStreamLoopArgs<
   systemConfig: SystemConfig
   /** 外层 ExecutionService 传入的取消控制器。 */
   abortController: AbortController
-  /** 最大模型轮数。 */
-  maxSteps: number
   /** 工具能力上下文。 */
   toolContext: TContext
   /** 当前 solo profile 解析出的角色和工具能力。 */
@@ -230,7 +227,7 @@ interface ExecuteSoloModeStreamLoopArgs<
 
 type SoloModeStreamLoopResult =
   | { status: 'completed' }
-  | { status: 'aborted' | 'max-steps' | 'error' }
+  | { status: 'aborted' | 'error' }
 
 /**
  * Solo 模式流式智能体循环。
@@ -276,16 +273,44 @@ class SoloStreamLoop<
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
-  /** 运行完整 solo loop，直到完成、失败、中断或达到 maxSteps。 */
+  /**
+   * 隐藏步数熔断的收尾提醒：接近内部步数上限时注入，要求模型立刻停止调用工具、
+   * 基于现有进展给出结论或可交付结果，受阻则说明卡点并向用户提出下一步建议后结束。
+   */
+  private buildTurnCapWindDownReminder(): string {
+    return [
+      '[系统] 本次执行已进行很多步，接近内部步数上限。',
+      '请立即停止调用工具，基于现有进展给出结论或可交付结果；',
+      '若确实受阻，请说明卡点并向用户提出下一步建议，然后结束本次回复。',
+    ].join('\n')
+  }
+
+  /** 运行完整 solo loop，直到完成、失败、被中断、墙钟超时或触达隐藏步数熔断。 */
   public async execute(
     args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>
   ): Promise<SoloModeStreamLoopResult> {
     let codingSignals = toNullable(args.codingSignals)
-    for (let turn = 1; turn <= args.maxSteps; turn += 1) {
+    // maxSteps 已移除（不再暴露给用户/模型）。循环跑到模型自主收手、出错、被中断或墙钟超时为止；
+    // 另有隐藏步数熔断兜底「快转」：到软上限注入收尾提醒，之后最多再放行
+    // AgentTurnCapWindDownMargin 轮工具调用即强制收尾。
+    const turnSoftCap = SoloLoopMaxTurnsHardCap - AgentTurnCapWindDownMargin
+    let windDownInjected = false
+    let postWindDownTurns = 0
+    for (let turn = 1; ; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
       if (args.abortController.signal.aborted) {
         this.runtimeHelper.emitAbort(args.events)
         return { status: 'aborted' }
+      }
+
+      // 隐藏步数熔断：接近硬上限时注入一次收尾提醒（不暴露为可调参数），让模型停手并收尾。
+      if (!windDownInjected && turn >= turnSoftCap) {
+        windDownInjected = true
+        args.history.push(createInternalFollowUpMessage(this.buildTurnCapWindDownReminder()))
+        this.log.warn('solo loop approaching hidden turn cap; injected wind-down', {
+          turn,
+          hardCap: SoloLoopMaxTurnsHardCap,
+        })
       }
 
       // 长会话里按节奏刷新 codingSignals，避免 prompt 长期挂着首轮收集时的过期工作区/记忆状态。
@@ -399,10 +424,6 @@ class SoloStreamLoop<
         promptFeatures: args.config.promptFeatures,
         runProfile,
         promptBudget,
-        stepBudget: {
-          turn,
-          maxSteps: args.maxSteps,
-        },
       })
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
         args.toolContext,
@@ -502,6 +523,19 @@ class SoloStreamLoop<
           for (const reminder of afterToolReminders) {
             args.history.push(createInternalFollowUpMessage(reminder))
           }
+          // 隐藏步数熔断：收尾提醒注入后模型仍在调工具，放行有限轮后强制收尾，
+          // 结束本次执行（done 由上层在 'completed' 时发出，模型收尾轮文本已推流给用户）。
+          if (windDownInjected) {
+            postWindDownTurns += 1
+            if (postWindDownTurns >= AgentTurnCapWindDownMargin) {
+              this.log.warn('solo loop hit hidden turn cap; forcing stop', {
+                turn,
+                hardCap: SoloLoopMaxTurnsHardCap,
+              })
+              args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
+              return { status: 'completed' }
+            }
+          }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end', { turn })
           continue
@@ -567,9 +601,6 @@ class SoloStreamLoop<
       this.log.debug('agent done', { turns: turn })
       return { status: 'completed' }
     }
-
-    this.runtimeHelper.emitMaxStepsReached(args.maxSteps, args.events, this.log)
-    return { status: 'max-steps' }
   }
 
   private buildToolSchemaTelemetry(

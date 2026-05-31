@@ -18,7 +18,6 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
 import type { SoloExecutionService } from '../../../../main/execution/Solo'
-import type { TeamExecutionService } from '../../../../main/execution/team/Service'
 import type {
   ChatContextEvidenceRecord,
   ChatSendRequest,
@@ -27,7 +26,45 @@ import type {
 } from '../../../../shared/types'
 
 type SoloRunParams = Parameters<SoloExecutionService['run']>[0]
-type TeamRunParams = Parameters<TeamExecutionService['run']>[0]
+
+function createCoordinator(input: {
+  soloRun?: SoloExecutionService['run']
+  permissions?: ToolPermission[]
+  systemConfig?: ReturnType<typeof createSystemConfig>
+  chatConfig?: {
+    provider: string
+    model: string
+    apiKey: string
+    baseURL: string
+    systemPromptAppend: string
+  }
+}): ChatExecutionCoordinator {
+  return new ChatExecutionCoordinator(
+    {
+      run: input.soloRun ?? (async () => ({} as any)),
+    } as any,
+    new ChatMessageHelper(),
+    {
+      resolveGrantedPermissions: () => input.permissions ?? [],
+    } as any,
+    {
+      get chatConfig() {
+        return (
+          input.chatConfig ?? {
+            provider: 'openrouter',
+            model: 'deepseek/deepseek-v3.2',
+            apiKey: '',
+            baseURL: '',
+            systemPromptAppend: '',
+          }
+        )
+      },
+      get systemConfig() {
+        return input.systemConfig ?? createSystemConfig('solo')
+      },
+    } as any
+  )
+}
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {
@@ -63,13 +100,10 @@ function createUserMessage(text: string): SerializedMessage {
   }
 }
 
-function createSystemConfig(agentExperienceMode: 'solo' | 'team' = 'solo') {
+function createSystemConfig(agentExperienceMode: 'solo' | 'team' = 'solo', thinkingDepth: 'fast' | 'balanced' | 'deep' = 'balanced') {
   return {
-    maxSteps: 8,
-    teamMaxSteps: 30,
-    teamWorkerMaxSteps: 12,
     agentExperienceMode,
-    thinkingDepth: 'balanced' as const,
+    thinkingDepth,
   }
 }
 
@@ -92,9 +126,6 @@ test('context pipeline factory records profile stages and budget lanes', () => {
 test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过期的 file-read 降级，不再注回 excerpt', () => {
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
-    {
-      run: async () => ({} as any),
-    } as any,
     {
       run: async () => ({} as any),
     } as any,
@@ -178,9 +209,6 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
     {
       run: async () => ({} as any),
     } as any,
-    {
-      run: async () => ({} as any),
-    } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
     {
@@ -258,11 +286,6 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
         return {} as any
       },
     } as any,
-    {
-      run: async () => {
-        throw new Error('team execution should not run')
-      },
-    } as any,
     new ChatMessageHelper(),
     {
       resolveGrantedPermissions: () => ['fs:read' as ToolPermission],
@@ -304,51 +327,8 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   assert.equal(soloParams.config.locale, 'en-US')
   assert.equal(soloParams.config.orchestratorMode, 'off')
   assert.equal(soloParams.config.thinkingDepth, 'deep')
-  assert.equal(soloParams.config.maxSteps, 8)
   assert.equal(soloParams.config.developerContext, 'dev-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
-})
-
-test('ChatExecutionCoordinator lets request maxSteps override Solo runs', async () => {
-  setTestLogger()
-  const captured: { soloParams?: SoloRunParams } = {}
-  const coordinator = new ChatExecutionCoordinator(
-    {
-      run: async (params: SoloRunParams) => {
-        captured.soloParams = params
-        return {} as any
-      },
-    } as any,
-    {
-      run: async () => {
-        throw new Error('team execution should not run')
-      },
-    } as any,
-    new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as any,
-    {
-      get chatConfig() {
-        return {
-          provider: 'openrouter',
-          model: 'deepseek/deepseek-v3.2',
-          apiKey: '',
-          baseURL: '',
-          systemPromptAppend: '',
-        }
-      },
-      get systemConfig() {
-        return createSystemConfig('solo')
-      },
-    } as any
-  )
-
-  await coordinator.run(createWindow(45), {
-    sessionId: 'session-solo-maxsteps',
-    messages: [createUserMessage('long solo task')],
-    maxSteps: 300,
-  })
-
-  assert.equal(captured.soloParams?.config.maxSteps, 300)
 })
 
 test('ChatExecutionCoordinator uses session context view and appends newer messages', async () => {
@@ -359,11 +339,6 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
       run: async (params: SoloRunParams) => {
         captured.soloParams = params
         return {} as any
-      },
-    } as any,
-    {
-      run: async () => {
-        throw new Error('team execution should not run')
       },
     } as any,
     new ChatMessageHelper(),
@@ -411,144 +386,71 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
   assert.equal(soloParams.messages[1]?.content, 'new user')
 })
 
-test('ChatExecutionCoordinator routes Solo orchestrator requests into TeamExecutionService', async () => {
+test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionService', async () => {
   setTestLogger()
-  let soloCalled = false
-  const captured: { teamParams?: TeamRunParams } = {}
-  const coordinator = new ChatExecutionCoordinator(
-    {
-      run: async () => {
-        soloCalled = true
-        return {} as any
-      },
-    } as any,
-    {
-      run: async (params: TeamRunParams) => {
-        captured.teamParams = params
-        return {} as any
-      },
-    } as any,
-    new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as any,
-    {
-      get chatConfig() {
-        return {
-          provider: 'openrouter',
-          model: 'deepseek/deepseek-v3.2',
-          apiKey: '',
-          baseURL: '',
-          systemPromptAppend: '',
-        }
-      },
-      get systemConfig() {
-        return createSystemConfig('solo')
-      },
-    } as any
-  )
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+  })
 
   await coordinator.run(createWindow(43), {
     sessionId: 'session-solo-coordinator',
     messages: [createUserMessage('touch two projects')],
-    runProfile: 'expanded',
+    runProfile: 'balanced',
     orchestratorMode: 'on',
     thinkingDepth: 'fast',
   })
 
-  assert.equal(soloCalled, false)
-  assert.equal(captured.teamParams?.sourceSessionId, 'session-solo-coordinator')
-  assert.equal(captured.teamParams?.config.thinkingDepth, 'fast')
-  assert.equal(captured.teamParams?.config.orchestratorMode, 'on')
-  assert.equal(captured.teamParams?.config.maxSteps, 8)
+  assert.equal(captured.soloParams?.sourceSessionId, 'session-solo-coordinator')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
-test('ChatExecutionCoordinator routes team mode requests with validated thinking depth', async () => {
+test('ChatExecutionCoordinator routes legacy team mode requests into SoloExecutionService', async () => {
   setTestLogger()
-  let thinkingDepth = ''
-  let soloCalled = false
-  const captured: { teamParams?: TeamRunParams } = {}
-  const coordinator = new ChatExecutionCoordinator(
-    {
-      run: async () => {
-        soloCalled = true
-        return {} as any
-      },
-    } as any,
-    {
-      run: async (params: TeamRunParams) => {
-        captured.teamParams = params
-        thinkingDepth = params.config.thinkingDepth ?? ''
-        return {} as any
-      },
-    } as any,
-    new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as any,
-    {
-      get chatConfig() {
-        return {
-          provider: 'openrouter',
-          model: 'deepseek/deepseek-v3.2',
-          apiKey: '',
-          baseURL: '',
-          systemPromptAppend: '',
-        }
-      },
-      get systemConfig() {
-        return {
-          ...createSystemConfig('team'),
-          thinkingDepth: 'deep' as const,
-        }
-      },
-    } as any
-  )
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+    systemConfig: {
+      ...createSystemConfig('team', 'deep'),
+    },
+  })
 
   await coordinator.run(createWindow(7), {
     sessionId: 'session-team',
     messages: [createUserMessage('build a plan')],
     runProfile: 'expanded',
     orchestratorMode: 'on',
+    agentExperienceMode: 'team',
     thinkingDepth: 'not-a-depth' as ChatSendRequest['thinkingDepth'],
   })
 
-  assert.equal(soloCalled, false)
-  assert.equal(thinkingDepth, 'deep')
-  assert.equal(captured.teamParams?.config.orchestratorMode, 'off')
-  assert.equal(captured.teamParams?.config.maxSteps, 30)
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
+  assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
-test('ChatExecutionCoordinator lets request agent mode override the hidden system default', async () => {
+test('ChatExecutionCoordinator keeps request thinking depth on solo path', async () => {
   setTestLogger()
-  let soloCalled = false
-  const captured: { teamParams?: TeamRunParams } = {}
-  const coordinator = new ChatExecutionCoordinator(
-    {
-      run: async () => {
-        soloCalled = true
-        return {} as any
-      },
-    } as any,
-    {
-      run: async (params: TeamRunParams) => {
-        captured.teamParams = params
-        return {} as any
-      },
-    } as any,
-    new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as any,
-    {
-      get chatConfig() {
-        return {
-          provider: 'openrouter',
-          model: 'openrouter/auto',
-          apiKey: 'key',
-          baseURL: 'https://openrouter.ai/api/v1',
-          systemPromptAppend: '',
-        }
-      },
-      get systemConfig() {
-        return createSystemConfig('solo')
-      },
-    } as any
-  )
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+    chatConfig: {
+      provider: 'openrouter',
+      model: 'openrouter/auto',
+      apiKey: 'key',
+      baseURL: 'https://openrouter.ai/api/v1',
+      systemPromptAppend: '',
+    },
+  })
 
   await coordinator.run(createWindow(17), {
     sessionId: 'session-request-team',
@@ -558,41 +460,26 @@ test('ChatExecutionCoordinator lets request agent mode override the hidden syste
     thinkingDepth: 'fast',
   })
 
-  assert.equal(soloCalled, false)
-  assert.equal(captured.teamParams?.config.thinkingDepth, 'fast')
-  assert.equal(captured.teamParams?.config.provider, 'openrouter')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.provider, 'openrouter')
 })
 
-test('ChatExecutionCoordinator allows Team mode on non-OpenRouter providers', async () => {
+test('ChatExecutionCoordinator routes legacy team requests on non-OpenRouter providers through solo', async () => {
   setTestLogger()
-  const captured: { teamParams?: TeamRunParams } = {}
-  const coordinator = new ChatExecutionCoordinator(
-    {
-      run: async () => ({} as any),
-    } as any,
-    {
-      run: async (params: TeamRunParams) => {
-        captured.teamParams = params
-        return {} as any
-      },
-    } as any,
-    new ChatMessageHelper(),
-    { resolveGrantedPermissions: () => [] } as any,
-    {
-      get chatConfig() {
-        return {
-          provider: 'openai',
-          model: 'gpt-5.5',
-          apiKey: 'key',
-          baseURL: 'https://api.openai.com/v1',
-          systemPromptAppend: '',
-        }
-      },
-      get systemConfig() {
-        return createSystemConfig('solo')
-      },
-    } as any
-  )
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+    chatConfig: {
+      provider: 'openai',
+      model: 'gpt-5.5',
+      apiKey: 'key',
+      baseURL: 'https://api.openai.com/v1',
+      systemPromptAppend: '',
+    },
+  })
 
   await coordinator.run(createWindow(18), {
     sessionId: 'session-request-team-openai',
@@ -601,8 +488,8 @@ test('ChatExecutionCoordinator allows Team mode on non-OpenRouter providers', as
     agentExperienceMode: 'team',
   })
 
-  assert.equal(captured.teamParams?.config.provider, 'openai')
-  assert.equal(captured.teamParams?.config.model, 'gpt-5.5')
+  assert.equal(captured.soloParams?.config.provider, 'openai')
+  assert.equal(captured.soloParams?.config.model, 'gpt-5.5')
 })
 
 test('ChatExecutionCoordinator emits unknown execution errors into the stream', async () => {
@@ -612,11 +499,6 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
     {
       run: async () => {
         throw new Error('unexpected model runtime failure')
-      },
-    } as any,
-    {
-      run: async () => {
-        throw new Error('team execution should not run')
       },
     } as any,
     new ChatMessageHelper(),

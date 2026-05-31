@@ -7,7 +7,6 @@ import {
   applyAbortedState,
   applyContextCompactionState,
   applyDoneState,
-  applyMaxStepsState,
   applyPhaseState,
   applyReconnectingState,
   applyStreamEndToSession,
@@ -34,8 +33,6 @@ export function applyStreamStateToSession(
       return applyTurnEndState(session, payload)
     case 'reconnecting':
       return applyReconnectingState(session, payload)
-    case 'max-steps':
-      return applyMaxStepsState(session, payload)
     case 'aborted':
       return applyAbortedState(session, payload)
     case 'awaiting-confirmation':

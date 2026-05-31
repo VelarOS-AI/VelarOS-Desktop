@@ -28,7 +28,7 @@ interface ChatConversationSurfaceProps {
   composer: ReactNode
   conversation: ChatConversationState
   isLanding: boolean
-  landingSideLayout?: 'default' | 'center'
+  landingSideLayout?: 'default' | 'center' | 'centerDock'
   preflightUserActionCard?: LooseOptional<UserActionCard>
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>

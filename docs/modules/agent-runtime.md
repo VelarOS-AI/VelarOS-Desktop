@@ -39,7 +39,7 @@
 ## 主流程
 
 ```text
-ExecutionService / TeamToolBroker
+ExecutionService / SubAgentDispatcher
   -> AgentRunner.streamSoloWorker() 或 AgentRunner.query()
   -> RunContext
   -> ToolContextBuilder.buildToolContext()
@@ -70,11 +70,16 @@ ExecutionService / TeamToolBroker
 - **`autoVerificationMode` 必填**：传 `args.systemConfig.autoVerificationMode`。缺省会让 'remind' 模式下专属的 `verification-remind-mode` producer 永远命不中，提醒静默退化为通用 postEdit。
 - 新增 reminder 类别：在 `reminders/producers.ts` 加 trigger 后，再到 `tickLoopReminders` 把 phase 映射到 trigger，loop 体不需要碰。
 
-### Sub-agent step budget
+### 终止与兜底（删除了可调 maxSteps，保留隐藏步数熔断 + 墙钟）
 
-- `QueryLoop` 默认 `maxSteps = 6`（之前是 3）。
-- finishing reminder 注入时不消耗 step：触发一次 `turn -= 1` 退还，最多退还 2 次（`MaxFinishingReminderRefunds`）。这避免 reminder 生产者出现循环时形成无限轮询。
-- solo 模式没有 step refund，依赖 `runAutomaticVerification` gate 控制收尾。
+- **删除的是「可调 maxSteps」**：不再把步数预算暴露给用户/模型当配置或 prompt 信号——对齐主流（Cursor / Codex / Claude Code）。但仍保留一层**隐藏步数熔断**作纯内部安全兜底。
+- **两道兜底互补**：墙钟兜「慢挂」（某一步卡很久），隐藏步数兜「快转」（大量便宜轮次飞速烧 token，墙钟还没到就已失控）。
+- **隐藏步数熔断（软收尾，不暴露）**：到软上限（`硬上限 - AgentTurnCapWindDownMargin`）时循环注入一条收尾提醒让模型停手；之后最多再放行 `AgentTurnCapWindDownMargin`（2）轮工具调用即强制收尾。硬上限：`SoloLoopMaxTurnsHardCap`（solo 150）、`SubAgentMaxTurnsHardCap`（子 Agent 80）。solo 直接结束本次执行（返回 `completed`，模型收尾轮文本已推流），子 Agent 带当前进展返回父 Agent。
+- finishing reminder 仍有循环护栏：收尾轮注入提醒最多 `MaxFinishingReminderRounds`（2）轮，超过即强制收尾，避免 reminder 生产者出现循环时无限轮询。
+- 子 Agent **运行软上限（时间或步数，先到先触发，均不硬杀）**：`SubAgentDispatcher` 给每个子 Agent 算一个 `softDeadlineAt = now + DefaultSubAgentSoftDeadlineMs`（5 分钟）透传进 `QueryLoop`；同时步数到 `SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin` 也触发同一收尾。触发后注入收尾提醒（要求模型立即停止调工具、汇报进展/卡点/下一步并结束），子 Agent 带着**当前进展**正常返回父 Agent，由父 Agent 决定续派或接手——中断权在父线程，不在 dispatcher。若模型无视提醒继续调工具，最多再放行 `AgentTurnCapWindDownMargin`（2）轮即强制收尾返回。
+- **最终硬熔断**是整次执行墙钟 `DefaultExecutionWallClockDeadlineMs`（20 分钟，超时 abort 整条链路，含所有子 Agent）。
+- **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
+- 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros/core/constants/subAgent`。
 
 ### 连接重试策略
 
@@ -115,7 +120,7 @@ ExecutionService / TeamToolBroker
 - `SoloLoop` 内部按 `CodingSignalsRefreshIntervalTurns` 节奏调用 `refreshCodingSignals` 回调（由 `AgentRunner` 注入 `codingContextCoordinator.collectSignals`）。
 - 长会话中项目 / 记忆 / 召回信号会随 history 演进；一次性快照会让后期 turn 的提示陈旧。
 - 刷新失败仅 warn，保留上一份 signals 继续工作，不会中断 loop。
-- QueryLoop 子 Agent 默认短命（`maxSteps=6`），暂不做 incremental refresh。
+- QueryLoop 子 Agent 通常短命，暂不做 incremental refresh。
 
 ### Auto-verification gate 与 abort 协作
 
@@ -131,10 +136,11 @@ ExecutionService / TeamToolBroker
 - 这意味着：父 loop 已经消费过的 reminder（如 `verification-remind-mode`）在同一 `editVersion` 内不会再被 sub-agent 触发；`verificationReminderIssuedForCurrentEdits` 也是父子共享。
 - 这是当前的契约（一次编辑只提醒一次），不是 bug。如果后续要让 sub-agent 看到独立的 reminder 状态，需要在 `createSubAgentContext` 给它单独 fork tracker / scheduler，并明确文档边界。
 
-### Worker safe-replay guard
+### Sub-agent dispatch
 
-- `WorkerQueryRunner` 的 relaxed-route fallback 仅对"pre-execution"失败启用：模型/路由解析、初始化、provider auth 等阶段失败可以原地换路由重放。
-- 工具执行后或流中段出错（含 `streamText` 已开始消费）必须直接 re-throw，避免重放制造重复 tool-call 副作用。`isPreExecutionFailure` 用 `PreExecutionFailureKeywords` 做关键词匹配。
+- 主 Agent 通过 `dispatch_agent` 工具调用 `SubAgentDispatcher`；子 Agent 走 `AgentRunner.query()` → `QueryLoop`。
+- 模型路由复用 `TeamModelRouter`；类型映射见 `SubAgentTypeRouting`。
+- 子 Agent 失败时返回错误摘要给主 Agent，不中断整次 execution。
 
 ## 扩展点
 

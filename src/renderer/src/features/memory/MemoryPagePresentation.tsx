@@ -7,7 +7,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { Button, IconButton, Input, Title } from '@velaros/ui-foundation'
+import { IconButton, Input, Title } from '@velaros/ui-foundation'
 
 import { MemoryRecordList } from '@components/business/memory'
 import { MemoryBatchActionDock } from '@components/settings/memory/MemoryBatchActionDock'
@@ -63,14 +63,6 @@ export function MemoryPagePresentation({
                 </button>
               </span>
             ) : null}
-            <Button
-              size="sm"
-              variant={assistantOpen ? 'default' : 'outline'}
-              onClick={() => setAssistantOpen((open) => !open)}
-            >
-              <SparkleIcon size={15} />
-              {t('memoryPage.askAi')}
-            </Button>
             <IconButton
               label={t('common.refresh')}
               variant="ghost"
@@ -81,6 +73,16 @@ export function MemoryPagePresentation({
               }}
             >
               <ArrowClockwiseIcon size={18} />
+            </IconButton>
+            <IconButton
+              label={t('memoryPage.askAi')}
+              variant="ghost"
+              size="icon-sm"
+              aria-pressed={assistantOpen}
+              className={assistantOpen ? styles.assistantIconActive : undefined}
+              onClick={() => setAssistantOpen((open) => !open)}
+            >
+              <SparkleIcon size={18} />
             </IconButton>
           </div>
         </header>

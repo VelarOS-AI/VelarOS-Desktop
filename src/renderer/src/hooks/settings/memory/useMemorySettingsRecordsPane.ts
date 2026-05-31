@@ -26,6 +26,7 @@ interface UseMemorySettingsRecordsPaneParams {
   selectedId: Nullable<string>
   loading: boolean
   emptyLabel: string
+  emptyDescription?: string
   locale: AppLocale
   t: (key: MessageKey, params?: Record<string, string | number>) => string
   onSelect: (id: string) => void
@@ -53,6 +54,7 @@ export function useMemorySettingsRecordsPane({
   selectedId,
   loading,
   emptyLabel,
+  emptyDescription,
   locale,
   t,
   onSelect,
@@ -81,6 +83,7 @@ export function useMemorySettingsRecordsPane({
       selectedId,
       loading,
       emptyLabel,
+      emptyDescription,
       locale,
       t,
       onSelect,
@@ -151,6 +154,7 @@ export function useMemorySettingsRecordsPane({
     selectedId,
     loading,
     emptyLabel,
+    emptyDescription,
     locale,
     t,
     onSelect,

@@ -464,6 +464,14 @@
   @apply justify-center pb-10;
 }
 
+.landingInnerSideDock {
+  @apply min-h-full justify-between px-3 pb-4 pt-8;
+}
+
+.landingEmptyStateDock {
+  @apply flex w-full flex-1 flex-col items-center justify-center;
+}
+
 .landingInputWrapper {
   @apply mt-8 w-full max-w-[48rem];
 }

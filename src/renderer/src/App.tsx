@@ -38,7 +38,7 @@ import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
-import { useChat } from './hooks/chat'
+import { ChatProvider, useChat } from './hooks/chat'
 import { LightEditorPage } from './pages/LightEditorPage'
 import type { SettingsFocusTarget, SettingsTab } from './pages/registry/settingsPageTabs'
 import WorkbenchPage from './pages/WorkbenchPage'
@@ -62,7 +62,11 @@ function App(): ReactElement {
     )
   }
 
-  return <MainApp />
+  return (
+    <ChatProvider>
+      <MainApp />
+    </ChatProvider>
+  )
 }
 
 function LightEditorApp(): ReactElement {

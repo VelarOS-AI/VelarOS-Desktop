@@ -125,7 +125,6 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     autoMemoryEnabled: true,
     projectExecutionWorkflow: null,
     projectAiRulesPrompt: null,
-    stepBudget: null,
     devEnvironmentContext: null,
     workspaceFilesystemTouchHint: null,
     workspaceActiveEditorHint: null,
@@ -373,7 +372,6 @@ test('createRuntimePromptSegments keeps knowledge routing gated before task is v
         toolCategories: ['general', 'memory', 'knowledge'],
         verificationStatus: '无', // 默认初始状态
         modifiedCount: 0,
-        stepBudget: null,
       })
     )
   )

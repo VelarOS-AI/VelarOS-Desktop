@@ -1,7 +1,8 @@
-import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
+import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
 import {
   Button,
   Dialog,
@@ -14,13 +15,17 @@ import {
 } from '@velaros/ui-foundation'
 
 import type { ChatSession } from '@hooks/chat'
+import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import { getSidebarSessionDisplayTitle } from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+
+const SearchDebounceMs = 250
 
 interface SidebarSessionSearchDialogProps {
   open: boolean
@@ -37,8 +42,24 @@ interface SidebarSessionSearchResult {
   title: string
 }
 
+interface SidebarSessionSearchGroupView {
+  group: ChatSessionSearchResultGroup
+  session: Nullable<ChatSession>
+  title: string
+}
+
 function normalizeSessionSearchText(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+}
+
+function extractHighlightTerms(query: string): string[] {
+  return query
+    .trim()
+    .toLocaleLowerCase()
+    .split(/\s+/)
+    .map((term) => term.trim())
+    .filter((term) => term.length >= 2)
+    .unique()
 }
 
 function formatSessionSearchTime(locale: string, timestamp: number): string {
@@ -48,6 +69,32 @@ function formatSessionSearchTime(locale: string, timestamp: number): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(timestamp))
+}
+
+function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
+  const terms = extractHighlightTerms(query)
+  if (terms.isEmpty || snippet.isBlank) {
+    return snippet
+  }
+
+  const pattern = new RegExp(
+    `(${terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
+    'gi'
+  )
+  const parts = snippet.split(pattern)
+
+  return parts.map((part, index) => {
+    const highlighted = terms.includes(part.toLocaleLowerCase())
+    if (!highlighted) {
+      return part
+    }
+
+    return (
+      <mark key={`${part}-${index}`} className={styles.sessionSearchHighlight}>
+        {part}
+      </mark>
+    )
+  })
 }
 
 export function SidebarSessionSearchDialog({
@@ -60,14 +107,19 @@ export function SidebarSessionSearchDialog({
   onSelectSession,
 }: SidebarSessionSearchDialogProps): ReactElement {
   const { locale, t } = useI18n()
+  const timers = useTimerScope('SidebarSessionSearchDialog')
   const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [searchWarning, setSearchWarning] = useState<Nullable<string>>(null)
+  const [remoteGroups, setRemoteGroups] = useState<ChatSessionSearchResultGroup[]>([])
   const chatFallbackTitle = t('sidebar.newChat')
   const devFallbackTitle = t('sidebar.newDevSession')
   const chatKindLabel = t('common.chat')
   const devKindLabel = t('sidebar.devSessionBadge')
   const normalizedQuery = useMemo(() => normalizeSessionSearchText(query), [query])
+  const hasContentQuery = !normalizedQuery.isBlank
 
-  const results = useMemo<SidebarSessionSearchResult[]>(
+  const localResults = useMemo<SidebarSessionSearchResult[]>(
     () =>
       sessions
         .map((session) => {
@@ -86,11 +138,85 @@ export function SidebarSessionSearchDialog({
     [chatFallbackTitle, chatKindLabel, devFallbackTitle, devKindLabel, normalizedQuery, sessions]
   )
 
+  const groupedResults = useMemo<SidebarSessionSearchGroupView[]>(() => {
+    if (!hasContentQuery || searching || remoteGroups.isEmpty) {
+      return []
+    }
+
+    return remoteGroups.map((group) => {
+      const session = toNullable(sessions.find((item) => item.id === group.sessionId))
+      const title =
+        group.title.trim() ||
+        (session
+          ? getSidebarSessionDisplayTitle(session, {
+              chat: chatFallbackTitle,
+              dev: devFallbackTitle,
+            })
+          : group.sessionId)
+
+      return { group, session, title }
+    })
+  }, [
+    chatFallbackTitle,
+    devFallbackTitle,
+    hasContentQuery,
+    remoteGroups,
+    searching,
+    sessions,
+  ])
+
   useEffect(() => {
     if (!open) {
       setQuery('')
+      setSearching(false)
+      setSearchWarning(null)
+      setRemoteGroups([])
     }
   }, [open])
+
+  useEffect(() => {
+    if (!open || !hasContentQuery) {
+      setSearching(false)
+      setSearchWarning(null)
+      setRemoteGroups([])
+      return
+    }
+
+    let cancelled = false
+    setSearching(true)
+
+    const lease = timers.after(SearchDebounceMs, () => {
+      void rendererIpc.chat
+        .searchSessions({
+          query: query.trim(),
+          limit: 20,
+        })
+        .then((result) => {
+          if (cancelled) {
+            return
+          }
+
+          if (!result.ok) {
+            setRemoteGroups([])
+            setSearchWarning(null)
+            return
+          }
+
+          setRemoteGroups(result.data.groups)
+          setSearchWarning(toNullable(result.data.warning))
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setSearching(false)
+          }
+        })
+    })
+
+    return () => {
+      cancelled = true
+      lease.cancel()
+    }
+  }, [hasContentQuery, open, query, timers])
 
   const handleSelectSession = useCallback(
     (session: ChatSession): void => {
@@ -104,6 +230,34 @@ export function SidebarSessionSearchDialog({
     },
     [onNavigateChat, onNavigateDev, onOpenChange, onSelectSession]
   )
+
+  const handleSelectGroup = useCallback(
+    (view: SidebarSessionSearchGroupView): void => {
+      if (view.session) {
+        handleSelectSession(view.session)
+        return
+      }
+
+      onSelectSession(view.group.sessionId)
+      if (view.group.kind === 'dev') {
+        onNavigateDev()
+      } else {
+        onNavigateChat()
+      }
+      onOpenChange(false)
+    },
+    [handleSelectSession, onNavigateChat, onNavigateDev, onOpenChange, onSelectSession]
+  )
+
+  // 三种互斥状态：浏览（空查询）/ 搜索中 / 已出结果，避免“搜索中”与列表同时呈现。
+  const mode: 'browse' | 'searching' | 'results' = !hasContentQuery
+    ? 'browse'
+    : searching
+      ? 'searching'
+      : 'results'
+  const showGroupedResults = mode === 'results'
+  const showLocalResults = mode === 'browse'
+  const showWarning = mode === 'results' && isPresent(searchWarning)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -125,14 +279,89 @@ export function SidebarSessionSearchDialog({
           />
         </div>
 
+        {showWarning ? (
+          <div className={styles.sessionSearchStatus}>
+            <Text>{t('sidebar.sessionSearchVectorFallback')}</Text>
+          </div>
+        ) : null}
+
         <ScrollArea className={styles.sessionSearchResults}>
-          {results.isEmpty ? (
+          {mode === 'searching' ? (
+            <div className={styles.sessionSearchEmpty}>
+              <Text>{t('sidebar.sessionSearchSearching')}</Text>
+            </div>
+          ) : showGroupedResults && groupedResults.isEmpty ? (
             <div className={styles.sessionSearchEmpty}>
               <Text>{t('sidebar.sessionSearchNoResults')}</Text>
             </div>
+          ) : showLocalResults && localResults.isEmpty ? (
+            <div className={styles.sessionSearchEmpty}>
+              <Text>{t('sidebar.sessionSearchNoResults')}</Text>
+            </div>
+          ) : showGroupedResults ? (
+            <ul className={styles.sessionSearchList}>
+              {groupedResults.map((view) => {
+                const session = view.session
+                const active = view.group.sessionId === activeSessionId
+                const createdAt = formatSessionSearchTime(locale, view.group.createdAt)
+                const updatedAt = formatSessionSearchTime(locale, view.group.updatedAt)
+                const timeRange = `${createdAt} - ${updatedAt}`
+
+                return (
+                  <li key={view.group.sessionId} className={styles.sessionSearchListItem}>
+                    <Button
+                      variant="ghost"
+                      className={cx(
+                        'sessionSearchResult',
+                        active && 'sessionSearchResultActive'
+                      )}
+                      onClick={() => handleSelectGroup(view)}
+                    >
+                      <span
+                        className={cx(
+                          'sessionDot',
+                          session?.isStreaming && 'sessionDotRunning'
+                        )}
+                      />
+                      <span className={styles.sessionSearchResultContent}>
+                        <span className={styles.sessionSearchResultBody}>
+                          <span className={styles.sessionSearchTitleRow}>
+                            <Text className={styles.sessionSearchResultTitle} truncate>
+                              {view.title}
+                            </Text>
+                            {view.group.kind === 'dev' && (
+                              <span className={styles.sessionSearchKindBadge}>
+                                {devKindLabel}
+                              </span>
+                            )}
+                          </span>
+                          <span className={styles.sessionSearchTimeRow}>
+                            <span className={styles.sessionSearchTimeText}>{timeRange}</span>
+                          </span>
+                          {!view.group.matches.isEmpty ? (
+                            <ul className={styles.sessionSearchMatches}>
+                              {view.group.matches.map((match) => (
+                                <li
+                                  key={`${match.messageId}:${match.messageIndex}`}
+                                  className={styles.sessionSearchMatchItem}
+                                >
+                                  <Text className={styles.sessionSearchMatchSnippet}>
+                                    {renderHighlightedSnippet(match.snippet, query)}
+                                  </Text>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </span>
+                      </span>
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
           ) : (
             <ul className={styles.sessionSearchList}>
-              {results.map(({ session, title }) => {
+              {localResults.map(({ session, title }) => {
                 const active = session.id === activeSessionId
                 const createdAt = formatSessionSearchTime(locale, session.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, session.updatedAt)

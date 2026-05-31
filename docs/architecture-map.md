@@ -62,15 +62,15 @@ renderer
   -> src/main/chat/Ipc.ts
   -> ChatService.handleSend()
   -> ChatExecutionCoordinator.run()
-  -> SoloExecutionService 或 TeamExecutionService
+  -> SoloExecutionService
   -> ExecutionService.runManagedExecution()
-  -> AgentRunner.streamSoloWorker() / AgentRunner.query()
+  -> AgentRunner.streamSoloWorker() / AgentRunner.query() via dispatch_agent
 ```
 
 事件回 UI：
 
 ```text
-AgentRunner / ToolExecutor / TeamExecutionService
+AgentRunner / ToolExecutor / SubAgentDispatcher
   -> ExecutionEventBus
   -> Chat stream bridge
   -> IpcChannel.Chat_StreamDelta / Chat_StreamEvent
@@ -94,17 +94,18 @@ AgentRunner.streamSoloWorker()
 
 `src/main/agent` 现在主要是宿主装配层：把 Electron/main 的 workspace、system、browser、execution、memory、knowledge 注入给包里的通用 loop。
 
-## Team Agent 模式
+## 子 Agent 派发
 
 ```text
-ChatExecutionCoordinator.run()
-  -> TeamExecutionService.run()                        src/main/execution/team
-  -> IntentClassifier / PlanBuilder                    packages/agent-runtime/src/team
-  -> TeamToolBroker.executeNode()                      src/main/execution/team
-  -> AgentRunner.query()
+SoloStreamLoop (main agent)
+  -> dispatch_agent tool
+  -> SubAgentDispatcher.dispatch()                     src/main/agent
+  -> resolveSubAgentTypeConfig / TeamModelRouter       packages/agent-runtime/src/team
+  -> AgentRunner.query() / QueryLoop                   packages/agent-runtime
+  -> ExecutionEventBus.forWorkerExecution()            worker-thread UI
 ```
 
-main 里的 team 文件负责 execution 生命周期、worker 隔离和宿主上下文；计划生成、模型路由、lease、intent、repair 等通用逻辑在 `packages/agent-runtime/src/team/**`。
+通用子 Agent 路由、模型选择与写租约在 `packages/agent-runtime/src/team/**`；主进程 `SubAgentDispatcher` 负责并发上界与宿主上下文。
 
 ## 工具系统
 

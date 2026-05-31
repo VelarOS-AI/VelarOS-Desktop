@@ -6,7 +6,6 @@ import {
   EmbeddingModelSettingsCard,
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
-  TeamExecutionBudgetCard,
   TeamModelConfigImportCard,
 } from '@components/business/model'
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
@@ -18,8 +17,7 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const { providerCard, embeddingCard, teamExecutionBudget, teamConfigImport, footer } =
-    useModelSettings()
+  const { providerCard, embeddingCard, teamConfigImport, footer } = useModelSettings()
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
@@ -45,8 +43,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       />
 
       <EmbeddingModelSettingsCard {...embeddingCard} />
-
-      <TeamExecutionBudgetCard {...teamExecutionBudget} />
 
       {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 

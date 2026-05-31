@@ -2,11 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { isRecord } from '@utils'
 
 import {
-  DefaultTeamMaxStepCount,
-  DefaultTeamWorkerStepCount,
-  normalizeTeamStepCount,
-} from '@shared/constants/steps'
-import {
   createDefaultTeamModelMatrix,
   TeamWorkerOrder,
   ThinkingDepthOrder,
@@ -28,7 +23,6 @@ type AnyRecord = Record<string, any>
 
 type OpenRouterTeamWorkerTemplate = {
   allowedModels: string[]
-  maxSteps?: number
 }
 
 type OpenRouterTeamConfigTemplate = {
@@ -37,17 +31,10 @@ type OpenRouterTeamConfigTemplate = {
     'zh-CN': string[]
     'en-US': string[]
   }
-  teamWorkerMaxSteps: number
-  teamMaxSteps: number
   strategies: Record<ThinkingDepth, Record<TeamWorkerType, OpenRouterTeamWorkerTemplate>>
 }
 
-interface TeamStepConfig {
-  teamWorkerMaxSteps: number
-  teamMaxSteps: number
-}
-
-interface ParsedOpenRouterTeamConfig extends TeamStepConfig {
+interface ParsedOpenRouterTeamConfig {
   teamModelMatrix: TeamModelMatrix
 }
 
@@ -77,50 +64,17 @@ function normalizeStringList(value: any, fallback: string[]): string[] {
   return normalized
 }
 
-function normalizeStepCount(value: any, fallback: number): number {
-  if (isNumber(value)) {
-    return normalizeTeamStepCount(value, fallback)
-  }
-
-  if (isNonBlankString(value)) {
-    return normalizeTeamStepCount(+value, fallback)
-  }
-
-  return normalizeTeamStepCount(fallback, fallback)
-}
-
-function normalizeOptionalStepCount(value: any): number | undefined {
-  if (isNumber(value)) {
-    return normalizeTeamStepCount(value, DefaultTeamWorkerStepCount)
-  }
-
-  if (isNonBlankString(value)) {
-    return normalizeTeamStepCount(+value, DefaultTeamWorkerStepCount)
-  }
-
-  return undefined
-}
-
-function buildOpenRouterTeamExport(
-  matrix: TeamModelMatrix,
-  stepConfig: TeamStepConfig
-): OpenRouterTeamConfigTemplate {
+function buildOpenRouterTeamExport(matrix: TeamModelMatrix): OpenRouterTeamConfigTemplate {
   return {
     version: TeamModelConfigTemplateVersion,
     comments: {
       'zh-CN': [
-        'teamWorkerMaxSteps 是每个子线程/worker 的默认最大步数；不需要在每个角色里重复配置。',
-        'teamMaxSteps 是一次 Team 模式运行的总步数预算；所有子线程会共享这个预算。',
-        'strategies.<depth>.<role>.maxSteps 是可选字段；填写后只覆盖该角色，否则使用 teamWorkerMaxSteps。',
+        'strategies.<depth>.<role>.allowedModels 是该角色在对应思考深度下允许使用的模型列表。',
       ],
       'en-US': [
-        'teamWorkerMaxSteps is the default per-worker sub-thread step budget; you do not need to repeat it on every role.',
-        'teamMaxSteps is the total step budget for one Team-mode run; all worker threads share it.',
-        'strategies.<depth>.<role>.maxSteps is optional; when present it overrides only that role, otherwise teamWorkerMaxSteps is used.',
+        'strategies.<depth>.<role>.allowedModels is the list of models that role may use at the matching thinking depth.',
       ],
     },
-    teamWorkerMaxSteps: stepConfig.teamWorkerMaxSteps,
-    teamMaxSteps: stepConfig.teamMaxSteps,
     strategies: Object.fromEntries(
       ThinkingDepthOrder.map((strategy) => [
         strategy,
@@ -129,10 +83,9 @@ function buildOpenRouterTeamExport(
             const workerConfig = matrix[strategy][workerType]
             return [
               workerType,
-              stripUndefinedFields({
+              {
                 allowedModels: [...workerConfig.allowedModels],
-                maxSteps: workerConfig.maxSteps,
-              }),
+              },
             ]
           })
         ),
@@ -142,16 +95,7 @@ function buildOpenRouterTeamExport(
 }
 
 function createOpenRouterTeamConfigTemplate(): OpenRouterTeamConfigTemplate {
-  return buildOpenRouterTeamExport(createDefaultTeamModelMatrix(), {
-    teamWorkerMaxSteps: DefaultTeamWorkerStepCount,
-    teamMaxSteps: DefaultTeamMaxStepCount,
-  })
-}
-
-function stripUndefinedFields<T extends AnyRecord>(value: T): T {
-  return Object.fromEntries(
-    Object.entries(value).filter(([, entryValue]) => !isUndefined(entryValue))
-  ) as T
+  return buildOpenRouterTeamExport(createDefaultTeamModelMatrix())
 }
 
 function resolveStrategySource(value: any): AnyRecord {
@@ -174,10 +118,7 @@ function resolveStrategySource(value: any): AnyRecord {
   throw new RendererError(InvalidTeamConfigMessage)
 }
 
-function parseOpenRouterTeamConfig(
-  value: any,
-  fallbackStepConfig: TeamStepConfig
-): ParsedOpenRouterTeamConfig {
+function parseOpenRouterTeamConfig(value: any): ParsedOpenRouterTeamConfig {
   if (!isRecord(value)) {
     throw new RendererError(InvalidTeamConfigMessage)
   }
@@ -197,20 +138,12 @@ function parseOpenRouterTeamConfig(
         provider: 'chat-config',
         model: '',
         allowedModels: normalizeStringList(workerSource.allowedModels, fallback.allowedModels),
-        ...stripUndefinedFields({
-          maxSteps: normalizeOptionalStepCount(workerSource.maxSteps),
-        }),
       }
     })
   })
 
   return {
     teamModelMatrix: next,
-    teamWorkerMaxSteps: normalizeStepCount(
-      value.teamWorkerMaxSteps,
-      fallbackStepConfig.teamWorkerMaxSteps
-    ),
-    teamMaxSteps: normalizeStepCount(value.teamMaxSteps, fallbackStepConfig.teamMaxSteps),
   }
 }
 
@@ -232,19 +165,12 @@ function getImportErrorMessage(error: any, fallback: string): string {
 export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardProps {
   const { t } = useI18n()
   const { teamModel } = useSystemConfig()
-  const {
-    teamMaxSteps,
-    teamModelMatrix,
-    teamWorkerMaxSteps,
-    setTeamModelMatrix,
-    setTeamStepConfig,
-  } = teamModel
+  const { teamModelMatrix, setTeamModelMatrix } = teamModel
   const [feedback, setFeedback] = useState<Nullable<TeamModelConfigImportFeedback>>(null)
 
   const previewJsonText = useMemo(
-    () =>
-      `${JSON.stringifyPretty(buildOpenRouterTeamExport(teamModelMatrix, { teamWorkerMaxSteps, teamMaxSteps }))}\n`,
-    [teamMaxSteps, teamModelMatrix, teamWorkerMaxSteps]
+    () => `${JSON.stringifyPretty(buildOpenRouterTeamExport(teamModelMatrix))}\n`,
+    [teamModelMatrix]
   )
 
   const templateText = useMemo(
@@ -261,15 +187,6 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
   const handleUseBuiltin = useCallback((): void => {
     void (async () => {
       try {
-        const stepResult = await setTeamStepConfig({
-          teamWorkerMaxSteps: DefaultTeamWorkerStepCount,
-          teamMaxSteps: DefaultTeamMaxStepCount,
-        })
-
-        if (!stepResult.ok) {
-          throw new RendererError(stepResult.error.message)
-        }
-
         const result = await setTeamModelMatrix(createDefaultTeamModelMatrix())
 
         if (!result.ok) {
@@ -287,7 +204,7 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
         })
       }
     })()
-  }, [setTeamModelMatrix, setTeamStepConfig, t])
+  }, [setTeamModelMatrix, t])
 
   const handleImportFile = useCallback(
     (file: File): void => {
@@ -295,18 +212,7 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
         try {
           const text = await file.text()
           const parsed = JSON.parse(text)
-          const config = parseOpenRouterTeamConfig(parsed, {
-            teamWorkerMaxSteps,
-            teamMaxSteps,
-          })
-          const stepResult = await setTeamStepConfig({
-            teamWorkerMaxSteps: config.teamWorkerMaxSteps,
-            teamMaxSteps: config.teamMaxSteps,
-          })
-
-          if (!stepResult.ok) {
-            throw new RendererError(stepResult.error.message)
-          }
+          const config = parseOpenRouterTeamConfig(parsed)
 
           const result = await setTeamModelMatrix(config.teamModelMatrix)
 
@@ -326,7 +232,7 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
         }
       })()
     },
-    [setTeamModelMatrix, setTeamStepConfig, t, teamMaxSteps, teamWorkerMaxSteps]
+    [setTeamModelMatrix, t]
   )
 
   return {

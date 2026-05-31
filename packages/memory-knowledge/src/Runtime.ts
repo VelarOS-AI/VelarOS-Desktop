@@ -32,6 +32,7 @@ import type { MemoryKnowledgeRuntimeProviders } from './Types'
 interface MemoryRuntime {
   memoryDomainService: MemoryDomain
   memoryVectors: MemoryVectors
+  embeddingService: Embeddings
 }
 
 interface KnowledgeRuntime {
@@ -69,6 +70,7 @@ function createMemoryRuntime(providers: MemoryKnowledgeRuntimeProviders): Memory
       memoryMaintenanceService
     ),
     memoryVectors,
+    embeddingService,
   }
 }
 

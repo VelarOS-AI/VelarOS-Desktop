@@ -5,7 +5,6 @@ import {
   GlobeHemisphereWestIcon,
   PauseCircleIcon,
   StopCircleIcon,
-  WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
@@ -325,14 +324,6 @@ function getRunMarkerMeta(
         detail: marker.detail ?? t('status.runAbortedDescription'),
         toneClass: 'statusWarning',
         icon: <StopCircleIcon size={14} weight="fill" />,
-      }
-    case 'max-steps':
-      return {
-        label: t('status.maxSteps'),
-        turnLabel,
-        detail: marker.detail ?? t('status.maxStepsDescription'),
-        toneClass: 'statusWarning',
-        icon: <WarningCircleIcon size={14} weight="fill" />,
       }
     case 'awaiting-confirmation':
       return {

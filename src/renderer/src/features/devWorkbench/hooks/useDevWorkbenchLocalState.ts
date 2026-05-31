@@ -1,4 +1,4 @@
-import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type MutableRefObject, useCallback, useMemo, useRef, useState } from 'react'
 
 import type {
   ChatPromptFeatureId,
@@ -26,7 +26,6 @@ export interface DevWorkbenchLocalStateSnapshot {
   draft: DevWorkbenchDraftState
   iterationWorkspaceRoot: Nullable<string>
   topBarControlsHost: Nullable<HTMLElement>
-  maxStepsOverride: Nullable<number>
   backgroundConsoleOpen: boolean
   runLedgerOpen: boolean
 }
@@ -89,7 +88,6 @@ export function createDevWorkbenchInitialLocalState(
     draft: createDevWorkbenchInitialDraftState(),
     iterationWorkspaceRoot: null,
     topBarControlsHost: null,
-    maxStepsOverride: null,
     backgroundConsoleOpen: false,
     runLedgerOpen: false,
   }

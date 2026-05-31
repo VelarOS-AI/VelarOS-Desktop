@@ -3,7 +3,6 @@ import { StyleUtils } from '@utils'
 
 import { ImagePreviewDialog, Inline, Stack, Text, Textarea } from '@velaros/ui-foundation'
 
-import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
 import type {
   AgentExperienceMode,
   BrowserControlMode,
@@ -117,6 +116,7 @@ export interface ChatInputFeaturesControl {
   selectedSkillIds?: string[]
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
   manualTestPrompts?: ChatInputManualTestPromptOption[]
+  quickPrompts?: ChatInputManualTestPromptOption[]
 }
 
 export interface ChatInputToolSurfaceControl {
@@ -248,16 +248,9 @@ export function ChatInput({
     runProfile = 'auto',
     onRunProfileChange,
   } = control.runProfile ?? {}
-  const canUseExperimentalTeam = isRunProfileExperimentalFeatureAllowed(runProfile, 'team')
-  const canUseExperimentalOrchestrator = isRunProfileExperimentalFeatureAllowed(
-    runProfile,
-    'orchestrator'
-  )
-  const effectiveTeamModeAvailable = teamModeAvailable && canUseExperimentalTeam
-  const effectiveTeamModeUnavailableReason = canUseExperimentalTeam
-    ? teamModeUnavailableReason
-    : t('chat.composerExperimentalExpandedOnly')
-  const effectiveCanUseOrchestrator = canUseOrchestrator && canUseExperimentalOrchestrator
+  const effectiveTeamModeAvailable = false
+  const effectiveTeamModeUnavailableReason = t('chat.composerSubAgentViaDispatch')
+  const effectiveCanUseOrchestrator = canUseOrchestrator
   const {
     browserControlMode = 'code-first',
     browserElementSelections = [],
@@ -266,6 +259,7 @@ export function ChatInput({
     availableSkills = [],
     selectedSkillIds = [],
     manualTestPrompts = [],
+    quickPrompts = [],
     onBrowserControlModeChange,
     onRemoveBrowserElementSelection,
     onPromptFeaturesChange,
@@ -403,26 +397,6 @@ export function ChatInput({
       onOrchestratorModeChange,
     })
 
-  useEffect(() => {
-    if (runProfile === 'expanded') {
-      return
-    }
-
-    if (agentExperienceMode === 'team') {
-      onAgentExperienceModeChange?.('solo')
-    }
-
-    if (orchestratorMode === 'on') {
-      onOrchestratorModeChange?.('off')
-    }
-  }, [
-    agentExperienceMode,
-    onAgentExperienceModeChange,
-    onOrchestratorModeChange,
-    orchestratorMode,
-    runProfile,
-  ])
-
   const {
     requestSend,
     enqueueVoiceSendDraft,
@@ -496,7 +470,8 @@ export function ChatInput({
     !!onThinkingDepthChange ||
     !!onBrowserControlModeChange ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
-    !!manualTestPrompts.length
+    !!manualTestPrompts.length ||
+    !!quickPrompts.length
   const showVoiceInput = !hideSubmit
   const voiceInputSupported = !!speechRecognitionConstructor
   const voiceInputDisabled = disabled || isStreaming
@@ -590,6 +565,7 @@ export function ChatInput({
   }
   const composerAddMenuExecutionInput = {
     hasExecutionModeControl: !!onAgentExperienceModeChange,
+    hasThinkingDepthControl: !!onThinkingDepthChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
     agentExperienceMode,
     teamModeAvailable: effectiveTeamModeAvailable,
@@ -646,6 +622,7 @@ export function ChatInput({
     canTogglePromptFeatures: !!onPromptFeaturesChange,
     canToggleSkills: !!onSelectedSkillIdsChange && !availableSkills.isEmpty,
     manualTestPrompts,
+    quickPrompts,
     browserControlMode,
     selectedPromptFeatures,
     hasOfficeFeatureSelected,
@@ -659,6 +636,7 @@ export function ChatInput({
     updateSelectedSkill,
     handleTogglePluginFeature,
     handleSelectManualTestPrompt,
+    handleSelectQuickPrompt: handleSelectManualTestPrompt,
   }
   const composerAddMenuProps = buildChatInputComposerAddMenuProps(canShowComposerMenu, {
     ...composerAddMenuChromeInput,

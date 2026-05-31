@@ -72,7 +72,8 @@ class TurnRunner {
 
   /** 子 Agent 默认可用全部工具；调用方可传入列表进一步收窄。 */
   public getAllowedSubAgentTools(tools?: string[]): string[] {
-    return tools ? [...tools] : [...this.toolRegistry.names]
+    const allowed = tools ? [...tools] : [...this.toolRegistry.names]
+    return allowed.filter((toolName) => toolName !== 'dispatch_agent')
   }
 
   private async consumeAssistantStream(

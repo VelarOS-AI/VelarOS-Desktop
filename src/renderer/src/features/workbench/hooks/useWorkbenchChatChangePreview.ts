@@ -10,7 +10,7 @@ import {
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
 
-const SettledRunStatuses = new Set(['completed', 'failed', 'aborted', 'max-steps'])
+const SettledRunStatuses = new Set(['completed', 'failed', 'aborted'])
 
 interface UseWorkbenchChatChangePreviewOptions {
   activeDiffItem: Nullable<WorkbenchGitChangeItem>

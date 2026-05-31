@@ -45,7 +45,6 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     toggle: toggleRunLedger,
   } = runLedger
   const {
-    devWorkbenchMaxSteps,
     devControlBusy,
     handleSendDevWorkbenchMessage,
     handleStopDevWorkbenchRun,
@@ -71,14 +70,10 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     (!composerInput.value.trim().isBlank || !composerFiles.isEmpty)
   const composerDevSubmitControl = (
     <ComposerClosedLoopToolbar
-      maxStepsAriaLabel={t('devWorkbench.maxStepsOverrideAriaLabel')}
-      maxStepsTitle={t('devWorkbench.maxStepsOverrideTitle')}
       closedLoopActionLabel={isStreaming ? t('chat.stopStreaming') : t('chat.sendMessage')}
       closedLoopActionIsSending={devControlBusy && !isStreaming}
       closedLoopActionCanStop={isStreaming}
       canRunClosedLoopAction={canRunDevWorkbenchAction}
-      maxSteps={devWorkbenchMaxSteps}
-      maxStepsDisabled={devControlBusy || isAwaitingInteraction}
       onClosedLoopPrimaryClick={async () => {
         if (isStreaming) {
           await handleStopDevWorkbenchRun()
@@ -86,9 +81,6 @@ export function DevWorkbenchPagePresentation(): ReactElement {
         }
 
         await handleSendDevWorkbenchMessage()
-      }}
-      onMaxStepsChange={(next: number) => {
-        mergeDevWorkbench({ maxStepsOverride: next })
       }}
     />
   )

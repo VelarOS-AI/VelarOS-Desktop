@@ -112,7 +112,6 @@ class ExecAgentEvents {
       case 'done':
         return 'success'
       case 'aborted':
-      case 'max-steps':
         return 'warning'
       case 'error':
         return 'error'

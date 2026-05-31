@@ -38,7 +38,6 @@ export interface TeamWorkerModelConfig {
   provider: TeamModelProviderTarget
   model: string
   allowedModels: string[]
-  maxSteps?: number
 }
 
 export type ThinkingDepthModelConfig = Record<TeamWorkerType, TeamWorkerModelConfig>

@@ -2,7 +2,6 @@ import { memo, type ReactElement } from 'react'
 import { StyleUtils } from '@utils'
 
 import {
-  NumberInput,
   SegmentedControl,
   Select,
   type SelectOption,
@@ -31,7 +30,6 @@ export interface TeamModelMatrixCopy {
   workerColumnLabel: string
   providerColumnLabel: string
   modelColumnLabel: string
-  maxStepsColumnLabel: string
 }
 
 export type TeamModelMatrixModelControl =
@@ -60,12 +58,6 @@ export interface TeamModelMatrixRowViewModel {
     onChange: (provider: TeamModelProviderTarget) => void
   }
   model: TeamModelMatrixModelControl
-  maxSteps: {
-    value: number
-    min: number
-    max: number
-    onChange: (value: number) => void
-  }
 }
 
 export interface TeamModelMatrixCardProps {
@@ -109,7 +101,6 @@ function TeamModelMatrixCardImpl({
           <Text tone="secondary">{copy.workerColumnLabel}</Text>
           <Text tone="secondary">{copy.providerColumnLabel}</Text>
           <Text tone="secondary">{copy.modelColumnLabel}</Text>
-          <Text tone="secondary">{copy.maxStepsColumnLabel}</Text>
         </div>
 
         {rows.map((row) => (
@@ -150,15 +141,6 @@ function TeamModelMatrixCardImpl({
                 onChange={row.model.onChange}
               />
             )}
-
-            <NumberInput
-              className={styles.inputControl}
-              size="sm"
-              min={row.maxSteps.min}
-              max={row.maxSteps.max}
-              value={row.maxSteps.value}
-              onChange={row.maxSteps.onChange}
-            />
           </div>
         ))}
       </div>

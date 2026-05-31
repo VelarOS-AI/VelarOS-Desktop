@@ -72,7 +72,6 @@ export const PersistedTeamWorkerModelConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
   allowedModels: z.array(z.string().trim()).optional(),
-  maxSteps: z.number().int().positive().optional(),
 })
 
 /** 聊天配置持久化 schema。 */
@@ -99,9 +98,6 @@ export const PersistedSystemConfigSchema = z
         SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]
       )
       .optional(),
-    maxSteps: z.number().int().positive().optional(),
-    teamMaxSteps: z.number().int().positive().optional(),
-    teamWorkerMaxSteps: z.number().int().positive().optional(),
     teamModelMatrix: z
       .object({
         fast: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),

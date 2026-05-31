@@ -196,9 +196,6 @@ export interface SystemConfig {
   thinkingDepth: ThinkingDepth
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
-  maxSteps: number
-  teamMaxSteps: number
-  teamWorkerMaxSteps: number
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
   projectDiscovery: SystemProjectDiscoveryConfig

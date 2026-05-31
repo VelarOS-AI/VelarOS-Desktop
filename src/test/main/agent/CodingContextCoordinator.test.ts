@@ -111,7 +111,6 @@ test('CodingContextCoordinator skips deep recall for internal lightweight tasks'
   const signals = await coordinator.collectSignals(
     [{ role: 'user', content: '发个任务试试看，只读探针，不要修改文件。' }],
     {
-      maxSteps: 1,
       developerContext: 'dev-workbench',
     }
   )
@@ -132,9 +131,7 @@ test('CodingContextCoordinator skips semantic recall for trivial chat input', as
   const counters: Record<string, number> = {}
   const coordinator = createCoordinator({ counters })
 
-  const signals = await coordinator.collectSignals([{ role: 'user', content: '你好' }], {
-    maxSteps: 12,
-  })
+  const signals = await coordinator.collectSignals([{ role: 'user', content: '你好' }], {})
 
   assert.ok(signals)
   assert.equal(signals.projectMemory, null)
@@ -157,7 +154,6 @@ test('CodingContextCoordinator disables recall for fast thinking depth', async (
   const signals = await coordinator.collectSignals(
     [{ role: 'user', content: '结合之前的记忆，分析 src/foo.ts 的复杂问题。' }],
     {
-      maxSteps: 12,
       thinkingDepth: 'fast',
     }
   )
@@ -185,7 +181,7 @@ test('CodingContextCoordinator uses scoped recall for small path-bound tasks', a
 
   const signals = await coordinator.collectSignals(
     [{ role: 'user', content: '看一下 src/foo.ts 的状态，先不要修改。' }],
-    { maxSteps: 4 }
+    {}
   )
 
   assert.ok(signals)
@@ -201,30 +197,6 @@ test('CodingContextCoordinator uses scoped recall for small path-bound tasks', a
   assert.equal(counters.searchKnowledge ?? 0, 0)
 })
 
-test('CodingContextCoordinator scopes internal small-budget tasks without semantic recall', async () => {
-  const counters: Record<string, number> = {}
-  const coordinator = createCoordinator({ counters })
-
-  const signals = await coordinator.collectSignals(
-    [{ role: 'user', content: '确认内部 AI 链路是否能启动。' }],
-    {
-      maxSteps: 4,
-      developerContext: 'dev-workbench',
-    }
-  )
-
-  assert.ok(signals)
-  assert.ok(signals.projectMemory)
-  assert.ok(signals.taskMemory)
-  assert.equal(signals.knowledgeHits.length, 0)
-  assert.equal(signals.codeKnowledgeHits.length, 0)
-  assert.equal(signals.recentSessions.length, 0)
-  assert.equal(counters.getMemory, 2)
-  assert.equal(counters.getKernel ?? 0, 0)
-  assert.equal(counters.searchMemories ?? 0, 0)
-  assert.equal(counters.searchKnowledge ?? 0, 0)
-})
-
 test('CodingContextCoordinator keeps deep recall when the prompt asks for memory', async () => {
   const counters: Record<string, number> = {}
   const coordinator = createCoordinator({
@@ -235,7 +207,7 @@ test('CodingContextCoordinator keeps deep recall when the prompt asks for memory
 
   await coordinator.collectSignals(
     [{ role: 'user', content: '结合上次的记忆，继续排查 src/foo.ts。' }],
-    { maxSteps: 1 }
+    {}
   )
 
   assert.equal(counters.getMemory, 2)
@@ -259,7 +231,6 @@ test('CodingContextCoordinator promotes recall for deep thinking depth', async (
       },
     ],
     {
-      maxSteps: 12,
       thinkingDepth: 'deep',
     }
   )
@@ -284,9 +255,7 @@ test('CodingContextCoordinator filters weak session memories after semantic reca
 
   const signals = await coordinator.collectSignals(
     [{ role: 'user', content: '排查当前项目的复杂问题。' }],
-    {
-      maxSteps: 12,
-    }
+    {}
   )
 
   assert.ok(signals)

@@ -118,12 +118,6 @@ export interface StreamErrorPayload {
   code?: ErrorCode
 }
 
-export interface StreamMaxStepsPayload {
-  kind: 'max-steps'
-  steps: number
-  message?: string
-}
-
 export interface StreamAwaitingConfirmationPayload {
   kind: 'awaiting-confirmation'
   executionId: string
@@ -147,7 +141,6 @@ export type ChatRuntimeEvent =
   | StreamDonePayload
   | StreamAbortedPayload
   | StreamErrorPayload
-  | StreamMaxStepsPayload
   | StreamAwaitingConfirmationPayload
   | StreamAwaitingInputPayload
 
@@ -231,14 +224,6 @@ export const ChatRuntimeEvents = {
       kind: 'error',
       message,
       code,
-    }
-  },
-
-  maxSteps(steps: number, message?: string): StreamMaxStepsPayload {
-    return {
-      kind: 'max-steps',
-      steps,
-      message,
     }
   },
 

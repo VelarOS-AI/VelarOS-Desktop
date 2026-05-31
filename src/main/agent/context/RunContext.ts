@@ -58,11 +58,6 @@ interface BuildSystemPromptArgs {
   promptFeatures?: ChatPromptFeatureId[]
   /** 本次请求选择的思考深度。 */
   thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
-  /** 当前 turn/maxSteps，用于 prompt 中提示剩余预算。 */
-  stepBudget?: {
-    turn: number
-    maxSteps: number
-  }
   runProfile?: LooseOptional<RunProfileId>
   promptBudget?: LooseOptional<{
     profile: RunProfileId
@@ -110,7 +105,6 @@ class RunContext {
     codingSignals,
     promptFeatures,
     thinkingDepth,
-    stepBudget,
     runProfile,
     promptBudget,
   }: BuildSystemPromptArgs): Promise<{
@@ -124,6 +118,7 @@ class RunContext {
     const promptToolContext: PromptStateToolContext = {
       ...toolContext,
       execution: toolContext.execution!,
+      canDispatchSubAgents: !!toolContext.dispatchSubAgent,
     }
     // runtimeState 包含运行时事实、动态 prompt 片段和开发环境摘要。
     const runtimeState = await this.runtimePromptStateBuilder.build({
@@ -133,7 +128,6 @@ class RunContext {
       selectedPromptFeatures: promptFeatures,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
-      stepBudget,
       memoryConfig: systemConfig.memory,
     })
     const isTinyRunProfile = runProfile === 'tiny'
@@ -242,7 +236,6 @@ class RunContext {
     codingSignals,
     promptFeatures,
     thinkingDepth,
-    stepBudget,
     runProfile,
     promptBudget,
   }: {
@@ -253,10 +246,6 @@ class RunContext {
     toolContext: ToolContext
     codingSignals?: LooseOptional<CodingContextSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
-    stepBudget?: {
-      turn: number
-      maxSteps: number
-    }
     promptFeatures?: ChatPromptFeatureId[]
     runProfile?: LooseOptional<RunProfileId>
     promptBudget?: LooseOptional<{
@@ -274,6 +263,7 @@ class RunContext {
     const promptToolContext: PromptStateToolContext = {
       ...toolContext,
       execution: toolContext.execution!,
+      canDispatchSubAgents: !!toolContext.dispatchSubAgent,
     }
     const runtimeState = await this.runtimePromptStateBuilder.build({
       toolContext: promptToolContext,
@@ -282,7 +272,6 @@ class RunContext {
       selectedPromptFeatures: promptFeatures,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
-      stepBudget,
       memoryConfig: systemConfig.memory,
     })
     const isTinyRunProfile = runProfile === 'tiny'
@@ -415,7 +404,6 @@ class RunContext {
       'runtime.execution-advice',
       'runtime.interaction-recovery',
       'runtime.datetime',
-      'runtime.step-budget',
     ].reduce(
       (current, segmentId) =>
         current.withoutPromptSegment(segmentId, 'suppressed by tiny run profile'),

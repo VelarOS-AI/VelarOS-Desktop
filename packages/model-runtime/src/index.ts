@@ -2,7 +2,7 @@ import '@velaros/core/extensions'
 
 export type { ResolvedAgentModelRuntime } from './AgentModelResolver'
 export { AgentModelResolver } from './AgentModelResolver'
-export type { AgentModelRuntimeConfig, AgentProvider } from './AgentModelRuntime'
+export type { AgentProvider } from './AgentModelRuntime'
 export { AgentModelRuntime } from './AgentModelRuntime'
 export type {
   AirJellyAgentModelConfig,

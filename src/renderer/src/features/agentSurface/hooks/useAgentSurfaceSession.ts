@@ -3,6 +3,8 @@ import { type useChat } from '@hooks/chat'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
+import { resolveAgentSurfaceComposerCapabilities } from '../models/agentSurfaceComposerCapabilities'
+
 import { useAgentSurfaceComposer } from './useAgentSurfaceComposer'
 import {
   useAgentSurfaceRuntimeContext,
@@ -54,6 +56,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
 }: UseAgentSurfaceSessionFromRuntimeContextParams): UseAgentSurfaceSessionResult {
   const composer = useAgentSurfaceComposer({
     agentExperienceMode: chat.chatRuntime.currentSession.agentExperienceMode,
+    composerCapabilities: resolveAgentSurfaceComposerCapabilities(agentSurfaceId),
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,

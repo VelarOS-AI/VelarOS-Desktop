@@ -3,5 +3,4 @@ export { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedR
 export { useWorkspaceFilesChangedRefresh } from './useWorkspaceFilesChangedRefresh'
 export { useWorkspaceGitActions } from './useWorkspaceGitActions'
 export { useWorkspaceGitSummaries } from './useWorkspaceGitSummaries'
-export { useWorkspaceGitSummary } from './useWorkspaceGitSummary'
 export { useWorkspaceSessionRootSwitcher } from './useWorkspaceSessionRootSwitcher'

@@ -1,9 +1,4 @@
 import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/chat'
-import {
-  DefaultTeamMaxStepCount,
-  DefaultTeamWorkerStepCount,
-  MaxExecutionStepCount,
-} from '@velaros/core/constants/steps'
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team'
 import { WorkspaceInternalEntryNameList } from '@velaros/core/constants/workspaceVisibility'
 import type {
@@ -20,9 +15,6 @@ export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',
   autoVerificationMode: 'quick',
   defaultEditor: 'velaros-light',
-  maxSteps: MaxExecutionStepCount,
-  teamMaxSteps: DefaultTeamMaxStepCount,
-  teamWorkerMaxSteps: DefaultTeamWorkerStepCount,
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],
   projectDiscovery: {

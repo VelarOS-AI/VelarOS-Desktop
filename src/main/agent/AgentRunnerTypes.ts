@@ -32,6 +32,7 @@ import type {
 
 import type { ToolContextBuilder } from './context/ToolContext'
 import type { ModelRuntime } from './runtime/ModelRuntime'
+import type { SubAgentDispatcher } from './SubAgentDispatcher'
 
 /** Agent 执行引擎内部组件 */
 export interface AgentRunnerComponents {
@@ -41,6 +42,7 @@ export interface AgentRunnerComponents {
   soloModeStreamLoop: SoloStreamLoop<ToolContext, ExecutionEventBus>
   queryLoop: QueryLoop<ToolContext, ExecutionEventBus>
   soloModeProfile: SoloProfile
+  subAgentDispatcher: SubAgentDispatcher
 }
 
 /** 主进程域服务 */

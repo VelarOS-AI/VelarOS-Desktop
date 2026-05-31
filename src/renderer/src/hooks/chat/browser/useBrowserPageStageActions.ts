@@ -14,11 +14,30 @@ import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
   BrowserElementSelection,
-  BrowserElementSelectionStep,
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
   BrowserSiteContext,
 } from '@shared/types'
+import {
+  BrowserElementPickerConsolePrefix,
+  BrowserPageZoomDefaultFactor,
+  BrowserPageZoomInputConsolePrefix,
+  BrowserPageZoomInputDedupeMs,
+  BrowserPageZoomOverlayDurationMs,
+  BrowserPageZoomWheelCooldownMs,
+  BrowserPageZoomWheelGestureResetMs,
+  BrowserPageZoomWheelMinDelta,
+  BrowserPageZoomWheelThreshold,
+  clampPageZoomFactor,
+  hasBrowserPageZoomModifier,
+  isBrowserPageZoomTypingTarget,
+  normalizeBrowserElementSelection,
+  normalizeBrowserPageZoomWheelDelta,
+  readBrowserPageZoomKeyAction,
+  readBrowserZoomInputAction,
+  readWebviewConsoleMessage,
+  resolveNextPageZoomFactor,
+} from '@hooks/chat/browser/browserPageStage.pure'
 import {
   type BrowserPageDisplayState,
   type BrowserWebviewElement,
@@ -28,20 +47,7 @@ import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
-const BrowserPageZoomDefaultFactor = 1
-const BrowserPageZoomDefaultStep = 0.1
-const BrowserPageZoomMinFactor = 0.25
-const BrowserPageZoomMaxFactor = 3
-const BrowserPageZoomOverlayDurationMs = 2600
 const log = Log.tag('browser-page-stage-actions')
-const BrowserElementPickerConsolePrefix = '__VELAROS_ELEMENT_PICKER__:'
-const BrowserPageZoomInputConsolePrefix = '__VELAROS_PAGE_ZOOM_INPUT__:'
-const BrowserPageZoomWheelConsolePrefix = '__VELAROS_PAGE_ZOOM_WHEEL__:'
-const BrowserPageZoomInputDedupeMs = 80
-const BrowserPageZoomWheelThreshold = 10
-const BrowserPageZoomWheelMinDelta = 0.75
-const BrowserPageZoomWheelCooldownMs = 90
-const BrowserPageZoomWheelGestureResetMs = 160
 
 interface BrowserElementPickOptions {
   onSelection?: (selection: BrowserElementSelection) => void
@@ -154,45 +160,6 @@ function buildBrowserPageZoomInputBridgeScript(): string {
 
   return true;
 })()`
-}
-
-function clampPageZoomFactor(value: number | undefined, fallback = 1): number {
-  if (!isNumber(value)) {
-    return fallback
-  }
-
-  return Math.min(
-    Math.max(Math.round(value * 100) / 100, BrowserPageZoomMinFactor),
-    BrowserPageZoomMaxFactor
-  )
-}
-
-function clampPageZoomStep(value: number | undefined): number {
-  if (!isNumber(value)) {
-    return BrowserPageZoomDefaultStep
-  }
-
-  return Math.min(Math.max(Math.round(value * 100) / 100, 0.05), 0.5)
-}
-
-function resolveNextPageZoomFactor(
-  options: BrowserPageZoomOptions,
-  currentZoomFactor: number
-): number {
-  const step = clampPageZoomStep(options.step)
-
-  switch (options.action) {
-    case 'in':
-      return clampPageZoomFactor(currentZoomFactor + step)
-    case 'out':
-      return clampPageZoomFactor(currentZoomFactor - step)
-    case 'reset':
-      return BrowserPageZoomDefaultFactor
-    case 'set':
-      return clampPageZoomFactor(options.zoomFactor)
-    default:
-      return currentZoomFactor
-  }
 }
 
 function buildBrowserElementPickerScript(): string {
@@ -834,178 +801,6 @@ function buildBrowserElementPickerScript(): string {
   }
 
 }))()`
-}
-
-function readPickerString(value: any, fallback = ''): string {
-  return isString(value) ? value : fallback
-}
-
-function readPickerNumber(value: any, fallback = 0): number {
-  return isFiniteNumber(value) ? value : fallback
-}
-
-function readPickerStringMap(value: any): Record<string, string> {
-  if (!isPlainObject(value)) {
-    return {}
-  }
-
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter((entry): entry is [string, string] => isString(entry[1]))
-      .slice(0, 24)
-  )
-}
-
-type BrowserElementSelectionBase = Omit<BrowserElementSelection, 'interactionSteps'>
-
-function readWebviewConsoleMessage(event: Event): string {
-  const message = (event as Event & { message?: any }).message
-
-  return isString(message) ? message : ''
-}
-
-function readBrowserZoomInputAction(event: Event): Nullable<BrowserPageZoomOptions['action']> {
-  const message = readWebviewConsoleMessage(event)
-  const prefix = [BrowserPageZoomInputConsolePrefix, BrowserPageZoomWheelConsolePrefix].find((item) =>
-    message.startsWith(item)
-  )
-
-  if (!prefix) {
-    return null
-  }
-
-  try {
-    const payload = JSON.parse(message.slice(prefix.length))
-    return payload?.action === 'in' || payload?.action === 'out' || payload?.action === 'reset'
-      ? payload.action
-      : null
-  } catch (error) {
-    log.debug('解析浏览器缩放输入消息失败', { error: String(error) })
-    return null
-  }
-}
-
-function hasBrowserPageZoomModifier(event: KeyboardEvent | WheelEvent): boolean {
-  return (event.metaKey || event.ctrlKey) && !event.altKey
-}
-
-function isBrowserPageZoomTypingTarget(target: Nullable<EventTarget>): boolean {
-  return target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
-}
-
-function readBrowserPageZoomKeyAction(
-  event: KeyboardEvent
-): Nullable<BrowserPageZoomOptions['action']> {
-  if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) {
-    return null
-  }
-
-  const key = event.key
-  const code = event.code
-  if (key === '+' || key === '=' || code === 'Equal' || code === 'NumpadAdd') {
-    return 'in'
-  }
-  if (key === '-' || key === '_' || code === 'Minus' || code === 'NumpadSubtract') {
-    return 'out'
-  }
-  if (key === '0' || code === 'Digit0' || code === 'Numpad0') {
-    return 'reset'
-  }
-
-  return null
-}
-
-function normalizeBrowserPageZoomWheelDelta(event: WheelEvent): number {
-  const scale = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? window.innerHeight || 800 : 1
-
-  return event.deltaY * scale
-}
-
-function normalizeBrowserElementSelectionBase(
-  value: any
-): Nullable<BrowserElementSelectionBase> {
-  if (!isPlainObject(value)) {
-    return null
-  }
-
-  const rect = isPlainObject(value.rect) ? value.rect : null
-  if (!rect) {
-    return null
-  }
-
-  const target = isPlainObject(value.target)
-    ? {
-        css: isString(value.target.css) ? value.target.css : null,
-        role: isString(value.target.role) ? value.target.role : null,
-        text: isString(value.target.text) ? value.target.text : null,
-        name: isString(value.target.name) ? value.target.name : null,
-        attributes: readPickerStringMap(value.target.attributes),
-      }
-    : null
-
-  return {
-    id: readPickerString(value.id, `browser-element-${Date.now()}`),
-    url: readPickerString(value.url),
-    title: readPickerString(value.title),
-    label: readPickerString(value.label, readPickerString(value.tagName, 'element')),
-    tagName: readPickerString(value.tagName, 'element'),
-    role: isString(value.role) ? value.role : null,
-    text: readPickerString(value.text),
-    selector: isString(value.selector) ? value.selector : null,
-    attributes: readPickerStringMap(value.attributes),
-    rect: {
-      x: readPickerNumber(rect.x),
-      y: readPickerNumber(rect.y),
-      width: readPickerNumber(rect.width),
-      height: readPickerNumber(rect.height),
-      centerX: readPickerNumber(rect.centerX),
-      centerY: readPickerNumber(rect.centerY),
-    },
-    viewportWidth: readPickerNumber(value.viewportWidth, 1),
-    viewportHeight: readPickerNumber(value.viewportHeight, 1),
-    target,
-    capturedAt: readPickerNumber(value.capturedAt, Date.now()),
-  }
-}
-
-function normalizeBrowserElementSelectionStep(
-  value: any,
-  index: number
-): Nullable<BrowserElementSelectionStep> {
-  const normalized = normalizeBrowserElementSelectionBase(value)
-
-  if (!normalized || !isPlainObject(value)) {
-    return null
-  }
-
-  return {
-    ...normalized,
-    action: value.action === 'click' ? 'click' : 'select',
-    sequence: readPickerNumber(value.sequence, index + 1),
-  }
-}
-
-function normalizeBrowserElementSelection(value: any): Nullable<BrowserElementSelection> {
-  if (!isPlainObject(value)) {
-    return null
-  }
-
-  const selection = isPlainObject(value.selection) ? value.selection : value
-  const normalized = normalizeBrowserElementSelectionBase(selection)
-  if (!normalized) {
-    return null
-  }
-
-  const interactionSteps = isArray(selection.interactionSteps)
-    ? selection.interactionSteps
-        .map((step, index) => normalizeBrowserElementSelectionStep(step, index))
-        .filter((step): step is BrowserElementSelectionStep => !!step)
-    : []
-
-  return {
-    ...normalized,
-    interactionSteps: optionalWhen(!interactionSteps.isEmpty, interactionSteps),
-  }
 }
 
 interface BrowserPageStageAttachmentControls {

@@ -49,7 +49,7 @@ export interface ChatSessionPaneSurfaceProps {
   composerDensity?: 'default' | 'compact'
   conversation: ChatConversationState
   isLanding: boolean
-  landingSideLayout?: 'default' | 'center'
+  landingSideLayout?: 'default' | 'center' | 'centerDock'
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string

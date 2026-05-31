@@ -40,11 +40,11 @@
 
 ```text
 ChatExecutionCoordinator
-  -> SoloExecutionService / TeamExecutionService
+  -> SoloExecutionService
   -> ExecutionService.runManagedExecution()
   -> SourceSessionGuard
   -> ExecutionRecords / ExecutionStore / ExecutionStateMachine
-  -> AgentRunner / TeamToolBroker
+  -> AgentRunner / SubAgentDispatcher
   -> ExecutionEventBus
 ```
 

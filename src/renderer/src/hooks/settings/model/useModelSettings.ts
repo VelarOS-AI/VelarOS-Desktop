@@ -3,16 +3,10 @@ import {
   getModelProviderManifest,
 } from '@shared/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
-import {
-  MaxExecutionStepCount,
-  MaxTeamStepCount,
-  MinExecutionStepCount,
-} from '@shared/constants/steps'
 import type { AgentProviderAdapterConfig } from '@shared/types'
 import type {
   EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
-  TeamExecutionBudgetCardProps,
   TeamModelConfigImportCardProps,
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -49,7 +43,6 @@ interface UseModelSettingsReturn {
     compatibilityNote?: string
   }
   embeddingCard: EmbeddingModelSettingsCardProps
-  teamExecutionBudget: TeamExecutionBudgetCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
@@ -59,10 +52,8 @@ interface UseModelSettingsReturn {
 
 export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
-  const { execution, modelProvider, teamModel } = useSystemConfig()
+  const { modelProvider } = useSystemConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
-  const { maxSteps, setMaxSteps } = execution
-  const { teamMaxSteps, teamWorkerMaxSteps, setTeamStepConfig } = teamModel
   const {
     config: cfg,
     error: chatConfigError,
@@ -147,42 +138,6 @@ export function useModelSettings(): UseModelSettingsReturn {
           },
         })),
   }
-  const teamExecutionBudget: TeamExecutionBudgetCardProps = {
-    copy: {
-      title: t('settings.teamExecutionBudgetTitle'),
-      hint: t('settings.teamExecutionBudgetHint'),
-      soloStepsLabel: t('settings.maxStepsLabel'),
-      soloStepsHint: t('settings.maxStepsHint'),
-      workerStepsLabel: t('settings.teamWorkerMaxStepsLabel'),
-      workerStepsHint: t('settings.teamWorkerMaxStepsHint'),
-      totalStepsLabel: t('settings.teamMaxStepsLabel'),
-      totalStepsHint: t('settings.teamMaxStepsHint'),
-    },
-    soloSteps: {
-      value: maxSteps,
-      min: MinExecutionStepCount,
-      max: MaxExecutionStepCount,
-      onChange: (value) => {
-        void setMaxSteps(value)
-      },
-    },
-    workerSteps: {
-      value: teamWorkerMaxSteps,
-      min: MinExecutionStepCount,
-      max: MaxTeamStepCount,
-      onChange: (value) => {
-        void setTeamStepConfig({ teamWorkerMaxSteps: value })
-      },
-    },
-    totalSteps: {
-      value: teamMaxSteps,
-      min: MinExecutionStepCount,
-      max: MaxTeamStepCount,
-      onChange: (value) => {
-        void setTeamStepConfig({ teamMaxSteps: value })
-      },
-    },
-  }
 
   return {
     providerCard: {
@@ -190,7 +145,6 @@ export function useModelSettings(): UseModelSettingsReturn {
       compatibilityNote: providerPreset.compatibilityNote,
     },
     embeddingCard,
-    teamExecutionBudget,
     teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {
       saveState,

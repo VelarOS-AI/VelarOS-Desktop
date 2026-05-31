@@ -1,5 +1,9 @@
 import type { ModelMessage } from 'ai'
 
+import {
+  AgentTurnCapWindDownMargin,
+  SubAgentMaxTurnsHardCap,
+} from '@velaros/core/constants/subAgent'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -28,7 +32,6 @@ import {
 import {
   buildSubAgentInstruction,
   createSubAgentContext,
-  extractAssistantText,
   resolveSubAgentDelegation,
   resolveSubAgentToolScope,
   type SubAgentContextBase,
@@ -54,11 +57,13 @@ interface QueryLoopSubAgentRuntimeOverride {
 }
 
 interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubAgentOptionsLike {
-  maxSteps?: number
   runtimeOverride?: QueryLoopSubAgentRuntimeOverride
   events?: TEvents
-  onStep?: (turn: number) => void
-  requestAdditionalSteps?: (usedSteps: number, maxSteps: number) => number
+  /**
+   * 软上限时间戳（epoch ms）。到点后注入一次收尾提醒让子 Agent 汇报进展并结束，
+   * 而非硬杀；未设置则不施加软上限。
+   */
+  softDeadlineAt?: number
 }
 
 type QueryLoopToolContext = QueryTurnToolContext &
@@ -84,10 +89,6 @@ interface QueryLoopRunContext<TContext extends QueryLoopToolContext, TSignals> {
     identity?: string
     codingSignals: Nullable<TSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
-    stepBudget: {
-      turn: number
-      maxSteps: number
-    }
   }): Promise<{ systemPrompt: string }>
 }
 
@@ -202,6 +203,20 @@ class QueryLoop<
     )
   }
 
+  /**
+   * 收尾提醒：到运行软上限（时间或步数，先到先触发）后注入，要求模型立刻停止调用工具、
+   * 用一段话汇报进展，并在开头注明因运行上限提前收尾，便于父 Agent 判断是否续派。
+   */
+  private buildWindDownReminder(startedAt: number): string {
+    const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60_000))
+    return [
+      `[系统] 你已运行约 ${minutes} 分钟或较多步骤，达到本次子任务的运行软上限。`,
+      '请立即停止调用任何工具，用一段话向上级汇报：',
+      '1) 已完成了什么；2) 当前卡在哪一步/还差什么；3) 建议的下一步。',
+      '在汇报开头注明「因运行上限提前收尾」，然后结束本次回复。',
+    ].join('\n')
+  }
+
   /** 执行一次子 Agent 委派任务。 */
   public async execute(args: ExecuteQueryLoopArgs<TContext, TEvents, TSignals>): Promise<string> {
     const startedAt = Date.now()
@@ -259,7 +274,7 @@ class QueryLoop<
         toNullable(this.toolRegistry.getDescriptor(toolName)?.categoryId),
     })
     // 只有需要代码上下文的角色才收集信号，减少无关查询开销。
-    // TODO: 子 Agent 通常短命（默认 maxSteps=6），暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考 SoloStreamLoop 的 refresh 节奏。
+    // TODO: 子 Agent 通常短命，暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考 SoloStreamLoop 的 refresh 节奏。
     const codingSignals = roleResolution.usesCodingContext
       ? await args.collectCodingContextSignals(history)
       : null
@@ -276,29 +291,39 @@ class QueryLoop<
       allowedTools: allowedTools.length,
     })
 
-    let maxSteps = args.opts.maxSteps ?? 6
-    // 收尾提醒不应消耗模型步数：模型已经停下来，此时注入提醒只是一次软引导，
-    // 不应让真正的工具迭代被挤压到 maxSteps 之外。最多退还 2 步以避免提醒生产者出现循环时形成无限轮询。
-    const MaxFinishingReminderRefunds = 2
-    let reminderStepsRefunded = 0
+    // maxSteps 已移除：子 Agent 跑到模型自主收手（无工具调用）或被中断为止。
+    // 循环护栏有三道：
+    // 1) 收尾提醒：若提醒被反复触发，最多注入若干轮后强制收尾，避免无限轮询。
+    // 2) 运行软上限（时间或步数，先到先触发）：
+    //    - 时间：到 softDeadlineAt（父 Agent 计算的软上限时间戳）；
+    //    - 步数：到 subAgentTurnSoftCap（隐藏步数熔断，对齐 Cursor/Codex/Claude Code，兜「快转」）。
+    //    触发后注入一条收尾提醒让模型带进展返回（不硬杀），若模型无视提醒继续调工具，
+    //    最多再放行 AgentTurnCapWindDownMargin 轮即强制收尾，把当前进展返回父 Agent——
+    //    中断权在父线程。
+    const MaxFinishingReminderRounds = 2
+    let finishingReminderRounds = 0
+    const softDeadlineAt = args.opts.softDeadlineAt
+    const subAgentTurnSoftCap = SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin
+    let windDownInjected = false
+    let postWindDownToolTurns = 0
 
     for (let turn = 1; ; turn++) {
-      if (turn > maxSteps) {
-        const additionalSteps = Math.max(
-          0,
-          Math.floor(args.opts.requestAdditionalSteps?.(turn - 1, maxSteps) ?? 0)
-        )
-        if (additionalSteps > 0) {
-          maxSteps += additionalSteps
-          continue
-        }
-        break
-      }
-
       if (args.parentCtx.abortSignal.aborted) {
         throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
       }
-      args.opts.onStep?.(turn)
+
+      // 运行软上限收尾：时间或步数先到先触发，注入一次收尾提醒让模型停手、汇报进展并结束。
+      const timeSoftCapReached = isPresent(softDeadlineAt) && Date.now() >= softDeadlineAt
+      const turnSoftCapReached = turn >= subAgentTurnSoftCap
+      if (!windDownInjected && (timeSoftCapReached || turnSoftCapReached)) {
+        windDownInjected = true
+        history.push(createInternalFollowUpMessage(this.buildWindDownReminder(startedAt)))
+        this.log.info('sub-agent wind-down triggered', {
+          reason: turnSoftCapReached ? 'turn-cap' : 'time-deadline',
+          turns: turn,
+          durationMs: Date.now() - startedAt,
+        })
+      }
 
       const { systemPrompt } = await this.runContextHelper.buildSystemPrompt({
         chatConfig: args.chatConfig,
@@ -309,10 +334,6 @@ class QueryLoop<
         identity: delegation.identity,
         codingSignals,
         thinkingDepth: args.opts.runtimeOverride?.thinkingDepth ?? args.systemConfig.thinkingDepth,
-        stepBudget: {
-          turn,
-          maxSteps,
-        },
       })
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
         childCtx,
@@ -349,20 +370,21 @@ class QueryLoop<
       if (!result.hasToolUse) {
         // 收尾轮：模型停止工具调用，此时才允许注入 postEditReminder。
         // 这与 SoloStreamLoop 保持一致：不在每次 edit 后触发，只在模型真正停下来时才提醒。
-        const finishingReminders = await tickLoopReminders({
-          mode: 'sub-agent',
-          phase: 'finishing',
-          toolContext: childCtx,
-          autoVerificationMode: args.systemConfig.autoVerificationMode,
-        })
+        // 提醒轮次有上限，超过后即便仍有提醒也强制收尾，避免无限轮询。
+        const finishingReminders =
+          finishingReminderRounds < MaxFinishingReminderRounds
+            ? await tickLoopReminders({
+                mode: 'sub-agent',
+                phase: 'finishing',
+                toolContext: childCtx,
+                autoVerificationMode: args.systemConfig.autoVerificationMode,
+              })
+            : []
         if (finishingReminders.length > 0) {
           for (const reminder of finishingReminders) {
             history.push(createInternalFollowUpMessage(reminder))
           }
-          if (reminderStepsRefunded < MaxFinishingReminderRefunds) {
-            reminderStepsRefunded += 1
-            turn -= 1
-          }
+          finishingReminderRounds += 1
           continue
         }
         // 早退路径前 re-check abort：tickLoopReminders 是异步的，期间父 Agent 可能取消；
@@ -379,6 +401,23 @@ class QueryLoop<
         return result.text
       }
 
+      // 软上限已触发但模型仍在调用工具：最多再放行 AgentTurnCapWindDownMargin 轮，
+      // 超出即强制收尾，带着当前进展返回父 Agent（不硬杀整条链路）。
+      if (windDownInjected) {
+        postWindDownToolTurns += 1
+        if (postWindDownToolTurns >= AgentTurnCapWindDownMargin) {
+          this.log.info('sub-agent end', {
+            status: 'wind-down-forced',
+            turns: turn,
+            durationMs: Date.now() - startedAt,
+          })
+          return (
+            result.text.trim() ||
+            '子 Agent 已达运行软上限，带当前进展返回（模型未生成总结）。请检查工作区改动后决定是否续派或接手。'
+          )
+        }
+      }
+
       // 工具调用轮：仅检查紧急提醒（验证失败），不注入 postEditReminder。
       // postEditReminder 属于收尾阶段，在每次 edit 后注入会驱使模型过早进入验证循环。
       const afterToolReminders = await tickLoopReminders({
@@ -391,24 +430,6 @@ class QueryLoop<
         history.push(createInternalFollowUpMessage(reminder))
       }
     }
-
-    if (args.parentCtx.abortSignal.aborted) {
-      throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
-    }
-
-    const lastAssistant = [...history].reverse().find((message) => message.role === 'assistant')
-    const text = extractAssistantText(lastAssistant)
-    this.log.warn('sub-agent end', {
-      status: 'max-steps',
-      maxSteps,
-      durationMs: Date.now() - startedAt,
-    })
-    throw new AppError(
-      'MAX_STEPS',
-      text.trim()
-        ? `子 Agent 达到最大步数（${maxSteps}），未能完成任务。最后输出：${text.trim().truncate(120)}`
-        : `子 Agent 达到最大步数（${maxSteps}），未能完成任务。`
-    )
   }
 }
 

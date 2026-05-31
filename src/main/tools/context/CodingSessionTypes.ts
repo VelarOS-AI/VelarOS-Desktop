@@ -158,4 +158,12 @@ export interface ToolCodingSessionApi {
   getWorkspaceExternallyTouchedPaths: () => readonly string[]
   /** 在每轮模型请求开始前Drain的外部触摸路径汇总后进 CodingSession（带去抖内核写入避让）。 */
   notifyExternalFilesystemTouches: (relativePaths: readonly string[]) => void
+  /**
+   * 为子 Agent 派生一个隔离的会话追踪器：复制配置与审批快照，但重置 editVersion、
+   * 去重指纹、验证熔断、提醒版本等易变运行态，避免并发子 Agent 之间及与父之间串味。
+   *
+   * 生产环境的 CodingSessionTracker 始终实现该方法（见 AgentRunner.query 的隔离逻辑）；
+   * 设为可选仅为简化测试替身，不要求每个 stub 都实现。
+   */
+  forkForSubAgent?: () => ToolCodingSessionApi
 }

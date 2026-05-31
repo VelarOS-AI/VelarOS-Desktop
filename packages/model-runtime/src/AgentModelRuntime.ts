@@ -1,4 +1,3 @@
-import { MaxExecutionStepCount } from '@velaros/core/constants/steps'
 import type {
   AgentProviderAdapterConfig,
   ChatConfig,
@@ -13,23 +12,14 @@ import { modelAdapterRegistry } from './ModelAdapterRegistry'
 
 type AgentProvider = LanguageModelFactory
 
-interface AgentModelRuntimeConfig {
-  maxSteps?: number
-}
-
 /**
  * 智能体模型运行时门面。
  *
- * 它把供应方工厂创建、角色运行时解析和默认步数上限留在模型包内。
+ * 它把供应方工厂创建与角色运行时解析留在模型包内。
  * 宿主可以把它与自己的事件和运行时接线组合使用。
  */
 class AgentModelRuntime {
-  private readonly defaultMaxSteps = MaxExecutionStepCount
   private readonly modelResolver = new AgentModelResolver()
-
-  public getMaxSteps(config: AgentModelRuntimeConfig): number {
-    return config.maxSteps ?? this.defaultMaxSteps
-  }
 
   public createAgentProvider(
     config: Pick<ChatConfig, 'apiKey' | 'baseURL'> & {
@@ -58,4 +48,4 @@ class AgentModelRuntime {
 }
 
 export { AgentModelRuntime }
-export type { AgentModelRuntimeConfig, AgentProvider }
+export type { AgentProvider }

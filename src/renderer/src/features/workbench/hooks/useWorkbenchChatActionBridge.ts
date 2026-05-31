@@ -73,7 +73,7 @@ export function useWorkbenchChatActionBridge({
       return
     }
 
-    if (!['completed', 'failed', 'aborted', 'max-steps'].includes(runtime.status)) {
+    if (!['completed', 'failed', 'aborted'].includes(runtime.status)) {
       return
     }
 

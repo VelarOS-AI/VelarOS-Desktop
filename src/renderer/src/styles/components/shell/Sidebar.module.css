@@ -621,6 +621,27 @@ button.sessionSearchResult {
   @apply flex min-h-28 items-center justify-center px-4 py-7 text-[12px] text-muted-foreground;
 }
 
+.sessionSearchStatus {
+  @apply px-3 pb-2 text-[11px] text-muted-foreground;
+}
+
+.sessionSearchMatches {
+  @apply m-0 mt-1 flex list-none flex-col gap-1 p-0;
+}
+
+.sessionSearchMatchItem {
+  @apply min-w-0;
+}
+
+.sessionSearchMatchSnippet {
+  @apply block text-left text-[11px] leading-4 text-muted-foreground;
+}
+
+.sessionSearchHighlight {
+  @apply rounded-[2px] bg-amber-100 px-0.5 text-foreground;
+  color: inherit;
+}
+
 .spinIcon {
   @apply animate-spin;
 }

@@ -103,12 +103,6 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
         detail: event.summary,
         tone: 'warning',
       }
-    case 'max-steps':
-      return {
-        title: translateMessage(locale, 'trace.maxStepsTitle'),
-        detail: event.summary,
-        tone: 'warning',
-      }
     case 'error':
       return {
         title: translateMessage(locale, 'trace.errorTitle'),
@@ -276,8 +270,7 @@ function liveTraceKindsPredicate(
     event.kind === 'awaiting-confirmation' ||
     event.kind === 'awaiting-input' ||
     event.kind === 'reconnecting' ||
-    event.kind === 'error' ||
-    event.kind === 'max-steps'
+    event.kind === 'error'
   )
 }
 
@@ -340,11 +333,6 @@ function getTraceTurnStatus(
       }
     case 'turn-context':
       return { text: translateMessage(locale, 'trace.sentModelContext'), tone: 'neutral' }
-    case 'max-steps':
-      return {
-        text: latest.summary ?? translateMessage(locale, 'trace.maxStepsTitle'),
-        tone: 'warning',
-      }
     case 'aborted':
       return {
         text: latest.summary ?? translateMessage(locale, 'trace.abortedTitle'),
@@ -489,8 +477,6 @@ export function getLiveTraceSummary(
         latest.summary?.truncate(48) ??
         translateMessage(locale, 'trace.liveError')
       )
-    case 'max-steps':
-      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.maxStepsTitle')
   }
 
   return undefined

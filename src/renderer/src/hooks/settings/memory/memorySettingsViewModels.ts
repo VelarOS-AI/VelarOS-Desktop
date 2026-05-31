@@ -227,6 +227,7 @@ interface CreateMemoryRecordListViewOptions {
   selectedId: Nullable<string>
   loading: boolean
   emptyLabel: string
+  emptyDescription?: string
   locale: string
   t: Translate
   onSelect: (id: string) => void
@@ -284,6 +285,7 @@ export function createMemoryRecordListView({
   selectedId,
   loading,
   emptyLabel,
+  emptyDescription,
   locale,
   t,
   onSelect,
@@ -395,6 +397,7 @@ export function createMemoryRecordListView({
       items,
       selectedId,
       emptyLabel,
+      emptyDescription,
       loading,
       loadingSlot: t('memory.loading'),
       onSelect,

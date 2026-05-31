@@ -57,6 +57,10 @@
   @apply flex shrink-0 flex-wrap items-center gap-2;
 }
 
+.assistantIconActive {
+  @apply bg-muted/55 text-foreground shadow-none;
+}
+
 .scopeChip {
   @apply inline-flex min-w-0 items-center gap-1 rounded-md border bg-background px-2 text-muted-foreground;
   max-width: 220px;
@@ -220,7 +224,8 @@
 }
 
 .recordsPanel {
-  @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  min-height: clamp(300px, calc(100vh - 400px), 560px);
 }
 
 .recordsHeader {
@@ -267,6 +272,7 @@
 
 .recordsBody {
   @apply flex min-h-0 flex-1 flex-col overflow-hidden;
+  min-height: 0;
 }
 
 .panel {

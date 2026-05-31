@@ -45,12 +45,6 @@ class AgentRuntimeEvents {
     events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
   }
 
-  public emitMaxStepsReached(steps: number, events: AgentRuntimeEventBus, log: ScopedLog): void {
-    log.warn('max steps reached', { steps })
-    events.emitRuntime(ChatRuntimeEvents.maxSteps(steps))
-    this.emitDone(events)
-  }
-
   public emitDone(events: AgentRuntimeEventBus): void {
     events.emitRuntime(ChatRuntimeEvents.done())
   }

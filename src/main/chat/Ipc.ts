@@ -22,6 +22,7 @@ import type {
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
+  ChatSessionSearchRequest,
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
@@ -139,6 +140,11 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Chat_LoadAllSessionStates, () =>
       this.chatService.handleLoadAllSessionStates()
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_SearchSessions,
+      (_event, payload: ChatSessionSearchRequest) => this.chatService.handleSearchSessions(payload)
     )
 
     this.handleResult(

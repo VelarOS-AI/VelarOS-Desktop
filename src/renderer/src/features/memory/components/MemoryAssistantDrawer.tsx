@@ -1,8 +1,9 @@
-import { type ReactElement, useEffect } from 'react'
+import { type ReactElement, useEffect, useMemo } from 'react'
 import { SparkleIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
-import { Button, IconButton, Text, Title } from '@velaros/ui-foundation'
+import { IconButton, Text, Title } from '@velaros/ui-foundation'
 
+import type { ChatInputManualTestPromptOption } from '@components/chat/composer/ChatInput'
 import { useChat } from '@hooks/chat'
 import { useMemoryManagerAgentSurface } from '@/features/agentSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
@@ -15,50 +16,49 @@ function MemoryAssistantSessionPanel(): ReactElement {
   const { composer, conversation, execution, session } = useMemoryManagerAgentSurface({
     composerPlaceholder: t('memoryPage.assistantPlaceholder'),
   })
-  const quickPromptDisabled =
-    !!composer.control.input.input.disabled || !!composer.control.input.streaming?.isStreaming
 
-  const submitQuickPrompt = (prompt: string): void => {
-    composer.control.input.input.onValueChange(prompt)
-    void composer.control.input.input.onSend({ value: prompt, files: [] })
+  const quickPrompts = useMemo<ChatInputManualTestPromptOption[]>(
+    () => [
+      {
+        id: 'audit',
+        title: t('memoryPage.quickAudit'),
+        prompt: t('memoryPage.quickAuditPrompt'),
+      },
+      {
+        id: 'deduplicate',
+        title: t('memoryPage.quickDeduplicate'),
+        prompt: t('memoryPage.quickDeduplicatePrompt'),
+      },
+      {
+        id: 'projectIndex',
+        title: t('memoryPage.quickProjectIndex'),
+        prompt: t('memoryPage.quickProjectIndexPrompt'),
+      },
+    ],
+    [t]
+  )
+
+  const composerControl = {
+    ...composer.control,
+    input: {
+      ...composer.control.input,
+      features: {
+        ...composer.control.input.features,
+        quickPrompts,
+      },
+    },
   }
 
   return (
     <div className={styles.assistantBody}>
-      <div className={styles.quickPrompts}>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={quickPromptDisabled}
-          onClick={() => submitQuickPrompt(t('memoryPage.quickAuditPrompt'))}
-        >
-          {t('memoryPage.quickAudit')}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={quickPromptDisabled}
-          onClick={() => submitQuickPrompt(t('memoryPage.quickDeduplicatePrompt'))}
-        >
-          {t('memoryPage.quickDeduplicate')}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={quickPromptDisabled}
-          onClick={() => submitQuickPrompt(t('memoryPage.quickProjectIndexPrompt'))}
-        >
-          {t('memoryPage.quickProjectIndex')}
-        </Button>
-      </div>
       <div className={styles.assistantChatFrame}>
         <ChatSessionPaneSurface
           capabilities={{ composer, execution }}
-          composerControl={composer.control}
+          composerControl={composerControl}
           composerDensity="compact"
           conversation={conversation.conversationState}
           isLanding={conversation.isLanding}
-          landingSideLayout="center"
+          landingSideLayout="centerDock"
           scrollRef={conversation.scrollRef}
           sessionId={session.id}
           showLandingWorkspaceControl={false}

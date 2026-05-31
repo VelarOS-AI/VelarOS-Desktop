@@ -182,7 +182,6 @@ export interface ChatSendRequest {
   thinkingDepth?: ThinkingDepth
   permissionApprovalMode?: SessionPermissionApprovalMode
   model?: string
-  maxSteps?: number
   promptFeatures?: ChatPromptFeatureId[]
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
@@ -806,6 +805,43 @@ export interface ChatLoadOlderMessagesResponse {
   loadedFromIndex: number
   /** 是否还有更老的消息 */
   hasMore: boolean
+}
+
+// ─── Session Search ───────────────────────────────────────────────────────────
+
+export type ChatSessionSearchMatchType = 'keyword' | 'vector' | 'hybrid'
+
+export interface ChatSessionSearchRequest {
+  query: string
+  limit?: LooseOptional<number>
+  kinds?: LooseOptional<Array<'chat' | 'dev'>>
+}
+
+export interface ChatSessionSearchMatch {
+  messageId: string
+  messageIndex: number
+  role: SerializedMessage['role'] | ChatMessage['role']
+  timestamp: number
+  score: number
+  matchType: ChatSessionSearchMatchType
+  snippet: string
+}
+
+export interface ChatSessionSearchResultGroup {
+  sessionId: string
+  title: string
+  kind: 'chat' | 'dev'
+  createdAt: number
+  updatedAt: number
+  topScore: number
+  matches: ChatSessionSearchMatch[]
+}
+
+export interface ChatSessionSearchResponse {
+  query: string
+  groups: ChatSessionSearchResultGroup[]
+  /** 向量搜索不可用时的降级说明 */
+  warning?: LooseOptional<string>
 }
 
 export interface ChatStreamSnapshotCursor {

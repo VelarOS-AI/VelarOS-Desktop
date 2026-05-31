@@ -22,7 +22,6 @@ export type LedgerRuntimeStatus =
   | 'completed'
   | 'aborted'
   | 'failed'
-  | 'max-steps'
   | 'awaiting-confirmation'
   | 'awaiting-input'
 
@@ -43,7 +42,6 @@ export function mapLedgerRuntimeStatus(
     case 'awaiting-confirmation':
       return 'awaiting-confirmation'
     case 'awaiting-input':
-    case 'max-steps':
       return 'paused'
     case 'aborted':
       return 'aborted'

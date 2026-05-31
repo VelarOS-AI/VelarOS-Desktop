@@ -27,10 +27,6 @@ class ModelRuntime extends AgentModelRuntime {
     this.runtimeEvents.handleStreamError(error, turn, abortSignal, events, log)
   }
 
-  public emitMaxStepsReached(steps: number, events: ExecutionEventBus, log: ScopedLog): void {
-    this.runtimeEvents.emitMaxStepsReached(steps, events, log)
-  }
-
   public emitDone(events: ExecutionEventBus): void {
     this.runtimeEvents.emitDone(events)
   }

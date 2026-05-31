@@ -110,7 +110,7 @@ export function getRunMarkerTurnMeta(
   session: ChatSession,
   status: ChatMessageRunMarkerStatus
 ): ChatMessageRunMarkerTurnMeta {
-  if ((status === 'completed' || status === 'max-steps') && session.runtime.completedTurns > 0) {
+  if (status === 'completed' && session.runtime.completedTurns > 0) {
     return {
       turnCount: session.runtime.completedTurns,
       turnKind: 'totalTurns',

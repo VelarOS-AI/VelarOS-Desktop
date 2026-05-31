@@ -47,8 +47,6 @@ type CodingContextMemoryMode = 'auto' | 'off' | 'scoped' | 'standard' | 'deep'
 interface CodingContextCollectOptions {
   /** auto 会按任务特征决定是否做深度记忆/知识召回。 */
   memoryMode?: CodingContextMemoryMode
-  /** 本轮步数预算；短任务默认收窄召回范围。 */
-  maxSteps?: LooseOptional<number>
   /** 调用来源，用于识别内部工作台探针/短任务。 */
   developerContext?: LooseOptional<AgentDeveloperContext>
   /** 当前会话思考深度；auto 召回会跟随深度收窄或放大。 */
@@ -143,7 +141,6 @@ class CodingContextCoordinator {
       reason: policy.reason,
       taskPathHints: taskPathHints.length,
       symbolHints: symbolHints.length,
-      maxSteps: toNullable(options.maxSteps),
       developerContext: toNullable(options.developerContext),
       thinkingDepth: toNullable(options.thinkingDepth),
     })
@@ -285,10 +282,8 @@ class CodingContextCoordinator {
 
     const isTrivialInput = this.hasTrivialInput(promptText)
     const hasTaskHints = !taskPathHints.isEmpty
-    const maxSteps = options.maxSteps
-    const isShortBudget = isNumber(maxSteps) && maxSteps <= 2
-    const isSmallBudget = isNumber(maxSteps) && maxSteps <= 4
-    const isLightTask = this.hasLightweightIntent(promptText) || isShortBudget
+    // maxSteps 已移除：召回深度只依据任务意图/路径线索，不再按步数预算收窄。
+    const isLightTask = this.hasLightweightIntent(promptText)
     const isInternalWorkbench = options.developerContext === 'dev-workbench'
 
     const createPolicy = (memoryMode: ResolvedCodingContextMemoryMode, reason: string) =>
@@ -315,15 +310,7 @@ class CodingContextCoordinator {
       return createPolicy('off', 'internal-light-task')
     }
 
-    if (!wantsMemory && !wantsBroadContext && isShortBudget) {
-      return createPolicy('off', 'short-budget')
-    }
-
-    if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isSmallBudget) {
-      return createPolicy('scoped', 'internal-small-budget')
-    }
-
-    if (!wantsMemory && !wantsBroadContext && hasTaskHints && (isLightTask || isSmallBudget)) {
+    if (!wantsMemory && !wantsBroadContext && hasTaskHints && isLightTask) {
       return createPolicy('scoped', 'path-scoped-task')
     }
 

@@ -10,10 +10,10 @@
  * 与 {@link import('@shared/constants/promptFeatures.ts').PromptFeatureOrder} 决定（`activePluginOptions` 排序等同理）。
  */
 export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
+  'quick-prompts',
   'attachments',
   'run-profile',
   'plan',
-  'team',
   'orchestrator',
   'thinking-depth',
   'tool-surface',
@@ -29,4 +29,4 @@ export type ComposerPrimaryPanelSlotId = (typeof COMPOSER_PRIMARY_PANEL_SLOT_ORD
 /** 主面板有入口但活动区不显示芯片的槽位（例如附件、开发区测例）。 */
 export const COMPOSER_PRIMARY_PANEL_SLOTS_WITHOUT_ACTIVE_CHIPS = new Set<
   ComposerPrimaryPanelSlotId
->(['attachments', 'tests'])
+>(['quick-prompts', 'attachments', 'tests'])

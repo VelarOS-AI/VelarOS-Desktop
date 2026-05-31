@@ -35,6 +35,8 @@ import type {
   ChatProviderId,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
+  ChatSessionSearchRequest,
+  ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamDeltaEnvelope,
@@ -241,6 +243,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_LoadAllSessionStates]: IpcRequestContract<
     void,
     Result<ChatSessionStateDiskEntry[]>
+  >
+  [IpcChannel.Chat_SearchSessions]: IpcRequestContract<
+    ChatSessionSearchRequest,
+    Result<ChatSessionSearchResponse>
   >
   [IpcChannel.Chat_LoadOlderMessages]: IpcRequestContract<
     ChatLoadOlderMessagesRequest,

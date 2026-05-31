@@ -33,7 +33,6 @@ export type ChatRunStatus =
   | 'completed'
   | 'aborted'
   | 'failed'
-  | 'max-steps'
   | 'awaiting-confirmation'
   | 'awaiting-input'
 
@@ -144,7 +143,6 @@ export type ChatTraceEventKind =
   | 'done'
   | 'aborted'
   | 'error'
-  | 'max-steps'
   | 'awaiting-confirmation'
   | 'awaiting-input'
 
@@ -258,7 +256,6 @@ export interface ChatComposerSubmission {
   promptFeatures?: ChatPromptFeatureId[]
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
-  maxSteps?: number
   selectedSkillIds?: string[]
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId

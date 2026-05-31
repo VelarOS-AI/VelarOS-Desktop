@@ -70,7 +70,6 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     autoMemoryEnabled: true,
     projectExecutionWorkflow: null,
     projectAiRulesPrompt: null,
-    stepBudget: null,
     devEnvironmentContext: null,
     workspaceFilesystemTouchHint: null,
     workspaceActiveEditorHint: null,

@@ -1,4 +1,5 @@
 import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
+import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
 import type { Logger } from '@shared/logger'
@@ -266,8 +267,13 @@ export interface ToolContext {
   setCurrentVisibleToolSurfaceProfiles: (
     profiles: Record<string, ToolSurfaceProfileId | 'base'>
   ) => void
-  /** Team 模式下拉起子 Agent；Solo 模式会抛错。 */
+  /**
+   * 子 Agent query 入口；同时是递归护栏的一部分——子 Agent 的上下文会把它覆盖为抛错，
+   * 阻止孙 Agent 派发（见 createSubAgentContext）。主 Agent 实际派发统一走 dispatchSubAgent。
+   */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
+  /** 主 Agent 按需派发子 Agent（dispatch_agent 工具入口）。 */
+  dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
 }
 
 /** 子 Agent 查询选项。 */
@@ -278,8 +284,6 @@ export interface SubAgentOptions {
   identity?: string
   /** 传给子 Agent 的补充上下文。 */
   context?: string
-  /** 子 Agent 最大执行步数。 */
-  maxSteps?: number
   /** 指定子 Agent 角色。 */
   roleId?: AgentRoleId
   /** 委派治理契约。 */
@@ -290,10 +294,18 @@ export interface SubAgentOptions {
   events?: ExecutionEventBus
   /** 内部 worker 使用：把子 Agent 文本增量发给事件总线。 */
   streamTextDeltas?: boolean
-  /** 内部预算钩子：每轮模型调用前扣减外层 Team 总步数。 */
-  onStep?: (turn: number) => void
-  /** 内部预算钩子：子 Agent 达到自身 maxSteps 时，从外层预算申请额外步数。 */
-  requestAdditionalSteps?: (usedSteps: number, maxSteps: number) => number
+  /**
+   * 子 Agent 软上限时间戳（epoch ms）。到点后子 Agent 不被硬杀，而是被要求收尾返回
+   * 当前进展，交父 Agent 决定是否续派；未设置则不施加软上限。
+   */
+  softDeadlineAt?: number
+}
+
+/** dispatch_agent 工具入参（ToolContext 派发入口）。 */
+export interface SubAgentDispatchInput {
+  subagentType?: SubAgentTypeId
+  prompt: string
+  description?: string
 }
 
 /** 子 Agent 可临时覆盖的模型运行时配置。 */

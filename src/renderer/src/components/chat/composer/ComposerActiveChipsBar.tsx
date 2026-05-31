@@ -169,22 +169,6 @@ export function ComposerActiveChipsBar({
               />,
             ]
           : []
-      case 'team':
-        return showTeamChip
-          ? [
-              <ComposerActiveChip
-                key={slot}
-                chipDataPluginId="team"
-                title={t('settings.agentExperienceTeam')}
-                label={t('settings.agentExperienceTeam')}
-                icon={<UsersThreeIcon size={12} />}
-                tone="experimental"
-                disabled={disabled}
-                onRemove={onClearTeamMode}
-                removeAriaLabel={t('settings.agentExperienceTeam')}
-              />,
-            ]
-          : []
       case 'orchestrator':
         return isOrchestratorModeActive
           ? [

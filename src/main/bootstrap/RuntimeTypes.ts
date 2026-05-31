@@ -1,6 +1,7 @@
 import type { CodingContextCoordinator, SoloProfile } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type {
+  Embeddings,
   KnowledgeDomain,
   KnowledgeVectors,
   MemoryDomain,
@@ -13,8 +14,9 @@ import type { ModelRuntime } from '../agent/runtime/ModelRuntime'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
+import type { WriteLeaseCoordinator } from '@velaros/agent-runtime'
+import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { SoloExecutionService } from '../execution/Solo'
-import type { TeamExecutionService } from '../execution/team/Service'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
@@ -79,6 +81,7 @@ interface DevWorkbenchRuntime {
 interface MemoryRuntime {
   memoryDomainService: MemoryDomain
   memoryVectors: MemoryVectors
+  embeddingService: Embeddings
 }
 
 /** 知识 runtime：项目文档/代码片段索引与向量库。 */
@@ -87,11 +90,12 @@ interface KnowledgeRuntime {
   knowledgeVectors: KnowledgeVectors
 }
 
-/** Agent 执行 runtime：聊天执行、solo/team 调度和内嵌浏览器会话。 */
+/** Agent 执行 runtime：聊天执行、子 Agent 派发和内嵌浏览器会话。 */
 interface ExecutionRuntime {
   executionService: ExecutionService
   soloExecutionService: SoloExecutionService
-  teamExecutionService: TeamExecutionService
+  subAgentDispatcher: SubAgentDispatcher
+  writeLeaseCoordinator: WriteLeaseCoordinator
   contextHelper: ToolContextBuilder
   runContextHelper: RunContext
   codingContextCoordinator: CodingContextCoordinator

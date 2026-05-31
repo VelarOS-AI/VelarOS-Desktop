@@ -27,6 +27,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   onSelectFilesClick: () => void
   hasOrchestratorControl: boolean
   hasExecutionModeControl: boolean
+  hasThinkingDepthControl: boolean
   hasPermissionControl: boolean
   agentExperienceMode: AgentExperienceMode
   teamModeAvailable: boolean
@@ -43,6 +44,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   canTogglePromptFeatures: boolean
   canToggleSkills: boolean
   manualTestPrompts: ChatInputManualTestPromptOption[]
+  quickPrompts: ChatInputManualTestPromptOption[]
   browserControlMode: BrowserControlMode
   isOrchestratorModeActive: boolean
   selectedPromptFeatures: ReadonlySet<ChatPromptFeatureId>
@@ -61,6 +63,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   updateSelectedSkill: ComposerAddMenuProps['features']['updateSelectedSkill']
   handleTogglePluginFeature: ComposerAddMenuProps['features']['handleTogglePluginFeature']
   handleSelectManualTestPrompt: ComposerAddMenuProps['features']['handleSelectManualTestPrompt']
+  handleSelectQuickPrompt: ComposerAddMenuProps['features']['handleSelectQuickPrompt']
 }
 
 export function buildChatInputComposerAddMenuProps(
@@ -91,6 +94,7 @@ export function buildChatInputComposerAddMenuProps(
     execution: {
       ...input,
       showExecutionModeControl: input.hasExecutionModeControl,
+      showThinkingDepthControl: input.hasThinkingDepthControl,
       showPermissionControl: input.hasPermissionControl,
     },
     toolSurface: {
@@ -115,6 +119,7 @@ export function buildChatInputComposerAddMenuProps(
       showPluginsSubmenu: input.canTogglePromptFeatures,
       showSkillsSubmenu: input.canToggleSkills,
       showTestsSubmenu: !input.manualTestPrompts.isEmpty,
+      showQuickPromptsSubmenu: !input.quickPrompts.isEmpty,
     },
   }
 }

@@ -2,7 +2,6 @@ import type {
   StreamAbortedPayload,
   StreamContextCompactionPayload,
   StreamDonePayload,
-  StreamMaxStepsPayload,
   StreamPhasePayload,
   StreamReconnectingPayload,
   StreamTurnEndPayload,
@@ -170,43 +169,6 @@ export function applyReconnectingState(
       }),
       'reconnecting',
       reconnectingTracePayload,
-    ),
-  }
-}
-
-export function applyMaxStepsState(
-  session: ChatSession,
-  payload: StreamMaxStepsPayload
-): ChatStreamSessionUpdateResult {
-  const summary = payload.message
-  const turnMeta = getRunMarkerTurnMeta(session, 'max-steps')
-
-  const maxStepsTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
-  if (isPresent(summary)) {
-    maxStepsTracePayload.summary = summary
-  }
-
-  const traceSession = appendSessionTrace(
-    setLastAssistantMessageRunMarker(
-      createStoppedSession(session, {
-        status: 'max-steps',
-        teamPhase: null,
-        activeTurn: null,
-        lastRunFinishedAt: Date.now(),
-      }),
-      'max-steps',
-      summary,
-      turnMeta
-    ),
-    'max-steps',
-    maxStepsTracePayload,
-  )
-
-  return {
-    shouldStopStreaming: true,
-    session: markRunningToolCallsFinishedOnInterrupt(
-      traceSession,
-      summary ?? session.runtime.lastError ?? ''
     ),
   }
 }

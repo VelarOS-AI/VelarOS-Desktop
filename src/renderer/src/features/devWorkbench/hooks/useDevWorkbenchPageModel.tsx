@@ -3,7 +3,6 @@
  */
 import { useEffect, useMemo, useRef } from 'react'
 
-import { normalizeTeamStepCount } from '@shared/constants/steps'
 import type { ChatPromptFeatureId } from '@shared/types'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig } from '@hooks/chat'
@@ -21,16 +20,16 @@ import {
 } from '@/features/agentSurface'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 import { buildDevWorkbenchBackgroundConsoleItems } from '@/features/devWorkbench/buildDevWorkbenchBackgroundConsoleItems'
-import { useDevWorkbenchLocalState } from '@/features/devWorkbench/hooks/useDevWorkbenchLocalState'
-import { useDevWorkbenchVerificationLedgerEffect } from '@/features/devWorkbench/hooks/useDevWorkbenchVerificationLedgerEffect'
-import { useDevelopmentWorkspaceLock } from '@/features/devWorkbench/hooks/useDevelopmentWorkspaceLock'
-import { useDevWorkbenchLedger } from '@/features/devWorkbench/hooks/useDevWorkbenchLedger'
-import { DEV_WORKBENCH_TOPBAR_CONTROLS_ID } from '@/features/devWorkbench/models/devWorkbenchTopBar'
 import {
   getLatestVerificationEvidence,
   isFailedVerificationEvidence,
   summarizeVerificationEvidence,
 } from '@/features/devWorkbench/devWorkbench/devWorkbenchVerification'
+import { useDevelopmentWorkspaceLock } from '@/features/devWorkbench/hooks/useDevelopmentWorkspaceLock'
+import { useDevWorkbenchLedger } from '@/features/devWorkbench/hooks/useDevWorkbenchLedger'
+import { useDevWorkbenchLocalState } from '@/features/devWorkbench/hooks/useDevWorkbenchLocalState'
+import { useDevWorkbenchVerificationLedgerEffect } from '@/features/devWorkbench/hooks/useDevWorkbenchVerificationLedgerEffect'
+import { DEV_WORKBENCH_TOPBAR_CONTROLS_ID } from '@/features/devWorkbench/models/devWorkbenchTopBar'
 import { rendererIpc } from '@/ipc'
 
 const BrowserWorkspacePromptFeatureId = 'browser' satisfies ChatPromptFeatureId
@@ -51,7 +50,7 @@ export function useDevWorkbenchPageModel({
   onOpenSettingsLocation,
 }: DevWorkbenchPageProps) {
   const { t, locale, messageLatest } = useStableGlobalMessageTranslate()
-  const { execution, modelProvider, skills, teamModel } = useSystemConfig()
+  const { modelProvider, skills } = useSystemConfig()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { config, isSaving: isModelSaving } = useChatConfig()
   const chatRuntime = useChat()
@@ -75,8 +74,6 @@ export function useDevWorkbenchPageModel({
     setSessionRunProfile,
   } = chatRuntime
   const agentExperienceMode = currentSession.agentExperienceMode
-  const globalRunMaxSteps =
-    agentExperienceMode === 'team' ? teamModel.teamMaxSteps : execution.maxSteps
   const { clearPreflightNotice, validateBeforeSend } = useAgentSurfacePreflight({
     runtimeStatus: runtime.status,
     onOpenSettingsLocation,
@@ -97,11 +94,6 @@ export function useDevWorkbenchPageModel({
   const { iterationWorkspaceRoot, topBarControlsHost, backgroundConsoleOpen, runLedgerOpen } =
     localState
   const { recordedVerificationTraceIdsRef } = localRefs
-  const devWorkbenchMaxSteps = useMemo(
-    () =>
-      normalizeTeamStepCount(localState.maxStepsOverride ?? globalRunMaxSteps, globalRunMaxSteps),
-    [localState.maxStepsOverride, globalRunMaxSteps]
-  )
   const workspaceLock = useDevelopmentWorkspaceLock(
     currentSession.id,
     currentSession.workspaceVersion,
@@ -128,7 +120,6 @@ export function useDevWorkbenchPageModel({
     await sendMessage({
       ...submission,
       developerContext: submission.developerContext ?? 'dev-workbench',
-      maxSteps: devWorkbenchMaxSteps,
     })
   }
   const manualTestPrompts = useMemo(
@@ -302,7 +293,6 @@ export function useDevWorkbenchPageModel({
     runControls: {
       isStreaming,
       devControlBusy,
-      devWorkbenchMaxSteps,
       handleSendDevWorkbenchMessage,
       handleStopDevWorkbenchRun: stopStreaming,
     },

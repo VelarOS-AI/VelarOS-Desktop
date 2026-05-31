@@ -118,6 +118,7 @@ interface PromptStateToolContext {
   isBrowserModeActive(): boolean
   getEnabledToolCategories(): string[]
   listToolCategories(scope: ToolAvailabilityScope): ToolCategoryOverview[]
+  canDispatchSubAgents?: boolean
 }
 
 interface PromptStateWorkspaceSignalsCoordinator {
@@ -138,10 +139,6 @@ interface BuildRuntimePromptStateArgs {
   selectedPromptFeatures?: ChatPromptFeatureId[]
   thinkingDepth?: LooseOptional<ThinkingDepth>
   runProfile?: LooseOptional<RunProfileId>
-  stepBudget?: {
-    turn: number
-    maxSteps: number
-  }
   memoryConfig?: SystemMemoryConfig
 }
 
@@ -170,7 +167,6 @@ class PromptStateBuilder {
     selectedPromptFeatures,
     thinkingDepth,
     runProfile,
-    stepBudget,
     memoryConfig,
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
     const overview = toolContext.system.getOverview()
@@ -220,12 +216,6 @@ class PromptStateBuilder {
       browserModeActive && browserContext
         ? await summarizeBrowserWorkspaceAssets(toolContext.browser, browserContext)
         : null
-    const remainingIncludingCurrent = stepBudget
-      ? Math.max(stepBudget.maxSteps - stepBudget.turn + 1, 0)
-      : null
-    const remainingAfterCurrent = stepBudget
-      ? Math.max(stepBudget.maxSteps - stepBudget.turn, 0)
-      : null
     // devEnvironmentContext 和 projectExecutionWorkflow 改为按需拉取。
     // 模型如果需要环境上下文，主动调用 summarize_current_dev_environment / get_project_info。
     // 自动注入会在每轮带入大量未必相关的环境状态，增加信号引导模型进行不必要验证的概率。
@@ -326,14 +316,6 @@ class PromptStateBuilder {
       autoMemoryEnabled,
       projectExecutionWorkflow: devEnvironmentPromptState.projectExecutionWorkflow,
       projectAiRulesPrompt,
-      stepBudget: stepBudget
-        ? {
-            turn: stepBudget.turn,
-            maxSteps: stepBudget.maxSteps,
-            remainingIncludingCurrent: remainingIncludingCurrent ?? 0,
-            remainingAfterCurrent: remainingAfterCurrent ?? 0,
-          }
-        : null,
       devEnvironmentContext,
       browserModeProjectActivityCount: browserModeActive
         ? this.countRecentNonBrowserWorkspaceActivity(
@@ -368,6 +350,7 @@ class PromptStateBuilder {
         selectedPromptFeatures: enabledPromptFeatures,
         hasSelectedPromptFeatures: !enabledPromptFeatures.isEmpty,
         shouldInjectVisualWidgetPrompt: selectedPromptFeatureSet.has('widget'),
+        allowSubAgentDispatch: isTrue(toolContext.canDispatchSubAgents),
         hasExecutionPlan: !!executionPlanPreview,
         hasActiveContextArtifacts: activeContextArtifacts.length > 0,
         hasActiveContextGovernanceSuggestions:

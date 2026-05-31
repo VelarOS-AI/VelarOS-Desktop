@@ -1,67 +1,64 @@
-# Team Agent
+# Sub-Agent Dispatch (Team Mode v2)
 
 ## 模块范围
 
-- Main execution host：`src/main/execution/team/**`
-- 通用 team planning/runtime helpers：`packages/agent-runtime/src/team/**`
-- 上游：`src/main/chat/ExecutionCoordinator.ts`
-- 下游：`ExecutionService`、`AgentRunner.query()`、`ToolContextBuilder`
-- 相关测试：`src/test/services/team/**`
+- 派发器：[`src/main/agent/SubAgentDispatcher.ts`](../../src/main/agent/SubAgentDispatcher.ts)
+- 工具：[`src/main/tools/collections/builtin/DispatchAgent.tool.ts`](../../src/main/tools/collections/builtin/DispatchAgent.tool.ts)
+- 类型路由：[`packages/agent-runtime/src/team/SubAgentTypeRouting.ts`](../../packages/agent-runtime/src/team/SubAgentTypeRouting.ts)
+- 子 Agent 循环：`packages/agent-runtime/src/agent/QueryLoop.ts` + `src/main/agent/AgentRunner.query()`
+- 模型路由 / 写租约：`packages/agent-runtime/src/team/model-router.ts`、`WriteLease.ts`
+- 上游：`SoloStreamLoop`（主 Agent 始终在主控）
+- 相关测试：`src/test/services/agent/SubAgentDispatcher.test.ts`
 
 ## 职责
 
-- 根据 chat request 启动 team-agent execution。
-- 构建/执行 plan graph，处理 approval、parallel waves、非 workspace 写租约、repair retry。
-- 为每个 worker 创建隔离 session、coding tracker 和 tool context。
-- 复用 agent-runtime 中的 intent、plan、model routing、worker instruction、lease helper。
+- 主 Agent 通过 `dispatch_agent` 工具按需并行派发子 Agent。
+- 每个子 Agent 有独立上下文、工具白名单与模型；无可调步数预算，仅受运行软上限（时间/步数）与执行墙钟兜底约束。
+- 子 Agent 完成后只返回摘要；主 Agent 负责综合与收口。
+- 通过 `ExecutionEventBus.forWorkerExecution()` 向 UI 投影 worker-thread 面板。
 
 ## 不负责
 
-- 不直接实现模型 loop。
-- 不直接注册 IPC。
-- 不绕过 ExecutionService 的 session guard / abort / confirmation。
+- 不再预生成静态 DAG（旧 `TeamExecutionService` / `TeamPlanBuilder` 主路径已停用）。
+- 子 Agent 不能递归派发（`dispatch_agent` 不在子 Agent 工具白名单内）。
+- 不绕过 `ExecutionService` 的 session guard / abort / confirmation。
 
-## 入口文件
+## 子 Agent 类型
 
-- `src/main/execution/team/Service.ts`
-- `src/main/execution/team/ToolBroker.ts`
-- `src/main/execution/team/WorkerNodeRunner.ts`
-- `src/main/execution/team/WorkerQueryRunner.ts`
-- `packages/agent-runtime/src/team/IntentClassifier.ts`
-- `packages/agent-runtime/src/team/plan-builder.ts`
-- `packages/agent-runtime/src/team/model-router.ts`
-- `packages/agent-runtime/src/team/WriteLease.ts`
+| 类型 | 用途 | 默认角色 | 写租约 |
+| --- | --- | --- | --- |
+| `explore` | 只读探索/搜索 | operator (scout) | 无 |
+| `edit` | 代码修改 | coder | `sub-agent-edit` |
+| `verify` | 测试/校验 | coder (verifier route) | 无 |
+| `browser` | 浏览器任务 | browser | 无 |
+| `general` | 通用子任务 | chat (synthesizer route) | 无 |
 
 ## 主流程
 
 ```text
 ChatExecutionCoordinator
-  -> TeamExecutionService.run()
-  -> IntentClassifier / TeamPlanBuilder
-  -> approval / scheduling / write lease
-  -> TeamWorkerNodeRunner
-  -> TeamToolBroker.executeNode()
-  -> AgentRunner.query()
+  -> SoloExecutionService.run()
+  -> SoloStreamLoop (main agent)
+  -> dispatch_agent tool (可同一轮并行多次)
+  -> SubAgentDispatcher (semaphore + per-type budget)
+  -> AgentRunner.query() / QueryLoop
+  -> worker-thread events -> renderer 面板
+  -> 摘要作为 tool result 回到主 Agent
 ```
 
-## Workspace 写入并发
+## 并发与预算
 
-Team mutate 节点如果写的是 workspace 文件，不再通过 team 层粗粒度租约串行化同一 root 的所有写入。调度器可以让多个 workspace mutate 节点并行进入 worker，真正的同文件冲突交给 workspace kernel 的 per-file apply queue 处理。
-
-责任边界：
-
-- `WriteLeaseCoordinator` 仍用于 system/browser 等非 workspace 文件事务范围。
-- Workspace 文件写入由 workspace kernel transaction 和文件锁负责；模型默认使用 `velaros_workspace_commit_edit`，需要分步审阅时才显式走 `velaros_workspace_prepare_edit` / `velaros_workspace_apply_edit`。
-- Worker 自检发现事务里某个点有问题时，优先用 `velaros_workspace_amend_edit` 给原 transaction 补局部修复，不把整批事务交给统一线程重做。
-- 同一文件的多个 apply 会在 kernel 中排队；不同文件可以并行。
-- 如果排队期间 revision 变化，kernel 尝试安全重放可重放操作；失败时返回 `BASE_REVISION_MISMATCH`，由拥有该任务的 worker 重新 read/prepare。
-- 不再把“某个文件正在被别的 worker 修改”转交给某个统一线程处理；自己的事务由自己的 worker 负责。
-
-Worker 提示与工具说明必须保持同一原则：只有已知同文件并发时，才建议优先使用唯一 `oldText`、`anchorText`、符号名、import 语义或 append/prepend 这类更适合排队重放的操作；普通单 worker 编辑仍按语义选择最合适的工具。
+- 默认最多 **4** 个并发子 Agent（semaphore）。
+- 单次执行最多 **16** 次派发（安全阀）。
+- **删除了可调 maxSteps**（不再暴露为配置/prompt 信号）；子 Agent 跑到模型自主收手为止。两道运行软上限**先到先触发、均不硬杀**：①时间满 5 分钟（`DefaultSubAgentSoftDeadlineMs`）；②步数到 `SubAgentMaxTurnsHardCap`（80）的软线（隐藏步数熔断，兜「快转」）。触发后子 Agent 被要求收尾并带当前进展返回父 Agent，由父 Agent 决定续派或接手；只有整次执行超 20 分钟（`DefaultExecutionWallClockDeadlineMs`）才硬中断整条链路。中断权在父线程，人类只控制父。
+- Workspace 文件写入仍由 workspace kernel per-file queue 协调；非 workspace 写范围使用 `WriteLeaseCoordinator`。
 
 ## 测试锚点
 
-- `src/test/services/team/TeamExecutionService.test.ts`
-- `src/test/services/team/TeamToolBroker.test.ts`
-- `src/test/services/team/TeamModelRouter.test.ts`
-- `src/test/services/team/TeamPlanBuilder.test.ts`
+- `src/test/services/agent/SubAgentDispatcher.test.ts`
+- `src/test/services/agent/TurnRunnerSubAgentTools.test.ts`
+- `src/test/services/chat/utils/ChatExecutionCoordinator.test.ts`
+
+## 遗留代码
+
+旧静态 DAG Team 实现已移除。子 Agent 相关共享逻辑保留在 `packages/agent-runtime/src/team/`（模型路由、类型映射、写租约、`IntentTextExtractor`）。

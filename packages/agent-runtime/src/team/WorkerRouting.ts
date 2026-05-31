@@ -1,10 +1,7 @@
 import type {
   AgentRoleId,
   PlanTaskNode,
-  SystemConfig,
   TeamModelRouteCategory,
-  TeamWorkerModelConfig,
-  TeamWorkerType,
 } from '@velaros/core/types'
 
 function mapTeamWorkerRole(workerType: PlanTaskNode['workerType']): AgentRoleId {
@@ -46,16 +43,4 @@ function mapTeamWorkerRouteCategory(
   }
 }
 
-function resolveTeamWorkerModelConfig(
-  systemConfig: Pick<SystemConfig, 'thinkingDepth' | 'teamModelMatrix' | 'teamWorkerMaxSteps'>,
-  workerType: TeamWorkerType
-): TeamWorkerModelConfig {
-  const workerConfig = systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
-
-  return {
-    ...workerConfig,
-    maxSteps: workerConfig.maxSteps ?? systemConfig.teamWorkerMaxSteps,
-  }
-}
-
-export { mapTeamWorkerRole, mapTeamWorkerRouteCategory, resolveTeamWorkerModelConfig }
+export { mapTeamWorkerRole, mapTeamWorkerRouteCategory }

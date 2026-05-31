@@ -27,6 +27,7 @@ import type {
   DelegationInspectionInput,
   DelegationInspectionResult,
   SubAgentOptions,
+  SubAgentDispatchInput,
   ToolBrowserRuntimeApi,
   ToolCodingSessionApi,
   ToolContext,
@@ -123,6 +124,8 @@ interface BuildToolContextArgs {
   inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
   /** 子 Agent 查询入口。 */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
+  /** 主 Agent 按需派发子 Agent。 */
+  dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
   /** 已压缩会话上下文的按需检索服务。 */
   contextRetrievalService?: ChatContextRetrievalService
 }
@@ -384,6 +387,7 @@ class ToolContextBuilder {
       getCurrentVisibleToolSurfaceProfile,
       setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
+      dispatchSubAgent: args.dispatchSubAgent,
     })
 
     // 返回给工具执行的正式上下文。
@@ -445,6 +449,7 @@ class ToolContextBuilder {
       getCurrentVisibleToolSurfaceProfile,
       setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
+      dispatchSubAgent: args.dispatchSubAgent,
     }
   }
 

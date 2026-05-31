@@ -1,18 +1,14 @@
 /**
  * 聊天全局状态：会话列表、流式运行时、持久化与副作用桥接，经 Context 向下分发。
  */
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 
 import type {
   ChatContextCompactionTrigger,
   ChatDevSessionUpsertEvent,
   ChatMessage,
-  ChatProviderId,
   ChatSessionContextView,
   MemoryBackgroundJobFinishedEvent,
-  StreamExecutionGraphPayload,
-  ToolSurfaceProfileId,
-  UserActionCardResult,
 } from '@shared/types'
 import {
   ContextUsageCompactionPercent,
@@ -27,12 +23,8 @@ import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionA
 import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
 import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
-  ChatComposerSubmission,
-  ChatRuntimeState,
   ChatSession,
   ChatState,
-  ChatTraceEvent,
-  ChatTurnContextSnapshot,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -51,6 +43,7 @@ import {
   sortSessions,
 } from '../../../state/session/chatSessionState'
 
+import { ChatContext, type ChatContextValue, type UseChatReturn } from './chatContext'
 import { buildAutoMemoryRequestPlan, buildMemorySaveCardBlock } from './pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
@@ -62,120 +55,6 @@ import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayload
 
 const log = Log.tag('use-chat')
 
-interface UseChatReturn {
-  sessions: ChatSession[]
-  activeSessionId: string
-  currentSession: ChatSession
-  messages: ChatMessage[]
-  queuedMessages: ChatMessage[]
-  isStreaming: boolean
-  runtime: ChatRuntimeState
-  trace: ChatTraceEvent[]
-  turnContexts: ChatTurnContextSnapshot[]
-  executionGraph: LooseOptional<StreamExecutionGraphPayload>
-  conversationVersion: number
-  sendMessage: (submission: ChatComposerSubmission) => Promise<void>
-  requestContextCompaction: () => void
-  restoreContextView: (viewId: string) => void
-  resolveConfirmation: (
-    approved: boolean,
-    rejectionMessage?: LooseOptional<string>,
-    options?: { userActionCardResults?: UserActionCardResult[] }
-  ) => Promise<void>
-  stopStreaming: () => void
-  translateThinkingBlock: (request: {
-    messageId: string
-    blockIndex: number
-    text: string
-  }) => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
-  appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
-  startNewChat: () => string
-  startNewDevSession: () => string
-  ensureSessionKind: (kind: ChatSession['kind']) => void
-  selectSession: (sessionId: string) => void
-  setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
-  setSessionAgentExperienceMode: (mode: ChatSession['agentExperienceMode']) => void
-  setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
-  setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
-  setSessionRunProfile: (profile: ChatSession['runProfile']) => void
-  setSessionModel: (model: string, defaultModel: string) => void
-  setSessionModelSelection: (
-    provider: ChatProviderId,
-    model: string,
-    defaultSelection: {
-      provider: ChatProviderId
-      model: string
-    }
-  ) => void
-  renameSession: (sessionId: string, title: string) => void
-  deletingSessionId: Nullable<string>
-  deleteSession: (sessionId: string) => Promise<void>
-  hasOlderMessages: boolean
-  isLoadingOlderMessages: boolean
-  loadOlderMessages: () => Promise<void>
-  dismissStickyDockItem: (itemId: string) => void
-}
-
-type ChatContextStateSlice = Pick<
-  UseChatReturn,
-  | 'sessions'
-  | 'activeSessionId'
-  | 'currentSession'
-  | 'messages'
-  | 'queuedMessages'
-  | 'isStreaming'
-  | 'runtime'
-  | 'trace'
-  | 'turnContexts'
-  | 'executionGraph'
-  | 'conversationVersion'
->
-
-type ChatContextActionSlice = Pick<
-  UseChatReturn,
-  | 'sendMessage'
-  | 'requestContextCompaction'
-  | 'restoreContextView'
-  | 'resolveConfirmation'
-  | 'stopStreaming'
-  | 'translateThinkingBlock'
-  | 'rewindToMessage'
-  | 'appendMemorySaveCard'
-  | 'dismissStickyDockItem'
->
-
-type ChatContextSessionSlice = Pick<
-  UseChatReturn,
-  | 'startNewChat'
-  | 'startNewDevSession'
-  | 'ensureSessionKind'
-  | 'selectSession'
-  | 'setSessionThinkingDepth'
-  | 'setSessionAgentExperienceMode'
-  | 'setSessionPermissionApprovalMode'
-  | 'setSessionToolSurfaceProfile'
-  | 'setSessionRunProfile'
-  | 'setSessionModel'
-  | 'setSessionModelSelection'
-  | 'renameSession'
-  | 'deletingSessionId'
-  | 'deleteSession'
->
-
-type ChatContextPagingSlice = Pick<
-  UseChatReturn,
-  'hasOlderMessages' | 'isLoadingOlderMessages' | 'loadOlderMessages'
->
-
-interface ChatContextValue {
-  state: ChatContextStateSlice
-  actions: ChatContextActionSlice
-  session: ChatContextSessionSlice
-  paging: ChatContextPagingSlice
-}
-
-const ChatContext = createContext<Nullable<ChatContextValue>>(null)
 const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 
 function getContextViewRestoreBlocker(

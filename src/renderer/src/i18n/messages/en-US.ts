@@ -544,8 +544,10 @@ export const enUSMessages = {
     defaultFolderName: 'New Folder',
     sessionSearchTitle: 'Search sessions',
     sessionSearchAriaLabel: 'Search sessions',
-    sessionSearchPlaceholder: 'Search session title',
+    sessionSearchPlaceholder: 'Search session titles or chat content',
     sessionSearchNoResults: 'No matching sessions',
+    sessionSearchSearching: 'Searching…',
+    sessionSearchVectorFallback: 'Semantic search unavailable; showing keyword matches',
     sessionSearchCreatedAt: 'Created {time}',
     sessionSearchUpdatedAt: 'Updated {time}',
     sessionKeyboardNavigationEnable: 'Enable keyboard session switching',
@@ -731,13 +733,15 @@ export const enUSMessages = {
     planModePreflightCancel: 'Cancel',
     composerOrchestratorMode: 'Experimental orchestration',
     composerOrchestratorModeHint:
-      'Experimental: Solo execution enters the planning and dispatch pipeline before advancing code-editing task nodes.',
+      'Experimental: available only in Experimental run mode and Solo. When on, Solo runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
     composerOrchestratorSoloOnly:
       'Experimental orchestration is available only in Solo with Experimental mode',
     composerTeamProviderRequired: 'Team mode requires a configured and validated model provider.',
     composerTeamOpenRouterOnly: 'Team mode requires a configured and validated model provider.',
     composerExperimentalExpandedOnly:
       'Experimental capabilities are available only in Experimental mode.',
+    composerSubAgentViaDispatch:
+      'Sub-agents are dispatched on demand via the dispatch_agent tool in parallel.',
     composerPermissions: 'Permissions',
     composerPermissionLowRisk: 'Standard',
     composerPermissionLowRiskHint:
@@ -751,7 +755,7 @@ export const enUSMessages = {
     composerPermissionFullAccessConfirmAction: 'Enable full access',
     composerToolSurface: 'Tool mode',
     composerToolSurfaceHint:
-      'Controls how complex each visible tool schema is. It does not enable tools or plugins.',
+      'Chooses the parameter schema tier exposed to the model for each enabled tool. It does not change which tools or plugins are available.',
     composerToolSurface_preset: 'Simple',
     composerToolSurface_preset_hint:
       'Show common actions and a few parameters. Lowest context cost.',
@@ -766,7 +770,7 @@ export const enUSMessages = {
       'Open batch, XML, script, and other advanced entrances for strong models.',
     composerRunProfile: 'Run mode',
     composerRunProfileHint:
-      'A preset for context budget, default tool mode, thinking depth, and experimental capability gates.',
+      'Presets tool count and system-prompt budgets. Picking a specific tier also syncs default thinking depth, tool mode, and orchestration. Team and experimental orchestration unlock only in Experimental mode.',
     composerRunProfile_auto: 'Smart',
     composerRunProfile_auto_hint:
       'Choose automatically from the current model context. Good as the default.',
@@ -787,6 +791,8 @@ export const enUSMessages = {
     composerSkillCount: '{count} available skills',
     composerTests: 'Tests',
     composerTestCount: '{count} manual tests',
+    composerQuickPrompts: 'Quick prompts',
+    composerQuickPromptCount: '{count} quick prompts',
     composerPluginOffice: 'Office',
     composerPluginOfficeIncludes: 'Enable by type',
     composerPluginDocuments: 'Word document',
@@ -983,7 +989,6 @@ export const enUSMessages = {
     toolFinishDetail: 'The tool returned a result.',
     doneTitle: 'Run completed',
     abortedTitle: 'Run aborted',
-    maxStepsTitle: 'Maximum steps reached',
     errorTitle: 'Run failed',
     awaitingInputTitle: 'Awaiting input',
     awaitingConfirmationTitle: 'Awaiting confirmation',
@@ -1812,8 +1817,6 @@ export const enUSMessages = {
     startedAt: 'Started at',
     recentEvents: 'Recent events',
     backgroundConsoleTitle: 'Console',
-    maxStepsOverrideAriaLabel: 'Run maximum steps',
-    maxStepsOverrideTitle: 'Override the total MaxStep for this Solo or Team run',
     showBackgroundConsole: 'Console',
     hideBackgroundConsole: 'Close console',
     backgroundConsoleEmpty: 'No background events yet.',
@@ -1872,7 +1875,6 @@ export const enUSMessages = {
     failed: 'Failed',
     reconnecting: 'Reconnecting {attempt}/{count}',
     reconnectingIndefinite: 'Waiting for network · Retry {attempt}',
-    maxSteps: 'Paused',
     awaitingConfirmation: 'Awaiting confirmation',
     awaitingInput: 'Awaiting input',
     phaseCreatingTask: 'Creating task',
@@ -1907,9 +1909,6 @@ export const enUSMessages = {
       'The connection dropped and the app is retrying attempt {attempt} of {count}.',
     reconnectingDescriptionIndefinite:
       'The network connection is temporarily unavailable. The app will keep waiting and retrying in the background. Attempt {attempt}.',
-    maxStepsTitle: 'Maximum execution steps reached',
-    maxStepsDescription:
-      'This task did not finish within the step limit. You can continue with more context.',
     awaitingConfirmationTitle: 'Waiting for confirmation',
     awaitingConfirmationDescription:
       'The model is waiting for your approval or rejection before continuing.',
@@ -2038,7 +2037,8 @@ export const enUSMessages = {
     agentExperienceTeam: 'Team mode',
     agentExperienceSolo: 'Solo mode',
     thinkingDepthLabel: 'Thinking depth',
-    thinkingDepthHint: 'Controls the default thinking depth for Solo and Team execution.',
+    thinkingDepthHint:
+      'Adjusts reasoning effort and thinking-token budget for each send. Low also disables autonomous memory writes.',
     thinkingDepthFast: 'Low',
     thinkingDepthFastShort: 'Low',
     thinkingDepthBalanced: 'Default',
@@ -2053,7 +2053,6 @@ export const enUSMessages = {
     teamMatrixProviderLabel: 'Provider',
     teamMatrixModelLabel: 'Model',
     teamMatrixAllowedModelsLabel: 'Allowed models',
-    teamMatrixMaxStepsLabel: 'Max steps',
     teamMatrixProviderAuto: 'Auto route',
     teamMatrixProviderChatConfig: 'Current provider',
     teamMatrixUseProviderDefault: 'Auto-select model',
@@ -2068,14 +2067,6 @@ export const enUSMessages = {
     teamConfigBuiltinSuccess: 'Switched to the built-in team config.',
     teamConfigImportSuccess: 'Team config imported.',
     teamConfigImportInvalid: 'The config file is invalid. Use the standard template.',
-    teamExecutionBudgetTitle: 'Execution step budgets',
-    teamExecutionBudgetHint:
-      'Configure the maximum execution steps for Solo and Team modes in one place.',
-    teamWorkerMaxStepsLabel: 'Default worker steps',
-    teamWorkerMaxStepsHint:
-      'Default maximum rounds for each Team worker. A role-level maxSteps value can still override it.',
-    teamMaxStepsLabel: 'Team total steps',
-    teamMaxStepsHint: 'Total shared step budget for all workers in one Team-mode run.',
     teamWorkerIntake: 'Intake',
     teamWorkerIntakeDescription: 'Identifies intent and chooses the initial route.',
     teamWorkerPlanner: 'Planner',
@@ -2092,9 +2083,6 @@ export const enUSMessages = {
     teamWorkerVerifierDescription: 'Runs checks and confirms outcomes.',
     teamWorkerSynthesizer: 'Synthesizer',
     teamWorkerSynthesizerDescription: 'Combines outputs into the final response.',
-    maxStepsLabel: 'Maximum steps',
-    maxStepsHint: 'Limits how many rounds Solo mode can execute in a single run before it pauses.',
-    maxStepsOption: '{count} steps',
     autoVerificationLabel: 'Auto verification',
     autoVerificationHint:
       'Controls whether verification is automatically run before code-editing tasks conclude. Solo mode and Team mode verifier roles follow this policy.',
@@ -2260,8 +2248,9 @@ export const enUSMessages = {
     tableColumnLabels: 'Labels',
     tableColumnInfo: 'Details',
     tableColumnActions: 'Actions',
-    empty: 'No memories yet.',
-    emptySearch: 'No memories matched this search.',
+    empty: 'No memories yet',
+    emptyDescription: 'Saved context from chats and the workbench will show up here.',
+    emptySearch: 'No memories matched this search',
     selectPrompt: 'Select a memory to inspect, or create a new one.',
     archivedBadge: 'Archived',
     candidateBadge: 'Needs review',

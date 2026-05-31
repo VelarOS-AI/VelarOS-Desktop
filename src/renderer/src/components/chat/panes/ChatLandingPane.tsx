@@ -15,7 +15,7 @@ interface ChatLandingPaneProps {
   sessionId: string
   workspaceVersion: number
   composer: ReactNode
-  sideLayout?: 'default' | 'center'
+  sideLayout?: 'default' | 'center' | 'centerDock'
   showWorkspaceControl?: boolean
   variant?: 'default' | 'side'
   workspaceControl?: Pick<
@@ -33,6 +33,16 @@ export function ChatLandingPane({
   variant = 'default',
   workspaceControl,
 }: ChatLandingPaneProps): ReactElement {
+  const isSideDock = variant === 'side' && sideLayout === 'centerDock'
+  const emptyState = (
+    <EmptyState
+      sessionId={sessionId}
+      refreshKey={workspaceVersion}
+      showWorkspaceControl={showWorkspaceControl}
+      workspaceControl={workspaceControl}
+    />
+  )
+
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
       <ScrollArea className={styles.landing}>
@@ -40,16 +50,16 @@ export function ChatLandingPane({
           className={cx(
             'landingInner',
             variant === 'side' && 'landingInnerSide',
-            variant === 'side' && sideLayout === 'center' && 'landingInnerSideCentered'
+            variant === 'side' && sideLayout === 'center' && 'landingInnerSideCentered',
+            isSideDock && 'landingInnerSideDock'
           )}
           align="center"
         >
-          <EmptyState
-            sessionId={sessionId}
-            refreshKey={workspaceVersion}
-            showWorkspaceControl={showWorkspaceControl}
-            workspaceControl={workspaceControl}
-          />
+          {isSideDock ? (
+            <div className={styles.landingEmptyStateDock}>{emptyState}</div>
+          ) : (
+            emptyState
+          )}
           <div
             className={cx('landingInputWrapper', variant === 'side' && 'landingInputWrapperSide')}
           >

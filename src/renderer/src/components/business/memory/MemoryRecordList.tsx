@@ -1,4 +1,7 @@
+import { DatabaseIcon } from '@phosphor-icons/react'
 import { type CSSProperties, memo, type ReactElement, type ReactNode, useMemo } from 'react'
+
+import { MemoryRecordListEmptyState } from './MemoryRecordListEmptyState'
 import { StyleUtils } from '@utils'
 
 import {
@@ -57,6 +60,8 @@ export interface MemoryRecordListProps {
   items: MemoryRecordListItem[]
   selectedId?: LooseOptional<string>
   emptyLabel: ReactNode
+  /** 空列表副文案；搜索无结果等场景可省略。 */
+  emptyDescription?: ReactNode
   loading?: boolean
   loadingSlot?: ReactNode
   className?: string
@@ -106,6 +111,7 @@ function MemoryRecordListImpl({
   items,
   selectedId,
   emptyLabel,
+  emptyDescription,
   loading,
   loadingSlot,
   className,
@@ -227,6 +233,11 @@ function MemoryRecordListImpl({
     return [memoryCol, labelsCol, sourceCol, infoCol]
   }, [locale, t])
 
+  const emptySlot = useMemo(
+    () => <MemoryRecordListEmptyState title={emptyLabel} description={emptyDescription} />,
+    [emptyDescription, emptyLabel]
+  )
+
   return (
     <div
       data-business-memory-record-list
@@ -237,7 +248,12 @@ function MemoryRecordListImpl({
         columns={columns}
         data={items}
         getRowKey={(item) => item.id}
-        emptySlot={emptyLabel}
+        emptySlot={emptySlot}
+        emptyIcon={
+          <span className={styles.listEmptyIconWrap} aria-hidden>
+            <DatabaseIcon size={36} weight="duotone" />
+          </span>
+        }
         loading={loading}
         loadingSlot={loadingSlot}
         headerSlot={headerSlot}

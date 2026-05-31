@@ -8,6 +8,56 @@
   @apply flex min-h-0 flex-1 flex-col;
 }
 
+.rootFill :global(.velar-data-table-root-scroll-body) {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+.rootFill :global(.velar-data-table-table-scroll-scroll-body) {
+  min-height: 280px;
+}
+
+.rootFill :global(.velar-data-table-empty-row .velar-data-table-empty-cell) {
+  min-height: 280px;
+  padding: 24px 16px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.rootFill :global(.velar-data-table-empty-state) {
+  width: 100%;
+  min-height: 220px;
+  justify-content: center;
+}
+
+.rootFill :global(.velar-data-table-empty-slot-wrap) {
+  width: 100%;
+  max-width: 22rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.listEmptyIconWrap {
+  @apply inline-flex shrink-0 items-center justify-center rounded-full text-muted-foreground;
+  width: 4.5rem;
+  height: 4.5rem;
+  background: color-mix(in srgb, var(--muted) 62%, transparent);
+  color: color-mix(in srgb, var(--memory-accent, var(--primary)) 78%, var(--muted-foreground));
+}
+
+.listEmptyCopy {
+  @apply flex w-full flex-col items-center gap-1 text-center;
+}
+
+.listEmptyTitle {
+  @apply font-medium text-foreground;
+  font-size: var(--ui-font-body-md);
+}
+
+.listEmptyDescription {
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
 .cellStack {
   @apply flex min-w-0 flex-col gap-1;
 }

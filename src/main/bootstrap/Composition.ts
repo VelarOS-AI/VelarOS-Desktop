@@ -3,17 +3,18 @@ import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
 import { ChatService } from '../chat/Service'
+import { SessionSearchService } from '../chat/SessionSearchService'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
+import { createDevWorkbenchRuntime } from '../execution/devWorkbench/Runtime'
+import { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
-import { createDevWorkbenchRuntime } from '../execution/devWorkbench/Runtime'
-import { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
@@ -29,9 +30,9 @@ import { ProjectMemoryLifecycle } from '../workspace/workbench/ProjectMemoryLife
 import { WorkbenchService } from '../workspace/workbench/Service'
 
 import type {
+  DevWorkbenchRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
-  DevWorkbenchRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
@@ -68,6 +69,10 @@ class MainComposition {
       chatPayloadStore,
       chatStateStore
     )
+    const sessionSearchService = new SessionSearchService(
+      chatStateStore,
+      memoryRuntime.embeddingService
+    )
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
@@ -89,7 +94,6 @@ class MainComposition {
         executionRuntime.executionService,
         new ChatExecutionCoordinator(
           executionRuntime.soloExecutionService,
-          executionRuntime.teamExecutionService,
           new ChatMessageHelper(),
           new AgentPermissionPolicy(),
           configService
@@ -98,6 +102,7 @@ class MainComposition {
         chatStateStore,
         activeContextStore,
         contextRetrievalService,
+        sessionSearchService,
         configService
       ),
       systemService: new SystemService(
@@ -139,9 +144,9 @@ class MainComposition {
 }
 
 export type {
+  DevWorkbenchRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
-  DevWorkbenchRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,

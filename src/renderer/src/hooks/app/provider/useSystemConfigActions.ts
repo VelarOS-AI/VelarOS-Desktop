@@ -6,7 +6,6 @@ import {
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
 } from '@shared/constants/skills'
-import { clampExecutionStepCount, clampTeamStepCount } from '@shared/constants/steps'
 import type { Result } from '@shared/result'
 import type {
   AgentExperienceMode,
@@ -38,17 +37,12 @@ interface UseSystemConfigActionsReturn {
   setThinkingDepth: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
-  setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setGitConfig: (patch: Partial<SystemGitConfig>) => Promise<Result<void>>
   setSkillsConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: Partial<SystemMemoryConfig>) => Promise<Result<void>>
-  setTeamStepConfig: (patch: {
-    teamMaxSteps?: number
-    teamWorkerMaxSteps?: number
-  }) => Promise<Result<void>>
   setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: ThinkingDepth,
@@ -99,15 +93,6 @@ export function useSystemConfigActions({
       persistConfig((current) => ({
         ...current,
         defaultEditor,
-      })),
-    [persistConfig]
-  )
-
-  const setMaxSteps = useCallback(
-    async (maxSteps: number): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        maxSteps: clampExecutionStepCount(maxSteps),
       })),
     [persistConfig]
   )
@@ -192,20 +177,6 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
-  const setTeamStepConfig = useCallback(
-    async (patch: { teamMaxSteps?: number; teamWorkerMaxSteps?: number }): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        teamMaxSteps: isNumber(patch.teamMaxSteps)
-          ? clampTeamStepCount(patch.teamMaxSteps)
-          : current.teamMaxSteps,
-        teamWorkerMaxSteps: isNumber(patch.teamWorkerMaxSteps)
-          ? clampTeamStepCount(patch.teamWorkerMaxSteps)
-          : current.teamWorkerMaxSteps,
-      })),
-    [persistConfig]
-  )
-
   const setTeamModelMatrix = useCallback(
     async (teamModelMatrix: TeamModelMatrix): Promise<Result<void>> =>
       persistConfig((current) => ({
@@ -234,10 +205,6 @@ export function useSystemConfigActions({
 
         if (isArray(nextConfig.allowedModels)) {
           nextConfig.allowedModels = normalizeStringList(nextConfig.allowedModels)
-        }
-
-        if (isNumber(nextConfig.maxSteps)) {
-          nextConfig.maxSteps = clampTeamStepCount(nextConfig.maxSteps)
         }
 
         return {
@@ -310,13 +277,11 @@ export function useSystemConfigActions({
     setAutoVerificationMode,
     setDefaultEditor,
     setGitConfig,
-    setMaxSteps,
     setProjectDiscoveryConfig,
     setSkillsConfig,
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setMemoryConfig,
-    setTeamStepConfig,
     setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setProviderRuntimeConfig,

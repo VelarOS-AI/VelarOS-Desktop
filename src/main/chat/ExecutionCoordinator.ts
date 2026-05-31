@@ -14,12 +14,9 @@ import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { ContextUsageManualCompactionPercent } from '@velaros/core/utils/contextUsage'
 
 import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
-import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
-import { normalizeTeamStepCount } from '@shared/constants/steps'
 import { ThinkingDepthOrder } from '@shared/constants/team'
 import { AppError } from '@shared/error'
 import type {
-  AgentExperienceMode,
   ChatCompactContextRequest,
   ChatCompactContextResponse,
   ChatContextDebugTraceEntry,
@@ -31,7 +28,6 @@ import type {
   CodingOrchestratorMode,
   DebugModelMessage,
   SessionPermissionApprovalMode,
-  SystemConfig,
   ThinkingDepth,
 } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
@@ -40,7 +36,6 @@ import { AgentSurfaceRegistry } from '../agent/surfaces/AgentSurfaceProfile'
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
-import { type TeamExecutionService } from '../execution/team/Service'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 
@@ -86,20 +81,15 @@ type ChatContextViewArtifactFields = Pick<
 /**
  * 聊天执行协调器。
  *
- * 聊天服务到这里之后，请求会被转换成智能体执行参数：
- * 1. 创建桌面流桥和事件总线，把执行状态发回渲染端。
- * 2. 读取系统/聊天配置，合并当前请求里临时选择的模型和技能。
- * 3. 根据智能体体验模式选择单智能体或团队执行路径。
+ * 所有聊天请求统一走 Solo 主 Agent；复杂任务通过 dispatch_agent 工具按需并行派发子 Agent。
  */
 class ChatExecutionCoordinator {
   private readonly log = Log.tag('ChatExecutionCoordinator')
   private readonly historyHelper = new AgentHistoryHelper()
 
   constructor(
-    /** 单 Agent 执行路径。 */
+    /** 单 Agent 执行路径（含 dispatch_agent 子 Agent 派发）。 */
     private readonly soloExecutionService: SoloExecutionService,
-    /** 团队计划/多 worker 执行路径。 */
-    private readonly teamExecutionService: TeamExecutionService,
     /** 把 renderer 消息结构转换为 AI SDK ModelMessage。 */
     private readonly messageHelper: ChatMessageHelper,
     /** 将 UI 权限配置整理成 AgentConfig 里的 grantedPermissions。 */
@@ -110,14 +100,12 @@ class ChatExecutionCoordinator {
 
   /** 执行一次聊天请求，并把智能体运行事件桥接回对应窗口。 */
   public async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
-    // TODO[主链路-11]: 协调器开始把聊天请求转成执行上下文；流桥负责把模型/工具事件送回渲染端。
     const streamBridge = new ChatStreamBridge({
       windowId: window.id,
       window,
       sourceSessionId: request.sessionId,
     })
     let hasStreamFailureEvent = false
-    // 事件总线把智能体文本、工具事件、状态图和调试图统一转成渲染端事件流。
     const events = new ExecutionEventBus({
       agent: (agentEvent) => {
         if (
@@ -134,7 +122,6 @@ class ChatExecutionCoordinator {
     })
 
     try {
-      // 配置在执行开始时取快照，避免一次执行过程中 UI 改配置造成行为漂移。
       const chatConfig = this.configService.chatConfig
       const systemConfig = this.configService.systemConfig
       const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
@@ -145,46 +132,23 @@ class ChatExecutionCoordinator {
         agentSurfaceId: request.agentSurfaceId,
         developerContext: request.developerContext,
       })
-      const normalizedAgentExperienceMode = this.normalizeAgentExperienceMode(
-        request.agentExperienceMode,
-        systemConfig.agentExperienceMode
-      )
-      const runProfile = request.runProfile ?? 'auto'
-      const canUseTeamForRunProfile = isRunProfileExperimentalFeatureAllowed(runProfile, 'team')
-      const canUseOrchestratorForRunProfile = isRunProfileExperimentalFeatureAllowed(
-        runProfile,
-        'orchestrator'
-      )
-      const requestAgentExperienceMode = surfaceProfile.modelPolicy.allowTeamMode && canUseTeamForRunProfile
-        ? normalizedAgentExperienceMode
-        : 'solo'
-      const useSoloCoordinator =
-        requestAgentExperienceMode === 'solo' &&
-        surfaceProfile.modelPolicy.allowOrchestratorMode &&
-        canUseOrchestratorForRunProfile &&
-        request.orchestratorMode === 'on'
-      const orchestratorMode: CodingOrchestratorMode = useSoloCoordinator ? 'on' : 'off'
       const thinkingDepth = this.normalizeThinkingDepth(
         request.thinkingDepth,
         systemConfig.thinkingDepth
       )
-      const optionalTeamStepConfig = systemConfig as SystemConfig & { teamMaxSteps?: number }
-      const maxSteps = this.normalizeRequestMaxSteps(
-        request.maxSteps,
-        requestAgentExperienceMode === 'team'
-          ? (optionalTeamStepConfig.teamMaxSteps ?? systemConfig.maxSteps)
-          : systemConfig.maxSteps
-      )
+      const orchestratorMode: CodingOrchestratorMode =
+        request.orchestratorMode === 'on' &&
+        surfaceProfile.modelPolicy.allowOrchestratorMode
+          ? 'on'
+          : 'off'
       const permissionApprovalMode = this.normalizePermissionApprovalMode(
         request.permissionApprovalMode
       )
 
-      // TODO[主链路-12]: 这里形成本次模型执行快照：消息历史、模型来源、模型、权限、技能和会话/窗口信息都会透传到智能体运行器。
       const executionParams = {
         sourceSessionId: request.sessionId,
         messages: this.buildRequestModelMessages(request),
         config: {
-          maxSteps,
           provider: effectiveChatConfig.provider,
           model: effectiveChatConfig.model,
           apiKey: effectiveChatConfig.apiKey,
@@ -208,13 +172,6 @@ class ChatExecutionCoordinator {
       }
 
       await embeddingChatProviderContext.runWithProvider(effectiveChatConfig.provider, async () => {
-        if (requestAgentExperienceMode === 'team' || useSoloCoordinator) {
-          // 团队模式或单智能体编排模式先规划再调度多个执行单元。
-          await this.teamExecutionService.run(executionParams)
-          return
-        }
-
-        // TODO[主链路-13]: 本例按默认单智能体模式追踪；团队模式会先规划/调度执行单元，不属于这条“一轮模型调用”示例主线。
         await this.soloExecutionService.run(executionParams)
       })
     } catch (error) {
@@ -222,7 +179,6 @@ class ChatExecutionCoordinator {
       this.log.error('聊天执行失败', appError)
 
       if (!hasStreamFailureEvent) {
-        // 如果下游已经发过失败/中止事件，就不重复发，避免界面出现双错误。
         events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
       }
     }
@@ -232,26 +188,13 @@ class ChatExecutionCoordinator {
     depth: ChatSendRequest['thinkingDepth'],
     fallback: ThinkingDepth
   ): ThinkingDepth {
-    // 防御渲染端传入旧值/非法值；不合法时回落到系统配置。
     return isString(depth) && ThinkingDepthOrder.includes(depth) ? depth : fallback
-  }
-
-  private normalizeAgentExperienceMode(
-    mode: ChatSendRequest['agentExperienceMode'],
-    fallback: AgentExperienceMode
-  ): AgentExperienceMode {
-    return mode === 'team' || mode === 'solo' ? mode : fallback
   }
 
   private normalizePermissionApprovalMode(
     mode: ChatSendRequest['permissionApprovalMode']
   ): SessionPermissionApprovalMode {
     return mode === 'full-access' ? 'full-access' : DefaultSessionPermissionApprovalMode
-  }
-
-  private normalizeRequestMaxSteps(value: ChatSendRequest['maxSteps'], fallback: number): number {
-    // DEV Console 可以临时把 Solo/Team 的总步数预算抬到 Team 上限；普通请求不传时仍使用对应全局值。
-    return normalizeTeamStepCount(value, fallback)
   }
 
   /** 根据当前模型窗口估算上下文用量，并生成可持久化的压缩视图。 */

@@ -3,6 +3,7 @@ import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { categoriesTools } from './Categories.tool'
 import { contextRetrievalTools } from './ContextRetrieval.tool'
+import { dispatchAgentTools } from './DispatchAgent.tool'
 import { plansTools } from './Plans.tool'
 import { runProfilesTools } from './RunProfiles.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
@@ -20,6 +21,7 @@ import { waitForObservationTools } from './WaitForObservation.tool'
 const rawBuiltinTools = {
   ...categoriesTools,
   ...userActionCardTools,
+  ...dispatchAgentTools,
   ...contextRetrievalTools,
   ...plansTools,
   ...systemUtilityTools,

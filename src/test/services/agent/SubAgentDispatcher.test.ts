@@ -1,0 +1,420 @@
+/**
+ * @test-meta
+ * title: SubAgentDispatcher
+ * summary: 验证子 Agent 派发器的并发上界、类型路由与错误回灌。
+ * area: services
+ */
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
+import { resolveSubAgentTypeConfig } from '@velaros/agent-runtime'
+
+import { AppError } from '@shared/error'
+
+import { SubAgentDispatcher } from '../../../main/agent/SubAgentDispatcher'
+
+function installLogStub(): void {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    }),
+  })
+}
+
+function createStubModelRouter(): {
+  router: any
+  successes: string[]
+  failures: string[]
+} {
+  const successes: string[] = []
+  const failures: string[] = []
+  const router = {
+    resolve: () => ({
+      runtimeOverride: {
+        provider: 'openrouter',
+        model: 'test/model',
+        apiKey: 'key',
+        baseURL: 'https://example.com',
+      },
+      trace: { workerType: 'scout', routeCategory: 'scout', attempts: [] },
+    }),
+    markSuccess: (provider: string) => successes.push(provider),
+    markFailure: (provider: string) => failures.push(provider),
+    createRelaxedOpenRouterRoute: () => null,
+  }
+  return { router, successes, failures }
+}
+
+function createStubEvents(): any {
+  return {
+    emitWorkerThread: () => undefined,
+    forWorkerExecution: () => ({
+      emitWorkerThread: () => undefined,
+    }),
+  }
+}
+
+function createParentCtx(aborted = false): any {
+  const controller = new AbortController()
+  if (aborted) {
+    controller.abort()
+  }
+  return {
+    sessionId: 'session-1',
+    abortSignal: controller.signal,
+    hasWorkspaceRoot: () => false,
+    workspace: { getRootPath: () => '/tmp/project' },
+  }
+}
+
+function createRecordingExecution(
+  approved: boolean,
+  message: string | null = null
+): { execution: any; calls: Array<{ message: string; options: any }> } {
+  const calls: Array<{ message: string; options: any }> = []
+  return {
+    execution: {
+      executionId: 'exec-1',
+      awaitConfirmation: async () => undefined,
+      awaitConfirmationDecision: async (msg: string, _signal: any, options: any) => {
+        calls.push({ message: msg, options })
+        return { approved, message }
+      },
+    },
+    calls,
+  }
+}
+
+function createDispatcher(router: any): SubAgentDispatcher {
+  return new SubAgentDispatcher(
+    router as any,
+    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
+    {
+      systemConfig: { thinkingDepth: 'balanced' },
+      chatConfig: baseConfig,
+    } as any
+  )
+}
+
+const baseConfig = {
+  provider: 'openrouter',
+  model: 'test/model',
+  apiKey: 'key',
+  baseURL: 'https://example.com',
+  execution: { executionId: 'exec-1' },
+} as const
+
+test('resolveSubAgentTypeConfig maps explore to read-only scout routing', () => {
+  const config = resolveSubAgentTypeConfig('explore')
+
+  assert.equal(config.subagentType, 'explore')
+  assert.equal(config.workerType, 'scout')
+  assert.equal(config.roleId, 'operator')
+  assert.equal(config.writeScope, null)
+  assert.ok(config.toolCategories.includes('workspace-inspect'))
+  assert.ok(!config.toolCategories.includes('workspace-edit'))
+})
+
+test('resolveSubAgentTypeConfig maps edit to coder with write lease scope', () => {
+  const config = resolveSubAgentTypeConfig('edit')
+
+  assert.equal(config.workerType, 'coder')
+  assert.equal(config.roleId, 'coder')
+  assert.equal(config.writeScope, 'sub-agent-edit')
+})
+
+test('SubAgentDispatcher returns error summary when execution dispatch limit exceeded', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    }),
+  })
+
+  const dispatcher = new SubAgentDispatcher(
+    {
+      resolve: () => ({
+        runtimeOverride: {
+          provider: 'openrouter',
+          model: 'test/model',
+          apiKey: 'key',
+          baseURL: 'https://example.com',
+        },
+        trace: { workerType: 'scout', routeCategory: 'scout', attempts: [] },
+      }),
+      markSuccess: () => undefined,
+      markFailure: () => undefined,
+      createRelaxedOpenRouterRoute: () => null,
+    } as any,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _id: string,
+        action: () => Promise<string>
+      ) => action(),
+    } as any,
+    {
+      systemConfig: { thinkingDepth: 'balanced' },
+      chatConfig: {
+        provider: 'openrouter',
+        model: 'test/model',
+        apiKey: 'key',
+        baseURL: 'https://example.com',
+      },
+    } as any
+  )
+
+  const parentCtx = {
+    sessionId: 'session-1',
+    abortSignal: new AbortController().signal,
+    hasWorkspaceRoot: () => false,
+    workspace: {
+      getRootPath: () => '/tmp/project',
+    },
+  } as any
+
+  const events = {
+    emitWorkerThread: () => undefined,
+    forWorkerExecution: () => ({
+      emitWorkerThread: () => undefined,
+    }),
+  } as any
+
+  const config = {
+    provider: 'openrouter',
+    model: 'test/model',
+    apiKey: 'key',
+    baseURL: 'https://example.com',
+    execution: { executionId: 'exec-1' },
+  } as any
+
+  let queryCount = 0
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      queryCount += 1
+      return `result-${queryCount}`
+    },
+  } as any)
+
+  const results = await Promise.all(
+    Array.from({ length: 20 }, (_item, index) =>
+      dispatcher.dispatch({
+        input: {
+          subagentType: 'explore',
+          prompt: `task ${index}`,
+        },
+        parentCtx,
+        events,
+        config,
+      })
+    )
+  )
+
+  const limited = results.filter((result) => result.includes('子 Agent 派发上限'))
+  assert.ok(limited.length > 0)
+  assert.equal(queryCount, 16)
+})
+
+test('SubAgentDispatcher re-throws abort errors instead of swallowing them', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = new SubAgentDispatcher(
+    router as any,
+    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
+    {
+      systemConfig: { thinkingDepth: 'balanced' },
+      chatConfig: baseConfig,
+    } as any
+  )
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
+    },
+  } as any)
+
+  await assert.rejects(
+    dispatcher.dispatch({
+      input: { subagentType: 'explore', prompt: 'task' },
+      parentCtx: createParentCtx(),
+      events: createStubEvents(),
+      config: baseConfig as any,
+    }),
+    (error: unknown) => AppError.from(error).code === 'EXECUTION_ABORTED'
+  )
+})
+
+test('SubAgentDispatcher reports provider health on success and failure', async () => {
+  installLogStub()
+  const success = createStubModelRouter()
+  const okDispatcher = new SubAgentDispatcher(
+    success.router as any,
+    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
+    {
+      systemConfig: { thinkingDepth: 'balanced' },
+      chatConfig: baseConfig,
+    } as any
+  )
+  okDispatcher.bindAgentRunner({ query: async () => 'done' } as any)
+  const okResult = await okDispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'task' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  assert.equal(okResult, 'done')
+  assert.deepEqual(success.successes, ['openrouter'])
+  assert.deepEqual(success.failures, [])
+
+  const failed = createStubModelRouter()
+  const failDispatcher = new SubAgentDispatcher(
+    failed.router as any,
+    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
+    {
+      systemConfig: { thinkingDepth: 'balanced' },
+      chatConfig: baseConfig,
+    } as any
+  )
+  failDispatcher.bindAgentRunner({
+    query: async () => {
+      throw new AppError('NETWORK', 'upstream 503')
+    },
+  } as any)
+  const failResult = await failDispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'task' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  assert.ok(failResult.includes('子 Agent 执行失败'))
+  assert.deepEqual(failed.successes, [])
+  assert.deepEqual(failed.failures, ['openrouter'])
+})
+
+test('SubAgentDispatcher takes one upfront approval, auto-approves normal ops but still bubbles high-risk', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const rec = createRecordingExecution(true)
+  let capturedCtx: any = null
+  dispatcher.bindAgentRunner({
+    query: async (_instruction: string, ctx: any) => {
+      capturedCtx = ctx
+      return 'done'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'edit files' },
+    parentCtx: { ...createParentCtx(), execution: rec.execution },
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(result, 'done')
+  // 父线程在开跑前提取一次预先批准，且强制人工确认（不被会话权限短路）。
+  assert.equal(rec.calls.length, 1)
+  assert.equal(rec.calls[0]?.options?.requireManualApproval, true)
+  // 批准后子 Agent 自主运行：常规（low）确认自动放行，不回父线程弹卡。
+  const midRunLow = await capturedCtx.execution.awaitConfirmationDecision('read a file', undefined, {
+    approvalRisk: 'low',
+  })
+  assert.equal(midRunLow.approved, true)
+  assert.equal(midRunLow.autoApproved, true)
+  assert.equal(rec.calls.length, 1)
+  // 但高危（high）操作仍冒泡给父线程真实确认——破坏性动作不被子 Agent 静默放行。
+  const midRunHigh = await capturedCtx.execution.awaitConfirmationDecision(
+    'rm -rf /tmp/x',
+    undefined,
+    { approvalRisk: 'high' }
+  )
+  assert.equal(midRunHigh.approved, true)
+  assert.notEqual(midRunHigh.autoApproved, true)
+  assert.equal(rec.calls.length, 2)
+})
+
+test('SubAgentDispatcher skips authorization prompt entirely in full-access mode', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const rec = createRecordingExecution(true)
+  dispatcher.bindAgentRunner({ query: async () => 'done' } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'edit files' },
+    parentCtx: { ...createParentCtx(), execution: rec.execution },
+    events: createStubEvents(),
+    config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
+  })
+
+  assert.equal(result, 'done')
+  assert.equal(rec.calls.length, 0)
+})
+
+test('SubAgentDispatcher does not run sub-agent when user rejects authorization', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const rec = createRecordingExecution(false, '现在不要改文件')
+  let queryCount = 0
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      queryCount += 1
+      return 'done'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'edit files' },
+    parentCtx: { ...createParentCtx(), execution: rec.execution },
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(queryCount, 0)
+  assert.ok(result.includes('未获授权'))
+  assert.ok(result.includes('现在不要改文件'))
+  assert.equal(rec.calls.length, 1)
+})
+
+test('SubAgentDispatcher refunds the dispatch slot when authorization is rejected', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  let runCount = 0
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      runCount += 1
+      return 'done'
+    },
+  } as any)
+
+  // 连续拒绝远超每次执行派发上限（16）的次数；若拒绝也吃名额，名额会被耗尽。
+  const reject = createRecordingExecution(false, 'no')
+  for (let i = 0; i < 20; i += 1) {
+    await dispatcher.dispatch({
+      input: { subagentType: 'edit', prompt: 'x' },
+      parentCtx: { ...createParentCtx(), execution: reject.execution },
+      events: createStubEvents(),
+      config: baseConfig as any,
+    })
+  }
+  assert.equal(runCount, 0)
+
+  // 退还名额后，正常派发仍可运行（不被上限拦截）。
+  const approve = createRecordingExecution(true)
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'x' },
+    parentCtx: { ...createParentCtx(), execution: approve.execution },
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  assert.equal(result, 'done')
+  assert.equal(runCount, 1)
+})

@@ -14,6 +14,10 @@ import { buildChatPageComposerControl } from './buildChatPageComposerControl'
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { useChatPageComposerDraftQueueSubmission } from './useChatPageComposerDraftQueueSubmission'
 
+export {
+  type ChatComposerCapabilities,
+  FullChatComposerCapabilities,
+} from './buildChatPageComposerControl'
 export type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 
 export interface UseChatPageComposerSurfaceReturn {
@@ -35,6 +39,7 @@ export function useChatPageComposerSurface(
   const wiring = useChatPageComposerDraftQueueSubmission(params)
 
   const control = buildChatPageComposerControl({
+    capabilities: params.composerCapabilities,
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
     placeholder: params.placeholder,

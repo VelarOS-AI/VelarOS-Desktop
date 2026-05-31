@@ -23,6 +23,8 @@ import type {
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
+  ChatSessionSearchRequest,
+  ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
   ChatSessionWorkspacePayloadSnapshot,
   ChatTranslateThinkingRequest,
@@ -41,6 +43,7 @@ import type { ChatStateStore } from '../storage/chat/StateStore'
 
 import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
+import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
 const AiSdkMaxRetries = 0
@@ -69,6 +72,8 @@ class ChatService {
     private readonly activeContextStore: ActiveContextStore,
     /** Context OS 动态检索服务，提供索引状态和按需 payload 读取。 */
     private readonly contextRetrievalService: ChatContextRetrievalService,
+    /** 跨会话搜索（关键词 + 向量重排）。 */
+    private readonly sessionSearchService: SessionSearchService,
     /** 读取当前模型与 provider 配置，供轻量独立模型请求复用。 */
     private readonly configService: ConfigService
   ) {}
@@ -285,6 +290,12 @@ class ChatService {
     payload: ChatArchiveActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
     return this.activeContextStore.archive(payload.sessionId, payload.filter)
+  }
+
+  public async handleSearchSessions(
+    payload: ChatSessionSearchRequest
+  ): Promise<ChatSessionSearchResponse> {
+    return this.sessionSearchService.searchSessions(payload)
   }
 }
 export { ChatService }

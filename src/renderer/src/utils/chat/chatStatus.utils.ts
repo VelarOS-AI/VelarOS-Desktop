@@ -40,7 +40,6 @@ const STATUS_LABEL_KEYS: Record<ChatRunStatus, MessageKey> = {
   completed: 'status.completed',
   aborted: 'status.aborted',
   failed: 'status.failed',
-  'max-steps': 'status.maxSteps',
   'awaiting-confirmation': 'status.awaitingConfirmation',
   'awaiting-input': 'status.awaitingInput',
 }
@@ -51,7 +50,6 @@ const STATUS_TONES: Record<ChatRunStatus, ChatStatusTone> = {
   completed: 'success',
   aborted: 'warning',
   failed: 'error',
-  'max-steps': 'warning',
   'awaiting-confirmation': 'warning',
   'awaiting-input': 'warning',
 }
@@ -133,7 +131,6 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
         t('status.turn', { count: runtime.activeTurn! })
       )
     case 'completed':
-    case 'max-steps':
       return optionalWhenLazy(runtime.completedTurns, () => t('status.totalTurns', { count: runtime.completedTurns }))
     case 'aborted':
       return t('status.stoppedRun')
@@ -181,12 +178,6 @@ export function getChatNoticeMeta(
       return {
         title: t('status.runAbortedTitle'),
         description: runtime.lastError ?? t('status.runAbortedDescription'),
-        tone: 'warning',
-      }
-    case 'max-steps':
-      return {
-        title: t('status.maxStepsTitle'),
-        description: t('status.maxStepsDescription'),
         tone: 'warning',
       }
     case 'awaiting-input':
@@ -294,11 +285,6 @@ export function getChatInlineNoticeMeta(
       return {
         tone: 'warning',
         text: runtime.lastError?.trim() || t('status.runAbortedDescription'),
-      }
-    case 'max-steps':
-      return {
-        tone: 'warning',
-        text: buildInlineNoticeText(t('status.maxStepsTitle'), t('status.maxStepsDescription')),
       }
     case 'awaiting-input':
       return {
