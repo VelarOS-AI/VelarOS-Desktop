@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天状态工具函数
+ * summary: 渲染层 · 工具函数工具函数：聊天状态的纯函数逻辑、输入输出与边界条件。
+ * area: renderer
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

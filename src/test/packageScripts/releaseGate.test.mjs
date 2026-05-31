@@ -1,5 +1,12 @@
+/**
+ * @test-meta
+ * title: 发布门禁脚本注册
+ * summary: 根脚本元测试：发布门禁在脚本注册表中的登记契约。
+ * area: meta
+ */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+
+import { test } from 'bun:test'
 
 import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-root-scripts.mjs'
 import { getScriptMetadata } from '../../../scripts/package-scripts/registry.mjs'

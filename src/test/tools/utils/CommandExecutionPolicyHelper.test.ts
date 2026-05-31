@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 命令执行策略辅助逻辑
+ * summary: 工具 · 辅助：验证命令执行策略辅助逻辑的核心行为与回归场景。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

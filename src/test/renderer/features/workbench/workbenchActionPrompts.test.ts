@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 操作提示词
+ * summary: 渲染层 · 功能：验证操作提示词的核心行为与回归场景。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -219,7 +225,7 @@ test('workbench action prompts promote command diagnostics into fix-problems act
   assert.match(fixProblems?.prompt ?? '', /src\/App\.tsx:4:1/)
 })
 
-test('workbench action prompts expose self-iteration only for VelarOS projects', () => {
+test('workbench action prompts expose dev-workbench only for VelarOS projects', () => {
   const genericActions = buildWorkbenchActionPrompts(
     buildInput({
       projectName: 'Customer App',
@@ -233,19 +239,19 @@ test('workbench action prompts expose self-iteration only for VelarOS projects',
       suggestedCommand: 'bun run check',
     })
   )
-  const selfIteration = velarosActions.find((action) => action.id === 'self-iteration-loop')
+  const devWorkbench = velarosActions.find((action) => action.id === 'dev-workbench-loop')
 
   assert.equal(
-    genericActions.some((action) => action.id === 'self-iteration-loop'),
+    genericActions.some((action) => action.id === 'dev-workbench-loop'),
     false
   )
-  assert.equal(selfIteration?.disabled, false)
-  assert.equal(selfIteration?.command, 'bun run scripts:run check:architecture')
-  assert.match(selfIteration?.prompt ?? '', /自迭代闭环/)
-  assert.match(selfIteration?.prompt ?? '', /当前项目验证入口/)
-  assert.match(selfIteration?.prompt ?? '', /项目文档与规范/)
-  assert.match(selfIteration?.prompt ?? '', /docs\/harness\/documentation-sync\.md/)
-  assert.match(selfIteration?.prompt ?? '', /docs\/modules\/workbench\.md/)
-  assert.match(selfIteration?.prompt ?? '', /bun run scripts:run check:architecture/)
-  assert.match(selfIteration?.prompt ?? '', /同步更新对应文档/)
+  assert.equal(devWorkbench?.disabled, false)
+  assert.equal(devWorkbench?.command, 'bun run scripts:run check:architecture')
+  assert.match(devWorkbench?.prompt ?? '', /自迭代闭环/)
+  assert.match(devWorkbench?.prompt ?? '', /当前项目验证入口/)
+  assert.match(devWorkbench?.prompt ?? '', /项目文档与规范/)
+  assert.match(devWorkbench?.prompt ?? '', /docs\/harness\/documentation-sync\.md/)
+  assert.match(devWorkbench?.prompt ?? '', /docs\/modules\/workbench\.md/)
+  assert.match(devWorkbench?.prompt ?? '', /bun run scripts:run check:architecture/)
+  assert.match(devWorkbench?.prompt ?? '', /同步更新对应文档/)
 })

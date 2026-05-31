@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 缩进参考线
+ * summary: 渲染层 · 功能：验证缩进参考线的核心行为与回归场景。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { Text } from '@codemirror/state'

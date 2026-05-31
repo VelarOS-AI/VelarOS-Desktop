@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天会话工作区载荷存储
+ * summary: 持久化 · 聊天持久化：聊天会话工作区载荷存储的读写、路径与存储契约。
+ * area: storage
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

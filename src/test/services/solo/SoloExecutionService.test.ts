@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 单人执行服务
+ * summary: 服务 · 单人：验证单人执行服务的核心行为与回归场景。
+ * area: services
+ */
 import assert from 'node:assert/strict'
 
 import type { ModelMessage } from 'ai'

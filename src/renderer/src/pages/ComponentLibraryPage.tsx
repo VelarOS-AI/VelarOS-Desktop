@@ -1,5 +1,6 @@
 /**
- * 组件库演示路由页面（DEV / 调试开关）；registry 与示例在 `@/features/componentLibrary`。
+ * 组件库独立网页入口页面；registry 与示例在 `@/features/componentLibrary`。
+ * 通过 `bun run component-library:browser` 打开，不在 Electron 主应用侧栏中注册。
  */
 import { memo, type ReactElement, useMemo, useState } from 'react'
 

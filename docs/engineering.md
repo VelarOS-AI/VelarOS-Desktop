@@ -6,7 +6,7 @@
 
 - `src/main/bootstrap/**` 只做对象图装配和生命周期。
 - `src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
-- `src/main/selfIteration/**` 是 legacy compatibility 区域，只接受兼容维护和清退改动；不要在这里新增现役内核能力。
+- `src/main/execution/devWorkbench/**` 提供开发工作台运行/验证账本（文件态 `.velaros/agent-runs/`）与 session worktree 生命周期；外部 Agent 通过 `velaros agent` / `velaros quality` CLI 驱动质量门禁，不再使用 HTTP 网关或 aiManager 命名。
 - 通用能力优先进入 `packages/*`，确保未来可以作为 npm 包独立安装。
 - `src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper 放 `packages/agent-runtime`。
 - 工具集合按真实能力来源聚合，不再为每个 package 留 main 桥接文件。
@@ -50,13 +50,14 @@ src/main/workspace/
 
 不适合：可复用算法、模型 provider、browser session runtime、workspace tool schema、memory/knowledge domain 这类可独立成包的实现。
 
-Legacy compatibility：
+开发工作台：
 
 ```text
-src/main/selfIteration/
+src/main/execution/devWorkbench/
+src/renderer/src/features/devWorkbench/
 ```
 
-只用于旧 Dev Console / 外部任务网关兼容和迁移清退。新的执行、监督、质量和能力控制面应落在 `src/main/execution/**`、`src/main/tools/**`、`packages/agent-runtime/**` 或后续 Capability Registry，而不是继续扩展 self-iteration / AI manager 命名。
+提供 dev 会话下的完整聊天能力 + 轻量运行/验证账本。已移除 selfIteration / aiManager / AppTaskServer HTTP 网关；外部控制统一走 `velaros agent` / `velaros quality` CLI 与 `.velaros/agent-runs/` artifact 桥。
 
 ## Packages
 

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 路径路径包容辅助逻辑
+ * summary: 共享 · 工具函数：验证路径路径包容辅助逻辑的核心行为与回归场景。
+ * area: shared
+ */
 import assert from 'node:assert/strict'
 import { posix, win32 } from 'node:path'
 

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 编码会话跟踪器
+ * summary: 主进程 · 智能体：验证编码会话跟踪器的核心行为与回归场景。
+ * area: main
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

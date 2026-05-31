@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 运行配置档
+ * summary: 主进程 · 智能体：验证运行配置档的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

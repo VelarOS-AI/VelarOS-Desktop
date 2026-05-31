@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区读取批量
+ * summary: 工具 · 集合工具集合：工作区读取批量的模式定义、执行与返回格式。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

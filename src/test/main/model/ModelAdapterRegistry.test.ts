@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 模型适配器注册表
+ * summary: 主进程 · 模型：验证模型适配器注册表的核心行为与回归场景。
+ * area: main
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 浏览器工作区自动服务
+ * summary: 主进程 · 基础设施浏览器基础设施：浏览器工作区自动服务的会话、页面与自动化行为。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

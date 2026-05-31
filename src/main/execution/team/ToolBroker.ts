@@ -28,7 +28,7 @@ import { CodingSessionTracker } from '../../agent/CodingSessionTracker'
 import { type ToolContextBuilder } from '../../agent/context/ToolContext'
 import { resolveRuntimePromptFeatures } from '../../agent/RuntimePromptFeatures'
 import type { ConfigService } from '../../config/Service'
-import type { SelfIterationDomainService } from '../../selfIteration/Domain'
+import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { CodingSessionSnapshot, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
@@ -213,7 +213,7 @@ class ToolBroker {
     modelRouter: TeamModelRouter,
     private readonly configService: ConfigService,
     private readonly toolRegistry: ToolRegistry,
-    private readonly selfIterationDomainService: SelfIterationDomainService
+    private readonly devWorkbenchDomainService: DevWorkbenchDomainService
   ) {
     this.workerQueryRunner = new WorkerQueryRunner(agentRunner, modelRouter)
   }
@@ -399,7 +399,7 @@ class ToolBroker {
       },
       memoryDomainService: this.memoryDomainService,
       knowledgeDomainService: this.knowledgeDomainService,
-      selfIterationDomainService: this.selfIterationDomainService,
+      devWorkbenchDomainService: this.devWorkbenchDomainService,
       disabledToolNames: systemConfig.disabledToolNames,
       systemDomainService: this.systemDomainService,
       workspaceRootService: this.workspaceRootService,

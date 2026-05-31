@@ -12,7 +12,7 @@ main 已收敛为按能力聚合的 `src/main/*`，通用实现进入可独立�
 - browser runtime -> `packages/browser-runtime`
 - browser/workspace/system/office tools -> `packages/*-tools`
 
-main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 workspace/system 这类 desktop-bound 能力。`src/main/selfIteration/**` 和 AI manager 命名保留为 legacy compatibility 区域，只做兼容维护和清退，不再作为后端重构投资方向。
+main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 workspace/system 这类 desktop-bound 能力。`selfIteration` / `aiManager` / AppTaskServer 已清退；开发工作台位于 `src/main/execution/devWorkbench/**` 与 `features/devWorkbench`。
 
 ## 已完成
 
@@ -42,7 +42,7 @@ main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 worksp
 - 不为每个 package 增加 main 桥接文件。
 - 不把只有一两个文件的工具拆成独立 npm 包。
 - 不为了目录美观移动稳定代码。
-- 不在 `selfIteration` / AI manager 旧命名下新增现役执行、监督、质量或能力控制面；需要新增时落到 execution/tools/agent-runtime/capability 方向。
+- 不在 `devWorkbench` / AI manager 旧命名下新增现役执行、监督、质量或能力控制面；需要新增时落到 execution/tools/agent-runtime/capability 方向。
 
 ## 验收
 

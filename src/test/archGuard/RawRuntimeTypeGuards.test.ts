@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 运行时类型守卫
+ * summary: 架构护栏：原始运行时类型守卫的集中定义与引用。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

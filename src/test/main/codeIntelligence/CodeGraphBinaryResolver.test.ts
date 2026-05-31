@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 代码图谱二进制解析器
+ * summary: 主进程 · 代码智能代码智能：代码图谱二进制解析器的符号、图谱与并发解析。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 原型扩展策略
+ * summary: 架构护栏：全局原型扩展的装载与使用策略。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

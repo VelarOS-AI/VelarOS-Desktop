@@ -1,4 +1,10 @@
 /**
+ * @test-meta
+ * title: 工作区领域服务
+ * summary: 领域 · 工作区：验证工作区领域服务的核心行为与回归场景。
+ * area: domain
+ */
+/**
  * WorkspaceDomainService tests — post @velaros/workspace kernel integration.
  *
  * All file I/O now goes through the workspace kernel.

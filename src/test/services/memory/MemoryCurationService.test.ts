@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 记忆整理服务
+ * summary: 服务 · 记忆：验证记忆整理服务的核心行为与回归场景。
+ * area: services
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

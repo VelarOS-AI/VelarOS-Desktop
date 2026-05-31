@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 气泡富文本模型
+ * summary: 渲染层 · 工具函数：验证气泡富文本模型的核心行为与回归场景。
+ * area: renderer
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

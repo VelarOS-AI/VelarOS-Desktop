@@ -18,9 +18,12 @@ import {
   RENDERER_CHAT_INPUT_UTILS_FILE,
   RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE,
   RENDERER_COMPONENT_LIBRARY_BUSINESS_EXAMPLES_FILE,
+  RENDERER_COMPONENT_LIBRARY_HTML_FILE,
+  RENDERER_COMPONENT_LIBRARY_MAIN_FILE,
   RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE,
   RENDERER_COMPONENT_LIBRARY_REGISTRY_ENTRIES_DIR,
   RENDERER_PAGE_REGISTRY_FILE,
+  ROOT_DIR,
   RENDERER_PAGE_TYPES_FILE,
   RENDERER_PAGES_CONFIG_FILE,
   RENDERER_PAGES_DIR,
@@ -239,10 +242,10 @@ function checkRendererPageRegistry(report) {
   if (
     !rendererAppSource.includes('PageDefinitions.map') ||
     !rendererAppSource.includes('renderPageRoute') ||
-    /<Route\s+path=\{getPagePath\(['"](chat|memory|settings|componentLibrary|devConsole)['"]\)\}/.test(
+    /<Route\s+path=\{getPagePath\(['"](chat|memory|settings|devWorkbench)['"]\)\}/.test(
       rendererAppSource
     ) ||
-    /from\s+['"]\.\/pages\/(?:ChatPage|MemoryPage|SettingsPage|ComponentLibraryPage|DevConsolePage)['"]/.test(
+    /from\s+['"]\.\/pages\/(?:ChatPage|MemoryPage|SettingsPage|DevWorkbenchPage)['"]/.test(
       rendererAppSource
     )
   ) {
@@ -253,7 +256,7 @@ function checkRendererPageRegistry(report) {
 
   if (
     !rendererSidebarSource.includes('getVisibleNavigationPageDefinitions') ||
-    /\bshow(?:DevConsole|ComponentLibrary)\b/.test(rendererSidebarSource)
+    /\bshow(?:DevWorkbench|ComponentLibrary)\b/.test(rendererSidebarSource)
   ) {
     pageSection.add(
       'Sidebar.tsx must derive visible navigation pages from the page registry instead of duplicating dev gates.'
@@ -263,7 +266,7 @@ function checkRendererPageRegistry(report) {
   if (
     !rendererSidebarNavigationSource.includes('pages.map') ||
     rendererSidebarNavigationSource.includes('@phosphor-icons/react') ||
-    /id:\s*['"](chat|workbench|memory|devConsole|componentLibrary|settings)['"]/.test(
+    /id:\s*['"](chat|workbench|memory|devWorkbench|settings)['"]/.test(
       rendererSidebarNavigationSource
     )
   ) {
@@ -322,32 +325,58 @@ function checkSettingsPageRegistry(report) {
 
 function checkComponentLibraryPreviewRuntime(report) {
   const previewSection = report.section('Component library preview runtime')
-  const rendererRootRuntimeSource = readFileSync(RENDERER_ROOT_RUNTIME_FILE, 'utf-8')
+  const rendererComponentLibraryMainSource = existsSync(RENDERER_COMPONENT_LIBRARY_MAIN_FILE)
+    ? readFileSync(RENDERER_COMPONENT_LIBRARY_MAIN_FILE, 'utf-8')
+    : ''
   const rendererComponentLibraryPreviewRuntimeSource = existsSync(
     RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE
   )
     ? readFileSync(RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE, 'utf-8')
     : ''
-  const rendererComponentLibraryPreviewGateSource = [
-    rendererRootRuntimeSource,
-    rendererComponentLibraryPreviewRuntimeSource,
-  ].join('\n')
+  const devComponentLibraryBrowserSource = existsSync(
+    resolve(ROOT_DIR, 'scripts/devComponentLibraryBrowser.mjs')
+  )
+    ? readFileSync(resolve(ROOT_DIR, 'scripts/devComponentLibraryBrowser.mjs'), 'utf-8')
+    : ''
+  const rendererRootRuntimeSource = readFileSync(RENDERER_ROOT_RUNTIME_FILE, 'utf-8')
   const rendererSystemConfigStateSource = readFileSync(RENDERER_SYSTEM_CONFIG_STATE_FILE, 'utf-8')
 
   if (
-    !rendererComponentLibraryPreviewGateSource.includes('isComponentLibraryPreviewRuntime') ||
-    !rendererComponentLibraryPreviewGateSource.includes('import.meta.env.DEV') ||
-    !rendererComponentLibraryPreviewGateSource.includes('rendererIpcAvailable') ||
-    !rendererComponentLibraryPreviewGateSource.includes("hash.startsWith('#/component-library')") ||
-    !rendererComponentLibraryPreviewGateSource.includes("pathname === '/component-library'") ||
-    !rendererComponentLibraryPreviewGateSource.includes(
-      "import('../pages/ComponentLibraryPage')"
-    ) ||
-    !rendererComponentLibraryPreviewGateSource.includes('<LazyComponentLibraryPage />') ||
-    !rendererComponentLibraryPreviewGateSource.includes('<GlobalMessageProvider>')
+    !existsSync(RENDERER_COMPONENT_LIBRARY_HTML_FILE) ||
+    !devComponentLibraryBrowserSource.includes('index.component-library.html')
   ) {
     previewSection.add(
-      'RootRuntime must keep a dev-only, no-preload component-library browser preview runtime.'
+      'Component library must use src/renderer/index.component-library.html as the standalone browser entry.'
+    )
+  }
+
+  if (
+    !rendererComponentLibraryMainSource.includes('ComponentLibraryPreviewRuntime')
+  ) {
+    previewSection.add(
+      'main.component-library.tsx must mount ComponentLibraryPreviewRuntime as the standalone browser entry.'
+    )
+  }
+
+  if (
+    rendererRootRuntimeSource.includes('ComponentLibraryPreviewRuntime') ||
+    rendererRootRuntimeSource.includes('isComponentLibraryPreviewRuntime') ||
+    rendererRootRuntimeSource.includes('/component-library')
+  ) {
+    previewSection.add(
+      'RootRuntime must not embed component-library preview routing; use main.component-library.tsx instead.'
+    )
+  }
+
+  if (
+    !rendererComponentLibraryPreviewRuntimeSource.includes(
+      "import('../pages/ComponentLibraryPage')"
+    ) ||
+    !rendererComponentLibraryPreviewRuntimeSource.includes('<LazyComponentLibraryPage />') ||
+    !rendererComponentLibraryPreviewRuntimeSource.includes('<GlobalMessageProvider>')
+  ) {
+    previewSection.add(
+      'componentLibraryPreviewRuntime must lazy-load ComponentLibraryPage with GlobalMessageProvider.'
     )
   }
 
@@ -357,7 +386,7 @@ function checkComponentLibraryPreviewRuntime(report) {
     )
   ) {
     previewSection.add(
-      'componentLibraryPreviewRuntime must lazy-load ComponentLibraryPage so the normal route and preview runtime stay chunk-compatible.'
+      'componentLibraryPreviewRuntime must lazy-load ComponentLibraryPage instead of importing it eagerly.'
     )
   }
 

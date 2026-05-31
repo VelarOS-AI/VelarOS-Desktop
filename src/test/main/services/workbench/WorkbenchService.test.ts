@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作台服务
+ * summary: 主进程 · 服务：验证工作台服务的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'

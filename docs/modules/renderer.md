@@ -49,9 +49,9 @@ pages
 - `components/ui/**`：无业务语义的基础控件和布局原语；根目录只保留 `index.ts`，实现按 `buttons`、`forms`、`layout`、`overlays`、`display` 分组。
 - `components/settings/**`：settings 页面壳、section 排版和表单/dialog 渲染；状态和 IPC 通过 `hooks/settings/**` 注入。
 - `hooks/**`：跨 feature 复用的 renderer-only 状态和副作用。
-- `utils/**`：renderer-only 纯 helper，按 `chat`、`tool`、`browser`、`workspace`、`model`、`markdown`、`style`、`app`、`selfIteration` 等职责分目录。
+- `utils/**`：renderer-only 纯 helper，按 `chat`、`tool`、`browser`、`workspace`、`model`、`markdown`、`style`、`app`、`devWorkbench` 等职责分目录。
 - `styles/**`：CSS Module，按 `ui`、`components/<layer>/<domain>`、`features/<feature>`、`pages` 归档；全局 token 来自 `index.css`，视觉域 token 来自对应 scope。
-- `features/devConsole/**` 当前根目录保留页面 presentation/model context 和观测台装配 helper；hooks 在 `hooks/**`，self-iteration prompt/model helper 在 `selfIteration/**`，页面辅助模型在 `models/**`。外部任务 decision / repair handoff 由 `selfIteration/selfIterationExternalTaskDecision.ts` 派生，AI Manager 指令时间线由 `aiManager/**` 派生；renderer 不再保留页面自驱闭环、额外验证实例、聊天 marker 合入或宿主重启恢复 UI。`models/devConsolePage*.ts` 收纳纯派生键等纯函数，供 `useDevConsolePageModel.tsx` 与子 hook 装配。跨 Workbench 和 Dev Console 共用的自我迭代项目路线、文档同步和验证基线提示放在 `utils/selfIteration/**`。
+- `features/devWorkbench/**` 当前根目录保留页面 presentation/model context 和观测台装配 helper；hooks 在 `hooks/**`，dev-workbench prompt/model helper 在 `devWorkbench/**`，页面辅助模型在 `models/**`。外部任务 decision / repair handoff 由 `devWorkbench/devWorkbenchExternalTaskDecision.ts` 派生，AI Manager 指令时间线由 `aiManager/**` 派生；renderer 不再保留页面自驱闭环、额外验证实例、聊天 marker 合入或宿主重启恢复 UI。`models/devWorkbenchPage*.ts` 收纳纯派生键等纯函数，供 `useDevWorkbenchPageModel.tsx` 与子 hook 装配。跨 Workbench 和 Dev Console 共用的自我迭代项目路线、文档同步和验证基线提示放在 `utils/devWorkbench/**`。
 - `features/workbench/WorkbenchPage.tsx` 保持 IDE surface 装配层；feature 内部按 `components/**`、`hooks/**`、`models/**`、`types/**` 归档，layout、Git 派生、顶部 run command、快捷键、独立窗口、locked project sync、editor navigation 等状态在对应 hook/model 中维护。
 - `features/chat/**` 根目录只保留 `index.ts` 和说明文档，surface 在 `surfaces/**`，页面级 composer 接线在 `hooks/**`；`features/componentLibrary/**` 根目录只保留页面入口和出口，示例、注册表、模型分别在 `examples/**`、`registry/**`、`models/**`。
 - `hooks/app/**`、`hooks/settings/**`、`hooks/chat/**` 根目录不放具体实现，按 provider/navigation/preferences/result、settings domain、chat browser/composer/conversation/messages/bridges/runtime 等职责分组。
@@ -106,7 +106,7 @@ page/component
 - 新 chat conversation 展示能力：优先按纯 render model、内容块组件、动作组件、feature-local 展示组件和 `hooks/chat/**` view model 拆分；不要把 markdown 解析、工具调用聚合、附件预览、系统建议卡片、文件变更 preview/open/rollback、路径 action view model 和副作用动作重新堆回 `MessageBubble.tsx` 或 render-only 子组件。
 - `components/chat/**` 作为展示组件目录，不直接调用 preload；browser stage、composer 系统设置、message actions 等接线统一落到 `hooks/chat/**` 或 `features/chat/**`。
 - 新 chat runtime 能力按职责落到 `runtime/models/**`、`runtime/effects/**`、`runtime/ipc/**` 或 `runtime/hooks/**`；`useChat.tsx` / `useChatStreaming.ts` / `useChatExecutionActions.ts` / session/persistence hooks 保持流程编排，不直接吸收 workspace IPC、persistence IPC、session delete IPC、snapshot recovery、stream event reducer bridge、execution IPC、stream abort、rewind cleanup 和纯判断表。
-- 新自我迭代 UI 状态优先放 `features/devConsole/selfIteration/**`、`features/devConsole/aiManager/**` 或对应 hook；external task decision、repair handoff、外部指令展示等不能散落成页面内 ad hoc 字符串。
+- 新自我迭代 UI 状态优先放 `features/devWorkbench/devWorkbench/**`、`features/devWorkbench/aiManager/**` 或对应 hook；external task decision、repair handoff、外部指令展示等不能散落成页面内 ad hoc 字符串。
 
 ## 测试锚点
 

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 质量配置完整性
+ * summary: 质量元测试：质量配置文件引用的文档与测试路径必须真实存在。
+ * area: quality
+ */
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -53,11 +59,11 @@ test('quality suites only reference existing docs and bun test targets', () => {
   assert.deepEqual(missingReferences, [])
 })
 
-test('legacy self-iteration is not a first-class quality domain', () => {
+test('legacy dev-workbench is not a first-class quality domain', () => {
   const legacySuites = qualityConfig.suites
     .filter(
       (suite: QualitySuite) =>
-        suite.domain === 'self-iteration' || suite.id === 'test:self-iteration'
+        suite.domain === 'dev-workbench' || suite.id === 'test:dev-workbench'
     )
     .map((suite: QualitySuite) => suite.id)
 

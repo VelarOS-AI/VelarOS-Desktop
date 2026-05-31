@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 智能体技能仓库
+ * summary: 主进程 · 智能体技能：智能体技能仓库的加载、配置与提供方式。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

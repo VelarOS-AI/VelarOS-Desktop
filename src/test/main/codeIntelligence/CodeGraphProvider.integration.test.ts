@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 代码图谱提供者集成测试
+ * summary: 主进程 · 代码智能集成测试：代码图谱提供者跨模块协作与端到端路径。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

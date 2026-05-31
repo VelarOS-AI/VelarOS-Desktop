@@ -119,7 +119,7 @@ const ROOT_SCRIPT_METADATA = {
   'component-library:browser': {
     category: CATEGORY_LABELS.componentLibrary,
     audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '先验证组件库文档，再打开本地组件浏览器。',
+    summary: '打开独立网页版组件库（不经 Electron 主应用）。',
   },
   check: {
     category: CATEGORY_LABELS.quality,
@@ -214,7 +214,37 @@ const ROOT_SCRIPT_METADATA = {
   test: {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.ai,
-    summary: '运行 Bun 测试套件。',
+    summary: '运行完整测试：先跑 App 纯逻辑测试，再跑各 package 自带测试。',
+  },
+  'test:app': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.internal,
+    summary: '内部命令（经 scripts:run / 控制台调用）：用 Bun 跑 src/test 下的 App 测试（走源码解析，不构建 package）。',
+  },
+  'test:packages': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.internal,
+    summary: '内部命令（经 scripts:run / 控制台调用）：委托各发布型 package 自己的 test 脚本（先 build 再 node:test，测的是 dist 发布产物）。',
+  },
+  'test:eval:mock': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.internal,
+    summary: '内部命令（经 scripts:run / 控制台调用）：运行确定性 Agent eval（录制-回放，不调用真实模型，零成本，PR 阻塞）。',
+  },
+  'eval:dry-run': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.internal,
+    summary: '内部命令（经 scripts:run / 控制台调用）：真模型 eval 的预演，估算预算上限，不调用模型、不花钱。',
+  },
+  'eval:real': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.internal,
+    summary: '内部命令（经 scripts:run / 控制台调用）：真模型 nightly eval（默认 AirJelly），默认拒跑，必须人工同意 + 预算闸门通过才执行。',
+  },
+  'quality:console': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.daily,
+    summary: '启动本地网页质量控制台（Light 主题）：按分类列出全部已注册命令+中文说明，点击运行任意命令/套件（含付费），可实时看输出并手动终止。',
   },
   'rebuild:native': {
     category: CATEGORY_LABELS.install,

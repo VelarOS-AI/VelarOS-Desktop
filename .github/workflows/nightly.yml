@@ -1,0 +1,96 @@
+name: Nightly
+
+# 分两段：
+#  1) nightly-full（定时 + 手动）：全量 App + 全 packages + 确定性 eval + 真模型 eval 的预演(dry-run)。
+#     全免费，绝不调用真实模型。
+#  2) real-llm-eval（仅手动 workflow_dispatch + 受保护 Environment 批准）：真模型 nightly eval。
+#     deny-by-default、付费、非阻塞。任何一道闸门失败都只会“跳过、不花钱”。
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 每日 UTC 18:00（侦察 + 免费全量），不触发付费路径
+  workflow_dispatch:
+    inputs:
+      run_real_llm:
+        description: '是否在本次手动运行中执行真模型 eval（需受保护环境批准）'
+        type: boolean
+        default: false
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly-full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.15
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Full quality gate (all suites except manual/paid)
+        run: node scripts/quality/run.mjs --all
+
+      - name: App tests (full)
+        run: bun run scripts:run test:app
+
+      - name: Published package self-tests (build + node:test)
+        run: bun run scripts:run test:packages
+
+      - name: Agent eval (deterministic, free)
+        run: bun run scripts:run test:eval:mock
+
+      - name: Real-LLM eval BUDGET DRY-RUN (no spend, no model calls)
+        run: bun run scripts:run eval:dry-run
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-${{ github.run_id }}
+          path: .velaros/test-runs/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  real-llm-eval:
+    # 只在手动触发且显式勾选时运行；schedule 永远不会进入付费路径。
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_real_llm }}
+    needs: nightly-full
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # 受保护环境：在 GitHub 上为该 environment 配置 required reviewers，
+    # 第二个人在 UI 批准后，下面的 secrets/vars 才会解锁。
+    environment: real-llm-eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.15
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Real-LLM eval (paid, human-gated, non-blocking)
+        continue-on-error: true
+        env:
+          # deny-by-default 总开关；缺任意一项都会让 harness 跳过、不花钱。
+          VELAROS_EVAL_ENABLED: 'true'
+          VELAROS_EVAL_APPROVED: 'true'
+          # 默认 AirJelly；密钥归属在受保护环境，harness 不持有裸 LLM key。
+          VELAROS_EVAL_PROVIDER: ${{ vars.VELAROS_EVAL_PROVIDER || 'airjelly' }}
+          VELAROS_EVAL_AIRJELLY_REFRESH_TOKEN: ${{ secrets.VELAROS_EVAL_AIRJELLY_REFRESH_TOKEN }}
+        run: bun run scripts:run eval:real
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-llm-eval-${{ github.run_id }}
+          path: .velaros/test-runs/
+          if-no-files-found: ignore
+          retention-days: 30

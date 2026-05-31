@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 执行事件总线
+ * summary: 主进程 · 事件：验证执行事件总线的核心行为与回归场景。
+ * area: main
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

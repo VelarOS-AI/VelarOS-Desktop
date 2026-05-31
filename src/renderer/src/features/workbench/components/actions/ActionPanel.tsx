@@ -79,7 +79,7 @@ function actionIcon(id: WorkbenchActionPromptId): ReactElement {
     case 'project-review': {
       return <TerminalWindowIcon size={13} />
     }
-    case 'self-iteration-loop': {
+    case 'dev-workbench-loop': {
       return <ArrowsClockwiseIcon size={13} />
     }
     default: {
@@ -242,8 +242,8 @@ export function ActionPanel({
       case 'verification': {
         return t('workbench.actionVerification')
       }
-      case 'self-iteration-loop': {
-        return t('workbench.actionSelfIteration')
+      case 'dev-workbench-loop': {
+        return t('workbench.actionDevWorkbench')
       }
       default: {
         return t('workbench.actionImplementationPass')

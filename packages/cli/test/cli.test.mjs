@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 桌面命令行工具
+ * summary: 发布契约：构建后验证命令行分发产物与帮助信息。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -80,17 +86,17 @@ test('velaros cli exposes agent as a formal namespace', async () => {
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.cli.agent.manifest')
   assert.equal(parsed.result.namespace, 'agent')
-  assert.deepEqual(parsed.result.commands, ['help', 'manifest', 'status'])
+  assert.deepEqual(parsed.result.commands, ['help', 'manifest', 'status', 'run', 'verify'])
 })
 
 test('velaros agent status reads task artifacts without a script bridge', async () => {
   const { runVelarosCli } = await import(cliPath.href)
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'velaros-agent-cli-'))
-  const taskDir = join(workspaceRoot, '.velaros', 'self-iteration', 'tasks', 'task-1')
-  const taskJsonPath = '.velaros/self-iteration/tasks/task-1/task.json'
+  const taskDir = join(workspaceRoot, '.velaros', 'agent-runs', 'tasks', 'task-1')
+  const taskJsonPath = '.velaros/agent-runs/tasks/task-1/task.json'
   const ledger = {
     schemaVersion: 1,
-    kind: 'velaros.selfIterationTaskRun',
+    kind: 'velaros.devWorkbenchTaskRun',
     taskId: 'task-1',
     result: {
       status: 'passed',
@@ -100,8 +106,9 @@ test('velaros agent status reads task artifacts without a script bridge', async 
   try {
     mkdirSync(taskDir, { recursive: true })
     writeFileSync(join(taskDir, 'task.json'), JSON.stringify(ledger), 'utf8')
+    mkdirSync(join(workspaceRoot, '.velaros', 'agent-runs'), { recursive: true })
     writeFileSync(
-      join(workspaceRoot, '.velaros', 'self-iteration', 'latest-task.json'),
+      join(workspaceRoot, '.velaros', 'agent-runs', 'latest-task.json'),
       JSON.stringify({
         schemaVersion: 1,
         taskId: 'task-1',
@@ -131,7 +138,7 @@ test('velaros agent status reads task artifacts without a script bridge', async 
   }
 })
 
-test('agent help does not expose stale ai-manager, self-iteration, or local AI script names', async () => {
+test('agent help does not expose stale ai-manager, dev-workbench, or local AI script names', async () => {
   const { runVelarosCli } = await import(cliPath.href)
 
   const result = await runVelarosCli(['agent', 'help'])
@@ -139,11 +146,11 @@ test('agent help does not expose stale ai-manager, self-iteration, or local AI s
   assert.equal(result.exitCode, 0)
   assert.match(result.text, /VelarOS Agent CLI/)
   assert.doesNotMatch(result.text, /ai-manager/)
-  assert.doesNotMatch(result.text, /self-iteration/)
+  assert.doesNotMatch(result.text, /dev-workbench/)
   assert.doesNotMatch(result.text, /ai-local-cli/)
 })
 
-test('velaros root help hides stale ai-manager and self-iteration namespaces', async () => {
+test('velaros root help hides stale ai-manager and dev-workbench namespaces', async () => {
   const { runVelarosCli } = await import(cliPath.href)
 
   const result = await runVelarosCli(['help'])
@@ -151,22 +158,22 @@ test('velaros root help hides stale ai-manager and self-iteration namespaces', a
   assert.equal(result.exitCode, 0)
   assert.match(result.text, /agent/)
   assert.doesNotMatch(result.text, /ai-manager/)
-  assert.doesNotMatch(result.text, /self-iteration/)
+  assert.doesNotMatch(result.text, /dev-workbench/)
 })
 
 test('velaros cli no longer exposes old agent namespaces', async () => {
   const { runVelarosCli } = await import(cliPath.href)
 
-  const selfIterationResult = await runVelarosCli(['self-iteration', 'help', '--json'])
+  const devWorkbenchResult = await runVelarosCli(['dev-workbench', 'help', '--json'])
   const aiManagerResult = await runVelarosCli(['ai-manager', 'help', '--json'])
   const scriptBackedAgentResult = await runVelarosCli(['agent', 'schema', '--json'])
   const taskTemplateResult = await runVelarosCli(['quality', 'task-template', '--json'])
 
-  assert.equal(selfIterationResult.exitCode, 2)
+  assert.equal(devWorkbenchResult.exitCode, 2)
   assert.equal(aiManagerResult.exitCode, 2)
   assert.equal(scriptBackedAgentResult.exitCode, 2)
   assert.equal(taskTemplateResult.exitCode, 2)
-  assert.equal(JSON.parse(selfIterationResult.text).error.code, 'UNKNOWN_NAMESPACE')
+  assert.equal(JSON.parse(devWorkbenchResult.text).error.code, 'UNKNOWN_NAMESPACE')
   assert.equal(JSON.parse(aiManagerResult.text).error.code, 'UNKNOWN_NAMESPACE')
   assert.equal(JSON.parse(scriptBackedAgentResult.text).error.code, 'UNKNOWN_COMMAND')
   assert.equal(JSON.parse(taskTemplateResult.text).error.code, 'UNKNOWN_COMMAND')

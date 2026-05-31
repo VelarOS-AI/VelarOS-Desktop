@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 默认编辑器
+ * summary: 主进程 · 系统持久化：默认编辑器的读写、路径与存储契约。
+ * area: main
+ */
 import '../../../../../shared/extensions'
 
 import assert from 'node:assert/strict'

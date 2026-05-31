@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区包版本
+ * summary: 工具 · 集合工具集合：工作区包版本的模式定义、执行与返回格式。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

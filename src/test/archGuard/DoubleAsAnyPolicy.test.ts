@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 双重任意类型策略
+ * summary: 架构护栏：禁止滥用双重任意类型转换。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

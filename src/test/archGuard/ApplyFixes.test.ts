@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 批量自动修复
+ * summary: 架构护栏：门禁自动修复批处理与上下文应用逻辑。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

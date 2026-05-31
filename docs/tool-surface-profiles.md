@@ -39,7 +39,7 @@ VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分
 默认建议：
 
 - 聊天页默认 `guided`。
-- Dev/self-iteration 可默认 `direct`。
+- Dev/dev-workbench 可默认 `direct`。
 - 高成本强模型可以默认 `direct`，但不直接默认 `expert`。
 - `expert` 应该由用户选择或模型明确申请，避免 schema 膨胀和误用。
 

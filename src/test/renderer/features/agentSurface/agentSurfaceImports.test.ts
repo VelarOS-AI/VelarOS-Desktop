@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 界面
+ * summary: 渲染层 · 功能：验证界面的核心行为与回归场景。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
@@ -20,8 +26,8 @@ const WorkbenchAgentSurfaceSource = readFileSync(
   'src/renderer/src/features/workbench/hooks/useWorkbenchAgentSurface.ts',
   'utf8'
 )
-const DevConsolePageModelSource = readFileSync(
-  'src/renderer/src/features/devConsole/hooks/useDevConsolePageModel.tsx',
+const DevWorkbenchPageModelSource = readFileSync(
+  'src/renderer/src/features/devWorkbench/hooks/useDevWorkbenchPageModel.tsx',
   'utf8'
 )
 
@@ -47,10 +53,10 @@ test('workbench assistant uses the isolated workbench agent surface', () => {
 })
 
 test('dev console uses agent surface adapters instead of chat page private wiring', () => {
-  assert.match(DevConsolePageModelSource, /useAgentSurfaceComposer/)
-  assert.match(DevConsolePageModelSource, /useAgentSurfaceWorkspaceBrowser/)
-  assert.match(DevConsolePageModelSource, /agentSurfaceWorkspaceRefreshKey/)
-  assert.doesNotMatch(DevConsolePageModelSource, /useChatPageComposerSurface/)
-  assert.doesNotMatch(DevConsolePageModelSource, /useChatPageWorkspaceBrowserSlice/)
-  assert.doesNotMatch(DevConsolePageModelSource, /chatPageWorkspaceRefreshKey/)
+  assert.match(DevWorkbenchPageModelSource, /useAgentSurfaceComposer/)
+  assert.match(DevWorkbenchPageModelSource, /useAgentSurfaceWorkspaceBrowser/)
+  assert.match(DevWorkbenchPageModelSource, /agentSurfaceWorkspaceRefreshKey/)
+  assert.doesNotMatch(DevWorkbenchPageModelSource, /useChatPageComposerSurface/)
+  assert.doesNotMatch(DevWorkbenchPageModelSource, /useChatPageWorkspaceBrowserSlice/)
+  assert.doesNotMatch(DevWorkbenchPageModelSource, /chatPageWorkspaceRefreshKey/)
 })

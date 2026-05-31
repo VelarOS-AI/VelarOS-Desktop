@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 活跃上下文存储
+ * summary: 主进程 · 聊天：验证活跃上下文存储的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

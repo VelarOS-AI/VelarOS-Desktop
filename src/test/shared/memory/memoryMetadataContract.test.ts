@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 元数据契约
+ * summary: 共享 · 记忆：验证元数据契约的核心行为与回归场景。
+ * area: shared
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

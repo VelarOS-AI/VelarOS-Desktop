@@ -86,9 +86,9 @@ function formatConfirmationDescription({
 
     return [
       type
-        ? t('confirmation.selfIterationRequestWithType', { type })
-        : t('confirmation.selfIterationRequest'),
-      purpose ? t('confirmation.selfIterationPurpose', { purpose }) : null,
+        ? t('confirmation.devWorkbenchRequestWithType', { type })
+        : t('confirmation.devWorkbenchRequest'),
+      purpose ? t('confirmation.devWorkbenchPurpose', { purpose }) : null,
     ]
       .filter((part): part is string => !!part)
       .join(t('confirmation.descriptionSeparator'))

@@ -256,7 +256,7 @@ function checkRendererIpcBindings(report) {
     'app',
     'browser',
     'chat',
-    'selfIteration',
+    'devWorkbench',
     'settings',
     'workbench',
     'workspace',

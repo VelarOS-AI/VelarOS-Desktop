@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 桌面壳文件传输层
+ * summary: 主进程 · 启动：验证桌面壳文件传输层的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

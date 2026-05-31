@@ -16,14 +16,14 @@ type AgentPromptProfileId =
   | 'chat-default'
   | 'memory-management'
   | 'workbench-coding'
-  | 'dev-console-supervision'
+  | 'dev-workbench-supervision'
   | 'browser-control'
 
 type AgentContextCollectorId =
   | 'chat-history'
   | 'memory-page-state'
   | 'workbench-project'
-  | 'dev-console-run'
+  | 'dev-workbench-run'
   | 'browser-page-state'
 
 interface AgentSurfaceToolPolicy {
@@ -209,14 +209,14 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       message: '当前 Workbench AI 场景只支持当前项目内的理解、编辑、运行和验证。',
     },
   },
-  'dev-console': {
-    id: 'dev-console',
+  'dev-workbench': {
+    id: 'dev-workbench',
     label: 'Dev Console',
-    sessionNamespace: 'dev-console',
-    defaultPromptProfile: 'dev-console-supervision',
+    sessionNamespace: 'dev-workbench',
+    defaultPromptProfile: 'dev-workbench-supervision',
     toolPolicy: ChatLikeToolPolicy,
     contextPolicy: {
-      collectors: ['dev-console-run'],
+      collectors: ['dev-workbench-run'],
       includeCodingSignals: true,
       includeWorkspaceSignals: true,
       includeBrowserSignals: true,
@@ -269,8 +269,8 @@ function resolveAgentSurfaceId(input: ResolveAgentSurfaceInput): AgentSurfaceId 
   switch (input.developerContext) {
     case 'memory-manager':
       return 'memory-manager'
-    case 'self-iteration-workbench':
-      return 'dev-console'
+    case 'dev-workbench':
+      return 'dev-workbench'
     default:
       return 'chat'
   }

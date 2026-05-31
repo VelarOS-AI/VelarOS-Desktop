@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 格式工具函数
+ * summary: 渲染层 · 工具函数工具函数：格式的纯函数逻辑、输入输出与边界条件。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

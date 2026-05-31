@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 浏览器会话操作队列
+ * summary: 主进程 · 基础设施浏览器基础设施：浏览器会话操作队列的会话、页面与自动化行为。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

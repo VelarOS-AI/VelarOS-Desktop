@@ -65,7 +65,7 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'app',
   'browser',
   'chat',
-  'selfIteration',
+  'devWorkbench',
   'settings',
   'workbench',
   'workspace',
@@ -90,7 +90,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
   'src/main/workspace/domain/',
   'src/main/workspace/storage/',
   'src/main/workspace/workbench/',
-  'src/main/selfIteration/',
+  'src/main/execution/devWorkbench/',
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/bootstrap/FileLog.ts',

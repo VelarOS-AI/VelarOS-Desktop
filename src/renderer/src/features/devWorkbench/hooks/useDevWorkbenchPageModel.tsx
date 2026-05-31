@@ -1,0 +1,336 @@
+/**
+ * 开发工作台页面 model：内部 AI debug chat、运行/验证账本；布局由 `DevWorkbenchPagePresentation` 消费 context。
+ */
+import { useEffect, useMemo, useRef } from 'react'
+
+import { normalizeTeamStepCount } from '@shared/constants/steps'
+import type { ChatPromptFeatureId } from '@shared/types'
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChat, useChatConfig } from '@hooks/chat'
+import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
+import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { getLatestTraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
+import {
+  agentSurfaceWorkspaceRefreshKey,
+  useAgentSurfaceComposer,
+  useAgentSurfacePreflight,
+  useAgentSurfaceWorkspaceBrowser,
+} from '@/features/agentSurface'
+import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
+import { buildDevWorkbenchBackgroundConsoleItems } from '@/features/devWorkbench/buildDevWorkbenchBackgroundConsoleItems'
+import { useDevWorkbenchLocalState } from '@/features/devWorkbench/hooks/useDevWorkbenchLocalState'
+import { useDevWorkbenchVerificationLedgerEffect } from '@/features/devWorkbench/hooks/useDevWorkbenchVerificationLedgerEffect'
+import { useDevelopmentWorkspaceLock } from '@/features/devWorkbench/hooks/useDevelopmentWorkspaceLock'
+import { useDevWorkbenchLedger } from '@/features/devWorkbench/hooks/useDevWorkbenchLedger'
+import { DEV_WORKBENCH_TOPBAR_CONTROLS_ID } from '@/features/devWorkbench/models/devWorkbenchTopBar'
+import {
+  getLatestVerificationEvidence,
+  isFailedVerificationEvidence,
+  summarizeVerificationEvidence,
+} from '@/features/devWorkbench/devWorkbench/devWorkbenchVerification'
+import { rendererIpc } from '@/ipc'
+
+const BrowserWorkspacePromptFeatureId = 'browser' satisfies ChatPromptFeatureId
+const BrowserWorkspaceLockedPromptFeatures: ChatPromptFeatureId[] = [BrowserWorkspacePromptFeatureId]
+const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
+
+export interface DevWorkbenchPageProps {
+  debugOpen?: boolean
+  onBrowserLayoutActiveChange?: (active: boolean) => void
+  onDebugOpenChange?: (open: boolean) => void
+  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+}
+
+export function useDevWorkbenchPageModel({
+  debugOpen = false,
+  onBrowserLayoutActiveChange,
+  onDebugOpenChange,
+  onOpenSettingsLocation,
+}: DevWorkbenchPageProps) {
+  const { t, locale, messageLatest } = useStableGlobalMessageTranslate()
+  const { execution, modelProvider, skills, teamModel } = useSystemConfig()
+  const { debugFeaturesEnabled } = useRendererPreferences()
+  const { config, isSaving: isModelSaving } = useChatConfig()
+  const chatRuntime = useChat()
+  const { currentSession, messages, queuedMessages, runtime, trace } = chatRuntime
+  const {
+    conversationVersion,
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    isStreaming,
+    turnContexts,
+  } = chatRuntime
+  const { loadOlderMessages, resolveConfirmation, sendMessage, stopStreaming } = chatRuntime
+  const { dismissStickyDockItem, restoreContextView, rewindToMessage } = chatRuntime
+  const { translateThinkingBlock } = chatRuntime
+  const {
+    setSessionAgentExperienceMode,
+    setSessionModelSelection,
+    setSessionPermissionApprovalMode,
+    setSessionThinkingDepth,
+    setSessionToolSurfaceProfile,
+    setSessionRunProfile,
+  } = chatRuntime
+  const agentExperienceMode = currentSession.agentExperienceMode
+  const globalRunMaxSteps =
+    agentExperienceMode === 'team' ? teamModel.teamMaxSteps : execution.maxSteps
+  const { clearPreflightNotice, validateBeforeSend } = useAgentSurfacePreflight({
+    runtimeStatus: runtime.status,
+    onOpenSettingsLocation,
+  })
+  useEffect(
+    () =>
+      rendererIpc.app.onBackendLogNotification((event) => {
+        messageLatest.current.open({
+          title: event.title,
+          tone: event.tone,
+          showClose: true,
+        })
+      }),
+    [messageLatest]
+  )
+
+  const [localState, mergeLocalState, localRefs] = useDevWorkbenchLocalState(currentSession.id)
+  const { iterationWorkspaceRoot, topBarControlsHost, backgroundConsoleOpen, runLedgerOpen } =
+    localState
+  const { recordedVerificationTraceIdsRef } = localRefs
+  const devWorkbenchMaxSteps = useMemo(
+    () =>
+      normalizeTeamStepCount(localState.maxStepsOverride ?? globalRunMaxSteps, globalRunMaxSteps),
+    [localState.maxStepsOverride, globalRunMaxSteps]
+  )
+  const workspaceLock = useDevelopmentWorkspaceLock(
+    currentSession.id,
+    currentSession.workspaceVersion,
+    iterationWorkspaceRoot
+  )
+  const backgroundConsoleDrag = useDraggableOverlay<HTMLElement>()
+  const workspaceRefreshKey = agentSurfaceWorkspaceRefreshKey(
+    currentSession.workspaceVersion,
+    conversationVersion
+  )
+  const workspaceBrowser = useAgentSurfaceWorkspaceBrowser({
+    sessionId: currentSession.id,
+    workspaceRefreshKey,
+  })
+  const browserChrome = useChatPageChromeState({
+    isBrowserLayoutActive: workspaceBrowser.browserSurface.isBrowserLayoutActive,
+    onBrowserLayoutActiveChange,
+  })
+  const isBrowserLayoutActive = workspaceBrowser.browserSurface.isBrowserLayoutActive
+  const lockedPromptFeatures = isBrowserLayoutActive
+    ? BrowserWorkspaceLockedPromptFeatures
+    : EmptyLockedPromptFeatures
+  const sendDevWorkbenchSubmission = async (submission: ChatComposerSubmission): Promise<void> => {
+    await sendMessage({
+      ...submission,
+      developerContext: submission.developerContext ?? 'dev-workbench',
+      maxSteps: devWorkbenchMaxSteps,
+    })
+  }
+  const manualTestPrompts = useMemo(
+    () => (optionalWhenLazy(debugFeaturesEnabled, () => buildChatManualTestPrompts(t))),
+    [debugFeaturesEnabled, t]
+  )
+  const composerSurface = useAgentSurfaceComposer({
+    agentExperienceMode,
+    clearPreflightNotice,
+    config,
+    currentSession,
+    isModelSaving,
+    isStreaming,
+    locale,
+    lockedPromptFeatures,
+    manualTestPrompts,
+    messages,
+    placeholder: t('chat.placeholder'),
+    providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+    queuedMessages,
+    runtime,
+    sendMessage: sendDevWorkbenchSubmission,
+    agentSurfaceId: 'dev-workbench',
+    developerContext: 'dev-workbench',
+    setSessionModelSelection,
+    setSessionAgentExperienceMode,
+    setSessionPermissionApprovalMode,
+    setSessionThinkingDepth,
+    setSessionToolSurfaceProfile,
+    setSessionRunProfile,
+    skills: skills.config.entries,
+    stopStreaming,
+    validateBeforeSend,
+  })
+  const composerPromptFeatures = composerSurface.control.input.features?.promptFeatures ?? []
+  const setComposerPromptFeatures = composerSurface.control.input.features?.onPromptFeaturesChange
+  const wasBrowserLayoutActiveRef = useRef(isBrowserLayoutActive)
+
+  useEffect(() => {
+    if (!setComposerPromptFeatures) {
+      wasBrowserLayoutActiveRef.current = isBrowserLayoutActive
+      return
+    }
+
+    const hasBrowserPlugin = composerPromptFeatures.includes(BrowserWorkspacePromptFeatureId)
+    if (isBrowserLayoutActive) {
+      if (!hasBrowserPlugin) {
+        setComposerPromptFeatures([...composerPromptFeatures, BrowserWorkspacePromptFeatureId])
+      }
+      wasBrowserLayoutActiveRef.current = true
+      return
+    }
+
+    if (wasBrowserLayoutActiveRef.current && hasBrowserPlugin) {
+      setComposerPromptFeatures(
+        composerPromptFeatures.filter((feature) => feature !== BrowserWorkspacePromptFeatureId)
+      )
+    }
+
+    wasBrowserLayoutActiveRef.current = false
+  }, [composerPromptFeatures, isBrowserLayoutActive, setComposerPromptFeatures])
+  const conversation = useChatConversationViewModel({
+    activeWorkspaceRoot: toNullable(workspaceBrowser.workspaceOverview?.activeWorkspaceRoot),
+    billingModel: {
+      provider: currentSession.selectedProvider ?? config.provider,
+      model: currentSession.selectedModel || config.model,
+    },
+    currentSession,
+    isStreaming,
+    locale,
+    messages,
+    queuedComposerDrafts: composerSurface.queuedDrafts,
+    queuedMessages,
+    runningLabel: t('chat.running'),
+    runtime,
+    trace,
+    workspaceRoots: workspaceBrowser.workspaceOverview?.workspaceRoots ?? [],
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    onLoadOlderMessages: loadOlderMessages,
+  })
+  const activeRoot = workspaceLock.activeRoot ?? workspaceLock.developmentRoot
+  const lockedWorkspaceRoot = workspaceLock.developmentRoot ?? activeRoot
+  const ledger = useDevWorkbenchLedger({
+    sessionId: currentSession.id,
+    workspaceRoot: lockedWorkspaceRoot,
+    runtimeStatus: runtime.status,
+    runtimePhase: runtime.teamPhase,
+    trace,
+    scope: 'workspace',
+    syncRuntime: false,
+  })
+  const activeRun = ledger.activeRun
+  const latestVerification = useMemo(() => getLatestVerificationEvidence(trace), [trace])
+  const latestVerificationFailed = isFailedVerificationEvidence(latestVerification)
+  const latestVerificationLabel = latestVerification
+    ? summarizeVerificationEvidence(latestVerification)
+    : null
+
+  const latestTraceTurnSummary = useMemo(
+    () =>
+      getLatestTraceTurnActivitySummary(trace, locale, undefined, runtime.connectionRetryAttempt),
+    [locale, runtime.connectionRetryAttempt, trace]
+  )
+  const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
+  const isAwaitingInput = runtime.status === 'awaiting-input'
+  const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
+  const devControlBusy = isStreaming
+
+  const toggleRunLedger = (): void => {
+    mergeLocalState((prev) => ({
+      runLedgerOpen: !prev.runLedgerOpen,
+    }))
+  }
+
+  const backgroundConsoleItems = useMemo(
+    () =>
+      buildDevWorkbenchBackgroundConsoleItems({
+        translate: t,
+        latestTraceTurnSummary,
+        isStreaming,
+        devWorkbenchEvents: ledger.events,
+      }),
+    [t, isStreaming, latestTraceTurnSummary, ledger.events]
+  )
+
+  useDevWorkbenchVerificationLedgerEffect({
+    activeSelfRun: activeRun?.sessionId === currentSession.id ? activeRun : null,
+    latestVerification,
+    latestVerificationFailed,
+    recordedVerificationTraceIdsRef,
+    devWorkbench: ledger,
+  })
+
+  async function handleSendDevWorkbenchMessage(): Promise<void> {
+    await composerSurface.control.input.input.onSend()
+  }
+
+  useEffect(() => {
+    mergeLocalState({
+      topBarControlsHost: document.getElementById(DEV_WORKBENCH_TOPBAR_CONTROLS_ID),
+    })
+  }, [mergeLocalState])
+
+  return {
+    chrome: {
+      debugOpen,
+      onDebugOpenChange,
+      mergeDevWorkbench: mergeLocalState,
+      t,
+      topBarControlsHost,
+    },
+    backgroundConsole: {
+      drag: backgroundConsoleDrag,
+      items: backgroundConsoleItems,
+      open: backgroundConsoleOpen,
+    },
+    browser: {
+      workspace: workspaceBrowser.browserSurface,
+      chrome: browserChrome,
+      isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,
+    },
+    runLedger: {
+      activeRun,
+      events: ledger.events,
+      latestVerificationLabel,
+      latestVerificationFailed,
+      open: runLedgerOpen,
+      toggle: toggleRunLedger,
+    },
+    runControls: {
+      isStreaming,
+      devControlBusy,
+      devWorkbenchMaxSteps,
+      handleSendDevWorkbenchMessage,
+      handleStopDevWorkbenchRun: stopStreaming,
+    },
+    composer: {
+      control: composerSurface.control,
+      restoreMessageToInput: composerSurface.restoreMessageToInput,
+      submitAwaitingInput: composerSurface.submitAwaitingInput,
+      isAwaitingInteraction,
+      isAwaitingInput,
+    },
+    target: {
+      activeSelfRun: activeRun,
+      workspaceLock,
+    },
+    chat: {
+      currentSession,
+      turnContexts,
+      messages,
+      queuedMessages,
+      runtime,
+      conversation,
+      resolveConfirmation,
+      rewindToMessage,
+      translateThinkingBlock,
+      restoreContextView,
+      dismissStickyDockItem,
+    },
+  }
+}
+
+export type DevWorkbenchPageSnapshot = ReturnType<typeof useDevWorkbenchPageModel>

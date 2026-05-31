@@ -45,13 +45,13 @@ export type ChatPromptFeatureId =
 
 export type BrowserControlMode = 'code-first' | 'screen-first'
 
-export type AgentDeveloperContext = 'self-iteration-workbench' | 'memory-manager'
+export type AgentDeveloperContext = 'dev-workbench' | 'memory-manager'
 
 export type AgentSurfaceId =
   | 'chat'
   | 'memory-manager'
   | 'workbench-ai'
-  | 'dev-console'
+  | 'dev-workbench'
   | 'browser-control'
 
 export interface PromptSegmentTrace {

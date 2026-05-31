@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 布尔字面量守卫
+ * summary: 架构护栏：布尔字面量类型守卫的写法与检测。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

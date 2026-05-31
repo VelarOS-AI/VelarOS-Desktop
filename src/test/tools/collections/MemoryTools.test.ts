@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 记忆工具
+ * summary: 工具 · 集合工具集合：记忆工具的模式定义、执行与返回格式。
+ * area: tools
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

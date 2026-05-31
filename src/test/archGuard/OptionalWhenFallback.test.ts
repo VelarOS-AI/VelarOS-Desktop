@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 可选条件回退
+ * summary: 架构护栏：可选条件辅助函数与回退逻辑规范。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

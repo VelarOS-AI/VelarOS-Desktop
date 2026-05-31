@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 团队意图分类器
+ * summary: 服务 · 团队：验证团队意图分类器的核心行为与回归场景。
+ * area: services
+ */
 import assert from 'node:assert/strict'
 
 import type { ModelMessage } from 'ai'

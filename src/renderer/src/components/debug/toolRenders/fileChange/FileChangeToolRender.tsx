@@ -16,9 +16,9 @@ import {
   type FileChangeSummaryListEntry,
 } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
-import { rendererIpc } from '@/ipc'
 
 import { WorkspacePrepareEditRender } from './BatchEditToolRender'
 
@@ -335,6 +335,7 @@ WorkspaceApplyEditRow.displayName = 'WorkspaceApplyEditRow'
 
 const SingleFileChangeToolRender = memo(
   ({ block, sessionId, formatPathForDisplay }: FileChangeToolRenderProps): React.ReactElement => {
+    const capabilities = useChatToolRenderCapabilities()
     const {
       locale,
       t,
@@ -377,7 +378,9 @@ const SingleFileChangeToolRender = memo(
         : path
 
     const loadPreview = useCallback(async (): Promise<void> => {
-      if (!sessionId || !change?.changeId) {
+      const getFileChangePreview = capabilities.getFileChangePreview
+
+      if (!sessionId || !change?.changeId || !getFileChangePreview) {
         setPreview(null)
         setIsLoadingPreview(false)
         return
@@ -387,9 +390,7 @@ const SingleFileChangeToolRender = memo(
 
       try {
         setPreview(
-          Result.unwrap(
-            await rendererIpc.workspace.getFileChangePreview(sessionId, change.changeId)
-          )
+          Result.unwrap(await getFileChangePreview(sessionId, change.changeId))
         )
       } catch (error) {
         log.debug('加载文件变更预览失败，隐藏该预览', {
@@ -401,7 +402,7 @@ const SingleFileChangeToolRender = memo(
       } finally {
         setIsLoadingPreview(false)
       }
-    }, [change?.changeId, sessionId])
+    }, [capabilities.getFileChangePreview, change?.changeId, sessionId])
 
     useEffect(() => {
       setExpandedKeys(new Set())
@@ -409,12 +410,14 @@ const SingleFileChangeToolRender = memo(
     }, [loadPreview])
 
     async function handleOpenEntry(entryToOpen: FileChangeSummaryListEntry): Promise<void> {
-      if (!sessionId) {
+      const openWorkspacePath = capabilities.openWorkspacePath
+
+      if (!sessionId || !openWorkspacePath) {
         return
       }
 
       try {
-        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, entryToOpen.path))
+        Result.unwrap(await openWorkspacePath(sessionId, entryToOpen.path))
       } catch (error) {
         globalMessageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -427,11 +430,16 @@ const SingleFileChangeToolRender = memo(
     async function handleToggleEntryChanges(
       entryToToggle: FileChangeSummaryListEntry
     ): Promise<void> {
+      const restoreFileChange = capabilities.restoreFileChange
+      const rollbackFileChange = capabilities.rollbackFileChange
+
       if (
         !sessionId ||
         !entryToToggle.changeIds ||
         entryToToggle.changeIds.isEmpty ||
-        isTogglingChange
+        isTogglingChange ||
+        !restoreFileChange ||
+        !rollbackFileChange
       ) {
         return
       }
@@ -441,9 +449,9 @@ const SingleFileChangeToolRender = memo(
       try {
         const changeId = entryToToggle.changeIds[0]
         if (entryToToggle.rolledBack) {
-          Result.unwrap(await rendererIpc.workspace.restoreFileChange(sessionId, changeId))
+          Result.unwrap(await restoreFileChange(sessionId, changeId))
         } else {
-          Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
+          Result.unwrap(await rollbackFileChange(sessionId, changeId))
         }
       } catch (error) {
         globalMessageLatest.current.open({

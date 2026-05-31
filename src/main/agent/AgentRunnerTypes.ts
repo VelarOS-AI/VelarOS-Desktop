@@ -20,7 +20,7 @@ import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import type { ConfigService } from '../config/Service'
 import type { ExecutionEventBus } from '../execution/Events'
-import type { SelfIterationDomainService } from '../selfIteration/Domain'
+import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolBrowserRuntimeApi, ToolContext } from '../tools/ToolTypes'
@@ -47,7 +47,7 @@ export interface AgentRunnerComponents {
 export interface AgentRunnerDomainServices {
   memoryDomainService: MemoryDomain
   knowledgeDomainService: KnowledgeDomain
-  selfIterationDomainService: SelfIterationDomainService
+  devWorkbenchDomainService: DevWorkbenchDomainService
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService

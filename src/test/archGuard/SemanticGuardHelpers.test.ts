@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 语义守卫辅助
+ * summary: 架构护栏：语义分析类守卫的共享辅助逻辑。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -9,8 +9,7 @@ export const PageIds = [
   'chat',
   'workbench',
   'memory',
-  'devConsole',
-  'componentLibrary',
+  'devWorkbench',
   'settings',
 ] as const
 
@@ -32,7 +31,7 @@ export interface PageRouteRenderContext {
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
     onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void
   }
-  devConsole: {
+  devWorkbench: {
     debugOpen: boolean
     onBrowserLayoutActiveChange: (active: boolean) => void
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void

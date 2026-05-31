@@ -1,34 +1,25 @@
 import { lazy, type ReactElement, Suspense } from 'react'
 
-import { AppConfigProvider } from '@hooks/app/provider/AppConfigProvider'
+import { ComponentLibraryPreferencesProvider } from '@/features/componentLibrary/providers/ComponentLibraryPreferencesProvider'
+import { emptyChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilities.shared'
+import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import { I18nProvider } from '@/i18n'
-import { rendererIpcAvailable } from '@/ipc'
 
 const LazyComponentLibraryPage = lazy(() => import('../pages/ComponentLibraryPage'))
 
-/** 本地开发缺少 preload IPC 时，单独打开组件库供设计走查。 */
-export function isComponentLibraryPreviewRuntime(): boolean {
-  if (!import.meta.env.DEV || rendererIpcAvailable) {
-    return false
-  }
-
-  return (
-    window.location.hash.startsWith('#/component-library') ||
-    window.location.pathname === '/component-library'
-  )
-}
-
 export function ComponentLibraryPreviewRuntime(): ReactElement {
   return (
-    <AppConfigProvider>
+    <ComponentLibraryPreferencesProvider>
       <I18nProvider>
         <GlobalMessageProvider>
-          <Suspense fallback={null}>
-            <LazyComponentLibraryPage />
-          </Suspense>
+          <ChatToolRenderCapabilitiesProvider value={emptyChatToolRenderCapabilities}>
+            <Suspense fallback={null}>
+              <LazyComponentLibraryPage />
+            </Suspense>
+          </ChatToolRenderCapabilitiesProvider>
         </GlobalMessageProvider>
       </I18nProvider>
-    </AppConfigProvider>
+    </ComponentLibraryPreferencesProvider>
   )
 }

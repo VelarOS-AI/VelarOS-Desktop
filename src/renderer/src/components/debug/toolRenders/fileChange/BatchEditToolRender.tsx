@@ -16,7 +16,7 @@ import { useI18n } from '@/i18n'
 
 import { BatchEditPreviewList } from './BatchEditPreviewList'
 import { buildBatchEditModel, buildSummaryParts, getErrorMessage } from './batchEditRenderModel'
-import { useBatchEditPreviews } from './useBatchEditPreviews'
+import { useBatchEditPreviews } from '@hooks/chat/toolRender/useBatchEditPreviews'
 
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 

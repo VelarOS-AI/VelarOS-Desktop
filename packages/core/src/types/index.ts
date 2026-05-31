@@ -46,12 +46,11 @@ import type {
 import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
 
 export * from './agent'
-export * from './aiManager'
 export * from './chatRuntime'
 export * from './codeIntelligence'
 export * from './execution'
 export * from './knowledge'
-export * from './selfIteration'
+export * from './devWorkbench'
 export * from './skill'
 export * from './storage'
 export * from './system'

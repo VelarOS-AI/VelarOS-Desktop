@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 错误
+ * summary: 共享契约：验证错误的核心行为与回归场景。
+ * area: shared
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

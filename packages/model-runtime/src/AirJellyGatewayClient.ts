@@ -113,6 +113,9 @@ class AirJellyGatewayClient {
   private readonly signer = new AirJellyGatewaySigner()
   private readonly sessionStore = new AirJellyGatewaySessionStore()
   private readonly log = logRuntime.tag('AirJellyGatewayClient')
+  /** headless eval 模式：不写桌面 session cache，且禁止回落到交互式 OAuth。 */
+  private persistSession = true
+  private interactiveLoginAllowed = true
 
   constructor(hostBridge: Partial<AirJellyGatewayHostBridge> = {}) {
     this.configureHost(hostBridge)
@@ -120,6 +123,25 @@ class AirJellyGatewayClient {
 
   public configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
     this.hostBridge = { ...this.hostBridge, ...hostBridge }
+  }
+
+  /**
+   * 为无头 eval / CI 注入 refresh token。
+   *
+   * 仅 eval harness 在独立进程里调用；不会把 token 写入桌面端 session cache，
+   * 且 refresh 失败时不会弹出 Google OAuth。
+   */
+  public configureHeadlessSession(refreshToken: string): void {
+    const normalized = refreshToken.trim()
+    if (!normalized) {
+      throw new Error('AirJelly headless session 的 refresh token 不能为空')
+    }
+
+    this.refreshToken = normalized
+    this.accessToken = ''
+    this.expiresAt = 0
+    this.persistSession = false
+    this.interactiveLoginAllowed = false
   }
 
   /** 解析 Gateway URL，空配置使用默认线上 Gateway。 */
@@ -438,6 +460,12 @@ class AirJellyGatewayClient {
       }
     }
 
+    if (!this.interactiveLoginAllowed) {
+      throw new Error(
+        'AirJelly 无头 session 不可用：refresh token 无效或已过期，且 eval 模式禁止交互式 OAuth。请检查 VELAROS_EVAL_AIRJELLY_REFRESH_TOKEN。'
+      )
+    }
+
     return this.loginWithGoogle(config)
   }
 
@@ -504,7 +532,11 @@ class AirJellyGatewayClient {
     if (!isPlainObject(session)) {
       return ''
     }
-    this.applySession(this.sessionStore.rememberSession(config, session, this.refreshToken))
+    this.applySession(
+      this.persistSession
+        ? this.sessionStore.rememberSession(config, session, this.refreshToken)
+        : this.sessionStore.normalizeAuthResponse(session, this.refreshToken)
+    )
     return this.accessToken
   }
 

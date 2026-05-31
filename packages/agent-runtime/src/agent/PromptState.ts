@@ -256,7 +256,7 @@ class PromptStateBuilder {
       .filter((entry) => entry.category.requiresExplicitEnable && !entry.tools.isEmpty)
     const autoPromptFeatures: ChatPromptFeatureId[] = []
     const hasInternalImplementationAccess =
-      toolContext.developerContext === 'self-iteration-workbench'
+      toolContext.developerContext === 'dev-workbench'
     const projectAiRulesContext =
       activeRootEntry?.source === 'user'
         ? await this.projectAiRulesPrompt.getProjectAiRulesContext(overview.activeWorkspaceRoot)

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天草稿交接
+ * summary: 渲染层 · 功能：验证聊天草稿交接的核心行为与回归场景。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -50,7 +56,7 @@ test('workbench chat draft handoff writes workbench agent surface metadata', () 
   assert.equal(localStorage.getItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY), null)
 })
 
-test('workbench chat draft handoff maps legacy self-iteration context to workbench surface', () => {
+test('workbench chat draft handoff maps legacy dev-workbench context to workbench surface', () => {
   const localStorage = storage()
   const createdAt = Date.now()
   localStorage.setItem(
@@ -59,7 +65,7 @@ test('workbench chat draft handoff maps legacy self-iteration context to workben
       id: 'legacy-handoff',
       prompt: 'Legacy workbench task',
       actionRunId: 'run-legacy',
-      developerContext: 'self-iteration-workbench',
+      developerContext: 'dev-workbench',
       createdAt,
     })
   )

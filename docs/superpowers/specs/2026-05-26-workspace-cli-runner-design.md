@@ -23,7 +23,7 @@
 ## Non-Goals
 
 - Do not redesign the workspace kernel APIs.
-- Do not move self-iteration smoke and stress workflows into `@velaros/workspace` in the first pass.
+- Do not move dev-workbench smoke and stress workflows into `@velaros/workspace` in the first pass.
 - Do not add Desktop approval or live session behavior to the package CLI.
 - Do not preserve a legacy CLI implementation alongside the new runner.
 

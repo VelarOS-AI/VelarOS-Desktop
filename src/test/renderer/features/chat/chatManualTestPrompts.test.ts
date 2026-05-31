@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天手动测试提示词
+ * summary: 渲染层 · 功能：验证聊天手动测试提示词的核心行为与回归场景。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

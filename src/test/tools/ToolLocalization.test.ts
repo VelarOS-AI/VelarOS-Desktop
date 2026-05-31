@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具本地化
+ * summary: 工具注册：验证工具本地化的核心行为与回归场景。
+ * area: tools
+ */
 import '../../shared/extensions'
 
 import assert from 'node:assert/strict'

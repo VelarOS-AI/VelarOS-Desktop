@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天会话类型
+ * summary: 渲染层 · 钩子钩子：聊天会话类型的状态流转、副作用与生命周期。
+ * area: renderer
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

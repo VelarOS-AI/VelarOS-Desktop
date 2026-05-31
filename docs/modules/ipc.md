@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-- Feature IPC：`src/main/chat/Ipc.ts`、`config/Ipc.ts`、`knowledge/Ipc.ts`、`memory/Ipc.ts`、`model/Ipc.ts`、`selfIteration/Ipc.ts`、`system/Ipc.ts`、`tools/Ipc.ts`、`workspace/Ipc.ts`
+- Feature IPC：`src/main/chat/Ipc.ts`、`config/Ipc.ts`、`knowledge/Ipc.ts`、`memory/Ipc.ts`、`model/Ipc.ts`、`devWorkbench/Ipc.ts`、`system/Ipc.ts`、`tools/Ipc.ts`、`workspace/Ipc.ts`
 - IPC 基类：`src/main/ipc/Base.ts`、`src/main/Ipc.ts`
 - Preload：`src/preload/**`
 - Renderer IPC facade：`src/renderer/src/ipc/**`

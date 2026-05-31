@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区智能体信号协调器
+ * summary: 主进程 · 工作区信号：验证工作区智能体信号协调器的核心行为与回归场景。
+ * area: main
+ */
 import '@shared/extensions'
 
 import assert from 'node:assert/strict'

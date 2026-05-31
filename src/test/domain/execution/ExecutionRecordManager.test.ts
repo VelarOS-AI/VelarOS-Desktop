@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 执行记录管理器
+ * summary: 领域 · 执行：验证执行记录管理器的核心行为与回归场景。
+ * area: domain
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

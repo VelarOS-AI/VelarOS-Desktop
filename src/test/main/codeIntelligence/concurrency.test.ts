@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 代码智能模块
+ * summary: 主进程 · 代码智能代码智能：本模块的符号、图谱与并发解析。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

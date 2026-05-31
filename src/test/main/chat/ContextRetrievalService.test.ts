@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 上下文检索服务
+ * summary: 主进程 · 聊天：验证上下文检索服务的核心行为与回归场景。
+ * area: main
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

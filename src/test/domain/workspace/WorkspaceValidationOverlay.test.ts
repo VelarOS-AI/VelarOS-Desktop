@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区校验覆盖层
+ * summary: 领域 · 工作区：验证工作区校验覆盖层的核心行为与回归场景。
+ * area: domain
+ */
 import '../../../../packages/core/src/extensions'
 
 import { strict as assert } from 'node:assert'

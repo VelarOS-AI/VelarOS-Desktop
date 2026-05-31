@@ -103,7 +103,7 @@ token 分三层管理：
 | -------- | ---------------------------------------------- | ----------------- | -------------------------- |
 | 全局语义 | `--background`、`--foreground`、`--border`     | `index.css :root` | Tailwind theme 和基础语义  |
 | UI 基础  | `--ui-font-*`、`--ui-radius-*`、`--ui-space-*` | `index.css :root` | 主窗口和基础组件通用尺寸   |
-| 视觉域   | `--workbench-*`、后续 `--dev-console-*`        | scope 根节点      | 特定产品域颜色、密度、状态 |
+| 视觉域   | `--workbench-*`、后续 `--dev-workbench-*`        | scope 根节点      | 特定产品域颜色、密度、状态 |
 
 迁移规则：
 
@@ -127,7 +127,7 @@ components/business
   session / workspace / git / tool-result / model / memory / editor
 
 features
-  chat / settings / devConsole / workbench
+  chat / settings / devWorkbench / workbench
 ```
 
 规则：
@@ -289,7 +289,7 @@ renderer 重构时按下面顺序放置逻辑：
 - 当前 Chat runtime 已补局部说明 `hooks/chat/runtime/readme.md`，并将 workspace payload hydration / project discovery rescan 拆到 `chatWorkspaceIpcEffects`，workspace payload persistence 拆到 `chatPersistenceIpcEffects`，session delete IPC 拆到 `chatSessionIpcEffects`，stream event reducer bridge 拆到 `chatStreamingEventEffects`，stream snapshot 恢复拆到 `useChatStreamSnapshotRecovery`，stream abort IPC 拆到 `chatStreamingIpcEffects`，prompt feature/runtime model 判断拆到 `chatStreamingEventModel`，pending stream state factory/常量拆到 `chatStreamingPendingState`，`sendChat` / `provideExecutionInput` / `resolveExecutionConfirmation` 拆到 `chatExecutionIpcEffects`，rewind 文件变更回滚和记忆清理拆到 `chatExecutionRewindEffects`；`chatStreamingEventModel` 与 `chatStreamingPendingState` 已补小型单测，并已通过 `bun run check`、`bun run build`、`bun run dev` 启动冒烟和组件库 browser preview 冒烟。
 - 当前 `MessageBubble` 已拆为角色分发层，assistant/user surface、assistant segment 分组、assistant footer、markdown 流式渲染、内容块分发、工具活动折叠、用户附件图库、系统工具安装建议卡片、文件变更摘要、消息动作区、action path view model、问答记忆保存/撤销 view model、系统工具安装 view model、文件变更 preview/open/rollback/restore view model 和纯 render model/tool model 已分别收口到独立组件或 `hooks/chat/**`；Chat Conversation 关键状态和 browser linked chat pane 已进入组件库 fixture 示例。后续可继续补齐 chat feature surface 说明或拆分其他 chat conversation 副作用组件。
 - 当前 renderer 扁平辅助目录已收口：CSS Modules 按 `styles/ui`、`styles/components/**`、`styles/features/**`、`styles/pages/**` 归档，renderer helpers 按 `utils/chat`、`utils/tool`、`utils/browser`、`utils/workspace`、`utils/model` 等职责分目录，后续新增文件不得继续堆回根目录。
-- 当前 `devConsole` 与 `workbench` feature 根目录已收口：Dev Console 内部文件进入 `hooks/**`、`models/**`、`selfIteration/**`；Workbench 内部文件进入 `components/**`、`hooks/**`、`models/**`、`types/**`，根目录只保留页面入口和 `index.ts`。
+- 当前 `devWorkbench` 与 `workbench` feature 根目录已收口：Dev Console 内部文件进入 `hooks/**`、`models/**`、`devWorkbench/**`；Workbench 内部文件进入 `components/**`、`hooks/**`、`models/**`、`types/**`，根目录只保留页面入口和 `index.ts`。
 
 验收：
 

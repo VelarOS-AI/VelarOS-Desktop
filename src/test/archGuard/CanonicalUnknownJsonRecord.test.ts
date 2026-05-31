@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 未知数据记录规范
+ * summary: 架构护栏：禁止业务层克隆未知数据解析工具，须走核心模块。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

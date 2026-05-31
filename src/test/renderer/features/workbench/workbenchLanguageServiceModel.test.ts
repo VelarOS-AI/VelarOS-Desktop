@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 语言服务模型
+ * summary: 渲染层 · 功能：验证语言服务模型的核心行为与回归场景。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

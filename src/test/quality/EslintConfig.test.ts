@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 语法检查配置契约
+ * summary: 质量元测试：语法检查不得自动删除类型非空断言等关键语法。
+ * area: quality
+ */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

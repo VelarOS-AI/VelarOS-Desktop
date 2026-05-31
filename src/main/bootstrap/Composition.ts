@@ -12,10 +12,8 @@ import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
-import { SelfIterationHeadlessRunnerAdapter } from '../selfIteration/InternalRunner'
-import { createSelfIterationRuntime } from '../selfIteration/Runtime'
-import { SelfIterationService } from '../selfIteration/Service'
-import { SelfIterationToolProbeService } from '../selfIteration/ToolProbe'
+import { createDevWorkbenchRuntime } from '../execution/devWorkbench/Runtime'
+import { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
@@ -33,7 +31,7 @@ import { WorkbenchService } from '../workspace/workbench/Service'
 import type {
   KnowledgeRuntime,
   MemoryRuntime,
-  SelfIterationRuntime,
+  DevWorkbenchRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
@@ -60,7 +58,7 @@ class MainComposition {
     // runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     const workspaceRuntime = createWorkspaceRuntime()
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
-    const selfIterationRuntime = createSelfIterationRuntime()
+    const devWorkbenchRuntime = createDevWorkbenchRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
     const activeContextStore = new ActiveContextStore()
@@ -76,7 +74,7 @@ class MainComposition {
       systemRuntime,
       memoryRuntime,
       knowledgeRuntime,
-      selfIterationRuntime,
+      devWorkbenchRuntime,
       configService,
       toolRegistry,
       activeContextStore,
@@ -118,34 +116,8 @@ class MainComposition {
           codeIntelligenceService
         )
       ),
-      selfIterationService: new SelfIterationService(
-        selfIterationRuntime.selfIterationDomainService,
-        new SelfIterationHeadlessRunnerAdapter(
-          executionRuntime.soloExecutionService,
-          executionRuntime.executionService,
-          workspaceRuntime.workspaceRootService,
-          configService,
-          executionRuntime.teamExecutionService
-        ),
-        executionRuntime.executionService,
-        new SelfIterationToolProbeService({
-          contextHelper: executionRuntime.contextHelper,
-          runContextHelper: executionRuntime.runContextHelper,
-          codingContextCoordinator: executionRuntime.codingContextCoordinator,
-          runtimeHelper: executionRuntime.runtimeHelper,
-          executionService: executionRuntime.executionService,
-          soloModeProfile: executionRuntime.soloModeProfile,
-          toolRegistry,
-          memoryDomainService: memoryRuntime.memoryDomainService,
-          knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
-          selfIterationDomainService: selfIterationRuntime.selfIterationDomainService,
-          systemDomainService: systemRuntime.systemDomainService,
-          workspaceRootService: workspaceRuntime.workspaceRootService,
-          workspaceDomainService: workspaceRuntime.workspaceDomainService,
-          workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
-          browserRuntime: executionRuntime.browserRuntime,
-          configService,
-        })
+      devWorkbenchService: new DevWorkbenchService(
+        devWorkbenchRuntime.devWorkbenchDomainService
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(
@@ -169,7 +141,7 @@ class MainComposition {
 export type {
   KnowledgeRuntime,
   MemoryRuntime,
-  SelfIterationRuntime,
+  DevWorkbenchRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,

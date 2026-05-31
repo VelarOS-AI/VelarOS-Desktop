@@ -2,8 +2,11 @@
 
 ## 模块范围
 
-- 代码目录：`src/test/**`
-- 运行命令：`bun test`、`bun run typecheck`、`bun run scripts:run check:architecture`、`bun run check`
+- 代码目录：`src/test/**`（App 测试，Bun runner）、`packages/*/test/**`（各发布型包自测，node:test）、`tests/eval/**`（App 级 Agent eval）
+- 共享支撑：`src/test/support/**`（App 级 helper/factory/fake，不跨发布边界）、`tests/eval/support/**`（eval harness）
+- 人用入口：`bun run quality:console`（本地网页控制台，浏览器里点击运行 suite / changed / Agent eval）、`bun run check`、`bun run typecheck`、`bun run lint`
+- 内部命令（不在 `package.json`，经 `scripts:run` 调用）：`bun run scripts:run test`（= `test:app` + `test:packages`）、`scripts:run test:app`、`scripts:run test:packages`、`scripts:run test:eval:mock`、`scripts:run eval:dry-run`、`scripts:run eval:real`、`scripts:run check:architecture`
+- 说明：测试/eval 这些命令不是给人直接敲的，已从 `package.json` 隐藏到 `scripts/package-scripts/full-root-scripts.mjs`；日常请用上面的控制台，CI 用 `scripts:run` 或 `node scripts/quality/run.mjs` 调用。
 
 ## 模块解析规则（关键基础设施）
 
@@ -52,6 +55,13 @@
 - 不通过快照掩盖行为变化。
 - 不用脆弱测试固化实现细节，除非实现细节本身就是契约。
 
+本地网页控制台（`bun run quality:console`）提供两层视图：
+
+- **套件**：按 `quality.config.mjs` suite 与根测试脚本（`test:app`、`test:packages`、Agent eval）运行。
+- **单文件**：扫描 `src/test/**`、`packages/*/test/**`、`tests/eval/**` 全部测试文件，按目录分组展示说明，支持搜索与 `node scripts/quality/run-test-file.mjs <path>` 单独运行。
+
+单文件说明来自文件头 `@test-meta`（见 `src/test/README.md`）或首个 `test('…')` 标题；定点覆盖在 `scripts/quality/test-catalog.overrides.mjs`。
+
 ## 测试分布
 
 | 范围 | 路径 |
@@ -62,6 +72,58 @@
 | tools | `src/test/tools/**` |
 | renderer | `src/test/renderer/**` |
 | shared | `src/test/shared/**` |
+
+## 双轴测试结构与 runner 边界（关键）
+
+测试不靠目录分类，而靠两个正交的轴描述：
+
+- **轴一 · 物理归属**：测试放在靠近被测代码的位置（`src/test/**` / `packages/*/test/**` / `tests/eval/**`）。
+- **轴二 · 执行属性**：由 `quality.config.mjs` 的标签统一表达，不另起平行目录或平行脚本：
+  - `testType`：`static | unit | contract | integration | regression | smoke | e2e | agent-eval | build`
+  - `cost`：`free`（默认，可无限跑）| `paid`（调用真实模型，必须人工同意 + 预算闸门）
+  - 既有 `tier`（`smoke | focused | full | manual`）/ `domain` / `resourceLocks` 继续有效。
+
+两个 runner 走两条不同的模块解析路径，**绝不能混**：
+
+| runner | 内部命令 | 解析 | 测什么 |
+| --- | --- | --- | --- |
+| Bun | `scripts:run test:app`（`bun test src/test`） | tsconfig `paths` → **源码 src** | App 逻辑 |
+| node:test | `scripts:run test:packages`（`bun run --filter './packages/*' test`） | 各包 `test` 脚本先 **build** 再 import `../dist` | 发布产物契约 |
+| Bun | `scripts:run test:eval:mock`（`bun test tests/eval/mock`） | 源码 + cassette 回放 | 确定性 Agent eval |
+
+边界规则：
+
+- `test:app` 只扫 `src/test`；该目录下统一用 `bun:test`（断言用 `node:assert/strict`，类型经 `src/test/bun-test.d.ts`）。不要在 `src/test` 放 `node:test` 文件。
+- `test:packages` 永远委托各包自己的 `test`（先 build 再 `node --test test/*.mjs`）。**绝不**在根写 `node --test packages/*/test/*.mjs`——那会跳过 build 命中 stale dist（见上文“模块解析规则”）。
+- 各发布型包按独立发布对待：node:test 是设计选择（零依赖、匹配包 `engines.node`），不是技术债。包的测试支撑留在 `packages/*/test/`，不从 `src/test/support` 共享。
+
+## Agent eval（确定性 + 真模型 nightly）
+
+`tests/eval/` 是 App 级 Agent eval harness，分两层（详见 `tests/eval/README.md`）：
+
+| 层 | 内部命令 | 何时跑 | 成本 | 阻塞 |
+| --- | --- | --- | --- | --- |
+| `mock`（确定性回放） | `scripts:run test:eval:mock` | 每个 PR | 免费 | 阻塞 |
+| `real`（真模型，默认 AirJelly） | `scripts:run eval:real` | nightly，人工触发 | 付费 | 非阻塞 |
+
+真模型路径是 **deny-by-default**，任何一道闸门失败都只会“跳过、不花钱”：
+
+1. **人工同意**：付费 real 跑需 `VELAROS_EVAL_ENABLED=true`；CI 下还需受保护 Environment 注入 `VELAROS_EVAL_APPROVED=true`；本地需显式 `--i-understand-this-costs-money`。
+2. **预算硬护栏**：`maxCases / maxOutputTokensPerCase / maxTotalTokens / maxWallClockMs`，每次请求前刹车。
+3. **强制 dry-run 估算**：`scripts:run eval:dry-run` 只估算，不调用模型。
+4. **账号级兜底**：AirJelly eval 专用账号在网关侧设独立额度（代码之外的终极防线）。
+
+密钥归属：harness 不持有裸 LLM key；AirJelly 走签名网关，唯一秘密是 eval 专用账号的 `VELAROS_EVAL_AIRJELLY_REFRESH_TOKEN`。无头 real eval 经 `AirJellyGatewayClient.configureHeadlessSession()` 注入 refresh token（不写桌面 session cache、禁止 OAuth 回落）；缺少 token 或网关失败时返回 `infra-error`（非质量回退），绝不静默花钱。
+
+## CI 门禁分层
+
+`.github/workflows/`：
+
+- `pr.yml`（阻塞）：`lint` + 基于 changed-files 的 `quality/run.mjs`（arch + typecheck + 命中测试）+ `test:eval:mock`。全免费。
+- `nightly.yml`：`nightly-full`（定时+手动，全量 + `test:packages` + `eval:mock` + `eval:dry-run`，免费）；`real-llm-eval`（仅手动 + 受保护 Environment 批准，付费、非阻塞）。
+- `release.yml`：现有 `release:1.0` 根门禁 + `test:packages` + `eval:mock`。
+
+CI 一律调用 `scripts/quality/run.mjs` 与既有根脚本，不在 YAML 里重写 suite 清单。
 
 ## 默认验证策略
 

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 编排器阶段驱动
+ * summary: 主进程 · 智能体编排：编排器阶段驱动的阶段驱动、回放与审计。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

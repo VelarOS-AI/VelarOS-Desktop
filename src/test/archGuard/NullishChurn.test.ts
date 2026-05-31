@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 空值合并抖动
+ * summary: 架构护栏：减少多余空值合并与默认值抖动写法。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -1,0 +1,17 @@
+import type { ChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilities.shared'
+import { rendererIpc } from '@/ipc'
+
+/** Electron 主应用：把 renderer IPC 表绑定为工具渲染可注入能力。 */
+export function createLiveChatToolRenderCapabilities(): ChatToolRenderCapabilities {
+  return {
+    readLocalAttachmentFile: (request) => rendererIpc.chat.readLocalAttachmentFile(request),
+    getFileChangePreview: (sessionId, changeId) =>
+      rendererIpc.workspace.getFileChangePreview(sessionId, changeId),
+    openWorkspacePath: (sessionId, path) => rendererIpc.workspace.openPath(sessionId, path),
+    revealWorkspacePath: (sessionId, path) => rendererIpc.workspace.revealPath(sessionId, path),
+    restoreFileChange: (sessionId, changeId) =>
+      rendererIpc.workspace.restoreFileChange(sessionId, changeId),
+    rollbackFileChange: (sessionId, changeId) =>
+      rendererIpc.workspace.rollbackFileChange(sessionId, changeId),
+  }
+}

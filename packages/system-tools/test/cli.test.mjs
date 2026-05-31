@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 系统工具包命令行
+ * summary: 发布契约：构建后验证系统工具包命令行与退出码。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 编码上下文协调器
+ * summary: 主进程 · 智能体：验证编码上下文协调器的核心行为与回归场景。
+ * area: main
+ */
 import { strict as assert } from 'node:assert'
 
 import { test } from 'bun:test'
@@ -106,7 +112,7 @@ test('CodingContextCoordinator skips deep recall for internal lightweight tasks'
     [{ role: 'user', content: '发个任务试试看，只读探针，不要修改文件。' }],
     {
       maxSteps: 1,
-      developerContext: 'self-iteration-workbench',
+      developerContext: 'dev-workbench',
     }
   )
 
@@ -203,7 +209,7 @@ test('CodingContextCoordinator scopes internal small-budget tasks without semant
     [{ role: 'user', content: '确认内部 AI 链路是否能启动。' }],
     {
       maxSteps: 4,
-      developerContext: 'self-iteration-workbench',
+      developerContext: 'dev-workbench',
     }
   )
 

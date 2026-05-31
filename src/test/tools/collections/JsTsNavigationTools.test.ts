@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 脚本类型脚本导航工具
+ * summary: 工具 · 集合工具集合：脚本类型脚本导航工具的模式定义、执行与返回格式。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

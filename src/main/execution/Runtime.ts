@@ -30,7 +30,7 @@ import type {
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
-  SelfIterationRuntime,
+  DevWorkbenchRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 } from '../bootstrap/RuntimeTypes'
@@ -72,7 +72,7 @@ function createExecutionRuntime(
   systemRuntime: SystemRuntime,
   memoryRuntime: MemoryRuntime,
   knowledgeRuntime: KnowledgeRuntime,
-  selfIterationRuntime: SelfIterationRuntime,
+  devWorkbenchRuntime: DevWorkbenchRuntime,
   configService: ConfigService,
   toolRegistry: ToolRegistry,
   activeContextStore: ActiveContextStore,
@@ -167,7 +167,7 @@ function createExecutionRuntime(
     {
       memoryDomainService: memoryRuntime.memoryDomainService,
       knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
-      selfIterationDomainService: selfIterationRuntime.selfIterationDomainService,
+      devWorkbenchDomainService: devWorkbenchRuntime.devWorkbenchDomainService,
       systemDomainService: systemRuntime.systemDomainService,
       workspaceRootService: workspaceRuntime.workspaceRootService,
       workspaceDomainService: workspaceRuntime.workspaceDomainService,
@@ -212,7 +212,7 @@ function createExecutionRuntime(
         modelRouter,
         configService,
         toolRegistry,
-        selfIterationRuntime.selfIterationDomainService
+        devWorkbenchRuntime.devWorkbenchDomainService
       ),
       new WriteLeaseCoordinator(),
       configService

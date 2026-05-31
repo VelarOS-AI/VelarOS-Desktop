@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 路径服务
+ * summary: 持久化 · 核心持久化：路径服务的读写、路径与存储契约。
+ * area: storage
+ */
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

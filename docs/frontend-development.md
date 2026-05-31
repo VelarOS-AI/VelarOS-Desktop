@@ -67,7 +67,7 @@
 - 路由页（`pages/**`）只做 **装配**：组合 feature surface、hooks 返回的 view model，不写长链路业务编排。
 - 壳层、页面骨架、滚动区优先用布局原语（如 `AppShell`、`Stack`、`ScrollArea` 等，见 `ui-foundation` / `ui-velar`）；避免在 page / shell 里用大量原生 `div` / `span` / `button` **堆结构**；语义无匹配或原语无法覆盖时再退回原生标签。
 - 标题与说明性正文优先用 `Title`、`Paragraph` 等展示原语，而不是裸 `h1`/`p` 另写一套局部字号与颜色。
-- **Barrel 导入**：已有 `index.ts` 的模块，页面优先从 **`@/features/<feature>`**、`@components/shell`、`@components/business` 等 **目录出口** 取符号，避免 `features/.../hooks/...` 深路径（feature 尚未导出时除外）。当前 **`@/features/chat`**、**`@/features/workbench`**、**`@/features/devConsole`** 均已提供页面级出口。
+- **Barrel 导入**：已有 `index.ts` 的模块，页面优先从 **`@/features/<feature>`**、`@components/shell`、`@components/business` 等 **目录出口** 取符号，避免 `features/.../hooks/...` 深路径（feature 尚未导出时除外）。当前 **`@/features/chat`**、**`@/features/workbench`**、**`@/features/devWorkbench`** 均已提供页面级出口。
 
 ## 文档同步
 

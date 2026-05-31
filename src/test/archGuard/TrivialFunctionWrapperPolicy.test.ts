@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 琐碎函数包装策略
+ * summary: 架构护栏：禁止无意义的单行函数包装。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

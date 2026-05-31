@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 断言
+ * summary: 共享契约：验证断言的核心行为与回归场景。
+ * area: shared
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

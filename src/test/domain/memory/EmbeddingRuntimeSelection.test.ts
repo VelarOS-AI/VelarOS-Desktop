@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 嵌入运行时
+ * summary: 领域 · 记忆：验证嵌入运行时的核心行为与回归场景。
+ * area: domain
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

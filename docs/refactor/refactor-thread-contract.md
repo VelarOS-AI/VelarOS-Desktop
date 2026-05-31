@@ -44,7 +44,7 @@
 - `src/main/{chat,config,knowledge,memory,model,system,tools,workspace,ipc}/**`
 - `src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**`
 - `src/main/{execution,workspace,system}/** 和 packages/{agent-runtime,memory-knowledge}/src/**`
-- `src/main/selfIteration/**` 仅作为 legacy compatibility cleanup 范围，不作为新功能归属。
+- `src/main/execution/devWorkbench/**` 仅作为 legacy compatibility cleanup 范围，不作为新功能归属。
 - `src/main/storage/**`
 - `src/main/tools/**`
 - `src/main/agent/**`

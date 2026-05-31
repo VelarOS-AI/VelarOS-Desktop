@@ -33,14 +33,14 @@ function parseHandoff(raw: Nullable<string>): Nullable<WorkbenchChatDraftHandoff
       (isPresent(parsed.agentSurfaceId) &&
         parsed.agentSurfaceId !== WorkbenchActionAgentSurfaceId) ||
       (isPresent(parsed.developerContext) &&
-        parsed.developerContext !== 'self-iteration-workbench') ||
+        parsed.developerContext !== 'dev-workbench') ||
       !isNumber(parsed.createdAt)
     ) {
       return null
     }
 
     const legacySurfaceId =
-      parsed.developerContext === 'self-iteration-workbench' ? WorkbenchActionAgentSurfaceId : null
+      parsed.developerContext === 'dev-workbench' ? WorkbenchActionAgentSurfaceId : null
 
     return {
       id: parsed.id,

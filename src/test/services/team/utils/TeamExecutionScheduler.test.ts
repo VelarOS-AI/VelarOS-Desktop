@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 团队执行调度
+ * summary: 服务 · 团队：验证团队执行调度的核心行为与回归场景。
+ * area: services
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

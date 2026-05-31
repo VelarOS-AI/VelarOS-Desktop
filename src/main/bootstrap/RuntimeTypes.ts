@@ -18,8 +18,8 @@ import type { TeamExecutionService } from '../execution/team/Service'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
-import type { SelfIterationDomainService } from '../selfIteration/Domain'
-import type { SelfIterationService } from '../selfIteration/Service'
+import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
+import type { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { SystemService } from '../system/service/SystemService'
 import type { ToolService } from '../tools/Service'
@@ -42,7 +42,7 @@ interface ServiceBundle {
   /** Workbench 文件树、编辑器、搜索、终端等能力。 */
   workbenchService: WorkbenchService
   /** 自迭代目标进程和工作区管理。 */
-  selfIterationService: SelfIterationService
+  devWorkbenchService: DevWorkbenchService
   /** 项目知识库 ingestion/query/maintenance。 */
   knowledgeService: KnowledgeService
   /** 记忆库 mutation/query/maintenance。 */
@@ -71,8 +71,8 @@ interface SystemRuntime {
 }
 
 /** 自迭代 runtime：管理被拉起的目标进程和目标工作区。 */
-interface SelfIterationRuntime {
-  selfIterationDomainService: SelfIterationDomainService
+interface DevWorkbenchRuntime {
+  devWorkbenchDomainService: DevWorkbenchDomainService
 }
 
 /** 记忆 runtime：结构化记录和向量索引成对出现，查询和维护都需要二者。 */
@@ -105,7 +105,7 @@ export type {
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
-  SelfIterationRuntime,
+  DevWorkbenchRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,

@@ -329,7 +329,7 @@ function hasActiveProject(snapshot: RuntimePromptSnapshot): boolean {
   return snapshot.activeWorkspaceRootSource === 'user'
 }
 
-function buildSelfIterationWorkflow(): string {
+function buildDevWorkbenchWorkflow(): string {
   return [
     '自我迭代工作台流程：',
     '- 先把本轮目标约束到当前 run、当前项目和当前隔离工作区，不把历史任务扩散成大重构。',
@@ -514,7 +514,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.developmentP0,
-      when: () => snapshot.agentSurfaceId === 'dev-console',
+      when: () => snapshot.agentSurfaceId === 'dev-workbench',
       text:
         snapshot.runProfile === 'tiny'
           ? 'DEV 控制台：工具异常（连续失败、null/空、无 error/reason、schema/描述不清）先说明问题并停止原任务，等恢复；勿绕过。最终可简述提示词问题建议。'
@@ -741,13 +741,13 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       render: () => snapshot.projectExecutionWorkflow,
     },
     {
-      id: 'runtime.self-iteration-workflow',
+      id: 'runtime.dev-workbench-workflow',
       label: 'Self Iteration Workflow',
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 27,
-      when: () => snapshot.developerContext === 'self-iteration-workbench',
-      render: () => buildSelfIterationWorkflow(),
+      when: () => snapshot.developerContext === 'dev-workbench',
+      render: () => buildDevWorkbenchWorkflow(),
     },
     createTextPromptSegment({
       id: 'runtime.memory-management-workflow',

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 记忆模式辅助逻辑
+ * summary: 持久化 · 记忆持久化：记忆模式辅助逻辑的读写、路径与存储契约。
+ * area: storage
+ */
 import '../../../../shared/extensions'
 
 import assert from 'node:assert/strict'

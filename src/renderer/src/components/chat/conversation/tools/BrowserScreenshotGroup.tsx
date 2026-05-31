@@ -8,8 +8,8 @@ import { Result } from '@shared/result'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
+import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -315,6 +315,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
   sessionId: string
 }): Nullable<ReactElement> {
   const { t } = useI18n()
+  const capabilities = useChatToolRenderCapabilities()
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const [expanded, setExpanded] = useState(false)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
@@ -339,6 +340,20 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
       return undefined
     }
 
+    const readLocalAttachmentFile = capabilities.readLocalAttachmentFile
+
+    if (!readLocalAttachmentFile) {
+      setObjectUrlsById(
+        new Map(
+          displayItems.map(({ displayImage }) => [
+            displayImage.id,
+            toLocalImageUrl(displayImage.path),
+          ])
+        )
+      )
+      return undefined
+    }
+
     let cancelled = false
     const createdObjectUrls: string[] = []
 
@@ -347,7 +362,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
         displayItems.map(async ({ displayImage }): Promise<readonly [string, string]> => {
           try {
             const result = Result.unwrap(
-              await rendererIpc.chat.readLocalAttachmentFile({
+              await readLocalAttachmentFile({
                 sessionId,
                 path: displayImage.path,
                 name: displayImage.relativePath.split('/').at(-1) ?? 'browser-screenshot.png',
@@ -381,7 +396,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
       cancelled = true
       createdObjectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl))
     }
-  }, [displayItems, screenshotSignature, sessionId])
+  }, [capabilities.readLocalAttachmentFile, displayItems, screenshotSignature, sessionId])
 
   if (screenshots.isEmpty) {
     return null

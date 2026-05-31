@@ -22,7 +22,7 @@ import {
 } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { rendererIpc } from '@/ipc'
+import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
@@ -37,6 +37,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
   sessionId?: string
   formatPathForDisplay?: (path: string) => string
 }): Nullable<React.ReactElement> {
+  const capabilities = useChatToolRenderCapabilities()
   const { t, messageLatest: noticeLatest, tLatest } = useStableGlobalMessageTranslate()
   const args = readRecord(block.args)
   const result = readRecord(block.result)
@@ -63,15 +64,24 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
   }
 
   async function openPath(kind: 'open' | 'reveal'): Promise<void> {
+    const openWorkspacePath = capabilities.openWorkspacePath
+    const revealWorkspacePath = capabilities.revealWorkspacePath
+
     if (!sessionId || !path) {
       return
     }
 
     try {
       if (kind === 'open') {
-        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, path))
+        if (!openWorkspacePath) {
+          return
+        }
+        Result.unwrap(await openWorkspacePath(sessionId, path))
       } else {
-        Result.unwrap(await rendererIpc.workspace.revealPath(sessionId, path))
+        if (!revealWorkspacePath) {
+          return
+        }
+        Result.unwrap(await revealWorkspacePath(sessionId, path))
       }
     } catch (errorValue) {
       noticeLatest.current.error({

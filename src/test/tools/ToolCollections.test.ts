@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具集合
+ * summary: 工具注册：验证工具集合的核心行为与回归场景。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 数据记录
+ * summary: 共享 · 工具函数：验证数据记录的核心行为与回归场景。
+ * area: shared
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

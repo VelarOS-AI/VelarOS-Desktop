@@ -4,10 +4,6 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
-  AiManagerActionHistory,
-  AiManagerDirectiveHistory,
-  AiManagerHistoryChangedEvent,
-  AiManagerHistoryRequest,
   AppLocale,
   AppOpenWorkbenchWindowRequest,
   BackendLogNotificationEvent,
@@ -64,26 +60,18 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
-  SelfIterationAbortRunRequest,
-  SelfIterationAbortRunResult,
-  SelfIterationAppendEventRequest,
-  SelfIterationCreateRunRequest,
-  SelfIterationEventRecord,
-  SelfIterationLedgerChangedEvent,
-  SelfIterationRunEventTail,
-  SelfIterationRunEventTailRequest,
-  SelfIterationRunRecord,
-  SelfIterationSnapshot,
-  SelfIterationSnapshotRequest,
-  SelfIterationSupervisorEventStream,
-  SelfIterationSupervisorEventStreamRequest,
-  SelfIterationTaskExecutionRequest,
-  SelfIterationTaskExecutionResult,
-  SelfIterationTaskGatewayPlan,
-  SelfIterationTaskRequest,
-  SelfIterationTaskRunPreparation,
-  SelfIterationTaskRunPreparationRequest,
-  SelfIterationUpdateRunRequest,
+  DevWorkbenchAbortRunRequest,
+  DevWorkbenchAbortRunResult,
+  DevWorkbenchAppendEventRequest,
+  DevWorkbenchCreateRunRequest,
+  DevWorkbenchEventRecord,
+  DevWorkbenchLedgerChangedEvent,
+  DevWorkbenchRunEventTail,
+  DevWorkbenchRunEventTailRequest,
+  DevWorkbenchRunRecord,
+  DevWorkbenchSnapshot,
+  DevWorkbenchSnapshotRequest,
+  DevWorkbenchUpdateRunRequest,
   SystemBrowserSiteChangedEvent,
   SystemConfig,
   SystemDefaultEditorOption,
@@ -277,44 +265,25 @@ export interface RendererIpcMethodTable {
     cb: (event: WorkbenchProjectAiIndexStatusChangedEvent) => void
   ) => () => void
   onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
-  createSelfIterationRun: (
-    request: SelfIterationCreateRunRequest
-  ) => Promise<Result<SelfIterationRunRecord>>
-  buildSelfIterationTaskGatewayPlan: (
-    request: SelfIterationTaskRequest
-  ) => Promise<Result<SelfIterationTaskGatewayPlan>>
-  prepareSelfIterationTaskRun: (
-    request: SelfIterationTaskRunPreparationRequest
-  ) => Promise<Result<SelfIterationTaskRunPreparation>>
-  executeSelfIterationTaskRun: (
-    request: SelfIterationTaskExecutionRequest
-  ) => Promise<Result<SelfIterationTaskExecutionResult>>
-  getAiManagerDirectiveHistory: (
-    request: AiManagerHistoryRequest
-  ) => Promise<Result<AiManagerDirectiveHistory>>
-  getAiManagerActionHistory: (
-    request: AiManagerHistoryRequest
-  ) => Promise<Result<AiManagerActionHistory>>
-  onAiManagerHistoryChanged: (cb: (event: AiManagerHistoryChangedEvent) => void) => () => void
-  onSelfIterationLedgerChanged: (cb: (event: SelfIterationLedgerChangedEvent) => void) => () => void
-  getSelfIterationSnapshot: (
-    request: SelfIterationSnapshotRequest
-  ) => Promise<Result<SelfIterationSnapshot>>
-  getSelfIterationRunEventTail: (
-    request: SelfIterationRunEventTailRequest
-  ) => Promise<Result<SelfIterationRunEventTail>>
-  getSelfIterationSupervisorEventStream: (
-    request: SelfIterationSupervisorEventStreamRequest
-  ) => Promise<Result<SelfIterationSupervisorEventStream>>
-  abortSelfIterationRun: (
-    request: SelfIterationAbortRunRequest
-  ) => Promise<Result<SelfIterationAbortRunResult>>
-  appendSelfIterationEvent: (
-    request: SelfIterationAppendEventRequest
-  ) => Promise<Result<SelfIterationEventRecord>>
-  updateSelfIterationRun: (
-    request: SelfIterationUpdateRunRequest
-  ) => Promise<Result<SelfIterationRunRecord>>
+  createDevWorkbenchRun: (
+    request: DevWorkbenchCreateRunRequest
+  ) => Promise<Result<DevWorkbenchRunRecord>>
+  onDevWorkbenchLedgerChanged: (cb: (event: DevWorkbenchLedgerChangedEvent) => void) => () => void
+  getDevWorkbenchSnapshot: (
+    request: DevWorkbenchSnapshotRequest
+  ) => Promise<Result<DevWorkbenchSnapshot>>
+  getDevWorkbenchRunEventTail: (
+    request: DevWorkbenchRunEventTailRequest
+  ) => Promise<Result<DevWorkbenchRunEventTail>>
+  abortDevWorkbenchRun: (
+    request: DevWorkbenchAbortRunRequest
+  ) => Promise<Result<DevWorkbenchAbortRunResult>>
+  appendDevWorkbenchEvent: (
+    request: DevWorkbenchAppendEventRequest
+  ) => Promise<Result<DevWorkbenchEventRecord>>
+  updateDevWorkbenchRun: (
+    request: DevWorkbenchUpdateRunRequest
+  ) => Promise<Result<DevWorkbenchRunRecord>>
   initSessionBranch: (request: {
     workspaceRoot: string
     sessionId: string
@@ -627,23 +596,16 @@ export interface RendererIpcApi {
     | 'installSystemTool'
     | 'openMicrophoneSettings'
   >
-  selfIteration: RendererIpcMethodPick<
+  devWorkbench: RendererIpcMethodPick<
     | 'getDevelopmentWorkspaceRoot'
     | 'captureWindow'
-    | 'getSelfIterationSnapshot'
-    | 'getSelfIterationRunEventTail'
-    | 'getSelfIterationSupervisorEventStream'
-    | 'abortSelfIterationRun'
-    | 'appendSelfIterationEvent'
-    | 'createSelfIterationRun'
-    | 'buildSelfIterationTaskGatewayPlan'
-    | 'prepareSelfIterationTaskRun'
-    | 'executeSelfIterationTaskRun'
-    | 'getAiManagerDirectiveHistory'
-    | 'getAiManagerActionHistory'
-    | 'onAiManagerHistoryChanged'
-    | 'onSelfIterationLedgerChanged'
-    | 'updateSelfIterationRun'
+    | 'getDevWorkbenchSnapshot'
+    | 'getDevWorkbenchRunEventTail'
+    | 'abortDevWorkbenchRun'
+    | 'appendDevWorkbenchEvent'
+    | 'createDevWorkbenchRun'
+    | 'onDevWorkbenchLedgerChanged'
+    | 'updateDevWorkbenchRun'
     | 'initSessionBranch'
     | 'getWorktreeStatus'
     | 'deleteWorktree'

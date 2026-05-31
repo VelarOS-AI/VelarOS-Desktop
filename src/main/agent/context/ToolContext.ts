@@ -17,7 +17,7 @@ import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
-import type { SelfIterationDomainService } from '../../selfIteration/Domain'
+import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import type { SystemDomainService } from '../../system/domain/Service'
 import { getToolNamesForCategories } from '../../tools/ToolCollections'
@@ -102,7 +102,7 @@ interface BuildToolContextArgs {
   /** 知识领域服务。 */
   knowledgeDomainService: KnowledgeDomain
   /** 自迭代领域服务；部分运行时可选。 */
-  selfIterationDomainService?: SelfIterationDomainService
+  devWorkbenchDomainService?: DevWorkbenchDomainService
   /** 系统设置里禁用的工具名。 */
   disabledToolNames: string[]
   /** 系统领域服务。 */

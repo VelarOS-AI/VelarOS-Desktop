@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具上下文边界锁边界锁
+ * summary: 主进程 · 工具边界锁：约束工具上下文边界锁的跨层依赖与违规用法。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

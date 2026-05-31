@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 桌面壳浏览器运行时
+ * summary: 主进程 · 基础设施浏览器基础设施：桌面壳浏览器运行时的会话、页面与自动化行为。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 修复上下文
+ * summary: 架构护栏：自动修复时的文件上下文与范围计算。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

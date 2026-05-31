@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 模型目录
+ * summary: 共享 · 常量：验证模型目录的核心行为与回归场景。
+ * area: shared
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

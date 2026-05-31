@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 应用错误文案规则
+ * summary: 架构护栏：应用层错误信息的格式与文案规范。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -9,7 +9,7 @@
 - Knowledge：`src/main/knowledge/Service.ts`
 - Memory：`src/main/memory/Service.ts`、`Curation.ts`
 - Model：`src/main/model/Service.ts`
-- Self iteration：`src/main/selfIteration/Service.ts`
+- Self iteration：`src/main/execution/devWorkbench/Service.ts`
 - System：`src/main/system/service/**`
 - Tools：`src/main/tools/Service.ts`
 - Workbench：`src/main/workspace/workbench/Service.ts`

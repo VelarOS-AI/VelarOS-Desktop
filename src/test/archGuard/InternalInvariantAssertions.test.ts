@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 内部不变量断言
+ * summary: 架构护栏：内部不变量断言的允许写法与检测。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

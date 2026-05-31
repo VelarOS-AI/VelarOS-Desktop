@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 提示词注册表
+ * summary: 主进程 · 智能体提示词：提示词注册表的组装、片段与注入规则。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

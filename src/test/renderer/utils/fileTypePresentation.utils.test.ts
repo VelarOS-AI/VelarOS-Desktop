@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 类型展示工具函数
+ * summary: 渲染层 · 工具函数工具函数：类型展示的纯函数逻辑、输入输出与边界条件。
+ * area: renderer
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

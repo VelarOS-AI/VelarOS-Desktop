@@ -51,15 +51,15 @@ function onIpc<C extends IpcEventChannel>(
   return packageOn(channel, (_event, payload) => listener(payload as IpcEventPayload<C>))
 }
 
-const selfIterationWorkspaceIpc = {
+const devWorkbenchWorkspaceIpc = {
   getDevelopmentWorkspaceRoot: () => invokeIpc(IpcChannel.System_GetDevelopmentWorkspaceRoot),
   captureWindow: () => invokeIpc(IpcChannel.System_CaptureWindow),
-  initSessionBranch: (request) => invokeIpc(IpcChannel.SelfIteration_InitSessionBranch, request),
+  initSessionBranch: (request) => invokeIpc(IpcChannel.DevWorkbench_InitSessionBranch, request),
   getWorktreeStatus: (request) => invokeIpc(IpcChannel.System_GetWorktreeStatus, request),
   deleteWorktree: (request) => invokeIpc(IpcChannel.System_DeleteWorktree, request),
   relaunchApp: (request?) => invokeIpc(IpcChannel.System_RelaunchApp, request),
 } satisfies Pick<
-  RendererIpcApi['selfIteration'],
+  RendererIpcApi['devWorkbench'],
   | 'getDevelopmentWorkspaceRoot'
   | 'captureWindow'
   | 'initSessionBranch'
@@ -68,64 +68,34 @@ const selfIterationWorkspaceIpc = {
   | 'relaunchApp'
 >
 
-const selfIterationLedgerIpc = {
-  getSelfIterationSnapshot: (request) => invokeIpc(IpcChannel.SelfIteration_GetSnapshot, request),
-  getSelfIterationRunEventTail: (request) =>
-    invokeIpc(IpcChannel.SelfIteration_GetRunEventTail, request),
-  appendSelfIterationEvent: (request) => invokeIpc(IpcChannel.SelfIteration_AppendEvent, request),
-  createSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_CreateRun, request),
-  updateSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_UpdateRun, request),
-  onSelfIterationLedgerChanged: (listener) =>
-    onIpc(IpcChannel.SelfIteration_LedgerChanged, listener),
+const devWorkbenchLedgerIpc = {
+  getDevWorkbenchSnapshot: (request) => invokeIpc(IpcChannel.DevWorkbench_GetSnapshot, request),
+  getDevWorkbenchRunEventTail: (request) =>
+    invokeIpc(IpcChannel.DevWorkbench_GetRunEventTail, request),
+  appendDevWorkbenchEvent: (request) => invokeIpc(IpcChannel.DevWorkbench_AppendEvent, request),
+  createDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_CreateRun, request),
+  updateDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_UpdateRun, request),
+  onDevWorkbenchLedgerChanged: (listener) =>
+    onIpc(IpcChannel.DevWorkbench_LedgerChanged, listener),
 } satisfies Pick<
-  RendererIpcApi['selfIteration'],
-  | 'getSelfIterationSnapshot'
-  | 'getSelfIterationRunEventTail'
-  | 'appendSelfIterationEvent'
-  | 'createSelfIterationRun'
-  | 'updateSelfIterationRun'
-  | 'onSelfIterationLedgerChanged'
+  RendererIpcApi['devWorkbench'],
+  | 'getDevWorkbenchSnapshot'
+  | 'getDevWorkbenchRunEventTail'
+  | 'appendDevWorkbenchEvent'
+  | 'createDevWorkbenchRun'
+  | 'updateDevWorkbenchRun'
+  | 'onDevWorkbenchLedgerChanged'
 >
 
-const selfIterationTaskIpc = {
-  abortSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_AbortRun, request),
-  buildSelfIterationTaskGatewayPlan: (request) =>
-    invokeIpc(IpcChannel.SelfIteration_BuildTaskGatewayPlan, request),
-  prepareSelfIterationTaskRun: (request) =>
-    invokeIpc(IpcChannel.SelfIteration_PrepareTaskRun, request),
-  executeSelfIterationTaskRun: (request) =>
-    invokeIpc(IpcChannel.SelfIteration_ExecuteTaskRun, request),
-} satisfies Pick<
-  RendererIpcApi['selfIteration'],
-  | 'abortSelfIterationRun'
-  | 'buildSelfIterationTaskGatewayPlan'
-  | 'prepareSelfIterationTaskRun'
-  | 'executeSelfIterationTaskRun'
->
+const devWorkbenchTaskIpc = {
+  abortDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_AbortRun, request),
+} satisfies Pick<RendererIpcApi['devWorkbench'], 'abortDevWorkbenchRun'>
 
-const selfIterationSupervisorIpc = {
-  getSelfIterationSupervisorEventStream: (request) =>
-    invokeIpc(IpcChannel.SelfIteration_GetSupervisorEventStream, request),
-  getAiManagerDirectiveHistory: (request) =>
-    invokeIpc(IpcChannel.SelfIteration_GetAiManagerDirectiveHistory, request),
-  getAiManagerActionHistory: (request) =>
-    invokeIpc(IpcChannel.SelfIteration_GetAiManagerActionHistory, request),
-  onAiManagerHistoryChanged: (listener) =>
-    onIpc(IpcChannel.SelfIteration_AiManagerHistoryChanged, listener),
-} satisfies Pick<
-  RendererIpcApi['selfIteration'],
-  | 'getSelfIterationSupervisorEventStream'
-  | 'getAiManagerDirectiveHistory'
-  | 'getAiManagerActionHistory'
-  | 'onAiManagerHistoryChanged'
->
-
-const selfIterationIpc = {
-  ...selfIterationWorkspaceIpc,
-  ...selfIterationLedgerIpc,
-  ...selfIterationTaskIpc,
-  ...selfIterationSupervisorIpc,
-} satisfies RendererIpcApi['selfIteration']
+const devWorkbenchIpc = {
+  ...devWorkbenchWorkspaceIpc,
+  ...devWorkbenchLedgerIpc,
+  ...devWorkbenchTaskIpc,
+} satisfies RendererIpcApi['devWorkbench']
 
 export const rendererIpc = {
   app: {
@@ -206,8 +176,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),
     deleteSession: (sessionId) => invokeIpc(IpcChannel.System_DeleteSession, { sessionId }),
   },
-  selfIteration: {
-    ...selfIterationIpc,
+  devWorkbench: {
+    ...devWorkbenchIpc,
   },
   settings: {
     getSystemConfig: () =>

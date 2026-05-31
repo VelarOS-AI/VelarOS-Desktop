@@ -51,7 +51,7 @@
 - Settings 数据读取、配置写入、IPC 调用、错误归一化和业务组件 view model 统一放在 `hooks/settings/**`
 - `hooks/settings/**` 不得反向导入 `components/settings/**`；共享类型和展示模型放在 `components/business/<domain>` 或 hook-local helper 中
 - 单 feature 内部组件优先留在 `features/<feature>` 或现有 feature 目录；确认跨页面复用后再晋升到 `components/business/**`
-- `features/devConsole` 和 `features/workbench` 根目录只保留页面入口和 `index.ts`；内部组件、hooks、models、self-iteration helper 和类型必须进入对应子目录
+- `features/devWorkbench` 和 `features/workbench` 根目录只保留页面入口和 `index.ts`；内部组件、hooks、models、dev-workbench helper 和类型必须进入对应子目录
 - `features/chat` 根目录只保留 `index.ts` 和说明文档；`features/componentLibrary` 根目录只保留页面入口和 `index.ts`
 - `components/chat/conversation` 和 `components/chat/browser` 根目录不放具体实现；conversation 按 layout/cards/bubbles/actions/files/markdown/tools/models 分组，browser 按 chrome/panels/workspace 分组
 - `components/business/**`、`components/ui/**` 和长期 feature 目录必须提供 `index.ts` 稳定出口
@@ -130,7 +130,7 @@
 
 - 修改 renderer 页面结构、核心 hook、feature model、stream state 或长期交互规则时，同步 [modules/renderer.md](./modules/renderer.md)
 - 修改前端命令、路径别名、持久化摘要或与 `check:architecture` 对齐的说明时，同步 [frontend-development.md](./frontend-development.md)
-- 修改 workbench、self-iteration、chat persistence 等专题体验时，同步对应专题文档
+- 修改 workbench、dev-workbench、chat persistence 等专题体验时，同步对应专题文档
 - 修改跨端协议时，同时同步 [modules/ipc.md](./modules/ipc.md) 和 [modules/shared-contracts.md](./modules/shared-contracts.md)
 - 修改前端重构方向、组件库策略、视觉域策略或前后端并行边界时，同步 [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md) 和 [refactor/refactor-thread-contract.md](./refactor/refactor-thread-contract.md)
 

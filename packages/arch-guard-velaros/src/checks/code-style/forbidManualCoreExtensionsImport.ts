@@ -11,6 +11,7 @@ const Specifiers = new Set(['@velaros/core/extensions', '@shared/extensions'])
 const AllowlistedCanonicalPath = new Set([
   'src/main/index.ts',
   'src/renderer/src/main.tsx',
+  'src/renderer/src/main.component-library.tsx',
   'src/shared/extensions.ts',
 ])
 

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区发布门禁
+ * summary: 发布契约：验证工作区包发布门禁与构建产物约束。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import * as fs from 'node:fs/promises'
 import * as path from 'node:path'

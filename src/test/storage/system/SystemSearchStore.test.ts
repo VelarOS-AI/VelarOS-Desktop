@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 系统搜索存储
+ * summary: 持久化 · 系统持久化：系统搜索存储的读写、路径与存储契约。
+ * area: storage
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 富输出工具
+ * summary: 主进程 · 工具：验证富输出工具的核心行为与回归场景。
+ * area: main
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

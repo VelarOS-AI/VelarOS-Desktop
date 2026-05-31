@@ -6,7 +6,7 @@
 | --- | --- |
 | 跨端协议、事件、常量 | `src/shared/**`、`packages/core/**` |
 | Electron IPC、窗口/session 解析 | `src/main/*/Ipc.ts`、`src/preload/**` |
-| 应用服务编排 | `src/main/{chat,config,execution,knowledge,memory,model,selfIteration,system,tools,workspace}/**` |
+| 应用服务编排 | `src/main/{chat,config,execution,knowledge,memory,model,devWorkbench,system,tools,workspace}/**` |
 | Execution 生命周期/状态机 | `src/main/execution/**`、`packages/agent-runtime/src/execution/**` |
 | Agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**`，main 装配在 `src/main/agent/**` |
 | LLM 可见工具契约 | `src/main/tools/**`、`packages/*-tools/src/**` |

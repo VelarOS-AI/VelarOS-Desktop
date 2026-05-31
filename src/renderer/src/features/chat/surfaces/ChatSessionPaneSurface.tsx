@@ -5,7 +5,7 @@
  *   ChatSessionPaneSurface
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
-import type { ReactElement, ReactNode, RefObject } from 'react'
+import { useMemo, type ReactElement, type ReactNode, type RefObject } from 'react'
 
 import type { ChatMessage, UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
@@ -15,6 +15,8 @@ import type {
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
+import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
 type ResolveConfirmationArgs = Parameters<
@@ -77,10 +79,12 @@ export function ChatSessionPaneSurface({
   onOpenFileChange,
   onReviewFileChanges,
 }: ChatSessionPaneSurfaceProps): ReactElement {
+  const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
   const composer = <ChatComposer control={composerControl} density={composerDensity} />
 
   return (
-    <ChatConversationSurface
+    <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
+      <ChatConversationSurface
       composer={composer}
       browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       conversation={conversation}
@@ -107,6 +111,7 @@ export function ChatSessionPaneSurface({
       onTranslateThinkingBlock={capabilities.execution.translateThinkingBlock}
       onDismissStickyDockItem={capabilities.execution.dismissStickyDockItem}
       onResolvePreflightUserActionCard={capabilities.composer.resolvePlanModePreflightCard}
-    />
+      />
+    </ChatToolRenderCapabilitiesProvider>
   )
 }

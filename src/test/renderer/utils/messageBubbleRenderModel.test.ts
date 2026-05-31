@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 气泡渲染模型
+ * summary: 渲染层 · 工具函数：验证气泡渲染模型的核心行为与回归场景。
+ * area: renderer
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

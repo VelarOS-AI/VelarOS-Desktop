@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 项目规则提示词
+ * summary: 主进程 · 智能体提示词：项目规则提示词的组装、片段与注入规则。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

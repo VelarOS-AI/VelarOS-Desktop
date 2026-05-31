@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 执行服务边界锁边界锁
+ * summary: 领域 · 执行边界锁：约束执行服务边界锁的跨层依赖与违规用法。
+ * area: domain
+ */
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

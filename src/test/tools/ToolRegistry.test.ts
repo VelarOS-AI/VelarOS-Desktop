@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具注册表
+ * summary: 工具注册：验证工具注册表的核心行为与回归场景。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

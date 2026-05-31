@@ -1,6 +1,5 @@
 export { default as ChatPage } from './ChatPage'
-export { default as ComponentLibraryPage } from './ComponentLibraryPage'
-export { default as DevConsolePage } from './DevConsolePage'
+export { default as DevWorkbenchPage } from './DevWorkbenchPage'
 export * from './LightEditorPage'
 export { default as MemoryPage } from './MemoryPage'
 export * from './registry/pageRegistry'

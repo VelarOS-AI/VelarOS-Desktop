@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区命令行调度
+ * summary: 发布契约：验证子命令调度与运行器集成路径。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import * as fs from 'node:fs/promises'
 import * as os from 'node:os'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区可执行入口
+ * summary: 发布契约：验证工作区命令行可执行、帮助与版本信息。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs/promises'

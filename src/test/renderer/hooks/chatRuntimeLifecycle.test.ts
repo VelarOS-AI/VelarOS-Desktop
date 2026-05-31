@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天运行时
+ * summary: 渲染层 · 钩子钩子：聊天运行时的状态流转、副作用与生命周期。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

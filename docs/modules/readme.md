@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 主进程启动与装配 | `src/main/bootstrap/**` | [bootstrap.md](./bootstrap.md) |
 | IPC 与 preload 边界 | `src/main/*/Ipc.ts`、`src/main/ipc/**`、`src/preload/**` | [ipc.md](./ipc.md) |
-| 应用服务门面 | `src/main/{chat,config,knowledge,memory,model,selfIteration,system,tools,workspace}/**` | [services.md](./services.md) |
+| 应用服务门面 | `src/main/{chat,config,knowledge,memory,model,devWorkbench,system,tools,workspace}/**` | [services.md](./services.md) |
 | Agent runtime | `src/main/agent/**`、`packages/agent-runtime/src/**` | [agent-runtime.md](./agent-runtime.md) |
 | Agent reminders | `packages/agent-runtime/src/reminders/**` | [agent-reminders.md](./agent-reminders.md) |
 | Team agent | `src/main/execution/team/**`、`packages/agent-runtime/src/team/**` | [team-agent.md](./team-agent.md) |

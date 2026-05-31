@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 上下文构建器
+ * summary: 主进程 · 智能体：验证上下文构建器的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 捆绑加载边界锁边界锁
+ * summary: 主进程 · 启动边界锁：约束捆绑加载边界锁的跨层依赖与违规用法。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

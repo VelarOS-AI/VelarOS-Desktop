@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 模型选项工具函数
+ * summary: 渲染层 · 工具函数工具函数：模型选项的纯函数逻辑、输入输出与边界条件。
+ * area: renderer
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

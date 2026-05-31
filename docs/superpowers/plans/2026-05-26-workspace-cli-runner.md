@@ -1329,6 +1329,6 @@ git commit -m "docs(workspace): document CLI runner protocol"
 
 ## Self-Review Checklist
 
-- Spec coverage: the plan creates a formal `packages/workspace/src/cli/**` runner layer, supports human commands and `tools list/call/workflow`, uses stable JSON envelopes, normalizes errors and exit codes, replaces the old `cli.ts`, keeps self-iteration independent, and adds tests.
+- Spec coverage: the plan creates a formal `packages/workspace/src/cli/**` runner layer, supports human commands and `tools list/call/workflow`, uses stable JSON envelopes, normalizes errors and exit codes, replaces the old `cli.ts`, keeps dev-workbench independent, and adds tests.
 - Placeholder scan: no task relies on deferred filler wording, vague edge handling, or missing code snippets.
 - Type consistency: `WorkspaceCliRequest`, `WorkspaceCliRunResult`, `WorkspaceCliError`, and workflow step names are introduced in Task 1 and reused consistently in later tasks.

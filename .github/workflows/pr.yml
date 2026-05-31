@@ -1,0 +1,57 @@
+name: PR Gate
+
+# PR 阻塞门禁：全免费、基于 changed-files、绝不调用真实模型。
+# 真正花钱的 real-LLM eval 只在 nightly.yml 里、且必须人工触发 + 受保护环境批准。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.15
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Resolve base ref
+        id: base
+        run: |
+          if [ -n "${{ github.base_ref }}" ]; then
+            git fetch origin "${{ github.base_ref }}" --depth=1 || true
+            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Architecture + typecheck + impacted tests (changed-files gate)
+        run: node scripts/quality/run.mjs --changed --base ${{ steps.base.outputs.ref }}
+
+      - name: Agent eval (deterministic, free, blocking)
+        run: bun run scripts:run test:eval:mock
+
+      - name: Upload quality artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-pr-${{ github.run_id }}
+          path: .velaros/test-runs/
+          if-no-files-found: ignore
+          retention-days: 14

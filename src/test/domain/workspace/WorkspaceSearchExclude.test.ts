@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区搜索排除
+ * summary: 领域 · 工作区：验证工作区搜索排除的核心行为与回归场景。
+ * area: domain
+ */
 import { strict as assert } from 'node:assert'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

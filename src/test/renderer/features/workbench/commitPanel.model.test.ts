@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 面板视图模型
+ * summary: 渲染层 · 功能视图模型：面板的界面状态推导与纯逻辑分支。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

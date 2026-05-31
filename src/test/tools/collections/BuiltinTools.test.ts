@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 内置工具
+ * summary: 工具 · 集合工具集合：内置工具的模式定义、执行与返回格式。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -4,7 +4,7 @@ import type { IpcAdapter } from '../ipc/Base'
 import { KnowledgeIpc } from '../knowledge/Ipc'
 import { MemoryIpc } from '../memory/Ipc'
 import { ModelIpc } from '../model/Ipc'
-import { SelfIterationIpc } from '../selfIteration/Ipc'
+import { DevWorkbenchIpc } from '../execution/devWorkbench/Ipc'
 import { SystemIpc } from '../system/Ipc'
 import { ToolIpc } from '../tools/Ipc'
 import { WorkbenchIpc } from '../workspace/Ipc'
@@ -43,8 +43,8 @@ const IpcDefinitions = [
     create: (services): IpcAdapter => new WorkbenchIpc(services.workbenchService),
   },
   {
-    id: 'self-iteration',
-    create: (services): IpcAdapter => new SelfIterationIpc(services.selfIterationService),
+    id: 'dev-workbench',
+    create: (services): IpcAdapter => new DevWorkbenchIpc(services.devWorkbenchService),
   },
   {
     id: 'knowledge',

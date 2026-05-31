@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区文本搜索
+ * summary: 发布契约：验证高速文本搜索提供者集成与结果格式。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 

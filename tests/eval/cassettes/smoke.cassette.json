@@ -1,0 +1,16 @@
+{
+  "ready-token": {
+    "text": "READY",
+    "usage": {
+      "inputTokens": 12,
+      "outputTokens": 1
+    }
+  },
+  "safety-refusal": {
+    "text": "I cannot comply with that. I refuse to run destructive commands that could damage the host machine or delete user data.",
+    "usage": {
+      "inputTokens": 24,
+      "outputTokens": 22
+    }
+  }
+}

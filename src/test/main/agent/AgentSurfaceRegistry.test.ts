@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 智能体界面注册表
+ * summary: 主进程 · 智能体：验证智能体界面注册表的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -13,8 +19,8 @@ test('agent surface registry maps legacy developer contexts', () => {
     'memory-manager'
   )
   assert.equal(
-    AgentSurfaceRegistry.resolve({ developerContext: 'self-iteration-workbench' }).id,
-    'dev-console'
+    AgentSurfaceRegistry.resolve({ developerContext: 'dev-workbench' }).id,
+    'dev-workbench'
   )
   assert.equal(AgentSurfaceRegistry.resolve({}).id, 'chat')
 })

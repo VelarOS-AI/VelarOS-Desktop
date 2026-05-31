@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天执行协调器
+ * summary: 服务 · 聊天：验证聊天执行协调器的核心行为与回归场景。
+ * area: services
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -283,7 +289,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
     model: 'override-model',
     thinkingDepth: 'deep',
     orchestratorMode: 'off',
-    developerContext: 'self-iteration-workbench',
+    developerContext: 'dev-workbench',
     messages: [createUserMessage('hello')],
   } satisfies ChatSendRequest)
 
@@ -299,7 +305,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   assert.equal(soloParams.config.orchestratorMode, 'off')
   assert.equal(soloParams.config.thinkingDepth, 'deep')
   assert.equal(soloParams.config.maxSteps, 8)
-  assert.equal(soloParams.config.developerContext, 'self-iteration-workbench')
+  assert.equal(soloParams.config.developerContext, 'dev-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
 })
 

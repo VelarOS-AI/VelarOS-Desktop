@@ -4,7 +4,6 @@ import {
   CodeIcon,
   DatabaseIcon,
   GearSixIcon,
-  PaletteIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
 
@@ -15,8 +14,7 @@ import { definePage, type PageDefinition } from './pageTypes'
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyMemoryPage = lazy(() => import('../MemoryPage'))
-const LazyDevConsolePage = lazy(() => import('../DevConsolePage'))
-const LazyComponentLibraryPage = lazy(() => import('../ComponentLibraryPage'))
+const LazyDevWorkbenchPage = lazy(() => import('../DevWorkbenchPage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
@@ -67,36 +65,22 @@ export const PageDefinitionList = [
     ),
   }),
   definePage({
-    id: 'devConsole',
-    path: '/dev-console',
-    labelKey: 'common.devConsole',
+    id: 'devWorkbench',
+    path: '/dev-workbench',
+    labelKey: 'common.devWorkbench',
     icon: TerminalWindowIcon,
     order: 30,
     showInSidebar: true,
     devGate: 'debugFeatures',
     sessionKind: 'dev',
-    render: ({ devConsole }) => (
+    render: ({ devWorkbench }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>
-        <LazyDevConsolePage
-          debugOpen={devConsole.debugOpen}
-          onBrowserLayoutActiveChange={devConsole.onBrowserLayoutActiveChange}
-          onDebugOpenChange={devConsole.onDebugOpenChange}
-          onOpenSettingsLocation={devConsole.onOpenSettingsLocation}
+        <LazyDevWorkbenchPage
+          debugOpen={devWorkbench.debugOpen}
+          onBrowserLayoutActiveChange={devWorkbench.onBrowserLayoutActiveChange}
+          onDebugOpenChange={devWorkbench.onDebugOpenChange}
+          onOpenSettingsLocation={devWorkbench.onOpenSettingsLocation}
         />
-      </Suspense>
-    ),
-  }),
-  definePage({
-    id: 'componentLibrary',
-    path: '/component-library',
-    labelKey: 'common.componentLibrary',
-    icon: PaletteIcon,
-    order: 40,
-    showInSidebar: true,
-    devGate: 'debugFeatures',
-    render: () => (
-      <Suspense fallback={null}>
-        <LazyComponentLibraryPage />
       </Suspense>
     ),
   }),

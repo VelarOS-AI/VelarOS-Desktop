@@ -94,6 +94,7 @@
     "src/shared/**/*.ts",
     "src/shared/**/*.d.ts",
     "src/test/**/*.ts",
+    "tests/**/*.ts",
     "dev/**/*.ts",
     "electron.vite.config.ts"
   ],

@@ -11,10 +11,6 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
-  AiManagerActionHistory,
-  AiManagerDirectiveHistory,
-  AiManagerHistoryChangedEvent,
-  AiManagerHistoryRequest,
   AppOpenWorkbenchWindowRequest,
   BackendLogNotificationEvent,
   BrowserPageNavigationResult,
@@ -71,26 +67,18 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
-  SelfIterationAbortRunRequest,
-  SelfIterationAbortRunResult,
-  SelfIterationAppendEventRequest,
-  SelfIterationCreateRunRequest,
-  SelfIterationEventRecord,
-  SelfIterationLedgerChangedEvent,
-  SelfIterationRunEventTail,
-  SelfIterationRunEventTailRequest,
-  SelfIterationRunRecord,
-  SelfIterationSnapshot,
-  SelfIterationSnapshotRequest,
-  SelfIterationSupervisorEventStream,
-  SelfIterationSupervisorEventStreamRequest,
-  SelfIterationTaskExecutionRequest,
-  SelfIterationTaskExecutionResult,
-  SelfIterationTaskGatewayPlan,
-  SelfIterationTaskRequest,
-  SelfIterationTaskRunPreparation,
-  SelfIterationTaskRunPreparationRequest,
-  SelfIterationUpdateRunRequest,
+  DevWorkbenchAbortRunRequest,
+  DevWorkbenchAbortRunResult,
+  DevWorkbenchAppendEventRequest,
+  DevWorkbenchCreateRunRequest,
+  DevWorkbenchEventRecord,
+  DevWorkbenchLedgerChangedEvent,
+  DevWorkbenchRunEventTail,
+  DevWorkbenchRunEventTailRequest,
+  DevWorkbenchRunRecord,
+  DevWorkbenchSnapshot,
+  DevWorkbenchSnapshotRequest,
+  DevWorkbenchUpdateRunRequest,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
@@ -195,7 +183,7 @@ export interface IpcEventContract<Payload> {
   payload: Payload
 }
 
-export interface SelfIterationInitSessionBranchRequest {
+export interface DevWorkbenchInitSessionBranchRequest {
   workspaceRoot: string
   sessionId: string
 }
@@ -281,56 +269,32 @@ export type IpcRequestContracts = {
     void
   >
 
-  [IpcChannel.SelfIteration_CreateRun]: IpcRequestContract<
-    SelfIterationCreateRunRequest,
-    Result<SelfIterationRunRecord>
+  [IpcChannel.DevWorkbench_CreateRun]: IpcRequestContract<
+    DevWorkbenchCreateRunRequest,
+    Result<DevWorkbenchRunRecord>
   >
-  [IpcChannel.SelfIteration_BuildTaskGatewayPlan]: IpcRequestContract<
-    SelfIterationTaskRequest,
-    Result<SelfIterationTaskGatewayPlan>
+  [IpcChannel.DevWorkbench_GetSnapshot]: IpcRequestContract<
+    DevWorkbenchSnapshotRequest,
+    Result<DevWorkbenchSnapshot>
   >
-  [IpcChannel.SelfIteration_PrepareTaskRun]: IpcRequestContract<
-    SelfIterationTaskRunPreparationRequest,
-    Result<SelfIterationTaskRunPreparation>
+  [IpcChannel.DevWorkbench_GetRunEventTail]: IpcRequestContract<
+    DevWorkbenchRunEventTailRequest,
+    Result<DevWorkbenchRunEventTail>
   >
-  [IpcChannel.SelfIteration_ExecuteTaskRun]: IpcRequestContract<
-    SelfIterationTaskExecutionRequest,
-    Result<SelfIterationTaskExecutionResult>
+  [IpcChannel.DevWorkbench_AbortRun]: IpcRequestContract<
+    DevWorkbenchAbortRunRequest,
+    Result<DevWorkbenchAbortRunResult>
   >
-  [IpcChannel.SelfIteration_GetSnapshot]: IpcRequestContract<
-    SelfIterationSnapshotRequest,
-    Result<SelfIterationSnapshot>
+  [IpcChannel.DevWorkbench_AppendEvent]: IpcRequestContract<
+    DevWorkbenchAppendEventRequest,
+    Result<DevWorkbenchEventRecord>
   >
-  [IpcChannel.SelfIteration_GetRunEventTail]: IpcRequestContract<
-    SelfIterationRunEventTailRequest,
-    Result<SelfIterationRunEventTail>
+  [IpcChannel.DevWorkbench_UpdateRun]: IpcRequestContract<
+    DevWorkbenchUpdateRunRequest,
+    Result<DevWorkbenchRunRecord>
   >
-  [IpcChannel.SelfIteration_GetSupervisorEventStream]: IpcRequestContract<
-    SelfIterationSupervisorEventStreamRequest,
-    Result<SelfIterationSupervisorEventStream>
-  >
-  [IpcChannel.SelfIteration_GetAiManagerDirectiveHistory]: IpcRequestContract<
-    AiManagerHistoryRequest,
-    Result<AiManagerDirectiveHistory>
-  >
-  [IpcChannel.SelfIteration_GetAiManagerActionHistory]: IpcRequestContract<
-    AiManagerHistoryRequest,
-    Result<AiManagerActionHistory>
-  >
-  [IpcChannel.SelfIteration_AbortRun]: IpcRequestContract<
-    SelfIterationAbortRunRequest,
-    Result<SelfIterationAbortRunResult>
-  >
-  [IpcChannel.SelfIteration_AppendEvent]: IpcRequestContract<
-    SelfIterationAppendEventRequest,
-    Result<SelfIterationEventRecord>
-  >
-  [IpcChannel.SelfIteration_UpdateRun]: IpcRequestContract<
-    SelfIterationUpdateRunRequest,
-    Result<SelfIterationRunRecord>
-  >
-  [IpcChannel.SelfIteration_InitSessionBranch]: IpcRequestContract<
-    SelfIterationInitSessionBranchRequest,
+  [IpcChannel.DevWorkbench_InitSessionBranch]: IpcRequestContract<
+    DevWorkbenchInitSessionBranchRequest,
     Result<void>
   >
 
@@ -647,8 +611,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
-  [IpcChannel.SelfIteration_AiManagerHistoryChanged]: IpcEventContract<AiManagerHistoryChangedEvent>
-  [IpcChannel.SelfIteration_LedgerChanged]: IpcEventContract<SelfIterationLedgerChangedEvent>
+  [IpcChannel.DevWorkbench_LedgerChanged]: IpcEventContract<DevWorkbenchLedgerChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>

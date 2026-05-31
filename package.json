@@ -11,10 +11,11 @@
     "prepare": "husky",
     "dev": "node scripts/devFast.mjs",
     "build": "bun run check && electron-vite build",
-    "check": "node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck && bun run test",
+    "check": "node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck && node scripts/package-scripts/run.mjs test",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web",
-    "test": "bun test",
+    "quality:console": "node scripts/quality/console.mjs",
+    "component-library:browser": "node scripts/package-scripts/run.mjs component-library:browser",
     "format": "prettier --write ."
   },
   "devDependencies": {

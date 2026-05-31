@@ -33,12 +33,12 @@ interface SidebarProps {
 export function SidebarPreview(): ReactElement {
   const { t } = useI18n()
   const navItems = PageDefinitions.filter(
-    (page) => page.showInSidebar && page.id !== 'devConsole'
+    (page) => page.showInSidebar && page.id !== 'devWorkbench'
   ).map((page) => ({
     id: page.id,
     label: t(page.labelKey),
     icon: page.icon,
-    active: page.id === 'componentLibrary',
+    active: page.id === 'workbench',
   }))
   const sessions = [
     t('sidebar.previewGreeting'),

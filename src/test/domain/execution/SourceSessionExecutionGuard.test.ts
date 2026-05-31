@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 来源会话执行守卫
+ * summary: 领域 · 执行：验证来源会话执行守卫的核心行为与回归场景。
+ * area: domain
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -8,7 +8,7 @@
 
 - `@velaros/workspace` 已经有正式 `velaros-workspace` bin、CLI runner、稳定 JSON envelope 和测试。
 - `@velaros/system-tools`、`@velaros/browser-tools`、`@velaros/office-tools`、`@velaros/memory-knowledge` 已经有工具集合，但没有 package-level CLI。
-- 旧的 `scripts/self-iteration/*`、`scripts/agent/*` 和 `scripts/ai-manager/*` 入口是临时脚本形态，不再作为正式 CLI 层保留。
+- 旧的 `scripts/dev-workbench/*`、`scripts/agent/*` 和 `scripts/ai-manager/*` 入口是临时脚本形态，不再作为正式 CLI 层保留。
 - `scripts/package-scripts/*` 当前用于根 package scripts 的说明和运行，不应继续作为用户和外部系统的主入口。
 
 ## Chosen Approach
@@ -23,7 +23,7 @@
 - `velaros office ...` 委托 `@velaros/office-tools`。
 - `velaros memory ...` 委托 `@velaros/memory-knowledge`。
 - `velaros quality ...` 正规承接现有质量入口。
-- `velaros agent ...` 作为内置 Agent CLI 门面提供 manifest 与 artifact status；`self-iteration` 与 `ai-manager` 语义不再作为公开 CLI 命名。
+- `velaros agent ...` 作为内置 Agent CLI 门面提供 manifest 与 artifact status；`dev-workbench` 与 `ai-manager` 语义不再作为公开 CLI 命名。
 
 ## Architecture
 
@@ -177,6 +177,6 @@ JSON envelope：
 
 ## Non-Goals
 
-- 不在本轮把 Desktop IPC 或 Electron app 控制能力强行塞进纯包 CLI。
+- 不在本轮把 Desktop IPC 或 Electron app 实时控制能力强行塞进纯包 CLI；`velaros agent run/verify` 通过 quality 脚本 + `.velaros/agent-runs/` artifact 与 app 共享状态。
 - 不在本轮重写 workspace kernel CLI；只接入总门面，并按需要共享 helper。
-- 不在本轮重命名深层 self-iteration 目录、类型和持久化路径；先收敛公开 CLI 语义并删除旧脚本入口。
+- 已完成 self-iteration / ai-manager 深层目录与公开 CLI 语义清退；artifact 根为 `.velaros/agent-runs/`。

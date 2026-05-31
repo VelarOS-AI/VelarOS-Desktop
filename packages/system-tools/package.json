@@ -1,7 +1,7 @@
 {
   "name": "@velaros/system-tools",
   "version": "0.1.0",
-  "description": "System control, project discovery, runtime diagnosis, workspace root, and self-iteration tools for VelarOS-compatible runtimes.",
+  "description": "System control, project discovery, runtime diagnosis, workspace root, and dev-workbench tools for VelarOS-compatible runtimes.",
   "type": "module",
   "bin": {
     "velaros-system": "./dist/cli.js"

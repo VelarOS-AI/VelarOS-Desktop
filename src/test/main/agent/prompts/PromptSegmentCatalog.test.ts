@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 提示词片段目录
+ * summary: 主进程 · 智能体提示词：提示词片段目录的组装、片段与注入规则。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -135,24 +141,24 @@ test('createRuntimePromptSegments injects P0 tool quality guidance only in dev c
 
   assert.equal(chatSegment, undefined)
 
-  const devConsoleRegistry = new PromptRegistry(
-    createRuntimePromptSegments(createSnapshot({ agentSurfaceId: 'dev-console' }))
+  const devWorkbenchRegistry = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ agentSurfaceId: 'dev-workbench' }))
   )
-  const devConsoleSegment = devConsoleRegistry
+  const devWorkbenchSegment = devWorkbenchRegistry
     .compose()
     .dynamicParts.find((part) => part.id === 'runtime.development-tool-quality-p0')
 
-  assert.ok(devConsoleSegment)
-  assert.match(devConsoleSegment.text, /DEV 控制台 P0/)
-  assert.match(devConsoleSegment.text, /工具\/系统能力需要优化/)
-  assert.match(devConsoleSegment.text, /停止原任务/)
-  assert.match(devConsoleSegment.text, /禁止替代工具、shell、脚本/)
-  assert.match(devConsoleSegment.text, /统一注册\/分发\/参数校验\/错误包装/)
-  assert.match(devConsoleSegment.text, /非阻断/)
-  assert.match(devConsoleSegment.text, /主动审计系统提示词质量/)
-  assert.match(devConsoleSegment.text, /包括但不限于/)
-  assert.match(devConsoleSegment.text, /提示词优化建议/)
-  assert.match(devConsoleSegment.text, /问题位置\/类型、影响、修改建议和预期收益/)
+  assert.ok(devWorkbenchSegment)
+  assert.match(devWorkbenchSegment.text, /DEV 控制台 P0/)
+  assert.match(devWorkbenchSegment.text, /工具\/系统能力需要优化/)
+  assert.match(devWorkbenchSegment.text, /停止原任务/)
+  assert.match(devWorkbenchSegment.text, /禁止替代工具、shell、脚本/)
+  assert.match(devWorkbenchSegment.text, /统一注册\/分发\/参数校验\/错误包装/)
+  assert.match(devWorkbenchSegment.text, /非阻断/)
+  assert.match(devWorkbenchSegment.text, /主动审计系统提示词质量/)
+  assert.match(devWorkbenchSegment.text, /包括但不限于/)
+  assert.match(devWorkbenchSegment.text, /提示词优化建议/)
+  assert.match(devWorkbenchSegment.text, /问题位置\/类型、影响、修改建议和预期收益/)
 })
 
 test('createRuntimePromptSegments only injects plan maintenance after explicit plan intent', () => {
@@ -697,11 +703,11 @@ test('createRuntimePromptSegments injects a general execution workflow for codin
   assert.match(toolMap.text, /动态上下文/)
 })
 
-test('createRuntimePromptSegments injects project and self-iteration workflows when available', () => {
+test('createRuntimePromptSegments injects project and dev-workbench workflows when available', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
-        developerContext: 'self-iteration-workbench',
+        developerContext: 'dev-workbench',
         projectExecutionWorkflow: [
           '当前项目执行流程：',
           '- 项目：VelarOS Desktop（/repo）',
@@ -714,17 +720,17 @@ test('createRuntimePromptSegments injects project and self-iteration workflows w
   const projectWorkflow = composition.dynamicParts.find(
     (part) => part.id === 'runtime.project-execution-workflow'
   )
-  const selfIterationWorkflow = composition.dynamicParts.find(
-    (part) => part.id === 'runtime.self-iteration-workflow'
+  const devWorkbenchWorkflow = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.dev-workbench-workflow'
   )
 
   assert.ok(projectWorkflow)
   assert.match(projectWorkflow.text, /VelarOS Desktop/)
   assert.match(projectWorkflow.text, /bun run check/)
-  assert.ok(selfIterationWorkflow)
-  assert.match(selfIterationWorkflow.text, /自我迭代工作台流程/)
-  assert.match(selfIterationWorkflow.text, /当前项目的常规验证入口/)
-  assert.match(selfIterationWorkflow.text, /Supervisor Lane/)
+  assert.ok(devWorkbenchWorkflow)
+  assert.match(devWorkbenchWorkflow.text, /自我迭代工作台流程/)
+  assert.match(devWorkbenchWorkflow.text, /当前项目的常规验证入口/)
+  assert.match(devWorkbenchWorkflow.text, /Supervisor Lane/)
 })
 
 test('createRuntimePromptSegments omits execution workflow for non-coding tool sets', () => {

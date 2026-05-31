@@ -19,7 +19,7 @@ import { ChatRuntimeEvents } from '@shared/types'
 
 import type { ConfigService } from '../config/Service'
 import type { ExecutionEventBus } from '../execution/Events'
-import type { SelfIterationDomainService } from '../selfIteration/Domain'
+import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type {
@@ -90,7 +90,7 @@ class AgentRunner {
   /** 知识领域服务，注入给工具和上下文构建器。 */
   private readonly knowledgeDomainService: KnowledgeDomain
   /** 自迭代领域服务，供相关工具控制 target 进程。 */
-  private readonly selfIterationDomainService: SelfIterationDomainService
+  private readonly devWorkbenchDomainService: DevWorkbenchDomainService
   /** 系统领域服务，供工具访问项目发现、命令、端口、日志等能力。 */
   private readonly systemDomainService: SystemDomainService
   /** session/root/browser site 上下文管理。 */
@@ -119,7 +119,7 @@ class AgentRunner {
     this.soloModeProfile = components.soloModeProfile
     this.memoryDomainService = domainServices.memoryDomainService
     this.knowledgeDomainService = domainServices.knowledgeDomainService
-    this.selfIterationDomainService = domainServices.selfIterationDomainService
+    this.devWorkbenchDomainService = domainServices.devWorkbenchDomainService
     this.systemDomainService = domainServices.systemDomainService
     this.workspaceRootService = domainServices.workspaceRootService
     this.workspaceDomainService = domainServices.workspaceDomainService
@@ -252,7 +252,7 @@ class AgentRunner {
         disabledToolNames: systemConfig.disabledToolNames,
         memoryDomainService: this.memoryDomainService,
         knowledgeDomainService: this.knowledgeDomainService,
-        selfIterationDomainService: this.selfIterationDomainService,
+        devWorkbenchDomainService: this.devWorkbenchDomainService,
         systemDomainService: this.systemDomainService,
         workspaceRootService: this.workspaceRootService,
         workspaceDomainService: this.workspaceDomainService,

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 提取
+ * summary: 主进程 · 代码智能代码智能：提取的符号、图谱与并发解析。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

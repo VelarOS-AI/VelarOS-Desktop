@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区核心接口
+ * summary: 发布契约：验证读写、搜索、编辑、校验、回滚全链路与智能体工具集成。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs/promises'

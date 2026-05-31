@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 聊天消息辅助逻辑
+ * summary: 服务 · 聊天：验证聊天消息辅助逻辑的核心行为与回归场景。
+ * area: services
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

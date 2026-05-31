@@ -289,7 +289,7 @@ class CodingContextCoordinator {
     const isShortBudget = isNumber(maxSteps) && maxSteps <= 2
     const isSmallBudget = isNumber(maxSteps) && maxSteps <= 4
     const isLightTask = this.hasLightweightIntent(promptText) || isShortBudget
-    const isInternalWorkbench = options.developerContext === 'self-iteration-workbench'
+    const isInternalWorkbench = options.developerContext === 'dev-workbench'
 
     const createPolicy = (memoryMode: ResolvedCodingContextMemoryMode, reason: string) =>
       this.createCollectionPolicy(

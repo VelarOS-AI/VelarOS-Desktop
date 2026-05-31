@@ -9,6 +9,7 @@ import {
   createDevBindDataComponentVitePlugin,
   createDevScopedName,
 } from './dev/electron-vite/rendererDevSupport'
+import { createRendererResolveAliases } from './dev/electron-vite/rendererResolveAliases'
 
 function isEnabledEnv(value: string | undefined): boolean {
   return value === '1' || value?.toLowerCase() === 'true'
@@ -90,60 +91,7 @@ export default defineConfig(({ mode }) => {
         port: 5200,
       },
       resolve: {
-        alias: [
-          {
-            find: /^@business$/,
-            replacement: resolve('src/renderer/src/components/business/index.ts'),
-          },
-          {
-            find: /^@business\/(.+)$/,
-            replacement: resolve('src/renderer/src/components/business/$1'),
-          },
-          {
-            find: /^@business-styles\/(.+)$/,
-            replacement: resolve('src/renderer/src/styles/components/business/$1'),
-          },
-          { find: '@components', replacement: resolve('src/renderer/src/components') },
-          { find: '@utils', replacement: resolve('src/renderer/src/utils') },
-          { find: '@hooks', replacement: resolve('src/renderer/src/hooks') },
-          { find: '@features', replacement: resolve('src/renderer/src/features') },
-          { find: '@pages', replacement: resolve('src/renderer/src/pages') },
-          { find: '@styles', replacement: resolve('src/renderer/src/styles') },
-          { find: '@', replacement: resolve('src/renderer/src') },
-          { find: '@shared', replacement: resolve('src/shared') },
-          {
-            find: /^@velaros\/core$/,
-            replacement: resolve('packages/core/src/index.ts'),
-          },
-          {
-            find: /^@velaros\/core\/(.+)$/,
-            replacement: resolve('packages/core/src/$1'),
-          },
-          {
-            find: /^@velaros\/ipc$/,
-            replacement: resolve('packages/ipc/src/index.ts'),
-          },
-          {
-            find: /^@velaros\/ipc\/(.+)$/,
-            replacement: resolve('packages/ipc/src/$1'),
-          },
-          {
-            find: /^@velaros\/ui-foundation$/,
-            replacement: resolve('packages/ui-foundation/src/index.ts'),
-          },
-          {
-            find: /^@velaros\/ui-foundation\/(.+)$/,
-            replacement: resolve('packages/ui-foundation/src/$1'),
-          },
-          {
-            find: /^@velaros\/ui-velar$/,
-            replacement: resolve('packages/ui-velar/src/index.ts'),
-          },
-          {
-            find: /^@velaros\/ui-velar\/(.+)$/,
-            replacement: resolve('packages/ui-velar/src/$1'),
-          },
-        ],
+        alias: createRendererResolveAliases(),
       },
       css: {
         modules: {

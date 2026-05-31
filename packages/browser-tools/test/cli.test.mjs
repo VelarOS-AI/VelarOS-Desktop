@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 浏览器工具包命令行
+ * summary: 发布契约：构建后验证命令行入口、帮助输出与基础参数。
+ * area: packages
+ */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'

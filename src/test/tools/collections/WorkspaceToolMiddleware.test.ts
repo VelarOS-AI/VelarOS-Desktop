@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区工具中间件
+ * summary: 工具 · 集合工具集合：工作区工具中间件的模式定义、执行与返回格式。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

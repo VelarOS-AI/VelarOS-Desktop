@@ -19,11 +19,11 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   [
     'component-library:browser',
-    'node scripts/package-scripts/run.mjs component-library:verify && node scripts/devComponentLibraryBrowser.mjs',
+    'node scripts/package-scripts/run.mjs component-library:verify && bun scripts/devComponentLibraryBrowser.mjs',
   ],
   [
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck && bun run test',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck && node scripts/package-scripts/run.mjs test',
   ],
   [
     'release:1.0',
@@ -60,7 +60,16 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'typecheck',
     'node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web',
   ],
-  ['test', 'bun test'],
+  [
+    'test',
+    'node scripts/package-scripts/run.mjs test:app && node scripts/package-scripts/run.mjs test:packages',
+  ],
+  ['test:app', 'bun test src/test'],
+  ['test:packages', "bun run --filter './packages/*' test"],
+  ['test:eval:mock', 'bun test tests/eval/mock'],
+  ['eval:dry-run', 'bun tests/eval/cli.ts --dry-run'],
+  ['eval:real', 'bun tests/eval/cli.ts --real'],
+  ['quality:console', 'node scripts/quality/console.mjs'],
   ['rebuild:native', 'electron-rebuild -f -w better-sqlite3'],
   ['cleanup:tailwind', 'node scripts/tailwindProcessCleanup.mjs'],
   ['cleanup:i18n', 'node scripts/cleanupUnusedI18nKeys.mjs'],

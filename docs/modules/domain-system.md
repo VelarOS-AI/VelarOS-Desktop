@@ -36,5 +36,5 @@
 ## 测试锚点
 
 - `src/test/main/services/system/**`
-- `src/test/tools/collections/SystemSelfIterationTools.test.ts`
+- `src/test/tools/collections/SystemDevWorkbenchTools.test.ts`
 - `src/test/tools/collections/ToolInputBounds.test.ts`

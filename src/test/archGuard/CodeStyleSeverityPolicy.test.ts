@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 代码风格严重级别
+ * summary: 架构护栏：各代码风格规则的严重级别配置。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

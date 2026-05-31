@@ -28,9 +28,8 @@ class AirJellyGatewaySessionStore {
     ].filter((session): session is AirJellySession => !!session)
   }
 
-  /** 规范化并持久化最新 session。 */
-  public rememberSession(
-    config: AirJellyGatewayRuntimeConfig,
+  /** 规范化 auth 响应为 session，不写磁盘。 */
+  public normalizeAuthResponse(
     session: Record<string, unknown>,
     previousRefreshToken: string
   ): AirJellySession {
@@ -41,21 +40,34 @@ class AirJellyGatewaySessionStore {
       throw new Error('AirJelly 登录没有返回 access token')
     }
 
-    const nextSession = {
+    return {
       access_token: accessToken,
       refresh_token: refreshToken || previousRefreshToken,
       expires_at:
         Number(session.expires_at || 0) ||
         Math.floor(Date.now() / 1000) + Number(session.expires_in || 3600),
     }
+  }
+
+  /** 规范化并持久化最新 session。 */
+  public rememberSession(
+    config: AirJellyGatewayRuntimeConfig,
+    session: Record<string, unknown>,
+    previousRefreshToken: string
+  ): AirJellySession {
+    const nextSession = this.normalizeAuthResponse(session, previousRefreshToken)
 
     mkdirSync(dirname(config.sessionCachePath), { recursive: true })
     writeFileSync(
       config.sessionCachePath,
-      JSON.stringifyPretty({
+      JSON.stringify(
+        {
           ...nextSession,
           saved_at: Math.floor(Date.now() / 1000),
-        }),
+        },
+        null,
+        2
+      ),
       { mode: 0o600 }
     )
 

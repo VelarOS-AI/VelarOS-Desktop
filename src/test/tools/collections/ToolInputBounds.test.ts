@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具输入边界
+ * summary: 工具 · 集合工具集合：工具输入边界的模式定义、执行与返回格式。
+ * area: tools
+ */
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'

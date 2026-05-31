@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具契约提取
+ * summary: 架构护栏：从源码提取工具契约与模式定义的规则。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 

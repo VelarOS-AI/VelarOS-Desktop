@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具文件边界
+ * summary: 架构护栏：工具实现文件的层级与依赖边界。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

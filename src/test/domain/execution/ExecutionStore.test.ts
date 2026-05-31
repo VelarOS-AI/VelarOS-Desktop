@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 执行存储
+ * summary: 领域 · 执行：验证执行存储的核心行为与回归场景。
+ * area: domain
+ */
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile,rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

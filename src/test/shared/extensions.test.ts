@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 扩展
+ * summary: 共享契约：验证扩展的核心行为与回归场景。
+ * area: shared
+ */
 import '../../shared/extensions'
 
 import assert from 'node:assert/strict'

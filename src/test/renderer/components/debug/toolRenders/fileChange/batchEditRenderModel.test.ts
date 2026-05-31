@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 编辑渲染模型
+ * summary: 渲染层 · 组件：验证编辑渲染模型的核心行为与回归场景。
+ * area: renderer
+ */
 import '@shared/extensions'
 
 import assert from 'node:assert/strict'

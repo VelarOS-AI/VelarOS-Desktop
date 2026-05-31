@@ -22,9 +22,6 @@ type NodeEnvValue = (typeof NodeEnvChoices)[number]
 export function validateMainProcessEnv(): void {
   cleanEnv(process.env, {
     NODE_ENV: str({ choices: NodeEnvChoices, default: 'production' }),
-    VELAROS_SELF_ITERATION_APP_GATEWAY: str({ default: 'auto' }),
-    VELAROS_SELF_ITERATION_APP_GATEWAY_HOST: str({ default: '127.0.0.1' }),
-    VELAROS_SELF_ITERATION_APP_GATEWAY_PORT: str({ default: '8788' }),
     TAVILY_API_KEY: str({ default: '' }),
     TAVILY_BASE_URL: str({ default: '' }),
     VELAROS_OLLAMA_BASE_URL: str({ default: '' }),
@@ -54,15 +51,6 @@ export const env = {
       return raw
     }
     return 'production'
-  },
-  get VELAROS_SELF_ITERATION_APP_GATEWAY(): string {
-    return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY || 'auto')
-  },
-  get VELAROS_SELF_ITERATION_APP_GATEWAY_HOST(): string {
-    return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY_HOST || '127.0.0.1')
-  },
-  get VELAROS_SELF_ITERATION_APP_GATEWAY_PORT(): string {
-    return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY_PORT || '8788')
   },
   get TAVILY_API_KEY(): string {
     return readStringEnv(process.env.TAVILY_API_KEY)

@@ -1,14 +1,14 @@
 export { createExecutionRuntime } from '../execution/Runtime'
 export { createKnowledgeRuntime } from '../knowledge/Runtime'
 export { createMemoryRuntime } from '../memory/Runtime'
-export { createSelfIterationRuntime } from '../selfIteration/Runtime'
+export { createDevWorkbenchRuntime } from '../execution/devWorkbench/Runtime'
 export { createSystemRuntime } from '../system/Runtime'
 export { createWorkspaceRuntime } from '../workspace/Runtime'
 export type {
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
-  SelfIterationRuntime,
+  DevWorkbenchRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,

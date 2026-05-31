@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 注册表
+ * summary: 渲染层 · 页面：验证注册表的核心行为与回归场景。
+ * area: renderer
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -21,7 +27,7 @@ test('page registry binds ids, paths, and session kind rules', () => {
   assert.equal(PagePathById.workbench, '/workbench')
   assert.equal(getPageDefinition('settings').labelKey, 'common.settings')
   assert.equal(getPageDefinitionForSessionKind('chat')?.id, 'chat')
-  assert.equal(getPageDefinitionForSessionKind('dev')?.id, 'devConsole')
+  assert.equal(getPageDefinitionForSessionKind('dev')?.id, 'devWorkbench')
 })
 
 test('page registry filters dev-gated navigation outside Vite dev runtime', () => {

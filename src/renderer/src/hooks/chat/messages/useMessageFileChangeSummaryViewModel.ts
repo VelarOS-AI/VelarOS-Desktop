@@ -4,12 +4,12 @@ import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@shared/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
 } from '@utils/chat/messageFileChangeSummary.utils'
-import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('message-file-change-summary')
 
@@ -56,6 +56,7 @@ export function useMessageFileChangeSummaryViewModel({
   message,
   sessionId,
 }: UseMessageFileChangeSummaryViewModelOptions): UseMessageFileChangeSummaryViewModelReturn {
+  const capabilities = useChatToolRenderCapabilities()
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const descriptors = useMemo(() => extractMessageFileChangeDescriptors(message), [message.blocks])
@@ -83,8 +84,9 @@ export function useMessageFileChangeSummaryViewModel({
 
   const loadPreviews = useCallback(async (): Promise<void> => {
     const generation = start()
+    const getFileChangePreview = capabilities.getFileChangePreview
 
-    if (!sessionId || descriptors.length === 0) {
+    if (!sessionId || descriptors.length === 0 || !getFileChangePreview) {
       completeIfActive(generation, () => {
         setPreviews([])
         setLoading(false)
@@ -100,9 +102,7 @@ export function useMessageFileChangeSummaryViewModel({
       const results = await Promise.all(
         descriptors.map(async (descriptor) => {
           try {
-            return Result.unwrap(
-              await rendererIpc.workspace.getFileChangePreview(sessionId, descriptor.changeId)
-            )
+            return Result.unwrap(await getFileChangePreview(sessionId, descriptor.changeId))
           } catch (error) {
             log.debug('加载消息文件变更预览失败，跳过该预览', {
               sessionId,
@@ -126,7 +126,7 @@ export function useMessageFileChangeSummaryViewModel({
     } finally {
       completeIfActive(generation, () => setLoading(false))
     }
-  }, [completeIfActive, descriptors, isActive, sessionId, start])
+  }, [capabilities.getFileChangePreview, completeIfActive, descriptors, isActive, sessionId, start])
 
   useEffect(() => {
     setExpandedKeys(new Set())
@@ -138,7 +138,16 @@ export function useMessageFileChangeSummaryViewModel({
   }, [abandonInFlightRequests, descriptorKey, loadPreviews])
 
   const toggleAllChanges = useCallback(async (): Promise<void> => {
-    if (!sessionId || model.changeIds.isEmpty || isTogglingChanges) {
+    const restoreFileChange = capabilities.restoreFileChange
+    const rollbackFileChange = capabilities.rollbackFileChange
+
+    if (
+      !sessionId ||
+      model.changeIds.isEmpty ||
+      isTogglingChanges ||
+      !restoreFileChange ||
+      !rollbackFileChange
+    ) {
       return
     }
 
@@ -149,9 +158,9 @@ export function useMessageFileChangeSummaryViewModel({
 
       for (const changeId of changeIds) {
         if (allRolledBack) {
-          Result.unwrap(await rendererIpc.workspace.restoreFileChange(sessionId, changeId))
+          Result.unwrap(await restoreFileChange(sessionId, changeId))
         } else {
-          Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
+          Result.unwrap(await rollbackFileChange(sessionId, changeId))
         }
       }
     } catch (error) {
@@ -166,12 +175,28 @@ export function useMessageFileChangeSummaryViewModel({
       await loadPreviews()
       setIsTogglingChanges(false)
     }
-  }, [allRolledBack, isTogglingChanges, loadPreviews, model.changeIds, sessionId])
+  }, [
+    allRolledBack,
+    capabilities.restoreFileChange,
+    capabilities.rollbackFileChange,
+    isTogglingChanges,
+    loadPreviews,
+    model.changeIds,
+    messageLatest,
+    sessionId,
+    tLatest,
+  ])
 
   const openEntry = useCallback(
     async (entry: MessageFileChangeOpenTarget): Promise<void> => {
+      const openWorkspacePath = capabilities.openWorkspacePath
+
+      if (!openWorkspacePath) {
+        return
+      }
+
       try {
-        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, entry.path))
+        Result.unwrap(await openWorkspacePath(sessionId, entry.path))
       } catch (error) {
         messageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -180,17 +205,22 @@ export function useMessageFileChangeSummaryViewModel({
         })
       }
     },
-    [sessionId]
+    [capabilities.openWorkspacePath, messageLatest, sessionId, tLatest]
   )
 
   const toggleEntryChanges = useCallback(
     async (entry: MessageFileChangeToggleTarget): Promise<void> => {
+      const restoreFileChange = capabilities.restoreFileChange
+      const rollbackFileChange = capabilities.rollbackFileChange
+
       if (
         !sessionId ||
         !entry.changeIds ||
         entry.changeIds.isEmpty ||
         togglingEntryKey ||
-        isTogglingChanges
+        isTogglingChanges ||
+        !restoreFileChange ||
+        !rollbackFileChange
       ) {
         return
       }
@@ -203,9 +233,9 @@ export function useMessageFileChangeSummaryViewModel({
 
         for (const changeId of changeIds) {
           if (entry.rolledBack) {
-            Result.unwrap(await rendererIpc.workspace.restoreFileChange(sessionId, changeId))
+            Result.unwrap(await restoreFileChange(sessionId, changeId))
           } else {
-            Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
+            Result.unwrap(await rollbackFileChange(sessionId, changeId))
           }
         }
       } catch (error) {
@@ -221,7 +251,16 @@ export function useMessageFileChangeSummaryViewModel({
         setTogglingEntryKey(null)
       }
     },
-    [isTogglingChanges, loadPreviews, sessionId, togglingEntryKey]
+    [
+      capabilities.restoreFileChange,
+      capabilities.rollbackFileChange,
+      isTogglingChanges,
+      loadPreviews,
+      messageLatest,
+      sessionId,
+      togglingEntryKey,
+      tLatest,
+    ]
   )
 
   const toggleEntryExpanded = useCallback((key: string): void => {

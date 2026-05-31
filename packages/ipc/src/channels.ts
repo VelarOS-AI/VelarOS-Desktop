@@ -41,22 +41,15 @@ export enum IpcChannel {
   Execution_ProvideInput = 'execution:provide-input',
   Execution_ResolveConfirmation = 'execution:resolve-confirmation',
 
-  // Self Iteration
-  SelfIteration_CreateRun = 'self-iteration:create-run',
-  SelfIteration_BuildTaskGatewayPlan = 'self-iteration:build-task-gateway-plan',
-  SelfIteration_PrepareTaskRun = 'self-iteration:prepare-task-run',
-  SelfIteration_ExecuteTaskRun = 'self-iteration:execute-task-run',
-  SelfIteration_GetSnapshot = 'self-iteration:get-snapshot',
-  SelfIteration_GetRunEventTail = 'self-iteration:get-run-event-tail',
-  SelfIteration_GetSupervisorEventStream = 'self-iteration:get-supervisor-event-stream',
-  SelfIteration_GetAiManagerDirectiveHistory = 'self-iteration:get-ai-manager-directive-history',
-  SelfIteration_GetAiManagerActionHistory = 'self-iteration:get-ai-manager-action-history',
-  SelfIteration_AiManagerHistoryChanged = 'self-iteration:ai-manager-history-changed',
-  SelfIteration_LedgerChanged = 'self-iteration:ledger-changed',
-  SelfIteration_AbortRun = 'self-iteration:abort-run',
-  SelfIteration_AppendEvent = 'self-iteration:append-event',
-  SelfIteration_UpdateRun = 'self-iteration:update-run',
-  SelfIteration_InitSessionBranch = 'self-iteration:init-session-branch',
+  // Dev Workbench
+  DevWorkbench_CreateRun = 'dev-workbench:create-run',
+  DevWorkbench_GetSnapshot = 'dev-workbench:get-snapshot',
+  DevWorkbench_GetRunEventTail = 'dev-workbench:get-run-event-tail',
+  DevWorkbench_LedgerChanged = 'dev-workbench:ledger-changed',
+  DevWorkbench_AbortRun = 'dev-workbench:abort-run',
+  DevWorkbench_AppendEvent = 'dev-workbench:append-event',
+  DevWorkbench_UpdateRun = 'dev-workbench:update-run',
+  DevWorkbench_InitSessionBranch = 'dev-workbench:init-session-branch',
 
   // Config
   Config_Get = 'config:get',

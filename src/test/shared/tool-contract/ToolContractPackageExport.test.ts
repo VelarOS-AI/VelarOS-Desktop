@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具契约包导出
+ * summary: 共享 · 工具契约工具契约：工具契约包导出的定义、导出与模式捆绑。
+ * area: shared
+ */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 

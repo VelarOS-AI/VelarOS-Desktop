@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 知识自动重建索引策略
+ * summary: 领域 · 知识：验证知识自动重建索引策略的核心行为与回归场景。
+ * area: domain
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

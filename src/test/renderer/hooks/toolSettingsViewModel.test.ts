@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 设置视图模型
+ * summary: 渲染层 · 钩子钩子：设置视图模型的状态流转、副作用与生命周期。
+ * area: renderer
+ */
 import '@velaros/core/extensions'
 
 import assert from 'node:assert/strict'

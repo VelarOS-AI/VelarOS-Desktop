@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工作区根服务
+ * summary: 领域 · 工作区：验证工作区根服务的核心行为与回归场景。
+ * area: domain
+ */
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'

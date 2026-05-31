@@ -47,7 +47,7 @@ import styles from '@/styles/app/App.module.css'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
-const DEV_CONSOLE_TOPBAR_CONTROLS_ID = 'dev-console-topbar-controls'
+const DEV_WORKBENCH_TOPBAR_CONTROLS_ID = 'dev-workbench-topbar-controls'
 
 function App(): ReactElement {
   const location = useLocation()
@@ -109,12 +109,12 @@ function MainApp(): ReactElement {
   const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
-  const devConsoleEnabled = isPageVisible(getPageDefinition('devConsole'), pageGateContext)
-  const isDevConsolePage =
-    page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
-  const isBrowserLayoutCapablePage = isChatPage || isDevConsolePage
+  const devWorkbenchEnabled = isPageVisible(getPageDefinition('devWorkbench'), pageGateContext)
+  const isDevWorkbenchPage =
+    page === 'devWorkbench' && devWorkbenchEnabled && currentSession.kind === 'dev'
+  const isBrowserLayoutCapablePage = isChatPage || isDevWorkbenchPage
   const isChatBrowserLayoutActive = isBrowserLayoutCapablePage && browserLayoutActive
-  const showDevConsoleTopActions = isDevConsolePage
+  const showDevWorkbenchTopActions = isDevWorkbenchPage
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,
@@ -224,12 +224,12 @@ function MainApp(): ReactElement {
         disabled={isChatWorkspaceSwitchLocked}
       />
     ) : null
-  const devConsoleTopActions = showDevConsoleTopActions ? (
-    <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
+  const devWorkbenchTopActions = showDevWorkbenchTopActions ? (
+    <div id={DEV_WORKBENCH_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
   ) : null
-  const showDevConsoleDebugButton = isDevConsolePage
+  const showDevWorkbenchDebugButton = isDevWorkbenchPage
   const chatDebugButton =
-    (isChatPage || showDevConsoleDebugButton) && !isChatBrowserLayoutActive ? (
+    (isChatPage || showDevWorkbenchDebugButton) && !isChatBrowserLayoutActive ? (
       <IconButton
         label={t('debug.openPanel')}
         size="icon-sm"
@@ -242,9 +242,9 @@ function MainApp(): ReactElement {
       </IconButton>
     ) : null
   const topBarRightSlot =
-    optionalWhenLazy((chatDebugButton || (!isChatBrowserLayoutActive && devConsoleTopActions)), () => (
+    optionalWhenLazy((chatDebugButton || (!isChatBrowserLayoutActive && devWorkbenchTopActions)), () => (
       <>
-        {!isChatBrowserLayoutActive && devConsoleTopActions}
+        {!isChatBrowserLayoutActive && devWorkbenchTopActions}
         {chatDebugButton}
       </>
     ))
@@ -257,7 +257,7 @@ function MainApp(): ReactElement {
       onDebugOpenChange: setChatDebugPanelOpen,
       onOpenSettingsLocation: openSettingsLocation,
     },
-    devConsole: {
+    devWorkbench: {
       debugOpen: chatDebugPanelOpen,
       onBrowserLayoutActiveChange: handleBrowserLayoutActiveChange,
       onDebugOpenChange: setChatDebugPanelOpen,

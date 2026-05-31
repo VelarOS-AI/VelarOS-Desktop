@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 配置技能提供者
+ * summary: 主进程 · 智能体技能：配置技能提供者的加载、配置与提供方式。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

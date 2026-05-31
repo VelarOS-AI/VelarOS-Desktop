@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 设置视图
+ * summary: 渲染层 · 功能：验证设置视图的核心行为与回归场景。
+ * area: renderer
+ */
 import '../../../../shared/extensions'
 
 import assert from 'node:assert/strict'

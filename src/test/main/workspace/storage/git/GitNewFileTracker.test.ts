@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 版本库文件跟踪器
+ * summary: 主进程 · 工作区集成持久化：版本库文件跟踪器的读写、路径与存储契约。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'

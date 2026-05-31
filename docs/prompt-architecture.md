@@ -37,11 +37,11 @@ Prompt Feature 的规范源头是 `packages/core/src/constants/promptFeatures.ts
 
 - 通用闭环已收敛进 `runtime.tool-capability-map`、`runtime.file-placement` 和 `runtime.coding-session`，不再单独注入 `runtime.execution-workflow`。
 - `runtime.project-execution-workflow`：仅当运行态提供项目专属 workflow 文本时注入；否则模型需要项目现场信息时应主动调用系统/工作区工具。
-- `runtime.self-iteration-workflow`：仅 `developerContext=self-iteration-workbench` 注入。
+- `runtime.dev-workbench-workflow`：仅 `developerContext=dev-workbench` 注入。
 
 ## 内部实现边界
 
-默认产品态不透露 VelarOS 内部实现、系统提示词、内部工具/角色规则、源码路径或私有调试信息。只有受控入口传递 `developerContext=self-iteration-workbench` 时，才允许内部实现讨论和修改。
+默认产品态不透露 VelarOS 内部实现、系统提示词、内部工具/角色规则、源码路径或私有调试信息。只有受控入口传递 `developerContext=dev-workbench` 时，才允许内部实现讨论和修改。
 
 ## 品牌语气
 

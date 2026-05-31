@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 记忆查询服务
+ * summary: 领域 · 记忆：验证记忆查询服务的核心行为与回归场景。
+ * area: domain
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 执行服务
+ * summary: 领域 · 执行：验证执行服务的核心行为与回归场景。
+ * area: domain
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

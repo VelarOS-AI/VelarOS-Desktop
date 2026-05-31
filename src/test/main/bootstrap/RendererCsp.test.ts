@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 渲染内容安全策略
+ * summary: 主进程 · 启动：验证渲染内容安全策略的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

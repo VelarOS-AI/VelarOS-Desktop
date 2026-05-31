@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 中文注释策略
+ * summary: 架构护栏：中文注释使用范围与格式策略。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 编排器回放审计
+ * summary: 主进程 · 智能体编排：编排器回放审计的阶段驱动、回放与审计。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 模板契约
+ * summary: 共享 · 记忆：验证模板契约的核心行为与回归场景。
+ * area: shared
+ */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'

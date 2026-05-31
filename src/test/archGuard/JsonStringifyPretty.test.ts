@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 数据格式化序列化
+ * summary: 架构护栏：统一数据美化序列化的使用方式。
+ * area: arch-guard
+ */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -52,7 +52,7 @@ type AgentSurfaceId =
   | 'chat'
   | 'memory-manager'
   | 'workbench-ai'
-  | 'dev-console'
+  | 'dev-workbench'
   | 'browser-control'
 ```
 
@@ -117,7 +117,7 @@ src/main/agent/surfaces/
   profiles/chat.ts
   profiles/memoryManager.ts
   profiles/workbenchAi.ts
-  profiles/devConsole.ts
+  profiles/devWorkbench.ts
   profiles/browserControl.ts
 ```
 
@@ -137,7 +137,7 @@ function resolveSurfaceId(input: {
 }): AgentSurfaceId {
   if (input.agentSurfaceId) return input.agentSurfaceId
   if (input.developerContext === 'memory-manager') return 'memory-manager'
-  if (input.developerContext === 'self-iteration-workbench') return 'dev-console'
+  if (input.developerContext === 'dev-workbench') return 'dev-workbench'
   return 'chat'
 }
 ```
@@ -163,7 +163,7 @@ interface AgentSurfaceToolPolicy {
 - `memory-manager` 只允许 `memory` 分类，不恢复聊天页历史授权，不允许 enable 其它分类。
 - `workbench-ai` 只允许工作台需要的 workspace/git/terminal/memory 子集，是否允许写入由工作台权限和用户确认决定。
 - `browser-control` 只允许 browser 相关能力，不默认拥有 workspace。
-- `dev-console` 拥有开发调试相关能力，但必须可审计。
+- `dev-workbench` 拥有开发调试相关能力，但必须可审计。
 
 工具分类授权的 session key 不能再只用 `sessionId`。建议改成：
 
@@ -197,20 +197,20 @@ interface AgentSurfaceContextPolicy {
 | `memory-page-state` | memory-manager | 当前筛选 scope、候选记忆、选中记忆、记忆统计 |
 | `workbench-project` | workbench-ai | 当前项目 root、打开文件、焦点文件、光标、诊断、Git diff、终端摘要 |
 | `browser-page-state` | browser-control | 当前 URL、DOM/screenshot/console/network 相关摘要 |
-| `dev-console-run` | dev-console | 当前内部 AI run、supervisor lane、任务状态、审计事件 |
+| `dev-workbench-run` | dev-workbench | 当前内部 AI run、supervisor lane、任务状态、审计事件 |
 
 `CodingContextCoordinator.collectSignals()` 只能在 profile 明确允许时执行。Memory 管理台不应该因为当前 session 有 active workspace 就自动跑 coding context。
 
 ### Prompt Profile
 
-现有 `runtime.memory-management-workflow`、`runtime.self-iteration-workflow` 是按 `developerContext` 注入的。迁移后应按 `agentSurfaceId` 注入。
+现有 `runtime.memory-management-workflow`、`runtime.dev-workbench-workflow` 是按 `developerContext` 注入的。迁移后应按 `agentSurfaceId` 注入。
 
 ```ts
 type AgentPromptProfileId =
   | 'chat-default'
   | 'memory-management'
   | 'workbench-coding'
-  | 'dev-console-supervision'
+  | 'dev-workbench-supervision'
   | 'browser-control'
 ```
 
@@ -268,7 +268,7 @@ interface AgentSurfaceModelPolicy {
 - `chat`：按用户会话设置。
 - `memory-manager`：强制 solo，步数较小。
 - `workbench-ai`：默认 solo，可保留 orchestrator 后续扩展。
-- `dev-console`：按 Dev Console 配置。
+- `dev-workbench`：按 Dev Console 配置。
 - `browser-control`：默认 solo，避免后台隐式多 agent 操作页面。
 
 ### Unsupported Behavior
@@ -383,7 +383,7 @@ WorkbenchChatPanel
 chat:<id>
 memory-manager:<id>
 workbench-ai:<projectId>:<id>
-dev-console:<runId>
+dev-workbench:<runId>
 browser-control:<siteId>:<id>
 ```
 
@@ -535,16 +535,16 @@ Workbench AI 的上下文来自 Workbench 当前状态，而不是聊天页 work
 
 ```ts
 {
-  id: 'dev-console',
+  id: 'dev-workbench',
   toolPolicy: {
-    initialCategories: ['self-iteration', 'memory'],
+    initialCategories: ['dev-workbench', 'memory'],
     requestableCategories: [],
     restoreApprovedCategories: false,
     allowPromptFeatures: false,
     allowToolCategoryEnablement: false,
   },
   contextPolicy: {
-    collectors: ['dev-console-run'],
+    collectors: ['dev-workbench-run'],
     includeChatHistory: true,
     includeContextOs: false,
     includeCodingSignals: false,

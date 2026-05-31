@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 版本库解析器
+ * summary: 主进程 · 工作区集成：验证版本库解析器的核心行为与回归场景。
+ * area: main
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

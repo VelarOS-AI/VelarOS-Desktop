@@ -1,3 +1,9 @@
+/**
+ * @test-meta
+ * title: 工具函数模块
+ * summary: 共享 · 工具函数：验证本模块的核心行为与回归场景。
+ * area: shared
+ */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
