@@ -1,0 +1,588 @@
+/**
+ * 独立工作台页面的编排 model：集中所有控制器 hook、派生值与交互 handler，
+ * 供 `StandaloneWorkbenchPagePresentation` 通过 context 消费。从 WorkbenchPage 抽出，逻辑逐字保留。
+ */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
+import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
+import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
+import type { SystemFileChangePreviewResult, WorkbenchReadFileResult } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChat } from '@hooks/chat'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
+import { getPagePath } from '@utils/app/layout.utils'
+import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
+import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
+import { useWorkbenchController } from '@/features/workbench/hooks/useWorkbenchController'
+import { useWorkbenchEditorNavigationState } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
+import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
+import { useWorkbenchGitState } from '@/features/workbench/hooks/useWorkbenchGitState'
+import { useWorkbenchKeyboardShortcuts } from '@/features/workbench/hooks/useWorkbenchKeyboardShortcuts'
+import { useWorkbenchKeymapController } from '@/features/workbench/hooks/useWorkbenchKeymapController'
+import { useWorkbenchLayoutController } from '@/features/workbench/hooks/useWorkbenchLayoutController'
+import { useWorkbenchPreferences } from '@/features/workbench/hooks/useWorkbenchPreferences'
+import { useWorkbenchProjectGitSettings } from '@/features/workbench/hooks/useWorkbenchProjectGitSettings'
+import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/useWorkbenchStandaloneProjectSync'
+import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
+import { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
+import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
+import { buildWorkbenchContentSearchMatches } from '@/features/workbench/models/files/workbenchContentSearchModel'
+import {
+  clearWorkbenchProjectAiIndexDecision,
+  getWorkbenchProjectAiIndexDecision,
+  setWorkbenchProjectAiIndexDecision,
+} from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
+import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
+import { rendererIpc } from '@/ipc'
+
+const LIGHT_FILE_PREVIEW_MAX_CHARS = 300_000
+const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
+const log = Log.tag('workbench-page')
+
+function normalizeWorkspaceRoot(root: LooseOptional<string>): string {
+  return (root ?? '').replace(/[\\/]+$/, '')
+}
+
+function countLines(content: string): number {
+  return content ? content.split('\n').length : 1
+}
+
+function getTextSize(content: string): number {
+  return new TextEncoder().encode(content).length
+}
+
+function getLatestFileChangePreview(
+  entry: FileChangeSummaryListEntry
+): Nullable<SystemFileChangePreviewResult> {
+  return toNullable(entry.previews?.at(-1))
+}
+
+function buildLightTabFromChangePreview(
+  entry: FileChangeSummaryListEntry,
+  projectRoot: string
+): Nullable<WorkbenchLightEditorTab> {
+  const preview = getLatestFileChangePreview(entry)
+  if (!preview) {
+    return null
+  }
+
+  const content = preview.rolledBack ? preview.beforeContent : preview.afterContent
+  return {
+    id: `${projectRoot}\0${entry.path}`,
+    projectRoot,
+    path: entry.path,
+    content,
+    size: getTextSize(content),
+    modifiedAt: null,
+    totalLines: countLines(content),
+    truncated: false,
+  }
+}
+
+function buildLightTabFromReadFile(file: WorkbenchReadFileResult): WorkbenchLightEditorTab {
+  return {
+    id: `${file.projectRoot}\0${file.path}`,
+    projectRoot: file.projectRoot,
+    path: file.path,
+    content: file.content,
+    size: file.size,
+    modifiedAt: file.modifiedAt,
+    totalLines: file.totalLines,
+    truncated: file.truncated,
+  }
+}
+
+function findFileChangeReviewEntry({
+  activeProjectRoot,
+  entries,
+}: {
+  activeProjectRoot: string
+  entries: FileChangeSummaryListEntry[]
+}): Nullable<FileChangeSummaryListEntry> {
+  const activeRoot = normalizeWorkspaceRoot(activeProjectRoot)
+
+  for (const entry of [...entries].reverse()) {
+    const entryRoot = normalizeWorkspaceRoot(entry.rootPath)
+    if (entryRoot && entryRoot !== activeRoot) {
+      continue
+    }
+
+    return entry
+  }
+
+  return toNullable(entries.at(-1))
+}
+
+function getFileChangeOpenPath(entry: FileChangeSummaryListEntry): string {
+  if (!entry.rootPath || platformCompatibility.isAbsolutePathText(entry.path)) {
+    return entry.path
+  }
+
+  return platformCompatibility.joinPathText(entry.rootPath, entry.path)
+}
+
+export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<string> = null) {
+  const translate = useStableGlobalMessageTranslate()
+  const { locale, t } = translate
+  const {
+    execution: { defaultEditor },
+    git: { config: globalGitConfig },
+  } = useSystemConfig()
+  const navigate = useNavigate()
+  const { currentSession } = useChat()
+  const workbench = useWorkbenchController()
+  const surface = useWorkbenchSurfaceState()
+  const layout = useWorkbenchLayoutController()
+  const projectGitSettings = useWorkbenchProjectGitSettings(workbench.activeProject?.rootPath)
+  const workbenchPreferences = useWorkbenchPreferences()
+  const workbenchKeymap = useWorkbenchKeymapController()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [aiIndexPromptOpen, setAiIndexPromptOpen] = useState(false)
+  const [aiIndexDetailsOpen, setAiIndexDetailsOpen] = useState(false)
+  const [codeGraphOpen, setCodeGraphOpen] = useState(false)
+  const [aiIndexDecisionVersion, setAiIndexDecisionVersion] = useState(0)
+  const gitState = useWorkbenchGitState({
+    activeProject: workbench.activeProject,
+    commandResult: workbench.commandResult,
+    saveRevision: workbench.saveRevision,
+  })
+  const topRunControl = useWorkbenchTopRunControl({
+    commandHistory: workbench.commandHistory,
+    isRunningCommand: workbench.isRunningCommand,
+    runConfigurations: workbench.runConfigurations,
+    onOpenRunTool: () => surface.openBottomTool('run'),
+    onRunCommand: workbench.runCommand,
+  })
+  const editorNavigation = useWorkbenchEditorNavigationState({
+    gitChangeItems: gitState.changeItems,
+    selectedFilePath: workbench.selectedFilePath,
+    onSelectFile: workbench.selectFile,
+  })
+  const contentSearchMatches = useMemo(
+    () =>
+      buildWorkbenchContentSearchMatches({
+        indexedFiles: workbench.projectIndexResult?.files ?? [],
+        openTabs: workbench.openTabs,
+        query: workbench.normalizedSearchQuery,
+        limit: 80,
+      }),
+    [workbench.normalizedSearchQuery, workbench.openTabs, workbench.projectIndexResult?.files]
+  )
+  const effectiveGitSshKeyPath =
+    projectGitSettings.settings.gitSshKeyPath.trim() || globalGitConfig.sshKeyPath
+  const shellStyle = {
+    ...layout.style,
+    ...workbenchPreferences.style,
+  }
+  const aiIndexDecision = useMemo(
+    () =>
+      workbench.activeProject
+        ? getWorkbenchProjectAiIndexDecision(workbench.activeProject.id)
+        : null,
+    [aiIndexDecisionVersion, workbench.activeProject]
+  )
+  const projectAiIndexSkipped = aiIndexDecision === 'skipped'
+  const canOpenCodeGraph =
+    workbench.projectAiIndexStatus?.status === 'ready' &&
+    !!workbench.projectAiIndexStatus?.codeIndex?.initialized
+
+  /** `titleBarStyle: hiddenInset`: reserve horizontal inset for macOS traffic lights on the standalone window */
+  const macTitleInset =
+    /^Mac/i.test(navigator.platform) || /\bMac OS X\b/i.test(navigator.userAgent)
+
+  useWorkbenchKeyboardShortcuts({
+    activeRightTool: surface.activeRightTool,
+    enabled: !!workbench.activeProject && !settingsOpen,
+    isQuickOpenOpen: surface.isQuickOpenOpen,
+    keymap: workbenchKeymap.keymap,
+    onCloseRightTool: surface.closeRightTool,
+    onOpenBottomTool: surface.openBottomTool,
+    onOpenQuickOpen: surface.openQuickOpen,
+    onRunLastCommand: workbench.rerunLastCommand,
+    onSaveAll: () => runAndRefreshGit(workbench.saveAllOpenFiles),
+    onSaveCurrent: () => runAndRefreshGit(workbench.saveSelectedFile),
+    onToggleRightTool: surface.toggleRightTool,
+  })
+  useWorkbenchStandaloneProjectSync({
+    activeProject: workbench.activeProject,
+    lockedProjectId,
+    projects: workbench.sortedProjects,
+    standalone: true,
+    onOpenProject: workbench.openProject,
+  })
+  const workspaceFileRefreshInFlightRef = useRef(false)
+
+  useEffect(() => {
+    if (
+      !workbench.activeProject ||
+      !workbench.projectAiIndexStatus ||
+      workbench.projectAiIndexStatus.status !== 'not-indexed' ||
+      projectAiIndexSkipped ||
+      workbench.isStartingProjectAiIndex
+    ) {
+      return
+    }
+
+    setAiIndexPromptOpen(true)
+  }, [
+    projectAiIndexSkipped,
+    workbench.activeProject,
+    workbench.isStartingProjectAiIndex,
+    workbench.projectAiIndexStatus,
+  ])
+
+  const activeWorkbenchChatSessionId =
+    surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
+  const chatChangePreview = useWorkbenchChatChangePreview({
+    activeDiffItem: editorNavigation.diffItem,
+    changeItems: gitState.changeItems,
+    enabled: !!workbench.activeProject && !!activeWorkbenchChatSessionId,
+    onOpenDiff: editorNavigation.openDiff,
+    onRefreshWorkspaceAndGit: refreshWorkspaceChangesAndGit,
+    session: currentSession,
+  })
+  const gitChangeActions = useWorkbenchGitChangeActions({
+    sessionId: gitState.sessionId,
+    locale,
+    hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
+    status: toNullable(gitState.summary?.status),
+    onRefresh: refreshWorkspaceChangesAndGit,
+    onRepositoryChanged: handleRepositoryChanged,
+    setSelectedChangePath: (path) => {
+      if (!path) {
+        editorNavigation.closeDiff()
+      }
+    },
+    translate,
+  })
+
+  useWorkbenchAgentWorkspaceSignalsReporting({
+    projectRoot: workbench.activeProject?.rootPath,
+    chatSessionId: activeWorkbenchChatSessionId,
+    focusedRelativePath: workbench.selectedFilePath,
+    cursor: editorNavigation.cursorPosition,
+  })
+
+  useWorkspaceFilesChangedRefresh({
+    sessionId: gitState.sessionId,
+    rootPath: workbench.activeProject?.rootPath,
+    enabled: !!workbench.activeProject,
+    refreshInFlightRef: workspaceFileRefreshInFlightRef,
+    onChanged: async () => {
+      workspaceFileRefreshInFlightRef.current = true
+      try {
+        await workbench.refreshLoadedDirectories()
+      } finally {
+        workspaceFileRefreshInFlightRef.current = false
+      }
+    },
+  })
+
+  async function runAndRefreshGit<T>(action: () => Promise<T>): Promise<T> {
+    const result = await action()
+    await gitState.refresh()
+    return result
+  }
+
+  async function refreshProjectAndGit(): Promise<void> {
+    await workbench.refreshRootDirectory()
+    await gitState.refresh()
+  }
+
+  async function refreshWorkspaceChangesAndGit(): Promise<void> {
+    await workbench.refreshLoadedDirectories()
+    await gitState.refresh()
+  }
+
+  async function handleRepositoryChanged(): Promise<void> {
+    workbench.closeAllOpenFiles()
+    workbench.selectEntryPath(null)
+    await refreshProjectAndGit()
+  }
+
+  async function handleWorkbenchChatFileChangeOpen(
+    entry: FileChangeSummaryListEntry
+  ): Promise<void> {
+    const activeProject = workbench.activeProject
+    if (!activeProject) {
+      return
+    }
+
+    const entryRoot = normalizeWorkspaceRoot(entry.rootPath)
+    const activeRoot = normalizeWorkspaceRoot(activeProject.rootPath)
+
+    if (!entryRoot || entryRoot === activeRoot) {
+      await editorNavigation.selectFile(entry.path)
+      return
+    }
+
+    if (!entry.rootPath) {
+      return
+    }
+
+    const previewTab = buildLightTabFromChangePreview(entry, entry.rootPath)
+    if (previewTab) {
+      editorNavigation.openLightTab(previewTab)
+      return
+    }
+
+    try {
+      const file = Result.unwrap(
+        await rendererIpc.workbench.readWorkbenchFile({
+          projectRoot: entry.rootPath,
+          path: entry.path,
+          maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
+        })
+      )
+      editorNavigation.openLightTab(buildLightTabFromReadFile(file))
+    } catch (error) {
+      const appError = AppError.from(error)
+      translate.messageLatest.current.error({
+        title: translate.tLatest.current('workbench.readFileFailed'),
+        description: appError.message,
+      })
+    }
+  }
+
+  async function handleWorkbenchChatFileChangesReview(
+    entries: FileChangeSummaryListEntry[]
+  ): Promise<void> {
+    const activeProject = workbench.activeProject
+    if (!activeProject || entries.isEmpty) {
+      return
+    }
+
+    const entry = findFileChangeReviewEntry({
+      activeProjectRoot: activeProject.rootPath,
+      entries,
+    })
+
+    if (!entry) {
+      return
+    }
+
+    if (defaultEditor !== SystemDefaultEditorLightId) {
+      try {
+        Result.unwrap(
+          await rendererIpc.workspace.openPath(gitState.sessionId, getFileChangeOpenPath(entry))
+        )
+      } catch (error) {
+        const appError = AppError.from(error)
+        translate.messageLatest.current.error({
+          title: translate.tLatest.current('chat.fileChangeOpenErrorTitle'),
+          description: appError.message,
+        })
+      }
+      return
+    }
+
+    const previewTab = buildLightTabFromChangePreview(
+      entry,
+      entry.rootPath ?? activeProject.rootPath
+    )
+    if (previewTab) {
+      editorNavigation.openLightTab(previewTab)
+      return
+    }
+
+    const projectRoot = entry.rootPath ?? activeProject.rootPath
+    try {
+      const file = Result.unwrap(
+        await rendererIpc.workbench.readWorkbenchFile({
+          projectRoot,
+          path: entry.path,
+          maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
+        })
+      )
+      editorNavigation.openLightTab(buildLightTabFromReadFile(file))
+    } catch (error) {
+      const appError = AppError.from(error)
+      translate.messageLatest.current.error({
+        title: translate.tLatest.current('workbench.readFileFailed'),
+        description: appError.message,
+      })
+    }
+  }
+
+  function toggleBottomTool(tool: Parameters<typeof surface.openBottomTool>[0]): void {
+    if (surface.activeBottomTool === tool && !surface.isCommandPanelCollapsed) {
+      surface.toggleCommandPanelCollapsed()
+      return
+    }
+
+    surface.openBottomTool(tool)
+  }
+
+  function skipProjectAiIndex(): void {
+    if (workbench.activeProject) {
+      setWorkbenchProjectAiIndexDecision(workbench.activeProject.id, 'skipped')
+      setAiIndexDecisionVersion((version) => version + 1)
+    }
+    setAiIndexPromptOpen(false)
+  }
+
+  function startProjectAiIndex(): void {
+    if (workbench.activeProject) {
+      clearWorkbenchProjectAiIndexDecision(workbench.activeProject.id)
+      setAiIndexDecisionVersion((version) => version + 1)
+    }
+    setAiIndexPromptOpen(false)
+    void workbench.startProjectAiIndex(true)
+  }
+
+  function openProjectMemory(): void {
+    const project = workbench.activeProject
+    if (!project) {
+      return
+    }
+
+    setAiIndexDetailsOpen(false)
+
+    const searchParams = new URLSearchParams({
+      workspaceRoot: project.rootPath,
+      projectName: project.name,
+    })
+
+    void navigate({
+      pathname: getPagePath('memory'),
+      search: searchParams.toString(),
+    })
+  }
+
+  async function createProjectAiRulesFile(): Promise<void> {
+    const project = workbench.activeProject
+    if (!project) {
+      return
+    }
+
+    try {
+      Result.unwrap(
+        await rendererIpc.workbench.readWorkbenchFile({
+          projectRoot: project.rootPath,
+          path: WORKBENCH_NATIVE_AI_RULES_PATH,
+          maxChars: 1,
+        })
+      )
+    } catch (error) {
+      log.debug('工作台原生 AI 规则文件缺失或不可读，创建默认文件', {
+        projectRoot: project.rootPath,
+        error,
+      })
+      try {
+        Result.unwrap(
+          await rendererIpc.workbench.createWorkbenchEntry({
+            projectRoot: project.rootPath,
+            parentPath: '.',
+            name: '.velar',
+            type: 'directory',
+          })
+        )
+      } catch (createDirectoryError) {
+        log.debug('保存前确保工作台原生 AI 规则目录存在失败', {
+          projectRoot: project.rootPath,
+          error: createDirectoryError,
+        })
+        // Existing directories are fine; save below will surface real write failures.
+      }
+
+      const content =
+        locale === 'zh-CN'
+          ? [
+              '# Velar 项目规则',
+              '',
+              '- 使用项目已有的包管理器、脚本和架构约定。',
+              '- 改动保持聚焦，不混入无关重构。',
+              '- 除非用户明确要求，不修改生成文件、锁文件或构建产物。',
+              '',
+            ].join('\n')
+          : [
+              '# Velar Project Rules',
+              '',
+              '- Use the project package manager, scripts, and architecture conventions.',
+              '- Keep changes focused on the current task.',
+              '- Do not edit generated files, lockfiles, or build outputs unless explicitly asked.',
+              '',
+            ].join('\n')
+
+      Result.unwrap(
+        await rendererIpc.workbench.saveWorkbenchFile({
+          projectRoot: project.rootPath,
+          path: WORKBENCH_NATIVE_AI_RULES_PATH,
+          content,
+        })
+      )
+      await workbench.refreshLoadedDirectories()
+    }
+
+    await workbench.selectFile(WORKBENCH_NATIVE_AI_RULES_PATH)
+  }
+
+  const commandStatusLabel = getWorkbenchCommandStatusLabel(
+    {
+      commandResult: workbench.commandResult,
+      isRunningCommand: workbench.isRunningCommand,
+      isValidationStale: workbench.isValidationStale,
+    },
+    t
+  )
+
+  return {
+    workbench,
+    surface,
+    layout,
+    projectGitSettings,
+    workbenchPreferences,
+    workbenchKeymap,
+    gitState,
+    topRunControl,
+    editorNavigation,
+    chatChangePreview,
+    gitChangeActions,
+    /** 页面 chrome / i18n / 派生展示值。 */
+    chrome: {
+      lockedProjectId,
+      translate,
+      locale,
+      t,
+      globalGitConfig,
+      contentSearchMatches,
+      effectiveGitSshKeyPath,
+      shellStyle,
+      projectAiIndexSkipped,
+      canOpenCodeGraph,
+      macTitleInset,
+      commandStatusLabel,
+    },
+    /** 对话框 / 浮层开关状态。 */
+    dialogs: {
+      settingsOpen,
+      setSettingsOpen,
+      aiIndexPromptOpen,
+      setAiIndexPromptOpen,
+      aiIndexDetailsOpen,
+      setAiIndexDetailsOpen,
+      codeGraphOpen,
+      setCodeGraphOpen,
+    },
+    /** 交互动作。 */
+    actions: {
+      runAndRefreshGit,
+      refreshProjectAndGit,
+      handleRepositoryChanged,
+      handleWorkbenchChatFileChangeOpen,
+      handleWorkbenchChatFileChangesReview,
+      toggleBottomTool,
+      skipProjectAiIndex,
+      startProjectAiIndex,
+      openProjectMemory,
+      createProjectAiRulesFile,
+    },
+  }
+}
+
+export type StandaloneWorkbenchPageModel = ReturnType<typeof useStandaloneWorkbenchPageModel>

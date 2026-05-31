@@ -233,14 +233,12 @@
 }
 
 .observerGrid,
-.selfLabGrid,
 .inspectorGrid {
   @apply grid h-full min-h-0 gap-3;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
 }
 
 .debugPanelShell,
-.selfLabPanel,
 .inspectorPanel,
 .sidePanel {
   @apply min-h-0 min-w-0 overflow-hidden;
@@ -567,49 +565,6 @@
   line-height: var(--ui-line-compact);
 }
 
-.externalTaskDecisionActions {
-  @apply flex shrink-0 flex-wrap items-center justify-end gap-2;
-}
-
-.externalTaskDecisionCard {
-  @apply flex-col items-stretch;
-}
-
-.externalTaskDecisionHeader {
-  @apply flex min-w-0 items-center justify-between gap-3;
-}
-
-.externalTaskDecisionDetails {
-  @apply grid min-w-0 gap-2;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-}
-
-.externalTaskDecisionSection {
-  @apply min-w-0 rounded-md px-2 py-1.5 text-muted-foreground;
-  background: rgba(17, 17, 17, 0.03);
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.externalTaskDecisionSectionTitle {
-  @apply mb-1 block font-semibold text-foreground;
-}
-
-.externalTaskDecisionPath {
-  @apply block min-w-0 truncate font-mono;
-}
-
-.externalTaskDecisionEvidence {
-  @apply grid min-w-0 gap-2 text-muted-foreground;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.externalTaskDecisionEvidenceColumn {
-  @apply min-w-0;
-}
-
 .targetRuntimeLocation {
   @apply min-w-0 max-w-[18rem] truncate font-mono;
 }
@@ -862,7 +817,6 @@
 @media (max-width: 1100px) {
   .summaryGrid,
   .observerGrid,
-  .selfLabGrid,
   .inspectorGrid,
   .inspectorOutputGrid {
     grid-template-columns: 1fr;
@@ -877,8 +831,7 @@
     width: auto;
   }
 
-  .targetRuntimeStreamCard > button,
-  .externalTaskDecisionActions {
+  .targetRuntimeStreamCard > button {
     @apply shrink-0;
   }
 }

@@ -5,7 +5,7 @@ export const GROUP_LABELS = {
   'domain/execution': '领域 · 执行',
   'domain/memory': '领域 · 记忆',
   'domain/workspace': '领域 · 工作区',
-  'domain/devWorkbench': '领域 · 自迭代',
+  'domain/devWorkbench': '领域 · 开发工作台',
   'domain/knowledge': '领域 · 知识',
   main: '主进程',
   'main/agent': '主进程 · 智能体',

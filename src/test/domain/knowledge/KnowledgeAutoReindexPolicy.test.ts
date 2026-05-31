@@ -108,7 +108,7 @@ test('searchKnowledge is read-only and does not sync or reindex knowledge', asyn
     {} as any
   )
 
-  const result = await domain.searchKnowledge('Self Lab', {
+  const result = await domain.searchKnowledge('Dev Workbench', {
     workspaceRoot: '/repo',
     sourceKinds: ['markdown', 'code'],
     pathHints: ['src/App.tsx'],

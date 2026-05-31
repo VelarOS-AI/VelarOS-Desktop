@@ -728,9 +728,9 @@ test('createRuntimePromptSegments injects project and dev-workbench workflows wh
   assert.match(projectWorkflow.text, /VelarOS Desktop/)
   assert.match(projectWorkflow.text, /bun run check/)
   assert.ok(devWorkbenchWorkflow)
-  assert.match(devWorkbenchWorkflow.text, /自我迭代工作台流程/)
+  assert.match(devWorkbenchWorkflow.text, /开发工作台流程/)
   assert.match(devWorkbenchWorkflow.text, /当前项目的常规验证入口/)
-  assert.match(devWorkbenchWorkflow.text, /Supervisor Lane/)
+  assert.match(devWorkbenchWorkflow.text, /velaros agent \/ quality CLI/)
 })
 
 test('createRuntimePromptSegments omits execution workflow for non-coding tool sets', () => {

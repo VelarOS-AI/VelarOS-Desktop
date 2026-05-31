@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 
-import { useWorkspaceGitSummary } from '@hooks/workspace/useWorkspaceGitSummary'
+import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import {
   buildWorkbenchGitChangeItems,
   buildWorkbenchGitDecorationMap,
@@ -21,11 +21,11 @@ export function useWorkbenchGitState({
   const refreshedSaveRevisionRef = useRef(0)
   const sessionId = activeProject ? getWorkbenchSessionId(activeProject.id) : 'workbench:none'
   const {
-    summary,
+    activeSummary: summary,
     isLoading,
     error,
     refresh,
-  } = useWorkspaceGitSummary(sessionId, {
+  } = useWorkspaceGitSummaries(sessionId, {
     enabled: !!activeProject,
   })
   const changeItems = useMemo(

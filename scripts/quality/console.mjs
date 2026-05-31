@@ -26,7 +26,7 @@ const LONG_RUNNING_HINT = new Set([])
 /** quality.config.mjs 测试套件的中文名与说明。 */
 const SUITE_ZH = {
   'test:arch-guard': { name: '架构护栏元测试', summary: 'arch-guard 规则、fixer 与边界锁的行为测试。' },
-  'test:domain': { name: 'Domain 领域测试', summary: 'workspace、自迭代与 knowledge 领域逻辑。' },
+  'test:domain': { name: 'Domain 领域测试', summary: 'workspace、开发工作台与 knowledge 领域逻辑。' },
   'test:services': { name: 'Chat 服务测试', summary: '聊天上下文检索等 ancillary 服务测试。' },
   'test:quality': { name: '质量元测试', summary: 'quality.config 完整性、根脚本注册等元测试。' },
   'test:shared': { name: 'Shared 契约测试', summary: '桌面 shared 层跨进程契约与纯逻辑测试。' },

@@ -1,7 +1,6 @@
 name: PR Gate
 
-# PR 阻塞门禁：全免费、基于 changed-files、绝不调用真实模型。
-# 真正花钱的 real-LLM eval 只在 nightly.yml 里、且必须人工触发 + 受保护环境批准。
+# PR 阻塞门禁：基于 changed-files、绝不调用真实模型。
 
 on:
   pull_request:

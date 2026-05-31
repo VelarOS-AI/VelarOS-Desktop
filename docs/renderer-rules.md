@@ -24,7 +24,7 @@
 - 新增或重构 UI 时，默认必须延续当前已落地的 `VelarOS Desktop v1` 视觉基线；不要在未明确要求下引入新的视觉语言、不同密度体系或新的装饰风格
 - 设计参考可以借鉴外部产品，但最终必须先对齐当前项目现有页面的字体、圆角、控件高度、留白、边框强度和阴影节奏
 - 修改局部入口（例如顶部工具栏、聊天输入区、设置项）时，优先复用相邻区域已经使用的原语和样式语义，不做“只在新入口生效”的特殊视觉处理
-- 全局字号、圆角、控件高度、页面/卡片内边距这类设计基础值，统一定义为 `src/renderer/src/index.css` 中的 `--ui-*` token；不要在组件里大面积硬编码
+- 全局字号、圆角、控件高度、页面/卡片内边距这类设计基础值，统一定义为 **`packages/ui-foundation/src/styles/design-tokens.css`** 中的 `--ui-*` token（经 `index.css` 导入）；不要在组件里大面积硬编码
 - 圆角基线固定在全局 token 中统一管理；优先使用 `--ui-radius-overlay / panel / control / control-sm / chip / pill / round`，不要在组件里继续散写 `rounded-full`、`12px`、`16px`、`24px`
 - `--ui-radius-round` 只用于真正需要圆形或胶囊端点的控件（如开关轨道、圆点）；其余组件默认从较小的圆角 token 中选择
 - 动态 class 必须通过 `StyleUtils.bindCx(styles)` 返回的 `cx()` 拼接
@@ -84,7 +84,7 @@
 - 编辑器域使用稳定 scope 下的 `--workbench-*` token，覆盖 Workbench 工程管理页和独立编辑器窗口
 - 主窗口组件不得依赖 `--workbench-*`
 - Workbench 可以复用 `components/ui/**`，但紧凑密度和 IDE 风格必须通过父级 scope、组件 variant 或明确 token 实现，不在 TSX 中散写特殊样式
-- 新增全局 token 必须放在 `index.css :root`，新增视觉域 token 必须放在对应根节点 scope
+- 新增全局 token 必须放在 **`packages/ui-foundation/src/styles/design-tokens.css`**（`:root`）；新增视觉域 token 放在对应根节点 scope
 - `bun run scripts:run check:architecture` 会检查 renderer 中使用的 `--ui-*` 是否已在 `index.css` 声明，并阻止非 workbench / component-library 文件消费 `--workbench-*`
 - token 命名使用语义和用途，不使用无上下文的颜色编号或临时名称
 - 大范围替换 token 前先查引用范围；废弃 token 必须小步迁移，不一次性扫全仓造成无关视觉漂移

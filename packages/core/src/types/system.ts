@@ -992,7 +992,7 @@ export interface SystemWorkspaceGitActionRequest extends SystemSessionRequest {
   sshKeyPath?: string
 }
 
-/** 在指定绝对路径（如自迭代 worktree）下读取 Git 摘要。 */
+/** 在指定绝对路径（如开发工作台 worktree）下读取 Git 摘要。 */
 export interface SystemWorkspaceGitSummaryAtPathRequest extends SystemSessionRequest {
   rootPath: string
 }

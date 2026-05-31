@@ -135,7 +135,7 @@ class WorkspaceGitService {
   }
 
   /**
-   * 在任意绝对路径下读取 Git 摘要（runWithRootOverride），用于自迭代 worktree 等。
+   * 在任意绝对路径下读取 Git 摘要（runWithRootOverride），用于开发工作台 worktree 等。
    */
   public async getWorkspaceGitSummaryAtPath(
     sessionId: string,

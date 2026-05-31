@@ -14,7 +14,7 @@ export interface UseDevWorkbenchVerificationLedgerEffectInput {
   devWorkbench: Pick<ReturnType<typeof useDevWorkbenchLedger>, 'refresh'>
 }
 
-/** 按追踪标识把最新工作区验证追踪同步到自迭代账本，每个标识只同步一次。 */
+/** 按追踪标识把最新工作区验证追踪同步到开发工作台账本，每个标识只同步一次。 */
 export function useDevWorkbenchVerificationLedgerEffect(
   input: UseDevWorkbenchVerificationLedgerEffectInput,
 ): void {

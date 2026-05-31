@@ -101,7 +101,7 @@ interface BuildToolContextArgs {
   memoryDomainService: MemoryDomain
   /** 知识领域服务。 */
   knowledgeDomainService: KnowledgeDomain
-  /** 自迭代领域服务；部分运行时可选。 */
+  /** 开发工作台领域服务；部分运行时可选。 */
   devWorkbenchDomainService?: DevWorkbenchDomainService
   /** 系统设置里禁用的工具名。 */
   disabledToolNames: string[]

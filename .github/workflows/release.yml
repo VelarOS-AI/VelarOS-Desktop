@@ -1,7 +1,6 @@
 name: Release Gate
 
 # 发布门禁：在现有 release:1.0 根门禁之上，叠加全 packages 自测与确定性 eval。
-# 不调用真实模型（真模型 eval 走 nightly.yml 的人工闸门）。
 
 on:
   workflow_dispatch:

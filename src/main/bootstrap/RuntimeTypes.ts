@@ -41,7 +41,7 @@ interface ServiceBundle {
   systemService: SystemService
   /** Workbench 文件树、编辑器、搜索、终端等能力。 */
   workbenchService: WorkbenchService
-  /** 自迭代目标进程和工作区管理。 */
+  /** 开发工作台目标进程和工作区管理。 */
   devWorkbenchService: DevWorkbenchService
   /** 项目知识库 ingestion/query/maintenance。 */
   knowledgeService: KnowledgeService
@@ -70,7 +70,7 @@ interface SystemRuntime {
   systemDomainService: SystemDomainService
 }
 
-/** 自迭代 runtime：管理被拉起的目标进程和目标工作区。 */
+/** 开发工作台 runtime：管理被拉起的目标进程和目标工作区。 */
 interface DevWorkbenchRuntime {
   devWorkbenchDomainService: DevWorkbenchDomainService
 }

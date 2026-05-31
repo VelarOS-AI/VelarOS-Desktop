@@ -247,7 +247,7 @@ test('workbench action prompts expose dev-workbench only for VelarOS projects', 
   )
   assert.equal(devWorkbench?.disabled, false)
   assert.equal(devWorkbench?.command, 'bun run scripts:run check:architecture')
-  assert.match(devWorkbench?.prompt ?? '', /自迭代闭环/)
+  assert.match(devWorkbench?.prompt ?? '', /开发工作台闭环/)
   assert.match(devWorkbench?.prompt ?? '', /当前项目验证入口/)
   assert.match(devWorkbench?.prompt ?? '', /项目文档与规范/)
   assert.match(devWorkbench?.prompt ?? '', /docs\/harness\/documentation-sync\.md/)

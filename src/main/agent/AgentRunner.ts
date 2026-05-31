@@ -89,7 +89,7 @@ class AgentRunner {
   private readonly memoryDomainService: MemoryDomain
   /** 知识领域服务，注入给工具和上下文构建器。 */
   private readonly knowledgeDomainService: KnowledgeDomain
-  /** 自迭代领域服务，供相关工具控制 target 进程。 */
+  /** 开发工作台领域服务，供相关工具控制 target 进程。 */
   private readonly devWorkbenchDomainService: DevWorkbenchDomainService
   /** 系统领域服务，供工具访问项目发现、命令、端口、日志等能力。 */
   private readonly systemDomainService: SystemDomainService

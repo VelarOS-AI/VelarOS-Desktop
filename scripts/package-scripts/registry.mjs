@@ -34,7 +34,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/memory-knowledge': '记忆、知识召回和上下文工具集合。',
   '@velaros/model-runtime': '模型供应商适配器和运行时模型解析。',
   '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',
-  '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和自我迭代工具。',
+  '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和开发工作台工具。',
   '@velaros/ui-foundation': '与 VelarOS 无关的 UI primitives、全局类和设计 token。',
   '@velaros/ui-velar': 'VelarOS 专属 app shell、工具行和业务 UI surfaces。',
   '@velaros/workspace': '面向 AI Agent 的事务安全 workspace kernel。',

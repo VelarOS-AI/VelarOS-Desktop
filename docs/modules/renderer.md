@@ -51,7 +51,7 @@ pages
 - `hooks/**`：跨 feature 复用的 renderer-only 状态和副作用。
 - `utils/**`：renderer-only 纯 helper，按 `chat`、`tool`、`browser`、`workspace`、`model`、`markdown`、`style`、`app`、`devWorkbench` 等职责分目录。
 - `styles/**`：CSS Module，按 `ui`、`components/<layer>/<domain>`、`features/<feature>`、`pages` 归档；全局 token 来自 `index.css`，视觉域 token 来自对应 scope。
-- `features/devWorkbench/**` 当前根目录保留页面 presentation/model context 和观测台装配 helper；hooks 在 `hooks/**`，dev-workbench prompt/model helper 在 `devWorkbench/**`，页面辅助模型在 `models/**`。外部任务 decision / repair handoff 由 `devWorkbench/devWorkbenchExternalTaskDecision.ts` 派生，AI Manager 指令时间线由 `aiManager/**` 派生；renderer 不再保留页面自驱闭环、额外验证实例、聊天 marker 合入或宿主重启恢复 UI。`models/devWorkbenchPage*.ts` 收纳纯派生键等纯函数，供 `useDevWorkbenchPageModel.tsx` 与子 hook 装配。跨 Workbench 和 Dev Console 共用的自我迭代项目路线、文档同步和验证基线提示放在 `utils/devWorkbench/**`。
+- `features/devWorkbench/**` 当前根目录保留页面 presentation/model context 和运行/验证账本装配 helper；hooks 在 `hooks/**`，dev-workbench prompt/model helper 在 `devWorkbench/**`，页面辅助模型在 `models/**`。运行/验证账本侧栏由 `components/RunVerificationSidePane.tsx` 渲染，账本数据由 `hooks/useDevWorkbenchLedger.ts` 与 `devWorkbench/devWorkbenchVerification.ts` 派生；外部 supervisor / AI Manager 控制面已整体清退，renderer 仅保留聊天全能力加上轻量运行/验证账本，外部 Agent 控制改走 `velaros agent/quality` CLI 与 `.velaros/` 制品。跨 Workbench 与 Dev Workbench 共用的项目路线、文档同步和验证基线提示放在 `utils/devWorkbench/**`。
 - `features/workbench/WorkbenchPage.tsx` 保持 IDE surface 装配层；feature 内部按 `components/**`、`hooks/**`、`models/**`、`types/**` 归档，layout、Git 派生、顶部 run command、快捷键、独立窗口、locked project sync、editor navigation 等状态在对应 hook/model 中维护。
 - `features/chat/**` 根目录只保留 `index.ts` 和说明文档，surface 在 `surfaces/**`，页面级 composer 接线在 `hooks/**`；`features/componentLibrary/**` 根目录只保留页面入口和出口，示例、注册表、模型分别在 `examples/**`、`registry/**`、`models/**`。
 - `hooks/app/**`、`hooks/settings/**`、`hooks/chat/**` 根目录不放具体实现，按 provider/navigation/preferences/result、settings domain、chat browser/composer/conversation/messages/bridges/runtime 等职责分组。
@@ -106,7 +106,7 @@ page/component
 - 新 chat conversation 展示能力：优先按纯 render model、内容块组件、动作组件、feature-local 展示组件和 `hooks/chat/**` view model 拆分；不要把 markdown 解析、工具调用聚合、附件预览、系统建议卡片、文件变更 preview/open/rollback、路径 action view model 和副作用动作重新堆回 `MessageBubble.tsx` 或 render-only 子组件。
 - `components/chat/**` 作为展示组件目录，不直接调用 preload；browser stage、composer 系统设置、message actions 等接线统一落到 `hooks/chat/**` 或 `features/chat/**`。
 - 新 chat runtime 能力按职责落到 `runtime/models/**`、`runtime/effects/**`、`runtime/ipc/**` 或 `runtime/hooks/**`；`useChat.tsx` / `useChatStreaming.ts` / `useChatExecutionActions.ts` / session/persistence hooks 保持流程编排，不直接吸收 workspace IPC、persistence IPC、session delete IPC、snapshot recovery、stream event reducer bridge、execution IPC、stream abort、rewind cleanup 和纯判断表。
-- 新自我迭代 UI 状态优先放 `features/devWorkbench/devWorkbench/**`、`features/devWorkbench/aiManager/**` 或对应 hook；external task decision、repair handoff、外部指令展示等不能散落成页面内 ad hoc 字符串。
+- 新开发工作台 UI 状态优先放 `features/devWorkbench/**`（hooks / models / components / `devWorkbench/**` helper）或对应 hook；运行/验证账本展示统一走 `components/RunVerificationSidePane.tsx` 与 `hooks/useDevWorkbenchLedger.ts`，不要散落成页面内 ad hoc 字符串。
 
 ## 测试锚点
 

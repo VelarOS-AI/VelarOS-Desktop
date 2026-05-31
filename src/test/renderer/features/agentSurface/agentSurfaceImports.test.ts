@@ -9,7 +9,10 @@ import { readFileSync } from 'node:fs'
 
 import { test } from 'bun:test'
 
-const MemoryPageSource = readFileSync('src/renderer/src/pages/MemoryPage.tsx', 'utf8')
+const MemoryAssistantSource = readFileSync(
+  'src/renderer/src/features/memory/components/MemoryAssistantDrawer.tsx',
+  'utf8'
+)
 const MemoryManagerSurfaceSource = readFileSync(
   'src/renderer/src/features/agentSurface/hooks/useMemoryManagerAgentSurface.ts',
   'utf8'
@@ -32,8 +35,8 @@ const DevWorkbenchPageModelSource = readFileSync(
 )
 
 test('memory manager assistant uses the isolated agent surface hook', () => {
-  assert.match(MemoryPageSource, /useMemoryManagerAgentSurface/)
-  assert.doesNotMatch(MemoryPageSource, /useChatPageSurface/)
+  assert.match(MemoryAssistantSource, /useMemoryManagerAgentSurface/)
+  assert.doesNotMatch(MemoryAssistantSource, /useChatPageSurface/)
 })
 
 test('memory manager surface is pinned to the memory-manager profile', () => {

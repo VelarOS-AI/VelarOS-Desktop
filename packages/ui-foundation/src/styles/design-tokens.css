@@ -166,6 +166,24 @@
   --ui-space-control-y: 10px;
   --ui-space-control-y-sm: 8px;
 
+  /* 通用间距梯度（page/feature 优先使用，避免裸 px gap/padding） */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+
+  /* Memory / 指标 tone（映射页面硬编码 rgb） */
+  --ui-metric-ok: var(--status-green);
+  --ui-metric-warn: var(--status-amber);
+  --ui-metric-hot: #f97316;
+  --ui-metric-muted: var(--foreground-tertiary);
+  --ui-metric-chunks: var(--status-violet);
+  --ui-metric-kind-user: var(--status-violet);
+  --ui-metric-kind-project: var(--status-teal);
+  --ui-metric-kind-task: var(--ui-metric-hot);
+
   --surface-subtle: rgba(15, 15, 15, 0.055);
   --surface-settings-card: rgba(17, 17, 17, 0.028);
 

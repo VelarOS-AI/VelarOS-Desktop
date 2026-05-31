@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: 自迭代领域服务
- * summary: 领域 · 自迭代：验证自迭代领域服务的核心行为与回归场景。
+ * title: 开发工作台领域服务
+ * summary: 领域 · 开发工作台：验证开发工作台领域服务的核心行为与回归场景。
  * area: domain
  */
 import '../../../shared/extensions'
@@ -68,7 +68,7 @@ class FakeDevWorkbenchRunStore {
       activeRun,
       recentRuns: matchingRuns.reverse(),
       events: activeRun ? (this.events.get(activeRun.id) ?? []) : [],
-      resumeBrief: activeRun ? `Self-iteration run: ${activeRun.id}` : null,
+      resumeBrief: activeRun ? `Dev workbench run: ${activeRun.id}` : null,
     }
   }
 
@@ -160,10 +160,10 @@ test('DevWorkbenchDomainService creates runs for the requested workspace in deve
     const run = service.createRun({
       sessionId: 'session-1',
       workspaceRoot: process.cwd(),
-      objective: '  Improve Self Lab  ',
+      objective: '  Improve Dev Workbench  ',
     })
 
-    assert.equal(run.objective, 'Improve Self Lab')
+    assert.equal(run.objective, 'Improve Dev Workbench')
     assert.equal(run.workspaceRoot, process.cwd())
     assert.equal(store.events.get(run.id)?.[0].kind, 'created')
     assert.equal(store.events.get(run.id)?.[0].payload.workspaceRoot, process.cwd())
@@ -208,7 +208,7 @@ test('DevWorkbenchDomainService can observe latest workspace runs across session
     const gatewayRun = service.createRun({
       sessionId: 'gateway:task-1',
       workspaceRoot: process.cwd(),
-      objective: 'External AI task',
+      objective: 'Workspace-scoped run',
     })
 
     const sessionSnapshot = service.getSnapshot({

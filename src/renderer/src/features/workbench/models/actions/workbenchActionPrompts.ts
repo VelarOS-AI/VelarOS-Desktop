@@ -342,10 +342,10 @@ function buildDevWorkbenchPrompt(input: BuildWorkbenchActionPromptsInput): strin
 
 ${projectGuidance}
 
-请从当前工作台上下文推进一次 VelarOS 自迭代闭环，保持目标聚焦：
+请从当前工作台上下文推进一次 VelarOS 开发工作台闭环，保持目标聚焦：
 1. 先确认当前最小目标和可验证边界。
 2. 需要 UI/运行页验证时，通过当前项目验证入口采集截图、DOM、console 和 runtime error，不要只在主进程里猜。
-3. 外部 AI / AI Manager 的指令通过 Supervisor Lane 账本显示。
+3. 外部 Agent 通过 velaros agent / quality CLI 与 .velaros/ 制品协作，运行与验证状态在轻量运行/验证账本中查看。
 4. 修改完成后优先运行：\`${DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND}\`。
 5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。
 6. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度、剩余风险，以及是否需要宿主重启。`
@@ -358,7 +358,7 @@ ${projectGuidance}
 Run one focused VelarOS dev-workbench loop from the current workbench context:
 1. Confirm the smallest target and its verification boundary.
 2. When UI/runtime-page validation is needed, collect screenshots, DOM, console, and runtime errors through the current project validation entrypoints instead of inferring from the host process.
-3. External AI / AI Manager directives are shown through the Supervisor Lane ledger.
+3. External agents collaborate through the velaros agent / quality CLI and .velaros/ artifacts; run and verification state shows in the lightweight run/verification ledger.
 4. After editing, prefer: \`${DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND}\`.
 5. When the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs.
 6. If verification fails, repair from the evidence and rerun; if it passes, summarize merge readiness, remaining risk, and whether a host restart is needed.`

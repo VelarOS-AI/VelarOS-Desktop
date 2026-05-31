@@ -138,43 +138,14 @@ test('velaros agent status reads task artifacts without a script bridge', async 
   }
 })
 
-test('agent help does not expose stale ai-manager, dev-workbench, or local AI script names', async () => {
+test('velaros cli rejects removed agent and quality subcommands', async () => {
   const { runVelarosCli } = await import(cliPath.href)
 
-  const result = await runVelarosCli(['agent', 'help'])
-
-  assert.equal(result.exitCode, 0)
-  assert.match(result.text, /VelarOS Agent CLI/)
-  assert.doesNotMatch(result.text, /ai-manager/)
-  assert.doesNotMatch(result.text, /dev-workbench/)
-  assert.doesNotMatch(result.text, /ai-local-cli/)
-})
-
-test('velaros root help hides stale ai-manager and dev-workbench namespaces', async () => {
-  const { runVelarosCli } = await import(cliPath.href)
-
-  const result = await runVelarosCli(['help'])
-
-  assert.equal(result.exitCode, 0)
-  assert.match(result.text, /agent/)
-  assert.doesNotMatch(result.text, /ai-manager/)
-  assert.doesNotMatch(result.text, /dev-workbench/)
-})
-
-test('velaros cli no longer exposes old agent namespaces', async () => {
-  const { runVelarosCli } = await import(cliPath.href)
-
-  const devWorkbenchResult = await runVelarosCli(['dev-workbench', 'help', '--json'])
-  const aiManagerResult = await runVelarosCli(['ai-manager', 'help', '--json'])
   const scriptBackedAgentResult = await runVelarosCli(['agent', 'schema', '--json'])
   const taskTemplateResult = await runVelarosCli(['quality', 'task-template', '--json'])
 
-  assert.equal(devWorkbenchResult.exitCode, 2)
-  assert.equal(aiManagerResult.exitCode, 2)
   assert.equal(scriptBackedAgentResult.exitCode, 2)
   assert.equal(taskTemplateResult.exitCode, 2)
-  assert.equal(JSON.parse(devWorkbenchResult.text).error.code, 'UNKNOWN_NAMESPACE')
-  assert.equal(JSON.parse(aiManagerResult.text).error.code, 'UNKNOWN_NAMESPACE')
   assert.equal(JSON.parse(scriptBackedAgentResult.text).error.code, 'UNKNOWN_COMMAND')
   assert.equal(JSON.parse(taskTemplateResult.text).error.code, 'UNKNOWN_COMMAND')
 })

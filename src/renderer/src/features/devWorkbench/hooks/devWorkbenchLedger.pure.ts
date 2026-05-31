@@ -98,7 +98,7 @@ export function buildDevWorkbenchContinuationBrief(
   const normalizedLatestInstruction = latestUserInstruction?.trim()
 
   return [
-    `Self-iteration run: ${run.id}`,
+    `Dev workbench run: ${run.id}`,
     `Workspace: ${run.workspaceRoot}`,
     `Objective: ${run.objective}`,
     normalizedLatestInstruction && normalizedLatestInstruction !== run.objective

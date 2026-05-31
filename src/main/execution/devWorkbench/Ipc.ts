@@ -85,7 +85,7 @@ class DevWorkbenchIpc extends IpcEndpoint {
         this.devWorkbenchService.deleteSessionWorktree(
           request.workspaceRoot,
           request.sessionId,
-          request.force ?? false
+          !!request.force
         )
     )
   }
