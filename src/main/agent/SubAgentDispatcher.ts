@@ -29,6 +29,7 @@ import { resolveTeamRuntimeSystemConfig } from '../execution/team/TeamRuntimeCon
 import type { AgentConfig, SubAgentDispatchInput, ToolContext } from '../tools/ToolTypes'
 
 import type { AgentRunner } from './AgentRunner'
+import { SubAgentProgressLedger } from './SubAgentProgressLedger'
 
 interface SubAgentDispatchRequest {
   input: SubAgentDispatchInput
@@ -117,6 +118,8 @@ class SubAgentDispatcher {
   /** 每个顶层执行独立的并发信号量，避免跨会话/窗口互相阻塞排队。 */
   private readonly semaphores = new Map<string, Semaphore>()
   private readonly dispatchCountByExecution = new Map<string, number>()
+  /** 派发进展账本：无进展熔断（A）+ 跨派发发现复用（B），按执行隔离。 */
+  private readonly progressLedger = new SubAgentProgressLedger()
   private agentRunner: Nullable<AgentRunner> = null
 
   constructor(
@@ -149,6 +152,26 @@ class SubAgentDispatcher {
 
   public async dispatch(request: SubAgentDispatchRequest): Promise<string> {
     const executionKey = request.config.execution?.executionId ?? request.parentCtx.sessionId
+    const typeConfig = resolveSubAgentTypeConfig(
+      normalizeSubAgentTypeId(request.input.subagentType, 'general')
+    )
+    const title =
+      request.input.description?.trim() ||
+      request.input.prompt.trim().truncate(80) ||
+      `${typeConfig.subagentType} sub-agent`
+
+    // A 无进展熔断：先判定这次派发是不是"纯冗余重复 / 反复横跳"。硬拦截不真正运行子 Agent，
+    // 因此也不消耗派发名额——只退回一条引导，让父 Agent 停止空转、综合现有信息自行收口。
+    const signature = this.progressLedger.buildSignature(
+      typeConfig.subagentType,
+      request.input.prompt,
+      request.input.description
+    )
+    const progress = this.progressLedger.evaluate(executionKey, signature)
+    if (progress.kind === 'hard-stop') {
+      return this.formatStuckResult(progress.note)
+    }
+
     const used = this.dispatchCountByExecution.get(executionKey) ?? 0
     if (used >= DefaultMaxSubAgentsPerExecution) {
       return this.formatErrorResult(
@@ -159,13 +182,6 @@ class SubAgentDispatcher {
     // 同步预占名额：dispatch_agent 是并发安全工具，父 Agent 一轮可并行扇出多个，
     // 同步自增可避免并发派发都读到旧值越过上限。未真正运行的（拒绝/授权出错）稍后退还。
     this.dispatchCountByExecution.set(executionKey, used + 1)
-    const typeConfig = resolveSubAgentTypeConfig(
-      normalizeSubAgentTypeId(request.input.subagentType, 'general')
-    )
-    const title =
-      request.input.description?.trim() ||
-      request.input.prompt.trim().truncate(80) ||
-      `${typeConfig.subagentType} sub-agent`
     const threadId = `subagent:${randomUUID()}`
     const workerPhase = mapSubAgentWorkerPhase(typeConfig.subagentType)
     const workerEvents = request.events.forWorkerExecution({
@@ -208,6 +224,11 @@ class SubAgentDispatcher {
       return this.formatErrorResult(appError.message)
     }
 
+    // 走到这里说明本次派发将真正运行：登记进账本，供后续"无进展"判定与发现复用参考。
+    this.progressLedger.recordDispatch(executionKey, signature)
+    // B 发现复用：把先前子任务的产出摘要注入本次子 Agent 指令（不含本次自身，按完成顺序累积）。
+    const priorFindingsBriefing = this.progressLedger.buildPriorFindingsBriefing(executionKey)
+
     const semaphore = this.getSemaphore(executionKey)
     await semaphore.acquire()
     try {
@@ -219,14 +240,23 @@ class SubAgentDispatcher {
         typeConfig,
         workerEvents,
         title,
-        threadId
+        threadId,
+        priorFindingsBriefing
       )
+      // B：留存本次产出摘要，供同一执行内后续派发复用。
+      this.progressLedger.recordFinding(executionKey, {
+        type: typeConfig.subagentType,
+        title,
+        summary: result,
+      })
+      // A 软提醒：达到横跳阈值时仍放行本次，但在结果里追加一条收口提示给父 Agent。
+      const decorated = progress.kind === 'soft-nudge' ? `${result}\n\n${progress.note}` : result
       this.emitWorkerStatus({
         ...statusBase,
         status: 'completed',
         summary: result.trim().truncate(200),
       })
-      return result
+      return decorated
     } catch (error) {
       const appError = AppError.from(error)
       // 中断属终止类错误：向上抛出让整个执行收尾，而不是当成普通工具结果继续推进。
@@ -275,6 +305,7 @@ class SubAgentDispatcher {
   public clearExecution(executionKey: string): void {
     this.dispatchCountByExecution.delete(executionKey)
     this.semaphores.delete(executionKey)
+    this.progressLedger.clear(executionKey)
   }
 
   /** 退还一个预占但未真正运行的派发名额（拒绝授权 / 开跑前出错）。 */
@@ -291,7 +322,8 @@ class SubAgentDispatcher {
     typeConfig: ResolvedSubAgentTypeConfig,
     workerEvents: ExecutionEventBus,
     title: string,
-    threadId: string
+    threadId: string,
+    priorFindingsBriefing: Nullable<string>
   ): Promise<string> {
     const systemConfig = resolveTeamRuntimeSystemConfig(
       this.configService.systemConfig,
@@ -307,7 +339,12 @@ class SubAgentDispatcher {
     const workspaceRoot = request.parentCtx.hasWorkspaceRoot()
       ? request.parentCtx.workspace.getRootPath()
       : null
-    const instruction = this.buildInstruction(request.input, typeConfig, title)
+    const instruction = this.buildInstruction(
+      request.input,
+      typeConfig,
+      title,
+      priorFindingsBriefing
+    )
     const route = this.modelRouter.resolve(
       typeConfig.workerType,
       typeConfig.routeCategory,
@@ -402,12 +439,14 @@ class SubAgentDispatcher {
   private buildInstruction(
     input: SubAgentDispatchInput,
     typeConfig: ResolvedSubAgentTypeConfig,
-    title: string
+    title: string,
+    priorFindingsBriefing: Nullable<string>
   ): string {
     return [
       `子任务：${title}`,
       `类型：${typeConfig.subagentType}`,
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
+      toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
@@ -498,6 +537,11 @@ class SubAgentDispatcher {
 
   private formatRejectionResult(message: string): string {
     return `子 Agent 派发未获授权：${message}\n请改为自行完成该工作，或在征得用户同意后重试。`
+  }
+
+  /** 无进展熔断（硬拦截）的回灌文案：子 Agent 未运行，引导父 Agent 自行收口。 */
+  private formatStuckResult(message: string): string {
+    return `已跳过本次子 Agent 派发：${message}`
   }
 
   private formatErrorResult(message: string): string {

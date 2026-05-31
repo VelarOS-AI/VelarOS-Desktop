@@ -146,6 +146,19 @@ export interface MemoryEmbeddingConfig {
   model: string
 }
 
+/** 上下文语义压缩摘要模型的服务商取向。'chat-config' 表示沿用主对话模型。 */
+export type ContextSummarizerProviderTarget = 'chat-config' | ChatProviderId
+
+/**
+ * 上下文语义压缩（多级压缩第二级）所用的摘要模型配置。
+ * 默认 provider='chat-config'：直接复用主对话模型。指定服务商 + 模型可挂一个更便宜/更快的小模型；
+ * 所选服务商缺密钥或解析回退到服务商池时，自动 fallback 回主对话模型。
+ */
+export interface ContextSummarizerConfig {
+  provider: ContextSummarizerProviderTarget
+  model: string
+}
+
 export interface SystemMemoryConfig {
   /** 允许智能体在没有显式用户命令时主动保存可复用记忆。 */
   autoMemoryEnabled: boolean
@@ -205,6 +218,7 @@ export interface SystemConfig {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
+  contextSummarizer: ContextSummarizerConfig
   memory: SystemMemoryConfig
 }
 

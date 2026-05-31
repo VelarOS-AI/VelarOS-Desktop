@@ -5,12 +5,14 @@ import {
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
 import type { AgentProviderAdapterConfig } from '@shared/types'
 import type {
+  ContextSummarizerModelSettingsCardProps,
   EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
   TeamModelConfigImportCardProps,
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
+import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
 import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
 import {
   type ProviderValidationState,
@@ -43,6 +45,7 @@ interface UseModelSettingsReturn {
     compatibilityNote?: string
   }
   embeddingCard: EmbeddingModelSettingsCardProps
+  summarizerCard: ContextSummarizerModelSettingsCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
@@ -66,6 +69,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     t,
   })
   const embeddingCard = useEmbeddingModelSettings()
+  const summarizerCard = useContextSummarizerModelSettings()
   const teamConfigImport = useTeamModelConfigImportSettings()
   const providerPreset = getModelProviderManifest(providerSettings.selectedProvider)
   const providerManifest = getModelProviderManifest(providerSettings.selectedProvider)
@@ -145,6 +149,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       compatibilityNote: providerPreset.compatibilityNote,
     },
     embeddingCard,
+    summarizerCard,
     teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {
       saveState,

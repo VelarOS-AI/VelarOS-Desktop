@@ -16,6 +16,12 @@
 import { generateText, type LanguageModel, type ModelMessage } from 'ai'
 
 import { logRuntime } from '@velaros/core/logger'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+  ContextSummarizerConfig,
+  ModelRequestOptions,
+} from '@velaros/core/types'
 
 const log = logRuntime.tag('ContextSemanticSummarizer')
 
@@ -114,5 +120,73 @@ async function summarizeOlderHistory(
   }
 }
 
-export { MaxSummarizerInputChars, summarizeOlderHistory }
-export type { SemanticSummaryRequest }
+/** 解析候选摘要模型运行时（与 SoloLoop/QueryLoop 的角色运行时同构的最小子集）。 */
+interface SummarizerCandidateRuntime {
+  provider: (modelId: string, options?: ModelRequestOptions) => LanguageModel
+  model: string
+  modelRequestOptions?: ModelRequestOptions
+  resolutionSource: 'provider-pool' | 'chat-config'
+}
+
+interface ResolveSummarizerModelInput {
+  /** 兜底：主对话/子 Agent 模型。 */
+  mainModel: () => LanguageModel
+  /** 设置页配置的摘要模型；缺省/为 chat-config/空模型时直接用主模型。 */
+  summarizer: LooseOptional<ContextSummarizerConfig>
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  /** 由调用方注入的"解析指定服务商+模型"回调（各 loop 的 resolveRoleRuntime 形态不同）。 */
+  resolveConfigured: (target: {
+    provider: ChatProviderId
+    model: string
+    apiKey: string
+    baseURL: string
+  }) => Promise<SummarizerCandidateRuntime>
+  log: { warn(message: string, payload?: unknown): void }
+}
+
+/**
+ * 解析语义摘要应使用的 LanguageModel：默认复用主模型；设置页指定了可用的摘要服务商+模型
+ * 时改用之；缺密钥 / 解析回退到服务商池 / 解析异常时一律自动 fallback 回主模型。
+ *
+ * 抽到共享函数是因为 SoloLoop 与 QueryLoop 的这段 fallback 决策逻辑完全一致，
+ * 只有底层 resolveRoleRuntime 的入参形态不同（由 resolveConfigured 回调消化差异）。
+ */
+async function resolveSummarizerLanguageModel(
+  input: ResolveSummarizerModelInput
+): Promise<LanguageModel> {
+  const summarizer = toNullable(input.summarizer)
+  if (!summarizer || summarizer.provider === 'chat-config' || summarizer.model.isBlank) {
+    return input.mainModel()
+  }
+
+  const creds = input.providerRuntimeConfigs.find(
+    (config) => config.provider === summarizer.provider
+  )
+  if (!creds || creds.apiKey.isBlank) {
+    return input.mainModel()
+  }
+
+  try {
+    const aux = await input.resolveConfigured({
+      provider: summarizer.provider,
+      model: summarizer.model,
+      apiKey: creds.apiKey,
+      baseURL: creds.baseURL,
+    })
+    if (aux.resolutionSource === 'provider-pool') {
+      return input.mainModel()
+    }
+
+    return aux.provider(aux.model, aux.modelRequestOptions)
+  } catch (error) {
+    input.log.warn('summarizer model resolve failed; fallback to main model', {
+      provider: summarizer.provider,
+      model: summarizer.model,
+      error: String(error),
+    })
+    return input.mainModel()
+  }
+}
+
+export { MaxSummarizerInputChars, resolveSummarizerLanguageModel, summarizeOlderHistory }
+export type { SemanticSummaryRequest, SummarizerCandidateRuntime }

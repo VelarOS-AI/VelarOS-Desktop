@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import {
   AgentTurnCapWindDownMargin,
   SubAgentMaxTurnsHardCap,
@@ -15,12 +16,16 @@ import type {
   ThinkingDepth,
   ToolCategoryId,
 } from '@velaros/core/types'
+import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 
 import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
 
 import type { CodingContextSignals } from './CodingContext'
 import { resolveContextDegradeAction } from './ContextDegradeLadder'
-import { summarizeOlderHistory } from './ContextSemanticSummarizer'
+import {
+  resolveSummarizerLanguageModel,
+  summarizeOlderHistory,
+} from './ContextSemanticSummarizer'
 import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
@@ -77,6 +82,9 @@ type QueryLoopToolContext = QueryTurnToolContext &
     selectedSkillIds?: string[]
     isBrowserModeActive(): boolean
     hasWorkspaceRoot(): boolean
+    codingSession: {
+      setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
+    }
   }
 
 interface QueryLoopRoleEngine {
@@ -289,6 +297,12 @@ class QueryLoop<
       allowedTools,
       allowedCategories,
     })
+    // 子 Agent 同样下发输入侧可用窗口，让其编辑工具按自身模型窗口做编辑预算（缺省回退保守默认）。
+    childCtx.codingSession.setUsableContextWindowTokens?.(
+      resolveContextWindowBudget({
+        contextWindow: roleRuntime.contextWindow ?? resolveModelContextWindow(roleRuntime.model),
+      }).usableContextWindow
+    )
 
     this.log.info('sub-agent start', {
       roleId: delegation.targetRoleId,
@@ -346,10 +360,24 @@ class QueryLoop<
         roleRuntime.contextWindow
       )
 
-      // 语义摘要器：用子 Agent 已解析的 provider 现场构造一次性补全调用。
-      const semanticSummarize: SemanticHistorySummarizeFn = (input) =>
+      // 语义摘要器：默认复用子 Agent 模型；设置页指定可用摘要模型时改用之，否则自动 fallback。
+      const semanticSummarize: SemanticHistorySummarizeFn = async (input) =>
         summarizeOlderHistory({
-          model: roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+          model: await resolveSummarizerLanguageModel({
+            mainModel: () =>
+              roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+            summarizer: args.systemConfig.contextSummarizer,
+            providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+            resolveConfigured: (target) =>
+              this.runtimeHelper.resolveRoleRuntime(
+                { ...target, systemPromptAppend: '' },
+                {
+                  providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+                  openRouter: args.systemConfig.openRouter,
+                }
+              ),
+            log: this.log,
+          }),
           olderMessages: input.olderMessages,
           ruleSummary: input.ruleSummary,
           targetChars: input.targetChars,
@@ -367,11 +395,13 @@ class QueryLoop<
         contextUsageOptions,
         toolContext: childCtx,
       })
-      // 多级压缩第二级：规则压缩后仍高水位时，花一次模型调用做语义摘要。
+      // 多级压缩第二级：高水位时把较老历史升级为语义摘要；带无进展冷却,成本封顶。
       let predictedInputTokens = preparedHistory.estimate.estimatedTokens
       if (
-        preparedHistory.estimate.percent >=
-        this.loopHistory.getSemanticCompactionTriggerPercent()
+        this.loopHistory.shouldAttemptSemanticCompaction(
+          preparedHistory.estimate.percent,
+          history.length
+        )
       ) {
         const semantic = await this.loopHistory.semanticCompact({
           mode: 'query',

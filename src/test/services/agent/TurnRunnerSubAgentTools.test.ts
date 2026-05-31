@@ -20,3 +20,19 @@ test('TurnRunner excludes dispatch_agent from sub-agent tool allow list', () => 
   assert.ok(!allowed.includes('dispatch_agent'))
   assert.ok(allowed.includes('ws.read'))
 })
+
+test('TurnRunner excludes any role: control tool from sub-agent tool allow list', () => {
+  const roles: Record<string, string> = {
+    orchestrate_thing: 'control',
+    'ws.read': 'inspect',
+  }
+  const runner = new TurnRunner({
+    names: ['orchestrate_thing', 'ws.read'],
+    getDescriptor: (name: string) => ({ categoryId: 'general', role: roles[name] }),
+  } as any)
+
+  const allowed = runner.getAllowedSubAgentTools()
+  // 即便不叫 dispatch_agent，只要 role 为 control 也应被挡在子 Agent 外。
+  assert.ok(!allowed.includes('orchestrate_thing'))
+  assert.ok(allowed.includes('ws.read'))
+})

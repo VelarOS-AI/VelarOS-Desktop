@@ -4,6 +4,7 @@ import type {
   AgentProviderRuntimeConfig,
   AppLocale,
   AutoVerificationMode,
+  ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
   SystemDefaultEditorId,
@@ -66,8 +67,10 @@ export interface SystemConfigModelProviderContextValue {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
+  contextSummarizer: ContextSummarizerConfig
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
+  setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
     patch: Partial<AgentProviderRuntimeConfig>

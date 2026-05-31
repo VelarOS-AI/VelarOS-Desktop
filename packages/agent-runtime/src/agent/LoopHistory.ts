@@ -21,10 +21,19 @@ import {
 } from './history'
 
 /**
- * 语义级压缩触发水位：规则压缩跑完后仍 >= 该值，才花一次模型调用做语义摘要。
- * 这把第二级压缩的成本约束在“规则压缩压不到目标”的边界场景，而非每轮都调。
+ * 语义级压缩触发水位：用量 >= 该值即把较老历史升级为语义摘要（主压缩，抢在规则 90% 之前）。
  */
 const SemanticCompactionTriggerPercent = 70
+
+/**
+ * 语义压缩"无进展冷却"释放阈值（消息条数）。
+ *
+ * 当某次语义压缩没腾出空间（典型：最近若干轮原文本身过大，较老内容已无可折叠），
+ * 若不设防，用量仍 >= 70% 会导致**每轮都白调一次摘要模型且毫无进展**——纯烧钱。
+ * 因此记录"无进展时的历史长度"，只有历史又增长了至少这么多条消息（说明产生了新的
+ * 可折叠较老内容）才允许再次尝试，把成本封顶在"有新料才重试"。
+ */
+const SemanticStallReleaseMessageDelta = 6
 
 /** 预测式压缩：上一轮用量与常规阈值差距小于该值时才考虑提前压缩。 */
 const PredictiveLookaheadMarginPercent = 12
@@ -171,6 +180,8 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
    * 当“上一轮已接近水位 + 增速陡峭 → 预计下一轮将越过常规压缩阈值”时，本轮提前压缩，
    * 避免恰好撞墙触发缺页。无历史/无增长时不介入，保持既有行为。
    */
+  /** 语义压缩上次"无进展"时的历史长度；非 null 表示处于冷却,直到历史增长足够才解冻。 */
+  private semanticStallAtHistoryLength: Nullable<number> = null
   private lastUsagePercent: Nullable<number> = null
   private usageGrowthEma = 0
 
@@ -367,6 +378,25 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
   }
 
   /**
+   * 是否值得尝试一次语义压缩。除了水位门槛,还带"无进展冷却":上次白调过且历史尚未
+   * 增长出足够新的可折叠内容时,直接跳过,避免在 70-90% 带每轮空烧摘要模型。
+   */
+  public shouldAttemptSemanticCompaction(currentPercent: number, historyLength: number): boolean {
+    if (!isNumber(currentPercent) || currentPercent < SemanticCompactionTriggerPercent) {
+      return false
+    }
+
+    if (isNumber(this.semanticStallAtHistoryLength)) {
+      // 历史相比"上次无进展时"增长不足,说明没有新的较老内容可折叠,继续冷却。
+      if (historyLength <= this.semanticStallAtHistoryLength + SemanticStallReleaseMessageDelta) {
+        return false
+      }
+    }
+
+    return true
+  }
+
+  /**
    * 多级压缩第二级：用一次模型调用把较老历史压成语义摘要，替换规则摘要 + 较老原文。
    * 仅在调用方判断“规则压缩仍不够”或缺页降级到该档时调用；失败/无收益时原样返回 false。
    */
@@ -388,6 +418,8 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       removedMessages: 0,
     })
     if (!plan) {
+      // 无可折叠较老内容：进入冷却,等历史增长出新料再试。
+      this.semanticStallAtHistoryLength = args.history.length
       return noop()
     }
 
@@ -399,6 +431,8 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       signal: args.signal,
     })
     if (!isPresent(summaryBody) || summaryBody.isBlank) {
+      // 摘要失败/为空(含模型不可用):进入冷却,避免每轮重复白调。
+      this.semanticStallAtHistoryLength = args.history.length
       return noop()
     }
 
@@ -412,9 +446,13 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     )
     // 只有确实更小才提交；否则保留规则压缩结果，避免语义摘要反而变大。
     if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) {
+      // 调了但没收益(典型:最近轮原文过大):进入冷却。
+      this.semanticStallAtHistoryLength = args.history.length
       return noop()
     }
 
+    // 有进展:解除冷却。
+    this.semanticStallAtHistoryLength = null
     const originalHistory = [...args.history]
     args.history.splice(0, args.history.length, ...nextHistory)
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)

@@ -28,10 +28,14 @@
 | 类型 | 用途 | 默认角色 | 写租约 |
 | --- | --- | --- | --- |
 | `explore` | 只读探索/搜索 | operator (scout) | 无 |
-| `edit` | 代码修改 | coder | `sub-agent-edit` |
-| `verify` | 测试/校验 | coder (verifier route) | 无 |
+| `edit` | 代码修改 | coder | `workspace-mutate` |
+| `verify` | 测试/校验 | coder (verifier route) | `workspace-mutate` |
 | `browser` | 浏览器任务 | browser | 无 |
 | `general` | 通用子任务 | chat (synthesizer route) | 无 |
+
+> `edit` 与 `verify` 共享同一把 `workspace-mutate` 租约：因为 `verify` 的 shell 执行也可能写工作区文件，
+> 且不走单文件内核队列，故把"改"与"边改边跑"在同一 workspaceRoot 下彻底串行，杜绝并发写竞态（代价是损失二者并行度）。
+> 此外，`role: 'control'` 类工具（如 `dispatch_agent`）不会暴露给任何子 Agent，子 Agent 无法再派发下游。
 
 ## 主流程
 

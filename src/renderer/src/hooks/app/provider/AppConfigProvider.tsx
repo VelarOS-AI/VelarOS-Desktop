@@ -90,8 +90,10 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,
       memoryEmbedding: runtimeConfig.memoryEmbedding,
+      contextSummarizer: runtimeConfig.contextSummarizer,
       setOpenRouterConfig: systemConfigActions.setOpenRouterConfig,
       setMemoryEmbeddingConfig: systemConfigActions.setMemoryEmbeddingConfig,
+      setContextSummarizerConfig: systemConfigActions.setContextSummarizerConfig,
       setProviderRuntimeConfig: systemConfigActions.setProviderRuntimeConfig,
     },
     memory: {

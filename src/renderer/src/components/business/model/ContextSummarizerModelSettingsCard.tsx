@@ -1,0 +1,87 @@
+import { type ChangeEvent, memo, type ReactElement, useCallback } from 'react'
+import { StyleUtils } from '@utils'
+
+import { Input, Select, type SelectOption } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+
+import type { ContextSummarizerProviderTarget } from '@shared/types'
+
+import styles from '@/styles/components/business/model/EmbeddingModelSettingsCard.module.css'
+
+export interface ContextSummarizerModelSettingsCardCopy {
+  summarizerProviderLabel: string
+  summarizerProviderHint: string
+  summarizerModelLabel: string
+  summarizerModelHint: string
+  summarizerModelPlaceholder: string
+}
+
+export interface ContextSummarizerModelSettingsCardProps {
+  className?: string
+  copy: ContextSummarizerModelSettingsCardCopy
+  /** 选择器使用的归一化摘要 provider，缺省回落到 `chat-config`（复用主对话模型）。 */
+  providerSelection: ContextSummarizerProviderTarget
+  providerOptions: Array<SelectOption<ContextSummarizerProviderTarget>>
+  modelDraft: string
+  /** provider 选择是否为“复用主对话模型”，此时模型输入禁用。 */
+  modelInputDisabled: boolean
+  setModelDraft: (value: string) => void
+  onProviderChange: (value: ContextSummarizerProviderTarget) => void
+  onModelDraftCommit: () => void
+}
+
+function ContextSummarizerModelSettingsCardImpl({
+  className,
+  copy,
+  providerSelection,
+  providerOptions,
+  modelDraft,
+  modelInputDisabled,
+  setModelDraft,
+  onProviderChange,
+  onModelDraftCommit,
+}: ContextSummarizerModelSettingsCardProps): ReactElement {
+  const handleModelChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>): void => {
+      setModelDraft(event.target.value)
+    },
+    [setModelDraft]
+  )
+
+  return (
+    <SettingsCard
+      data-business-context-summarizer-model-settings-card
+      className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
+    >
+      <SettingsRow title={copy.summarizerProviderLabel} description={copy.summarizerProviderHint}>
+        <div className={styles.controlAnchor}>
+          <Select<ContextSummarizerProviderTarget>
+            className={styles.selectControl}
+            size="sm"
+            value={providerSelection}
+            options={providerOptions}
+            onChange={onProviderChange}
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow title={copy.summarizerModelLabel} description={copy.summarizerModelHint}>
+        <div className={styles.controlAnchor}>
+          <Input
+            className={styles.modelInput}
+            size="sm"
+            value={modelDraft}
+            disabled={modelInputDisabled}
+            placeholder={copy.summarizerModelPlaceholder}
+            aria-label={copy.summarizerModelLabel}
+            onChange={handleModelChange}
+            onBlur={onModelDraftCommit}
+          />
+        </div>
+      </SettingsRow>
+    </SettingsCard>
+  )
+}
+
+export const ContextSummarizerModelSettingsCard = memo(ContextSummarizerModelSettingsCardImpl)
+ContextSummarizerModelSettingsCard.displayName = 'ContextSummarizerModelSettingsCard'

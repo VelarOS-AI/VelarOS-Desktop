@@ -123,6 +123,10 @@ export interface ToolCodingSessionApi {
   getBudgetOverrideToolCategories: () => ToolCategoryId[]
   /** 用户显式加载、应覆盖预算裁剪的工具名。 */
   getBudgetOverrideToolNames: () => string[]
+  /** 本轮模型输入侧可用窗口（token），由 agent loop 写入；供编辑预算门控读取。 */
+  setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
+  /** 读取本轮模型输入侧可用窗口（token）；未知时为 null。 */
+  getUsableContextWindowTokens?: () => Nullable<number>
   /** 切换当前会话的综合运行模式。 */
   setRunProfile: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
   /** 授予当前 session 临时类别批准。 */

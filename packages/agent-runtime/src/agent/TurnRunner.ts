@@ -70,10 +70,20 @@ class TurnRunner {
     return this.queryTurnHelper.executeQueryTurn(args)
   }
 
-  /** 子 Agent 默认可用全部工具；调用方可传入列表进一步收窄。 */
+  /**
+   * 子 Agent 默认可用全部工具；调用方可传入列表进一步收窄。
+   * 过滤掉 role: 'control' 类工具（如 dispatch_agent）——这类工具是主 Agent 的编排能力，
+   * 子 Agent 不应再派发/控制下游，避免递归与越权。dispatch_agent 仍按名兜底排除，
+   * 兼顾未声明 role 的历史注册形态。
+   */
   public getAllowedSubAgentTools(tools?: string[]): string[] {
     const allowed = tools ? [...tools] : [...this.toolRegistry.names]
-    return allowed.filter((toolName) => toolName !== 'dispatch_agent')
+    return allowed.filter((toolName) => {
+      if (toolName === 'dispatch_agent') {
+        return false
+      }
+      return this.toolRegistry.getDescriptor(toolName)?.role !== 'control'
+    })
   }
 
   private async consumeAssistantStream(

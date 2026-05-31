@@ -2199,6 +2199,15 @@ export const enUSMessages = {
     embeddingModelLabel: 'Embedding model',
     embeddingModelHint: 'Leave empty to use the provider default.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
+    summarizerProviderLabel: 'Context summarizer provider',
+    summarizerProviderHint:
+      'Model used for semantic compaction of older history. Falls back to the main chat model when unavailable.',
+    summarizerProviderFollowChat: 'Use main chat model',
+    summarizerProviderFollowChatHint:
+      'Reuse the active chat provider and model for summaries (no extra setup).',
+    summarizerModelLabel: 'Summarizer model',
+    summarizerModelHint: 'Pick a cheaper/faster model to lower the cost of semantic compaction.',
+    summarizerModelPlaceholder: 'For example gpt-4o-mini',
     embeddingRebuildLabel: 'Rebuild vector index',
     embeddingRebuildHint:
       'After switching the embedding model, manually rebuild the vector index for memories and knowledge.',

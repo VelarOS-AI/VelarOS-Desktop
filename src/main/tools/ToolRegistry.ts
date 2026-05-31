@@ -27,6 +27,15 @@ interface ToolRegistrationOptions {
 }
 
 /**
+ * 工具块打提示词缓存断点的最小体量（序列化字符数）。
+ *
+ * Anthropic ephemeral 缓存对 Sonnet/Opus 最小 1024 token、Haiku 2048 token；低于此不缓存。
+ * 取 ~2000 token（约 8000 字符）的安全线：低于它的小工具集（典型子 Agent）不打断点，
+ * 既避免浪费缓存写入额度，也跨模型留足余量。
+ */
+const PromptCacheMinToolSchemaChars = 8000
+
+/**
  * 工具注册表。
  *
  * 这里保存所有可供 Agent 使用的工具定义，并负责：
@@ -175,6 +184,7 @@ class ToolRegistry {
     return {
       name,
       description: this.structureDescription(entry.categoryId, entry.tool.description),
+      role: entry.tool.role,
       permissions: entry.tool.permissions,
       capabilities: entry.tool.capabilities,
       exposure: entry.tool.exposure,
@@ -197,6 +207,7 @@ class ToolRegistry {
   public toAiTools(ctx: ToolContext, allowList?: string[]): ToolSet {
     const result: ToolSet = {}
     const visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
+    const orderedToolNames: string[] = []
     for (const [name, entry] of this.helper.listAvailableEntries(
       this.registry,
       ctx,
@@ -209,10 +220,53 @@ class ToolRegistry {
         description: this.structureDescription(entry.categoryId, selectedSurface.description),
         inputSchema: this.surfaceCatalog.createInputSchema(name, selectedSurface),
       })
+      orderedToolNames.push(name)
     }
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
+    this.applyToolPrefixCacheBreakpoint(result, orderedToolNames, ctx, allowList)
 
     return result
+  }
+
+  /**
+   * 在工具块末尾打一个 Anthropic 提示词缓存断点。
+   *
+   * 取舍：Anthropic 缓存是严格前缀式（工具 → 系统 → 消息）。本系统的系统段含日期时间、
+   * 工作区状态、编码会话等易变片段，逐轮变化，因此缓存「系统+历史」前缀跨轮命中率低；
+   * 而工具块体量大、跨轮稳定、且排在最前，是真正值得缓存的稳定前缀。故只在工具块尾部
+   * 打一个断点缓存整段工具结构：多轮循环里工具不变即可命中，显著省 token 与首字延迟。
+   *
+   * 安全性：缓存标记挂在 `providerOptions.anthropic` 命名空间下，非 Anthropic 供应方会直接
+   * 忽略（它们各自走自动缓存）；经网关解析到 Anthropic 时该断点会原样透传到底层模型。
+   * 低于最小可缓存体量时不打断点，避免浪费缓存写入额度。
+   */
+  private applyToolPrefixCacheBreakpoint(
+    tools: ToolSet,
+    orderedToolNames: string[],
+    ctx: ToolContext,
+    allowList?: string[]
+  ): void {
+    const lastToolName = orderedToolNames.at(-1)
+    if (!isPresent(lastToolName)) {
+      return
+    }
+    if (this.estimateToolsSerializedChars(ctx, allowList) < PromptCacheMinToolSchemaChars) {
+      return
+    }
+    const lastTool = tools[lastToolName]
+    if (!lastTool) {
+      return
+    }
+    tools[lastToolName] = {
+      ...lastTool,
+      providerOptions: {
+        ...(lastTool.providerOptions ?? {}),
+        anthropic: {
+          ...(lastTool.providerOptions?.anthropic ?? {}),
+          cacheControl: { type: 'ephemeral' },
+        },
+      },
+    }
   }
 
   /** 列出当前上下文可见的工具描述，供模型入口和设置页复用。 */

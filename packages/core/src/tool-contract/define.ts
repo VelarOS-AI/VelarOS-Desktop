@@ -123,6 +123,7 @@ function defineToolRuntimeSpec<
     : undefined
 
   return {
+    role: input.role,
     description: buildToolContractDescription(input.name, input.category, descriptionSpec, examples),
     schema: input.schema,
     surfaces,

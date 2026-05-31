@@ -119,12 +119,22 @@ test('resolveSubAgentTypeConfig maps explore to read-only scout routing', () => 
   assert.ok(!config.toolCategories.includes('workspace-edit'))
 })
 
-test('resolveSubAgentTypeConfig maps edit to coder with write lease scope', () => {
+test('resolveSubAgentTypeConfig maps edit to coder with shared workspace-mutate lease', () => {
   const config = resolveSubAgentTypeConfig('edit')
 
   assert.equal(config.workerType, 'coder')
   assert.equal(config.roleId, 'coder')
-  assert.equal(config.writeScope, 'sub-agent-edit')
+  assert.equal(config.writeScope, 'workspace-mutate')
+})
+
+test('resolveSubAgentTypeConfig puts verify under the same workspace-mutate lease as edit', () => {
+  const editScope = resolveSubAgentTypeConfig('edit').writeScope
+  const verifyConfig = resolveSubAgentTypeConfig('verify')
+
+  assert.equal(verifyConfig.workerType, 'verifier')
+  // verify 与 edit 共享同一 scope → 同 workspaceRoot 下二者互斥串行，杜绝 shell 写竞态。
+  assert.equal(verifyConfig.writeScope, 'workspace-mutate')
+  assert.equal(verifyConfig.writeScope, editScope)
 })
 
 test('SubAgentDispatcher returns error summary when execution dispatch limit exceeded', async () => {
@@ -417,4 +427,70 @@ test('SubAgentDispatcher refunds the dispatch slot when authorization is rejecte
   })
   assert.equal(result, 'done')
   assert.equal(runCount, 1)
+})
+
+test('SubAgentDispatcher hard-stops repeated identical dispatches without burning the run', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  let runCount = 0
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      runCount += 1
+      return 'no progress, still need more context'
+    },
+  } as any)
+
+  const send = (): Promise<string> =>
+    dispatcher.dispatch({
+      input: { subagentType: 'explore', prompt: 'inspect the auth module again' },
+      parentCtx: createParentCtx(),
+      events: createStubEvents(),
+      config: baseConfig as any,
+    })
+
+  const first = await send()
+  const second = await send()
+  const third = await send()
+
+  // 前两次真正运行，第三次相同派发被熔断（未再调用 query）。
+  assert.equal(runCount, 2)
+  assert.ok(!first.includes('已跳过'))
+  assert.ok(!second.includes('已跳过'))
+  assert.ok(third.includes('已跳过本次子 Agent 派发'))
+})
+
+test('SubAgentDispatcher injects prior findings into the next sub-agent instruction', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const instructions: string[] = []
+  let call = 0
+  dispatcher.bindAgentRunner({
+    query: async (instruction: string) => {
+      instructions.push(instruction)
+      call += 1
+      return call === 1 ? 'found: login uses JWT in authGuard' : 'applied fix'
+    },
+  } as any)
+
+  await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'inspect auth', description: 'auth area' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'apply the fix', description: 'auth area' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(instructions.length, 2)
+  // 首个子任务没有先验发现可注入。
+  assert.ok(!instructions[0].includes('已知上下文'))
+  // 第二个子任务应带上第一个子任务的产出摘要，避免从零重探。
+  assert.ok(instructions[1].includes('已知上下文'))
+  assert.ok(instructions[1].includes('JWT'))
 })

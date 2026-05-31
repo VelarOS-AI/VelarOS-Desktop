@@ -22,6 +22,7 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 import {
   allocateContextZones,
@@ -48,7 +49,10 @@ import {
   type ContextDegradeAction,
   resolveContextDegradeAction,
 } from './ContextDegradeLadder'
-import { summarizeOlderHistory } from './ContextSemanticSummarizer'
+import {
+  resolveSummarizerLanguageModel,
+  summarizeOlderHistory,
+} from './ContextSemanticSummarizer'
 import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
@@ -108,6 +112,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
       getBudgetOverrideToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolNames: () => string[]
       getToolUsageScores?: () => Readonly<Record<string, number>>
+      setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
     }
     setCurrentVisibleToolNames: (toolNames: string[]) => void
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
@@ -393,9 +398,15 @@ class SoloStreamLoop<
         enabledToolNames: enabledToolDescriptors.map((tool) => tool.name),
       })
       // 分区分配：把可用窗口切成 system/tools/recall/history，工具分区上限随真实窗口动态伸缩。
+      const resolvedContextWindow =
+        roleRuntime.contextWindow ?? resolveModelContextWindow(roleRuntime.model)
       const zoneAllocation: ContextZoneAllocation = allocateContextZones({
-        contextWindow: roleRuntime.contextWindow ?? resolveModelContextWindow(roleRuntime.model),
+        contextWindow: resolvedContextWindow,
       })
+      // 把输入侧可用窗口下发给 coding session，供编辑工具做「上下文感知的编辑预算」。
+      args.toolContext.codingSession.setUsableContextWindowTokens?.(
+        resolveContextWindowBudget({ contextWindow: resolvedContextWindow }).usableContextWindow
+      )
       const toolExposure = applyRunProfileToolExposure(baseAllowedTools, runProfile, {
         protectedTools,
         toolDescriptors: enabledToolDescriptors,
@@ -454,10 +465,21 @@ class SoloStreamLoop<
         roleRuntime.contextWindow
       )
 
-      // 语义摘要器：用本轮已解析的 provider 现场构造一次性补全调用（仅在需要时触发）。
-      const semanticSummarize: SemanticHistorySummarizeFn = (input) =>
+      // 语义摘要器：默认复用主对话模型；设置页指定了可用的摘要模型时改用之，否则自动 fallback。
+      const semanticSummarize: SemanticHistorySummarizeFn = async (input) =>
         summarizeOlderHistory({
-          model: roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+          model: await resolveSummarizerLanguageModel({
+            mainModel: () =>
+              roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+            summarizer: args.systemConfig.contextSummarizer,
+            providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+            resolveConfigured: (target) =>
+              this.runtimeHelper.resolveRoleRuntime(target, {
+                providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+                openRouter: args.systemConfig.openRouter,
+              }),
+            log: this.log,
+          }),
           olderMessages: input.olderMessages,
           ruleSummary: input.ruleSummary,
           targetChars: input.targetChars,
@@ -475,11 +497,13 @@ class SoloStreamLoop<
         contextUsageOptions,
         toolContext: args.toolContext,
       })
-      // 多级压缩第二级：规则压缩后仍高水位时，花一次模型调用做语义摘要（成本可控）。
+      // 多级压缩第二级：高水位时把较老历史升级为语义摘要；带无进展冷却,成本封顶。
       let predictedInputTokens = preparedHistory.estimate.estimatedTokens
       if (
-        preparedHistory.estimate.percent >=
-        this.loopHistory.getSemanticCompactionTriggerPercent()
+        this.loopHistory.shouldAttemptSemanticCompaction(
+          preparedHistory.estimate.percent,
+          args.history.length
+        )
       ) {
         const semantic = await this.loopHistory.semanticCompact({
           mode: 'solo',
@@ -560,6 +584,7 @@ class SoloStreamLoop<
               model: roleRuntime.model,
               modelRequestOptions: roleRuntime.modelRequestOptions,
               systemPrompt,
+              stableCutoff,
               history: args.history,
               toolContext: args.toolContext,
               allowTools: allowedTools,

@@ -3,6 +3,7 @@ import type { ReactElement, RefObject } from 'react'
 import { SettingsSection } from '@velaros/ui-velar'
 
 import {
+  ContextSummarizerModelSettingsCard,
   EmbeddingModelSettingsCard,
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
@@ -17,7 +18,8 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const { providerCard, embeddingCard, teamConfigImport, footer } = useModelSettings()
+  const { providerCard, embeddingCard, summarizerCard, teamConfigImport, footer } =
+    useModelSettings()
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
@@ -43,6 +45,8 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       />
 
       <EmbeddingModelSettingsCard {...embeddingCard} />
+
+      <ContextSummarizerModelSettingsCard {...summarizerCard} />
 
       {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 

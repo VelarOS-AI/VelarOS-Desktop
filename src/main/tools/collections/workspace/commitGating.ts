@@ -12,8 +12,13 @@ import type {
 import { toErrorObject, WorkspaceError } from '@velaros/workspace'
 import { withApprovalContext } from '@velaros/workspace/velaros'
 
-import type { CommitEditPreparedGroup, WorkspaceCommitEditInput } from './KernelToolShared'
+import type {
+  CommitEditPreparedGroup,
+  TransactionDiffBudgetAssessment,
+  WorkspaceCommitEditInput,
+} from './KernelToolShared'
 import {
+  assessTransactionDiffBudget,
   augmentPrepareEditSnapshotHints,
   augmentRevisionMismatchMessage,
   buildModelReviewResult,
@@ -39,6 +44,36 @@ export interface ExecuteCommitEditOptions {
   shouldAutoApply: boolean
   shouldAutoFix: boolean
   splitMode: NonNullable<WorkspaceCommitEditInput['split']>
+}
+
+/**
+ * 把「超编辑预算」的事务汇总成给模型的结构化拆分指引：哪些事务超额、建议按文件还是按
+ * hunk 分批、以及「在 plan 里维护已提交 / 待提交清单」的收尾约束。
+ */
+function buildEditBudgetGuidance(
+  overBudget: Array<{ group: CommitEditPreparedGroup; assessment: TransactionDiffBudgetAssessment }>
+) {
+  const usedFallbackWindow = overBudget.some((entry) => entry.assessment.usedFallbackWindow)
+  const overflowingTransactions = overBudget.map(({ group, assessment }) => ({
+    transactionId: group.tx.transactionId,
+    estimatedTokens: assessment.estimatedTokens,
+    budgetTokens: assessment.budgetTokens,
+    usableContextWindowTokens: assessment.usableContextWindowTokens,
+    fileCount: assessment.fileCount,
+    suggestedSplit: assessment.fileCount > 1 ? ('file' as const) : ('hunk' as const),
+    largestFilePath: assessment.largestFilePath,
+    largestFileChangedLines: assessment.largestFileChangedLines,
+  }))
+  return {
+    reason: 'diff-token-budget' as const,
+    usedFallbackWindow,
+    overflowingTransactions,
+    nextActions: [
+      '把这次大改拆成多次较小的 commit_edit：多文件用 split: "file"，单个超大文件按 hunk / 子区域分多次编辑。',
+      '用 update_plan 维护一份「已提交 / 待提交」清单：每提交完一批就勾掉，剩余批次留在 plan 里，确保不丢改也不重复。',
+      '确无法拆分（例如必须原子提交）时，再带 confirmRisk: true 重试；但巨型 diff 会显著加大上下文与反复风险。',
+    ],
+  }
 }
 
 /** 一步提交编辑：准备 → 校验（可选 autoFix）→ 门控审核 → 应用（失败时多事务回滚）。 */
@@ -189,12 +224,23 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
     }
   }
 
+  // 上下文感知的编辑预算：用本轮模型可用窗口（agent loop 下发到 coding session）评估 diff 体量。
+  const usableContextWindowTokens = ctx.codingSession.getUsableContextWindowTokens?.()
+  const diffBudgetAssessments = preparedGroups.map((group) => ({
+    group,
+    assessment: assessTransactionDiffBudget(group.tx, usableContextWindowTokens),
+  }))
+  const overBudget = diffBudgetAssessments.filter((entry) => entry.assessment.exceeded)
+
   const reviewReasons = preparedGroups.flatMap((group) => [
-    ...transactionRequiresModelReview(group.tx, group.operations),
+    ...transactionRequiresModelReview(group.tx, group.operations, { usableContextWindowTokens }),
     ...transactionPreflightAdvisories(group.tx).map((advisory) => advisory.message),
   ])
   if (!reviewReasons.isEmpty && !input.confirmRisk) {
-    return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), baseResult)
+    return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), {
+      ...baseResult,
+      editBudget: optionalWhen(!overBudget.isEmpty, buildEditBudgetGuidance(overBudget)),
+    })
   }
 
   const applyResults: ApplyResult[] = []

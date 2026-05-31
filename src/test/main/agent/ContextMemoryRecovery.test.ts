@@ -239,6 +239,43 @@ test('semanticCompact is a no-op when the summarizer yields nothing', async () =
   assert.equal(history.length, lengthBefore)
 })
 
+test('shouldAttemptSemanticCompaction cools down after a no-progress attempt', async () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  // 水位不足直接 false。
+  assert.equal(manager.shouldAttemptSemanticCompaction(50, 10), false)
+  // 高水位且未冷却 → true。
+  assert.equal(manager.shouldAttemptSemanticCompaction(75, 10), true)
+
+  const history: ModelMessage[] = [
+    ...createLargeUserTurn('turn-1', 5_000),
+    ...createLargeUserTurn('turn-2', 5_000),
+    ...createLargeUserTurn('turn-3', 5_000),
+  ]
+  // 摘要器返回空 → 进入冷却(记录当时历史长度)。
+  await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async () => null,
+  })
+
+  // 历史未增长足够 → 仍冷却,跳过(避免每轮空烧)。
+  assert.equal(manager.shouldAttemptSemanticCompaction(75, history.length), false)
+  // 历史增长超过释放阈值 → 解冻。
+  assert.equal(manager.shouldAttemptSemanticCompaction(75, history.length + 7), true)
+})
+
 test('ContextUsageCalibrator converges toward the observed residual', () => {
   const calibrator = new ContextUsageCalibrator()
   assert.equal(calibrator.getFactor('m'), 1)

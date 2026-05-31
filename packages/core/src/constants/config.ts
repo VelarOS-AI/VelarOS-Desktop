@@ -39,6 +39,10 @@ export const DefaultSystemConfig: SystemConfig = {
     provider: 'auto',
     model: '',
   },
+  contextSummarizer: {
+    provider: 'chat-config',
+    model: '',
+  },
   memory: {
     autoMemoryEnabled: true,
   },

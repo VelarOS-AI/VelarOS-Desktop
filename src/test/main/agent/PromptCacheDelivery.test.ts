@@ -1,0 +1,75 @@
+/**
+ * @test-meta
+ * title: 系统提示词缓存断点下发
+ * summary: 主进程 · 智能体提示词：系统提示词稳定/动态分块下发与 Anthropic 缓存断点。
+ * area: main
+ */
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
+import { buildSystemPromptDelivery, PromptCacheMinStableSystemChars } from '@velaros/agent-runtime'
+
+function readAnthropicCacheControl(message: unknown): unknown {
+  const providerOptions = (message as { providerOptions?: Record<string, unknown> } | undefined)
+    ?.providerOptions
+  const anthropic = providerOptions?.anthropic as { cacheControl?: unknown } | undefined
+  return anthropic?.cacheControl
+}
+
+const stableBody = 'STABLE '.repeat(Math.ceil(PromptCacheMinStableSystemChars / 7) + 10)
+
+test('buildSystemPromptDelivery 在稳定层足够大时拆出可缓存的稳定块与动态块', () => {
+  const dynamicBody = '\n<layer name="dynamic" cache="0">now</layer>\n</sp>'
+  const systemPrompt = `${stableBody}${dynamicBody}`
+  const stableCutoff = stableBody.length
+
+  const delivery = buildSystemPromptDelivery(systemPrompt, stableCutoff)
+
+  assert.equal(delivery.system, undefined)
+  assert.equal(delivery.leadingMessages.length, 2)
+  const [stable, dynamic] = delivery.leadingMessages
+  assert.equal(stable?.role, 'system')
+  assert.equal(stable?.content, stableBody)
+  assert.deepEqual(readAnthropicCacheControl(stable), { type: 'ephemeral' })
+  assert.equal(dynamic?.content, dynamicBody)
+  assert.equal(readAnthropicCacheControl(dynamic), undefined)
+  // 两块拼回必须与原始系统提示词逐字一致，模型看到的内容不变。
+  assert.equal(
+    delivery.leadingMessages.map((message) => message.content).join(''),
+    systemPrompt
+  )
+})
+
+test('buildSystemPromptDelivery 无动态层时整段系统提示词作为单个可缓存块', () => {
+  const systemPrompt = stableBody
+  const delivery = buildSystemPromptDelivery(systemPrompt, systemPrompt.length)
+
+  assert.equal(delivery.system, undefined)
+  assert.equal(delivery.leadingMessages.length, 1)
+  assert.deepEqual(readAnthropicCacheControl(delivery.leadingMessages[0]), { type: 'ephemeral' })
+})
+
+test('buildSystemPromptDelivery 缺省 stableCutoff 时退回原样顶层 system 下发', () => {
+  const systemPrompt = `${stableBody}dynamic`
+  const delivery = buildSystemPromptDelivery(systemPrompt, null)
+
+  assert.equal(delivery.system, systemPrompt)
+  assert.equal(delivery.leadingMessages.length, 0)
+})
+
+test('buildSystemPromptDelivery 稳定块过小时不打断点，原样下发', () => {
+  const systemPrompt = 'tiny stable\n<layer name="dynamic">x</layer>'
+  const delivery = buildSystemPromptDelivery(systemPrompt, 'tiny stable'.length)
+
+  assert.equal(delivery.system, systemPrompt)
+  assert.equal(delivery.leadingMessages.length, 0)
+})
+
+test('buildSystemPromptDelivery 对越界 stableCutoff 收敛到字符串长度', () => {
+  const systemPrompt = stableBody
+  const delivery = buildSystemPromptDelivery(systemPrompt, systemPrompt.length + 10_000)
+
+  assert.equal(delivery.leadingMessages.length, 1)
+  assert.equal(delivery.leadingMessages[0]?.content, systemPrompt)
+})

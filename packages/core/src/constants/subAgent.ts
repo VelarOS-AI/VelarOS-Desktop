@@ -33,6 +33,29 @@ const SoloLoopMaxTurnsHardCap = 150
 const SubAgentMaxTurnsHardCap = 80
 const AgentTurnCapWindDownMargin = 2
 
+/**
+ * 派发进展记账（编排级"无进展熔断"，治"改→不够→查→反复横跳"的语义活锁）。
+ *
+ * 与墙钟/步数兜底互补：那两者兜的是单个 Agent 跑飞，这里兜的是**父 Agent 反复派发
+ * 却不收敛**。两道闸：
+ * - 硬拦截：同一 (类型 + 归一化 prompt) 第 N 次派发直接拒跑（纯冗余重复，零收益），
+ *   退回引导让父 Agent 自行接手，且不消耗派发名额。
+ * - 软提醒：同一目标往返超过阈值（且出现过 ≥2 种类型，典型 explore↔edit 横跳）时，
+ *   仍放行本次，但在返回结果里追加一条"该目标已多次往返、请综合现有信息收口"的提醒。
+ */
+const SubAgentMaxIdenticalDispatches = 3
+const SubAgentMaxRoundsPerTarget = 4
+
+/**
+ * 跨派发"发现复用"（治"无黑板 → 重新探索从零重付成本"）。
+ *
+ * 每个子 Agent 完成后，把其摘要作为"已知发现"按执行留存；后续同一执行内派发时，
+ * 把最近若干条发现注入子 Agent 指令前缀，让被重新派发的 explore/edit 直接看到先前学到的东西，
+ * 避免每轮从零重探。容量受限以免反向撑爆上下文。
+ */
+const SubAgentFindingsMaxRecords = 8
+const SubAgentFindingsMaxCharsEach = 480
+
 const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategoryId[]> = {
   explore: ['workspace-inspect', 'web', 'knowledge', 'code-intelligence', 'general'],
   edit: ['workspace-inspect', 'workspace-edit', 'workspace-execute', 'code-intelligence', 'general'],
@@ -58,6 +81,10 @@ export {
   isSubAgentTypeId,
   normalizeSubAgentTypeId,
   SoloLoopMaxTurnsHardCap,
+  SubAgentFindingsMaxCharsEach,
+  SubAgentFindingsMaxRecords,
+  SubAgentMaxIdenticalDispatches,
+  SubAgentMaxRoundsPerTarget,
   SubAgentMaxTurnsHardCap,
   SubAgentToolCategoriesByType,
   SubAgentTypeIds,

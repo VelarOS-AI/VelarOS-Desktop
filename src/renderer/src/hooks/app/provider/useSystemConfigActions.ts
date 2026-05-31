@@ -12,6 +12,7 @@ import type {
   AgentProviderRuntimeConfig,
   AgentRoleId,
   AutoVerificationMode,
+  ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
   SystemConfig,
@@ -42,6 +43,7 @@ interface UseSystemConfigActionsReturn {
   setSkillsConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
+  setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: Partial<SystemMemoryConfig>) => Promise<Result<void>>
   setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
@@ -165,6 +167,19 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
+  const setContextSummarizerConfig = useCallback(
+    async (patch: Partial<ContextSummarizerConfig>): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        contextSummarizer: {
+          ...current.contextSummarizer,
+          ...patch,
+          model: isUndefined(patch.model) ? current.contextSummarizer.model : patch.model.trim(),
+        },
+      })),
+    [persistConfig]
+  )
+
   const setMemoryConfig = useCallback(
     async (patch: Partial<SystemMemoryConfig>): Promise<Result<void>> =>
       persistConfig((current) => ({
@@ -281,6 +296,7 @@ export function useSystemConfigActions({
     setSkillsConfig,
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
+    setContextSummarizerConfig,
     setMemoryConfig,
     setTeamModelMatrix,
     setTeamWorkerModelConfig,

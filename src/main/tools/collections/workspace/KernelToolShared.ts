@@ -1019,6 +1019,101 @@ export function flattenApplyResult(applyResult: ApplyResult) {
 
 export const CommitAutoApplyMaxChangedFiles = 1
 export const CommitAutoApplyMaxChangedLines = 200
+
+/**
+ * 上下文感知的编辑预算（治大型编辑）。
+ *
+ * 把「单次事务 diff 的预估 token」当作一次写盘要占用的上下文页：当它超过本轮模型
+ * 输入侧可用窗口（usableContextWindow）的某个比例时，强制走 needs_model_review，
+ * 提示模型按文件 / 按 hunk 分批提交，并把「已提交 / 待提交」写进 plan——避免一个巨型
+ * diff 既撑爆上下文又触发「改→发现不够→回查→再改」的反复。
+ */
+/** diff 预估 token 触发模型审核的阈值，占可用窗口的比例。 */
+export const CommitDiffReviewTokenRatio = 0.5
+/** 可用窗口未知（agent loop 未下发）时的保守回退额度（token）。 */
+export const CommitDiffReviewFallbackUsableContextTokens = 24_000
+/** diff 字符到 token 的粗略换算口径（与上下文用量估算保持一致）。 */
+export const CommitDiffReviewCharsPerToken = 4
+/** diff 预估 token 低于该绝对下限时永不触发，避免小窗口下对正常小改误报。 */
+export const CommitDiffReviewMinTriggerTokens = 1_500
+
+/** 由 diff 文本粗略估算 token 数（向上取整，空 diff 记 0）。 */
+export function estimateDiffTokens(diff: LooseOptional<string>): number {
+  if (!isNonBlankString(diff)) return 0
+  return Math.ceil(diff.length / CommitDiffReviewCharsPerToken)
+}
+
+export interface TransactionDiffBudgetAssessment {
+  /** diff 预估 token 是否超过本次可用窗口的允许比例。 */
+  exceeded: boolean
+  /** diff 预估 token。 */
+  estimatedTokens: number
+  /** 触发阈值（token）：max(下限, 可用窗口 * 比例)。 */
+  budgetTokens: number
+  /** 本次采用的可用窗口（token）；未知时为回退默认值。 */
+  usableContextWindowTokens: number
+  /** 采用回退默认窗口（agent loop 未下发真实窗口）时为 true。 */
+  usedFallbackWindow: boolean
+  /** 涉及文件数；>1 时优先建议按文件分批。 */
+  fileCount: number
+  /** 最大单文件补丁路径，用于「按文件 vs 按 hunk」拆分建议。 */
+  largestFilePath: Nullable<string>
+  /** 最大单文件补丁变更行数。 */
+  largestFileChangedLines: number
+}
+
+/** 评估一次事务 diff 是否超出上下文编辑预算，并给出拆分所需的结构信息。 */
+export function assessTransactionDiffBudget(
+  tx: PreparedTransaction,
+  usableContextWindowTokens: LooseOptional<number>
+): TransactionDiffBudgetAssessment {
+  const usedFallbackWindow = !isPositiveNumber(usableContextWindowTokens)
+  const usable = usedFallbackWindow
+    ? CommitDiffReviewFallbackUsableContextTokens
+    : (usableContextWindowTokens as number)
+  const budgetTokens = Math.max(
+    CommitDiffReviewMinTriggerTokens,
+    Math.floor(usable * CommitDiffReviewTokenRatio)
+  )
+  const estimatedTokens = estimateDiffTokens(tx.diff)
+
+  let largestFilePath: Nullable<string> = null
+  let largestFileChangedLines = 0
+  for (const patch of tx.patches) {
+    if (patch.changedLines > largestFileChangedLines) {
+      largestFileChangedLines = patch.changedLines
+      largestFilePath = patch.path
+    }
+  }
+
+  return {
+    exceeded: estimatedTokens > budgetTokens && estimatedTokens >= CommitDiffReviewMinTriggerTokens,
+    estimatedTokens,
+    budgetTokens,
+    usableContextWindowTokens: usable,
+    usedFallbackWindow,
+    fileCount: tx.changedFiles.length,
+    largestFilePath,
+    largestFileChangedLines,
+  }
+}
+
+/** 把超预算评估转成一条人类可读的审核原因（diff 未超预算时返回 null）。 */
+export function transactionDiffBudgetReason(
+  assessment: TransactionDiffBudgetAssessment
+): Nullable<string> {
+  if (!assessment.exceeded) return null
+  const splitHint =
+    assessment.fileCount > 1
+      ? '建议先按文件分批提交（split: "file"）'
+      : '建议按 hunk / 子区域拆成多次较小编辑分批提交'
+  return (
+    `单次编辑 diff 预估约 ${assessment.estimatedTokens} tokens，` +
+    `超过可用上下文窗口的编辑预算（阈值 ${assessment.budgetTokens} tokens，` +
+    `占可用窗口 ${Math.round(CommitDiffReviewTokenRatio * 100)}%）。${splitHint}，` +
+    '并在 plan 中记录「已提交 / 待提交」，避免一个巨型 diff 撑爆上下文。'
+  )
+}
 // commit_edit 默认校验器解析与收尾检查常量直接复用 @velaros/workspace 单一事实来源，
 // 避免 App 侧与内核包对 Prettier/ESLint 收尾策略 / 无默认校验器哨兵产生漂移。
 export {
@@ -1169,7 +1264,8 @@ export function splitCommitOperations(
 
 export function transactionRequiresModelReview(
   tx: PreparedTransaction,
-  operations: WorkspaceCommitEditInput['operations']
+  operations: WorkspaceCommitEditInput['operations'],
+  options?: { usableContextWindowTokens?: LooseOptional<number> }
 ): string[] {
   const reasons = operations
     .map((item) => operationRequiresReview(item.operation))
@@ -1182,6 +1278,13 @@ export function transactionRequiresModelReview(
     reasons.push(
       `事务变更 ${tx.changedLines} 行，超过自动应用阈值 ${CommitAutoApplyMaxChangedLines}`
     )
+  }
+  // 上下文感知的编辑预算：diff 预估 token 超过可用窗口比例时，强制按文件 / hunk 分批。
+  const diffBudgetReason = transactionDiffBudgetReason(
+    assessTransactionDiffBudget(tx, options?.usableContextWindowTokens)
+  )
+  if (isNonBlankString(diffBudgetReason)) {
+    reasons.push(diffBudgetReason)
   }
   return [...new Set(reasons)]
 }

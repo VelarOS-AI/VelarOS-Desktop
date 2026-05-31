@@ -19,6 +19,7 @@ import {
   type AssistantContentPart,
 } from './history'
 import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
+import { buildSystemPromptDelivery } from './promptCache'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -57,6 +58,11 @@ export interface ExecuteStreamTurnArgs {
   modelRequestOptions?: ModelRequestOptions
   /** 本轮 system prompt。 */
   systemPrompt: string
+  /**
+   * 系统提示词内「稳定层 / 动态层」的字符分界偏移（来自 ContextBuilder）。
+   * 提供且稳定层足够大时，会把系统提示词拆块并在稳定块上打 Anthropic 缓存断点；缺省则原样下发。
+   */
+  stableCutoff?: LooseOptional<number>
   /** 当前消息历史；本 helper 会在成功后追加 assistant 消息。 */
   history: ModelMessage[]
   /** 工具执行上下文。 */
@@ -124,15 +130,19 @@ class StreamTurn {
             model: args.model,
             historyMessages: args.history.length,
           })
+          const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
           const stream = streamText<ToolSet>({
             model: args.provider(args.model, args.modelRequestOptions),
-            system: args.systemPrompt,
-            messages: sanitizeHistoryForProvider(
-              args.history,
-              'stream',
-              args.turn,
-              buildModelHistorySanitizeOptions(args.toolContext)
-            ),
+            system: systemDelivery.system,
+            messages: [
+              ...systemDelivery.leadingMessages,
+              ...sanitizeHistoryForProvider(
+                args.history,
+                'stream',
+                args.turn,
+                buildModelHistorySanitizeOptions(args.toolContext)
+              ),
+            ],
             tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
             providerOptions: args.modelRequestOptions?.providerOptions as Parameters<
               typeof streamText

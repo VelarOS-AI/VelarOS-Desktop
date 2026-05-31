@@ -35,7 +35,11 @@ function resolveSubAgentTypeConfig(subagentType: SubAgentTypeId): ResolvedSubAge
     roleId: mapTeamWorkerRole(workerType),
     routeCategory: mapTeamWorkerRouteCategory(workerType),
     toolCategories: SubAgentToolCategoriesByType[subagentType],
-    writeScope: subagentType === 'edit' ? 'sub-agent-edit' : null,
+    // edit 与 verify 共享同一把 workspace-mutate 租约：edit 改文件、verify 跑测试/命令都可能
+    // 触碰工作区文件，shell 执行不走单文件内核队列，因此用同 scope 把"改"与"边改边跑"彻底串行，
+    // 杜绝并发写竞态。代价是损失 edit↔verify 的并行度（同一时刻只放行一个工作区变更者）。
+    writeScope:
+      subagentType === 'edit' || subagentType === 'verify' ? 'workspace-mutate' : null,
   }
 }
 

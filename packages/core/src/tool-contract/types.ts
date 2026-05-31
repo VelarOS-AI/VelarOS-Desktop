@@ -6,18 +6,14 @@ import type {
   ToolEffectDescriptor,
   ToolExposurePolicy,
   ToolPermission,
+  ToolRole,
   ToolSurfaceProfileId,
 } from '../types/tool'
 
 export type NonEmptyToolContractList<T = string> = readonly [T, ...T[]]
 
-export type ToolContractRole =
-  | 'inspect'
-  | 'edit'
-  | 'execute'
-  | 'control'
-  | 'render'
-  | 'memory'
+/** 工具角色，统一别名到 core types 的 ToolRole（单一事实源，避免重复联合）。 */
+export type ToolContractRole = ToolRole
 
 export interface ToolContractDescriptionSpec {
   role: ToolContractRole
@@ -52,6 +48,12 @@ export interface ToolContractRuntimeSpec<
   TResult = unknown,
   TPermission extends string = ToolPermission,
 > {
+  /**
+   * 工具角色，决定子 Agent 暴露与读改分离归类。
+   * 经 defineToolRuntimeSpec/defineVelaTool 构造的工具必带此值（来自必填的契约输入）；
+   * 保留可选是为兼容少量手写 VelaTool 字面量（测试/历史适配器）。
+   */
+  role?: ToolContractRole
   description: string
   schema: z.ZodType<TInput>
   surfaces?: Partial<Record<ToolSurfaceProfileId, ToolContractSurface<any, TInput, TContext>>>

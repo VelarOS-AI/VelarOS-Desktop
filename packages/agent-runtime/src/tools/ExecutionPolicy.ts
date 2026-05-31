@@ -17,6 +17,7 @@ import type {
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
   ToolPermission,
+  ToolRole,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
@@ -129,7 +130,7 @@ interface ToolExecutionPolicyRegistry {
     allowList?: string[],
     scope?: ToolAvailabilityScope
   ): Array<{ name: string }>
-  getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId }>
+  getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId; role?: ToolRole }>
 }
 
 interface ToolExecutionPolicyCodingSession {

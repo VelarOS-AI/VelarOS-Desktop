@@ -68,6 +68,8 @@ export interface WorkspaceToolCodingSessionApi {
     removed: number
     changeId: string
   }>
+  /** 本轮模型输入侧可用窗口（token）；未知时为 null。供 commit_edit 编辑预算门控读取。 */
+  getUsableContextWindowTokens?: () => Nullable<number>
 }
 
 export interface WorkspaceToolWorkspaceApi {

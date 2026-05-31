@@ -523,6 +523,50 @@ test('ToolRegistry demotes large direct schemas until exact tools are loaded', (
   assert.equal(loadedChars, directChars)
 })
 
+function readAnthropicCacheControl(exposedTool: unknown): unknown {
+  const providerOptions = (exposedTool as { providerOptions?: Record<string, unknown> } | undefined)
+    ?.providerOptions
+  const anthropic = providerOptions?.anthropic as { cacheControl?: unknown } | undefined
+  return anthropic?.cacheControl
+}
+
+test('ToolRegistry marks an Anthropic prompt-cache breakpoint on the last tool when the tools block is large', () => {
+  const registry = new ToolRegistry()
+  const largeShape = Object.fromEntries(
+    Array.from({ length: 80 }, (_value, index) => [
+      `field_${String(index).padStart(2, '0')}`,
+      z.string().describe('Detailed direct-only field for cache breakpoint sizing. '.repeat(12)),
+    ])
+  )
+  const largeTool: VelaTool<Record<string, string>> = {
+    description: createToolDescription('full direct description'),
+    schema: z.object(largeShape),
+    permissions: [],
+    execute: async () => null,
+  }
+  registry.register('small_tool', visibleTool, 'general')
+  registry.register('large_tool', largeTool, 'general')
+
+  const tools = registry.toAiTools(createToolContext('direct'))
+  // 工具按注册顺序序列化，断点只挂在最后一个工具上即可缓存整段工具前缀。
+  const cacheControlEntries = Object.values(tools).filter(
+    (entry) => readAnthropicCacheControl(entry) !== undefined
+  )
+
+  assert.equal(cacheControlEntries.length, 1)
+  assert.deepEqual(readAnthropicCacheControl(tools.large_tool), { type: 'ephemeral' })
+  assert.equal(readAnthropicCacheControl(tools.small_tool), undefined)
+})
+
+test('ToolRegistry skips the prompt-cache breakpoint when the tools block is below the minimum cacheable size', () => {
+  const registry = new ToolRegistry()
+  registry.register('small_tool', visibleTool, 'general')
+
+  const tools = registry.toAiTools(createToolContext())
+
+  assert.equal(readAnthropicCacheControl(tools.small_tool), undefined)
+})
+
 test('ToolBootstrap registers configured providers only once', () => {
   const registry = new ToolRegistry()
   let calls = 0

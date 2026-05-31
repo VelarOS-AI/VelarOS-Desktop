@@ -57,6 +57,8 @@ type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['promp
 type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
 type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
+type PersistedContextSummarizerConfigInput =
+  NonNullable<PersistedSystemConfigInput>['contextSummarizer']
 type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 type PersistedTeamModelMatrixInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['teamModelMatrix']
@@ -191,6 +193,7 @@ class ConfigNormalizer {
       ),
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
+      contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
       memory: this.normalizeMemoryConfig(input?.memory),
     }
   }
@@ -530,6 +533,24 @@ class ConfigNormalizer {
 
     if (raw === 'auto' || raw === 'chat-config') {
       return { provider: raw, model }
+    }
+
+    if (KnownProviderIds.has(raw as ChatProviderId)) {
+      return { provider: raw as ChatProviderId, model }
+    }
+
+    return { provider: fallback, model }
+  }
+
+  /** 归一化上下文语义压缩摘要模型配置。 */
+  private normalizeContextSummarizerConfig(
+    input: PersistedContextSummarizerConfigInput
+  ): SystemConfig['contextSummarizer'] {
+    const raw = input?.provider?.trim()
+    const model = input?.model?.trim() || DefaultSystemConfig.contextSummarizer.model
+    const fallback = DefaultSystemConfig.contextSummarizer.provider
+    if (!raw || raw === 'chat-config') {
+      return { provider: 'chat-config', model }
     }
 
     if (KnownProviderIds.has(raw as ChatProviderId)) {

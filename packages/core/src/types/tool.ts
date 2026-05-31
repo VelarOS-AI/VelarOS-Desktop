@@ -279,10 +279,18 @@ export interface ToolMetadata {
   orchestration?: ToolOrchestrationMetadata
 }
 
+/**
+ * 工具角色：刻画工具对外部世界的作用面，用于子 Agent 暴露收窄与读改分离归类。
+ * 与 tool-contract 的 ToolContractRole 同源（后者直接别名到此），避免 core 内部循环依赖。
+ */
+export type ToolRole = 'inspect' | 'edit' | 'execute' | 'control' | 'render' | 'memory'
+
 export interface ToolDescriptor {
   descriptorId?: string
   name: string
   description: string
+  /** 工具角色；control 类（如派发子 Agent）不会暴露给子 Agent。 */
+  role?: ToolRole
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
   /** 内置工具默认走 ToolMetadataCatalog；provider 可用此字段覆盖或补充暴露策略。 */

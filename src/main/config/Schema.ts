@@ -42,6 +42,12 @@ export const PersistedMemoryEmbeddingConfigSchema = z.object({
   model: z.string().default(''),
 })
 
+/** 上下文语义压缩摘要模型配置。 */
+export const PersistedContextSummarizerConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  model: z.string().default(''),
+})
+
 /** 记忆策略配置。 */
 export const PersistedMemoryConfigSchema = z.object({
   autoMemoryEnabled: z.boolean().default(true),
@@ -135,6 +141,7 @@ export const PersistedSystemConfigSchema = z
     providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
     openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
     memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
+    contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
     memory: PersistedMemoryConfigSchema.optional(),
   })
   .loose()

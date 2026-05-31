@@ -118,6 +118,13 @@ class CodingSessionTracker {
    * 淘汰从未被调用的冷工具——类似操作系统按访问频率/近度做页面置换。
    */
   private readonly toolUsageCounts = new Map<string, number>()
+  /**
+   * 本轮模型「输入侧真正可用窗口」（token），由 agent loop 解析模型上下文窗口后写入
+   * （见 SoloLoop/QueryLoop 的 resolveContextWindowBudget）。供编辑工具做「上下文感知的
+   * 编辑预算」——单次事务 diff 预估 token 超过可用窗口某比例时强制按文件/按 hunk 分批，
+   * 避免一个巨型 diff 既撑爆上下文又触发反复。未写入时编辑门控退回保守默认窗口。
+   */
+  private usableContextWindowTokens: Nullable<number> = null
   private readonly enabledToolCategories: Set<ToolCategoryId>
   private readonly activeToolCategories: Set<ToolCategoryId>
   private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
@@ -836,6 +843,16 @@ class CodingSessionTracker {
   /** 工具运行时使用计数快照（冷热感知换页用，值为本会话累计调用次数）。 */
   public getToolUsageScores(): Record<string, number> {
     return Object.fromEntries(this.toolUsageCounts)
+  }
+
+  /** agent loop 每轮解析出模型可用窗口（token）后写入，供编辑预算门控读取；传非正数视为未知。 */
+  public setUsableContextWindowTokens(tokens: Nullable<number>): void {
+    this.usableContextWindowTokens = isPositiveNumber(tokens) ? Math.floor(tokens) : null
+  }
+
+  /** 读取本轮模型输入侧可用窗口（token）；未知时为 null，调用方应退回保守默认。 */
+  public getUsableContextWindowTokens(): Nullable<number> {
+    return this.usableContextWindowTokens
   }
 
   public setRunProfile(profile: RunProfileSelectionId, _reason?: string): RunProfileSelectionId {
