@@ -12,7 +12,7 @@ export interface CodeGraphLaunchSpec {
   version: string
 }
 
-const require = createRequire(import.meta.url)
+const require = createRequire(typeof __filename === 'string' ? __filename : import.meta.url)
 const log = Log.tag('CodeGraphBinaryResolver')
 
 /**
