@@ -7,17 +7,24 @@ import {
   restoreWorkspaceCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { readMessage } from '@/i18n'
+import { readMessage, translateMessage } from '@/i18n'
 
 import { genId, getActiveSession } from '../../../state/session/chatSessionState'
 import {
   buildBranchName,
-  createBranchFromCurrent,
+  createBranchFromSource,
   findBranch,
   removeBranch,
   renameBranch,
   switchToBranch,
 } from '../../../state/session/sessionBranches.pure'
+import {
+  SessionBranchMaxDepth,
+  SessionBranchMaxRetained,
+  branchHasChildren,
+  canCreateBranchFrom,
+  type BranchCreateLimitReason,
+} from '../../../state/session/sessionBranchTree.pure'
 
 import type { WithWorkspaceMutationLock } from './workspaceMutationLock'
 
@@ -38,7 +45,7 @@ export interface UseChatExecutionBranchesParams {
 }
 
 export interface UseChatExecutionBranchesReturn {
-  createSessionBranch: (name?: LooseOptional<string>) => Promise<void>
+  createSessionBranch: (name: string, sourceBranchId?: LooseOptional<string>) => Promise<void>
   switchSessionBranch: (branchId: string) => Promise<void>
   renameSessionBranch: (branchId: string, name: string) => void
   deleteSessionBranch: (branchId: string) => Promise<void>
@@ -52,6 +59,16 @@ function hasActiveRun(session: ChatSession, streaming: boolean): boolean {
     session.runtime.status === 'awaiting-confirmation' ||
     session.runtime.status === 'awaiting-input'
   )
+}
+
+function branchLimitMessage(locale: AppLocale, reason: BranchCreateLimitReason): string {
+  if (reason === 'max-depth') {
+    return translateMessage(locale, 'chat.branchMaxDepth', { max: String(SessionBranchMaxDepth) })
+  }
+  if (reason === 'max-count') {
+    return translateMessage(locale, 'chat.branchMaxCount', { max: String(SessionBranchMaxRetained) })
+  }
+  return readMessage(locale, 'chat.branchNotFound')
 }
 
 export function useChatExecutionBranches({
@@ -69,16 +86,30 @@ export function useChatExecutionBranches({
   })
 
   const createSessionBranch = useMemoizedFn(
-    async (name?: LooseOptional<string>): Promise<void> => {
+    async (name: string, sourceBranchId?: LooseOptional<string>): Promise<void> => {
+      const normalized = name.replace(/\s+/g, ' ').trim()
+      if (normalized.isBlank) {
+        throw new AppError('VALIDATION', readMessage(locale, 'chat.branchNameRequired'))
+      }
+
       await withWorkspaceMutationLock(async () => {
         const session = getActiveSession(stateRef.current)
         const sessionId = session.id
         assertIdle(session)
 
-        const branchId = `branch-${genId()}`
-        const branchName = buildBranchName(name, Date.now())
+        const sourceId = sourceBranchId ?? session.activeBranchId
+        const limit = canCreateBranchFrom(session, sourceId)
+        if (!limit.allowed) {
+          throw new AppError('VALIDATION', branchLimitMessage(locale, limit.reason))
+        }
 
-        // 归档当前分支为「此刻多根快照」；新分支以相同文件继续（同一 tip，无需还原）。
+        const source = findBranch(session, sourceId)
+        if (!isPresent(source)) {
+          throw new AppError('NOT_FOUND', readMessage(locale, 'chat.branchNotFound'))
+        }
+
+        const branchId = `branch-${genId()}`
+        const branchName = buildBranchName(normalized, Date.now())
         const baseCheckpointId = genId()
         const capture = await captureWorkspaceCheckpoint({
           sessionId,
@@ -86,8 +117,8 @@ export function useChatExecutionBranches({
           label: branchName,
         })
 
-        updateSession(sessionId, (current) =>
-          createBranchFromCurrent(current, {
+        updateSession(sessionId, (current) => {
+          const next = createBranchFromSource(current, sourceId, {
             id: branchId,
             name: branchName,
             currentWorkspace: {
@@ -95,7 +126,13 @@ export function useChatExecutionBranches({
               checkpointId: capture.supported ? baseCheckpointId : null,
             },
           })
-        )
+          return next ?? current
+        })
+
+        if (sourceId !== session.activeBranchId && isPresent(source.state)) {
+          await restoreWorkspaceCheckpoint(sessionId, source.state.workspaceSnapshot)
+        }
+
         bumpConversationVersion()
       })
     }
@@ -154,6 +191,9 @@ export function useChatExecutionBranches({
       const target = findBranch(session, branchId)
       if (!isPresent(target)) {
         return
+      }
+      if (branchHasChildren(session.branches, branchId)) {
+        throw new AppError('VALIDATION', readMessage(locale, 'chat.branchDeleteHasChildren'))
       }
 
       const result = removeBranch(session, branchId)

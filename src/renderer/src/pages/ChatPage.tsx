@@ -13,6 +13,7 @@ import { ChatDebugPaneSurface } from '@/features/chat/surfaces/ChatDebugPaneSurf
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 
 interface ChatPageProps {
+  conversationRefreshKey: number
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
   debugOpen?: boolean
@@ -20,6 +21,7 @@ interface ChatPageProps {
 }
 
 function ChatPage({
+  conversationRefreshKey,
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
   debugOpen = false,
@@ -57,6 +59,7 @@ function ChatPage({
       composerControl={composerControl}
       composerDensity={chromeState.browserChatPopoutOpen ? 'compact' : 'default'}
       conversation={conversation.conversationState}
+      conversationRefreshKey={conversationRefreshKey}
       isLanding={conversation.isLanding}
       scrollRef={conversation.scrollRef}
       sessionId={session.id}

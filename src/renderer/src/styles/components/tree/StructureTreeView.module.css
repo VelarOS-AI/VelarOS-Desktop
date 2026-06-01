@@ -1,0 +1,67 @@
+@reference "../../../index.css";
+
+.root {
+  @apply relative min-h-0 min-w-0 overflow-auto;
+  scrollbar-width: thin;
+}
+
+.canvas {
+  @apply block;
+}
+
+.edge {
+  stroke: rgba(15, 15, 15, 0.22);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.nodeGroup {
+  cursor: pointer;
+}
+
+.nodeHalo {
+  fill: rgba(var(--status-blue-rgb), 0.12);
+  stroke: rgba(var(--status-blue-rgb), 0.35);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.nodeHitTarget {
+  fill: transparent;
+  stroke: transparent;
+}
+
+.node {
+  fill: #ffffff;
+  stroke: rgba(15, 15, 15, 0.28);
+  stroke-width: 1.75;
+  pointer-events: none;
+  transition:
+    fill 120ms ease,
+    stroke 120ms ease;
+}
+
+.nodeGroup:hover .node {
+  stroke: rgba(var(--status-blue-rgb), 0.65);
+}
+
+.nodeGroupActive .node {
+  fill: var(--status-blue);
+  stroke: var(--status-blue);
+}
+
+.nodeCore {
+  fill: #ffffff;
+  pointer-events: none;
+}
+
+.nodeGroupSelected .node {
+  stroke: var(--status-blue);
+  stroke-width: 2.25;
+}
+
+.hoverLabel {
+  @apply pointer-events-none absolute z-[2] max-w-[160px] -translate-x-1/2 truncate rounded-md border px-2 py-0.5 text-[10px] font-medium leading-4 text-foreground shadow-sm;
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+}

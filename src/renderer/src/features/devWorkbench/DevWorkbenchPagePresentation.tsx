@@ -162,6 +162,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
       composerControl={devComposerControl}
       composerDensity={browser.chrome.browserChatPopoutOpen ? 'compact' : 'default'}
       conversation={chat.conversation.conversationState}
+      conversationRefreshKey={chat.conversationVersion}
       isLanding={chat.conversation.isLanding}
       scrollRef={chat.conversation.scrollRef}
       sessionId={currentSession.id}

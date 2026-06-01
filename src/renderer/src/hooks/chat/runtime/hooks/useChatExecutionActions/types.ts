@@ -45,7 +45,7 @@ export interface UseChatExecutionActionsReturn {
 }
 
 export interface SessionBranchActions {
-  createSessionBranch: (name?: LooseOptional<string>) => Promise<void>
+  createSessionBranch: (name: string, sourceBranchId?: LooseOptional<string>) => Promise<void>
   switchSessionBranch: (branchId: string) => Promise<void>
   renameSessionBranch: (branchId: string, name: string) => void
   deleteSessionBranch: (branchId: string) => Promise<void>

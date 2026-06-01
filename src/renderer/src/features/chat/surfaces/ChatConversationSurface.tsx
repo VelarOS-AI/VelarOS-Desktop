@@ -27,6 +27,7 @@ interface ChatConversationSurfaceProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   composer: ReactNode
   conversation: ChatConversationState
+  conversationRefreshKey?: number
   isLanding: boolean
   landingSideLayout?: 'default' | 'center' | 'centerDock'
   preflightUserActionCard?: LooseOptional<UserActionCard>
@@ -56,6 +57,7 @@ export function ChatConversationSurface({
   browserScreenshotDisplayMode = 'original',
   composer,
   conversation,
+  conversationRefreshKey,
   isLanding,
   landingSideLayout = 'default',
   preflightUserActionCard,
@@ -95,6 +97,7 @@ export function ChatConversationSurface({
   return ChatConversationPaneComponent ? (
     <ChatConversationPaneComponent
       conversation={conversation}
+      conversationRefreshKey={conversationRefreshKey}
       browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       composer={composer}
       preflightUserActionCard={preflightUserActionCard}

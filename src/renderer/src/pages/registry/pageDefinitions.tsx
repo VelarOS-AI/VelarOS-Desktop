@@ -29,7 +29,7 @@ export const PageDefinitionList = [
     render: ({ chat }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyChatPage
-          key={chat.conversationVersion}
+          conversationRefreshKey={chat.conversationVersion}
           onOpenSettingsLocation={chat.onOpenSettingsLocation}
           onBrowserLayoutActiveChange={chat.onBrowserLayoutActiveChange}
           debugOpen={chat.debugOpen}

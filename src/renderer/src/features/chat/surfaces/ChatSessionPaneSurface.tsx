@@ -54,6 +54,7 @@ export interface ChatSessionPaneSurfaceProps {
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
   streamSlot?: ReactNode
+  conversationRefreshKey?: number
   workspaceVersion: number
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -73,6 +74,7 @@ export function ChatSessionPaneSurface({
   scrollRef,
   sessionId,
   streamSlot,
+  conversationRefreshKey,
   workspaceVersion,
   variant = 'default',
   onOpenBrowserLink,
@@ -88,6 +90,7 @@ export function ChatSessionPaneSurface({
       composer={composer}
       browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       conversation={conversation}
+      conversationRefreshKey={conversationRefreshKey}
       isLanding={isLanding}
       landingSideLayout={landingSideLayout}
       preflightUserActionCard={capabilities.composer.planModePreflightCard}

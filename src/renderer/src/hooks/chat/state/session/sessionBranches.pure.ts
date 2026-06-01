@@ -6,6 +6,8 @@ import type {
   ConversationBranchState,
 } from '../../runtime/models/chatTypes'
 
+import { canCreateBranchFrom } from './sessionBranchTree.pure'
+
 import { forkAtCheckpoint } from './conversationCheckpoints.pure'
 
 /**
@@ -16,7 +18,8 @@ import { forkAtCheckpoint } from './conversationCheckpoints.pure'
  * 目标分支状态读出为活动（工作区文件由调用方按 tip 引用还原）。不做 merge。
  */
 
-export const SessionBranchMaxRetained = 24
+export { SessionBranchMaxDepth, SessionBranchMaxRetained } from './sessionBranchTree.pure'
+
 const BranchNameMaxChars = 40
 
 export interface BranchWorkspaceCapture {
@@ -144,8 +147,6 @@ export function switchToBranch(
 
 /**
  * 从当前 tip 新建分支并切入（类似 `git checkout -b`）。
- *
- * 归档当前活动分支为它「当前的样子」，新分支以相同状态继续；文件不变（同一 tip），调用方无需还原。
  */
 export function createBranchFromCurrent(
   session: ChatSession,
@@ -155,8 +156,66 @@ export function createBranchFromCurrent(
     currentWorkspace?: BranchWorkspaceCapture
     now?: number
   }
-): ChatSession {
+): Nullable<ChatSession> {
+  return createBranchFromSource(session, session.activeBranchId, input)
+}
+
+function cloneBranchState(state: ConversationBranchState): ConversationBranchState {
+  return structuredClone(state)
+}
+
+/**
+ * 从指定分支 tip 新建分支并切入（类似 `git checkout -b newBranch sourceBranch`）。
+ */
+export function createBranchFromSource(
+  session: ChatSession,
+  sourceBranchId: string,
+  input: {
+    id: string
+    name: string
+    currentWorkspace?: BranchWorkspaceCapture
+    now?: number
+  }
+): Nullable<ChatSession> {
+  if (!canCreateBranchFrom(session, sourceBranchId).allowed) {
+    return null
+  }
+
+  const source = findBranch(session, sourceBranchId)
+  if (!isPresent(source)) {
+    return null
+  }
+
   const now = input.now ?? Date.now()
+
+  if (sourceBranchId === session.activeBranchId) {
+    const archived = archiveActive(
+      session.branches,
+      session.activeBranchId,
+      liveBranchState(session, input.currentWorkspace ?? UnsupportedWorkspace),
+      now
+    )
+    const branch: ConversationBranch = {
+      id: input.id,
+      name: input.name,
+      parentBranchId: session.activeBranchId,
+      forkedFromCheckpointId: session.checkpoints.activeCheckpointId,
+      createdAt: now,
+      updatedAt: now,
+      worktreePath: null,
+      state: null,
+    }
+    return {
+      ...session,
+      branches: [...archived, branch],
+      activeBranchId: branch.id,
+    }
+  }
+
+  if (!isPresent(source.state)) {
+    return null
+  }
+
   const archived = archiveActive(
     session.branches,
     session.activeBranchId,
@@ -166,20 +225,20 @@ export function createBranchFromCurrent(
   const branch: ConversationBranch = {
     id: input.id,
     name: input.name,
-    parentBranchId: session.activeBranchId,
-    forkedFromCheckpointId: session.checkpoints.activeCheckpointId,
+    parentBranchId: sourceBranchId,
+    forkedFromCheckpointId: source.state.checkpoints.activeCheckpointId,
     createdAt: now,
     updatedAt: now,
     worktreePath: null,
     state: null,
   }
+
   return {
-    ...session,
+    ...withLiveFromState(session, cloneBranchState(source.state)),
     branches: [...archived, branch],
     activeBranchId: branch.id,
   }
 }
-
 /**
  * 在「过去某检查点」发新消息时：把被放弃的未来分支（headSnapshot + 之后的检查点）归档成一个新分支，
  * 当前活动分支的时间线裁到分叉点、清空 headSnapshot。不删除任何工作区快照（都归到新分支名下）。
@@ -298,6 +357,9 @@ export function removeBranch(session: ChatSession, branchId: string): RemoveBran
   }
   const target = findBranch(session, branchId)
   if (!isPresent(target)) {
+    return { session, evicted: [] }
+  }
+  if (session.branches.some((branch) => branch.parentBranchId === branchId)) {
     return { session, evicted: [] }
   }
   const evicted = isPresent(target.state) ? collectBranchWorkspaceSnapshots(target.state) : []

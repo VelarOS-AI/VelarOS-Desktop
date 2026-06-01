@@ -85,6 +85,8 @@ export interface ChatConversationState {
 export interface ChatConversationPaneProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   conversation: ChatConversationState
+  /** 对话代际刷新键：仅用于 remount 消息区，避免连带卸载输入区（如分支面板）。 */
+  conversationRefreshKey?: number
   composer: ReactNode
   preflightUserActionCard?: LooseOptional<UserActionCardType>
   scrollRef: React.RefObject<Nullable<HTMLDivElement>>
@@ -601,6 +603,7 @@ function WorkerThreadPanel({
 export function ChatConversationPane({
   browserScreenshotDisplayMode = 'original',
   conversation,
+  conversationRefreshKey,
   composer,
   preflightUserActionCard,
   scrollRef,
@@ -970,11 +973,12 @@ export function ChatConversationPane({
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
-      <ScrollArea
-        ref={scrollRef}
-        className={styles.messageList}
-        aria-label={t('chat.messagesRegionAriaLabel')}
-      >
+      <div key={conversationRefreshKey} className={styles.conversationBody}>
+        <ScrollArea
+          ref={scrollRef}
+          className={styles.messageList}
+          aria-label={t('chat.messagesRegionAriaLabel')}
+        >
         <Stack
           className={cx('messageListInner', variant === 'side' && 'messageListInnerSide')}
           gap="lg"
@@ -1092,6 +1096,7 @@ export function ChatConversationPane({
       </ScrollArea>
 
       <ChatScrollNavigator scrollRef={scrollRef} />
+      </div>
 
       <section className={styles.inputDock} aria-label={t('chat.composerRegionAriaLabel')}>
         <div className={cx('inputDockInner', variant === 'side' && 'inputDockInnerSide')}>

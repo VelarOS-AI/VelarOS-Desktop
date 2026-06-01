@@ -72,12 +72,14 @@ function makeSession(): ChatSession {
 
 test('createBranchFromCurrent archives main and activates the new branch in place', () => {
   const session = makeSession()
-  const next = createBranchFromCurrent(session, {
+  const nextResult = createBranchFromCurrent(session, {
     id: 'branch-a',
     name: 'feature a',
     currentWorkspace: gitCapture('a'),
     now: 100,
   })
+  assert.ok(nextResult)
+  const next = nextResult!
 
   assert.equal(next.activeBranchId, 'branch-a')
   assert.equal(next.branches.length, 2)
@@ -97,12 +99,14 @@ test('createBranchFromCurrent archives main and activates the new branch in plac
 })
 
 test('switchToBranch round-trips active and archived state', () => {
-  const session = createBranchFromCurrent(makeSession(), {
+  const created = createBranchFromCurrent(makeSession(), {
     id: 'branch-a',
     name: 'a',
     currentWorkspace: gitCapture('a'),
     now: 100,
   })
+  assert.ok(created)
+  const session = created!
   const mainId = session.branches.find((branch) => branch.id !== 'branch-a')!.id
 
   const back = switchToBranch(session, mainId, gitCapture('b'), 200)
@@ -155,19 +159,23 @@ test('divergeIntoNewBranch is a no-op when not time traveling', () => {
 })
 
 test('removeBranch refuses the active branch and reports evicted multi-root snapshots', () => {
-  const session = createBranchFromCurrent(makeSession(), {
+  const created = createBranchFromCurrent(makeSession(), {
     id: 'branch-a',
     name: 'a',
     currentWorkspace: gitCapture('a'),
     now: 100,
   })
+  assert.ok(created)
+  const session = created!
   const mainId = session.branches.find((branch) => branch.id !== 'branch-a')!.id
 
   const refuse = removeBranch(session, 'branch-a')
   assert.equal(refuse.session.branches.length, 2)
   assert.equal(refuse.evicted.length, 0)
 
-  const removed = removeBranch(session, mainId)
+  const onMain = switchToBranch(session, mainId, gitCapture('b'), 200)
+  assert.ok(onMain)
+  const removed = removeBranch(onMain!, 'branch-a')
   assert.equal(removed.session.branches.length, 1)
   assert.ok(removed.evicted.length >= 1)
   assert.ok(removed.evicted.every((entry) => isPresent(entry.snapshot)))
@@ -179,12 +187,14 @@ test('collectSessionWorkspaceSnapshots gathers active + archived snapshots', () 
     ...session,
     checkpoints: appendCheckpoint(session.checkpoints, makeCheckpoint('c1', 0)).timeline,
   }
-  const branched = createBranchFromCurrent(session, {
+  const branchedResult = createBranchFromCurrent(session, {
     id: 'branch-a',
     name: 'a',
     currentWorkspace: gitCapture('a'),
     now: 100,
   })
+  assert.ok(branchedResult)
+  const branched = branchedResult!
   const all = collectSessionWorkspaceSnapshots(branched)
   // 至少含活动分支的 c1 检查点 + 归档 main 的快照。
   assert.ok(all.length >= 2)

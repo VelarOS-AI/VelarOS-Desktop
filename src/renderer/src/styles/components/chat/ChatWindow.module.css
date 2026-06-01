@@ -79,6 +79,10 @@
   @apply border-0;
 }
 
+.conversationBody {
+  @apply relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+}
+
 .sessionTransitionOverlay {
   @apply absolute inset-0 pointer-events-none;
   z-index: 20;

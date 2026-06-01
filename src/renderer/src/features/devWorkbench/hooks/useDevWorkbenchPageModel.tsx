@@ -308,6 +308,7 @@ export function useDevWorkbenchPageModel({
       workspaceLock,
     },
     chat: {
+      conversationVersion,
       currentSession,
       turnContexts,
       messages,

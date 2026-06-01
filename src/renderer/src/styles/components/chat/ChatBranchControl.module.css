@@ -1,215 +1,322 @@
+@reference "../../../index.css";
+
 .anchor {
-  position: relative;
-  overflow: visible;
+  @apply relative inline-flex overflow-visible;
 }
 
 .anchorTraveling {
-  color: var(--color-accent-text, rgba(160, 195, 255, 0.95));
+  color: var(--status-blue);
 }
 
 .badge {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 14px;
+  @apply pointer-events-none absolute -right-0.5 -top-0.5 inline-flex min-w-3.5 items-center justify-center rounded-full px-0.5 text-[9px] font-bold leading-none;
   height: 14px;
-  padding: 0 3px;
-  border-radius: 7px;
-  background: var(--color-accent-surface, rgba(120, 170, 255, 0.85));
-  color: var(--color-accent-on, #0b1220);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
+  background: var(--status-blue);
+  color: #fff;
 }
 
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 280px;
-  max-width: 88vw;
-  padding: 10px;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.1));
-  border-radius: 12px;
-  background: var(--color-surface-overlay, rgba(24, 26, 32, 0.98));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+.panel[data-slot='popover-content'] {
+  @apply flex flex-col overflow-hidden p-0 text-foreground;
+  width: 560px;
+  max-width: min(560px, calc(100vw - 24px));
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-overlay);
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.12);
   font-size: 12px;
+}
+
+.panelBody {
+  @apply flex min-h-0 flex-1 items-stretch;
+}
+
+.panelMain {
+  @apply flex min-w-0 flex-col border-r;
+  width: 228px;
+  flex-shrink: 0;
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.structureTree {
+  @apply min-h-[220px] max-h-[220px] px-1 py-1;
+}
+
+.contextMenu {
+  @apply fixed z-[200] flex min-w-[168px] flex-col gap-0.5 rounded-lg border bg-white p-1 shadow-lg;
+  border-color: rgba(15, 15, 15, 0.1);
+}
+
+.timelinePanelHeaderMain {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+
+.timelineReadonlyHint {
+  @apply px-1 text-[10px] leading-3 text-muted-foreground;
+}
+
+.nameDialog {
+  @apply max-w-[360px];
+}
+
+.timelinePanel {
+  @apply flex min-w-0 flex-1 flex-col overflow-hidden;
+  background: rgba(248, 250, 252, 0.45);
+}
+
+.timelinePanelHeader {
+  @apply flex shrink-0 items-center justify-between gap-2 border-b px-2 py-1.5;
+  border-color: rgba(15, 15, 15, 0.06);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.timelinePanelTitle {
+  @apply text-[10px] font-semibold uppercase tracking-wide text-muted-foreground;
+  letter-spacing: 0.04em;
+}
+
+.timelineScroll {
+  @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
+  height: 260px;
+  min-height: 260px;
+  max-height: 260px;
+  scrollbar-width: thin;
+}
+
+.timelineScrollEmpty {
+  @apply flex h-full items-center justify-center px-3 text-center text-[10px] leading-3 text-muted-foreground;
+}
+
+.panelHeader {
+  @apply flex items-center gap-2 border-b px-3 py-2.5;
+  border-color: rgba(15, 15, 15, 0.06);
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.95), #ffffff);
+}
+
+.panelHeaderActions {
+  @apply flex shrink-0 items-center gap-1.5;
+}
+
+.helpButton {
+  @apply flex shrink-0 items-center justify-center outline-none transition-colors;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--ui-radius-round);
+  color: var(--foreground-tertiary);
+}
+
+.helpButton:hover,
+.helpButton:focus-visible {
+  color: var(--foreground);
+  background: rgba(17, 17, 17, 0.055);
+}
+
+.helpTooltip {
+  @apply flex max-w-[240px] flex-col gap-2 text-[11px] leading-4 text-foreground;
+}
+
+.helpTooltipBubble {
+  padding: 10px 12px;
+}
+
+.helpTooltipSection {
+  @apply flex flex-col gap-0.5;
+}
+
+.helpTooltipTitle {
+  @apply text-[10px] font-semibold uppercase tracking-wide text-muted-foreground;
+  letter-spacing: 0.04em;
+}
+
+.sectionHeaderRow {
+  @apply flex items-center gap-1.5 px-1 pb-1;
+}
+
+.panelHeaderIcon {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.panelHeaderMain {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+
+.panelTitle {
+  @apply text-[12px] font-semibold leading-4 text-foreground;
+}
+
+.panelSubtitle {
+  @apply truncate text-[10px] leading-3 text-muted-foreground;
+}
+
+.travelingBadge {
+  @apply shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-3;
+  color: var(--status-blue);
+  background: var(--status-blue-soft);
 }
 
 .section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  @apply flex min-h-0 flex-1 flex-col gap-1 px-2 py-2;
 }
 
-.section + .section {
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.07));
+.sectionLabel {
+  @apply text-[10px] font-semibold uppercase tracking-wide text-muted-foreground;
+  letter-spacing: 0.04em;
 }
 
-.sectionHeader {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-secondary, rgba(255, 255, 255, 0.7));
+.navRow {
+  @apply flex items-center gap-1;
 }
 
-.sectionTitle {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary, rgba(255, 255, 255, 0.5));
+.navButton {
+  @apply inline-flex h-7 w-7 items-center justify-center rounded-md border bg-transparent text-muted-foreground outline-none;
+  border-color: rgba(15, 15, 15, 0.08);
 }
 
-.summaryRow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+.navButton:hover:not(:disabled) {
+  background: var(--control-gray-hover-bg);
+  color: var(--foreground);
 }
 
-.summaryText {
-  font-size: 12px;
-  white-space: nowrap;
-  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
-}
-
-.activeLabel {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--color-text-tertiary, rgba(255, 255, 255, 0.55));
-}
-
-.controls {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.iconButton,
-.textButton,
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.1));
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text-secondary, rgba(255, 255, 255, 0.7));
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.iconButton {
-  width: 24px;
-  padding: 0;
-  justify-content: center;
-}
-
-.iconButton:hover:not(:disabled),
-.textButton:hover:not(:disabled),
-.toggle:hover {
-  background: var(--color-surface-hover, rgba(255, 255, 255, 0.08));
-  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
-}
-
-.iconButton:disabled,
-.textButton:disabled {
+.navButton:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.toggleOn {
-  border-color: var(--color-accent-border, rgba(120, 170, 255, 0.5));
-  color: var(--color-accent-text, rgba(160, 195, 255, 0.95));
-  background: var(--color-accent-surface, rgba(120, 170, 255, 0.1));
+.navTextButton {
+  @apply inline-flex h-7 items-center rounded-md border bg-transparent px-2 text-[11px] font-medium text-foreground outline-none;
+  border-color: rgba(15, 15, 15, 0.08);
 }
 
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: 200px;
-  overflow-y: auto;
+.navTextButton:hover:not(:disabled) {
+  background: var(--control-gray-hover-bg);
 }
 
-.emptyHint {
-  font-size: 11px;
-  color: var(--color-text-tertiary, rgba(255, 255, 255, 0.5));
-}
-
-.listItem {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: 6px 8px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.listItem:hover:not(:disabled) {
-  background: var(--color-surface-hover, rgba(255, 255, 255, 0.06));
-}
-
-.listItem:disabled {
-  opacity: 0.5;
+.navTextButton:disabled {
+  opacity: 0.4;
   cursor: default;
 }
 
-.listItemActive {
-  background: var(--color-accent-surface, rgba(120, 170, 255, 0.12));
+.timeline {
+  @apply m-0 flex list-none flex-col px-1 py-1;
 }
 
-.listItemLabel {
-  font-size: 12px;
-  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.timelineItem {
+  @apply relative flex min-h-8 items-stretch gap-2;
 }
 
-.listItemMeta {
-  font-size: 11px;
-  color: var(--color-text-tertiary, rgba(255, 255, 255, 0.5));
+.timelineItemLast .railLine {
+  display: none;
+}
+
+.rail {
+  @apply relative flex w-4 shrink-0 flex-col items-center pt-2;
+}
+
+.railDot {
+  @apply relative z-[1] shrink-0 rounded-full border-2 bg-white;
+  width: 9px;
+  height: 9px;
+  border-color: rgba(15, 15, 15, 0.18);
+}
+
+.railDotActive {
+  border-color: var(--status-blue);
+  background: var(--status-blue);
+  box-shadow: 0 0 0 3px var(--status-blue-soft);
+}
+
+.railDotHead {
+  border-color: var(--status-blue);
+  background: #fff;
+}
+
+.railLine {
+  @apply absolute left-1/2 top-[18px] w-px -translate-x-1/2;
+  bottom: -4px;
+  background: rgba(15, 15, 15, 0.12);
+}
+
+.timelineButton {
+  @apply mb-0.5 flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left outline-none;
+  color: var(--foreground);
+}
+
+.timelineButton:hover:not(:disabled) {
+  background: var(--control-gray-hover-bg);
+}
+
+.timelineButton:disabled {
+  cursor: default;
+}
+
+.timelineButtonActive {
+  background: var(--status-blue-soft);
+}
+
+.timelineButtonActive:hover:not(:disabled) {
+  background: var(--status-blue-soft);
+}
+
+.timelineRowTop {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.timelineLabel {
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold leading-4 text-foreground;
+}
+
+.timelineMeta {
+  @apply shrink-0 text-[10px] leading-3 text-muted-foreground;
+}
+
+.branchList {
+  @apply m-0 flex list-none flex-col gap-0.5 px-1 pb-1;
+}
+
+.branchRow,
+.branchRenameRow {
+  @apply flex items-center gap-1;
+}
+
+.branchButton {
+  @apply flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border-0 bg-transparent px-2 text-left outline-none;
+  color: var(--foreground);
+}
+
+.branchButton:hover:not(:disabled) {
+  background: var(--control-gray-hover-bg);
+}
+
+.branchButton:disabled {
+  cursor: default;
+}
+
+.branchButtonActive {
+  background: var(--control-gray-hover-bg);
+}
+
+.branchName {
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold leading-4;
+}
+
+.branchIconButton {
+  @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground outline-none;
+}
+
+.branchIconButton:hover:not(:disabled) {
+  background: var(--control-gray-hover-bg);
+  color: var(--foreground);
+}
+
+.branchIconButton:disabled {
+  opacity: 0.4;
 }
 
 .branchCreate {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px dashed var(--color-border-subtle, rgba(255, 255, 255, 0.18));
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text-secondary, rgba(255, 255, 255, 0.75));
-  cursor: pointer;
-  font-size: 12px;
+  @apply mx-1 mb-1 flex h-8 items-center gap-1.5 rounded-lg border-0 bg-transparent px-2 text-left text-[11px] font-semibold text-foreground outline-none;
 }
 
 .branchCreate:hover:not(:disabled) {
-  background: var(--color-surface-hover, rgba(255, 255, 255, 0.08));
-  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
+  background: var(--control-gray-hover-bg);
 }
 
 .branchCreate:disabled {
@@ -217,25 +324,21 @@
   cursor: default;
 }
 
-.branchRow,
-.branchRenameRow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.branchRow .listItem {
-  flex: 1;
-  min-width: 0;
-}
-
 .branchRenameInput {
-  flex: 1;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--color-accent-border, rgba(120, 170, 255, 0.5));
-  border-radius: 6px;
-  background: var(--color-surface-muted, rgba(255, 255, 255, 0.04));
-  color: var(--color-text-primary, rgba(255, 255, 255, 0.92));
-  font-size: 12px;
+  @apply h-8 min-w-0 flex-1 rounded-md border bg-white px-2 text-[11px] text-foreground outline-none;
+  border-color: rgba(var(--status-blue-rgb), 0.35);
+}
+
+.restoreRow {
+  @apply mt-auto flex items-center justify-between gap-2 border-t px-2 py-2;
+  border-color: rgba(15, 15, 15, 0.06);
+  background: rgba(248, 250, 252, 0.65);
+}
+
+.restoreLabelGroup {
+  @apply flex min-w-0 flex-1 items-center gap-1;
+}
+
+.restoreLabel {
+  @apply text-[10px] font-semibold leading-4 text-foreground;
 }
