@@ -12,23 +12,10 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
-import {
-  AnchoredPopover,
-  BubbleTooltip,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  IconButton,
-  Input,
-  Switch,
-  Text,
-} from '@velaros/ui-foundation'
+import { AnchoredPopover, BubbleTooltip, Button, IconButton, Input, Switch, Text } from '@velaros/ui-foundation'
 
 import { useChat } from '@hooks/chat'
-import type { ChatSession, ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
+import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
 import {
   activeCheckpointIndex,
   canStepBack,
@@ -55,51 +42,7 @@ const cx = StyleUtils.bindCx(styles)
 
 function formatTimelineTime(timestamp: number): string {
   const date = new Date(timestamp)
-  const now = new Date()
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  return sameDay
-    ? date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-    : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
-function InlineHelpIcon({
-  title,
-  body,
-  ariaLabel,
-}: {
-  title: string
-  body: string
-  ariaLabel: string
-}): ReactElement {
-  return (
-    <BubbleTooltip
-      content={
-        <div className={styles.helpTooltip}>
-          <div className={styles.helpTooltipSection}>
-            <Text className={styles.helpTooltipTitle}>{title}</Text>
-            <Text>{body}</Text>
-          </div>
-        </div>
-      }
-      ariaLabel={ariaLabel}
-      side="top"
-      align="center"
-      sideOffset={8}
-      contentClassName={styles.helpTooltipBubble}
-    >
-      <span
-        className={styles.helpButton}
-        tabIndex={0}
-        onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <QuestionMarkIcon size={11} weight="bold" />
-      </span>
-    </BubbleTooltip>
-  )
+  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
 function toLayoutInput(node: SessionBranchTreeNode): {
@@ -124,10 +67,13 @@ interface BranchContextMenuState {
   y: number
 }
 
-/**
- * 输入框操作栏里的会话级分支 / 时间旅行控件。
- * 左侧为数据结构风格树（仅节点与连线）；名称悬浮显示，操作通过右键菜单。
- */
+function isOverlayTarget(target: EventTarget | null, menuRef: Nullable<HTMLDivElement>): boolean {
+  if (!(target instanceof Node)) {
+    return false
+  }
+  return !!menuRef?.contains(target)
+}
+
 export function ChatBranchControl(): Nullable<ReactElement> {
   const { t } = useI18n()
   const {
@@ -154,6 +100,7 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   const [namePrompt, setNamePrompt] = useState<Nullable<NamePromptState>>(null)
   const [nameDraft, setNameDraft] = useState('')
   const contextMenuRef = useRef<HTMLDivElement>(null)
+  const namePromptRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setSelectedBranchId(currentSession.activeBranchId)
@@ -162,6 +109,7 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   useEffect(() => {
     if (!open) {
       setContextMenu(null)
+      setNamePrompt(null)
     }
   }, [open])
 
@@ -173,14 +121,15 @@ export function ChatBranchControl(): Nullable<ReactElement> {
       if (!(event instanceof PointerEvent) || event.button !== 0) {
         return
       }
-      if (event.target instanceof Node && contextMenuRef.current?.contains(event.target)) {
+      if (isOverlayTarget(event.target, contextMenuRef.current)) {
+        return
+      }
+      if (namePromptRef.current?.contains(event.target as Node)) {
         return
       }
       setContextMenu(null)
     }
-    const dismissScroll = (): void => {
-      setContextMenu(null)
-    }
+    const dismissScroll = (): void => setContextMenu(null)
     window.addEventListener('pointerdown', dismissPointer)
     window.addEventListener('scroll', dismissScroll, true)
     return () => {
@@ -191,10 +140,6 @@ export function ChatBranchControl(): Nullable<ReactElement> {
 
   const branches = currentSession.branches
   const branchingSupported = isPresent(currentSession.workspaceSourceRoot)
-  const activeBranch = useMemo(
-    () => toNullable(branches.find((branch) => branch.id === currentSession.activeBranchId)),
-    [branches, currentSession.activeBranchId]
-  )
   const selectedBranch = useMemo(
     () => toNullable(branches.find((branch) => branch.id === selectedBranchId)),
     [branches, selectedBranchId]
@@ -204,10 +149,14 @@ export function ChatBranchControl(): Nullable<ReactElement> {
     () => resolveBranchCheckpoints(currentSession, selectedBranchId),
     [currentSession, selectedBranchId]
   )
-
   const branchTree = useMemo(() => buildSessionBranchTree(branches), [branches])
   const treeLayout = useMemo(
-    () => buildStructureTreeLayout(branchTree.map(toLayoutInput), { horizontalSpacing: 36, verticalSpacing: 44 }),
+    () =>
+      buildStructureTreeLayout(branchTree.map(toLayoutInput), {
+        horizontalSpacing: 30,
+        verticalSpacing: 36,
+        padding: 14,
+      }),
     [branchTree]
   )
 
@@ -231,13 +180,13 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   const canBack = isSelectedActive && canStepBack(selectedTimeline) && !locked
   const canForward = isSelectedActive && canStepForward(selectedTimeline) && !locked
   const timelineInteractive = isSelectedActive && !locked
-  const activeIndex = isSelectedActive ? activeCheckpointIndex(selectedTimeline) : 0
-  const positionLabel = traveling
-    ? t('chat.checkpointTraveling', {
-        position: String(activeIndex + 1),
-        total: String(selectedTimeline.checkpoints.length),
-      })
-    : t('chat.checkpointHistory', { total: String(selectedTimeline.checkpoints.length) })
+  const badgeCount = currentSession.checkpoints.checkpoints.length
+  const anchorLabel = isTimeTraveling(currentSession.checkpoints)
+    ? `${t('chat.branchControlTitle')} · ${t('chat.checkpointTraveling', {
+        position: String(activeCheckpointIndex(currentSession.checkpoints) + 1),
+        total: String(currentSession.checkpoints.checkpoints.length),
+      })}`
+    : t('chat.branchControlTitle')
 
   const run = (action: () => Promise<void>): void => {
     action().catch((error: unknown) => {
@@ -246,10 +195,6 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   }
 
   const options = { restoreFiles }
-  const badgeCount = currentSession.checkpoints.checkpoints.length
-  const anchorLabel = isTimeTraveling(currentSession.checkpoints)
-    ? `${t('chat.branchControlTitle')} · ${positionLabel}`
-    : t('chat.branchControlTitle')
 
   const openContextMenu = (branchId: string, event: MouseEvent<SVGGElement>): void => {
     setSelectedBranchId(branchId)
@@ -286,6 +231,20 @@ export function ChatBranchControl(): Nullable<ReactElement> {
     setNameDraft('')
   }
 
+  const preventPopoverDismiss = (event: Event): void => {
+    const target = event.target
+    if (!(target instanceof Node)) {
+      return
+    }
+    if (
+      isOverlayTarget(target, contextMenuRef.current) ||
+      namePromptRef.current?.contains(target) ||
+      namePrompt
+    ) {
+      event.preventDefault()
+    }
+  }
+
   const renderContextMenu = (): Nullable<ReactElement> => {
     if (!contextMenu || !contextBranch) {
       return null
@@ -302,26 +261,25 @@ export function ChatBranchControl(): Nullable<ReactElement> {
         ref={contextMenuRef}
         className={styles.contextMenu}
         style={{ left: contextMenu.x, top: contextMenu.y }}
-        onMouseDown={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
       >
         {!isActive ? (
-          <Button
-            variant="ghost"
-            size="block"
+          <button
+            type="button"
+            className={styles.menuItem}
             disabled={locked}
             onClick={() => {
               setContextMenu(null)
               run(() => switchSessionBranch(branch.id))
             }}
           >
-            <GitBranchIcon size={14} />
-            <Text truncate>{t('chat.branchSwitch')}</Text>
-          </Button>
+            <GitBranchIcon size={13} />
+            <span>{t('chat.branchSwitch')}</span>
+          </button>
         ) : null}
-        <Button
-          variant="ghost"
-          size="block"
+        <button
+          type="button"
+          className={styles.menuItem}
           disabled={locked || !forkLimit.allowed}
           title={
             forkLimit.allowed
@@ -334,25 +292,30 @@ export function ChatBranchControl(): Nullable<ReactElement> {
           }
           onClick={() => openCreatePrompt(branch.id)}
         >
-          <GitForkIcon size={14} />
-          <Text truncate>{t('chat.branchCreateChild')}</Text>
-        </Button>
-        <Button variant="ghost" size="block" disabled={locked} onClick={() => openRenamePrompt(branch)}>
-          <PencilSimpleIcon size={14} />
-          <Text truncate>{t('chat.branchRename')}</Text>
-        </Button>
+          <GitForkIcon size={13} />
+          <span>{t('chat.branchCreateChild')}</span>
+        </button>
+        <button
+          type="button"
+          className={styles.menuItem}
+          disabled={locked}
+          onClick={() => openRenamePrompt(branch)}
+        >
+          <PencilSimpleIcon size={13} />
+          <span>{t('chat.branchRename')}</span>
+        </button>
         {canDelete ? (
-          <Button
-            variant="ghost"
-            size="block"
+          <button
+            type="button"
+            className={cx('menuItem', 'menuItemDanger')}
             onClick={() => {
               setContextMenu(null)
               run(() => deleteSessionBranch(branch.id))
             }}
           >
-            <TrashIcon size={14} />
-            <Text truncate>{t('chat.branchDelete')}</Text>
-          </Button>
+            <TrashIcon size={13} />
+            <span>{t('chat.branchDelete')}</span>
+          </button>
         ) : null}
       </div>
     )
@@ -368,17 +331,7 @@ export function ChatBranchControl(): Nullable<ReactElement> {
         align="start"
         sideOffset={8}
         widthStrategy="content"
-        onInteractOutside={(event) => {
-          if (!contextMenu) {
-            return
-          }
-          if (
-            event.target instanceof Node &&
-            contextMenuRef.current?.contains(event.target)
-          ) {
-            event.preventDefault()
-          }
-        }}
+        onInteractOutside={preventPopoverDismiss}
         anchor={({ getAnchorProps }) => (
           <IconButton
             {...getAnchorProps<HTMLButtonElement>()}
@@ -391,39 +344,26 @@ export function ChatBranchControl(): Nullable<ReactElement> {
           </IconButton>
         )}
       >
-        <div className={styles.panelHeader}>
-          <GitBranchIcon size={15} weight="bold" className={styles.panelHeaderIcon} />
-          <div className={styles.panelHeaderMain}>
+        <div className={styles.panelShell}>
+          <div className={styles.panelHeader}>
             <Text className={styles.panelTitle}>{t('chat.branchControlTitle')}</Text>
-            <Text className={styles.panelSubtitle}>
-              {activeBranch?.name ?? t('chat.branchMenu')}
-              {selectedBranch && selectedBranch.id !== activeBranch?.id ? ` · ${selectedBranch.name}` : ''}
-            </Text>
-          </div>
-          <div className={styles.panelHeaderActions}>
-            {isTimeTraveling(currentSession.checkpoints) ? (
-              <span className={styles.travelingBadge}>
-                {t('chat.checkpointTraveling', {
-                  position: String(activeCheckpointIndex(currentSession.checkpoints) + 1),
-                  total: String(currentSession.checkpoints.checkpoints.length),
-                })}
+            <BubbleTooltip
+              content={t('chat.branchControlHelpCombined')}
+              ariaLabel={t('chat.branchControlHelpAria')}
+              side="top"
+              align="end"
+              sideOffset={6}
+            >
+              <span className={styles.helpButton} tabIndex={0}>
+                <QuestionMarkIcon size={11} weight="bold" />
               </span>
-            ) : null}
+            </BubbleTooltip>
+            {traveling ? <span className={styles.travelingBadge}>{t('chat.checkpointTravelingShort')}</span> : null}
           </div>
-        </div>
 
-        <div className={styles.panelBody}>
-          <div className={styles.panelMain}>
+          <div className={styles.panelBody}>
             {showBranches ? (
-              <div className={styles.section}>
-                <div className={styles.sectionHeaderRow}>
-                  <Text className={styles.sectionLabel}>{t('chat.branchControlSessionBranchTitle')}</Text>
-                  <InlineHelpIcon
-                    title={t('chat.branchControlSessionBranchTitle')}
-                    body={t('chat.branchControlHelpVsGit')}
-                    ariaLabel={t('chat.branchControlHelpVsGit')}
-                  />
-                </div>
+              <div className={styles.canvasColumn}>
                 <StructureTreeView
                   className={styles.structureTree}
                   layout={treeLayout}
@@ -433,198 +373,185 @@ export function ChatBranchControl(): Nullable<ReactElement> {
                   getNodeLabel={(nodeId) => branches.find((branch) => branch.id === nodeId)?.name ?? nodeId}
                   onSelectNode={setSelectedBranchId}
                   onContextMenuNode={openContextMenu}
+                  panHint={t('chat.branchControlCanvasPanHint')}
                 />
               </div>
             ) : null}
 
-            <div className={styles.restoreRow}>
-              <div className={styles.restoreLabelGroup}>
-                <Text className={styles.restoreLabel}>{t('chat.checkpointRestoreFilesShort')}</Text>
-                <InlineHelpIcon
-                  title={t('chat.checkpointRestoreFilesShort')}
-                  body={t('chat.branchControlHelpRestore')}
-                  ariaLabel={t('chat.branchControlHelpRestore')}
-                />
-              </div>
-              <Switch
-                size="sm"
-                tone="neutral"
-                checked={restoreFiles}
-                disabled={locked}
-                aria-label={t('chat.checkpointRestoreFiles')}
-                onCheckedChange={setRestoreFiles}
-              />
-            </div>
-          </div>
-
-          <div className={styles.timelinePanel}>
-            <div className={styles.timelinePanelHeader}>
-              <div className={styles.timelinePanelHeaderMain}>
-                <div className={styles.sectionHeaderRow}>
-                  <Text className={styles.timelinePanelTitle}>
-                    {t('chat.branchControlTimelineTitle')}
-                    {selectedBranch ? ` · ${selectedBranch.name}` : ''}
-                  </Text>
-                  <InlineHelpIcon
-                    title={t('chat.branchControlTimelineTitle')}
-                    body={t('chat.branchControlHelpHistory')}
-                    ariaLabel={t('chat.branchControlHelpHistory')}
-                  />
-                </div>
-                {!isSelectedActive ? (
-                  <Text className={styles.timelineReadonlyHint}>{t('chat.branchControlViewOnlyTimeline')}</Text>
-                ) : null}
-              </div>
-              <div className={styles.navRow}>
-                {!isSelectedActive ? (
-                  <button
-                    type="button"
-                    className={styles.navTextButton}
-                    disabled={locked}
-                    onClick={() => run(() => switchSessionBranch(selectedBranchId))}
-                  >
-                    {t('chat.branchControlSwitchBranch')}
-                  </button>
-                ) : null}
-                {!selectedTimeline.checkpoints.isEmpty && isSelectedActive ? (
-                  <>
+            <div className={styles.timelineColumn}>
+              <div className={styles.timelineHeader}>
+                <Text className={styles.timelineBranchName} truncate>
+                  {selectedBranch?.name ?? t('chat.branchMenu')}
+                </Text>
+                <div className={styles.timelineActions}>
+                  {!isSelectedActive ? (
                     <button
                       type="button"
-                      className={styles.navButton}
-                      disabled={!canBack}
-                      aria-label={t('chat.checkpointBack')}
-                      title={t('chat.checkpointBack')}
-                      onClick={() => run(() => travelStepBack(options))}
+                      className={styles.actionChip}
+                      disabled={locked}
+                      title={t('chat.branchControlSwitchBranch')}
+                      onClick={() => run(() => switchSessionBranch(selectedBranchId))}
                     >
-                      <CaretLeftIcon size={14} weight="bold" />
+                      {t('chat.branchControlSwitchBranch')}
                     </button>
-                    <button
-                      type="button"
-                      className={styles.navButton}
-                      disabled={!canForward}
-                      aria-label={t('chat.checkpointForward')}
-                      title={t('chat.checkpointForward')}
-                      onClick={() => run(() => travelStepForward(options))}
-                    >
-                      <CaretRightIcon size={14} weight="bold" />
-                    </button>
-                    {traveling ? (
+                  ) : null}
+                  {isSelectedActive && !selectedTimeline.checkpoints.isEmpty ? (
+                    <>
                       <button
                         type="button"
-                        className={styles.navTextButton}
-                        disabled={locked}
-                        onClick={() => run(() => travelToHead(options))}
+                        className={styles.iconChip}
+                        disabled={!canBack}
+                        aria-label={t('chat.checkpointBack')}
+                        onClick={() => run(() => travelStepBack(options))}
                       >
-                        {t('chat.checkpointReturnToLatest')}
+                        <CaretLeftIcon size={12} weight="bold" />
                       </button>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-            </div>
-
-            <div className={styles.timelineScroll}>
-              {orderedCheckpoints.isEmpty ? (
-                <Text className={styles.timelineScrollEmpty}>{t('chat.branchControlEmpty')}</Text>
-              ) : (
-                <ul className={styles.timeline}>
-                  <li className={styles.timelineItem}>
-                    <span className={styles.rail} aria-hidden="true">
-                      <span className={cx('railDot', 'railDotHead', isSelectedActive && !traveling && 'railDotActive')} />
-                      <span className={styles.railLine} />
-                    </span>
-                    <button
-                      type="button"
-                      className={cx('timelineButton', isSelectedActive && !traveling && 'timelineButtonActive')}
-                      disabled={!timelineInteractive || !traveling}
-                      title={t('chat.checkpointReturnToLatest')}
-                      onClick={() => run(() => travelToHead(options))}
-                    >
-                      <div className={styles.timelineRowTop}>
-                        <span className={styles.timelineLabel}>{t('chat.branchControlHeadLabel')}</span>
-                        {isSelectedActive && !traveling ? <CheckIcon size={11} weight="bold" /> : null}
-                      </div>
-                    </button>
-                  </li>
-
-                  {orderedCheckpoints.map((checkpoint, index) => {
-                    const isActive =
-                      isSelectedActive && checkpoint.id === selectedTimeline.activeCheckpointId
-                    const isLast = index === orderedCheckpoints.length - 1
-                    return (
-                      <li
-                        key={checkpoint.id}
-                        className={cx('timelineItem', isLast && 'timelineItemLast')}
+                      <button
+                        type="button"
+                        className={styles.iconChip}
+                        disabled={!canForward}
+                        aria-label={t('chat.checkpointForward')}
+                        onClick={() => run(() => travelStepForward(options))}
                       >
-                        <span className={styles.rail} aria-hidden="true">
-                          <span className={cx('railDot', isActive && 'railDotActive')} />
-                          <span className={styles.railLine} />
-                        </span>
+                        <CaretRightIcon size={12} weight="bold" />
+                      </button>
+                      {traveling ? (
                         <button
                           type="button"
-                          className={cx('timelineButton', isActive && 'timelineButtonActive')}
-                          disabled={!timelineInteractive}
-                          onClick={() => run(() => travelToCheckpoint(checkpoint.id, options))}
+                          className={styles.actionChip}
+                          disabled={locked}
+                          onClick={() => run(() => travelToHead(options))}
                         >
-                          <div className={styles.timelineRowTop}>
+                          {t('chat.checkpointReturnToLatest')}
+                        </button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className={styles.timelineScroll}>
+                {orderedCheckpoints.isEmpty ? (
+                  <Text className={styles.timelineEmpty}>{t('chat.branchControlEmpty')}</Text>
+                ) : (
+                  <ul className={styles.timeline}>
+                    <li className={styles.timelineItem}>
+                      <span className={cx('railDot', 'railDotHead', isSelectedActive && !traveling && 'railDotActive')} />
+                      <button
+                        type="button"
+                        className={cx('timelineRow', isSelectedActive && !traveling && 'timelineRowActive')}
+                        disabled={!timelineInteractive || !traveling}
+                        onClick={() => run(() => travelToHead(options))}
+                      >
+                        <span className={styles.timelineLabel}>{t('chat.branchControlHeadLabel')}</span>
+                        {isSelectedActive && !traveling ? <CheckIcon size={10} weight="bold" /> : null}
+                      </button>
+                    </li>
+                    {orderedCheckpoints.map((checkpoint) => {
+                      const isActive =
+                        isSelectedActive && checkpoint.id === selectedTimeline.activeCheckpointId
+                      return (
+                        <li key={checkpoint.id} className={styles.timelineItem}>
+                          <span className={cx('railDot', isActive && 'railDotActive')} />
+                          <button
+                            type="button"
+                            className={cx('timelineRow', isActive && 'timelineRowActive')}
+                            disabled={!timelineInteractive}
+                            onClick={() => run(() => travelToCheckpoint(checkpoint.id, options))}
+                          >
                             <span className={styles.timelineLabel} title={checkpoint.label}>
                               {checkpoint.label}
                             </span>
-                            <span className={styles.timelineMeta}>
-                              {formatTimelineTime(checkpoint.createdAt)}
-                            </span>
-                            {isActive ? <CheckIcon size={11} weight="bold" /> : null}
-                          </div>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
+                            <span className={styles.timelineMeta}>{formatTimelineTime(checkpoint.createdAt)}</span>
+                            {isActive ? <CheckIcon size={10} weight="bold" /> : null}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
             </div>
           </div>
+
+          <div className={styles.panelFooter}>
+            <div className={styles.restoreRow}>
+              <Text className={styles.restoreLabel}>{t('chat.checkpointRestoreFilesShort')}</Text>
+              <BubbleTooltip
+                content={t('chat.branchControlHelpRestore')}
+                ariaLabel={t('chat.branchControlHelpRestore')}
+                side="top"
+                align="center"
+                sideOffset={6}
+              >
+                <span className={styles.helpButton} tabIndex={0}>
+                  <QuestionMarkIcon size={10} weight="bold" />
+                </span>
+              </BubbleTooltip>
+            </div>
+            <Switch
+              size="sm"
+              tone="neutral"
+              checked={restoreFiles}
+              disabled={locked}
+              aria-label={t('chat.checkpointRestoreFiles')}
+              onCheckedChange={setRestoreFiles}
+            />
+          </div>
+
+          {namePrompt ? (
+            <div
+              ref={namePromptRef}
+              className={styles.namePromptOverlay}
+              onPointerDown={(event) => {
+                event.stopPropagation()
+                if (event.target === event.currentTarget) {
+                  setNamePrompt(null)
+                }
+              }}
+            >
+              <div className={styles.namePromptCard}>
+                <Text className={styles.namePromptTitle}>
+                  {namePrompt.kind === 'rename'
+                    ? t('chat.branchNamePromptRename')
+                    : t('chat.branchNamePromptCreate')}
+                </Text>
+                <Input
+                  autoFocus
+                  size="sm"
+                  value={nameDraft}
+                  placeholder={t('chat.branchNamePromptPlaceholder')}
+                  onChange={(event) => setNameDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      submitNamePrompt()
+                    } else if (event.key === 'Escape') {
+                      event.preventDefault()
+                      setNamePrompt(null)
+                    }
+                  }}
+                />
+                <div className={styles.namePromptActions}>
+                  <Button variant="ghost" size="sm" onClick={() => setNamePrompt(null)}>
+                    {t('common.cancel')}
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={nameDraft.replace(/\s+/g, ' ').trim().isBlank}
+                    onClick={submitNamePrompt}
+                  >
+                    {namePrompt.kind === 'rename' ? t('chat.branchRename') : t('chat.branchCreate')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       </AnchoredPopover>
 
-      {contextMenu && contextBranch
-        ? createPortal(renderContextMenu(), document.body)
-        : null}
-
-      <Dialog open={isPresent(namePrompt)} onOpenChange={(next) => !next && setNamePrompt(null)}>
-        <DialogContent className={styles.nameDialog}>
-          <DialogHeader>
-            <DialogTitle>
-              {namePrompt?.kind === 'rename'
-                ? t('chat.branchNamePromptRename')
-                : t('chat.branchNamePromptCreate')}
-            </DialogTitle>
-          </DialogHeader>
-          <Input
-            autoFocus
-            value={nameDraft}
-            placeholder={t('chat.branchNamePromptPlaceholder')}
-            onChange={(event) => setNameDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                submitNamePrompt()
-              }
-            }}
-          />
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setNamePrompt(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="default"
-              disabled={nameDraft.replace(/\s+/g, ' ').trim().isBlank}
-              onClick={submitNamePrompt}
-            >
-              {namePrompt?.kind === 'rename' ? t('chat.branchRename') : t('chat.branchCreate')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {contextMenu && contextBranch ? createPortal(renderContextMenu(), document.body) : null}
     </>
   )
 }

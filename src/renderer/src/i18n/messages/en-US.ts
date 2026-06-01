@@ -771,6 +771,10 @@ export const enUSMessages = {
     branchControlSessionBranchTitle: 'Session branches',
     branchControlNotGitTag: 'Not Git',
     branchControlHelpAria: 'About session branches and timeline',
+    branchControlHelpCombined:
+      'Left: session branch tree — hover for names, right-click to act, middle-drag to pan. Does not touch Git branches. Right: selected branch timeline; only the active branch supports time travel.',
+    branchControlCanvasPanHint: 'Middle-drag to pan',
+    checkpointTravelingShort: 'Rewinding',
     branchControlHelpVsGit:
       'The left panel is a data-structure style session branch tree: only nodes and edges are shown, names appear on hover, and right-click a node to create a child, rename, or switch. This does not create, delete, or checkout Git branches—use the top bar branch menu for Git.',
     branchControlHelpHistory:

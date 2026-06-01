@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactElement, useMemo, useState } from 'react'
+import { type MouseEvent, type PointerEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import { StyleUtils } from '@utils'
 
 import styles from '@/styles/components/tree/StructureTreeView.module.css'
@@ -10,8 +10,8 @@ const cx = StyleUtils.bindCx(styles)
 export interface StructureTreeHoverState {
   id: string
   label: string
-  x: number
-  y: number
+  clientX: number
+  clientY: number
 }
 
 export interface StructureTreeViewProps {
@@ -23,6 +23,15 @@ export interface StructureTreeViewProps {
   onContextMenuNode: (nodeId: string, event: MouseEvent<SVGGElement>) => void
   className?: string
   ariaLabel?: string
+  panHint?: string
+}
+
+interface PanSession {
+  pointerId: number
+  startX: number
+  startY: number
+  originX: number
+  originY: number
 }
 
 function openNodeContextMenu(
@@ -56,6 +65,7 @@ function renderNodeCircles({
   onSelectNode,
   onContextMenuNode,
   onHover,
+  onHoverMove,
   onHoverEnd,
 }: {
   nodes: StructureTreeLayoutNode<unknown>[]
@@ -65,6 +75,7 @@ function renderNodeCircles({
   onSelectNode: (nodeId: string) => void
   onContextMenuNode: (nodeId: string, event: MouseEvent<SVGGElement>) => void
   onHover: (state: StructureTreeHoverState) => void
+  onHoverMove: (clientX: number, clientY: number) => void
   onHoverEnd: () => void
 }): ReactElement[] {
   return nodes.map((node) => {
@@ -88,15 +99,21 @@ function renderNodeCircles({
           }
           openNodeContextMenu(node.id, event, onContextMenuNode)
         }}
-        onMouseEnter={() =>
-          onHover({ id: node.id, label: getNodeLabel(node.id), x: node.x, y: node.y })
+        onMouseEnter={(event) =>
+          onHover({
+            id: node.id,
+            label: getNodeLabel(node.id),
+            clientX: event.clientX,
+            clientY: event.clientY,
+          })
         }
+        onMouseMove={(event) => onHoverMove(event.clientX, event.clientY)}
         onMouseLeave={onHoverEnd}
       >
-        {isSelected ? <circle className={styles.nodeHalo} cx={node.x} cy={node.y} r={11} /> : null}
-        <circle className={styles.nodeHitTarget} cx={node.x} cy={node.y} r={12} />
-        <circle className={styles.node} cx={node.x} cy={node.y} r={7} />
-        {isActive ? <circle className={styles.nodeCore} cx={node.x} cy={node.y} r={3.5} /> : null}
+        {isSelected ? <circle className={styles.nodeHalo} cx={node.x} cy={node.y} r={10} /> : null}
+        <circle className={styles.nodeHitTarget} cx={node.x} cy={node.y} r={11} />
+        <circle className={styles.node} cx={node.x} cy={node.y} r={6} />
+        {isActive ? <circle className={styles.nodeCore} cx={node.x} cy={node.y} r={3} /> : null}
       </g>
     )
   })
@@ -111,48 +128,109 @@ export function StructureTreeView({
   onContextMenuNode,
   className,
   ariaLabel,
+  panHint,
 }: StructureTreeViewProps): ReactElement {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const panSessionRef = useRef<Nullable<PanSession>>(null)
+  const [pan, setPan] = useState({ x: 12, y: 12 })
+  const [isPanning, setIsPanning] = useState(false)
   const [hover, setHover] = useState<Nullable<StructureTreeHoverState>>(null)
 
-  const tooltipStyle = useMemo(() => {
-    if (!hover) {
-      return undefined
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) {
+      return
     }
-    return {
-      left: `${hover.x}px`,
-      top: `${hover.y - 28}px`,
+    setPan({
+      x: Math.max(8, (viewport.clientWidth - layout.width) / 2),
+      y: Math.max(8, (viewport.clientHeight - layout.height) / 2),
+    })
+  }, [layout.width, layout.height])
+
+  const endPan = (event: PointerEvent<HTMLDivElement>): void => {
+    if (panSessionRef.current?.pointerId === event.pointerId) {
+      panSessionRef.current = null
+      setIsPanning(false)
+      event.currentTarget.releasePointerCapture(event.pointerId)
     }
-  }, [hover])
+  }
 
   return (
-    <div
-      className={cx('root', className)}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      <svg
-        className={styles.canvas}
-        width={layout.width}
-        height={layout.height}
-        role="tree"
-        aria-label={ariaLabel}
+    <>
+      <div
+        ref={viewportRef}
+        className={cx('viewport', isPanning && 'viewportPanning', className)}
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          if (event.button !== 1) {
+            return
+          }
+          event.preventDefault()
+          panSessionRef.current = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            originX: pan.x,
+            originY: pan.y,
+          }
+          setIsPanning(true)
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerMove={(event) => {
+          const session = panSessionRef.current
+          if (!session || session.pointerId !== event.pointerId) {
+            return
+          }
+          setPan({
+            x: session.originX + (event.clientX - session.startX),
+            y: session.originY + (event.clientY - session.startY),
+          })
+        }}
+        onPointerUp={endPan}
+        onPointerCancel={endPan}
       >
-        {renderEdges(layout)}
-        {renderNodeCircles({
-          nodes: layout.nodes,
-          activeNodeId,
-          selectedNodeId,
-          getNodeLabel,
-          onSelectNode,
-          onContextMenuNode,
-          onHover: setHover,
-          onHoverEnd: () => setHover(null),
-        })}
-      </svg>
+        <div
+          className={styles.stage}
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}
+        >
+          <svg
+            className={styles.canvas}
+            width={layout.width}
+            height={layout.height}
+            role="tree"
+            aria-label={ariaLabel}
+          >
+            {renderEdges(layout)}
+            {renderNodeCircles({
+              nodes: layout.nodes,
+              activeNodeId,
+              selectedNodeId,
+              getNodeLabel,
+              onSelectNode,
+              onContextMenuNode,
+              onHover: setHover,
+              onHoverMove: (clientX, clientY) => {
+                setHover((current) => (current ? { ...current, clientX, clientY } : null))
+              },
+              onHoverEnd: () => setHover(null),
+            })}
+          </svg>
+        </div>
+        {panHint ? (
+          <div className={styles.canvasHint} aria-hidden="true">
+            {panHint}
+          </div>
+        ) : null}
+      </div>
       {hover ? (
-        <div className={styles.hoverLabel} style={tooltipStyle} aria-hidden="true">
+        <div
+          className={styles.hoverLabel}
+          style={{ left: hover.clientX, top: hover.clientY - 24 }}
+          aria-hidden="true"
+        >
           {hover.label}
         </div>
       ) : null}
-    </div>
+    </>
   )
 }

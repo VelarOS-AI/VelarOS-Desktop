@@ -746,6 +746,10 @@ export const zhCNMessages = {
     branchControlSessionBranchTitle: '会话分支',
     branchControlNotGitTag: '非 Git',
     branchControlHelpAria: '关于会话分支与时间线',
+    branchControlHelpCombined:
+      '左侧为会话分支树：悬浮见名称，右键操作；中键拖动画布。切换分支不会改动 Git 仓库分支。右侧为所选分支的时间线；仅活动分支可时间旅行。',
+    branchControlCanvasPanHint: '中键拖拽',
+    checkpointTravelingShort: '回溯中',
     branchControlHelpVsGit:
       '左侧为数据结构风格的会话分支树：仅显示节点与连线，悬浮可见名称，右键节点可新建子分支、重命名或切换。此处不会创建、删除或 checkout Git 仓库分支；顶部工具栏的分支菜单才是 Git 操作。',
     branchControlHelpHistory:
