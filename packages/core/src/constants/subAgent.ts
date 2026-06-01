@@ -56,11 +56,13 @@ const SubAgentMaxRoundsPerTarget = 4
 const SubAgentFindingsMaxRecords = 8
 const SubAgentFindingsMaxCharsEach = 480
 
+const SubAgentBlockedToolCategories = ['memory'] as const satisfies readonly ToolCategoryId[]
+
 const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategoryId[]> = {
-  explore: ['workspace-inspect', 'web', 'knowledge', 'code-intelligence', 'general'],
+  explore: ['workspace-inspect', 'web', 'code-intelligence', 'general'],
   edit: ['workspace-inspect', 'workspace-edit', 'workspace-execute', 'code-intelligence', 'general'],
   verify: ['workspace-inspect', 'workspace-execute', 'general'],
-  general: ['general', 'web', 'knowledge', 'workspace-inspect'],
+  general: ['general', 'web', 'workspace-inspect'],
   browser: ['browser', 'web', 'general'],
 }
 
@@ -81,6 +83,7 @@ export {
   isSubAgentTypeId,
   normalizeSubAgentTypeId,
   SoloLoopMaxTurnsHardCap,
+  SubAgentBlockedToolCategories,
   SubAgentFindingsMaxCharsEach,
   SubAgentFindingsMaxRecords,
   SubAgentMaxIdenticalDispatches,

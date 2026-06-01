@@ -30,6 +30,7 @@ function createKnowledgeRuntime(
         return configStore.store
       },
       getEmbeddingChatProvider: () => embeddingChatProviderContext.getProvider(),
+      isManualEmbeddingAllowed: () => embeddingChatProviderContext.isManualEmbeddingAllowed(),
     },
     httpClient,
     databaseProvider: databaseManager,

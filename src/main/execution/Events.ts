@@ -25,6 +25,7 @@ interface WorkerExecutionStreamOptions {
   taskId?: LooseOptional<string>
   nodeId?: LooseOptional<string>
   title: string
+  agentName?: LooseOptional<string>
   roleId?: LooseOptional<StreamWorkerThreadPayload['roleId']>
   phase?: LooseOptional<StreamWorkerThreadPayload['phase']>
   workspaceTarget?: LooseOptional<StreamWorkerThreadPayload['workspaceTarget']>
@@ -84,6 +85,7 @@ class ExecutionEventBus {
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
+            agentName: toNullable(options.agentName),
             roleId: toNullable(options.roleId),
             phase: toNullable(options.phase),
             status: 'running',
@@ -91,6 +93,128 @@ class ExecutionEventBus {
             dag: toNullable(options.dag),
             timestamp: Date.now(),
             text: event.text,
+          })
+          return
+        }
+
+        if (event.type === 'reasoning-delta' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'chat-event',
+            threadId: options.threadId,
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
+            title: options.title,
+            agentName: toNullable(options.agentName),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
+            status: 'running',
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
+            timestamp: Date.now(),
+            chatEvent: {
+              type: 'reasoning-delta',
+              id: event.id,
+              text: event.text,
+            },
+          })
+          return
+        }
+
+        if (event.type === 'tool-start' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'chat-event',
+            threadId: options.threadId,
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
+            title: options.title,
+            agentName: toNullable(options.agentName),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
+            status: 'running',
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
+            timestamp: Date.now(),
+            chatEvent: {
+              type: 'tool-start',
+              toolCallId: event.toolCallId,
+              toolName: event.toolName,
+              args: event.args,
+              categoryId: event.categoryId,
+            },
+          })
+          return
+        }
+
+        if (event.type === 'tool-done' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'chat-event',
+            threadId: options.threadId,
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
+            title: options.title,
+            agentName: toNullable(options.agentName),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
+            status: 'running',
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
+            timestamp: Date.now(),
+            chatEvent: {
+              type: 'tool-done',
+              toolCallId: event.toolCallId,
+              result: event.result,
+              error: event.error,
+              effects: event.effects,
+              evidence: event.evidence,
+            },
+          })
+
+          if (!event.effects?.workspaceRefresh) {
+            return
+          }
+
+          this.emitAgent({
+            type: 'tool-done',
+            toolCallId: `worker:${event.toolCallId}`,
+            result: null,
+            effects: event.effects,
+          })
+          return
+        }
+
+        if (event.type === 'tool-done' && event.effects?.workspaceRefresh) {
+          this.emitAgent({
+            type: 'tool-done',
+            toolCallId: `worker:${event.toolCallId}`,
+            result: null,
+            effects: event.effects,
+          })
+          return
+        }
+
+        if (event.type === 'notice' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'chat-event',
+            threadId: options.threadId,
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
+            title: options.title,
+            agentName: toNullable(options.agentName),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
+            status: 'running',
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
+            timestamp: Date.now(),
+            chatEvent: {
+              type: 'notice',
+              kind: event.kind,
+              payload: event.payload,
+            },
           })
           return
         }
@@ -103,6 +227,7 @@ class ExecutionEventBus {
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
+            agentName: toNullable(options.agentName),
             roleId: toNullable(options.roleId),
             phase: toNullable(options.phase),
             status: 'running',
@@ -114,16 +239,7 @@ class ExecutionEventBus {
           return
         }
 
-        if (event.type !== 'tool-done' || !event.effects?.workspaceRefresh) {
-          return
-        }
-
-        this.emitAgent({
-          type: 'tool-done',
-          toolCallId: `worker:${event.toolCallId}`,
-          result: null,
-          effects: event.effects,
-        })
+        return
       },
     })
   }

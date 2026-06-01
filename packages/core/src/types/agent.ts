@@ -199,9 +199,38 @@ export type StreamWorkerThreadEventKind =
   | 'started'
   | 'status'
   | 'delta'
+  | 'chat-event'
   | 'output'
   | 'completed'
   | 'failed'
+
+export type StreamWorkerThreadChatEvent =
+  | { type: 'reasoning-delta'; id: string; text: string }
+  | {
+      type: 'tool-start'
+      toolCallId: string
+      toolName: string
+      args: Record<string, unknown>
+      categoryId?: ToolCategoryId
+    }
+  | {
+      type: 'tool-done'
+      toolCallId: string
+      result: unknown
+      error?: string
+      effects?: StreamToolResultEffects
+      evidence?: ChatContextEvidenceRecord[]
+    }
+  | {
+      type: 'notice'
+      kind:
+        | 'capability-auto-approval'
+        | 'user-action-card'
+        | 'workspace-auto-approval'
+        | 'workspace-switch'
+        | 'system-tool-install'
+      payload: unknown
+    }
 
 export interface StreamWorkerThreadPayload {
   kind: 'worker-thread'
@@ -210,6 +239,7 @@ export interface StreamWorkerThreadPayload {
   taskId?: LooseOptional<string>
   nodeId?: LooseOptional<string>
   title: string
+  agentName?: LooseOptional<string>
   roleId?: LooseOptional<AgentRoleId>
   phase?: LooseOptional<TeamExecutionPhase>
   status?: LooseOptional<ExecutionTaskStatus>
@@ -219,6 +249,7 @@ export interface StreamWorkerThreadPayload {
   text?: LooseOptional<string>
   summary?: LooseOptional<string>
   error?: LooseOptional<string>
+  chatEvent?: LooseOptional<StreamWorkerThreadChatEvent>
 }
 
 export type ToolExecutionPlanItemStatus = ExecutionTaskPlanStepStatus | 'in_progress'
@@ -306,6 +337,7 @@ export interface AgentConfig {
   locale?: AppLocale
   sessionId?: string
   tools?: string[]
+  agentExperienceMode?: AgentExperienceMode
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
   permissionApprovalMode?: SessionPermissionApprovalMode

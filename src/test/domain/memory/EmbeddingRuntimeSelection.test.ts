@@ -39,11 +39,22 @@ function createEmbeddingService(input: {
   embeddingProvider: EmbeddingProviderTarget
   chatProvider: ChatProviderId
   sessionProvider?: Nullable<ChatProviderId>
+  manualEmbeddingAllowed?: boolean
 }): Embeddings {
   return new Embeddings(
-    {} as any,
+    {
+      buildEmbeddingRequest: (_runtime: unknown, texts: string[]) => ({
+        url: 'https://embedding.local',
+        headers: {},
+        execute: async () => ({
+          data: texts.map((_text) => ({ embedding: [1, 2, 3] })),
+        }),
+      }),
+      parseEmbeddingResponse: (payload: unknown) => payload,
+    } as any,
     {
       getEmbeddingChatProvider: () => input.sessionProvider ?? null,
+      isManualEmbeddingAllowed: () => input.manualEmbeddingAllowed === true,
       get store() {
         return {
           system: {
@@ -87,4 +98,23 @@ test('fixed embedding provider is not overridden by the current session provider
     provider: 'openai',
     model: 'text-embedding-3-small',
   })
+})
+
+test('embedding generation is blocked outside a manual user action', async () => {
+  const service = createEmbeddingService({
+    embeddingProvider: 'openai',
+    chatProvider: 'openrouter',
+  })
+
+  await assert.rejects(() => service.embedTexts(['hello']), /用户手动动作/)
+})
+
+test('embedding generation is allowed for manual user actions', async () => {
+  const service = createEmbeddingService({
+    embeddingProvider: 'openai',
+    chatProvider: 'openrouter',
+    manualEmbeddingAllowed: true,
+  })
+
+  assert.deepEqual(await service.embedTexts(['hello']), [[1, 2, 3]])
 })

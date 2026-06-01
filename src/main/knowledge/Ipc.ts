@@ -12,6 +12,7 @@ import type {
 } from '@shared/types'
 
 import { IpcEndpoint } from '../ipc/Base'
+import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 
 import type { KnowledgeService } from './Service'
 
@@ -32,7 +33,9 @@ class KnowledgeIpc extends IpcEndpoint {
       IpcChannel.Knowledge_Reindex,
       (_event, options?: LooseOptional<KnowledgeReindexOptions>): Promise<KnowledgeReindexResult> =>
         // options 可为空；服务层会选择 pending/failed/outdated 的默认候选。
-        this.knowledgeService.reindexKnowledge(options || undefined)
+        this.runWithManualEmbedding(() =>
+          this.knowledgeService.reindexKnowledge(options || undefined)
+        )
     )
     this.handleResult(
       IpcChannel.Knowledge_SyncWorkspace,
@@ -42,8 +45,14 @@ class KnowledgeIpc extends IpcEndpoint {
         options?: KnowledgeWorkspaceSyncOptions
       ): Promise<KnowledgeWorkspaceSyncResult> =>
         // workspaceRoot 从 renderer 传入，服务层负责校验空路径和同步 TTL。
-        this.knowledgeService.syncWorkspace(workspaceRoot, options)
+        this.runWithManualEmbedding(() =>
+          this.knowledgeService.syncWorkspace(workspaceRoot, options)
+        )
     )
+  }
+
+  private runWithManualEmbedding<T>(callback: () => T): T {
+    return embeddingChatProviderContext.runWithManualEmbedding(callback)
   }
 }
 

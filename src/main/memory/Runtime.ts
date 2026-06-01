@@ -24,6 +24,7 @@ function createMemoryRuntime(configStore: ConfigStore, httpClient: HttpClient): 
         return configStore.store
       },
       getEmbeddingChatProvider: () => embeddingChatProviderContext.getProvider(),
+      isManualEmbeddingAllowed: () => embeddingChatProviderContext.isManualEmbeddingAllowed(),
     },
     httpClient,
     databaseProvider: databaseManager,

@@ -374,6 +374,25 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
   }
 }
 
+function normalizeStoredWorkerThreadMessages(value: unknown): ChatMessage[] {
+  if (!isArray(value)) {
+    return []
+  }
+
+  return value.filter((message): message is ChatMessage => {
+    if (!message || !isObject(message)) {
+      return false
+    }
+    const candidate = message as Partial<ChatMessage>
+    return (
+      isString(candidate.id) &&
+      (candidate.role === 'user' || candidate.role === 'assistant') &&
+      isArray(candidate.blocks) &&
+      isNumber(candidate.timestamp)
+    )
+  })
+}
+
 function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
   if (!isArray(value)) {
     return []
@@ -392,6 +411,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       taskId: isString(thread.taskId) ? thread.taskId : null,
       nodeId: isString(thread.nodeId) ? thread.nodeId : null,
       title: thread.title,
+      agentName: isString(thread.agentName) ? thread.agentName : null,
       roleId: toNullable(thread.roleId),
       phase: thread.phase || null,
       status: thread.status || null,
@@ -402,6 +422,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       output: normalizeStoredWorkerThreadOutput(thread.output),
       summary: isString(thread.summary) ? thread.summary : null,
       error: isString(thread.error) ? thread.error : null,
+      messages: normalizeStoredWorkerThreadMessages(thread.messages),
     }))
 }
 

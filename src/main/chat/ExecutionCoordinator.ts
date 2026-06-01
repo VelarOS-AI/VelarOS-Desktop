@@ -156,6 +156,7 @@ class ChatExecutionCoordinator {
           locale: request.locale,
           sessionId: request.sessionId,
           windowId: window.id,
+          agentExperienceMode: request.agentExperienceMode ?? systemConfig.agentExperienceMode,
           promptFeatures: request.promptFeatures,
           orchestratorMode,
           thinkingDepth,

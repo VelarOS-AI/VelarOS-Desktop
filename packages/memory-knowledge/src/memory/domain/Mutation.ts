@@ -272,11 +272,32 @@ export class MemoryMutation {
 
     this.repository.replaceChunks(record.id, indexedChunks)
 
+    if (!embeddingResult.ok) {
+      const error = AppError.fromJSON(embeddingResult.error)
+      this.repository.updateIndexState(
+        record.id,
+        MemoryIndexStatuses.PARTIAL,
+        error.message,
+        indexedChunks.length,
+        options.updateTimestamp
+      )
+      logVectorFailureOnce(
+        log,
+        'memory-mutation',
+        'memory indexed without complete vector sync',
+        error,
+        {
+          memoryId: record.id,
+        }
+      )
+      return this.getMemoryOrThrow(record.id)
+    }
+
     const vectorWriteResult = await Result.wrap(async () =>
       this.memoryVectors.replaceMemoryChunks(record, indexedChunks)
     )
 
-    if (embeddingResult.ok && vectorWriteResult.ok) {
+    if (vectorWriteResult.ok) {
       this.repository.updateIndexState(
         record.id,
         MemoryIndexStatuses.READY,
@@ -287,9 +308,7 @@ export class MemoryMutation {
     } else {
       const errorPayload = !vectorWriteResult.ok
         ? vectorWriteResult.error
-        : embeddingResult.ok
-          ? { code: 'UNKNOWN' as const, message: '向量索引状态未知' }
-          : embeddingResult.error
+        : { code: 'UNKNOWN' as const, message: '向量索引状态未知' }
       const error = AppError.fromJSON(errorPayload)
       this.repository.updateIndexState(
         record.id,

@@ -150,6 +150,7 @@ test('worker thread logs survive session disk serialization', () => {
         taskId: 'task-1',
         nodeId: 'discover',
         title: '理解代码上下文',
+        agentName: 'Scout',
         roleId: 'operator',
         phase: 'researching',
         status: 'completed',
@@ -160,6 +161,7 @@ test('worker thread logs survive session disk serialization', () => {
         output: 'done',
         summary: 'summary',
         error: null,
+        messages: [],
       },
     ],
   })
@@ -168,5 +170,86 @@ test('worker thread logs survive session disk serialization', () => {
 
   assert.equal(restored.workerThreads.length, 1)
   assert.equal(restored.workerThreads[0]?.threadId, 'thread-1')
+  assert.equal(restored.workerThreads[0]?.agentName, 'Scout')
   assert.equal(restored.workerThreads[0]?.output, 'done')
+})
+
+test('all worker thread chat transcripts survive session disk serialization', () => {
+  const session = createSession('threaded-transcripts-1', 100, 'balanced')
+  const serialized = serializeSessionForDisk({
+    ...session,
+    workerThreads: [
+      {
+        threadId: 'thread-1',
+        taskId: 'task-1',
+        nodeId: 'discover',
+        title: '探索上下文',
+        agentName: 'Scout',
+        roleId: 'operator',
+        phase: 'researching',
+        status: 'completed',
+        workspaceTarget: null,
+        dag: null,
+        startedAt: 10,
+        updatedAt: 20,
+        output: 'first summary',
+        summary: 'first',
+        error: null,
+        messages: [
+          {
+            id: 'thread-1:assistant:1',
+            role: 'assistant',
+            blocks: [{ type: 'text', text: 'first summary' }],
+            timestamp: 20,
+          },
+        ],
+      },
+      {
+        threadId: 'thread-2',
+        taskId: 'task-1',
+        nodeId: 'verify',
+        title: '验证修改',
+        agentName: 'Forge',
+        roleId: 'coder',
+        phase: 'verifying',
+        status: 'completed',
+        workspaceTarget: null,
+        dag: null,
+        startedAt: 30,
+        updatedAt: 40,
+        output: 'second summary',
+        summary: 'second',
+        error: null,
+        messages: [
+          {
+            id: 'thread-2:assistant:1',
+            role: 'assistant',
+            blocks: [
+              { type: 'text', text: 'second summary' },
+              {
+                type: 'tool-call',
+                toolCallId: 'worker-tool-1',
+                toolName: 'run_command',
+                args: { cmd: 'bun test' },
+                result: { status: 'passed' },
+                isRunning: false,
+                startedAt: 35,
+                finishedAt: 38,
+              },
+            ],
+            timestamp: 40,
+          },
+        ],
+      },
+    ],
+  })
+
+  const restored = restoreSessionFromDisk(JSON.parse(serialized) as StoredChatSession)
+
+  assert.equal(restored.workerThreads.length, 2)
+  assert.equal(restored.workerThreads[0]?.threadId, 'thread-1')
+  assert.equal(restored.workerThreads[1]?.threadId, 'thread-2')
+  assert.equal(restored.workerThreads[1]?.status, 'completed')
+  assert.equal(restored.workerThreads[0]?.messages.length, 1)
+  assert.equal(restored.workerThreads[1]?.messages[0]?.blocks.length, 2)
 })

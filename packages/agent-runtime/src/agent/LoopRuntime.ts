@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { SubAgentBlockedToolCategories } from '@velaros/core/constants/subAgent'
+import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
 import { AppError } from '@velaros/core/error'
 import type {
   AgentDelegationContract,
@@ -20,6 +22,11 @@ interface SubAgentOptionsLike {
   roleId?: AgentRoleId
   delegation?: AgentDelegationContract
   streamTextDeltas?: boolean
+  requestToolCategories?: (
+    categories: ToolCategoryId[],
+    reason: string,
+    options?: { childRoleId?: AgentRoleId }
+  ) => Promise<SubAgentToolCategoryRequestResult>
 }
 
 interface ResolveSubAgentDelegationArgs {
@@ -42,6 +49,7 @@ interface SubAgentToolScope {
 }
 
 interface SubAgentContextBase {
+  abortSignal: AbortSignal
   log: unknown
   role: {
     id: AgentRoleId
@@ -56,21 +64,54 @@ interface SubAgentContextBase {
   setCurrentVisibleToolNames(toolNames: string[]): void
   getCurrentVisibleToolSurfaceProfile?(toolName: string): unknown
   setCurrentVisibleToolSurfaceProfiles?(profiles: Record<string, unknown>): void
+  codingSession: {
+    enableToolCategories(categories: ToolCategoryId[], reason?: string): ToolCategoryId[]
+    getEnabledToolCategories(): ToolCategoryId[]
+    getEnabledPromptFeatures?: () => unknown[]
+    hasToolCategoryAccess(category: ToolCategoryId): boolean
+  }
   query(task: string, opts?: unknown): Promise<string>
+  requestToolCategoryAccess?: (
+    categories: ToolCategoryId[],
+    reason: string
+  ) => Promise<SubAgentToolCategoryRequestResult>
+}
+
+interface SubAgentToolCategoryRequestResult {
+  enabled: boolean
+  approved: boolean
+  autoApproved?: boolean
+  reason?: string
+  requestedCategories: ToolCategoryId[]
+  enabledCategories: ToolCategoryId[]
+  skippedCategories: ToolCategoryId[]
+  message: string
 }
 
 interface CreateSubAgentContextArgs<TContext extends SubAgentContextBase> {
   parentCtx: TContext
-  roleResolution: Pick<AgentRoleResolution, 'id' | 'label' | 'description' | 'nextAllowedRoles'>
+  roleResolution: Pick<
+    AgentRoleResolution,
+    'id' | 'label' | 'description' | 'nextAllowedRoles' | 'allowedTools'
+  >
   allowedTools: readonly string[]
   allowedCategories: readonly ToolCategoryId[]
+  getAllowedSubAgentTools: (tools?: string[]) => string[]
+  getToolNamesForCategories: (categories: ToolCategoryId[]) => string[]
   log: TContext['log']
+  requestToolCategories?: SubAgentOptionsLike['requestToolCategories']
 }
 
 interface ResolveSoloLoopToolsArgs {
   configuredTools?: readonly string[]
   roleAllowedTools: readonly string[]
   enabledToolNames: Iterable<string>
+}
+
+const BlockedSubAgentToolCategorySet = new Set<ToolCategoryId>(SubAgentBlockedToolCategories)
+
+function isBlockedSubAgentToolCategory(categoryId: ToolCategoryId): boolean {
+  return BlockedSubAgentToolCategorySet.has(categoryId)
 }
 
 /** 无显式合约时，从 query 参数构造最小委派合约。 */
@@ -112,23 +153,36 @@ function buildSubAgentInstruction(contract: AgentDelegationContract): string {
 
 /** 根据委派合约和目标角色收窄子 Agent 的工具及类别边界。 */
 function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentToolScope {
-  const baseAllowedTools = !args.delegation.authorizedToolCategories.isEmpty
+  const hasExplicitAuthorizedCategories = !args.delegation.authorizedToolCategories.isEmpty
+  const authorizedToolCategories = args.delegation.authorizedToolCategories.filter(
+    (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
+  )
+  const baseAllowedTools = hasExplicitAuthorizedCategories
     ? args.getAllowedSubAgentTools(
-        args.getToolNamesForCategories(args.delegation.authorizedToolCategories)
+        args.getToolNamesForCategories(authorizedToolCategories)
       )
     : args.getAllowedSubAgentTools([...args.roleResolution.allowedTools])
 
-  const allowedTools = baseAllowedTools.filter((toolName) =>
-    args.roleResolution.allowedTools.includes(toolName)
+  const allowedTools = baseAllowedTools.filter(
+    (toolName) => {
+      const categoryId = args.getToolCategoryId(toolName)
+      if (categoryId && isBlockedSubAgentToolCategory(categoryId)) {
+        return false
+      }
+      return (
+        args.roleResolution.allowedTools.includes(toolName) || toolName === 'enable_tool_categories'
+      )
+    }
   )
-  if (!args.delegation.authorizedToolCategories.isEmpty && allowedTools.isEmpty) {
+  if (!authorizedToolCategories.isEmpty && allowedTools.isEmpty) {
     throw new AppError(
       'VALIDATION',
-      `目标角色 ${args.roleResolution.label} 当前拿不到请求的工具分类：${args.delegation.authorizedToolCategories.join(', ')}`
+      `目标角色 ${args.roleResolution.label} 当前拿不到请求的工具分类：${authorizedToolCategories.join(', ')}`
     )
   }
 
   const allowedCategories = args.roleResolution.enabledToolCategories.filter((categoryId) =>
+    !isBlockedSubAgentToolCategory(categoryId) &&
     allowedTools.some((toolName) => args.getToolCategoryId(toolName) === categoryId)
   )
 
@@ -151,6 +205,93 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
 ): TContext {
   const allowedToolSet = new Set(args.allowedTools)
   const allowedCategorySet = new Set(args.allowedCategories)
+  const roleToolSet = new Set(
+    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, 'enable_tool_categories'])
+  )
+  const expandAllowedToolsForCategories = (categories: readonly ToolCategoryId[]): void => {
+    const enabledCategories = categories.filter(
+      (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
+    )
+    const nextToolNames = args.getAllowedSubAgentTools(args.getToolNamesForCategories(enabledCategories))
+    nextToolNames.forEach((toolName) => {
+      if (roleToolSet.has(toolName)) {
+        allowedToolSet.add(toolName)
+      }
+    })
+  }
+
+  const requestToolCategoryAccess = async (
+    categories: ToolCategoryId[],
+    reason: string
+  ): Promise<SubAgentToolCategoryRequestResult> => {
+    const expandedCategories = [
+      ...new Set(expandWorkspaceBundleInCategoryList(categories).filter((categoryId) => !!categoryId)),
+    ]
+    const blockedCategories = expandedCategories.filter(isBlockedSubAgentToolCategory)
+    const requestedCategories = expandedCategories.filter(
+      (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
+    )
+
+    if (expandedCategories.isEmpty) {
+      return {
+        enabled: false,
+        approved: false,
+        reason,
+        requestedCategories,
+        enabledCategories: args.parentCtx.codingSession.getEnabledToolCategories(),
+        skippedCategories: [],
+        message: '没有请求任何工具分类。',
+      }
+    }
+
+    if (requestedCategories.isEmpty) {
+      return {
+        enabled: false,
+        approved: false,
+        reason,
+        requestedCategories: expandedCategories,
+        enabledCategories: args.parentCtx.codingSession.getEnabledToolCategories(),
+        skippedCategories: expandedCategories,
+        message: `子 Agent 不开放这些工具分类：${blockedCategories.join(', ')}。`,
+      }
+    }
+
+    if (!args.requestToolCategories) {
+      return {
+        enabled: false,
+        approved: false,
+        reason,
+        requestedCategories: expandedCategories,
+        enabledCategories: args.parentCtx.codingSession.getEnabledToolCategories(),
+        skippedCategories: expandedCategories,
+        message: '父上下文未提供子 Agent 工具授权通道。',
+      }
+    }
+
+    const decision = await args.requestToolCategories(requestedCategories, reason, {
+      childRoleId: args.roleResolution.id,
+    })
+    if (!decision.approved) {
+      return decision
+    }
+
+    const approvedCategories = requestedCategories.filter(
+      (categoryId) => !decision.skippedCategories.includes(categoryId)
+    )
+    if (!approvedCategories.isEmpty) {
+      approvedCategories.forEach((categoryId) => allowedCategorySet.add(categoryId))
+      expandAllowedToolsForCategories(approvedCategories)
+      args.parentCtx.codingSession.enableToolCategories(approvedCategories, reason)
+    }
+
+    return {
+      ...decision,
+      enabled: !approvedCategories.isEmpty,
+      requestedCategories: expandedCategories,
+      enabledCategories: args.parentCtx.codingSession.getEnabledToolCategories(),
+      skippedCategories: [...blockedCategories, ...decision.skippedCategories],
+    }
+  }
 
   return {
     ...args.parentCtx,
@@ -163,18 +304,32 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
     },
     listTools: (scope = 'enabled') => {
       const visible = args.parentCtx.listTools(scope)
-      return visible.filter((tool) => allowedToolSet.has(tool.name))
+      return visible.filter((tool) =>
+        scope === 'enabled' ? allowedToolSet.has(tool.name) : roleToolSet.has(tool.name)
+      )
     },
     listToolCategories: (scope = 'enabled') => {
       const visible = args.parentCtx.listToolCategories(scope)
-      return visible.filter(
-        (category) =>
-          allowedCategorySet.has(category.category.id) &&
-          category.tools.some((tool) => allowedToolSet.has(tool.name))
-      )
+      return visible
+        .map((category) => {
+          const tools = category.tools.filter((tool) =>
+            scope === 'enabled' ? allowedToolSet.has(tool.name) : roleToolSet.has(tool.name)
+          )
+          return {
+            ...category,
+            enabled:
+              allowedCategorySet.has(category.category.id) &&
+              args.parentCtx.codingSession.hasToolCategoryAccess(category.category.id),
+            tools,
+          }
+        })
+        .filter(
+          (category) =>
+            !isBlockedSubAgentToolCategory(category.category.id) && !category.tools.isEmpty
+        )
     },
-    getEnabledToolCategories: () => [...args.allowedCategories],
-    getCurrentVisibleToolNames: () => [...args.allowedTools],
+    getEnabledToolCategories: () => [...allowedCategorySet],
+    getCurrentVisibleToolNames: () => [...allowedToolSet],
     setCurrentVisibleToolNames: () => {
       // 子 Agent 的工具边界由 delegation scope 固定，不能在子上下文内扩大。
     },
@@ -184,6 +339,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
       // 子 Agent 的 surface 边界由父上下文实际暴露结果决定。
     },
     dispatchSubAgent: undefined,
+    requestToolCategoryAccess,
     query: async () => {
       throw new AppError('VALIDATION', 'Sub-agent cannot spawn further agents')
     },

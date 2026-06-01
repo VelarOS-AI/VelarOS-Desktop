@@ -29,20 +29,32 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 
 const cx = StyleUtils.bindCx(styles)
 const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
+const EmptyToolActivityBlocks: ToolCallBlockType[] = []
 
 export function ToolActivityDisclosure({
   blocks,
   children,
+  defaultExpanded = false,
+  isRunning,
+  label,
 }: {
-  blocks: ToolCallBlockType[]
+  blocks?: ToolCallBlockType[]
   children: ReactNode
+  defaultExpanded?: boolean
+  isRunning?: boolean
+  label?: string
 }): ReactElement {
   const { t, locale } = useI18n()
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(defaultExpanded)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
-  const hasRunningTool = blocks.some((block) => block.isRunning)
-  const summary = useMemo(() => getToolActivityGroupSummary(blocks, locale), [blocks, locale])
-  const label = summary || t('chat.toolCalls')
+  const activityBlocks = blocks ?? EmptyToolActivityBlocks
+  const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
+  const summary = useMemo(
+    () =>
+      activityBlocks.length > 0 ? getToolActivityGroupSummary(activityBlocks, locale) : undefined,
+    [activityBlocks, locale]
+  )
+  const displayLabel = label || summary || t('chat.toolCalls')
 
   return (
     <div className={styles.toolActivityDisclosure}>
@@ -50,11 +62,11 @@ export function ToolActivityDisclosure({
         type="button"
         className={cx('toolActivityToggle', hasRunningTool && 'toolActivityToggleRunning')}
         aria-expanded={expanded}
-        title={label}
+        title={displayLabel}
         onClick={() => setExpanded((value) => !value)}
       >
         {hasRunningTool && <span className={styles.runningStatusDot} aria-hidden="true" />}
-        <span className={styles.toolActivityLabel}>{label}</span>
+        <span className={styles.toolActivityLabel}>{displayLabel}</span>
         <CaretRightIcon
           size={14}
           weight="bold"

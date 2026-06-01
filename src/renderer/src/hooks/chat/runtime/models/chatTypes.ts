@@ -194,6 +194,7 @@ export interface ChatWorkerThread {
   taskId: Nullable<string>
   nodeId: Nullable<string>
   title: string
+  agentName: Nullable<string>
   roleId: Nullable<StreamWorkerThreadPayload['roleId']>
   phase: Nullable<StreamWorkerThreadPayload['phase']>
   status: Nullable<StreamWorkerThreadPayload['status']>
@@ -204,6 +205,7 @@ export interface ChatWorkerThread {
   output: Nullable<string>
   summary: Nullable<string>
   error: Nullable<string>
+  messages: ChatMessage[]
 }
 
 /**

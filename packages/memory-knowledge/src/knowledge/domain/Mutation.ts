@@ -196,12 +196,33 @@ export class KnowledgeMutation {
 
     this.repository.replaceChunks(record.id, indexedChunks)
 
+    if (!embeddingResult.ok) {
+      const error = AppError.fromJSON(embeddingResult.error)
+      this.repository.updateIndexState(
+        record.id,
+        MemoryIndexStatuses.PARTIAL,
+        error.message,
+        indexedChunks.length,
+        options.updateTimestamp
+      )
+      logVectorFailureOnce(
+        log,
+        'knowledge-mutation',
+        'knowledge indexed without complete vector sync',
+        error,
+        {
+          knowledgeId: record.id,
+        }
+      )
+      return this.getKnowledgeOrThrow(record.id)
+    }
+
     // 向量库使用同 documentId 的 delete + add，保证旧 chunk 不会残留。
     const vectorWriteResult = await Result.wrap(async () =>
       this.vectorStore.replaceKnowledgeChunks(record, indexedChunks)
     )
 
-    if (embeddingResult.ok && vectorWriteResult.ok) {
+    if (vectorWriteResult.ok) {
       this.repository.updateIndexState(
         record.id,
         MemoryIndexStatuses.READY,
@@ -212,9 +233,7 @@ export class KnowledgeMutation {
     } else {
       const errorPayload = !vectorWriteResult.ok
         ? vectorWriteResult.error
-        : embeddingResult.ok
-          ? { code: 'UNKNOWN' as const, message: '知识向量索引状态未知' }
-          : embeddingResult.error
+        : { code: 'UNKNOWN' as const, message: '知识向量索引状态未知' }
       const error = AppError.fromJSON(errorPayload)
       this.repository.updateIndexState(
         record.id,
@@ -278,4 +297,3 @@ export class KnowledgeMutation {
     return knowledge
   }
 }
-

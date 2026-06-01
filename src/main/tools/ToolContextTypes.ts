@@ -6,6 +6,7 @@ import type { Logger } from '@shared/logger'
 import type {
   AgentDelegationContract,
   AgentDeveloperContext,
+  AgentExperienceMode,
   AgentProviderAdapterConfig,
   AgentRoleId,
   AgentSurfaceId,
@@ -215,6 +216,8 @@ export interface ToolContext {
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   /** 浏览器操作优先级：默认结构化代码驱动，或屏幕视觉驱动。 */
   browserControlMode: BrowserControlMode
+  /** 当前 Agent 体验模式；dispatch_agent 只在 team 模式暴露。 */
+  agentExperienceMode?: AgentExperienceMode
   /** 本次执行的模型运行时；后台测试上下文可能不注入。 */
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
@@ -274,6 +277,11 @@ export interface ToolContext {
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
   /** 主 Agent 按需派发子 Agent（dispatch_agent 工具入口）。 */
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
+  /** 子 Agent 运行中请求父上下文扩展工具分类。父上下文中为空。 */
+  requestToolCategoryAccess?: (
+    categories: ToolCategoryId[],
+    reason: string
+  ) => Promise<SubAgentToolCategoryRequestResult>
 }
 
 /** 子 Agent 查询选项。 */
@@ -292,6 +300,12 @@ export interface SubAgentOptions {
   runtimeOverride?: SubAgentRuntimeOverride
   /** 复用或注入执行事件总线。 */
   events?: ExecutionEventBus
+  /** 子 Agent 在运行中向父上下文申请扩展工具分类。 */
+  requestToolCategories?: (
+    categories: ToolCategoryId[],
+    reason: string,
+    options?: { childRoleId?: AgentRoleId }
+  ) => Promise<SubAgentToolCategoryRequestResult>
   /** 内部 worker 使用：把子 Agent 文本增量发给事件总线。 */
   streamTextDeltas?: boolean
   /**
@@ -303,9 +317,23 @@ export interface SubAgentOptions {
 
 /** dispatch_agent 工具入参（ToolContext 派发入口）。 */
 export interface SubAgentDispatchInput {
+  agentName?: string
   subagentType?: SubAgentTypeId
+  toolScope?: 'type_default' | 'inherit' | 'custom'
+  toolCategories?: ToolCategoryId[]
   prompt: string
   description?: string
+}
+
+export interface SubAgentToolCategoryRequestResult {
+  enabled: boolean
+  approved: boolean
+  autoApproved?: boolean
+  reason?: string
+  requestedCategories: ToolCategoryId[]
+  enabledCategories: ToolCategoryId[]
+  skippedCategories: ToolCategoryId[]
+  message: string
 }
 
 /** 子 Agent 可临时覆盖的模型运行时配置。 */

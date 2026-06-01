@@ -296,6 +296,9 @@ class QueryLoop<
       roleResolution,
       allowedTools,
       allowedCategories,
+      getAllowedSubAgentTools: (tools) => this.turnHelper.getAllowedSubAgentTools(tools),
+      getToolNamesForCategories: this.getToolNamesForCategories,
+      requestToolCategories: args.opts.requestToolCategories,
     })
     // 子 Agent 同样下发输入侧可用窗口，让其编辑工具按自身模型窗口做编辑预算（缺省回退保守默认）。
     childCtx.codingSession.setUsableContextWindowTokens?.(
@@ -326,6 +329,7 @@ class QueryLoop<
     let postWindDownToolTurns = 0
 
     for (let turn = 1; ; turn++) {
+      const allowedToolsForTurn = childCtx.getCurrentVisibleToolNames()
       if (args.parentCtx.abortSignal.aborted) {
         throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
       }
@@ -356,7 +360,7 @@ class QueryLoop<
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
         roleRuntime.model,
         childCtx,
-        allowedTools,
+        allowedToolsForTurn,
         roleRuntime.contextWindow
       )
 
@@ -433,7 +437,7 @@ class QueryLoop<
             systemPrompt,
             history,
             toolContext: childCtx,
-            allowedTools,
+            allowedTools: allowedToolsForTurn,
             events: args.opts.events,
             streamTextDeltas: !!args.opts.streamTextDeltas,
           })

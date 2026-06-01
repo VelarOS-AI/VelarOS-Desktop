@@ -365,6 +365,10 @@ const enableToolCategories = defineVelaTool<EnableToolCategoriesInput>({
   isConcurrencySafe: () => false,
   execute: async ({ categories = [], reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    if (ctx.requestToolCategoryAccess) {
+      return ctx.requestToolCategoryAccess(categories, reason)
+    }
+
     const skippedPluginCategories = categories.filter(isPluginBackedToolCategory)
     const rawToolCategoryRequest = [
       ...new Set(categories.filter((categoryId) => !isPluginBackedToolCategory(categoryId))),

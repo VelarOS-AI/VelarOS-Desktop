@@ -34,6 +34,7 @@ import type { FileChangeSummaryListEntry } from '@components/chat/conversation/f
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import { ToolActivityDisclosure } from '@components/chat/conversation/tools/MessageToolActivity'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { PlanToolRender } from '@components/debug/toolRenders/plan/PlanToolRender'
 import type {
@@ -44,6 +45,7 @@ import type {
 } from '@hooks/chat'
 import { useInterval, useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 
@@ -259,19 +261,34 @@ function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<string> {
   }
 }
 
+function getWorkerThreadStatusLabel(
+  thread: ChatWorkerThread,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  switch (thread.status) {
+    case 'completed':
+      return t('chat.workerThreadCompleted')
+    case 'failed':
+      return t('chat.workerThreadFailed')
+    case 'aborted':
+      return t('chat.workerThreadAborted')
+    case 'awaiting_confirmation':
+    case 'awaiting_input':
+    case 'pending':
+      return t('chat.workerThreadPending')
+    default:
+      return t('chat.workerThreadRunning')
+  }
+}
+
+function isWorkerThreadActive(thread: ChatWorkerThread): boolean {
+  return thread.status !== 'completed' && thread.status !== 'failed' && thread.status !== 'aborted'
+}
+
 function WorkerThreadStatusText({ thread }: { thread: ChatWorkerThread }): ReactElement {
   const { t } = useI18n()
 
-  switch (thread.status) {
-    case 'completed':
-      return <>{t('chat.workerThreadCompleted')}</>
-    case 'failed':
-      return <>{t('chat.workerThreadFailed')}</>
-    case 'pending':
-      return <>{t('chat.workerThreadPending')}</>
-    default:
-      return <>{t('chat.workerThreadRunning')}</>
-  }
+  return <>{getWorkerThreadStatusLabel(thread, t)}</>
 }
 
 function formatWorkerThreadList(
@@ -383,6 +400,8 @@ function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Null
       <div className={styles.workerThreadDagTitle}>{t('chat.workerThreadDagTitle')}</div>
       <div className={styles.workerThreadDagNodes}>
         {dagThreads.map((thread) => {
+          const threadIndex = threads.findIndex((candidate) => candidate.threadId === thread.threadId)
+          const displayName = formatWorkerThreadDisplayName(thread, Math.max(threadIndex, 0), t)
           const dependencies = thread.dag?.dependencies ?? []
           const inputs = thread.dag?.inputs ?? []
           const expectedOutputs = thread.dag?.expectedOutputs ?? []
@@ -402,9 +421,7 @@ function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Null
               )}
             >
               <div className={styles.workerThreadDagNodeHeader}>
-                <span className={styles.workerThreadDagNodeTitle}>
-                  {thread.nodeId ?? thread.title}
-                </span>
+                <span className={styles.workerThreadDagNodeTitle}>{displayName}</span>
                 <span className={styles.workerThreadDagNodeStatus}>
                   <WorkerThreadStatusText thread={thread} />
                 </span>
@@ -477,6 +494,18 @@ function WorkerThreadPanel({
   }
   const layoutKind = resolveWorkerThreadLayoutKind(threads.length)
   const shouldScrollThreadBody = layoutKind === 'three' || layoutKind === 'grid'
+  const activeThreadIndex = threads.findIndex(isWorkerThreadActive)
+  const focusThreadIndex = activeThreadIndex >= 0 ? activeThreadIndex : threads.length - 1
+  const focusThread = threads[focusThreadIndex]
+  const focusThreadLabel = t('chat.workerThreadActivityLabel', {
+    name: formatWorkerThreadDisplayName(focusThread, focusThreadIndex, t),
+    status: getWorkerThreadStatusLabel(focusThread, t),
+  })
+  const groupLabel = t('chat.workerThreadsGroupLabel', {
+    title: t('chat.workerThreadsGroupTitle'),
+    count: threads.length,
+    current: focusThreadLabel,
+  })
 
   return (
     <section
@@ -490,74 +519,82 @@ function WorkerThreadPanel({
       )}
       aria-label={t('chat.workerThreadsRegionAriaLabel')}
     >
-      <div className={styles.workerThreadHeader}>
-        <span>{t('chat.workerThreadsTitle')}</span>
-        <span>{threads.length}</span>
-      </div>
-      <WorkerThreadDagView threads={threads} />
-      <div
-        className={cx(
-          'workerThreadList',
-          layoutKind === 'single' && 'workerThreadListSingle',
-          layoutKind === 'two' && 'workerThreadListTwo',
-          layoutKind === 'three' && 'workerThreadListThree',
-          layoutKind === 'grid' && 'workerThreadListGrid'
-        )}
+      <ToolActivityDisclosure
+        defaultExpanded
+        isRunning={threads.some(isWorkerThreadActive)}
+        label={groupLabel}
       >
-        {threads.map((thread) => {
-          const targetLabel = formatWorkerThreadTarget(thread)
-          const isCompleted = thread.status === 'completed'
-          const isFailed = thread.status === 'failed'
+        <WorkerThreadDagView threads={threads} />
+        <div
+          className={cx(
+            'workerThreadList',
+            layoutKind === 'single' && 'workerThreadListSingle',
+            layoutKind === 'two' && 'workerThreadListTwo',
+            layoutKind === 'three' && 'workerThreadListThree',
+            layoutKind === 'grid' && 'workerThreadListGrid'
+          )}
+        >
+          {threads.map((thread, index) => {
+            const targetLabel = formatWorkerThreadTarget(thread)
+            const threadMessages = !thread.messages.isEmpty
+              ? thread.messages
+              : createWorkerThreadMessages(thread, t)
+            const displayName = formatWorkerThreadDisplayName(thread, index, t)
+            const statusLabel = getWorkerThreadStatusLabel(thread, t)
+            const metaLabel = [thread.title, targetLabel]
+              .filter((value): value is string => !!value)
+              .join(' · ')
+            const activityLabel = metaLabel
+              ? t('chat.workerThreadActivityLabelWithMeta', {
+                  name: displayName,
+                  status: statusLabel,
+                  meta: metaLabel,
+                })
+              : t('chat.workerThreadActivityLabel', {
+                  name: displayName,
+                  status: statusLabel,
+                })
 
-          return (
-            <article
-              key={thread.threadId}
-              className={cx(
-                'workerThreadItem',
-                shouldScrollThreadBody && 'workerThreadItemScrollable'
-              )}
-            >
-              <div className={styles.workerThreadItemHeader}>
-                <div className={styles.workerThreadTitleGroup}>
-                  <span className={styles.workerThreadTitle}>{thread.title}</span>
-                  {targetLabel ? (
-                    <span className={styles.workerThreadMeta}>{targetLabel}</span>
-                  ) : null}
-                </div>
-                <span
-                  className={cx(
-                    'workerThreadStatus',
-                    isCompleted && 'workerThreadStatusCompleted',
-                    isFailed && 'workerThreadStatusFailed'
-                  )}
-                >
-                  <WorkerThreadStatusText thread={thread} />
-                </span>
-              </div>
-              <div
+            return (
+              <article
+                key={thread.threadId}
                 className={cx(
-                  'workerThreadNestedChat',
-                  shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
+                  'workerThreadItem',
+                  shouldScrollThreadBody && 'workerThreadItemScrollable'
                 )}
               >
-                <ChatTranscript
-                  messages={createWorkerThreadMessages(thread, t)}
-                  sessionId={`${sessionId}:${thread.threadId}`}
-                  showToolDetails={false}
-                  activeWorkspaceRoot={activeWorkspaceRoot}
-                  workspaceRoots={workspaceRoots}
-                  billingModel={null}
-                  getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
-                  onOpenBrowserLink={onOpenBrowserLink}
-                  onOpenFileChange={onOpenFileChange}
-                  onReviewFileChanges={onReviewFileChanges}
-                  canRewindToMessage={false}
-                />
-              </div>
-            </article>
-          )
-        })}
-      </div>
+                <ToolActivityDisclosure
+                  defaultExpanded
+                  isRunning={isWorkerThreadActive(thread)}
+                  label={activityLabel}
+                >
+                  {metaLabel ? <div className={styles.workerThreadBodyMeta}>{metaLabel}</div> : null}
+                  <div
+                    className={cx(
+                      'workerThreadNestedChat',
+                      shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
+                    )}
+                  >
+                    <ChatTranscript
+                      messages={threadMessages}
+                      sessionId={`${sessionId}:${thread.threadId}`}
+                      showToolDetails
+                      activeWorkspaceRoot={activeWorkspaceRoot}
+                      workspaceRoots={workspaceRoots}
+                      billingModel={null}
+                      getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
+                      onOpenBrowserLink={onOpenBrowserLink}
+                      onOpenFileChange={onOpenFileChange}
+                      onReviewFileChanges={onReviewFileChanges}
+                      canRewindToMessage={false}
+                    />
+                  </div>
+                </ToolActivityDisclosure>
+              </article>
+            )
+          })}
+        </div>
+      </ToolActivityDisclosure>
     </section>
   )
 }

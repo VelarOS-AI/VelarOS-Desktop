@@ -13,7 +13,9 @@ import {
   DefaultMaxSubAgentsPerExecution,
   DefaultSubAgentSoftDeadlineMs,
   normalizeSubAgentTypeId,
+  SubAgentBlockedToolCategories,
 } from '@velaros/core/constants/subAgent'
+import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
 
 import { AppError } from '@shared/error'
 import type {
@@ -26,7 +28,12 @@ import type {
 import type { ConfigService } from '../config/Service'
 import type { ExecutionEventBus } from '../execution/Events'
 import { resolveTeamRuntimeSystemConfig } from '../execution/team/TeamRuntimeConfig'
-import type { AgentConfig, SubAgentDispatchInput, ToolContext } from '../tools/ToolTypes'
+import type {
+  AgentConfig,
+  SubAgentDispatchInput,
+  SubAgentToolCategoryRequestResult,
+  ToolContext,
+} from '../tools/ToolTypes'
 
 import type { AgentRunner } from './AgentRunner'
 import { SubAgentProgressLedger } from './SubAgentProgressLedger'
@@ -74,6 +81,7 @@ interface ExecuteWithRouteArgs {
   title: string
   threadId: string
   instruction: string
+  toolCategories: ToolCategoryId[]
   workspaceRoot: Nullable<string>
   route: TeamModelRouteResult
   /** 子 Agent 软上限时间戳（epoch ms）；到点收尾返回而非硬杀。 */
@@ -85,6 +93,7 @@ interface WorkerStatusArgs {
   threadId: string
   executionKey: string
   title: string
+  agentName: string
   typeConfig: ResolvedSubAgentTypeConfig
   workerPhase: TeamExecutionPhase
   status: ExecutionTaskStatus
@@ -107,6 +116,25 @@ const SubAgentCapabilityLabels: Partial<Record<ToolCategoryId, string>> = {
   'workspace-execute': '执行终端命令',
   'code-intelligence': '代码检索与分析',
 }
+
+const BlockedSubAgentToolCategorySet = new Set<ToolCategoryId>(SubAgentBlockedToolCategories)
+
+const FallbackSubAgentCodenames = [
+  'Atlas',
+  'Beacon',
+  'Cipher',
+  'Forge',
+  'Harbor',
+  'Lumen',
+  'Nova',
+  'Orion',
+  'Pioneer',
+  'Quest',
+  'Relay',
+  'Scout',
+  'Vector',
+  'Warden',
+]
 
 /**
  * 按需子 Agent 派发器。
@@ -183,46 +211,28 @@ class SubAgentDispatcher {
     // 同步自增可避免并发派发都读到旧值越过上限。未真正运行的（拒绝/授权出错）稍后退还。
     this.dispatchCountByExecution.set(executionKey, used + 1)
     const threadId = `subagent:${randomUUID()}`
+    const agentName = this.resolveAgentName(request.input.agentName, threadId)
     const workerPhase = mapSubAgentWorkerPhase(typeConfig.subagentType)
     const workerEvents = request.events.forWorkerExecution({
       threadId,
       taskId: executionKey,
       title,
+      agentName,
       roleId: typeConfig.roleId,
       phase: workerPhase,
     })
 
-    const statusBase = { request, threadId, executionKey, title, typeConfig, workerPhase }
-
-    // 子 Agent 授权统一由父线程裁决：full-access 直接放行；low-risk 在开跑前向用户
-    // 提取一次预先批准，批准后子 Agent 自主运行（运行期不再逐项确认）。
-    let autonomousParentCtx: ToolContext
-    try {
-      const authorization = await this.authorizeSubAgent(request, typeConfig, title)
-      if (!authorization.approved) {
-        // 未获授权的子 Agent 实际并未运行，退还预占的派发名额，避免反复拒绝把上限耗尽。
-        this.refundDispatchSlot(executionKey)
-        const reason = authorization.message?.trim() || '用户拒绝了本次子 Agent 派发授权。'
-        this.emitWorkerStatus({ ...statusBase, status: 'failed', summary: reason, error: reason })
-        return this.formatRejectionResult(reason)
-      }
-      autonomousParentCtx = this.buildAutonomousParentCtx(request.parentCtx)
-    } catch (error) {
-      const appError = AppError.from(error)
-      if (this.isAbortError(appError, request.parentCtx)) {
-        this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子 Agent 授权已中断。' })
-        throw appError
-      }
-      // 授权阶段（开跑前）出错同样未真正运行，退还名额。
-      this.refundDispatchSlot(executionKey)
-      this.emitWorkerStatus({
-        ...statusBase,
-        status: 'failed',
-        summary: appError.message.truncate(200),
-        error: appError.message,
-      })
-      return this.formatErrorResult(appError.message)
+    const statusBase = {
+      request,
+      threadId,
+      executionKey,
+      title,
+      agentName,
+      typeConfig,
+      workerPhase,
     }
+    const initialToolCategories = this.resolveInitialToolCategories(request, typeConfig)
+    const autonomousParentCtx = this.buildAutonomousParentCtx(request.parentCtx)
 
     // 走到这里说明本次派发将真正运行：登记进账本，供后续"无进展"判定与发现复用参考。
     this.progressLedger.recordDispatch(executionKey, signature)
@@ -241,6 +251,7 @@ class SubAgentDispatcher {
         workerEvents,
         title,
         threadId,
+        initialToolCategories,
         priorFindingsBriefing
       )
       // B：留存本次产出摘要，供同一执行内后续派发复用。
@@ -292,6 +303,7 @@ class SubAgentDispatcher {
       threadId: args.threadId,
       taskId: args.executionKey,
       title: args.title,
+      agentName: args.agentName,
       roleId: args.typeConfig.roleId,
       phase: args.workerPhase,
       status: args.status,
@@ -301,19 +313,24 @@ class SubAgentDispatcher {
     })
   }
 
+  private resolveAgentName(value: LooseOptional<string>, threadId: string): string {
+    const normalized = value?.trim()
+    if (normalized && /^[A-Za-z][A-Za-z -]*$/.test(normalized)) {
+      return normalized
+    }
+
+    let hash = 0
+    for (const char of threadId) {
+      hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+    }
+    return FallbackSubAgentCodenames[hash % FallbackSubAgentCodenames.length] ?? 'Atlas'
+  }
+
   /** 顶层执行结束后释放计数与信号量，避免无界增长。 */
   public clearExecution(executionKey: string): void {
     this.dispatchCountByExecution.delete(executionKey)
     this.semaphores.delete(executionKey)
     this.progressLedger.clear(executionKey)
-  }
-
-  /** 退还一个预占但未真正运行的派发名额（拒绝授权 / 开跑前出错）。 */
-  private refundDispatchSlot(executionKey: string): void {
-    const current = this.dispatchCountByExecution.get(executionKey)
-    if (isPresent(current)) {
-      this.dispatchCountByExecution.set(executionKey, Math.max(0, current - 1))
-    }
   }
 
   private async runWithOptionalWriteLease(
@@ -323,6 +340,7 @@ class SubAgentDispatcher {
     workerEvents: ExecutionEventBus,
     title: string,
     threadId: string,
+    toolCategories: ToolCategoryId[],
     priorFindingsBriefing: Nullable<string>
   ): Promise<string> {
     const systemConfig = resolveTeamRuntimeSystemConfig(
@@ -343,6 +361,7 @@ class SubAgentDispatcher {
       request.input,
       typeConfig,
       title,
+      toolCategories,
       priorFindingsBriefing
     )
     const route = this.modelRouter.resolve(
@@ -365,6 +384,7 @@ class SubAgentDispatcher {
       title,
       threadId,
       instruction,
+      toolCategories,
       workspaceRoot,
       route,
       softDeadlineAt,
@@ -381,7 +401,9 @@ class SubAgentDispatcher {
       const runQuery = async (): Promise<string> =>
         this.getAgentRunner().query(args.instruction, args.parentCtx, {
           roleId: args.typeConfig.roleId,
-          toolCategories: [...args.typeConfig.toolCategories],
+          toolCategories: args.toolCategories,
+          requestToolCategories: (categories, reason) =>
+            this.requestToolCategoriesForSubAgent(args.request, categories, reason),
           runtimeOverride: route.runtimeOverride,
           events: args.workerEvents,
           streamTextDeltas: true,
@@ -436,63 +458,160 @@ class SubAgentDispatcher {
     return parentCtx.abortSignal.aborted || error.code === 'EXECUTION_ABORTED'
   }
 
+  private resolveInitialToolCategories(
+    request: SubAgentDispatchRequest,
+    typeConfig: ResolvedSubAgentTypeConfig
+  ): ToolCategoryId[] {
+    switch (request.input.toolScope ?? 'type_default') {
+      case 'inherit':
+        return this.normalizeToolCategories(request.parentCtx.codingSession.getEnabledToolCategories())
+      case 'custom':
+        return this.normalizeToolCategories(request.input.toolCategories ?? [])
+      case 'type_default':
+      default:
+        return this.normalizeToolCategories([...typeConfig.toolCategories])
+    }
+  }
+
+  private normalizeToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+    const expanded = this.expandAndDedupeToolCategories(categories).filter(
+      (categoryId) => !this.isBlockedToolCategory(categoryId)
+    )
+    return [...new Set<ToolCategoryId>(['general', ...expanded])]
+  }
+
+  private async requestToolCategoriesForSubAgent(
+    request: SubAgentDispatchRequest,
+    categories: ToolCategoryId[],
+    reason: string
+  ): Promise<SubAgentToolCategoryRequestResult> {
+    const expandedRequest = this.expandAndDedupeToolCategories(categories).filter(
+      (categoryId) => categoryId !== 'general'
+    )
+    const blockedCategories = expandedRequest.filter((categoryId) =>
+      this.isBlockedToolCategory(categoryId)
+    )
+    const requestedCategories = expandedRequest.filter(
+      (categoryId) => !this.isBlockedToolCategory(categoryId)
+    )
+    const enabledBefore = request.parentCtx.codingSession.getEnabledToolCategories()
+
+    if (requestedCategories.isEmpty) {
+      return {
+        enabled: false,
+        approved: false,
+        reason,
+        requestedCategories: expandedRequest,
+        enabledCategories: enabledBefore,
+        skippedCategories: expandedRequest,
+        message: blockedCategories.isEmpty
+          ? '没有可为子 Agent 开放的工具分类。'
+          : `子 Agent 不开放这些工具分类：${blockedCategories.join(', ')}。请父 Agent 自行使用，或改派不依赖这些能力的子任务。`,
+      }
+    }
+
+    const enabledSetBefore = new Set(enabledBefore)
+    const missingCategories = requestedCategories.filter(
+      (categoryId) => !enabledSetBefore.has(categoryId)
+    )
+
+    if (!missingCategories.isEmpty) {
+      const execution = request.parentCtx.execution
+      if (!execution) {
+        return {
+          enabled: false,
+          approved: false,
+          reason,
+          requestedCategories: expandedRequest,
+          enabledCategories: enabledBefore,
+          skippedCategories: expandedRequest,
+          message: '父 Agent 当前没有用户确认通道，无法为子 Agent 扩展工具分类。',
+        }
+      }
+
+      const decision = await execution.awaitConfirmationDecision(
+        this.buildChildToolRequestMessage(missingCategories, reason),
+        request.parentCtx.abortSignal,
+        { approvalRisk: 'low' }
+      )
+      if (!decision.approved) {
+        return {
+          enabled: false,
+          approved: false,
+          autoApproved: isTrue(decision.autoApproved),
+          reason,
+          requestedCategories: expandedRequest,
+          enabledCategories: request.parentCtx.codingSession.getEnabledToolCategories(),
+          skippedCategories: expandedRequest,
+          message: decision.message || '父 Agent 未批准子 Agent 的工具分类扩展请求。',
+        }
+      }
+
+      request.parentCtx.codingSession.enableToolCategories(missingCategories, reason)
+    }
+
+    const enabledAfter = request.parentCtx.codingSession.getEnabledToolCategories()
+    const enabledSetAfter = new Set(enabledAfter)
+    const skippedCategories = [
+      ...blockedCategories,
+      ...requestedCategories.filter((categoryId) => !enabledSetAfter.has(categoryId)),
+    ]
+    const approvedCategories = requestedCategories.filter((categoryId) => enabledSetAfter.has(categoryId))
+
+    return {
+      enabled: !approvedCategories.isEmpty,
+      approved: !approvedCategories.isEmpty,
+      reason,
+      requestedCategories: expandedRequest,
+      enabledCategories: enabledAfter,
+      skippedCategories,
+      message: skippedCategories.isEmpty
+        ? '父 Agent 已批准并开放这些工具分类；请在下一轮使用对应工具。'
+        : blockedCategories.length > 0
+          ? `父 Agent 已处理请求，但子 Agent 永不开放这些工具分类：${blockedCategories.join(', ')}。其他未开放分类：${skippedCategories.filter((categoryId) => !blockedCategories.includes(categoryId)).join(', ') || '无'}。`
+        : `父 Agent 只开放了部分工具分类，未开放：${skippedCategories.join(', ')}。`,
+    }
+  }
+
+  private expandAndDedupeToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+    return [...new Set<ToolCategoryId>(expandWorkspaceBundleInCategoryList([...categories]))]
+  }
+
+  private isBlockedToolCategory(categoryId: ToolCategoryId): boolean {
+    return BlockedSubAgentToolCategorySet.has(categoryId)
+  }
+
+  private buildChildToolRequestMessage(
+    categories: readonly ToolCategoryId[],
+    reason: string
+  ): string {
+    return [
+      '子 Agent 请求扩展工具分类。',
+      `请求分类：${categories.join(', ')}`,
+      `理由：${reason}`,
+      `能力摘要：\n${this.summarizeCapabilities(categories)}`,
+    ].join('\n\n')
+  }
+
   private buildInstruction(
     input: SubAgentDispatchInput,
     typeConfig: ResolvedSubAgentTypeConfig,
     title: string,
+    toolCategories: readonly ToolCategoryId[],
     priorFindingsBriefing: Nullable<string>
   ): string {
     return [
       `子任务：${title}`,
       `类型：${typeConfig.subagentType}`,
+      `初始授权工具分类：${toolCategories.join(', ')}`,
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
+      '如果缺少工具分类，先用 view_tool_map/list_available_tools 确认可用性，再调用 enable_tool_categories 向父 Agent 说明需要哪些分类和理由；父 Agent 会返回批准、拒绝或用户确认后的结果。',
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)
       .join('\n\n')
-  }
-
-  private isFullAccess(config: AgentConfig): boolean {
-    return config.permissionApprovalMode === 'full-access'
-  }
-
-  /**
-   * 父线程统一裁决子 Agent 授权：
-   * - full-access：外界完全访问，直接放行；
-   * - low-risk：开跑前向用户提取一次预先批准（一张卡覆盖整段自主运行）；
-   * - 无交互通道（后台/无人值守）：放行，避免任务僵死。
-   */
-  private async authorizeSubAgent(
-    request: SubAgentDispatchRequest,
-    typeConfig: ResolvedSubAgentTypeConfig,
-    title: string
-  ): Promise<{ approved: boolean; message: Nullable<string> }> {
-    if (this.isFullAccess(request.config)) {
-      return { approved: true, message: null }
-    }
-    const execution = request.parentCtx.execution
-    if (!execution) {
-      return { approved: true, message: null }
-    }
-    const decision = await execution.awaitConfirmationDecision(
-      this.buildAuthorizationMessage(typeConfig, title),
-      request.parentCtx.abortSignal,
-      { requireManualApproval: true, approvalRisk: 'high' }
-    )
-    return { approved: decision.approved, message: decision.message }
-  }
-
-  private buildAuthorizationMessage(typeConfig: ResolvedSubAgentTypeConfig, title: string): string {
-    return [
-      `主 Agent 申请派发子 Agent：${title}`,
-      `类型：${typeConfig.subagentType}`,
-      `将自主使用以下能力（批准后运行期不再逐项确认）：\n${this.summarizeCapabilities(
-        typeConfig.toolCategories
-      )}`,
-      '批准后该子 Agent 将在当前工作区内自主运行直至完成。',
-    ].join('\n\n')
   }
 
   private summarizeCapabilities(categories: readonly ToolCategoryId[]): string {
@@ -533,10 +652,6 @@ class SubAgentDispatcher {
         return { approved: true, message: null, autoApproved: true }
       },
     }
-  }
-
-  private formatRejectionResult(message: string): string {
-    return `子 Agent 派发未获授权：${message}\n请改为自行完成该工作，或在征得用户同意后重试。`
   }
 
   /** 无进展熔断（硬拦截）的回灌文案：子 Agent 未运行，引导父 Agent 自行收口。 */

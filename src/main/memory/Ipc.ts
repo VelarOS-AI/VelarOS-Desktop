@@ -28,6 +28,7 @@ import type {
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
 
+import { embeddingChatProviderContext } from './EmbeddingChatProviderContext'
 import type { MemoryService } from './Service'
 
 class MemoryIpc extends IpcEndpoint {
@@ -43,17 +44,20 @@ class MemoryIpc extends IpcEndpoint {
       IpcChannel.Memory_Upsert,
       (_event, input: MemoryUpsertInput): Promise<MemoryRecord> =>
         // upsert 会在服务层完成字段校验、分块、embedding 和向量索引同步。
-        this.memoryService.upsertMemory(input)
+        this.runWithManualEmbedding(() => this.memoryService.upsertMemory(input))
     )
     this.handleResult(
       IpcChannel.Memory_ApproveCandidate,
-      (_event, id: string): Promise<MemoryRecord> => this.memoryService.approveMemoryCandidate(id)
+      (_event, id: string): Promise<MemoryRecord> =>
+        this.runWithManualEmbedding(() => this.memoryService.approveMemoryCandidate(id))
     )
     this.handleResult(
       IpcChannel.Memory_CreateFromChatQa,
       (_event, input: MemoryCreateFromChatQaInput): Promise<MemoryCreateFromChatQaResult> =>
         // 从聊天问答生成记忆时，由 MemoryService 统一构造标题、摘要和 metadata。
-        this.memoryService.createMemoryFromChatQa(input)
+        this.runWithManualEmbeddingForTrigger(input.trigger, () =>
+          this.memoryService.createMemoryFromChatQa(input)
+        )
     )
     this.handleResult(
       IpcChannel.Memory_CreateFromChatQaBackground,
@@ -94,12 +98,12 @@ class MemoryIpc extends IpcEndpoint {
       IpcChannel.Memory_Search,
       (_event, query: string, options?: MemorySearchOptions): Promise<MemorySearchResult[]> =>
         // 搜索会混合 SQLite FTS 和向量召回，IPC 层只转发 query/options。
-        this.memoryService.searchMemories(query, options)
+        this.runWithManualEmbedding(() => this.memoryService.searchMemories(query, options))
     )
     this.handleResult(
       IpcChannel.Memory_SetArchived,
       (_event, id: string, archived: boolean): Promise<MemoryRecord> =>
-        this.memoryService.setMemoryArchived(id, archived)
+        this.runWithManualEmbedding(() => this.memoryService.setMemoryArchived(id, archived))
     )
     this.handleResult(
       IpcChannel.Memory_Delete,
@@ -113,7 +117,7 @@ class MemoryIpc extends IpcEndpoint {
       IpcChannel.Memory_Reindex,
       (_event, options?: LooseOptional<MemoryReindexOptions>): Promise<MemoryReindexResult> =>
         // 重建索引支持按 id/status/runtime 过滤。
-        this.memoryService.reindexMemories(options || undefined)
+        this.runWithManualEmbedding(() => this.memoryService.reindexMemories(options || undefined))
     )
     this.handleResult(
       IpcChannel.Memory_Optimize,
@@ -140,7 +144,9 @@ class MemoryIpc extends IpcEndpoint {
     }
 
     try {
-      const result = await this.memoryService.createMemoryFromChatQa(input)
+      const result = await this.runWithManualEmbeddingForTrigger(input.trigger, () =>
+        this.memoryService.createMemoryFromChatQa(input)
+      )
       emit({
         ...basePayload,
         ok: true,
@@ -157,6 +163,20 @@ class MemoryIpc extends IpcEndpoint {
         completedAt: Date.now(),
       })
     }
+  }
+
+  private runWithManualEmbedding<T>(callback: () => T): T {
+    return embeddingChatProviderContext.runWithManualEmbedding(callback)
+  }
+
+  private runWithManualEmbeddingForTrigger<T>(
+    trigger: MemoryCreateFromChatQaInput['trigger'],
+    callback: () => T
+  ): T {
+    if ((trigger ?? 'manual') !== 'manual') {
+      return callback()
+    }
+    return this.runWithManualEmbedding(callback)
   }
 }
 

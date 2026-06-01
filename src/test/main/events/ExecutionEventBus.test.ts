@@ -118,6 +118,7 @@ test('ExecutionEventBus worker bus maps worker text into thread deltas when scop
     taskId: 'task-1',
     nodeId: 'discover',
     title: '理解代码上下文',
+    agentName: 'Scout',
     roleId: 'operator',
     phase: 'researching',
     workspaceTarget: { kind: 'project', rootPath: '/tmp/project' },
@@ -128,5 +129,46 @@ test('ExecutionEventBus worker bus maps worker text into thread deltas when scop
   assert.equal(events.length, 1)
   assert.equal(events[0]?.type, 'worker-thread')
   assert.equal(events[0]?.type === 'worker-thread' ? events[0].payload.event : null, 'delta')
+  assert.equal(events[0]?.type === 'worker-thread' ? events[0].payload.agentName : null, 'Scout')
   assert.equal(events[0]?.type === 'worker-thread' ? events[0].payload.text : null, 'hello')
+})
+
+test('ExecutionEventBus worker bus forwards worker tool events as thread chat events', () => {
+  const events: AgentEvent[] = []
+  const bus = new ExecutionEventBus({
+    agent: (event) => events.push(event),
+  })
+  const workerBus = bus.forWorkerExecution({
+    threadId: 'task-1',
+    taskId: 'task-1',
+    title: '检查实现',
+    agentName: 'Forge',
+    roleId: 'coder',
+    phase: 'verifying',
+  })
+
+  workerBus.emitToolStart({
+    toolCallId: 'worker-tool-1',
+    toolName: 'run_command',
+    args: { cmd: 'bun test' },
+  })
+  workerBus.emitToolDone({
+    toolCallId: 'worker-tool-1',
+    result: { status: 'passed' },
+    effects: { workspaceRefresh: false },
+  })
+
+  const workerEvents = events.filter((event) => event.type === 'worker-thread')
+
+  assert.equal(workerEvents.length, 2)
+  assert.equal(workerEvents[0]?.type === 'worker-thread' ? workerEvents[0].payload.agentName : null, 'Forge')
+  assert.equal(workerEvents[0]?.type === 'worker-thread' ? workerEvents[0].payload.event : null, 'chat-event')
+  assert.equal(
+    workerEvents[0]?.type === 'worker-thread' ? workerEvents[0].payload.chatEvent?.type : null,
+    'tool-start'
+  )
+  assert.equal(
+    workerEvents[1]?.type === 'worker-thread' ? workerEvents[1].payload.chatEvent?.type : null,
+    'tool-done'
+  )
 })

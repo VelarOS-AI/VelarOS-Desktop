@@ -31,6 +31,7 @@ import type {
 } from '@shared/types'
 
 import { IpcEndpoint } from '../ipc/Base'
+import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 
 import type { ChatService } from './Service'
 
@@ -144,7 +145,10 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Chat_SearchSessions,
-      (_event, payload: ChatSessionSearchRequest) => this.chatService.handleSearchSessions(payload)
+      (_event, payload: ChatSessionSearchRequest) =>
+        embeddingChatProviderContext.runWithManualEmbedding(() =>
+          this.chatService.handleSearchSessions(payload)
+        )
     )
 
     this.handleResult(

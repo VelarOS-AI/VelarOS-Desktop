@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { TurnRunner } from '@velaros/agent-runtime'
+import { resolveSubAgentToolScope, TurnRunner } from '@velaros/agent-runtime'
+import { SubAgentToolCategoriesByType } from '@velaros/core/constants/subAgent'
 
 test('TurnRunner excludes dispatch_agent from sub-agent tool allow list', () => {
   const runner = new TurnRunner({
@@ -21,18 +22,61 @@ test('TurnRunner excludes dispatch_agent from sub-agent tool allow list', () => 
   assert.ok(allowed.includes('ws.read'))
 })
 
-test('TurnRunner excludes any role: control tool from sub-agent tool allow list', () => {
+test('TurnRunner excludes control tools except parent capability requests', () => {
   const roles: Record<string, string> = {
+    enable_tool_categories: 'control',
     orchestrate_thing: 'control',
     'ws.read': 'inspect',
   }
   const runner = new TurnRunner({
-    names: ['orchestrate_thing', 'ws.read'],
+    names: ['enable_tool_categories', 'orchestrate_thing', 'ws.read'],
     getDescriptor: (name: string) => ({ categoryId: 'general', role: roles[name] }),
   } as any)
 
   const allowed = runner.getAllowedSubAgentTools()
-  // 即便不叫 dispatch_agent，只要 role 为 control 也应被挡在子 Agent 外。
+  // 子 Agent 可以通过 enable_tool_categories 向父 Agent 申请扩权，但不能拿到任意编排工具。
+  assert.ok(allowed.includes('enable_tool_categories'))
   assert.ok(!allowed.includes('orchestrate_thing'))
   assert.ok(allowed.includes('ws.read'))
+})
+
+test('default sub-agent categories do not expose memory or knowledge search by accident', () => {
+  assert.ok(!SubAgentToolCategoriesByType.explore.includes('memory'))
+  assert.ok(!SubAgentToolCategoriesByType.explore.includes('knowledge'))
+  assert.ok(!SubAgentToolCategoriesByType.general.includes('memory'))
+  assert.ok(!SubAgentToolCategoriesByType.general.includes('knowledge'))
+})
+
+test('sub-agent tool scope blocks memory even when a parent tries to authorize it', () => {
+  const toolCategories: Record<string, string> = {
+    search_memories: 'memory',
+    'ws.read': 'workspace-inspect',
+  }
+  const scope = resolveSubAgentToolScope({
+    delegation: {
+      title: 'memory check',
+      objective: 'read memory and workspace',
+      targetRoleId: 'coder',
+      authorizedToolCategories: ['memory', 'workspace-inspect'],
+      expectedOutput: 'task-result',
+      canDelegateFurther: false,
+      delegatedByRoleId: 'architect',
+    },
+    roleResolution: {
+      allowedTools: ['search_memories', 'ws.read', 'enable_tool_categories'],
+      enabledToolCategories: ['memory', 'workspace-inspect'],
+      label: 'Coder',
+    },
+    getToolNamesForCategories: (categories) =>
+      categories.flatMap((category) => {
+        if (category === 'memory') return ['search_memories']
+        if (category === 'workspace-inspect') return ['ws.read']
+        return []
+      }),
+    getAllowedSubAgentTools: (tools = []) => tools,
+    getToolCategoryId: (toolName) => (toolCategories[toolName] as any) ?? null,
+  })
+
+  assert.deepEqual(scope.allowedTools, ['ws.read'])
+  assert.deepEqual(scope.allowedCategories, ['workspace-inspect'])
 })

@@ -82,6 +82,7 @@ interface BuildToolContextArgs {
     | 'sessionId'
     | 'locale'
     | 'permissionApprovalMode'
+    | 'agentExperienceMode'
     | 'selectedSkillIds'
     | 'developerContext'
     | 'agentSurfaceId'
@@ -213,6 +214,7 @@ class ToolContextBuilder {
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
+    const agentExperienceMode = args.config.agentExperienceMode ?? 'solo'
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
     const browserControlMode = args.config.browserControlMode ?? 'code-first'
@@ -349,6 +351,7 @@ class ToolContextBuilder {
       developerContext,
       agentSurfaceId,
       browserControlMode,
+      agentExperienceMode,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -388,6 +391,7 @@ class ToolContextBuilder {
       setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
+      requestToolCategoryAccess: undefined,
     })
 
     // 返回给工具执行的正式上下文。
@@ -401,6 +405,7 @@ class ToolContextBuilder {
       developerContext,
       agentSurfaceId,
       browserControlMode,
+      agentExperienceMode,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -450,6 +455,7 @@ class ToolContextBuilder {
       setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
+      requestToolCategoryAccess: undefined,
     }
   }
 

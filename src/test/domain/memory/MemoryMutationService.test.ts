@@ -13,6 +13,7 @@ import { test } from 'bun:test'
 import { MemoryChunkBuilder, MemoryMutation, memoryMutationHelper } from '@velaros/memory-knowledge'
 
 import { MemoryKinds } from '@shared/constants/storage'
+import { AppError } from '@shared/error'
 import type { MemoryRecord } from '@shared/types'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
@@ -195,6 +196,76 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
   assert.ok(embeddedTexts.some((chunk) => chunk.includes('区块: 最新变更路径')))
   assert.ok(embeddedTexts.some((chunk) => chunk.includes('区块: 任务符号')))
   assert.ok(embeddedTexts.every((chunk) => chunk.includes('记忆标题: 任务：重构记忆检索')))
+})
+
+test('upsertMemory keeps text chunks but skips vector writes when embedding is not manual', async () => {
+  let storedRecord: Nullable<MemoryRecord> = null
+  let storedChunks: Array<{ chunkIndex: number; content: string }> = []
+  let vectorWriteCalls = 0
+
+  const repository = {
+    findMemoryById: (id: string) => (storedRecord?.id === id ? { ...storedRecord } : null),
+    upsertMemory: (record: MemoryRecord) => {
+      storedRecord = { ...record }
+    },
+    replaceChunks: (_memoryId: string, chunks: Array<{ chunkIndex: number; content: string }>) => {
+      storedChunks = chunks.map((chunk) => ({ ...chunk }))
+    },
+    updateIndexState: (
+      memoryId: string,
+      indexStatus: MemoryRecord['indexStatus'],
+      indexError: string,
+      chunkCount: number,
+      updatedAt: number
+    ) => {
+      if (!storedRecord || storedRecord.id !== memoryId) return
+      storedRecord = {
+        ...storedRecord,
+        indexStatus,
+        indexError,
+        chunkCount,
+        updatedAt,
+      }
+    },
+  } as const
+
+  const embeddingService = {
+    getRuntimeSelection: () => ({
+      provider: 'openai' as const,
+      model: 'text-embedding-3-small',
+    }),
+    embedTexts: async () => {
+      throw new AppError('PERMISSION', 'Embedding 只能由用户手动动作触发。')
+    },
+  } as const
+
+  const memoryVectors = {
+    replaceMemoryChunks: async () => {
+      vectorWriteCalls += 1
+    },
+  } as const
+
+  const service = new MemoryMutation(
+    repository as any,
+    embeddingService as any,
+    memoryVectors as any
+  )
+
+  const result = await service.upsertMemory({
+    id: 'auto-memory-1',
+    kind: 'session',
+    title: '自动记忆',
+    summary: '',
+    content: '自动路径只能写文本索引，不能触发 embedding。',
+    source: 'agent:auto',
+    tags: [],
+    metadata: {},
+  })
+
+  assert.equal(vectorWriteCalls, 0)
+  assert.ok(storedChunks.length > 0)
+  assert.equal(result.indexStatus, 'partial')
+  assert.match(result.indexError, /用户手动动作/)
 })
 
 test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async () => {

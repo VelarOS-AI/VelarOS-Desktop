@@ -22,6 +22,7 @@ test('worker thread deltas append output and final output replaces it', () => {
     taskId: 'task-1',
     nodeId: 'discover',
     title: '理解代码上下文',
+    agentName: 'Scout',
     roleId: 'operator',
     phase: 'researching',
     status: 'running',
@@ -64,6 +65,7 @@ test('worker thread deltas append output and final output replaces it', () => {
   })
 
   assert.equal(final.workerThreads.length, 1)
+  assert.equal(final.workerThreads[0]?.agentName, 'Scout')
   assert.equal(final.workerThreads[0]?.output, 'hello final')
   assert.equal(final.workerThreads[0]?.dag?.nodeId, 'discover')
   assert.deepEqual(final.workerThreads[0]?.dag?.expectedOutputs, ['相关文件摘要'])
@@ -93,4 +95,54 @@ test('worker thread delta output is capped until final output arrives', () => {
   })
 
   assert.equal(final.workerThreads[0]?.output, 'short final')
+})
+
+test('worker thread chat events build nested chat-renderable messages', () => {
+  const session = createSession('session-worker-thread-chat-events', 1)
+  const withDelta = applyWorkerThreadEventToSession(session, {
+    kind: 'worker-thread',
+    event: 'delta',
+    threadId: 'thread-1',
+    title: '检查实现',
+    timestamp: 10,
+    text: 'running tests',
+  })
+  const withToolCall = applyWorkerThreadEventToSession(withDelta, {
+    kind: 'worker-thread',
+    event: 'chat-event',
+    threadId: 'thread-1',
+    title: '检查实现',
+    timestamp: 11,
+    chatEvent: {
+      type: 'tool-start',
+      toolCallId: 'worker-tool-1',
+      toolName: 'run_command',
+      args: { cmd: 'bun test' },
+    },
+  })
+  const withToolResult = applyWorkerThreadEventToSession(withToolCall, {
+    kind: 'worker-thread',
+    event: 'chat-event',
+    threadId: 'thread-1',
+    title: '检查实现',
+    timestamp: 12,
+    chatEvent: {
+      type: 'tool-done',
+      toolCallId: 'worker-tool-1',
+      result: { status: 'passed' },
+    },
+  })
+
+  const thread = withToolResult.workerThreads[0]
+  const assistantMessage = thread?.messages.find((message) => message.role === 'assistant')
+  const toolBlock = assistantMessage?.blocks.find((block) => block.type === 'tool-call')
+
+  assert.equal(assistantMessage?.blocks[0]?.type, 'text')
+  assert.equal(
+    assistantMessage?.blocks[0]?.type === 'text' ? assistantMessage.blocks[0].text : null,
+    'running tests'
+  )
+  assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.toolName : null, 'run_command')
+  assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.isRunning : null, false)
+  assert.deepEqual(toolBlock?.type === 'tool-call' ? toolBlock.result : null, { status: 'passed' })
 })

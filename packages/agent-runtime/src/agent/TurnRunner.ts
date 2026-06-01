@@ -82,7 +82,8 @@ class TurnRunner {
       if (toolName === 'dispatch_agent') {
         return false
       }
-      return this.toolRegistry.getDescriptor(toolName)?.role !== 'control'
+      const role = this.toolRegistry.getDescriptor(toolName)?.role
+      return role !== 'control' || toolName === 'enable_tool_categories'
     })
   }
 

@@ -24,11 +24,15 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   usage: [
     '同一轮可多次调用 dispatch_agent 实现并行；系统会自动限制并发数。',
     'explore 用于只读搜索/分析；edit 用于代码修改；verify 用于测试/校验。',
+    'agent_name 必须是英文代号名，不要带数字，例如 Atlas、Forge、Scout、Beacon。',
+    'tool_scope 可用 type_default、inherit 或 custom；custom 时填写 tool_categories。',
     'prompt 必须自洽；description 用于 UI 展示。',
   ],
   examples: [
     {
+      agent_name: 'Scout',
       subagent_type: 'explore',
+      tool_scope: 'type_default',
       description: 'Scan auth module',
       prompt: 'Read src/auth and summarize login flow, key files, and risks.',
     },
@@ -39,6 +43,7 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   ],
   schema: dispatchAgentSchema,
   permissions: [],
+  isAvailable: (ctx) => ctx.agentExperienceMode === 'team',
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     if (!ctx.dispatchSubAgent) {
@@ -46,7 +51,10 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
     }
 
     return ctx.dispatchSubAgent({
+      agentName: input.agent_name,
       subagentType: input.subagent_type,
+      toolScope: input.tool_scope,
+      toolCategories: input.tool_categories,
       prompt: input.prompt,
       description: input.description,
     })
