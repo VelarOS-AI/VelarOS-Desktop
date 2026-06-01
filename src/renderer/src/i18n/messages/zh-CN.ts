@@ -721,7 +721,7 @@ export const zhCNMessages = {
     branchDeleteActive: '不能删除当前所在分支，请先切换到其它分支。',
     branchMenu: '分支',
     branchCurrent: '当前分支',
-    branchCreate: '在此新建分支',
+    branchCreate: '新建',
     branchCreateChild: '新建子分支…',
     branchCreateFrom: '从此节点分叉',
     branchCreateNamed: '新建命名分支…',

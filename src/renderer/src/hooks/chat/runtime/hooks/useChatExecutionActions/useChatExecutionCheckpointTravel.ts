@@ -28,8 +28,12 @@ import {
 import type { WithWorkspaceMutationLock } from './workspaceMutationLock'
 
 export interface CheckpointTravelOptions {
-  /** 是否同时还原工作区文件（false 时仅对话时间旅行，不动文件）。默认 true。 */
+  /** 是否同时还原工作区文件（false 时仅对话时间旅行，不动文件）。默认 false。 */
   restoreFiles?: boolean
+}
+
+function resolveRestoreFiles(options?: CheckpointTravelOptions): boolean {
+  return options?.restoreFiles ?? false
 }
 
 export interface UseChatExecutionCheckpointTravelParams {
@@ -106,10 +110,10 @@ export function useChatExecutionCheckpointTravel({
           return
         }
 
-        // target 为 null：回到头部（前进越过最后一个检查点）。
+        // 回到头部：仅当用户开启「还原工作区文件」且进入旅行时曾捕获过 head 文件快照时才还原磁盘。
         const head = session.headSnapshot
-        // 若进入旅行时曾捕获过 head 文件快照，回到头部必须还原文件（不受 restoreFiles 开关影响）。
-        const mustRestoreHeadFiles = isPresent(head) && !head.workspaceSnapshot.roots.isEmpty
+        const mustRestoreHeadFiles =
+          restoreFiles && isPresent(head) && !head.workspaceSnapshot.roots.isEmpty
         if (mustRestoreHeadFiles) {
           await restoreWorkspaceCheckpoint(sessionId, head.workspaceSnapshot)
         }
@@ -131,7 +135,7 @@ export function useChatExecutionCheckpointTravel({
       if (!isPresent(target)) {
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
       }
-      await applyTravel(target, options?.restoreFiles ?? true)
+      await applyTravel(target, resolveRestoreFiles(options))
     }
   )
 
@@ -141,7 +145,7 @@ export function useChatExecutionCheckpointTravel({
     if (!isPresent(result)) {
       return
     }
-    await applyTravel(result.target, options?.restoreFiles ?? true)
+    await applyTravel(result.target, resolveRestoreFiles(options))
   })
 
   const travelStepForward = useMemoizedFn(
@@ -151,7 +155,7 @@ export function useChatExecutionCheckpointTravel({
       if (!isPresent(result)) {
         return
       }
-      await applyTravel(result.target, options?.restoreFiles ?? true)
+      await applyTravel(result.target, resolveRestoreFiles(options))
     }
   )
 
@@ -160,7 +164,7 @@ export function useChatExecutionCheckpointTravel({
     if (!isPresent(session.headSnapshot)) {
       return
     }
-    await applyTravel(null, options?.restoreFiles ?? true)
+    await applyTravel(null, resolveRestoreFiles(options))
   })
 
   return { travelToCheckpoint, travelStepBack, travelStepForward, travelToHead }

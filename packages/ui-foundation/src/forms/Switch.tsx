@@ -12,6 +12,7 @@ const switchVariants = cva('velar-switch', {
     size: {
       default: 'velar-switch-size-default',
       sm: 'velar-switch-size-sm',
+      xs: 'velar-switch-size-xs',
     },
   },
   defaultVariants: {

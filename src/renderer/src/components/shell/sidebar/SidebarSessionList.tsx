@@ -85,6 +85,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const sessionsLabelId = useId()
   const sessionListRef = useRef<HTMLUListElement>(null)
+  const scrollHideTimerRef = useRef<Nullable<TimerLease>>(null)
+  const [scrollBarVisible, setScrollBarVisible] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const [transientKeyboardNavigationActive, setTransientKeyboardNavigationActive] = useState(false)
@@ -172,9 +174,19 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     saveSidebarSessionFolderConfig(folderConfig)
   }, [folderConfig])
 
+  const revealScrollBar = useCallback((): void => {
+    setScrollBarVisible(true)
+    scrollHideTimerRef.current?.cancel()
+    scrollHideTimerRef.current = timers.after(900, () => {
+      setScrollBarVisible(false)
+      scrollHideTimerRef.current = null
+    })
+  }, [timers])
+
   useEffect(
     () => (): void => {
       transientKeyboardNavigationTimerRef.current?.cancel()
+      scrollHideTimerRef.current?.cancel()
     },
     []
   )
@@ -680,7 +692,10 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         onSelectSession={actions.onSelectSession}
       />
 
-      <ScrollArea className={styles.body}>
+      <ScrollArea
+        className={`${styles.body} ${scrollBarVisible ? styles.bodyScrollActive : ''}`}
+        onScroll={revealScrollBar}
+      >
         {!collapsed && (
           <Stack asChild gap="xs">
             <ul

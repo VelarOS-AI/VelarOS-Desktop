@@ -1,24 +1,9 @@
 @reference "../../../index.css";
 
-.anchor {
-  @apply relative inline-flex overflow-visible;
-}
-
-.anchorTraveling {
-  color: var(--status-blue);
-}
-
-.badge {
-  @apply pointer-events-none absolute -right-0.5 -top-0.5 inline-flex min-w-3.5 items-center justify-center rounded-full px-0.5 text-[9px] font-bold leading-none;
-  height: 14px;
-  background: var(--status-blue);
-  color: #fff;
-}
-
 .panel[data-slot='popover-content'] {
   @apply overflow-hidden p-0 text-foreground;
-  width: 500px;
-  max-width: min(500px, calc(100vw - 24px));
+  width: 320px;
+  max-width: min(320px, calc(100vw - 24px));
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-overlay);
   background: #ffffff;
@@ -31,12 +16,16 @@
 }
 
 .panelHeader {
-  @apply flex items-center gap-1.5 border-b px-2.5 py-1.5;
+  @apply flex items-center justify-between gap-2 border-b px-2.5 py-1.5;
   border-color: rgba(15, 15, 15, 0.06);
 }
 
+.panelTitleRow {
+  @apply flex min-w-0 items-center gap-1;
+}
+
 .panelTitle {
-  @apply min-w-0 flex-1 text-[12px] font-semibold leading-4 text-foreground;
+  @apply text-[12px] font-semibold leading-4 text-foreground;
 }
 
 .helpButton {
@@ -57,12 +46,12 @@
 
 .panelBody {
   @apply grid min-h-0;
-  grid-template-columns: 196px minmax(0, 1fr);
-  height: 228px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: 220px;
 }
 
 .canvasColumn {
-  @apply min-h-0 border-r p-2;
+  @apply relative min-h-0 border-r p-1;
   border-color: rgba(15, 15, 15, 0.06);
 }
 
@@ -71,24 +60,25 @@
 }
 
 .timelineColumn {
-  @apply flex min-w-0 flex-col overflow-hidden;
+  @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
+  height: 100%;
 }
 
 .timelineHeader {
-  @apply flex shrink-0 items-center gap-1 border-b px-2 py-1.5;
+  @apply flex shrink-0 items-center justify-between gap-1 border-b px-1.5 py-1;
   border-color: rgba(15, 15, 15, 0.06);
 }
 
 .timelineBranchName {
-  @apply min-w-0 flex-1 text-[11px] font-semibold leading-4 text-foreground;
+  @apply min-w-0 flex-1 text-[10px] font-semibold leading-3 text-foreground;
 }
 
 .timelineActions {
-  @apply flex shrink-0 items-center gap-1;
+  @apply flex flex-wrap items-center gap-0.5;
 }
 
 .actionChip {
-  @apply inline-flex h-6 items-center rounded-md border-0 bg-transparent px-1.5 text-[10px] font-medium text-foreground outline-none;
+  @apply inline-flex h-5 max-w-full items-center rounded border-0 bg-transparent px-1 text-[9px] font-medium text-foreground outline-none;
   background: rgba(15, 15, 15, 0.04);
 }
 
@@ -101,7 +91,7 @@
 }
 
 .iconChip {
-  @apply inline-flex h-6 w-6 items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground outline-none;
+  @apply inline-flex h-5 w-5 items-center justify-center rounded border-0 bg-transparent text-muted-foreground outline-none;
   background: rgba(15, 15, 15, 0.04);
 }
 
@@ -115,12 +105,14 @@
 }
 
 .timelineScroll {
-  @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 py-1;
+  @apply min-h-0 overflow-y-auto overscroll-contain px-1 py-0.5;
+  flex: 1 1 0;
+  height: 0;
   scrollbar-width: thin;
 }
 
 .timelineEmpty {
-  @apply flex h-full items-center justify-center px-2 text-center text-[10px] leading-3 text-muted-foreground;
+  @apply flex h-full items-center justify-center px-1.5 text-center text-[9px] leading-3 text-muted-foreground;
 }
 
 .timeline {
@@ -128,13 +120,13 @@
 }
 
 .timelineItem {
-  @apply flex min-h-7 items-center gap-1.5;
+  @apply flex min-h-6 items-center gap-1;
 }
 
 .railDot {
   @apply shrink-0 rounded-full border bg-white;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-color: rgba(15, 15, 15, 0.18);
 }
 
@@ -149,7 +141,7 @@
 }
 
 .timelineRow {
-  @apply flex min-w-0 flex-1 items-center gap-1 rounded-md border-0 bg-transparent px-1.5 py-1 text-left outline-none;
+  @apply flex min-w-0 flex-1 items-center gap-0.5 rounded border-0 bg-transparent px-1 py-0.5 text-left outline-none;
   color: var(--foreground);
 }
 
@@ -166,17 +158,16 @@
 }
 
 .timelineLabel {
-  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-medium leading-4;
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-medium leading-3;
 }
 
 .timelineMeta {
-  @apply shrink-0 text-[9px] leading-3 text-muted-foreground;
+  @apply shrink-0 text-[8px] leading-3 text-muted-foreground;
 }
 
 .panelFooter {
-  @apply flex items-center justify-between gap-2 border-t px-2.5 py-1.5;
+  @apply flex items-center justify-between gap-2 border-t px-2.5 py-1;
   border-color: rgba(15, 15, 15, 0.06);
-  background: rgba(248, 250, 252, 0.65);
 }
 
 .restoreRow {
@@ -188,24 +179,31 @@
 }
 
 .contextMenu {
-  @apply fixed z-[200] flex min-w-[152px] flex-col gap-0.5 rounded-lg border bg-white p-1 shadow-lg;
-  border-color: rgba(15, 15, 15, 0.1);
+  @apply fixed z-[200] flex items-center gap-0.5 rounded-lg border bg-white/95 p-0.5 shadow-md backdrop-blur-sm;
+  border-color: rgba(15, 15, 15, 0.08);
+  transform: translate(-50%, 6px);
 }
 
-.menuItem {
-  @apply flex h-7 w-full items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-left text-[11px] text-foreground outline-none;
+.menuIcon {
+  @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground outline-none;
 }
 
-.menuItem:hover:not(:disabled) {
+.menuIcon:hover:not(:disabled) {
   background: var(--control-gray-hover-bg);
+  color: var(--foreground);
 }
 
-.menuItem:disabled {
-  opacity: 0.45;
+.menuIcon:disabled {
+  opacity: 0.35;
   cursor: default;
 }
 
-.menuItemDanger {
+.menuIconDanger:not(:disabled) {
+  color: var(--status-red, #dc2626);
+}
+
+.menuIconDanger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.08);
   color: var(--status-red, #dc2626);
 }
 
@@ -224,4 +222,23 @@
 
 .namePromptActions {
   @apply flex items-center justify-end gap-1;
+}
+
+.anchor {
+  @apply relative inline-flex overflow-visible;
+}
+
+.anchorIcon {
+  transform: rotate(-90deg);
+}
+
+.anchorTraveling {
+  color: var(--status-blue);
+}
+
+.badge {
+  @apply pointer-events-none absolute -right-0.5 -top-0.5 inline-flex min-w-3.5 items-center justify-center rounded-full px-0.5 text-[9px] font-bold leading-none;
+  height: 14px;
+  background: var(--status-blue);
+  color: #fff;
 }

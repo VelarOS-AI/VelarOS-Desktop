@@ -746,7 +746,7 @@ export const enUSMessages = {
     branchDeleteActive: 'The active branch cannot be deleted. Switch away first.',
     branchMenu: 'Branches',
     branchCurrent: 'Current branch',
-    branchCreate: 'Create branch here',
+    branchCreate: 'Create',
     branchCreateChild: 'New child branch…',
     branchCreateFrom: 'Fork from this node',
     branchCreateNamed: 'New named branch…',

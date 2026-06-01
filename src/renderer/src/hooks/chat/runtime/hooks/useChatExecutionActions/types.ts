@@ -44,9 +44,14 @@ export interface UseChatExecutionActionsReturn {
   sessionBranchActions: SessionBranchActions
 }
 
+export interface SessionBranchSwitchOptions {
+  /** 是否同时还原工作区文件（false 时仅切换对话分支，不动磁盘）。默认 false。 */
+  restoreFiles?: boolean
+}
+
 export interface SessionBranchActions {
   createSessionBranch: (name: string, sourceBranchId?: LooseOptional<string>) => Promise<void>
-  switchSessionBranch: (branchId: string) => Promise<void>
+  switchSessionBranch: (branchId: string, options?: SessionBranchSwitchOptions) => Promise<void>
   renameSessionBranch: (branchId: string, name: string) => void
   deleteSessionBranch: (branchId: string) => Promise<void>
 }

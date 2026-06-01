@@ -1,13 +1,40 @@
 @reference "../../../index.css";
 
 .viewport {
-  @apply relative min-h-0 min-w-0 overflow-hidden rounded-xl border;
+  @apply relative min-h-0 min-w-0 overflow-hidden;
   height: 100%;
   cursor: default;
-  border-color: rgba(15, 15, 15, 0.08);
-  background-color: rgba(248, 250, 252, 0.92);
-  background-image: radial-gradient(rgba(15, 15, 15, 0.1) 0.6px, transparent 0.6px);
-  background-size: 14px 14px;
+  background: transparent;
+}
+
+.zoomControls {
+  @apply absolute right-1 top-1 z-[1] flex items-center gap-px rounded border bg-white/92 p-px shadow-sm;
+  border-color: rgba(var(--status-blue-rgb), 0.18);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.viewport:hover .zoomControls,
+.zoomControls:hover,
+.zoomControls:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.zoomButton {
+  @apply inline-flex h-4 min-w-4 items-center justify-center rounded border-0 bg-transparent px-0.5 text-[8px] font-semibold outline-none;
+  color: var(--status-blue);
+}
+
+.zoomButton:hover:not(:disabled) {
+  background: var(--status-blue-soft);
+  color: var(--status-blue);
+}
+
+.zoomButton:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .viewportPanning {
@@ -25,9 +52,10 @@
 }
 
 .edge {
-  stroke: rgba(15, 15, 15, 0.18);
+  stroke: rgba(15, 15, 15, 0.16);
   stroke-width: 1.25;
-  stroke-linecap: round;
+  stroke-linecap: square;
+  stroke-linejoin: round;
 }
 
 .nodeGroup {
@@ -35,8 +63,8 @@
 }
 
 .nodeHalo {
-  fill: rgba(var(--status-blue-rgb), 0.1);
-  stroke: rgba(var(--status-blue-rgb), 0.28);
+  fill: rgba(var(--status-blue-rgb), 0.08);
+  stroke: rgba(var(--status-blue-rgb), 0.22);
   stroke-width: 1;
   pointer-events: none;
 }
@@ -48,7 +76,7 @@
 
 .node {
   fill: #ffffff;
-  stroke: rgba(15, 15, 15, 0.24);
+  stroke: rgba(15, 15, 15, 0.22);
   stroke-width: 1.5;
   pointer-events: none;
   transition:
@@ -57,7 +85,7 @@
 }
 
 .nodeGroup:hover .node {
-  stroke: rgba(var(--status-blue-rgb), 0.55);
+  stroke: rgba(var(--status-blue-rgb), 0.5);
 }
 
 .nodeGroupActive .node {
@@ -73,11 +101,6 @@
 .nodeGroupSelected .node {
   stroke: var(--status-blue);
   stroke-width: 2;
-}
-
-.canvasHint {
-  @apply pointer-events-none absolute bottom-1.5 right-2 text-[9px] leading-3 text-muted-foreground;
-  opacity: 0.72;
 }
 
 .hoverLabel {

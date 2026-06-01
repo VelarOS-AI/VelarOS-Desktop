@@ -1,21 +1,26 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+import type { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { useUnmount } from '@hooks/ahooks'
+import {
+  createTimerScopeLifecycleState,
+  markTimerScopeCommitted,
+  prepareTimerScopeRender,
+  type TimerScopeLifecycleState,
+} from '@hooks/ui/timerScopeLifecycle'
 
 function useTimerScope(name?: string): TimerScope {
-  const scopeRef = useRef<LooseOptional<TimerScope>>(null)
-  if (!scopeRef.current || scopeRef.current.isDisposed) {
-    scopeRef.current = new TimerScope({ name })
+  const lifecycleRef = useRef<LooseOptional<TimerScopeLifecycleState>>(null)
+  if (!lifecycleRef.current) {
+    lifecycleRef.current = createTimerScopeLifecycleState()
   }
 
-  useUnmount(() => {
-    scopeRef.current?.dispose()
-    scopeRef.current = null
-  })
+  const lifecycle = lifecycleRef.current
+  const timers = prepareTimerScopeRender(lifecycle, name)
 
-  return scopeRef.current
+  useEffect(() => markTimerScopeCommitted(lifecycle, timers), [lifecycle, timers])
+
+  return timers
 }
 
 export { useTimerScope }

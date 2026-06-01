@@ -27,6 +27,7 @@ import {
 } from '../../../state/session/sessionBranchTree.pure'
 
 import type { WithWorkspaceMutationLock } from './workspaceMutationLock'
+import type { SessionBranchSwitchOptions } from './types'
 
 /**
  * 会话内分支（session 级「类 git」分支）的执行动作（原地多根影子快照）。
@@ -46,7 +47,7 @@ export interface UseChatExecutionBranchesParams {
 
 export interface UseChatExecutionBranchesReturn {
   createSessionBranch: (name: string, sourceBranchId?: LooseOptional<string>) => Promise<void>
-  switchSessionBranch: (branchId: string) => Promise<void>
+  switchSessionBranch: (branchId: string, options?: SessionBranchSwitchOptions) => Promise<void>
   renameSessionBranch: (branchId: string, name: string) => void
   deleteSessionBranch: (branchId: string) => Promise<void>
 }
@@ -138,8 +139,10 @@ export function useChatExecutionBranches({
     }
   )
 
-  const switchSessionBranch = useMemoizedFn(async (branchId: string): Promise<void> => {
-    await withWorkspaceMutationLock(async () => {
+  const switchSessionBranch = useMemoizedFn(
+    async (branchId: string, options?: SessionBranchSwitchOptions): Promise<void> => {
+      const restoreFiles = options?.restoreFiles ?? false
+      await withWorkspaceMutationLock(async () => {
       const session = getActiveSession(stateRef.current)
       const sessionId = session.id
       if (branchId === session.activeBranchId) {
@@ -169,8 +172,10 @@ export function useChatExecutionBranches({
         return switched ?? current
       })
 
-      // ③ 原地把各 git 仓库工作树还原到目标分支的多根快照。
-      await restoreWorkspaceCheckpoint(sessionId, target.state.workspaceSnapshot)
+      // ③ 可选：原地把各 git 仓库工作树还原到目标分支的多根快照。
+      if (restoreFiles && !target.state.workspaceSnapshot.roots.isEmpty) {
+        await restoreWorkspaceCheckpoint(sessionId, target.state.workspaceSnapshot)
+      }
       bumpConversationVersion()
     })
   })

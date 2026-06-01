@@ -1,14 +1,13 @@
 import { type MouseEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  CaretLeftIcon,
-  CaretRightIcon,
+  ArrowsLeftRightIcon,
   CheckIcon,
-  GitBranchIcon,
-  GitForkIcon,
+  PlusIcon,
   PencilSimpleIcon,
   QuestionMarkIcon,
   TrashIcon,
+  TreeStructureIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
@@ -18,8 +17,6 @@ import { useChat } from '@hooks/chat'
 import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
 import {
   activeCheckpointIndex,
-  canStepBack,
-  canStepForward,
   isTimeTraveling,
 } from '@hooks/chat/state/session/conversationCheckpoints.pure'
 import { isMainBranch } from '@hooks/chat/state/session/sessionBranches.pure'
@@ -80,8 +77,6 @@ export function ChatBranchControl(): Nullable<ReactElement> {
     currentSession,
     isStreaming,
     runtime,
-    travelStepBack,
-    travelStepForward,
     travelToHead,
     travelToCheckpoint,
     sessionBranchActions,
@@ -94,7 +89,7 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   } = sessionBranchActions
 
   const [open, setOpen] = useState(false)
-  const [restoreFiles, setRestoreFiles] = useState(true)
+  const [restoreFiles, setRestoreFiles] = useState(false)
   const [selectedBranchId, setSelectedBranchId] = useState(currentSession.activeBranchId)
   const [contextMenu, setContextMenu] = useState<Nullable<BranchContextMenuState>>(null)
   const [namePrompt, setNamePrompt] = useState<Nullable<NamePromptState>>(null)
@@ -153,9 +148,10 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   const treeLayout = useMemo(
     () =>
       buildStructureTreeLayout(branchTree.map(toLayoutInput), {
-        horizontalSpacing: 30,
-        verticalSpacing: 36,
-        padding: 14,
+        horizontalSpacing: 22,
+        verticalSpacing: 30,
+        padding: 10,
+        nodeRadius: 5,
       }),
     [branchTree]
   )
@@ -177,8 +173,6 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   }
 
   const traveling = isSelectedActive && isTimeTraveling(selectedTimeline)
-  const canBack = isSelectedActive && canStepBack(selectedTimeline) && !locked
-  const canForward = isSelectedActive && canStepForward(selectedTimeline) && !locked
   const timelineInteractive = isSelectedActive && !locked
   const badgeCount = currentSession.checkpoints.checkpoints.length
   const anchorLabel = isTimeTraveling(currentSession.checkpoints)
@@ -251,10 +245,9 @@ export function ChatBranchControl(): Nullable<ReactElement> {
     }
     const branch = contextBranch
     const isActive = branch.id === currentSession.activeBranchId
-    const isMain = isMainBranch(branch)
     const forkLimit = canCreateBranchFrom(currentSession, branch.id)
     const canDelete =
-      !locked && !isMain && !isActive && !branchHasChildren(currentSession.branches, branch.id)
+      !locked && !isMainBranch(branch) && !isActive && !branchHasChildren(currentSession.branches, branch.id)
 
     return (
       <div
@@ -262,25 +255,27 @@ export function ChatBranchControl(): Nullable<ReactElement> {
         className={styles.contextMenu}
         style={{ left: contextMenu.x, top: contextMenu.y }}
         onPointerDown={(event) => event.stopPropagation()}
+        role="toolbar"
+        aria-label={t('chat.branchControlTitle')}
       >
-        {!isActive ? (
-          <button
-            type="button"
-            className={styles.menuItem}
-            disabled={locked}
-            onClick={() => {
-              setContextMenu(null)
-              run(() => switchSessionBranch(branch.id))
-            }}
-          >
-            <GitBranchIcon size={13} />
-            <span>{t('chat.branchSwitch')}</span>
-          </button>
-        ) : null}
         <button
           type="button"
-          className={styles.menuItem}
+          className={styles.menuIcon}
+          disabled={locked || isActive}
+          aria-label={t('chat.branchSwitch')}
+          title={t('chat.branchSwitch')}
+          onClick={() => {
+            setContextMenu(null)
+            run(() => switchSessionBranch(branch.id, options))
+          }}
+        >
+          <ArrowsLeftRightIcon size={14} weight="bold" />
+        </button>
+        <button
+          type="button"
+          className={styles.menuIcon}
           disabled={locked || !forkLimit.allowed}
+          aria-label={t('chat.branchCreateChild')}
           title={
             forkLimit.allowed
               ? t('chat.branchCreateChild')
@@ -292,31 +287,37 @@ export function ChatBranchControl(): Nullable<ReactElement> {
           }
           onClick={() => openCreatePrompt(branch.id)}
         >
-          <GitForkIcon size={13} />
-          <span>{t('chat.branchCreateChild')}</span>
+          <PlusIcon size={14} weight="bold" />
         </button>
         <button
           type="button"
-          className={styles.menuItem}
+          className={styles.menuIcon}
           disabled={locked}
+          aria-label={t('chat.branchRename')}
+          title={t('chat.branchRename')}
           onClick={() => openRenamePrompt(branch)}
         >
-          <PencilSimpleIcon size={13} />
-          <span>{t('chat.branchRename')}</span>
+          <PencilSimpleIcon size={14} weight="bold" />
         </button>
-        {canDelete ? (
-          <button
-            type="button"
-            className={cx('menuItem', 'menuItemDanger')}
-            onClick={() => {
-              setContextMenu(null)
-              run(() => deleteSessionBranch(branch.id))
-            }}
-          >
-            <TrashIcon size={13} />
-            <span>{t('chat.branchDelete')}</span>
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className={cx('menuIcon', 'menuIconDanger')}
+          disabled={!canDelete}
+          aria-label={t('chat.branchDelete')}
+          title={
+            canDelete
+              ? t('chat.branchDelete')
+              : isActive
+                ? t('chat.branchDeleteActive')
+                : t('chat.branchDeleteHasChildren')
+          }
+          onClick={() => {
+            setContextMenu(null)
+            run(() => deleteSessionBranch(branch.id))
+          }}
+        >
+          <TrashIcon size={14} weight="bold" />
+        </button>
       </div>
     )
   }
@@ -339,25 +340,27 @@ export function ChatBranchControl(): Nullable<ReactElement> {
             size="icon"
             className={cx('anchor', isTimeTraveling(currentSession.checkpoints) && 'anchorTraveling')}
           >
-            <GitBranchIcon size={16} weight="bold" />
+            <TreeStructureIcon size={16} weight="bold" className={styles.anchorIcon} />
             {badgeCount > 0 ? <span className={styles.badge}>{badgeCount}</span> : null}
           </IconButton>
         )}
       >
         <div className={styles.panelShell}>
           <div className={styles.panelHeader}>
-            <Text className={styles.panelTitle}>{t('chat.branchControlTitle')}</Text>
-            <BubbleTooltip
-              content={t('chat.branchControlHelpCombined')}
-              ariaLabel={t('chat.branchControlHelpAria')}
-              side="top"
-              align="end"
-              sideOffset={6}
-            >
-              <span className={styles.helpButton} tabIndex={0}>
-                <QuestionMarkIcon size={11} weight="bold" />
-              </span>
-            </BubbleTooltip>
+            <div className={styles.panelTitleRow}>
+              <Text className={styles.panelTitle}>{t('chat.branchControlTitle')}</Text>
+              <BubbleTooltip
+                content={t('chat.branchControlHelpCombined')}
+                ariaLabel={t('chat.branchControlHelpAria')}
+                side="top"
+                align="start"
+                sideOffset={6}
+              >
+                <span className={styles.helpButton} tabIndex={0}>
+                  <QuestionMarkIcon size={11} weight="bold" />
+                </span>
+              </BubbleTooltip>
+            </div>
             {traveling ? <span className={styles.travelingBadge}>{t('chat.checkpointTravelingShort')}</span> : null}
           </div>
 
@@ -373,7 +376,9 @@ export function ChatBranchControl(): Nullable<ReactElement> {
                   getNodeLabel={(nodeId) => branches.find((branch) => branch.id === nodeId)?.name ?? nodeId}
                   onSelectNode={setSelectedBranchId}
                   onContextMenuNode={openContextMenu}
-                  panHint={t('chat.branchControlCanvasPanHint')}
+                  zoomInLabel={t('browser.zoomIn')}
+                  zoomOutLabel={t('browser.zoomOut')}
+                  resetZoomLabel={t('browser.resetZoom')}
                 />
               </div>
             ) : null}
@@ -383,51 +388,18 @@ export function ChatBranchControl(): Nullable<ReactElement> {
                 <Text className={styles.timelineBranchName} truncate>
                   {selectedBranch?.name ?? t('chat.branchMenu')}
                 </Text>
-                <div className={styles.timelineActions}>
-                  {!isSelectedActive ? (
-                    <button
-                      type="button"
-                      className={styles.actionChip}
-                      disabled={locked}
-                      title={t('chat.branchControlSwitchBranch')}
-                      onClick={() => run(() => switchSessionBranch(selectedBranchId))}
-                    >
-                      {t('chat.branchControlSwitchBranch')}
-                    </button>
-                  ) : null}
-                  {isSelectedActive && !selectedTimeline.checkpoints.isEmpty ? (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.iconChip}
-                        disabled={!canBack}
-                        aria-label={t('chat.checkpointBack')}
-                        onClick={() => run(() => travelStepBack(options))}
-                      >
-                        <CaretLeftIcon size={12} weight="bold" />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.iconChip}
-                        disabled={!canForward}
-                        aria-label={t('chat.checkpointForward')}
-                        onClick={() => run(() => travelStepForward(options))}
-                      >
-                        <CaretRightIcon size={12} weight="bold" />
-                      </button>
-                      {traveling ? (
-                        <button
-                          type="button"
-                          className={styles.actionChip}
-                          disabled={locked}
-                          onClick={() => run(() => travelToHead(options))}
-                        >
-                          {t('chat.checkpointReturnToLatest')}
-                        </button>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
+                {!isSelectedActive ? (
+                  <button
+                    type="button"
+                    className={styles.iconChip}
+                    disabled={locked}
+                    aria-label={t('chat.branchControlSwitchBranch')}
+                    title={t('chat.branchControlSwitchBranch')}
+                    onClick={() => run(() => switchSessionBranch(selectedBranchId, options))}
+                  >
+                    <ArrowsLeftRightIcon size={12} weight="bold" />
+                  </button>
+                ) : null}
               </div>
 
               <div className={styles.timelineScroll}>
@@ -490,8 +462,8 @@ export function ChatBranchControl(): Nullable<ReactElement> {
               </BubbleTooltip>
             </div>
             <Switch
-              size="sm"
-              tone="neutral"
+              size="xs"
+              tone="default"
               checked={restoreFiles}
               disabled={locked}
               aria-label={t('chat.checkpointRestoreFiles')}
