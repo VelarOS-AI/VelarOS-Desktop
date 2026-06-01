@@ -1,34 +1,34 @@
-import type { WorkspaceCheckpointRef } from '@shared/types'
+import type { WorkspaceCheckpointSnapshot } from '@shared/types'
 
 import { GitShadowSnapshotEngine } from './GitShadowSnapshotEngine'
 
 interface CaptureCheckpointInput {
-  root: string
+  /** 会话当时的全部候选根（非 git 根会被自动跳过）。 */
+  roots: string[]
   sessionId: string
   checkpointId: string
   label?: LooseOptional<string>
 }
 
 interface RestoreCheckpointInput {
-  root: string
-  ref: WorkspaceCheckpointRef
+  snapshot: WorkspaceCheckpointSnapshot
 }
 
 interface DeleteCheckpointInput {
-  root: string
   sessionId: string
   checkpointId: string
-  ref: WorkspaceCheckpointRef
+  snapshot: WorkspaceCheckpointSnapshot
 }
 
 /**
- * 工作区快照服务：会话级时间旅行的「文件层」协调器。
+ * 工作区快照服务：会话级时间旅行 / 分支切换的「文件层」协调器（原地多根）。
  *
- * 职责：按根目录探测可用引擎（v1 仅 git 影子快照，非 git 根优雅降级为仅对话时间旅行），
- * 对外暴露捕获 / 还原 / 删除检查点的统一入口。检查点元数据（列表、游标、与对话快照的对应关系）
- * 由会话持久化层拥有；本服务保持无状态，仅执行底层引擎操作并返回可持久化的引用。
+ * 职责：对会话当时的**每个 git 根**各做一次影子快照（私有 ref），把多根结果聚合成一个
+ * {@link WorkspaceCheckpointSnapshot} 返回；还原 / 删除时按快照里记录的根逐个原地操作。
+ * 非 git 根自动跳过（退化为仅对话）。本服务无状态，元数据（列表、游标、分支血缘）由会话持久化层拥有。
  *
  * 安全：底层 git 引擎只写私有 ref、用隔离 index，绝不触碰用户分支/HEAD/index/stash（见引擎注释）。
+ * 原地语义：还原直接改对应仓库的真实工作树（不建 worktree、不切活动根、不碰 node_modules）。
  */
 class WorkspaceSnapshotService {
   private readonly log = Log.tag('WorkspaceSnapshotService')
@@ -36,7 +36,7 @@ class WorkspaceSnapshotService {
 
   constructor(private readonly gitEngine: GitShadowSnapshotEngine = new GitShadowSnapshotEngine()) {}
 
-  /** 当前工作区是否支持文件级快照（结果按根目录缓存）。 */
+  /** 某根是否支持文件级快照（是否 git 工作树；结果按根目录缓存）。 */
   public async isSupported(root: string): Promise<boolean> {
     const cached = this.availability.get(root)
     if (isPresent(cached)) {
@@ -48,50 +48,64 @@ class WorkspaceSnapshotService {
   }
 
   /**
-   * 捕获一个工作区检查点；不支持文件快照时返回 `unsupported`（不报错，让检查点退化为仅对话）。
+   * 对所有候选根逐个捕获影子快照，聚合成多根快照。
+   *
+   * 非 git 根跳过；单根捕获失败不阻断其余根（记录原因）。返回的 `roots` 为空表示无任何可快照根。
    */
-  public async capture(input: CaptureCheckpointInput): Promise<WorkspaceCheckpointRef> {
-    if (!(await this.isSupported(input.root))) {
-      return { kind: 'unsupported' }
+  public async capture(input: CaptureCheckpointInput): Promise<WorkspaceCheckpointSnapshot> {
+    const roots: WorkspaceCheckpointSnapshot['roots'] = []
+    for (const root of input.roots) {
+      if (!(await this.isSupported(root))) {
+        continue
+      }
+      try {
+        const { commitId } = await this.gitEngine.capture({
+          root,
+          sessionId: input.sessionId,
+          checkpointId: input.checkpointId,
+          message: input.label,
+        })
+        roots.push({ root, commitId })
+      } catch (error) {
+        // 单根捕获失败不应阻断对话或其余根，跳过并记录原因。
+        this.log.warn('workspace checkpoint capture failed for root; skipping', {
+          sessionId: input.sessionId,
+          checkpointId: input.checkpointId,
+          root,
+          error: String(error),
+        })
+      }
     }
-    try {
-      const { commitId } = await this.gitEngine.capture({
-        root: input.root,
-        sessionId: input.sessionId,
-        checkpointId: input.checkpointId,
-        message: input.label,
-      })
-      return { kind: 'git', commitId }
-    } catch (error) {
-      // 捕获失败不应阻断对话流程，降级为仅对话检查点并记录原因。
-      this.log.warn('workspace checkpoint capture failed; degrading to conversation-only', {
-        sessionId: input.sessionId,
-        checkpointId: input.checkpointId,
-        error: String(error),
-      })
-      return { kind: 'unsupported' }
-    }
+    return { roots }
   }
 
-  /** 把工作区还原到给定检查点引用；返回是否真的还原了文件。 */
-  public async restore(input: RestoreCheckpointInput): Promise<{ restored: boolean }> {
-    if (input.ref.kind !== 'git') {
-      return { restored: false }
+  /** 按多根快照原地还原各仓库工作树；单根失败不阻断其余根，返回成功还原的根数。 */
+  public async restore(input: RestoreCheckpointInput): Promise<{ restored: boolean; restoredRoots: number }> {
+    let restoredRoots = 0
+    for (const entry of input.snapshot.roots) {
+      try {
+        await this.gitEngine.restore({ root: entry.root, commitId: entry.commitId })
+        restoredRoots += 1
+      } catch (error) {
+        this.log.warn('workspace checkpoint restore failed for root; skipping', {
+          root: entry.root,
+          commitId: entry.commitId,
+          error: String(error),
+        })
+      }
     }
-    await this.gitEngine.restore({ root: input.root, commitId: input.ref.commitId })
-    return { restored: true }
+    return { restored: restoredRoots > 0, restoredRoots }
   }
 
-  /** 删除某检查点对应的底层快照对象（会话删除或超出保留上限时调用，幂等）。 */
+  /** 删除多根快照对应的底层影子 ref（会话/分支删除或超出保留上限时调用，逐根幂等）。 */
   public async deleteCheckpoint(input: DeleteCheckpointInput): Promise<void> {
-    if (input.ref.kind !== 'git') {
-      return
+    for (const entry of input.snapshot.roots) {
+      await this.gitEngine.deleteCheckpoint({
+        root: entry.root,
+        sessionId: input.sessionId,
+        checkpointId: input.checkpointId,
+      })
     }
-    await this.gitEngine.deleteCheckpoint({
-      root: input.root,
-      sessionId: input.sessionId,
-      checkpointId: input.checkpointId,
-    })
   }
 }
 

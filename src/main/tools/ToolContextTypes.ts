@@ -256,6 +256,14 @@ export interface ToolContext {
   listTools: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
   /** 列出当前上下文可见工具类别。 */
   listToolCategories: (scope?: ToolAvailabilityScope) => ToolCategoryOverview[]
+  /**
+   * 返回某个已授权工具的真实 JSON input schema（按当前 surface），未授权时为 null。
+   * 供 ContextOS `tool_space read` 对 reflect-eligible 工具暴露权威参数；不改变会话状态。
+   */
+  describeToolInputSchema?: (
+    toolName: string
+  ) => Nullable<{ profileId: ToolSurfaceProfileId | 'base'; description: string; schema: unknown }>
+
   /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
   /** 本轮模型 schema 中真实暴露的工具名；运行模式裁剪后由 agent loop 写入。 */

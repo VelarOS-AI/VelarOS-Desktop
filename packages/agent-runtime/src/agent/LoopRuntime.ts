@@ -170,7 +170,7 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
         return false
       }
       return (
-        args.roleResolution.allowedTools.includes(toolName) || toolName === 'enable_tool_categories'
+        args.roleResolution.allowedTools.includes(toolName) || toolName === 'tool_space'
       )
     }
   )
@@ -206,7 +206,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
   const allowedToolSet = new Set(args.allowedTools)
   const allowedCategorySet = new Set(args.allowedCategories)
   const roleToolSet = new Set(
-    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, 'enable_tool_categories'])
+    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, 'tool_space'])
   )
   const expandAllowedToolsForCategories = (categories: readonly ToolCategoryId[]): void => {
     const enabledCategories = categories.filter(

@@ -717,7 +717,6 @@ export const zhCNMessages = {
     checkpointHeadCaptureFailed:
       '无法捕获当前工作区状态，已取消文件还原。请确认当前目录是 Git 仓库且工作区可写。',
     branchWhileActive: '当前回合仍在进行，暂时无法切换或新建分支。',
-    branchWorktreeFailed: '无法创建或打开分支工作树，请确认当前目录是 Git 仓库且工作区可写。',
     branchNotFound: '找不到目标分支。',
     branchDeleteActive: '不能删除当前所在分支，请先切换到其它分支。',
     branchMenu: '分支',
@@ -728,10 +727,11 @@ export const zhCNMessages = {
     branchRename: '重命名分支',
     branchDelete: '删除分支',
     branchNamePrompt: '分支名称',
-    branchWorktreePath: '工作树：{path}',
     branchMainInPlace: 'main（工作目录原地）',
-    branchConversationOnly: '仅对话分支（非 git 工作区）',
+    branchInPlace: '原地分支（多仓库文件快照）',
     branchCount: '分支 · {total}',
+    branchControlTitle: '历史与分支',
+    branchControlEmpty: '暂无检查点',
     thinkingProcess: '思考过程',
     thinkingTranslate: '翻译',
     thinkingTranslating: '翻译中…',
@@ -2412,10 +2412,8 @@ export const zhCNMessages = {
       'memory:write': '记忆写入',
     },
     toolNames: {
-      list_available_tools: '列出可用工具',
-      view_tool_map: '工具地图',
-      load_tool_schemas: '加载工具 Schema',
-      list_inactive_plugins: '列出未启用插件',
+      tool_space: '工具空间',
+      tool_reflect: '反射调用工具',
       show_user_action_card: '推送行动卡片',
       show_user_action_cards: '推送动作卡片组',
       retrieve_chat_context: '取回压缩上下文',
@@ -2423,8 +2421,6 @@ export const zhCNMessages = {
       read_evidence: '读取上下文证据',
       read_tool_payload: '读取工具 Payload',
       search_terminal_output: '搜索终端输出',
-      enable_tool_categories: '启用工具',
-      disable_tool_categories: '卸载工具',
       update_plan: '计划',
       get_plan: '读取计划',
       visualize_read_me: '组件指南',
@@ -2586,13 +2582,10 @@ export const zhCNMessages = {
       switch_run_profile: '切换运行模式',
     },
     toolDescriptions: {
-      list_available_tools:
-        '分页列出当前上下文真实可用工具；可按分类或工具名前缀过滤，hasMore=true 时用 nextCursor 继续翻页，回答可用能力只能依据已返回页面。',
-      view_tool_map:
-        '分页返回按需分类 id 与工具名，无说明；可按分类或工具名前缀过滤，缺非插件分类用 enable_tool_categories，已知工具名但 schema 未暴露用 load_tool_schemas。',
-      load_tool_schemas: '按工具名请求下一轮注入具体 schema，并保护这些工具不被运行模式预算裁剪。',
-      list_inactive_plugins:
-        '分页查询缺失插件 manifest；可按意图、插件 id 或前缀过滤，只读且不会自动开启插件。',
+      tool_space:
+        'ContextOS 工具空间系统调用：find/page/read/replace 工具页；page-in 会在固定 schema 内存预算下更新下一轮 AI SDK tools。',
+      tool_reflect:
+        '一次性反射调用已授权的隐藏工具；不会把工具页常驻到后续轮次，仍走正常执行器、权限策略、确认流和审计事件。',
       show_user_action_card:
         '展示一张用户动作卡片；可配置动作、阻塞行为、表单预设/XML 和可选超时。',
       show_user_action_cards:
@@ -2604,10 +2597,6 @@ export const zhCNMessages = {
         '读取 Context OS evidence ledger 中的证据记录；stale 或 reread-required 证据必须重新读文件。',
       read_tool_payload: '按 toolCallId 读取保存的工具 payload，适合在摘要不足时补取历史工具结果。',
       search_terminal_output: '搜索保存的内部终端日志片段；工作区当前状态仍需用工作区工具确认。',
-      enable_tool_categories:
-        '向用户申请加载非插件工具分类；Office/Browser/Widget 必须由用户在聊天页手动开启。',
-      disable_tool_categories:
-        '卸载已加载的按需工具分类或插件标记；默认类别不可卸，收回后工具从本轮列表移除。',
       update_plan: '建立或更新当前多步骤任务的可见执行计划。',
       get_plan: '读取当前可见执行计划和推荐下一步。',
       visualize_read_me: '读取可视化组件的设计与实现指南。',

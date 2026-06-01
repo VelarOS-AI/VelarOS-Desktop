@@ -187,15 +187,10 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     '复杂工具：跨文件、网页、文档、表格、幻灯片、命令执行、记忆、知识库、网页搜索、外部信息或写操作都算复杂；必须遵循本协议和工具 description 中的强制流程。',
   ]
 
-  const discovery = [
-    hasRuntimeTool(snapshot, 'list_available_tools')
-      ? '当前可见工具：list_available_tools（可分页）'
-      : null,
-    hasRuntimeTool(snapshot, 'view_tool_map') ? '按需能力索引：view_tool_map（可分页）' : null,
-    hasRuntimeTool(snapshot, 'load_tool_schemas') ? '按工具名加载 schema：load_tool_schemas' : null,
-  ].filter(Boolean)
-  if (!discovery.isEmpty) {
-    lines.push(`1) ${discovery.join('；')}。`)
+  if (hasRuntimeTool(snapshot, 'tool_space')) {
+    lines.push(
+      '1) ContextOS 工具空间：用 tool_space(op=find/page/read/replace) 查找、分页、读取和替换工具页；replace page-in 后下一轮 AI SDK tools 才会暴露目标工具完整 schema。'
+    )
   }
 
   if (hasRuntimeTool(snapshot, 'switch_tool_surface_profile')) {
@@ -204,28 +199,16 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     )
   }
 
-  if (
-    hasRuntimeTool(snapshot, 'list_inactive_plugins') &&
-    hasRuntimeTool(snapshot, 'show_user_action_cards')
-  ) {
+  if (hasRuntimeTool(snapshot, 'tool_space') && hasRuntimeTool(snapshot, 'show_user_action_cards')) {
     lines.push(
-      '3) 插件：已在本轮运行态开启的插件不要重复请求；只有确认 Office、Browser Use 或 Widget 未开启且任务必需时，才先用可分页 list_inactive_plugins 查询，再用 show_user_action_cards 请求用户开启。必需则 blocking=true，可选则 false。'
+      '3) 插件：已在本轮运行态开启的插件不要重复请求；只有确认 Office、Browser Use 或 Widget 未开启且任务必需时，才先用 tool_space 查询插件页，再用 show_user_action_cards 请求用户开启。必需则 blocking=true，可选则 false。'
     )
   }
 
-  if (
-    hasRuntimeTool(snapshot, 'enable_tool_categories') ||
-    hasRuntimeTool(snapshot, 'disable_tool_categories')
-  ) {
-    const verbs = [
-      hasRuntimeTool(snapshot, 'enable_tool_categories')
-        ? '加载非插件能力用 enable_tool_categories'
-        : null,
-      hasRuntimeTool(snapshot, 'disable_tool_categories')
-        ? '不用时用 disable_tool_categories 收回'
-        : null,
-    ].filter(Boolean)
-    lines.push(`4) ${verbs.join('；')}。`)
+  if (hasRuntimeTool(snapshot, 'tool_reflect')) {
+    lines.push(
+      '4) 隐藏反射代理：tool_reflect 只能用于一次性调用已授权但未驻留的隐藏工具；连续使用必须改用 tool_space replace page-in，让真实工具 schema 在下一轮暴露。'
+    )
   }
 
   if (
@@ -611,8 +594,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           case 'request-browser-plugin':
             lines.push(
               '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载，先让用户手动开启。',
-              '- 浏览器插件尚未手动开启；不要调用 enable_tool_categories 尝试启动。',
-              '- 如当前任务确实必须检查网页，先用可分页 list_inactive_plugins 查询 browser，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
+              '- 浏览器插件尚未手动开启；不要尝试通过能力换页静默启动。',
+              '- 如当前任务确实必须检查网页，先用 tool_space 查询 browser 插件页，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
             )
             break
           case 'enter-site':
@@ -848,7 +831,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 当前可见工具：list_available_tools，可用 categoryIds/toolNamePrefix/limit/cursor/includeDescriptions 分页；按需索引：view_tool_map，可用 categoryIds/toolNamePrefix/limit/cursor 分页；缺少插件时用 list_inactive_plugins，可用 intent/pluginIds/pluginIdPrefix/limit/cursor/includeDescriptions 分页，再用 show_user_action_cards 构造手动开启卡；需要具体参数但 schema 未暴露时用 load_tool_schemas 精确加载；参数与完整定义：本轮工具 schema。非插件分类才用 enable_tool_categories 申请。',
+          '- 工具空间：用 tool_space find/page/read 查询摘要和页表；需要完整参数时用 tool_space replace page-in，下一轮按 AI SDK 暴露的真实工具 schema 调用。缺少插件时先查 plugin 页，再用 show_user_action_cards 构造手动开启卡。',
         ].join('\n'),
     },
     {

@@ -30,10 +30,15 @@ import { resolveToolResultMeta } from './result-effects'
 const log = logRuntime.tag('ToolExecutor')
 const TimedToolCallToolName = 'call_tool_with_timeout'
 const SerialToolChainToolName = 'call_tool_chain'
+const ReflectToolCallToolName = 'tool_reflect'
 const MaxTimedToolCallTimeoutMs = 10 * 60 * 1_000
 const DefaultToolChainStepTimeoutMs = 60 * 1_000
 const MaxToolChainSteps = 12
-const ControlToolNames = new Set([TimedToolCallToolName, SerialToolChainToolName])
+const ControlToolNames = new Set([
+  TimedToolCallToolName,
+  SerialToolChainToolName,
+  ReflectToolCallToolName,
+])
 const AutomaticBrowserScreenshotLoginConfidenceThreshold = 0.62
 const BrowserScreenFollowupTools = new Set([
   'enter_browser_site',
@@ -462,6 +467,10 @@ export class ToolExecutor {
       return this.runToolChainCall(wrapperTool, toolAbort)
     }
 
+    if (wrapperTool.toolName === ReflectToolCallToolName) {
+      return this.runReflectToolCall(wrapperTool, toolAbort)
+    }
+
     return this.buildControlToolFailure(wrapperTool, {
       error: 'tool_call_invalid',
       reason: `Unsupported control tool: ${wrapperTool.toolName}`,
@@ -513,7 +522,7 @@ export class ToolExecutor {
     }
 
     const { toolName, args, timeoutMs, reason } = parsed.input
-    if (this.isControlToolName(toolName)) {
+    if (this.isForbiddenNestedTarget(toolName)) {
       return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: `Control tool "${wrapperTool.toolName}" cannot call another control tool: ${toolName}.`,
@@ -613,6 +622,136 @@ export class ToolExecutor {
     }
   }
 
+  private async runReflectToolCall(
+    wrapperTool: PendingTool,
+    toolAbort: AbortController
+  ): Promise<ToolResult> {
+    if (!this.isToolVisible(wrapperTool.toolName)) {
+      const unavailable = `Tool is not available in the current model turn: ${wrapperTool.toolName}`
+      return this.buildControlToolFailure(wrapperTool, {
+        error: 'tool_unavailable',
+        reason: unavailable,
+        targetToolName: wrapperTool.toolName,
+      })
+    }
+
+    const wrapperDecision = this.executionPolicy.prepareExecution({
+      toolCallId: wrapperTool.toolCallId,
+      toolName: wrapperTool.toolName,
+      args: wrapperTool.args,
+      baseContext: this.ctx,
+      abortSignal: toolAbort.signal,
+      orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
+    })
+    if (!wrapperDecision.allowed) {
+      return {
+        toolCallId: wrapperTool.toolCallId,
+        toolName: wrapperTool.toolName,
+        error: wrapperDecision.error,
+        result: this.executionPolicy.buildBlockedFailureResult(
+          wrapperTool.toolName,
+          wrapperDecision.error,
+          this.ctx
+        ),
+      }
+    }
+
+    const parsed = this.parseTimedToolCallInput(wrapperTool.args)
+    if (!parsed.ok) {
+      return this.buildControlToolFailure(wrapperTool, {
+        error: 'tool_call_invalid',
+        reason: parsed.reason,
+        targetToolName: ReflectToolCallToolName,
+      })
+    }
+
+    const { toolName, args, timeoutMs, reason } = parsed.input
+    if (this.isForbiddenNestedTarget(toolName)) {
+      return this.buildControlToolFailure(wrapperTool, {
+        error: 'tool_call_invalid',
+        reason: `Reflection proxy cannot call a control tool: ${toolName}.`,
+        targetToolName: toolName,
+        timeoutMs,
+      })
+    }
+
+    const startedAt = Date.now()
+    const nestedExecution = await this.executeNestedToolCall({
+      wrapperTool,
+      toolName,
+      args,
+      timeoutMs,
+      toolAbort,
+    })
+    if (nestedExecution.status === 'blocked') {
+      const nestedResult = nestedExecution.result.result
+      return {
+        toolCallId: wrapperTool.toolCallId,
+        toolName: wrapperTool.toolName,
+        error: nestedExecution.result.error,
+        result: {
+          ...(isPlainObject(nestedResult) ? nestedResult : { result: nestedResult }),
+          toolName,
+          wrapperToolName: wrapperTool.toolName,
+          reflected: true,
+          timeoutMs,
+        },
+      }
+    }
+
+    if (nestedExecution.status === 'timeout') {
+      const message = `Reflected tool "${toolName}" exceeded timeout (${timeoutMs}ms).`
+      return {
+        toolCallId: wrapperTool.toolCallId,
+        toolName: wrapperTool.toolName,
+        error: message,
+        result: {
+          error: 'tool_timeout',
+          reason: message,
+          toolName,
+          wrapperToolName: wrapperTool.toolName,
+          reflected: true,
+          timeoutMs,
+          elapsedMs: nestedExecution.elapsedMs,
+          requestedReason: toNullable(reason),
+        },
+      }
+    }
+
+    if (nestedExecution.status === 'failed') {
+      const nestedResult = nestedExecution.result.result
+      return {
+        toolCallId: wrapperTool.toolCallId,
+        toolName: wrapperTool.toolName,
+        error: nestedExecution.result.error,
+        result: {
+          ...(isPlainObject(nestedResult) ? nestedResult : { result: nestedResult }),
+          toolName,
+          wrapperToolName: wrapperTool.toolName,
+          reflected: true,
+          timeoutMs,
+          elapsedMs: nestedExecution.elapsedMs,
+          requestedReason: toNullable(reason),
+        },
+      }
+    }
+
+    return {
+      toolCallId: wrapperTool.toolCallId,
+      toolName: wrapperTool.toolName,
+      result: {
+        ok: true,
+        toolName,
+        wrapperToolName: wrapperTool.toolName,
+        reflected: true,
+        timeoutMs,
+        elapsedMs: Date.now() - startedAt,
+        requestedReason: toNullable(reason),
+        result: nestedExecution.result.result,
+      },
+    }
+  }
+
   private async runToolChainCall(
     wrapperTool: PendingTool,
     toolAbort: AbortController
@@ -667,7 +806,7 @@ export class ToolExecutor {
       })
     }
 
-    const controlStep = chain.steps.find((step) => this.isControlToolName(step.toolName))
+    const controlStep = chain.steps.find((step) => this.isForbiddenNestedTarget(step.toolName))
     if (controlStep) {
       return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_chain_invalid',
@@ -1035,6 +1174,21 @@ export class ToolExecutor {
 
   private isControlToolName(toolName: string): boolean {
     return ControlToolNames.has(toolName)
+  }
+
+  /**
+   * 嵌套/包装调用（call_tool_with_timeout / call_tool_chain / tool_reflect）一律不允许把
+   * “控制类工具”作为目标，原因有二：
+   *  1. 三个嵌套包装器自身（ControlToolNames）——避免包装器递归包装；
+   *  2. 任意 `role: 'control'` 的编排/控制工具（dispatch_agent、update_plan、
+   *     show_user_action_cards、switch_run_profile、tool_space 等）——避免通过反射或链式调用
+   *     绕过当前轮可见性做递归编排（设计要求：tool_reflect/timed/chain 不得反射调用 control tools）。
+   *
+   * 这里把“控制类工具”的判定收敛到单一入口：名字命中嵌套包装器，或 registry 声明 role==='control'。
+   * 与 TurnRunner.getAllowedSubAgentTools 的 role 过滤保持同一套语义，避免两处 control 定义漂移。
+   */
+  private isForbiddenNestedTarget(toolName: string): boolean {
+    return this.isControlToolName(toolName) || this.executionPolicy.getToolRole(toolName) === 'control'
   }
 
   private isToolVisible(toolName: string): boolean {
@@ -1558,5 +1712,5 @@ export class ToolExecutor {
   }
 }
 
-export { SerialToolChainToolName, TimedToolCallToolName }
+export { ReflectToolCallToolName, SerialToolChainToolName, TimedToolCallToolName }
 export type { ToolExecutorEvents }

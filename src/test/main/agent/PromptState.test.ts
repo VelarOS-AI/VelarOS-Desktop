@@ -45,7 +45,7 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
       id: 'chat',
       label: 'Chat',
       workflowType: 'chat',
-      allowedTools: ['list_available_tools', 'view_tool_map'],
+      allowedTools: ['tool_space', 'tool_reflect'],
     },
       toolContext: {
         locale: 'zh-CN',
@@ -56,15 +56,15 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
         scope === 'enabled'
           ? [
               createToolCategoryOverview('general', [
-                'list_available_tools',
-                'view_tool_map',
+                'tool_space',
+                'tool_reflect',
               ]),
               createToolCategoryOverview('memory', ['search_memories', 'save_memory']),
             ]
           : [
               createToolCategoryOverview('general', [
-                'list_available_tools',
-                'view_tool_map',
+                'tool_space',
+                'tool_reflect',
               ]),
               createToolCategoryOverview('memory', ['search_memories', 'save_memory']),
             ],

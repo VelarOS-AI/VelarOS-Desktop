@@ -742,8 +742,6 @@ export const enUSMessages = {
       'Could not capture the current workspace state. File restore was cancelled. Ensure this folder is a writable Git repository.',
     branchWhileActive:
       'The current run is still active, so branches cannot be switched or created yet.',
-    branchWorktreeFailed:
-      'Could not create or open the branch worktree. Ensure this folder is a writable Git repository.',
     branchNotFound: 'The target branch could not be found.',
     branchDeleteActive: 'The active branch cannot be deleted. Switch away first.',
     branchMenu: 'Branches',
@@ -754,10 +752,11 @@ export const enUSMessages = {
     branchRename: 'Rename branch',
     branchDelete: 'Delete branch',
     branchNamePrompt: 'Branch name',
-    branchWorktreePath: 'Worktree: {path}',
     branchMainInPlace: 'main (working directory)',
-    branchConversationOnly: 'Conversation-only branch (non-git workspace)',
+    branchInPlace: 'In-place branch (multi-repo file snapshot)',
     branchCount: 'Branches · {total}',
+    branchControlTitle: 'History & branches',
+    branchControlEmpty: 'No checkpoints yet',
     thinkingProcess: 'Reasoning',
     thinkingTranslate: 'Translate',
     thinkingTranslating: 'Translating…',
@@ -2515,10 +2514,8 @@ export const enUSMessages = {
       'memory:write': 'Memory write',
     },
     toolNames: {
-      list_available_tools: 'Available tools',
-      view_tool_map: 'Tool map',
-      load_tool_schemas: 'Load tool schemas',
-      list_inactive_plugins: 'Inactive plugins',
+      tool_space: 'Tool space',
+      tool_reflect: 'Reflect tool',
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
       retrieve_chat_context: 'Retrieve compacted context',
@@ -2526,8 +2523,6 @@ export const enUSMessages = {
       read_evidence: 'Read context evidence',
       read_tool_payload: 'Read tool payload',
       search_terminal_output: 'Search terminal output',
-      enable_tool_categories: 'Enable tools',
-      disable_tool_categories: 'Unload tools',
       update_plan: 'Plan',
       get_plan: 'Read plan',
       visualize_read_me: 'Widget guide',
@@ -2689,14 +2684,10 @@ export const enUSMessages = {
       switch_run_profile: 'Switch run mode',
     },
     toolDescriptions: {
-      list_available_tools:
-        'Paginated list of tools truly available in the current context. Filter by category or tool prefix, use nextCursor when hasMore is true, and answer capability questions only from returned pages.',
-      view_tool_map:
-        'Paginated on-demand category ids and tool names only (no descriptions). Filter by category or tool prefix, enable missing non-plugin categories with enable_tool_categories, or request exact schemas with load_tool_schemas.',
-      load_tool_schemas:
-        'Request exact tool schemas for the next model turn and protect those tools from run-profile budget pruning.',
-      list_inactive_plugins:
-        'Paginated read-only plugin manifest for missing plugins. Filter by intent, plugin id, or prefix; it never enables plugins automatically.',
+      tool_space:
+        'ContextOS tool-space syscall: find/page/read/replace tool pages. Page-in updates the next model turn’s AI SDK tools under a fixed schema-memory budget.',
+      tool_reflect:
+        'One-shot reflection proxy for an authorized hidden tool. It does not page the tool into future turns and still uses the normal executor, policy, confirmations, and audit events.',
       show_user_action_card:
         'Show one user action card with actions, blocking behavior, form presets/XML, and optional timeout.',
       show_user_action_cards:
@@ -2711,10 +2702,6 @@ export const enUSMessages = {
         'Read a saved tool payload by toolCallId when the summary is insufficient.',
       search_terminal_output:
         'Search saved internal terminal log snippets; current workspace state still requires workspace tools.',
-      enable_tool_categories:
-        'Ask the user to enable non-plugin tool categories. Office/Browser/Widget must be enabled manually from the chat UI.',
-      disable_tool_categories:
-        'Unload enabled on-demand tool categories or plugin markers; default categories stay protected and tools drop from the active tool list.',
       update_plan: 'Create or update the visible plan for a multi-step task.',
       get_plan: 'Read the current visible plan and recommended next step.',
       visualize_read_me: 'Read design and implementation guidance for visual widgets.',

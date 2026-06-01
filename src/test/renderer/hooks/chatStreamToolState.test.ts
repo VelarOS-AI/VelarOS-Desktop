@@ -369,8 +369,12 @@ test('workspace auto approval can appear again in a different session', () => {
 test('capability auto approval notices append once', () => {
   const session = applyToolCallToSession(createSession('session-capability-auto-approval', 1), {
     toolCallId: 'tool-1',
-    toolName: 'enable_tool_categories',
-    args: { categories: ['workspace-execute'], reason: 'Need command execution' },
+    toolName: 'tool_space',
+    args: {
+      op: 'replace',
+      pageIn: ['capability:workspace-execute'],
+      reason: 'Need command execution',
+    },
   })
   const notice = {
     id: 'capability-auto-approval:workspace-execute:none:123',

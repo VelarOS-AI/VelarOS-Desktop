@@ -1,4 +1,4 @@
-import type { WorkspaceCheckpointRef } from '@shared/types'
+import type { WorkspaceCheckpointSnapshot } from '@shared/types'
 
 import type {
   ChatSession,
@@ -20,12 +20,12 @@ export const SessionBranchMaxRetained = 24
 const BranchNameMaxChars = 40
 
 export interface BranchWorkspaceCapture {
-  ref: WorkspaceCheckpointRef
+  snapshot: WorkspaceCheckpointSnapshot
   checkpointId: Nullable<string>
 }
 
 const UnsupportedWorkspace: BranchWorkspaceCapture = {
-  ref: { kind: 'unsupported' },
+  snapshot: { roots: [] },
   checkpointId: null,
 }
 
@@ -62,27 +62,9 @@ export function getActiveBranch(session: ChatSession): Nullable<ConversationBran
   return findBranch(session, session.activeBranchId)
 }
 
-/** main 分支（无父分支）停留在真实源根原地，没有独立 worktree。 */
+/** main 分支（无父分支）。原地多根方案下所有分支都停留在真实源根，仅文件快照不同。 */
 export function isMainBranch(branch: { parentBranchId: Nullable<string> }): boolean {
   return !isPresent(branch.parentBranchId)
-}
-
-/** 由当前活动分支推导 agent 应使用的活动根（main→源根；非 main→worktree 或源根回退）。 */
-export function resolveSessionBranchActiveRoot(session: ChatSession): Nullable<string> {
-  const branch = getActiveBranch(session)
-  if (!isPresent(branch) || isMainBranch(branch)) {
-    return session.workspaceSourceRoot
-  }
-  return branch.worktreePath ?? session.workspaceSourceRoot
-}
-
-/** 活动根切换语义：main 走用户根；非 main 分支 worktree 走受管根（不污染 roots 列表）。 */
-export function branchActiveRootScope(session: ChatSession): 'user' | 'branch-managed' {
-  const branch = getActiveBranch(session)
-  if (!isPresent(branch) || isMainBranch(branch)) {
-    return 'user'
-  }
-  return 'branch-managed'
 }
 
 function liveBranchState(
@@ -96,7 +78,7 @@ function liveBranchState(
     turnContexts: session.turnContexts,
     checkpoints: session.checkpoints,
     headSnapshot: session.headSnapshot,
-    workspaceRef: workspace.ref,
+    workspaceSnapshot: workspace.snapshot,
     workspaceCheckpointId: workspace.checkpointId,
   }
 }
@@ -127,7 +109,8 @@ function archiveActive(
 /**
  * 切换到目标（归档）分支：归档当前活动分支、激活目标分支。
  *
- * 调用方负责在切换前后用目标分支的 `state.workspaceRef` 还原工作区文件。目标分支必须存在且已归档。
+ * 调用方负责：切换前捕获当前多根快照（传入 `currentWorkspace`），切换后用目标分支的
+ * `state.workspaceSnapshot` 原地还原各仓库文件。目标分支必须存在且已归档。
  */
 export function switchToBranch(
   session: ChatSession,
@@ -170,7 +153,6 @@ export function createBranchFromCurrent(
     id: string
     name: string
     currentWorkspace?: BranchWorkspaceCapture
-    worktreePath?: LooseOptional<string>
     now?: number
   }
 ): ChatSession {
@@ -188,27 +170,13 @@ export function createBranchFromCurrent(
     forkedFromCheckpointId: session.checkpoints.activeCheckpointId,
     createdAt: now,
     updatedAt: now,
-    worktreePath: toNullable(input.worktreePath),
+    worktreePath: null,
     state: null,
   }
   return {
     ...session,
     branches: [...archived, branch],
     activeBranchId: branch.id,
-  }
-}
-
-/** 设置某分支的隔离 worktree 路径（切入分支时按需懒建 worktree 后回写）。 */
-export function setBranchWorktreePath(
-  session: ChatSession,
-  branchId: string,
-  worktreePath: Nullable<string>
-): ChatSession {
-  return {
-    ...session,
-    branches: session.branches.map((branch) =>
-      branch.id === branchId ? { ...branch, worktreePath, updatedAt: Date.now() } : branch
-    ),
   }
 }
 
@@ -236,7 +204,6 @@ export function divergeIntoNewBranch(
     forkedFromCheckpointId: activeId,
     createdAt: now,
     updatedAt: now,
-    // 归档的未来分支文件停在 head.workspaceRef；其 worktree 在被切入时懒建。
     worktreePath: null,
     state: {
       messages: head.messages,
@@ -245,7 +212,7 @@ export function divergeIntoNewBranch(
       turnContexts: head.turnContexts,
       checkpoints: { checkpoints: fork.evicted, activeCheckpointId: null },
       headSnapshot: null,
-      workspaceRef: head.workspaceRef,
+      workspaceSnapshot: head.workspaceSnapshot,
       workspaceCheckpointId: head.workspaceCheckpointId,
     },
   }
@@ -270,27 +237,56 @@ export function renameBranch(session: ChatSession, branchId: string, name: strin
   }
 }
 
-export interface RemoveBranchResult {
-  session: ChatSession
-  /** 待清理的工作区快照（分支 tip / headSnapshot / 各检查点的 git ref）。 */
-  evicted: Array<{ checkpointId: string; ref: WorkspaceCheckpointRef }>
+/** 待清理的多根工作区快照（分支 tip / headSnapshot / 各检查点的影子 ref）。 */
+export interface EvictedWorkspaceSnapshot {
+  checkpointId: string
+  snapshot: WorkspaceCheckpointSnapshot
 }
 
-function collectBranchWorkspaceRefs(
+export interface RemoveBranchResult {
+  session: ChatSession
+  evicted: EvictedWorkspaceSnapshot[]
+}
+
+export function collectBranchWorkspaceSnapshots(
   state: ConversationBranchState
-): Array<{ checkpointId: string; ref: WorkspaceCheckpointRef }> {
-  const entries: Array<{ checkpointId: string; ref: WorkspaceCheckpointRef }> = []
+): EvictedWorkspaceSnapshot[] {
+  const entries: EvictedWorkspaceSnapshot[] = []
   if (isPresent(state.workspaceCheckpointId)) {
-    entries.push({ checkpointId: state.workspaceCheckpointId, ref: state.workspaceRef })
+    entries.push({ checkpointId: state.workspaceCheckpointId, snapshot: state.workspaceSnapshot })
   }
   if (isPresent(state.headSnapshot?.workspaceCheckpointId)) {
     entries.push({
       checkpointId: state.headSnapshot.workspaceCheckpointId,
-      ref: state.headSnapshot.workspaceRef,
+      snapshot: state.headSnapshot.workspaceSnapshot,
     })
   }
   for (const checkpoint of state.checkpoints.checkpoints) {
-    entries.push({ checkpointId: checkpoint.id, ref: checkpoint.workspaceRef })
+    entries.push({ checkpointId: checkpoint.id, snapshot: checkpoint.workspaceSnapshot })
+  }
+  return entries
+}
+
+/**
+ * 收集整个会话的全部多根工作区快照（删除会话时清理底层影子 ref）。
+ *
+ * 含：活动分支的检查点 + headSnapshot（在 session 活动字段上），以及所有归档分支 `state` 里的快照。
+ */
+export function collectSessionWorkspaceSnapshots(session: ChatSession): EvictedWorkspaceSnapshot[] {
+  const entries: EvictedWorkspaceSnapshot[] = []
+  for (const checkpoint of session.checkpoints.checkpoints) {
+    entries.push({ checkpointId: checkpoint.id, snapshot: checkpoint.workspaceSnapshot })
+  }
+  if (isPresent(session.headSnapshot?.workspaceCheckpointId)) {
+    entries.push({
+      checkpointId: session.headSnapshot.workspaceCheckpointId,
+      snapshot: session.headSnapshot.workspaceSnapshot,
+    })
+  }
+  for (const branch of session.branches) {
+    if (isPresent(branch.state)) {
+      entries.push(...collectBranchWorkspaceSnapshots(branch.state))
+    }
   }
   return entries
 }
@@ -304,7 +300,7 @@ export function removeBranch(session: ChatSession, branchId: string): RemoveBran
   if (!isPresent(target)) {
     return { session, evicted: [] }
   }
-  const evicted = isPresent(target.state) ? collectBranchWorkspaceRefs(target.state) : []
+  const evicted = isPresent(target.state) ? collectBranchWorkspaceSnapshots(target.state) : []
   return {
     session: {
       ...session,

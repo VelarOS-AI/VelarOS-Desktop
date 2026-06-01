@@ -711,7 +711,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
     ensureSessionWorkspacePayloadsHydrated,
-    getSession: () => getActiveSession(stateRef.current),
   })
 
   useEffect(() => {

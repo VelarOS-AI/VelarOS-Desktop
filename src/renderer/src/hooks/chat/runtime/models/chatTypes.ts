@@ -24,7 +24,7 @@ import type {
   ToolSurfaceProfileId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
-  WorkspaceCheckpointRef,
+  WorkspaceCheckpointSnapshot,
 } from '@shared/types'
 import type { TeamExecutionPhase, ThinkingDepth } from '@shared/types'
 
@@ -213,7 +213,7 @@ export interface ChatWorkerThread {
  *
  * 不复制 transcript：`messageCount` / `cutoffTimestamp` 记录捕获时的边界，配合保留完整的
  * `messages` / `trace` / `turnContexts` 数组，即可非破坏式地来回还原视图（前进/后退）。
- * `workspaceRef` 对应 git 影子快照（或 unsupported 时退化为仅对话还原）。
+ * `workspaceSnapshot` 对应多根 git 影子快照（roots 为空时退化为仅对话还原）。
  */
 export interface ConversationCheckpoint {
   id: string
@@ -223,8 +223,8 @@ export interface ConversationCheckpoint {
   messageCount: number
   /** 捕获边界时间戳，用于按时间过滤 trace / turnContexts。 */
   cutoffTimestamp: number
-  /** 工作区文件快照引用（git 影子快照提交，或 unsupported）。 */
-  workspaceRef: WorkspaceCheckpointRef
+  /** 多根工作区文件快照（每个 git 根一个影子提交；空 = 仅对话）。 */
+  workspaceSnapshot: WorkspaceCheckpointSnapshot
   /** 工作区是否支持文件级还原（false 表示仅对话时间旅行）。 */
   workspaceSupported: boolean
 }
@@ -246,8 +246,8 @@ export interface ChatSessionHeadSnapshot {
   messageRunMarkers: ChatMessageRunMarker[]
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
-  /** 进入时间旅行时捕获的「头部」工作区快照引用，用于回到头部时复原文件。 */
-  workspaceRef: WorkspaceCheckpointRef
+  /** 进入时间旅行时捕获的「头部」多根工作区快照，用于回到头部时原地复原文件。 */
+  workspaceSnapshot: WorkspaceCheckpointSnapshot
   /** 头部工作区快照的检查点 id（回到头部后据此清理底层 git ref）。 */
   workspaceCheckpointId: Nullable<string>
 }
@@ -265,8 +265,8 @@ export interface ConversationBranchState {
   turnContexts: ChatTurnContextSnapshot[]
   checkpoints: ConversationCheckpointTimeline
   headSnapshot: Nullable<ChatSessionHeadSnapshot>
-  /** 分支 tip 的工作区快照引用（切走该分支时捕获）。 */
-  workspaceRef: WorkspaceCheckpointRef
+  /** 分支 tip 的多根工作区快照（切走该分支时捕获）。 */
+  workspaceSnapshot: WorkspaceCheckpointSnapshot
   /** 分支 tip 工作区快照的检查点 id（删除分支时据此清理底层 git ref）。 */
   workspaceCheckpointId: Nullable<string>
 }
@@ -281,9 +281,8 @@ export interface ConversationBranch {
   createdAt: number
   updatedAt: number
   /**
-   * 分支的隔离 worktree 目录（文件层隔离）。
-   * main 分支为 null（停留在用户真实源根原地）；非 main 分支切入时设为其 worktree 路径，
-   * 切到该分支即把会话活动根指向此目录。非 git 根全部为 null（退化为仅对话分支）。
+   * @deprecated 已弃用：分支隔离改为「原地多根影子快照」，不再使用 worktree。
+   * 字段保留仅为持久化兼容（始终为 null），底层 worktree 服务保留但不再被分支逻辑调用。
    */
   worktreePath: Nullable<string>
   /** null = 当前活动分支（状态即 session 活动字段）；非 null = 归档分支的完整状态。 */
@@ -323,8 +322,9 @@ export interface ChatSession {
   /** 当前活动分支 id。 */
   activeBranchId: string
   /**
-   * 该会话 main 分支的真实项目根（首个检查点时活动根必为 main，据此稳定捕获一次）。
-   * 分支 worktree 的建/删都以此为源根，避免在分支 worktree 内再套娃。null = 尚未捕获或非项目根会话。
+   * 标志位：首个捕获到至少一个 git 根时记录其一（任意一个 git 根路径），表示该会话支持文件级
+   * 快照 / 分支隔离。null = 尚未捕获或纯非 git 根会话（分支/时间旅行退化为仅对话）。
+   * 原地多根方案下不再用它做单根隔离，仅用于 UI 判定「是否展示分支/文件还原」。
    */
   workspaceSourceRoot: Nullable<string>
   /**

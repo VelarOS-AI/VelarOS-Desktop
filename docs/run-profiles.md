@@ -22,10 +22,10 @@
 
 | Profile | 用户文案 | 适用对象 | 默认行为 | 工具/提示词 |
 | --- | --- | --- | --- | --- |
-| `tiny` | 极简 | 32k 左右本地/小模型 | fast + simple tools + solo + 实验关 | 6 个全局工具以内，4k chars |
-| `compact` | 轻量 | 成本敏感或中等上下文模型 | fast + standard tools + solo + 实验关 | 18 个必要工具以内，16k chars |
-| `balanced` | 均衡 | 默认聊天和编码任务 | balanced + full tools + solo + 实验关 | 保持当前稳定行为，60k chars |
-| `expanded` | 实验模式 | 大上下文强模型 | deep + advanced tools + solo，默认开启实验编排，Team 可手动开启 | 不裁剪，并自动启用 `web` / `knowledge` |
+| `tiny` | 极简 | 32k 左右本地/小模型 | fast + simple tools + solo + 实验关 | 32k schema chars，6 个工具软护栏，4k prompt chars |
+| `compact` | 轻量 | 成本敏感或中等上下文模型 | fast + standard tools + solo + 实验关 | 80k schema chars，18 个工具软护栏，16k prompt chars |
+| `balanced` | 均衡 | 默认聊天和编码任务 | balanced + full tools + solo + 实验关 | 120k schema chars，64 个工具软护栏，60k prompt chars |
+| `expanded` | 实验模式 | 大上下文强模型 | deep + advanced tools + solo，默认开启实验编排，Team 可手动开启 | 320k schema chars，128 个工具软护栏，并自动启用 `web` / `knowledge` |
 
 用户侧默认选择是 `auto`，运行时再按模型上下文窗口解析成实际 profile：
 
@@ -42,15 +42,15 @@
 
 ## Tiny Global Tools
 
-`tiny` 不承担复杂执行，不注入工具链说明，不默认暴露 workspace、browser、office、shell、插件加载或专家入口。它只保留少量全局工具；能用就用，用不了就靠普通回复或升级运行模式：
+`tiny` 不承担复杂执行，不注入大段工具链说明，不默认暴露 workspace、browser、office、shell、插件或专家入口。它只保留少量高频控制工具；复杂工具以 ContextOS 工具页摘要存在，需要时通过 `tool_space` 查询和换入：
 
-- `list_available_tools`
-- `view_tool_map`
+- `tool_space`
+- `tool_reflect`
 - `show_user_action_cards`
 - `update_plan` / `get_plan`
 - `switch_run_profile`
 
-复杂任务需要项目、命令、浏览器或插件时，升级到 `compact/balanced/expanded`，或由用户显式打开对应能力后再执行。
+复杂任务需要项目、命令、浏览器或插件时，先用 `tool_space find/page/read` 找工具页；需要完整 schema 时用 `tool_space replace` page-in，下一轮 AI SDK tools 再真实暴露目标工具。偶发一次性隐藏调用可以走 `tool_reflect`，但仍受执行策略、权限确认和审计约束。
 
 ## Runtime 流程
 
@@ -60,13 +60,13 @@ SoloStreamLoop turn start
   -> resolveRunProfileForRuntime(auto or explicit run profile)
   -> apply profile defaults / auto-enabled non-plugin categories
   -> resolveSoloLoopTools()
-  -> applyRunProfileToolExposure(protect explicit user overrides)
+  -> applyRunProfileToolExposure(schema memory budget + soft tool count)
   -> build system prompt with promptBudget
   -> emit turn context telemetry
   -> stream model with filtered tools
 ```
 
-运行档位不授予权限、不启用插件、不绕过工具可用性。它可以提供默认的思考深度、工具模式、Solo/Team 和编排模式；用户后续显式开关可以覆盖，但实验能力只在 `expanded` 下生效。
+运行档位不授予权限、不启用插件、不绕过工具可用性。它只决定本轮 AI SDK tools 的可见工作集：以预估 schema 字符数为主预算，`maxToolCount` 只是软护栏；用户显式 page-in、热工具和常用控制工具会获得更高驻留优先级，但不能无限绕过固定内存空间。
 
 ## 与工具模式的关系
 
@@ -97,7 +97,7 @@ SoloStreamLoop turn start
 
 核心定义集中在 `packages/core/src/constants/runProfiles.ts`，每个 profile 只分三层：
 
-- `budget`：工具数量和系统提示词长度上限。
+- `budget`：工具 schema 字符数、工具数量软护栏和系统提示词长度上限。
 - `defaults`：思考深度、工具模式、Solo/Team、编排默认值。
 - `ExperimentalRunFeatureDefinitions`：实验能力与所需运行模式。
 - `automaticToolCategories`：运行时自动启用的非插件工具类别。
@@ -121,7 +121,7 @@ SoloStreamLoop turn start
 
 - `profile` / `reason`
 - `contextWindow`
-- `maxToolCount` / `maxSystemPromptChars`
+- `maxToolCount` / `maxToolSchemaChars` / `maxSystemPromptChars`
 - `baseAllowedToolCount` / `exposedToolCount`
 - `droppedToolCount` / `droppedTools`
 - `systemPromptChars`

@@ -57,37 +57,62 @@ async function withRepo(fn: (root: string) => Promise<void>): Promise<void> {
   }
 }
 
-test('WorkspaceSnapshotService 在 git 根捕获/还原/删除检查点', async () => {
-  await withRepo(async (root) => {
-    await writeFile(join(root, 'a.txt'), 'A')
-    const service = createService()
+test('WorkspaceSnapshotService 多根原地捕获/还原/删除检查点', async () => {
+  await withRepo(async (rootA) => {
+    await withRepo(async (rootB) => {
+      await writeFile(join(rootA, 'a.txt'), 'A')
+      await writeFile(join(rootB, 'b.txt'), 'B')
+      const service = createService()
 
-    assert.equal(await service.isSupported(root), true)
-    const ref = await service.capture({ root, sessionId: 's1', checkpointId: 'cp1' })
-    assert.equal(ref.kind, 'git')
+      const snapshot = await service.capture({
+        roots: [rootA, rootB],
+        sessionId: 's1',
+        checkpointId: 'cp1',
+      })
+      // 两个 git 根各捕获一个影子提交。
+      assert.equal(snapshot.roots.length, 2)
+      assert.ok(snapshot.roots.every((entry) => isNonBlankString(entry.commitId)))
 
-    await writeFile(join(root, 'a.txt'), 'A2')
-    const result = await service.restore({ root, ref })
-    assert.equal(result.restored, true)
-    assert.equal(await readFile(join(root, 'a.txt'), 'utf8'), 'A')
+      await writeFile(join(rootA, 'a.txt'), 'A2')
+      await writeFile(join(rootB, 'b.txt'), 'B2')
+      const result = await service.restore({ snapshot })
+      assert.equal(result.restored, true)
+      assert.equal(result.restoredRoots, 2)
+      assert.equal(await readFile(join(rootA, 'a.txt'), 'utf8'), 'A')
+      assert.equal(await readFile(join(rootB, 'b.txt'), 'utf8'), 'B')
 
-    await service.deleteCheckpoint({ root, sessionId: 's1', checkpointId: 'cp1', ref })
-    await assert.rejects(() => runGit(root, ['rev-parse', 'refs/velaros/checkpoints/s1/cp1']))
+      await service.deleteCheckpoint({ sessionId: 's1', checkpointId: 'cp1', snapshot })
+      await assert.rejects(() => runGit(rootA, ['rev-parse', 'refs/velaros/checkpoints/s1/cp1']))
+      await assert.rejects(() => runGit(rootB, ['rev-parse', 'refs/velaros/checkpoints/s1/cp1']))
+    })
   })
 })
 
-test('WorkspaceSnapshotService 非 git 根降级为 unsupported（不报错）', async () => {
-  const plain = await mkdtemp(join(tmpdir(), 'vela-snap-plain-'))
-  try {
-    const service = createService()
-    assert.equal(await service.isSupported(plain), false)
+test('WorkspaceSnapshotService 跳过非 git 根，多根快照只含可快照根', async () => {
+  await withRepo(async (gitRoot) => {
+    const plain = await mkdtemp(join(tmpdir(), 'vela-snap-plain-'))
+    try {
+      await writeFile(join(gitRoot, 'a.txt'), 'A')
+      const service = createService()
+      assert.equal(await service.isSupported(plain), false)
 
-    const ref = await service.capture({ root: plain, sessionId: 's1', checkpointId: 'cp1' })
-    assert.equal(ref.kind, 'unsupported')
+      const snapshot = await service.capture({
+        roots: [plain, gitRoot],
+        sessionId: 's1',
+        checkpointId: 'cp1',
+      })
+      // 仅 git 根入快照；非 git 根被跳过。
+      assert.equal(snapshot.roots.length, 1)
+      assert.equal(snapshot.roots[0]?.root, gitRoot)
+    } finally {
+      await rm(plain, { recursive: true, force: true })
+    }
+  })
+})
 
-    const result = await service.restore({ root: plain, ref })
-    assert.equal(result.restored, false)
-  } finally {
-    await rm(plain, { recursive: true, force: true })
-  }
+test('WorkspaceSnapshotService 空快照还原为 no-op', async () => {
+  const service = createService()
+  const result = await service.restore({ snapshot: { roots: [] } })
+  assert.equal(result.restored, false)
+  assert.equal(result.restoredRoots, 0)
 })

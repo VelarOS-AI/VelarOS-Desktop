@@ -1155,6 +1155,28 @@ export interface SystemRestoreFileChangeResult {
  */
 export type WorkspaceCheckpointRef = { kind: 'git'; commitId: string } | { kind: 'unsupported' }
 
+/**
+ * 多根工作区快照中单个 git 根的提交引用。
+ *
+ * `root` 为该 git 根的绝对路径；`commitId` 为 `refs/velaros/checkpoints/<session>/<checkpointId>`
+ * 指向的影子提交。还原时据 `root` 原地把该仓库工作树切回 `commitId`。
+ */
+export interface WorkspaceRootCheckpoint {
+  root: string
+  commitId: string
+}
+
+/**
+ * 一次工作区检查点：覆盖会话当时的**所有 git 根**（每根一个影子提交），实现「原地多根」
+ * 时间旅行 / 分支切换。`roots` 为空数组表示当时没有任何可快照的 git 根（检查点退化为仅对话）。
+ *
+ * 不记录非 git 根（还原时直接跳过未记录的根）。底层仍是 GitShadowSnapshotEngine 的逐根私有 ref，
+ * 绝不触碰用户分支/HEAD/index/stash。
+ */
+export interface WorkspaceCheckpointSnapshot {
+  roots: WorkspaceRootCheckpoint[]
+}
+
 export interface SystemCaptureWorkspaceCheckpointRequest extends SystemSessionRequest {
   checkpointId: string
   label?: string
@@ -1162,21 +1184,24 @@ export interface SystemCaptureWorkspaceCheckpointRequest extends SystemSessionRe
 
 export interface SystemCaptureWorkspaceCheckpointResult {
   checkpointId: string
-  ref: WorkspaceCheckpointRef
+  snapshot: WorkspaceCheckpointSnapshot
+  /** 是否捕获到至少一个 git 根（snapshot.roots 非空）。 */
   supported: boolean
 }
 
 export interface SystemRestoreWorkspaceCheckpointRequest extends SystemSessionRequest {
-  ref: WorkspaceCheckpointRef
+  snapshot: WorkspaceCheckpointSnapshot
 }
 
 export interface SystemRestoreWorkspaceCheckpointResult {
   restored: boolean
+  /** 实际成功还原的 git 根数量。 */
+  restoredRoots: number
 }
 
 export interface SystemDeleteWorkspaceCheckpointRequest extends SystemSessionRequest {
   checkpointId: string
-  ref: WorkspaceCheckpointRef
+  snapshot: WorkspaceCheckpointSnapshot
 }
 
 /**

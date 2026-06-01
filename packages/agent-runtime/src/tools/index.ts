@@ -33,7 +33,12 @@ export {
   validateToolArgsWithNormalization,
 } from './ExecutionPolicy'
 export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
-export { SerialToolChainToolName, TimedToolCallToolName, ToolExecutor } from './Executor'
+export {
+  ReflectToolCallToolName,
+  SerialToolChainToolName,
+  TimedToolCallToolName,
+  ToolExecutor,
+} from './Executor'
 export {
   optionalReadEndLine,
   optionalReadMaxChars,

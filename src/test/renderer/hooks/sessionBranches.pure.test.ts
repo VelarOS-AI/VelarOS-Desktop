@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 会话内分支（纯逻辑）
- * summary: 渲染层 · session 级类 git 分支：新建/切换(归档↔激活)/diverge 留支/删除清理/worktree 路径。
+ * summary: 渲染层 · session 级类 git 分支：新建/切换(归档↔激活)/diverge 留支/删除清理（原地多根影子快照）。
  * area: renderer
  */
 import '../../../shared/extensions'
@@ -9,6 +9,8 @@ import '../../../shared/extensions'
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
+
+import type { WorkspaceCheckpointSnapshot } from '@shared/types'
 
 import type {
   ChatSession,
@@ -19,23 +21,27 @@ import {
   createCheckpointTimeline,
 } from '../../../renderer/src/hooks/chat/state/session/conversationCheckpoints.pure'
 import {
-  branchActiveRootScope,
+  collectSessionWorkspaceSnapshots,
   createBranchFromCurrent,
   createMainBranch,
   divergeIntoNewBranch,
   getActiveBranch,
   isMainBranch,
   removeBranch,
-  resolveSessionBranchActiveRoot,
-  setBranchWorktreePath,
   switchToBranch,
 } from '../../../renderer/src/hooks/chat/state/session/sessionBranches.pure'
 
-type Capture = { ref: { kind: 'git'; commitId: string }; checkpointId: string }
+type Capture = { snapshot: WorkspaceCheckpointSnapshot; checkpointId: string }
+
+function snapshot(id: string): WorkspaceCheckpointSnapshot {
+  return { roots: [{ root: '/repo', commitId: `commit-${id}` }] }
+}
 
 function gitCapture(id: string): Capture {
-  return { ref: { kind: 'git', commitId: `commit-${id}` }, checkpointId: `cp-${id}` }
+  return { snapshot: snapshot(id), checkpointId: `cp-${id}` }
 }
+
+const emptyCapture: Capture = { snapshot: { roots: [] }, checkpointId: null as unknown as string }
 
 function makeCheckpoint(id: string, messageCount: number): ConversationCheckpoint {
   return {
@@ -44,7 +50,7 @@ function makeCheckpoint(id: string, messageCount: number): ConversationCheckpoin
     createdAt: messageCount,
     messageCount,
     cutoffTimestamp: messageCount,
-    workspaceRef: { kind: 'git', commitId: `commit-${id}` },
+    workspaceSnapshot: snapshot(id),
     workspaceSupported: true,
   }
 }
@@ -64,13 +70,12 @@ function makeSession(): ChatSession {
   } as unknown as ChatSession
 }
 
-test('createBranchFromCurrent archives main and activates the new branch with worktree path', () => {
+test('createBranchFromCurrent archives main and activates the new branch in place', () => {
   const session = makeSession()
   const next = createBranchFromCurrent(session, {
     id: 'branch-a',
     name: 'feature a',
     currentWorkspace: gitCapture('a'),
-    worktreePath: '/repo.worktrees/a',
     now: 100,
   })
 
@@ -79,14 +84,16 @@ test('createBranchFromCurrent archives main and activates the new branch with wo
 
   const active = getActiveBranch(next)
   assert.equal(active?.id, 'branch-a')
-  assert.equal(active?.worktreePath, '/repo.worktrees/a')
+  // 原地多根：分支不再持有 worktree 路径。
+  assert.equal(active?.worktreePath, null)
   // 活动分支状态必为 null（状态即 session 活动字段）。
   assert.equal(active?.state, null)
 
   const archivedMain = next.branches.find((branch) => branch.id !== 'branch-a')
   assert.ok(archivedMain)
-  // 归档的 main 整份保存了状态。
   assert.ok(archivedMain?.state)
+  // 归档的 main 保存了多根快照。
+  assert.equal(archivedMain?.state?.workspaceSnapshot.roots[0]?.commitId, 'commit-a')
 })
 
 test('switchToBranch round-trips active and archived state', () => {
@@ -94,28 +101,29 @@ test('switchToBranch round-trips active and archived state', () => {
     id: 'branch-a',
     name: 'a',
     currentWorkspace: gitCapture('a'),
-    worktreePath: '/wt/a',
     now: 100,
   })
   const mainId = session.branches.find((branch) => branch.id !== 'branch-a')!.id
 
-  const back = switchToBranch(session, mainId, { ref: { kind: 'unsupported' }, checkpointId: null }, 200)
+  const back = switchToBranch(session, mainId, gitCapture('b'), 200)
   assert.ok(back)
   assert.equal(back?.activeBranchId, mainId)
   // 切回后 main 状态变活动（null），branch-a 变归档（非 null）。
   assert.equal(back?.branches.find((b) => b.id === mainId)?.state, null)
-  assert.ok(back?.branches.find((b) => b.id === 'branch-a')?.state)
+  const archivedA = back?.branches.find((b) => b.id === 'branch-a')
+  assert.ok(archivedA?.state)
+  // 离开 branch-a 时捕获的多根快照被写进它的归档状态。
+  assert.equal(archivedA?.state?.workspaceSnapshot.roots[0]?.commitId, 'commit-b')
 })
 
 test('switchToBranch is a no-op when target is already active or missing', () => {
   const session = makeSession()
-  assert.equal(switchToBranch(session, session.activeBranchId, { ref: { kind: 'unsupported' }, checkpointId: null }), null)
-  assert.equal(switchToBranch(session, 'nope', { ref: { kind: 'unsupported' }, checkpointId: null }), null)
+  assert.equal(switchToBranch(session, session.activeBranchId, emptyCapture), null)
+  assert.equal(switchToBranch(session, 'nope', emptyCapture), null)
 })
 
 test('divergeIntoNewBranch archives the abandoned future and forks the timeline', () => {
   let session = makeSession()
-  // 构造两个检查点的时间线，并把游标停在第一个（模拟时间旅行回到过去）。
   const append1 = appendCheckpoint(session.checkpoints, makeCheckpoint('c1', 0))
   const append2 = appendCheckpoint(append1.timeline, makeCheckpoint('c2', 2))
   session = {
@@ -126,20 +134,19 @@ test('divergeIntoNewBranch archives the abandoned future and forks the timeline'
       messageRunMarkers: [],
       trace: [],
       turnContexts: [],
-      workspaceRef: { kind: 'git', commitId: 'head-commit' },
+      workspaceSnapshot: { roots: [{ root: '/repo', commitId: 'head-commit' }] },
       workspaceCheckpointId: 'head-cp',
     },
   } as unknown as ChatSession
 
   const diverged = divergeIntoNewBranch(session, { id: 'branch-future', name: 'old future', now: 300 })
 
-  // 旧未来被归档成一个新分支；headSnapshot 清空；时间线裁到分叉点。
   assert.equal(diverged.headSnapshot, null)
   assert.equal(diverged.branches.length, 2)
   const future = diverged.branches.find((branch) => branch.id === 'branch-future')
   assert.ok(future?.state)
   assert.equal(future?.worktreePath, null)
-  assert.equal(future?.state?.workspaceRef.kind, 'git')
+  assert.equal(future?.state?.workspaceSnapshot.roots[0]?.commitId, 'head-commit')
 })
 
 test('divergeIntoNewBranch is a no-op when not time traveling', () => {
@@ -147,52 +154,43 @@ test('divergeIntoNewBranch is a no-op when not time traveling', () => {
   assert.equal(divergeIntoNewBranch(session, { id: 'x', name: 'x' }), session)
 })
 
-test('removeBranch refuses the active branch and reports evicted workspace refs', () => {
+test('removeBranch refuses the active branch and reports evicted multi-root snapshots', () => {
   const session = createBranchFromCurrent(makeSession(), {
     id: 'branch-a',
     name: 'a',
     currentWorkspace: gitCapture('a'),
-    worktreePath: '/wt/a',
     now: 100,
   })
   const mainId = session.branches.find((branch) => branch.id !== 'branch-a')!.id
 
-  // 删除活动分支被拒绝。
   const refuse = removeBranch(session, 'branch-a')
   assert.equal(refuse.session.branches.length, 2)
   assert.equal(refuse.evicted.length, 0)
 
-  // 删除归档分支（main 已归档），回收其工作区快照。
   const removed = removeBranch(session, mainId)
   assert.equal(removed.session.branches.length, 1)
   assert.ok(removed.evicted.length >= 1)
+  assert.ok(removed.evicted.every((entry) => isPresent(entry.snapshot)))
 })
 
-test('setBranchWorktreePath updates only the target branch', () => {
-  const session = createBranchFromCurrent(makeSession(), {
-    id: 'branch-a',
-    name: 'a',
-    currentWorkspace: gitCapture('a'),
-    worktreePath: null,
-    now: 100,
-  })
-  const next = setBranchWorktreePath(session, 'branch-a', '/wt/lazy')
-  assert.equal(next.branches.find((b) => b.id === 'branch-a')?.worktreePath, '/wt/lazy')
-})
-
-test('resolveSessionBranchActiveRoot maps main to source root and branch to worktree', () => {
-  const session = makeSession()
-  assert.equal(resolveSessionBranchActiveRoot(session), '/repo')
-  assert.equal(branchActiveRootScope(session), 'user')
-  assert.ok(isMainBranch(session.branches[0]!))
-
+test('collectSessionWorkspaceSnapshots gathers active + archived snapshots', () => {
+  let session = makeSession()
+  session = {
+    ...session,
+    checkpoints: appendCheckpoint(session.checkpoints, makeCheckpoint('c1', 0)).timeline,
+  }
   const branched = createBranchFromCurrent(session, {
     id: 'branch-a',
     name: 'a',
     currentWorkspace: gitCapture('a'),
-    worktreePath: '/wt/a',
     now: 100,
   })
-  assert.equal(resolveSessionBranchActiveRoot(branched), '/wt/a')
-  assert.equal(branchActiveRootScope(branched), 'branch-managed')
+  const all = collectSessionWorkspaceSnapshots(branched)
+  // 至少含活动分支的 c1 检查点 + 归档 main 的快照。
+  assert.ok(all.length >= 2)
+})
+
+test('isMainBranch identifies the root branch', () => {
+  const session = makeSession()
+  assert.ok(isMainBranch(session.branches[0]!))
 })

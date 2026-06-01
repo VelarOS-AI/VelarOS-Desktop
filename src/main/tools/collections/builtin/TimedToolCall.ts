@@ -56,6 +56,21 @@ const timedToolCallSchema = z.object({
 
 type TimedToolCallInput = z.infer<typeof timedToolCallSchema>
 
+const reflectToolCallSchema = timedToolCallSchema.extend({
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .describe(
+      parameterDescription({
+        description: '为什么这次不先 page-in，而要通过隐藏代理反射调用该工具。',
+      })
+    ),
+})
+
+type ReflectToolCallInput = z.infer<typeof reflectToolCallSchema>
+
 const toolChainStepSchema = z.object({
   id: z
     .string()
@@ -158,5 +173,5 @@ const toolChainSchema = z.object({
 
 type ToolChainInput = z.infer<typeof toolChainSchema>
 
-export { timedToolCallSchema, toolChainSchema }
-export type { TimedToolCallInput, ToolChainInput }
+export { reflectToolCallSchema, timedToolCallSchema, toolChainSchema }
+export type { ReflectToolCallInput, TimedToolCallInput, ToolChainInput }

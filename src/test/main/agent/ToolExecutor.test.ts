@@ -584,6 +584,138 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
   assert.equal((results[0]?.result as any)?.toolName, 'hidden_tool')
 })
 
+test('ToolExecutor lets reflection proxy call an authorized hidden tool', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ReflectToolCallToolName, ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executedArgs: unknown = null
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === ReflectToolCallToolName) {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          throw new Error('reflection proxy should be handled by ToolExecutor')
+        },
+      } as any
+    }
+
+    if (toolName !== 'hidden_tool') {
+      return undefined
+    }
+
+    return {
+      schema: passthroughSchema,
+      execute: async (args: unknown) => {
+        executedArgs = args
+        return { ok: true, reflected: true }
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
+    (allowList ?? []).map((name) => ({ name })) as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      getCurrentVisibleToolNames: () => [ReflectToolCallToolName],
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'reflect-1',
+    ReflectToolCallToolName,
+    {
+      toolName: 'hidden_tool',
+      args: { value: 42 },
+      timeoutMs: 100,
+      reason: 'one-shot hidden call',
+    },
+    false
+  )
+
+  const results = await executor.collectAll()
+
+  assert.deepEqual(executedArgs, { value: 42 })
+  assert.equal(results[0]?.error, undefined)
+  assert.equal((results[0]?.result as any)?.toolName, 'hidden_tool')
+  assert.equal((results[0]?.result as any)?.reflected, true)
+  assert.deepEqual((results[0]?.result as any)?.result, { ok: true, reflected: true })
+})
+
+test('ToolExecutor reflection proxy refuses a control-role target', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ReflectToolCallToolName, ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executed = false
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === ReflectToolCallToolName || toolName === 'dispatch_agent') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          executed = true
+          return { ok: true }
+        },
+      } as any
+    }
+
+    return undefined
+  }
+  // dispatch_agent 是 role: 'control' 的编排工具——反射代理必须拒绝它，避免递归编排。
+  toolRegistry.getDescriptor = (toolName: string) =>
+    toolName === 'dispatch_agent' ? ({ role: 'control' } as any) : null
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
+    (allowList ?? []).map((name) => ({ name })) as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      getCurrentVisibleToolNames: () => [ReflectToolCallToolName],
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'reflect-control-1',
+    ReflectToolCallToolName,
+    {
+      toolName: 'dispatch_agent',
+      args: {},
+      timeoutMs: 100,
+      reason: 'attempt recursive orchestration',
+    },
+    false
+  )
+
+  const results = await executor.collectAll()
+
+  assert.equal(executed, false)
+  assert.equal((results[0]?.result as any)?.error, 'tool_call_invalid')
+  assert.equal((results[0]?.result as any)?.toolName, 'dispatch_agent')
+})
+
 test('ToolExecutor lets a model execute a visible serial tool chain', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

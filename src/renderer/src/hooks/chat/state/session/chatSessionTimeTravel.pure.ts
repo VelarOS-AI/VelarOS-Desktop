@@ -26,20 +26,20 @@ function headSourceOf(
       messageRunMarkers: session.messageRunMarkers,
       trace: session.trace,
       turnContexts: session.turnContexts,
-      workspaceRef: headWorkspace.ref,
+      workspaceSnapshot: headWorkspace.snapshot,
       workspaceCheckpointId: headWorkspace.checkpointId,
     }
   )
 }
 
-/** 进入时间旅行（headSnapshot 为空）时由调用方捕获的头部工作区引用。 */
+/** 进入时间旅行（headSnapshot 为空）时由调用方捕获的头部多根工作区快照。 */
 export interface HeadWorkspaceCapture {
-  ref: ChatSessionHeadSnapshot['workspaceRef']
+  snapshot: ChatSessionHeadSnapshot['workspaceSnapshot']
   checkpointId: Nullable<string>
 }
 
 const UnsupportedHeadWorkspace: HeadWorkspaceCapture = {
-  ref: { kind: 'unsupported' },
+  snapshot: { roots: [] },
   checkpointId: null,
 }
 

@@ -211,8 +211,8 @@ test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment o
     .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
     .build()
 
-  assert.ok(countOccurrences(context.systemPrompt, 'view_tool_map') >= 1)
-  assert.ok(countOccurrences(context.systemPrompt, 'disable_tool_categories') >= 1)
+  assert.ok(countOccurrences(context.systemPrompt, 'tool_space') >= 1)
+  assert.ok(countOccurrences(context.systemPrompt, 'tool_reflect') >= 1)
   assert.equal(countOccurrences(context.systemPrompt, 'Office、Browser Use 和 Widget'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '编码任务中每轮尽量'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '# solo-agent'), 1)

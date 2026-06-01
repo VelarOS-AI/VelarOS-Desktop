@@ -1,8 +1,13 @@
-import { asRecord, readNumber, readString, readStringArray } from '@utils'
+import {
+  asRecord,
+  readNumber,
+  readString,
+  readStringArray,
+} from '@velaros/core/utils/unknownJsonRecord'
 
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import { translateMessage } from '@/i18n'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import {
   getToolCategoryLabel,
@@ -100,6 +105,29 @@ function formatCategories(categories: string[], locale?: AppLocale): Nullable<st
   return categories.map((category) => formatCategory(category, locale)).join(separator)
 }
 
+function formatToolSpaceTarget(target: string, locale?: AppLocale): string {
+  const match = /^(capability|category|tool|plugin):(.+)$/.exec(target)
+  if (!match) {
+    return target
+  }
+
+  const [, kind, id] = match
+  if (kind === 'capability' || kind === 'category') {
+    return formatCategory(id, locale)
+  }
+
+  return id
+}
+
+function formatToolSpaceTargets(targets: string[], locale?: AppLocale): Nullable<string> {
+  if (targets.isEmpty) {
+    return null
+  }
+
+  const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
+  return targets.map((target) => formatToolSpaceTarget(target, locale)).join(separator)
+}
+
 function getPrimaryArgPreview(
   args: Nullable<Record<string, any>>,
   pathFormatter?: PathDisplayFormatter,
@@ -143,6 +171,14 @@ function getPrimaryArgPreview(
     return categoriesPreview
   }
 
+  const toolSpaceTargetsPreview = formatToolSpaceTargets(
+    [...readStringArray(args, 'pageIn'), ...readStringArray(args, 'pageOut')],
+    locale
+  )
+  if (toolSpaceTargetsPreview) {
+    return toolSpaceTargetsPreview
+  }
+
   return null
 }
 
@@ -183,6 +219,9 @@ export function getToolDetailItems(
   pathValues.forEach((path) => pushDetail(path ? formatPath(path, cwdFormatter) : null))
   readStringArray(args, 'categories').forEach((category) =>
     pushDetail(formatCategory(category, locale))
+  )
+  ;[...readStringArray(args, 'pageIn'), ...readStringArray(args, 'pageOut')].forEach((target) =>
+    pushDetail(formatToolSpaceTarget(target, locale))
   )
 
   if (!details.isEmpty) {

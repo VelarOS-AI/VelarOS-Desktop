@@ -448,6 +448,8 @@ class ToolContextBuilder {
           args.roleState.getAllowedToolNames(),
           scope
         ),
+      describeToolInputSchema: (toolName: string) =>
+        this.toolRegistry.describeToolInputSchema(createLookupContext(), toolName),
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       getCurrentVisibleToolNames,
       setCurrentVisibleToolNames,

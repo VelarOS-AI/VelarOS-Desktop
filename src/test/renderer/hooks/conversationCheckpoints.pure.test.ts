@@ -33,7 +33,7 @@ function makeCheckpoint(id: string, messageCount: number): ConversationCheckpoin
     createdAt: messageCount,
     messageCount,
     cutoffTimestamp: messageCount,
-    workspaceRef: { kind: 'git', commitId: `commit-${id}` },
+    workspaceSnapshot: { roots: [{ root: '/repo', commitId: `commit-${id}` }] },
     workspaceSupported: true,
   }
 }

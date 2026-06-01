@@ -853,6 +853,15 @@ class ToolExecutionPolicy {
     return this.toolRegistry.getDescriptor(toolName)?.categoryId
   }
 
+  /**
+   * 获取工具角色（如 `control`）。
+   * 供 ToolExecutor 判定嵌套/包装调用（timed/chain/reflect）是否触达控制类工具——
+   * 控制/编排类工具（dispatch_agent、update_plan、show_user_action_cards 等）不应被嵌套调用。
+   */
+  public getToolRole(toolName: string): LooseOptional<ToolRole> {
+    return this.toolRegistry.getDescriptor(toolName)?.role
+  }
+
   /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */
   public resolveConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
     const definition = this.toolRegistry.get(toolName)

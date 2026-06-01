@@ -76,33 +76,28 @@ export function useChatExecutionCheckpointTravel({
           throw new AppError('VALIDATION', readMessage(locale, 'chat.rewindWhileActive'))
         }
 
-        // 首次进入时间旅行：先快照当前（头部）工作区，便于之后回到头部复原文件。
+        // 首次进入时间旅行：先快照当前（头部）多根工作区，便于之后回到头部原地复原文件。
         const beginningTravel = !isPresent(session.headSnapshot)
-        let headWorkspace: HeadWorkspaceCapture = { ref: { kind: 'unsupported' }, checkpointId: null }
-        if (restoreFiles && beginningTravel && isPresent(target)) {
-          if (target.workspaceRef.kind === 'git') {
-            const headCheckpointId = genId()
-            const capture = await captureWorkspaceCheckpoint({
-              sessionId,
-              checkpointId: headCheckpointId,
-              label: readMessage(locale, 'chat.checkpointHeadLabel'),
-            })
-            if (!capture.supported || capture.ref.kind !== 'git') {
-              throw new AppError(
-                'PLATFORM',
-                readMessage(locale, 'chat.checkpointHeadCaptureFailed')
-              )
-            }
-            headWorkspace = {
-              ref: capture.ref,
-              checkpointId: headCheckpointId,
-            }
+        let headWorkspace: HeadWorkspaceCapture = { snapshot: { roots: [] }, checkpointId: null }
+        if (restoreFiles && beginningTravel && isPresent(target) && !target.workspaceSnapshot.roots.isEmpty) {
+          const headCheckpointId = genId()
+          const capture = await captureWorkspaceCheckpoint({
+            sessionId,
+            checkpointId: headCheckpointId,
+            label: readMessage(locale, 'chat.checkpointHeadLabel'),
+          })
+          if (!capture.supported) {
+            throw new AppError('PLATFORM', readMessage(locale, 'chat.checkpointHeadCaptureFailed'))
+          }
+          headWorkspace = {
+            snapshot: capture.snapshot,
+            checkpointId: headCheckpointId,
           }
         }
 
         if (isPresent(target)) {
-          if (restoreFiles && target.workspaceRef.kind === 'git') {
-            await restoreWorkspaceCheckpoint(sessionId, target.workspaceRef)
+          if (restoreFiles && !target.workspaceSnapshot.roots.isEmpty) {
+            await restoreWorkspaceCheckpoint(sessionId, target.workspaceSnapshot)
           }
           updateSession(sessionId, (current) =>
             restoreSessionToCheckpoint(current, target, headWorkspace)
@@ -114,14 +109,14 @@ export function useChatExecutionCheckpointTravel({
         // target 为 null：回到头部（前进越过最后一个检查点）。
         const head = session.headSnapshot
         // 若进入旅行时曾捕获过 head 文件快照，回到头部必须还原文件（不受 restoreFiles 开关影响）。
-        const mustRestoreHeadFiles = isPresent(head) && head.workspaceRef.kind === 'git'
+        const mustRestoreHeadFiles = isPresent(head) && !head.workspaceSnapshot.roots.isEmpty
         if (mustRestoreHeadFiles) {
-          await restoreWorkspaceCheckpoint(sessionId, head.workspaceRef)
+          await restoreWorkspaceCheckpoint(sessionId, head.workspaceSnapshot)
         }
         updateSession(sessionId, (current) => restoreSessionToHead(current))
         if (isPresent(head?.workspaceCheckpointId)) {
           void deleteWorkspaceCheckpoints(sessionId, [
-            { checkpointId: head.workspaceCheckpointId, ref: head.workspaceRef },
+            { checkpointId: head.workspaceCheckpointId, snapshot: head.workspaceSnapshot },
           ])
         }
         bumpConversationVersion()

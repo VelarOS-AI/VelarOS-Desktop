@@ -42,18 +42,16 @@ test('resolveRunProfileForRuntime selects compact profiles from model context wi
   })
 })
 
-test('applyRunProfileToolExposure gives tiny models only global fallback tools', () => {
+test('applyRunProfileToolExposure gives tiny models only global fallback tools by count fallback', () => {
   const result = applyRunProfileToolExposure(
     [
       'create_word_document',
       'browser_click_coordinates',
-      'list_available_tools',
-      'view_tool_map',
-      'list_inactive_plugins',
+      'tool_space',
+      'tool_reflect',
       'show_user_action_cards',
       'update_plan',
       'get_plan',
-      'switch_run_profile',
       'velaros_workspace_search',
       'velaros_workspace_read',
       'velaros_workspace_prepare_edit',
@@ -61,22 +59,23 @@ test('applyRunProfileToolExposure gives tiny models only global fallback tools',
       'run_command',
       'read_any_file',
     ],
-    'tiny'
+    'tiny',
+    {
+      maxToolSchemaCharsOverride: null,
+    }
   )
 
-  assert.ok(result.allowedTools.includes('list_available_tools'))
-  assert.ok(result.allowedTools.includes('view_tool_map'))
+  assert.ok(result.allowedTools.includes('tool_space'))
+  assert.ok(result.allowedTools.includes('tool_reflect'))
   assert.ok(result.allowedTools.includes('show_user_action_cards'))
   assert.ok(result.allowedTools.includes('update_plan'))
   assert.ok(result.allowedTools.includes('get_plan'))
-  assert.ok(result.allowedTools.includes('switch_run_profile'))
   assert.ok(result.allowedTools.length <= 6)
   assert.deepEqual(
     result.droppedTools.sort(),
     [
       'browser_click_coordinates',
       'create_word_document',
-      'list_inactive_plugins',
       'velaros_workspace_apply_edit',
       'velaros_workspace_prepare_edit',
       'velaros_workspace_read',
@@ -87,40 +86,73 @@ test('applyRunProfileToolExposure gives tiny models only global fallback tools',
   )
 })
 
-test('applyRunProfileToolExposure keeps explicit capability overrides beyond tiny defaults', () => {
+test('applyRunProfileToolExposure gives page-in tools priority without bypassing schema memory', () => {
+  const tools = ['tool_space', 'prepared_big', 'common_a', 'common_b']
+  const result = applyRunProfileToolExposure(tools, 'balanced', {
+    protectedTools: ['prepared_big'],
+    toolDescriptors: tools.map((name) =>
+      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+    ),
+    toolSchemaChars: {
+      tool_space: 10_000,
+      prepared_big: 70_000,
+      common_a: 70_000,
+      common_b: 70_000,
+    },
+    maxToolSchemaCharsOverride: 90_000,
+  })
+
+  assert.deepEqual(result.allowedTools.sort(), ['prepared_big', 'tool_space'].sort())
+  assert.equal(result.droppedTools.includes('common_a'), true)
+  assert.equal(result.droppedTools.includes('common_b'), true)
+})
+
+test('applyRunProfileToolExposure uses maxToolCount as a soft guard when schema sizes exist', () => {
+  const tools = Array.from({ length: 8 }, (_value, index) => `tool_${index}`)
+  const result = applyRunProfileToolExposure(tools, 'tiny', {
+    toolDescriptors: tools.map((name) =>
+      toolDescriptor(name, { exposure: { tier: 'essential', rank: 100 } })
+    ),
+    toolSchemaChars: Object.fromEntries(tools.map((name) => [name, 500])),
+    maxToolSchemaCharsOverride: 20_000,
+  })
+
+  assert.equal(result.allowedTools.length, 8)
+})
+
+test('applyRunProfileToolExposure falls back to strict count when schema sizes are missing', () => {
   const result = applyRunProfileToolExposure(
     [
-      'list_available_tools',
+      'tool_space',
+      'tool_reflect',
       'show_user_action_cards',
       'update_plan',
       'get_plan',
       'switch_run_profile',
-      'view_tool_map',
       'browser_open',
       'browser_click_coordinates',
     ],
     'tiny',
     {
       protectedTools: ['browser_open', 'browser_click_coordinates'],
+      maxToolSchemaCharsOverride: null,
     }
   )
 
-  assert.ok(result.allowedTools.includes('browser_open'))
-  assert.ok(result.allowedTools.includes('browser_click_coordinates'))
-  assert.equal(result.droppedTools.includes('browser_open'), false)
+  assert.equal(result.allowedTools.includes('browser_open'), false)
+  assert.equal(result.allowedTools.includes('browser_click_coordinates'), false)
+  assert.ok(result.allowedTools.length <= 6)
 })
 
 test('applyRunProfileToolExposure prioritizes common workspace tools before specialized tools in compact mode', () => {
   const result = applyRunProfileToolExposure(
     [
-      'list_available_tools',
-      'view_tool_map',
+      'tool_space',
+      'tool_reflect',
       'show_user_action_cards',
       'update_plan',
       'get_plan',
       'switch_run_profile',
-      'enable_tool_categories',
-      'list_inactive_plugins',
       'velaros_workspace_status',
       'velaros_workspace_read',
       'velaros_workspace_search',
@@ -149,14 +181,70 @@ test('applyRunProfileToolExposure prioritizes common workspace tools before spec
     }
   )
 
-  assert.equal(result.allowedTools.length, 18)
+  assert.equal(result.allowedTools.length, 16)
   assert.ok(result.allowedTools.includes('velaros_workspace_read'))
   assert.ok(result.allowedTools.includes('velaros_workspace_commit_edit'))
   assert.ok(result.allowedTools.includes('velaros_workspace_apply_edit'))
   assert.ok(result.allowedTools.includes('velaros_workspace_validate'))
   assert.ok(result.allowedTools.includes('run_command'))
+  assert.equal(result.allowedTools.includes('velaros_workspace_symbols'), false)
+  assert.equal(result.allowedTools.includes('run_verification_plan'), false)
   assert.equal(result.allowedTools.includes('zz_experimental_probe'), false)
   assert.equal(result.allowedTools.includes('create_word_document'), false)
+})
+
+test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepared', () => {
+  const result = applyRunProfileToolExposure(
+    ['tool_space', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
+    'balanced',
+    {
+      toolDescriptors: [
+        toolDescriptor('tool_space', {
+          exposure: { tier: 'essential', rank: 0 },
+        }),
+        toolDescriptor('tool_reflect', {
+          exposure: { tier: 'essential', rank: 2 },
+        }),
+        toolDescriptor('custom_common_tool', {
+          exposure: { tier: 'common', rank: 100 },
+        }),
+        toolDescriptor('custom_situational_tool', {
+          exposure: { tier: 'situational', rank: 100 },
+        }),
+      ],
+    }
+  )
+
+  assert.deepEqual(result.allowedTools.sort(), [
+    'custom_common_tool',
+    'tool_reflect',
+    'tool_space',
+  ].sort())
+  assert.deepEqual(result.droppedTools, ['custom_situational_tool'])
+
+  const prepared = applyRunProfileToolExposure(
+    ['tool_space', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
+    'balanced',
+    {
+      protectedTools: ['custom_situational_tool'],
+      toolDescriptors: [
+        toolDescriptor('tool_space', {
+          exposure: { tier: 'essential', rank: 0 },
+        }),
+        toolDescriptor('tool_reflect', {
+          exposure: { tier: 'essential', rank: 2 },
+        }),
+        toolDescriptor('custom_common_tool', {
+          exposure: { tier: 'common', rank: 100 },
+        }),
+        toolDescriptor('custom_situational_tool', {
+          exposure: { tier: 'situational', rank: 100 },
+        }),
+      ],
+    }
+  )
+
+  assert.ok(prepared.allowedTools.includes('custom_situational_tool'))
 })
 
 test('applyRunProfileToolExposure penalizes large schemas when compact mode must drop tools', () => {
@@ -203,7 +291,7 @@ test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced
   assert.equal(result.droppedTools.length, 2)
 })
 
-test('applyRunProfileToolExposure keeps protected tools even when they bust the schema budget', () => {
+test('applyRunProfileToolExposure treats page-in tools as resident priority but still honors memory', () => {
   const candidateTools = ['protected_big', 'tool_b', 'tool_c']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     protectedTools: ['protected_big'],
@@ -217,8 +305,9 @@ test('applyRunProfileToolExposure keeps protected tools even when they bust the 
     },
   })
 
-  // 受保护工具即便单个就超预算也必须保留。
+  // 单个超预算时仍保留一页作为可恢复的最小驻留集。
   assert.ok(result.allowedTools.includes('protected_big'))
+  assert.equal(result.allowedTools.length, 1)
 })
 
 test('applyRunProfileToolExposure honors a dynamic schema byte budget override', () => {
@@ -276,7 +365,7 @@ test('applyRunProfileToolExposure leaves balanced exposure unchanged without sch
 
 test('applyRunProfileToolExposure respects tool definition exposure metadata', () => {
   const result = applyRunProfileToolExposure(
-    ['list_available_tools', 'custom_tiny_tool', 'custom_discoverable_tool'],
+    ['tool_space', 'custom_tiny_tool', 'custom_discoverable_tool'],
     'tiny',
     {
       toolDescriptors: [
@@ -338,7 +427,7 @@ test('run profiles act as full run profile presets', () => {
   assert.equal(RunProfileDefinitions.expanded.defaults.toolSurfaceProfile, 'expert')
   assert.equal(RunProfileDefinitions.expanded.defaults.agentExperienceMode, 'solo')
   assert.equal(RunProfileDefinitions.expanded.defaults.orchestratorMode, 'on')
-  assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, null)
+  assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, 128)
   assert.equal(RunProfileDefinitions.expanded.budget.maxSystemPromptChars, null)
   assert.ok(RunProfileDefinitions.expanded.automaticToolCategories.includes('web'))
 })

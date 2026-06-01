@@ -41,7 +41,7 @@ import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemEnsureSessionBranchWorktreeResult,
   SystemRestoreWorkspaceCheckpointResult,
-  WorkspaceCheckpointRef,
+  WorkspaceCheckpointSnapshot,
 } from '@shared/types'
 
 import type { SessionBranchWorktreeService } from '../snapshot/SessionBranchWorktreeService'
@@ -568,38 +568,51 @@ class WorkspaceDomainService {
     checkpointId: string
     label?: LooseOptional<string>
   }): Promise<SystemCaptureWorkspaceCheckpointResult> {
-    const ref = await this.snapshotService.capture({
-      root: this.getRootPath(),
+    const snapshot = await this.snapshotService.capture({
+      roots: this.listSessionCheckpointRoots(input.sessionId),
       sessionId: input.sessionId,
       checkpointId: input.checkpointId,
       label: input.label,
     })
     return {
       checkpointId: input.checkpointId,
-      ref,
-      supported: ref.kind !== 'unsupported',
+      snapshot,
+      supported: !snapshot.roots.isEmpty,
     }
   }
 
-  /** 把工作区文件还原到某检查点引用对应的状态。 */
+  /** 把工作区文件原地还原到某多根快照对应的状态。 */
   public async restoreWorkspaceCheckpoint(
-    ref: WorkspaceCheckpointRef
+    snapshot: WorkspaceCheckpointSnapshot
   ): Promise<SystemRestoreWorkspaceCheckpointResult> {
-    return this.snapshotService.restore({ root: this.getRootPath(), ref })
+    return this.snapshotService.restore({ snapshot })
   }
 
   /** 删除某检查点对应的底层快照对象（会话删除或超出保留上限时调用，幂等）。 */
   public async deleteWorkspaceCheckpoint(input: {
     sessionId: string
     checkpointId: string
-    ref: WorkspaceCheckpointRef
+    snapshot: WorkspaceCheckpointSnapshot
   }): Promise<void> {
     await this.snapshotService.deleteCheckpoint({
-      root: this.getRootPath(),
       sessionId: input.sessionId,
       checkpointId: input.checkpointId,
-      ref: input.ref,
+      snapshot: input.snapshot,
     })
+  }
+
+  /**
+   * 枚举会话的检查点候选根：所有已登记工作区根（去重）。
+   *
+   * 非 git 根会在 snapshotService.capture 内被探测跳过；这里只负责把 session 当前挂载的根全列出来，
+   * 实现「一次检查点覆盖多仓库」。
+   */
+  private listSessionCheckpointRoots(sessionId: string): string[] {
+    const roots = this.workspaceRootService
+      .listRoots(sessionId)
+      .map((entry) => entry.path)
+      .filter((path): path is string => isNonBlankString(path))
+    return roots.unique()
   }
 
   /**

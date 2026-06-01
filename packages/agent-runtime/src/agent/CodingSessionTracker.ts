@@ -784,6 +784,51 @@ class CodingSessionTracker {
     return this.getBudgetOverrideToolNames()
   }
 
+  public disableToolNames(toolNames: string[], _reason?: string): string[] {
+    toolNames.forEach((toolName) => {
+      const normalized = toolName.trim()
+      if (normalized) {
+        this.budgetOverrideToolNames.delete(normalized)
+        this.reportedEvictedPageInTools.delete(normalized)
+      }
+    })
+
+    return this.getBudgetOverrideToolNames()
+  }
+
+  /** 已就“缺页（被预算换出）”上报过的 page-in 工具名，避免每轮重复刷屏。 */
+  private readonly reportedEvictedPageInTools = new Set<string>()
+
+  /**
+   * 计算本轮“新发生缺页”的 page-in 工具并标记已上报。
+   *
+   * 背景：模型 tool_space replace page-in 的工具进入 budgetOverrideToolNames 获得驻留优先级，
+   * 但固定工具空间是硬预算——当驻留集合本身超出 maxToolSchemaChars 时，部分 page-in 工具仍会被换出。
+   * 若对模型静默，模型会困惑“为什么换入的工具下一轮不见了”。这里把换出的 page-in 工具回报给上层，
+   * 由 agent loop 注入一条 system 提醒。
+   *
+   * 去重策略：已上报过的不再重复；一旦某工具重新回到驻留集合（不在 evicted 列表里），
+   * 清除其记录，使它将来再次被换出时能重新上报。
+   */
+  public collectNewlyEvictedPagedInTools(evictedToolNames: readonly string[]): string[] {
+    const evicted = new Set(evictedToolNames)
+    for (const name of [...this.reportedEvictedPageInTools]) {
+      if (!evicted.has(name)) {
+        this.reportedEvictedPageInTools.delete(name)
+      }
+    }
+
+    const newly: string[] = []
+    for (const name of evictedToolNames) {
+      if (!this.reportedEvictedPageInTools.has(name)) {
+        this.reportedEvictedPageInTools.add(name)
+        newly.push(name)
+      }
+    }
+
+    return newly
+  }
+
   public hasToolCategoryAccess(category: ToolCategoryId): boolean {
     return this.enabledToolCategories.has(category)
   }

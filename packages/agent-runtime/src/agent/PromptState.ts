@@ -167,7 +167,6 @@ class PromptStateBuilder {
     selectedPromptFeatures,
     thinkingDepth,
     runProfile,
-    memoryConfig,
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
     const overview = toolContext.system.getOverview()
     const browserContext = toolContext.browser.getContext()
@@ -209,7 +208,7 @@ class PromptStateBuilder {
       browserToolsAvailable: browserToolsLoaded,
       browserToolsRequestable:
         roleResolution.allowedTools.includes('enter_browser_site') &&
-        roleResolution.allowedTools.includes('list_inactive_plugins'),
+        roleResolution.allowedTools.includes('tool_space'),
       currentBrowserUrl: toNullable(browserContext?.url),
     })
     const browserAssetSummary =

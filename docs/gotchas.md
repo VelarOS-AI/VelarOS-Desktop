@@ -8,7 +8,7 @@
 ## 聊天流状态
 
 ### 等待确认卡片不能被迟到的 live 事件恢复成 running
-- **现象**：模型请求 `enable_tool_categories` 等需要用户确认的能力后，界面长时间停在“思考中”或工具运行态，看不到确认卡片；触发热更新或重新挂载后，确认卡片又突然出现。
+- **现象**：模型通过 `tool_space replace` 请求需要用户确认的能力页后，界面长时间停在“思考中”或工具运行态，看不到确认卡片；触发热更新或重新挂载后，确认卡片又突然出现。
 - **关键判断**：热更新不是修复手段，也不是根因。它只是触发 stream snapshot recovery，把主进程已记录但 UI 当前没正确展示的等待确认事件重新回放了一次。
 - **根因**：solo 模式进入 `awaiting-confirmation` / `awaiting-input` 时会把 session `isStreaming` 置为 false。后续如果还有迟到的 reasoning/text delta 或非终态 stream event，`useChatStreaming` 的 live 路径会因为发现 session 不在 streaming 而调用 recovered streaming，把 runtime 状态恢复成 `running`，从而盖掉等待确认卡片。
 - **错误排查方向**：不要先按滚动问题、HMR 缺失、后台 session 缓存回放或 team progress 事件覆盖来修。那些现象可能让卡片“后来出现”，但不能解释 active solo session 为什么从等待确认回到 running。

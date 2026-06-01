@@ -27,6 +27,7 @@ import type {
   ToolSurfaceProfileId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
+  WorkspaceCheckpointSnapshot,
 } from '@shared/types'
 
 import type {
@@ -426,16 +427,32 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
     }))
 }
 
-function normalizeStoredWorkspaceCheckpointRef(
-  value: unknown
-): ConversationCheckpoint['workspaceRef'] {
-  if (isObject(value) && (value as { kind?: unknown }).kind === 'git') {
-    const commitId = (value as { commitId?: unknown }).commitId
-    if (isString(commitId) && !commitId.isBlank) {
-      return { kind: 'git', commitId }
-    }
+/**
+ * 归一化多根工作区快照。旧版单根 `workspaceRef`（`{kind:'git'|'unsupported'}`）无 root 路径，
+ * 无法可靠还原，统一兜底为空快照（仅对话）。新版 `workspaceSnapshot.roots[{root,commitId}]` 校验后保留。
+ */
+function normalizeStoredWorkspaceSnapshot(value: unknown): WorkspaceCheckpointSnapshot {
+  if (!isObject(value)) {
+    return { roots: [] }
   }
-  return { kind: 'unsupported' }
+  const rawRoots = (value as { roots?: unknown }).roots
+  if (!isArray(rawRoots)) {
+    return { roots: [] }
+  }
+  const roots = rawRoots
+    .map((entry): Nullable<WorkspaceCheckpointSnapshot['roots'][number]> => {
+      if (!isObject(entry)) {
+        return null
+      }
+      const root = (entry as { root?: unknown }).root
+      const commitId = (entry as { commitId?: unknown }).commitId
+      if (isNonBlankString(root) && isNonBlankString(commitId)) {
+        return { root, commitId }
+      }
+      return null
+    })
+    .filter((entry): entry is WorkspaceCheckpointSnapshot['roots'][number] => isPresent(entry))
+  return { roots }
 }
 
 function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpoint> {
@@ -446,15 +463,15 @@ function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpo
   if (!isString(candidate.id) || candidate.id.isBlank) {
     return null
   }
-  const ref = normalizeStoredWorkspaceCheckpointRef(candidate.workspaceRef)
+  const snapshot = normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot)
   return {
     id: candidate.id,
     label: isString(candidate.label) ? candidate.label : '',
     createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
     messageCount: isNumber(candidate.messageCount) ? Math.max(0, candidate.messageCount) : 0,
     cutoffTimestamp: isNumber(candidate.cutoffTimestamp) ? candidate.cutoffTimestamp : 0,
-    workspaceRef: ref,
-    workspaceSupported: ref.kind === 'git',
+    workspaceSnapshot: snapshot,
+    workspaceSupported: !snapshot.roots.isEmpty,
   }
 }
 
@@ -471,7 +488,7 @@ function normalizeStoredHeadSnapshot(value: unknown): ChatSession['headSnapshot'
     messageRunMarkers: isArray(candidate.messageRunMarkers) ? candidate.messageRunMarkers : [],
     trace: isArray(candidate.trace) ? candidate.trace : [],
     turnContexts: isArray(candidate.turnContexts) ? candidate.turnContexts : [],
-    workspaceRef: normalizeStoredWorkspaceCheckpointRef(candidate.workspaceRef),
+    workspaceSnapshot: normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot),
     workspaceCheckpointId: isString(candidate.workspaceCheckpointId)
       ? candidate.workspaceCheckpointId
       : null,
@@ -487,7 +504,6 @@ function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranch
     return null
   }
   const candidate = value as Partial<ConversationBranchState>
-  const ref = normalizeStoredWorkspaceCheckpointRef(candidate.workspaceRef)
   return {
     messages: normalizeStoredMessageArray(candidate.messages),
     messageRunMarkers: isArray(candidate.messageRunMarkers)
@@ -499,7 +515,7 @@ function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranch
       : [],
     checkpoints: normalizeStoredCheckpoints(candidate.checkpoints),
     headSnapshot: normalizeStoredHeadSnapshot(candidate.headSnapshot),
-    workspaceRef: ref,
+    workspaceSnapshot: normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot),
     workspaceCheckpointId: isString(candidate.workspaceCheckpointId)
       ? candidate.workspaceCheckpointId
       : null,
@@ -523,7 +539,8 @@ function normalizeStoredBranch(value: unknown): Nullable<ConversationBranch> {
       : null,
     createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
     updatedAt: isNumber(candidate.updatedAt) ? candidate.updatedAt : 0,
-    worktreePath: isNonBlankString(candidate.worktreePath) ? candidate.worktreePath : null,
+    // @deprecated 原地多根方案不再使用 worktree；旧数据里的路径一律丢弃。
+    worktreePath: null,
     state: normalizeStoredBranchState(candidate.state),
   }
 }

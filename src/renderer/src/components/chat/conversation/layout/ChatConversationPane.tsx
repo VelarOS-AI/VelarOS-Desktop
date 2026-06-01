@@ -25,7 +25,6 @@ import {
   type SessionStickyDockItem,
   WorkspaceAutoApprovalNoticeCard,
 } from '@components/business/session'
-import { ChatCheckpointBar } from '@components/chat/ChatCheckpointBar'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
@@ -986,7 +985,6 @@ export function ChatConversationPane({
               {isLoadingOlderMessages ? '...' : null}
             </div>
           ) : null}
-          {variant !== 'side' ? <ChatCheckpointBar sessionId={sessionId} /> : null}
           <SessionStickyDock
             variant={variant}
             items={stickyDockItems}

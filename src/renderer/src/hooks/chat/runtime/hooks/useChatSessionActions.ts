@@ -7,10 +7,10 @@ import type {
   ChatProviderId,
   ToolSurfaceProfileId,
 } from '@shared/types'
-import { removeBranchWorktree } from '@hooks/chat/runtime/effects/chatExecutionBranchEffects'
+import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { isMainBranch } from '@hooks/chat/state/session/sessionBranches.pure'
+import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionBranches.pure'
 import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 import { readMessage } from '@/i18n'
 
@@ -376,13 +376,10 @@ export function useChatSessionActions({
       setDeletingSessionId(sessionId)
 
       try {
-        const sourceRoot = targetSession.workspaceSourceRoot
-        if (isPresent(sourceRoot)) {
-          for (const branch of targetSession.branches) {
-            if (!isMainBranch(branch)) {
-              await removeBranchWorktree({ sessionId, sourceRoot, branchId: branch.id })
-            }
-          }
+        // 原地多根方案：删除会话前清理其所有分支/检查点的影子快照 ref（残留在用户仓库的私有 ref）。
+        const evicted = collectSessionWorkspaceSnapshots(targetSession)
+        if (!evicted.isEmpty) {
+          await deleteWorkspaceCheckpoints(sessionId, evicted)
         }
 
         await deletePersistedChatSession(sessionId)

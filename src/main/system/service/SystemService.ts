@@ -201,7 +201,7 @@ class SystemService {
     request: SystemRestoreWorkspaceCheckpointRequest
   ): Promise<SystemRestoreWorkspaceCheckpointResult> {
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
-      this.workspaceDomainService.restoreWorkspaceCheckpoint(request.ref)
+      this.workspaceDomainService.restoreWorkspaceCheckpoint(request.snapshot)
     )
   }
 
@@ -210,7 +210,7 @@ class SystemService {
       this.workspaceDomainService.deleteWorkspaceCheckpoint({
         sessionId: request.sessionId,
         checkpointId: request.checkpointId,
-        ref: request.ref,
+        snapshot: request.snapshot,
       })
     )
   }

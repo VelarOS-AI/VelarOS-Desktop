@@ -22,11 +22,11 @@ const ToolExposureTierRank: Record<ToolExposureTier, number> = {
 }
 
 const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
-  general: { exposure: { tier: 'common', rank: 700 } },
-  workspace: { exposure: { tier: 'common', rank: 300 } },
-  'workspace-inspect': { exposure: { tier: 'common', rank: 200 } },
-  'workspace-edit': { exposure: { tier: 'common', rank: 300 } },
-  'workspace-execute': { exposure: { tier: 'common', rank: 400 } },
+  general: { exposure: { tier: 'situational', rank: 700 } },
+  workspace: { exposure: { tier: 'situational', rank: 300 } },
+  'workspace-inspect': { exposure: { tier: 'situational', rank: 200 } },
+  'workspace-edit': { exposure: { tier: 'situational', rank: 300 } },
+  'workspace-execute': { exposure: { tier: 'situational', rank: 400 } },
   'code-intelligence': { exposure: { tier: 'situational', rank: 250 } },
   memory: { exposure: { tier: 'situational', rank: 600 } },
   knowledge: { exposure: { tier: 'situational', rank: 650 } },
@@ -59,10 +59,18 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
-  metadataEntry('list_available_tools', {
+  metadataEntry('tool_space', {
     exposure: {
       tier: 'essential',
       rank: 0,
+      profiles: { tiny: { expose: true } },
+    },
+    render: { leadingKind: 'tool-catalog' },
+  }),
+  metadataEntry('tool_reflect', {
+    exposure: {
+      tier: 'essential',
+      rank: 1,
       profiles: { tiny: { expose: true } },
     },
     render: { leadingKind: 'tool-catalog' },
@@ -103,26 +111,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
     render: { leadingKind: 'tool-catalog' },
   }),
-  metadataEntry('view_tool_map', {
-    exposure: {
-      tier: 'essential',
-      rank: 50,
-      profiles: { tiny: { expose: true } },
-    },
-    render: { leadingKind: 'tool-catalog' },
-  }),
-  metadataEntry('load_tool_schemas', {
-    exposure: { tier: 'common', rank: 60 },
-    render: { leadingKind: 'tool-catalog' },
-  }),
-  metadataEntry('enable_tool_categories', {
-    exposure: { tier: 'common', rank: 90 },
-    render: { leadingKind: 'tool-catalog' },
-  }),
-  metadataEntry('list_inactive_plugins', {
-    exposure: { tier: 'common', rank: 95 },
-    render: { leadingKind: 'tool-catalog' },
-  }),
   metadataEntry('run_command', {
     exposure: { tier: 'common', rank: 310 },
     render: {
@@ -148,10 +136,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
   metadataEntry('switch_tool_surface_profile', {
     exposure: { tier: 'situational', rank: 710 },
-    render: { leadingKind: 'tool-catalog' },
-  }),
-  metadataEntry('disable_tool_categories', {
-    exposure: { tier: 'situational', rank: 720 },
     render: { leadingKind: 'tool-catalog' },
   }),
   metadataEntry('suggest_system_tool_install', {

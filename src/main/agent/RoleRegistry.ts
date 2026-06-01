@@ -27,10 +27,8 @@ function buildRoleToolNames(args: {
   return [...toolNames]
 }
 
-/** 对话角色基础交互工具：排除按需加载/卸载能力的一对工具（与 enable 对称）。 */
-const conversationTools = Object.keys(builtinTools).filter(
-  (name) => name !== 'enable_tool_categories' && name !== 'disable_tool_categories',
-)
+/** 对话角色基础交互工具。 */
+const conversationTools = Object.keys(builtinTools)
 /** 记忆和知识工具通常作为上下文能力一起给角色。 */
 const contextTools = getToolNamesForCategories(['memory', 'knowledge'])
 
@@ -89,7 +87,6 @@ class AgentRoleRegistry {
           toolNames: buildRoleToolNames({
             categories: ['browser', 'memory', 'knowledge', 'office', 'system-control'],
             include: [...conversationTools, 'global_search', 'manage_workspace_roots'],
-            exclude: ['enable_tool_categories', 'disable_tool_categories'],
           }),
           workspacePolicy: 'ignore',
           workflowTypes: ['system-task'],

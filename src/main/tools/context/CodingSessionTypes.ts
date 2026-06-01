@@ -99,6 +99,8 @@ export interface ToolCodingSessionApi {
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 标记具体工具名在后续轮次需要注入 schema，并覆盖运行模式预算裁剪。 */
   enableToolNames: (toolNames: string[], reason?: string) => string[]
+  /** 移除具体工具名的驻留优先级；下一轮会重新按工具空间预算选择是否暴露。 */
+  disableToolNames?: (toolNames: string[], reason?: string) => string[]
   /** 从会话卸载按需工具类别（不可卸载默认类别）。 */
   disableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 检查当前 session 是否有某个类别的访问权。 */

@@ -83,7 +83,7 @@ class TurnRunner {
         return false
       }
       const role = this.toolRegistry.getDescriptor(toolName)?.role
-      return role !== 'control' || toolName === 'enable_tool_categories'
+      return role !== 'control' || toolName === 'tool_space'
     })
   }
 

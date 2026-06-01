@@ -1,12 +1,15 @@
 import { Result } from '@shared/result'
-import type { SystemCaptureWorkspaceCheckpointResult, WorkspaceCheckpointRef } from '@shared/types'
+import type { SystemCaptureWorkspaceCheckpointResult, WorkspaceCheckpointSnapshot } from '@shared/types'
 import { rendererIpc } from '@/ipc'
 
 /**
- * 会话级时间旅行的工作区快照副作用层（包 IPC）。
+ * 会话级时间旅行 / 分支切换的工作区快照副作用层（包 IPC，原地多根）。
  *
- * 捕获失败不应阻断对话——上层据此退化为「仅对话时间旅行」（workspaceRef = unsupported）。
+ * 捕获失败不应阻断对话——上层据此退化为「仅对话」（snapshot.roots 为空）。
+ * 还原 / 删除按多根快照逐仓库原地操作；不建 worktree、不切活动根。
  */
+
+const EmptySnapshot: WorkspaceCheckpointSnapshot = { roots: [] }
 
 export async function captureWorkspaceCheckpoint(input: {
   sessionId: string
@@ -21,29 +24,29 @@ export async function captureWorkspaceCheckpoint(input: {
       checkpointId: input.checkpointId,
       error: String(error),
     })
-    return { checkpointId: input.checkpointId, ref: { kind: 'unsupported' }, supported: false }
+    return { checkpointId: input.checkpointId, snapshot: EmptySnapshot, supported: false }
   }
 }
 
 export async function restoreWorkspaceCheckpoint(
   sessionId: string,
-  ref: WorkspaceCheckpointRef
+  snapshot: WorkspaceCheckpointSnapshot
 ): Promise<boolean> {
-  if (ref.kind !== 'git') {
+  if (snapshot.roots.isEmpty) {
     return false
   }
   const result = Result.unwrap(
-    await rendererIpc.workspace.restoreWorkspaceCheckpoint({ sessionId, ref })
+    await rendererIpc.workspace.restoreWorkspaceCheckpoint({ sessionId, snapshot })
   )
   return result.restored
 }
 
 export async function deleteWorkspaceCheckpoints(
   sessionId: string,
-  entries: Array<{ checkpointId: string; ref: WorkspaceCheckpointRef }>
+  entries: Array<{ checkpointId: string; snapshot: WorkspaceCheckpointSnapshot }>
 ): Promise<void> {
   for (const entry of entries) {
-    if (entry.ref.kind !== 'git') {
+    if (entry.snapshot.roots.isEmpty) {
       continue
     }
     try {
@@ -51,7 +54,7 @@ export async function deleteWorkspaceCheckpoints(
         await rendererIpc.workspace.deleteWorkspaceCheckpoint({
           sessionId,
           checkpointId: entry.checkpointId,
-          ref: entry.ref,
+          snapshot: entry.snapshot,
         })
       )
     } catch (error) {

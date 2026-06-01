@@ -40,7 +40,7 @@ function checkpoint(id: string, messageCount: number, cutoffTimestamp: number): 
     createdAt: cutoffTimestamp,
     messageCount,
     cutoffTimestamp,
-    workspaceRef: { kind: 'git', commitId: `commit-${id}` },
+    workspaceSnapshot: { roots: [{ root: '/repo', commitId: `commit-${id}` }] },
     workspaceSupported: true,
   }
 }
@@ -64,7 +64,7 @@ test('restoreSessionToCheckpoint 裁剪视图并把头部存入 headSnapshot', (
   const session = headSession()
   const cp = checkpoint('cp2', 2, 250)
   const restored = restoreSessionToCheckpoint(session, cp, {
-    ref: { kind: 'git', commitId: 'head-commit' },
+    snapshot: { roots: [{ root: '/repo', commitId: 'head-commit' }] },
     checkpointId: 'head-cp',
   })
 
@@ -82,7 +82,9 @@ test('restoreSessionToCheckpoint 裁剪视图并把头部存入 headSnapshot', (
   assert.equal(restored.turnContexts.length, 1)
   // 头部完整状态被保存，含工作区引用。
   assert.equal(restored.headSnapshot?.messages.length, 5)
-  assert.deepEqual(restored.headSnapshot?.workspaceRef, { kind: 'git', commitId: 'head-commit' })
+  assert.deepEqual(restored.headSnapshot?.workspaceSnapshot, {
+    roots: [{ root: '/repo', commitId: 'head-commit' }],
+  })
   assert.equal(restored.headSnapshot?.workspaceCheckpointId, 'head-cp')
   assert.equal(restored.checkpoints.activeCheckpointId, 'cp2')
 })
@@ -90,7 +92,7 @@ test('restoreSessionToCheckpoint 裁剪视图并把头部存入 headSnapshot', (
 test('在旅行中再后退仍以原头部切片（非破坏）', () => {
   const session = headSession()
   const first = restoreSessionToCheckpoint(session, checkpoint('cp3', 3, 350), {
-    ref: { kind: 'git', commitId: 'head-commit' },
+    snapshot: { roots: [{ root: '/repo', commitId: 'head-commit' }] },
     checkpointId: 'head-cp',
   })
   // 此时 messages 已裁到 3；再后退到 cp1（messageCount=1）应从原 5 条头部切片。
@@ -101,7 +103,9 @@ test('在旅行中再后退仍以原头部切片（非破坏）', () => {
   )
   // headSnapshot 仍是原始 5 条，工作区引用保持首次捕获的。
   assert.equal(second.headSnapshot?.messages.length, 5)
-  assert.deepEqual(second.headSnapshot?.workspaceRef, { kind: 'git', commitId: 'head-commit' })
+  assert.deepEqual(second.headSnapshot?.workspaceSnapshot, {
+    roots: [{ root: '/repo', commitId: 'head-commit' }],
+  })
 })
 
 test('restoreSessionToHead 恢复完整头部并清空快照', () => {
@@ -130,7 +134,7 @@ test('forkSessionTimelineOnSend 在过去发消息时丢弃未来分支与 headS
       messageRunMarkers: [],
       trace: [],
       turnContexts: [],
-      workspaceRef: { kind: 'git', commitId: 'head' },
+      workspaceSnapshot: { roots: [{ root: '/repo', commitId: 'head' }] },
       workspaceCheckpointId: 'head-cp',
     },
   }

@@ -11,8 +11,7 @@ import {
 } from '../tools/prompt-feature-policy'
 
 const IDEMPOTENT_TOOL_CALLS = new Set([
-  'enable_tool_categories',
-  'disable_tool_categories',
+  'tool_space',
   'update_plan',
 ])
 
@@ -66,10 +65,12 @@ function buildToolFingerprint(
     return null
   }
 
-  if (toolName === 'enable_tool_categories' || toolName === 'disable_tool_categories') {
+  if (toolName === 'tool_space') {
     return JSON.stringify({
-      categories: readStringArray(args.categories).sort(),
-      promptFeatures: readStringArray(args.promptFeatures).sort(),
+      op: readStringScalar(args.op),
+      ids: readStringArray(args.ids).sort(),
+      pageIn: readStringArray(args.pageIn).sort(),
+      pageOut: readStringArray(args.pageOut).sort(),
     })
   }
 
@@ -139,10 +140,10 @@ function collectWorkspaceEditFailurePaths(args: Record<string, unknown>): string
 /**
  * ToolCallDeduper — 拦截幂等工具的“重复刷屏”行为。
  *
- * 背景：模型有时会连续多次发出完全相同的 enable_tool_categories / disable_tool_categories / update_plan，
+ * 背景：模型有时会连续多次发出完全相同的 tool_space(replace/read/page) / update_plan，
  * 既浪费 token 又会让用户看到大段重复输出。这里基于规范化后的入参指纹来：
  *  - 命中相同 fingerprint：返回提示文案，由调用方写入工具结果替代真正的执行；
- *  - enable_tool_categories 还会判断本次申请的能力是否其实已经开启（包含 office 的会话级授权），
+ *  - tool_space(replace) 还会判断本次申请的能力是否其实已经开启（包含 office 的会话级授权），
  *    若已开启则返回 “redundant feature” 文案，引导模型直接调用具体工具。
  *
  * fingerprint 规范化通过 `normalizeToolCallFingerprintValue` 对对象 key 排序，
@@ -202,16 +203,10 @@ class ToolCallDeduper {
         '不要继续重复 update_plan；请直接调用实际执行工具推进任务，或在无法推进时说明阻塞点并询问用户。',
       ].join('\n')
       }
-      case 'disable_tool_categories': {
-        return [
-        '已拦截重复的按需能力卸载：相同的分类或插件标记刚才已经处理过。',
-        '不要继续重复 disable_tool_categories；若已收回能力，请继续下一步任务。',
-      ].join('\n')
-      }
       default: {
         return [
-      '已拦截重复能力加载：相同的插件或工具分类刚才已经处理过。',
-      '不要继续重复 enable_tool_categories；若能力已开放，请直接调用对应具体工具。',
+      '已拦截重复工具空间操作：相同的工具页请求刚才已经处理过。',
+      '不要继续重复 tool_space；若工具页已换入，请等待下一轮按 AI SDK 暴露的真实工具 schema 调用，或继续下一步。',
     ].join('\n')
       }
     }
@@ -317,16 +312,20 @@ class ToolCallDeduper {
     toolName: string,
     args: Record<string, unknown>
   ): LooseOptional<string> {
-    if (toolName !== 'enable_tool_categories') {
+    if (toolName !== 'tool_space' || readStringScalar(args.op) !== 'replace') {
       return null
     }
 
     const requestedPromptFeatures = this.promptFeaturePolicy.normalize(
-      readStringArray(args.promptFeatures) as ChatPromptFeatureId[]
+      readStringArray(args.pageIn)
+        .filter((id) => id.startsWith('plugin:'))
+        .map((id) => id.slice('plugin:'.length)) as ChatPromptFeatureId[]
     )
     const requestedCategories = [
       ...new Set([
-        ...(readStringArray(args.categories) as ToolCategoryId[]),
+        ...(readStringArray(args.pageIn)
+          .filter((id) => id.startsWith('capability:'))
+          .map((id) => id.slice('capability:'.length)) as ToolCategoryId[]),
         ...this.promptFeaturePolicy.getCategoriesForFeatures(requestedPromptFeatures),
       ]),
     ]

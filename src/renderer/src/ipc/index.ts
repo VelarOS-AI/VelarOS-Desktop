@@ -15,9 +15,9 @@ import {
   type RendererIpcApi,
 } from '@velaros/ipc'
 
-export const rendererIpcAvailable = isPresent(
-  (window as Window & { electron?: unknown }).electron
-)
+const rendererGlobalWindow = (globalThis as { window?: Window & { electron?: unknown } }).window
+
+export const rendererIpcAvailable = isPresent(rendererGlobalWindow?.electron)
 
 const mainIpc = new IpcEmitter<IpcToolkitMainEvents>()
 const rendererEvents = new IpcListener<IpcToolkitRendererEvents>()

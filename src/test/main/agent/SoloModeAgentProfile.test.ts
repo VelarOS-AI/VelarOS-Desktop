@@ -37,5 +37,6 @@ test('SoloProfile hides workspace tools once browser mode is active', () => {
   assert.deepEqual(resolution.allowedTools, ['enter_browser_site', 'browser_inspect_page'])
   assert.deepEqual([...resolution.enabledToolCategories].sort(), ['browser'])
   assert.doesNotMatch(resolution.systemPrompt, /插件一旦加载，其具体工具会直接出现在可调用工具里/)
-  assert.match(resolution.skillMarkdown, /view_tool_map/)
+  assert.match(resolution.skillMarkdown, /tool_space/)
+  assert.match(resolution.skillMarkdown, /tool_reflect/)
 })

@@ -59,7 +59,7 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     requiresExplicitEnable: true,
   },
   /**
-   * 工作区一键总开关：不挂载具体工具，仅用于 enable_tool_categories 一次展开为
+   * 工作区一键总开关：不挂载具体工具，仅用于 tool_space(replace) 一次展开为
    * workspace-inspect、workspace-edit、workspace-execute。
    */
   workspace: {

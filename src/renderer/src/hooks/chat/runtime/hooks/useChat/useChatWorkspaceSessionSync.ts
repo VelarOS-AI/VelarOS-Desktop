@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 export function useChatWorkspaceSessionSyncEffect(params: {
@@ -8,15 +7,8 @@ export function useChatWorkspaceSessionSyncEffect(params: {
   sessionId: string
   workspaceVersion: number
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
-  getSession: () => ChatSession
 }): void {
-  const {
-    enabled,
-    sessionId,
-    workspaceVersion,
-    ensureSessionWorkspacePayloadsHydrated,
-    getSession,
-  } = params
+  const { enabled, sessionId, workspaceVersion, ensureSessionWorkspacePayloadsHydrated } = params
 
   useEffect(() => {
     if (!enabled) {
@@ -25,13 +17,6 @@ export function useChatWorkspaceSessionSyncEffect(params: {
 
     void syncWorkspaceForActiveChatSession(sessionId, {
       ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
-      getSession,
     })
-  }, [
-    enabled,
-    ensureSessionWorkspacePayloadsHydrated,
-    getSession,
-    sessionId,
-    workspaceVersion,
-  ])
+  }, [enabled, ensureSessionWorkspacePayloadsHydrated, sessionId, workspaceVersion])
 }

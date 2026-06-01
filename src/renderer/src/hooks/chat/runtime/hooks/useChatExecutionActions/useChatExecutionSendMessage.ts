@@ -253,12 +253,10 @@ export function useChatExecutionSendMessage({
         label: checkpointLabel,
       })
     )
-    // 首个支持的工作区检查点时活动根必为 main，据此稳定捕获一次 main 源根（供分支 worktree 建/删）。
-    const persistedActiveRoot = toNullable(loadPersistedSessionWorkspace(sessionId).activeRoot)
     updateSession(sessionId, (session) => {
-      // worktree 是否可用（git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支（保留其
-      // 工作区快照）；非 git 根分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其快照），避免产生
-      // 看不见、无法切入的分支。两条路径在「未时间旅行」时都为 no-op。
+      // 文件快照是否可用（≥1 个 git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支
+      // （保留其多根工作区快照）；纯非 git 根会话分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其
+      // 快照），避免产生看不见、无法切入的分支。两条路径在「未时间旅行」时都为 no-op。
       const branchingSupported = isPresent(session.workspaceSourceRoot)
       let base = session
       let futureEvicted: ConversationCheckpoint[] = []
@@ -278,20 +276,20 @@ export function useChatExecutionSendMessage({
         createdAt: userMessage.timestamp,
         messageCount: checkpointBoundaryCount,
         cutoffTimestamp: userMessage.timestamp,
-        workspaceRef: checkpointCapture.ref,
+        workspaceSnapshot: checkpointCapture.snapshot,
         workspaceSupported: checkpointCapture.supported,
       })
       const evictedAll = [...futureEvicted, ...evicted]
       if (!evictedAll.isEmpty) {
         void deleteWorkspaceCheckpoints(
           sessionId,
-          evictedAll.map((entry) => ({ checkpointId: entry.id, ref: entry.workspaceRef }))
+          evictedAll.map((entry) => ({ checkpointId: entry.id, snapshot: entry.workspaceSnapshot }))
         )
       }
-      const sourceRoot =
-        isPresent(session.workspaceSourceRoot) || !checkpointCapture.supported
-          ? session.workspaceSourceRoot
-          : persistedActiveRoot
+      // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级快照 / 分支隔离（原地多根）。
+      const sourceRoot = isPresent(session.workspaceSourceRoot)
+        ? session.workspaceSourceRoot
+        : toNullable(checkpointCapture.snapshot.roots.first?.root)
       return { ...base, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
     })
 

@@ -174,8 +174,9 @@ test('CodingSessionTracker blocks reloading already enabled prompt features', ()
   const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
 
   assert.equal(
-    tracker.getRedundantToolCallMessage?.('enable_tool_categories', {
-      promptFeatures: ['office-document'],
+    tracker.getRedundantToolCallMessage?.('tool_space', {
+      op: 'replace',
+      pageIn: ['plugin:office-document'],
       reason: 'Need Word output',
     }),
     null
@@ -184,8 +185,9 @@ test('CodingSessionTracker blocks reloading already enabled prompt features', ()
   tracker.grantSessionToolCategoryApproval?.('office')
 
   assert.match(
-    tracker.getRedundantToolCallMessage?.('enable_tool_categories', {
-      promptFeatures: ['office-document'],
+    tracker.getRedundantToolCallMessage?.('tool_space', {
+      op: 'replace',
+      pageIn: ['plugin:office-document'],
       reason: 'Need Word output',
     }) ?? '',
     /无需重复加载/
@@ -526,6 +528,23 @@ test('CodingSessionTracker clears external filesystem touches after successful w
   })
 
   assert.deepEqual([...tracker.getWorkspaceExternallyTouchedPaths()], [])
+})
+
+test('CodingSessionTracker reports each tool-space page-in eviction once until it recovers', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  // 首次缺页：上报。
+  assert.deepEqual(tracker.collectNewlyEvictedPagedInTools(['big_tool']), ['big_tool'])
+  // 仍然换出：不重复上报，避免刷屏。
+  assert.deepEqual(tracker.collectNewlyEvictedPagedInTools(['big_tool']), [])
+  // 工具回流（不再换出）后清除记录。
+  assert.deepEqual(tracker.collectNewlyEvictedPagedInTools([]), [])
+  // 再次被换出：重新上报。
+  assert.deepEqual(tracker.collectNewlyEvictedPagedInTools(['big_tool']), ['big_tool'])
+
+  // page-out 同样清除上报记录，使其将来再被换出时能重新上报。
+  tracker.disableToolNames(['big_tool'])
+  assert.deepEqual(tracker.collectNewlyEvictedPagedInTools(['big_tool']), ['big_tool'])
 })
 
 function createCommandResult(command: string): WorkspaceCommandResult {

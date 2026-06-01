@@ -142,7 +142,7 @@ export type ToolCategoryId =
   | 'knowledge'
   | 'office'
   | 'system-control'
-  /** 虚拟总开关：在 enable_tool_categories 中展开为 workspace-inspect / edit / execute。 */
+  /** 虚拟总开关：在 tool_space(replace) 中展开为 workspace-inspect / edit / execute。 */
   | 'workspace'
   | 'workspace-inspect'
   | 'workspace-edit'

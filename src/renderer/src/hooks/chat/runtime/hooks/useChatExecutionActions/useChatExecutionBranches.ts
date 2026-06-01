@@ -2,13 +2,9 @@ import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
-  ensureBranchWorktree,
-  removeBranchWorktree,
-  setActiveWorkspaceRoot,
-} from '@hooks/chat/runtime/effects/chatExecutionBranchEffects'
-import {
   captureWorkspaceCheckpoint,
   deleteWorkspaceCheckpoints,
+  restoreWorkspaceCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
@@ -18,14 +14,19 @@ import {
   buildBranchName,
   createBranchFromCurrent,
   findBranch,
-  isMainBranch,
   removeBranch,
   renameBranch,
-  setBranchWorktreePath,
   switchToBranch,
 } from '../../../state/session/sessionBranches.pure'
 
 import type { WithWorkspaceMutationLock } from './workspaceMutationLock'
+
+/**
+ * 会话内分支（session 级「类 git」分支）的执行动作（原地多根影子快照）。
+ *
+ * 切换 = 捕获离开分支的多根快照 → 原地把各 git 仓库工作树切到目标分支快照。
+ * 不建 worktree、不切活动根、不碰 node_modules；多仓库一起切。非 git 根退化为仅对话分支。
+ */
 
 export interface UseChatExecutionBranchesParams {
   locale: AppLocale
@@ -77,7 +78,7 @@ export function useChatExecutionBranches({
         const branchId = `branch-${genId()}`
         const branchName = buildBranchName(name, Date.now())
 
-        const sourceRoot = session.workspaceSourceRoot
+        // 归档当前分支为「此刻多根快照」；新分支以相同文件继续（同一 tip，无需还原）。
         const baseCheckpointId = genId()
         const capture = await captureWorkspaceCheckpoint({
           sessionId,
@@ -85,34 +86,16 @@ export function useChatExecutionBranches({
           label: branchName,
         })
 
-        let worktreePath: Nullable<string> = null
-        if (isPresent(sourceRoot) && capture.supported && capture.ref.kind === 'git') {
-          const ensured = await ensureBranchWorktree({
-            sessionId,
-            sourceRoot,
-            branchId,
-            baseCommit: capture.ref.commitId,
-          })
-          worktreePath = ensured.worktreePath
-          if (!ensured.supported || !isPresent(worktreePath)) {
-            throw new AppError('PLATFORM', readMessage(locale, 'chat.branchWorktreeFailed'))
-          }
-        }
-
         updateSession(sessionId, (current) =>
           createBranchFromCurrent(current, {
             id: branchId,
             name: branchName,
             currentWorkspace: {
-              ref: capture.ref,
+              snapshot: capture.snapshot,
               checkpointId: capture.supported ? baseCheckpointId : null,
             },
-            worktreePath,
           })
         )
-        if (isPresent(worktreePath)) {
-          await setActiveWorkspaceRoot(sessionId, worktreePath, 'branch-managed')
-        }
         bumpConversationVersion()
       })
     }
@@ -132,44 +115,25 @@ export function useChatExecutionBranches({
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.branchNotFound'))
       }
 
-      const sourceRoot = session.workspaceSourceRoot
+      // ① 捕获离开分支的多根快照，存进它的归档状态（下次切回时据此还原）。
+      const leaveCheckpointId = genId()
+      const leaveCapture = await captureWorkspaceCheckpoint({
+        sessionId,
+        checkpointId: leaveCheckpointId,
+        label: `branch:${session.activeBranchId}`,
+      })
 
-      let targetRoot: Nullable<string> = null
-      let resolvedWorktreePath = target.worktreePath
-      if (isMainBranch(target)) {
-        targetRoot = sourceRoot
-      } else if (isPresent(resolvedWorktreePath)) {
-        targetRoot = resolvedWorktreePath
-      } else if (isPresent(sourceRoot)) {
-        const baseCommit =
-          target.state.workspaceRef.kind === 'git' ? target.state.workspaceRef.commitId : null
-        const ensured = await ensureBranchWorktree({
-          sessionId,
-          sourceRoot,
-          branchId,
-          baseCommit,
-        })
-        if (!ensured.supported || !isPresent(ensured.worktreePath)) {
-          throw new AppError('PLATFORM', readMessage(locale, 'chat.branchWorktreeFailed'))
-        }
-        resolvedWorktreePath = ensured.worktreePath
-        targetRoot = resolvedWorktreePath
-      }
-
+      // ② 把对话状态切到目标分支（活动字段 ← 目标归档状态）。
       updateSession(sessionId, (current) => {
         const switched = switchToBranch(current, branchId, {
-          ref: { kind: 'unsupported' },
-          checkpointId: null,
+          snapshot: leaveCapture.snapshot,
+          checkpointId: leaveCapture.supported ? leaveCheckpointId : null,
         })
-        if (!isPresent(switched)) {
-          return current
-        }
-        return setBranchWorktreePath(switched, branchId, resolvedWorktreePath)
+        return switched ?? current
       })
-      if (isPresent(targetRoot)) {
-        const scope = isMainBranch(target) ? 'user' : 'branch-managed'
-        await setActiveWorkspaceRoot(sessionId, targetRoot, scope)
-      }
+
+      // ③ 原地把各 git 仓库工作树还原到目标分支的多根快照。
+      await restoreWorkspaceCheckpoint(sessionId, target.state.workspaceSnapshot)
       bumpConversationVersion()
     })
   })
@@ -192,18 +156,11 @@ export function useChatExecutionBranches({
         return
       }
 
-      const sourceRoot = session.workspaceSourceRoot
-      if (!isMainBranch(target) && isPresent(sourceRoot)) {
-        await removeBranchWorktree({ sessionId, sourceRoot, branchId })
-      }
-
       const result = removeBranch(session, branchId)
       updateSession(sessionId, () => result.session)
+      // 清理该分支所有多根影子 ref（分支 tip / headSnapshot / 各检查点）。
       if (!result.evicted.isEmpty) {
-        void deleteWorkspaceCheckpoints(
-          sessionId,
-          result.evicted.map((entry) => ({ checkpointId: entry.checkpointId, ref: entry.ref }))
-        )
+        void deleteWorkspaceCheckpoints(sessionId, result.evicted)
       }
       bumpConversationVersion()
     })
