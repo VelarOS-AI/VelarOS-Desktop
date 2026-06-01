@@ -20,8 +20,8 @@ export function useContextSummarizerModelSettings(): ContextSummarizerModelSetti
   const providerOptions = useMemo((): Array<SelectOption<ContextSummarizerProviderTarget>> => [
       {
         value: 'chat-config',
-        label: t('settings.summarizerProviderFollowChat'),
-        description: t('settings.summarizerProviderFollowChatHint'),
+        label: t('settings.providerFollowChatAuto'),
+        description: t('settings.providerFollowChatAutoHint'),
       },
       ...ChatProviderPresets.map((preset) => ({
         value: preset.id,

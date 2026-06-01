@@ -20,13 +20,8 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
   const providerOptions = useMemo((): Array<SelectOption<EmbeddingProviderTarget>> => [
       {
         value: 'auto',
-        label: t('settings.embeddingProviderAuto'),
-        description: t('settings.embeddingProviderAutoHint'),
-      },
-      {
-        value: 'chat-config',
-        label: t('settings.embeddingProviderFollowChat'),
-        description: t('settings.embeddingProviderFollowChatHint'),
+        label: t('settings.providerFollowChatAuto'),
+        description: t('settings.providerFollowChatAutoHint'),
       },
       ...ChatProviderPresets.map((preset) => ({
         value: preset.id,
@@ -41,8 +36,10 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
   )
 
   const providerSelection = useMemo((): EmbeddingProviderTarget => {
-    if (optionValueSet.has(memoryEmbedding.provider)) {
-      return memoryEmbedding.provider
+    const normalizedProvider =
+      memoryEmbedding.provider === 'chat-config' ? 'auto' : memoryEmbedding.provider
+    if (optionValueSet.has(normalizedProvider)) {
+      return normalizedProvider
     }
 
     return 'auto'

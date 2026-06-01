@@ -1,6 +1,5 @@
 import {
   getDefaultProviderRuntimeConfig,
-  getModelProviderManifest,
 } from '@velaros/core/constants/chat'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
@@ -16,7 +15,6 @@ import type { MemoryKnowledgeConfigStore, MemoryKnowledgeHttpClient } from '../.
 import type { EmbeddingApi } from './EmbeddingApi'
 
 const log = logRuntime.tag('Embeddings')
-const EMBEDDING_PROVIDER_PRIORITY: ChatProviderId[] = ['openai', 'openrouter']
 
 /** 实际用于生成 embedding 的 provider/model 组合。 */
 interface EmbeddingRuntimeSelection {
@@ -120,62 +118,19 @@ class Embeddings {
   /**
    * 选择 embedding provider。
    *
-   * auto 模式在模型执行上下文中优先使用当前会话 provider；没有上下文时保留旧的全局兜底。
+   * auto / chat-config：跟随当前会话或聊天页供应商。
    */
   private resolveEmbeddingProvider(
     target: EmbeddingProviderTarget,
-    providerRuntimeConfigs: AgentProviderRuntimeConfig[],
+    _providerRuntimeConfigs: AgentProviderRuntimeConfig[],
     chatProvider: ChatProviderId,
     sessionChatProvider: Nullable<ChatProviderId>
   ): ChatProviderId {
-    if (target === 'chat-config') {
+    if (target === 'chat-config' || target === 'auto') {
       return sessionChatProvider ?? chatProvider
     }
 
-    if (target !== 'auto') {
-      return target
-    }
-
-    if (sessionChatProvider) {
-      return sessionChatProvider
-    }
-
-    if (chatProvider === 'airjelly') {
-      return 'airjelly'
-    }
-
-    // auto 模式偏向专门的 embedding provider；没有可用配置时才回到 chat provider。
-    const preferredProviders = Array.from(
-      new Set<ChatProviderId>([
-        ...EMBEDDING_PROVIDER_PRIORITY,
-        chatProvider,
-        ...providerRuntimeConfigs.map((config) => config.provider),
-      ])
-    )
-    const configuredProvider = preferredProviders.find((provider) => {
-      const runtime =
-        providerRuntimeConfigs.find((config) => config.provider === provider) ??
-        getDefaultProviderRuntimeConfig(provider)
-      // 只选择已经启用且具备 key/baseURL 条件的 provider，降低运行时失败概率。
-      return this.isEmbeddingRuntimeConfigured(runtime)
-    })
-
-    return configuredProvider ?? chatProvider
-  }
-
-  /** 判断某个 provider runtime 是否足以用于 embedding。 */
-  private isEmbeddingRuntimeConfigured(runtime: AgentProviderRuntimeConfig): boolean {
-    if (!runtime.enabled) {
-      return false
-    }
-
-    const preset = getModelProviderManifest(runtime.provider)
-    if (preset.apiKeyOptional || !runtime.apiKey.isBlank) {
-      return true
-    }
-
-    // 自定义 baseURL 通常意味着本地服务或代理，即使没有 apiKey 也允许尝试。
-    return !runtime.baseURL.isBlank && runtime.baseURL !== preset.defaultBaseURL
+    return target
   }
 
   /** 解析 embedding model；AirJelly 由 Gateway 决定模型，所以返回空字符串。 */

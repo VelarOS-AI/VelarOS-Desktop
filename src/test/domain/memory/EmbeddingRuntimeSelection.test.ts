@@ -87,6 +87,31 @@ test('embedding auto follows the current session provider when one is active', (
   })
 })
 
+test('embedding auto follows the chat provider when no session is active', () => {
+  const service = createEmbeddingService({
+    embeddingProvider: 'auto',
+    chatProvider: 'openrouter',
+  })
+
+  assert.deepEqual(service.getRuntimeSelection(), {
+    provider: 'openrouter',
+    model: 'text-embedding-3-small',
+  })
+})
+
+test('legacy chat-config embedding target follows chat like auto', () => {
+  const service = createEmbeddingService({
+    embeddingProvider: 'chat-config',
+    chatProvider: 'openrouter',
+    sessionProvider: 'airjelly',
+  })
+
+  assert.deepEqual(service.getRuntimeSelection(), {
+    provider: 'airjelly',
+    model: '',
+  })
+})
+
 test('fixed embedding provider is not overridden by the current session provider', () => {
   const service = createEmbeddingService({
     embeddingProvider: 'openai',

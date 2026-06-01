@@ -2192,9 +2192,6 @@ export const enUSMessages = {
     projectDiscoveryRootAdded: 'Common folder added.',
     projectDiscoveryRootRemoved: 'Common folder removed.',
     projectDiscoveryRootAlreadyAdded: 'This directory is already in the common folders list.',
-    projectDiscoveryMaxDepthLabel: 'Project scan depth',
-    projectDiscoveryMaxDepthHint:
-      'Limits how many directory levels project discovery walks below each scan root.',
     skillSectionDescription:
       'Manage skill snippets that can be selected from the chat + menu for stable workflows, domain rules, and delivery preferences.',
     skillSectionSearchAriaLabel: 'Search skills',
@@ -2263,21 +2260,15 @@ export const enUSMessages = {
     adapterFileMissingValidation: 'Upload the Custom Adapter JS file first.',
     embeddingProviderLabel: 'Embedding provider',
     embeddingProviderHint: 'Controls which provider handles memory and knowledge vectorization.',
-    embeddingProviderAuto: 'Auto select',
-    embeddingProviderAutoHint:
-      'Active model tasks follow the current session provider; background work without a session auto-selects a configured embedding provider.',
-    embeddingProviderFollowChat: 'Follow current chat provider',
-    embeddingProviderFollowChatHint:
-      'Use the same resolved provider and credentials as your active chat selection.',
+    providerFollowChatAuto: 'Auto',
+    providerFollowChatAutoHint:
+      'Use the same provider and credentials as the active chat; follows the session provider when one is active.',
     embeddingModelLabel: 'Embedding model',
     embeddingModelHint: 'Leave empty to use the provider default.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
     summarizerProviderLabel: 'Context summarizer provider',
     summarizerProviderHint:
       'Model used for semantic compaction of older history. Falls back to the main chat model when unavailable.',
-    summarizerProviderFollowChat: 'Use main chat model',
-    summarizerProviderFollowChatHint:
-      'Reuse the active chat provider and model for summaries (no extra setup).',
     summarizerModelLabel: 'Summarizer model',
     summarizerModelHint: 'Pick a cheaper/faster model to lower the cost of semantic compaction.',
     summarizerModelPlaceholder: 'For example gpt-4o-mini',

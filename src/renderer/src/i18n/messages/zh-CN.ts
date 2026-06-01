@@ -2111,8 +2111,6 @@ export const zhCNMessages = {
     projectDiscoveryRootAdded: '已添加常用目录。',
     projectDiscoveryRootRemoved: '已移除常用目录。',
     projectDiscoveryRootAlreadyAdded: '这个目录已经在常用目录里了。',
-    projectDiscoveryMaxDepthLabel: '项目扫描深度',
-    projectDiscoveryMaxDepthHint: '限制每个扫描根目录向下递归多少层来发现项目。',
     skillSectionDescription:
       '管理可在聊天框 + 菜单中选择的技能片段，用于沉淀稳定工作方式、领域规则和交付偏好。',
     skillSectionSearchAriaLabel: '搜索技能',
@@ -2179,19 +2177,14 @@ export const zhCNMessages = {
     adapterFileMissingValidation: '请先上传 Custom Adapter JS 文件。',
     embeddingProviderLabel: '向量供应商',
     embeddingProviderHint: '控制记忆和知识库向量化请求走哪个供应商。',
-    embeddingProviderAuto: '自动选择',
-    embeddingProviderAutoHint:
-      '运行中的模型任务会跟随当前会话供应商；无会话上下文时再自动选择已配置的向量供应商。',
-    embeddingProviderFollowChat: '跟随当前对话供应商',
-    embeddingProviderFollowChatHint:
-      '向量化使用与聊天页相同的供应商与凭证（由「当前供应商」解析）。',
+    providerFollowChatAuto: 'Auto',
+    providerFollowChatAutoHint:
+      '使用与当前聊天相同的供应商与凭证；有会话时跟随该会话的供应商。',
     embeddingModelLabel: '向量模型',
     embeddingModelHint: '留空时使用当前供应商默认值。',
     embeddingModelPlaceholder: '例如 text-embedding-3-large',
     summarizerProviderLabel: '上下文摘要供应商',
     summarizerProviderHint: '用于较老历史的语义压缩；该模型不可用时自动回退到主对话模型。',
-    summarizerProviderFollowChat: '复用主对话模型',
-    summarizerProviderFollowChatHint: '摘要直接复用当前聊天的供应商与模型，无需额外配置。',
     summarizerModelLabel: '摘要模型',
     summarizerModelHint: '可挑一个更便宜/更快的小模型，降低语义压缩成本。',
     summarizerModelPlaceholder: '例如 gpt-4o-mini',
