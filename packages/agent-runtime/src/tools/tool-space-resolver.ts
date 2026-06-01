@@ -1,0 +1,626 @@
+import {
+  getPromptFeatureLabel,
+  getPromptFeatureManifest,
+  isOfficePromptFeature,
+  normalizePromptFeatures,
+  PluginPromptFeatures,
+} from '@velaros/core/constants/promptFeatures'
+import {
+  expandWorkspaceBundleInCategoryList,
+  ToolCategoryDefinitions,
+} from '@velaros/core/constants/toolCategories'
+import type {
+  AgentRoleId,
+  ChatPromptFeatureId,
+  ToolAvailabilityScope,
+  ToolCategoryId,
+  ToolCategoryOverview,
+  ToolDescriptor,
+  ToolPermission,
+} from '@velaros/core/types'
+
+import { decideToolCategoryAccess, type ToolCategoryUnavailableReason } from './access-policy'
+import {
+  isReflectEligibleDiscoveryAvailability,
+  nextActionForDiscoveryAvailability,
+  resolveCapabilityDiscoveryAvailability,
+  resolveToolDiscoveryAvailability,
+  schemaStateForDiscoveryAvailability,
+  type ToolDiscoveryAvailability,
+  type ToolDiscoveryNextAction,
+  type ToolDiscoverySchemaState,
+} from './discovery-availability'
+
+const ToolSpacePageKindValues = ['tool', 'capability', 'plugin'] as const
+
+type ToolSpacePageKind = (typeof ToolSpacePageKindValues)[number]
+type ToolSpacePageRisk =
+  | 'none'
+  | 'read'
+  | 'write'
+  | 'execute'
+  | 'external'
+  | 'destructive'
+type ToolSpaceSchemaPolicy = 'full' | 'preview' | 'hidden' | 'none'
+
+interface ToolSpaceReason {
+  layer:
+    | 'catalog'
+    | 'system'
+    | 'role'
+    | 'runtime'
+    | 'workspace'
+    | 'browser_mode'
+    | 'permission'
+    | 'capability'
+    | 'resident'
+    | 'plugin'
+    | 'approval'
+  code: string
+  message: string
+  details?: Record<string, unknown>
+}
+
+interface ToolSpacePage {
+  id: string
+  kind: ToolSpacePageKind
+  name: string
+  categoryId: ToolCategoryId
+  summary: string
+  suitable: string[]
+  forbidden: string[]
+  aliases: string[]
+  permissions: string[]
+  risk: ToolSpacePageRisk
+  availability: ToolDiscoveryAvailability
+  schemaState: ToolDiscoverySchemaState
+  schemaPolicy: ToolSpaceSchemaPolicy
+  nextAction: ToolDiscoveryNextAction
+  resident: boolean
+  reflectEligible: boolean
+  reasons: ToolSpaceReason[]
+  description?: string
+}
+
+interface ToolSpaceResolverCodingSession {
+  hasToolCategoryAccess(categoryId: ToolCategoryId): boolean
+  isToolCategoryAllowed?: (categoryId: ToolCategoryId) => boolean
+  getEnabledPromptFeatures(): ChatPromptFeatureId[]
+}
+
+interface ToolSpaceResolverContext {
+  role?: { id?: AgentRoleId }
+  grantedPermissions?: ReadonlySet<ToolPermission>
+  codingSession: ToolSpaceResolverCodingSession
+  hasWorkspaceRoot?: () => boolean
+  isBrowserModeActive?: () => boolean
+  getCurrentVisibleToolNames(): string[]
+  listTools?: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
+  listToolCategories(scope?: ToolAvailabilityScope): ToolCategoryOverview[]
+}
+
+interface PluginEntry {
+  id: ChatPromptFeatureId
+  label: string
+  description: string
+  toolCategoryIds: readonly ToolCategoryId[]
+  enabled: boolean
+}
+
+const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['browser', 'office'])
+
+const PluginFeatureDescriptions: Partial<Record<ChatPromptFeatureId, string>> = {
+  office: '完整 Office 产物能力：Word、Excel、PowerPoint、PDF 转换/编辑和 LaTeX PDF。',
+  'office-document': '生成或编辑 Word 文档，适合报告、方案、说明书和长文档交付。',
+  'office-spreadsheet': '生成或编辑 Excel / CSV 表格，适合数据整理、公式、表格报告和轻量分析。',
+  'office-presentation': '生成 PowerPoint 演示文稿，适合汇报、方案路演和视觉化 deck。',
+  'office-pdf-convert': '在 Word 与 PDF 之间转换，适合把文档导出为 PDF 或提取 PDF 文本到 Word。',
+  'office-pdf-edit': '编辑 PDF 页面、标注、旋转和元数据，适合轻量 PDF 处理。',
+  'office-latex-pdf': '用 LaTeX 生成 PDF，适合公式密集或排版要求较强的文档。',
+  browser: '打开、检查和操作网页；可保存页面状态、截图或受控页面动作。',
+  widget: '在对话中展示交互式组件或可视化图表；只有明确需要可视化/交互展示时再建议开启。',
+}
+
+function isPluginBackedToolCategory(categoryId: ToolCategoryId): boolean {
+  return PluginBackedToolCategoryIds.has(categoryId)
+}
+
+function normalizeDescription(value: string): string {
+  return value.replace(/\s+/g, ' ').trim()
+}
+
+function aliasesForTool(tool: ToolDescriptor): string[] {
+  const pieces = tool.name
+    .split(/[_-]+/)
+    .map((piece) => piece.trim())
+    .filter(Boolean)
+  return [...new Set([tool.name, ...pieces])]
+}
+
+function riskForTool(tool: ToolDescriptor): ToolSpacePageRisk {
+  const permissions = tool.permissions ?? []
+  if (permissions.includes('process:exec:unsafe')) {
+    return 'destructive'
+  }
+  if (permissions.some((permission) => permission.startsWith('process:exec'))) {
+    return 'execute'
+  }
+  if (permissions.some((permission) => ['fs:write', 'memory:write'].includes(permission))) {
+    return 'write'
+  }
+  if (
+    permissions.some((permission) =>
+      [
+        'network',
+        'input:control',
+        'screen:capture',
+        'window:track',
+        'system:open',
+        'system:app',
+      ].includes(permission)
+    )
+  ) {
+    return 'external'
+  }
+  if (
+    permissions.some((permission) =>
+      ['fs:read', 'memory:read', 'workspace:root'].includes(permission)
+    )
+  ) {
+    return 'read'
+  }
+  return 'none'
+}
+
+function schemaPolicyForToolAvailability(
+  availability: ToolDiscoveryAvailability
+): ToolSpaceSchemaPolicy {
+  if (availability === 'visible') {
+    return 'full'
+  }
+  if (availability === 'loadable') {
+    return 'preview'
+  }
+  return 'hidden'
+}
+
+function schemaPolicyForPage(kind: ToolSpacePageKind, availability: ToolDiscoveryAvailability) {
+  return kind === 'tool' ? schemaPolicyForToolAvailability(availability) : 'none'
+}
+
+function reason(
+  layer: ToolSpaceReason['layer'],
+  code: string,
+  message: string,
+  details?: Record<string, unknown>
+): ToolSpaceReason {
+  return {
+    layer,
+    code,
+    message,
+    details,
+  }
+}
+
+function reasonForCategoryAccess(
+  unavailableReason: Nullable<ToolCategoryUnavailableReason>
+): Nullable<ToolSpaceReason> {
+  if (unavailableReason === 'missing-workspace') {
+    return reason('workspace', 'missing_root', '当前没有可用工作区 root。')
+  }
+  if (unavailableReason === 'browser-mode-isolation') {
+    return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
+  }
+  return null
+}
+
+function reasonsForTool(input: {
+  categoryAllowed: boolean
+  systemEnabled: boolean
+  hasMissingPermissions: boolean
+  missingPermissions: string[]
+  categoryAccessAllowed: boolean
+  categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
+  visible: boolean
+  runtimeAvailable: boolean
+  categoryEnabled: boolean
+  pluginBacked: boolean
+  availability: ToolDiscoveryAvailability
+}): ToolSpaceReason[] {
+  const reasons: ToolSpaceReason[] = []
+  if (!input.categoryAllowed) {
+    reasons.push(reason('role', 'category_not_allowed', '当前角色或运行配置不允许该工具类别。'))
+  }
+  if (!input.systemEnabled) {
+    reasons.push(reason('system', 'disabled', '该工具已被系统设置禁用。'))
+  }
+  if (input.hasMissingPermissions) {
+    reasons.push(
+      reason('permission', 'missing', '当前会话缺少该工具要求的权限。', {
+        permissions: input.missingPermissions,
+      })
+    )
+  }
+  const categoryAccessReason = reasonForCategoryAccess(input.categoryUnavailableReason)
+  if (!input.categoryAccessAllowed && categoryAccessReason) {
+    reasons.push(categoryAccessReason)
+  }
+  if (
+    input.categoryAllowed &&
+    input.systemEnabled &&
+    !input.hasMissingPermissions &&
+    input.categoryAccessAllowed &&
+    !input.runtimeAvailable
+  ) {
+    reasons.push(reason('runtime', 'unavailable', '工具注册存在，但当前运行态不可用。'))
+  }
+  if (input.visible) {
+    reasons.push(reason('resident', 'visible', '该工具已驻留在本轮 AI SDK tools 中。'))
+  } else if (input.availability === 'loadable') {
+    reasons.push(reason('resident', 'loadable', '该工具已授权但未驻留，可换入固定工具空间。'))
+  } else if (input.availability === 'requires_approval') {
+    reasons.push(reason('approval', 'required', '该工具类别需要先申请启用。'))
+  } else if (input.pluginBacked) {
+    reasons.push(reason('plugin', 'user_action_required', '该工具类别依赖用户手动开启插件。'))
+  }
+  return reasons
+}
+
+function reasonsForCapability(input: {
+  categoryAllowed: boolean
+  categoryAccessAllowed: boolean
+  categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
+  enabled: boolean
+  pluginBacked: boolean
+  availability: ToolDiscoveryAvailability
+  hasRuntimeAvailableTool: boolean
+}): ToolSpaceReason[] {
+  const reasons: ToolSpaceReason[] = []
+  if (!input.categoryAllowed) {
+    reasons.push(reason('role', 'category_not_allowed', '当前角色或运行配置不允许该能力。'))
+  }
+  const categoryAccessReason = reasonForCategoryAccess(input.categoryUnavailableReason)
+  if (!input.categoryAccessAllowed && categoryAccessReason) {
+    reasons.push(categoryAccessReason)
+  }
+  if (
+    input.categoryAllowed &&
+    input.categoryAccessAllowed &&
+    !input.enabled &&
+    !input.hasRuntimeAvailableTool
+  ) {
+    reasons.push(reason('runtime', 'no_available_tools', '该能力当前没有运行态可用工具。'))
+  }
+  if (input.enabled) {
+    reasons.push(reason('capability', 'enabled', '该能力已经启用。'))
+  } else if (input.availability === 'requires_approval') {
+    reasons.push(reason('approval', 'required', '该能力需要先申请启用。'))
+  } else if (input.pluginBacked) {
+    reasons.push(reason('plugin', 'user_action_required', '该能力依赖用户手动开启插件。'))
+  }
+  return reasons
+}
+
+function createToolPage(input: {
+  tool: ToolDescriptor
+  categoryId: ToolCategoryId
+  categoryEnabled: boolean
+  categoryAllowed: boolean
+  categoryAccessAllowed: boolean
+  categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
+  runtimeAvailable: boolean
+  visibleToolNames: ReadonlySet<string>
+  grantedPermissions?: ReadonlySet<ToolPermission>
+}): ToolSpacePage {
+  const permissions = input.tool.permissions ?? []
+  const missingPermissions = input.grantedPermissions
+    ? permissions.filter((permission) => !input.grantedPermissions!.has(permission))
+    : []
+  const visible = input.visibleToolNames.has(input.tool.name)
+  const systemEnabled = input.tool.systemEnabled !== false
+  const hasMissingPermissions = !missingPermissions.isEmpty
+  const pluginBacked = isPluginBackedToolCategory(input.categoryId)
+  const availability = resolveToolDiscoveryAvailability({
+    toolName: input.tool.name,
+    categoryId: input.categoryId,
+    categoryEnabled: input.categoryEnabled,
+    categoryAllowed: input.categoryAllowed,
+    categoryAccessAllowed: input.categoryAccessAllowed,
+    categoryUnavailableReason: input.categoryUnavailableReason,
+    pluginBacked,
+    hasRuntimeAvailableTool: input.runtimeAvailable,
+    systemEnabled,
+    visible,
+    runtimeAvailable: input.runtimeAvailable,
+    hasMissingPermissions,
+  })
+  return {
+    id: `tool:${input.tool.name}`,
+    kind: 'tool',
+    name: input.tool.name,
+    categoryId: input.categoryId,
+    summary: normalizeDescription(input.tool.description).truncate(180),
+    suitable: [],
+    forbidden: [],
+    aliases: aliasesForTool(input.tool),
+    permissions: [...permissions],
+    risk: riskForTool(input.tool),
+    availability,
+    schemaState: schemaStateForDiscoveryAvailability(availability),
+    schemaPolicy: schemaPolicyForPage('tool', availability),
+    nextAction: nextActionForDiscoveryAvailability(availability),
+    resident: visible,
+    reflectEligible: isReflectEligibleDiscoveryAvailability(availability),
+    reasons: reasonsForTool({
+      categoryAllowed: input.categoryAllowed,
+      systemEnabled,
+      hasMissingPermissions,
+      missingPermissions,
+      categoryAccessAllowed: input.categoryAccessAllowed,
+      categoryUnavailableReason: input.categoryUnavailableReason,
+      visible,
+      runtimeAvailable: input.runtimeAvailable,
+      categoryEnabled: input.categoryEnabled,
+      pluginBacked,
+      availability,
+    }),
+    description: normalizeDescription(input.tool.description),
+  }
+}
+
+function createCapabilityPage(input: {
+  categoryId: ToolCategoryId
+  enabled: boolean
+  categoryAllowed: boolean
+  categoryAccessAllowed: boolean
+  categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
+  hasRuntimeAvailableTool: boolean
+}): ToolSpacePage {
+  const definition = ToolCategoryDefinitions[input.categoryId]
+  const pluginBacked = isPluginBackedToolCategory(input.categoryId)
+  const availability = resolveCapabilityDiscoveryAvailability({
+    categoryId: input.categoryId,
+    categoryEnabled: input.enabled,
+    categoryAllowed: input.categoryAllowed,
+    categoryAccessAllowed: input.categoryAccessAllowed,
+    categoryUnavailableReason: input.categoryUnavailableReason,
+    pluginBacked,
+    hasRuntimeAvailableTool: input.hasRuntimeAvailableTool,
+  })
+  const nextAction =
+    availability === 'visible'
+      ? 'describe'
+      : availability === 'requires_approval'
+        ? 'request_approval'
+        : availability === 'requires_user_action'
+          ? 'request_user_action'
+          : 'none'
+  return {
+    id: `capability:${input.categoryId}`,
+    kind: 'capability',
+    name: input.categoryId,
+    categoryId: input.categoryId,
+    summary: definition?.description ?? input.categoryId,
+    suitable: [],
+    forbidden: [],
+    aliases: [input.categoryId, definition?.label ?? input.categoryId],
+    permissions: [],
+    risk: 'none',
+    availability,
+    schemaState: 'not_applicable',
+    schemaPolicy: 'none',
+    nextAction,
+    resident: input.enabled,
+    reflectEligible: false,
+    reasons: reasonsForCapability({
+      categoryAllowed: input.categoryAllowed,
+      categoryAccessAllowed: input.categoryAccessAllowed,
+      categoryUnavailableReason: input.categoryUnavailableReason,
+      enabled: input.enabled,
+      pluginBacked,
+      availability,
+      hasRuntimeAvailableTool: input.hasRuntimeAvailableTool,
+    }),
+    description: definition?.description,
+  }
+}
+
+function isPromptFeatureEffectivelyEnabled(
+  enabledFeatures: ReadonlySet<ChatPromptFeatureId>,
+  feature: ChatPromptFeatureId
+): boolean {
+  if (enabledFeatures.has(feature)) {
+    return true
+  }
+
+  return feature !== 'office' && isOfficePromptFeature(feature) && enabledFeatures.has('office')
+}
+
+function buildPluginEntries(
+  features: readonly ChatPromptFeatureId[],
+  enabledFeatures: ReadonlySet<ChatPromptFeatureId>,
+  includeEnabled: boolean
+): PluginEntry[] {
+  return normalizePromptFeatures(features)
+    .map((feature) => {
+      const manifest = getPromptFeatureManifest(feature)
+      const enabled = isPromptFeatureEffectivelyEnabled(enabledFeatures, feature)
+      return {
+        id: feature,
+        label: getPromptFeatureLabel(feature),
+        description: PluginFeatureDescriptions[feature] ?? manifest?.label ?? feature,
+        toolCategoryIds: manifest?.toolCategoryIds ?? [],
+        enabled,
+      }
+    })
+    .filter((entry) => includeEnabled || !entry.enabled)
+}
+
+function createPluginPage(plugin: PluginEntry): ToolSpacePage {
+  const categoryId = plugin.toolCategoryIds[0] ?? 'general'
+  const availability = plugin.enabled ? 'visible' : 'requires_user_action'
+  return {
+    id: `plugin:${plugin.id}`,
+    kind: 'plugin',
+    name: plugin.id,
+    categoryId,
+    summary: plugin.description,
+    suitable: [],
+    forbidden: [],
+    aliases: [plugin.id, plugin.label],
+    permissions: [],
+    risk: 'external',
+    availability,
+    schemaState: 'not_applicable',
+    schemaPolicy: 'none',
+    nextAction: plugin.enabled ? 'describe' : 'request_user_action',
+    resident: plugin.enabled,
+    reflectEligible: false,
+    reasons: plugin.enabled
+      ? [reason('plugin', 'enabled', '插件已经由用户开启。')]
+      : [reason('plugin', 'user_action_required', '插件需要用户手动开启。')],
+    description: plugin.description,
+  }
+}
+
+function resolveCatalog(ctx: ToolSpaceResolverContext): ToolCategoryOverview[] {
+  return ctx.listToolCategories('catalog')
+}
+
+function resolveRuntimeTools(
+  ctx: ToolSpaceResolverContext,
+  catalog: ToolCategoryOverview[]
+): ToolDescriptor[] {
+  return (
+    ctx.listTools?.('all') ??
+    catalog.flatMap((entry) =>
+      entry.tools
+        .filter((tool) => tool.systemEnabled !== false)
+        .map((tool) => ({
+          ...tool,
+          categoryId: tool.categoryId ?? entry.category.id,
+        }))
+    )
+  )
+}
+
+function hasRuntimeToolInWorkspaceBundle(
+  runtimeAvailableCategories: ReadonlySet<ToolCategoryId>
+): boolean {
+  return expandWorkspaceBundleInCategoryList(['workspace']).some((categoryId) =>
+    runtimeAvailableCategories.has(categoryId)
+  )
+}
+
+function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
+  const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames())
+  const catalog = resolveCatalog(ctx)
+  const runtimeTools = resolveRuntimeTools(ctx, catalog)
+  const runtimeAvailableTools = new Set(runtimeTools.map((tool) => tool.name))
+  const runtimeAvailableCategories = new Set(
+    runtimeTools.map((tool) => tool.categoryId).filter(isPresent)
+  )
+  const cards: ToolSpacePage[] = []
+
+  for (const entry of catalog) {
+    const access = decideToolCategoryAccess(entry.category.id, {
+      roleId: ctx.role?.id ?? 'solo-agent',
+      browserModeActive: ctx.isBrowserModeActive?.() ?? false,
+      hasWorkspaceRoot: ctx.hasWorkspaceRoot?.() ?? true,
+    })
+    const categoryAllowed = ctx.codingSession.isToolCategoryAllowed?.(entry.category.id) ?? true
+    const categoryEnabled = ctx.codingSession.hasToolCategoryAccess(entry.category.id)
+    if (!entry.tools.isEmpty || entry.category.id === 'workspace') {
+      cards.push(
+        createCapabilityPage({
+          categoryId: entry.category.id,
+          enabled: categoryEnabled,
+          categoryAllowed,
+          categoryAccessAllowed: access.allowed,
+          categoryUnavailableReason: access.reason,
+          hasRuntimeAvailableTool:
+            runtimeAvailableCategories.has(entry.category.id) ||
+            (entry.category.id === 'workspace' &&
+              hasRuntimeToolInWorkspaceBundle(runtimeAvailableCategories)),
+        })
+      )
+    }
+    for (const tool of entry.tools) {
+      cards.push(
+        createToolPage({
+          tool,
+          categoryId: entry.category.id,
+          categoryEnabled,
+          categoryAllowed,
+          categoryAccessAllowed: access.allowed,
+          categoryUnavailableReason: access.reason,
+          runtimeAvailable: runtimeAvailableTools.has(tool.name),
+          visibleToolNames,
+          grantedPermissions: ctx.grantedPermissions,
+        })
+      )
+    }
+  }
+
+  const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures())
+  cards.push(
+    ...buildPluginEntries(PluginPromptFeatures, enabledFeatures, true).map(createPluginPage)
+  )
+
+  return cards
+}
+
+function buildToolSpaceCategoryFilter(
+  categoryIds: readonly ToolCategoryId[]
+): Nullable<Set<ToolCategoryId>> {
+  if (categoryIds.isEmpty) {
+    return null
+  }
+
+  return new Set<ToolCategoryId>([
+    ...categoryIds,
+    ...expandWorkspaceBundleInCategoryList(categoryIds),
+  ])
+}
+
+function matchReasonForToolSpacePage(card: ToolSpacePage): string {
+  if (card.availability === 'visible') {
+    return '工具页已驻留，可直接调用完整 schema。'
+  }
+  if (card.availability === 'loadable') {
+    return '工具页可按需换入；调用前用 tool_space(replace) page-in。'
+  }
+  if (card.availability === 'requires_approval') {
+    return '能力尚未启用；需要先通过 tool_space(replace) 请求授权。'
+  }
+  if (card.availability === 'requires_user_action') {
+    return '能力依赖用户手动开启插件、连接器或工作区。'
+  }
+  return '当前运行环境、权限、系统设置或角色边界不可用。'
+}
+
+function isReflectEligibleToolSpacePage(card: ToolSpacePage): boolean {
+  return card.kind === 'tool' && card.reflectEligible
+}
+
+export {
+  buildPluginEntries,
+  buildToolSpaceCategoryFilter,
+  buildToolSpacePages,
+  isPluginBackedToolCategory,
+  isPromptFeatureEffectivelyEnabled,
+  isReflectEligibleToolSpacePage,
+  matchReasonForToolSpacePage,
+  PluginBackedToolCategoryIds,
+  PluginFeatureDescriptions,
+  ToolSpacePageKindValues,
+}
+export type {
+  PluginEntry,
+  ToolSpacePage,
+  ToolSpacePageKind,
+  ToolSpacePageRisk,
+  ToolSpaceReason,
+  ToolSpaceResolverContext,
+  ToolSpaceSchemaPolicy,
+}

@@ -1,12 +1,25 @@
 import { z } from 'zod'
 
 import {
-  getPromptFeatureLabel,
-  getPromptFeatureManifest,
-  isOfficePromptFeature,
-  normalizePromptFeatures,
-  PluginPromptFeatures,
-} from '@velaros/core/constants/promptFeatures'
+  buildPluginEntries,
+  buildToolSpaceCategoryFilter,
+  buildToolSpacePages,
+  isPluginBackedToolCategory,
+  isPromptFeatureEffectivelyEnabled,
+  isReflectEligibleToolSpacePage,
+  matchReasonForToolSpacePage,
+  PluginBackedToolCategoryIds,
+  PluginFeatureDescriptions,
+  type ToolDiscoveryAvailability,
+  ToolDiscoveryAvailabilityValues,
+  type ToolDiscoveryNextAction,
+  type ToolDiscoverySchemaState,
+  type ToolSpacePage,
+  type ToolSpacePageKind,
+  type ToolSpacePageRisk,
+  type ToolSpaceReason,
+  type ToolSpaceSchemaPolicy,
+} from '@velaros/agent-runtime'
 import {
   DefaultEnabledToolCategories,
   expandWorkspaceBundleInCategoryList,
@@ -14,58 +27,22 @@ import {
   ToolCategoryDefinitions,
 } from '@velaros/core/constants/toolCategories'
 
-import type {
-  ChatPromptFeatureId,
-  ToolCategoryId,
-  ToolDescriptor,
-} from '@shared/types'
+import type { ToolCategoryId } from '@shared/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
 
-const ToolAvailabilityValues = [
-  'visible',
-  'loadable',
-  'requires_approval',
-  'requires_user_action',
-  'unavailable',
-] as const
 const ToolDiscoveryKindValues = ['tool', 'capability', 'plugin'] as const
 
-export type ToolAvailability = (typeof ToolAvailabilityValues)[number]
-export type ToolDiscoveryKind = (typeof ToolDiscoveryKindValues)[number]
-export type ToolDiscoveryRisk =
-  | 'none'
-  | 'read'
-  | 'write'
-  | 'execute'
-  | 'external'
-  | 'destructive'
-export type ToolSchemaState = 'visible' | 'hidden' | 'not_applicable'
-export type ToolNextAction =
-  | 'call_tool'
-  | 'describe'
-  | 'replace_page'
-  | 'request_approval'
-  | 'request_user_action'
-  | 'none'
+export type ToolAvailability = ToolDiscoveryAvailability
+export type ToolDiscoveryKind = ToolSpacePageKind
+export type ToolDiscoveryRisk = ToolSpacePageRisk
+export type ToolSchemaState = ToolDiscoverySchemaState
+export type ToolNextAction = ToolDiscoveryNextAction
+export type ToolSchemaPolicy = ToolSpaceSchemaPolicy
+export type ToolDiscoveryReason = ToolSpaceReason
 
-export interface ToolDiscoveryCard {
-  id: string
-  kind: ToolDiscoveryKind
-  name: string
-  categoryId: ToolCategoryId
-  summary: string
-  suitable: string[]
-  forbidden: string[]
-  aliases: string[]
-  permissions: string[]
-  risk: ToolDiscoveryRisk
-  availability: ToolAvailability
-  schemaState: ToolSchemaState
-  nextAction: ToolNextAction
-  description?: string
-}
+export type ToolDiscoveryCard = ToolSpacePage
 
 export interface ToolSearchResultEntry {
   id: string
@@ -78,13 +55,11 @@ export interface ToolSearchResultEntry {
   availability: ToolAvailability
   risk: ToolDiscoveryRisk
   schemaState: ToolSchemaState
+  schemaPolicy: ToolSchemaPolicy
   nextAction: ToolNextAction
-}
-
-export const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['browser', 'office'])
-
-export function isPluginBackedToolCategory(categoryId: ToolCategoryId): boolean {
-  return PluginBackedToolCategoryIds.has(categoryId)
+  resident: boolean
+  reflectEligible: boolean
+  reasons: ToolDiscoveryReason[]
 }
 
 const toolDiscoveryCategorySchema = z.enum(
@@ -93,7 +68,7 @@ const toolDiscoveryCategorySchema = z.enum(
     .sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
 
-export const toolAvailabilitySchema = z.enum(ToolAvailabilityValues)
+export const toolAvailabilitySchema = z.enum(ToolDiscoveryAvailabilityValues)
 export const toolDiscoveryKindSchema = z.enum(ToolDiscoveryKindValues)
 const toolSpaceBaseSchema = z.object({
   op: z
@@ -133,7 +108,7 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
       })
     ),
   availability: z
-    .enum([...ToolAvailabilityValues, 'all'])
+    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
     .default('all')
     .describe(
       parameterDescription({
@@ -173,7 +148,7 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
       })
     ),
   availability: z
-    .enum([...ToolAvailabilityValues, 'all'])
+    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
     .default('all')
     .describe(
       parameterDescription({
@@ -296,28 +271,12 @@ export const toolSpaceSchema = z.discriminatedUnion('op', [
 
 export type ToolSpaceInput = z.input<typeof toolSpaceSchema>
 
-interface PluginEntry {
-  id: ChatPromptFeatureId
-  label: string
-  description: string
-  toolCategoryIds: readonly ToolCategoryId[]
-  enabled: boolean
-}
-
-export const PluginFeatureDescriptions: Partial<Record<ChatPromptFeatureId, string>> = {
-  office: '完整 Office 产物能力：Word、Excel、PowerPoint、PDF 转换/编辑和 LaTeX PDF。',
-  'office-document': '生成或编辑 Word 文档，适合报告、方案、说明书和长文档交付。',
-  'office-spreadsheet': '生成或编辑 Excel / CSV 表格，适合数据整理、公式、表格报告和轻量分析。',
-  'office-presentation': '生成 PowerPoint 演示文稿，适合汇报、方案路演和视觉化 deck。',
-  'office-pdf-convert': '在 Word 与 PDF 之间转换，适合把文档导出为 PDF 或提取 PDF 文本到 Word。',
-  'office-pdf-edit': '编辑 PDF 页面、标注、旋转和元数据，适合轻量 PDF 处理。',
-  'office-latex-pdf': '用 LaTeX 生成 PDF，适合公式密集或排版要求较强的文档。',
-  browser: '打开、检查和操作网页；可保存页面状态、截图或受控页面动作。',
-  widget: '在对话中展示交互式组件或可视化图表；只有明确需要可视化/交互展示时再建议开启。',
-}
-
-function normalizeDescription(value: string): string {
-  return value.replace(/\s+/g, ' ').trim()
+export {
+  buildPluginEntries,
+  isPluginBackedToolCategory,
+  isPromptFeatureEffectivelyEnabled,
+  PluginBackedToolCategoryIds,
+  PluginFeatureDescriptions,
 }
 
 function splitSearchTerms(query: string): string[] {
@@ -357,246 +316,8 @@ function scoreCard(card: ToolDiscoveryCard, terms: readonly string[]): number {
   )
 }
 
-function matchReasonForCard(card: ToolDiscoveryCard): string {
-  if (card.availability === 'visible') {
-    return '工具页已驻留，可直接调用完整 schema。'
-  }
-  if (card.availability === 'loadable') {
-    return '工具页可按需换入；调用前用 tool_space(replace) page-in。'
-  }
-  if (card.availability === 'requires_approval') {
-    return '能力尚未启用；需要先通过 tool_space(replace) 请求授权。'
-  }
-  if (card.availability === 'requires_user_action') {
-    return '能力依赖用户手动开启插件或连接器。'
-  }
-  return '当前运行环境或角色边界不可用。'
-}
-
-function riskForTool(tool: ToolDescriptor): ToolDiscoveryRisk {
-  const permissions = tool.permissions ?? []
-  if (permissions.includes('process:exec:unsafe')) {
-    return 'destructive'
-  }
-  if (permissions.some((permission) => permission.startsWith('process:exec'))) {
-    return 'execute'
-  }
-  if (
-    permissions.some((permission) =>
-      ['fs:write', 'memory:write'].includes(permission)
-    )
-  ) {
-    return 'write'
-  }
-  if (
-    permissions.some((permission) =>
-      ['network', 'input:control', 'screen:capture', 'window:track', 'system:open', 'system:app'].includes(permission)
-    )
-  ) {
-    return 'external'
-  }
-  if (
-    permissions.some((permission) => ['fs:read', 'memory:read', 'workspace:root'].includes(permission))
-  ) {
-    return 'read'
-  }
-  return 'none'
-}
-
-function aliasesForTool(tool: ToolDescriptor): string[] {
-  const pieces = tool.name
-    .split(/[_-]+/)
-    .map((piece) => piece.trim())
-    .filter(Boolean)
-  return [...new Set([tool.name, ...pieces])]
-}
-
-function toolAvailability(input: {
-  toolName: string
-  categoryId: ToolCategoryId
-  categoryEnabled: boolean
-  visibleToolNames: ReadonlySet<string>
-}): ToolAvailability {
-  if (input.visibleToolNames.has(input.toolName)) {
-    return 'visible'
-  }
-  if (input.categoryEnabled) {
-    return 'loadable'
-  }
-  if (isPluginBackedToolCategory(input.categoryId)) {
-    return 'requires_user_action'
-  }
-
-  return ToolCategoryDefinitions[input.categoryId]?.requiresExplicitEnable
-    ? 'requires_approval'
-    : 'unavailable'
-}
-
-function schemaStateForAvailability(availability: ToolAvailability): ToolSchemaState {
-  return availability === 'visible' ? 'visible' : 'hidden'
-}
-
-function nextActionForAvailability(availability: ToolAvailability): ToolNextAction {
-  switch (availability) {
-    case 'visible':
-      return 'call_tool'
-    case 'loadable':
-      return 'replace_page'
-    case 'requires_approval':
-      return 'request_approval'
-    case 'requires_user_action':
-      return 'request_user_action'
-    case 'unavailable':
-      return 'none'
-  }
-}
-
-function capabilityAvailability(categoryId: ToolCategoryId, enabled: boolean): ToolAvailability {
-  if (enabled) {
-    return 'visible'
-  }
-  if (isPluginBackedToolCategory(categoryId)) {
-    return 'requires_user_action'
-  }
-  return ToolCategoryDefinitions[categoryId]?.requiresExplicitEnable
-    ? 'requires_approval'
-    : 'unavailable'
-}
-
-function createToolCard(input: {
-  tool: ToolDescriptor
-  categoryId: ToolCategoryId
-  categoryEnabled: boolean
-  visibleToolNames: ReadonlySet<string>
-}): ToolDiscoveryCard {
-  const availability = toolAvailability({
-    toolName: input.tool.name,
-    categoryId: input.categoryId,
-    categoryEnabled: input.categoryEnabled,
-    visibleToolNames: input.visibleToolNames,
-  })
-  return {
-    id: `tool:${input.tool.name}`,
-    kind: 'tool',
-    name: input.tool.name,
-    categoryId: input.categoryId,
-    summary: normalizeDescription(input.tool.description).truncate(180),
-    suitable: [],
-    forbidden: [],
-    aliases: aliasesForTool(input.tool),
-    permissions: [...(input.tool.permissions ?? [])],
-    risk: riskForTool(input.tool),
-    availability,
-    schemaState: schemaStateForAvailability(availability),
-    nextAction: nextActionForAvailability(availability),
-    description: normalizeDescription(input.tool.description),
-  }
-}
-
-function createCapabilityCard(input: {
-  categoryId: ToolCategoryId
-  enabled: boolean
-}): ToolDiscoveryCard {
-  const definition = ToolCategoryDefinitions[input.categoryId]
-  const availability = capabilityAvailability(input.categoryId, input.enabled)
-  return {
-    id: `capability:${input.categoryId}`,
-    kind: 'capability',
-    name: input.categoryId,
-    categoryId: input.categoryId,
-    summary: definition?.description ?? input.categoryId,
-    suitable: [],
-    forbidden: [],
-    aliases: [input.categoryId, definition?.label ?? input.categoryId],
-    permissions: [],
-    risk: 'none',
-    availability,
-    schemaState: 'not_applicable',
-    nextAction:
-      availability === 'visible'
-        ? 'describe'
-        : availability === 'requires_approval'
-          ? 'request_approval'
-          : availability === 'requires_user_action'
-            ? 'request_user_action'
-            : 'none',
-    description: definition?.description,
-  }
-}
-
-export function isPromptFeatureEffectivelyEnabled(
-  enabledFeatures: ReadonlySet<ChatPromptFeatureId>,
-  feature: ChatPromptFeatureId
-): boolean {
-  if (enabledFeatures.has(feature)) {
-    return true
-  }
-
-  return feature !== 'office' && isOfficePromptFeature(feature) && enabledFeatures.has('office')
-}
-
-export function buildPluginEntries(
-  features: readonly ChatPromptFeatureId[],
-  enabledFeatures: ReadonlySet<ChatPromptFeatureId>,
-  includeEnabled: boolean
-): PluginEntry[] {
-  return normalizePromptFeatures(features)
-    .map((feature) => {
-      const manifest = getPromptFeatureManifest(feature)
-      const enabled = isPromptFeatureEffectivelyEnabled(enabledFeatures, feature)
-      return {
-        id: feature,
-        label: getPromptFeatureLabel(feature),
-        description: PluginFeatureDescriptions[feature] ?? manifest?.label ?? feature,
-        toolCategoryIds: manifest?.toolCategoryIds ?? [],
-        enabled,
-      }
-    })
-    .filter((entry) => includeEnabled || !entry.enabled)
-}
-
-function createPluginCard(plugin: PluginEntry): ToolDiscoveryCard {
-  const categoryId = plugin.toolCategoryIds[0] ?? 'general'
-  return {
-    id: `plugin:${plugin.id}`,
-    kind: 'plugin',
-    name: plugin.id,
-    categoryId,
-    summary: plugin.description,
-    suitable: [],
-    forbidden: [],
-    aliases: [plugin.id, plugin.label],
-    permissions: [],
-    risk: 'external',
-    availability: plugin.enabled ? 'visible' : 'requires_user_action',
-    schemaState: 'not_applicable',
-    nextAction: plugin.enabled ? 'describe' : 'request_user_action',
-    description: plugin.description,
-  }
-}
-
 export function buildToolDiscoveryCards(ctx: ToolContext): ToolDiscoveryCard[] {
-  const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames())
-  const cards: ToolDiscoveryCard[] = []
-
-  for (const entry of ctx.listToolCategories('all')) {
-    cards.push(createCapabilityCard({ categoryId: entry.category.id, enabled: entry.enabled }))
-    for (const tool of entry.tools) {
-      cards.push(
-        createToolCard({
-          tool,
-          categoryId: entry.category.id,
-          categoryEnabled: entry.enabled,
-          visibleToolNames,
-        })
-      )
-    }
-  }
-
-  const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures() as ChatPromptFeatureId[])
-  cards.push(...buildPluginEntries(PluginPromptFeatures, enabledFeatures, true).map(createPluginCard))
-
-  return cards
+  return buildToolSpacePages(ctx)
 }
 
 export function searchToolDiscoveryCards(
@@ -604,9 +325,7 @@ export function searchToolDiscoveryCards(
   input: z.output<typeof toolSpaceFindSchema>
 ) {
   const terms = splitSearchTerms(input.query)
-  const categoryFilter = input.categoryIds.isEmpty
-    ? null
-    : new Set<ToolCategoryId>(expandWorkspaceBundleInCategoryList(input.categoryIds))
+  const categoryFilter = buildToolSpaceCategoryFilter(input.categoryIds)
   const kindFilter = input.kind === 'all' ? null : input.kind
   const availabilityFilter = input.availability === 'all' ? null : input.availability
   const scored = buildToolDiscoveryCards(ctx)
@@ -632,12 +351,16 @@ export function searchToolDiscoveryCards(
       name: card.name,
       categoryId: card.categoryId,
       summary: card.summary,
-      matchReason: matchReasonForCard(card),
+      matchReason: matchReasonForToolSpacePage(card),
       score,
       availability: card.availability,
       risk: card.risk,
       schemaState: card.schemaState,
+      schemaPolicy: card.schemaPolicy,
       nextAction: card.nextAction,
+      resident: card.resident,
+      reflectEligible: card.reflectEligible,
+      reasons: card.reasons,
     } satisfies ToolSearchResultEntry)),
     hasMore: scored.length > page.length,
     message:
@@ -662,9 +385,7 @@ function filterToolSpaceCards(
     categoryIds: ToolCategoryId[]
   }
 ): ToolDiscoveryCard[] {
-  const categoryFilter = input.categoryIds.isEmpty
-    ? null
-    : new Set<ToolCategoryId>(expandWorkspaceBundleInCategoryList(input.categoryIds))
+  const categoryFilter = buildToolSpaceCategoryFilter(input.categoryIds)
   const kindFilter = input.kind === 'all' ? null : input.kind
   const availabilityFilter = input.availability === 'all' ? null : input.availability
 
@@ -716,7 +437,11 @@ export function pageToolDiscoveryCards(
       availability: card.availability,
       risk: card.risk,
       schemaState: card.schemaState,
+      schemaPolicy: card.schemaPolicy,
       nextAction: card.nextAction,
+      resident: card.resident,
+      reflectEligible: card.reflectEligible,
+      reasons: card.reasons,
     })),
     message: '这是 ContextOS 工具页表的一页；需要完整参数时用 tool_space(replace) 换入后，在下一轮 AI SDK tools 中调用。',
   }
@@ -728,7 +453,7 @@ export function pageToolDiscoveryCards(
  * requires_approval / requires_user_action / unavailable 的工具尚未授权，不暴露权威结构。
  */
 function isReflectEligibleToolCard(card: ToolDiscoveryCard): boolean {
-  return card.kind === 'tool' && (card.availability === 'visible' || card.availability === 'loadable')
+  return isReflectEligibleToolSpacePage(card)
 }
 
 function readToolSchema(
@@ -757,9 +482,12 @@ export function describeToolDiscoveryCards(
     risk: ToolDiscoveryRisk
     availability: ToolAvailability
     schemaState: ToolSchemaState
+    schemaPolicy: ToolSchemaPolicy
     schemaPreview?: unknown
     inputSchema?: unknown
     reflectEligible?: boolean
+    resident: boolean
+    reasons: ToolDiscoveryReason[]
     nextAction: ToolNextAction
   }> = []
   const missingIds: string[] = []
@@ -790,7 +518,10 @@ export function describeToolDiscoveryCards(
       risk: card.risk,
       availability: card.availability,
       schemaState: card.schemaState,
+      schemaPolicy: card.schemaPolicy,
       reflectEligible,
+      resident: card.resident,
+      reasons: card.reasons,
       inputSchema: resolvedSchema?.schema,
       schemaPreview:
         input.detail === 'schema_preview'

@@ -150,7 +150,7 @@ export type ToolCategoryId =
   /** 代码智能（CodeGraph）：仅 Workbench 场景启用，聊天页不暴露。 */
   | 'code-intelligence'
 
-export type ToolAvailabilityScope = 'enabled' | 'all'
+export type ToolAvailabilityScope = 'enabled' | 'all' | 'system-enabled' | 'catalog'
 
 export type ToolProviderKind =
   | 'builtin'

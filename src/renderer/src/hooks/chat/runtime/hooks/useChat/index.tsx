@@ -9,6 +9,7 @@ import type {
   ChatMessage,
   ChatSessionContextView,
   MemoryBackgroundJobFinishedEvent,
+  ThinkingBlock,
 } from '@shared/types'
 import {
   ContextUsageCompactionPercent,
@@ -29,9 +30,11 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
+import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
+import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import {
   appendTraceEvent,
   createFreshSession,
@@ -104,6 +107,30 @@ function ensureGatewayTaskMessage(
   }
 
   return [createGatewayTaskMessage(event), ...messages]
+}
+
+function updateThinkingBlockInSession(
+  session: ChatSession,
+  messageId: string,
+  blockIndex: number,
+  updateBlock: (block: ThinkingBlock) => ThinkingBlock
+): ChatSession {
+  return {
+    ...session,
+    updatedAt: Date.now(),
+    messages: session.messages.map((item) => {
+      if (item.id !== messageId || item.role !== 'assistant') {
+        return item
+      }
+
+      return {
+        ...item,
+        blocks: item.blocks.map((entry, index) =>
+          index === blockIndex && entry.type === 'thinking' ? updateBlock(entry) : entry
+        ),
+      }
+    }),
+  }
 }
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -548,11 +575,41 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         throw new RendererError('没有可翻译的思考过程。')
       }
 
+      const clickResolution = resolveThinkingTranslationClick(block, locale)
+      if (clickResolution.kind === 'noop') {
+        return
+      }
+
+      if (
+        clickResolution.kind === 'show-original' ||
+        clickResolution.kind === 'show-cached'
+      ) {
+        let nextSessionForDisk: Nullable<ChatSession> = null
+        updateSession(session.id, (current) => {
+          const nextSession = updateThinkingBlockInSession(
+            current,
+            messageId,
+            blockIndex,
+            (entry) => ({
+              ...entry,
+              translationVisible: clickResolution.kind === 'show-cached',
+            })
+          )
+          nextSessionForDisk = nextSession
+          return nextSession
+        })
+
+        if (nextSessionForDisk) {
+          saveSessionToDisk(nextSessionForDisk)
+        }
+        return
+      }
+
       const translationRequest: Parameters<typeof rendererIpc.chat.translateThinking>[0] = {
         sessionId: session.id,
         messageId,
         blockIndex,
-        text: sourceText,
+        text: clickResolution.sourceText,
         locale,
         thinkingDepth: session.thinkingDepth,
       }
@@ -573,28 +630,27 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         throw new RendererError('模型没有返回翻译结果。')
       }
 
-      updateSession(session.id, (current) => ({
-        ...current,
-        updatedAt: Date.now(),
-        messages: current.messages.map((item) => {
-          if (item.id !== messageId || item.role !== 'assistant') {
-            return item
-          }
+      let nextSessionForDisk: Nullable<ChatSession> = null
+      updateSession(session.id, (current) => {
+        const nextSession = updateThinkingBlockInSession(
+          current,
+          messageId,
+          blockIndex,
+          (entry) => ({
+            ...entry,
+            text: entry.text.trim().length > 0 ? entry.text : sourceText,
+            translatedText,
+            translatedLocale: locale,
+            translationVisible: true,
+          })
+        )
+        nextSessionForDisk = nextSession
+        return nextSession
+      })
 
-          return {
-            ...item,
-            blocks: item.blocks.map((entry, index) =>
-              index === blockIndex && entry.type === 'thinking'
-                ? {
-                    ...entry,
-                    text: translatedText,
-                    translatedLocale: locale,
-                  }
-                : entry
-            ),
-          }
-        }),
-      }))
+      if (nextSessionForDisk) {
+        saveSessionToDisk(nextSessionForDisk)
+      }
     }
   )
 

@@ -60,6 +60,7 @@ function createToolContextBuilder(): ToolContextBuilder {
     {
       listAvailable: () => [],
       listCategories: () => [],
+      getOverviewWithDisabledTools: () => [],
     } as any,
     fakeActiveContextStore,
     fakeContextRetrievalService
@@ -152,6 +153,98 @@ test('session full access auto-approves high-risk confirmations', async () => {
   assert.equal(askedUser, true)
   assert.equal(context.system.canRefreshShellEnvironment(), true)
   assert.equal(context.system.canStartBackgroundCommands(), true)
+})
+
+test('ToolContext catalog-scope category listing exposes the full tool catalog', () => {
+  const calls: Array<{ method: string; allowList?: string[] }> = []
+  const helper = new ToolContextBuilder(
+    {
+      listAvailable: (_ctx: unknown, allowList?: string[]) => {
+        calls.push({ method: 'listAvailable', allowList })
+        return []
+      },
+      listCategories: (_ctx: unknown, allowList?: string[]) => {
+        calls.push({ method: 'listCategories', allowList })
+        return []
+      },
+      getOverviewWithDisabledTools: () => [
+        {
+          category: { id: 'workspace-inspect', label: '工作区检索' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: '读取工作区文件内容。',
+              permissions: ['fs:read'],
+              categoryId: 'workspace-inspect',
+              systemEnabled: true,
+            },
+          ],
+        },
+      ],
+    } as any,
+    fakeActiveContextStore,
+    fakeContextRetrievalService
+  )
+
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: {
+      getEnabledToolCategories: () => ['general'],
+      hasToolCategoryAccess: (categoryId: string) => categoryId === 'general',
+      hasPromptFeatureAccess: () => true,
+    } as any,
+    roleState: {
+      getAllowedToolNames: () => ['tool_space'],
+      getEnabledToolCategories: () => ['general'],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => false,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    query: async () => '',
+  })
+
+  assert.deepEqual(
+    context.listToolCategories('catalog').flatMap((entry) => entry.tools.map((tool) => tool.name)),
+    ['velaros_workspace_read']
+  )
+  assert.deepEqual(calls, [])
+
+  context.listToolCategories('all')
+  assert.deepEqual(calls, [{ method: 'listCategories', allowList: ['tool_space'] }])
+
+  context.listToolCategories('enabled')
+  assert.deepEqual(calls, [
+    { method: 'listCategories', allowList: ['tool_space'] },
+    { method: 'listCategories', allowList: ['tool_space'] },
+  ])
 })
 
 test('full access does not auto-approve manual confirmation decisions', async () => {

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import type { ConversationCheckpoint } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import type { ChatMessage } from '@shared/types'
 import {
   appendCheckpoint,
   buildCheckpointLabel,
@@ -22,6 +23,7 @@ import {
   jumpToCheckpoint,
   reconcileCheckpointTimelineWithHead,
   removeCheckpoint,
+  resolveCheckpointComposerUserMessage,
   stepBack,
   stepForward,
 } from '../../../renderer/src/hooks/chat/state/session/conversationCheckpoints.pure'
@@ -148,4 +150,25 @@ test('reconcileCheckpointTimelineWithHead 无 headSnapshot 时清空游标', () 
   const reconciled = reconcileCheckpointTimelineWithHead(timeline, null)
   assert.equal(reconciled.activeCheckpointId, null)
   assert.equal(reconcileCheckpointTimelineWithHead(timeline, { messages: [] }).activeCheckpointId, 'c0')
+})
+
+test('resolveCheckpointComposerUserMessage 按 messageCount 取边界用户消息', () => {
+  const headMessages = [
+    { id: 'u0', role: 'user', timestamp: 1, blocks: [] },
+    { id: 'a0', role: 'assistant', timestamp: 2, blocks: [] },
+    { id: 'u1', role: 'user', timestamp: 3, blocks: [] },
+  ] satisfies ChatMessage[]
+
+  assert.equal(
+    resolveCheckpointComposerUserMessage(headMessages, makeCheckpoint('c1', 2))?.id,
+    'u1'
+  )
+  assert.equal(
+    resolveCheckpointComposerUserMessage(headMessages, makeCheckpoint('c0', 0))?.id,
+    'u0'
+  )
+  assert.equal(
+    resolveCheckpointComposerUserMessage(headMessages, makeCheckpoint('c2', 1)),
+    null
+  )
 })

@@ -72,7 +72,9 @@ export interface ThinkingBlock {
   type: 'thinking'
   text: string
   streamId?: string
+  translatedText?: string
   translatedLocale?: AppLocale
+  translationVisible?: boolean
 }
 
 export interface ToolCallBlock {

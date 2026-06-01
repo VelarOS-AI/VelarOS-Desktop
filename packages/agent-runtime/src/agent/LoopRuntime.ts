@@ -57,7 +57,9 @@ interface SubAgentContextBase {
     description: string
     nextAllowedRoles: AgentRoleId[]
   }
+  /** enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */
   listTools(scope?: ToolAvailabilityScope): ToolDescriptor[]
+  /** enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */
   listToolCategories(scope?: ToolAvailabilityScope): ToolCategoryOverview[]
   getEnabledToolCategories(): ToolCategoryId[]
   getCurrentVisibleToolNames(): string[]

@@ -199,6 +199,170 @@ test('tool_space find returns visible and loadable pages by intent', async () =>
   assert.equal(readCard?.nextAction, 'call_tool')
 })
 
+test('tool_space find keeps workspace pages discoverable before a workspace root exists', async () => {
+  const result = (await builtinTools.tool_space.execute(
+    {
+      op: 'find',
+      query: 'workspace read project',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['workspace'],
+      limit: 12,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_space'],
+      listToolCategories: () => [
+        {
+          category: { id: 'workspace-inspect', label: '工作区检查' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: '读取工作区项目文件内容。',
+              permissions: ['fs:read'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{
+      id: string
+      availability: string
+      nextAction: string
+      reasons: Array<{ layer: string; code: string }>
+      schemaPolicy: string
+    }>
+  }
+
+  assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
+  assert.equal(result.pages[0]?.availability, 'requires_user_action')
+  assert.equal(result.pages[0]?.nextAction, 'request_user_action')
+  assert.equal(result.pages[0]?.schemaPolicy, 'hidden')
+  assert.deepEqual(result.pages[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`), [
+    'workspace.missing_root',
+  ])
+})
+
+test('tool_space marks permission-filtered catalog tools unavailable', async () => {
+  const result = (await builtinTools.tool_space.execute(
+    {
+      op: 'find',
+      query: 'workspace read project',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['workspace'],
+      limit: 12,
+    },
+    {
+      grantedPermissions: new Set(),
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          ['general', 'workspace-inspect'].includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_space'],
+      listTools: () => [],
+      listToolCategories: () => [
+        {
+          category: { id: 'workspace-inspect', label: '工作区检查' },
+          enabled: true,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: '读取工作区项目文件内容。',
+              permissions: ['fs:read'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{
+      id: string
+      availability: string
+      nextAction: string
+      schemaState: string
+      reasons: Array<{ layer: string; code: string }>
+      schemaPolicy: string
+    }>
+  }
+
+  assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
+  assert.equal(result.pages[0]?.availability, 'unavailable')
+  assert.equal(result.pages[0]?.nextAction, 'none')
+  assert.equal(result.pages[0]?.schemaState, 'hidden')
+  assert.equal(result.pages[0]?.schemaPolicy, 'hidden')
+  assert.deepEqual(result.pages[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`), [
+    'permission.missing',
+  ])
+})
+
+test('tool_space category filter includes the workspace bundle capability page', async () => {
+  const result = (await builtinTools.tool_space.execute(
+    {
+      op: 'page',
+      kind: 'capability',
+      availability: 'all',
+      categoryIds: ['workspace'],
+      limit: 12,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_space'],
+      listTools: () => [],
+      listToolCategories: () => [
+        {
+          category: {
+            id: 'workspace',
+            label: '工作区（全部）',
+            description: '同时启用工作区能力。',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: false,
+          tools: [],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{
+      id: string
+      availability: string
+      nextAction: string
+    }>
+  }
+
+  assert.equal(result.pages[0]?.id, 'capability:workspace')
+  assert.equal(result.pages[0]?.availability, 'requires_user_action')
+  assert.equal(result.pages[0]?.nextAction, 'request_user_action')
+})
+
 test('tool_space page returns a cursor-paged tool table', async () => {
   const result = (await builtinTools.tool_space.execute(
     { op: 'page', kind: 'tool', availability: 'all', limit: 1 },

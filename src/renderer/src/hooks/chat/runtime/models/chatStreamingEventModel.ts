@@ -1,6 +1,11 @@
 import { AirJellyAutoModelId } from '@shared/constants/modelCatalog'
 import { PluginPromptFeatures } from '@shared/constants/promptFeatures'
-import type { ChatPromptFeatureId, ChatStreamEvent, StreamTurnContextPayload } from '@shared/types'
+import type {
+  ChatPromptFeatureId,
+  ChatStreamEvent,
+  ChatStreamSnapshot,
+  StreamTurnContextPayload,
+} from '@shared/types'
 
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
 
@@ -45,4 +50,21 @@ export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {
 
 export function shouldRecoverStoppedSessionForStreamEvent(event: ChatStreamEvent): boolean {
   return !isTerminalStreamEvent(event)
+}
+
+export function shouldReleaseLocalInterruptForStreamEvent(event: ChatStreamEvent): boolean {
+  return event.type === 'end'
+}
+
+export function shouldRecoverStreamSnapshot(
+  snapshot: Pick<ChatStreamSnapshot, 'isStreaming' | 'items'>,
+  isLocallyInterrupted: boolean
+): boolean {
+  if (!snapshot.isStreaming || isLocallyInterrupted) {
+    return false
+  }
+
+  return !snapshot.items.some(
+    (item) => item.kind === 'event' && isTerminalStreamEvent(item.event)
+  )
 }

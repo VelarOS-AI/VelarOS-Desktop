@@ -4,8 +4,8 @@ import type {
 } from '@shared/types'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
 import {
-  isTerminalStreamEvent,
   shouldRecoverStoppedSessionForStreamEvent,
+  shouldReleaseLocalInterruptForStreamEvent,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
 import type { PendingSessionEvent } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -98,7 +98,10 @@ export function useChatStreamingListen({
         s.locallyInterruptedSessionIds.has(sourceSessionId) &&
         !isSessionStreaming(sourceSessionId)
       ) {
-        if (acceptStreamSequence(sourceSessionId, sequence) && isTerminalStreamEvent(event)) {
+        if (
+          acceptStreamSequence(sourceSessionId, sequence) &&
+          shouldReleaseLocalInterruptForStreamEvent(event)
+        ) {
           s.locallyInterruptedSessionIds.delete(sourceSessionId)
         }
         return

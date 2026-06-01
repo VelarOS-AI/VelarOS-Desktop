@@ -66,12 +66,14 @@ function buildToolFingerprint(
   }
 
   if (toolName === 'tool_space') {
-    return JSON.stringify({
-      op: readStringScalar(args.op),
-      ids: readStringArray(args.ids).sort(),
-      pageIn: readStringArray(args.pageIn).sort(),
-      pageOut: readStringArray(args.pageOut).sort(),
-    })
+    const normalized = normalizeToolCallFingerprintValue(args) as Record<string, unknown>
+    for (const key of ['ids', 'pageIn', 'pageOut', 'categoryIds']) {
+      const values = readStringArray(args[key])
+      if (!values.isEmpty) {
+        normalized[key] = values.sort()
+      }
+    }
+    return JSON.stringify(normalized)
   }
 
   return toolName === 'update_plan' ? JSON.stringify(normalizeToolCallFingerprintValue(args.plan ?? args)) : JSON.stringify(normalizeToolCallFingerprintValue(args))

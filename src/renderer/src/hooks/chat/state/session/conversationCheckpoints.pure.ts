@@ -1,3 +1,5 @@
+import type { ChatMessage } from '@shared/types'
+
 import type {
   ConversationCheckpoint,
   ConversationCheckpointTimeline,
@@ -46,6 +48,20 @@ export function findCheckpoint(
   checkpointId: string
 ): Nullable<ConversationCheckpoint> {
   return toNullable(timeline.checkpoints.find((checkpoint) => checkpoint.id === checkpointId))
+}
+
+/**
+ * 时间旅行到某检查点时，应回填到组合器的用户消息。
+ *
+ * 检查点在发送前捕获，`messageCount` 为该回合用户消息追加前的边界；对应提示词位于
+ * `headMessages[messageCount]`。
+ */
+export function resolveCheckpointComposerUserMessage(
+  headMessages: readonly ChatMessage[],
+  checkpoint: ConversationCheckpoint
+): Nullable<ChatMessage> {
+  const candidate = headMessages[checkpoint.messageCount]
+  return candidate?.role === 'user' ? candidate : null
 }
 
 export function isTimeTraveling(timeline: ConversationCheckpointTimeline): boolean {

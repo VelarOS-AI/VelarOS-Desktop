@@ -252,9 +252,9 @@ export interface ToolContext {
   orchestrator?: ToolOrchestratorApi
   /** 执行 API；后台查询场景可能为空。 */
   execution: Nullable<ToolExecutionApi>
-  /** 列出当前上下文可见工具。 */
+  /** 列出工具：enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */
   listTools: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
-  /** 列出当前上下文可见工具类别。 */
+  /** 列出工具类别：enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */
   listToolCategories: (scope?: ToolAvailabilityScope) => ToolCategoryOverview[]
   /**
    * 返回某个已授权工具的真实 JSON input schema（按当前 surface），未授权时为 null。

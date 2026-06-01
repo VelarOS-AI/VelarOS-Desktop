@@ -37,11 +37,15 @@ function decideToolCategoryAccess(
   categoryId: ToolCategoryId,
   state: ToolAccessRuntimeState
 ): ToolCategoryAccessDecision {
+  const isWorkspaceRuntimeCategory = categoryId === 'workspace' || isWorkspaceCategory(categoryId)
+  const isBrowserRestrictedRuntimeCategory =
+    categoryId === 'workspace' || isBrowserRestrictedCategory(categoryId)
+
   // Browser site 模式只允许网页相关能力，降低网页任务误触本地工作区的风险。
   if (
     state.browserModeActive &&
     shouldIsolateBrowserMode(state.roleId) &&
-    isBrowserRestrictedCategory(categoryId)
+    isBrowserRestrictedRuntimeCategory
   ) {
     return {
       allowed: false,
@@ -50,7 +54,7 @@ function decideToolCategoryAccess(
   }
 
   // 没有工作区 root 时，工作区读写/执行类工具没有安全边界，直接隐藏。
-  if (!state.hasWorkspaceRoot && isWorkspaceCategory(categoryId)) {
+  if (!state.hasWorkspaceRoot && isWorkspaceRuntimeCategory) {
     return {
       allowed: false,
       reason: 'missing-workspace',

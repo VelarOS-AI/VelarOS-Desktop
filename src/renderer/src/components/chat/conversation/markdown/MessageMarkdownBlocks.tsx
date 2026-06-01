@@ -12,7 +12,7 @@ import ReactMarkdown from 'react-markdown'
 
 import { BubbleTooltip, Link } from '@velaros/ui-foundation'
 
-import type { AppLocale, TextBlock } from '@shared/types'
+import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@shared/types'
 import { MarkdownCodeBlock } from '@components/chat/conversation/markdown/MarkdownCodeBlock'
 import {
   endsWithMarkdownFenceLine,
@@ -25,6 +25,10 @@ import {
 } from '@components/chat/conversation/markdown/messageMarkdownPlugins'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import {
+  getThinkingBlockDisplayText,
+  getThinkingTranslationButtonKind,
+} from '@utils/chat/thinkingTranslation.utils'
 import {
   containsMarkdownTable,
   isCompleteMarkdownTableBlock,
@@ -44,16 +48,14 @@ const WebLinkPattern = /^https?:\/\//i
 const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
 
 export function ThinkingBlock({
-  text,
-  translatedLocale = null,
+  block,
   isStreaming = false,
   autoCollapse = false,
   messageId,
   blockIndex,
   onTranslateThinkingBlock,
 }: {
-  text: string
-  translatedLocale?: LooseOptional<AppLocale>
+  block: ThinkingContentBlock
   isStreaming?: boolean
   autoCollapse?: boolean
   messageId: string
@@ -69,6 +71,8 @@ export function ThinkingBlock({
   const [isTranslating, setIsTranslating] = useState(false)
   const [translateError, setTranslateError] = useState<Nullable<string>>(null)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
+  const displayText = getThinkingBlockDisplayText(block, locale)
+  const buttonKind = getThinkingTranslationButtonKind(block, locale)
 
   useEffect(() => {
     if (autoCollapse || !isStreaming) {
@@ -80,13 +84,13 @@ export function ThinkingBlock({
   }, [autoCollapse, isStreaming])
 
   useEffect(() => {
-    if (translatedLocale === locale) {
+    if (buttonKind !== 'translate') {
       setIsTranslating(false)
       setTranslateError(null)
     }
-  }, [locale, translatedLocale])
+  }, [buttonKind, locale])
 
-  if (text.isBlank) {
+  if (displayText.isBlank) {
     return null
   }
 
@@ -94,7 +98,14 @@ export function ThinkingBlock({
   const canTranslate =
     !isStreaming &&
     !!onTranslateThinkingBlock &&
-    isPresent(blockIndex)
+    isPresent(blockIndex) &&
+    buttonKind !== 'hidden'
+  const translateButtonLabel =
+    buttonKind === 'show-original'
+      ? t('chat.thinkingShowOriginal')
+      : buttonKind === 'show-translation'
+        ? t('chat.thinkingShowTranslation')
+        : t('chat.thinkingTranslate')
 
   const handleTranslate = async (): Promise<void> => {
     if (!canTranslate || isTranslating || !isPresent(blockIndex)) {
@@ -107,7 +118,7 @@ export function ThinkingBlock({
       await onTranslateThinkingBlock({
         messageId,
         blockIndex,
-        text,
+        text: block.text,
       })
     } catch {
       setTranslateError(t('chat.thinkingTranslateFailed'))
@@ -145,21 +156,21 @@ export function ThinkingBlock({
         >
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
-              <pre className={styles.thinkingPlainText}>{text}</pre>
+              <pre className={styles.thinkingPlainText}>{displayText}</pre>
               {canTranslate ? (
                 <div className={styles.thinkingTranslateRow}>
                   <button
                     type="button"
                     className={styles.thinkingTranslateButton}
                     disabled={isTranslating}
-                    title={t('chat.thinkingTranslate')}
+                    title={translateButtonLabel}
                     onClick={() => {
                       void handleTranslate()
                     }}
                   >
                     <GlobeHemisphereWestIcon size={13} aria-hidden="true" />
                     <span>
-                      {isTranslating ? t('chat.thinkingTranslating') : t('chat.thinkingTranslate')}
+                      {isTranslating ? t('chat.thinkingTranslating') : translateButtonLabel}
                     </span>
                   </button>
                   {translateError ? (

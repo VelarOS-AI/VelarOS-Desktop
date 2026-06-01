@@ -69,4 +69,15 @@ test('ToolAccessPolicy still requires workspace root for workspace categories', 
       reason: 'missing-workspace',
     }
   )
+  assert.deepEqual(
+    decideToolCategoryAccess('workspace', {
+      roleId: 'solo-agent',
+      browserModeActive: false,
+      hasWorkspaceRoot: false,
+    }),
+    {
+      allowed: false,
+      reason: 'missing-workspace',
+    }
+  )
 })

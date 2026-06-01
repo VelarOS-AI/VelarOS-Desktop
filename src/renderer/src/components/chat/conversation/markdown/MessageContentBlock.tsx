@@ -55,8 +55,7 @@ const STRUCTURED_BLOCK_RENDERERS = {
   ),
   thinking: (block, ctx) => (
     <ThinkingBlock
-      text={(block as Extract<ContentBlock, { type: 'thinking' }>).text}
-      translatedLocale={(block as Extract<ContentBlock, { type: 'thinking' }>).translatedLocale}
+      block={block as Extract<ContentBlock, { type: 'thinking' }>}
       isStreaming={ctx.isStreaming}
       autoCollapse={ctx.autoCollapseThinking}
       messageId={ctx.messageId}

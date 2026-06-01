@@ -338,6 +338,15 @@ class ToolContextBuilder {
     ) => {
       currentVisibleToolSurfaceProfiles = { ...profiles }
     }
+    const listCatalogToolCategories = () =>
+      this.toolRegistry.getOverviewWithDisabledTools(args.disabledToolNames)
+    const listSystemEnabledToolCategories = () =>
+      listCatalogToolCategories()
+        .map((entry) => ({
+          ...entry,
+          tools: entry.tools.filter((tool) => tool.systemEnabled !== false),
+        }))
+        .filter((entry) => !entry.tools.isEmpty)
 
     // listTools/listCategories 需要一个 ToolContext 来跑可见性判断；
     // 这里构造一个不递归调用 listTools 的 lookup context。
@@ -437,17 +446,25 @@ class ToolContextBuilder {
       orchestrator: args.orchestrator,
       execution,
       listTools: (scope: ToolAvailabilityScope = 'enabled') =>
-        this.toolRegistry.listAvailable(
-          createLookupContext(),
-          args.roleState.getAllowedToolNames(),
-          scope
-        ),
+        scope === 'catalog'
+          ? listCatalogToolCategories().flatMap((entry) => entry.tools)
+          : scope === 'system-enabled'
+            ? listSystemEnabledToolCategories().flatMap((entry) => entry.tools)
+            : this.toolRegistry.listAvailable(
+                createLookupContext(),
+                args.roleState.getAllowedToolNames(),
+                scope
+              ),
       listToolCategories: (scope: ToolAvailabilityScope = 'enabled') =>
-        this.toolRegistry.listCategories(
-          createLookupContext(),
-          args.roleState.getAllowedToolNames(),
-          scope
-        ),
+        scope === 'catalog'
+          ? listCatalogToolCategories()
+          : scope === 'system-enabled'
+            ? listSystemEnabledToolCategories()
+            : this.toolRegistry.listCategories(
+                createLookupContext(),
+                args.roleState.getAllowedToolNames(),
+                scope
+              ),
       describeToolInputSchema: (toolName: string) =>
         this.toolRegistry.describeToolInputSchema(createLookupContext(), toolName),
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),

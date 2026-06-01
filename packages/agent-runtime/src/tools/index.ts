@@ -17,6 +17,21 @@ export {
   isParallelCommandSafe,
 } from './command-policy'
 export type {
+  ToolDiscoveryAvailability,
+  ToolDiscoveryCategoryAvailabilityInput,
+  ToolDiscoveryNextAction,
+  ToolDiscoverySchemaState,
+  ToolDiscoveryToolAvailabilityInput,
+} from './discovery-availability'
+export {
+  isReflectEligibleDiscoveryAvailability,
+  nextActionForDiscoveryAvailability,
+  resolveCapabilityDiscoveryAvailability,
+  resolveToolDiscoveryAvailability,
+  schemaStateForDiscoveryAvailability,
+  ToolDiscoveryAvailabilityValues,
+} from './discovery-availability'
+export type {
   ToolArgsValidationResult,
   ToolExecutionDecision,
   ToolExecutionPolicyContext,
@@ -62,6 +77,27 @@ export {
   resolveToolResultMeta,
   type ToolResultMeta,
 } from './result-effects'
+export type {
+  PluginEntry,
+  ToolSpacePage,
+  ToolSpacePageKind,
+  ToolSpacePageRisk,
+  ToolSpaceReason,
+  ToolSpaceResolverContext,
+  ToolSpaceSchemaPolicy,
+} from './tool-space-resolver'
+export {
+  buildPluginEntries,
+  buildToolSpaceCategoryFilter,
+  buildToolSpacePages,
+  isPluginBackedToolCategory,
+  isPromptFeatureEffectivelyEnabled,
+  isReflectEligibleToolSpacePage,
+  matchReasonForToolSpacePage,
+  PluginBackedToolCategoryIds,
+  PluginFeatureDescriptions,
+  ToolSpacePageKindValues,
+} from './tool-space-resolver'
 export type {
   RegisteredTool,
   RegistryTool,

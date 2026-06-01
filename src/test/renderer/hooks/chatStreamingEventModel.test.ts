@@ -14,6 +14,8 @@ import {
   isTerminalStreamEvent,
   readEnabledPromptFeatures,
   shouldRecoverStoppedSessionForStreamEvent,
+  shouldRecoverStreamSnapshot,
+  shouldReleaseLocalInterruptForStreamEvent,
   shouldSyncRuntimeModelToSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
 import { AirJellyAutoModelId } from '../../../shared/constants/modelCatalog'
@@ -123,5 +125,78 @@ test('stream event model does not recover stopped sessions for terminal events',
       payload: { kind: 'phase', teamPhase: 'executing' },
     }),
     true
+  )
+})
+
+test('stream event model keeps local stop protection until the stream end marker', () => {
+  assert.equal(
+    shouldReleaseLocalInterruptForStreamEvent({
+      type: 'state',
+      payload: {
+        kind: 'aborted',
+        message: '用户停止了运行。',
+        code: 'EXECUTION_ABORTED',
+      },
+    }),
+    false
+  )
+  assert.equal(
+    shouldReleaseLocalInterruptForStreamEvent({
+      type: 'error',
+      payload: { code: 'UNKNOWN', message: 'failed' },
+    }),
+    false
+  )
+  assert.equal(shouldReleaseLocalInterruptForStreamEvent({ type: 'end' }), true)
+})
+
+test('stream event model still recovers active snapshots for reconnects', () => {
+  assert.equal(
+    shouldRecoverStreamSnapshot(
+      {
+        isStreaming: true,
+        items: [
+          {
+            kind: 'event',
+            sequence: 1,
+            event: { type: 'state', payload: { kind: 'reconnecting', attempt: 1 } },
+          },
+        ],
+      },
+      false
+    ),
+    true
+  )
+  assert.equal(
+    shouldRecoverStreamSnapshot(
+      {
+        isStreaming: true,
+        items: [
+          {
+            kind: 'event',
+            sequence: 1,
+            event: { type: 'state', payload: { kind: 'reconnecting', attempt: 1 } },
+          },
+        ],
+      },
+      true
+    ),
+    false
+  )
+  assert.equal(
+    shouldRecoverStreamSnapshot(
+      {
+        isStreaming: true,
+        items: [
+          {
+            kind: 'event',
+            sequence: 1,
+            event: { type: 'state', payload: { kind: 'aborted', message: 'stopped' } },
+          },
+        ],
+      },
+      false
+    ),
+    false
   )
 })

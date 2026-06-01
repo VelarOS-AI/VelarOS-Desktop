@@ -789,6 +789,8 @@ export const enUSMessages = {
     checkpointRestoreFilesShort: 'Restore workspace files',
     thinkingProcess: 'Reasoning',
     thinkingTranslate: 'Translate',
+    thinkingShowOriginal: 'Show original',
+    thinkingShowTranslation: 'Show translation',
     thinkingTranslating: 'Translating…',
     thinkingTranslateFailed: 'Translation failed',
     toolCalls: 'Tool calls',

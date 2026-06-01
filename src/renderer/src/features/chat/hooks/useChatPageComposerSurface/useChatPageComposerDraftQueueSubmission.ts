@@ -26,6 +26,7 @@ import { useWorkbenchChatActionBridge } from '@/features/workbench'
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
+import { useChatPageComposerCheckpointPromptRestore } from './useChatPageComposerCheckpointPromptRestore'
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
@@ -229,6 +230,12 @@ export function useChatPageComposerDraftQueueSubmission({
     sessionId: currentSession.id,
     composerDraftLatest,
     monotonic: { start, completeIfActive, isActive },
+  })
+
+  useChatPageComposerCheckpointPromptRestore({
+    currentSession,
+    composerDraftLatest,
+    restoreMessageToInput,
   })
 
   return {

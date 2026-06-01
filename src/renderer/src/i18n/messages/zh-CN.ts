@@ -764,6 +764,8 @@ export const zhCNMessages = {
     checkpointRestoreFilesShort: '还原工作区文件',
     thinkingProcess: '思考过程',
     thinkingTranslate: '翻译',
+    thinkingShowOriginal: '显示原文',
+    thinkingShowTranslation: '显示译文',
     thinkingTranslating: '翻译中…',
     thinkingTranslateFailed: '翻译失败',
     toolCalls: '工具调用',

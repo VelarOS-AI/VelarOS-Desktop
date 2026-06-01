@@ -275,7 +275,8 @@ class ToolRegistry {
     allowList?: string[],
     scope: ToolAvailabilityScope = 'enabled'
   ): ToolDescriptor[] {
-    // scope=enabled 时只列模型当前可用工具；其他 scope 可用于设置页展示禁用项。
+    // enabled 只列模型当前可执行工具；all 保留运行态过滤但不要求会话能力已驻留；
+    // catalog 由 ToolContext 走 getOverviewWithDisabledTools，不进入这里。
     return this.helper
       .listAvailable(this.registry, ctx, allowList, scope)
       .map((descriptor) => this.structureDescriptorDescription(descriptor))

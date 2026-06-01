@@ -194,6 +194,46 @@ test('CodingSessionTracker blocks reloading already enabled prompt features', ()
   )
 })
 
+test('CodingSessionTracker does not block distinct tool_space searches', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  tracker.recordToolCallResult(
+    'tool_space',
+    {
+      op: 'find',
+      query: 'workspace read project',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['workspace'],
+      limit: 12,
+    },
+    { pages: [] }
+  )
+
+  assert.equal(
+    tracker.getRedundantToolCallMessage?.('tool_space', {
+      op: 'find',
+      query: 'project roots',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['general'],
+      limit: 12,
+    }),
+    null
+  )
+  assert.match(
+    tracker.getRedundantToolCallMessage?.('tool_space', {
+      op: 'find',
+      query: 'workspace read project',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['workspace'],
+      limit: 12,
+    }) ?? '',
+    /重复工具空间操作/
+  )
+})
+
 test('CodingSessionTracker blocks identical repeated plan updates', () => {
   const tracker = new CodingSessionTracker(['general'])
   const args = {

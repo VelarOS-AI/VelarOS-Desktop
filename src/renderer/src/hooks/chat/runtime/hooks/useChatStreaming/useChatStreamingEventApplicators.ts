@@ -7,7 +7,10 @@ import {
   applyCachedChatStreamEvent,
   applyLiveChatStreamEvent,
 } from '@hooks/chat/runtime/effects/chatStreamingEventEffects'
-import { isTerminalStreamEvent } from '@hooks/chat/runtime/models/chatStreamingEventModel'
+import {
+  shouldRecoverStreamSnapshot,
+  shouldReleaseLocalInterruptForStreamEvent,
+} from '@hooks/chat/runtime/models/chatStreamingEventModel'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -87,18 +90,14 @@ export function useChatStreamingEventApplicators({
     if (isLocallyInterrupted) {
       for (const item of snapshot.items) {
         registry.acceptStreamSequence(sessionId, item.sequence)
-        if (item.kind === 'event' && isTerminalStreamEvent(item.event)) {
+        if (item.kind === 'event' && shouldReleaseLocalInterruptForStreamEvent(item.event)) {
           s.locallyInterruptedSessionIds.delete(sessionId)
         }
       }
       return
     }
 
-    const hasTerminalEvent = snapshot.items.some(
-      (item) => item.kind === 'event' && isTerminalStreamEvent(item.event)
-    )
-
-    if (snapshot.isStreaming && !hasTerminalEvent) {
+    if (shouldRecoverStreamSnapshot(snapshot, false)) {
       registry.markSessionRecoveredStreaming(sessionId)
     }
 
