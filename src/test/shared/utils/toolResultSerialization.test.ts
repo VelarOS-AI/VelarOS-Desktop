@@ -121,6 +121,76 @@ test('serializeToolResultForModel keeps nested listings below the provider budge
   assert.ok(serialized.length <= ModelToolResultMaxSerializedLength)
 })
 
+test('serializeToolResultForModel preserves ContextOS schema and activation structures', () => {
+  const serialized = serializeToolResultForModel({
+    op: 'read',
+    pages: [
+      {
+        id: 'tool:web_search',
+        kind: 'tool',
+        name: 'web_search',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: {
+              type: 'string',
+              description: 'Search query.',
+              minLength: 1,
+            },
+            max_results: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 10,
+            },
+          },
+          required: ['query'],
+        },
+        activation: {
+          method: 'reflect_or_page_in',
+          dependencies: [
+            {
+              id: 'workspace_root',
+              kind: 'workspace_root',
+              required: true,
+              pageIn: ['tool:manage_workspace_roots'],
+              nextTool: 'manage_workspace_roots',
+              reasonKeys: ['workspace.missing_root'],
+            },
+          ],
+          activationFlow: [
+            'tool_read(ids:["tool:web_search"], detail:"schema_preview")',
+            'tool_reflect(toolName:"web_search")',
+          ],
+        },
+      },
+    ],
+  })
+  const parsed = deserializeSerializedToolResult(serialized) as {
+    pages: Array<{
+      inputSchema: {
+        properties: {
+          query: { type: string; minLength: number }
+          max_results: { type: string; minimum: number; maximum: number }
+        }
+      }
+      activation: {
+        dependencies: Array<{ id: string; pageIn: string[]; nextTool: string }>
+        activationFlow: string[]
+      }
+    }>
+  }
+
+  assert.doesNotMatch(serialized, /Depth limit reached/)
+  assert.equal(parsed.pages[0]?.inputSchema.properties.query.type, 'string')
+  assert.equal(parsed.pages[0]?.inputSchema.properties.query.minLength, 1)
+  assert.equal(parsed.pages[0]?.inputSchema.properties.max_results.maximum, 10)
+  assert.deepEqual(parsed.pages[0]?.activation.dependencies[0]?.pageIn, [
+    'tool:manage_workspace_roots',
+  ])
+  assert.equal(parsed.pages[0]?.activation.dependencies[0]?.nextTool, 'manage_workspace_roots')
+  assert.match(parsed.pages[0]?.activation.activationFlow.join('\n') ?? '', /tool_reflect/)
+})
+
 test('compactToolResultForDisplay keeps large payloads when they fit the display budget', () => {
   const compacted = compactToolResultForDisplay({
     count: 3,

@@ -18,6 +18,10 @@ import type {
   ToolDescriptor,
   ToolPermission,
 } from '@velaros/core/types'
+import {
+  parseStructuredToolDescription,
+  type StructuredToolDescriptionParts,
+} from '@velaros/core/utils/ToolDescription'
 
 import { decideToolCategoryAccess, type ToolCategoryUnavailableReason } from './access-policy'
 import {
@@ -70,6 +74,7 @@ interface ToolSpacePage {
   suitable: string[]
   forbidden: string[]
   aliases: string[]
+  searchHints: string[]
   permissions: string[]
   risk: ToolSpacePageRisk
   availability: ToolDiscoveryAvailability
@@ -137,6 +142,61 @@ function aliasesForTool(tool: ToolDescriptor): string[] {
   return [...new Set([tool.name, ...pieces])]
 }
 
+function compactSearchHints(items: ReadonlyArray<LooseOptional<string>>): string[] {
+  return [
+    ...new Set(
+      items
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => normalizeDescription(item))
+        .filter((item) => item.length > 0)
+    ),
+  ]
+}
+
+function capabilitySearchHints(tool: ToolDescriptor): string[] {
+  const capabilities = tool.capabilities
+  if (!capabilities) {
+    return []
+  }
+
+  return compactSearchHints([
+    capabilities.effectKind,
+    capabilities.memoryAccess,
+    capabilities.browserAccess,
+    capabilities.concurrency,
+    capabilities.reason,
+    capabilities.filesystem?.read,
+    capabilities.filesystem?.write,
+    capabilities.workspace?.mutation,
+    capabilities.process?.execution,
+    ...(capabilities.readScopes ?? []),
+    ...(capabilities.writeScopes ?? []),
+    ...(capabilities.phaseHints ?? []),
+  ])
+}
+
+function searchHintsForTool(input: {
+  tool: ToolDescriptor
+  categoryId: ToolCategoryId
+  descriptionParts: Nullable<StructuredToolDescriptionParts>
+}): string[] {
+  const parts = input.descriptionParts
+  return compactSearchHints([
+    input.tool.name,
+    input.categoryId,
+    input.tool.role,
+    ...capabilitySearchHints(input.tool),
+    ...(input.tool.permissions ?? []),
+    parts?.description,
+    ...(parts?.suitable ?? []),
+    ...(parts?.forbidden ?? []),
+    ...(parts?.protocol ?? []),
+    ...(parts?.usage ?? []),
+    ...(parts?.examples ?? []),
+    ...(parts?.notes ?? []),
+  ])
+}
+
 function riskForTool(tool: ToolDescriptor): ToolSpacePageRisk {
   const permissions = tool.permissions ?? []
   if (permissions.includes('process:exec:unsafe')) {
@@ -178,10 +238,7 @@ function schemaPolicyForToolAvailability(
   if (availability === 'visible') {
     return 'full'
   }
-  if (availability === 'loadable') {
-    return 'preview'
-  }
-  return 'hidden'
+  return 'preview'
 }
 
 function schemaPolicyForPage(kind: ToolSpacePageKind, availability: ToolDiscoveryAvailability) {
@@ -214,7 +271,21 @@ function reasonForCategoryAccess(
   return null
 }
 
+function runtimeUnavailableMessage(toolName: LooseOptional<string>): string {
+  switch (toolName) {
+    case 'dispatch_agent':
+      return 'dispatch_agent 只在 team 模式或允许子 Agent 派发的运行态中可用；当前模式下请由主 Agent 直接完成或先切换到支持子 Agent 的体验。'
+    case 'produce_artifact':
+      return 'produce_artifact 需要可写 workspace/artifact 运行态；当前缺少对应工作区能力时，请先进入工作区或改用当前可见的文件产物工具。'
+    case 'update_plan':
+      return 'update_plan 需要 plan 提示能力启用；简单任务可直接执行，复杂任务需先启用计划能力后再维护计划。'
+    default:
+      return '工具注册存在，但当前运行态不可用；通常由角色模式、workspace、prompt feature、插件或工具 isAvailable 条件阻止。'
+  }
+}
+
 function reasonsForTool(input: {
+  toolName?: string
   categoryAllowed: boolean
   systemEnabled: boolean
   hasMissingPermissions: boolean
@@ -252,7 +323,7 @@ function reasonsForTool(input: {
     input.categoryAccessAllowed &&
     !input.runtimeAvailable
   ) {
-    reasons.push(reason('runtime', 'unavailable', '工具注册存在，但当前运行态不可用。'))
+    reasons.push(reason('runtime', 'unavailable', runtimeUnavailableMessage(input.toolName)))
   }
   if (input.visible) {
     reasons.push(reason('resident', 'visible', '该工具已驻留在本轮 AI SDK tools 中。'))
@@ -312,6 +383,7 @@ function createToolPage(input: {
   visibleToolNames: ReadonlySet<string>
   grantedPermissions?: ReadonlySet<ToolPermission>
 }): ToolSpacePage {
+  const descriptionParts = parseStructuredToolDescription(input.tool.description)
   const permissions = input.tool.permissions ?? []
   const missingPermissions = input.grantedPermissions
     ? permissions.filter((permission) => !input.grantedPermissions!.has(permission))
@@ -339,10 +411,17 @@ function createToolPage(input: {
     kind: 'tool',
     name: input.tool.name,
     categoryId: input.categoryId,
-    summary: normalizeDescription(input.tool.description).truncate(180),
-    suitable: [],
-    forbidden: [],
+    summary: normalizeDescription(descriptionParts?.description ?? input.tool.description).truncate(
+      180
+    ),
+    suitable: descriptionParts?.suitable ?? [],
+    forbidden: descriptionParts?.forbidden ?? [],
     aliases: aliasesForTool(input.tool),
+    searchHints: searchHintsForTool({
+      tool: input.tool,
+      categoryId: input.categoryId,
+      descriptionParts,
+    }),
     permissions: [...permissions],
     risk: riskForTool(input.tool),
     availability,
@@ -352,6 +431,7 @@ function createToolPage(input: {
     resident: visible,
     reflectEligible: isReflectEligibleDiscoveryAvailability(availability),
     reasons: reasonsForTool({
+      toolName: input.tool.name,
       categoryAllowed: input.categoryAllowed,
       systemEnabled,
       hasMissingPermissions,
@@ -404,6 +484,14 @@ function createCapabilityPage(input: {
     suitable: [],
     forbidden: [],
     aliases: [input.categoryId, definition?.label ?? input.categoryId],
+    searchHints: compactSearchHints([
+      input.categoryId,
+      definition?.label,
+      definition?.description,
+      pluginBacked
+        ? 'plugin extension capability feature plugin activation enable plugin turn on extension approval user action prompt 插件 插件开启 启用插件 激活插件 用户动作 用户确认'
+        : null,
+    ]),
     permissions: [],
     risk: 'none',
     availability,
@@ -468,6 +556,13 @@ function createPluginPage(plugin: PluginEntry): ToolSpacePage {
     suitable: [],
     forbidden: [],
     aliases: [plugin.id, plugin.label],
+    searchHints: compactSearchHints([
+      plugin.id,
+      plugin.label,
+      plugin.description,
+      ...plugin.toolCategoryIds,
+      'plugin extension capability feature plugin activation enable plugin turn on extension approval user action prompt 插件 插件开启 启用插件 激活插件 用户动作 用户确认',
+    ]),
     permissions: [],
     risk: 'external',
     availability,

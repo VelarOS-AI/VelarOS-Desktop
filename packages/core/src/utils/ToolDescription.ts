@@ -13,6 +13,16 @@ interface StructuredToolDescriptionSpec {
   notes: NonEmptyDescriptionItems
 }
 
+interface StructuredToolDescriptionParts {
+  description: string
+  suitable: string[]
+  forbidden: string[]
+  protocol: string[]
+  usage: string[]
+  examples: string[]
+  notes: string[]
+}
+
 interface StructuredParameterDescriptionSpec {
   description: string
   values?: NonEmptyDescriptionItems
@@ -184,6 +194,64 @@ function isStructuredParameterDescription(description: string): boolean {
   return true
 }
 
+function parseListSectionItems(block: string): string[] {
+  return block
+    .split('\n')
+    .slice(1)
+    .map((line) => (line.startsWith('- ') ? line.slice(2).trim() : ''))
+    .filter((item) => item.length > 0)
+}
+
+function parseStructuredToolDescription(
+  description: string
+): StructuredToolDescriptionParts | null {
+  const trimmed = description.trim()
+  if (!isStructuredToolDescription(trimmed)) {
+    return null
+  }
+
+  const parts: StructuredToolDescriptionParts = {
+    description: '',
+    suitable: [],
+    forbidden: [],
+    protocol: [],
+    usage: [],
+    examples: [],
+    notes: [],
+  }
+
+  const blocks = trimmed.split(/\n{2,}/)
+  parts.description = blocks[0]?.slice('描述：'.length).trim() ?? ''
+
+  for (const block of blocks.slice(1)) {
+    const firstLine = block.split('\n')[0] ?? ''
+    switch (firstLine) {
+      case '适合：':
+        parts.suitable = parseListSectionItems(block)
+        break
+      case '禁止：':
+        parts.forbidden = parseListSectionItems(block)
+        break
+      case '强制流程：':
+        parts.protocol = parseListSectionItems(block)
+        break
+      case '用法：':
+        parts.usage = parseListSectionItems(block)
+        break
+      case '示例：':
+        parts.examples = parseListSectionItems(block)
+        break
+      case '注意：':
+        parts.notes = parseListSectionItems(block)
+        break
+      default:
+        break
+    }
+  }
+
+  return parts
+}
+
 function structureToolDescriptionForModel(
   input: StructuredToolDescriptionSpec & { categoryId: ToolCategoryId }
 ): string {
@@ -301,6 +369,7 @@ export {
   compactStructuredToolDescription,
   isStructuredParameterDescription,
   isStructuredToolDescription,
+  parseStructuredToolDescription,
   renderParameterDescription,
   renderToolDescription,
   structureToolDescriptionForModel,
@@ -308,6 +377,7 @@ export {
 }
 export type {
   StructuredParameterDescriptionSpec,
+  StructuredToolDescriptionParts,
   StructuredToolDescriptionSpec,
   ToolDescriptionDetail,
 }

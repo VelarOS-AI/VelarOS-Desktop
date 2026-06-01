@@ -257,8 +257,8 @@ export interface ToolContext {
   /** 列出工具类别：enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */
   listToolCategories: (scope?: ToolAvailabilityScope) => ToolCategoryOverview[]
   /**
-   * 返回某个已授权工具的真实 JSON input schema（按当前 surface），未授权时为 null。
-   * 供 ContextOS `tool_read` 对 reflect-eligible 工具暴露权威参数；不改变会话状态。
+   * 返回某个已注册工具的真实 JSON input schema（按当前 surface）。
+   * 供 ContextOS `tool_read` 暴露调用契约；不改变会话状态，也不绕过执行权限。
    */
   describeToolInputSchema?: (
     toolName: string

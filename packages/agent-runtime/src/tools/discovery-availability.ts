@@ -97,7 +97,10 @@ function resolveToolDiscoveryAvailability(
 function schemaStateForDiscoveryAvailability(
   availability: ToolDiscoveryAvailability
 ): ToolDiscoverySchemaState {
-  return availability === 'visible' ? 'visible' : 'hidden'
+  void availability
+  // A concrete tool page describes a registered tool, so its input contract is readable
+  // through tool_read even when execution still needs approval, user action, or other guards.
+  return 'visible'
 }
 
 function nextActionForDiscoveryAvailability(

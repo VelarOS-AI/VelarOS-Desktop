@@ -189,7 +189,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间按操作系统方式使用：tool_map/tool_find/tool_page/tool_read/tool_replace 分别是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表和依赖；详细步骤以 tool_map.guide 与 activationFlow 为准。'
+      '1) ContextOS 工具空间按操作系统方式使用：tool_map/tool_find/tool_page/tool_read/tool_replace 分别是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表、状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。'
     )
   }
 
@@ -831,7 +831,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具空间：按 OS 页表方式先查 tool_map.guide、状态、依赖和激活流；完整 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
+          '- 工具空间：按 OS 页表方式先用 tool_map/tool_find/tool_page 查索引、状态和 read 指针；完整参数 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
         ].join('\n'),
     },
     {

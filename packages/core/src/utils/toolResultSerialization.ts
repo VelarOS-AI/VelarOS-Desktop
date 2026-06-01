@@ -27,6 +27,15 @@ const ModelToolResultLimits: ToolResultCompactionLimits = {
   preserveLargeContent: false,
 }
 
+const ToolSpaceResultOps = new Set(['find', 'page', 'map', 'read', 'replace'])
+
+const ToolSpaceModelResultLimits = {
+  maxSerializedLength: 48_000,
+  maxStringLength: 2_000,
+  maxDepth: 18,
+  maxArrayItems: 80,
+} as const
+
 const DisplayToolResultLimits: ToolResultCompactionLimits = {
   maxSerializedLength: 60_000,
   maxStringLength: 1_200,
@@ -57,6 +66,51 @@ const LARGE_TOOL_INPUT_KEYS = new Set([
   'replacement',
   'replace',
 ])
+
+function isToolSpaceProtocolResult(result: unknown): boolean {
+  if (!isPlainObject(result)) {
+    return false
+  }
+
+  const op = result['op']
+  if (!isString(op) || !ToolSpaceResultOps.has(op)) {
+    return false
+  }
+
+  return (
+    isPresent(result['pages']) ||
+    isPresent(result['categories']) ||
+    isPresent(result['guide']) ||
+    isPresent(result['requiresApprovalDetails']) ||
+    isPresent(result['requiresUserActionDetails']) ||
+    isPresent(result['skippedPageDetails']) ||
+    isPresent(result['preparedTools'])
+  )
+}
+
+function applyToolSpaceResultLimits(
+  result: unknown,
+  limits: ToolResultCompactionLimits
+): ToolResultCompactionLimits {
+  if (!isToolSpaceProtocolResult(result)) {
+    return limits
+  }
+
+  // ContextOS 工具空间结果是“页表元数据”，不是普通业务输出。schema / activation /
+  // dependencyRules 等深层结构会直接决定下一步 tool_reflect 或 page-in 参数，不能被
+  // 通用浅层保护替换成 "[Depth limit reached]"。
+  return {
+    ...limits,
+    maxSerializedLength: Math.max(
+      limits.maxSerializedLength,
+      ToolSpaceModelResultLimits.maxSerializedLength
+    ),
+    maxStringLength: Math.max(limits.maxStringLength, ToolSpaceModelResultLimits.maxStringLength),
+    maxDepth: Math.max(limits.maxDepth, ToolSpaceModelResultLimits.maxDepth),
+    maxArrayItems: Math.max(limits.maxArrayItems, ToolSpaceModelResultLimits.maxArrayItems),
+    preserveLargeContent: true,
+  }
+}
 
 function cloneToolResult(
   value: unknown,
@@ -550,28 +604,31 @@ export function extractSerializationHintsFromToolInput(
  * - 保留 maxStringLength 仅针对非大内容字段；大内容字段（content/stdout/stderr 等）
  *   通过 preserveLargeContent=true 豁免，仅受 maxSerializedLength 兜底控制。
  */
-function buildModelLimitsWithHints(hints?: SerializationHints): ToolResultCompactionLimits {
+function buildModelLimitsWithHints(
+  hints?: SerializationHints,
+  result?: unknown
+): ToolResultCompactionLimits {
   const hintValue = hints?.maxOutputChars ?? hints?.maxChars
   if (!hintValue || hintValue <= ModelToolResultMaxSerializedLength) {
     // 无 hints 或 hints 值不大于默认上限时，启用 preserveLargeContent
     // 避免 content/stdout 被 maxStringLength=700 截断（仍受 maxSerializedLength=8000 兜底）
-    return {
+    return applyToolSpaceResultLimits(result, {
       ...ModelToolResultLimits,
       preserveLargeContent: true,
-    }
+    })
   }
   // 有效 hints：按 hintValue + 2000 字节 JSON 封装开销动态扩展
   const dynamicMax = hintValue + 2_000
-  return {
+  return applyToolSpaceResultLimits(result, {
     ...ModelToolResultLimits,
     maxSerializedLength: dynamicMax,
     preserveLargeContent: true,
-  }
+  })
 }
 
 export function serializeToolResultForModel(result: unknown, hints?: SerializationHints): string {
   // 先修正 read_file / velaros_workspace_read / read_files 等结果的元数据，再进行通用压缩序列化。
-  const limits = buildModelLimitsWithHints(hints)
+  const limits = buildModelLimitsWithHints(hints, result)
   const contentBudget = calcReadFileContentBudget(limits.maxSerializedLength)
   const preprocessed = fixReadFilesMetadata(
     fixReadFileMetadata(result, contentBudget),

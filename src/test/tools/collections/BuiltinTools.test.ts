@@ -11,12 +11,17 @@ import { test } from 'bun:test'
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+import { structureToolDescriptionForModel } from '../../../main/tools/ToolDescription'
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
   ToolCategoryId,
   ToolSurfaceProfileId,
 } from '../../../shared/types'
+import {
+  deserializeSerializedToolResult,
+  serializeToolResultForModel,
+} from '../../../shared/utils/toolResultSerialization'
 
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),
@@ -148,6 +153,33 @@ test('tool space protocol replaces retired discovery tools', () => {
   assert.equal('disable_tool_categories' in builtinTools, false)
 })
 
+test('tool_find query accepts only Chinese or English search text', () => {
+  const validQueries = [
+    'workspace read',
+    '生成 Word',
+    'timeoutMs 1000',
+    '工具_搜索 fs:read',
+    'turn on extension approval prompt',
+  ]
+  const invalidQueries = ['ツール検索', '도구 검색', 'поиск tool', '工具 🚀']
+
+  for (const query of validQueries) {
+    assert.equal(
+      builtinTools.tool_find.schema.safeParse({ query }).success,
+      true,
+      `${query} should be accepted`
+    )
+  }
+
+  for (const query of invalidQueries) {
+    assert.equal(
+      builtinTools.tool_find.schema.safeParse({ query }).success,
+      false,
+      `${query} should be rejected`
+    )
+  }
+})
+
 test('tool_map find returns visible and loadable pages by intent', async () => {
   const result = (await builtinTools.tool_find.execute(
     { query: 'workspace read', availability: 'all' },
@@ -202,6 +234,272 @@ test('tool_map find returns visible and loadable pages by intent', async () => {
   assert.equal(readCard?.nextAction, 'call_tool')
 })
 
+test('tool_find matches user action cards by Chinese plugin activation intent', async () => {
+  const result = (await builtinTools.tool_find.execute(
+    {
+      query: '显示用户操作卡片 插件开启',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['general'],
+      limit: 5,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'tool_reflect',
+              description: '一次性反射调用已授权但未驻留工具。',
+              permissions: [],
+            },
+            {
+              name: 'show_user_action_cards',
+              description: '展示一组通用用户动作卡片。',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{ name: string; score: number }>
+  }
+
+  assert.equal(result.pages[0]?.name, 'show_user_action_cards')
+  assert.ok((result.pages[0]?.score ?? 0) > 0)
+})
+
+test('tool_find indexes structured description sections for every tool', async () => {
+  const result = (await builtinTools.tool_find.execute(
+    {
+      query: '端口稳定',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['general'],
+      limit: 5,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'wait_for_observation',
+              description: structureToolDescriptionForModel({
+                categoryId: 'general',
+                description: '等待一个短时可观察条件。',
+                suitable: ['需要等待开发服务器、后台输出、端口、HTTP、文件变化或页面稳定。'],
+                forbidden: ['不要用它替代明确可调用的读取、搜索或浏览器操作。'],
+                usage: ['给出要等待的目标和超时上限，返回最新观察证据。'],
+                examples: ['等待本地开发服务器端口可访问。'],
+                notes: ['用于短等待后的继续决策。'],
+              }),
+              permissions: [],
+            },
+            {
+              name: 'tool_reflect',
+              description: structureToolDescriptionForModel({
+                categoryId: 'general',
+                description: '一次性反射调用已授权但未驻留工具。',
+                suitable: ['已经知道隐藏工具名，并且只需要临时调用一次。'],
+                forbidden: ['不要用来等待端口或页面状态。'],
+                usage: ['先用 tool_read 确认 schema，再反射调用。'],
+                examples: ['反射调用一个未驻留的只读工具。'],
+                notes: ['调用仍受权限和运行时限制。'],
+              }),
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{ name: string; score: number }>
+  }
+
+  assert.equal(result.pages[0]?.name, 'wait_for_observation')
+  assert.ok((result.pages[0]?.score ?? 0) > 0)
+})
+
+test('tool_find normalizes English plurals when matching tool names', async () => {
+  const result = (await builtinTools.tool_find.execute(
+    {
+      query: 'commands',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['general'],
+      limit: 5,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'run_command',
+              description: 'Runs a local process.',
+              permissions: [],
+            },
+            {
+              name: 'tool_reflect',
+              description: 'Reflectively call a hidden tool.',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{ name: string; score: number }>
+  }
+
+  assert.equal(result.pages[0]?.name, 'run_command')
+  assert.ok((result.pages[0]?.score ?? 0) > 0)
+})
+
+test('tool_find indexes authoritative schema field descriptions', async () => {
+  const result = (await builtinTools.tool_find.execute(
+    {
+      query: 'milliseconds',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['general'],
+      limit: 5,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      describeToolInputSchema: (toolName: string) =>
+        toolName === 'call_tool_with_timeout'
+          ? {
+              profileId: 'guided',
+              description: 'Bounded nested tool call.',
+              schema: {
+                type: 'object',
+                properties: {
+                  timeoutMs: {
+                    type: 'number',
+                    description: 'Timeout in milliseconds.',
+                  },
+                },
+              },
+            }
+          : null,
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'call_tool_with_timeout',
+              description: 'Bounded nested tool call.',
+              permissions: [],
+            },
+            {
+              name: 'tool_reflect',
+              description: 'Reflectively call a hidden tool.',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{ name: string; score: number; matchSignals?: Array<{ field: string }> }>
+  }
+
+  assert.equal(result.pages[0]?.name, 'call_tool_with_timeout')
+  assert.ok(result.pages[0]?.matchSignals?.some((signal) => signal.field === 'schema'))
+})
+
+test('tool_find follows activation graph for English plugin activation intent', async () => {
+  const result = (await builtinTools.tool_find.execute(
+    {
+      query: 'turn on extension approval prompt',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['general', 'browser'],
+      limit: 5,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          category === 'general' || category === 'browser',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'show_user_action_cards',
+              description: '展示一组通用用户动作卡片。',
+              permissions: [],
+            },
+          ],
+        },
+        {
+          category: { id: 'browser', label: '浏览器' },
+          enabled: false,
+          tools: [
+            {
+              name: 'browser_navigate',
+              description: 'Navigate a browser page.',
+              permissions: ['network'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{ name: string; score: number; matchSignals?: Array<{ field: string }> }>
+  }
+
+  assert.equal(result.pages[0]?.name, 'show_user_action_cards')
+  assert.ok(
+    result.pages[0]?.matchSignals?.some((signal) => signal.field === 'reverse_activation')
+  )
+})
+
 test('tool_map find keeps workspace pages discoverable before a workspace root exists', async () => {
   const result = (await builtinTools.tool_find.execute(
     {
@@ -242,7 +540,8 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
       id: string
       availability: string
       nextAction: string
-      reasons: Array<{ layer: string; code: string }>
+      reasons: Array<{ layer: string; code: string; message: string }>
+      schemaState: string
       schemaPolicy: string
       activation: {
         method: string
@@ -255,18 +554,20 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
           nextTool: string | null
           reasonKeys: string[]
         }>
-        activationFlow: string[]
       }
+      read: { tool: string; id: string; detail: string }
     }>
   }
 
   assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
   assert.equal(result.pages[0]?.availability, 'requires_user_action')
   assert.equal(result.pages[0]?.nextAction, 'request_user_action')
-  assert.equal(result.pages[0]?.schemaPolicy, 'hidden')
+  assert.equal(result.pages[0]?.schemaState, 'visible')
+  assert.equal(result.pages[0]?.schemaPolicy, 'preview')
   assert.deepEqual(result.pages[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`), [
     'workspace.missing_root',
   ])
+  assert.match(result.pages[0]?.reasons[0]?.message ?? '', /工作区 root/)
   assert.equal(result.pages[0]?.activation.method, 'request_user_action')
   assert.deepEqual(result.pages[0]?.activation.pageIn, ['tool:manage_workspace_roots'])
   const workspaceDependency = result.pages[0]?.activation.dependencies[0]
@@ -276,7 +577,13 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
   assert.deepEqual(workspaceDependency?.pageIn, ['tool:manage_workspace_roots'])
   assert.equal(workspaceDependency?.nextTool, 'manage_workspace_roots')
   assert.deepEqual(workspaceDependency?.reasonKeys, ['workspace.missing_root'])
-  assert.match(result.pages[0]?.activation.activationFlow.join('\n') ?? '', /manage_workspace_roots/)
+  assert.deepEqual(result.pages[0]?.read, {
+    tool: 'tool_read',
+    id: 'tool:velaros_workspace_read',
+    detail: 'schema_preview',
+  })
+  assert.equal('activationFlow' in (result.pages[0]?.activation as any), false)
+  assert.equal('activationHint' in (workspaceDependency as any), false)
 })
 
 test('tool_map returns structured dependency guide for workspace prerequisites', async () => {
@@ -335,6 +642,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
       fixedToolSpace: {
         kernelTools: Array<{ name: string; visible: boolean }>
       }
+      stateLegend: Array<{ availability: string; meaning: string; nextStep: string }>
       dependencyRules: Array<{
         id: string
         status: string
@@ -351,8 +659,8 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
         id: string
         activation: {
           dependencies: Array<{ id: string; pageIn: string[]; nextTool: string | null }>
-          activationFlow: string[]
         }
+        read: { tool: string; id: string; detail: string }
       }>
     }>
   }
@@ -361,6 +669,10 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
     result.guide.fixedToolSpace.kernelTools.find((tool) => tool.name === 'tool_map')
       ?.visible,
     true
+  )
+  assert.match(
+    result.guide.stateLegend.find((state) => state.availability === 'loadable')?.meaning ?? '',
+    /已授权/
   )
   const workspaceRule = result.guide.dependencyRules.find(
     (rule) => rule.id === 'workspace-root-before-workspace-tools'
@@ -376,7 +688,11 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
   assert.equal(workspaceTool?.activation.dependencies[0]?.id, 'workspace_root')
   assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, ['tool:manage_workspace_roots'])
   assert.equal(workspaceTool?.activation.dependencies[0]?.nextTool, 'manage_workspace_roots')
-  assert.match(workspaceTool?.activation.activationFlow.join('\n') ?? '', /manage_workspace_roots/)
+  assert.deepEqual(workspaceTool?.read, {
+    tool: 'tool_read',
+    id: 'tool:velaros_workspace_read',
+    detail: 'schema_preview',
+  })
 })
 
 test('tool_map marks permission-filtered catalog tools unavailable', async () => {
@@ -423,7 +739,7 @@ test('tool_map marks permission-filtered catalog tools unavailable', async () =>
       availability: string
       nextAction: string
       schemaState: string
-      reasons: Array<{ layer: string; code: string }>
+      reasons: Array<{ layer: string; code: string; message: string }>
       schemaPolicy: string
     }>
   }
@@ -431,11 +747,361 @@ test('tool_map marks permission-filtered catalog tools unavailable', async () =>
   assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
   assert.equal(result.pages[0]?.availability, 'unavailable')
   assert.equal(result.pages[0]?.nextAction, 'none')
-  assert.equal(result.pages[0]?.schemaState, 'hidden')
-  assert.equal(result.pages[0]?.schemaPolicy, 'hidden')
+  assert.equal(result.pages[0]?.schemaState, 'visible')
+  assert.equal(result.pages[0]?.schemaPolicy, 'preview')
   assert.deepEqual(result.pages[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`), [
     'permission.missing',
   ])
+  assert.match(result.pages[0]?.reasons[0]?.message ?? '', /缺少.*权限/)
+})
+
+test('tool_page keeps runtime unavailable reason messages actionable', async () => {
+  const result = (await builtinTools.tool_page.execute(
+    {
+      kind: 'tool',
+      availability: 'unavailable',
+      limit: 10,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listTools: () => [],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'dispatch_agent',
+              description: '并行派发独立子 Agent 执行子任务，完成后返回摘要。',
+              permissions: [],
+            },
+            {
+              name: 'produce_artifact',
+              description: '生成或复制可复用 artifact 文件。',
+              permissions: [],
+            },
+            {
+              name: 'update_plan',
+              description: '更新当前 execution 的可见执行计划。',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{
+      name: string
+      availability: string
+      reasons: Array<{ layer: string; code: string; message: string }>
+    }>
+  }
+
+  const messages = Object.fromEntries(
+    result.pages.map((page) => [
+      page.name,
+      page.reasons.find((reason) => reason.layer === 'runtime')?.message ?? '',
+    ])
+  )
+  assert.equal(result.pages.every((page) => page.availability === 'unavailable'), true)
+  assert.match(messages.dispatch_agent, /team|子 Agent/)
+  assert.match(messages.produce_artifact, /workspace|artifact/i)
+  assert.match(messages.update_plan, /plan|计划/i)
+})
+
+test('tool_map paginates categories with a cursor', async () => {
+  const createContext = () =>
+    ({
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', 'web', 'memory'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          ['general', 'web', 'memory'].includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [{ name: 'tool_map', description: '工具地图。', permissions: [] }],
+        },
+        {
+          category: { id: 'web', label: '网页' },
+          enabled: true,
+          tools: [{ name: 'web_search', description: '搜索网页。', permissions: [] }],
+        },
+        {
+          category: { id: 'memory', label: '记忆' },
+          enabled: true,
+          tools: [{ name: 'save_memory', description: '保存记忆。', permissions: [] }],
+        },
+      ],
+    }) as any
+
+  const first = (await builtinTools.tool_map.execute(
+    {
+      kind: 'all',
+      availability: 'all',
+      categoryIds: ['general', 'web', 'memory'],
+      categoryLimit: 2,
+      maxToolsPerCategory: 1,
+    } as any,
+    createContext()
+  )) as {
+    page: {
+      returnedCategoryCount: number
+      totalCategoryCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+    categories: Array<{ categoryId: string }>
+  }
+
+  const second = (await builtinTools.tool_map.execute(
+    {
+      kind: 'all',
+      availability: 'all',
+      categoryIds: ['general', 'web', 'memory'],
+      categoryLimit: 2,
+      cursor: first.page.nextCursor,
+      maxToolsPerCategory: 1,
+    } as any,
+    createContext()
+  )) as {
+    page: {
+      returnedCategoryCount: number
+      totalCategoryCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+    categories: Array<{ categoryId: string }>
+  }
+
+  assert.equal(first.page.returnedCategoryCount, 2)
+  assert.equal(first.page.totalCategoryCount, 3)
+  assert.equal(first.page.hasMore, true)
+  assert.equal(first.page.nextCursor, '2')
+  assert.deepEqual(new Set(first.categories.map((category) => category.categoryId)).size, 2)
+  assert.equal(second.page.returnedCategoryCount, 1)
+  assert.equal(second.page.hasMore, false)
+  assert.equal(second.page.nextCursor, null)
+  assert.equal(
+    first.categories.some((category) => category.categoryId === second.categories[0]?.categoryId),
+    false
+  )
+})
+
+test('tool_map default category page stays within model serialization budget', async () => {
+  const categoryIds: ToolCategoryId[] = [
+    'browser',
+    'code-intelligence',
+    'general',
+    'knowledge',
+    'memory',
+    'office',
+    'system-control',
+    'web',
+    'workspace',
+  ]
+  const result = (await builtinTools.tool_map.execute(
+    { kind: 'all', availability: 'all' },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => categoryIds,
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => categoryIds.includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () =>
+        categoryIds.map((categoryId) => ({
+          category: {
+            id: categoryId,
+            label: categoryId,
+            description: `${categoryId} category`,
+          },
+          enabled: true,
+          tools: Array.from({ length: 30 }, (_, index) => ({
+            name: `${categoryId}_tool_${index}`,
+            description: `${categoryId} tool ${index} does useful work with a moderate summary for testing map payload size.`,
+            permissions: [],
+          })),
+        })),
+    } as any
+  )) as {
+    page: {
+      returnedCategoryCount: number
+      totalCategoryCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+  }
+
+  const serialized = serializeToolResultForModel(result)
+  const parsed = deserializeSerializedToolResult(serialized) as { __truncated?: boolean }
+
+  assert.equal(parsed.__truncated, undefined)
+  assert.equal(result.page.returnedCategoryCount, 4)
+  assert.equal(result.page.totalCategoryCount, categoryIds.length)
+  assert.equal(result.page.hasMore, true)
+  assert.equal(result.page.nextCursor, '4')
+})
+
+test('tool_map large continuation page stays serializable and points to per-category follow-up', async () => {
+  const categoryIds: ToolCategoryId[] = [
+    'browser',
+    'code-intelligence',
+    'general',
+    'knowledge',
+    'memory',
+    'office',
+    'system-control',
+    'web',
+    'workspace',
+  ]
+  const result = (await builtinTools.tool_map.execute(
+    {
+      kind: 'all',
+      availability: 'all',
+      cursor: '4',
+      categoryLimit: 8,
+      maxToolsPerCategory: 8,
+    } as any,
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => categoryIds,
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => categoryIds.includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () =>
+        categoryIds.map((categoryId) => ({
+          category: {
+            id: categoryId,
+            label: categoryId,
+            description: `${categoryId} category`,
+          },
+          enabled: true,
+          tools: Array.from({ length: 30 }, (_, index) => ({
+            name: `${categoryId}_tool_${index}`,
+            description: `${categoryId} tool ${index} supports plugin activation, workspace routing, schema discovery, and repeated execution with a long enough summary to exercise map payload limits.`,
+            permissions: [],
+          })),
+        })),
+    } as any
+  )) as {
+    page: {
+      returnedCategoryCount: number
+      truncatedInCategories: string[]
+    }
+    categories: Array<{
+      categoryId: string
+      tools: unknown[]
+      totalToolCount: number
+      toolsReturnedCount: number
+      hasMoreTools: boolean
+      toolPage: { tool: string; categoryIds: string[]; kind: string; availability: string }
+    }>
+  }
+
+  const serialized = serializeToolResultForModel(result)
+  const parsed = deserializeSerializedToolResult(serialized) as { __truncated?: boolean }
+  const categoryWithMoreTools = result.categories.find((category) => category.hasMoreTools)
+
+  assert.equal(parsed.__truncated, undefined)
+  assert.equal(result.page.returnedCategoryCount, 5)
+  assert.ok(result.page.truncatedInCategories.length > 0)
+  assert.ok(categoryWithMoreTools)
+  assert.equal(categoryWithMoreTools?.tools.length, categoryWithMoreTools?.toolsReturnedCount)
+  assert.ok((categoryWithMoreTools?.toolsReturnedCount ?? 0) < 8)
+  assert.equal(categoryWithMoreTools?.totalToolCount, 30)
+  assert.deepEqual(categoryWithMoreTools?.toolPage, {
+    tool: 'tool_page',
+    categoryIds: [categoryWithMoreTools?.categoryId],
+    kind: 'tool',
+    availability: 'all',
+  })
+})
+
+test('tool_map status summaries expose stable kind counts', async () => {
+  const createContext = () =>
+    ({
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            { name: 'tool_map', description: '工具地图。', permissions: [] },
+            { name: 'tool_read', description: '读取工具页。', permissions: [] },
+          ],
+        },
+      ],
+    }) as any
+
+  const allPages = (await builtinTools.tool_map.execute(
+    { kind: 'all', availability: 'all', categoryIds: ['general'] },
+    createContext()
+  )) as {
+    statusSummary: {
+      totalPages: number
+      totalTools: number
+      totalPlugins: number
+      totalCapabilities: number
+      byKind: Record<string, number>
+    }
+  }
+  const toolPages = (await builtinTools.tool_map.execute(
+    { kind: 'tool', availability: 'all', categoryIds: ['general'] },
+    createContext()
+  )) as {
+    statusSummary: {
+      totalPages: number
+      totalTools: number
+      totalPlugins: number
+      totalCapabilities: number
+      byKind: Record<string, number>
+    }
+  }
+
+  assert.equal(allPages.statusSummary.totalTools, toolPages.statusSummary.totalTools)
+  assert.equal(allPages.statusSummary.byKind.tool, toolPages.statusSummary.totalPages)
+  assert.equal(allPages.statusSummary.totalPages, allPages.statusSummary.totalTools + allPages.statusSummary.totalPlugins + allPages.statusSummary.totalCapabilities)
+  assert.ok(allPages.statusSummary.totalPages > allPages.statusSummary.totalTools)
 })
 
 test('tool_map category filter includes the workspace bundle capability page', async () => {
@@ -529,7 +1195,7 @@ test('tool_map page returns a cursor-paged tool table', async () => {
       id: string
       summary: string
       availability: string
-      activation: { method: string; summary: string; pageIn: string[] }
+      activation: { method: string; pageIn: string[] }
     }>
     statusSummary: {
       total: number
@@ -641,6 +1307,139 @@ test('tool_read returns authoritative inputSchema for reflect-eligible tools', a
   assert.deepEqual(describedTools, ['velaros_workspace_read'])
   assert.equal(result.pages[0]?.reflectEligible, true)
   assert.equal(result.pages[0]?.inputSchema?.type, 'object')
+  assert.equal(result.pages[0]?.schemaPreview?.hasAuthoritativeSchema, true)
+})
+
+test('tool_read full includes schema metadata and extra detail beyond schema_preview', async () => {
+  const ctx = {
+    codingSession: {
+      getEnabledPromptFeatures: () => [],
+      getEnabledToolCategories: () => ['web'],
+      getBudgetOverrideToolNames: () => [],
+      hasToolCategoryAccess: (category: ToolCategoryId) => category === 'web',
+      ...stubCodingReminderSessionApis,
+    },
+    getCurrentVisibleToolNames: () => ['tool_map'],
+    describeToolInputSchema: (toolName: string) => ({
+      profileId: 'guided',
+      description: `${toolName} guided surface schema.`,
+      schema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', minLength: 1 },
+        },
+        required: ['query'],
+      },
+    }),
+    listToolCategories: () => [
+      {
+        category: { id: 'web', label: '网页' },
+        enabled: true,
+        tools: [
+          {
+            name: 'web_search',
+            description: '搜索网页并返回结构化结果。',
+            permissions: ['network'],
+          },
+        ],
+      },
+    ],
+  } as any
+
+  const schemaPreview = (await builtinTools.tool_read.execute(
+    { ids: ['tool:web_search'], detail: 'schema_preview' },
+    ctx
+  )) as {
+    pages: Array<{ schemaPreview?: unknown; fullDetails?: unknown }>
+  }
+  const full = (await builtinTools.tool_read.execute(
+    { ids: ['tool:web_search'], detail: 'full' },
+    ctx
+  )) as {
+    pages: Array<{
+      schemaPreview?: { hasAuthoritativeSchema?: boolean; surface?: string }
+      fullDetails?: {
+        aliases: string[]
+        schemaDescription: string | null
+        readGuidance: string[]
+      }
+    }>
+  }
+
+  assert.ok(schemaPreview.pages[0]?.schemaPreview)
+  assert.equal(schemaPreview.pages[0]?.fullDetails, undefined)
+  assert.equal(full.pages[0]?.schemaPreview?.hasAuthoritativeSchema, true)
+  assert.equal(full.pages[0]?.schemaPreview?.surface, 'guided')
+  assert.match(full.pages[0]?.fullDetails?.schemaDescription ?? '', /guided surface/)
+  assert.ok(full.pages[0]?.fullDetails?.aliases.includes('web_search'))
+  assert.ok((full.pages[0]?.fullDetails?.readGuidance.length ?? 0) > 0)
+})
+
+test('tool_read keeps inputSchema visible even when execution needs activation first', async () => {
+  const describedTools: string[] = []
+  const result = (await builtinTools.tool_read.execute(
+    { ids: ['tool:run_command'], detail: 'schema_preview' },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      describeToolInputSchema: (toolName: string) => {
+        describedTools.push(toolName)
+        return {
+          profileId: 'base',
+          description: '运行 shell 命令。',
+          schema: {
+            type: 'object',
+            properties: {
+              command: { type: 'string', minLength: 1 },
+            },
+            required: ['command'],
+          },
+        }
+      },
+      listToolCategories: () => [
+        {
+          category: {
+            id: 'workspace-execute',
+            label: '验证与执行',
+            description: '运行命令。',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: false,
+          tools: [
+            {
+              name: 'run_command',
+              description: '运行 shell 命令。',
+              permissions: ['process:exec'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{
+      availability: string
+      schemaState: string
+      schemaPolicy: string
+      inputSchema?: {
+        properties?: { command?: { type?: string; minLength?: number } }
+      }
+      schemaPreview?: { hasAuthoritativeSchema?: boolean }
+    }>
+  }
+
+  assert.deepEqual(describedTools, ['run_command'])
+  assert.equal(result.pages[0]?.availability, 'requires_approval')
+  assert.equal(result.pages[0]?.schemaState, 'visible')
+  assert.equal(result.pages[0]?.schemaPolicy, 'preview')
+  assert.equal(result.pages[0]?.inputSchema?.properties?.command?.type, 'string')
+  assert.equal(result.pages[0]?.inputSchema?.properties?.command?.minLength, 1)
   assert.equal(result.pages[0]?.schemaPreview?.hasAuthoritativeSchema, true)
 })
 

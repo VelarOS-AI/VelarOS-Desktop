@@ -1,5 +1,6 @@
 import type {
   StructuredParameterDescriptionSpec,
+  StructuredToolDescriptionParts,
   StructuredToolDescriptionSpec,
   ToolDescriptionDetail,
 } from '@velaros/core/utils/ToolDescription'
@@ -8,6 +9,7 @@ import {
   compactStructuredToolDescription,
   isStructuredParameterDescription,
   isStructuredToolDescription,
+  parseStructuredToolDescription,
   renderParameterDescription,
   renderToolDescription,
   structureToolDescriptionForModel,
@@ -16,6 +18,7 @@ import {
 
 export type {
   StructuredParameterDescriptionSpec,
+  StructuredToolDescriptionParts,
   StructuredToolDescriptionSpec,
   ToolDescriptionDetail,
 }
@@ -25,6 +28,7 @@ export {
   compactStructuredToolDescription,
   isStructuredParameterDescription,
   isStructuredToolDescription,
+  parseStructuredToolDescription,
   renderParameterDescription,
   renderToolDescription,
   structureToolDescriptionForModel,
