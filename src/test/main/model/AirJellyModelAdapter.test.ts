@@ -15,6 +15,7 @@ import {
   buildAirJellyAgentModelUrl,
   createAirJellyReasoningProviderOptions,
   resolveAirJellyGatewayTier,
+  resolveAirJellyMaxOutputTokens,
   shouldEnableAirJellyReasoning,
 } from '@velaros/model-runtime'
 
@@ -81,9 +82,66 @@ test('AirJelly reasoning honors an explicit gateway flag', () => {
   assert.equal(shouldEnableAirJellyReasoning(createConfig({ reasoning: false })), false)
 })
 
+test('AirJelly output token limit ignores unknown legacy maxTokens fields', () => {
+  const config = {
+    ...createConfig({
+      provider: 'openrouter',
+      model: 'moonshotai/kimi-k2.5',
+      contextWindow: 262_144,
+    }),
+    maxTokens: 12_000,
+  } as unknown as AirJellyAgentModelConfig
+
+  assert.equal(resolveAirJellyMaxOutputTokens(config), undefined)
+})
+
+test('AirJelly output token limit keeps an explicit maxOutputTokens generation cap', () => {
+  assert.equal(resolveAirJellyMaxOutputTokens(createConfig({ maxOutputTokens: 12_000 })), 12_000)
+})
+
+test('AirJelly output token limit uses explicit maxOutputTokens without consulting legacy fields', () => {
+  const config = {
+    ...createConfig({
+      contextWindow: 262_144,
+      maxOutputTokens: 8192,
+    }),
+    maxTokens: 262_144,
+  } as unknown as AirJellyAgentModelConfig
+
+  assert.equal(resolveAirJellyMaxOutputTokens(config), 8192)
+})
+
+test('AirJelly output token limit clamps oversized explicit generation caps', () => {
+  assert.equal(
+    resolveAirJellyMaxOutputTokens(
+      createConfig({
+        contextWindow: 262_144,
+        maxOutputTokens: 262_144,
+      })
+    ),
+    32_000
+  )
+})
+
+test('AirJelly reasoning derives provider thinking budget from maxOutputTokens', () => {
+  const providerOptions = createAirJellyReasoningProviderOptions(
+    createConfig({
+      provider: 'vertex',
+      model: 'gemini-2.5-pro',
+      reasoning: true,
+      maxOutputTokens: 10_000,
+    })
+  ) as Record<string, { thinkingConfig: { includeThoughts: boolean; thinkingBudget: number } }>
+
+  assert.equal(
+    providerOptions.vertex.thinkingConfig.thinkingBudget,
+    3500
+  )
+})
+
 test('AirJelly reasoning enables summarized adaptive thinking for Claude 4.6', () => {
   const providerOptions = createAirJellyReasoningProviderOptions(
-    createConfig({ reasoning: true, maxTokens: 12_000 })
+    createConfig({ reasoning: true, maxOutputTokens: 12_000 })
   ) as Record<string, { thinking: { type: string; display?: string }; effort?: string }>
 
   assert.deepEqual(providerOptions.anthropic, {
@@ -103,7 +161,7 @@ test('AirJelly reasoning enables Gemini thoughts when the gateway marks it suppo
       provider: 'vertex',
       model: 'gemini-2.5-pro',
       reasoning: true,
-      maxTokens: 10_000,
+      maxOutputTokens: 10_000,
     })
   ) as Record<string, { thinkingConfig: { includeThoughts: boolean; thinkingBudget: number } }>
 

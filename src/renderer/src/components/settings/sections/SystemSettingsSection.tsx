@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { Input, NumberInput, Select } from '@velaros/ui-foundation'
+import { Input, Select } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
 
 import {
@@ -61,19 +61,6 @@ export function SystemSettingsSection(): ReactElement {
         </SettingsRow>
 
         <ProjectDiscoveryRootsPanel {...settings.projectDiscoveryRoots} />
-
-        <SettingsRow
-          title={settings.projectDiscoveryDepth.label}
-          description={settings.projectDiscoveryDepth.hint}
-        >
-          <NumberInput
-            size="sm"
-            min={settings.projectDiscoveryDepth.min}
-            max={settings.projectDiscoveryDepth.max}
-            value={settings.projectDiscoveryDepth.value}
-            onChange={settings.projectDiscoveryDepth.onChange}
-          />
-        </SettingsRow>
 
         <SystemPromptAppendField
           title={settings.systemPromptAppend.label}

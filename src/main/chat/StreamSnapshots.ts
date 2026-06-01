@@ -26,6 +26,15 @@ interface BufferedStreamSession {
 const TerminalSnapshotTtlMs = 2 * 60 * 1000
 /** 单 session buffer 上限；超量时按时间顺序滚动丢弃最旧条目。 */
 const MaxBufferedItems = 10_000
+const TerminalStreamStateKinds = new Set(['done', 'aborted', 'error'])
+
+function isTerminalChatStreamEvent(event: ChatStreamEvent): boolean {
+  return (
+    event.type === 'end' ||
+    event.type === 'error' ||
+    (event.type === 'state' && TerminalStreamStateKinds.has(event.payload.kind))
+  )
+}
 
 /**
  * Chat stream snapshot 缓存。
@@ -82,7 +91,7 @@ class ChatStreamSnapshotStore {
     })
     this.trimSession(session)
 
-    if (event.type === 'end' || event.type === 'error') {
+    if (isTerminalChatStreamEvent(event)) {
       this.markTerminal(session)
     }
 

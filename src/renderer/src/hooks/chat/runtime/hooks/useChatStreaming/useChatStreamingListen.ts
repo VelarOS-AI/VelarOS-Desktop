@@ -3,7 +3,10 @@ import type {
   ChatStreamEventEnvelope,
 } from '@shared/types'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
-import { isTerminalStreamEvent } from '@hooks/chat/runtime/models/chatStreamingEventModel'
+import {
+  isTerminalStreamEvent,
+  shouldRecoverStoppedSessionForStreamEvent,
+} from '@hooks/chat/runtime/models/chatStreamingEventModel'
 import type { PendingSessionEvent } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 
@@ -103,6 +106,15 @@ export function useChatStreamingListen({
 
       if (!isSessionStreaming(sourceSessionId)) {
         if (isSessionAwaitingInteraction(sourceSessionId)) {
+          if (!acceptStreamSequence(sourceSessionId, sequence)) {
+            return
+          }
+
+          applyCachedEvent(sourceSessionId, event)
+          return
+        }
+
+        if (!shouldRecoverStoppedSessionForStreamEvent(event)) {
           if (!acceptStreamSequence(sourceSessionId, sequence)) {
             return
           }

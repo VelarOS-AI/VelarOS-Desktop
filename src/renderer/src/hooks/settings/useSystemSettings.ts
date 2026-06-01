@@ -53,14 +53,6 @@ interface UseSystemSettingsReturn {
     onAddRoot: () => void
     onRemoveRoot: (path: string) => void
   }
-  projectDiscoveryDepth: {
-    label: string
-    hint: string
-    value: number
-    min: number
-    max: number
-    onChange: (value: number) => void
-  }
   systemPromptAppend: {
     label: string
     hint: string
@@ -324,16 +316,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
       },
       onRemoveRoot: (rootPath) => {
         void handleRemoveScanRoot(rootPath)
-      },
-    },
-    projectDiscoveryDepth: {
-      label: t('settings.projectDiscoveryMaxDepthLabel'),
-      hint: t('settings.projectDiscoveryMaxDepthHint'),
-      value: projectDiscovery.maxDepth,
-      min: 0,
-      max: 12,
-      onChange: (value) => {
-        void persistProjectDiscoveryConfig({ maxDepth: value })
       },
     },
     systemPromptAppend: {

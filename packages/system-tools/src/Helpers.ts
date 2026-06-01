@@ -105,8 +105,11 @@ export const projectDiscoveryScanBaseSchema = {
     .optional()
     .describe(
       parameterDescription({
-        description: '扫描递归深度。',
-        usage: ['从每个 rootPath 向下递归，取值 0 到 12。'],
+        description: '单次扫描递归深度。',
+        usage: [
+          '从每个 rootPath 向下递归的层数，取值 0 到 12；省略时使用系统默认值。',
+          '只影响本次返回范围，需要更深层级时可换 rootPaths 或增大 maxDepth 再次调用。',
+        ],
       })
     ),
   excludeNames: z

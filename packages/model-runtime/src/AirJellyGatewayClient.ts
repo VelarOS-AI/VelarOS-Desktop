@@ -27,7 +27,7 @@ export interface AirJellyAgentModelConfig {
   provider: string
   model: string
   contextWindow?: number
-  maxTokens?: number
+  maxOutputTokens?: number
   reasoning?: boolean
   region?: string
 }
@@ -304,7 +304,9 @@ class AirJellyGatewayClient {
       throw new Error(`AirJelly agent-model 加载失败 (${response.status}): ${text}`)
     }
 
-    const config = (await response.json()) as Partial<AirJellyAgentModelConfig>
+    const config = (await response.json()) as Partial<AirJellyAgentModelConfig> & {
+      max_output_tokens?: number
+    }
     if (!config.provider || !config.model) {
       throw new Error('AirJelly agent-model 响应缺少 provider/model')
     }
@@ -313,7 +315,7 @@ class AirJellyGatewayClient {
       provider: config.provider,
       model: config.model,
       contextWindow: config.contextWindow,
-      maxTokens: config.maxTokens,
+      maxOutputTokens: config.maxOutputTokens ?? config.max_output_tokens,
       reasoning: config.reasoning,
       region: config.region,
     }

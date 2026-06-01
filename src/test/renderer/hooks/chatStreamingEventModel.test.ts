@@ -13,6 +13,7 @@ import { test } from 'bun:test'
 import {
   isTerminalStreamEvent,
   readEnabledPromptFeatures,
+  shouldRecoverStoppedSessionForStreamEvent,
   shouldSyncRuntimeModelToSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
 import { AirJellyAutoModelId } from '../../../shared/constants/modelCatalog'
@@ -97,5 +98,30 @@ test('stream event model identifies terminal events for snapshot recovery', () =
       payload: { kind: 'phase', teamPhase: 'executing' },
     } satisfies ChatStreamEvent),
     false
+  )
+})
+
+test('stream event model does not recover stopped sessions for terminal events', () => {
+  assert.equal(shouldRecoverStoppedSessionForStreamEvent({ type: 'end' }), false)
+  assert.equal(
+    shouldRecoverStoppedSessionForStreamEvent({
+      type: 'error',
+      payload: { code: 'UNKNOWN', message: 'failed' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldRecoverStoppedSessionForStreamEvent({
+      type: 'state',
+      payload: { kind: 'error', message: 'failed' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldRecoverStoppedSessionForStreamEvent({
+      type: 'state',
+      payload: { kind: 'phase', teamPhase: 'executing' },
+    }),
+    true
   )
 })

@@ -31,12 +31,12 @@ function resolveThinkingDepthEffort(depth?: LooseOptional<ThinkingDepth>): Reaso
 }
 
 function resolveThinkingBudget(
-  maxTokens?: number,
+  maxOutputTokens?: number,
   depth?: LooseOptional<ThinkingDepth>
 ): number {
   const normalizedDepth = normalizeThinkingDepth(depth)
 
-  if (!maxTokens || !Number.isFinite(maxTokens)) {
+  if (!maxOutputTokens || !Number.isFinite(maxOutputTokens)) {
     switch (normalizedDepth) {
       case 'fast':
         return 2048
@@ -55,7 +55,7 @@ function resolveThinkingBudget(
         : 1
   const maxBudget = normalizedDepth === 'deep' ? 12_000 : 8192
 
-  return Math.max(1024, Math.min(maxBudget, Math.floor(maxTokens * 0.35 * multiplier)))
+  return Math.max(1024, Math.min(maxBudget, Math.floor(maxOutputTokens * 0.35 * multiplier)))
 }
 
 function mergeOpenRouterReasoning(

@@ -42,3 +42,7 @@ export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {
         event.payload.kind === 'error'))
   )
 }
+
+export function shouldRecoverStoppedSessionForStreamEvent(event: ChatStreamEvent): boolean {
+  return !isTerminalStreamEvent(event)
+}

@@ -23,6 +23,7 @@ export {
   applyAirJellyOpenRouterReasoningRequestBody,
   createAirJellyReasoningProviderOptions,
   resolveAirJellyGatewayTier,
+  resolveAirJellyMaxOutputTokens,
   shouldEnableAirJellyReasoning,
 } from './AirJellyModelAdapter'
 export { AnthropicModelAdapter } from './AnthropicModelAdapter'

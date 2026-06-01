@@ -30,6 +30,7 @@ type GatewayFetchInit = Parameters<GatewayFetch>[1]
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
 
 const openRouterReasoningMergeLog = logRuntime.tag('AirJellyOpenRouterReasoningMerge')
+const AirJellyMaxOutputTokensHardLimit = 32_000
 
 const CLAUDE_REASONING_MODEL_MATCHERS = [
   /claude-(?:opus|sonnet|haiku)-(?:latest|4(?:[.-]\d+)?)/i,
@@ -177,21 +178,23 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   /**
    * 应用 Gateway 返回的运行时选项。
    *
-   * maxTokens 会作为 maxOutputTokens 兜底；reasoning 模型会注入 providerOptions。
+   * Gateway 的 maxOutputTokens 会作为 maxOutputTokens 兜底；reasoning 模型会注入
+   * providerOptions。
    */
   private applyRuntimeOptions(
     options: LanguageModelV3CallOptions,
     config: AirJellyRuntimeModelConfig
   ): LanguageModelV3CallOptions {
     const reasoningOptions = createAirJellyReasoningProviderOptions(config)
+    const maxOutputTokens = resolveAirJellyMaxOutputTokens(config)
 
-    if (!reasoningOptions && !config.maxTokens) {
+    if (!reasoningOptions && !maxOutputTokens) {
       return options
     }
 
     return {
       ...options,
-      maxOutputTokens: options.maxOutputTokens ?? config.maxTokens,
+      ...(maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens ?? maxOutputTokens } : {}),
       providerOptions: reasoningOptions
         ? this.mergeProviderOptions(options.providerOptions, reasoningOptions)
         : options.providerOptions,
@@ -327,6 +330,29 @@ function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolea
   return Boolean(matchers?.some((matcher) => matcher.test(config.model)))
 }
 
+function toPositiveInteger(value?: number): number | undefined {
+  if (!Number.isFinite(value) || !value || value <= 0) {
+    return undefined
+  }
+
+  return Math.floor(value)
+}
+
+function clampAirJellyOutputTokens(value: number, contextWindow?: number): number {
+  const contextLimit = toPositiveInteger(contextWindow)
+  const contextBoundedValue = contextLimit ? Math.min(value, Math.max(1, contextLimit - 1)) : value
+  return Math.min(contextBoundedValue, AirJellyMaxOutputTokensHardLimit)
+}
+
+function resolveAirJellyMaxOutputTokens(config: AirJellyAgentModelConfig): number | undefined {
+  const explicitMaxOutputTokens = toPositiveInteger(config.maxOutputTokens)
+  if (explicitMaxOutputTokens) {
+    return clampAirJellyOutputTokens(explicitMaxOutputTokens, config.contextWindow)
+  }
+
+  return undefined
+}
+
 /** 为支持 reasoning 的 provider 构造对应 providerOptions。 */
 function createAirJellyReasoningProviderOptions(
   config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>
@@ -334,6 +360,8 @@ function createAirJellyReasoningProviderOptions(
   if (!shouldEnableAirJellyReasoning(config)) {
     return null
   }
+
+  const maxOutputTokens = resolveAirJellyMaxOutputTokens(config)
 
   switch (config.provider) {
     case 'anthropic':
@@ -351,7 +379,7 @@ function createAirJellyReasoningProviderOptions(
             sendReasoning: true,
             thinking: {
               type: 'enabled',
-              budgetTokens: resolveThinkingBudget(config.maxTokens, config.thinkingDepth),
+              budgetTokens: resolveThinkingBudget(maxOutputTokens, config.thinkingDepth),
             },
           }
 
@@ -365,7 +393,7 @@ function createAirJellyReasoningProviderOptions(
       const googleOptions = {
         thinkingConfig: {
           includeThoughts: true,
-          thinkingBudget: resolveThinkingBudget(config.maxTokens, config.thinkingDepth),
+          thinkingBudget: resolveThinkingBudget(maxOutputTokens, config.thinkingDepth),
         },
       }
 
@@ -389,5 +417,6 @@ export {
   applyAirJellyOpenRouterReasoningRequestBody,
   createAirJellyReasoningProviderOptions,
   resolveAirJellyGatewayTier,
+  resolveAirJellyMaxOutputTokens,
   shouldEnableAirJellyReasoning,
 }

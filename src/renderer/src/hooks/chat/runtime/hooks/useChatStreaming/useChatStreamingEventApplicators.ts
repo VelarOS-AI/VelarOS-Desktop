@@ -94,7 +94,11 @@ export function useChatStreamingEventApplicators({
       return
     }
 
-    if (snapshot.isStreaming) {
+    const hasTerminalEvent = snapshot.items.some(
+      (item) => item.kind === 'event' && isTerminalStreamEvent(item.event)
+    )
+
+    if (snapshot.isStreaming && !hasTerminalEvent) {
       registry.markSessionRecoveredStreaming(sessionId)
     }
 
