@@ -390,6 +390,53 @@ test('createMemoryFromChatQa skips short low-value automatic memory before model
   assert.equal(result.skipReason, '短会话未检测到稳定可复用信息，已跳过自动记忆。')
 })
 
+test('createMemoryFromChatQa skips greeting auto-memory when assistant self-introduces', async () => {
+  let upsertCalled = false
+  let resolveCalled = false
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upsertCalled = true
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get systemConfig() {
+        return {
+          memory: {
+            autoMemoryEnabled: true,
+          },
+        }
+      },
+    } as any
+  )
+
+  ;(service as any).modelResolver = {
+    resolve: async () => {
+      resolveCalled = true
+      throw new Error('model should not be called for greeting self-introductions')
+    },
+  }
+
+  const result = await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    question: '你好',
+    answer: '你好，我是 Codex，可以帮你写代码、运行命令、排查项目问题。',
+    trigger: 'model',
+    conversationTurnCount: 1,
+  })
+
+  assert.equal(resolveCalled, false)
+  assert.equal(upsertCalled, false)
+  assert.equal(result.skipped, true)
+  assert.equal(result.skipReason, '短会话未检测到稳定可复用信息，已跳过自动记忆。')
+})
+
 test('createMemoryFromChatQa skips automatic memory when confidence is too low', async () => {
   let upsertCalled = false
   const memoryDomainService = {

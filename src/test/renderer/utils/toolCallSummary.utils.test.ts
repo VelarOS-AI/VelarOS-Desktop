@@ -199,7 +199,7 @@ test('tool detail items keep long command text for layout-based truncation', () 
 
 test('tool summaries show enabled tool categories', () => {
   const block = createToolBlock({
-    toolName: 'tool_space',
+    toolName: 'tool_map',
     args: {
       op: 'replace',
       pageIn: ['capability:workspace-inspect', 'capability:workspace-execute'],

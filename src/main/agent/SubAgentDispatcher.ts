@@ -607,7 +607,7 @@ class SubAgentDispatcher {
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
-      '如果缺少工具分类，先用 tool_space find/page/read 确认可用性，再用 tool_space replace 向父 Agent 说明需要换入哪些工具页和理由；父 Agent 会返回批准、拒绝或用户确认后的结果。',
+      '缺工具时按操作系统页表流程：tool_map/tool_find/tool_page/tool_read 查状态、依赖和激活流；需要常驻时用 tool_replace 向父 Agent 申请换入。',
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)

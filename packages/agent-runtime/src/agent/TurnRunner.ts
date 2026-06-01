@@ -25,6 +25,14 @@ type TurnRunnerToolRegistry = QueryTurnToolRegistry & StreamTurnToolRegistry & {
   names: Iterable<string>
 }
 
+const ToolSpaceControlToolNames = new Set([
+  'tool_map',
+  'tool_find',
+  'tool_page',
+  'tool_read',
+  'tool_replace',
+])
+
 /**
  * Agent turn 门面。
  *
@@ -83,7 +91,7 @@ class TurnRunner {
         return false
       }
       const role = this.toolRegistry.getDescriptor(toolName)?.role
-      return role !== 'control' || toolName === 'tool_space'
+      return role !== 'control' || ToolSpaceControlToolNames.has(toolName)
     })
   }
 

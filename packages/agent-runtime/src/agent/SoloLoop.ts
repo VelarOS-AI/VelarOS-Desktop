@@ -314,8 +314,8 @@ class SoloStreamLoop<
     return [
       `[系统] ContextOS 工具空间：以下你之前 page-in 的工具因超出固定工具空间预算被换出，本轮不可直接调用：${evictedTools.join('、')}。`,
       '固定工具空间以 schema 字节为硬预算，page-in 只提升驻留优先级、不能无限突破预算。',
-      '处理建议：用 tool_space(replace) page-out 暂时不需要的工具腾出空间后再换入目标工具；',
-      '或对只需偶发一次的目标改用 tool_reflect 一次性调用（先 tool_space read 获取其 inputSchema 构造参数）。',
+      '处理建议：用 tool_replace page-out 暂时不需要的工具腾出空间后再换入目标工具；',
+      '或对只需偶发一次的目标改用 tool_reflect 一次性调用（先 tool_read 获取其 inputSchema 构造参数）。',
     ].join('\n')
   }
 

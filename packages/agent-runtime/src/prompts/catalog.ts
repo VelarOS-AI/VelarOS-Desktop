@@ -19,7 +19,7 @@ const PromptCatalog = {
       '临时文件、一次性脚本、导出稿和测试产物放到 session 工区；项目代码、配置和仓库资产放到项目工作区。',
       '代码任务先批量读取和修改，收尾前集中验证；非代码产物只确认文件位置和结果，不跑代码验证。',
       '连续尝试无果、缺少关键信息或环境不适配时，请求最小必要帮助；不要空转，也不要把问题推回给用户。',
-      '工具名称、参数和可见性以 ContextOS 工具空间为准：用 tool_space find/page/read 查工具页摘要和元数据，用 tool_space replace 换入/换出工具页；被换入的工具会在下一轮 AI SDK tools 中真实暴露完整 schema。插件只能由用户在聊天页手动开启，必要时用 tool_space 查到插件页，再用 show_user_action_cards 构造用户动作卡；任务必须依赖插件时显式传 blocking=true，只有可选提示才传 blocking=false。偶发一次性调用隐藏工具可用 tool_reflect，但仍受同一权限、确认和审计策略约束。',
+      '工具空间按操作系统方式使用：默认只依赖 tool_map/tool_find/tool_page/tool_read/tool_replace 与 tool_reflect 这组内核调用；它们分别对应地图、搜索、分页、读页、换页和一次性反射。其它能力先查页表状态、依赖和激活流，再装载或申请。',
       '缺失命令若明显最适合当前任务，优先使用当前开放的安装建议能力；被拒绝后改用替代方案或说明阻塞。',
     ].join('\n'),
     soloMode: '你是 VelarOS Desktop，当前以 Solo 模式运行。',

@@ -27,6 +27,28 @@ function toolDescriptor(name: string, overrides: Partial<ToolDescriptor> = {}): 
   }
 }
 
+function directlyExposedToolDescriptor(
+  name: string,
+  overrides: Partial<ToolDescriptor> = {}
+): ToolDescriptor {
+  const overrideExposure = overrides.exposure ?? {}
+  return toolDescriptor(name, {
+    ...overrides,
+    exposure: {
+      tier: 'common',
+      rank: 100,
+      ...overrideExposure,
+      profiles: {
+        tiny: { expose: true },
+        compact: { expose: true },
+        balanced: { expose: true },
+        expanded: { expose: true },
+        ...overrideExposure.profiles,
+      },
+    },
+  })
+}
+
 test('resolveRunProfileForRuntime selects compact profiles from model context window', () => {
   assert.equal(resolveRunProfileForRuntime({ contextWindow: 32_768 }).profile, 'tiny')
   assert.equal(resolveRunProfileForRuntime({ contextWindow: 128_000 }).profile, 'compact')
@@ -42,12 +64,16 @@ test('resolveRunProfileForRuntime selects compact profiles from model context wi
   })
 })
 
-test('applyRunProfileToolExposure gives tiny models only global fallback tools by count fallback', () => {
+test('applyRunProfileToolExposure gives tiny models only the tool-space kernel by default', () => {
   const result = applyRunProfileToolExposure(
     [
       'create_word_document',
       'browser_click_coordinates',
-      'tool_space',
+      'tool_map',
+      'tool_find',
+      'tool_page',
+      'tool_read',
+      'tool_replace',
       'tool_reflect',
       'show_user_action_cards',
       'update_plan',
@@ -65,36 +91,43 @@ test('applyRunProfileToolExposure gives tiny models only global fallback tools b
     }
   )
 
-  assert.ok(result.allowedTools.includes('tool_space'))
+  assert.ok(result.allowedTools.includes('tool_map'))
+  assert.ok(result.allowedTools.includes('tool_find'))
+  assert.ok(result.allowedTools.includes('tool_page'))
+  assert.ok(result.allowedTools.includes('tool_read'))
+  assert.ok(result.allowedTools.includes('tool_replace'))
   assert.ok(result.allowedTools.includes('tool_reflect'))
-  assert.ok(result.allowedTools.includes('show_user_action_cards'))
-  assert.ok(result.allowedTools.includes('update_plan'))
-  assert.ok(result.allowedTools.includes('get_plan'))
-  assert.ok(result.allowedTools.length <= 6)
+  assert.equal(result.allowedTools.includes('show_user_action_cards'), false)
+  assert.equal(result.allowedTools.includes('update_plan'), false)
+  assert.equal(result.allowedTools.includes('get_plan'), false)
+  assert.equal(result.allowedTools.includes('run_command'), false)
   assert.deepEqual(
     result.droppedTools.sort(),
     [
       'browser_click_coordinates',
       'create_word_document',
+      'get_plan',
+      'read_any_file',
+      'run_command',
+      'show_user_action_cards',
+      'update_plan',
       'velaros_workspace_apply_edit',
       'velaros_workspace_prepare_edit',
       'velaros_workspace_read',
       'velaros_workspace_search',
-      'read_any_file',
-      'run_command',
     ].sort()
   )
 })
 
 test('applyRunProfileToolExposure gives page-in tools priority without bypassing schema memory', () => {
-  const tools = ['tool_space', 'prepared_big', 'common_a', 'common_b']
+  const tools = ['tool_map', 'prepared_big', 'common_a', 'common_b']
   const result = applyRunProfileToolExposure(tools, 'balanced', {
     protectedTools: ['prepared_big'],
     toolDescriptors: tools.map((name) =>
-      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+      directlyExposedToolDescriptor(name)
     ),
     toolSchemaChars: {
-      tool_space: 10_000,
+      tool_map: 10_000,
       prepared_big: 70_000,
       common_a: 70_000,
       common_b: 70_000,
@@ -102,16 +135,57 @@ test('applyRunProfileToolExposure gives page-in tools priority without bypassing
     maxToolSchemaCharsOverride: 90_000,
   })
 
-  assert.deepEqual(result.allowedTools.sort(), ['prepared_big', 'tool_space'].sort())
+  assert.deepEqual(result.allowedTools.sort(), ['prepared_big', 'tool_map'].sort())
   assert.equal(result.droppedTools.includes('common_a'), true)
   assert.equal(result.droppedTools.includes('common_b'), true)
+})
+
+test('applyRunProfileToolExposure keeps only tool-space kernel tools outside pageable tool space', () => {
+  const tools = [
+    'tool_map',
+    'tool_find',
+    'tool_page',
+    'tool_read',
+    'tool_replace',
+    'tool_reflect',
+    'show_user_action_cards',
+    'update_plan',
+    'get_plan',
+    'switch_run_profile',
+    'manage_workspace_roots',
+    'run_command',
+    'cold_tool',
+  ]
+  const result = applyRunProfileToolExposure(tools, 'tiny', {
+    toolDescriptors: tools.map((name) =>
+      toolDescriptor(name, {
+        categoryId: name === 'run_command' ? 'system-control' : 'general',
+        exposure: name === 'cold_tool' ? { tier: 'common', rank: 900 } : undefined,
+      })
+    ),
+    toolSchemaChars: Object.fromEntries(tools.map((name) => [name, 20_000])),
+    maxToolSchemaCharsOverride: 1,
+  })
+
+  assert.ok(result.allowedTools.includes('tool_map'))
+  assert.ok(result.allowedTools.includes('tool_find'))
+  assert.ok(result.allowedTools.includes('tool_page'))
+  assert.ok(result.allowedTools.includes('tool_read'))
+  assert.ok(result.allowedTools.includes('tool_replace'))
+  assert.ok(result.allowedTools.includes('tool_reflect'))
+  assert.equal(result.allowedTools.includes('manage_workspace_roots'), false)
+  assert.equal(result.allowedTools.includes('run_command'), false)
+  assert.equal(result.droppedTools.includes('manage_workspace_roots'), true)
+  assert.equal(result.droppedTools.includes('run_command'), true)
+  assert.equal(result.allowedTools.length, RunProfileDefinitions.tiny.budget.maxToolCount)
+  assert.equal(result.allowedTools.includes('cold_tool'), false)
 })
 
 test('applyRunProfileToolExposure uses maxToolCount as a soft guard when schema sizes exist', () => {
   const tools = Array.from({ length: 8 }, (_value, index) => `tool_${index}`)
   const result = applyRunProfileToolExposure(tools, 'tiny', {
     toolDescriptors: tools.map((name) =>
-      toolDescriptor(name, { exposure: { tier: 'essential', rank: 100 } })
+      directlyExposedToolDescriptor(name, { exposure: { tier: 'essential', rank: 100 } })
     ),
     toolSchemaChars: Object.fromEntries(tools.map((name) => [name, 500])),
     maxToolSchemaCharsOverride: 20_000,
@@ -120,86 +194,96 @@ test('applyRunProfileToolExposure uses maxToolCount as a soft guard when schema 
   assert.equal(result.allowedTools.length, 8)
 })
 
-test('applyRunProfileToolExposure falls back to strict count when schema sizes are missing', () => {
+test('applyRunProfileToolExposure applies strict count to pageable tools when schema sizes are missing', () => {
+  const protectedTools = Array.from({ length: 8 }, (_value, index) => `browser_tool_${index}`)
   const result = applyRunProfileToolExposure(
     [
-      'tool_space',
+      'tool_map',
+      'tool_find',
+      'tool_page',
+      'tool_read',
+      'tool_replace',
       'tool_reflect',
       'show_user_action_cards',
       'update_plan',
       'get_plan',
       'switch_run_profile',
-      'browser_open',
-      'browser_click_coordinates',
+      ...protectedTools,
     ],
     'tiny',
     {
-      protectedTools: ['browser_open', 'browser_click_coordinates'],
+      protectedTools,
       maxToolSchemaCharsOverride: null,
     }
   )
 
-  assert.equal(result.allowedTools.includes('browser_open'), false)
-  assert.equal(result.allowedTools.includes('browser_click_coordinates'), false)
-  assert.ok(result.allowedTools.length <= 6)
+  const allowedPageableTools = result.allowedTools.filter((toolName) =>
+    protectedTools.includes(toolName)
+  )
+  assert.equal(allowedPageableTools.length, RunProfileDefinitions.tiny.budget.maxToolCount)
+  assert.equal(result.droppedTools.some((toolName) => protectedTools.includes(toolName)), true)
 })
 
-test('applyRunProfileToolExposure prioritizes common workspace tools before specialized tools in compact mode', () => {
+test('applyRunProfileToolExposure keeps workspace tools hidden until page-in or capability activation', () => {
+  const tools = [
+    'tool_map',
+    'tool_find',
+    'tool_page',
+    'tool_read',
+    'tool_replace',
+    'tool_reflect',
+    'velaros_workspace_read',
+    'velaros_workspace_apply_edit',
+    'run_command',
+    'create_word_document',
+  ]
   const result = applyRunProfileToolExposure(
-    [
-      'tool_space',
-      'tool_reflect',
-      'show_user_action_cards',
-      'update_plan',
-      'get_plan',
-      'switch_run_profile',
-      'velaros_workspace_status',
-      'velaros_workspace_read',
-      'velaros_workspace_search',
-      'velaros_workspace_list_files',
-      'velaros_workspace_diff',
-      'velaros_workspace_commit_edit',
-      'velaros_workspace_prepare_edit',
-      'velaros_workspace_apply_edit',
-      'velaros_workspace_validate',
-      'run_command',
-      'run_verification_plan',
-      'velaros_workspace_symbols',
-      'velaros_workspace_resolve_target',
-      'velaros_workspace_build_evidence',
-      'create_word_document',
-      'zz_experimental_probe',
-    ],
+    tools,
     'compact',
     {
       toolDescriptors: [
         toolDescriptor('create_word_document', { categoryId: 'office' }),
-        toolDescriptor('zz_experimental_probe', {
-          exposure: { tier: 'experimental', rank: 0 },
-        }),
+        toolDescriptor('velaros_workspace_read', { categoryId: 'workspace-inspect' }),
+        toolDescriptor('velaros_workspace_apply_edit', { categoryId: 'workspace-edit' }),
+        toolDescriptor('run_command', { categoryId: 'workspace-execute' }),
       ],
     }
   )
 
-  assert.equal(result.allowedTools.length, 16)
-  assert.ok(result.allowedTools.includes('velaros_workspace_read'))
-  assert.ok(result.allowedTools.includes('velaros_workspace_commit_edit'))
-  assert.ok(result.allowedTools.includes('velaros_workspace_apply_edit'))
-  assert.ok(result.allowedTools.includes('velaros_workspace_validate'))
-  assert.ok(result.allowedTools.includes('run_command'))
-  assert.equal(result.allowedTools.includes('velaros_workspace_symbols'), false)
-  assert.equal(result.allowedTools.includes('run_verification_plan'), false)
-  assert.equal(result.allowedTools.includes('zz_experimental_probe'), false)
+  assert.deepEqual(result.allowedTools.sort(), [
+    'tool_reflect',
+    'tool_map',
+    'tool_find',
+    'tool_page',
+    'tool_read',
+    'tool_replace',
+  ].sort())
+  assert.equal(result.allowedTools.includes('velaros_workspace_read'), false)
+  assert.equal(result.allowedTools.includes('velaros_workspace_apply_edit'), false)
+  assert.equal(result.allowedTools.includes('run_command'), false)
   assert.equal(result.allowedTools.includes('create_word_document'), false)
+
+  const prepared = applyRunProfileToolExposure(tools, 'compact', {
+    protectedTools: ['velaros_workspace_read'],
+    toolDescriptors: [
+      toolDescriptor('create_word_document', { categoryId: 'office' }),
+      toolDescriptor('velaros_workspace_read', { categoryId: 'workspace-inspect' }),
+      toolDescriptor('velaros_workspace_apply_edit', { categoryId: 'workspace-edit' }),
+      toolDescriptor('run_command', { categoryId: 'workspace-execute' }),
+    ],
+  })
+
+  assert.ok(prepared.allowedTools.includes('velaros_workspace_read'))
+  assert.equal(prepared.allowedTools.includes('velaros_workspace_apply_edit'), false)
 })
 
 test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepared', () => {
   const result = applyRunProfileToolExposure(
-    ['tool_space', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
+    ['tool_map', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
     'balanced',
     {
       toolDescriptors: [
-        toolDescriptor('tool_space', {
+        toolDescriptor('tool_map', {
           exposure: { tier: 'essential', rank: 0 },
         }),
         toolDescriptor('tool_reflect', {
@@ -215,20 +299,19 @@ test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepar
     }
   )
 
-  assert.deepEqual(result.allowedTools.sort(), [
+  assert.deepEqual(result.allowedTools.sort(), ['tool_reflect', 'tool_map'].sort())
+  assert.deepEqual(result.droppedTools.sort(), [
     'custom_common_tool',
-    'tool_reflect',
-    'tool_space',
+    'custom_situational_tool',
   ].sort())
-  assert.deepEqual(result.droppedTools, ['custom_situational_tool'])
 
   const prepared = applyRunProfileToolExposure(
-    ['tool_space', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
+    ['tool_map', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
     'balanced',
     {
       protectedTools: ['custom_situational_tool'],
       toolDescriptors: [
-        toolDescriptor('tool_space', {
+        toolDescriptor('tool_map', {
           exposure: { tier: 'essential', rank: 0 },
         }),
         toolDescriptor('tool_reflect', {
@@ -255,9 +338,7 @@ test('applyRunProfileToolExposure penalizes large schemas when compact mode must
   const candidateTools = ['aaa_big_schema_tool', 'zzz_small_schema_tool', ...fillerTools]
   const result = applyRunProfileToolExposure(candidateTools, 'compact', {
     toolDescriptors: candidateTools.map((name) =>
-      toolDescriptor(name, {
-        exposure: { tier: 'common', rank: 100 },
-      })
+      directlyExposedToolDescriptor(name)
     ),
     toolSchemaChars: {
       aaa_big_schema_tool: 100_000,
@@ -276,7 +357,7 @@ test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced
   const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) =>
-      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+      directlyExposedToolDescriptor(name)
     ),
     toolSchemaChars: {
       tool_a: 50_000,
@@ -296,7 +377,7 @@ test('applyRunProfileToolExposure treats page-in tools as resident priority but 
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     protectedTools: ['protected_big'],
     toolDescriptors: candidateTools.map((name) =>
-      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+      directlyExposedToolDescriptor(name)
     ),
     toolSchemaChars: {
       protected_big: 200_000,
@@ -315,7 +396,7 @@ test('applyRunProfileToolExposure honors a dynamic schema byte budget override',
   const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) =>
-      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+      directlyExposedToolDescriptor(name)
     ),
     toolSchemaChars: {
       tool_a: 50_000,
@@ -334,7 +415,7 @@ test('applyRunProfileToolExposure keeps hot (recently used) tools when paging ou
   const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) =>
-      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+      directlyExposedToolDescriptor(name)
     ),
     toolSchemaChars: {
       tool_a: 50_000,
@@ -355,7 +436,7 @@ test('applyRunProfileToolExposure leaves balanced exposure unchanged without sch
   const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) =>
-      toolDescriptor(name, { exposure: { tier: 'common', rank: 100 } })
+      directlyExposedToolDescriptor(name)
     ),
   })
 
@@ -365,7 +446,7 @@ test('applyRunProfileToolExposure leaves balanced exposure unchanged without sch
 
 test('applyRunProfileToolExposure respects tool definition exposure metadata', () => {
   const result = applyRunProfileToolExposure(
-    ['tool_space', 'custom_tiny_tool', 'custom_discoverable_tool'],
+    ['tool_map', 'custom_tiny_tool', 'custom_discoverable_tool'],
     'tiny',
     {
       toolDescriptors: [

@@ -33,6 +33,7 @@ import {
 } from '../orchestration'
 
 import { decideToolCategoryAccess } from './access-policy'
+import { buildToolSpaceRecoveryGuide, type ToolSpaceRecoveryGuide } from './tool-space-recovery'
 
 const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 
@@ -195,6 +196,8 @@ interface ToolFailureResult {
   toolName: string
   code?: string
   details?: Record<string, unknown>
+  nextActions?: string[]
+  toolSpaceRecovery?: ToolSpaceRecoveryGuide
 }
 
 type AnyVelaTool = ToolExecutionPolicyTool<any>
@@ -781,7 +784,9 @@ class ToolExecutionPolicy {
   ): ToolFailureResult {
     const tool = this.toolRegistry.get(toolName)
     if (!tool) {
-      return this.buildToolFailureResult('tool_not_found', reason, toolName)
+      return this.buildToolFailureResult('tool_not_found', reason, toolName, {
+        recovery: buildToolSpaceRecoveryGuide({ toolName }),
+      })
     }
 
     const categoryId = this.toolRegistry.getDescriptor(toolName)?.categoryId
@@ -802,6 +807,11 @@ class ToolExecutionPolicy {
             categoryId,
             unavailableReason: access.reason,
           },
+          recovery: buildToolSpaceRecoveryGuide({
+            toolName,
+            categoryId,
+            unavailableReason: access.reason,
+          }),
         })
       }
     }
@@ -809,6 +819,7 @@ class ToolExecutionPolicy {
     if (/not available|不可使用|不可用/i.test(reason)) {
       return this.buildToolFailureResult('tool_unavailable', reason, toolName, {
         details: optionalWhenLazy(categoryId, () => ({ categoryId })),
+        recovery: buildToolSpaceRecoveryGuide({ toolName, categoryId }),
       })
     }
 
@@ -950,7 +961,11 @@ class ToolExecutionPolicy {
     error: string,
     reason: string,
     toolName: string,
-    options: { code?: string; details?: Record<string, unknown> } = {}
+    options: {
+      code?: string
+      details?: Record<string, unknown>
+      recovery?: ToolSpaceRecoveryGuide
+    } = {}
   ): ToolFailureResult {
     const result: ToolFailureResult = {
       error,
@@ -964,6 +979,10 @@ class ToolExecutionPolicy {
     if (options.details) {
       result.details = options.details
     }
+    if (options.recovery) {
+      result.nextActions = options.recovery.nextActions
+      result.toolSpaceRecovery = options.recovery
+    }
 
     return result
   }
@@ -976,13 +995,30 @@ class ToolExecutionPolicy {
     if (!isNonBlankString(record.error) || !isNonBlankString(record.reason)) {
       return null
     }
-    return {
+    const result: ToolFailureResult = {
       error: record.error.trim(),
       reason: record.reason.trim(),
       toolName: readStringScalar(record.toolName) ?? 'unknown',
-      code: optionalWhen(isNonBlankString, record.code)?.trim(),
-      details: optionalWhen(isObject, record.details) as Record<string, unknown> | undefined,
     }
+    const code = optionalWhen(isNonBlankString, record.code)?.trim()
+    const details = optionalWhen(isObject, record.details) as Record<string, unknown> | undefined
+    const nextActions = optionalWhen(isArray, record.nextActions)?.filter(isString)
+    const toolSpaceRecovery = optionalWhen(isObject, record.toolSpaceRecovery) as
+      | ToolSpaceRecoveryGuide
+      | undefined
+    if (code) {
+      result.code = code
+    }
+    if (details) {
+      result.details = details
+    }
+    if (nextActions) {
+      result.nextActions = nextActions
+    }
+    if (toolSpaceRecovery) {
+      result.toolSpaceRecovery = toolSpaceRecovery
+    }
+    return result
   }
 
   /** 为单个工具派生上下文：使用独立 abortSignal 和工具专属日志 tag。 */

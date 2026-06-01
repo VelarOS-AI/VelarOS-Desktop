@@ -38,7 +38,7 @@ function createToolCategorySummary(
 }
 
 const defaultGeneralToolCategory = createToolCategorySummary('general', '通用能力', [
-  'tool_space',
+  'tool_map',
   'tool_reflect',
   'show_user_action_cards',
   'switch_tool_surface_profile',
@@ -186,7 +186,7 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
 
   assert.ok(capabilityMap)
   assert.match(capabilityMap.text, /Agent 工具执行链路/)
-  assert.match(capabilityMap.text, /tool_space/)
+  assert.match(capabilityMap.text, /tool_map/)
   assert.match(capabilityMap.text, /tool_reflect/)
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
 })
@@ -306,7 +306,7 @@ test('createRuntimePromptSegments injects selected capability labels from compos
   assert.match(capabilityHints.text, /Office/)
   assert.match(capabilityHints.text, /Browser Use/)
   assert.match(capabilityHints.text, /Widget/)
-  assert.match(capabilityHints.text, /tool_space/)
+  assert.match(capabilityHints.text, /tool_map/)
   assert.doesNotMatch(capabilityHints.text, /create_word_document/)
 })
 
@@ -461,7 +461,7 @@ test('createRuntimePromptSegments uses runtime map for granular capability tools
     .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
 
   assert.ok(capabilityMap)
-  assert.match(capabilityMap.text, /tool_space/)
+  assert.match(capabilityMap.text, /tool_map/)
   assert.match(capabilityMap.text, /工具 schema/)
   assert.doesNotMatch(capabilityMap.text, /create_word_document/)
 })
@@ -512,7 +512,7 @@ test('createRuntimePromptSegments asks to load browser capability before interna
 
   assert.ok(browserIntent)
   assert.match(browserIntent.text, /手动开启/)
-  assert.match(browserIntent.text, /tool_space/)
+  assert.match(browserIntent.text, /tool_find\/tool_read/)
   assert.match(browserIntent.text, /内部浏览器/)
   assert.match(browserIntent.text, /不要尝试.*静默启动/)
 })

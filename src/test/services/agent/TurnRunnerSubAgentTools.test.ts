@@ -24,18 +24,18 @@ test('TurnRunner excludes dispatch_agent from sub-agent tool allow list', () => 
 
 test('TurnRunner excludes control tools except parent capability requests', () => {
   const roles: Record<string, string> = {
-    tool_space: 'control',
+    tool_map: 'control',
     orchestrate_thing: 'control',
     'ws.read': 'inspect',
   }
   const runner = new TurnRunner({
-    names: ['tool_space', 'orchestrate_thing', 'ws.read'],
+    names: ['tool_map', 'orchestrate_thing', 'ws.read'],
     getDescriptor: (name: string) => ({ categoryId: 'general', role: roles[name] }),
   } as any)
 
   const allowed = runner.getAllowedSubAgentTools()
-  // 子 Agent 可以通过 tool_space 向父 Agent 申请换入工具页，但不能拿到任意编排工具。
-  assert.ok(allowed.includes('tool_space'))
+  // 子 Agent 可以通过 tool_map 向父 Agent 申请换入工具页，但不能拿到任意编排工具。
+  assert.ok(allowed.includes('tool_map'))
   assert.ok(!allowed.includes('orchestrate_thing'))
   assert.ok(allowed.includes('ws.read'))
 })
@@ -63,7 +63,7 @@ test('sub-agent tool scope blocks memory even when a parent tries to authorize i
       delegatedByRoleId: 'architect',
     },
     roleResolution: {
-      allowedTools: ['search_memories', 'ws.read', 'tool_space'],
+      allowedTools: ['search_memories', 'ws.read', 'tool_map'],
       enabledToolCategories: ['memory', 'workspace-inspect'],
       label: 'Coder',
     },

@@ -25,6 +25,7 @@ import {
   expandWorkspaceBundleInCategoryList,
   isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
+  WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 
 import type { ToolCategoryId } from '@shared/types'
@@ -60,6 +61,54 @@ export interface ToolSearchResultEntry {
   resident: boolean
   reflectEligible: boolean
   reasons: ToolDiscoveryReason[]
+  activation: ToolActivationGuide
+}
+
+type ToolActivationMethod =
+  | 'direct_call'
+  | 'reflect_or_page_in'
+  | 'request_approval'
+  | 'request_user_action'
+  | 'inspect_reasons'
+
+type ToolDependencyKind =
+  | 'workspace_root'
+  | 'browser_mode'
+  | 'capability'
+  | 'plugin'
+  | 'permission'
+  | 'runtime'
+  | 'residency'
+
+type ToolDependencyState =
+  | 'satisfied'
+  | 'loadable'
+  | 'requires_approval'
+  | 'requires_user_action'
+  | 'blocked'
+
+interface ToolDependencyGuide {
+  id: string
+  kind: ToolDependencyKind
+  state: ToolDependencyState
+  required: boolean
+  summary: string
+  pageId: Nullable<string>
+  pageIn: string[]
+  nextTool: Nullable<string>
+  reasonKeys: string[]
+  activationHint: string
+}
+
+interface ToolActivationGuide {
+  method: ToolActivationMethod
+  summary: string
+  pageIn: string[]
+  capabilityId: Nullable<string>
+  nextTool: Nullable<string>
+  notes: string[]
+  dependencies: ToolDependencyGuide[]
+  activationFlow: string[]
 }
 
 const toolDiscoveryCategorySchema = z.enum(
@@ -72,13 +121,14 @@ export const toolAvailabilitySchema = z.enum(ToolDiscoveryAvailabilityValues)
 export const toolDiscoveryKindSchema = z.enum(ToolDiscoveryKindValues)
 const toolSpaceBaseSchema = z.object({
   op: z
-    .enum(['find', 'page', 'read', 'replace'])
+    .enum(['find', 'page', 'map', 'read', 'replace'])
     .describe(
       parameterDescription({
         description: 'ContextOS 工具空间操作。',
         values: [
           'find：按意图查找工具页。',
           'page：分页读取工具页表。',
+          'map：按工具类别结构化展开系统工具地图、状态和激活方法。',
           'read：读取指定工具页元数据。',
           'replace：换入/换出工具页，影响后续 AI SDK 暴露的 tools。',
         ],
@@ -136,6 +186,7 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
       })
     ),
 })
+export const toolSpaceFindMethodSchema = toolSpaceFindSchema.omit({ op: true })
 
 const toolSpacePageSchema = toolSpaceBaseSchema.extend({
   op: z.literal('page'),
@@ -186,6 +237,48 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
       })
     ),
 })
+export const toolSpacePageMethodSchema = toolSpacePageSchema.omit({ op: true })
+
+const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
+  op: z.literal('map'),
+  kind: z
+    .enum(['tool', 'capability', 'plugin', 'all'])
+    .default('all')
+    .describe(
+      parameterDescription({
+        description: '地图中包含的页类型。',
+      })
+    ),
+  availability: z
+    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
+    .default('all')
+    .describe(
+      parameterDescription({
+        description: '按工具页状态过滤。',
+      })
+    ),
+  categoryIds: z
+    .array(toolDiscoveryCategorySchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description: '只展开这些分类里的工具页；空数组表示系统工具地图。',
+      })
+    ),
+  maxToolsPerCategory: z
+    .number()
+    .int()
+    .min(1)
+    .max(120)
+    .default(40)
+    .describe(
+      parameterDescription({
+        description: '每个分类最多展开多少个工具页，避免一次返回过大。',
+      })
+    ),
+})
+export const toolSpaceMapMethodSchema = toolSpaceMapSchema.omit({ op: true })
 
 const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
   op: z.literal('read'),
@@ -196,7 +289,7 @@ const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description: '要读取详情的工具页 id。',
-        usage: ['从 tool_space(find/page) 返回的 id 中选择。'],
+        usage: ['从 tool_find/tool_page 返回的 id 中选择。'],
       })
     ),
   detail: z
@@ -217,6 +310,7 @@ const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
       })
     ),
 })
+export const toolSpaceReadMethodSchema = toolSpaceReadSchema.omit({ op: true })
 
 const toolSpaceReplaceSchema = toolSpaceBaseSchema
   .extend({
@@ -250,6 +344,7 @@ const toolSpaceReplaceSchema = toolSpaceBaseSchema
         })
       ),
   })
+export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema.omit({ op: true })
   .superRefine((value, issueCtx) => {
     if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) {
       return
@@ -265,6 +360,7 @@ const toolSpaceReplaceSchema = toolSpaceBaseSchema
 export const toolSpaceSchema = z.discriminatedUnion('op', [
   toolSpaceFindSchema,
   toolSpacePageSchema,
+  toolSpaceMapSchema,
   toolSpaceReadSchema,
   toolSpaceReplaceSchema,
 ])
@@ -320,6 +416,311 @@ export function buildToolDiscoveryCards(ctx: ToolContext): ToolDiscoveryCard[] {
   return buildToolSpacePages(ctx)
 }
 
+function activationCapabilityIdForCategory(categoryId: ToolCategoryId): string {
+  return categoryId === 'workspace' || isWorkspaceBundleMemberCategory(categoryId)
+    ? 'capability:workspace'
+    : `capability:${categoryId}`
+}
+
+function activationCapabilityIdForCard(card: ToolDiscoveryCard): Nullable<string> {
+  if (card.kind === 'plugin') {
+    return null
+  }
+  return activationCapabilityIdForCategory(card.categoryId)
+}
+
+function reasonKey(reason: ToolDiscoveryReason): string {
+  return `${reason.layer}.${reason.code}`
+}
+
+function hasReason(
+  card: ToolDiscoveryCard,
+  layer: ToolDiscoveryReason['layer'],
+  code: string
+): boolean {
+  return card.reasons.some((reason) => reason.layer === layer && reason.code === code)
+}
+
+function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide[] {
+  const dependencies: ToolDependencyGuide[] = []
+  const capabilityId = activationCapabilityIdForCard(card)
+
+  if (hasReason(card, 'workspace', 'missing_root')) {
+    dependencies.push({
+      id: 'workspace_root',
+      kind: 'workspace_root',
+      state: 'requires_user_action',
+      required: true,
+      summary: '工作区类工具必须先有 active workspace root；这是调用工作区读写/执行工具前的硬前置条件。',
+      pageId: 'tool:manage_workspace_roots',
+      pageIn: ['tool:manage_workspace_roots'],
+      nextTool: 'manage_workspace_roots',
+      reasonKeys: ['workspace.missing_root'],
+      activationHint:
+        '先 tool_replace(pageIn:["tool:manage_workspace_roots"])；下一轮用 manage_workspace_roots(action:list/add/switch) 进入真实项目 root。',
+    })
+  }
+
+  if (hasReason(card, 'browser_mode', 'isolated')) {
+    dependencies.push({
+      id: 'browser_mode_project_workspace',
+      kind: 'browser_mode',
+      state: 'blocked',
+      required: true,
+      summary: '当前 browser mode 隔离本地项目工具，必须先切回项目工作区或退出隔离状态。',
+      pageId: 'tool:manage_workspace_roots',
+      pageIn: ['tool:manage_workspace_roots'],
+      nextTool: 'manage_workspace_roots',
+      reasonKeys: ['browser_mode.isolated'],
+      activationHint:
+        '先用工具空间换入工作区 root 管理入口，再切换回项目 root；不要重复调用被隔离的本地工具。',
+    })
+  }
+
+  if (hasReason(card, 'approval', 'required')) {
+    dependencies.push({
+      id: capabilityId ?? card.id,
+      kind: 'capability',
+      state: 'requires_approval',
+      required: true,
+      summary: '目标工具所属能力尚未启用；先申请能力页，优先按 capability 一类激活。',
+      pageId: capabilityId ?? card.id,
+      pageIn: [capabilityId ?? card.id],
+      nextTool: 'tool_replace',
+      reasonKeys: ['approval.required'],
+      activationHint: `先 tool_replace(pageIn:["${capabilityId ?? card.id}"])；授权通过后，目标工具会按固定工具空间预算换入/暴露。`,
+    })
+  }
+
+  if (hasReason(card, 'plugin', 'user_action_required')) {
+    dependencies.push({
+      id: 'plugin_user_action',
+      kind: 'plugin',
+      state: 'requires_user_action',
+      required: true,
+      summary: '目标能力依赖插件或连接器，不能静默开启，必须向用户展示动作卡。',
+      pageId: 'tool:show_user_action_cards',
+      pageIn: ['tool:show_user_action_cards'],
+      nextTool: 'show_user_action_cards',
+      reasonKeys: ['plugin.user_action_required'],
+      activationHint:
+        '先 tool_find/tool_read 定位 plugin 页；再换入 show_user_action_cards，构造 blocking=true 的用户动作卡等待用户开启。',
+    })
+  }
+
+  if (hasReason(card, 'permission', 'missing')) {
+    dependencies.push({
+      id: 'permission_grant',
+      kind: 'permission',
+      state: 'blocked',
+      required: true,
+      summary: '当前会话缺少工具权限，不能通过反射或 page-in 绕过。',
+      pageId: null,
+      pageIn: [],
+      nextTool: null,
+      reasonKeys: card.reasons.filter((reason) => reason.layer === 'permission').map(reasonKey),
+      activationHint: '改用低权限替代工具，或向用户说明缺少权限。',
+    })
+  }
+
+  if (
+    hasReason(card, 'runtime', 'unavailable') ||
+    hasReason(card, 'runtime', 'no_available_tools')
+  ) {
+    dependencies.push({
+      id: 'runtime_available_tool',
+      kind: 'runtime',
+      state: 'blocked',
+      required: true,
+      summary: '工具或能力在当前运行态不可用。',
+      pageId: null,
+      pageIn: [],
+      nextTool: 'tool_map',
+      reasonKeys: card.reasons.filter((reason) => reason.layer === 'runtime').map(reasonKey),
+      activationHint: '回到 tool_map/tool_find 查看替代工具或等待运行态恢复。',
+    })
+  }
+
+  if (hasReason(card, 'resident', 'loadable')) {
+    dependencies.push({
+      id: `resident:${card.id}`,
+      kind: 'residency',
+      state: 'loadable',
+      required: false,
+      summary: '工具已授权但不在本轮可见工具空间；需要 schema 时先 read，连续使用时 page-in。',
+      pageId: card.id,
+      pageIn: [card.id],
+      nextTool: 'tool_reflect',
+      reasonKeys: ['resident.loadable'],
+      activationHint:
+        '一次性调用：tool_read(detail:"schema_preview") 后 tool_reflect；连续调用：tool_replace(pageIn:[tool]) 后下一轮调用真实工具。',
+    })
+  }
+
+  if (hasReason(card, 'resident', 'visible') || hasReason(card, 'capability', 'enabled')) {
+    dependencies.push({
+      id: card.kind === 'tool' ? `resident:${card.id}` : card.id,
+      kind: card.kind === 'tool' ? 'residency' : 'capability',
+      state: 'satisfied',
+      required: false,
+      summary: card.kind === 'tool' ? '工具已在本轮可见工具空间中。' : '能力已经启用。',
+      pageId: card.id,
+      pageIn: [],
+      nextTool: card.kind === 'tool' ? card.name : null,
+      reasonKeys: card.reasons
+        .filter((reason) => reason.layer === 'resident' || reason.layer === 'capability')
+        .map(reasonKey),
+      activationHint: card.kind === 'tool' ? '直接调用真实工具。' : '查看具体工具页决定直接调用或 page-in。',
+    })
+  }
+
+  return dependencies
+}
+
+function buildActivationFlow(input: {
+  card: ToolDiscoveryCard
+  method: ToolActivationMethod
+  pageIn: readonly string[]
+  nextTool: Nullable<string>
+  dependencies: readonly ToolDependencyGuide[]
+}): string[] {
+  const flow = input.dependencies
+    .filter((dependency) => dependency.required && dependency.state !== 'satisfied')
+    .map((dependency) => dependency.activationHint)
+
+  if (input.method === 'direct_call') {
+    flow.push(`直接调用 ${input.card.name}，使用本轮 AI SDK tools 中的完整 schema。`)
+  } else if (input.method === 'reflect_or_page_in') {
+    flow.push(
+      `一次性：tool_read(ids:["${input.card.id}"], detail:"schema_preview") 后用 tool_reflect(toolName:"${input.card.name}")。`
+    )
+    flow.push(
+      `连续使用：tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}。`
+    )
+  } else if (input.method === 'request_approval') {
+    const target = input.pageIn[0] ?? input.card.id
+    flow.push(`tool_replace(pageIn:["${target}"]) 请求启用能力；通过后重新读取工具状态或下一轮调用。`)
+  } else if (input.method === 'request_user_action') {
+    if (!input.pageIn.isEmpty) {
+      flow.push(`先 tool_replace(pageIn:${JSON.stringify(input.pageIn)}) 换入前置入口，再调用 ${input.nextTool ?? '对应工具'} 完成用户动作。`)
+    } else {
+      flow.push('查看 reasons，按 workspace/plugin/connector 的具体阻塞项请求用户动作。')
+    }
+  } else {
+    flow.push('查看 reasons 和 dependency guide，改查替代工具或处理阻塞条件。')
+  }
+
+  return [...new Set(flow)]
+}
+
+function withActivationDependencies(
+  card: ToolDiscoveryCard,
+  guide: Omit<ToolActivationGuide, 'dependencies' | 'activationFlow'>
+): ToolActivationGuide {
+  const dependencies = buildToolDependencyGuides(card)
+  return {
+    ...guide,
+    dependencies,
+    activationFlow: buildActivationFlow({
+      card,
+      method: guide.method,
+      pageIn: guide.pageIn,
+      nextTool: guide.nextTool,
+      dependencies,
+    }),
+  }
+}
+
+function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide {
+  if (card.availability === 'visible') {
+    return withActivationDependencies(card, {
+      method: 'direct_call',
+      summary: '已在本轮 AI SDK tools 中暴露完整 schema，可直接调用。',
+      pageIn: [],
+      capabilityId: activationCapabilityIdForCard(card),
+      nextTool: card.kind === 'tool' ? card.name : null,
+      notes: ['按当前工具 schema 直接构造参数。'],
+    })
+  }
+
+  if (card.availability === 'loadable') {
+    return withActivationDependencies(card, {
+      method: 'reflect_or_page_in',
+      summary:
+        '已授权但未驻留；偶发一次先 tool_read(detail:"schema_preview") 再 tool_reflect，连续使用则 tool_replace page-in 后下一轮调用真实工具。',
+      pageIn: [card.id],
+      capabilityId: activationCapabilityIdForCard(card),
+      nextTool: 'tool_reflect',
+      notes: [
+        'read(detail:"schema_preview") 返回 inputSchema 时，可直接用 tool_reflect 一次性调用。',
+        '需要多次调用或更稳定的 AI SDK schema 时，用 replace page-in。',
+      ],
+    })
+  }
+
+  if (card.availability === 'requires_approval') {
+    const capabilityId = activationCapabilityIdForCard(card)
+    return withActivationDependencies(card, {
+      method: 'request_approval',
+      summary: '能力尚未启用；先用 tool_replace 请求启用能力或目标工具页。',
+      pageIn: [capabilityId ?? card.id],
+      capabilityId,
+      nextTool: 'tool_replace',
+      notes: ['replace 通过后，下一轮再调用真实工具；未通过则按 requiresApprovalDetails 处理。'],
+    })
+  }
+
+  if (card.availability === 'requires_user_action') {
+    const missingWorkspaceRoot = card.reasons.some(
+      (reason) => reason.layer === 'workspace' && reason.code === 'missing_root'
+    )
+    const pluginUserAction = card.reasons.some(
+      (reason) => reason.layer === 'plugin' && reason.code === 'user_action_required'
+    )
+    return withActivationDependencies(card, {
+      method: 'request_user_action',
+      summary: missingWorkspaceRoot
+        ? '缺少 active workspace root；先用 manage_workspace_roots 进入或切换项目 root。'
+        : pluginUserAction
+          ? '插件或连接器需要用户手动开启；先用 show_user_action_cards 请求用户动作。'
+          : '需要先完成用户动作；查看 reasons 决定是工作区、插件还是连接器。',
+      pageIn: missingWorkspaceRoot
+        ? ['tool:manage_workspace_roots']
+        : pluginUserAction
+          ? ['tool:show_user_action_cards']
+          : [],
+      capabilityId: activationCapabilityIdForCard(card),
+      nextTool: missingWorkspaceRoot
+        ? 'manage_workspace_roots'
+        : pluginUserAction
+          ? 'show_user_action_cards'
+          : null,
+      notes: ['完成用户动作后重新查看工具页状态，不要重复调用当前不可用工具。'],
+    })
+  }
+
+  return withActivationDependencies(card, {
+    method: 'inspect_reasons',
+    summary: '当前不可用；先查看 reasons，改查工具空间状态清单或选择替代工具。',
+    pageIn: [],
+    capabilityId: activationCapabilityIdForCard(card),
+    nextTool: 'tool_map',
+    notes: ['用 tool_page/tool_find/tool_read 查看系统所有工具状态、功能摘要和替代路径。'],
+  })
+}
+
+function buildToolSpaceStatusSummary(cards: readonly ToolDiscoveryCard[]) {
+  return {
+    total: cards.length,
+    byAvailability: Object.fromEntries(
+      ToolDiscoveryAvailabilityValues.map((availability) => [
+        availability,
+        cards.filter((card) => card.availability === availability).length,
+      ])
+    ),
+  }
+}
+
 export function searchToolDiscoveryCards(
   ctx: ToolContext,
   input: z.output<typeof toolSpaceFindSchema>
@@ -361,10 +762,12 @@ export function searchToolDiscoveryCards(
       resident: card.resident,
       reflectEligible: card.reflectEligible,
       reasons: card.reasons,
+      activation: buildToolActivationGuide(card),
     } satisfies ToolSearchResultEntry)),
+    statusSummary: buildToolSpaceStatusSummary(scored.map((entry) => entry.card)),
     hasMore: scored.length > page.length,
     message:
-      '这是 ContextOS 工具页表的检索结果；visible 可直接调用，loadable 需先 tool_space(replace) 换入，requires_approval / requires_user_action 需先处理能力或插件。',
+      '这是 ContextOS 工具页表的检索结果；visible 可直接调用，loadable 需先 tool_replace 换入，requires_approval / requires_user_action 需先处理能力或插件。',
   }
 }
 
@@ -442,8 +845,238 @@ export function pageToolDiscoveryCards(
       resident: card.resident,
       reflectEligible: card.reflectEligible,
       reasons: card.reasons,
+      activation: buildToolActivationGuide(card),
     })),
-    message: '这是 ContextOS 工具页表的一页；需要完整参数时用 tool_space(replace) 换入后，在下一轮 AI SDK tools 中调用。',
+    statusSummary: buildToolSpaceStatusSummary(cards),
+    message: '这是 ContextOS 工具页表的一页；需要完整参数时用 tool_replace 换入后，在下一轮 AI SDK tools 中调用。',
+  }
+}
+
+function summarizeToolSpaceMapPage(card: ToolDiscoveryCard) {
+  return {
+    id: card.id,
+    kind: card.kind,
+    name: card.name,
+    summary: card.summary,
+    availability: card.availability,
+    schemaPolicy: card.schemaPolicy,
+    nextAction: card.nextAction,
+    resident: card.resident,
+    reflectEligible: card.reflectEligible,
+    reasons: card.reasons,
+    activation: buildToolActivationGuide(card),
+  }
+}
+
+function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryCard[]) {
+  const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
+  const hasWorkspaceRoot = ctx.hasWorkspaceRoot?.() ?? true
+  const browserModeActive = ctx.isBrowserModeActive?.() ?? false
+  const workspaceRootTool = cards.find((card) => card.id === 'tool:manage_workspace_roots')
+  const showUserActionTool = cards.find((card) => card.id === 'tool:show_user_action_cards')
+  const kernelTools = [
+    'tool_map',
+    'tool_find',
+    'tool_page',
+    'tool_read',
+    'tool_replace',
+    'tool_reflect',
+  ].map((name) => ({
+    name,
+    visible: visibleToolNames.has(name),
+    purpose:
+      name === 'tool_reflect'
+        ? '一次性反射调用已授权但未驻留的隐藏工具。'
+        : '工具空间内核方法，用于查看地图、查找、分页、读取 schema 或换入工具页。',
+  }))
+
+  return {
+    fixedToolSpace: {
+      summary:
+        '默认外层只保留 tool_map/tool_find/tool_page/tool_read/tool_replace 工具空间内核和 tool_reflect；其它工具作为页表项按需读取 schema、反射一次性调用，或 replace 后下一轮动态暴露。',
+      maxMemoryModel:
+        '固定工具空间以内存预算为硬约束，maxToolCount 只作为软护栏；page-in 不保证无限驻留。',
+      kernelTools,
+    },
+    stateLegend: [
+      {
+        availability: 'visible',
+        meaning: '本轮已暴露完整 schema，可直接调用真实工具。',
+        nextStep: 'call_tool',
+      },
+      {
+        availability: 'loadable',
+        meaning: '已授权但未驻留。',
+        nextStep: 'tool_read + tool_reflect，或 tool_replace 后下一轮调用。',
+      },
+      {
+        availability: 'requires_approval',
+        meaning: '能力尚未启用。',
+        nextStep: '优先 tool_replace(pageIn:["capability:*"]) 一类激活。',
+      },
+      {
+        availability: 'requires_user_action',
+        meaning: '需要工作区 root、插件或连接器等用户动作。',
+        nextStep: '先按 dependencies 的前置入口处理，不要重复调用原工具。',
+      },
+      {
+        availability: 'unavailable',
+        meaning: '当前运行态、权限、角色或系统设置不可用。',
+        nextStep: '查看 reasons，改用替代工具或向用户说明阻塞。',
+      },
+    ],
+    activationOrder: [
+      '先用 tool_map 或 tool_find 读状态、依赖和摘要。',
+      '满足 activation.dependencies 中 required=true 的前置条件，例如 workspace_root 或 plugin_user_action。',
+      '能力未启用时优先换入 capability:*；工作区能力优先 capability:workspace 一类激活。',
+      '工具 loadable 时，一次性调用用 tool_read(schema_preview)+tool_reflect；连续使用用 tool_replace(pageIn:["tool:*"]) 后下一轮调用。',
+    ],
+    dependencyRules: [
+      {
+        id: 'workspace-root-before-workspace-tools',
+        appliesToCategoryIds: ['workspace', ...WorkspaceToolCategories],
+        requiredBefore: ['tool_call', 'tool_reflect', 'capability_activation'],
+        status: hasWorkspaceRoot ? 'satisfied' : 'requires_user_action',
+        prerequisite: {
+          id: 'workspace_root',
+          kind: 'workspace_root',
+          pageId: workspaceRootTool?.id ?? 'tool:manage_workspace_roots',
+          availability: workspaceRootTool?.availability ?? 'unavailable',
+          pageIn:
+            workspaceRootTool && workspaceRootTool.availability !== 'visible'
+              ? ['tool:manage_workspace_roots']
+              : [],
+          nextTool: 'manage_workspace_roots',
+        },
+        guide: hasWorkspaceRoot
+          ? '已有 active workspace root；可继续申请 workspace 能力或读取具体工具页。'
+          : '缺少 active workspace root；先加载/调用 manage_workspace_roots 进入真实项目 root，再处理工作区工具。',
+      },
+      {
+        id: 'capability-before-hidden-tools',
+        appliesToAvailability: ['requires_approval'],
+        requiredBefore: ['tool_call', 'tool_reflect', 'page_in_tool'],
+        status: 'per_page',
+        prerequisite: {
+          id: 'capability:*',
+          kind: 'capability',
+          pageId: 'capability:<category>',
+          availability: 'requires_approval',
+          pageIn: ['capability:<category>'],
+          nextTool: 'tool_replace',
+        },
+        guide:
+          '先换入能力页而不是逐个猜工具；workspace-inspect/edit/execute 可用 capability:workspace 一类激活。',
+      },
+      {
+        id: 'plugin-before-plugin-tools',
+        appliesToCategoryIds: [...PluginBackedToolCategoryIds],
+        requiredBefore: ['capability_activation', 'tool_call', 'tool_reflect'],
+        status: showUserActionTool?.availability === 'visible' ? 'ready' : 'load_tool_entry',
+        prerequisite: {
+          id: 'plugin_user_action',
+          kind: 'plugin',
+          pageId: showUserActionTool?.id ?? 'tool:show_user_action_cards',
+          availability: showUserActionTool?.availability ?? 'unavailable',
+          pageIn:
+            showUserActionTool && showUserActionTool.availability !== 'visible'
+              ? ['tool:show_user_action_cards']
+              : [],
+          nextTool: 'show_user_action_cards',
+        },
+        guide:
+          '插件/连接器不能静默开启；先查 plugin 页，再用 show_user_action_cards 请求用户动作。',
+      },
+      {
+        id: 'browser-mode-isolates-local-tools',
+        appliesToCategoryIds: ['workspace', ...WorkspaceToolCategories, 'system-control'],
+        requiredBefore: ['local_tool_call'],
+        status: browserModeActive ? 'blocked' : 'satisfied',
+        prerequisite: {
+          id: 'project_workspace_mode',
+          kind: 'browser_mode',
+          pageId: workspaceRootTool?.id ?? 'tool:manage_workspace_roots',
+          availability: workspaceRootTool?.availability ?? 'unavailable',
+          pageIn:
+            browserModeActive && workspaceRootTool && workspaceRootTool.availability !== 'visible'
+              ? ['tool:manage_workspace_roots']
+              : [],
+          nextTool: 'manage_workspace_roots',
+        },
+        guide: browserModeActive
+          ? '当前 browser mode 隔离本地项目/系统工具；先切回项目工作区或结束隔离。'
+          : '当前不在 browser 隔离中。',
+      },
+    ],
+  }
+}
+
+export function mapToolDiscoveryCards(
+  ctx: ToolContext,
+  input: z.output<typeof toolSpaceMapSchema>
+) {
+  const allCards = buildToolDiscoveryCards(ctx)
+  const filteredCards = filterToolSpaceCards(allCards, input)
+  const categoryOrder = new Map(
+    Object.keys(ToolCategoryDefinitions).map((categoryId, index) => [categoryId, index])
+  )
+  const grouped = new Map<ToolCategoryId, ToolDiscoveryCard[]>()
+
+  for (const card of filteredCards) {
+    const list = grouped.get(card.categoryId) ?? []
+    list.push(card)
+    grouped.set(card.categoryId, list)
+  }
+
+  const categories = [...grouped.entries()]
+    .sort(
+      ([left], [right]) =>
+        (categoryOrder.get(left) ?? Number.MAX_SAFE_INTEGER) -
+          (categoryOrder.get(right) ?? Number.MAX_SAFE_INTEGER) ||
+        left.localeCompare(right)
+    )
+    .map(([categoryId, cards]) => {
+      const capability = cards.find((card) => card.kind === 'capability')
+      const tools = cards.filter((card) => card.kind === 'tool')
+      const plugins = cards.filter((card) => card.kind === 'plugin')
+      const visibleTools = tools.slice(0, input.maxToolsPerCategory)
+      const definition = ToolCategoryDefinitions[categoryId]
+
+      return {
+        categoryId,
+        label: definition?.label ?? categoryId,
+        summary: definition?.description ?? null,
+        statusSummary: buildToolSpaceStatusSummary(cards),
+        capability: capability ? summarizeToolSpaceMapPage(capability) : null,
+        activation: capability
+          ? buildToolActivationGuide(capability)
+          : {
+              method: 'inspect_reasons' as const,
+              summary: '该分类没有独立 capability 页；请查看具体工具页状态。',
+              pageIn: [],
+              capabilityId: `capability:${categoryId}`,
+              nextTool: 'tool_map',
+              notes: ['用工具页 activation 决定按单工具反射、换入或请求用户动作。'],
+            },
+        tools: visibleTools.map(summarizeToolSpaceMapPage),
+        plugins: plugins.map(summarizeToolSpaceMapPage),
+        hiddenToolCount: Math.max(0, tools.length - visibleTools.length),
+      }
+    })
+
+  return {
+    op: 'map' as const,
+    filters: {
+      kind: input.kind,
+      availability: input.availability,
+      categoryIds: input.categoryIds,
+      maxToolsPerCategory: input.maxToolsPerCategory,
+    },
+    statusSummary: buildToolSpaceStatusSummary(filteredCards),
+    guide: buildToolSpaceMapGuide(ctx, allCards),
+    categories,
+    message:
+      '这是 ContextOS 系统工具地图；每个分类头部的 capability 可一类激活，具体工具页的 activation 说明直接调用、反射一次性调用、page-in 或用户动作路径。',
   }
 }
 
@@ -488,6 +1121,7 @@ export function describeToolDiscoveryCards(
     reflectEligible?: boolean
     resident: boolean
     reasons: ToolDiscoveryReason[]
+    activation: ToolActivationGuide
     nextAction: ToolNextAction
   }> = []
   const missingIds: string[] = []
@@ -522,6 +1156,7 @@ export function describeToolDiscoveryCards(
       reflectEligible,
       resident: card.resident,
       reasons: card.reasons,
+      activation: buildToolActivationGuide(card),
       inputSchema: resolvedSchema?.schema,
       schemaPreview:
         input.detail === 'schema_preview'
@@ -530,7 +1165,7 @@ export function describeToolDiscoveryCards(
               surface: resolvedSchema?.profileId ?? input.surface ?? null,
               hasAuthoritativeSchema: isPresent(resolvedSchema),
               note: isPresent(resolvedSchema)
-                ? 'inputSchema 为真实参数结构，可直接用于 tool_reflect 一次性调用；需常驻请用 tool_space(replace) page-in。'
+                ? 'inputSchema 为真实参数结构，可直接用于 tool_reflect 一次性调用；需常驻请用 tool_replace page-in。'
                 : card.schemaState === 'visible'
                   ? '完整 schema 已在当前轮次工具定义中。'
                   : '该页尚未授权或非工具页；完整 schema 需先处理能力/插件或 page-in 后读取。',
@@ -546,13 +1181,153 @@ export function describeToolDiscoveryCards(
     missingIds,
     message: missingIds.isEmpty
       ? '已读取工具页详情；reflect-eligible 工具页的 inputSchema 可直接用于 tool_reflect。'
-      : '部分工具页 id 不存在；请回到 tool_space(find) 重新选择。',
+      : '部分工具页 id 不存在；请回到 tool_find 重新选择。',
   }
 }
 
 function protectedCategoryIds(categoryIds: readonly ToolCategoryId[]): ToolCategoryId[] {
   const protectedSet = new Set(DefaultEnabledToolCategories)
   return [...new Set(categoryIds.filter((id) => protectedSet.has(id)))]
+}
+
+type ToolSpaceReplacePageDetail = Pick<
+  ToolDiscoveryCard,
+  | 'id'
+  | 'kind'
+  | 'name'
+  | 'categoryId'
+  | 'availability'
+  | 'schemaState'
+  | 'schemaPolicy'
+  | 'nextAction'
+  | 'resident'
+  | 'reflectEligible'
+  | 'reasons'
+> & {
+  activation: ToolActivationGuide
+}
+
+function summarizeReplacePage(card: ToolDiscoveryCard): ToolSpaceReplacePageDetail {
+  return {
+    id: card.id,
+    kind: card.kind,
+    name: card.name,
+    categoryId: card.categoryId,
+    availability: card.availability,
+    schemaState: card.schemaState,
+    schemaPolicy: card.schemaPolicy,
+    nextAction: card.nextAction,
+    resident: card.resident,
+    reflectEligible: card.reflectEligible,
+    reasons: card.reasons,
+    activation: buildToolActivationGuide(card),
+  }
+}
+
+function summarizeReplacePages(
+  ids: readonly string[],
+  cardsById: ReadonlyMap<string, ToolDiscoveryCard>
+): ToolSpaceReplacePageDetail[] {
+  return [...new Set(ids)]
+    .map((id) => cardsById.get(id))
+    .filter(isPresent)
+    .map(summarizeReplacePage)
+}
+
+function hasToolSpaceReason(
+  details: readonly ToolSpaceReplacePageDetail[],
+  layer: ToolDiscoveryReason['layer'],
+  code: string
+): boolean {
+  return details.some((detail) =>
+    detail.reasons.some((reason) => reason.layer === layer && reason.code === code)
+  )
+}
+
+function resolveWorkspaceRootBootstrapRecommendation(
+  cardsById: ReadonlyMap<string, ToolDiscoveryCard>,
+  blockedDetails: readonly ToolSpaceReplacePageDetail[]
+): {
+  missingWorkspaceRoot: boolean
+  recommendedPageIn: string[]
+  recommendedTools: string[]
+  userActionHint: Nullable<string>
+} {
+  const missingWorkspaceRoot = hasToolSpaceReason(blockedDetails, 'workspace', 'missing_root')
+  if (!missingWorkspaceRoot) {
+    return {
+      missingWorkspaceRoot: false,
+      recommendedPageIn: [],
+      recommendedTools: [],
+      userActionHint: null,
+    }
+  }
+
+  const workspaceRootTool = cardsById.get('tool:manage_workspace_roots')
+  if (workspaceRootTool?.availability === 'visible') {
+    return {
+      missingWorkspaceRoot: true,
+      recommendedPageIn: [],
+      recommendedTools: ['manage_workspace_roots'],
+      userActionHint: null,
+    }
+  }
+  if (
+    workspaceRootTool &&
+    (workspaceRootTool.availability === 'loadable' ||
+      workspaceRootTool.availability === 'requires_approval')
+  ) {
+    return {
+      missingWorkspaceRoot: true,
+      recommendedPageIn: ['tool:manage_workspace_roots'],
+      recommendedTools: [],
+      userActionHint: null,
+    }
+  }
+
+  return {
+    missingWorkspaceRoot: true,
+    recommendedPageIn: [],
+    recommendedTools: [],
+    userActionHint:
+      '需要用户提供一个真实项目目录，或先在界面中加入/切换 active workspace root。',
+  }
+}
+
+function buildReplaceNextTurnHint(input: {
+  preparedTools: readonly string[]
+  enabledCapabilities: readonly ToolCategoryId[]
+  requiresApprovalDetails: readonly ToolSpaceReplacePageDetail[]
+  requiresUserActionDetails: readonly ToolSpaceReplacePageDetail[]
+  skippedPageDetails: readonly ToolSpaceReplacePageDetail[]
+  recommendedPageIn: readonly string[]
+  recommendedTools: readonly string[]
+  userActionHint: Nullable<string>
+  missingWorkspaceRoot: boolean
+}): string {
+  if (input.missingWorkspaceRoot) {
+    if (!input.recommendedTools.isEmpty) {
+      return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 manage_workspace_roots(action=list/add/switch) 确认或进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。'
+    }
+    if (!input.recommendedPageIn.isEmpty) {
+      return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 manage_workspace_roots(action=list/add/switch) 进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。`
+    }
+    return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请先让用户添加或切换工作区 root。'}`
+  }
+
+  if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) {
+    return '工具页替换已记录；下一轮 AI SDK tools 会按固定工具空间预算动态暴露实际可调用工具 schema。'
+  }
+
+  if (!input.requiresApprovalDetails.isEmpty || !input.requiresUserActionDetails.isEmpty) {
+    return '没有新的工具页被换入；请根据 requiresApprovalDetails / requiresUserActionDetails 的 reasons 处理授权、插件或用户动作。'
+  }
+
+  if (!input.skippedPageDetails.isEmpty) {
+    return '没有新的工具页被换入；请查看 skippedPageDetails 的 reasons，并改用可见工具、换入推荐页或重新查询工具页。'
+  }
+
+  return '没有新的工具页被换入；请回到 tool_find/tool_page/tool_read 重新确认目标页。'
 }
 
 export async function replaceToolSpacePages(
@@ -680,6 +1455,17 @@ export async function replaceToolSpacePages(
     ctx.codingSession.disableToolNames?.([...new Set(pageOutTools)], input.reason)
   }
 
+  const requiresApprovalDetails = summarizeReplacePages(requiresApproval, cardsById)
+  const requiresUserActionDetails = summarizeReplacePages(requiresUserAction, cardsById)
+  const skippedPageDetails = summarizeReplacePages(skippedPages, cardsById)
+  const unavailableTargetDetails = skippedPageDetails
+  const bootstrapRecommendation = resolveWorkspaceRootBootstrapRecommendation(cardsById, [
+    ...requiresUserActionDetails,
+    ...skippedPageDetails,
+  ])
+  const preparedToolSet = new Set(preparedTools)
+  const enabledCapabilitySetForResult = new Set(enabledCapabilities)
+
   return {
     op: 'replace' as const,
     pageIn,
@@ -690,12 +1476,37 @@ export async function replaceToolSpacePages(
     disabledCapabilities: [...new Set(disabledCapabilities)],
     requiresApproval: [...new Set(requiresApproval)],
     requiresUserAction: [...new Set(requiresUserAction)],
+    requiresApprovalDetails,
+    requiresUserActionDetails,
     skippedPages: [...new Set(skippedPages)],
+    skippedPageDetails,
     unavailableTargets: [...new Set(skippedPages)],
-    nextTurnHint:
-      preparedTools.isEmpty && enabledCapabilities.isEmpty
-        ? '没有新的工具页被换入；请根据 requiresApproval / requiresUserAction / skippedPages 处理。'
-        : '工具页替换已记录；下一轮 AI SDK tools 会按固定工具空间预算动态暴露实际可调用工具 schema。',
+    unavailableTargetDetails,
+    recommendedPageIn: bootstrapRecommendation.recommendedPageIn,
+    recommendedTools: bootstrapRecommendation.recommendedTools,
+    userActionHint: bootstrapRecommendation.userActionHint,
+    blockedBy: [
+      ...new Set(
+        [
+          ...requiresApprovalDetails,
+          ...requiresUserActionDetails,
+          ...skippedPageDetails,
+        ].flatMap((detail) =>
+          detail.reasons.map((reason) => `${reason.layer}.${reason.code}`)
+        )
+      ),
+    ],
+    nextTurnHint: buildReplaceNextTurnHint({
+      preparedTools: [...preparedToolSet],
+      enabledCapabilities: [...enabledCapabilitySetForResult],
+      requiresApprovalDetails,
+      requiresUserActionDetails,
+      skippedPageDetails,
+      recommendedPageIn: bootstrapRecommendation.recommendedPageIn,
+      recommendedTools: bootstrapRecommendation.recommendedTools,
+      userActionHint: bootstrapRecommendation.userActionHint,
+      missingWorkspaceRoot: bootstrapRecommendation.missingWorkspaceRoot,
+    }),
     message: 'ContextOS 工具页替换已处理。',
   }
 }
@@ -709,6 +1520,9 @@ export async function runToolSpace(
   }
   if (input.op === 'page') {
     return pageToolDiscoveryCards(ctx, input)
+  }
+  if (input.op === 'map') {
+    return mapToolDiscoveryCards(ctx, input)
   }
   if (input.op === 'read') {
     return describeToolDiscoveryCards(ctx, input)

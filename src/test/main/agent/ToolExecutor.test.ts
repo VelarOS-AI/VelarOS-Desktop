@@ -582,6 +582,11 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
   assert.equal(results[0]?.error, 'Tool is not available in the current model turn: hidden_tool')
   assert.equal((results[0]?.result as any)?.error, 'tool_unavailable')
   assert.equal((results[0]?.result as any)?.toolName, 'hidden_tool')
+  assert.match(((results[0]?.result as any)?.nextActions ?? []).join('\n'), /tool_map/)
+  assert.match(((results[0]?.result as any)?.nextActions ?? []).join('\n'), /tool_reflect/)
+  assert.equal((results[0]?.result as any)?.toolSpaceRecovery?.query, 'hidden_tool')
+  assert.equal((results[0]?.result as any)?.toolSpaceRecovery?.pageId, 'tool:hidden_tool')
+  assert.equal((results[0]?.result as any)?.toolSpaceRecovery?.capabilityId, null)
 })
 
 test('ToolExecutor lets reflection proxy call an authorized hidden tool', async () => {
@@ -1069,15 +1074,24 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'enter_browser_site')
   assert.match(results[1]?.error ?? '', /not available/i)
-  assert.deepEqual(results[1]?.result, {
-    error: 'tool_unavailable',
-    reason: '当前处于 browser mode，工作区修改未激活；请先退出浏览器会话或切换到项目工作区。',
-    toolName: 'write_file',
-    details: {
-      categoryId: 'workspace-edit',
-      unavailableReason: 'browser-mode-isolation',
-    },
+  assert.equal((results[1]?.result as any)?.error, 'tool_unavailable')
+  assert.equal(
+    (results[1]?.result as any)?.reason,
+    '当前处于 browser mode，工作区修改未激活；请先退出浏览器会话或切换到项目工作区。'
+  )
+  assert.equal((results[1]?.result as any)?.toolName, 'write_file')
+  assert.deepEqual((results[1]?.result as any)?.details, {
+    categoryId: 'workspace-edit',
+    unavailableReason: 'browser-mode-isolation',
   })
+  assert.match(((results[1]?.result as any)?.nextActions ?? []).join('\n'), /tool_map/)
+  assert.match(((results[1]?.result as any)?.nextActions ?? []).join('\n'), /激活|启用|进入/)
+  assert.equal((results[1]?.result as any)?.toolSpaceRecovery?.query, 'write_file')
+  assert.equal((results[1]?.result as any)?.toolSpaceRecovery?.pageId, 'tool:write_file')
+  assert.equal(
+    (results[1]?.result as any)?.toolSpaceRecovery?.capabilityId,
+    'capability:workspace-edit'
+  )
   assert.equal(writeToolExecuted, false)
 })
 

@@ -48,6 +48,14 @@ interface SubAgentToolScope {
   allowedCategories: ToolCategoryId[]
 }
 
+const ToolSpaceControlToolNames = [
+  'tool_map',
+  'tool_find',
+  'tool_page',
+  'tool_read',
+  'tool_replace',
+] as const
+
 interface SubAgentContextBase {
   abortSignal: AbortSignal
   log: unknown
@@ -172,7 +180,8 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
         return false
       }
       return (
-        args.roleResolution.allowedTools.includes(toolName) || toolName === 'tool_space'
+        args.roleResolution.allowedTools.includes(toolName) ||
+        ToolSpaceControlToolNames.includes(toolName as (typeof ToolSpaceControlToolNames)[number])
       )
     }
   )
@@ -208,7 +217,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
   const allowedToolSet = new Set(args.allowedTools)
   const allowedCategorySet = new Set(args.allowedCategories)
   const roleToolSet = new Set(
-    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, 'tool_space'])
+    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, ...ToolSpaceControlToolNames])
   )
   const expandAllowedToolsForCategories = (categories: readonly ToolCategoryId[]): void => {
     const enabledCategories = categories.filter(

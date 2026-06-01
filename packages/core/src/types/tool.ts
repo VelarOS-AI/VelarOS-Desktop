@@ -142,7 +142,7 @@ export type ToolCategoryId =
   | 'knowledge'
   | 'office'
   | 'system-control'
-  /** 虚拟总开关：在 tool_space(replace) 中展开为 workspace-inspect / edit / execute。 */
+  /** 虚拟总开关：在 tool_replace 中展开为 workspace-inspect / edit / execute。 */
   | 'workspace'
   | 'workspace-inspect'
   | 'workspace-edit'
@@ -197,6 +197,11 @@ export interface ToolExposurePolicy {
   tier?: ToolExposureTier
   /** 同 tier 内的稳定排序；数字越小越优先。 */
   rank?: number
+  /**
+   * 运行态内核工具：已授权时始终直接暴露完整 schema，不参与普通工具页 maxToolCount 裁剪。
+   * 适用于 tool_map/tool_find/tool_page/tool_read/tool_replace 和 tool_reflect 这类工具空间启动盘；其它能力默认经工具页按需加载。
+   */
+  alwaysResident?: boolean
   /** 针对某个运行模式的直接暴露/排序覆盖。 */
   profiles?: Partial<Record<ToolExposureProfileId, ToolExposureProfilePolicy>>
 }

@@ -202,7 +202,7 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
       hasPromptFeatureAccess: () => true,
     } as any,
     roleState: {
-      getAllowedToolNames: () => ['tool_space'],
+      getAllowedToolNames: () => ['tool_map'],
       getEnabledToolCategories: () => ['general'],
       getResolution: () =>
         ({
@@ -238,12 +238,12 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
   assert.deepEqual(calls, [])
 
   context.listToolCategories('all')
-  assert.deepEqual(calls, [{ method: 'listCategories', allowList: ['tool_space'] }])
+  assert.deepEqual(calls, [{ method: 'listCategories', allowList: ['tool_map'] }])
 
   context.listToolCategories('enabled')
   assert.deepEqual(calls, [
-    { method: 'listCategories', allowList: ['tool_space'] },
-    { method: 'listCategories', allowList: ['tool_space'] },
+    { method: 'listCategories', allowList: ['tool_map'] },
+    { method: 'listCategories', allowList: ['tool_map'] },
   ])
 })
 

@@ -258,7 +258,7 @@ export interface ToolContext {
   listToolCategories: (scope?: ToolAvailabilityScope) => ToolCategoryOverview[]
   /**
    * 返回某个已授权工具的真实 JSON input schema（按当前 surface），未授权时为 null。
-   * 供 ContextOS `tool_space read` 对 reflect-eligible 工具暴露权威参数；不改变会话状态。
+   * 供 ContextOS `tool_read` 对 reflect-eligible 工具暴露权威参数；不改变会话状态。
    */
   describeToolInputSchema?: (
     toolName: string

@@ -588,10 +588,10 @@ function matchReasonForToolSpacePage(card: ToolSpacePage): string {
     return '工具页已驻留，可直接调用完整 schema。'
   }
   if (card.availability === 'loadable') {
-    return '工具页可按需换入；调用前用 tool_space(replace) page-in。'
+    return '工具页可按需换入；调用前用 tool_replace page-in。'
   }
   if (card.availability === 'requires_approval') {
-    return '能力尚未启用；需要先通过 tool_space(replace) 请求授权。'
+    return '能力尚未启用；需要先通过 tool_replace 请求授权。'
   }
   if (card.availability === 'requires_user_action') {
     return '能力依赖用户手动开启插件、连接器或工作区。'

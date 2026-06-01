@@ -26,6 +26,7 @@ import type {
 } from './ExecutionPolicy'
 import { ToolExecutionPolicy } from './ExecutionPolicy'
 import { resolveToolResultMeta } from './result-effects'
+import { buildToolSpaceRecoveryGuide, type ToolSpaceRecoveryGuide } from './tool-space-recovery'
 
 const log = logRuntime.tag('ToolExecutor')
 const TimedToolCallToolName = 'call_tool_with_timeout'
@@ -484,10 +485,12 @@ export class ToolExecutor {
   ): Promise<ToolResult> {
     if (!this.isToolVisible(wrapperTool.toolName)) {
       const unavailable = `Tool is not available in the current model turn: ${wrapperTool.toolName}`
+      const recovery = buildToolSpaceRecoveryGuide({ toolName: wrapperTool.toolName })
       return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_unavailable',
         reason: unavailable,
         targetToolName: wrapperTool.toolName,
+        recovery,
       })
     }
 
@@ -533,11 +536,13 @@ export class ToolExecutor {
 
     if (!this.isToolVisible(toolName)) {
       const unavailable = `Tool is not available in the current model turn: ${toolName}`
+      const recovery = buildToolSpaceRecoveryGuide({ toolName })
       return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_unavailable',
         reason: unavailable,
         targetToolName: toolName,
         timeoutMs,
+        recovery,
       })
     }
 
@@ -628,10 +633,12 @@ export class ToolExecutor {
   ): Promise<ToolResult> {
     if (!this.isToolVisible(wrapperTool.toolName)) {
       const unavailable = `Tool is not available in the current model turn: ${wrapperTool.toolName}`
+      const recovery = buildToolSpaceRecoveryGuide({ toolName: wrapperTool.toolName })
       return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_unavailable',
         reason: unavailable,
         targetToolName: wrapperTool.toolName,
+        recovery,
       })
     }
 
@@ -758,10 +765,12 @@ export class ToolExecutor {
   ): Promise<ToolResult> {
     if (!this.isToolVisible(wrapperTool.toolName)) {
       const unavailable = `Tool is not available in the current model turn: ${wrapperTool.toolName}`
+      const recovery = buildToolSpaceRecoveryGuide({ toolName: wrapperTool.toolName })
       return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_unavailable',
         reason: unavailable,
         targetToolName: wrapperTool.toolName,
+        recovery,
       })
     }
 
@@ -799,10 +808,12 @@ export class ToolExecutor {
     const hiddenStep = chain.steps.find((step) => !this.isToolVisible(step.toolName))
     if (hiddenStep) {
       const unavailable = `Tool is not available in the current model turn: ${hiddenStep.toolName}`
+      const recovery = buildToolSpaceRecoveryGuide({ toolName: hiddenStep.toolName })
       return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_unavailable',
         reason: unavailable,
         targetToolName: hiddenStep.toolName,
+        recovery,
       })
     }
 
@@ -1181,7 +1192,7 @@ export class ToolExecutor {
    * “控制类工具”作为目标，原因有二：
    *  1. 三个嵌套包装器自身（ControlToolNames）——避免包装器递归包装；
    *  2. 任意 `role: 'control'` 的编排/控制工具（dispatch_agent、update_plan、
-   *     show_user_action_cards、switch_run_profile、tool_space 等）——避免通过反射或链式调用
+   *     show_user_action_cards、switch_run_profile、tool_map 等）——避免通过反射或链式调用
    *     绕过当前轮可见性做递归编排（设计要求：tool_reflect/timed/chain 不得反射调用 control tools）。
    *
    * 这里把“控制类工具”的判定收敛到单一入口：名字命中嵌套包装器，或 registry 声明 role==='control'。
@@ -1207,8 +1218,16 @@ export class ToolExecutor {
       reason: string
       targetToolName: string
       timeoutMs?: number
+      recovery?: ToolSpaceRecoveryGuide
     }
   ): ToolResult {
+    const recoveryFields = input.recovery
+      ? {
+          nextActions: input.recovery.nextActions,
+          toolSpaceRecovery: input.recovery,
+        }
+      : {}
+
     return {
       toolCallId: wrapperTool.toolCallId,
       toolName: wrapperTool.toolName,
@@ -1220,6 +1239,7 @@ export class ToolExecutor {
         wrapperToolName: wrapperTool.toolName,
         timeoutMs: toNullable(input.timeoutMs),
         timedOut: false,
+        ...recoveryFields,
       },
     }
   }

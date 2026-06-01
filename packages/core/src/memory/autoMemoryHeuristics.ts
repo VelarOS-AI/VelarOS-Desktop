@@ -38,7 +38,7 @@ const SensitiveCredentialPatterns = [
   /\bsk-[a-z0-9]{16,}\b/i,
 ]
 
-const ValuePatterns: WeightedPattern[] = [
+const QuestionValuePatterns: WeightedPattern[] = [
   {
     reason: 'explicit-memory-request',
     score: 5,
@@ -50,6 +50,9 @@ const ValuePatterns: WeightedPattern[] = [
     pattern:
       /以后|下次|偏好|喜欢|不喜欢|我的名字|我叫|请叫我|我是|我的习惯|默认|prefer|preference|my name is|call me|default to/i,
   },
+]
+
+const CombinedValuePatterns: WeightedPattern[] = [
   {
     reason: 'behavior-rule',
     score: 3,
@@ -87,8 +90,12 @@ const ValuePatterns: WeightedPattern[] = [
   },
 ]
 
-const LowValueQuestionPatterns = [
+const GreetingQuestionPatterns = [
   /^(?:你好|您好|嗨|哈喽|在吗|谢谢|感谢|好的|好|嗯|哦|收到|ok|hi|hello|hey|thanks|thank you)[。！？!?.\s]*$/i,
+]
+
+const LowValueQuestionPatterns = [
+  ...GreetingQuestionPatterns,
   /^(?:继续|再来|说说|解释一下|什么意思)[。！？!?.\s]*$/i,
 ]
 
@@ -136,16 +143,30 @@ export function analyzeAutoMemoryValue(question: string, answer: string): AutoMe
   let score = 0
   const reasons: AutoMemoryValueReason[] = []
   const seenReasons = new Set<AutoMemoryValueReason>()
+  const addValueSignals = (patterns: WeightedPattern[], text: string): void => {
+    for (const item of patterns) {
+      if (!item.pattern.test(text) || seenReasons.has(item.reason)) {
+        continue
+      }
 
-  for (const item of ValuePatterns) {
-    if (!item.pattern.test(combinedText) || seenReasons.has(item.reason)) {
-      continue
+      seenReasons.add(item.reason)
+      reasons.push(item.reason)
+      score += item.score
     }
-
-    seenReasons.add(item.reason)
-    reasons.push(item.reason)
-    score += item.score
   }
+
+  addValueSignals(QuestionValuePatterns, normalizedQuestion)
+
+  if (matchesAny(GreetingQuestionPatterns, normalizedQuestion) && reasons.isEmpty) {
+    return {
+      shouldAttempt: false,
+      score: 0,
+      reasons: [],
+      skipReason: 'low-value',
+    }
+  }
+
+  addValueSignals(CombinedValuePatterns, combinedText)
 
   const likelySmallTalk =
     matchesAny(LowValueQuestionPatterns, normalizedQuestion) &&

@@ -174,8 +174,7 @@ test('CodingSessionTracker blocks reloading already enabled prompt features', ()
   const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
 
   assert.equal(
-    tracker.getRedundantToolCallMessage?.('tool_space', {
-      op: 'replace',
+    tracker.getRedundantToolCallMessage?.('tool_replace', {
       pageIn: ['plugin:office-document'],
       reason: 'Need Word output',
     }),
@@ -185,8 +184,7 @@ test('CodingSessionTracker blocks reloading already enabled prompt features', ()
   tracker.grantSessionToolCategoryApproval?.('office')
 
   assert.match(
-    tracker.getRedundantToolCallMessage?.('tool_space', {
-      op: 'replace',
+    tracker.getRedundantToolCallMessage?.('tool_replace', {
       pageIn: ['plugin:office-document'],
       reason: 'Need Word output',
     }) ?? '',
@@ -194,13 +192,12 @@ test('CodingSessionTracker blocks reloading already enabled prompt features', ()
   )
 })
 
-test('CodingSessionTracker does not block distinct tool_space searches', () => {
+test('CodingSessionTracker does not block distinct tool_find searches', () => {
   const tracker = new CodingSessionTracker(['general'])
 
   tracker.recordToolCallResult(
-    'tool_space',
+    'tool_find',
     {
-      op: 'find',
       query: 'workspace read project',
       kind: 'tool',
       availability: 'all',
@@ -211,8 +208,7 @@ test('CodingSessionTracker does not block distinct tool_space searches', () => {
   )
 
   assert.equal(
-    tracker.getRedundantToolCallMessage?.('tool_space', {
-      op: 'find',
+    tracker.getRedundantToolCallMessage?.('tool_find', {
       query: 'project roots',
       kind: 'tool',
       availability: 'all',
@@ -222,8 +218,7 @@ test('CodingSessionTracker does not block distinct tool_space searches', () => {
     null
   )
   assert.match(
-    tracker.getRedundantToolCallMessage?.('tool_space', {
-      op: 'find',
+    tracker.getRedundantToolCallMessage?.('tool_find', {
       query: 'workspace read project',
       kind: 'tool',
       availability: 'all',

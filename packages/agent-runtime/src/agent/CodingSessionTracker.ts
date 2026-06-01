@@ -802,7 +802,7 @@ class CodingSessionTracker {
   /**
    * 计算本轮“新发生缺页”的 page-in 工具并标记已上报。
    *
-   * 背景：模型 tool_space replace page-in 的工具进入 budgetOverrideToolNames 获得驻留优先级，
+   * 背景：模型 tool_replace page-in 的工具进入 budgetOverrideToolNames 获得驻留优先级，
    * 但固定工具空间是硬预算——当驻留集合本身超出 maxToolSchemaChars 时，部分 page-in 工具仍会被换出。
    * 若对模型静默，模型会困惑“为什么换入的工具下一轮不见了”。这里把换出的 page-in 工具回报给上层，
    * 由 agent loop 注入一条 system 提醒。

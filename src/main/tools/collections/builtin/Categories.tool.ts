@@ -1,53 +1,144 @@
+import type { z } from 'zod'
+
 import { defineVelaTool } from '../../ToolTypes'
 
-import type { ToolSpaceInput } from './Categories'
-import { runToolSpace, toolSpaceSchema } from './Categories'
+import {
+  runToolSpace,
+  toolSpaceFindMethodSchema,
+  toolSpaceMapMethodSchema,
+  toolSpacePageMethodSchema,
+  toolSpaceReadMethodSchema,
+  toolSpaceReplaceMethodSchema,
+  toolSpaceSchema,
+} from './Categories'
 
-const toolSpace = defineVelaTool<ToolSpaceInput>({
-  name: 'tool_space',
+type ToolSpaceMapMethodInput = z.input<typeof toolSpaceMapMethodSchema>
+type ToolSpaceFindMethodInput = z.input<typeof toolSpaceFindMethodSchema>
+type ToolSpacePageMethodInput = z.input<typeof toolSpacePageMethodSchema>
+type ToolSpaceReadMethodInput = z.input<typeof toolSpaceReadMethodSchema>
+type ToolSpaceReplaceMethodInput = z.input<typeof toolSpaceReplaceMethodSchema>
+
+const toolSpaceMap = defineVelaTool<ToolSpaceMapMethodInput>({
+  name: 'tool_map',
   role: 'control',
   category: 'general',
-  summary:
-    'ContextOS 工具空间系统调用：find/page/read/replace 统一管理工具页查找、分页、读取和驻留替换。',
+  summary: '结构化展开 ContextOS 系统工具地图：按分类返回状态、功能摘要和一类激活方法。',
   suitable: [
-    '需要寻找非常用工具，但不想把完整 schema 放进上下文。',
-    '需要分页读取工具页表，或读取某个工具页的用途、风险和下一步操作。',
-    '需要把工具页换入固定工具空间，让下一轮 AI SDK tools 真实暴露目标工具 schema。',
+    '需要查看系统所有工具/能力的状态清单。',
+    '需要知道某一类能力如何激活，而不是逐个猜工具。',
+    '工具找不到或被拦截后，需要先建立全局工具地图。',
   ],
-  forbidden: [
-    '不要用它执行目标工具；执行应在下一轮通过 AI SDK 暴露出的真实工具完成，或用 tool_reflect 一次性调用。',
-    '不要把未授权工具页的说明当作正式参数；只有 read 对 reflect-eligible 工具返回的 inputSchema 才是权威结构。',
-    '不要尝试静默开启插件或连接器；插件页只返回用户动作需求。',
-  ],
+  forbidden: ['不要用它执行目标工具；它只返回工具地图和激活路径。'],
   protocol: [
-    'find：按意图检索工具页摘要。',
-    'page：按类型、状态、分类分页读取工具页表。',
-    'read：读取指定工具页元数据。',
-    'replace：page-in/page-out 工具页；page-in 后由下一轮 AI SDK tools 动态暴露真实 schema。',
+    '每个 category 头部包含 capability 页，可用 tool_replace 一类激活。',
+    '每个 tool 页包含 activation：direct_call、reflect_or_page_in、request_approval、request_user_action 或 inspect_reasons。',
   ],
-  usage: ['传 op 选择 find/page/read/replace；replace 需要 reason。'],
+  usage: ['默认展开全部工具地图；可用 kind、availability、categoryIds 缩小范围。'],
   examples: [
-    { op: 'find', query: 'workspace read', availability: 'all' },
-    { op: 'page', kind: 'tool', availability: 'loadable', limit: 20 },
-    { op: 'read', ids: ['tool:velaros_workspace_read'], detail: 'full' },
-    {
-      op: 'replace',
-      pageIn: ['tool:velaros_workspace_read'],
-      reason: '需要读取项目文件内容',
-    },
+    { kind: 'all', availability: 'all' },
+    { kind: 'tool', availability: 'loadable', categoryIds: ['workspace'] },
   ],
   notes: [
-    '这是系统级工具页表，不是某个集合自己的压缩格式。',
-    '固定工具空间以内存预算为主；maxToolCount 只是软护栏。',
+    '这是首选入口：先看结构化状态清单、依赖关系和一类激活路径，再决定 read/replace/reflect。',
   ],
-  schema: toolSpaceSchema,
+  schema: toolSpaceMapMethodSchema,
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) =>
+    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'map', ...toolSpaceMapMethodSchema.parse(input) })),
+})
+
+const toolSpaceFind = defineVelaTool<ToolSpaceFindMethodInput>({
+  name: 'tool_find',
+  role: 'control',
+  category: 'general',
+  summary: '按意图搜索 ContextOS 工具页，返回状态、功能摘要和激活方法。',
+  suitable: ['按任务短语、工具名、能力名查找候选工具页。'],
+  forbidden: ['不要用它执行目标工具。'],
+  protocol: ['返回页 id 后，用 tool_read 看 schema，或用 tool_replace 激活/换入。'],
+  usage: ['传 query；需要包含隐藏/未启用工具时 availability="all"。'],
+  examples: [{ query: 'workspace read', availability: 'all' }],
+  notes: ['找不到工具或被拦截时优先查 availability="all"，不要重复调用失败工具。'],
+  schema: toolSpaceFindMethodSchema,
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) =>
+    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'find', ...toolSpaceFindMethodSchema.parse(input) })),
+})
+
+const toolSpacePage = defineVelaTool<ToolSpacePageMethodInput>({
+  name: 'tool_page',
+  role: 'control',
+  category: 'general',
+  summary: '分页读取 ContextOS 工具页表，适合扫描大量工具的状态与摘要。',
+  suitable: ['需要平铺分页扫描工具页。'],
+  forbidden: ['需要按分类看全局状态时优先用 tool_map。'],
+  protocol: ['用 cursor 继续下一页；每页返回 activation 和 statusSummary。'],
+  usage: ['传 kind、availability、limit；第一页省略 cursor。'],
+  examples: [{ kind: 'tool', availability: 'all', limit: 40 }],
+  notes: ['适合低成本扫描；需要按能力理解依赖时优先 tool_map。'],
+  schema: toolSpacePageMethodSchema,
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) =>
+    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'page', ...toolSpacePageMethodSchema.parse(input) })),
+})
+
+const toolSpaceRead = defineVelaTool<ToolSpaceReadMethodInput>({
+  name: 'tool_read',
+  role: 'control',
+  category: 'general',
+  summary: '读取指定工具页详情；对 reflect-eligible 工具可返回权威 inputSchema。',
+  suitable: ['准备 tool_reflect 一次性调用前读取 schema_preview。', '确认某个工具页的风险、权限、reasons 和激活路径。'],
+  forbidden: ['不要读取未授权工具后猜参数；只有返回 inputSchema 才是权威结构。'],
+  protocol: ['detail="schema_preview" 时，对 visible/loadable 工具返回 inputSchema。'],
+  usage: ['传 ids；id 来自 tool_map/tool_find/tool_page。'],
+  examples: [{ ids: ['tool:velaros_workspace_read'], detail: 'schema_preview' }],
+  notes: ['read 只读取说明和 schema，不改变固定工具空间。'],
+  schema: toolSpaceReadMethodSchema,
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) =>
+    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'read', ...toolSpaceReadMethodSchema.parse(input) })),
+})
+
+const toolSpaceReplace = defineVelaTool<ToolSpaceReplaceMethodInput>({
+  name: 'tool_replace',
+  role: 'control',
+  category: 'general',
+  summary: '换入/换出工具页，或按 capability 一类激活能力；影响后续 AI SDK tools 暴露。',
+  suitable: [
+    '需要一类激活 capability:*。',
+    '需要把 loadable 工具换入可见工具空间供连续调用。',
+    '需要 page-out 不再使用的工具页。',
+  ],
+  forbidden: ['不要用它执行目标工具；replace 后下一轮再调用真实工具。'],
+  protocol: [
+    'pageIn 可传 tool:* 或 capability:*；capability:* 表示一类激活。',
+    'requiresUserActionDetails / requiresApprovalDetails 会说明阻塞原因和下一步。',
+  ],
+  usage: ['传 pageIn/pageOut 和 reason。'],
+  examples: [
+    { pageIn: ['capability:workspace'], reason: '需要进入完整工作区能力' },
+    { pageIn: ['tool:velaros_workspace_read'], reason: '需要连续读取项目文件' },
+  ],
+  notes: ['replace 只调整工具页驻留/能力状态；实际工具调用发生在下一轮或由 tool_reflect 一次性完成。'],
+  schema: toolSpaceReplaceMethodSchema,
   permissions: [],
   isConcurrencySafe: () => false,
-  execute: async (input, ctx) => runToolSpace(ctx, toolSpaceSchema.parse(input)),
+  execute: async (input, ctx) =>
+    runToolSpace(
+      ctx,
+      toolSpaceSchema.parse({ op: 'replace', ...toolSpaceReplaceMethodSchema.parse(input) })
+    ),
 })
 
 const categoriesTools = {
-  tool_space: toolSpace,
+  tool_map: toolSpaceMap,
+  tool_find: toolSpaceFind,
+  tool_page: toolSpacePage,
+  tool_read: toolSpaceRead,
+  tool_replace: toolSpaceReplace,
 }
 
 export { categoriesTools }

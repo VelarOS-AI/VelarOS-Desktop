@@ -80,12 +80,12 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
     '隐藏工具反射代理：在不把目标工具 schema 驻留到 AI SDK tools 的情况下，受控调用一个已授权但当前隐藏的工具。',
   suitable: [
     '只需要偶发调用一次隐藏工具，page-in 下一轮会浪费固定工具空间。',
-    '已经通过 tool_space(read) 确认目标工具用途，并能提供符合目标 schema 的参数。',
+    '已经通过 tool_read 确认目标工具用途，并能提供符合目标 schema 的参数。',
   ],
   forbidden: [
     '不要用它绕过权限、确认流或插件开启流程。',
     '不要调用控制工具或未知工具。',
-    '需要连续使用某工具时，优先 tool_space(replace) 换入，让下一轮 AI SDK 暴露真实 schema。',
+    '需要连续使用某工具时，优先 tool_replace 换入，让下一轮 AI SDK 暴露真实 schema。',
   ],
   protocol: [
     '目标工具仍走同一个 ToolExecutor、ExecutionPolicy、权限校验、确认流和审计事件。',
@@ -100,7 +100,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
       reason: '只需要一次读取，不值得 page-in 常驻',
     },
   ],
-  notes: ['反射调用不改变后续 AI SDK tools；需要常驻请使用 tool_space replace。'],
+  notes: ['反射调用不改变后续 AI SDK tools；需要常驻请使用 tool_replace。'],
   schema: reflectToolCallSchema,
   permissions: [],
   isConcurrencySafe: () => false,

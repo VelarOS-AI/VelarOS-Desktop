@@ -2437,7 +2437,11 @@ export const zhCNMessages = {
       'memory:write': '记忆写入',
     },
     toolNames: {
-      tool_space: '工具空间',
+      tool_map: '工具地图',
+      tool_find: '查找工具',
+      tool_page: '分页工具表',
+      tool_read: '读取工具页',
+      tool_replace: '加载工具页',
       tool_reflect: '反射调用工具',
       show_user_action_card: '推送行动卡片',
       show_user_action_cards: '推送动作卡片组',
@@ -2607,8 +2611,12 @@ export const zhCNMessages = {
       switch_run_profile: '切换运行模式',
     },
     toolDescriptions: {
-      tool_space:
-        'ContextOS 工具空间系统调用：find/page/read/replace 工具页；page-in 会在固定 schema 内存预算下更新下一轮 AI SDK tools。',
+      tool_map:
+        '展开 ContextOS 工具地图，查看工具状态、依赖、摘要和激活路径。',
+      tool_find: '按任务意图、工具名、能力或插件搜索 ContextOS 工具页。',
+      tool_page: '按类型、状态和分类分页读取 ContextOS 工具页表。',
+      tool_read: '读取工具页元数据；对可反射工具返回权威输入 schema。',
+      tool_replace: '在固定 schema 内存预算下换入/换出工具页，或按能力分类一类激活。',
       tool_reflect:
         '一次性反射调用已授权的隐藏工具；不会把工具页常驻到后续轮次，仍走正常执行器、权限策略、确认流和审计事件。',
       show_user_action_card:

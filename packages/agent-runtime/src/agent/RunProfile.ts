@@ -22,6 +22,7 @@ interface ResolvedToolExposure {
   profileExpose?: boolean | 'discoverable'
   rankBoost: number
   categoryRank: number
+  alwaysResident: boolean
 }
 
 const DefaultToolCategoryRank = Object.fromEntries(
@@ -46,6 +47,9 @@ function mergeToolExposurePolicies(
     }
     if (isNumber(policy.rank)) {
       merged.rank = policy.rank
+    }
+    if (isBoolean(policy.alwaysResident)) {
+      merged.alwaysResident = policy.alwaysResident
     }
     if (policy.profiles) {
       merged.profiles ??= {}
@@ -85,6 +89,7 @@ function resolveToolExposure(
     profileExpose: profilePolicy?.expose,
     rankBoost: profilePolicy?.rankBoost ?? 0,
     categoryRank,
+    alwaysResident: exposure.alwaysResident === true,
   }
 }
 
@@ -97,15 +102,19 @@ function shouldDirectlyExposeTool(input: {
     return true
   }
 
+  if (input.exposure.alwaysResident) {
+    return true
+  }
+
   if (isFalse(input.exposure.profileExpose) || input.exposure.profileExpose === 'discoverable') {
     return false
   }
 
-  if (input.profile === 'tiny') {
-    return input.exposure.tier === 'essential' || isTrue(input.exposure.profileExpose)
+  if (isTrue(input.exposure.profileExpose)) {
+    return true
   }
 
-  return input.exposure.tier === 'essential' || input.exposure.tier === 'common'
+  return false
 }
 
 function getToolExposureScore(exposure: ResolvedToolExposure): number {
@@ -210,6 +219,13 @@ function applyToolCountBudget(
   return tools.slice(0, limit)
 }
 
+function sumToolSchemaChars(
+  tools: readonly string[],
+  toolSchemaChars: Readonly<Record<string, number>>
+): number {
+  return tools.reduce((total, toolName) => total + Math.max(0, toolSchemaChars[toolName] ?? 0), 0)
+}
+
 function applyRunProfileToolExposure(
   allowedTools: string[],
   profile: RunProfileId,
@@ -243,36 +259,60 @@ function applyRunProfileToolExposure(
   // 生效时它是固定工具空间的主约束；maxToolCount 只作为带容错的软护栏。
   const schemaBudgetActive =
     isNumber(maxToolSchemaChars) && isPresent(options.toolSchemaChars)
-  const candidateTools = allowedTools.filter((toolName) =>
-    shouldDirectlyExposeTool({
+  const candidateTools = allowedTools.filter((toolName) => {
+    const exposure = resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName))
+    return shouldDirectlyExposeTool({
       profile,
       protected: protectedToolSet.has(toolName),
-      exposure: resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName)),
+      exposure,
     })
+  })
+  const residentTools = candidateTools.filter((toolName) =>
+    resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName)).alwaysResident
   )
-  // tiny/compact 本就按预算优先级排序；当字节预算生效时，无数量上限的档位也需要排序，
-  // 以便在触达字节上限时优先保留高价值（低分）工具，淘汰最“冷”的大 schema 工具。
-  const orderedTools =
-    profile === 'tiny' || profile === 'compact' || schemaBudgetActive
+  const pageableTools = candidateTools.filter((toolName) => !residentTools.includes(toolName))
+  const orderedResidentTools =
+    residentTools.length > 1
       ? sortToolsByBudgetPriority(
-          candidateTools,
+          residentTools,
           profile,
           toolDescriptorByName,
           options.toolSchemaChars,
           options.toolUsageScores,
           protectedToolSet
         )
-      : candidateTools
-  const exposedTools = schemaBudgetActive
+      : residentTools
+  // tiny/compact 本就按预算优先级排序；当字节预算生效时，无数量上限的档位也需要排序，
+  // 以便在触达字节上限时优先保留高价值（低分）工具，淘汰最“冷”的大 schema 工具。
+  const orderedTools =
+    profile === 'tiny' || profile === 'compact' || schemaBudgetActive
+      ? sortToolsByBudgetPriority(
+          pageableTools,
+          profile,
+          toolDescriptorByName,
+          options.toolSchemaChars,
+          options.toolUsageScores,
+          protectedToolSet
+        )
+      : pageableTools
+  const pageableSchemaBudget = schemaBudgetActive
+    ? Math.max(
+        0,
+        maxToolSchemaChars! - sumToolSchemaChars(orderedResidentTools, options.toolSchemaChars!)
+      )
+    : null
+  const exposedPageableTools = schemaBudgetActive
     ? applyToolCountBudget(
         applyToolSchemaCharBudget(orderedTools, {
-          maxToolSchemaChars: maxToolSchemaChars!,
+          maxToolSchemaChars: pageableSchemaBudget!,
           toolSchemaChars: options.toolSchemaChars!,
+          allowOversizeFirst: orderedResidentTools.isEmpty,
         }),
         maxToolCount,
         { soft: true }
       )
     : applyToolCountBudget(orderedTools, maxToolCount, { soft: false })
+  const exposedTools = [...new Set([...orderedResidentTools, ...exposedPageableTools])]
   const exposedSet = new Set(exposedTools)
 
   return {
@@ -291,6 +331,7 @@ function applyToolSchemaCharBudget(
   options: {
     maxToolSchemaChars: number
     toolSchemaChars: Readonly<Record<string, number>>
+    allowOversizeFirst?: boolean
   }
 ): string[] {
   const budget = Math.max(0, options.maxToolSchemaChars)
@@ -299,7 +340,7 @@ function applyToolSchemaCharBudget(
 
   for (const toolName of tools) {
     const cost = Math.max(0, options.toolSchemaChars[toolName] ?? 0)
-    if (used + cost > budget && !kept.isEmpty) {
+    if (used + cost > budget && (!options.allowOversizeFirst || !kept.isEmpty)) {
       continue
     }
 

@@ -208,7 +208,7 @@ class PromptStateBuilder {
       browserToolsAvailable: browserToolsLoaded,
       browserToolsRequestable:
         roleResolution.allowedTools.includes('enter_browser_site') &&
-        roleResolution.allowedTools.includes('tool_space'),
+        roleResolution.allowedTools.includes('tool_replace'),
       currentBrowserUrl: toNullable(browserContext?.url),
     })
     const browserAssetSummary =

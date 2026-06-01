@@ -187,9 +187,9 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     '复杂工具：跨文件、网页、文档、表格、幻灯片、命令执行、记忆、知识库、网页搜索、外部信息或写操作都算复杂；必须遵循本协议和工具 description 中的强制流程。',
   ]
 
-  if (hasRuntimeTool(snapshot, 'tool_space')) {
+  if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间：用 tool_space(op=find/page/read/replace) 查找、分页、读取和替换工具页；replace page-in 后下一轮 AI SDK tools 才会暴露目标工具完整 schema。'
+      '1) ContextOS 工具空间按操作系统方式使用：tool_map/tool_find/tool_page/tool_read/tool_replace 分别是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表和依赖；详细步骤以 tool_map.guide 与 activationFlow 为准。'
     )
   }
 
@@ -199,15 +199,15 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     )
   }
 
-  if (hasRuntimeTool(snapshot, 'tool_space') && hasRuntimeTool(snapshot, 'show_user_action_cards')) {
+  if (hasRuntimeTool(snapshot, 'tool_find') && hasRuntimeTool(snapshot, 'show_user_action_cards')) {
     lines.push(
-      '3) 插件：已在本轮运行态开启的插件不要重复请求；只有确认 Office、Browser Use 或 Widget 未开启且任务必需时，才先用 tool_space 查询插件页，再用 show_user_action_cards 请求用户开启。必需则 blocking=true，可选则 false。'
+      '3) 插件/权限是外设依赖：不要重复调用被拦截工具；按页表依赖请求用户动作，必须等待时 blocking=true。'
     )
   }
 
   if (hasRuntimeTool(snapshot, 'tool_reflect')) {
     lines.push(
-      '4) 隐藏反射代理：tool_reflect 只能用于一次性调用已授权但未驻留的隐藏工具；连续使用必须改用 tool_space replace page-in，让真实工具 schema 在下一轮暴露。'
+      '4) tool_reflect 只做一次性隐藏调用；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
     )
   }
 
@@ -595,7 +595,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
             lines.push(
               '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载，先让用户手动开启。',
               '- 浏览器插件尚未手动开启；不要尝试通过能力换页静默启动。',
-              '- 如当前任务确实必须检查网页，先用 tool_space 查询 browser 插件页，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
+              '- 如当前任务确实必须检查网页，先用 tool_find/tool_read 查询 browser 插件页，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
             )
             break
           case 'enter-site':
@@ -831,7 +831,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具空间：用 tool_space find/page/read 查询摘要和页表；需要完整参数时用 tool_space replace page-in，下一轮按 AI SDK 暴露的真实工具 schema 调用。缺少插件时先查 plugin 页，再用 show_user_action_cards 构造手动开启卡。',
+          '- 工具空间：按 OS 页表方式先查 tool_map.guide、状态、依赖和激活流；完整 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
         ].join('\n'),
     },
     {

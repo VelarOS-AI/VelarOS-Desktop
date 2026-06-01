@@ -78,6 +78,14 @@ test('buildAutoMemoryRequestPlan skips short low-value greetings', () => {
   assert.equal(plan, null)
 })
 
+test('buildAutoMemoryRequestPlan skips greetings even when assistant introduces itself', () => {
+  const plan = buildAutoMemoryRequestPlan(
+    completedSession('你好', '你好，我是 Codex，可以帮你写代码、运行命令、排查项目问题。')
+  )
+
+  assert.equal(plan, null)
+})
+
 test('buildAutoMemoryRequestPlan allows short explicit memory signals', () => {
   const plan = buildAutoMemoryRequestPlan(
     completedSession('记住我以后默认用中文回答', '好的，我会记住这个偏好。')

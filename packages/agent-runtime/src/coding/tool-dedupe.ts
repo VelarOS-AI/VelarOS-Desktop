@@ -11,7 +11,11 @@ import {
 } from '../tools/prompt-feature-policy'
 
 const IDEMPOTENT_TOOL_CALLS = new Set([
-  'tool_space',
+  'tool_map',
+  'tool_find',
+  'tool_page',
+  'tool_read',
+  'tool_replace',
   'update_plan',
 ])
 
@@ -65,7 +69,7 @@ function buildToolFingerprint(
     return null
   }
 
-  if (toolName === 'tool_space') {
+  if (toolName.startsWith('tool_')) {
     const normalized = normalizeToolCallFingerprintValue(args) as Record<string, unknown>
     for (const key of ['ids', 'pageIn', 'pageOut', 'categoryIds']) {
       const values = readStringArray(args[key])
@@ -142,10 +146,10 @@ function collectWorkspaceEditFailurePaths(args: Record<string, unknown>): string
 /**
  * ToolCallDeduper — 拦截幂等工具的“重复刷屏”行为。
  *
- * 背景：模型有时会连续多次发出完全相同的 tool_space(replace/read/page) / update_plan，
+ * 背景：模型有时会连续多次发出完全相同的 tool_replace/read/page/find/map / update_plan，
  * 既浪费 token 又会让用户看到大段重复输出。这里基于规范化后的入参指纹来：
  *  - 命中相同 fingerprint：返回提示文案，由调用方写入工具结果替代真正的执行；
- *  - tool_space(replace) 还会判断本次申请的能力是否其实已经开启（包含 office 的会话级授权），
+ *  - tool_replace 还会判断本次申请的能力是否其实已经开启（包含 office 的会话级授权），
  *    若已开启则返回 “redundant feature” 文案，引导模型直接调用具体工具。
  *
  * fingerprint 规范化通过 `normalizeToolCallFingerprintValue` 对对象 key 排序，
@@ -208,7 +212,7 @@ class ToolCallDeduper {
       default: {
         return [
       '已拦截重复工具空间操作：相同的工具页请求刚才已经处理过。',
-      '不要继续重复 tool_space；若工具页已换入，请等待下一轮按 AI SDK 暴露的真实工具 schema 调用，或继续下一步。',
+      `不要继续重复 ${toolName}；若工具页已换入，请等待下一轮按 AI SDK 暴露的真实工具 schema 调用，或继续下一步。`,
     ].join('\n')
       }
     }
@@ -314,7 +318,7 @@ class ToolCallDeduper {
     toolName: string,
     args: Record<string, unknown>
   ): LooseOptional<string> {
-    if (toolName !== 'tool_space' || readStringScalar(args.op) !== 'replace') {
+    if (toolName !== 'tool_replace') {
       return null
     }
 

@@ -2537,7 +2537,11 @@ export const enUSMessages = {
       'memory:write': 'Memory write',
     },
     toolNames: {
-      tool_space: 'Tool space',
+      tool_map: 'Tool map',
+      tool_find: 'Find tools',
+      tool_page: 'Page tools',
+      tool_read: 'Read tool page',
+      tool_replace: 'Load tools',
       tool_reflect: 'Reflect tool',
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
@@ -2707,8 +2711,16 @@ export const enUSMessages = {
       switch_run_profile: 'Switch run mode',
     },
     toolDescriptions: {
-      tool_space:
-        'ContextOS tool-space syscall: find/page/read/replace tool pages. Page-in updates the next model turn’s AI SDK tools under a fixed schema-memory budget.',
+      tool_map:
+        'Show the ContextOS tool map with tool states, dependencies, summaries, and activation paths.',
+      tool_find:
+        'Search ContextOS tool pages by task intent, tool name, capability, or plugin.',
+      tool_page:
+        'Read a paginated ContextOS tool table by kind, availability, and category.',
+      tool_read:
+        'Read tool page metadata; for reflect-eligible tools, returns the authoritative input schema.',
+      tool_replace:
+        'Page in or page out tools, or activate a capability class under the fixed schema-memory budget.',
       tool_reflect:
         'One-shot reflection proxy for an authorized hidden tool. It does not page the tool into future turns and still uses the normal executor, policy, confirmations, and audit events.',
       show_user_action_card:

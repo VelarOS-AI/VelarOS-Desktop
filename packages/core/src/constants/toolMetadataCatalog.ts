@@ -12,6 +12,13 @@ import type {
 import { WorkspaceKernelToolNames } from './workspaceToolNames'
 
 const wsTool = WorkspaceKernelToolNames
+const ToolSpaceMethodToolNames = [
+  'tool_map',
+  'tool_find',
+  'tool_page',
+  'tool_read',
+  'tool_replace',
+] as const
 
 const ToolExposureTierRank: Record<ToolExposureTier, number> = {
   essential: 0,
@@ -59,10 +66,11 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
-  metadataEntry('tool_space', {
+  ...metadataEntries(ToolSpaceMethodToolNames, {
     exposure: {
       tier: 'essential',
-      rank: 0,
+      rank: 2,
+      alwaysResident: true,
       profiles: { tiny: { expose: true } },
     },
     render: { leadingKind: 'tool-catalog' },
@@ -71,6 +79,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: {
       tier: 'essential',
       rank: 1,
+      alwaysResident: true,
       profiles: { tiny: { expose: true } },
     },
     render: { leadingKind: 'tool-catalog' },
@@ -79,7 +88,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: {
       tier: 'essential',
       rank: 10,
-      profiles: { tiny: { expose: true } },
     },
     render: {
       leadingKind: 'system-tools',
@@ -91,7 +99,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: {
       tier: 'essential',
       rank: 20,
-      profiles: { tiny: { expose: true } },
     },
     render: { leadingKind: 'plan', dedicatedRender: true },
   }),
@@ -99,7 +106,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: {
       tier: 'essential',
       rank: 30,
-      profiles: { tiny: { expose: true } },
     },
     render: { leadingKind: 'plan' },
   }),
@@ -107,7 +113,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: {
       tier: 'essential',
       rank: 40,
-      profiles: { tiny: { expose: true } },
     },
     render: { leadingKind: 'tool-catalog' },
   }),
@@ -460,6 +465,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
   metadataEntry('manage_workspace_roots', {
     categoryId: 'general',
+    exposure: {
+      tier: 'essential',
+      rank: 5,
+    },
     render: { leadingKind: 'workspace-roots-manage' },
   }),
   ...metadataEntries(['discover_projects', 'list_recent_projects'], {

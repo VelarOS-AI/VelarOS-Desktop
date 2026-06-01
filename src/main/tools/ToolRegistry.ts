@@ -324,7 +324,7 @@ class ToolRegistry {
    * 返回某个“已授权工具”在当前上下文下的真实 JSON input schema。
    *
    * 只对在 `enabled` 作用域内可见（即角色 allowList、权限、系统开关、分类授权都通过）的工具返回；
-   * 未授权工具返回 null。这样 `tool_space read` 暴露的权威参数严格落在 reflect-eligible 边界内，
+   * 未授权工具返回 null。这样 `tool_read` 暴露的权威参数严格落在 reflect-eligible 边界内，
    * 不会泄露用户尚未授权的工具结构。
    */
   public describeToolInputSchema(
