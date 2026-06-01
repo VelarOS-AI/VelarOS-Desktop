@@ -235,10 +235,3 @@
 .anchorTraveling {
   color: var(--status-blue);
 }
-
-.badge {
-  @apply pointer-events-none absolute -right-0.5 -top-0.5 inline-flex min-w-3.5 items-center justify-center rounded-full px-0.5 text-[9px] font-bold leading-none;
-  height: 14px;
-  background: var(--status-blue);
-  color: #fff;
-}

@@ -71,6 +71,16 @@ function isOverlayTarget(target: EventTarget | null, menuRef: Nullable<HTMLDivEl
   return !!menuRef?.contains(target)
 }
 
+function shouldShowBranchControl(session: {
+  checkpoints: { checkpoints: readonly unknown[] }
+  branches: readonly unknown[]
+  workspaceSourceRoot: unknown
+}): boolean {
+  const branchingSupported = isPresent(session.workspaceSourceRoot)
+  const showBranches = branchingSupported && session.branches.length >= 1
+  return !session.checkpoints.checkpoints.isEmpty || (showBranches && session.branches.length > 1)
+}
+
 export function ChatBranchControl(): Nullable<ReactElement> {
   const { t } = useI18n()
   const {
@@ -168,13 +178,12 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   )
 
   const showBranches = branchingSupported && branches.length >= 1
-  if (currentSession.checkpoints.checkpoints.isEmpty && !(showBranches && branches.length > 1)) {
+  if (!shouldShowBranchControl(currentSession)) {
     return null
   }
 
   const traveling = isSelectedActive && isTimeTraveling(selectedTimeline)
   const timelineInteractive = isSelectedActive && !locked
-  const badgeCount = currentSession.checkpoints.checkpoints.length
   const anchorLabel = isTimeTraveling(currentSession.checkpoints)
     ? `${t('chat.branchControlTitle')} · ${t('chat.checkpointTraveling', {
         position: String(activeCheckpointIndex(currentSession.checkpoints) + 1),
@@ -341,7 +350,6 @@ export function ChatBranchControl(): Nullable<ReactElement> {
             className={cx('anchor', isTimeTraveling(currentSession.checkpoints) && 'anchorTraveling')}
           >
             <TreeStructureIcon size={16} weight="bold" className={styles.anchorIcon} />
-            {badgeCount > 0 ? <span className={styles.badge}>{badgeCount}</span> : null}
           </IconButton>
         )}
       >
