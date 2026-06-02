@@ -111,7 +111,19 @@ const saveMemory = defineMemoryKnowledgeTool<SaveMemoryInput>({
     const { decision, candidates, searched } = await resolveMemoryMergeDecision(input, ctx, scope)
 
     const memoryInput = decision
-      ? buildMergedMemoryInput(input, decision.existing, metadata, ctx.sessionId)
+      ? buildMergedMemoryInput(
+          {
+            kind: input.kind,
+            title: input.title,
+            summary: input.summary,
+            content: input.content,
+            source: input.source,
+            tags: input.tags,
+            metadata,
+          },
+          decision.existing,
+          decision
+        )
       : {
           kind: input.kind,
           title: input.title,

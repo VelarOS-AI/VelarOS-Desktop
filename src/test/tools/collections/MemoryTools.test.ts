@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { memoryTools } from '@velaros/memory-knowledge'
+import { AutoMergeCandidateLimit, memoryTools } from '@velaros/memory-knowledge'
 
 import { MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
@@ -244,7 +244,7 @@ test('save_memory scopes project memory lookup to the active workspace by defaul
 
   assert.deepEqual(searchOptions[0], {
     kinds: [MemoryKinds.TASK],
-    limit: 6,
+    limit: AutoMergeCandidateLimit,
     workspaceRoot: '/work/project-a',
     taskKey: 'memory-autonomy',
   })

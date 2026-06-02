@@ -16,6 +16,8 @@ import {
   findAutoMergeCandidate,
   MemoryCurationPipeline,
   type MemoryMergeCandidate,
+  mergeMemoryContent,
+  mergeMemorySummary,
   normalizeMemoryCurationInput,
 } from '@velaros/memory-knowledge'
 
@@ -126,6 +128,44 @@ test('merge policy preserves source session while recording merge metadata', () 
   assert.equal(merged.metadata?.lastMergeReason, 'title-exact')
   assert.equal(merged.metadata?.lastMergedAt, 123)
   assert.match(merged.content, /保持说明简洁/)
+})
+
+test('merge policy keeps original source session and records latest merge session', () => {
+  const merged = buildMergedMemoryInput(
+    {
+      kind: MemoryKinds.USER,
+      title: '用户编辑器偏好',
+      summary: '用户偏好 Cursor。',
+      content: '补充：用户希望编辑器说明直给结论。',
+      tags: ['editor'],
+      metadata: {
+        sessionId: 'latest-session',
+        sourceSessionId: 'latest-session',
+      },
+    },
+    createMergeCandidate({
+      metadata: { sourceSessionId: 'original-session' },
+    }),
+    {
+      reason: 'explicit-merge-id',
+      confidence: 1,
+    },
+    {
+      now: () => 456,
+    }
+  )
+
+  assert.equal(merged.metadata?.sourceSessionId, 'original-session')
+  assert.equal(merged.metadata?.lastMergedSessionId, 'latest-session')
+  assert.equal(merged.metadata?.lastMergedAt, 456)
+})
+
+test('merge policy exposes summary and content merge helpers', () => {
+  assert.equal(mergeMemorySummary('旧摘要', '新摘要'), '新摘要')
+  assert.match(
+    mergeMemoryContent('用户喜欢简洁回答。', '用户希望先给结论。'),
+    /补充更新/
+  )
 })
 
 function createMemoryRecord(

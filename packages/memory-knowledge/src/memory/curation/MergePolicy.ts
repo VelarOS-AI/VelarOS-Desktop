@@ -233,7 +233,7 @@ function findAutoMergeCandidate(
   }
 }
 
-function mergeSummary(existingSummary: string, incomingSummary = ''): string {
+function mergeMemorySummary(existingSummary: string, incomingSummary = ''): string {
   const existing = existingSummary.trim()
   const incoming = incomingSummary.trim()
   if (!existing) {
@@ -255,7 +255,7 @@ function mergeSummary(existingSummary: string, incomingSummary = ''): string {
   return incoming
 }
 
-function mergeContent(existingContent: string, incomingContent: string): string {
+function mergeMemoryContent(existingContent: string, incomingContent: string): string {
   const existing = existingContent.trim()
   const incoming = incomingContent.trim()
   if (!existing) {
@@ -293,30 +293,55 @@ function mergeContent(existingContent: string, incomingContent: string): string 
     : existing
 }
 
+function buildMergedMemoryMetadata(
+  existingMetadata: JsonObject,
+  incomingMetadata: JsonObject,
+  decision: Pick<MemoryMergeDecision, 'reason' | 'confidence'>,
+  now: number
+): JsonObject {
+  const existingSourceSessionId = readString(existingMetadata.sourceSessionId, '')
+  const incomingSourceSessionId = readString(incomingMetadata.sourceSessionId, '')
+  const latestSessionId = readString(incomingMetadata.sessionId, '') || incomingSourceSessionId
+
+  return {
+    ...existingMetadata,
+    ...incomingMetadata,
+    ...(existingSourceSessionId || incomingSourceSessionId
+      ? { sourceSessionId: existingSourceSessionId || incomingSourceSessionId }
+      : {}),
+    ...(latestSessionId ? { lastMergedSessionId: latestSessionId } : {}),
+    lastMergedAt: now,
+    lastMergeReason: decision.reason,
+    lastMergeConfidence: Number(decision.confidence.toFixed(3)),
+  }
+}
+
 function buildMergedMemoryInput(
   input: MemoryUpsertInput,
   existing: MemoryRecord,
   decision: Pick<MemoryMergeDecision, 'reason' | 'confidence'>,
   options: MemoryMergeBuildOptions = {}
 ): MemoryUpsertInput {
+  const existingMetadata = normalizeJsonObject(existing.metadata)
+  const incomingMetadata = normalizeJsonObject(input.metadata)
+
   return {
     id: existing.id,
     kind: input.kind,
     title: input.title,
-    summary: mergeSummary(existing.summary, input.summary),
+    summary: mergeMemorySummary(existing.summary, input.summary),
     content: compressContent(
-      mergeContent(existing.content, input.content),
+      mergeMemoryContent(existing.content, input.content),
       CurationMergedContentMaxChars
     ),
     source: input.source?.trim() || existing.source,
     tags: mergeUniqueStrings([...(existing.tags ?? []), ...(input.tags ?? [])], 24),
-    metadata: {
-      ...existing.metadata,
-      ...normalizeJsonObject(input.metadata),
-      lastMergedAt: options.now?.() ?? Date.now(),
-      lastMergeReason: decision.reason,
-      lastMergeConfidence: Number(decision.confidence.toFixed(3)),
-    },
+    metadata: buildMergedMemoryMetadata(
+      existingMetadata,
+      incomingMetadata,
+      decision,
+      options.now?.() ?? Date.now()
+    ),
   }
 }
 
@@ -332,6 +357,8 @@ export {
   extractMemoryScope,
   extractMemoryTokens,
   findAutoMergeCandidate,
+  mergeMemoryContent,
+  mergeMemorySummary,
   normalizeMemoryKeyText,
   normalizeMemoryMatchText,
   scoreMemoryMergeCandidate,
