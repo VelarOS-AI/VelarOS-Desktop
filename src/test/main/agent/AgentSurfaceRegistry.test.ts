@@ -56,6 +56,7 @@ test('chat surface preserves aggregate default behavior', () => {
   })
 
   assert.ok(runPolicy.initialToolCategories.includes('general'))
+  assert.ok(runPolicy.initialToolCategories.includes('system-control'))
   assert.ok(runPolicy.initialToolCategories.includes('workspace-inspect'))
   assert.ok(runPolicy.initialToolCategories.includes('workspace-edit'))
   assert.ok(runPolicy.initialToolCategories.includes('workspace-execute'))
@@ -64,6 +65,7 @@ test('chat surface preserves aggregate default behavior', () => {
   assert.ok(runPolicy.initialToolCategories.includes('office'))
   assert.deepEqual(runPolicy.initialActiveToolCategories, [
     'general',
+    'system-control',
     'workspace-inspect',
     'memory',
     'browser',
@@ -72,6 +74,44 @@ test('chat surface preserves aggregate default behavior', () => {
   assert.deepEqual(runPolicy.restoredApprovedCategories, ['office'])
   assert.equal(runPolicy.memoryAutonomyEnabled, true)
   assert.equal(runPolicy.shouldCollectCodingContext, true)
+})
+
+test('chat and dev workbench surfaces derive identical initial tool policy', () => {
+  const cases = [
+    {
+      hasProjectWorkspace: false,
+      promptFeatures: [],
+      previousApprovedCategories: [],
+      systemAutoMemoryEnabled: false,
+      thinkingDepth: 'balanced',
+    },
+    {
+      hasProjectWorkspace: true,
+      promptFeatures: ['browser'],
+      previousApprovedCategories: ['office'],
+      systemAutoMemoryEnabled: true,
+      thinkingDepth: 'balanced',
+    },
+  ] as const
+
+  for (const input of cases) {
+    const chatRunPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+      profile: AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' }),
+      ...input,
+    })
+    const devRunPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+      profile: AgentSurfaceRegistry.resolve({ agentSurfaceId: 'dev-workbench' }),
+      ...input,
+    })
+
+    assert.deepEqual(devRunPolicy.initialToolCategories, chatRunPolicy.initialToolCategories)
+    assert.deepEqual(
+      devRunPolicy.initialActiveToolCategories,
+      chatRunPolicy.initialActiveToolCategories
+    )
+    assert.ok(devRunPolicy.initialToolCategories.includes('system-control'))
+    assert.ok(devRunPolicy.initialActiveToolCategories.includes('system-control'))
+  }
 })
 
 test('turn intent activates workspace edit and execute categories only when enabled', () => {

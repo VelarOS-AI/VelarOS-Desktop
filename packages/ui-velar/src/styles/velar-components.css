@@ -47,21 +47,21 @@
   max-width: 760px;
   padding: 12px;
   border-radius: var(--ui-radius-panel);
-  background: var(--background-elevated);
-  box-shadow:
-    0 0 0 1px rgba(15, 15, 15, 0.025),
-    0 0 18px rgba(15, 15, 15, 0.055),
-    0 8px 22px rgba(15, 15, 15, 0.035);
-  backdrop-filter: blur(16px);
+  background: var(--surface-interaction-card);
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
-/** 聊天内轻量提示条：无上浮阴影，避免与气泡背景抢层次 */
+/** 聊天内轻量提示条：与默认 ActionCard 同底，仅保留语义别名 */
 .velar-action-card-flat {
+  background: var(--surface-interaction-card);
   box-shadow: none;
+  backdrop-filter: none;
 }
 
 .velar-action-card-chromeless {
-  background: transparent;
+  background: var(--surface-interaction-card);
   box-shadow: none;
   backdrop-filter: none;
 }

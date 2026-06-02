@@ -15,6 +15,8 @@ import {
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
+import { getToolGroupStatusLabel } from '@utils/tool/toolCallSummary.utils'
+import { translateMessage } from '@/i18n'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
 const WorkspacePrepareEditToolName = 'velaros_workspace_prepare_edit'
@@ -298,11 +300,49 @@ function messageSegmentHasStartedText(segment: MessageRenderSegment): boolean {
   )
 }
 
+export function hasVisibleTextSegment(segments: MessageRenderSegment[]): boolean {
+  return segments.some(messageSegmentHasStartedText)
+}
+
+function messageRenderSegmentHasVisibleContent(segment: MessageRenderSegment): boolean {
+  if (segment.kind === 'activity-group') {
+    return segment.segments.some(hasVisibleSegmentContent)
+  }
+
+  return hasVisibleSegmentContent(segment.segment)
+}
+
+export function getProcessedActivitySummaryBoundaryIndex(
+  segments: MessageRenderSegment[]
+): number {
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index]
+    if (!segment || !messageRenderSegmentHasVisibleContent(segment)) {
+      continue
+    }
+
+    return messageSegmentHasStartedText(segment) ? index : -1
+  }
+
+  return -1
+}
+
 export function hasStartedTextAfterSegment(
   segments: MessageRenderSegment[],
   index: number
 ): boolean {
   return segments.slice(index + 1).some(messageSegmentHasStartedText)
+}
+
+function messageSegmentHasStartedToolActivity(segment: MessageRenderSegment): boolean {
+  return segment.kind === 'activity-group' && !segment.blocks.isEmpty
+}
+
+export function hasStartedToolActivityAfterSegment(
+  segments: MessageRenderSegment[],
+  index: number
+): boolean {
+  return segments.slice(index + 1).some(messageSegmentHasStartedToolActivity)
 }
 
 function messageSegmentIsThinking(segment: MessageRenderSegment): boolean {
@@ -312,6 +352,13 @@ function messageSegmentIsThinking(segment: MessageRenderSegment): boolean {
     segment.segment.block.type === 'thinking' &&
     !segment.segment.block.text.isBlank
   )
+}
+
+export function hasStartedThinkingAfterSegment(
+  segments: MessageRenderSegment[],
+  index: number
+): boolean {
+  return segments.slice(index + 1).some(messageSegmentIsThinking)
 }
 
 export function shouldAutoCollapseThinkingSegment(
@@ -324,7 +371,26 @@ export function shouldAutoCollapseThinkingSegment(
     return false
   }
 
-  return !isStreaming || hasStartedTextAfterSegment(segments, index)
+  return (
+    !isStreaming ||
+    hasStartedTextAfterSegment(segments, index) ||
+    hasStartedToolActivityAfterSegment(segments, index)
+  )
+}
+
+export function getProcessedActivityDisclosureLabel(
+  blocks: Array<Pick<ToolCallBlockType, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
+  locale: AppLocale
+): string {
+  const durationLabel = blocks.some((block) => block.isRunning)
+    ? null
+    : getToolGroupStatusLabel(blocks, locale)
+
+  return durationLabel
+    ? translateMessage(locale, 'chat.processedActivityWithDuration', {
+        duration: durationLabel,
+      })
+    : translateMessage(locale, 'chat.processedActivity')
 }
 
 export function areRunMarkersEqual(

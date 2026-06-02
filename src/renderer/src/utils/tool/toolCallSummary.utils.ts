@@ -270,6 +270,10 @@ export function getToolDurationMs(
   return readDurationFromResult(block.result)
 }
 
+function shouldShowToolDurationMs(durationMs: Nullable<number>): durationMs is number {
+  return isPresent(durationMs) && Math.max(0, Math.round(durationMs)) > 0
+}
+
 export function formatToolDurationMs(durationMs: number, locale: AppLocale): string {
   const safeDurationMs = Math.max(0, Math.round(durationMs))
 
@@ -306,7 +310,7 @@ export function getToolStatusLabel(
   }
 
   const durationMs = getToolDurationMs(block)
-  return !isPresent(durationMs) ? null : formatToolDurationMs(durationMs, locale)
+  return shouldShowToolDurationMs(durationMs) ? formatToolDurationMs(durationMs, locale) : null
 }
 
 export function getToolGroupStatusLabel(
@@ -321,14 +325,11 @@ export function getToolGroupStatusLabel(
     .map((block) => getToolDurationMs(block))
     .filter((duration): duration is number => isPresent(duration))
 
-  if (durations.isEmpty) {
-    return null
-  }
+  const totalDurationMs = durations.reduce((total, duration) => total + duration, 0)
 
-  return formatToolDurationMs(
-    durations.reduce((total, duration) => total + duration, 0),
-    locale
-  )
+  return shouldShowToolDurationMs(totalDurationMs)
+    ? formatToolDurationMs(totalDurationMs, locale)
+    : null
 }
 
 export function getMergedToolGroupStatusLabel(

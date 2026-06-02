@@ -8,7 +8,7 @@
  * - Brand (--brand-*): product and third-party brand accents that need consistent reuse.
  * - Layout (--ui-*): spacing, radii, type scale, control metrics; use in all new UI.
  * - Feature (--workbench-*, --dt-*): workbench aliases global semantics (--background/--border …); `--dt-*` is table chrome.
- * - Surfaces (--surface-*): light fills and dividers shared across settings/menus/cards.
+ * - Surfaces (--surface-*): light fills and dividers shared across settings/menus/cards/interaction callouts.
  *
  * Prefer `var(...)` to raw hex/rgba in stylesheets. If a value repeats, add it here.
  */
@@ -186,6 +186,8 @@
 
   --surface-subtle: rgba(15, 15, 15, 0.055);
   --surface-settings-card: rgba(17, 17, 17, 0.028);
+  /** 对话内轻量交互卡片（等待确认、用户动作卡等），无阴影、弱于 settings-card。 */
+  --surface-interaction-card: rgba(17, 17, 17, 0.014);
 
   /* Workbench derives from global semantics so chrome matches Chat shell / sidebar. */
   --workbench-bg: var(--background);

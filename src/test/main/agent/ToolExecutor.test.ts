@@ -623,8 +623,10 @@ test('ToolExecutor lets reflection proxy call an authorized hidden tool', async 
       },
     } as any
   }
-  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[]) =>
-    (allowList ?? []).map((name) => ({ name })) as any
+  toolRegistry.listAvailable = (_ctx: unknown, allowList?: string[], scope = 'enabled') =>
+    (allowList ?? [])
+      .filter((name) => name === ReflectToolCallToolName || scope === 'all')
+      .map((name) => ({ name })) as any
 
   const executor = new ToolExecutor(
     {
@@ -1075,6 +1077,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   assert.equal(results[0]?.toolName, 'enter_browser_site')
   assert.match(results[1]?.error ?? '', /not available/i)
   assert.equal((results[1]?.result as any)?.error, 'tool_unavailable')
+  assert.equal((results[1]?.result as any)?.runtimeToolIssue?.severity, 'requires_diagnosis')
   assert.equal(
     (results[1]?.result as any)?.reason,
     '当前处于 browser mode，工作区修改未激活；请先退出浏览器会话或切换到项目工作区。'
@@ -1093,6 +1096,70 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
     'capability:workspace-edit'
   )
   assert.equal(writeToolExecuted, false)
+})
+
+test('ToolExecutor marks unavailable tools for diagnosis consistently', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let writeToolExecuted = false
+
+  toolRegistry.get = (toolName: string) =>
+    toolName === 'write_file'
+      ? ({
+          schema: passthroughSchema,
+          execute: async () => {
+            writeToolExecuted = true
+            return { ok: true }
+          },
+        } as any)
+      : undefined
+  toolRegistry.listAvailable = () => []
+  toolRegistry.getDescriptor = (toolName: string) =>
+    toolName === 'write_file'
+      ? ({
+          categoryId: 'workspace-edit',
+        } as any)
+      : null
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      agentSurfaceId: 'dev-workbench',
+      developerContext: 'dev-workbench',
+      abortSignal: new AbortController().signal,
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => true,
+      role: {
+        id: 'coder',
+      },
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue('tool-1', 'write_file', { path: 'demo.txt', content: 'x' }, false)
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 1)
+  const failure = results[0]?.result as any
+  assert.equal(failure.error, 'tool_unavailable')
+  assert.equal(failure.runtimeToolIssue?.severity, 'requires_diagnosis')
+  assert.equal(executor.getTerminalError(), null)
+  assert.equal(writeToolExecuted, false)
+
+  const nextActions = (failure.nextActions ?? []).join('\n')
+  assert.match(nextActions, /先归因/)
+  assert.match(nextActions, /system_or_runtime_bug/)
+  assert.match(nextActions, /model_decision_issue/)
+  assert.match(nextActions, /tool_map/)
 })
 
 test('ToolExecutor returns structured output for schema validation failures', async () => {
@@ -1144,6 +1211,7 @@ test('ToolExecutor returns structured output for schema validation failures', as
     {
       ...failure,
       nextActions: undefined,
+      runtimeToolIssue: undefined,
     },
     {
       error: 'schema_validation_failed',
@@ -1155,8 +1223,10 @@ test('ToolExecutor returns structured output for schema validation failures', as
         schemaIssues: [{ path: 'operations', message: 'Expected array, received string' }],
       },
       nextActions: undefined,
+      runtimeToolIssue: undefined,
     }
   )
+  assert.equal((failure.runtimeToolIssue as any)?.severity, 'requires_diagnosis')
   assert.match(failure.nextActions?.join('\n') ?? '', /tool_read/)
   assert.match(failure.nextActions?.join('\n') ?? '', /schema_preview/)
   assert.match(failure.nextActions?.join('\n') ?? '', /不要根据工具名/)
@@ -1224,6 +1294,7 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
   assert.equal(results.length, 1)
   assert.equal((results[0]?.result as any)?.error, 'schema_validation_failed')
   assert.equal((results[0]?.result as any)?.toolName, 'velaros_workspace_read')
+  assert.equal((results[0]?.result as any)?.runtimeToolIssue?.severity, 'requires_diagnosis')
   const nextActions = ((results[0]?.result as any)?.nextActions ?? []).join('\n')
   assert.match(nextActions, /velaros_workspace_read 不支持 maxDepth/)
   assert.match(nextActions, /velaros_workspace_list_files/)
@@ -1231,6 +1302,87 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
     nextActions,
     /tool_read\(ids:\["tool:velaros_workspace_read"\], detail:"schema_preview"\)/
   )
+})
+
+test('ToolExecutor marks reflected schema failures for model diagnosis without terminating', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'tool_reflect') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => ({ ok: true }),
+      } as any
+    }
+    if (toolName === 'velaros_workspace_read') {
+      return {
+        schema: {
+          safeParse: () => ({
+            success: false,
+            error: {
+              issues: [{ path: [], message: 'Unrecognized key: "maxDepth"' }],
+            },
+          }),
+        },
+        execute: async () => ({ ok: true }),
+      } as any
+    }
+    return undefined
+  }
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      agentSurfaceId: 'dev-workbench',
+      developerContext: 'dev-workbench',
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'reflect-1',
+    'tool_reflect',
+    {
+      toolName: 'velaros_workspace_read',
+      args: { paths: ['.'], maxDepth: 2, maxChars: 8000 },
+      timeoutMs: 15000,
+      reason: '读取目录结构',
+    },
+    true
+  )
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 1)
+  const failure = results[0]?.result as any
+  assert.equal(failure.error, 'schema_validation_failed')
+  assert.equal(failure.toolName, 'velaros_workspace_read')
+  assert.equal(failure.runtimeToolIssue?.severity, 'requires_diagnosis')
+  assert.equal(
+    failure.runtimeToolIssue?.action,
+    'model_report_diagnosis_then_continue_or_stop'
+  )
+  assert.equal(executor.getTerminalError(), null)
+
+  const nextActions = (failure.nextActions ?? []).join('\n')
+  assert.match(nextActions, /先归因/)
+  assert.match(nextActions, /system_or_runtime_bug/)
+  assert.match(nextActions, /model_decision_issue/)
+  assert.match(nextActions, /说明自己为什么/)
+  assert.match(nextActions, /继续执行/)
+  assert.match(nextActions, /tool_read\(ids:\["tool:velaros_workspace_read"\], detail:"schema_preview"\)/)
 })
 
 test('ToolExecutor gives workspace field-specific schema recovery instructions', async () => {

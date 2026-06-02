@@ -1,9 +1,17 @@
 import React, { type ReactElement, type ReactNode } from 'react'
 
-import type { ContentBlock, UserActionCardResult } from '@shared/types'
+import type {
+  ContentBlock,
+  ToolCallBlock as ToolCallBlockType,
+  UserActionCardResult,
+} from '@shared/types'
 import { MessageContentBlock } from '@components/chat/conversation/markdown/MessageContentBlock'
 import {
+  getProcessedActivityDisclosureLabel,
+  getProcessedActivitySummaryBoundaryIndex,
   hasStartedTextAfterSegment,
+  hasStartedThinkingAfterSegment,
+  hasStartedToolActivityAfterSegment,
   type MessageRenderSegment,
   messageSegmentHasSupersededPlanUpdate,
   shouldAutoCollapseThinkingSegment,
@@ -15,6 +23,7 @@ import {
 } from '@components/chat/conversation/tools/MessageToolActivity'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -57,6 +66,11 @@ export function AssistantMessageSegments({
   }) => Promise<void>
   activityTrailingElement?: LooseOptional<ReactElement>
 }): ReactElement {
+  const { locale } = useI18n()
+  const processedActivitySummaryBoundaryIndex =
+    getProcessedActivitySummaryBoundaryIndex(messageRenderSegments)
+  const hasFinalSummaryText = processedActivitySummaryBoundaryIndex > 0
+
   const renderToolRenderSegment = (
     segment: ToolRenderSegment,
     options: { autoCollapseThinking?: boolean } = {}
@@ -120,11 +134,15 @@ export function AssistantMessageSegments({
     index: number
   ): boolean =>
     segment.kind === 'activity-group'
-      ? !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+      ? !isStreaming ||
+        hasStartedTextAfterSegment(messageRenderSegments, index) ||
+        hasStartedThinkingAfterSegment(messageRenderSegments, index)
       : segment.segment.kind === 'block' &&
           segment.segment.block.type === 'thinking' &&
           !segment.segment.block.text.isBlank &&
-          (!isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index))
+          (!isStreaming ||
+            hasStartedTextAfterSegment(messageRenderSegments, index) ||
+            hasStartedToolActivityAfterSegment(messageRenderSegments, index))
 
   const renderMessageRenderSegment = (
     segment: MessageRenderSegment,
@@ -143,6 +161,7 @@ export function AssistantMessageSegments({
     const shouldCollapseActivityGroup =
       !isStreaming ||
       hasStartedTextAfterSegment(messageRenderSegments, index) ||
+      hasStartedThinkingAfterSegment(messageRenderSegments, index) ||
       messageSegmentHasSupersededPlanUpdate(segment, latestPlanUpdateToolCallId)
     const children = segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
@@ -158,6 +177,7 @@ export function AssistantMessageSegments({
   const renderAssistantSegments = (): ReactNode[] => {
     const renderedSegments: ReactNode[] = []
     let inlineActivitySegments: ReactElement[] = []
+    let inlineActivityBlocks: ToolCallBlockType[] = []
     let inlineActivityKey: Nullable<string> = null
     let trailingActivityElementRendered = false
 
@@ -176,7 +196,17 @@ export function AssistantMessageSegments({
         return
       }
 
-      if (segments.length === 1) {
+      if (hasFinalSummaryText) {
+        renderedSegments.push(
+          <ToolActivityDisclosure
+            key={`processed-activity:${inlineActivityKey ?? renderedSegments.length}`}
+            blocks={inlineActivityBlocks}
+            label={getProcessedActivityDisclosureLabel(inlineActivityBlocks, locale)}
+          >
+            {segments}
+          </ToolActivityDisclosure>
+        )
+      } else if (segments.length === 1) {
         renderedSegments.push(segments[0])
       } else {
         renderedSegments.push(
@@ -190,7 +220,57 @@ export function AssistantMessageSegments({
       }
 
       inlineActivitySegments = []
+      inlineActivityBlocks = []
       inlineActivityKey = null
+    }
+
+    if (hasFinalSummaryText) {
+      const processedActivitySegments: ReactNode[] = []
+      const processedActivityBlocks: ToolCallBlockType[] = []
+      let trailingActivityElementRendered = false
+
+      messageRenderSegments.forEach((segment, index) => {
+        const renderedSegment = renderMessageRenderSegment(segment, index)
+        if (!renderedSegment) {
+          return
+        }
+
+        if (index < processedActivitySummaryBoundaryIndex) {
+          processedActivitySegments.push(renderedSegment)
+          if (segment.kind === 'activity-group') {
+            processedActivityBlocks.push(...segment.blocks)
+          } else if (
+            segment.segment.kind === 'block' &&
+            segment.segment.block.type === 'tool-call'
+          ) {
+            processedActivityBlocks.push(segment.segment.block)
+          }
+          return
+        }
+
+        if (
+          index === processedActivitySummaryBoundaryIndex &&
+          !processedActivitySegments.isEmpty
+        ) {
+          if (activityTrailingElement && !trailingActivityElementRendered) {
+            processedActivitySegments.push(activityTrailingElement)
+            trailingActivityElementRendered = true
+          }
+          renderedSegments.push(
+            <ToolActivityDisclosure
+              key="processed-activity:summary"
+              blocks={processedActivityBlocks}
+              label={getProcessedActivityDisclosureLabel(processedActivityBlocks, locale)}
+            >
+              {processedActivitySegments}
+            </ToolActivityDisclosure>
+          )
+        }
+
+        renderedSegments.push(renderedSegment)
+      })
+
+      return renderedSegments
     }
 
     messageRenderSegments.forEach((segment, index) => {
@@ -203,6 +283,9 @@ export function AssistantMessageSegments({
       if (shouldRenderInlineActivitySegment(segment, index)) {
         inlineActivityKey ??= segment.key
         inlineActivitySegments.push(renderedSegment)
+        if (segment.kind === 'activity-group') {
+          inlineActivityBlocks.push(...segment.blocks)
+        }
         return
       }
 

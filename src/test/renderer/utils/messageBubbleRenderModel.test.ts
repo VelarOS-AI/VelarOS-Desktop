@@ -12,8 +12,12 @@ import { test } from 'bun:test'
 
 import {
   buildMessageRenderSegments,
+  getProcessedActivityDisclosureLabel,
+  getProcessedActivitySummaryBoundaryIndex,
   getVisibleMessageBlocks,
+  hasStartedThinkingAfterSegment,
   hasVisibleSegmentContent,
+  hasVisibleTextSegment,
   messageSegmentHasSupersededPlanUpdate,
   shouldAutoCollapseThinkingSegment,
 } from '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
@@ -24,12 +28,17 @@ import {
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '../../../shared/types'
 
-function createToolBlock(toolName: string, id: string): ToolCallBlock {
+function createToolBlock(
+  toolName: string,
+  id: string,
+  overrides: Partial<ToolCallBlock> = {}
+): ToolCallBlock {
   return {
     type: 'tool-call',
     toolCallId: id,
     toolName,
     args: {},
+    ...overrides,
   }
 }
 
@@ -117,6 +126,94 @@ test('thinking segments stay expanded while streaming before visible text starts
 
   assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), false)
   assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), true)
+})
+
+test('thinking segments auto-collapse once tool activity has started', () => {
+  const blocks: ContentBlock[] = [
+    {
+      type: 'thinking',
+      text: 'Collecting context.',
+    },
+    createToolBlock('read_file', 'read-1'),
+  ]
+  const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
+
+  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), true)
+})
+
+test('tool activity can collapse once later thinking has started', () => {
+  const blocks: ContentBlock[] = [
+    createToolBlock('read_file', 'read-1'),
+    {
+      type: 'thinking',
+      text: 'Reviewing tool output.',
+    },
+  ]
+  const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
+
+  assert.equal(hasStartedThinkingAfterSegment(messageSegments, 0), true)
+})
+
+test('processed activity disclosure label uses completed tool duration when available', () => {
+  const blocks = [
+    createToolBlock('read_file', 'read-1', {
+      startedAt: 1000,
+      finishedAt: 2500,
+    }),
+  ]
+
+  assert.equal(getProcessedActivityDisclosureLabel(blocks, 'zh-CN'), '已处理 2秒')
+  assert.equal(getProcessedActivityDisclosureLabel([], 'zh-CN'), '已处理')
+})
+
+test('visible text detection identifies final assistant summaries', () => {
+  const messageSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      createToolBlock('read_file', 'read-1'),
+      {
+        type: 'text',
+        text: 'Done.',
+      },
+    ])
+  )
+
+  assert.equal(hasVisibleTextSegment(messageSegments), true)
+})
+
+test('processed activity boundary only exists when the last visible segment is summary text', () => {
+  const completedMessageSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      createToolBlock('read_file', 'read-1'),
+      {
+        type: 'text',
+        text: 'Done.',
+      },
+    ])
+  )
+  const waitingForActionSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      createToolBlock('read_file', 'read-1'),
+      {
+        type: 'text',
+        text: 'Need confirmation.',
+      },
+      {
+        type: 'user-action-card',
+        card: {
+          id: 'card-1',
+          title: '等待确认',
+          description: '需要切换项目根目录。',
+          tone: 'warning',
+          icon: 'workspace',
+          blocking: true,
+          actions: [],
+        },
+      },
+    ])
+  )
+
+  assert.equal(getProcessedActivitySummaryBoundaryIndex(completedMessageSegments), 1)
+  assert.equal(getProcessedActivitySummaryBoundaryIndex(waitingForActionSegments), -1)
 })
 
 test('unknown persisted structured blocks are not treated as visible text', () => {

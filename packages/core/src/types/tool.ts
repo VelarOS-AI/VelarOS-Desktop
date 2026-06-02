@@ -468,7 +468,7 @@ export type UserActionCardAction =
 
 export interface UserActionCardResult {
   cardId: string
-  actionKind: UserActionCardAction['kind'] | 'timeout'
+  actionKind: UserActionCardAction['kind'] | 'timeout' | 'skip'
   approved: boolean
   message?: string
   values?: Record<string, UserActionFormValue>

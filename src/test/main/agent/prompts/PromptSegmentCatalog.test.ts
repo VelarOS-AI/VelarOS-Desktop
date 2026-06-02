@@ -146,14 +146,60 @@ test('createRuntimePromptSegments injects P0 tool quality guidance only in dev c
   assert.ok(devWorkbenchSegment)
   assert.match(devWorkbenchSegment.text, /DEV 控制台 P0/)
   assert.match(devWorkbenchSegment.text, /工具\/系统能力需要优化/)
-  assert.match(devWorkbenchSegment.text, /停止原任务/)
-  assert.match(devWorkbenchSegment.text, /禁止替代工具、shell、脚本/)
+  assert.match(devWorkbenchSegment.text, /先归因/)
+  assert.match(devWorkbenchSegment.text, /系统\/运行态 bug/)
+  assert.match(devWorkbenchSegment.text, /模型决策问题/)
+  assert.match(devWorkbenchSegment.text, /继续推进/)
+  assert.match(devWorkbenchSegment.text, /禁止沉默绕过/)
   assert.match(devWorkbenchSegment.text, /统一注册\/分发\/参数校验\/错误包装/)
   assert.match(devWorkbenchSegment.text, /非阻断/)
   assert.match(devWorkbenchSegment.text, /主动审计系统提示词质量/)
   assert.match(devWorkbenchSegment.text, /包括但不限于/)
   assert.match(devWorkbenchSegment.text, /提示词优化建议/)
   assert.match(devWorkbenchSegment.text, /问题位置\/类型、影响、修改建议和预期收益/)
+})
+
+test('createRuntimePromptSegments injects global visible execution and closure guidance', () => {
+  const registry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
+  const segment = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.visible-execution-closure')
+
+  assert.ok(segment)
+  assert.match(segment.text, /可见执行与收尾/)
+  assert.match(segment.text, /工具批次前/)
+  assert.match(segment.text, /不要连续多轮只发工具调用/)
+  assert.match(segment.text, /拿到足够证据后/)
+  assert.match(segment.text, /最后一条可见回复必须总结/)
+  assert.match(segment.text, /结论\/已完成/)
+  assert.match(segment.text, /验证\/未覆盖/)
+  assert.match(segment.text, /下一步或阻塞点/)
+
+  const devWorkbenchRegistry = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ agentSurfaceId: 'dev-workbench' }))
+  )
+  const devWorkbenchSegment = devWorkbenchRegistry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.visible-execution-closure')
+
+  assert.ok(devWorkbenchSegment)
+})
+
+test('createRuntimePromptSegments keeps visible closure guidance for pure chat sessions', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory'],
+        modifiedCount: 0,
+      })
+    )
+  )
+  const segment = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.visible-execution-closure')
+
+  assert.ok(segment)
+  assert.match(segment.text, /最后一条可见回复必须总结/)
 })
 
 test('createRuntimePromptSegments only injects plan maintenance after explicit plan intent', () => {

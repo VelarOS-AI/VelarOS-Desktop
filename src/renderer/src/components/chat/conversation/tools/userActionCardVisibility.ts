@@ -1,10 +1,13 @@
 import type { UserActionCard } from '@shared/types'
 
+import { isUserActionCardConsumed } from './userActionCardConsumption.pure'
+
 function shouldRenderUserActionCard(
-  _card: UserActionCard,
+  card: UserActionCard,
+  sessionId: string,
   _activeUserActionCardIds: readonly string[] = []
 ): boolean {
-  return true
+  return !isUserActionCardConsumed(sessionId, card)
 }
 
 export { shouldRenderUserActionCard }

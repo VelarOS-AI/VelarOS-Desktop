@@ -42,6 +42,11 @@ export interface UseChatConversationViewModelReturn {
   scrollRef: RefObject<Nullable<HTMLDivElement>>
 }
 
+export function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMessage>): boolean {
+  const lastBlock = message?.blocks.last
+  return message?.role === 'assistant' && lastBlock?.type === 'thinking' && !lastBlock.text.isBlank
+}
+
 export function useChatConversationViewModel({
   activeWorkspaceRoot,
   billingModel,
@@ -96,9 +101,7 @@ export function useChatConversationViewModel({
   )
   const streamingAssistantMessage =
     optionalWhen((isStreaming && messages.last?.role === 'assistant'), messages.last)
-  const hasStreamingThinkingBlock = !!streamingAssistantMessage?.blocks.some(
-    (block) => block.type === 'thinking'
-  )
+  const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
   const conversationState: ChatConversationState = {
     sessionId: currentSession.id,
     messages,

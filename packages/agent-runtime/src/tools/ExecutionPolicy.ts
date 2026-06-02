@@ -190,6 +190,14 @@ interface ToolExecutionPolicyContext {
   orchestrator?: LooseOptional<ToolOrchestratorApi>
 }
 
+interface RuntimeToolIssue {
+  severity: 'requires_diagnosis'
+  action: 'model_report_diagnosis_then_continue_or_stop'
+  requiredClassification: Array<'system_or_runtime_bug' | 'model_decision_issue'>
+  systemBugBehavior: string
+  modelDecisionBehavior: string
+}
+
 interface ToolFailureResult {
   error: string
   reason: string
@@ -198,6 +206,7 @@ interface ToolFailureResult {
   details?: Record<string, unknown>
   nextActions?: string[]
   toolSpaceRecovery?: ToolSpaceRecoveryGuide
+  runtimeToolIssue?: RuntimeToolIssue
 }
 
 type AnyVelaTool = ToolExecutionPolicyTool<any>
@@ -426,13 +435,7 @@ function describeToolArgsValidationHint(toolName: string, issues: string): strin
       ? 'velaros_workspace_read reads file contents and does not accept directory traversal fields like maxDepth; use velaros_workspace_list_files for directory discovery. '
       : ''
 
-    return (
-      'Whole-file reads must be bounded: pass maxChars and/or maxBytes, or range:{startLine,endLine}. ' +
-      rangeHint +
-      depthHint +
-      'Rejections here are schema/policy, not transport truncation. ' +
-      'If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. '
-    )
+    return `Whole-file reads must be bounded: pass maxChars and/or maxBytes, or range:{startLine,endLine}. ${rangeHint}${depthHint}Rejections here are schema/policy, not transport truncation. If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. `
   }
 
   return 'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
@@ -490,6 +493,8 @@ interface ToolExecutionRequest {
   abortSignal: AbortSignal
   /** 模型发出调用时冻结的 orchestrator phase 快照。 */
   orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
+  /** Registry 可用性过滤范围；普通调用只允许 enabled，反射代理可请求 all 以覆盖 loadable 工具。 */
+  availabilityScope?: ToolAvailabilityScope
 }
 
 interface ToolExecutionPrepared {
@@ -638,7 +643,12 @@ class ToolExecutionPolicy {
     }
 
     // 再走一遍 Registry 可见性过滤，覆盖权限、系统禁用、角色 allowList、isAvailable。
-    const available = this.toolRegistry.listAvailable(toolContext, [request.toolName], 'enabled')
+    // 反射代理会对 loadable 目标传入 all；普通直接调用仍固定为 enabled。
+    const available = this.toolRegistry.listAvailable(
+      toolContext,
+      [request.toolName],
+      request.availabilityScope ?? 'enabled'
+    )
     if (!available.some((entry) => entry.name === request.toolName)) {
       return {
         allowed: false,
@@ -894,7 +904,7 @@ class ToolExecutionPolicy {
   public buildExecutionFailureResult(toolName: string, error: AppError): ToolFailureResult {
     const embeddedFailure = this.readEmbeddedToolFailure(error.context.toolFailure)
     if (embeddedFailure) {
-      return embeddedFailure
+      return this.withRuntimeToolIssue(embeddedFailure)
     }
 
     const workspaceReason = extractWorkspaceErrorReason(error)
@@ -1050,7 +1060,43 @@ class ToolExecutionPolicy {
       result.toolSpaceRecovery = options.recovery
     }
 
-    return result
+    return this.withRuntimeToolIssue(result)
+  }
+
+  private withRuntimeToolIssue(result: ToolFailureResult): ToolFailureResult {
+    if (!this.shouldAnnotateRuntimeToolIssue(result) || result.runtimeToolIssue) {
+      return result
+    }
+
+    const existingNextActions = result.nextActions ?? []
+    return {
+      ...result,
+      runtimeToolIssue: {
+        severity: 'requires_diagnosis',
+        action: 'model_report_diagnosis_then_continue_or_stop',
+        requiredClassification: ['system_or_runtime_bug', 'model_decision_issue'],
+        systemBugBehavior:
+          '如果归因是工具描述、schema、注册、运行态可用性或系统编排问题，先向用户报告根因并停止依赖该问题工具的原任务，等待修复或用户确认。',
+        modelDecisionBehavior:
+          '如果归因是模型自己的调用顺序、参数猜测、未先读取 schema 或并行编排判断问题，先向用户说明当时为什么这么做，再用修正后的流程继续推进。',
+      },
+      nextActions: [
+        '先归因本次工具问题属于 system_or_runtime_bug 还是 model_decision_issue，并把判断依据告诉用户。',
+        '若是 system_or_runtime_bug：报告工具/链路、入参、实际/期望、根因和建议修复位置；停止依赖该问题工具的原任务。',
+        '若是 model_decision_issue：说明自己为什么做出该调用/编排决策，然后保留已有恢复线索继续执行。',
+        ...existingNextActions,
+      ],
+    }
+  }
+
+  private shouldAnnotateRuntimeToolIssue(result: ToolFailureResult): boolean {
+    return [
+      'schema_validation_failed',
+      'tool_unavailable',
+      'tool_not_found',
+      'tool_call_invalid',
+      'tool_chain_invalid',
+    ].includes(result.error)
   }
 
   private readEmbeddedToolFailure(value: unknown): Nullable<ToolFailureResult> {

@@ -183,12 +183,6 @@
   z-index: 1;
 }
 
-.itemBlock :global(.velar-action-card-chromeless) {
-  background: rgba(242, 248, 245, 0.92);
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .trigger,
   .fabricClip,

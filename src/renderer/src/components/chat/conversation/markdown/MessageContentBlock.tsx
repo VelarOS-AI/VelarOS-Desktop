@@ -77,7 +77,7 @@ const STRUCTURED_BLOCK_RENDERERS = {
     const userActionBlock = block as Extract<ContentBlock, { type: 'user-action-card' }>
     const card = userActionBlock.card
     const isActiveBlockingCard = card.blocking && !!ctx.activeUserActionCardIds?.includes(card.id)
-    if (!shouldRenderUserActionCard(card, ctx.activeUserActionCardIds)) {
+    if (!shouldRenderUserActionCard(card, ctx.sessionId, ctx.activeUserActionCardIds)) {
       return null
     }
 

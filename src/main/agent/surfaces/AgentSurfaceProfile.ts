@@ -100,7 +100,7 @@ interface ActivateToolCategoriesForTurnIntentInput {
 }
 
 const ChatLikeToolPolicy: AgentSurfaceToolPolicy = {
-  baseCategories: DefaultEnabledToolCategories,
+  baseCategories: [...DefaultEnabledToolCategories, 'system-control'],
   includeWorkspaceBundleWhenActive: true,
   includeMemoryWhenAutoEnabled: true,
   includePromptFeatureCategories: true,

@@ -5,7 +5,7 @@
   max-width: min(860px, 100%);
   padding: 10px 12px;
   border-radius: var(--ui-radius-control);
-  background: rgba(17, 17, 17, 0.022);
+  background: var(--surface-interaction-card);
   box-shadow: none;
 }
 

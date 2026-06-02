@@ -10,6 +10,7 @@ import {
   ChatRuntimeEvents,
   type StreamToolCallPayload,
   type StreamToolResultEffects,
+  type ToolAvailabilityScope,
   type UserActionCard,
 } from '@velaros/core/types'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
@@ -689,6 +690,7 @@ export class ToolExecutor {
       args,
       timeoutMs,
       toolAbort,
+      availabilityScope: this.isToolVisible(toolName) ? 'enabled' : 'all',
     })
     if (nestedExecution.status === 'blocked') {
       const nestedResult = nestedExecution.result.result
@@ -926,6 +928,7 @@ export class ToolExecutor {
     args: Record<string, unknown>
     timeoutMs: number
     toolAbort: AbortController
+    availabilityScope?: ToolAvailabilityScope
   }): Promise<NestedToolCallResult> {
     const nestedTool: PendingTool = {
       toolCallId: input.nestedToolCallId ?? `${input.wrapperTool.toolCallId}:nested`,
@@ -942,6 +945,7 @@ export class ToolExecutor {
       baseContext: this.ctx,
       abortSignal: input.toolAbort.signal,
       orchestratorSnapshot: nestedTool.orchestratorSnapshot,
+      availabilityScope: input.availabilityScope,
     })
     this.events.emitToolStart({
       toolCallId: nestedTool.toolCallId,

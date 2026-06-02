@@ -14,6 +14,7 @@ import {
   XCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import {
   Button,
@@ -46,13 +47,29 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/tools/UserActionCard.module.css'
 
+import {
+  resolveUserActionCardVisualIcon,
+  userActionCardVisualIconClassName,
+  type UserActionCardVisualIcon,
+} from './userActionCardIcon.pure'
+import {
+  buildActionCompletionKey,
+  isActionCompleted,
+  isUserActionCardConsumed,
+  markActionCompleted,
+  markUserActionCardConsumed,
+  shouldDisableAfterCompletion,
+} from './userActionCardConsumption.pure'
+import { cardHasRejectAction as hasRejectActionEntry } from './userActionCardSkip.pure'
+
+const cx = StyleUtils.bindCx(styles)
+
 const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
-const CompletedActionStoragePrefix = 'velaros:user-action-card-completed:'
 const DefaultNonBlockingCardTimeoutMs = 20_000
 
 type ActionCardTone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 type UserActionResolution = {
-  actionKind: UserActionCardAction['kind'] | 'timeout'
+  actionKind: UserActionCardAction['kind'] | 'timeout' | 'skip'
   approved: boolean
   message?: string
   values?: Record<string, UserActionFormValue>
@@ -74,7 +91,6 @@ type FormDraftValues = Record<string, FormDraftValue>
 type FormErrors = Record<string, string>
 type Translate = ReturnType<typeof useI18n>['t']
 
-const completedActionKeys = new Set<string>()
 const UserActionFormFieldTypes = new Set<UserActionFormFieldType>([
   'text',
   'textarea',
@@ -230,29 +246,27 @@ function normalizePromptFeatures(features: readonly string[]): ChatPromptFeature
   return normalizeKnownPromptFeatures(features as readonly ChatPromptFeatureId[])
 }
 
-function renderCardIcon(icon: UserActionCardIcon): ReactElement {
+function renderCardIcon(icon: UserActionCardVisualIcon): ReactElement {
   switch (icon) {
     case 'success':
-      return <CheckCircleIcon size={17} weight="bold" />
+      return <CheckCircleIcon size={17} weight="fill" />
     case 'danger':
-      return <XCircleIcon size={17} weight="bold" />
+      return <XCircleIcon size={17} weight="fill" />
     case 'warning':
-      return <WarningCircleIcon size={17} weight="bold" />
+      return <WarningCircleIcon size={17} weight="fill" />
     case 'plugin':
-      return (
-        <span style={{ color: 'var(--status-amber)' }}>
-          <PuzzlePieceIcon size={17} weight="bold" />
-        </span>
-      )
+      return <PuzzlePieceIcon size={17} weight="fill" />
     case 'tool':
       return <WrenchIcon size={17} weight="duotone" />
     case 'workspace':
       return <FolderOpenIcon size={17} weight="duotone" />
     case 'memory':
       return <DatabaseIcon size={17} weight="duotone" />
+    case 'input':
+      return <PencilSimpleLineIcon size={17} weight="fill" />
     case 'info':
     default:
-      return <InfoIcon size={17} weight="bold" />
+      return <InfoIcon size={17} weight="fill" />
   }
 }
 
@@ -263,6 +277,7 @@ function getDefaultActionIcon(action: UserActionCardAction): UserActionCardActio
     case 'reject':
       return 'reject'
     case 'submit_input':
+      return 'input'
     case 'submit_form':
       return 'send'
     case 'acknowledge':
@@ -329,44 +344,6 @@ function selectCardTone(card: {
   tone: UserActionCardTone
 }): ActionCardTone {
   return card.icon === 'plugin' ? 'warning' : normalizeTone(card.tone)
-}
-
-function shouldDisableAfterCompletion(
-  card: Extract<ContentBlock, { type: 'user-action-card' }>['card'],
-  action: UserActionCardAction
-): boolean {
-  return card.blocking || !!action.disableAfterClick
-}
-
-function buildActionCompletionKey(
-  sessionId: string,
-  cardId: string,
-  action: UserActionCardAction,
-  index: number
-): string {
-  return `${sessionId}:${cardId}:${index}:${action.kind}:${action.label}`
-}
-
-function isActionCompleted(key: string): boolean {
-  if (completedActionKeys.has(key)) {
-    return true
-  }
-
-  try {
-    return window.localStorage.getItem(`${CompletedActionStoragePrefix}${key}`) === '1'
-  } catch (error) {
-    Log.tag('UserActionCard').debug('读取动作卡完成状态失败', { error })
-    return false
-  }
-}
-
-function markActionCompleted(key: string): void {
-  completedActionKeys.add(key)
-  try {
-    window.localStorage.setItem(`${CompletedActionStoragePrefix}${key}`, '1')
-  } catch (error) {
-    Log.tag('UserActionCard').debug('写入动作卡完成状态失败，仅保留内存状态', { error })
-  }
 }
 
 function optionalBoolean(value: unknown): boolean | undefined {
@@ -662,6 +639,11 @@ export function UserActionCard({
   const { t } = useI18n()
   const timers = useTimerScope('UserActionCard')
   const card = block.card
+  const cardVisualIcon = useMemo(() => resolveUserActionCardVisualIcon(card), [card])
+  const cardIconClassName = useMemo(
+    () => cx('cardIcon', userActionCardVisualIconClassName(cardVisualIcon)),
+    [cardVisualIcon]
+  )
   const actionEntries = useMemo<UserActionEntry[]>(
     () =>
       getCardActions(card).map((action, index) => ({
@@ -693,6 +675,7 @@ export function UserActionCard({
   const activeInputEntry = toNullable(actionEntries.find((entry) => entry.key === inputActionKey))
   const completedEntry = toNullable(actionEntries.find((entry) => entry.key === completedActionKey))
   const shouldShowCardActions = !activeInputEntry && !actionEntries.isEmpty
+  const shouldShowSkipButton = !hasRejectActionEntry(actionEntries) && !settled
   const effectiveTimeoutMs =
     card.timeoutMs && card.timeoutMs > 0
       ? card.timeoutMs
@@ -749,6 +732,7 @@ export function UserActionCard({
       timeoutRemainingMsRef.current = 0
       settledRef.current = true
       setSettled(true)
+      markUserActionCardConsumed(sessionId, card.id)
       resolveUserActionCardTimeout({ onActionComplete, onDismiss })
     })
 
@@ -774,6 +758,7 @@ export function UserActionCard({
     setFormErrors({})
     settledRef.current = true
     setSettled(true)
+    markUserActionCardConsumed(sessionId, card.id)
 
     void Promise.resolve(onActionComplete?.(resolution)).finally(() => {
       pendingActionKeyRef.current = null
@@ -875,6 +860,52 @@ export function UserActionCard({
     return inputValue.trim().isBlank
   }
 
+  const skipCard = (): void => {
+    if (disabled || settledRef.current || pendingActionKeyRef.current) {
+      return
+    }
+
+    setInputActionKey(null)
+    setInputValue('')
+    setFormErrors({})
+    settledRef.current = true
+    setSettled(true)
+    markUserActionCardConsumed(sessionId, card.id)
+
+    void Promise.resolve(
+      onActionComplete?.({
+        actionKind: 'skip',
+        approved: false,
+      })
+    ).finally(() => {
+      pendingActionKeyRef.current = null
+      setPendingActionKey(null)
+    })
+  }
+
+  const renderSkipButton = (className: string): Nullable<ReactElement> => {
+    if (!shouldShowSkipButton) {
+      return null
+    }
+
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        hoverBackground={false}
+        className={className}
+        disabled={disabled || settled || !!pendingActionKey}
+        onClick={skipCard}
+      >
+        {t('common.skip')}
+      </Button>
+    )
+  }
+
+  if (isUserActionCardConsumed(sessionId, card)) {
+    return null
+  }
+
   return (
     <div
       className={styles.cardFrame}
@@ -882,9 +913,10 @@ export function UserActionCard({
       onMouseLeave={() => setTimeoutPaused(false)}
     >
       <ActionCard
-        className={`velar-action-card-chromeless ${styles.card}`}
+        className={cx('card', 'velar-action-card-chromeless')}
         tone={selectCardTone(card)}
-        icon={renderCardIcon(card.icon)}
+        icon={renderCardIcon(cardVisualIcon)}
+        iconClassName={cardIconClassName}
         title={card.title}
         description={completedEntry?.action.completedDescription ?? card.description}
         actions={
@@ -933,6 +965,7 @@ export function UserActionCard({
                   </ActionCardIconButton>
                 )
               })}
+              {renderSkipButton(styles.skipTextButton)}
             </>
           ) : null
         }
@@ -999,6 +1032,7 @@ export function UserActionCard({
               autoFocus
             />
             <div className={styles.inputActions}>
+              {renderSkipButton(styles.skipTextButton)}
               <Button
                 size="sm"
                 variant="ghost"

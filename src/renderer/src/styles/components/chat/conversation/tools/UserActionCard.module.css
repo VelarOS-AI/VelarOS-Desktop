@@ -9,10 +9,60 @@
   overflow: visible;
 }
 
-.card.card:global(.velar-action-card-chromeless) {
-  background: #ffffff;
-  box-shadow: none;
-  backdrop-filter: none;
+.card.card:global(.velar-action-card) {
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-control);
+}
+
+.cardIcon:global(.velar-action-card-icon) {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.cardIconInfo:global(.velar-action-card-icon) {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--status-blue);
+}
+
+.cardIconWarning:global(.velar-action-card-icon) {
+  background: rgba(217, 119, 6, 0.12);
+  color: var(--status-amber);
+}
+
+.cardIconSuccess:global(.velar-action-card-icon) {
+  background: rgba(21, 128, 61, 0.1);
+  color: var(--status-green);
+}
+
+.cardIconDanger:global(.velar-action-card-icon) {
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--status-red);
+}
+
+.cardIconPlugin:global(.velar-action-card-icon) {
+  background: rgba(217, 119, 6, 0.12);
+  color: var(--status-amber);
+}
+
+.cardIconTool:global(.velar-action-card-icon) {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--status-blue);
+}
+
+.cardIconWorkspace:global(.velar-action-card-icon) {
+  background: rgba(21, 128, 61, 0.1);
+  color: var(--status-green);
+}
+
+.cardIconMemory:global(.velar-action-card-icon) {
+  background: rgba(124, 58, 237, 0.1);
+  color: #7c3aed;
+}
+
+.cardIconInput:global(.velar-action-card-icon) {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--status-blue);
 }
 
 .dismissButton {
@@ -87,12 +137,25 @@
 }
 
 .actionTextButton,
-.inputTextButton {
+.inputTextButton,
+.skipTextButton {
   min-width: 48px;
   justify-content: center;
   font-weight: 650;
   text-align: center;
   white-space: nowrap;
+}
+
+.actions .skipTextButton:global(.velar-button) {
+  color: var(--foreground-secondary);
+}
+
+.actions .skipTextButton:global(.velar-button:hover),
+.actions .skipTextButton:global(.velar-button:focus-visible),
+.inputActions .skipTextButton:global(.velar-button:hover),
+.inputActions .skipTextButton:global(.velar-button:focus-visible) {
+  color: var(--foreground);
+  background: transparent;
 }
 
 .formStack,
