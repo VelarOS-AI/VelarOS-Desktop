@@ -240,11 +240,47 @@ test('createRuntimePromptSegments injects a system-wide progressive tool protoco
   )
   assert.match(capabilityMap.text, /复杂工具/)
   assert.match(capabilityMap.text, /schema\/description/)
+  assert.match(capabilityMap.text, /availability:"all"/)
+  assert.match(capabilityMap.text, /availability:"visible"/)
+  assert.match(capabilityMap.text, /tool_read\(ids:\["tool:<name>"\], detail:"schema_preview"\)/)
+  assert.match(capabilityMap.text, /不要根据工具名或相似工具猜字段/)
+  assert.doesNotMatch(capabilityMap.text, /velaros_workspace_list_files/)
+  assert.doesNotMatch(capabilityMap.text, /velaros_workspace_read[\s\S]*文件正文/)
+  assert.doesNotMatch(capabilityMap.text, /工作区写改/)
   assert.match(capabilityMap.text, /truncated|has_more|next_cursor/)
-  assert.match(capabilityMap.text, /workspace execute/)
   assert.match(capabilityMap.text, /browser/)
   assert.match(capabilityMap.text, /office/)
   assert.match(capabilityMap.text, /memory\/knowledge\/web/)
+})
+
+test('createRuntimePromptSegments keeps workspace tool protocol in its own segment', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute'],
+        toolCapabilityCategories: [
+          defaultGeneralToolCategory,
+          ...workspaceToolCategories,
+          createToolCategorySummary('workspace-execute', '工作区执行', [
+            'velaros_workspace_run_command',
+            'run_verification_plan',
+          ]),
+        ],
+      })
+    )
+  )
+
+  const workspaceProtocol = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.workspace-tool-protocol')
+
+  assert.ok(workspaceProtocol)
+  assert.match(workspaceProtocol.text, /Workspace 工具协议/)
+  assert.match(workspaceProtocol.text, /velaros_workspace_list_files[\s\S]*maxDepth/)
+  assert.match(workspaceProtocol.text, /velaros_workspace_read[\s\S]*文件正文/)
+  assert.match(workspaceProtocol.text, /工作区写改/)
+  assert.match(workspaceProtocol.text, /BASE_REVISION_MISMATCH/)
+  assert.match(workspaceProtocol.text, /workspace execute/)
 })
 
 test('createRuntimePromptSegments injects the tool protocol even without general tools', () => {
@@ -640,13 +676,15 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   )
   const composition = registry.compose()
   const coding = composition.dynamicParts.find((part) => part.id === 'runtime.coding-session')
-  const toolMap = composition.dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
+  const workspaceProtocol = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.workspace-tool-protocol'
+  )
 
   assert.ok(coding)
   assert.match(coding.text, /不要重复运行相同验证/)
-  assert.ok(toolMap)
-  assert.match(toolMap.text, /工作区写改/)
-  assert.match(toolMap.text, /BASE_REVISION_MISMATCH/)
+  assert.ok(workspaceProtocol)
+  assert.match(workspaceProtocol.text, /工作区写改/)
+  assert.match(workspaceProtocol.text, /BASE_REVISION_MISMATCH/)
 })
 
 test('createRuntimePromptSegments keeps low-depth coding status free of verification nudges', () => {
@@ -689,11 +727,15 @@ test('createRuntimePromptSegments injects a general execution workflow for codin
   const toolMap = registry
     .compose()
     .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
+  const workspaceProtocol = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.workspace-tool-protocol')
 
   assert.ok(toolMap)
   assert.match(toolMap.text, /Agent 工具执行链路/)
-  assert.match(toolMap.text, /工作区写改/)
   assert.match(toolMap.text, /动态上下文/)
+  assert.ok(workspaceProtocol)
+  assert.match(workspaceProtocol.text, /工作区写改/)
 })
 
 test('createRuntimePromptSegments injects project and dev-workbench workflows when available', () => {
@@ -789,6 +831,7 @@ test('createRuntimePromptSegments injects workspace context when a user project 
   const ids = registry.compose().dynamicParts.map((part) => part.id)
 
   assert.ok(ids.includes('runtime.workspace-roots'))
+  assert.ok(ids.includes('runtime.workspace-tool-protocol'))
   assert.ok(ids.includes('runtime.file-placement'))
   assert.ok(ids.includes('runtime.tool-capability-map'))
   assert.ok(ids.includes('runtime.coding-session'))

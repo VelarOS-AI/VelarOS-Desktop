@@ -80,18 +80,23 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
     '隐藏工具反射代理：在不把目标工具 schema 驻留到 AI SDK tools 的情况下，受控调用一个已授权但当前隐藏的工具。',
   suitable: [
     '只需要偶发调用一次隐藏工具，page-in 下一轮会占用动态工具空间。',
-    '已经通过 tool_read 确认目标工具用途，并能提供符合目标 schema 的参数。',
+    '已经通过 tool_read(ids:["tool:<name>"], detail:"schema_preview") 确认目标工具用途和 inputSchema，并能提供符合目标 schema 的参数。',
   ],
   forbidden: [
     '不要用它绕过权限、确认流或插件开启流程。',
     '不要调用控制工具或未知工具。',
+    '不要根据工具名或相似工具猜字段；未读取 schema_preview 时不要反射调用。',
     '需要连续使用某工具时，优先 tool_replace 换入，让下一轮 AI SDK 暴露真实 schema。',
   ],
   protocol: [
+    '先用 tool_map/tool_find/tool_page 以 availability:"all" 查目标工具状态；目标通常应是 loadable 且 reflectEligible。',
+    '再用 tool_read(ids:["tool:<name>"], detail:"schema_preview") 读取权威 inputSchema，并删除 inputSchema.properties 未声明的字段。',
     '目标工具仍走同一个 ToolExecutor、ExecutionPolicy、权限校验、确认流和审计事件。',
     'UI 会显示嵌套的真实目标工具调用；本工具只是反射入口。',
   ],
-  usage: ['传 toolName、args、timeoutMs、reason；args 必须已按目标工具 schema 构造。'],
+  usage: [
+    '传 toolName、args、timeoutMs、reason；args 必须已按目标工具 schema 构造，不能复用相似工具字段。',
+  ],
   examples: [
     {
       toolName: 'velaros_workspace_read',
@@ -100,7 +105,10 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
       reason: '只需要一次读取，不值得 page-in 常驻',
     },
   ],
-  notes: ['反射调用不改变后续 AI SDK tools；需要常驻请使用 tool_replace。'],
+  notes: [
+    '反射调用不改变后续 AI SDK tools；需要常驻请使用 tool_replace。',
+    'workspace 路径/目录发现用 velaros_workspace_list_files；文件正文读取才用 velaros_workspace_read。',
+  ],
   schema: reflectToolCallSchema,
   permissions: [],
   isConcurrencySafe: () => false,

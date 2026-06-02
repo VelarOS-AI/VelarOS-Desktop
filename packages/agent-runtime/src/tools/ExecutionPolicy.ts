@@ -410,10 +410,28 @@ function validateToolArgsWithNormalization<TInput>(
 function describeToolArgsValidationHint(toolName: string, _issues: string): string {
   return toolName === 'velaros_workspace_read'
     ? 'Whole-file reads must be bounded: pass maxChars and/or maxBytes, or a line range (startLine/endLine). ' +
+        'velaros_workspace_read reads file contents and does not accept directory traversal fields like maxDepth; use velaros_workspace_list_files for directory discovery. ' +
         'Rejections here are schema/policy, not transport truncation. ' +
         'If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. '
     : 'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
         'otherwise correct parameters to satisfy the schema. '
+}
+
+function buildSchemaValidationNextActions(toolName: string): string[] {
+  const pageId = `tool:${toolName}`
+  const actions = [
+    `先调用 tool_read(ids:["${pageId}"], detail:"schema_preview") 获取权威 inputSchema；不要根据工具名或相似工具猜字段。`,
+    `删除 inputSchema.properties 未声明的字段，再按 required/properties 重建 args。`,
+    `重试时：visible 工具直接调用；loadable 工具偶发一次可用 tool_reflect，连续使用先 tool_replace(pageIn:["${pageId}"])。`,
+  ]
+
+  if (toolName === 'velaros_workspace_read') {
+    actions.unshift(
+      'velaros_workspace_read 不支持 maxDepth；要列目录或按深度发现路径，请改用 velaros_workspace_list_files。'
+    )
+  }
+
+  return actions
 }
 
 interface ToolExecutionRequest {
@@ -668,6 +686,7 @@ class ToolExecutionPolicy {
             {
               code: 'VALIDATION',
               details: { schemaIssues: issueDetails },
+              nextActions: buildSchemaValidationNextActions(toolName),
             }
           ),
         }
@@ -964,6 +983,7 @@ class ToolExecutionPolicy {
     options: {
       code?: string
       details?: Record<string, unknown>
+      nextActions?: string[]
       recovery?: ToolSpaceRecoveryGuide
     } = {}
   ): ToolFailureResult {
@@ -978,6 +998,9 @@ class ToolExecutionPolicy {
     }
     if (options.details) {
       result.details = options.details
+    }
+    if (options.nextActions?.length) {
+      result.nextActions = options.nextActions
     }
     if (options.recovery) {
       result.nextActions = options.recovery.nextActions

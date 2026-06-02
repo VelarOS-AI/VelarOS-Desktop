@@ -189,7 +189,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；tool_map/tool_find/tool_page/tool_read/tool_replace 是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表、状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。'
+      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；tool_map/tool_find/tool_page/tool_read/tool_replace 是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表、状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。查隐藏、loadable 或不确定工具时默认 availability:"all"；只有确认要找本轮已驻留可直接调用的工具时才用 availability:"visible"。'
     )
   }
 
@@ -207,51 +207,13 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_reflect')) {
     lines.push(
-      '4) tool_reflect 只做一次性隐藏调用，不能调用 control-role 工具；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
+      '4) tool_reflect 只做一次性隐藏调用，不能调用 control-role 工具；反射前必须先 tool_read(ids:["tool:<name>"], detail:"schema_preview") 获取权威 inputSchema，不要根据工具名或相似工具猜字段；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
     )
   }
 
-  if (
-    hasAnyRuntimeTool(snapshot, [
-      'velaros_workspace_status',
-      'velaros_workspace_list_files',
-      'velaros_workspace_search',
-      'velaros_workspace_file_stat',
-      'velaros_workspace_read',
-      'velaros_workspace_resolve_target',
-      'velaros_workspace_build_evidence',
-    ])
-  ) {
+  if (hasRuntimeTool(snapshot, 'run_command') || hasRuntimeToolCategory(snapshot, 'system-control')) {
     lines.push(
-      '5) workspace inspect：遵循 list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence；先定位候选，再有界读取，再解析目标，最后形成带 revision/citation 的 EvidencePack。禁止整文件盲读；读结果 stale:true 必须重读。'
-    )
-  }
-
-  if (
-    hasAnyRuntimeTool(snapshot, [
-      'velaros_workspace_commit_edit',
-      'velaros_workspace_prepare_edit',
-      'velaros_workspace_amend_edit',
-      'velaros_workspace_apply_edit',
-      'velaros_workspace_diff',
-    ])
-  ) {
-    lines.push(
-      '6) 工作区写改：复杂改动先完成 workspace inspect 的 bounded read/resolve_target/build_evidence，拿到 revision/citation 后再写。优先 commit_edit（预览并按暂存内容校验，通过才应用）；commit_edit 默认不跑 Prettier/ESLint，它们属于收尾 finalizer，显式 checks 才运行；返回 needs_model_review/error 时先看 diagnostics/error，局部问题用 amend_edit 给该 transaction 追加修补操作；需人工分步审阅时用 prepare_edit → diff/validate → apply_edit；BASE_REVISION_MISMATCH 则重读。'
-    )
-  }
-
-  if (
-    hasAnyRuntimeTool(snapshot, [
-      'run_command',
-      'velaros_workspace_run_command',
-      'run_verification_plan',
-    ]) ||
-    hasRuntimeToolCategory(snapshot, 'workspace-execute') ||
-    hasRuntimeToolCategory(snapshot, 'system-control')
-  ) {
-    lines.push(
-      '7) workspace execute / system command：先确认执行环境，run_command 是系统环境，velaros_workspace_run_command 是工作区环境；设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+      '5) system command：先确认执行环境；设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
   }
 
@@ -291,6 +253,73 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
   ) {
     lines.push(
       `11) 动态上下文：先看 ${PinnedEvidenceMarker}/${DynamicHandlesMarker}；必要时只调用本轮真实暴露的检索工具，按通用工具协议逐步取回证据。`
+    )
+  }
+
+  return lines.join('\n')
+}
+
+function hasWorkspaceInspectCapability(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasRuntimeToolCategory(snapshot, 'workspace-inspect') ||
+    hasAnyRuntimeTool(snapshot, [
+      'velaros_workspace_status',
+      'velaros_workspace_list_files',
+      'velaros_workspace_search',
+      'velaros_workspace_file_stat',
+      'velaros_workspace_read',
+      'velaros_workspace_resolve_target',
+      'velaros_workspace_build_evidence',
+    ])
+  )
+}
+
+function hasWorkspaceEditCapability(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasRuntimeToolCategory(snapshot, 'workspace-edit') ||
+    hasAnyRuntimeTool(snapshot, [
+      'velaros_workspace_commit_edit',
+      'velaros_workspace_prepare_edit',
+      'velaros_workspace_amend_edit',
+      'velaros_workspace_apply_edit',
+      'velaros_workspace_diff',
+    ])
+  )
+}
+
+function hasWorkspaceExecuteCapability(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasRuntimeToolCategory(snapshot, 'workspace-execute') ||
+    hasAnyRuntimeTool(snapshot, ['velaros_workspace_run_command', 'run_verification_plan'])
+  )
+}
+
+function hasWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasWorkspaceInspectCapability(snapshot) ||
+    hasWorkspaceEditCapability(snapshot) ||
+    hasWorkspaceExecuteCapability(snapshot)
+  )
+}
+
+function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
+  const lines = ['Workspace 工具协议：']
+
+  if (hasWorkspaceInspectCapability(snapshot)) {
+    lines.push(
+      '- workspace inspect：遵循 list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence；路径、目录树、glob 和深度发现用 velaros_workspace_list_files（recursive/maxDepth/limit），velaros_workspace_read 用于文件正文窗口读取（paths/range/maxChars/maxBytes），不要把 maxDepth 等目录发现字段传给 read。先定位候选，再有界读取，再解析目标，最后形成带 revision/citation 的 EvidencePack。禁止整文件盲读；读结果 stale:true 必须重读。'
+    )
+  }
+
+  if (hasWorkspaceEditCapability(snapshot)) {
+    lines.push(
+      '- 工作区写改：复杂改动先完成 workspace inspect 的 bounded read/resolve_target/build_evidence，拿到 revision/citation 后再写。优先 commit_edit（预览并按暂存内容校验，通过才应用）；commit_edit 默认不跑 Prettier/ESLint，它们属于收尾 finalizer，显式 checks 才运行；返回 needs_model_review/error 时先看 diagnostics/error，局部问题用 amend_edit 给该 transaction 追加修补操作；需人工分步审阅时用 prepare_edit -> diff/validate -> apply_edit；BASE_REVISION_MISMATCH 则重读。'
+    )
+  }
+
+  if (hasWorkspaceExecuteCapability(snapshot)) {
+    lines.push(
+      '- workspace execute：velaros_workspace_run_command 是工作区环境，run_verification_plan 是工作区验证计划；先确认 active root/cwd，设置 timeout、maxOutputChars 等预算；退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
   }
 
@@ -542,6 +571,15 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           .filter(Boolean)
           .join('\n'),
     },
+    createTextPromptSegment({
+      id: 'runtime.workspace-tool-protocol',
+      label: 'Workspace Tool Protocol',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 2,
+      when: () => snapshot.runProfile !== 'tiny' && hasWorkspaceToolProtocol(snapshot),
+      text: buildWorkspaceToolProtocol(snapshot),
+    }),
     createTextPromptSegment({
       id: 'runtime.workspace-fs-touch-hint',
       label: 'Workspace Filesystem Touch Hint',

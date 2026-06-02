@@ -1136,16 +1136,101 @@ test('ToolExecutor returns structured output for schema validation failures', as
 
   assert.equal(results.length, 1)
   assert.match(results[0]?.error ?? '', /Tool arguments validation failed/)
-  assert.deepEqual(results[0]?.result, {
-    error: 'schema_validation_failed',
-    reason:
-      '参数结构不符合 velaros_workspace_prepare_edit 的 schema：operations: Expected array, received string',
-    toolName: 'velaros_workspace_prepare_edit',
-    code: 'VALIDATION',
-    details: {
-      schemaIssues: [{ path: 'operations', message: 'Expected array, received string' }],
+  const failure = results[0]?.result as {
+    nextActions?: string[]
+    [key: string]: unknown
+  }
+  assert.deepEqual(
+    {
+      ...failure,
+      nextActions: undefined,
     },
+    {
+      error: 'schema_validation_failed',
+      reason:
+        '参数结构不符合 velaros_workspace_prepare_edit 的 schema：operations: Expected array, received string',
+      toolName: 'velaros_workspace_prepare_edit',
+      code: 'VALIDATION',
+      details: {
+        schemaIssues: [{ path: 'operations', message: 'Expected array, received string' }],
+      },
+      nextActions: undefined,
+    }
+  )
+  assert.match(failure.nextActions?.join('\n') ?? '', /tool_read/)
+  assert.match(failure.nextActions?.join('\n') ?? '', /schema_preview/)
+  assert.match(failure.nextActions?.join('\n') ?? '', /不要根据工具名/)
+})
+
+test('ToolExecutor gives schema recovery instructions for reflected validation failures', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
   })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'tool_reflect') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => ({ ok: true }),
+      } as any
+    }
+    if (toolName === 'velaros_workspace_read') {
+      return {
+        schema: {
+          safeParse: () => ({
+            success: false,
+            error: {
+              issues: [{ path: [], message: 'Unrecognized key: "maxDepth"' }],
+            },
+          }),
+        },
+        execute: async () => ({ ok: true }),
+      } as any
+    }
+    return undefined
+  }
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'reflect-1',
+    'tool_reflect',
+    {
+      toolName: 'velaros_workspace_read',
+      args: { paths: ['.'], maxDepth: 2, maxChars: 8000 },
+      timeoutMs: 15000,
+      reason: '读取目录结构',
+    },
+    true
+  )
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 1)
+  assert.equal((results[0]?.result as any)?.error, 'schema_validation_failed')
+  assert.equal((results[0]?.result as any)?.toolName, 'velaros_workspace_read')
+  const nextActions = ((results[0]?.result as any)?.nextActions ?? []).join('\n')
+  assert.match(nextActions, /velaros_workspace_read 不支持 maxDepth/)
+  assert.match(nextActions, /velaros_workspace_list_files/)
+  assert.match(
+    nextActions,
+    /tool_read\(ids:\["tool:velaros_workspace_read"\], detail:"schema_preview"\)/
+  )
 })
 
 test('ToolExecutor aborts pending sibling tools when a terminal error occurs', async () => {

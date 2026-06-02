@@ -135,6 +135,11 @@ test('tool_reflect is registered as a hidden reflection proxy', () => {
   })
 
   assert.equal(parseResult.success, true)
+  assert.match(builtinTools.tool_reflect.description, /tool_read/)
+  assert.match(builtinTools.tool_reflect.description, /schema_preview/)
+  assert.match(builtinTools.tool_reflect.description, /不要根据工具名或相似工具猜字段/)
+  assert.match(builtinTools.tool_reflect.description, /loadable/)
+  assert.match(builtinTools.tool_reflect.description, /tool_replace/)
 })
 
 test('tool space protocol replaces retired discovery tools', () => {
