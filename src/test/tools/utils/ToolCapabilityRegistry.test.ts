@@ -9,7 +9,11 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
-import { ToolCapabilityRegistry, ToolRegistryHelper } from '@velaros/agent-runtime'
+import {
+  buildToolSpacePagesFromCapabilities,
+  ToolCapabilityRegistry,
+  ToolRegistryHelper,
+} from '@velaros/agent-runtime'
 
 import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
@@ -125,5 +129,54 @@ test('ToolCapabilityRegistry returns loadable reasons for non-resident tools', (
   assert.equal(writePage?.schemaPolicy, 'preview')
   assert.equal(writePage?.nextAction, 'replace_page')
   assert.equal(writePage?.resident, false)
+  assert.ok(writePage?.reasons.some((reason) => reason.layer === 'resident'))
+})
+
+test('ToolCapabilityRegistry capability pages expose stable Tool Space page ids', () => {
+  const registry = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
+  const entries = new Map([
+    ['read_file', { categoryId: 'workspace-inspect' as const, tool: readableTool }],
+    ['write_file', { categoryId: 'workspace-edit' as const, tool: writeTool }],
+  ])
+  const pages = registry.listCapabilityPages(
+    entries,
+    createContext({
+      permissions: ['fs:read'],
+      activeCategories: ['workspace-inspect'],
+    })
+  )
+
+  assert.deepEqual(
+    pages.map((page) => page.id).sort(),
+    ['tool:read_file', 'tool:write_file']
+  )
+  assert.equal(pages.find((page) => page.id === 'tool:read_file')?.resident, true)
+  assert.equal(pages.find((page) => page.id === 'tool:write_file')?.resident, false)
+})
+
+test('ToolCapabilityRegistry pages adapt into Tool Space pages', () => {
+  const registry = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
+  const entries = new Map([
+    ['read_file', { categoryId: 'workspace-inspect' as const, tool: readableTool }],
+    ['write_file', { categoryId: 'workspace-edit' as const, tool: writeTool }],
+  ])
+  const capabilityPages = registry.listCapabilityPages(
+    entries,
+    createContext({
+      permissions: ['fs:read', 'fs:write'],
+      activeCategories: ['workspace-inspect'],
+    })
+  )
+
+  const toolSpacePages = buildToolSpacePagesFromCapabilities(capabilityPages)
+  const writePage = toolSpacePages.find((page) => page.id === 'tool:write_file')
+
+  assert.equal(writePage?.kind, 'tool')
+  assert.equal(writePage?.availability, 'loadable')
+  assert.equal(writePage?.schemaPolicy, 'preview')
+  assert.equal(writePage?.nextAction, 'replace_page')
+  assert.equal(writePage?.risk, 'write')
+  assert.equal(writePage?.resident, false)
+  assert.ok(writePage?.aliases.includes('write_file'))
   assert.ok(writePage?.reasons.some((reason) => reason.layer === 'resident'))
 })

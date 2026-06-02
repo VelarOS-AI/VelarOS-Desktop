@@ -100,6 +100,7 @@ export {
   buildPluginEntries,
   buildToolSpaceCategoryFilter,
   buildToolSpacePages,
+  buildToolSpacePagesFromCapabilities,
   isPluginBackedToolCategory,
   isPromptFeatureEffectivelyEnabled,
   isReflectEligibleToolSpacePage,

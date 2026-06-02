@@ -24,6 +24,7 @@ import {
 } from '@velaros/core/utils/ToolDescription'
 
 import { decideToolCategoryAccess, type ToolCategoryUnavailableReason } from './access-policy'
+import type { ToolCapabilityPage } from './capability-types'
 import {
   isReflectEligibleDiscoveryAvailability,
   nextActionForDiscoveryAvailability,
@@ -657,6 +658,49 @@ function hasRuntimeToolInWorkspaceBundle(
   )
 }
 
+function schemaPolicyFromCapabilityPage(page: ToolCapabilityPage): ToolSpaceSchemaPolicy {
+  if (page.schemaPolicy === 'full' || page.schemaPolicy === 'preview') {
+    return page.schemaPolicy
+  }
+  if (page.schemaPolicy === 'none') {
+    return 'none'
+  }
+  return 'hidden'
+}
+
+function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolSpacePage[] {
+  return pages.map((page) => {
+    const descriptor = page.descriptor
+    const descriptionParts = parseStructuredToolDescription(descriptor.description)
+
+    return {
+      id: page.id,
+      kind: 'tool',
+      name: page.name,
+      categoryId: page.categoryId,
+      summary: normalizeDescription(descriptionParts?.description ?? descriptor.description),
+      suitable: descriptionParts?.suitable ?? [],
+      forbidden: descriptionParts?.forbidden ?? [],
+      aliases: aliasesForTool(descriptor),
+      searchHints: searchHintsForTool({
+        tool: descriptor,
+        categoryId: page.categoryId,
+        descriptionParts,
+      }),
+      permissions: page.permissions,
+      risk: riskForTool(descriptor),
+      availability: page.availability,
+      schemaState: page.schemaState,
+      schemaPolicy: schemaPolicyFromCapabilityPage(page),
+      nextAction: page.nextAction,
+      resident: page.resident,
+      reflectEligible: page.reflectEligible && !isReflectionBlockedTool(descriptor),
+      reasons: page.reasons,
+      description: descriptor.description,
+    }
+  })
+}
+
 function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
   const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames())
   const catalog = resolveCatalog(ctx)
@@ -755,6 +799,7 @@ export {
   buildPluginEntries,
   buildToolSpaceCategoryFilter,
   buildToolSpacePages,
+  buildToolSpacePagesFromCapabilities,
   isPluginBackedToolCategory,
   isPromptFeatureEffectivelyEnabled,
   isReflectEligibleToolSpacePage,
