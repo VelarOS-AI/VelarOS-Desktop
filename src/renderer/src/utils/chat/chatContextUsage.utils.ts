@@ -92,6 +92,8 @@ function mapRuntimeContextUsageEstimate(
   estimate: ChatRuntimeContextUsageEstimate
 ): ContextUsageEstimate {
   const tokenPercent = estimate.tokenPercent ?? estimate.percent
+  const payloadPercent = estimate.payloadPercent ?? 0
+  const percent = Math.max(tokenPercent, payloadPercent, estimate.percent ?? 0)
 
   return {
     estimatedTokens: estimate.estimatedTokens,
@@ -100,8 +102,8 @@ function mapRuntimeContextUsageEstimate(
     usableContextWindow: estimate.contextWindow,
     reservedOutputTokens: 0,
     tokenPercent,
-    payloadPercent: estimate.payloadPercent ?? 0,
-    percent: tokenPercent,
+    payloadPercent,
+    percent,
   }
 }
 

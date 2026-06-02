@@ -203,6 +203,16 @@ test('tool metadata catalog drives render, prompt feature and orchestration sema
   assert.equal(getToolOrchestrationMetadata('velaros_workspace_run_batch')?.disabledInOrchestrator, true)
 })
 
+test('tool space methods use semantic render kinds with generic wrench fallback', () => {
+  assert.equal(inferToolRenderKind('tool_map'), 'tool-map')
+  assert.equal(inferToolRenderKind('tool_find'), 'tool-find')
+  assert.equal(inferToolRenderKind('tool_page'), 'tool-page')
+  assert.equal(inferToolRenderKind('tool_read'), 'tool-read')
+  assert.equal(inferToolRenderKind('tool_replace'), 'tool-replace')
+  assert.equal(inferToolRenderKind('tool_reflect'), 'tool-reflect')
+  assert.equal(inferToolRenderKind('unknown_future_tool'), 'generic')
+})
+
 test('prompt feature manifests only reference registered tools and categories', () => {
   for (const feature of PromptFeatureManifests) {
     assert.equal(getPromptFeatureLabel(feature.id), feature.label)

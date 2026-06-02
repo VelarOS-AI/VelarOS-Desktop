@@ -234,6 +234,29 @@ test('chat context usage uses persisted runtime estimate after restoring a sessi
   assert.ok(snapshot.estimatedTokens < visibleUsage.estimatedTokens)
 })
 
+test('chat context usage keeps persisted payload pressure in the overall percent', () => {
+  const snapshot = buildChatContextUsageSnapshot({
+    messages: [createChatMessage('user', 'hello', 1)],
+    turnContexts: [],
+    lastRuntimeEstimate: {
+      model: 'gpt-5.4',
+      timestamp: 10,
+      estimatedTokens: 100_000,
+      estimatedChars: 500_000,
+      contextWindow: 1_000_000,
+      tokenPercent: 10,
+      payloadPercent: 95,
+      percent: 10,
+    },
+    selectedModel: 'gpt-5.4',
+    systemPromptAppend: 'fallback system prompt',
+  })
+
+  assert.ok(snapshot)
+  assert.equal(snapshot.percent, 95)
+  assert.equal(snapshot.tone, 'danger')
+})
+
 test('serializeMessages omits display-only assistant error text from model history', () => {
   const visibleMessages: ChatMessage[] = [
     createChatMessage('user', '继续处理当前任务。', 1),

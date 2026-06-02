@@ -33,6 +33,10 @@ interface ModelMessageSanitizationResult {
   changed: boolean
 }
 
+interface ModelMessageSanitizationOptions {
+  skipToolResultBudget?: boolean
+}
+
 interface ToolResultReference {
   messageIndex: number
   partIndex: number
@@ -625,7 +629,10 @@ function sanitizeToolResultPart(part: ToolResultPart): {
   }
 }
 
-function sanitizeModelContentArray(content: unknown[]): {
+function sanitizeModelContentArray(
+  content: unknown[],
+  options: ModelMessageSanitizationOptions = {}
+): {
   content: unknown[]
   changed: boolean
 } {
@@ -638,6 +645,9 @@ function sanitizeModelContentArray(content: unknown[]): {
     }
 
     if (isToolResultPart(part)) {
+      if (options.skipToolResultBudget) {
+        return part
+      }
       const result = sanitizeToolResultPart(part)
       changed = changed || result.changed
       return result.part
@@ -983,12 +993,15 @@ function redactOrchestratorToolResultsInMessages(
   return { history: nextHistory, changedMessages }
 }
 
-export function sanitizeModelMessage(message: ModelMessage): ModelMessageSanitizationResult {
+export function sanitizeModelMessage(
+  message: ModelMessage,
+  options: ModelMessageSanitizationOptions = {}
+): ModelMessageSanitizationResult {
   if (!isArray(message.content)) {
     return { message, changed: false }
   }
 
-  const result = sanitizeModelContentArray(message.content)
+  const result = sanitizeModelContentArray(message.content, options)
   if (!result.changed) {
     return { message, changed: false }
   }

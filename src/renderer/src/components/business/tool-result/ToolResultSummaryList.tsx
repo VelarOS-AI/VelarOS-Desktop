@@ -19,11 +19,13 @@ import {
   LaptopIcon,
   LayoutGridIcon,
   ListChecksIcon,
+  ListTreeIcon,
+  MapIcon,
   MonitorIcon,
   PackageIcon,
   PlugIcon,
-  PuzzleIcon,
   RefreshCwIcon,
+  ReplaceIcon,
   RotateCcwIcon,
   RouteIcon,
   SaveIcon,
@@ -33,6 +35,7 @@ import {
   TargetIcon,
   TerminalIcon,
   TreePineIcon,
+  WorkflowIcon,
   WrenchIcon,
 } from 'lucide-react'
 
@@ -117,7 +120,19 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
     case 'system-tools':
       return <CpuIcon size={s} />
     case 'tool-catalog':
-      return <PuzzleIcon size={s} />
+      return <ListTreeIcon size={s} />
+    case 'tool-map':
+      return <MapIcon size={s} />
+    case 'tool-find':
+      return <SearchIcon size={s} />
+    case 'tool-page':
+      return <LayoutGridIcon size={s} />
+    case 'tool-read':
+      return <BookOpenTextIcon size={s} />
+    case 'tool-replace':
+      return <ReplaceIcon size={s} />
+    case 'tool-reflect':
+      return <WorkflowIcon size={s} />
     case 'active-project-infer':
       return <CrosshairIcon size={s} />
     case 'dev-environment-summary':

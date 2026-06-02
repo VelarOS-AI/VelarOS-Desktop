@@ -472,6 +472,7 @@ export function estimateContextUsage(
   const payloadPercent = Number(
     ((estimatedChars / ContextUsagePayloadWindowChars) * 100).toFixed(2)
   )
+  const percent = Math.max(tokenPercent, payloadPercent)
 
   return {
     estimatedTokens,
@@ -481,6 +482,6 @@ export function estimateContextUsage(
     reservedOutputTokens,
     tokenPercent,
     payloadPercent,
-    percent: tokenPercent,
+    percent,
   }
 }

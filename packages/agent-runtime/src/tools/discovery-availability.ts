@@ -29,6 +29,7 @@ interface ToolDiscoveryCategoryAvailabilityInput {
   categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
   pluginBacked: boolean
   hasRuntimeAvailableTool: boolean
+  requiresApproval: boolean
 }
 
 interface ToolDiscoveryToolAvailabilityInput extends ToolDiscoveryCategoryAvailabilityInput {
@@ -67,7 +68,10 @@ function resolveCapabilityDiscoveryAvailability(
   if (!input.hasRuntimeAvailableTool && input.categoryId !== 'workspace') {
     return 'unavailable'
   }
-  return categoryRequiresApproval(input.categoryId) ? 'requires_approval' : 'unavailable'
+  if (categoryRequiresApproval(input.categoryId)) {
+    return input.requiresApproval ? 'requires_approval' : 'loadable'
+  }
+  return 'unavailable'
 }
 
 function resolveToolDiscoveryAvailability(
@@ -89,7 +93,7 @@ function resolveToolDiscoveryAvailability(
     return 'requires_user_action'
   }
   if (categoryRequiresApproval(input.categoryId) && input.runtimeAvailable) {
-    return 'requires_approval'
+    return input.requiresApproval ? 'requires_approval' : 'loadable'
   }
   return 'unavailable'
 }

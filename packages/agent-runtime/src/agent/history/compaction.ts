@@ -128,7 +128,9 @@ class HistoryHelper {
     let changedMessages = 0
     let stableLength = 0
     const pushSanitized = (message: ModelMessage): void => {
-      const result = sanitizeModelMessage(message)
+      const result = sanitizeModelMessage(message, {
+        skipToolResultBudget: flags?.skipPerMessageBudget,
+      })
       if (result.changed) {
         changedMessages += 1
       }

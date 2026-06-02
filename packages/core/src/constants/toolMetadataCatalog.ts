@@ -12,13 +12,6 @@ import type {
 import { WorkspaceKernelToolNames } from './workspaceToolNames'
 
 const wsTool = WorkspaceKernelToolNames
-const ToolSpaceMethodToolNames = [
-  'tool_map',
-  'tool_find',
-  'tool_page',
-  'tool_read',
-  'tool_replace',
-] as const
 
 const ToolExposureTierRank: Record<ToolExposureTier, number> = {
   essential: 0,
@@ -26,6 +19,18 @@ const ToolExposureTierRank: Record<ToolExposureTier, number> = {
   situational: 2_000,
   specialized: 3_000,
   experimental: 4_000,
+}
+
+function toolSpaceMethodMetadata(rank: number, leadingKind: ToolRenderKind): ToolMetadata {
+  return {
+    exposure: {
+      tier: 'essential',
+      rank,
+      alwaysResident: true,
+      profiles: { tiny: { expose: true } },
+    },
+    render: { leadingKind },
+  }
 }
 
 const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
@@ -66,24 +71,12 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
-  ...metadataEntries(ToolSpaceMethodToolNames, {
-    exposure: {
-      tier: 'essential',
-      rank: 2,
-      alwaysResident: true,
-      profiles: { tiny: { expose: true } },
-    },
-    render: { leadingKind: 'tool-catalog' },
-  }),
-  metadataEntry('tool_reflect', {
-    exposure: {
-      tier: 'essential',
-      rank: 1,
-      alwaysResident: true,
-      profiles: { tiny: { expose: true } },
-    },
-    render: { leadingKind: 'tool-catalog' },
-  }),
+  metadataEntry('tool_reflect', toolSpaceMethodMetadata(1, 'tool-reflect')),
+  metadataEntry('tool_map', toolSpaceMethodMetadata(2, 'tool-map')),
+  metadataEntry('tool_find', toolSpaceMethodMetadata(3, 'tool-find')),
+  metadataEntry('tool_page', toolSpaceMethodMetadata(4, 'tool-page')),
+  metadataEntry('tool_read', toolSpaceMethodMetadata(5, 'tool-read')),
+  metadataEntry('tool_replace', toolSpaceMethodMetadata(6, 'tool-replace')),
   metadataEntry('show_user_action_cards', {
     exposure: {
       tier: 'essential',

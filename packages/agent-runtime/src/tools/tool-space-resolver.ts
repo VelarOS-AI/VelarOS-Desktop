@@ -36,15 +36,14 @@ import {
 } from './discovery-availability'
 
 const ToolSpacePageKindValues = ['tool', 'capability', 'plugin'] as const
+const ReflectionBlockedControlToolNames = new Set([
+  'call_tool_with_timeout',
+  'call_tool_chain',
+  'tool_reflect',
+])
 
 type ToolSpacePageKind = (typeof ToolSpacePageKindValues)[number]
-type ToolSpacePageRisk =
-  | 'none'
-  | 'read'
-  | 'write'
-  | 'execute'
-  | 'external'
-  | 'destructive'
+type ToolSpacePageRisk = 'none' | 'read' | 'write' | 'execute' | 'external' | 'destructive'
 type ToolSpaceSchemaPolicy = 'full' | 'preview' | 'hidden' | 'none'
 
 interface ToolSpaceReason {
@@ -99,6 +98,8 @@ interface ToolSpaceResolverContext {
   codingSession: ToolSpaceResolverCodingSession
   hasWorkspaceRoot?: () => boolean
   isBrowserModeActive?: () => boolean
+  requiresToolCategoryApproval?: (categoryId: ToolCategoryId) => boolean
+  requestToolCategoryAccess?: unknown
   getCurrentVisibleToolNames(): string[]
   listTools?: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
   listToolCategories(scope?: ToolAvailabilityScope): ToolCategoryOverview[]
@@ -245,6 +246,20 @@ function schemaPolicyForPage(kind: ToolSpacePageKind, availability: ToolDiscover
   return kind === 'tool' ? schemaPolicyForToolAvailability(availability) : 'none'
 }
 
+function isReflectionBlockedTool(tool: ToolDescriptor): boolean {
+  return tool.role === 'control' || ReflectionBlockedControlToolNames.has(tool.name)
+}
+
+function requiresToolCategoryApproval(
+  ctx: ToolSpaceResolverContext,
+  categoryId: ToolCategoryId
+): boolean {
+  return (
+    ctx.requiresToolCategoryApproval?.(categoryId) ??
+    typeof ctx.requestToolCategoryAccess === 'function'
+  )
+}
+
 function reason(
   layer: ToolSpaceReason['layer'],
   code: string,
@@ -295,7 +310,9 @@ function reasonsForTool(input: {
   visible: boolean
   runtimeAvailable: boolean
   categoryEnabled: boolean
+  requiresApproval: boolean
   pluginBacked: boolean
+  reflectionBlocked: boolean
   availability: ToolDiscoveryAvailability
 }): ToolSpaceReason[] {
   const reasons: ToolSpaceReason[] = []
@@ -329,10 +346,27 @@ function reasonsForTool(input: {
     reasons.push(reason('resident', 'visible', '该工具已驻留在本轮 AI SDK tools 中。'))
   } else if (input.availability === 'loadable') {
     reasons.push(reason('resident', 'loadable', '该工具已授权但未驻留，可换入固定工具空间。'))
+    if (!input.categoryEnabled && !input.requiresApproval) {
+      reasons.push(
+        reason('approval', 'preauthorized', '当前运行态允许 tool_replace 直接启用该工具类别。')
+      )
+    }
   } else if (input.availability === 'requires_approval') {
     reasons.push(reason('approval', 'required', '该工具类别需要先申请启用。'))
   } else if (input.pluginBacked) {
     reasons.push(reason('plugin', 'user_action_required', '该工具类别依赖用户手动开启插件。'))
+  }
+  if (
+    input.reflectionBlocked &&
+    (input.availability === 'visible' || input.availability === 'loadable')
+  ) {
+    reasons.push(
+      reason(
+        'runtime',
+        'control_tool',
+        '该工具是 control-role 编排/控制工具；可见时直接调用，未驻留时必须先 page-in，不能通过 tool_reflect 或链式嵌套调用。'
+      )
+    )
   }
   return reasons
 }
@@ -345,6 +379,7 @@ function reasonsForCapability(input: {
   pluginBacked: boolean
   availability: ToolDiscoveryAvailability
   hasRuntimeAvailableTool: boolean
+  requiresApproval: boolean
 }): ToolSpaceReason[] {
   const reasons: ToolSpaceReason[] = []
   if (!input.categoryAllowed) {
@@ -364,6 +399,10 @@ function reasonsForCapability(input: {
   }
   if (input.enabled) {
     reasons.push(reason('capability', 'enabled', '该能力已经启用。'))
+  } else if (input.availability === 'loadable' && !input.requiresApproval) {
+    reasons.push(
+      reason('approval', 'preauthorized', '当前运行态允许 tool_replace 直接启用该能力。')
+    )
   } else if (input.availability === 'requires_approval') {
     reasons.push(reason('approval', 'required', '该能力需要先申请启用。'))
   } else if (input.pluginBacked) {
@@ -379,6 +418,7 @@ function createToolPage(input: {
   categoryAllowed: boolean
   categoryAccessAllowed: boolean
   categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
+  requiresApproval: boolean
   runtimeAvailable: boolean
   visibleToolNames: ReadonlySet<string>
   grantedPermissions?: ReadonlySet<ToolPermission>
@@ -392,6 +432,7 @@ function createToolPage(input: {
   const systemEnabled = input.tool.systemEnabled !== false
   const hasMissingPermissions = !missingPermissions.isEmpty
   const pluginBacked = isPluginBackedToolCategory(input.categoryId)
+  const reflectionBlocked = isReflectionBlockedTool(input.tool)
   const availability = resolveToolDiscoveryAvailability({
     toolName: input.tool.name,
     categoryId: input.categoryId,
@@ -399,6 +440,7 @@ function createToolPage(input: {
     categoryAllowed: input.categoryAllowed,
     categoryAccessAllowed: input.categoryAccessAllowed,
     categoryUnavailableReason: input.categoryUnavailableReason,
+    requiresApproval: input.requiresApproval,
     pluginBacked,
     hasRuntimeAvailableTool: input.runtimeAvailable,
     systemEnabled,
@@ -429,7 +471,7 @@ function createToolPage(input: {
     schemaPolicy: schemaPolicyForPage('tool', availability),
     nextAction: nextActionForDiscoveryAvailability(availability),
     resident: visible,
-    reflectEligible: isReflectEligibleDiscoveryAvailability(availability),
+    reflectEligible: isReflectEligibleDiscoveryAvailability(availability) && !reflectionBlocked,
     reasons: reasonsForTool({
       toolName: input.tool.name,
       categoryAllowed: input.categoryAllowed,
@@ -441,7 +483,9 @@ function createToolPage(input: {
       visible,
       runtimeAvailable: input.runtimeAvailable,
       categoryEnabled: input.categoryEnabled,
+      requiresApproval: input.requiresApproval,
       pluginBacked,
+      reflectionBlocked,
       availability,
     }),
     description: normalizeDescription(input.tool.description),
@@ -455,6 +499,7 @@ function createCapabilityPage(input: {
   categoryAccessAllowed: boolean
   categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
   hasRuntimeAvailableTool: boolean
+  requiresApproval: boolean
 }): ToolSpacePage {
   const definition = ToolCategoryDefinitions[input.categoryId]
   const pluginBacked = isPluginBackedToolCategory(input.categoryId)
@@ -464,6 +509,7 @@ function createCapabilityPage(input: {
     categoryAllowed: input.categoryAllowed,
     categoryAccessAllowed: input.categoryAccessAllowed,
     categoryUnavailableReason: input.categoryUnavailableReason,
+    requiresApproval: input.requiresApproval,
     pluginBacked,
     hasRuntimeAvailableTool: input.hasRuntimeAvailableTool,
   })
@@ -508,6 +554,7 @@ function createCapabilityPage(input: {
       pluginBacked,
       availability,
       hasRuntimeAvailableTool: input.hasRuntimeAvailableTool,
+      requiresApproval: input.requiresApproval,
     }),
     description: definition?.description,
   }
@@ -625,6 +672,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
     })
     const categoryAllowed = ctx.codingSession.isToolCategoryAllowed?.(entry.category.id) ?? true
     const categoryEnabled = ctx.codingSession.hasToolCategoryAccess(entry.category.id)
+    const requiresApproval = requiresToolCategoryApproval(ctx, entry.category.id)
     if (!entry.tools.isEmpty || entry.category.id === 'workspace') {
       cards.push(
         createCapabilityPage({
@@ -633,6 +681,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
           categoryAllowed,
           categoryAccessAllowed: access.allowed,
           categoryUnavailableReason: access.reason,
+          requiresApproval,
           hasRuntimeAvailableTool:
             runtimeAvailableCategories.has(entry.category.id) ||
             (entry.category.id === 'workspace' &&
@@ -649,6 +698,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
           categoryAllowed,
           categoryAccessAllowed: access.allowed,
           categoryUnavailableReason: access.reason,
+          requiresApproval,
           runtimeAvailable: runtimeAvailableTools.has(tool.name),
           visibleToolNames,
           grantedPermissions: ctx.grantedPermissions,

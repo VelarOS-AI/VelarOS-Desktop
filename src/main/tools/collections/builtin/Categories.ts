@@ -24,6 +24,7 @@ import {
   expandWorkspaceBundleInCategoryList,
   isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
+  WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 
@@ -88,6 +89,7 @@ interface ToolMatchSignal {
 type ToolActivationMethod =
   | 'direct_call'
   | 'reflect_or_page_in'
+  | 'page_in_only'
   | 'request_approval'
   | 'request_user_action'
   | 'inspect_reasons'
@@ -107,6 +109,8 @@ type ToolDependencyState =
   | 'requires_approval'
   | 'requires_user_action'
   | 'blocked'
+
+type ToolMapCategoryKind = 'bundle' | 'leaf'
 
 interface ToolDependencyGuide {
   id: string
@@ -154,9 +158,7 @@ interface ToolReadRef {
 }
 
 const toolDiscoveryCategorySchema = z.enum(
-  Object.keys(ToolCategoryDefinitions)
-    .filter((categoryId) => !isWorkspaceBundleMemberCategory(categoryId as ToolCategoryId))
-    .sort() as [ToolCategoryId, ...ToolCategoryId[]]
+  Object.keys(ToolCategoryDefinitions).sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
 
 export const toolAvailabilitySchema = z.enum(ToolDiscoveryAvailabilityValues)
@@ -167,20 +169,18 @@ function isChineseOrEnglishToolSearchQuery(query: string): boolean {
 }
 
 const toolSpaceBaseSchema = z.object({
-  op: z
-    .enum(['find', 'page', 'map', 'read', 'replace'])
-    .describe(
-      parameterDescription({
-        description: 'ContextOS 工具空间操作。',
-        values: [
-          'find：按意图查找工具页。',
-          'page：分页读取工具页表。',
-          'map：按工具类别结构化展开系统工具地图、状态和激活方法。',
-          'read：读取指定工具页元数据。',
-          'replace：换入/换出工具页，影响后续 AI SDK 暴露的 tools。',
-        ],
-      })
-    ),
+  op: z.enum(['find', 'page', 'map', 'read', 'replace']).describe(
+    parameterDescription({
+      description: 'ContextOS 工具空间操作。',
+      values: [
+        'find：按意图查找工具页。',
+        'page：分页读取工具页表。',
+        'map：按工具类别结构化展开系统工具地图、状态和激活方法。',
+        'read：读取指定工具页元数据。',
+        'replace：换入/换出工具页，影响后续 AI SDK 暴露的 tools。',
+      ],
+    })
+  ),
 })
 
 const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
@@ -191,8 +191,7 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
     .min(1)
     .max(240)
     .refine(isChineseOrEnglishToolSearchQuery, {
-      message:
-        'tool_find query 只允许使用中文或英文搜索词；数字和工具名常用符号可以作为辅助内容。',
+      message: 'tool_find query 只允许使用中文或英文搜索词；数字和工具名常用符号可以作为辅助内容。',
     })
     .describe(
       parameterDescription({
@@ -222,7 +221,8 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
     .default([])
     .describe(
       parameterDescription({
-        description: '只搜索这些工具分类或能力分类。',
+        description:
+          '只搜索这些工具分类或能力分类；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
       })
     ),
   limit: z
@@ -234,6 +234,16 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description: '最多返回多少张工具页卡片。',
+      })
+    ),
+  cursor: z
+    .string()
+    .regex(/^\d+$/)
+    .nullable()
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '搜索结果游标；第一页省略，后续使用上一次返回的 nextCursor。',
       })
     ),
 })
@@ -263,7 +273,8 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
     .default([])
     .describe(
       parameterDescription({
-        description: '只读取这些分类里的工具页。',
+        description:
+          '只读取这些分类里的工具页；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
       })
     ),
   limit: z
@@ -314,7 +325,8 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
     .default([])
     .describe(
       parameterDescription({
-        description: '只展开这些分类里的工具页；空数组表示系统工具地图。',
+        description:
+          '只展开这些分类里的工具页；空数组表示系统工具地图。workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
       })
     ),
   categoryLimit: z
@@ -384,39 +396,40 @@ const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
 })
 export const toolSpaceReadMethodSchema = toolSpaceReadSchema.omit({ op: true })
 
-const toolSpaceReplaceSchema = toolSpaceBaseSchema
-  .extend({
-    op: z.literal('replace'),
-    pageIn: z
-      .array(z.string().trim().min(1).max(180))
-      .max(8)
-      .default([])
-      .describe(
-        parameterDescription({
-          description: '要换入的工具页 id。工具页会在后续轮次真实出现在 AI SDK tools 中；插件页只返回用户动作需求。',
-        })
-      ),
-    pageOut: z
-      .array(z.string().trim().min(1).max(180))
-      .max(8)
-      .default([])
-      .describe(
-        parameterDescription({
-          description: '要降低驻留优先级或卸载的工具页 id。',
-        })
-      ),
-    reason: z
-      .string()
-      .trim()
-      .min(1)
-      .max(240)
-      .describe(
-        parameterDescription({
-          description: '为什么需要这次工具页替换。',
-        })
-      ),
-  })
-export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema.omit({ op: true })
+const toolSpaceReplaceSchema = toolSpaceBaseSchema.extend({
+  op: z.literal('replace'),
+  pageIn: z
+    .array(z.string().trim().min(1).max(180))
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '要换入的工具页 id。工具页会在后续轮次真实出现在 AI SDK tools 中；插件页只返回用户动作需求。',
+      })
+    ),
+  pageOut: z
+    .array(z.string().trim().min(1).max(180))
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description: '要降低驻留优先级或卸载的工具页 id。',
+      })
+    ),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .describe(
+      parameterDescription({
+        description: '为什么需要这次工具页替换。',
+      })
+    ),
+})
+export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
+  .omit({ op: true })
   .superRefine((value, issueCtx) => {
     if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) {
       return
@@ -448,19 +461,62 @@ export {
 }
 
 const ToolSearchSynonymGroups: readonly string[][] = [
-  ['enable', 'enabled', 'enabling', 'activate', 'activation', 'turn on', 'open', 'load', '开启', '启用', '激活', '打开'],
+  [
+    'enable',
+    'enabled',
+    'enabling',
+    'activate',
+    'activation',
+    'turn on',
+    'open',
+    'load',
+    '开启',
+    '启用',
+    '激活',
+    '打开',
+  ],
   ['disable', 'disabled', 'deactivate', 'turn off', 'unload', '关闭', '停用', '禁用'],
   ['plugin', 'extension', 'connector', 'capability', 'feature', '插件', '连接器', '能力'],
   ['action', 'operation', 'user action', '用户动作', '用户操作', '动作', '操作'],
-  ['approval', 'approve', 'confirmation', 'confirm', 'authorization', 'permission', '用户确认', '授权', '批准'],
-  ['prompt', 'card', 'cards', 'dialog', 'action card', 'action cards', '动作卡', '动作卡片', '卡片'],
+  [
+    'approval',
+    'approve',
+    'confirmation',
+    'confirm',
+    'authorization',
+    'permission',
+    '用户确认',
+    '授权',
+    '批准',
+  ],
+  [
+    'prompt',
+    'card',
+    'cards',
+    'dialog',
+    'action card',
+    'action cards',
+    '动作卡',
+    '动作卡片',
+    '卡片',
+  ],
   ['show', 'display', 'render', 'present', '展示', '显示'],
   ['command', 'commands', 'cmd', 'shell', 'terminal', 'process', 'exec', '命令', '终端'],
   ['workspace', 'project', 'repo', 'repository', 'root', '工作区', '项目', '仓库'],
   ['search', 'find', 'lookup', 'query', '搜索', '查找', '查询'],
   ['read', 'inspect', 'view', 'list', '读取', '查看', '列出'],
   ['write', 'edit', 'modify', 'update', 'save', '写入', '编辑', '修改', '保存'],
-  ['timeout', 'timeoutms', 'deadline', 'duration', 'millisecond', 'milliseconds', 'ms', '超时', '毫秒'],
+  [
+    'timeout',
+    'timeoutms',
+    'deadline',
+    'duration',
+    'millisecond',
+    'milliseconds',
+    'ms',
+    '超时',
+    '毫秒',
+  ],
   ['url', 'uri', 'link', 'address', '网址', '链接', '地址'],
   ['path', 'file', 'filename', 'directory', 'cwd', 'working directory', '路径', '文件', '目录'],
 ]
@@ -543,11 +599,7 @@ function splitSearchTerms(query: string): string[] {
     .map((term) => term.trim())
     .filter(Boolean)
 
-  return [
-    ...new Set(
-      [...rawTerms, ...phraseSearchTerms(rawTerms)].flatMap(expandSearchTerm)
-    ),
-  ]
+  return [...new Set([...rawTerms, ...phraseSearchTerms(rawTerms)].flatMap(expandSearchTerm))]
 }
 
 interface ToolSearchScoreContext {
@@ -646,6 +698,18 @@ function activationCapabilityIdForCategory(categoryId: ToolCategoryId): string {
     : `capability:${categoryId}`
 }
 
+function subCategoryIdsForCategory(categoryId: ToolCategoryId): ToolCategoryId[] {
+  return categoryId === 'workspace' ? [...WorkspaceBundleMemberIds] : []
+}
+
+function parentCategoryIdForCategory(categoryId: ToolCategoryId): Nullable<ToolCategoryId> {
+  return isWorkspaceBundleMemberCategory(categoryId) ? 'workspace' : null
+}
+
+function categoryKindForCategory(categoryId: ToolCategoryId): ToolMapCategoryKind {
+  return subCategoryIdsForCategory(categoryId).isEmpty ? 'leaf' : 'bundle'
+}
+
 function activationCapabilityIdForCard(card: ToolDiscoveryCard): Nullable<string> {
   if (card.kind === 'plugin') {
     return null
@@ -675,7 +739,8 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       kind: 'workspace_root',
       state: 'requires_user_action',
       required: true,
-      summary: '工作区类工具必须先有 active workspace root；这是调用工作区读写/执行工具前的硬前置条件。',
+      summary:
+        '工作区类工具必须先有 active workspace root；这是调用工作区读写/执行工具前的硬前置条件。',
       pageId: 'tool:manage_workspace_roots',
       pageIn: ['tool:manage_workspace_roots'],
       nextTool: 'manage_workspace_roots',
@@ -766,18 +831,22 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
   }
 
   if (hasReason(card, 'resident', 'loadable')) {
+    const canReflect = card.reflectEligible
     dependencies.push({
       id: `resident:${card.id}`,
       kind: 'residency',
       state: 'loadable',
       required: false,
-      summary: '工具已授权但不在本轮可见工具空间；需要 schema 时先 read，连续使用时 page-in。',
+      summary: canReflect
+        ? '工具已授权但不在本轮可见工具空间；需要 schema 时先 read，连续使用时 page-in。'
+        : '工具已授权但不在本轮可见工具空间；该工具不能被反射代理调用，需要先 page-in。',
       pageId: card.id,
       pageIn: [card.id],
-      nextTool: 'tool_reflect',
+      nextTool: canReflect ? 'tool_reflect' : 'tool_replace',
       reasonKeys: ['resident.loadable'],
-      activationHint:
-        '一次性调用：tool_read(detail:"schema_preview") 后 tool_reflect；连续调用：tool_replace(pageIn:[tool]) 后下一轮调用真实工具。',
+      activationHint: canReflect
+        ? '一次性调用：tool_read(detail:"schema_preview") 后 tool_reflect；连续调用：tool_replace(pageIn:[tool]) 后下一轮调用真实工具。'
+        : 'tool_replace(pageIn:[tool]) 后下一轮调用真实工具；control-role 工具不能通过 tool_reflect 嵌套调用。',
     })
   }
 
@@ -794,7 +863,8 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       reasonKeys: card.reasons
         .filter((reason) => reason.layer === 'resident' || reason.layer === 'capability')
         .map(reasonKey),
-      activationHint: card.kind === 'tool' ? '直接调用真实工具。' : '查看具体工具页决定直接调用或 page-in。',
+      activationHint:
+        card.kind === 'tool' ? '直接调用真实工具。' : '查看具体工具页决定直接调用或 page-in。',
     })
   }
 
@@ -821,12 +891,20 @@ function buildActivationFlow(input: {
     flow.push(
       `连续使用：tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}。`
     )
+  } else if (input.method === 'page_in_only') {
+    flow.push(
+      `tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}；不要用反射代理调用该 control-role 工具。`
+    )
   } else if (input.method === 'request_approval') {
     const target = input.pageIn[0] ?? input.card.id
-    flow.push(`tool_replace(pageIn:["${target}"]) 请求启用能力；通过后重新读取工具状态或下一轮调用。`)
+    flow.push(
+      `tool_replace(pageIn:["${target}"]) 请求启用能力；通过后重新读取工具状态或下一轮调用。`
+    )
   } else if (input.method === 'request_user_action') {
     if (!input.pageIn.isEmpty) {
-      flow.push(`先 tool_replace(pageIn:${JSON.stringify(input.pageIn)}) 换入前置入口，再调用 ${input.nextTool ?? '对应工具'} 完成用户动作。`)
+      flow.push(
+        `先 tool_replace(pageIn:${JSON.stringify(input.pageIn)}) 换入前置入口，再调用 ${input.nextTool ?? '对应工具'} 完成用户动作。`
+      )
     } else {
       flow.push('查看 reasons，按 workspace/plugin/connector 的具体阻塞项请求用户动作。')
     }
@@ -868,6 +946,21 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
   }
 
   if (card.availability === 'loadable') {
+    if (!card.reflectEligible) {
+      return withActivationDependencies(card, {
+        method: 'page_in_only',
+        summary:
+          '已授权但未驻留；该工具属于 control-role 或嵌套控制入口，不能通过 tool_reflect 调用，必须 tool_replace page-in 后下一轮直接调用。',
+        pageIn: [card.id],
+        capabilityId: activationCapabilityIdForCard(card),
+        nextTool: 'tool_replace',
+        notes: [
+          'tool_read 可查看 inputSchema，但执行路径必须使用 tool_replace page-in。',
+          '不要通过 tool_reflect、call_tool_chain 或 call_tool_with_timeout 嵌套调用 control-role 工具。',
+        ],
+      })
+    }
+
     return withActivationDependencies(card, {
       method: 'reflect_or_page_in',
       summary:
@@ -1020,11 +1113,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function collectSchemaSearchText(
-  value: unknown,
-  output: string[],
-  depth = 0
-): void {
+function collectSchemaSearchText(value: unknown, output: string[], depth = 0): void {
   if (depth > 6 || output.length > 240) {
     return
   }
@@ -1143,10 +1232,11 @@ export function searchToolDiscoveryCards(
   const availabilityFilter = input.availability === 'all' ? null : input.availability
   const cards = buildToolDiscoveryCards(ctx)
   const scoreContext = buildToolSearchScoreContext(ctx, cards)
-  const scored = cards
+  const domainCards = cards
     .filter((card) => !kindFilter || card.kind === kindFilter)
     .filter((card) => !availabilityFilter || card.availability === availabilityFilter)
     .filter((card) => !categoryFilter || categoryFilter.has(card.categoryId))
+  const scored = domainCards
     .map((card) => ({ card, score: scoreCard(card, terms, scoreContext) }))
     .filter((entry) => entry.score > 0)
     .sort((left, right) => {
@@ -1156,17 +1246,44 @@ export function searchToolDiscoveryCards(
       return left.card.name.localeCompare(right.card.name)
     })
 
-  const page = scored.slice(0, input.limit)
+  const offset = parseToolSpaceCursor(input.cursor)
+  const page = scored.slice(offset, offset + input.limit)
+  const nextOffset = offset + page.length
+  const hasMore = nextOffset < scored.length
+  const nextCursor = hasMore ? String(nextOffset) : null
+  const statusSummary = {
+    ...buildToolSpaceStatusSummary(domainCards),
+    scope: 'search_domain' as const,
+    matchedTotal: scored.length,
+    matchedStatusSummary: buildToolSpaceStatusSummary(scored.map((entry) => entry.card)),
+  }
   return {
     op: 'find' as const,
     query: input.query,
-    pages: page.map(({ card, score }) => ({
-      ...summarizeToolSpacePageRef(card),
-      score,
-      matchSignals: buildMatchSignals(card, terms, scoreContext),
-    } satisfies ToolSearchResultEntry)),
-    statusSummary: buildToolSpaceStatusSummary(scored.map((entry) => entry.card)),
-    hasMore: scored.length > page.length,
+    filters: {
+      kind: input.kind,
+      availability: input.availability,
+      categoryIds: input.categoryIds,
+      limit: input.limit,
+      cursor: toNullable(input.cursor),
+    },
+    page: {
+      returnedPageCount: page.length,
+      matchedTotal: scored.length,
+      hasMore,
+      nextCursor,
+    },
+    pages: page.map(
+      ({ card, score }) =>
+        ({
+          ...summarizeToolSpacePageRef(card),
+          score,
+          matchSignals: buildMatchSignals(card, terms, scoreContext),
+        }) satisfies ToolSearchResultEntry
+    ),
+    statusSummary,
+    hasMore,
+    nextCursor,
     message: '这是工具页索引；复杂说明和完整 schema 请按 read 字段调用 tool_read。',
   }
 }
@@ -1276,7 +1393,8 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
       {
         availability: 'loadable',
         meaning: '已授权但未驻留在固定工具空间。',
-        nextStep: 'tool_read(schema_preview) + tool_reflect 或 tool_replace',
+        nextStep:
+          '按工具页 activation 执行：可反射工具用 tool_read + tool_reflect，control-role 工具用 tool_replace page-in',
       },
       {
         availability: 'requires_approval',
@@ -1381,13 +1499,11 @@ export function mapToolDiscoveryCards(
     grouped.set(card.categoryId, list)
   }
 
-  const orderedCategoryEntries = [...grouped.entries()]
-    .sort(
-      ([left], [right]) =>
-        (categoryOrder.get(left) ?? Number.MAX_SAFE_INTEGER) -
-          (categoryOrder.get(right) ?? Number.MAX_SAFE_INTEGER) ||
-        left.localeCompare(right)
-    )
+  const orderedCategoryEntries = [...grouped.entries()].sort(
+    ([left], [right]) =>
+      (categoryOrder.get(left) ?? Number.MAX_SAFE_INTEGER) -
+        (categoryOrder.get(right) ?? Number.MAX_SAFE_INTEGER) || left.localeCompare(right)
+  )
 
   const categoryOffset = parseToolSpaceCursor(input.cursor)
   const pagedCategoryEntries = orderedCategoryEntries.slice(
@@ -1397,46 +1513,53 @@ export function mapToolDiscoveryCards(
   const nextCategoryOffset = categoryOffset + pagedCategoryEntries.length
   const effectiveMaxToolsPerCategory = effectiveToolMapToolsPerCategory(input)
 
-  const categories = pagedCategoryEntries
-    .map(([categoryId, cards]) => {
-      const capability = cards.find((card) => card.kind === 'capability')
-      const tools = cards.filter((card) => card.kind === 'tool')
-      const plugins = cards.filter((card) => card.kind === 'plugin')
-      const visibleTools = tools.slice(0, effectiveMaxToolsPerCategory)
-      const definition = ToolCategoryDefinitions[categoryId]
+  const categories = pagedCategoryEntries.map(([categoryId, cards]) => {
+    const capability = cards.find((card) => card.kind === 'capability')
+    const tools = cards.filter((card) => card.kind === 'tool')
+    const plugins = cards.filter((card) => card.kind === 'plugin')
+    const visibleTools = tools.slice(0, effectiveMaxToolsPerCategory)
+    const definition = ToolCategoryDefinitions[categoryId]
+    const subCategoryIds = subCategoryIdsForCategory(categoryId)
+    const childCards = subCategoryIds.flatMap((subCategoryId) => grouped.get(subCategoryId) ?? [])
+    const childTools = childCards.filter((card) => card.kind === 'tool')
 
-      return {
-        categoryId,
-        label: definition?.label ?? categoryId,
-        summary: definition?.description ?? null,
-        statusSummary: buildToolSpaceStatusSummary(cards),
-        capability: capability ? summarizeToolSpaceMapPage(capability) : null,
-        activation: capability
-          ? buildToolActivationRef(capability)
-          : {
-              method: 'inspect_reasons' as const,
-              pageIn: [],
-              capabilityId: `capability:${categoryId}`,
-              nextTool: 'tool_map',
-              dependencies: [],
-            },
-        tools: visibleTools.map(summarizeToolSpaceMapPage),
-        plugins: plugins.map(summarizeToolSpaceMapPage),
-        totalToolCount: tools.length,
-        toolsReturnedCount: visibleTools.length,
-        hasMoreTools: visibleTools.length < tools.length,
-        hiddenToolCount: Math.max(0, tools.length - visibleTools.length),
-        toolPage:
-          visibleTools.length < tools.length
-            ? {
-                tool: 'tool_page' as const,
-                categoryIds: [categoryId],
-                kind: 'tool' as const,
-                availability: input.availability,
-              }
-            : null,
-      }
-    })
+    return {
+      categoryId,
+      categoryKind: categoryKindForCategory(categoryId),
+      parentCategoryId: parentCategoryIdForCategory(categoryId),
+      subCategoryIds,
+      label: definition?.label ?? categoryId,
+      summary: definition?.description ?? null,
+      statusSummary: buildToolSpaceStatusSummary(cards),
+      childStatusSummary: subCategoryIds.isEmpty ? null : buildToolSpaceStatusSummary(childCards),
+      capability: capability ? summarizeToolSpaceMapPage(capability) : null,
+      activation: capability
+        ? buildToolActivationRef(capability)
+        : {
+            method: 'inspect_reasons' as const,
+            pageIn: [],
+            capabilityId: `capability:${categoryId}`,
+            nextTool: 'tool_map',
+            dependencies: [],
+          },
+      tools: visibleTools.map(summarizeToolSpaceMapPage),
+      plugins: plugins.map(summarizeToolSpaceMapPage),
+      totalToolCount: tools.length,
+      childToolCount: childTools.length,
+      toolsReturnedCount: visibleTools.length,
+      hasMoreTools: visibleTools.length < tools.length,
+      hiddenToolCount: Math.max(0, tools.length - visibleTools.length),
+      toolPage:
+        visibleTools.length < tools.length
+          ? {
+              tool: 'tool_page' as const,
+              categoryIds: [categoryId],
+              kind: 'tool' as const,
+              availability: input.availability,
+            }
+          : null,
+    }
+  })
   const truncatedInCategories = categories
     .filter((category) => category.hasMoreTools)
     .map((category) => category.categoryId)
@@ -1508,6 +1631,9 @@ function buildFullToolReadDetails(
   card: ToolDiscoveryCard,
   resolvedSchema: Nullable<{ profileId: string; description: string; schema: unknown }>
 ) {
+  const oneShotGuidance = card.reflectEligible
+    ? '需要偶发一次调用 loadable 工具时，先按 schema 构造参数再用 tool_reflect。'
+    : 'reflectEligible=false 时不要使用 tool_reflect；先 tool_replace page-in，下一轮直接调用真实工具。'
   return {
     aliases: card.aliases,
     suitable: card.suitable,
@@ -1515,7 +1641,7 @@ function buildFullToolReadDetails(
     schemaDescription: resolvedSchema?.description ?? null,
     readGuidance: [
       'inputSchema 是参数契约；执行仍以 availability、permissions、activation.dependencies 为准。',
-      '需要偶发一次调用 loadable 工具时，先按 schema 构造参数再用 tool_reflect。',
+      oneShotGuidance,
       '需要连续调用时，用 tool_replace page-in 后下一轮直接调用真实工具。',
     ],
   }
@@ -1558,7 +1684,9 @@ export function describeToolDiscoveryCards(
     // 具体工具页的 input schema 是调用契约，不隐藏；权限、插件、workspace root 和能力开关
     // 仍由执行策略控制，schema 只帮助模型正确构造后续 tool_reflect 或真实工具参数。
     const resolvedSchema =
-      input.detail === 'schema_preview' || input.detail === 'full' ? readToolSchema(ctx, card) : null
+      input.detail === 'schema_preview' || input.detail === 'full'
+        ? readToolSchema(ctx, card)
+        : null
     const reflectEligible = isReflectEligibleToolCard(card)
 
     pages.push({
@@ -1566,10 +1694,7 @@ export function describeToolDiscoveryCards(
       kind: card.kind,
       name: card.name,
       categoryId: card.categoryId,
-      description:
-        input.detail === 'brief'
-          ? card.summary
-          : (card.description ?? card.summary),
+      description: input.detail === 'brief' ? card.summary : (card.description ?? card.summary),
       permissions: card.permissions,
       risk: card.risk,
       availability: card.availability,
@@ -1708,8 +1833,7 @@ function resolveWorkspaceRootBootstrapRecommendation(
     missingWorkspaceRoot: true,
     recommendedPageIn: [],
     recommendedTools: [],
-    userActionHint:
-      '需要用户提供一个真实项目目录，或先在界面中加入/切换 active workspace root。',
+    userActionHint: '需要用户提供一个真实项目目录，或先在界面中加入/切换 active workspace root。',
   }
 }
 
@@ -1790,7 +1914,7 @@ export async function replaceToolSpacePages(
       continue
     }
     if (card.kind === 'capability') {
-      if (card.availability !== 'requires_approval') {
+      if (card.availability !== 'requires_approval' && card.availability !== 'loadable') {
         skippedPages.push(id)
         continue
       }
@@ -1799,7 +1923,19 @@ export async function replaceToolSpacePages(
     }
     if (card.kind === 'tool') {
       if (card.availability === 'loadable') {
-        preparedTools.push(card.name)
+        if (
+          !ctx.codingSession.hasToolCategoryAccess(card.categoryId) &&
+          !isPluginBackedToolCategory(card.categoryId)
+        ) {
+          pendingToolsAfterCapability.push({
+            id,
+            name: card.name,
+            categoryId: card.categoryId,
+          })
+          enabledCapabilities.push(...expandWorkspaceBundleInCategoryList([card.categoryId]))
+        } else {
+          preparedTools.push(card.name)
+        }
         continue
       }
       if (card.availability === 'requires_approval') {
@@ -1906,12 +2042,8 @@ export async function replaceToolSpacePages(
     userActionHint: bootstrapRecommendation.userActionHint,
     blockedBy: [
       ...new Set(
-        [
-          ...requiresApprovalDetails,
-          ...requiresUserActionDetails,
-          ...skippedPageDetails,
-        ].flatMap((detail) =>
-          detail.reasons.map((reason) => `${reason.layer}.${reason.code}`)
+        [...requiresApprovalDetails, ...requiresUserActionDetails, ...skippedPageDetails].flatMap(
+          (detail) => detail.reasons.map((reason) => `${reason.layer}.${reason.code}`)
         )
       ),
     ],
@@ -1930,10 +2062,7 @@ export async function replaceToolSpacePages(
   }
 }
 
-export async function runToolSpace(
-  ctx: ToolContext,
-  input: z.output<typeof toolSpaceSchema>
-) {
+export async function runToolSpace(ctx: ToolContext, input: z.output<typeof toolSpaceSchema>) {
   if (input.op === 'find') {
     return searchToolDiscoveryCards(ctx, input)
   }

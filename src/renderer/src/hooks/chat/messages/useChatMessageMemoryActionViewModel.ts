@@ -5,6 +5,9 @@ import { Result } from '@shared/result'
 import { useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
+
+import { memoryBackgroundJobFinishedRegistry } from './memoryBackgroundJobFinishedRegistry'
+
 export type ChatMessageMemoryActionStatus = 'idle' | 'saving' | 'saved' | 'deleting'
 
 interface ChatMessageMemoryRecordSummary {
@@ -39,53 +42,66 @@ export function useChatMessageMemoryActionViewModel({
   const [status, setStatus] = useState<ChatMessageMemoryActionStatus>('idle')
   const [savedMemory, setSavedMemory] = useState<Nullable<ChatMessageMemoryRecordSummary>>(null)
   const memoryActionVersionRef = useRef(0)
-  const pendingJobIdRef = useRef<string>(null)
+  const unsubscribePendingJobRef = useRef<Nullable<() => void>>(null)
   const isVisible = !!question.trim() && !!answer.trim()
+
+  const clearPendingJobSubscription = (): void => {
+    unsubscribePendingJobRef.current?.()
+    unsubscribePendingJobRef.current = null
+  }
+
+  const subscribePendingJob = (jobId: string): void => {
+    clearPendingJobSubscription()
+    unsubscribePendingJobRef.current = memoryBackgroundJobFinishedRegistry.subscribe(
+      jobId,
+      (event) => {
+        clearPendingJobSubscription()
+
+        if (event.ok && event.memory) {
+          setStatus('saved')
+          setSavedMemory({
+            id: event.memory.id,
+            title: event.memory.title,
+          })
+          messageLatest.current.success({
+            title: tLatest.current('chat.qaMemorySaved'),
+            description: tLatest.current('chat.qaMemorySavedDescription', {
+              title: event.memory.title,
+            }),
+            duration: 3200,
+          })
+          return
+        }
+
+        setStatus('idle')
+        setSavedMemory(null)
+        const appError = AppError.from(
+          event.error ?? {
+            code: 'UNKNOWN',
+            message: tLatest.current('chat.qaMemorySaveErrorFallback'),
+          }
+        )
+        messageLatest.current.open({
+          title: tLatest.current('chat.qaMemorySaveErrorTitle'),
+          description: appError.message.trim() || tLatest.current('chat.qaMemorySaveErrorFallback'),
+          tone:
+            appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
+          showClose: true,
+        })
+      }
+    )
+  }
 
   useEffect(() => {
     memoryActionVersionRef.current += 1
-    pendingJobIdRef.current = null
+    clearPendingJobSubscription()
     setStatus('idle')
     setSavedMemory(null)
   }, [assistantMessageId, questionMessageId, sessionId])
 
-  useEffect(() => rendererIpc.chat.onMemoryBackgroundJobFinished((event) => {
-      if (event.jobId !== pendingJobIdRef.current) {
-        return
-      }
-
-      pendingJobIdRef.current = null
-      if (event.ok && event.memory) {
-        setStatus('saved')
-        setSavedMemory({
-          id: event.memory.id,
-          title: event.memory.title,
-        })
-        messageLatest.current.success({
-          title: tLatest.current('chat.qaMemorySaved'),
-          description: tLatest.current('chat.qaMemorySavedDescription', {
-            title: event.memory.title,
-          }),
-          duration: 3200,
-        })
-        return
-      }
-
-      setStatus('idle')
-      setSavedMemory(null)
-      const appError = AppError.from(
-        event.error ?? {
-          code: 'UNKNOWN',
-          message: tLatest.current('chat.qaMemorySaveErrorFallback'),
-        }
-      )
-      messageLatest.current.open({
-        title: tLatest.current('chat.qaMemorySaveErrorTitle'),
-        description: appError.message.trim() || tLatest.current('chat.qaMemorySaveErrorFallback'),
-        tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
-        showClose: true,
-      })
-    }), [messageLatest, tLatest])
+  useEffect(() => () => {
+    clearPendingJobSubscription()
+  }, [])
 
   const toggleMemory = useLockFn(async (): Promise<void> => {
     if (!isVisible) {
@@ -168,7 +184,7 @@ export function useChatMessageMemoryActionViewModel({
         return
       }
 
-      pendingJobIdRef.current = result.jobId
+      subscribePendingJob(result.jobId)
       messageLatest.current.success({
         title: tLatest.current('chat.qaMemoryQueued'),
         description: tLatest.current('chat.qaMemoryQueuedDescription'),

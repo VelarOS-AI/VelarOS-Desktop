@@ -15,6 +15,7 @@ import {
   hasStaleStreamClaim,
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
+  shouldStartPreparedChatExecution,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
@@ -253,6 +254,23 @@ export function useChatExecutionSendMessage({
         label: checkpointLabel,
       })
     )
+    const preparedSession = toNullable(
+      stateRef.current.sessions.find((entry) => entry.id === sessionId)
+    )
+    if (
+      !shouldStartPreparedChatExecution(
+        preparedSession,
+        chatStreamingStore.locallyInterruptedSessionIds.has(sessionId)
+      )
+    ) {
+      setPendingClientRequest(sessionId, null)
+      markSessionStreaming(sessionId, false)
+      void deleteWorkspaceCheckpoints(sessionId, [
+        { checkpointId, snapshot: checkpointCapture.snapshot },
+      ])
+      return
+    }
+
     updateSession(sessionId, (session) => {
       // 文件快照是否可用（≥1 个 git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支
       // （保留其多根工作区快照）；纯非 git 根会话分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其

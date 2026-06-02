@@ -20,11 +20,12 @@ import {
   LayoutIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
+  MapTrifoldIcon,
   NotePencilIcon,
   PackageIcon,
   PathIcon,
+  PlugsConnectedIcon,
   PlugsIcon,
-  PuzzlePieceIcon,
   SelectionPlusIcon,
   ShieldCheckIcon,
   StackIcon,
@@ -97,7 +98,19 @@ export function toolLeadingPhosphorIcon(
     case 'system-tools':
       return <WrenchIcon size={s} weight="regular" className={cn} />
     case 'tool-catalog':
-      return <PuzzlePieceIcon size={s} weight="regular" className={cn} />
+      return <TreeStructureIcon size={s} weight="regular" className={cn} />
+    case 'tool-map':
+      return <MapTrifoldIcon size={s} weight="regular" className={cn} />
+    case 'tool-find':
+      return <MagnifyingGlassIcon size={s} weight="bold" className={cn} />
+    case 'tool-page':
+      return <StackIcon size={s} weight="regular" className={cn} />
+    case 'tool-read':
+      return <BookOpenTextIcon size={s} weight="regular" className={cn} />
+    case 'tool-replace':
+      return <ArrowsClockwiseIcon size={s} weight="regular" className={cn} />
+    case 'tool-reflect':
+      return <PlugsConnectedIcon size={s} weight="regular" className={cn} />
     case 'active-project-infer':
       return <CrosshairSimpleIcon size={s} weight="regular" className={cn} />
     case 'dev-environment-summary':

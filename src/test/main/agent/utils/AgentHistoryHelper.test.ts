@@ -88,7 +88,7 @@ test('compactHistory keeps the largest recent window that fits the target budget
   )
 })
 
-test('compactHistory uses total context tokens instead of raw payload pressure', () => {
+test('compactHistory triggers on raw payload pressure even with a large token window', () => {
   const history = [
     ...createLargeUserTurn('turn-1', 100_000),
     ...createLargeUserTurn('turn-2', 100_000),
@@ -101,10 +101,14 @@ test('compactHistory uses total context tokens instead of raw payload pressure',
     contextWindow: 1_000_000,
   })
 
-  assert.equal(compaction.compacted, false)
+  assert.equal(compaction.compacted, true)
   assert.ok(compaction.estimatedBefore.tokenPercent < 75)
   assert.ok(compaction.estimatedBefore.payloadPercent >= 75)
-  assert.equal(compaction.estimatedBefore.percent, compaction.estimatedBefore.tokenPercent)
+  assert.equal(
+    compaction.estimatedBefore.percent,
+    Math.max(compaction.estimatedBefore.tokenPercent, compaction.estimatedBefore.payloadPercent)
+  )
+  assert.ok(compaction.estimatedAfter.percent <= compaction.targetPercent)
 })
 
 test('compactHistory emits structured summary sections for key decisions and verification state', () => {
@@ -353,6 +357,50 @@ test('sanitizeHistory caps legacy oversized tool-result text', () => {
   assert.equal(sanitization.changedMessages, 1)
   assert.ok(value.length <= 8_000)
   assert.notEqual(value, oversizedResult)
+})
+
+test('sanitizeHistory skipPerMessageBudget leaves oversized tool-result text for provider sanitization', () => {
+  const oversizedResult = JSON.stringify({ stdout: 'x'.repeat(80_000) })
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'run_command',
+          input: {
+            cmd: 'cat huge.log',
+          },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'run_command',
+          output: {
+            type: 'text',
+            value: oversizedResult,
+          },
+        },
+      ],
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, undefined, {
+    skipPerMessageBudget: true,
+  })
+  const toolMessage = sanitization.history[1] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.equal(sanitization.changedMessages, 0)
+  assert.equal(toolMessage.content[0]?.output?.value, oversizedResult)
 })
 
 test('sanitizeHistory dedupes replayed assistant content before provider replay', () => {

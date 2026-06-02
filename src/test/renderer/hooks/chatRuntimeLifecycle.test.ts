@@ -14,6 +14,7 @@ import {
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
   isAwaitingInteractionRunStatus,
+  shouldStartPreparedChatExecution,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatRuntimeLifecycle'
 
 function createSession(
@@ -128,4 +129,13 @@ test('clearing inactive streaming flag preserves active sessions', () => {
 
   const runningSession = createSession('running', true)
   assert.equal(clearInactiveStreamingFlag(runningSession), runningSession)
+})
+
+test('prepared chat execution does not start after a local stop', () => {
+  const runningSession = createSession('running', true)
+
+  assert.equal(shouldStartPreparedChatExecution(runningSession, false), true)
+  assert.equal(shouldStartPreparedChatExecution(runningSession, true), false)
+  assert.equal(shouldStartPreparedChatExecution(createSession('aborted', false), false), false)
+  assert.equal(shouldStartPreparedChatExecution(null, false), false)
 })

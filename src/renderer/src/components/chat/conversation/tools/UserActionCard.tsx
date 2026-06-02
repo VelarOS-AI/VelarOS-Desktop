@@ -59,6 +59,11 @@ type UserActionResolution = {
   timedOut?: boolean
 }
 
+interface UserActionCardTimeoutHandlers {
+  onActionComplete?: (resolution: UserActionResolution) => void | Promise<void>
+  onDismiss?: () => void
+}
+
 interface UserActionEntry {
   action: UserActionCardAction
   key: string
@@ -79,6 +84,19 @@ const UserActionFormFieldTypes = new Set<UserActionFormFieldType>([
   'checkbox',
   'checkboxes',
 ])
+
+export function resolveUserActionCardTimeout({
+  onActionComplete,
+  onDismiss,
+}: UserActionCardTimeoutHandlers): void {
+  void onActionComplete?.({
+    actionKind: 'timeout',
+    approved: false,
+    message: '用户动作卡片超时未处理。',
+    timedOut: true,
+  })
+  onDismiss?.()
+}
 
 function getFormFields(form: LooseOptional<UserActionForm>): UserActionFormField[] {
   const fields = form?.fields
@@ -731,12 +749,7 @@ export function UserActionCard({
       timeoutRemainingMsRef.current = 0
       settledRef.current = true
       setSettled(true)
-      void onActionComplete?.({
-        actionKind: 'timeout',
-        approved: false,
-        message: '用户动作卡片超时未处理。',
-        timedOut: true,
-      })
+      resolveUserActionCardTimeout({ onActionComplete, onDismiss })
     })
 
     return () => {
@@ -748,7 +761,7 @@ export function UserActionCard({
       }
       timeoutStartedAtRef.current = null
     }
-  }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, timers])
+  }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, onDismiss, timers])
 
   const finishAction = (entry: UserActionEntry, resolution: UserActionResolution): void => {
     if (shouldDisableAfterCompletion(card, entry.action)) {

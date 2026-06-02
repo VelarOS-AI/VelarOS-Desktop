@@ -32,9 +32,11 @@ const toolSpaceMap = defineVelaTool<ToolSpaceMapMethodInput>({
   protocol: [
     '地图按分类分页；page.nextCursor 非空时继续调用 tool_map(cursor: nextCursor)。',
     '每个 category 头部包含 capability 页，可用 tool_replace 一类激活。',
-    '每个 tool 页包含 activation：direct_call、reflect_or_page_in、request_approval、request_user_action 或 inspect_reasons。',
+    '每个 tool 页包含 activation：direct_call、reflect_or_page_in、page_in_only、request_approval、request_user_action 或 inspect_reasons。',
   ],
-  usage: ['默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、categoryIds 缩小范围。'],
+  usage: [
+    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、categoryIds 缩小范围。',
+  ],
   examples: [
     { kind: 'all', availability: 'all' },
     { kind: 'tool', availability: 'loadable', categoryIds: ['workspace'] },
@@ -46,7 +48,10 @@ const toolSpaceMap = defineVelaTool<ToolSpaceMapMethodInput>({
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) =>
-    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'map', ...toolSpaceMapMethodSchema.parse(input) })),
+    runToolSpace(
+      ctx,
+      toolSpaceSchema.parse({ op: 'map', ...toolSpaceMapMethodSchema.parse(input) })
+    ),
 })
 
 const toolSpaceFind = defineVelaTool<ToolSpaceFindMethodInput>({
@@ -56,15 +61,21 @@ const toolSpaceFind = defineVelaTool<ToolSpaceFindMethodInput>({
   summary: '按意图搜索 ContextOS 工具页，返回状态、功能摘要和激活方法。',
   suitable: ['按任务短语、工具名、能力名查找候选工具页。'],
   forbidden: ['不要用它执行目标工具。'],
-  protocol: ['返回页 id 后，用 tool_read 看 schema，或用 tool_replace 激活/换入。'],
-  usage: ['传 query；需要包含隐藏/未启用工具时 availability="all"。'],
+  protocol: [
+    '返回页 id 后，用 tool_read 看 schema，或用 tool_replace 激活/换入。',
+    'page.nextCursor 非空时继续调用 tool_find(cursor: nextCursor)。',
+  ],
+  usage: ['传 query；需要包含隐藏/未启用工具时 availability="all"；结果多时用 cursor 续页。'],
   examples: [{ query: 'workspace read', availability: 'all' }],
   notes: ['找不到工具或被拦截时优先查 availability="all"，不要重复调用失败工具。'],
   schema: toolSpaceFindMethodSchema,
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) =>
-    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'find', ...toolSpaceFindMethodSchema.parse(input) })),
+    runToolSpace(
+      ctx,
+      toolSpaceSchema.parse({ op: 'find', ...toolSpaceFindMethodSchema.parse(input) })
+    ),
 })
 
 const toolSpacePage = defineVelaTool<ToolSpacePageMethodInput>({
@@ -82,7 +93,10 @@ const toolSpacePage = defineVelaTool<ToolSpacePageMethodInput>({
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) =>
-    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'page', ...toolSpacePageMethodSchema.parse(input) })),
+    runToolSpace(
+      ctx,
+      toolSpaceSchema.parse({ op: 'page', ...toolSpacePageMethodSchema.parse(input) })
+    ),
 })
 
 const toolSpaceRead = defineVelaTool<ToolSpaceReadMethodInput>({
@@ -90,7 +104,10 @@ const toolSpaceRead = defineVelaTool<ToolSpaceReadMethodInput>({
   role: 'control',
   category: 'general',
   summary: '读取指定工具页详情；具体工具页可返回权威 inputSchema 调用契约。',
-  suitable: ['准备 tool_reflect 一次性调用前读取 schema_preview。', '确认某个工具页的风险、权限、reasons 和激活路径。'],
+  suitable: [
+    '准备 tool_reflect 一次性调用前读取 schema_preview。',
+    '确认某个工具页的风险、权限、reasons 和激活路径。',
+  ],
   forbidden: ['不要在没有 inputSchema 时猜参数；执行权限和能力状态仍以工具页 availability 为准。'],
   protocol: ['detail="schema_preview" 时，具体工具页会尽量返回 inputSchema；说明较长时再读 full。'],
   usage: ['传 ids；id 来自 tool_map/tool_find/tool_page。'],
@@ -100,7 +117,10 @@ const toolSpaceRead = defineVelaTool<ToolSpaceReadMethodInput>({
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) =>
-    runToolSpace(ctx, toolSpaceSchema.parse({ op: 'read', ...toolSpaceReadMethodSchema.parse(input) })),
+    runToolSpace(
+      ctx,
+      toolSpaceSchema.parse({ op: 'read', ...toolSpaceReadMethodSchema.parse(input) })
+    ),
 })
 
 const toolSpaceReplace = defineVelaTool<ToolSpaceReplaceMethodInput>({
@@ -123,7 +143,9 @@ const toolSpaceReplace = defineVelaTool<ToolSpaceReplaceMethodInput>({
     { pageIn: ['capability:workspace'], reason: '需要进入完整工作区能力' },
     { pageIn: ['tool:velaros_workspace_read'], reason: '需要连续读取项目文件' },
   ],
-  notes: ['replace 只调整工具页驻留/能力状态；实际工具调用发生在下一轮或由 tool_reflect 一次性完成。'],
+  notes: [
+    'replace 只调整工具页驻留/能力状态；实际工具调用发生在下一轮或由 tool_reflect 一次性完成。',
+  ],
   schema: toolSpaceReplaceMethodSchema,
   permissions: [],
   isConcurrencySafe: () => false,

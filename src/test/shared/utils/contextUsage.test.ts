@@ -68,7 +68,7 @@ test('estimateContextUsage treats JSON-heavy tool output more conservatively tha
   assert.ok(usage.estimatedTokens > oldEstimate)
 })
 
-test('estimateContextUsage uses total context tokens as the primary percent', () => {
+test('estimateContextUsage reflects raw payload pressure in the overall percent', () => {
   const history = [
     {
       role: 'tool',
@@ -97,7 +97,7 @@ test('estimateContextUsage uses total context tokens as the primary percent', ()
 
   assert.ok(usage.tokenPercent < 75)
   assert.ok(usage.payloadPercent >= 75)
-  assert.equal(usage.percent, usage.tokenPercent)
+  assert.equal(usage.percent, Math.max(usage.tokenPercent, usage.payloadPercent))
 })
 
 test('estimateContextUsage keeps usable window equal to context window when no budget tuning is given', () => {

@@ -20,6 +20,13 @@ export function hasStaleStreamClaim(
   return !session.isStreaming || !ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)
 }
 
+export function shouldStartPreparedChatExecution(
+  session: Nullable<Pick<ChatSession, 'isStreaming' | 'runtime'>>,
+  isLocallyInterrupted: boolean
+): boolean {
+  return !!session && !isLocallyInterrupted && !hasStaleStreamClaim(session)
+}
+
 export function clearInactiveStreamingFlag(session: ChatSession): ChatSession {
   if (!session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
     return session
