@@ -39,6 +39,8 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `src/main/system/` | `Runtime.ts`、`domain/Service.ts` | 系统概览、项目发现、Git/Browser/System façade | 工具 schema |
 | `src/renderer/` | `pages/ChatPage.tsx`、feature hooks | 产品 UI、stream 状态归并、工具结果展示 | 直接读写 main/domain |
 
+- Memory curation pipeline and merge policy: `packages/memory-knowledge/src/memory/curation/**`
+
 ## 启动装配
 
 ```text
