@@ -48,13 +48,14 @@ function reason(
 function categoryAccessReason(
   unavailableReason: Nullable<ToolCategoryUnavailableReason>
 ): Nullable<ToolCapabilityReason> {
-  if (unavailableReason === 'missing-workspace') {
-    return reason('workspace', 'missing-root', '当前没有可用工作区 root。')
+  switch (unavailableReason) {
+    case 'missing-workspace':
+      return reason('workspace', 'missing-root', '当前没有可用工作区 root。')
+    case 'browser-mode-isolation':
+      return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
+    default:
+      return null
   }
-  if (unavailableReason === 'browser-mode-isolation') {
-    return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
-  }
-  return null
 }
 
 function descriptorForRegisteredTool<TTool extends RegistryTool<any>>(
@@ -108,7 +109,7 @@ function reasonsForToolPage(input: {
     reasons.push(reason('system', 'system-disabled', '该工具已被系统设置禁用。'))
   }
 
-  if (input.missingPermissions.length > 0) {
+  if (!input.missingPermissions.isEmpty) {
     reasons.push(
       reason('permission', 'missing-permission', '当前会话缺少该工具要求的权限。', {
         permissions: input.missingPermissions,
@@ -218,7 +219,7 @@ class ToolCapabilityRegistry {
         systemEnabled,
         visible,
         runtimeAvailable,
-        hasMissingPermissions: missingPermissions.length > 0,
+        hasMissingPermissions: !missingPermissions.isEmpty,
       }
       const availability = resolveToolDiscoveryAvailability(availabilityInput)
 
