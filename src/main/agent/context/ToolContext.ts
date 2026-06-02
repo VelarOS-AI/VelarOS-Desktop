@@ -19,6 +19,8 @@ import type { KnowledgeSearchResult } from '@shared/types'
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
+import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'
+import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { SystemDomainService } from '../../system/domain/Service'
 import { getToolNamesForCategories } from '../../tools/ToolCollections'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
@@ -143,6 +145,8 @@ class ToolContextBuilder {
     private readonly toolRegistry: ToolRegistry,
     /** 活跃上下文存储，用于跨 turn 保留计划/决策/约束。 */
     private readonly activeContextStore: ActiveContextStore,
+    /** 会话 workspace payload store，用于 ContextOS 内容寻址 payload page-out。 */
+    chatPayloadStore: ChatPayloadStore,
     /** 历史会话/工具 payload 的按需检索服务。 */
     private readonly contextRetrievalService: ChatContextRetrievalService,
     /** 工作区工具上下文构建辅助。 */
@@ -152,7 +156,8 @@ class ToolContextBuilder {
     /** 系统工具上下文构建辅助。 */
     private readonly systemContextHelper = new SystemToolContext(),
     /** 知识工具上下文构建辅助。 */
-    private readonly knowledgeContextHelper = new KnowledgeToolContext()
+    private readonly knowledgeContextHelper = new KnowledgeToolContext(),
+    private readonly contextPayloadStore = new ChatContextPayloadStoreAdapter(chatPayloadStore)
   ) {}
 
   private normalizePermissionApprovalMode(
@@ -375,6 +380,7 @@ class ToolContextBuilder {
       governance,
       activeContext,
       conversation,
+      contextPayloadStore: this.contextPayloadStore,
       role: {
         get id() {
           return args.roleState.getResolution().id
@@ -429,6 +435,7 @@ class ToolContextBuilder {
       governance,
       activeContext,
       conversation,
+      contextPayloadStore: this.contextPayloadStore,
       role: {
         get id() {
           return args.roleState.getResolution().id

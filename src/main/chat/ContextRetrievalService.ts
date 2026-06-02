@@ -79,7 +79,7 @@ class ChatContextRetrievalService {
     this.retrievalCounts.set(countKey, retrievalCount)
     const repeated = retrievalCount > 1
 
-    if (handleId.startsWith('tool:')) {
+    if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) {
       return this.payloadReader.retrieveToolPayload({
         sessionId,
         handleId,
@@ -263,9 +263,12 @@ class ChatContextRetrievalService {
   public async readToolPayload(
     request: ChatContextReadToolPayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
+    const payloadRef = request.payloadRef?.trim()
+    const toolCallId = request.toolCallId?.trim()
+
     return this.retrieveContextPayload({
       sessionId: request.sessionId,
-      handleId: `tool:${request.toolCallId.trim()}`,
+      handleId: payloadRef || `tool:${toolCallId ?? ''}`,
       retrievalScopeId: request.retrievalScopeId,
       reason: request.reason ?? 'Read specific saved tool payload',
       maxChars: request.maxChars,

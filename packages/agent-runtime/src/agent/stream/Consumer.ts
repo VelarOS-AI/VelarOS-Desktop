@@ -14,6 +14,7 @@ import { ToolExecutionPolicy, type ToolExecutionPolicyRegistry } from '../../too
 import type { AssistantContentPart } from '../history'
 
 import { AgentStreamDiagnosticHelper } from './diagnostics'
+import { shouldRecoverEmptyStreamAsContextPressure } from './EmptyStreamRecovery'
 import type { StreamDiagnostics } from './types'
 
 interface StreamConsumerTurnState {
@@ -46,6 +47,10 @@ interface ConsumeAssistantStreamArgs {
   executor: StreamConsumerToolExecutor
   events: StreamConsumerEvents
   model: string
+  contextPressure?: {
+    percent: number
+    usableContextWindow: number
+  }
   toolContext?: {
     locale?: AppLocale
   }
@@ -207,6 +212,27 @@ class StreamConsumer {
 
     if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
       if (diagnostics.totalChunks > 0) {
+        if (shouldRecoverEmptyStreamAsContextPressure(diagnostics, args.contextPressure)) {
+          this.log.warn('assistant stream empty under high context pressure', {
+            turn: turnState.turn,
+            model: args.model,
+            diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
+            contextPressure: args.contextPressure,
+          })
+          this.emitUsageTelemetry(diagnostics, turnState, args)
+          throw new AppError(
+            'context_length_exceeded',
+            '模型在高上下文压力下返回空流，将先压缩上下文后重试。',
+            undefined,
+            {
+              source: 'stream-empty-context-pressure',
+              turn: turnState.turn,
+              contextPercent: args.contextPressure?.percent,
+              inputTokens: diagnostics.inputTokens,
+              outputTokens: diagnostics.outputTokens,
+            }
+          )
+        }
         const fallbackText = this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
           diagnostics,
           args.toolContext?.locale

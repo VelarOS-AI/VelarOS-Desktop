@@ -25,6 +25,9 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
+  StreamContextUsageLedgerEntry,
+  StreamContextUsageEstimateSource,
+  StreamContextUsagePressureKind,
 } from '@shared/types'
 import type { TeamExecutionPhase, ThinkingDepth } from '@shared/types'
 
@@ -40,6 +43,9 @@ export type ChatRunStatus =
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 export type ChatSessionKind = 'chat' | 'dev'
+export type ChatRuntimeContextUsageEstimateSource =
+  | StreamContextUsageEstimateSource
+  | 'context-view-compaction'
 
 export interface ChatMessageRunMarker {
   messageId: string
@@ -51,13 +57,19 @@ export interface ChatMessageRunMarker {
 }
 
 export interface ChatRuntimeContextUsageEstimate {
+  turn: Nullable<number>
   model: string
   estimatedTokens: number
   estimatedChars: number
   contextWindow: number
+  usableContextWindow: number
+  reservedOutputTokens: number
   tokenPercent: number
   payloadPercent: number
   percent: number
+  source: ChatRuntimeContextUsageEstimateSource
+  pressureKind: StreamContextUsagePressureKind
+  ledger: StreamContextUsageLedgerEntry[]
   timestamp: number
 }
 

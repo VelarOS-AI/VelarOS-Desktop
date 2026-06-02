@@ -64,3 +64,46 @@ test('memory background job registry shares one IPC listener across many job sub
   assert.equal(sourceDisposeCount, 1)
   assert.equal(sourceListener, null)
 })
+
+test('memory background job registry shares the source listener with global subscribers', () => {
+  let sourceListener: Nullable<(event: MemoryBackgroundJobFinishedEvent) => void> = null
+  let sourceSubscribeCount = 0
+  let sourceDisposeCount = 0
+  const emitSourceEvent = (jobId: string): void => {
+    const listener = sourceListener
+    assert.ok(listener)
+    listener(createFinishedEvent(jobId))
+  }
+  const registry = createMemoryBackgroundJobFinishedRegistry((listener) => {
+    sourceSubscribeCount += 1
+    sourceListener = listener
+
+    return () => {
+      sourceDisposeCount += 1
+      sourceListener = null
+    }
+  })
+  const globalReceived: string[] = []
+  const jobReceived: string[] = []
+
+  const unsubscribeGlobal = registry.subscribeAll((event) => {
+    globalReceived.push(event.jobId)
+  })
+  const unsubscribeJob = registry.subscribe('job-1', (event) => {
+    jobReceived.push(event.jobId)
+  })
+
+  assert.equal(sourceSubscribeCount, 1)
+
+  emitSourceEvent('job-1')
+  emitSourceEvent('job-2')
+
+  assert.deepEqual(globalReceived, ['job-1', 'job-2'])
+  assert.deepEqual(jobReceived, ['job-1'])
+
+  unsubscribeJob()
+  assert.equal(sourceDisposeCount, 0)
+  unsubscribeGlobal()
+  assert.equal(sourceDisposeCount, 1)
+  assert.equal(sourceListener, null)
+})

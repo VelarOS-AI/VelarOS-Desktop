@@ -123,7 +123,7 @@ test('context pipeline factory records profile stages and budget lanes', () => {
   assert.ok((recentTurns?.maxPercent ?? 0) >= 42)
 })
 
-test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过期的 file-read 降级，不再注回 excerpt', () => {
+test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过期的 file-read 降级，不再注回 excerpt', async () => {
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
     {
@@ -168,7 +168,7 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
     },
   ]
 
-  const result = coordinator.compactContextView({
+  const result = await coordinator.compactContextView({
     sessionId: 'session-workspace-truth',
     messages,
     sourceMessageCount: messages.length,
@@ -203,7 +203,7 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
   )
 })
 
-test('ChatExecutionCoordinator keeps pinned evidence inline when compacting context', () => {
+test('ChatExecutionCoordinator keeps pinned evidence inline when compacting context', async () => {
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
     {
@@ -247,7 +247,7 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
     },
   ]
 
-  const result = coordinator.compactContextView({
+  const result = await coordinator.compactContextView({
     sessionId: 'session-compaction-evidence',
     messages,
     sourceMessageCount: messages.length,
@@ -274,6 +274,60 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
   assert.match(compactedText ?? '', /\[置顶执行证据]/)
   assert.match(compactedText ?? '', /\[动态检索句柄]/)
   assert.match(compactedText ?? '', /export const answer = 42/)
+})
+
+test('ChatExecutionCoordinator uses semantic summarizer for persisted context views when available', async () => {
+  setTestLogger()
+  let summarizeCalls = 0
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({} as any),
+    } as any,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
+    } as any,
+    async (input) => {
+      summarizeCalls += 1
+      assert.ok(input.olderMessages.length > 0)
+      assert.ok((input.ruleSummary?.length ?? 0) > 0)
+      return '模型语义摘要：保留了旧轮次里的关键决策和验证状态。'
+    }
+  )
+  const messages = Array.from({ length: 8 }, (_item, index) =>
+    createUserMessage(`older turn ${index}\n${'semantic compaction source '.repeat(220)}`)
+  )
+
+  const result = await coordinator.compactContextView({
+    sessionId: 'session-semantic-context-view',
+    messages,
+    sourceMessageCount: messages.length,
+    trigger: 'manual',
+    model: 'deepseek/deepseek-v3.2',
+    contextWindow: 800,
+    minPercent: 1,
+  })
+  const compactedText = result.view?.messages
+    .map((message) =>
+      typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+    )
+    .join('\n') ?? ''
+
+  assert.equal(result.compacted, true)
+  assert.equal(summarizeCalls, 1)
+  assert.match(compactedText, /模型语义摘要/)
 })
 
 test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionService', async () => {

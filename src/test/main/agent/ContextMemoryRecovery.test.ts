@@ -103,19 +103,22 @@ test('emergencyCompact reports no recovery when history cannot be compacted furt
   assert.equal(history.length, 1)
 })
 
-test('resolveContextDegradeAction walks the staircase from soft compaction to surrender', () => {
-  // solo 链路：compact-soft → compact-hard → narrow-tools → drop-history → surrender
+test('resolveContextDegradeAction prioritizes semantic compaction before destructive fallbacks', () => {
+  // solo 链路：semantic-compact → compact-soft → compact-hard → narrow-tools → drop-history → surrender
   assert.deepEqual(resolveContextDegradeAction('solo', 0), {
-    kind: 'compact-soft',
+    kind: 'semantic-compact',
     level: 1,
-    targetPercent: SoftCompactionTargetPercent,
   })
   assert.deepEqual(resolveContextDegradeAction('solo', 1), {
-    kind: 'compact-hard',
+    kind: 'compact-soft',
     level: 2,
+    targetPercent: SoftCompactionTargetPercent,
+  })
+  assert.deepEqual(resolveContextDegradeAction('solo', 2), {
+    kind: 'compact-hard',
+    level: 3,
     targetPercent: HardCompactionTargetPercent,
   })
-  assert.equal(resolveContextDegradeAction('solo', 2).kind, 'semantic-compact')
   assert.equal(resolveContextDegradeAction('solo', 3).kind, 'narrow-tools')
   assert.equal(resolveContextDegradeAction('solo', 4).kind, 'drop-history')
   assert.equal(resolveContextDegradeAction('solo', 5).kind, 'surrender')
@@ -123,8 +126,9 @@ test('resolveContextDegradeAction walks the staircase from soft compaction to su
   assert.equal(resolveContextDegradeAction('solo', 99).kind, 'surrender')
 
   // query 链路无 narrow-tools。
-  assert.equal(resolveContextDegradeAction('query', 0).kind, 'compact-soft')
-  assert.equal(resolveContextDegradeAction('query', 2).kind, 'semantic-compact')
+  assert.equal(resolveContextDegradeAction('query', 0).kind, 'semantic-compact')
+  assert.equal(resolveContextDegradeAction('query', 1).kind, 'compact-soft')
+  assert.equal(resolveContextDegradeAction('query', 2).kind, 'compact-hard')
   assert.equal(resolveContextDegradeAction('query', 3).kind, 'drop-history')
   assert.equal(resolveContextDegradeAction('query', 4).kind, 'surrender')
   assert.ok(contextDegradeStaircaseLength('solo') > contextDegradeStaircaseLength('query'))

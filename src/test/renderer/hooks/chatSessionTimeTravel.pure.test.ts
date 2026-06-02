@@ -45,6 +45,34 @@ function checkpoint(id: string, messageCount: number, cutoffTimestamp: number): 
   }
 }
 
+function providerEstimate(): NonNullable<ChatSession['runtime']['lastContextUsageEstimate']> {
+  return {
+    turn: 2,
+    model: 'ultra',
+    estimatedTokens: 98_000,
+    estimatedChars: 392_000,
+    contextWindow: 200_000,
+    usableContextWindow: 180_000,
+    reservedOutputTokens: 20_000,
+    tokenPercent: 54.44,
+    payloadPercent: 0,
+    percent: 54.44,
+    source: 'provider-request-compiler',
+    pressureKind: 'tokens',
+    ledger: [
+      {
+        id: 'message:m4',
+        zone: 'recent-turns',
+        chars: 120_000,
+        estimatedTokens: 30_000,
+        action: 'inline',
+        reason: 'future head request',
+      },
+    ],
+    timestamp: 500,
+  }
+}
+
 function headSession(): ChatSession {
   const session = createFreshSession()
   const messages = [0, 1, 2, 3, 4].map(message)
@@ -57,6 +85,10 @@ function headSession(): ChatSession {
     ] as ChatSession['messageRunMarkers'],
     trace: [{ timestamp: 150 }, { timestamp: 350 }] as ChatSession['trace'],
     turnContexts: [{ timestamp: 150 }, { timestamp: 350 }] as ChatSession['turnContexts'],
+    runtime: {
+      ...session.runtime,
+      lastContextUsageEstimate: providerEstimate(),
+    },
   }
 }
 
@@ -87,6 +119,7 @@ test('restoreSessionToCheckpoint 裁剪视图并把头部存入 headSnapshot', (
   })
   assert.equal(restored.headSnapshot?.workspaceCheckpointId, 'head-cp')
   assert.equal(restored.checkpoints.activeCheckpointId, 'cp2')
+  assert.equal(restored.runtime.lastContextUsageEstimate, null)
 })
 
 test('在旅行中再后退仍以原头部切片（非破坏）', () => {
@@ -119,6 +152,7 @@ test('restoreSessionToHead 恢复完整头部并清空快照', () => {
   assert.equal(head.headSnapshot, null)
   assert.equal(head.checkpoints.activeCheckpointId, null)
   assert.equal(head.trace.length, 2)
+  assert.equal(head.runtime.lastContextUsageEstimate, null)
 })
 
 test('forkSessionTimelineOnSend 在过去发消息时丢弃未来分支与 headSnapshot', () => {

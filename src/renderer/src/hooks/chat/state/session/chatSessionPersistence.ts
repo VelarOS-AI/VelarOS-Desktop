@@ -192,6 +192,124 @@ function mergeStickyDockFromLegacySource(raw: LegacyRuntimeSource): StickyDockIt
   return items
 }
 
+type RestoredRuntimeContextUsageEstimate = NonNullable<
+  ChatSession['runtime']['lastContextUsageEstimate']
+>
+type RestoredRuntimeContextUsageEstimateSource = RestoredRuntimeContextUsageEstimate['source']
+type RestoredRuntimeContextUsagePressureKind = RestoredRuntimeContextUsageEstimate['pressureKind']
+
+const RuntimeContextUsageEstimateSources = new Set<RestoredRuntimeContextUsageEstimateSource>([
+  'provider-request-compiler',
+  'context-view-compaction',
+])
+const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePressureKind>([
+  'none',
+  'tokens',
+  'payload',
+  'tool-schema',
+  'mixed',
+])
+
+function isFiniteNumeric(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isRuntimeContextUsageEstimateSource(
+  value: unknown
+): value is RestoredRuntimeContextUsageEstimateSource {
+  return (
+    isString(value) &&
+    RuntimeContextUsageEstimateSources.has(value as RestoredRuntimeContextUsageEstimateSource)
+  )
+}
+
+function isRuntimeContextUsagePressureKind(
+  value: unknown
+): value is RestoredRuntimeContextUsagePressureKind {
+  return (
+    isString(value) &&
+    RuntimeContextUsagePressureKinds.has(value as RestoredRuntimeContextUsagePressureKind)
+  )
+}
+
+function normalizeRuntimeContextUsageLedgerEntry(
+  value: unknown
+): Nullable<RestoredRuntimeContextUsageEstimate['ledger'][number]> {
+  if (!value || !isObject(value)) {
+    return null
+  }
+
+  const record = value as Record<string, unknown>
+  if (
+    !isString(record.id) ||
+    !isString(record.zone) ||
+    !isFiniteNumeric(record.chars) ||
+    !isFiniteNumeric(record.estimatedTokens) ||
+    !isString(record.action) ||
+    !isString(record.reason)
+  ) {
+    return null
+  }
+
+  return {
+    id: record.id,
+    zone: record.zone,
+    chars: record.chars,
+    estimatedTokens: record.estimatedTokens,
+    action: record.action,
+    reason: record.reason,
+    ...(isString(record.toolCallId) ? { toolCallId: record.toolCallId } : {}),
+    ...(isString(record.toolName) ? { toolName: record.toolName } : {}),
+    ...(isString(record.hash) ? { hash: record.hash } : {}),
+    ...(isString(record.ref) ? { ref: record.ref } : {}),
+  }
+}
+
+function normalizeRuntimeContextUsageEstimate(
+  value: unknown
+): ChatSession['runtime']['lastContextUsageEstimate'] {
+  if (!value || !isObject(value)) {
+    return null
+  }
+
+  const record = value as Record<string, unknown>
+  if (
+    (record.turn !== null && !isFiniteNumeric(record.turn)) ||
+    !isString(record.model) ||
+    !isFiniteNumeric(record.estimatedTokens) ||
+    !isFiniteNumeric(record.estimatedChars) ||
+    !isFiniteNumeric(record.contextWindow) ||
+    !isFiniteNumeric(record.usableContextWindow) ||
+    !isFiniteNumeric(record.reservedOutputTokens) ||
+    !isFiniteNumeric(record.tokenPercent) ||
+    !isFiniteNumeric(record.payloadPercent) ||
+    !isFiniteNumeric(record.percent) ||
+    !isRuntimeContextUsageEstimateSource(record.source) ||
+    !isRuntimeContextUsagePressureKind(record.pressureKind) ||
+    !isArray(record.ledger) ||
+    !isFiniteNumeric(record.timestamp)
+  ) {
+    return null
+  }
+
+  return {
+    turn: record.turn,
+    model: record.model,
+    estimatedTokens: record.estimatedTokens,
+    estimatedChars: record.estimatedChars,
+    contextWindow: record.contextWindow,
+    usableContextWindow: record.usableContextWindow,
+    reservedOutputTokens: record.reservedOutputTokens,
+    tokenPercent: record.tokenPercent,
+    payloadPercent: record.payloadPercent,
+    percent: record.percent,
+    source: record.source,
+    pressureKind: record.pressureKind,
+    ledger: record.ledger.map(normalizeRuntimeContextUsageLedgerEntry).filter(isPresent),
+    timestamp: record.timestamp,
+  }
+}
+
 function normalizeRestoredRuntime(
   session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
 ): ChatSession['runtime'] {
@@ -224,6 +342,7 @@ function normalizeRestoredRuntime(
     },
     usageTelemetry:isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     evidenceLedger:isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
+    lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(rawRuntime.lastContextUsageEstimate),
     status: isEphemeral ? 'idle' : rawRuntime.status ?? defaultRuntime.status,
     activeTurn: null,
     isContextCompacting: false,

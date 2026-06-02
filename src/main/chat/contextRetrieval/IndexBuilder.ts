@@ -80,20 +80,29 @@ class ContextRetrievalIndexBuilder {
           toolNames,
         }
       }),
-      toolPayloads: Object.entries(payloads.toolResults).map(([toolCallId, payload]) => ({
-        handleId: `tool:${toolCallId}`,
-        toolCallId,
-        searchableText: [
+      toolPayloads: Object.entries(payloads.toolResults).map(([storageKey, payload]) => {
+        const payloadRef = payload.payloadRef ?? (storageKey.startsWith('ctx-payload:')
+          ? storageKey
+          : null)
+        const toolCallId = payload.toolCallId ?? storageKey
+
+        return {
+          handleId: payloadRef ?? `tool:${toolCallId}`,
           toolCallId,
-          truncate(payload.serializedResult, IndexedToolResultChars),
-          stringifyPayload(payload.displayResult, IndexedToolDisplayChars),
-        ].join('\n'),
-        logReferences: collectReferencedLogPaths(payload.serializedResult, payload.displayResult),
-        artifactReferences: collectReferencedArtifactPaths(
-          payload.serializedResult,
-          payload.displayResult
-        ),
-      })),
+          searchableText: [
+            toolCallId,
+            payloadRef,
+            payload.toolName,
+            truncate(payload.serializedResult, IndexedToolResultChars),
+            stringifyPayload(payload.displayResult, IndexedToolDisplayChars),
+          ].filter((item): item is string => Boolean(item)).join('\n'),
+          logReferences: collectReferencedLogPaths(payload.serializedResult, payload.displayResult),
+          artifactReferences: collectReferencedArtifactPaths(
+            payload.serializedResult,
+            payload.displayResult
+          ),
+        }
+      }),
       evidence,
     }
   }

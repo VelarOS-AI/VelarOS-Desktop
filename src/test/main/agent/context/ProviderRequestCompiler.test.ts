@@ -1,0 +1,160 @@
+/**
+ * @test-meta
+ * title: Provider Request Compiler
+ * summary: 主进程 · Agent：验证 provider 请求编译器会按最终请求统计上下文与分区账本。
+ * area: main
+ */
+import assert from 'node:assert/strict'
+
+import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
+
+import { ProviderRequestCompiler } from '@velaros/agent-runtime'
+
+test('ProviderRequestCompiler measures final messages and tool schema blocks by zone', () => {
+  const compiler = new ProviderRequestCompiler()
+  const messages: ModelMessage[] = [{ role: 'user', content: 'hello' }]
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages,
+    toolSchemaChars: { tool_find: 1000 },
+    contextWindow: 100_000,
+  })
+
+  assert.equal(result.decision.okToSend, true)
+  assert.equal(result.system, 'system')
+  assert.deepEqual(result.messages, messages)
+  assert.ok(result.estimate.estimatedTokens > 0)
+  assert.ok(result.ledger.some((entry) => entry.zone === 'kernel'))
+  assert.ok(result.ledger.some((entry) => entry.zone === 'recent-turns'))
+  assert.ok(result.ledger.some((entry) => entry.zone === 'tool-schemas'))
+})
+
+test('ProviderRequestCompiler blocks provider send when final payload exceeds the gate', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [{ role: 'user', content: 'x'.repeat(20_000) }],
+    contextWindow: 1_000,
+    reservedOutputTokens: 0,
+    safetyMarginPercent: 0,
+  })
+
+  assert.equal(result.decision.okToSend, false)
+  assert.notEqual(result.decision.pressureKind, 'none')
+  assert.ok(result.estimate.percent >= 90)
+})
+
+test('ProviderRequestCompiler does not blame small tool schemas for message token pressure', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [{ role: 'user', content: 'x'.repeat(20_000) }],
+    toolSchemaChars: { tool_find: 1_000 },
+    contextWindow: 1_000,
+    reservedOutputTokens: 0,
+    safetyMarginPercent: 0,
+  })
+
+  assert.equal(result.decision.okToSend, false)
+  assert.equal(result.decision.pressureKind, 'tokens')
+})
+
+test('ProviderRequestCompiler rewrites duplicate tool results to shared references', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            output: { type: 'text', value: '{"op":"find","pages":[]}' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_2',
+            toolName: 'tool_find',
+            output: { type: 'text', value: '{"op":"find","pages":[]}' },
+          },
+        ],
+      },
+    ],
+    contextWindow: 100_000,
+  })
+
+  const second = result.messages[1]
+  assert.equal(second.role, 'tool')
+  assert.ok(Array.isArray(second.content))
+  const part = second.content[0] as {
+    output: { value: string }
+  }
+  const reference = JSON.parse(part.output.value)
+
+  assert.equal(reference.__contextRef, 'duplicate-tool-result')
+  assert.equal(reference.sameAsToolCallId, 'call_1')
+  assert.ok(
+    result.ledger.some(
+      (entry) => entry.action === 'dedupe-reference' && entry.toolCallId === 'call_2'
+    )
+  )
+})
+
+test('ProviderRequestCompiler rewrites large stored tool results to payload refs', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            output: { type: 'text', value: '{"rows":"' + 'x'.repeat(200) + '"}' },
+          },
+        ],
+      },
+    ],
+    toolPayloadRefsByToolCallId: {
+      call_1: 'ctx-payload:session-1:hash-1',
+    },
+    toolPayloadReferenceBudgetChars: 100,
+    contextWindow: 100_000,
+  })
+
+  const message = result.messages[0]
+  assert.equal(message.role, 'tool')
+  assert.ok(Array.isArray(message.content))
+  const part = message.content[0] as {
+    output: { value: string }
+  }
+  const reference = JSON.parse(part.output.value)
+
+  assert.equal(reference.__contextRef, 'tool-payload-ref')
+  assert.equal(reference.payloadRef, 'ctx-payload:session-1:hash-1')
+  assert.ok(
+    result.ledger.some(
+      (entry) => entry.action === 'reference' && entry.ref === 'ctx-payload:session-1:hash-1'
+    )
+  )
+})

@@ -6,9 +6,9 @@
  * 直到请求能被接受；若所有级别都用尽仍无法恢复，则“优雅终止”而非裸崩。
  *
  * 阶梯（数字越大越激进）：
- *  1. compact-soft     —— 应急压缩历史到较温和目标（保留更多上下文）。
- *  2. compact-hard     —— 应急压缩到更激进目标（牺牲更多历史细节）。
- *  3. semantic-compact —— 用一次模型调用把较老历史压成语义摘要（比规则摘要更紧致）。
+ *  1. semantic-compact —— 用一次模型调用把较老历史压成语义摘要（比规则摘要更紧致）。
+ *  2. compact-soft     —— 语义压缩不可用/无收益时，应急压缩历史到较温和目标。
+ *  3. compact-hard     —— 应急压缩到更激进目标（牺牲更多历史细节）。
  *  4. narrow-tools     —— 把工具暴露收窄到最小档（tiny），释放工具分区。
  *  5. drop-history     —— 仅保留最近用户消息的兜底历史（丢弃几乎全部历史）。
  *  6. surrender        —— 阶梯耗尽，优雅终止本次执行并向用户说明。
@@ -44,9 +44,9 @@ export const HardCompactionTargetPercent = 35
  * 完整阶梯（solo 链路：工具可收窄）。
  */
 const SoloDegradeStaircase: readonly ContextDegradeAction[] = [
-  { kind: 'compact-soft', level: 1, targetPercent: SoftCompactionTargetPercent },
-  { kind: 'compact-hard', level: 2, targetPercent: HardCompactionTargetPercent },
-  { kind: 'semantic-compact', level: 3 },
+  { kind: 'semantic-compact', level: 1 },
+  { kind: 'compact-soft', level: 2, targetPercent: SoftCompactionTargetPercent },
+  { kind: 'compact-hard', level: 3, targetPercent: HardCompactionTargetPercent },
   { kind: 'narrow-tools', level: 4, narrowToProfile: 'tiny' },
   { kind: 'drop-history', level: 5 },
   { kind: 'surrender', level: 6 },
@@ -56,9 +56,9 @@ const SoloDegradeStaircase: readonly ContextDegradeAction[] = [
  * 子代理阶梯（query 链路：无运行档工具暴露，跳过 narrow-tools）。
  */
 const QueryDegradeStaircase: readonly ContextDegradeAction[] = [
-  { kind: 'compact-soft', level: 1, targetPercent: SoftCompactionTargetPercent },
-  { kind: 'compact-hard', level: 2, targetPercent: HardCompactionTargetPercent },
-  { kind: 'semantic-compact', level: 3 },
+  { kind: 'semantic-compact', level: 1 },
+  { kind: 'compact-soft', level: 2, targetPercent: SoftCompactionTargetPercent },
+  { kind: 'compact-hard', level: 3, targetPercent: HardCompactionTargetPercent },
   { kind: 'drop-history', level: 4 },
   { kind: 'surrender', level: 5 },
 ]

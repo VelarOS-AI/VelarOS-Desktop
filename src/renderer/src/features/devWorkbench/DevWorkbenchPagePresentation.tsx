@@ -145,6 +145,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
       open={debugOpen}
       onOpenChange={onDebugOpenChange}
       turnContexts={turnContexts}
+      lastContextUsageEstimate={currentSession.runtime.lastContextUsageEstimate}
       contextView={currentSession.contextView}
       contextViews={currentSession.contextViewStore.views}
       onRestoreContextView={restoreContextView}

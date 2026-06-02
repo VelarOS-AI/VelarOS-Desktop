@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { TurnRunner } from '@velaros/agent-runtime'
+import { shouldRecoverEmptyStreamAsContextPressure, TurnRunner } from '@velaros/agent-runtime'
 
 import { AppError } from '../../../../shared/error'
 
@@ -26,6 +26,10 @@ interface AgentTurnHelperInspection {
     args: {
       abortSignal: AbortSignal
       model: string
+      contextPressure?: {
+        percent: number
+        usableContextWindow: number
+      }
       executor: any
       events: any
       toolContext?: { locale: 'zh-CN' | 'en-US' }
@@ -158,6 +162,20 @@ async function* createMetadataOnlyStream(): AsyncIterable<unknown> {
     totalUsage: {
       outputTokens: 32,
       reasoningTokens: 32,
+    },
+  }
+}
+
+async function* createHighPressureMetadataOnlyStream(): AsyncIterable<unknown> {
+  yield { type: 'start' }
+  yield {
+    type: 'finish',
+    finishReason: 'stop',
+    rawFinishReason: 'stop',
+    totalUsage: {
+      inputTokens: 180_000,
+      outputTokens: 2,
+      totalTokens: 180_002,
     },
   }
 }
@@ -514,6 +532,93 @@ test('TurnRunner emits provider usage telemetry even for metadata-only streams',
   assert.equal(runtimeEvents.length, 1)
   assert.equal(runtimeEvents[0]?.kind, 'usage-telemetry')
   assert.equal(runtimeEvents[0]?.outputTokens, 32)
+})
+
+test('TurnRunner treats high-pressure empty streams as recoverable context overflow', async () => {
+  const inspector = createInspector()
+
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createHighPressureMetadataOnlyStream(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
+        },
+        {
+          abortSignal: new AbortController().signal,
+          model: 'test-model',
+          contextPressure: {
+            percent: 88,
+            usableContextWindow: 200_000,
+          },
+          executor: {},
+          events: {
+            emitTextDelta: () => undefined,
+          },
+        }
+      ),
+    (error) => error instanceof AppError && error.code === 'context_length_exceeded'
+  )
+})
+
+test('TurnRunner uses the shared high-pressure empty stream recovery predicate', () => {
+  assert.equal(
+    shouldRecoverEmptyStreamAsContextPressure(
+      {
+        totalChunks: 2,
+        partTypes: { start: 1, finish: 1 },
+        textDeltaChars: 0,
+        reasoningDeltaChars: 0,
+        rawVisibleChars: 0,
+        rawReasoningChars: 0,
+        toolCallCount: 0,
+        finishReasons: ['stop'],
+        rawFinishReasons: ['stop'],
+        inputTokens: 180_000,
+        outputTokens: 2,
+        totalTokens: 180_002,
+        reasoningTokens: null,
+        cachedInputTokens: null,
+        costUsd: null,
+        rawSamples: [],
+      },
+      {
+        percent: 40,
+        usableContextWindow: 200_000,
+      }
+    ),
+    true
+  )
+  assert.equal(
+    shouldRecoverEmptyStreamAsContextPressure(
+      {
+        totalChunks: 2,
+        partTypes: { start: 1, finish: 1 },
+        textDeltaChars: 0,
+        reasoningDeltaChars: 0,
+        rawVisibleChars: 0,
+        rawReasoningChars: 0,
+        toolCallCount: 0,
+        finishReasons: ['length'],
+        rawFinishReasons: ['length'],
+        inputTokens: null,
+        outputTokens: 32,
+        totalTokens: null,
+        reasoningTokens: 32,
+        cachedInputTokens: null,
+        costUsd: null,
+        rawSamples: [],
+      },
+      {
+        percent: 88,
+        usableContextWindow: 200_000,
+      }
+    ),
+    false
+  )
 })
 
 test('TurnRunner keeps display-only reasoning out of model history', () => {

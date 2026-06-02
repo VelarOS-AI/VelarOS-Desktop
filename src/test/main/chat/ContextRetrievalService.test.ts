@@ -60,6 +60,78 @@ test('ChatContextRetrievalService retrieves tool payloads and flags repeated han
   assert.match(second.warning ?? '', /already been retrieved/)
 })
 
+test('ChatContextRetrievalService retrieves content-addressed tool payload refs', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'ctx-payload:session-1:hash-1': {
+            serializedResult: '{"status":"ok","result":"shared payload"}',
+            displayResult: { status: 'ok', result: 'shared payload' },
+            toolCallId: 'tool-1',
+            toolName: 'tool_find',
+            payloadRef: 'ctx-payload:session-1:hash-1',
+            hash: 'hash-1',
+          },
+        },
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any
+  )
+
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'ctx-payload:session-1:hash-1',
+    reason: 'Need shared payload',
+  })
+
+  assert.equal(result.found, true)
+  assert.equal(result.kind, 'tool-result')
+  assert.match(result.content ?? '', /shared payload/)
+  assert.equal(result.metadata?.toolCallId, 'tool-1')
+  assert.equal(result.metadata?.payloadRef, 'ctx-payload:session-1:hash-1')
+})
+
+test('ChatContextRetrievalService readToolPayload accepts payloadRef', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'ctx-payload:session-1:hash-2': {
+            serializedResult: '{"status":"ok","result":"direct payload ref"}',
+            displayResult: { status: 'ok', result: 'direct payload ref' },
+            toolCallId: 'tool-2',
+            toolName: 'tool_read',
+            payloadRef: 'ctx-payload:session-1:hash-2',
+            hash: 'hash-2',
+          },
+        },
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any
+  )
+
+  const result = await service.readToolPayload({
+    sessionId: 'session-1',
+    payloadRef: 'ctx-payload:session-1:hash-2',
+    reason: 'Need direct payload ref',
+  })
+
+  assert.equal(result.found, true)
+  assert.match(result.content ?? '', /direct payload ref/)
+  assert.equal(result.metadata?.payloadRef, 'ctx-payload:session-1:hash-2')
+})
+
 test('ChatContextRetrievalService scopes repeated retrieval warnings by execution', async () => {
   const service = new ChatContextRetrievalService(
     {

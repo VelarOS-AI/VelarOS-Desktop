@@ -85,7 +85,9 @@ class ChatService {
     await this.executionCoordinator.run(win, payload)
   }
 
-  public handleCompactContext(payload: ChatCompactContextRequest): ChatCompactContextResponse {
+  public handleCompactContext(
+    payload: ChatCompactContextRequest
+  ): Promise<ChatCompactContextResponse> {
     return this.executionCoordinator.compactContextView(payload)
   }
 
@@ -190,7 +192,11 @@ class ChatService {
     const sessions = isArray(payload?.sessions) ? payload.sessions : []
     // 多个会话 payload 独立保存，某个会话失败会让整体请求失败，便于 UI 感知。
     await Promise.all(
-      sessions.map((session) => this.workspacePayloadStore.saveSessionPayloads(session))
+      sessions.map((session) =>
+        this.workspacePayloadStore.saveSessionPayloads(session, {
+          preserveContentAddressedToolResults: true,
+        })
+      )
     )
   }
 
@@ -204,7 +210,9 @@ class ChatService {
     const sessions = isArray(payload?.sessions) ? payload.sessions : []
     for (const session of sessions) {
       try {
-        this.workspacePayloadStore.saveSessionPayloadsSync(session)
+        this.workspacePayloadStore.saveSessionPayloadsSync(session, {
+          preserveContentAddressedToolResults: true,
+        })
       } catch (error) {
         this.log.error('workspace payload sync write failed', {
           error,

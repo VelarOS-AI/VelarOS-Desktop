@@ -59,6 +59,7 @@ export {
   MinCalibrationFactor,
 } from './ContextUsageCalibrator'
 export * from './history'
+export * from './context'
 export type {
   AgentLoopContextCompactionPayload,
   AgentLoopLogger,

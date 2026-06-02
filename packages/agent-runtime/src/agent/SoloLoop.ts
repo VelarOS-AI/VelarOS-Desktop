@@ -631,6 +631,8 @@ class SoloStreamLoop<
               systemPrompt,
               stableCutoff,
               history: args.history,
+              contextWindow: roleRuntime.contextWindow,
+              contextUsageOptions,
               toolContext: args.toolContext,
               allowTools: allowedTools,
               executor,

@@ -1235,7 +1235,8 @@ export const enUSMessages = {
     downloadGeneratedAt: 'Generated at',
     downloadCapturedAt: 'Captured at',
     downloadTurnCount: 'Turns',
-    modelContextSize: 'Context size',
+    modelContextSize: 'Captured snapshot size',
+    providerRequestLedger: 'Provider request ledger',
     toolSchemaSavingsSummary:
       'tool mode {profile} · schema {current}/{baseline} · saved {percent}%',
     modelContextSystem: 'System',

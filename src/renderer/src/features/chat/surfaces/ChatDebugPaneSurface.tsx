@@ -8,7 +8,7 @@ import type {
   ChatSessionContextView,
 } from '@shared/types'
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
 import { rendererIpc } from '@/ipc'
 
 interface ChatDebugPaneSurfaceProps {
@@ -16,6 +16,7 @@ interface ChatDebugPaneSurfaceProps {
   open: boolean
   onOpenChange?: (open: boolean) => void
   turnContexts: ChatTurnContextSnapshot[]
+  lastContextUsageEstimate?: Nullable<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
   onRestoreContextView?: (viewId: string) => void | Promise<any>
@@ -26,6 +27,7 @@ export function ChatDebugPaneSurface({
   open,
   onOpenChange,
   turnContexts,
+  lastContextUsageEstimate = null,
   contextView = null,
   contextViews = [],
   onRestoreContextView,
@@ -105,6 +107,7 @@ export function ChatDebugPaneSurface({
         open,
         onOpenChange,
         turnContexts,
+        lastContextUsageEstimate,
         contextView,
         contextViews,
         retrievalIndexDiagnostics,

@@ -10,6 +10,7 @@ import type {
   StreamAssistantRawPayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 
 import type { ToolExecutionPolicyRegistry } from '../tools'
 
@@ -20,6 +21,12 @@ import {
 } from './history'
 import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
 import { buildSystemPromptDelivery } from './promptCache'
+import {
+  buildToolPayloadRefsForProviderMessages,
+  type CompiledProviderRequest,
+  type ContextPayloadStore,
+  ProviderRequestCompiler,
+} from './context'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -38,10 +45,16 @@ type StreamTurnProvider = (modelId: string, options?: ModelRequestOptions) => La
 type StreamTurnToolContext = AgentHistoryToolContext & {
   abortSignal: AbortSignal
   locale?: AppLocale
+  sessionId?: string
+  contextPayloadStore?: ContextPayloadStore
 }
 
 interface StreamTurnToolRegistry extends ToolExecutionPolicyRegistry {
   toAiTools(toolContext: StreamTurnToolContext, allowList?: string[]): ToolSet
+  estimateToolSerializedCharsByName?: (
+    toolContext: any,
+    allowedTools?: string[]
+  ) => Record<string, number>
 }
 
 interface StreamTurnEvents extends StreamConsumerEvents {
@@ -65,6 +78,10 @@ export interface ExecuteStreamTurnArgs {
   stableCutoff?: LooseOptional<number>
   /** 当前消息历史；本 helper 会在成功后追加 assistant 消息。 */
   history: ModelMessage[]
+  /** 当前模型上下文窗口；用于最终 provider payload send gate。 */
+  contextWindow?: LooseOptional<number>
+  /** loop 侧已经带上输出预留、安全余量和校准系数的估算配置。 */
+  contextUsageOptions?: EstimateContextUsageOptions
   /** 工具执行上下文。 */
   toolContext: StreamTurnToolContext
   /** 本轮允许暴露给模型的工具名。 */
@@ -95,6 +112,7 @@ export interface StreamTurnResult {
 class StreamTurn {
   /** 逐块消费 fullStream，并把文本/tool call 分发到事件总线和 ToolExecutor。 */
   private readonly streamConsumerHelper: StreamConsumer
+  private readonly requestCompiler = new ProviderRequestCompiler()
   private readonly log = logRuntime.tag('StreamTurn')
 
   constructor(
@@ -131,19 +149,35 @@ class StreamTurn {
             historyMessages: args.history.length,
           })
           const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
+          const providerSystem = systemDelivery.system ?? ''
+          const providerMessages = [
+            ...systemDelivery.leadingMessages,
+            ...sanitizeHistoryForProvider(
+              args.history,
+              'stream',
+              args.turn,
+              buildModelHistorySanitizeOptions(args.toolContext)
+            ),
+          ]
+          const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowTools)
+          const toolPayloadRefsByToolCallId = await this.buildToolPayloadRefs(args.toolContext, providerMessages)
+          const compiledRequest = this.requestCompiler.compile({
+            model: args.model,
+            systemPrompt: providerSystem,
+            messages: providerMessages,
+            toolSchemaChars: this.resolveToolSchemaChars(args.toolContext, args.allowTools, aiTools),
+            toolPayloadRefsByToolCallId,
+            toolPayloadReferenceBudgetChars: 8_000,
+            contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
+            contextUsageOptions: args.contextUsageOptions,
+          })
+          this.emitContextUsageEstimate(compiledRequest, args)
+          this.assertProviderRequestAllowed(compiledRequest, args.turn)
           const stream = streamText<ToolSet>({
             model: args.provider(args.model, args.modelRequestOptions),
-            system: systemDelivery.system,
-            messages: [
-              ...systemDelivery.leadingMessages,
-              ...sanitizeHistoryForProvider(
-                args.history,
-                'stream',
-                args.turn,
-                buildModelHistorySanitizeOptions(args.toolContext)
-              ),
-            ],
-            tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
+            system: compiledRequest.system,
+            messages: compiledRequest.messages,
+            tools: aiTools,
             providerOptions: args.modelRequestOptions?.providerOptions as Parameters<
               typeof streamText
             >[0]['providerOptions'],
@@ -159,7 +193,13 @@ class StreamTurn {
           })
 
           // TODO[主链路-42]: fullStream 消费阶段会把文本增量发给 UI，并在遇到 tool-call 时立即 enqueue 工具执行。
-          return this.consumeAssistantStream(stream.fullStream, turnState, args)
+          return this.consumeAssistantStream(stream.fullStream, turnState, {
+            ...args,
+            contextPressure: {
+              percent: compiledRequest.estimate.percent,
+              usableContextWindow: compiledRequest.estimate.usableContextWindow,
+            },
+          })
         },
         {
           phase: 'stream',
@@ -230,6 +270,96 @@ class StreamTurn {
     turnState.hasToolUse = false
     turnState.accumulatedText = ''
     turnState.hasVisibleOutput = false
+  }
+
+  private resolveToolSchemaChars(
+    toolContext: StreamTurnToolContext,
+    allowTools: string[] | undefined,
+    tools: ToolSet
+  ): Record<string, number> {
+    const toolNames = allowTools ?? Object.keys(tools)
+    const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, toolNames)
+
+    if (measured) {
+      return measured
+    }
+
+    return Object.fromEntries(
+      Object.entries(tools).map(([toolName, tool]) => [
+        toolName,
+        this.estimateSerializedChars(tool),
+      ])
+    )
+  }
+
+  private async buildToolPayloadRefs(
+    toolContext: StreamTurnToolContext,
+    messages: ModelMessage[]
+  ): Promise<Record<string, string> | undefined> {
+    if (!toolContext.sessionId || !toolContext.contextPayloadStore) {
+      return undefined
+    }
+
+    const refs = await buildToolPayloadRefsForProviderMessages({
+      sessionId: toolContext.sessionId,
+      messages,
+      store: toolContext.contextPayloadStore,
+    })
+
+    return Object.keys(refs).isEmpty ? undefined : refs
+  }
+
+  private estimateSerializedChars(value: unknown): number {
+    try {
+      return JSON.stringify(value)?.length ?? String(value).length
+    } catch {
+      return String(value).length
+    }
+  }
+
+  private assertProviderRequestAllowed(
+    compiledRequest: CompiledProviderRequest,
+    turn: number
+  ): void {
+    if (compiledRequest.decision.okToSend) {
+      return
+    }
+
+    this.log.warn('compiled stream request blocked before provider send', {
+      turn,
+      percent: compiledRequest.estimate.percent,
+      tokenPercent: compiledRequest.estimate.tokenPercent,
+      payloadPercent: compiledRequest.estimate.payloadPercent,
+      pressureKind: compiledRequest.decision.pressureKind,
+      ledgerEntries: compiledRequest.ledger.length,
+    })
+    throw new AppError(
+      'context_length_exceeded',
+      compiledRequest.decision.reason,
+      undefined,
+      {
+        source: 'provider-request-compiler',
+        turn,
+        percent: compiledRequest.estimate.percent,
+        pressureKind: compiledRequest.decision.pressureKind,
+      }
+    )
+  }
+
+  private emitContextUsageEstimate(
+    compiledRequest: CompiledProviderRequest,
+    args: ExecuteStreamTurnArgs
+  ): void {
+    args.events.emitRuntime(
+      ChatRuntimeEvents.contextUsageEstimate({
+        ...compiledRequest.estimate,
+        turn: args.turn,
+        model: args.model,
+        source: 'provider-request-compiler',
+        pressureKind: compiledRequest.decision.pressureKind,
+        ledger: compiledRequest.ledger,
+      })
+    )
   }
 }
 

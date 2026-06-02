@@ -8,12 +8,13 @@ import type {
   ChatSessionContextView,
 } from '@shared/types'
 import { ChatDebugPanel } from '@components/debug'
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
 
 export interface ChatDebugPaneState {
   open: boolean
   onOpenChange?: (open: boolean) => void
   turnContexts: ChatTurnContextSnapshot[]
+  lastContextUsageEstimate?: Nullable<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
   retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
@@ -36,6 +37,7 @@ export function ChatDebugPane({ debug }: ChatDebugPaneProps): Nullable<ReactElem
     onOpenChange,
     retrievalIndexDiagnostics,
     turnContexts,
+    lastContextUsageEstimate,
     contextView,
     contextViews,
     activeContextGovernanceReport,
@@ -53,6 +55,7 @@ export function ChatDebugPane({ debug }: ChatDebugPaneProps): Nullable<ReactElem
       onOpenChange={onOpenChange}
       showCloseButton={false}
       turnContexts={turnContexts}
+      lastContextUsageEstimate={lastContextUsageEstimate}
       contextView={contextView}
       contextViews={contextViews}
       retrievalIndexDiagnostics={retrievalIndexDiagnostics}

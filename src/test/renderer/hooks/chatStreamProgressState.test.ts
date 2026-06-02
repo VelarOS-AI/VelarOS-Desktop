@@ -15,6 +15,7 @@ import {
   createAssistantTextMessage,
   createSession,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { applyDebugPayloadToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamDebugState'
 import { applyStreamStateToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 
 function createRunningSession(id: string): ChatSession {
@@ -100,4 +101,112 @@ test('late done event does not turn an aborted run marker into completed', () =>
 
   assert.equal(result.session.messageRunMarkers.length, 1)
   assert.equal(result.session.messageRunMarkers[0]?.status, 'aborted')
+})
+
+test('provider request context usage updates the runtime estimate before send', () => {
+  const result = applyStreamStateToSession(createRunningSession('session-context-estimate'), {
+    kind: 'context-usage-estimate',
+    turn: 2,
+    model: 'ultra',
+    estimatedTokens: 147_644,
+    estimatedChars: 590_576,
+    contextWindow: 200_000,
+    usableContextWindow: 180_000,
+    reservedOutputTokens: 20_000,
+    tokenPercent: 82.02,
+    payloadPercent: 0,
+    percent: 82.02,
+    source: 'provider-request-compiler',
+    pressureKind: 'tokens',
+    ledger: [
+      {
+        id: 'message:1',
+        zone: 'recent-turns',
+        chars: 400_000,
+        estimatedTokens: 100_000,
+        action: 'inline',
+        reason: 'recent user message',
+      },
+    ],
+    timestamp: 123,
+  })
+
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.model, 'ultra')
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.turn, 2)
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.estimatedTokens, 147_644)
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.contextWindow, 200_000)
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.usableContextWindow, 180_000)
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.reservedOutputTokens, 20_000)
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.tokenPercent, 82.02)
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.percent, 82.02)
+  assert.equal(
+    result.session.runtime.lastContextUsageEstimate?.source,
+    'provider-request-compiler'
+  )
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.pressureKind, 'tokens')
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.ledger?.[0]?.zone, 'recent-turns')
+  assert.equal(result.session.runtime.lastContextUsageEstimate?.timestamp, 123)
+})
+
+test('turn context debug snapshots do not replace provider request runtime estimates', () => {
+  const session = {
+    ...createRunningSession('session-turn-context-debug'),
+    runtime: {
+      ...createRunningSession('runtime-source').runtime,
+      lastContextUsageEstimate: {
+        turn: 1,
+        model: 'ultra',
+        estimatedTokens: 50_000,
+        estimatedChars: 200_000,
+        contextWindow: 200_000,
+        usableContextWindow: 180_000,
+        reservedOutputTokens: 20_000,
+        tokenPercent: 27.78,
+        payloadPercent: 0,
+        percent: 27.78,
+        source: 'provider-request-compiler' as const,
+        pressureKind: 'none' as const,
+        ledger: [],
+        timestamp: 100,
+      },
+    },
+  }
+
+  const result = applyDebugPayloadToSession(
+    session,
+    {
+      kind: 'turn-context',
+      turn: 2,
+      roleId: 'chat',
+      roleLabel: 'Chat',
+      roleDescription: '',
+      workflowType: 'chat',
+      roleExpectedOutput: 'conversation',
+      roleSkillMarkdown: '',
+      roleRouteNote: '',
+      roleRuntimeModel: {
+        provider: 'airjelly',
+        model: 'ultra',
+        contextWindow: 200_000,
+        resolutionSource: 'chat-config',
+        resolutionTrace: [{ provider: 'airjelly', model: 'ultra', status: 'selected' }],
+        fallbackReason: null,
+      },
+      systemPrompt: 'runtime system prompt',
+      devEnvironmentContext: null,
+      stableCutoff: 0,
+      promptSegments: [],
+      skippedPromptSegments: [],
+      recalledMemories: [],
+      messages: [{ role: 'user', content: 'new debug context' }],
+      allowedTools: [],
+      enabledToolCategories: [],
+      toolSchemaTelemetry: null,
+      runProfileTelemetry: null,
+    },
+    null
+  )
+
+  assert.equal(result.runtime.lastContextUsageEstimate, session.runtime.lastContextUsageEstimate)
+  assert.equal(result.turnContexts.length, 1)
 })

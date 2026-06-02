@@ -38,6 +38,7 @@ import type { ChatContextRetrievalService } from '../chat/ContextRetrievalServic
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
+import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
@@ -70,12 +71,14 @@ function createExecutionRuntime(
   configService: ConfigService,
   toolRegistry: ToolRegistry,
   activeContextStore: ActiveContextStore,
+  chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
   const contextHelper = new ToolContextBuilder(
     toolRegistry,
     activeContextStore,
+    chatPayloadStore,
     contextRetrievalService
   )
   const memoryHelper = new AgentMemoryHelper()

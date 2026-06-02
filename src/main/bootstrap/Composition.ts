@@ -83,6 +83,7 @@ class MainComposition {
       configService,
       toolRegistry,
       activeContextStore,
+      chatPayloadStore,
       contextRetrievalService
     )
 

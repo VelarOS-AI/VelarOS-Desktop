@@ -1,4 +1,5 @@
-import { existsSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -22,6 +23,10 @@ interface StoredChatPayloadFile {
   userMessages: Record<string, SerializedMessage>
   assistantMessages: Record<string, SerializedMessage>
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
+}
+
+interface SaveSessionPayloadOptions {
+  preserveContentAddressedToolResults?: boolean
 }
 
 const WorkspacePayloadFileName = WorkspaceInternalEntryNames.CHAT_SESSION_PAYLOADS
@@ -49,8 +54,11 @@ class ChatPayloadStore {
    *
    * 采用 `tmp + rename` 原子写入：避免在写入过程中崩溃留下半写文件污染回放。
    */
-  public async saveSessionPayloads(snapshot: ChatSessionWorkspacePayloadSnapshot): Promise<void> {
-    const normalized = this.normalizeSnapshot(snapshot)
+  public async saveSessionPayloads(
+    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    options: SaveSessionPayloadOptions = {}
+  ): Promise<void> {
+    const normalized = await this.normalizeSnapshotForSave(snapshot, options)
     const filePath = this.getPayloadFilePath(normalized.sessionId)
 
     if (
@@ -72,8 +80,11 @@ class ChatPayloadStore {
   }
 
   /** 同步写入，仅在 beforeunload / sendSync 通道中使用，确保关闭前数据落盘；同样走 tmp + rename。 */
-  public saveSessionPayloadsSync(snapshot: ChatSessionWorkspacePayloadSnapshot): void {
-    const normalized = this.normalizeSnapshot(snapshot)
+  public saveSessionPayloadsSync(
+    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    options: SaveSessionPayloadOptions = {}
+  ): void {
+    const normalized = this.normalizeSnapshotForSaveSync(snapshot, options)
     const filePath = this.getPayloadFilePath(normalized.sessionId)
 
     if (
@@ -146,6 +157,52 @@ class ChatPayloadStore {
     }
   }
 
+  private loadSessionPayloadsSync(sessionId: string): ChatSessionWorkspacePayloadSnapshot {
+    const normalizedSessionId = sessionId.trim()
+    const filePath = this.getPayloadFilePath(normalizedSessionId)
+
+    if (!normalizedSessionId || !existsSync(filePath)) {
+      return {
+        sessionId: normalizedSessionId,
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }
+    }
+
+    try {
+      const raw = readFileSync(filePath, 'utf-8')
+      const parsed = JSON.parse(raw) as Partial<StoredChatPayloadFile>
+
+      if (parsed.version !== 2) {
+        return {
+          sessionId: normalizedSessionId,
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {},
+        }
+      }
+
+      return {
+        sessionId: normalizedSessionId,
+        userMessages: this.normalizeUserMessages(parsed.userMessages),
+        assistantMessages: this.normalizeSerializedMessages(parsed.assistantMessages, 'assistant'),
+        toolResults: this.normalizeToolResults(parsed.toolResults),
+      }
+    } catch (error) {
+      Log.tag('ChatPayloadStore').error(
+        'failed to load workspace payload sync',
+        { error, sessionId: normalizedSessionId }
+      )
+      return {
+        sessionId: normalizedSessionId,
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }
+    }
+  }
+
   private getPayloadFilePath(sessionId: string): string {
     return join(storagePathService.getSessionWorkspaceDir(sessionId), WorkspacePayloadFileName)
   }
@@ -162,6 +219,72 @@ class ChatPayloadStore {
       ),
       toolResults: this.normalizeToolResults(snapshot.toolResults),
     }
+  }
+
+  private async normalizeSnapshotForSave(
+    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    options: SaveSessionPayloadOptions
+  ): Promise<ChatSessionWorkspacePayloadSnapshot> {
+    const normalized = this.normalizeSnapshot(snapshot)
+    if (!options.preserveContentAddressedToolResults) {
+      return normalized
+    }
+
+    const existing = await this.loadSessionPayloads(normalized.sessionId)
+    return this.mergeContentAddressedToolResults(existing, normalized)
+  }
+
+  private normalizeSnapshotForSaveSync(
+    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    options: SaveSessionPayloadOptions
+  ): ChatSessionWorkspacePayloadSnapshot {
+    const normalized = this.normalizeSnapshot(snapshot)
+    if (!options.preserveContentAddressedToolResults) {
+      return normalized
+    }
+
+    const existing = this.loadSessionPayloadsSync(normalized.sessionId)
+    return this.mergeContentAddressedToolResults(existing, normalized)
+  }
+
+  private mergeContentAddressedToolResults(
+    existing: ChatSessionWorkspacePayloadSnapshot,
+    next: ChatSessionWorkspacePayloadSnapshot
+  ): ChatSessionWorkspacePayloadSnapshot {
+    const nextHashes = new Set(
+      Object.values(next.toolResults).map((payload) =>
+        payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
+      )
+    )
+    const preserved = Object.fromEntries(
+      Object.entries(existing.toolResults).filter(([key, payload]) =>
+        this.isContentAddressedToolPayload(key, payload) &&
+        nextHashes.has(payload.hash ?? this.hashSerializedToolResult(payload.serializedResult))
+      )
+    )
+
+    if (Object.keys(preserved).isEmpty) {
+      return next
+    }
+
+    return {
+      ...next,
+      toolResults: {
+        ...preserved,
+        ...next.toolResults,
+      },
+    }
+  }
+
+  private isContentAddressedToolPayload(
+    key: string,
+    payload: ChatSessionWorkspaceToolResultPayload
+  ): boolean {
+    return key.startsWith('ctx-payload:') || payload.payloadRef?.startsWith('ctx-payload:') === true
+  }
+
+  private hashSerializedToolResult(serializedResult: string): string {
+    return createHash('sha256').update(serializedResult).digest('hex')
   }
 
   private normalizeSerializedMessages(
@@ -218,10 +341,37 @@ class ChatPayloadStore {
         !serializedResult.isBlank &&
         !Object.is(displayResult, undefined)
       ) {
-        return {
+        const toolCallId = isString(payload.toolCallId) && !payload.toolCallId.isBlank
+          ? payload.toolCallId.trim()
+          : undefined
+        const toolName = isString(payload.toolName) && !payload.toolName.isBlank
+          ? payload.toolName.trim()
+          : undefined
+        const payloadRef = isString(payload.payloadRef) && !payload.payloadRef.isBlank
+          ? payload.payloadRef.trim()
+          : undefined
+        const hash = isString(payload.hash) && !payload.hash.isBlank
+          ? payload.hash.trim()
+          : undefined
+
+        const normalized: ChatSessionWorkspaceToolResultPayload = {
           serializedResult,
           displayResult: compactToolResultForDisplay(displayResult),
         }
+        if (toolCallId) {
+          normalized.toolCallId = toolCallId
+        }
+        if (toolName) {
+          normalized.toolName = toolName
+        }
+        if (payloadRef) {
+          normalized.payloadRef = payloadRef
+        }
+        if (hash) {
+          normalized.hash = hash
+        }
+
+        return normalized
       }
     }
 

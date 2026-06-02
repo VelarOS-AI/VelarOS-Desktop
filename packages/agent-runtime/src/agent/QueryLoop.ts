@@ -436,6 +436,8 @@ class QueryLoop<
             modelRequestOptions: roleRuntime.modelRequestOptions,
             systemPrompt,
             history,
+            contextWindow: roleRuntime.contextWindow,
+            contextUsageOptions,
             toolContext: childCtx,
             allowedTools: allowedToolsForTurn,
             events: args.opts.events,

@@ -1,4 +1,4 @@
-import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
+import type { ContextPayloadStore, ToolOrchestratorApi } from '@velaros/agent-runtime'
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
@@ -246,6 +246,8 @@ export interface ToolContext {
   activeContext: ToolActiveContextApi
   /** 历史会话/工具 payload 的按需检索 API。 */
   conversation: ToolConversationContextApi
+  /** 内容寻址上下文 payload 存储；Agent runtime 用于把大工具结果 page-out 为 payloadRef。 */
+  contextPayloadStore?: ContextPayloadStore
   /** 当前角色信息。 */
   role: ToolRoleApi
   /** Solo coding workflow orchestrator；未启用时为空。 */

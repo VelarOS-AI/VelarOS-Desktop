@@ -37,6 +37,16 @@ const fakeActiveContextStore = {
   }),
 } as unknown as ConstructorParameters<typeof ToolContextBuilder>[1]
 
+const fakePayloadStore = {
+  loadSessionPayloads: async (sessionId: string) => ({
+    sessionId,
+    userMessages: {},
+    assistantMessages: {},
+    toolResults: {},
+  }),
+  saveSessionPayloads: async () => undefined,
+} as unknown as ConstructorParameters<typeof ToolContextBuilder>[2]
+
 const fakeContextRetrievalService = {
   searchConversationHistory: async () => {
     throw new Error('Unexpected conversation history search in this test')
@@ -53,7 +63,7 @@ const fakeContextRetrievalService = {
   searchTerminalOutput: async () => {
     throw new Error('Unexpected terminal output search in this test')
   },
-} as unknown as ConstructorParameters<typeof ToolContextBuilder>[2]
+} as unknown as ConstructorParameters<typeof ToolContextBuilder>[3]
 
 function createToolContextBuilder(): ToolContextBuilder {
   return new ToolContextBuilder(
@@ -63,6 +73,7 @@ function createToolContextBuilder(): ToolContextBuilder {
       getOverviewWithDisabledTools: () => [],
     } as any,
     fakeActiveContextStore,
+    fakePayloadStore,
     fakeContextRetrievalService
   )
 }
@@ -184,6 +195,7 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
       ],
     } as any,
     fakeActiveContextStore,
+    fakePayloadStore,
     fakeContextRetrievalService
   )
 

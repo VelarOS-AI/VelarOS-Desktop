@@ -10,7 +10,7 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
 } from '@shared/types'
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
@@ -36,6 +36,7 @@ interface ChatDebugPanelProps {
   showCloseButton?: boolean
   headerAction?: ReactNode
   turnContexts: ChatTurnContextSnapshot[]
+  lastContextUsageEstimate?: Nullable<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
   retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
@@ -60,6 +61,7 @@ export const ChatDebugPanel = memo(
     showCloseButton = true,
     headerAction,
     turnContexts,
+    lastContextUsageEstimate = null,
     contextView = null,
     contextViews = [],
     retrievalIndexDiagnostics = null,
@@ -98,12 +100,13 @@ export const ChatDebugPanel = memo(
               ),
             ]
           : []),
-        ...buildModelContextItems(turnContexts, locale),
+        ...buildModelContextItems(turnContexts, locale, lastContextUsageEstimate),
       ],
       [
         activeContextGovernanceReport,
         contextView,
         contextViews,
+        lastContextUsageEstimate,
         locale,
         onApplyGovernanceDecision,
         onRestoreContextView,
@@ -134,7 +137,7 @@ export const ChatDebugPanel = memo(
                 activeContextGovernanceReport,
               })
             : null,
-          buildModelContextDownloadText(turnContexts, locale),
+          buildModelContextDownloadText(turnContexts, locale, lastContextUsageEstimate),
         ]
           .filter((item): item is string => !!item)
           .join('\n\n'),
@@ -142,6 +145,7 @@ export const ChatDebugPanel = memo(
         activeContextGovernanceReport,
         contextView,
         contextViews,
+        lastContextUsageEstimate,
         locale,
         retrievalIndexDiagnostics,
         turnContexts,

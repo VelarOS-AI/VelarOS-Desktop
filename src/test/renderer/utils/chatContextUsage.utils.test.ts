@@ -10,7 +10,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatRuntimeContextUsageEstimate,
+  ChatTurnContextSnapshot,
+} from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import { serializeMessages } from '../../../renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import {
   buildChatContextUsageDisplayMetrics,
@@ -73,6 +76,28 @@ function createTurnContext(
     enabledToolCategories: [],
     clientRequest: null,
     assistantResponse: null,
+  }
+}
+
+function createRuntimeEstimate(
+  overrides: Partial<ChatRuntimeContextUsageEstimate> = {}
+): ChatRuntimeContextUsageEstimate {
+  return {
+    model: 'gpt-5.4',
+    turn: null,
+    estimatedTokens: 1,
+    estimatedChars: 1,
+    contextWindow: 1_000_000,
+    usableContextWindow: 1_000_000,
+    reservedOutputTokens: 0,
+    tokenPercent: 0.01,
+    payloadPercent: 0.01,
+    percent: 0.01,
+    source: 'provider-request-compiler',
+    pressureKind: 'none',
+    ledger: [],
+    timestamp: 10,
+    ...overrides,
   }
 }
 
@@ -216,11 +241,11 @@ test('chat context usage uses persisted runtime estimate after restoring a sessi
   const snapshot = buildChatContextUsageSnapshot({
     messages: visibleMessages,
     turnContexts: [],
-    lastRuntimeEstimate: {
+    lastRuntimeEstimate: createRuntimeEstimate({
       ...runtimeUsage,
       model: 'gpt-5.4',
       timestamp: 10,
-    },
+    }),
     selectedModel: 'gpt-5.4',
     systemPromptAppend: 'fallback system prompt',
   })
@@ -255,11 +280,12 @@ test('chat context usage prefers newer manual compaction estimate over stale tur
   const snapshot = buildChatContextUsageSnapshot({
     messages: [createChatMessage('user', 'visible transcript remains long '.repeat(2_000), 1)],
     turnContexts: [turnContext],
-    lastRuntimeEstimate: {
+    lastRuntimeEstimate: createRuntimeEstimate({
       ...compactedUsage,
       model: 'gpt-5.4',
+      source: 'context-view-compaction',
       timestamp: 20,
-    },
+    }),
     selectedModel: 'gpt-5.4',
     systemPromptAppend: 'fallback system prompt',
   })
@@ -273,16 +299,18 @@ test('chat context usage keeps persisted payload pressure in the overall percent
   const snapshot = buildChatContextUsageSnapshot({
     messages: [createChatMessage('user', 'hello', 1)],
     turnContexts: [],
-    lastRuntimeEstimate: {
+    lastRuntimeEstimate: createRuntimeEstimate({
       model: 'gpt-5.4',
       timestamp: 10,
       estimatedTokens: 100_000,
       estimatedChars: 500_000,
       contextWindow: 1_000_000,
+      usableContextWindow: 1_000_000,
+      reservedOutputTokens: 0,
       tokenPercent: 10,
       payloadPercent: 95,
       percent: 10,
-    },
+    }),
     selectedModel: 'gpt-5.4',
     systemPromptAppend: 'fallback system prompt',
   })
@@ -290,6 +318,34 @@ test('chat context usage keeps persisted payload pressure in the overall percent
   assert.ok(snapshot)
   assert.equal(snapshot.percent, 95)
   assert.equal(snapshot.tone, 'danger')
+})
+
+test('chat context usage preserves runtime usable window and output reserve', () => {
+  const snapshot = buildChatContextUsageSnapshot({
+    messages: [createChatMessage('user', 'hello', 1)],
+    turnContexts: [],
+    lastRuntimeEstimate: createRuntimeEstimate({
+      model: 'ultra',
+      timestamp: 10,
+      estimatedTokens: 147_644,
+      estimatedChars: 590_576,
+      contextWindow: 200_000,
+      usableContextWindow: 180_000,
+      reservedOutputTokens: 20_000,
+      tokenPercent: 82.02,
+      payloadPercent: 0,
+      percent: 82.02,
+      source: 'provider-request-compiler',
+    }),
+    selectedModel: 'gpt-5.4',
+    systemPromptAppend: 'fallback system prompt',
+  })
+
+  assert.ok(snapshot)
+  assert.equal(snapshot.contextWindow, 200_000)
+  assert.equal(snapshot.usableContextWindow, 180_000)
+  assert.equal(snapshot.reservedOutputTokens, 20_000)
+  assert.equal(snapshot.percent, 82.02)
 })
 
 test('chat context usage display keeps pressure percent separate from token ratio', () => {

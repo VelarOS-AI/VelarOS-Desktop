@@ -1,6 +1,7 @@
 import type {
   StreamAbortedPayload,
   StreamContextCompactionPayload,
+  StreamContextUsageEstimatePayload,
   StreamDonePayload,
   StreamPhasePayload,
   StreamReconnectingPayload,
@@ -110,6 +111,32 @@ export function applyUsageTelemetryState(
   return {
     session: createRuntimeUpdatedSession(session, {
       usageTelemetry: nextTelemetry,
+    }),
+  }
+}
+
+export function applyContextUsageEstimateState(
+  session: ChatSession,
+  payload: StreamContextUsageEstimatePayload
+): ChatStreamSessionUpdateResult {
+  return {
+    session: createRuntimeUpdatedSession(session, {
+      lastContextUsageEstimate: {
+        turn: payload.turn,
+        model: payload.model,
+        estimatedTokens: payload.estimatedTokens,
+        estimatedChars: payload.estimatedChars,
+        contextWindow: payload.contextWindow,
+        usableContextWindow: payload.usableContextWindow,
+        reservedOutputTokens: payload.reservedOutputTokens,
+        tokenPercent: payload.tokenPercent,
+        payloadPercent: payload.payloadPercent,
+        percent: payload.percent,
+        source: payload.source,
+        pressureKind: payload.pressureKind,
+        ledger: payload.ledger,
+        timestamp: payload.timestamp,
+      },
     }),
   }
 }

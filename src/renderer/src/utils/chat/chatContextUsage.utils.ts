@@ -103,16 +103,16 @@ export function buildChatContextUsageSnapshot({
 function mapRuntimeContextUsageEstimate(
   estimate: ChatRuntimeContextUsageEstimate
 ): ContextUsageEstimate {
-  const tokenPercent = estimate.tokenPercent ?? estimate.percent
-  const payloadPercent = estimate.payloadPercent ?? 0
-  const percent = Math.max(tokenPercent, payloadPercent, estimate.percent ?? 0)
+  const tokenPercent = estimate.tokenPercent
+  const payloadPercent = estimate.payloadPercent
+  const percent = Math.max(tokenPercent, payloadPercent, estimate.percent)
 
   return {
     estimatedTokens: estimate.estimatedTokens,
-    estimatedChars: estimate.estimatedChars ?? 0,
+    estimatedChars: estimate.estimatedChars,
     contextWindow: estimate.contextWindow,
-    usableContextWindow: estimate.contextWindow,
-    reservedOutputTokens: 0,
+    usableContextWindow: estimate.usableContextWindow,
+    reservedOutputTokens: estimate.reservedOutputTokens,
     tokenPercent,
     payloadPercent,
     percent,

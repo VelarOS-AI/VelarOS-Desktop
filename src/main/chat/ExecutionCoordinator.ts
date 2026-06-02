@@ -9,9 +9,16 @@ import {
   type ContextPipelineProfileId,
   type ContextPipelineStageId,
   contextRetrievalPlanner,
+  resolveSummarizerLanguageModel,
+  type SemanticHistorySummarizeFn,
+  summarizeOlderHistory,
 } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
-import { ContextUsageManualCompactionPercent } from '@velaros/core/utils/contextUsage'
+import {
+  ContextUsageManualCompactionPercent,
+  type EstimateContextUsageOptions,
+} from '@velaros/core/utils/contextUsage'
+import { AgentModelResolver } from '@velaros/model-runtime'
 
 import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
 import { ThinkingDepthOrder } from '@shared/constants/team'
@@ -78,6 +85,18 @@ type ChatContextViewArtifactFields = Pick<
   'evidenceLedger' | 'retrievalHandles' | 'debugTrace'
 >
 
+interface ContextViewCompactionResult {
+  compacted: boolean
+  history: ModelMessage[]
+  estimatedBefore: ChatCompactContextResponse['estimatedBefore']
+  estimatedAfter: ChatCompactContextResponse['estimatedBefore']
+  removedMessages: number
+  passes: number
+  keptRecentTurns: number
+  targetPercent: number
+  semanticSummaryApplied: boolean
+}
+
 /**
  * 聊天执行协调器。
  *
@@ -86,6 +105,7 @@ type ChatContextViewArtifactFields = Pick<
 class ChatExecutionCoordinator {
   private readonly log = Log.tag('ChatExecutionCoordinator')
   private readonly historyHelper = new AgentHistoryHelper()
+  private readonly modelResolver = new AgentModelResolver()
 
   constructor(
     /** 单 Agent 执行路径（含 dispatch_agent 子 Agent 派发）。 */
@@ -95,7 +115,9 @@ class ChatExecutionCoordinator {
     /** 将 UI 权限配置整理成 AgentConfig 里的 grantedPermissions。 */
     private readonly permissionPolicy: AgentPermissionPolicy,
     /** 每次执行开始时读取最新系统配置和模型配置。 */
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    /** 可选注入：用于测试或定制持久化 Context View 的模型辅助摘要。 */
+    private readonly contextSemanticSummarizer?: SemanticHistorySummarizeFn
   ) {}
 
   /** 执行一次聊天请求，并把智能体运行事件桥接回对应窗口。 */
@@ -199,7 +221,9 @@ class ChatExecutionCoordinator {
   }
 
   /** 根据当前模型窗口估算上下文用量，并生成可持久化的压缩视图。 */
-  public compactContextView(request: ChatCompactContextRequest): ChatCompactContextResponse {
+  public async compactContextView(
+    request: ChatCompactContextRequest
+  ): Promise<ChatCompactContextResponse> {
     const chatConfig = this.configService.chatConfig
     const model = request.model?.trim() || chatConfig.model
     const systemPrompt = request.systemPromptAppend ?? chatConfig.systemPromptAppend
@@ -232,15 +256,13 @@ class ChatExecutionCoordinator {
       }
     }
 
-    const compaction = this.historyHelper.compactHistory(
+    const compaction = await this.compactHistoryForContextView({
       model,
       systemPrompt,
       history,
       contextUsageOptions,
-      {
-        triggerPercent: minPercent,
-      }
-    )
+      triggerPercent: minPercent,
+    })
     if (!compaction.compacted) {
       return {
         compacted: false,
@@ -305,6 +327,9 @@ class ChatExecutionCoordinator {
       notes: [
         '上下文系统会构建派生模型视图；可见聊天记录仍是源数据。',
         '优先保留最近轮次，较旧轮次可能会被主动摘要或丢弃。',
+        compaction.semanticSummaryApplied
+          ? '本次压缩使用模型辅助语义摘要保留旧轮次关键事实。'
+          : '本次压缩使用本地规则摘要；模型语义摘要不可用或未产生更小视图。',
         '当前运行需要的固定证据和活动锚点必须保持在内联上下文里。',
         `已为压缩上下文保留 ${evidenceLedger.length} 条证据记录。`,
         `已开放 ${retrievalHandles.length} 个检索句柄，用于按需发现上下文。`,
@@ -385,6 +410,163 @@ class ChatExecutionCoordinator {
         ...artifactFields,
       },
       estimatedBefore: compaction.estimatedBefore,
+    }
+  }
+
+  private async compactHistoryForContextView(input: {
+    model: string
+    systemPrompt: string
+    history: ModelMessage[]
+    contextUsageOptions: EstimateContextUsageOptions
+    triggerPercent: number
+  }): Promise<ContextViewCompactionResult> {
+    const semantic = await this.trySemanticCompactContextView(input)
+    if (semantic?.compacted) {
+      return semantic
+    }
+
+    const local = this.historyHelper.compactHistory(
+      input.model,
+      input.systemPrompt,
+      input.history,
+      input.contextUsageOptions,
+      {
+        triggerPercent: input.triggerPercent,
+      }
+    )
+
+    return {
+      ...local,
+      semanticSummaryApplied: false,
+    }
+  }
+
+  private async trySemanticCompactContextView(input: {
+    model: string
+    systemPrompt: string
+    history: ModelMessage[]
+    contextUsageOptions: EstimateContextUsageOptions
+    triggerPercent: number
+  }): Promise<Nullable<ContextViewCompactionResult>> {
+    const estimatedBefore = this.historyHelper.estimateContextUsage(
+      input.model,
+      input.systemPrompt,
+      input.history,
+      input.contextUsageOptions
+    )
+    if (estimatedBefore.percent < input.triggerPercent) {
+      return null
+    }
+
+    const plan = this.historyHelper.buildSemanticCompactionPlan(
+      input.model,
+      input.systemPrompt,
+      input.history,
+      input.contextUsageOptions
+    )
+    if (!plan) {
+      return null
+    }
+
+    const summaryBody = await this.resolveContextViewSemanticSummary({
+      olderMessages: plan.olderMessages,
+      ruleSummary: plan.ruleSummary,
+      targetChars: 3_200,
+    })
+    if (!isPresent(summaryBody) || summaryBody.isBlank) {
+      return null
+    }
+
+    const semanticHistory = this.historyHelper.assembleSemanticHistory(
+      this.historyHelper.wrapSemanticSummary(summaryBody),
+      plan.recentMessages
+    )
+    const estimatedAfter = this.historyHelper.estimateContextUsage(
+      input.model,
+      input.systemPrompt,
+      semanticHistory,
+      input.contextUsageOptions
+    )
+    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) {
+      return null
+    }
+
+    return {
+      compacted: true,
+      history: semanticHistory,
+      estimatedBefore: plan.estimatedBefore,
+      estimatedAfter,
+      removedMessages: Math.max(input.history.length - semanticHistory.length, 0),
+      passes: 1,
+      keptRecentTurns: plan.keptRecentTurns,
+      targetPercent: estimatedAfter.percent,
+      semanticSummaryApplied: true,
+    }
+  }
+
+  private async resolveContextViewSemanticSummary(input: {
+    olderMessages: ModelMessage[]
+    ruleSummary: Nullable<string>
+    targetChars: number
+  }): Promise<Nullable<string>> {
+    if (this.contextSemanticSummarizer) {
+      return this.contextSemanticSummarizer(input)
+    }
+
+    const chatConfig = this.configService.chatConfig
+    const systemConfig = this.configService.systemConfig
+    if (
+      !isArray(systemConfig.providerRuntimeConfigs) ||
+      !systemConfig.openRouter ||
+      !systemConfig.contextSummarizer
+    ) {
+      return null
+    }
+
+    try {
+      const runtime = await this.modelResolver.resolve(
+        {
+          ...chatConfig,
+          thinkingDepth: systemConfig.thinkingDepth,
+        },
+        systemConfig
+      )
+      const model = await resolveSummarizerLanguageModel({
+        mainModel: () => runtime.provider(runtime.model, runtime.modelRequestOptions),
+        summarizer: systemConfig.contextSummarizer,
+        providerRuntimeConfigs: systemConfig.providerRuntimeConfigs,
+        resolveConfigured: async (target) => {
+          const resolved = await this.modelResolver.resolve(
+            {
+              provider: target.provider,
+              model: target.model,
+              apiKey: target.apiKey,
+              baseURL: target.baseURL,
+              thinkingDepth: systemConfig.thinkingDepth,
+            },
+            systemConfig
+          )
+          return {
+            provider: resolved.provider,
+            model: resolved.model,
+            modelRequestOptions: resolved.modelRequestOptions,
+            resolutionSource: resolved.resolutionSource,
+          }
+        },
+        log: this.log,
+      })
+
+      return summarizeOlderHistory({
+        model,
+        olderMessages: input.olderMessages,
+        ruleSummary: input.ruleSummary,
+        targetChars: input.targetChars,
+      })
+    } catch (error) {
+      this.log.warn('context view semantic summary failed; fallback to local compaction', {
+        error: String(error),
+      })
+      return null
     }
   }
 

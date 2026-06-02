@@ -59,12 +59,12 @@ const readToolPayload = defineVelaTool<ReadToolPayloadInput>({
   name: 'read_tool_payload',
   role: 'inspect',
   category: 'general',
-  summary: '按 toolCallId 读取保存的工具 payload。',
+  summary: '按 toolCallId 或 payloadRef 读取保存的工具 payload。',
   suitable: ['当前摘要不足，需要查看历史工具结果。'],
   forbidden: ['不要重复读取同一 payload。'],
-  usage: ['传 toolCallId 和 reason；按需传 maxChars。'],
+  usage: ['传 toolCallId 或 payloadRef，并说明 reason；按需传 maxChars。'],
   examples: [{ toolCallId: "call_abc", reason: "need full diff" }],
-  notes: ['toolCallId 不带 tool: 前缀。'],
+  notes: ['toolCallId 不带 tool: 前缀；payloadRef 可直接使用 ctx-payload:*。'],
   schema: readToolPayloadSchema,
   permissions: [],
   isConcurrencySafe: () => true,
@@ -73,7 +73,8 @@ const readToolPayload = defineVelaTool<ReadToolPayloadInput>({
 
     return conversation.readToolPayload({
       sessionId: ctx.sessionId,
-      toolCallId: input.toolCallId,
+      ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}),
+      ...(input.payloadRef ? { payloadRef: input.payloadRef } : {}),
       reason: input.reason,
       maxChars: toNullable(input.maxChars),
     })

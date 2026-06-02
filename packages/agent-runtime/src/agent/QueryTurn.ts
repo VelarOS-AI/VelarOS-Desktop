@@ -12,6 +12,7 @@ import type {
   StreamToolResultPayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 
 import {
   ToolExecutionPolicy,
@@ -25,19 +26,35 @@ import {
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
-import { buildModelHistorySanitizeOptions,sanitizeHistoryForProvider } from './history'
+import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
+import {
+  buildToolPayloadRefsForProviderMessages,
+  type CompiledProviderRequest,
+  type ContextPayloadStore,
+  ProviderRequestCompiler,
+} from './context'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
-import { AgentStreamDiagnosticHelper, type StreamDiagnostics } from './stream'
+import {
+  AgentStreamDiagnosticHelper,
+  shouldRecoverEmptyStreamAsContextPressure,
+  type StreamDiagnostics,
+} from './stream'
 
 type QueryTurnProvider = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 
 type QueryTurnToolContext = ToolExecutionPolicyContext &
   AgentHistoryToolContext & {
     abortSignal: AbortSignal
+    sessionId?: string
+    contextPayloadStore?: ContextPayloadStore
   }
 
 interface QueryTurnToolRegistry extends ToolExecutionPolicyRegistry {
   toAiTools(toolContext: QueryTurnToolContext, allowList: string[]): ToolSet
+  estimateToolSerializedCharsByName?: (
+    toolContext: any,
+    allowedTools?: string[]
+  ) => Record<string, number>
 }
 
 interface QueryTurnEvents {
@@ -61,6 +78,8 @@ export interface ExecuteQueryTurnArgs {
   modelRequestOptions?: ModelRequestOptions
   systemPrompt: string
   history: ModelMessage[]
+  contextWindow?: LooseOptional<number>
+  contextUsageOptions?: EstimateContextUsageOptions
   toolContext: QueryTurnToolContext
   allowedTools: string[]
   events?: QueryTurnEvents
@@ -89,6 +108,7 @@ class QueryTurn {
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
+  private readonly requestCompiler = new ProviderRequestCompiler()
   private readonly log = logRuntime.tag('QueryTurn')
 
   constructor(
@@ -139,16 +159,31 @@ class QueryTurn {
     })
 
     try {
+      const providerMessages = sanitizeHistoryForProvider(
+        args.history,
+        'query',
+        null,
+        buildModelHistorySanitizeOptions(args.toolContext)
+      )
+      const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowedTools)
+      const toolPayloadRefsByToolCallId = await this.buildToolPayloadRefs(args.toolContext, providerMessages)
+      const compiledRequest = this.requestCompiler.compile({
+        model: args.model,
+        systemPrompt: args.systemPrompt,
+        messages: providerMessages,
+        toolSchemaChars: this.resolveToolSchemaChars(args.toolContext, args.allowedTools, aiTools),
+        toolPayloadRefsByToolCallId,
+        toolPayloadReferenceBudgetChars: 8_000,
+        contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
+        contextUsageOptions: args.contextUsageOptions,
+      })
+      this.emitContextUsageEstimate(compiledRequest, args)
+      this.assertProviderRequestAllowed(compiledRequest, args.turn)
       const stream = streamText<ToolSet>({
         model: args.provider(args.model, args.modelRequestOptions),
-        system: args.systemPrompt,
-        messages: sanitizeHistoryForProvider(
-          args.history,
-          'query',
-          null,
-          buildModelHistorySanitizeOptions(args.toolContext)
-        ),
-        tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
+        system: compiledRequest.system,
+        messages: compiledRequest.messages,
+        tools: aiTools,
         providerOptions: args.modelRequestOptions
           ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
         abortSignal: args.toolContext.abortSignal,
@@ -170,7 +205,30 @@ class QueryTurn {
       const assistantContent: AssistantContentPart[] = []
       let currentText = ''
       let accumulatedText = ''
+      let pendingRawTextFallback = ''
+      let hasTextOutput = false
       const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
+      const appendQueryText = (text: string): void => {
+        if (!text) {
+          return
+        }
+
+        currentText += text
+        accumulatedText += text
+        turnState.hasVisibleOutput = true
+        if (args.streamTextDeltas) {
+          args.events?.emitTextDelta?.(text)
+        }
+      }
+      const flushPendingRawTextFallback = (): void => {
+        if (hasTextOutput || !pendingRawTextFallback) {
+          return
+        }
+
+        hasTextOutput = true
+        appendQueryText(pendingRawTextFallback)
+        pendingRawTextFallback = ''
+      }
 
       for await (const chunk of stream.fullStream) {
         if (args.toolContext.abortSignal.aborted) {
@@ -181,12 +239,8 @@ class QueryTurn {
         this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
 
         if (part.type === 'text-delta') {
-          currentText += part.text
-          accumulatedText += part.text
-          turnState.hasVisibleOutput = true
-          if (args.streamTextDeltas) {
-            args.events?.emitTextDelta?.(part.text)
-          }
+          hasTextOutput = !!part.text || hasTextOutput
+          appendQueryText(part.text)
           continue
         }
 
@@ -203,6 +257,27 @@ class QueryTurn {
           continue
         }
 
+        if (part.type === 'raw') {
+          const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
+            part.rawValue
+          )
+          if (reasoningText) {
+            diagnostics.rawReasoningChars += reasoningText.length
+            turnState.hasVisibleOutput = true
+            assistantContent.push({ type: 'reasoning', text: reasoningText })
+            args.events?.emitReasoningDelta?.({
+              id: 'query-raw-reasoning',
+              text: reasoningText,
+            })
+          }
+          const visibleText = this.streamDiagnosticHelper.extractVisibleTextFromRawChunk(
+            part.rawValue
+          )
+          diagnostics.rawVisibleChars += visibleText.length
+          pendingRawTextFallback += visibleText
+          continue
+        }
+
         if (part.type === 'error') {
           throw AppError.from(part.error)
         }
@@ -214,6 +289,8 @@ class QueryTurn {
         if (part.type !== 'tool-call') {
           continue
         }
+
+        flushPendingRawTextFallback()
 
         if (currentText) {
           assistantContent.push({ type: 'text', text: currentText })
@@ -243,6 +320,8 @@ class QueryTurn {
         )
       }
 
+      flushPendingRawTextFallback()
+
       if (currentText) {
         assistantContent.push({ type: 'text', text: currentText })
       }
@@ -257,6 +336,55 @@ class QueryTurn {
       // 取消时丢弃尚未完成的 assistantContent，避免在 history 留下没有对应 tool-result 的孤儿 tool-call。
       if (args.toolContext.abortSignal.aborted) {
         return { hasToolUse: false, text: '' }
+      }
+
+      if (!turnState.hasVisibleOutput && !turnState.hasToolUse) {
+        if (diagnostics.totalChunks > 0) {
+          if (
+            shouldRecoverEmptyStreamAsContextPressure(diagnostics, {
+              percent: compiledRequest.estimate.percent,
+              usableContextWindow: compiledRequest.estimate.usableContextWindow,
+            })
+          ) {
+            this.log.warn('query stream empty under high context pressure', {
+              turn: toNullable(args.turn),
+              model: args.model,
+              diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
+              contextPressure: {
+                percent: compiledRequest.estimate.percent,
+                usableContextWindow: compiledRequest.estimate.usableContextWindow,
+              },
+            })
+            this.emitUsageTelemetry(diagnostics, args)
+            throw new AppError(
+              'context_length_exceeded',
+              '模型在高上下文压力下返回空流，将先压缩上下文后重试。',
+              undefined,
+              {
+                source: 'query-stream-empty-context-pressure',
+                turn: toNullable(args.turn),
+                contextPercent: compiledRequest.estimate.percent,
+                inputTokens: diagnostics.inputTokens,
+                outputTokens: diagnostics.outputTokens,
+              }
+            )
+          }
+
+          const fallbackText = this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
+            diagnostics,
+            'zh-CN'
+          )
+          accumulatedText = fallbackText
+          turnState.hasVisibleOutput = true
+          assistantContent.push({ type: 'text', text: fallbackText, replayable: false })
+        } else {
+          throw new AppError(
+            'MODEL_EMPTY_RESPONSE',
+            '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
+            undefined,
+            { turn: toNullable(args.turn) }
+          )
+        }
       }
 
       this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
@@ -282,6 +410,95 @@ class QueryTurn {
       }
       throw error
     }
+  }
+
+  private async buildToolPayloadRefs(
+    toolContext: QueryTurnToolContext,
+    messages: ModelMessage[]
+  ): Promise<Record<string, string> | undefined> {
+    if (!toolContext.sessionId || !toolContext.contextPayloadStore) {
+      return undefined
+    }
+
+    const refs = await buildToolPayloadRefsForProviderMessages({
+      sessionId: toolContext.sessionId,
+      messages,
+      store: toolContext.contextPayloadStore,
+    })
+
+    return Object.keys(refs).isEmpty ? undefined : refs
+  }
+
+  private resolveToolSchemaChars(
+    toolContext: QueryTurnToolContext,
+    allowedTools: string[],
+    tools: ToolSet
+  ): Record<string, number> {
+    const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, allowedTools)
+
+    if (measured) {
+      return measured
+    }
+
+    return Object.fromEntries(
+      Object.entries(tools).map(([toolName, tool]) => [
+        toolName,
+        this.estimateSerializedChars(tool),
+      ])
+    )
+  }
+
+  private estimateSerializedChars(value: unknown): number {
+    try {
+      return JSON.stringify(value)?.length ?? String(value).length
+    } catch {
+      return String(value).length
+    }
+  }
+
+  private assertProviderRequestAllowed(
+    compiledRequest: CompiledProviderRequest,
+    turn: LooseOptional<number>
+  ): void {
+    if (compiledRequest.decision.okToSend) {
+      return
+    }
+
+    this.log.warn('compiled query request blocked before provider send', {
+      turn: toNullable(turn),
+      percent: compiledRequest.estimate.percent,
+      tokenPercent: compiledRequest.estimate.tokenPercent,
+      payloadPercent: compiledRequest.estimate.payloadPercent,
+      pressureKind: compiledRequest.decision.pressureKind,
+      ledgerEntries: compiledRequest.ledger.length,
+    })
+    throw new AppError(
+      'context_length_exceeded',
+      compiledRequest.decision.reason,
+      undefined,
+      {
+        source: 'provider-request-compiler',
+        turn: toNullable(turn),
+        percent: compiledRequest.estimate.percent,
+        pressureKind: compiledRequest.decision.pressureKind,
+      }
+    )
+  }
+
+  private emitContextUsageEstimate(
+    compiledRequest: CompiledProviderRequest,
+    args: ExecuteQueryTurnArgs
+  ): void {
+    args.events?.emitRuntime(
+      ChatRuntimeEvents.contextUsageEstimate({
+        ...compiledRequest.estimate,
+        turn: toNullable(args.turn),
+        model: args.model,
+        source: 'provider-request-compiler',
+        pressureKind: compiledRequest.decision.pressureKind,
+        ledger: compiledRequest.ledger,
+      })
+    )
   }
 
   private emitUsageTelemetry(diagnostics: StreamDiagnostics, args: ExecuteQueryTurnArgs): void {

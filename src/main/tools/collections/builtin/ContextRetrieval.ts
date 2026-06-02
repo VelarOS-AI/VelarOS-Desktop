@@ -70,10 +70,21 @@ export const readToolPayloadSchema = z.object({
   toolCallId: z
     .string()
     .min(1)
+    .optional()
     .describe(
       parameterDescription({
         description: '要读取保存 payload 的 tool call id。',
         notes: ['不要包含 tool: 前缀。'],
+      })
+    ),
+  payloadRef: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '要读取的内容寻址 payload 引用。',
+        notes: ['例如 ctx-payload:session:hash；优先于 toolCallId。'],
       })
     ),
   reason: z
@@ -97,6 +108,8 @@ export const readToolPayloadSchema = z.object({
         notes: ['默认 8000；只有聚焦需求才提高上限。'],
       })
     ),
+}).refine((input) => Boolean(input.toolCallId || input.payloadRef), {
+  message: 'toolCallId 或 payloadRef 至少提供一个。',
 })
 
 export const searchTerminalOutputSchema = z.object({
@@ -172,4 +185,3 @@ export type ReadEvidenceInput = z.infer<typeof readEvidenceSchema>
 export type ReadToolPayloadInput = z.infer<typeof readToolPayloadSchema>
 export type SearchTerminalOutputInput = z.infer<typeof searchTerminalOutputSchema>
 export type RetrieveChatContextInput = z.infer<typeof retrieveChatContextSchema>
-

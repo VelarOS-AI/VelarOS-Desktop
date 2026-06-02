@@ -1,0 +1,139 @@
+import type { ModelMessage } from 'ai'
+
+import { buildSemanticCompressionPrompt } from './SemanticCompressionPrompt'
+
+export interface SemanticCompressionPayloadManifest {
+  handleId: string
+  summary: string
+}
+
+export interface SemanticContextCompressorOptions {
+  summarize: (input: {
+    prompt: string
+    signal: AbortSignal
+  }) => Promise<string>
+}
+
+export interface SemanticContextCompressInput {
+  targetChars: number
+  olderMessages: ModelMessage[]
+  payloadManifests: SemanticCompressionPayloadManifest[]
+  signal: AbortSignal
+}
+
+export interface SemanticContextCompressionResult {
+  ok: boolean
+  summary: string
+  retainedHandles: string[]
+  droppedHandles: string[]
+  decisions: string[]
+  openTasks: string[]
+  verificationState: string[]
+  risks: string[]
+  fallbackReason?: string
+}
+
+interface ParsedCompressionJson {
+  summary: string
+  retainedHandles: string[]
+  droppedHandles: string[]
+  decisions: string[]
+  openTasks: string[]
+  verificationState: string[]
+  risks: string[]
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function readStringArray(record: Record<string, unknown>, key: keyof ParsedCompressionJson): string[] {
+  const value = record[key]
+
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.filter((entry): entry is string => typeof entry === 'string')
+}
+
+function parseCompressionJson(text: string): ParsedCompressionJson | null {
+  let parsed: unknown
+
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+
+  if (!isPlainRecord(parsed) || typeof parsed.summary !== 'string') {
+    return null
+  }
+
+  return {
+    summary: parsed.summary.trim(),
+    retainedHandles: readStringArray(parsed, 'retainedHandles'),
+    droppedHandles: readStringArray(parsed, 'droppedHandles'),
+    decisions: readStringArray(parsed, 'decisions'),
+    openTasks: readStringArray(parsed, 'openTasks'),
+    verificationState: readStringArray(parsed, 'verificationState'),
+    risks: readStringArray(parsed, 'risks'),
+  }
+}
+
+function fallbackSummary(input: SemanticContextCompressInput, reason: string): SemanticContextCompressionResult {
+  const retainedHandles = input.payloadManifests.map((manifest) => manifest.handleId)
+  const summary = [
+    'Deterministic context compression fallback.',
+    `Older messages: ${input.olderMessages.length}.`,
+    retainedHandles.length > 0
+      ? `Retained payload handles: ${retainedHandles.join(', ')}.`
+      : 'Retained payload handles: none.',
+  ].join('\n')
+
+  return {
+    ok: false,
+    summary,
+    retainedHandles,
+    droppedHandles: [],
+    decisions: [],
+    openTasks: [],
+    verificationState: ['Semantic compressor fallback was used.'],
+    risks: [reason],
+    fallbackReason: reason,
+  }
+}
+
+export class SemanticContextCompressor {
+  public constructor(private readonly options: SemanticContextCompressorOptions) {}
+
+  public async compress(input: SemanticContextCompressInput): Promise<SemanticContextCompressionResult> {
+    const targetChars = Math.max(1, Math.floor(input.targetChars))
+    const prompt = buildSemanticCompressionPrompt({
+      targetChars,
+      olderMessages: input.olderMessages,
+      payloadManifests: input.payloadManifests,
+    })
+    const text = await this.options.summarize({ prompt, signal: input.signal })
+    const parsed = parseCompressionJson(text)
+
+    if (!parsed || parsed.summary.length === 0) {
+      return fallbackSummary(input, 'model compression returned invalid JSON')
+    }
+
+    if (parsed.summary.length > targetChars) {
+      return fallbackSummary(input, 'model compression exceeded target size')
+    }
+
+    return {
+      ok: true,
+      summary: parsed.summary,
+      retainedHandles: parsed.retainedHandles,
+      droppedHandles: parsed.droppedHandles,
+      decisions: parsed.decisions,
+      openTasks: parsed.openTasks,
+      verificationState: parsed.verificationState,
+      risks: parsed.risks,
+    }
+  }
+}

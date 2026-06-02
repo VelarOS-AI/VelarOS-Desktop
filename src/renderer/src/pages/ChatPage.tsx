@@ -74,6 +74,7 @@ function ChatPage({
       open={debug.open}
       onOpenChange={debug.onOpenChange}
       turnContexts={session.turnContexts}
+      lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
       contextView={session.contextView}
       contextViews={session.contextViewStore.views}
       onRestoreContextView={execution.restoreContextView}

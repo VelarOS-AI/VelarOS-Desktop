@@ -9,11 +9,11 @@ import type {
   ChatMessage,
   ChatSessionContextView,
   MemoryBackgroundJobFinishedEvent,
+  StreamContextUsagePressureKind,
   ThinkingBlock,
 } from '@shared/types'
 import {
   ContextUsageCompactionPercent,
-  ContextUsageManualCompactionPercent,
 } from '@shared/utils/contextUsage'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
@@ -59,6 +59,23 @@ import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayload
 const log = Log.tag('use-chat')
 
 const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
+
+function resolveRuntimeContextUsagePressureKind(
+  estimate: ChatSessionContextView['estimatedAfter']
+): StreamContextUsagePressureKind {
+  if (estimate.percent < ContextUsageCompactionPercent) {
+    return 'none'
+  }
+
+  if (
+    estimate.tokenPercent >= ContextUsageCompactionPercent &&
+    estimate.payloadPercent >= ContextUsageCompactionPercent
+  ) {
+    return 'mixed'
+  }
+
+  return estimate.payloadPercent > estimate.tokenPercent ? 'payload' : 'tokens'
+}
 
 function getContextViewRestoreBlocker(
   session: ChatSession,
@@ -226,6 +243,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           throw new RendererError('当前会话没有可压缩的上下文。')
         }
 
+        const usage = buildChatContextUsageSnapshot({
+          messages: session.messages,
+          turnContexts: session.turnContexts,
+          lastRuntimeEstimate: session.runtime.lastContextUsageEstimate,
+          selectedModel: session.selectedModel || chatConfigRef.current.model,
+          systemPromptAppend: chatConfigRef.current.systemPromptAppend,
+        })
         const lastMessage = toNullable(session.messages.at(-1))
         const result = await rendererIpc.chat.compactChatContext({
           sessionId,
@@ -235,12 +259,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           sourceLastMessageTimestamp: toNullable(lastMessage?.timestamp),
           parentViewId: toNullable(session.contextView?.id),
           trigger,
-          model: session.selectedModel || chatConfigRef.current.model,
+          model: usage?.model ?? session.selectedModel ?? chatConfigRef.current.model,
+          contextWindow: usage?.contextWindow,
           systemPromptAppend: chatConfigRef.current.systemPromptAppend,
           minPercent:
             trigger === 'auto'
               ? ContextUsageCompactionPercent
-              : ContextUsageManualCompactionPercent,
+              : 0,
           evidenceLedger: session.runtime.evidenceLedger,
         })
 
@@ -280,7 +305,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
             lastContextCompactionAt: finishedAt,
             lastContextUsageEstimate: {
               ...view.estimatedAfter,
+              turn: null,
               model: view.model,
+              source: 'context-view-compaction',
+              pressureKind: resolveRuntimeContextUsagePressureKind(view.estimatedAfter),
+              ledger: [],
               timestamp: finishedAt,
             },
           },

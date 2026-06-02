@@ -9,15 +9,21 @@ type SourceSubscribe = (handler: MemoryBackgroundJobFinishedHandler) => () => vo
 
 interface MemoryBackgroundJobFinishedRegistry {
   subscribe: (jobId: string, handler: MemoryBackgroundJobFinishedHandler) => () => void
+  subscribeAll: (handler: MemoryBackgroundJobFinishedHandler) => () => void
 }
 
 export function createMemoryBackgroundJobFinishedRegistry(
   sourceSubscribe: SourceSubscribe
 ): MemoryBackgroundJobFinishedRegistry {
   const subscribersByJobId = new Map<string, Set<MemoryBackgroundJobFinishedHandler>>()
+  const globalSubscribers = new Set<MemoryBackgroundJobFinishedHandler>()
   let unsubscribeSource: Nullable<() => void> = null
 
   const handleSourceEvent = (event: MemoryBackgroundJobFinishedEvent): void => {
+    for (const subscriber of [...globalSubscribers]) {
+      subscriber(event)
+    }
+
     const subscribers = subscribersByJobId.get(event.jobId)
     if (!subscribers) {
       return
@@ -37,7 +43,7 @@ export function createMemoryBackgroundJobFinishedRegistry(
   }
 
   const disposeSourceSubscriptionIfIdle = (): void => {
-    if (subscribersByJobId.size || !unsubscribeSource) {
+    if (subscribersByJobId.size || globalSubscribers.size || !unsubscribeSource) {
       return
     }
 
@@ -46,6 +52,21 @@ export function createMemoryBackgroundJobFinishedRegistry(
   }
 
   return {
+    subscribeAll: (handler) => {
+      globalSubscribers.add(handler)
+      ensureSourceSubscription()
+
+      let isSubscribed = true
+      return () => {
+        if (!isSubscribed) {
+          return
+        }
+        isSubscribed = false
+
+        globalSubscribers.delete(handler)
+        disposeSourceSubscriptionIfIdle()
+      }
+    },
     subscribe: (jobId, handler) => {
       let subscribers = subscribersByJobId.get(jobId)
       if (!subscribers) {

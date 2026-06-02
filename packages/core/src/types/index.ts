@@ -402,7 +402,8 @@ export interface ChatContextReadEvidenceResult {
 
 export interface ChatContextReadToolPayloadRequest {
   sessionId: string
-  toolCallId: string
+  toolCallId?: string
+  payloadRef?: string
   retrievalScopeId?: LooseOptional<string>
   reason?: LooseOptional<string>
   maxChars?: LooseOptional<number>
@@ -743,6 +744,10 @@ export interface ChatArchiveActiveContextRequest {
 export interface ChatSessionWorkspaceToolResultPayload {
   serializedResult: string
   displayResult: unknown
+  toolCallId?: string
+  toolName?: string
+  payloadRef?: string
+  hash?: string
 }
 
 export interface ChatSessionWorkspacePayloadSnapshot {

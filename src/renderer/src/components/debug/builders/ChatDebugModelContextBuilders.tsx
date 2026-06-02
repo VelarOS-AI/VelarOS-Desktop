@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { Paragraph, Text } from '@velaros/ui-foundation'
 
 import { type AppLocale } from '@shared/types'
-import { type ChatTurnContextSnapshot } from '@hooks/chat'
+import { type ChatRuntimeContextUsageEstimate, type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { translateMessage } from '@/i18n'
@@ -82,6 +82,85 @@ function buildToolSchemaTelemetryDetails(
   }
 }
 
+export interface ProviderRequestLedgerZoneTotal {
+  zone: string
+  chars: number
+  estimatedTokens: number
+  entries: number
+}
+
+export interface ProviderRequestLedgerDetails {
+  source: string
+  turn: Nullable<number>
+  model: string
+  pressureKind: Nullable<string>
+  estimatedTokens: number
+  contextWindow: number
+  usableContextWindow: number
+  reservedOutputTokens: number
+  percent: number
+  tokenPercent: number
+  payloadPercent: number
+  zoneTotals: ProviderRequestLedgerZoneTotal[]
+  topLedgerEntries: NonNullable<ChatRuntimeContextUsageEstimate['ledger']>
+}
+
+export function buildProviderRequestLedgerDetails(
+  estimate: Nullable<ChatRuntimeContextUsageEstimate>
+): Nullable<ProviderRequestLedgerDetails> {
+  if (!estimate?.ledger?.length) {
+    return null
+  }
+
+  const totalsByZone = new Map<string, ProviderRequestLedgerZoneTotal>()
+  for (const entry of estimate.ledger) {
+    const current = totalsByZone.get(entry.zone) ?? {
+      zone: entry.zone,
+      chars: 0,
+      estimatedTokens: 0,
+      entries: 0,
+    }
+    current.chars += Math.max(0, entry.chars)
+    current.estimatedTokens += Math.max(0, entry.estimatedTokens)
+    current.entries += 1
+    totalsByZone.set(entry.zone, current)
+  }
+
+  return {
+    source: estimate.source,
+    turn: toNullable(estimate.turn),
+    model: estimate.model,
+    pressureKind: toNullable(estimate.pressureKind),
+    estimatedTokens: estimate.estimatedTokens,
+    contextWindow: estimate.contextWindow,
+    usableContextWindow: estimate.usableContextWindow,
+    reservedOutputTokens: estimate.reservedOutputTokens,
+    percent: estimate.percent,
+    tokenPercent: estimate.tokenPercent,
+    payloadPercent: estimate.payloadPercent,
+    zoneTotals: [...totalsByZone.values()].sort(
+      (left, right) => right.estimatedTokens - left.estimatedTokens
+    ),
+    topLedgerEntries: [...estimate.ledger]
+      .sort((left, right) => right.estimatedTokens - left.estimatedTokens)
+      .slice(0, 12),
+  }
+}
+
+function resolveProviderRequestEstimateTargetSnapshotId(
+  sorted: ChatTurnContextSnapshot[],
+  providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate>
+): Nullable<string> {
+  if (isNumber(providerRequestEstimate?.turn)) {
+    const matching = sorted.find((snapshot) => snapshot.turn === providerRequestEstimate.turn)
+    if (matching) {
+      return matching.id
+    }
+  }
+
+  return sorted.at(-1)?.id ?? null
+}
+
 function formatTimestampForDownload(timestamp: number, locale: AppLocale): string {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
@@ -91,6 +170,10 @@ function formatTimestampForDownload(timestamp: number, locale: AppLocale): strin
 
 function formatDownloadSection(title: string, content: any): string {
   return [`## ${title}`, formatDebugValue(content)].join('\n')
+}
+
+function formatProviderRequestLedgerTitle(locale: AppLocale): string {
+  return translateMessage(locale, 'debug.providerRequestLedger')
 }
 
 function formatDownloadMessageSections(
@@ -114,7 +197,11 @@ function formatDownloadMessageSections(
     .join('\n\n')
 }
 
-function buildSnapshotDownloadText(snapshot: ChatTurnContextSnapshot, locale: AppLocale): string {
+function buildSnapshotDownloadText(
+  snapshot: ChatTurnContextSnapshot,
+  locale: AppLocale,
+  providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate> = null
+): string {
   const size = buildModelContextSize(snapshot)
   const title = snapshot.roleLabel
     ? translateMessage(locale, 'debug.contextTurnTitleWithRole', {
@@ -139,6 +226,12 @@ function buildSnapshotDownloadText(snapshot: ChatTurnContextSnapshot, locale: Ap
       toolSchemaTelemetry: buildToolSchemaTelemetryDetails(snapshot),
       runProfileTelemetry: snapshot.runProfileTelemetry,
     }),
+    providerRequestEstimate?.ledger?.length
+      ? formatDownloadSection(
+          formatProviderRequestLedgerTitle(locale),
+          buildProviderRequestLedgerDetails(providerRequestEstimate)
+        )
+      : null,
     formatDownloadSection(
       translateMessage(locale, 'debug.actualRuntimeModel'),
       (toNullable(snapshot.roleRuntimeModel))
@@ -155,7 +248,9 @@ function buildSnapshotDownloadText(snapshot: ChatTurnContextSnapshot, locale: Ap
       allowedTools: snapshot.allowedTools,
       enabledToolCategories: snapshot.enabledToolCategories,
     }),
-  ].join('\n\n')
+  ]
+    .filter((item): item is string => !!item)
+    .join('\n\n')
 }
 
 function renderRuntime(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
@@ -263,8 +358,13 @@ function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Reac
   return renderBlocks(blocks, locale)
 }
 
-function buildModelContextContent(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
+function buildModelContextContent(
+  snapshot: ChatTurnContextSnapshot,
+  locale: AppLocale,
+  providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate> = null
+): ReactNode {
   const size = buildModelContextSize(snapshot)
+  const providerRequestLedger = buildProviderRequestLedgerDetails(providerRequestEstimate)
 
   return (
     <div className={styles.contextBlocks}>
@@ -281,6 +381,13 @@ function buildModelContextContent(snapshot: ChatTurnContextSnapshot, locale: App
         }),
         `${snapshot.id}-model-context-size`
       )}
+      {providerRequestLedger
+        ? renderSection(
+            formatProviderRequestLedgerTitle(locale),
+            renderValueBlock(providerRequestLedger),
+            `${snapshot.id}-provider-request-ledger`
+          )
+        : null}
       {renderSection(
         translateMessage(locale, 'debug.actualRuntimeModel'),
         renderRuntime(snapshot, locale),
@@ -320,11 +427,19 @@ function buildModelContextDescription(
 
 export function buildModelContextItems(
   turnContexts: ChatTurnContextSnapshot[],
-  locale: AppLocale
+  locale: AppLocale,
+  providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate> = null
 ): DisclosureItem[] {
-  return [...turnContexts]
-    .sort((left, right) => left.timestamp - right.timestamp)
-    .map((snapshot) => ({
+  const sorted = [...turnContexts].sort((left, right) => left.timestamp - right.timestamp)
+  const targetSnapshotId = resolveProviderRequestEstimateTargetSnapshotId(
+    sorted,
+    providerRequestEstimate
+  )
+
+  return sorted.map((snapshot) => {
+    const snapshotProviderRequestEstimate =
+      snapshot.id === targetSnapshotId ? providerRequestEstimate : null
+    return {
       id: snapshot.id,
       timestamp: snapshot.timestamp,
       tone: 'neutral',
@@ -335,19 +450,40 @@ export function buildModelContextItems(
           })
         : translateMessage(locale, 'debug.contextTurnTitle', { turn: snapshot.turn }),
       description: buildModelContextDescription(snapshot, locale),
-      content: buildModelContextContent(snapshot, locale),
-    }))
+      content: buildModelContextContent(snapshot, locale, snapshotProviderRequestEstimate),
+    }
+  })
 }
 
 export function buildModelContextDownloadText(
   turnContexts: ChatTurnContextSnapshot[],
-  locale: AppLocale
+  locale: AppLocale,
+  providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate> = null
 ): string {
   const sorted = [...turnContexts].sort((left, right) => left.timestamp - right.timestamp)
   if (sorted.isEmpty) {
-    return ''
+    if (!providerRequestEstimate?.ledger?.length) {
+      return ''
+    }
+
+    return [
+      `# ${translateMessage(locale, 'debug.modelContextDownloadTitle')}`,
+      `${translateMessage(locale, 'debug.downloadGeneratedAt')}: ${formatTimestampForDownload(
+        Date.now(),
+        locale
+      )}`,
+      '',
+      formatDownloadSection(
+        formatProviderRequestLedgerTitle(locale),
+        buildProviderRequestLedgerDetails(providerRequestEstimate)
+      ),
+    ].join('\n')
   }
 
+  const targetSnapshotId = resolveProviderRequestEstimateTargetSnapshotId(
+    sorted,
+    providerRequestEstimate
+  )
   return [
     `# ${translateMessage(locale, 'debug.modelContextDownloadTitle')}`,
     `${translateMessage(locale, 'debug.downloadGeneratedAt')}: ${formatTimestampForDownload(
@@ -356,6 +492,14 @@ export function buildModelContextDownloadText(
     )}`,
     `${translateMessage(locale, 'debug.downloadTurnCount')}: ${formatExactNumber(locale, sorted.length)}`,
     '',
-    sorted.map((snapshot) => buildSnapshotDownloadText(snapshot, locale)).join('\n\n---\n\n'),
+    sorted
+      .map((snapshot) =>
+        buildSnapshotDownloadText(
+          snapshot,
+          locale,
+          snapshot.id === targetSnapshotId ? providerRequestEstimate : null
+        )
+      )
+      .join('\n\n---\n\n'),
   ].join('\n')
 }

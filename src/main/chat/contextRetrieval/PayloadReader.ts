@@ -3,6 +3,8 @@ import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievedPayload,
   ChatMessage,
+  ChatSessionWorkspacePayloadSnapshot,
+  ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
 } from '@shared/types'
 
@@ -23,6 +25,16 @@ import {
   truncate,
 } from './Text'
 
+const ToolPayloadHandlePrefix = 'tool:'
+const ContentAddressedPayloadRefPrefix = 'ctx-payload:'
+
+interface ResolvedToolPayload {
+  payload: ChatSessionWorkspaceToolResultPayload
+  storageKey: string
+  toolCallId: Nullable<string>
+  payloadRef: Nullable<string>
+}
+
 class ContextRetrievalPayloadReader {
   constructor(
     private readonly payloadStore: ChatPayloadStore,
@@ -31,11 +43,14 @@ class ContextRetrievalPayloadReader {
   ) {}
 
   public resolveEvidencePayloadHandle(evidence: ChatContextEvidenceRecord): LooseOptional<string> {
-    if (evidence.fullPayloadRef?.startsWith('tool:')) {
+    if (
+      evidence.fullPayloadRef?.startsWith(ToolPayloadHandlePrefix) ||
+      evidence.fullPayloadRef?.startsWith(ContentAddressedPayloadRefPrefix)
+    ) {
       return evidence.fullPayloadRef
     }
 
-    return evidence.toolCallId ? `tool:${evidence.toolCallId}` : null
+    return evidence.toolCallId ? `${ToolPayloadHandlePrefix}${evidence.toolCallId}` : null
   }
 
   public async retrieveToolPayload(input: {
@@ -46,11 +61,10 @@ class ContextRetrievalPayloadReader {
     repeated: boolean
     retrievalCount: number
   }): Promise<ChatContextRetrievedPayload> {
-    const toolCallId = input.handleId.slice('tool:'.length)
     const snapshot = await this.payloadStore.loadSessionPayloads(input.sessionId)
-    const payload = snapshot.toolResults[toolCallId]
+    const resolved = this.resolveToolPayload(snapshot, input.handleId)
 
-    if (!payload) {
+    if (!resolved) {
       return {
         handleId: input.handleId,
         sessionId: input.sessionId,
@@ -60,9 +74,10 @@ class ContextRetrievalPayloadReader {
         repeated: input.repeated,
         retrievalCount: input.retrievalCount,
         warning: 'Tool payload was not found in the session workspace payload store.',
-        metadata: { toolCallId },
+        metadata: this.buildMissingToolPayloadMetadata(input.handleId),
       }
     }
+    const { payload, toolCallId, payloadRef, storageKey } = resolved
 
     const logReferences = collectReferencedLogPaths(payload.serializedResult, payload.displayResult)
     const logSnippets = await this.referenceReader.readReferencedLogs(
@@ -83,7 +98,9 @@ class ContextRetrievalPayloadReader {
       ? Math.max(1_000, Math.floor(input.maxChars * 0.16))
       : Math.max(1_000, Math.floor(input.maxChars / 2))
     const content = [
-      `toolCallId: ${toolCallId}`,
+      toolCallId ? `toolCallId: ${toolCallId}` : null,
+      payload.toolName ? `toolName: ${payload.toolName}` : null,
+      payloadRef ? `payloadRef: ${payloadRef}` : null,
       'serializedResult:',
       truncate(payload.serializedResult, serializedBudget),
       'displayResult:',
@@ -111,6 +128,9 @@ class ContextRetrievalPayloadReader {
         : null,
       metadata: {
         toolCallId,
+        payloadRef,
+        storageKey,
+        hash: payload.hash ?? null,
         retrievalScopeId: input.retrievalScopeId,
         referencedLogs: logSnippets.map((snippet) => ({
           path: snippet.path,
@@ -130,6 +150,68 @@ class ContextRetrievalPayloadReader {
         })),
       },
     }
+  }
+
+  private resolveToolPayload(
+    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    handleId: string
+  ): Nullable<ResolvedToolPayload> {
+    if (handleId.startsWith(ToolPayloadHandlePrefix)) {
+      const toolCallId = handleId.slice(ToolPayloadHandlePrefix.length)
+      const payload = snapshot.toolResults[toolCallId]
+
+      return payload
+        ? {
+            payload,
+            storageKey: toolCallId,
+            toolCallId,
+            payloadRef: payload.payloadRef ?? null,
+          }
+        : null
+    }
+
+    if (!handleId.startsWith(ContentAddressedPayloadRefPrefix)) {
+      return null
+    }
+
+    const directPayload = snapshot.toolResults[handleId]
+    if (directPayload) {
+      return {
+        payload: directPayload,
+        storageKey: handleId,
+        toolCallId: directPayload.toolCallId ?? null,
+        payloadRef: directPayload.payloadRef ?? handleId,
+      }
+    }
+
+    for (const [storageKey, payload] of Object.entries(snapshot.toolResults)) {
+      if (payload.payloadRef !== handleId) {
+        continue
+      }
+
+      return {
+        payload,
+        storageKey,
+        toolCallId: payload.toolCallId ?? (storageKey.startsWith(ContentAddressedPayloadRefPrefix)
+          ? null
+          : storageKey),
+        payloadRef: handleId,
+      }
+    }
+
+    return null
+  }
+
+  private buildMissingToolPayloadMetadata(handleId: string): Record<string, unknown> {
+    if (handleId.startsWith(ToolPayloadHandlePrefix)) {
+      return { toolCallId: handleId.slice(ToolPayloadHandlePrefix.length) }
+    }
+
+    if (handleId.startsWith(ContentAddressedPayloadRefPrefix)) {
+      return { payloadRef: handleId }
+    }
+
+    return { handleId }
   }
 
   public async retrieveMessagePayload(input: {

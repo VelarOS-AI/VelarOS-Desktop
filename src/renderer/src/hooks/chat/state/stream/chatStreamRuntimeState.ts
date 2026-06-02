@@ -6,6 +6,7 @@ import { applyErrorState, applyStreamErrorToSession } from './chatStreamFailureS
 import {
   applyAbortedState,
   applyContextCompactionState,
+  applyContextUsageEstimateState,
   applyDoneState,
   applyPhaseState,
   applyReconnectingState,
@@ -27,6 +28,8 @@ export function applyStreamStateToSession(
       return applyContextCompactionState(session, payload)
     case 'usage-telemetry':
       return applyUsageTelemetryState(session, payload)
+    case 'context-usage-estimate':
+      return applyContextUsageEstimateState(session, payload)
     case 'turn-start':
       return applyTurnStartState(session, payload)
     case 'turn-end':

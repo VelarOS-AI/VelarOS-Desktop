@@ -1,4 +1,5 @@
 import type { ErrorCode } from '../error'
+import type { ContextUsageEstimate } from '../utils/contextUsage'
 
 import type { ChatProviderId } from './system'
 import type { TeamExecutionPhase } from './team'
@@ -83,6 +84,37 @@ export interface StreamUsageTelemetryPayload {
   timestamp: number
 }
 
+export type StreamContextUsageEstimateSource = 'provider-request-compiler'
+export type StreamContextUsagePressureKind =
+  | 'none'
+  | 'tokens'
+  | 'payload'
+  | 'tool-schema'
+  | 'mixed'
+
+export interface StreamContextUsageLedgerEntry {
+  id: string
+  zone: string
+  chars: number
+  estimatedTokens: number
+  action: string
+  reason: string
+  toolCallId?: string
+  toolName?: string
+  hash?: string
+  ref?: string
+}
+
+export interface StreamContextUsageEstimatePayload extends ContextUsageEstimate {
+  kind: 'context-usage-estimate'
+  turn: Nullable<number>
+  model: string
+  source: StreamContextUsageEstimateSource
+  pressureKind: StreamContextUsagePressureKind
+  ledger: StreamContextUsageLedgerEntry[]
+  timestamp: number
+}
+
 export interface StreamTurnStartPayload {
   kind: 'turn-start'
   turn: number
@@ -135,6 +167,7 @@ export type ChatRuntimeEvent =
   | StreamPhasePayload
   | StreamContextCompactionPayload
   | StreamUsageTelemetryPayload
+  | StreamContextUsageEstimatePayload
   | StreamTurnStartPayload
   | StreamTurnEndPayload
   | StreamReconnectingPayload
@@ -171,6 +204,18 @@ export const ChatRuntimeEvents = {
   ): StreamUsageTelemetryPayload {
     return {
       kind: 'usage-telemetry',
+      timestamp: payload.timestamp ?? Date.now(),
+      ...payload,
+    }
+  },
+
+  contextUsageEstimate(
+    payload: Omit<StreamContextUsageEstimatePayload, 'kind' | 'timestamp'> & {
+      timestamp?: number
+    }
+  ): StreamContextUsageEstimatePayload {
+    return {
+      kind: 'context-usage-estimate',
       timestamp: payload.timestamp ?? Date.now(),
       ...payload,
     }

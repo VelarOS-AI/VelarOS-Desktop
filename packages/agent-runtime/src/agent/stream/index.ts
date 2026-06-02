@@ -13,6 +13,12 @@ export {
   AgentStreamDiagnosticHelper as StreamDiagnosticsHelper,
 } from './diagnostics'
 export {
+  shouldRecoverEmptyStreamAsContextPressure,
+} from './EmptyStreamRecovery'
+export type {
+  EmptyStreamContextPressure,
+} from './EmptyStreamRecovery'
+export {
   AgentRawStreamTextExtractor,
   AgentRawStreamTextExtractor as RawStreamText,
 } from './raw-text'

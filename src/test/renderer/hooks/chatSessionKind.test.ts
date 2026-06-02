@@ -93,6 +93,67 @@ test('disk-restored active sessions clear stale streaming runtime state', () => 
   assert.equal(restored.runtime.awaitingConfirmationMessage, null)
 })
 
+test('disk restore preserves complete runtime context usage estimates', () => {
+  const session = createSession('estimate-complete-1', 100, 'balanced')
+  const restored = restoreSessionFromDisk({
+    ...session,
+    runtime: {
+      ...session.runtime,
+      lastContextUsageEstimate: {
+        turn: 2,
+        model: 'ultra',
+        estimatedTokens: 147_644,
+        estimatedChars: 590_576,
+        contextWindow: 200_000,
+        usableContextWindow: 180_000,
+        reservedOutputTokens: 20_000,
+        tokenPercent: 82.02,
+        payloadPercent: 0,
+        percent: 82.02,
+        source: 'provider-request-compiler',
+        pressureKind: 'tokens',
+        ledger: [
+          {
+            id: 'message:1',
+            zone: 'recent-turns',
+            chars: 400_000,
+            estimatedTokens: 100_000,
+            action: 'inline',
+            reason: 'recent user message',
+          },
+        ],
+        timestamp: 123,
+      },
+    },
+  })
+
+  assert.equal(restored.runtime.lastContextUsageEstimate?.source, 'provider-request-compiler')
+  assert.equal(restored.runtime.lastContextUsageEstimate?.usableContextWindow, 180_000)
+  assert.equal(restored.runtime.lastContextUsageEstimate?.ledger[0]?.zone, 'recent-turns')
+})
+
+test('disk restore drops incomplete runtime context usage estimates', () => {
+  const session = createSession('estimate-incomplete-1', 100, 'balanced')
+  const restored = restoreSessionFromDisk({
+    ...session,
+    runtime: {
+      ...session.runtime,
+      lastContextUsageEstimate: {
+        model: 'ultra',
+        estimatedTokens: 147_644,
+        estimatedChars: 590_576,
+        contextWindow: 200_000,
+        tokenPercent: 82.02,
+        payloadPercent: 0,
+        percent: 82.02,
+        timestamp: 123,
+      },
+    } as StoredChatSession['runtime'],
+  })
+
+  assert.equal(restored.runtime.lastContextUsageEstimate, null)
+})
+
 test('tool surface profile survives disk serialization with legacy default', () => {
   const session = createSession(
     'surface-1',
