@@ -326,15 +326,14 @@ class QueryTurn {
         assistantContent.push({ type: 'text', text: currentText })
       }
 
-      this.log.info('model query turn end', {
-        turn: toNullable(args.turn),
-        status: args.toolContext.abortSignal.aborted ? 'aborted' : 'completed',
-        durationMs: Date.now() - startedAt,
-      })
-      didLogTurnEnd = true
-
       // 取消时丢弃尚未完成的 assistantContent，避免在 history 留下没有对应 tool-result 的孤儿 tool-call。
       if (args.toolContext.abortSignal.aborted) {
+        this.log.info('model query turn end', {
+          turn: toNullable(args.turn),
+          status: 'aborted',
+          durationMs: Date.now() - startedAt,
+        })
+        didLogTurnEnd = true
         return { hasToolUse: false, text: '' }
       }
 
@@ -374,9 +373,25 @@ class QueryTurn {
             diagnostics,
             'zh-CN'
           )
-          accumulatedText = fallbackText
-          turnState.hasVisibleOutput = true
-          assistantContent.push({ type: 'text', text: fallbackText, replayable: false })
+          this.log.warn('query stream completed without displayable output', {
+            turn: toNullable(args.turn),
+            model: args.model,
+            diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
+          })
+          this.emitUsageTelemetry(diagnostics, args)
+          throw new AppError(
+            'MODEL_EMPTY_RESPONSE',
+            fallbackText,
+            undefined,
+            {
+              source: 'query-stream-empty-response',
+              turn: toNullable(args.turn),
+              inputTokens: diagnostics.inputTokens,
+              outputTokens: diagnostics.outputTokens,
+              finishReasons: diagnostics.finishReasons,
+              rawFinishReasons: diagnostics.rawFinishReasons,
+            }
+          )
         } else {
           throw new AppError(
             'MODEL_EMPTY_RESPONSE',
@@ -386,6 +401,13 @@ class QueryTurn {
           )
         }
       }
+
+      this.log.info('model query turn end', {
+        turn: toNullable(args.turn),
+        status: 'completed',
+        durationMs: Date.now() - startedAt,
+      })
+      didLogTurnEnd = true
 
       this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
 

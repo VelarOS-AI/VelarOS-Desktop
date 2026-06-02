@@ -1108,8 +1108,8 @@ export const enUSMessages = {
     activityConfirmationCountMany: 'requested confirmation {count} times',
     activityPlanUpdateCountOne: 'updated plan {count} time',
     activityPlanUpdateCountMany: 'updated plan {count} times',
-    activityUsedToolCountOne: 'used {count} tool',
-    activityUsedToolCountMany: 'used {count} tools',
+    activityUsedToolCountOne: 'called {count} tool',
+    activityUsedToolCountMany: 'called {count} tools',
     activitySeparator: ', ',
   },
   commandTool: {

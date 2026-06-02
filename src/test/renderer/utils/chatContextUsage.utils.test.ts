@@ -433,3 +433,58 @@ test('serializeMessages dedupes replayed assistant text and tool calls', () => {
   assert.equal(serialized[0]?.toolCalls[0]?.toolCallId, 'tool-1')
   assert.equal(serialized[0]?.toolCalls[0]?.serializedResult, '{"stdout":"new"}')
 })
+
+test('serializeMessages omits internal nested tool display blocks from model history', () => {
+  const visibleMessages: ChatMessage[] = [
+    {
+      id: 'message-assistant',
+      role: 'assistant',
+      blocks: [
+        {
+          type: 'tool-call',
+          toolCallId: 'wrapper-1',
+          toolName: 'tool_reflect',
+          args: { toolName: 'browse_memory' },
+          result: { ok: true },
+          serializedResult: '{"ok":true}',
+          isRunning: false,
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 'wrapper-1:nested',
+          toolName: 'browse_memory',
+          args: { kind: 'project' },
+          result: { count: 0 },
+          serializedResult: '{"count":0}',
+          isRunning: false,
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 'chain-1:step-1',
+          toolName: 'tool_find',
+          args: { query: 'memory' },
+          result: { pages: [] },
+          serializedResult: '{"pages":[]}',
+          isRunning: false,
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 'worker:tool-1',
+          toolName: 'run_command',
+          args: { cmd: 'pwd' },
+          result: { stdout: '/repo' },
+          serializedResult: '{"stdout":"/repo"}',
+          isRunning: false,
+        },
+      ],
+      timestamp: 1,
+    },
+  ]
+
+  const serialized = serializeMessages(visibleMessages)
+
+  assert.deepEqual(
+    serialized[0]?.toolCalls.map((toolCall) => toolCall.toolCallId),
+    ['wrapper-1']
+  )
+})

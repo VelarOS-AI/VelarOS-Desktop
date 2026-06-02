@@ -66,14 +66,16 @@ class StreamDiagnosticRecorder {
     const finishReason = toNullable(diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0])
     const zhRetryHint =
       finishReason === 'length'
-        ? '请求可能到达了输出 token 上限，也可能遇到服务商高峰、限流或临时网关问题。请稍后重试，或适当提高输出 token 上限。'
-        : '这通常是模型服务商当前流量较高、请求被限流或临时网关问题导致的。请稍后重试。'
+        ? '模型服务返回了空内容响应，并报告输出到达长度限制。请稍后重试，或适当提高输出 token 上限。'
+        : '模型服务返回了成功结束的空内容响应。可能是上游 provider / 网关返回了空 completion，或内容过滤没有透出错误。请稍后重试，或切换模型。'
 
     if (locale === 'en-US') {
-      return 'Model returned an empty response. This may be caused by high provider traffic, rate limiting, or a temporary provider issue — please try again shortly.'
+      return finishReason === 'length'
+        ? 'The model service returned an empty response and reported a length limit. Try again shortly or raise the output token limit.'
+        : 'The model service returned a successful but empty response. This may be an upstream provider or gateway empty-completion issue, or content filtering that did not surface an error. Try again shortly or switch models.'
     }
 
-    return `模型返回了空响应。${zhRetryHint}`
+    return zhRetryHint
   }
 
   public summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {

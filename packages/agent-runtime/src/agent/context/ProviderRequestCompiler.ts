@@ -9,6 +9,8 @@ import {
   type EstimateContextUsageOptions,
 } from '@velaros/core/utils/contextUsage'
 
+import { assertValidModelHistory } from '../history/validate'
+
 import { ContextMemoryOS, type ContextMemoryRetrievalHandleInput } from './ContextMemoryOS'
 import { estimateBlockTokens, type ContextLedgerEntry } from './ContextLedger'
 
@@ -312,6 +314,7 @@ export class ProviderRequestCompiler {
         Math.floor(input.toolPayloadReferenceBudgetChars ?? Number.POSITIVE_INFINITY)
       ),
     })
+    assertValidModelHistory(toolResultDedupe.messages, { phase: 'compile', turn: null })
     const classified = this.memoryOS.classify({
       systemPrompt: input.systemPrompt,
       messages: toolResultDedupe.messages,

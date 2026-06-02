@@ -16,6 +16,7 @@ import {
   getToolDetailItems,
   getToolDetailSummary,
   getToolGroupPreview,
+  getMergedToolGroupStatusLabel,
   getToolGroupStatusLabel,
   getToolResultSummary,
   getToolStatusLabel,
@@ -161,6 +162,33 @@ test('tool status labels show running or elapsed duration', () => {
       'en-US'
     ),
     'Running'
+  )
+  assert.equal(
+    getMergedToolGroupStatusLabel(
+      [
+        createToolBlock({
+          toolName: 'tool_find',
+          startedAt: 1000,
+          finishedAt: 2000,
+        }),
+        createToolBlock({
+          toolName: 'tool_find',
+          result: { durationMs: 500 },
+        }),
+      ],
+      'zh-CN'
+    ),
+    '2秒 · ×2'
+  )
+  assert.equal(
+    getMergedToolGroupStatusLabel(
+      [
+        createToolBlock({ toolName: 'tool_find' }),
+        createToolBlock({ toolName: 'tool_find' }),
+      ],
+      'en-US'
+    ),
+    '×2'
   )
 })
 

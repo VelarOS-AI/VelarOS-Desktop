@@ -166,6 +166,65 @@ async function* createMetadataOnlyStream(): AsyncIterable<unknown> {
   }
 }
 
+async function* createLowPressureStopEmptyStream(): AsyncIterable<unknown> {
+  yield { type: 'start' }
+  yield { type: 'start-step' }
+  yield {
+    type: 'raw',
+    rawValue: {
+      choices: [
+        {
+          delta: {
+            role: 'assistant',
+            content: '',
+          },
+        },
+      ],
+    },
+  }
+  yield { type: 'text-start' }
+  yield { type: 'text-end' }
+  yield {
+    type: 'raw',
+    rawValue: {
+      choices: [
+        {
+          delta: {
+            role: 'assistant',
+            content: '',
+          },
+        },
+      ],
+      service_tier: 'default',
+      usage: {
+        prompt_tokens: 52_581,
+        completion_tokens: 2,
+        total_tokens: 52_583,
+      },
+    },
+  }
+  yield {
+    type: 'finish-step',
+    finishReason: 'stop',
+    rawFinishReason: 'stop',
+    usage: {
+      inputTokens: 52_581,
+      outputTokens: 2,
+      totalTokens: 52_583,
+    },
+  }
+  yield {
+    type: 'finish',
+    finishReason: 'stop',
+    rawFinishReason: 'stop',
+    totalUsage: {
+      inputTokens: 52_581,
+      outputTokens: 2,
+      totalTokens: 52_583,
+    },
+  }
+}
+
 async function* createHighPressureMetadataOnlyStream(): AsyncIterable<unknown> {
   yield { type: 'start' }
   yield {
@@ -439,94 +498,130 @@ test('TurnRunner does not duplicate raw text that the SDK already emitted', asyn
   assert.deepEqual(textDeltas, ['Hello'])
 })
 
-test('TurnRunner surfaces non-displayable provider streams in the current locale', async () => {
+test('TurnRunner rejects non-displayable provider streams in the current locale', async () => {
   const inspector = createInspector()
-  const textDeltas: string[] = []
 
-  const content = await inspector.consumeAssistantStream(
-    createMetadataOnlyStream(),
-    {
-      turn: 1,
-      hasToolUse: false,
-      accumulatedText: '',
-      hasVisibleOutput: false,
-    },
-    {
-      abortSignal: new AbortController().signal,
-      model: 'test-model',
-      executor: {},
-      events: {
-        emitTextDelta: (text: string) => {
-          textDeltas.push(text)
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createMetadataOnlyStream(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
         },
-      },
-    }
+        {
+          abortSignal: new AbortController().signal,
+          model: 'test-model',
+          executor: {},
+          events: {
+            emitTextDelta: () => undefined,
+          },
+        }
+      ),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'MODEL_EMPTY_RESPONSE' &&
+      /模型服务返回了空内容响应/.test(error.message) &&
+      !/model service returned an empty response/i.test(error.message) &&
+      /长度限制/.test(error.message)
   )
-
-  assert.equal(content.length, 1)
-  const message = content[0] as { type?: string; text?: string } | undefined
-  assert.equal(message?.type, 'text')
-  assert.match(message?.text ?? '', /模型返回了空响应/)
-  assert.doesNotMatch(message?.text ?? '', /Model returned an empty response/)
-  assert.match(message?.text ?? '', /限流/)
-  assert.equal(textDeltas.length, 1)
-
-  const history: unknown[] = []
-  inspector.appendAssistantMessage(history, content)
-  assert.deepEqual(history, [])
 })
 
-test('TurnRunner surfaces non-displayable provider streams in English only for English locale', async () => {
+test('TurnRunner rejects low-pressure stop empty streams instead of completing the turn', async () => {
   const inspector = createInspector()
 
-  const content = await inspector.consumeAssistantStream(
-    createMetadataOnlyStream(),
-    {
-      turn: 1,
-      hasToolUse: false,
-      accumulatedText: '',
-      hasVisibleOutput: false,
-    },
-    {
-      abortSignal: new AbortController().signal,
-      model: 'test-model',
-      executor: {},
-      toolContext: { locale: 'en-US' },
-      events: {
-        emitTextDelta: () => undefined,
-      },
-    }
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createLowPressureStopEmptyStream(),
+        {
+          turn: 2,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
+        },
+        {
+          abortSignal: new AbortController().signal,
+          model: 'ultra',
+          contextPressure: {
+            percent: 30,
+            usableContextWindow: 180_000,
+          },
+          executor: {},
+          events: {
+            emitTextDelta: () => undefined,
+          },
+        }
+      ),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'MODEL_EMPTY_RESPONSE' &&
+      error.context?.source === 'stream-empty-response' &&
+      error.context?.inputTokens === 52_581 &&
+      error.context?.outputTokens === 2
   )
+})
 
-  const message = content[0] as { type?: string; text?: string } | undefined
-  assert.equal(message?.type, 'text')
-  assert.match(message?.text ?? '', /Model returned an empty response/)
-  assert.doesNotMatch(message?.text ?? '', /模型返回了空响应/)
+test('TurnRunner rejects non-displayable provider streams in English only for English locale', async () => {
+  const inspector = createInspector()
+
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createMetadataOnlyStream(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
+        },
+        {
+          abortSignal: new AbortController().signal,
+          model: 'test-model',
+          executor: {},
+          toolContext: { locale: 'en-US' },
+          events: {
+            emitTextDelta: () => undefined,
+          },
+        }
+      ),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'MODEL_EMPTY_RESPONSE' &&
+      /model service returned an empty response/i.test(error.message) &&
+      !/模型服务返回了空内容响应/.test(error.message)
+  )
 })
 
 test('TurnRunner emits provider usage telemetry even for metadata-only streams', async () => {
   const inspector = createInspector()
   const runtimeEvents: Array<{ kind?: string; outputTokens?: LooseOptional<number> }> = []
 
-  await inspector.consumeAssistantStream(
-    createMetadataOnlyStream(),
-    {
-      turn: 1,
-      hasToolUse: false,
-      accumulatedText: '',
-      hasVisibleOutput: false,
-    },
-    {
-      abortSignal: new AbortController().signal,
-      model: 'test-model',
-      executor: {},
-      events: {
-        emitTextDelta: () => undefined,
-        emitRuntime: (event: { kind?: string; outputTokens?: LooseOptional<number> }) => {
-          runtimeEvents.push(event)
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createMetadataOnlyStream(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
         },
-      },
-    }
+        {
+          abortSignal: new AbortController().signal,
+          model: 'test-model',
+          executor: {},
+          events: {
+            emitTextDelta: () => undefined,
+            emitRuntime: (event: { kind?: string; outputTokens?: LooseOptional<number> }) => {
+              runtimeEvents.push(event)
+            },
+          },
+        }
+      ),
+    (error) => error instanceof AppError && error.code === 'MODEL_EMPTY_RESPONSE'
   )
 
   assert.equal(runtimeEvents.length, 1)

@@ -107,6 +107,20 @@ test('tool activity summaries name folded plan updates', () => {
   assert.equal(summary, '更新计划 2 次')
 })
 
+test('tool activity summaries count generic activity as tool calls', () => {
+  const summary = getToolActivityGroupSummary(
+    [
+      createToolBlock({ toolName: 'tool_find', args: { query: 'memory' } }),
+      createToolBlock({ toolName: 'tool_find', args: { query: 'capability' } }),
+      createToolBlock({ toolName: 'tool_map' }),
+      createToolBlock({ toolName: 'tool_read' }),
+    ],
+    'zh-CN'
+  )
+
+  assert.equal(summary, '调用了 4 次工具')
+})
+
 test('tool activity summaries ignore dry-run edits', () => {
   const summary = getToolActivityGroupSummary(
     [

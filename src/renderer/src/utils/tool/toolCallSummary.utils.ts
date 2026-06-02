@@ -331,6 +331,19 @@ export function getToolGroupStatusLabel(
   )
 }
 
+export function getMergedToolGroupStatusLabel(
+  blocks: Array<Pick<ToolCallBlock, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
+  locale: AppLocale
+): Nullable<string> {
+  const statusLabel = getToolGroupStatusLabel(blocks, locale)
+  if (blocks.length <= 1) {
+    return statusLabel
+  }
+
+  const countLabel = `×${blocks.length}`
+  return statusLabel ? `${statusLabel} · ${countLabel}` : countLabel
+}
+
 export function getToolActivitySummary(
   block: Pick<ToolCallBlock, 'toolName' | 'args' | 'isRunning'>,
   locale: AppLocale,

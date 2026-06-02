@@ -242,12 +242,20 @@ class StreamConsumer {
           model: args.model,
           diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
         })
-        this.appendTextDelta(fallbackText, turnState, args.events, (text) => {
-          currentText += text
-        })
-        assistantContent.push({ type: 'text', text: currentText, replayable: false })
         this.emitUsageTelemetry(diagnostics, turnState, args)
-        return assistantContent
+        throw new AppError(
+          'MODEL_EMPTY_RESPONSE',
+          fallbackText,
+          undefined,
+          {
+            source: 'stream-empty-response',
+            turn: turnState.turn,
+            inputTokens: diagnostics.inputTokens,
+            outputTokens: diagnostics.outputTokens,
+            finishReasons: diagnostics.finishReasons,
+            rawFinishReasons: diagnostics.rawFinishReasons,
+          }
+        )
       }
 
       throw new AppError(

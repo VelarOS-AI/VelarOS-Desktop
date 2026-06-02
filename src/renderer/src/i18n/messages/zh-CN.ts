@@ -1053,8 +1053,8 @@ export const zhCNMessages = {
     activityConfirmationCountMany: '请求确认 {count} 次',
     activityPlanUpdateCountOne: '更新计划 {count} 次',
     activityPlanUpdateCountMany: '更新计划 {count} 次',
-    activityUsedToolCountOne: '使用了 {count} 个工具',
-    activityUsedToolCountMany: '使用了 {count} 个工具',
+    activityUsedToolCountOne: '调用了 {count} 次工具',
+    activityUsedToolCountMany: '调用了 {count} 次工具',
     activitySeparator: '，',
   },
   commandTool: {

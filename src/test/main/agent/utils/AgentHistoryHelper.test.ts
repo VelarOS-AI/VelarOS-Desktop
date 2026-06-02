@@ -551,7 +551,7 @@ test('sanitizeHistory drops display-only empty-response assistant messages', () 
       content: [
         {
           type: 'text',
-          text: '模型返回了空响应。这通常是模型服务商当前流量较高导致的。请稍后重试。',
+          text: '模型服务返回了成功结束的空内容响应。可能是上游 provider / 网关返回了空 completion，或内容过滤没有透出错误。请稍后重试，或切换模型。',
         },
       ],
     },

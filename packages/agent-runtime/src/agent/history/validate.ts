@@ -21,7 +21,7 @@ export interface ModelHistoryValidationResult {
 }
 
 export interface AssertValidModelHistoryOptions {
-  phase: 'stream' | 'query'
+  phase: 'stream' | 'query' | 'compile'
   turn: Nullable<number>
 }
 

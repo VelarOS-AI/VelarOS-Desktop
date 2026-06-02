@@ -21,7 +21,7 @@ import {
 import {
   getToolDescription,
   getToolDisplayName,
-  getToolGroupStatusLabel,
+  getMergedToolGroupStatusLabel,
 } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
@@ -140,7 +140,7 @@ export function MergedToolCallRow({
   const detailText = visibleDetails.join(detailSeparator) || fallbackDetail
   const displayName = getToolDisplayName(group.toolName, locale)
   const commandCopyValue = getMergedCommandCopyValue(group)
-  const statusLabel = getToolGroupStatusLabel(group.blocks, locale)
+  const statusLabel = getMergedToolGroupStatusLabel(group.blocks, locale)
   const title = [displayName, details.join(detailSeparator), `×${count}`]
     .filter((value) => !value.isBlank)
     .join(' ')
@@ -179,7 +179,7 @@ export function MergedToolCallRow({
           )),
           detailTitle: details.join(detailSeparator) || fallbackDetail || undefined,
           statusLabel: statusLabel ?? `×${count}`,
-          statusTitle: optionalWhenLazy(statusLabel, () => `×${count}`),
+          statusTitle: statusLabel ?? `×${count}`,
           actionLayout: optionalWhenLazy(commandCopyValue, () => 'overlay'),
           action: optionalWhen(commandCopyValue, ((
             <CopyButton

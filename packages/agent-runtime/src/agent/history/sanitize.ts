@@ -87,7 +87,14 @@ const HistoricalImagePlaceholder = '[historical image omitted before provider re
 const HistoricalFilePlaceholder = '[historical file omitted before provider replay]'
 const HistoricalToolImagePlaceholder =
   '[historical browser screenshot image omitted before provider replay; use the automaticScreenshot.path or automaticScreenshot.relativePath in this tool result instead]'
-const EmptyResponseReplayPrefixes = ['模型返回了空响应。', 'Model returned an empty response.']
+const EmptyResponseReplayPrefixes = [
+  '模型返回了空响应。',
+  '模型服务返回了空内容响应',
+  '模型服务返回了成功结束的空内容响应',
+  'Model returned an empty response.',
+  'The model service returned an empty response',
+  'The model service returned a successful but empty response',
+]
 
 function stringifyForComparison(value: unknown): string {
   try {

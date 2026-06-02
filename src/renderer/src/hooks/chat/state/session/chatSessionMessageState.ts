@@ -28,6 +28,16 @@ function isModelVisibleTextBlock(message: ChatMessage, block: TextBlock): boolea
   return message.role !== 'assistant' || block.tone !== 'error'
 }
 
+function isProviderReplayToolCallBlock(block: ToolCallBlock): boolean {
+  const toolCallId = block.toolCallId.trim()
+
+  return (
+    !toolCallId.startsWith('worker:') &&
+    !toolCallId.endsWith(':nested') &&
+    !/:step-\d+$/.test(toolCallId)
+  )
+}
+
 function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) => boolean): T[] {
   if (values.length < 2) {
     return values
@@ -210,6 +220,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
         .filter(
           (block): block is ToolCallBlock =>
             block.type === 'tool-call' &&
+            isProviderReplayToolCallBlock(block) &&
             !block.isRunning &&
             (isPresent(block.result) || isString(block.serializedResult))
         )

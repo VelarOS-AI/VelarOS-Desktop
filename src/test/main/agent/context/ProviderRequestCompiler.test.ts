@@ -11,6 +11,8 @@ import { test } from 'bun:test'
 
 import { ProviderRequestCompiler } from '@velaros/agent-runtime'
 
+import { AppError } from '../../../../shared/error'
+
 test('ProviderRequestCompiler measures final messages and tool schema blocks by zone', () => {
   const compiler = new ProviderRequestCompiler()
   const messages: ModelMessage[] = [{ role: 'user', content: 'hello' }]
@@ -49,6 +51,37 @@ test('ProviderRequestCompiler blocks provider send when final payload exceeds th
   assert.ok(result.estimate.percent >= 90)
 })
 
+test('ProviderRequestCompiler rejects orphan tool results before provider send', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  assert.throws(
+    () =>
+      compiler.compile({
+        model: 'unknown-model',
+        systemPrompt: 'system',
+        messages: [
+          {
+            role: 'tool',
+            content: [
+              {
+                type: 'tool-result',
+                toolCallId: 'missing-call',
+                toolName: 'tool_find',
+                output: { type: 'text', value: '{"ok":true}' },
+              },
+            ],
+          },
+        ],
+        contextWindow: 100_000,
+      }),
+    (error: any) =>
+      error instanceof AppError &&
+      error.code === 'VALIDATION' &&
+      error.message.includes('模型上下文本地校验失败') &&
+      error.message.includes('孤儿 tool-result')
+  )
+})
+
 test('ProviderRequestCompiler does not blame small tool schemas for message token pressure', () => {
   const compiler = new ProviderRequestCompiler()
 
@@ -74,6 +107,23 @@ test('ProviderRequestCompiler rewrites duplicate tool results to shared referenc
     systemPrompt: 'system',
     messages: [
       {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            input: { query: 'a' },
+          },
+          {
+            type: 'tool-call',
+            toolCallId: 'call_2',
+            toolName: 'tool_find',
+            input: { query: 'b' },
+          },
+        ],
+      },
+      {
         role: 'tool',
         content: [
           {
@@ -82,11 +132,6 @@ test('ProviderRequestCompiler rewrites duplicate tool results to shared referenc
             toolName: 'tool_find',
             output: { type: 'text', value: '{"op":"find","pages":[]}' },
           },
-        ],
-      },
-      {
-        role: 'tool',
-        content: [
           {
             type: 'tool-result',
             toolCallId: 'call_2',
@@ -99,10 +144,10 @@ test('ProviderRequestCompiler rewrites duplicate tool results to shared referenc
     contextWindow: 100_000,
   })
 
-  const second = result.messages[1]
-  assert.equal(second.role, 'tool')
-  assert.ok(Array.isArray(second.content))
-  const part = second.content[0] as {
+  const toolMessage = result.messages[1]
+  assert.equal(toolMessage.role, 'tool')
+  assert.ok(Array.isArray(toolMessage.content))
+  const part = toolMessage.content[1] as {
     output: { value: string }
   }
   const reference = JSON.parse(part.output.value)
@@ -124,6 +169,17 @@ test('ProviderRequestCompiler rewrites large stored tool results to payload refs
     systemPrompt: 'system',
     messages: [
       {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            input: { query: 'large' },
+          },
+        ],
+      },
+      {
         role: 'tool',
         content: [
           {
@@ -142,7 +198,7 @@ test('ProviderRequestCompiler rewrites large stored tool results to payload refs
     contextWindow: 100_000,
   })
 
-  const message = result.messages[0]
+  const message = result.messages[1]
   assert.equal(message.role, 'tool')
   assert.ok(Array.isArray(message.content))
   const part = message.content[0] as {
