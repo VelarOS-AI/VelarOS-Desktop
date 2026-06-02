@@ -1,7 +1,11 @@
 import type { ToolSet } from 'ai'
 import { tool } from 'ai'
 
-import { type RegisteredTool, ToolRegistryHelper } from '@velaros/agent-runtime'
+import {
+  type RegisteredTool,
+  ToolCapabilityRegistry,
+  ToolRegistryHelper,
+} from '@velaros/agent-runtime'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
 import { AppError } from '@shared/error'
@@ -55,6 +59,8 @@ class ToolRegistry {
   private readonly providerToolNames = new Map<string, Set<string>>()
   /** 复杂的过滤/分类/概览逻辑下沉到 helper，Registry 保持薄一点。 */
   private readonly helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
+  /** 只读工具合同/能力视图，逐步接管 descriptor、category 和工具页表语义。 */
+  private readonly capabilities = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
   /** Surface 选择和模型 schema 派生缓存下沉到独立 catalog。 */
   private readonly surfaceCatalog = new ToolSurfaceCatalog(this.log)
 
@@ -275,10 +281,8 @@ class ToolRegistry {
     allowList?: string[],
     scope: ToolAvailabilityScope = 'enabled'
   ): ToolDescriptor[] {
-    // enabled 只列模型当前可执行工具；all 保留运行态过滤但不要求会话能力已驻留；
-    // catalog 由 ToolContext 走 getOverviewWithDisabledTools，不进入这里。
-    return this.helper
-      .listAvailable(this.registry, ctx, allowList, scope)
+    return this.capabilities
+      .listTools(this.registry, ctx, { allowList, scope })
       .map((descriptor) => this.structureDescriptorDescription(descriptor))
   }
 
@@ -386,8 +390,7 @@ class ToolRegistry {
     allowList?: string[],
     scope: ToolAvailabilityScope = 'enabled'
   ): ToolCategoryOverview[] {
-    // 按类别聚合工具概览，供工具面板和调试面板展示。
-    return this.helper.listCategories(this.registry, ctx, allowList, scope).map((entry) => ({
+    return this.capabilities.listCategories(this.registry, ctx, { allowList, scope }).map((entry) => ({
       ...entry,
       tools: entry.tools.map((descriptor) => this.structureDescriptorDescription(descriptor)),
     }))
