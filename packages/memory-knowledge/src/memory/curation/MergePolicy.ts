@@ -22,7 +22,7 @@ const AutoMergeConfidenceThreshold = 0.82
 const CurationMergedContentMaxChars = 2_400
 
 function normalizeJsonObject(value: unknown): JsonObject {
-  return value && isObject(value) && !isArray(value) ? { ...value } : {}
+  return isPlainObject(value) ? { ...value } : {}
 }
 
 function readString(value: unknown, fallback: string): string {
@@ -306,10 +306,8 @@ function buildMergedMemoryMetadata(
   return {
     ...existingMetadata,
     ...incomingMetadata,
-    ...(existingSourceSessionId || incomingSourceSessionId
-      ? { sourceSessionId: existingSourceSessionId || incomingSourceSessionId }
-      : {}),
-    ...(latestSessionId ? { lastMergedSessionId: latestSessionId } : {}),
+    sourceSessionId: toOptional(existingSourceSessionId || incomingSourceSessionId),
+    lastMergedSessionId: toOptional(latestSessionId),
     lastMergedAt: now,
     lastMergeReason: decision.reason,
     lastMergeConfidence: Number(decision.confidence.toFixed(3)),

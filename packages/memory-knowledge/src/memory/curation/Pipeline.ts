@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
 import { isMemoryKind } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import { buildMemoryTemplateMetadata } from '@velaros/core/memory/memoryTemplateContract'
 import type { JsonObject, MemoryKind, MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
 
@@ -31,6 +33,7 @@ import type {
 } from './Types'
 
 const CurationMaxInputContentChars = 32_000
+const log = logRuntime.tag('MemoryCurationPipeline')
 
 function truncateText(value: string, maxLength: number): string {
   return value.length <= maxLength
@@ -43,7 +46,7 @@ function normalizeJsonObject(value: unknown): JsonObject {
 }
 
 function isJsonObject(value: unknown): value is JsonObject {
-  return !!value && isObject(value) && !isArray(value)
+  return isPlainObject(value)
 }
 
 function readString(value: unknown, fallback: string): string {
@@ -203,7 +206,7 @@ class MemoryCurationPipeline {
     allowSplit: boolean,
     options: MemoryCurationWriteOptions
   ): Promise<CuratedMemoryDraft[]> {
-    if (options.useModelCuration === false || !this.options.modelAdapter) {
+    if (isFalse(options.useModelCuration) || !this.options.modelAdapter) {
       return buildDeterministicMemoryDrafts(input, allowSplit)
     }
 
@@ -215,7 +218,10 @@ class MemoryCurationPipeline {
       })
 
       return this.parseModelDrafts(text, input)
-    } catch {
+    } catch (error) {
+      log.warn('模型清洗记忆失败，使用确定性兜底', {
+        error: AppError.getMessage(error),
+      })
       return buildDeterministicMemoryDrafts(input, allowSplit)
     }
   }
@@ -336,7 +342,7 @@ class MemoryCurationPipeline {
       ...draft.metadata,
       curatedAt: this.now(),
       curationVersion: 1,
-      ...(curationSource ? { curationSource } : {}),
+      curationSource: toOptional(curationSource),
       ...(count > 1
         ? {
             curationGroupId: splitGroupId,

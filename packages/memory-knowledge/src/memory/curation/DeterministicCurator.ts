@@ -11,7 +11,7 @@ const CurationMaxContentChars = 1_900
 const CurationSplitThresholdChars = 2_600
 
 function normalizeJsonObject(value: unknown): JsonObject {
-  return value && isObject(value) && !isArray(value) ? { ...value } : {}
+  return isPlainObject(value) ? { ...value } : {}
 }
 
 function normalizeTags(values: string[]): string[] {
