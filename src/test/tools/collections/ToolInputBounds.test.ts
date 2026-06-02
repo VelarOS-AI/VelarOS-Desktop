@@ -22,6 +22,7 @@ import {
 } from '@velaros/agent-runtime'
 import { browserTools } from '@velaros/browser-tools'
 import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
+import { DefaultToolContractExampleRegistry } from '@velaros/core/tool-contract'
 import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
@@ -34,6 +35,8 @@ import {
   workspaceExecuteTools,
   workspaceInspectTools,
 } from '../../../main/tools/collections/workspace/Collection'
+import { desktopListFilesSchema } from '../../../main/tools/collections/workspace/workspaceDesktopExtensions'
+import { validateDesktopWorkspaceToolExamples } from '../../../main/tools/collections/workspace/workspaceKernelToolAdapter'
 import {
   isStructuredParameterDescription,
   isStructuredToolDescription,
@@ -260,6 +263,38 @@ test('all bundled tool descriptions use the structured description contract', ()
     .map(([name]) => name)
 
   assert.deepEqual(invalidDescriptions, [])
+})
+
+test('all bundled tool contract examples parse against final schemas', () => {
+  const examplesByToolName = DefaultToolContractExampleRegistry.snapshot()
+
+  for (const [name, tool] of Object.entries(allBuiltinToolDefinitions)) {
+    const examples = examplesByToolName.get(name)
+    if (examples?.length) {
+      for (const example of examples) {
+        const parsed = tool.schema.safeParse(example)
+        assert.equal(
+          parsed.success,
+          true,
+          `${name} example must satisfy final schema: ${JSON.stringify(example)}`
+        )
+      }
+    }
+
+    for (const [surfaceName, surface] of getToolSurfaces(tool)) {
+      const surfaceExamples = examplesByToolName.get(`${name}.${surfaceName}`)
+      if (!surfaceExamples?.length) continue
+
+      for (const example of surfaceExamples) {
+        const parsed = surface.schema.safeParse(example)
+        assert.equal(
+          parsed.success,
+          true,
+          `${name}.${surfaceName} example must satisfy final schema: ${JSON.stringify(example)}`
+        )
+      }
+    }
+  }
 })
 
 test('tool source descriptions are not raw strings', () => {
@@ -934,6 +969,55 @@ test('velaros_workspace_list_files requires maxDepth when filtering by query/glo
     maxDepth: 6,
   })
   assert.equal(ok.success, true)
+})
+
+test('desktop workspace tool definitions reject examples outside the final schema', () => {
+  assert.throws(
+    () =>
+      validateDesktopWorkspaceToolExamples(
+        'velaros_workspace_list_files',
+        desktopListFilesSchema,
+        [{ path: 'src', recursive: true, maxDepth: 4, maxFiles: 50 }]
+      ),
+    /description example.*schema/
+  )
+})
+
+test('desktop workspace contract examples parse against final schemas', () => {
+  const workspaceTools = {
+    ...workspaceInspectTools,
+    ...workspaceEditTools,
+    ...workspaceExecuteTools,
+  }
+  const examplesByToolName = DefaultToolContractExampleRegistry.snapshot()
+
+  for (const [name, tool] of Object.entries(workspaceTools)) {
+    const examples = examplesByToolName.get(name)
+    if (!examples?.length) continue
+
+    for (const example of examples) {
+      const parsed = tool.schema.safeParse(example)
+      assert.equal(
+        parsed.success,
+        true,
+        `${name} desktop example must satisfy final schema: ${JSON.stringify(example)}`
+      )
+    }
+
+    for (const [surfaceName, surface] of getToolSurfaces(tool)) {
+      const surfaceExamples = examplesByToolName.get(`${name}.${surfaceName}`)
+      if (!surfaceExamples?.length) continue
+
+      for (const example of surfaceExamples) {
+        const parsed = surface.schema.safeParse(example)
+        assert.equal(
+          parsed.success,
+          true,
+          `${name}.${surfaceName} desktop example must satisfy final schema: ${JSON.stringify(example)}`
+        )
+      }
+    }
+  }
 })
 
 test('global_search content mode requires per-file limits', () => {

@@ -78,6 +78,19 @@ const workspaceStatus = defineDesktopWorkspaceTool(wsTool.status, {
 const workspaceRead = defineDesktopWorkspaceTool(
   wsTool.read,
   {
+    descriptionPatch: {
+      usage: [
+        '文件正文读取必须有上界：range:{startLine,endLine}、maxBytes、maxChars 或 allowUnbounded:true；不支持 ranges，也不支持顶层 startLine/endLine。',
+        '单文件读取也使用 paths: ["..."]；不支持 ranges，也不支持顶层 startLine/endLine。多文件需要不同范围时请分多次调用。',
+      ],
+      examples: [
+        { paths: ['src/app.ts'], range: { startLine: 1, endLine: 120 }, maxChars: 40000 },
+      ],
+      notes: [
+        '结果统一返回 { count, files }，files 内每项是单文件 read 结果。',
+        '编辑前保留 snapshot.revision；读结果 stale:true 时必须重读。',
+      ],
+    },
     schema: desktopReadSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,
@@ -161,6 +174,16 @@ const workspaceSearch = defineDesktopWorkspaceTool(
 
 /** velaros_workspace_list_files — list directory entries or discover paths by name/glob/extension. */
 const workspaceListFiles = defineDesktopWorkspaceTool(wsTool.listFiles, {
+    descriptionPatch: {
+      usage: [
+        '用 path、recursive、maxDepth、limit 和 include/exclude 控制范围；limit 是桌面端必填返回上限；深度字段是 maxDepth 不是 depth。',
+        '深度字段只能写 maxDepth，不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。',
+      ],
+      examples: [
+        { path: 'src', include: ['**/*.test.ts'], recursive: true, maxDepth: 4, limit: 50 },
+      ],
+      notes: ['按文件名、目录名或 glob 发现路径时使用路径发现工具，而不是正文搜索。'],
+    },
     schema: desktopListFilesSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,

@@ -173,7 +173,14 @@ const editSystemFile = defineSystemTool<{
       '传 path、oldText、newText；可传 expectedReplacements 和 maxFileBytes 收紧风险。',
       '实际命中次数与 expectedReplacements 不一致时工具会拒绝写入。',
     ],
-  examples: [{ path: '~/.config/tool/config.json', search: 'oldField', replace: 'newField', dryRun: true }],
+  examples: [
+    {
+      path: '~/.config/tool/config.json',
+      oldText: 'oldField',
+      newText: 'newField',
+      expectedReplacements: 1,
+    },
+  ],
   notes: [
       '本工具没有 workspace 事务和 revision 保护；写项目代码时应优先使用 workspace-edit。',
     ],

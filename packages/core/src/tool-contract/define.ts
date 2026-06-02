@@ -15,6 +15,34 @@ import type {
   ToolContractSurface,
 } from './types'
 
+function validateToolContractExamples(
+  toolName: string,
+  schema: {
+    safeParse(input: unknown):
+      | { success: true }
+      | { success: false; error: { issues: Array<{ path: PropertyKey[]; message: string }> } }
+  },
+  examples: readonly Record<string, unknown>[]
+): void {
+  for (const example of examples) {
+    const parsed = schema.safeParse(example)
+    if (parsed.success) {
+      continue
+    }
+
+    const issues = parsed.error.issues
+      .map((issue) => {
+        const path = issue.path.map(String).join('.') || '<root>'
+        return `${path}: ${issue.message}`
+      })
+      .join('; ')
+
+    throw new Error(
+      `Tool contract ${toolName} example does not satisfy schema: ${JSON.stringify(example)} (${issues})`
+    )
+  }
+}
+
 function buildToolContractDescription(
   name: string,
   categoryId: DefineToolContractInput['category'],
@@ -51,6 +79,7 @@ function defineToolContract<
     examples: input.examples,
     notes: input.notes,
   }
+  validateToolContractExamples(input.name, input.schema, descriptionSpec.examples)
   return {
     name: input.name,
     category: input.category,
@@ -90,11 +119,13 @@ function defineToolRuntimeSpec<
     examples: input.examples,
     notes: input.notes,
   }
+  validateToolContractExamples(input.name, input.schema, descriptionSpec.examples)
 
   const surfaces = input.surfaces
     ? (Object.fromEntries(
         Object.entries(input.surfaces).map(([profile, surface]) => {
           if (!surface) return [profile, surface]
+          validateToolContractExamples(`${input.name}.${profile}`, surface.schema, surface.examples)
           const surfaceSpec: ToolContractDescriptionSpec = {
             role: surface.role,
             summary: surface.summary,

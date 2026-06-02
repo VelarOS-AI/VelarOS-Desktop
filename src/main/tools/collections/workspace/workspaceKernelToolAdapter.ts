@@ -45,6 +45,31 @@ const WorkspaceAgentToolSpecsByName = new Map<string, AgentToolSpec>(
   WorkspaceAgentToolSpecs.map((spec) => [spec.name, spec])
 )
 
+export function validateDesktopWorkspaceToolExamples(
+  toolName: string,
+  schema: AgentToolSpec<Record<string, any>>['schema'],
+  examples: readonly Record<string, unknown>[]
+): void {
+  for (const example of examples) {
+    const parsed = schema.safeParse(example)
+    if (parsed.success) {
+      continue
+    }
+
+    const issues = parsed.error.issues
+      .map((issue) => {
+        const path = issue.path.map(String).join('.') || '<root>'
+        return `${path}: ${issue.message}`
+      })
+      .join('; ')
+
+    throw new AppError(
+      'INVARIANT',
+      `Workspace tool ${toolName} description example does not satisfy desktop schema: ${JSON.stringify(example)} (${issues})`
+    )
+  }
+}
+
 export function getWorkspaceAgentToolSpec(toolName: WorkspaceKernelToolName): AgentToolSpec {
   const spec = WorkspaceAgentToolSpecsByName.get(toolName)
   if (!spec) {
@@ -64,6 +89,11 @@ export function defineDesktopWorkspaceTool<TInput extends Record<string, any>>(
   const descriptionSpec: ToolContractDescriptionSpec = {
     ...spec.descriptionSpec,
     ...patch,
+  }
+  validateDesktopWorkspaceToolExamples(toolName, options.schema, descriptionSpec.examples)
+  for (const [surfaceName, surface] of Object.entries(options.surfaces ?? {})) {
+    if (!surface) continue
+    validateDesktopWorkspaceToolExamples(`${toolName}.${surfaceName}`, surface.schema, surface.examples)
   }
   const category = WorkspaceRoleToCategory[descriptionSpec.role]
   if (!category) {

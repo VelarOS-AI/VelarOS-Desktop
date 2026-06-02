@@ -11,6 +11,7 @@ import { test } from 'bun:test'
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
 import { structureToolDescriptionForModel } from '../../../main/tools/ToolDescription'
 import type {
   ChatPromptFeatureId,
@@ -1975,6 +1976,20 @@ test('tool_read returns authoritative inputSchema for reflect-eligible tools', a
   assert.equal(result.pages[0]?.reflectEligible, true)
   assert.equal(result.pages[0]?.inputSchema?.type, 'object')
   assert.equal(result.pages[0]?.schemaPreview?.hasAuthoritativeSchema, true)
+})
+
+test('workspace inspect tool descriptions match desktop schemas', () => {
+  const listDescription = workspaceInspectTools.velaros_workspace_list_files.description
+  assert.match(listDescription, /limit/)
+  assert.match(listDescription, /必填|必传|required/)
+  assert.match(listDescription, /maxDepth/)
+  assert.match(listDescription, /不是 depth/)
+  assert.doesNotMatch(listDescription, /maxFiles/)
+
+  const readDescription = workspaceInspectTools.velaros_workspace_read.description
+  assert.match(readDescription, /range:\{startLine,endLine\}/)
+  assert.match(readDescription, /不支持 ranges/)
+  assert.match(readDescription, /不支持.*顶层 startLine/)
 })
 
 test('tool_read marks control-role loadable tools as page-in only, not reflect eligible', async () => {

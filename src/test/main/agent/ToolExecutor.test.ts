@@ -1233,6 +1233,90 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
   )
 })
 
+test('ToolExecutor gives workspace field-specific schema recovery instructions', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'velaros_workspace_list_files') {
+      return {
+        schema: {
+          safeParse: () => ({
+            success: false,
+            error: {
+              issues: [{ path: ['limit'], message: 'Invalid input: expected number' }],
+            },
+          }),
+        },
+        execute: async () => ({ ok: true }),
+      } as any
+    }
+    if (toolName === 'velaros_workspace_read') {
+      return {
+        schema: {
+          safeParse: () => ({
+            success: false,
+            error: {
+              issues: [{ path: [], message: 'Unrecognized key: "ranges"' }],
+            },
+          }),
+        },
+        execute: async () => ({ ok: true }),
+      } as any
+    }
+    return undefined
+  }
+  toolRegistry.listAvailable = () =>
+    [{ name: 'velaros_workspace_list_files' }, { name: 'velaros_workspace_read' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue(
+    'list-1',
+    'velaros_workspace_list_files',
+    { path: '.', depth: 2 },
+    false
+  )
+  executor.enqueue(
+    'read-1',
+    'velaros_workspace_read',
+    {
+      paths: ['docs/a.md'],
+      ranges: [{ path: 'docs/a.md', startLine: 1, endLine: 20 }],
+      maxChars: 4000,
+    },
+    false
+  )
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 2)
+  const listActions = ((results[0]?.result as any)?.nextActions ?? []).join('\n')
+  assert.match(listActions, /limit/)
+  assert.match(listActions, /必传|必填/)
+  assert.match(listActions, /maxDepth[\s\S]*不是 depth/)
+
+  const readActions = ((results[1]?.result as any)?.nextActions ?? []).join('\n')
+  assert.match(readActions, /range:\{startLine,endLine\}/)
+  assert.match(readActions, /不支持 ranges/)
+  assert.doesNotMatch(readActions, /不支持 maxDepth/)
+})
+
 test('ToolExecutor aborts pending sibling tools when a terminal error occurs', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

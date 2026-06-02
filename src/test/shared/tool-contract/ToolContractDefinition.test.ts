@@ -13,6 +13,7 @@ import {
   createToolConceptLookup,
   defineToolConcepts,
   defineToolContract,
+  defineToolRuntimeSpec,
   isToolContractSpec,
   renderToolExampleInputs,
   ToolContractExampleRegistry,
@@ -57,6 +58,65 @@ test('defineToolContract renders structured descriptions and records typed examp
   assert.deepEqual(renderToolExampleInputs([{ content: 'first\nsecond' }]), [
     "调用参数示例：{ content: 'first\\nsecond' }。",
   ])
+})
+
+test('defineToolContract rejects examples outside the declared schema', () => {
+  assert.throws(
+    () =>
+      defineToolContract({
+        name: 'bad_example_tool',
+        category: 'general',
+        role: 'inspect',
+        summary: '测试错误示例。',
+        suitable: ['需要验证示例。'],
+        forbidden: ['不要接受 schema 外字段。'],
+        usage: ['传 query。'],
+        examples: [{ q: 'missing field' }],
+        notes: ['示例必须和 schema 同步。'],
+        schema: z.strictObject({
+          query: z.string(),
+        }),
+        execute: async (input) => input,
+      }),
+    /example.*schema/
+  )
+})
+
+test('defineToolRuntimeSpec rejects surface examples outside the surface schema', () => {
+  assert.throws(
+    () =>
+      defineToolRuntimeSpec({
+        name: 'bad_surface_example_tool',
+        category: 'general',
+        role: 'inspect',
+        summary: '测试错误 surface 示例。',
+        suitable: ['需要验证 surface 示例。'],
+        forbidden: ['不要接受 schema 外字段。'],
+        usage: ['传 query。'],
+        examples: [{ query: 'ok' }],
+        notes: ['示例必须和 schema 同步。'],
+        schema: z.strictObject({
+          query: z.string(),
+        }),
+        surfaces: {
+          guided: {
+            role: 'inspect',
+            summary: '测试 guided surface。',
+            suitable: ['需要验证 guided 示例。'],
+            forbidden: ['不要接受 schema 外字段。'],
+            usage: ['传 query。'],
+            examples: [{ q: 'missing field' }],
+            notes: ['示例必须和 surface schema 同步。'],
+            schema: z.strictObject({
+              query: z.string(),
+            }),
+          },
+        },
+        permissions: [],
+        execute: async (input) => input,
+      }),
+    /example.*schema/
+  )
 })
 
 test('tool concept lookup composes package-specific concepts without hard-coding domains in core', () => {

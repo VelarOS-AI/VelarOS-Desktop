@@ -61,7 +61,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
               title: '补充需求',
               description: '请补充项目背景。',
               blocking: true,
-              formPreset: 'project_brief',
+              formPreset: 'general_requirements',
               actions: [{ kind: 'submit_form', label: '提交' }],
             },
           ],
