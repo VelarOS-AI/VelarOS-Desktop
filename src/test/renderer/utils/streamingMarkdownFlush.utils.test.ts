@@ -4,6 +4,8 @@
  * summary: 渲染层 · 工具函数工具函数：富文本刷新的纯函数逻辑、输入输出与边界条件。
  * area: renderer
  */
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

@@ -3,6 +3,7 @@ import type { ChatSession } from '@hooks/chat'
 
 import { getRunMarkerTurnMeta } from '../stream/chatStreamRuntime.shared'
 
+import { clearRestoredPendingInteraction } from './chatSessionPendingInteraction.pure'
 import {
   appendAssistantFeedbackMessage,
   appendTraceEvent,
@@ -71,6 +72,28 @@ function applySendStartToSession(
       createTraceEvent('run-start', {
         summary,
       })
+    ),
+  }
+}
+
+function applyStalePendingInteractionNoticeToSession(
+  session: ChatSession,
+  message: string
+): ChatSession {
+  const cleared = clearRestoredPendingInteraction(session)
+  const normalizedMessage = message.trim()
+
+  if (normalizedMessage.isBlank) {
+    return cleared
+  }
+
+  return {
+    ...cleared,
+    updatedAt: Date.now(),
+    messages: appendAssistantFeedbackMessage(
+      cleared.messages,
+      buildAssistantFailureMessage(normalizedMessage),
+      'default'
     ),
   }
 }
@@ -164,4 +187,5 @@ export {
   applyConfirmationResolveToSession,
   applyExecutionFailureToSession,
   applySendStartToSession,
+  applyStalePendingInteractionNoticeToSession,
 }

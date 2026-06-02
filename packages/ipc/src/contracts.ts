@@ -57,6 +57,8 @@ import type {
   DevWorkbenchSnapshot,
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
@@ -281,6 +283,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Execution_ResolveConfirmation]: IpcRequestContract<
     ExecutionResolveConfirmationRequest,
     void
+  >
+  [IpcChannel.Execution_HasPendingInteraction]: IpcRequestContract<
+    ExecutionHasPendingInteractionRequest,
+    Result<ExecutionHasPendingInteractionResult>
   >
 
   [IpcChannel.DevWorkbench_CreateRun]: IpcRequestContract<

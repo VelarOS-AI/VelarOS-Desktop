@@ -186,7 +186,7 @@
 /* ---- AppShell.module.css → velar-app-shell ---- */
 .velar-app-shell {
   @apply overflow-hidden;
-  background: #ffffff;
+  background: transparent;
 }
 
 /* Full app: viewport height on root + main (Sidebar is position:fixed from its own styles). */
@@ -209,6 +209,7 @@
 
 .velar-app-shell-main {
   @apply flex flex-col transition-[margin-left] duration-300 ease-out;
+  background: var(--background);
 
   &.velar-app-shell-expanded {
     margin-left: 240px;
@@ -231,6 +232,7 @@
 
 .velar-app-shell-content {
   @apply relative flex-1 min-h-0;
+  background: var(--background);
 }
 
 /* ---- BusinessSurface.module.css → velar-business-surface ---- */

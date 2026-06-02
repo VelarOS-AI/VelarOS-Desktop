@@ -89,7 +89,7 @@
 }
 
 .inputDockInner {
-  @apply mx-auto w-full max-w-[48rem] px-12 pb-5 pt-10;
+  @apply mx-auto w-full max-w-[48rem] px-4 pb-5 pt-10;
 }
 
 .inputDockInnerSide {

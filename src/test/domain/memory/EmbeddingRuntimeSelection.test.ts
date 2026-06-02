@@ -40,6 +40,7 @@ function createEmbeddingService(input: {
   chatProvider: ChatProviderId
   sessionProvider?: Nullable<ChatProviderId>
   manualEmbeddingAllowed?: boolean
+  answerEmbeddingAllowed?: boolean
 }): Embeddings {
   return new Embeddings(
     {
@@ -55,6 +56,7 @@ function createEmbeddingService(input: {
     {
       getEmbeddingChatProvider: () => input.sessionProvider ?? null,
       isManualEmbeddingAllowed: () => input.manualEmbeddingAllowed === true,
+      isAnswerEmbeddingAllowed: () => input.answerEmbeddingAllowed === true,
       get store() {
         return {
           system: {
@@ -125,13 +127,13 @@ test('fixed embedding provider is not overridden by the current session provider
   })
 })
 
-test('embedding generation is blocked outside a manual user action', async () => {
+test('embedding generation is blocked outside allowed embedding contexts', async () => {
   const service = createEmbeddingService({
     embeddingProvider: 'openai',
     chatProvider: 'openrouter',
   })
 
-  await assert.rejects(() => service.embedTexts(['hello']), /用户手动动作/)
+  await assert.rejects(() => service.embedTexts(['hello']), /用户动作或回答生成链路/)
 })
 
 test('embedding generation is allowed for manual user actions', async () => {
@@ -139,6 +141,16 @@ test('embedding generation is allowed for manual user actions', async () => {
     embeddingProvider: 'openai',
     chatProvider: 'openrouter',
     manualEmbeddingAllowed: true,
+  })
+
+  assert.deepEqual(await service.embedTexts(['hello']), [[1, 2, 3]])
+})
+
+test('embedding generation is allowed for answer-derived work', async () => {
+  const service = createEmbeddingService({
+    embeddingProvider: 'openai',
+    chatProvider: 'openrouter',
+    answerEmbeddingAllowed: true,
   })
 
   assert.deepEqual(await service.embedTexts(['hello']), [[1, 2, 3]])

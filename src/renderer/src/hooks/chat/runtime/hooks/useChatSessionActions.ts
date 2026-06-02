@@ -15,6 +15,10 @@ import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspac
 import { readMessage } from '@/i18n'
 
 import {
+  pickNextActiveSessionIdAfterDelete,
+  shouldCreateSessionAfterDelete,
+} from '../../state/session/chatSessionDeleteActive.pure'
+import {
   createFreshSession,
   getActiveSession,
   getMostRecentSessionByKind,
@@ -389,13 +393,14 @@ export function useChatSessionActions({
         setState((prev) => {
           const remainingSessions = prev.sessions.filter((session) => session.id !== sessionId)
 
-          if (remainingSessions.isEmpty) {
+          if (shouldCreateSessionAfterDelete(targetSession.kind, remainingSessions)) {
             const nextSession = createFreshSession({
+              kind: targetSession.kind,
               thinkingDepth: defaultThinkingDepth,
               agentExperienceMode: defaultAgentExperienceMode,
             })
             return {
-              sessions: [nextSession],
+              sessions: sortSessions([nextSession, ...remainingSessions]),
               activeSessionId: nextSession.id,
             }
           }
@@ -403,7 +408,11 @@ export function useChatSessionActions({
           return {
             sessions: remainingSessions,
             activeSessionId:
-              prev.activeSessionId === sessionId ? remainingSessions[0].id : prev.activeSessionId,
+              pickNextActiveSessionIdAfterDelete(
+                targetSession,
+                remainingSessions,
+                prev.activeSessionId
+              ) ?? remainingSessions[0]!.id,
           }
         })
         clearPersistedSessionWorkspace(sessionId)

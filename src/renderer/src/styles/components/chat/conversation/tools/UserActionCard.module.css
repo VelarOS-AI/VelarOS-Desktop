@@ -9,6 +9,10 @@
   overflow: visible;
 }
 
+.cardConsumed {
+  opacity: 0.68;
+}
+
 .card.card:global(.velar-action-card) {
   padding: 10px 12px;
   border-radius: var(--ui-radius-control);

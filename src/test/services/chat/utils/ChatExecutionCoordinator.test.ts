@@ -18,6 +18,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
 import type { SoloExecutionService } from '../../../../main/execution/Solo'
+import { embeddingChatProviderContext } from '../../../../main/memory/EmbeddingChatProviderContext'
 import type {
   ChatContextEvidenceRecord,
   ChatSendRequest,
@@ -336,6 +337,9 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   const coordinator = new ChatExecutionCoordinator(
     {
       run: async (params: SoloRunParams) => {
+        assert.equal(embeddingChatProviderContext.getProvider(), 'openrouter')
+        assert.equal(embeddingChatProviderContext.isAnswerEmbeddingAllowed(), true)
+        assert.equal(embeddingChatProviderContext.isManualEmbeddingAllowed(), false)
         captured.soloParams = params
         return {} as any
       },
@@ -383,6 +387,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   assert.equal(soloParams.config.thinkingDepth, 'deep')
   assert.equal(soloParams.config.developerContext, 'dev-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
+  assert.equal(embeddingChatProviderContext.isAnswerEmbeddingAllowed(), false)
 })
 
 test('ChatExecutionCoordinator uses session context view and appends newer messages', async () => {

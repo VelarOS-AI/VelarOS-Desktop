@@ -31,6 +31,7 @@ function createKnowledgeRuntime(
       },
       getEmbeddingChatProvider: () => embeddingChatProviderContext.getProvider(),
       isManualEmbeddingAllowed: () => embeddingChatProviderContext.isManualEmbeddingAllowed(),
+      isAnswerEmbeddingAllowed: () => embeddingChatProviderContext.isAnswerEmbeddingAllowed(),
     },
     httpClient,
     databaseProvider: databaseManager,

@@ -68,10 +68,13 @@
   --memory-accent: rgb(var(--memory-accent-rgb));
   --memory-accent-contrast: rgb(var(--memory-accent-contrast-rgb));
   --memory-accent-soft: rgba(var(--memory-accent-rgb), 0.2);
-  --shell-sidebar-bg: #f1f1f2;
-  --shell-sidebar-border: #dedee2;
-  --shell-sidebar-hover-bg: rgba(15, 15, 15, 0.065);
-  --shell-sidebar-active-bg: #e2e2e5;
+  --shell-sidebar-bg: rgba(246, 247, 244, 0.18);
+  --shell-sidebar-border: rgba(15, 15, 15, 0.045);
+  --shell-sidebar-hover-bg: rgba(15, 15, 15, 0.045);
+  --shell-sidebar-active-bg: rgba(15, 15, 15, 0.075);
+  --shell-sidebar-backdrop-filter: blur(26px) saturate(1.12);
+  --shell-sidebar-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.42), 1px 0 18px rgba(15, 15, 15, 0.035);
   --shell-sidebar-item-height: 36px;
   --shell-sidebar-item-radius: 8px;
   --shell-sidebar-item-padding-x: 12px;

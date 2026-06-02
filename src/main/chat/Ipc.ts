@@ -26,6 +26,8 @@ import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@shared/types'
@@ -64,6 +66,12 @@ class ChatIpc extends IpcEndpoint {
         // confirmation 工具通过这个通道接收用户同意/拒绝结果。
         this.chatService.handleResolveConfirmation(payload)
       }
+    )
+
+    this.handleResult(
+      IpcChannel.Execution_HasPendingInteraction,
+      async (_event, payload: ExecutionHasPendingInteractionRequest) =>
+        this.chatService.handleHasPendingInteraction(payload)
     )
 
     this.handleRaw(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest): void => {

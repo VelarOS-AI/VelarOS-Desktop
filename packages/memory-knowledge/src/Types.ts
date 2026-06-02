@@ -38,6 +38,7 @@ export interface MemoryKnowledgeStoragePathProvider {
 export interface MemoryKnowledgeConfigStore {
   getEmbeddingChatProvider?: () => Nullable<ChatProviderId>
   isManualEmbeddingAllowed?: () => boolean
+  isAnswerEmbeddingAllowed?: () => boolean
   readonly store: {
     readonly system: {
       readonly memoryEmbedding: {

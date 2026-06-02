@@ -162,6 +162,8 @@ export const rendererIpc = {
     provideExecutionInput: (request) => invokeIpc(IpcChannel.Execution_ProvideInput, request),
     resolveExecutionConfirmation: (request) =>
       invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
+    hasPendingExecutionInteraction: (request) =>
+      invokeIpc(IpcChannel.Execution_HasPendingInteraction, request),
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onDevSessionUpsert: (listener) => onIpc(IpcChannel.Chat_DevSessionUpsert, listener),

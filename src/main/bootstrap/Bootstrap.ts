@@ -37,6 +37,7 @@ type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
 
 type WindowDefaultsOptions = {
   includePreload?: boolean
+  useSystemSidebarMaterial?: boolean
 }
 
 /**
@@ -190,22 +191,25 @@ class MainBootstrap {
 
   /** 创建主窗口；实际显示等待 renderer ready-to-show，避免用户看到白屏。 */
   private async createMainWindow(): Promise<BrowserWindow> {
-    return this.createManagedWindow({
-      ...DEFAULT_VELAROS_WINDOW_SIZE,
-      webPreferences: {
-        webviewTag: true,
+    return this.createManagedWindow(
+      {
+        ...DEFAULT_VELAROS_WINDOW_SIZE,
+        webPreferences: {
+          webviewTag: true,
+        },
+        allowEmbeddedWebviews: true,
+        onCreated: (window) => {
+          this.mainWindow = window
+        },
+        onClosed: (window) => {
+          if (this.mainWindow === window) {
+            this.mainWindow = null
+            this.mainProcessServices?.disposeBrowserSessions()
+          }
+        },
       },
-      allowEmbeddedWebviews: true,
-      onCreated: (window) => {
-        this.mainWindow = window
-      },
-      onClosed: (window) => {
-        if (this.mainWindow === window) {
-          this.mainWindow = null
-          this.mainProcessServices?.disposeBrowserSessions()
-        }
-      },
-    })
+      { useSystemSidebarMaterial: true }
+    )
   }
 
   /** Workbench 独立窗口标题优先使用项目名，没有项目名时使用默认标题。 */
@@ -214,15 +218,22 @@ class MainBootstrap {
   }
 
   /** 创建带统一 Desktop 默认项的独立业务窗口。 */
-  private async createManagedWindow({
-    allowEmbeddedWebviews = false,
-    showWhenReady = true,
-    rendererRoute,
-    onCreated,
-    onClosed,
-    ...windowOptions
-  }: ManagedWindowOptions): Promise<BrowserWindow> {
-    const window = new BrowserWindow(this.createWindowOptions(windowOptions))
+  private async createManagedWindow(
+    {
+      allowEmbeddedWebviews = false,
+      showWhenReady = true,
+      rendererRoute,
+      onCreated,
+      onClosed,
+      ...windowOptions
+    }: ManagedWindowOptions,
+    defaults: WindowDefaultsOptions = {}
+  ): Promise<BrowserWindow> {
+    const window = new BrowserWindow(this.createWindowOptions(windowOptions, defaults))
+
+    if (defaults.useSystemSidebarMaterial) {
+      this.applySystemSidebarMaterial(window)
+    }
 
     onCreated?.(window)
     window.on('ready-to-show', () => {
@@ -252,14 +263,39 @@ class MainBootstrap {
       paintWhenInitiallyHidden: true,
       icon: this.getApplicationIcon(),
       titleBarStyle: 'hiddenInset',
+      ...(process.platform === 'darwin' && defaults.useSystemSidebarMaterial
+        ? {
+            backgroundColor: '#00000000',
+            transparent: true,
+            vibrancy: 'sidebar' as const,
+            visualEffectState: 'active' as const,
+          }
+        : {}),
       ...windowOptions,
       webPreferences: {
         preload: optionalWhenLazy(includePreload, () => join(__dirname, '../preload/index.js')),
         sandbox: false,
         backgroundThrottling: false,
+        transparent: optionalWhen(defaults.useSystemSidebarMaterial, true),
         ...(windowOptions.webPreferences ?? {}),
       },
     }
+  }
+
+  /** macOS 系统级侧栏材质需要窗口、webContents 和 renderer 三层同时保留透明通道。 */
+  private applySystemSidebarMaterial(window: BrowserWindow): void {
+    if (process.platform !== 'darwin') return
+
+    window.setBackgroundColor('#00000000')
+    window.setWindowButtonVisibility(true)
+    window.setVibrancy('sidebar', { animationDuration: 0 })
+    log.info('macOS sidebar material enabled', {
+      backgroundColor: '#00000000',
+      transparent: true,
+      vibrancy: 'sidebar',
+      visualEffectState: 'active',
+      webContentsTransparent: true,
+    })
   }
 
   /** 为指定项目创建 standalone Workbench 窗口。 */

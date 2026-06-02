@@ -47,6 +47,17 @@ export interface ExecutionResolveConfirmationRequest {
   userActionCardResults?: LooseOptional<UserActionCardResult[]>
 }
 
+export type ExecutionPendingInteractionKind = 'confirmation' | 'input'
+
+export interface ExecutionHasPendingInteractionRequest {
+  sessionId: string
+  kind: ExecutionPendingInteractionKind
+}
+
+export interface ExecutionHasPendingInteractionResult {
+  available: boolean
+}
+
 export type ExecutionTaskPlanStepStatus =
   | 'pending'
   | 'delegated'

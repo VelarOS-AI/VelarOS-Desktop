@@ -53,6 +53,7 @@ export function useChatExecutionActions({
   })
 
   const resolveConfirmation = useChatExecutionResolveConfirmation({
+    locale,
     stateRef,
     updateSession,
     markSessionStreaming,

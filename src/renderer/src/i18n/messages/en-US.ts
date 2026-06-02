@@ -1008,6 +1008,8 @@ export const enUSMessages = {
     contextCapacityExceeded:
       'The model context is full, so this request could not be sent. Shorten the message, remove large attachments, or compact/start a new chat before trying again.',
     runTerminated: 'Run terminated',
+    stalePendingInteraction:
+      'The previous run was interrupted after restart. Approval or reply is no longer available. Send a new task to continue.',
     userStoppedRun: 'The user stopped the current run',
     userSwitchedSession: 'The user switched sessions',
     userDeletedSession: 'The user deleted the current session',

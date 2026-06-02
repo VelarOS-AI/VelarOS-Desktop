@@ -51,6 +51,8 @@ import type {
   DevWorkbenchSnapshot,
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
@@ -211,6 +213,9 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<ActiveContextArtifact[]>>
   provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
   resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest) => Promise<void>
+  hasPendingExecutionInteraction: (
+    request: ExecutionHasPendingInteractionRequest
+  ) => Promise<Result<ExecutionHasPendingInteractionResult>>
   listWorkbenchDirectory: (
     request: WorkbenchListDirectoryRequest
   ) => Promise<Result<WorkbenchListDirectoryResult>>
@@ -527,6 +532,7 @@ export interface RendererIpcApi {
     | 'archiveActiveContext'
     | 'provideExecutionInput'
     | 'resolveExecutionConfirmation'
+    | 'hasPendingExecutionInteraction'
     | 'onStreamDelta'
     | 'onStreamEvent'
     | 'onDevSessionUpsert'

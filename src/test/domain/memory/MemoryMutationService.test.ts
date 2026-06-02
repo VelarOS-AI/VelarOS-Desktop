@@ -198,7 +198,7 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
   assert.ok(embeddedTexts.every((chunk) => chunk.includes('记忆标题: 任务：重构记忆检索')))
 })
 
-test('upsertMemory keeps text chunks but skips vector writes when embedding is not manual', async () => {
+test('upsertMemory keeps text chunks but skips vector writes when embedding is not allowed', async () => {
   let storedRecord: Nullable<MemoryRecord> = null
   let storedChunks: Array<{ chunkIndex: number; content: string }> = []
   let vectorWriteCalls = 0
@@ -235,7 +235,7 @@ test('upsertMemory keeps text chunks but skips vector writes when embedding is n
       model: 'text-embedding-3-small',
     }),
     embedTexts: async () => {
-      throw new AppError('PERMISSION', 'Embedding 只能由用户手动动作触发。')
+      throw new AppError('PERMISSION', 'Embedding 只能由用户动作或回答生成链路触发。')
     },
   } as const
 
@@ -265,7 +265,7 @@ test('upsertMemory keeps text chunks but skips vector writes when embedding is n
   assert.equal(vectorWriteCalls, 0)
   assert.ok(storedChunks.length > 0)
   assert.equal(result.indexStatus, 'partial')
-  assert.match(result.indexError, /用户手动动作/)
+  assert.match(result.indexError, /用户动作或回答生成链路/)
 })
 
 test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async () => {

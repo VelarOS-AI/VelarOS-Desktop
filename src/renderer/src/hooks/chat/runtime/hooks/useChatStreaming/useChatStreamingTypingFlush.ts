@@ -41,6 +41,17 @@ export function useChatStreamingTypingFlush({
   const s = chatStreamingStore
   const { getPendingStreamState, markSessionStreaming, clearPendingStreamState } = registry
 
+  const scheduleTextFlushFrame = useMemoizedFn(
+    (sessionId: string, pending: PendingStreamSessionState, callback: () => void): void => {
+      const label = `stream.typing.flush:${sessionId}`
+      try {
+        pending.textFlushFrame = s.timers.nextFrame(callback, { label })
+      } catch {
+        pending.textFlushFrame = s.timers.after(STREAM_TYPING_INTERVAL_MS, callback, { label })
+      }
+    }
+  )
+
   const applyTextDeltaToSession = useMemoizedFn(
     (sessionId: string, pending: PendingStreamSessionState, text: string): void => {
       if (!text) {
@@ -142,22 +153,14 @@ export function useChatStreamingTypingFlush({
       }
 
       if (pending.pendingTextDelta) {
-        const backlogChars =
-          (pending.pendingMarkdownBlock?.text?.length ?? 0) + pending.pendingTextDelta.length
-        const nextDelay =
-          backlogChars > 8000 ? 0 : backlogChars > 2500 ? 4 : STREAM_TYPING_INTERVAL_MS
-        pending.textFlushFrame = s.timers.after(nextDelay, doFlush, {
-          label: `stream.typing.flush:${sessionId}`,
-        })
+        scheduleTextFlushFrame(sessionId, pending, doFlush)
       } else {
         pending.textFlushFrame = null
         finalizePendingStop(sessionId)
       }
     }
 
-    pending.textFlushFrame = s.timers.after(STREAM_TYPING_INTERVAL_MS, doFlush, {
-      label: `stream.typing.flush:${sessionId}`,
-    })
+    scheduleTextFlushFrame(sessionId, pending, doFlush)
   })
 
   const schedulePendingTextFlush = useMemoizedFn((sessionId: string): void => {
@@ -166,16 +169,10 @@ export function useChatStreamingTypingFlush({
       return
     }
 
-    pending.textFlushFrame = s.timers.after(
-      STREAM_TYPING_INTERVAL_MS,
-      () => {
-        pending.textFlushFrame = null
-        flushPendingTextDelta(sessionId)
-      },
-      {
-        label: `stream.typing.schedule:${sessionId}`,
-      }
-    )
+    scheduleTextFlushFrame(sessionId, pending, () => {
+      pending.textFlushFrame = null
+      flushPendingTextDelta(sessionId)
+    })
   })
 
   const { isSessionStreaming } = registry

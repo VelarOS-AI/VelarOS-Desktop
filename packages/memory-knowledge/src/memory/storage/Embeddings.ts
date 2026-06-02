@@ -52,8 +52,8 @@ class Embeddings {
   /** 批量生成 embedding。 */
   public async embedTexts(texts: string[]): Promise<number[][]> {
     if (texts.isEmpty) return []
-    if (!this.isManualEmbeddingAllowed()) {
-      throw new AppError('PERMISSION', 'Embedding 只能由用户手动动作触发。')
+    if (!this.isEmbeddingGenerationAllowed()) {
+      throw new AppError('PERMISSION', 'Embedding 只能由用户动作或回答生成链路触发。')
     }
 
     // 每次生成前读取最新配置，用户切换 provider 后无需重启进程。
@@ -110,9 +110,12 @@ class Embeddings {
     }
   }
 
-  /** 只有 renderer/user 手动动作进入的显式上下文才允许生成 embedding。 */
-  private isManualEmbeddingAllowed(): boolean {
-    return this.configStore.isManualEmbeddingAllowed?.() === true
+  /** 只有用户动作或回答生成链路进入的显式上下文才允许生成 embedding。 */
+  private isEmbeddingGenerationAllowed(): boolean {
+    return (
+      this.configStore.isManualEmbeddingAllowed?.() === true ||
+      this.configStore.isAnswerEmbeddingAllowed?.() === true
+    )
   }
 
   /**

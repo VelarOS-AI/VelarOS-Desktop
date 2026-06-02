@@ -3,6 +3,8 @@ import { rendererIpc } from '@/ipc'
 
 import type { ChatSession, StoredChatSession } from '../../runtime/models/chatTypes'
 
+import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
+
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
@@ -40,7 +42,9 @@ export async function loadAllSessionsFromDisk(
     })
 
     if (sessions.isEmpty) return null
-    const sorted = sortSessions(sessions)
+
+    const reconciled = await reconcileSessionsPendingInteractionWithMain(sessions)
+    const sorted = sortSessions(reconciled)
     return { sessions: sorted, activeSessionId: sorted[0].id }
   } catch (error) {
     Log.tag('chat-persistence').error('loadAllSessionsFromDisk failed', { error })

@@ -138,6 +138,13 @@ export function formatChatErrorMessage(error: AppError, locale: AppLocale): stri
     return translateMessage(locale, 'chat.runTerminated')
   }
 
+  if (
+    error.code === 'NOT_FOUND' &&
+    (message.includes('等待确认') || message.includes('等待输入'))
+  ) {
+    return translateMessage(locale, 'chat.stalePendingInteraction')
+  }
+
   if (isContextCapacityError(error, message)) {
     return translateMessage(locale, 'chat.contextCapacityExceeded')
   }

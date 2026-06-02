@@ -194,9 +194,12 @@ class ChatExecutionCoordinator {
         events,
       }
 
-      await embeddingChatProviderContext.runWithProvider(effectiveChatConfig.provider, async () => {
-        await this.soloExecutionService.run(executionParams)
-      })
+      await embeddingChatProviderContext.runWithAnswerProvider(
+        effectiveChatConfig.provider,
+        async () => {
+          await this.soloExecutionService.run(executionParams)
+        }
+      )
     } catch (error) {
       const appError = AppError.from(error)
       this.log.error('聊天执行失败', appError)

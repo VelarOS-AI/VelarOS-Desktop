@@ -201,6 +201,7 @@ test('processed activity boundary only exists when the last visible segment is s
         type: 'user-action-card',
         card: {
           id: 'card-1',
+          createdAt: 1,
           title: '等待确认',
           description: '需要切换项目根目录。',
           tone: 'warning',

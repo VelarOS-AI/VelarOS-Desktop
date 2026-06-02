@@ -29,6 +29,8 @@ import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@shared/types'
@@ -99,6 +101,17 @@ class ChatService {
   public handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
     // 用户对确认卡片的 approve/reject 会唤醒对应的 awaitConfirmation。
     this.executionService.resolveConfirmationForSourceSession(payload)
+  }
+
+  public handleHasPendingInteraction(
+    payload: ExecutionHasPendingInteractionRequest
+  ): ExecutionHasPendingInteractionResult {
+    return {
+      available: this.executionService.hasPendingInteractionForSourceSession(
+        payload.sessionId,
+        payload.kind
+      ),
+    }
   }
 
   public handleAbort(winId: Nullable<number>, payload: ChatAbortRequest): void {

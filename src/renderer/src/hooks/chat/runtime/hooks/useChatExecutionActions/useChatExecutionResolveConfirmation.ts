@@ -1,12 +1,18 @@
-import type { UserActionCardResult } from '@shared/types'
+import type { AppLocale, UserActionCardResult } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { translateMessage } from '@/i18n'
 
-import { applyConfirmationResolveToSession } from '../../../state/session/chatExecutionActions'
+import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessionPendingInteractionEffects'
+import {
+  applyConfirmationResolveToSession,
+  applyStalePendingInteractionNoticeToSession,
+} from '../../../state/session/chatExecutionActions'
 import { getActiveSession } from '../../../state/session/chatSessionState'
 
 interface UseChatExecutionResolveConfirmationParams {
+  locale: AppLocale
   stateRef: { current: ChatState }
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
@@ -18,6 +24,7 @@ interface ResolveConfirmationOptions {
 }
 
 export function useChatExecutionResolveConfirmation({
+  locale,
   stateRef,
   updateSession,
   markSessionStreaming,
@@ -40,6 +47,15 @@ export function useChatExecutionResolveConfirmation({
       }
 
       const sessionId = currentSession.id
+      const reconciled = await reconcileSessionPendingInteractionWithMain(currentSession)
+      if (reconciled.runtime.status !== 'awaiting-confirmation') {
+        const notice = translateMessage(locale, 'chat.stalePendingInteraction')
+        updateSession(sessionId, (session) =>
+          applyStalePendingInteractionNoticeToSession(session, notice)
+        )
+        return
+      }
+
       updateSession(sessionId, (session) => applyConfirmationResolveToSession(session))
       markSessionStreaming(sessionId, true)
 

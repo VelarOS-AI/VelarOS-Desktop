@@ -42,6 +42,7 @@ export enum IpcChannel {
   // Execution
   Execution_ProvideInput = 'execution:provide-input',
   Execution_ResolveConfirmation = 'execution:resolve-confirmation',
+  Execution_HasPendingInteraction = 'execution:has-pending-interaction',
 
   // Dev Workbench
   DevWorkbench_CreateRun = 'dev-workbench:create-run',

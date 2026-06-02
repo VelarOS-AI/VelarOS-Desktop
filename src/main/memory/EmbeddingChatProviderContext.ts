@@ -5,6 +5,7 @@ import type { ChatProviderId } from '@shared/types'
 interface EmbeddingChatProviderContextState {
   provider?: ChatProviderId
   manualEmbeddingAllowed?: boolean
+  answerEmbeddingAllowed?: boolean
 }
 
 class EmbeddingChatProviderContext {
@@ -14,8 +15,16 @@ class EmbeddingChatProviderContext {
     return this.runWith({ provider }, callback)
   }
 
+  public runWithAnswerProvider<T>(provider: ChatProviderId, callback: () => T): T {
+    return this.runWith({ provider, answerEmbeddingAllowed: true }, callback)
+  }
+
   public runWithManualEmbedding<T>(callback: () => T): T {
     return this.runWith({ manualEmbeddingAllowed: true }, callback)
+  }
+
+  public runWithAnswerEmbedding<T>(callback: () => T): T {
+    return this.runWith({ answerEmbeddingAllowed: true }, callback)
   }
 
   public getProvider(): Nullable<ChatProviderId> {
@@ -24,6 +33,10 @@ class EmbeddingChatProviderContext {
 
   public isManualEmbeddingAllowed(): boolean {
     return this.storage.getStore()?.manualEmbeddingAllowed === true
+  }
+
+  public isAnswerEmbeddingAllowed(): boolean {
+    return this.storage.getStore()?.answerEmbeddingAllowed === true
   }
 
   private runWith<T>(patch: EmbeddingChatProviderContextState, callback: () => T): T {

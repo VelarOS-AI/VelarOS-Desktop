@@ -73,6 +73,16 @@ class ExecutionInteractionFacade {
     return this.provideInput(execution.id, request.answer)
   }
 
+  public hasPendingInteractionForSourceSession(
+    sessionId: string,
+    kind: 'confirmation' | 'input'
+  ): boolean {
+    const statuses: Array<ExecutionRecord['status']> =
+      kind === 'confirmation' ? ['awaiting_confirmation'] : ['awaiting_input']
+
+    return !!this.findExecutionForSourceSession(sessionId, statuses)
+  }
+
   public resolveConfirmationForSourceSession(
     request: ExecutionResolveConfirmationRequest
   ): ExecutionRecord {

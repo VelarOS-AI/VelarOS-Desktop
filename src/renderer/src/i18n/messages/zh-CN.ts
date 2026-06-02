@@ -963,6 +963,8 @@ export const zhCNMessages = {
     contextCapacityExceeded:
       '模型上下文容量已满，本次请求无法发送。请缩短消息、移除较大的附件，或压缩/新建对话后再试。',
     runTerminated: '运行被终止',
+    stalePendingInteraction:
+      '应用重启后上一轮任务已中断，无法继续批准或回复。请重新发送任务继续。',
     userStoppedRun: '用户中止了当前运行',
     userSwitchedSession: '用户切换了会话',
     userDeletedSession: '用户删除了当前会话',

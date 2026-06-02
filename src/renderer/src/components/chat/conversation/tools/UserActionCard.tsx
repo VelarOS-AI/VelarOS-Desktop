@@ -60,6 +60,10 @@ import {
   markUserActionCardConsumed,
   shouldDisableAfterCompletion,
 } from './userActionCardConsumption.pure'
+import {
+  shouldForceDisableConsumedUserActionCard,
+  shouldHideConsumedUserActionCard,
+} from './userActionCardConsumedDisplay.pure'
 import { cardHasRejectAction as hasRejectActionEntry } from './userActionCardSkip.pure'
 
 const cx = StyleUtils.bindCx(styles)
@@ -747,6 +751,13 @@ export function UserActionCard({
     }
   }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, onDismiss, timers])
 
+  const isConsumed = isUserActionCardConsumed(sessionId, card)
+  const interactionDisabled = disabled || shouldForceDisableConsumedUserActionCard(isConsumed)
+
+  if (shouldHideConsumedUserActionCard(isConsumed)) {
+    return null
+  }
+
   const finishAction = (entry: UserActionEntry, resolution: UserActionResolution): void => {
     if (shouldDisableAfterCompletion(card, entry.action)) {
       markActionCompleted(entry.key)
@@ -768,7 +779,7 @@ export function UserActionCard({
 
   const submitAction = (entry: UserActionEntry, message?: string): void => {
     const { action } = entry
-    if (disabled || settledRef.current || pendingActionKeyRef.current) {
+    if (interactionDisabled || settledRef.current || pendingActionKeyRef.current) {
       return
     }
 
@@ -861,7 +872,7 @@ export function UserActionCard({
   }
 
   const skipCard = (): void => {
-    if (disabled || settledRef.current || pendingActionKeyRef.current) {
+    if (interactionDisabled || settledRef.current || pendingActionKeyRef.current) {
       return
     }
 
@@ -894,7 +905,7 @@ export function UserActionCard({
         variant="ghost"
         hoverBackground={false}
         className={className}
-        disabled={disabled || settled || !!pendingActionKey}
+        disabled={interactionDisabled || settled || !!pendingActionKey}
         onClick={skipCard}
       >
         {t('common.skip')}
@@ -902,13 +913,12 @@ export function UserActionCard({
     )
   }
 
-  if (isUserActionCardConsumed(sessionId, card)) {
-    return null
-  }
-
   return (
     <div
-      className={styles.cardFrame}
+      className={cx(
+        'cardFrame',
+        isConsumed && shouldForceDisableConsumedUserActionCard(isConsumed) && styles.cardConsumed
+      )}
       onMouseEnter={() => setTimeoutPaused(true)}
       onMouseLeave={() => setTimeoutPaused(false)}
     >
