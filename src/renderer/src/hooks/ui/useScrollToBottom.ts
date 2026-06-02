@@ -114,11 +114,12 @@ export function useScrollToBottom<T extends HTMLElement>(
 
   useEffect(() => {
     const element = ref.current
-    if (!element || typeof ResizeObserver === 'undefined') {
+    const ResizeObserverConstructor = globalThis.ResizeObserver
+    if (!element || !ResizeObserverConstructor) {
       return
     }
 
-    const observer = new ResizeObserver(scrollToBottomIfPinned)
+    const observer = new ResizeObserverConstructor(scrollToBottomIfPinned)
     observer.observe(element)
 
     const contentElement = element.firstElementChild

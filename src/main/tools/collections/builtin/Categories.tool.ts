@@ -12,13 +12,7 @@ import {
   toolSpaceSchema,
 } from './Categories'
 
-type ToolSpaceMapMethodInput = z.input<typeof toolSpaceMapMethodSchema>
-type ToolSpaceFindMethodInput = z.input<typeof toolSpaceFindMethodSchema>
-type ToolSpacePageMethodInput = z.input<typeof toolSpacePageMethodSchema>
-type ToolSpaceReadMethodInput = z.input<typeof toolSpaceReadMethodSchema>
-type ToolSpaceReplaceMethodInput = z.input<typeof toolSpaceReplaceMethodSchema>
-
-const toolSpaceMap = defineVelaTool<ToolSpaceMapMethodInput>({
+const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
   name: 'tool_map',
   role: 'control',
   category: 'general',
@@ -54,7 +48,7 @@ const toolSpaceMap = defineVelaTool<ToolSpaceMapMethodInput>({
     ),
 })
 
-const toolSpaceFind = defineVelaTool<ToolSpaceFindMethodInput>({
+const toolSpaceFind = defineVelaTool<z.input<typeof toolSpaceFindMethodSchema>>({
   name: 'tool_find',
   role: 'control',
   category: 'general',
@@ -78,7 +72,7 @@ const toolSpaceFind = defineVelaTool<ToolSpaceFindMethodInput>({
     ),
 })
 
-const toolSpacePage = defineVelaTool<ToolSpacePageMethodInput>({
+const toolSpacePage = defineVelaTool<z.input<typeof toolSpacePageMethodSchema>>({
   name: 'tool_page',
   role: 'control',
   category: 'general',
@@ -99,7 +93,7 @@ const toolSpacePage = defineVelaTool<ToolSpacePageMethodInput>({
     ),
 })
 
-const toolSpaceRead = defineVelaTool<ToolSpaceReadMethodInput>({
+const toolSpaceRead = defineVelaTool<z.input<typeof toolSpaceReadMethodSchema>>({
   name: 'tool_read',
   role: 'control',
   category: 'general',
@@ -123,7 +117,7 @@ const toolSpaceRead = defineVelaTool<ToolSpaceReadMethodInput>({
     ),
 })
 
-const toolSpaceReplace = defineVelaTool<ToolSpaceReplaceMethodInput>({
+const toolSpaceReplace = defineVelaTool<z.input<typeof toolSpaceReplaceMethodSchema>>({
   name: 'tool_replace',
   role: 'control',
   category: 'general',
