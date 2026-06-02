@@ -1,5 +1,5 @@
 import { StyleUtils } from '@utils'
-import type { ReactElement } from 'react'
+import { useMemo, type ReactElement } from 'react'
 
 import { Button, Divider, Stack, Text } from '@velaros/ui-foundation'
 
@@ -22,6 +22,7 @@ import { useI18n } from '@/i18n'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
+import { resolveSidebarSessionPane } from './sidebar/sidebarSessionPane.pure'
 import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -169,15 +170,17 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     openMenuSessionId,
   }
   const activePageDefinition = getPageDefinition(activePageId)
-  const newSessionKind =
-    activePageDefinition.sessionKind && isPageVisible(activePageDefinition, pageGateContext)
-      ? activePageDefinition.sessionKind
-      : 'chat'
+  const sessionPane = resolveSidebarSessionPane({
+    activePageDefinition,
+    pageGateContext,
+    sessions,
+  })
+  const activeSessionKind = sessionPane.mode
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
     onNavigateDev: () => routeToSessionKind('dev'),
     onStartNewSession: (): string => {
-      if (newSessionKind === 'dev') {
+      if (activeSessionKind === 'dev') {
         const sessionId = startNewDevSession()
         routeToSessionKind('dev')
         return sessionId
@@ -196,12 +199,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onToggleMenu: toggleMenu,
     onCloseMenu: closeMenu,
   }
-  const visibleSessionKinds = new Set(
-    PageDefinitions.filter(
-      (definition) => definition.sessionKind && isPageVisible(definition, pageGateContext)
-    ).map((definition) => definition.sessionKind)
-  )
-  const visibleSessions = sessions.filter((session) => visibleSessionKinds.has(session.kind))
+  const knownSessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
 
   return (
     <aside className={cx('root', collapsed ? 'collapsed' : 'expanded')}>
@@ -225,20 +223,25 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           }}
         />
 
-        <Divider className={styles.sectionDivider} />
+        {sessionPane.visible && activeSessionKind ? (
+          <>
+            <Divider className={styles.sectionDivider} />
 
-        <SidebarSessionList
-          control={{
-            collapsed,
-            sessions: visibleSessions,
-            newSessionKind,
-            activeSessionId,
-            isDeleteDisabled: isStreaming,
-            deletingSessionId,
-            state: sessionListState,
-            actions: sessionListActions,
-          }}
-        />
+            <SidebarSessionList
+              control={{
+                collapsed,
+                sessions: sessionPane.sessions,
+                knownSessionIds,
+                newSessionKind: activeSessionKind,
+                activeSessionId,
+                isDeleteDisabled: isStreaming,
+                deletingSessionId,
+                state: sessionListState,
+                actions: sessionListActions,
+              }}
+            />
+          </>
+        ) : null}
       </Stack>
     </aside>
   )

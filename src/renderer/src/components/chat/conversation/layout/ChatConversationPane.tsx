@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,6 +33,7 @@ import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRec
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import { shouldObserveOlderMessageSentinel } from '@components/chat/conversation/layout/chatConversationScroll.pure'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ToolActivityDisclosure } from '@components/chat/conversation/tools/MessageToolActivity'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
@@ -646,9 +648,32 @@ export function ChatConversationPane({
 
   // ── 向上翻页哨兵 (IntersectionObserver) ──────────────────────────────
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
+  const initialBottomScrollKey = `${sessionId}:${conversationRefreshKey ?? ''}`
+  const [initialBottomScrollState, setInitialBottomScrollState] = useState({
+    key: initialBottomScrollKey,
+    settled: false,
+  })
+  const initialBottomScrollSettled =
+    initialBottomScrollState.key === initialBottomScrollKey && initialBottomScrollState.settled
   const isLoadingOlderLatest = useLatest(isLoadingOlderMessages)
   const onLoadOlderLatest = useLatest(onLoadOlderMessages)
-  const canTriggerOlderLoad = hasOlderMessages && !!onLoadOlderMessages
+  const canTriggerOlderLoad = shouldObserveOlderMessageSentinel({
+    hasOlderMessages,
+    hasLoadHandler: !!onLoadOlderMessages,
+    initialBottomScrollSettled,
+  })
+
+  useLayoutEffect(() => {
+    setInitialBottomScrollState({ key: initialBottomScrollKey, settled: false })
+
+    const frame = window.requestAnimationFrame(() => {
+      setInitialBottomScrollState({ key: initialBottomScrollKey, settled: true })
+    })
+
+    return () => {
+      window.cancelAnimationFrame(frame)
+    }
+  }, [initialBottomScrollKey])
 
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current
@@ -668,7 +693,7 @@ export function ChatConversationPane({
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [canTriggerOlderLoad])
+  }, [canTriggerOlderLoad, isLoadingOlderLatest, onLoadOlderLatest])
   const [runningClock, setRunningClock] = useState(() => Date.now())
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
     liveTraceSummary,

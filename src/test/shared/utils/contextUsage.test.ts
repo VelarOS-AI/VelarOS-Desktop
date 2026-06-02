@@ -8,7 +8,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { estimateContextUsage } from '../../../shared/utils/contextUsage'
+import {
+  ContextUsageCompactionPercent,
+  estimateContextUsage,
+} from '../../../shared/utils/contextUsage'
 
 function estimateWithOldHeuristic(systemPrompt: string, history: unknown): number {
   return Math.ceil(
@@ -68,7 +71,7 @@ test('estimateContextUsage treats JSON-heavy tool output more conservatively tha
   assert.ok(usage.estimatedTokens > oldEstimate)
 })
 
-test('estimateContextUsage reflects raw payload pressure in the overall percent', () => {
+test('estimateContextUsage keeps raw payload pressure separate from the overall token percent', () => {
   const history = [
     {
       role: 'tool',
@@ -97,7 +100,11 @@ test('estimateContextUsage reflects raw payload pressure in the overall percent'
 
   assert.ok(usage.tokenPercent < 75)
   assert.ok(usage.payloadPercent >= 75)
-  assert.equal(usage.percent, Math.max(usage.tokenPercent, usage.payloadPercent))
+  assert.equal(usage.percent, usage.tokenPercent)
+})
+
+test('context usage auto compaction threshold is 80 percent', () => {
+  assert.equal(ContextUsageCompactionPercent, 80)
 })
 
 test('estimateContextUsage keeps usable window equal to context window when no budget tuning is given', () => {

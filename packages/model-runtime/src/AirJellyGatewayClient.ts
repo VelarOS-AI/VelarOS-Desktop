@@ -110,6 +110,7 @@ class AirJellyGatewayClient {
   private modelTiersGatewayUrl = ''
   private embeddingInfoPromise: Nullable<Promise<AirJellyEmbeddingInfo>> = null
   private embeddingInfoGatewayUrl = ''
+  private readonly rejectedSessionFingerprints = new Set<string>()
   private readonly signer = new AirJellyGatewaySigner()
   private readonly sessionStore = new AirJellyGatewaySessionStore()
   private readonly log = logRuntime.tag('AirJellyGatewayClient')
@@ -163,23 +164,32 @@ class AirJellyGatewayClient {
       this.signer.buildSignedInit(config, input, init, token)
     )
 
-    if (response.status === 401 && this.refreshToken) {
+    if (response.status === 401) {
+      const rejectedSession = this.getCurrentSession()
       this.accessToken = ''
-      const refreshedToken = await this.refreshSession(config)
-      if (refreshedToken) {
-        // 401 重放只有在 body 可以被安全重发时才允许：ReadableStream / Blob /
-        // FormData 一旦被首次 fetch 消费，再次发送会拿到空 body 或抛错；string /
-        // ArrayBuffer / Uint8Array / URLSearchParams 才是真正“可重放”的纯数据。
-        // 不可重放路径需要调用方在 init 上提供 bodyFactory，由我们重新构造 body。
-        if (!this.isReplayableInit(init)) {
-          // 没办法安全重放，直接返回 401 让上层决定下一步（通常是触发登录）。
-          return response
+      if (this.refreshToken) {
+        const refreshedToken = await this.refreshSession(config)
+        if (refreshedToken) {
+          // 401 重放只有在 body 可以被安全重发时才允许：ReadableStream / Blob /
+          // FormData 一旦被首次 fetch 消费，再次发送会拿到空 body 或抛错；string /
+          // ArrayBuffer / Uint8Array / URLSearchParams 才是真正“可重放”的纯数据。
+          // 不可重放路径需要调用方在 init 上提供 bodyFactory，由我们重新构造 body。
+          if (!this.isReplayableInit(init)) {
+            // 没办法安全重放，直接返回 401 让上层决定下一步（通常是触发登录）。
+            return response
+          }
+          return globalThis.fetch(
+            input,
+            this.signer.buildSignedInit(
+              config,
+              input,
+              this.cloneInitForReplay(init),
+              refreshedToken
+            )
+          )
         }
-        return globalThis.fetch(
-          input,
-          this.signer.buildSignedInit(config, input, this.cloneInitForReplay(init), refreshedToken)
-        )
       }
+      this.rejectSession(config, rejectedSession)
     }
 
     return response
@@ -477,7 +487,9 @@ class AirJellyGatewayClient {
       return
     }
 
-    const session = this.sessionStore.getSessionCandidates(config)[0]
+    const session = this.sessionStore
+      .getSessionCandidates(config)
+      .find((candidate) => !this.isRejectedSession(candidate))
     if (!session) {
       return
     }
@@ -594,6 +606,43 @@ class AirJellyGatewayClient {
     this.accessToken = session.access_token
     this.refreshToken = session.refresh_token
     this.expiresAt = session.expires_at
+  }
+
+  private getCurrentSession(): Nullable<AirJellySession> {
+    if (!this.accessToken && !this.refreshToken) {
+      return null
+    }
+
+    return {
+      access_token: this.accessToken,
+      refresh_token: this.refreshToken,
+      expires_at: this.expiresAt,
+    }
+  }
+
+  private rejectSession(
+    config: AirJellyGatewayRuntimeConfig,
+    session: Nullable<AirJellySession>
+  ): void {
+    if (!session) {
+      return
+    }
+
+    this.rejectedSessionFingerprints.add(this.getSessionFingerprint(session))
+    this.sessionStore.forgetSession(config, session)
+    this.accessToken = ''
+    this.refreshToken = ''
+    this.expiresAt = 0
+  }
+
+  private isRejectedSession(session: AirJellySession): boolean {
+    return this.rejectedSessionFingerprints.has(this.getSessionFingerprint(session))
+  }
+
+  private getSessionFingerprint(session: AirJellySession): string {
+    return createHash('sha256')
+      .update(`${session.access_token}\n${session.refresh_token}`)
+      .digest('hex')
   }
 
   /**

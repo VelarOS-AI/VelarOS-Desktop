@@ -105,7 +105,6 @@ function mapRuntimeContextUsageEstimate(
 ): ContextUsageEstimate {
   const tokenPercent = estimate.tokenPercent
   const payloadPercent = estimate.payloadPercent
-  const percent = Math.max(tokenPercent, payloadPercent, estimate.percent)
 
   return {
     estimatedTokens: estimate.estimatedTokens,
@@ -115,7 +114,7 @@ function mapRuntimeContextUsageEstimate(
     reservedOutputTokens: estimate.reservedOutputTokens,
     tokenPercent,
     payloadPercent,
-    percent,
+    percent: tokenPercent,
   }
 }
 

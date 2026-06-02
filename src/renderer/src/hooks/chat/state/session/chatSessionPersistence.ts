@@ -262,6 +262,17 @@ function normalizeRuntimeContextUsageLedgerEntry(
     ...(isString(record.toolName) ? { toolName: record.toolName } : {}),
     ...(isString(record.hash) ? { hash: record.hash } : {}),
     ...(isString(record.ref) ? { ref: record.ref } : {}),
+    ...(isFiniteNumeric(record.zoneReservedTokens)
+      ? { zoneReservedTokens: record.zoneReservedTokens }
+      : {}),
+    ...(isFiniteNumeric(record.zoneLimitTokens) ? { zoneLimitTokens: record.zoneLimitTokens } : {}),
+    ...(isFiniteNumeric(record.zoneEffectiveLimitTokens)
+      ? { zoneEffectiveLimitTokens: record.zoneEffectiveLimitTokens }
+      : {}),
+    ...(isFiniteNumeric(record.zoneUsedTokens) ? { zoneUsedTokens: record.zoneUsedTokens } : {}),
+    ...(isFiniteNumeric(record.zoneOverBudgetTokens)
+      ? { zoneOverBudgetTokens: record.zoneOverBudgetTokens }
+      : {}),
   }
 }
 
@@ -310,6 +321,63 @@ function normalizeRuntimeContextUsageEstimate(
   }
 }
 
+type RestoredPendingInteractionFields = Pick<
+  ChatSession['runtime'],
+  | 'awaitingConfirmationExecutionId'
+  | 'awaitingConfirmationMessage'
+  | 'awaitingConfirmationUserActionCards'
+  | 'awaitingInputExecutionId'
+  | 'awaitingInputQuestion'
+>
+
+function resolveRestoredPendingInteraction(
+  rawRuntime: Partial<ChatSession['runtime']>
+): RestoredPendingInteractionFields & {
+  restoreStatus: Nullable<Extract<ChatSession['runtime']['status'], 'awaiting-confirmation' | 'awaiting-input'>>
+} {
+  const cleared: RestoredPendingInteractionFields = {
+    awaitingConfirmationExecutionId: null,
+    awaitingConfirmationMessage: null,
+    awaitingConfirmationUserActionCards: [],
+    awaitingInputExecutionId: null,
+    awaitingInputQuestion: null,
+  }
+
+  if (
+    rawRuntime.status === 'awaiting-confirmation' &&
+    isNonBlankString(rawRuntime.awaitingConfirmationExecutionId)
+  ) {
+    return {
+      restoreStatus: 'awaiting-confirmation',
+      awaitingConfirmationExecutionId: rawRuntime.awaitingConfirmationExecutionId,
+      awaitingConfirmationMessage: rawRuntime.awaitingConfirmationMessage ?? null,
+      awaitingConfirmationUserActionCards: isArray(rawRuntime.awaitingConfirmationUserActionCards)
+        ? rawRuntime.awaitingConfirmationUserActionCards
+        : [],
+      awaitingInputExecutionId: null,
+      awaitingInputQuestion: null,
+    }
+  }
+
+  if (
+    rawRuntime.status === 'awaiting-input' &&
+    isNonBlankString(rawRuntime.awaitingInputExecutionId) &&
+    isNonBlankString(rawRuntime.awaitingInputQuestion)
+  ) {
+    return {
+      restoreStatus: 'awaiting-input',
+      ...cleared,
+      awaitingInputExecutionId: rawRuntime.awaitingInputExecutionId,
+      awaitingInputQuestion: rawRuntime.awaitingInputQuestion,
+    }
+  }
+
+  return {
+    restoreStatus: null,
+    ...cleared,
+  }
+}
+
 function normalizeRestoredRuntime(
   session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
 ): ChatSession['runtime'] {
@@ -319,12 +387,8 @@ function normalizeRestoredRuntime(
   const { workspaceAutoApprovalNotice: _legacy, ...runtimeSpread } = rawRuntime as LegacyRuntimeSource &
     Record<string, unknown>
   const stickyDockItems = mergeStickyDockFromLegacySource(rawRuntime)
-
-  const isEphemeral =
-    rawRuntime.status === 'running' ||
-    rawRuntime.status === 'awaiting-confirmation' ||
-    rawRuntime.status === 'awaiting-input' ||
-    session.isStreaming
+  const restoredPendingInteraction = resolveRestoredPendingInteraction(rawRuntime)
+  const isRunningEphemeral = rawRuntime.status === 'running' || session.isStreaming
 
   return {
     ...defaultRuntime,
@@ -343,17 +407,27 @@ function normalizeRestoredRuntime(
     usageTelemetry:isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     evidenceLedger:isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
     lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(rawRuntime.lastContextUsageEstimate),
-    status: isEphemeral ? 'idle' : rawRuntime.status ?? defaultRuntime.status,
+    status: restoredPendingInteraction.restoreStatus
+      ? restoredPendingInteraction.restoreStatus
+      : isRunningEphemeral
+        ? 'idle'
+        : rawRuntime.status ?? defaultRuntime.status,
+    teamPhase: restoredPendingInteraction.restoreStatus
+      ? 'waiting-confirmation'
+      : isRunningEphemeral
+        ? null
+        : rawRuntime.teamPhase ?? defaultRuntime.teamPhase,
     activeTurn: null,
     isContextCompacting: false,
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
     connectionRetryMessage: null,
-    awaitingConfirmationExecutionId: null,
-    awaitingConfirmationMessage: null,
-    awaitingConfirmationUserActionCards: [],
-    awaitingInputExecutionId: null,
-    awaitingInputQuestion: null,
+    awaitingConfirmationExecutionId: restoredPendingInteraction.awaitingConfirmationExecutionId,
+    awaitingConfirmationMessage: restoredPendingInteraction.awaitingConfirmationMessage,
+    awaitingConfirmationUserActionCards:
+      restoredPendingInteraction.awaitingConfirmationUserActionCards,
+    awaitingInputExecutionId: restoredPendingInteraction.awaitingInputExecutionId,
+    awaitingInputQuestion: restoredPendingInteraction.awaitingInputQuestion,
   }
 }
 

@@ -62,19 +62,21 @@ function EmbeddingModelSettingsCardImpl({
         </div>
       </SettingsRow>
 
-      <SettingsRow title={copy.embeddingModelLabel} description={copy.embeddingModelHint}>
-        <div className={styles.controlAnchor}>
-          <Input
-            className={styles.modelInput}
-            size="sm"
-            value={modelDraft}
-            placeholder={copy.embeddingModelPlaceholder}
-            aria-label={copy.embeddingModelLabel}
-            onChange={handleModelChange}
-            onBlur={onModelDraftCommit}
-          />
-        </div>
-      </SettingsRow>
+      {providerSelection !== 'auto' && (
+        <SettingsRow title={copy.embeddingModelLabel} description={copy.embeddingModelHint}>
+          <div className={styles.controlAnchor}>
+            <Input
+              className={styles.modelInput}
+              size="sm"
+              value={modelDraft}
+              placeholder={copy.embeddingModelPlaceholder}
+              aria-label={copy.embeddingModelLabel}
+              onChange={handleModelChange}
+              onBlur={onModelDraftCommit}
+            />
+          </div>
+        </SettingsRow>
+      )}
     </SettingsCard>
   )
 }

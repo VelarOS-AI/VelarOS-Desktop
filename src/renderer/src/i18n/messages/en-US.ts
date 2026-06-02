@@ -456,7 +456,7 @@ export const enUSMessages = {
     contextUsageSourceEarlyShort: 'Pre-send estimate',
     contextUsageSourceRuntimeShort: 'Runtime estimate',
     contextUsageSourceFallbackShort: 'Session estimate',
-    contextUsageThresholds: 'Click to compact above 50%.',
+    contextUsageThresholds: 'Manual compaction above 50%; auto compaction at 80%.',
     contextUsageModel: 'Estimated against the {model} context window',
     contextUsageCompactingShort: 'Compacting',
     contextUsageCompactingDetail:

@@ -459,7 +459,7 @@ class ToolContextBuilder {
             ? listSystemEnabledToolCategories().flatMap((entry) => entry.tools)
             : this.toolRegistry.listAvailable(
                 createLookupContext(),
-                args.roleState.getAllowedToolNames(),
+                scope === 'all' ? undefined : args.roleState.getAllowedToolNames(),
                 scope
               ),
       listToolCategories: (scope: ToolAvailabilityScope = 'enabled') =>
@@ -469,7 +469,7 @@ class ToolContextBuilder {
             ? listSystemEnabledToolCategories()
             : this.toolRegistry.listCategories(
                 createLookupContext(),
-                args.roleState.getAllowedToolNames(),
+                scope === 'all' ? undefined : args.roleState.getAllowedToolNames(),
                 scope
               ),
       describeToolInputSchema: (toolName: string) =>

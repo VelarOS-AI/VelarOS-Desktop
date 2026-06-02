@@ -23,7 +23,7 @@ export interface ContextSummarizerModelSettingsCardProps {
   providerSelection: ContextSummarizerProviderTarget
   providerOptions: Array<SelectOption<ContextSummarizerProviderTarget>>
   modelDraft: string
-  /** provider 选择是否为“复用主对话模型”，此时模型输入禁用。 */
+  /** provider 选择是否为 Auto（复用主对话模型），此时隐藏模型输入行。 */
   modelInputDisabled: boolean
   setModelDraft: (value: string) => void
   onProviderChange: (value: ContextSummarizerProviderTarget) => void
@@ -65,20 +65,21 @@ function ContextSummarizerModelSettingsCardImpl({
         </div>
       </SettingsRow>
 
-      <SettingsRow title={copy.summarizerModelLabel} description={copy.summarizerModelHint}>
-        <div className={styles.controlAnchor}>
-          <Input
-            className={styles.modelInput}
-            size="sm"
-            value={modelDraft}
-            disabled={modelInputDisabled}
-            placeholder={copy.summarizerModelPlaceholder}
-            aria-label={copy.summarizerModelLabel}
-            onChange={handleModelChange}
-            onBlur={onModelDraftCommit}
-          />
-        </div>
-      </SettingsRow>
+      {!modelInputDisabled && (
+        <SettingsRow title={copy.summarizerModelLabel} description={copy.summarizerModelHint}>
+          <div className={styles.controlAnchor}>
+            <Input
+              className={styles.modelInput}
+              size="sm"
+              value={modelDraft}
+              placeholder={copy.summarizerModelPlaceholder}
+              aria-label={copy.summarizerModelLabel}
+              onChange={handleModelChange}
+              onBlur={onModelDraftCommit}
+            />
+          </div>
+        </SettingsRow>
+      )}
     </SettingsCard>
   )
 }

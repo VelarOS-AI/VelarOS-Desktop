@@ -11,6 +11,7 @@ import {
 
 import { assertValidModelHistory } from '../history/validate'
 
+import { ContextMemoryBudgetGovernor } from './ContextMemoryBudgetGovernor'
 import { ContextMemoryOS, type ContextMemoryRetrievalHandleInput } from './ContextMemoryOS'
 import { estimateBlockTokens, type ContextLedgerEntry } from './ContextLedger'
 
@@ -97,8 +98,7 @@ function resolvePressureKind(
   const tokenPressure =
     residualTokenPercent >= ContextUsageCompactionPercent ||
     (!toolSchemaPressure && estimate.tokenPercent >= ContextUsageCompactionPercent)
-  const payloadPressure = estimate.payloadPercent >= ContextUsageCompactionPercent
-  const pressureCount = [tokenPressure, payloadPressure, toolSchemaPressure].filter(Boolean).length
+  const pressureCount = [tokenPressure, toolSchemaPressure].filter(Boolean).length
 
   if (pressureCount === 0) {
     return 'none'
@@ -112,7 +112,7 @@ function resolvePressureKind(
     return 'tool-schema'
   }
 
-  return tokenPressure ? 'tokens' : 'payload'
+  return 'tokens'
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -349,13 +349,20 @@ export class ProviderRequestCompiler {
       })),
       ...toolResultDedupe.ledger,
     ]
+    const budgetAllocation = ContextMemoryBudgetGovernor.allocate({
+      contextWindow: estimate.contextWindow,
+      usableContextWindow: estimate.usableContextWindow,
+      reservedOutputTokens: estimate.reservedOutputTokens,
+      ledger,
+    })
+    const annotatedLedger = ContextMemoryBudgetGovernor.annotateLedger(ledger, budgetAllocation)
     const pressureKind = resolvePressureKind(estimate, toolSchemaChars)
     const okToSend = estimate.percent < ContextUsageCompactionPercent
 
     return {
       system: input.systemPrompt,
       messages: toolResultDedupe.messages,
-      ledger,
+      ledger: annotatedLedger,
       estimate,
       decision: {
         okToSend,

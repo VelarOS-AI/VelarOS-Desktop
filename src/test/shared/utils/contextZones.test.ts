@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 上下文分区预算
- * summary: 共享 · 工具函数：验证可用窗口分区配额、绝对上限与余量互借的核心行为。
+ * summary: 共享 · 工具函数：验证可用窗口分区配额、动态伸缩与余量互借的核心行为。
  * area: shared
  */
 import assert from 'node:assert/strict'
@@ -34,7 +34,7 @@ test('resolveContextZoneAllocation splits usable window into reserved/limit per 
   }
 })
 
-test('zone limits honor absolute token caps under very large windows', () => {
+test('zone limits keep scaling under very large windows without absolute caps', () => {
   const allocation = resolveContextZoneAllocation({
     contextWindow: 4_000_000,
     usableContextWindow: 3_800_000,
@@ -42,8 +42,11 @@ test('zone limits honor absolute token caps under very large windows', () => {
     safetyMarginPercent: 4,
   })
 
-  // tools 分区有 80k 绝对上限，即便窗口巨大也不会无意义膨胀。
-  assert.equal(allocation.zones.tools.limitTokens, DefaultContextZoneSpecs.tools.maxTokens)
+  assert.equal(
+    allocation.zones.tools.limitTokens,
+    Math.floor(3_800_000 * DefaultContextZoneSpecs.tools.limitRatio)
+  )
+  assert.ok(allocation.zones.tools.limitTokens > 80_000)
 })
 
 test('resolveZoneEffectiveLimit lets a zone borrow idle headroom from others', () => {

@@ -112,7 +112,7 @@ const toolSpaceRead = defineVelaTool<ToolSpaceReadMethodInput>({
   protocol: ['detail="schema_preview" 时，具体工具页会尽量返回 inputSchema；说明较长时再读 full。'],
   usage: ['传 ids；id 来自 tool_map/tool_find/tool_page。'],
   examples: [{ ids: ['tool:velaros_workspace_read'], detail: 'schema_preview' }],
-  notes: ['read 只读取说明和 schema，不改变固定工具空间。'],
+  notes: ['read 只读取说明和 schema，不改变动态工具空间。'],
   schema: toolSpaceReadMethodSchema,
   permissions: [],
   isConcurrencySafe: () => true,

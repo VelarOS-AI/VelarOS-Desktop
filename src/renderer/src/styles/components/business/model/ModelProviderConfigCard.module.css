@@ -40,13 +40,13 @@
 }
 
 .apiKeyInputWrapWithIcon .apiKeyInput {
-  padding-left: 33px;
+  padding-right: 33px;
 }
 
 .apiKeyStateIcon {
   position: absolute;
   top: 50%;
-  left: 11px;
+  right: 11px;
   z-index: 1;
   pointer-events: none;
   transform: translateY(-50%);

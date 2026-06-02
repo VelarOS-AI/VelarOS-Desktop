@@ -731,6 +731,10 @@ function hasReason(
   return card.reasons.some((reason) => reason.layer === layer && reason.code === code)
 }
 
+function isControlRoleToolPage(card: ToolDiscoveryCard): boolean {
+  return card.kind === 'tool' && hasReason(card, 'runtime', 'control_tool')
+}
+
 function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide[] {
   const dependencies: ToolDependencyGuide[] = []
   const capabilityId = activationCapabilityIdForCard(card)
@@ -779,7 +783,7 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       pageIn: [capabilityId ?? card.id],
       nextTool: 'tool_replace',
       reasonKeys: ['approval.required'],
-      activationHint: `先 tool_replace(pageIn:["${capabilityId ?? card.id}"])；授权通过后，目标工具会按固定工具空间预算换入/暴露。`,
+      activationHint: `先 tool_replace(pageIn:["${capabilityId ?? card.id}"])；授权通过后，目标工具会按动态工具空间预算换入/暴露。`,
     })
   }
 
@@ -894,9 +898,19 @@ function buildActivationFlow(input: {
       `连续使用：tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}。`
     )
   } else if (input.method === 'page_in_only') {
-    flow.push(
-      `tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}；不要用反射代理调用该 control-role 工具。`
-    )
+    if (input.card.kind === 'capability') {
+      flow.push(
+        `tool_replace(pageIn:["${input.card.id}"]) 启用该能力；下一轮重新查看具体工具页状态，再按目标工具 activation 调用。`
+      )
+    } else if (isControlRoleToolPage(input.card)) {
+      flow.push(
+        `tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}；不要用反射代理调用该 control-role 工具。`
+      )
+    } else {
+      flow.push(
+        `tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}。`
+      )
+    }
   } else if (input.method === 'request_approval') {
     const target = input.pageIn[0] ?? input.card.id
     flow.push(
@@ -949,17 +963,36 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
 
   if (card.availability === 'loadable') {
     if (!card.reflectEligible) {
+      if (card.kind === 'capability') {
+        return withActivationDependencies(card, {
+          method: 'page_in_only',
+          summary:
+            '该能力已预授权但尚未启用；用 tool_replace page-in 启用能力，下一轮再按具体工具页状态调用目标工具。',
+          pageIn: [card.id],
+          capabilityId: activationCapabilityIdForCard(card),
+          nextTool: 'tool_replace',
+          notes: [
+            '能力页本身不是可执行工具；启用后重新查看目标工具页，按目标工具的 availability 和 schema 执行。',
+            'tool_read 可查看能力状态和依赖；需要执行任务时读取具体工具页的 inputSchema。',
+          ],
+        })
+      }
+
+      const controlTool = isControlRoleToolPage(card)
       return withActivationDependencies(card, {
         method: 'page_in_only',
-        summary:
-          '已授权但未驻留；该工具属于 control-role 或嵌套控制入口，不能通过 tool_reflect 调用，必须 tool_replace page-in 后下一轮直接调用。',
+        summary: controlTool
+          ? '已授权但未驻留；该工具属于 control-role 或嵌套控制入口，不能通过 tool_reflect 调用，必须 tool_replace page-in 后下一轮直接调用。'
+          : '已授权但未驻留；该工具不支持反射代理调用，必须 tool_replace page-in 后下一轮直接调用。',
         pageIn: [card.id],
         capabilityId: activationCapabilityIdForCard(card),
         nextTool: 'tool_replace',
-        notes: [
-          'tool_read 可查看 inputSchema，但执行路径必须使用 tool_replace page-in。',
-          '不要通过 tool_reflect、call_tool_chain 或 call_tool_with_timeout 嵌套调用 control-role 工具。',
-        ],
+        notes: controlTool
+          ? [
+              'tool_read 可查看 inputSchema，但执行路径必须使用 tool_replace page-in。',
+              '不要通过 tool_reflect、call_tool_chain 或 call_tool_with_timeout 嵌套调用 control-role 工具。',
+            ]
+          : ['tool_read 可查看 inputSchema，但执行路径必须使用 tool_replace page-in。'],
       })
     }
 
@@ -1376,6 +1409,26 @@ function effectiveToolMapToolsPerCategory(input: z.output<typeof toolSpaceMapSch
   return Math.min(input.maxToolsPerCategory, rowBudgetForCategory)
 }
 
+function toolMapParameterAdjustments(
+  input: z.output<typeof toolSpaceMapSchema>,
+  effectiveMaxToolsPerCategory: number
+) {
+  if (effectiveMaxToolsPerCategory === input.maxToolsPerCategory) {
+    return []
+  }
+
+  return [
+    {
+      parameter: 'maxToolsPerCategory',
+      requested: input.maxToolsPerCategory,
+      effective: effectiveMaxToolsPerCategory,
+      reason: 'category_row_budget',
+      message:
+        'maxToolsPerCategory was capped by the map row budget; use categoryIds or tool_page to inspect a category in full.',
+    },
+  ]
+}
+
 function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryCard[]) {
   const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
   const hasWorkspaceRoot = ctx.hasWorkspaceRoot?.() ?? true
@@ -1397,7 +1450,7 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
       },
       {
         availability: 'loadable',
-        meaning: '已授权但未驻留在固定工具空间。',
+        meaning: '已授权但未驻留在动态工具空间。',
         nextStep: 'follow page.activation.method',
       },
       {
@@ -1516,6 +1569,7 @@ export function mapToolDiscoveryCards(
   )
   const nextCategoryOffset = categoryOffset + pagedCategoryEntries.length
   const effectiveMaxToolsPerCategory = effectiveToolMapToolsPerCategory(input)
+  const parameterAdjustments = toolMapParameterAdjustments(input, effectiveMaxToolsPerCategory)
 
   const categories = pagedCategoryEntries.map(([categoryId, cards]) => {
     const capability = cards.find((card) => card.kind === 'capability')
@@ -1578,6 +1632,8 @@ export function mapToolDiscoveryCards(
       cursor: toNullable(input.cursor),
       maxToolsPerCategory: input.maxToolsPerCategory,
       effectiveMaxToolsPerCategory,
+      parameterAdjusted: !parameterAdjustments.isEmpty,
+      parameterAdjustments,
     },
     page: {
       returnedCategoryCount: categories.length,
@@ -1863,7 +1919,7 @@ function buildReplaceNextTurnHint(input: {
   }
 
   if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) {
-    return '工具页替换已记录；下一轮 AI SDK tools 会按固定工具空间预算动态暴露实际可调用工具 schema。'
+    return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。'
   }
 
   if (!input.requiresApprovalDetails.isEmpty || !input.requiresUserActionDetails.isEmpty) {
@@ -2051,6 +2107,8 @@ export async function replaceToolSpacePages(
         )
       ),
     ],
+    effectiveTurn: 'next' as const,
+    activeThisTurn: false,
     nextTurnHint: buildReplaceNextTurnHint({
       preparedTools: [...preparedToolSet],
       enabledCapabilities: [...enabledCapabilitySetForResult],

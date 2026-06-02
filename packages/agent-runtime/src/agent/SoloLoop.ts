@@ -22,13 +22,7 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
-import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
-import {
-  allocateContextZones,
-  type ContextZoneAllocation,
-  resolveToolSchemaCharBudget,
-} from '@velaros/core/utils/contextZones'
 
 import {
   type AutoVerificationEvents,
@@ -45,6 +39,10 @@ import {
 } from '../tools'
 
 import type { CodingContextSignals } from './CodingContext'
+import {
+  ContextMemoryBudgetGovernor,
+  type ContextMemoryBudgetAllocation,
+} from './context'
 import {
   type ContextDegradeAction,
   resolveContextDegradeAction,
@@ -307,13 +305,13 @@ class SoloStreamLoop<
   }
 
   /**
-   * ContextOS 缺页提醒：模型 page-in 的工具因固定工具空间字节预算被换出时，
+   * ContextOS 缺页提醒：模型 page-in 的工具因动态工具空间字节预算被换出时，
    * 在下一轮开头告知模型，避免它误以为换入的工具仍然驻留。
    */
   private buildToolSpaceEvictionReminder(evictedTools: readonly string[]): string {
     return [
-      `[系统] ContextOS 工具空间：以下你之前 page-in 的工具因超出固定工具空间预算被换出，本轮不可直接调用：${evictedTools.join('、')}。`,
-      '固定工具空间以 schema 字节为硬预算，page-in 只提升驻留优先级、不能无限突破预算。',
+      `[系统] ContextOS 工具空间：以下你之前 page-in 的工具因超出本轮动态工具 schema 预算被换出，本轮不可直接调用：${evictedTools.join('、')}。`,
+      '工具空间按当前模型上下文窗口动态计算，page-in 只提升驻留优先级、不能无限突破预算。',
       '处理建议：用 tool_replace page-out 暂时不需要的工具腾出空间后再换入目标工具；',
       '或对只需偶发一次的目标改用 tool_reflect 一次性调用（先 tool_read 获取其 inputSchema 构造参数）。',
     ].join('\n')
@@ -426,15 +424,16 @@ class SoloStreamLoop<
         roleAllowedTools: args.resolution.allowedTools,
         enabledToolNames: enabledToolDescriptors.map((tool) => tool.name),
       })
-      // 分区分配：把可用窗口切成 system/tools/recall/history，工具分区上限随真实窗口动态伸缩。
+      // 分区分配：把可用窗口切成 ContextOS 细分内存区，工具 schema 上限随真实窗口动态伸缩。
       const resolvedContextWindow =
         roleRuntime.contextWindow ?? resolveModelContextWindow(roleRuntime.model)
-      const zoneAllocation: ContextZoneAllocation = allocateContextZones({
+      const zoneAllocation: ContextMemoryBudgetAllocation = ContextMemoryBudgetGovernor.allocate({
         contextWindow: resolvedContextWindow,
+        ledger: [],
       })
       // 把输入侧可用窗口下发给 coding session，供编辑工具做「上下文感知的编辑预算」。
       args.toolContext.codingSession.setUsableContextWindowTokens?.(
-        resolveContextWindowBudget({ contextWindow: resolvedContextWindow }).usableContextWindow
+        zoneAllocation.usableContextWindow
       )
       const toolExposure = applyRunProfileToolExposure(baseAllowedTools, runProfile, {
         protectedTools,
@@ -443,13 +442,16 @@ class SoloStreamLoop<
           args.toolContext,
           baseAllowedTools
         ),
-        maxToolSchemaCharsOverride: resolveToolSchemaCharBudget(zoneAllocation),
+        maxToolSchemaCharsOverride: ContextMemoryBudgetGovernor.resolveZoneCharBudget(
+          zoneAllocation,
+          'tool-schemas'
+        ),
         toolUsageScores: args.toolContext.codingSession.getToolUsageScores?.(),
       })
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
       let allowedTools = toolExposure.allowedTools
       args.toolContext.setCurrentVisibleToolNames(allowedTools)
-      // 缺页反馈：模型 page-in 的工具若被固定工具空间预算换出，在本轮开头提醒模型如何腾挪。
+      // 缺页反馈：模型 page-in 的工具若被动态工具空间预算换出，在本轮开头提醒模型如何腾挪。
       const newlyEvictedPagedInTools = this.collectNewlyEvictedPagedInTools(
         args.toolContext,
         toolExposure.droppedTools
@@ -799,7 +801,7 @@ class SoloStreamLoop<
       baseAllowedTools: string[]
       protectedTools: string[]
       enabledToolDescriptors: ToolDescriptor[]
-      zoneAllocation: ContextZoneAllocation
+      zoneAllocation: ContextMemoryBudgetAllocation
       toolContext: TContext
       currentAllowedTools: string[]
       summarize: SemanticHistorySummarizeFn
@@ -855,7 +857,10 @@ class SoloStreamLoop<
             ctx.toolContext,
             ctx.baseAllowedTools
           ),
-          maxToolSchemaCharsOverride: resolveToolSchemaCharBudget(ctx.zoneAllocation),
+          maxToolSchemaCharsOverride: ContextMemoryBudgetGovernor.resolveZoneCharBudget(
+            ctx.zoneAllocation,
+            'tool-schemas'
+          ),
           toolUsageScores: ctx.toolContext.codingSession.getToolUsageScores?.(),
         })
         if (narrowed.allowedTools.length >= ctx.currentAllowedTools.length) {

@@ -291,12 +291,19 @@ export function ChatConfirmationCard({
           <Button
             size="sm"
             variant="ghost"
+            hoverBackground={false}
             className={styles.reject}
             onClick={() => setIsRejecting(true)}
           >
             {t('common.reject')}
           </Button>
-          <Button size="sm" variant="ghost" className={styles.approve} onClick={onApprove}>
+          <Button
+            size="sm"
+            variant="ghost"
+            hoverBackground={false}
+            className={styles.approve}
+            onClick={onApprove}
+          >
             {t('common.approve')}
           </Button>
         </Inline>

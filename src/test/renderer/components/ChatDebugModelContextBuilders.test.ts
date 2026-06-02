@@ -31,6 +31,11 @@ test('buildProviderRequestLedgerDetails groups compiler ledger entries by memory
         zone: 'recent-turns',
         chars: 400_000,
         estimatedTokens: 100_000,
+        zoneReservedTokens: 25_200,
+        zoneLimitTokens: 57_600,
+        zoneEffectiveLimitTokens: 160_000,
+        zoneUsedTokens: 110_000,
+        zoneOverBudgetTokens: 0,
         action: 'inline',
         reason: 'recent user message',
       },
@@ -39,6 +44,11 @@ test('buildProviderRequestLedgerDetails groups compiler ledger entries by memory
         zone: 'tool-payloads',
         chars: 80_000,
         estimatedTokens: 20_000,
+        zoneReservedTokens: 3_600,
+        zoneLimitTokens: 32_400,
+        zoneEffectiveLimitTokens: 140_000,
+        zoneUsedTokens: 20_000,
+        zoneOverBudgetTokens: 0,
         action: 'reference',
         reason: 'tool result payload stored by content-addressed ref',
         ref: 'ctx-payload:session:h',
@@ -48,6 +58,11 @@ test('buildProviderRequestLedgerDetails groups compiler ledger entries by memory
         zone: 'recent-turns',
         chars: 40_000,
         estimatedTokens: 10_000,
+        zoneReservedTokens: 25_200,
+        zoneLimitTokens: 57_600,
+        zoneEffectiveLimitTokens: 160_000,
+        zoneUsedTokens: 110_000,
+        zoneOverBudgetTokens: 0,
         action: 'inline',
         reason: 'recent assistant message',
       },
@@ -59,6 +74,10 @@ test('buildProviderRequestLedgerDetails groups compiler ledger entries by memory
   assert.equal(details.pressureKind, 'mixed')
   assert.equal(details.zoneTotals[0]?.zone, 'recent-turns')
   assert.equal(details.zoneTotals[0]?.estimatedTokens, 110_000)
+  assert.equal(details.zoneTotals[0]?.reservedTokens, 25_200)
+  assert.equal(details.zoneTotals[0]?.limitTokens, 57_600)
+  assert.equal(details.zoneTotals[0]?.effectiveLimitTokens, 160_000)
+  assert.equal(details.zoneTotals[0]?.overBudgetTokens, 0)
   assert.equal(details.zoneTotals[0]?.entries, 2)
   assert.equal(details.zoneTotals[1]?.zone, 'tool-payloads')
   assert.equal(details.topLedgerEntries[0]?.id, 'message:1')

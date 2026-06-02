@@ -103,6 +103,11 @@ export interface StreamContextUsageLedgerEntry {
   toolName?: string
   hash?: string
   ref?: string
+  zoneReservedTokens?: number
+  zoneLimitTokens?: number
+  zoneEffectiveLimitTokens?: number
+  zoneUsedTokens?: number
+  zoneOverBudgetTokens?: number
 }
 
 export interface StreamContextUsageEstimatePayload extends ContextUsageEstimate {

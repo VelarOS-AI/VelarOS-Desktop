@@ -120,7 +120,8 @@ class CodingSessionTracker {
   private readonly toolUsageCounts = new Map<string, number>()
   /**
    * 本轮模型「输入侧真正可用窗口」（token），由 agent loop 解析模型上下文窗口后写入
-   * （见 SoloLoop/QueryLoop 的 resolveContextWindowBudget）。供编辑工具做「上下文感知的
+   * （见 SoloLoop/QueryLoop 的 ContextOS budget governor / resolveContextWindowBudget）。
+   * 供编辑工具做「上下文感知的
    * 编辑预算」——单次事务 diff 预估 token 超过可用窗口某比例时强制按文件/按 hunk 分批，
    * 避免一个巨型 diff 既撑爆上下文又触发反复。未写入时编辑门控退回保守默认窗口。
    */
@@ -803,7 +804,7 @@ class CodingSessionTracker {
    * 计算本轮“新发生缺页”的 page-in 工具并标记已上报。
    *
    * 背景：模型 tool_replace page-in 的工具进入 budgetOverrideToolNames 获得驻留优先级，
-   * 但固定工具空间是硬预算——当驻留集合本身超出 maxToolSchemaChars 时，部分 page-in 工具仍会被换出。
+   * 但动态工具空间是硬预算——当驻留集合本身超出 maxToolSchemaChars 时，部分 page-in 工具仍会被换出。
    * 若对模型静默，模型会困惑“为什么换入的工具下一轮不见了”。这里把换出的 page-in 工具回报给上层，
    * 由 agent loop 注入一条 system 提醒。
    *

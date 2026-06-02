@@ -27,6 +27,8 @@ const WorkspaceAliases = {
 }
 
 const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
+const ElectronStopTimeoutMs = 5_000
+const ElectronKillTimeoutMs = 1_000
 
 function parseArgs(argv) {
   const options = {
@@ -377,6 +379,7 @@ function startElectron(root, electronArgs, onClose) {
   const entry = process.env.ELECTRON_ENTRY || '.'
   const child = spawn(electronPath, [entry, ...getElectronArgs(), ...electronArgs], {
     cwd: root,
+    detached: process.platform !== 'win32',
     stdio: 'inherit',
   })
 
@@ -387,16 +390,53 @@ function startElectron(root, electronArgs, onClose) {
   return child
 }
 
-function stopElectron(child) {
-  return new Promise((resolveClose) => {
-    if (child.exitCode !== null || child.signalCode !== null) {
-      resolveClose()
-      return
-    }
+async function stopElectron(child) {
+  if (!child) {
+    return
+  }
 
-    child.once('close', () => resolveClose())
-    child.kill()
-  })
+  const isRunning = child.exitCode === null && child.signalCode === null
+  const closePromise = isRunning
+    ? new Promise((resolveClose) => child.once('close', resolveClose))
+    : undefined
+
+  signalElectronProcessGroup(child, 'SIGTERM')
+
+  if (closePromise) {
+    await Promise.race([closePromise, delay(ElectronStopTimeoutMs)])
+  } else {
+    await delay(100)
+  }
+
+  if (child.exitCode === null && child.signalCode === null) {
+    signalElectronProcessGroup(child, 'SIGKILL')
+    await Promise.race([closePromise ?? Promise.resolve(), delay(ElectronKillTimeoutMs)])
+  }
+}
+
+function signalElectronProcessGroup(child, signal) {
+  if (!child.pid) {
+    return
+  }
+
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-child.pid, signal)
+      return
+    } catch (error) {
+      if (error?.code !== 'ESRCH') {
+        throw error
+      }
+    }
+  }
+
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill(signal)
+  }
+}
+
+function delay(ms) {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
 }
 
 async function startRendererAndElectron(options) {

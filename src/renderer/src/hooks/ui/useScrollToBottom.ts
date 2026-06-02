@@ -1,20 +1,58 @@
-import { type RefObject,useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { useEventListener } from '@hooks/generic'
+
+import {
+  resolveAutoScrollPinnedAfterReset,
+  resolveAutoScrollPinnedAfterScroll,
+  shouldAutoScrollAfterContentResize,
+} from './useScrollToBottom.pure'
 
 const AutoScrollThresholdPx = 24
 const UpwardScrollTolerancePx = 1
 
 export function useScrollToBottom<T extends HTMLElement>(
-  trigger: any
+  trigger: unknown,
+  resetKey: unknown = trigger
 ): RefObject<Nullable<T>> {
   const ref = useRef<T>(null)
   const shouldStickToBottomRef = useRef(true)
   const lastScrollTopRef = useRef(0)
+  const lastResetKeyRef = useRef(resetKey)
+  const scrollFrameRef = useRef<Nullable<number>>(null)
 
   const isNearBottom = useCallback((element: T): boolean => (
       element.scrollHeight - element.clientHeight - element.scrollTop <= AutoScrollThresholdPx
     ), [])
+
+  const scrollToBottom = useCallback((element: T): void => {
+    element.scrollTo({
+      top: element.scrollHeight,
+      behavior: 'auto',
+    })
+    lastScrollTopRef.current = element.scrollTop
+  }, [])
+
+  const scrollToBottomIfPinned = useCallback((): void => {
+    const element = ref.current
+    if (
+      !element ||
+      !shouldAutoScrollAfterContentResize({ pinned: shouldStickToBottomRef.current })
+    ) {
+      return
+    }
+
+    scrollToBottom(element)
+  }, [scrollToBottom])
+
+  const cancelPendingScroll = useCallback((): void => {
+    if (!isPresent(scrollFrameRef.current)) {
+      return
+    }
+
+    window.cancelAnimationFrame(scrollFrameRef.current)
+    scrollFrameRef.current = null
+  }, [])
 
   const updatePinnedState = useCallback((): void => {
     const element = ref.current
@@ -24,13 +62,13 @@ export function useScrollToBottom<T extends HTMLElement>(
     }
 
     const currentScrollTop = element.scrollTop
-    const isScrollingUp = currentScrollTop < lastScrollTopRef.current - UpwardScrollTolerancePx
-
-    if (isScrollingUp) {
-      shouldStickToBottomRef.current = false
-    } else if (isNearBottom(element)) {
-      shouldStickToBottomRef.current = true
-    }
+    shouldStickToBottomRef.current = resolveAutoScrollPinnedAfterScroll({
+      previousPinned: shouldStickToBottomRef.current,
+      previousScrollTop: lastScrollTopRef.current,
+      currentScrollTop,
+      isNearBottom: isNearBottom(element),
+      upwardScrollTolerancePx: UpwardScrollTolerancePx,
+    })
 
     lastScrollTopRef.current = currentScrollTop
   }, [isNearBottom])
@@ -44,22 +82,54 @@ export function useScrollToBottom<T extends HTMLElement>(
       return
     }
 
-    shouldStickToBottomRef.current = isNearBottom(element)
+    shouldStickToBottomRef.current = true
     lastScrollTopRef.current = element.scrollTop
   }, [])
 
   useLayoutEffect(() => {
     const element = ref.current
+    const resetKeyChanged = !Object.is(lastResetKeyRef.current, resetKey)
+    lastResetKeyRef.current = resetKey
+    shouldStickToBottomRef.current = resolveAutoScrollPinnedAfterReset({
+      currentPinned: shouldStickToBottomRef.current,
+      resetKeyChanged,
+    })
 
     if (!element || !shouldStickToBottomRef.current) {
       return
     }
 
-    element.scrollTo({
-      top: element.scrollHeight,
-      behavior: 'auto',
+    cancelPendingScroll()
+    scrollToBottom(element)
+    scrollFrameRef.current = window.requestAnimationFrame(() => {
+      scrollFrameRef.current = null
+      const latestElement = ref.current
+      if (latestElement && shouldStickToBottomRef.current) {
+        scrollToBottom(latestElement)
+      }
     })
-  }, [trigger])
+
+    return cancelPendingScroll
+  }, [cancelPendingScroll, resetKey, scrollToBottom, trigger])
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') {
+      return
+    }
+
+    const observer = new ResizeObserver(scrollToBottomIfPinned)
+    observer.observe(element)
+
+    const contentElement = element.firstElementChild
+    if (contentElement) {
+      observer.observe(contentElement)
+    }
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [resetKey, scrollToBottomIfPinned, trigger])
 
   return ref
 }

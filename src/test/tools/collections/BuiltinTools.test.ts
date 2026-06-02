@@ -387,6 +387,67 @@ test('tool_page marks directly enableable categories as loadable without an appr
   assert.equal(result.pages[0]?.nextAction, 'replace_page')
 })
 
+test('tool_read describes loadable capability pages without control-role reflection wording', async () => {
+  const result = (await builtinTools.tool_read.execute(
+    {
+      ids: ['capability:system-control'],
+      detail: 'full',
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: {
+            id: 'system-control',
+            label: '系统控制',
+            description: '系统控制。',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: false,
+          tools: [
+            {
+              name: 'reveal_path',
+              description: 'Reveal a path in the OS file manager.',
+              permissions: ['system:open'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{
+      id: string
+      kind: string
+      availability: string
+      reflectEligible: boolean
+      reasons: Array<{ layer: string; code: string }>
+      activation: { method: string; summary: string; notes: string[]; activationFlow: string[] }
+    }>
+  }
+
+  const page = result.pages[0]
+  const activationText = [page?.activation.summary, ...(page?.activation.notes ?? [])].join('\n')
+
+  assert.equal(page?.id, 'capability:system-control')
+  assert.equal(page?.kind, 'capability')
+  assert.equal(page?.availability, 'loadable')
+  assert.equal(page?.reflectEligible, false)
+  assert.equal(
+    page?.reasons.some((reason) => reason.layer === 'runtime' && reason.code === 'control_tool'),
+    false
+  )
+  assert.equal(page?.activation.method, 'page_in_only')
+  assert.doesNotMatch(activationText, /control-role|tool_reflect|call_tool_chain|call_tool_with_timeout/)
+})
+
 test('tool_replace page-in directly enableable tools enables their category and tool', async () => {
   const loadedToolNames: string[] = []
   const enabledCategories: ToolCategoryId[] = []
@@ -1334,6 +1395,72 @@ test('tool_page keeps runtime unavailable reason messages actionable', async () 
   assert.match(messages.update_plan, /plan|计划/i)
 })
 
+test('browser operation tools explain that runtime availability needs an active browser site', async () => {
+  const result = (await builtinTools.tool_find.execute(
+    {
+      query: 'browser click coordinates',
+      kind: 'tool',
+      availability: 'all',
+      categoryIds: ['browser'],
+      limit: 10,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listTools: () => [
+        {
+          name: 'enter_browser_site',
+          description: 'Open a URL and enter a browser site session.',
+          permissions: [],
+          categoryId: 'browser',
+        },
+      ],
+      listToolCategories: () => [
+        {
+          category: { id: 'browser', label: '浏览器' },
+          enabled: false,
+          tools: [
+            {
+              name: 'enter_browser_site',
+              description: 'Open a URL and enter a browser site session.',
+              permissions: [],
+            },
+            {
+              name: 'browser_click_coordinates',
+              description: 'Click the current browser page at viewport coordinates.',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    pages: Array<{
+      id: string
+      availability: string
+      reasons: Array<{ layer: string; code: string; message: string }>
+    }>
+  }
+
+  const clickPage = result.pages.find((page) => page.id === 'tool:browser_click_coordinates')
+  const runtimeReason = clickPage?.reasons.find(
+    (reason) => reason.layer === 'runtime' && reason.code === 'unavailable'
+  )
+
+  assert.equal(clickPage?.availability, 'requires_user_action')
+  assert.match(runtimeReason?.message ?? '', /enter_browser_site/)
+  assert.match(runtimeReason?.message ?? '', /browser site|浏览器网站/)
+})
+
 test('tool_map paginates categories with a cursor', async () => {
   const createContext = () =>
     ({
@@ -1530,6 +1657,17 @@ test('tool_map large continuation page stays serializable and points to per-cate
       returnedCategoryCount: number
       truncatedInCategories: string[]
     }
+    filters: {
+      maxToolsPerCategory: number
+      effectiveMaxToolsPerCategory: number
+      parameterAdjusted: boolean
+      parameterAdjustments: Array<{
+        parameter: string
+        requested: number
+        effective: number
+        reason: string
+      }>
+    }
     categories: Array<{
       categoryId: string
       tools: unknown[]
@@ -1546,6 +1684,13 @@ test('tool_map large continuation page stays serializable and points to per-cate
 
   assert.equal(parsed.__truncated, undefined)
   assert.equal(result.page.returnedCategoryCount, 5)
+  assert.equal(result.filters.maxToolsPerCategory, 8)
+  assert.equal(result.filters.effectiveMaxToolsPerCategory, 4)
+  assert.equal(result.filters.parameterAdjusted, true)
+  assert.equal(result.filters.parameterAdjustments[0]?.parameter, 'maxToolsPerCategory')
+  assert.equal(result.filters.parameterAdjustments[0]?.requested, 8)
+  assert.equal(result.filters.parameterAdjustments[0]?.effective, 4)
+  assert.equal(result.filters.parameterAdjustments[0]?.reason, 'category_row_budget')
   assert.ok(result.page.truncatedInCategories.length > 0)
   assert.ok(categoryWithMoreTools)
   assert.equal(categoryWithMoreTools?.tools.length, categoryWithMoreTools?.toolsReturnedCount)
@@ -2062,12 +2207,16 @@ test('tool_replace page-in records exact tool budget override', async () => {
     preparedTools: string[]
     enabledCapabilities: string[]
     unavailableTargets: string[]
+    effectiveTurn: string
+    activeThisTurn: boolean
   }
 
   assert.deepEqual(result.preparedTools, ['velaros_workspace_read'])
   assert.deepEqual(loadedToolNames, ['velaros_workspace_read'])
   assert.deepEqual(result.enabledCapabilities, [])
   assert.deepEqual(result.unavailableTargets, [])
+  assert.equal(result.effectiveTurn, 'next')
+  assert.equal(result.activeThisTurn, false)
 })
 
 test('tool_replace can load a hidden tool by enabling its capability first', async () => {

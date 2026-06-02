@@ -6,6 +6,7 @@ import type {
   ToolExposurePolicy,
   ToolPermission,
   ToolProviderKind,
+  ToolRole,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
@@ -30,6 +31,7 @@ interface ToolRegistryContext {
 
 interface RegistryTool<TContext extends ToolRegistryContext = ToolRegistryContext> {
   description: string
+  role?: ToolRole
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
   exposure?: ToolExposurePolicy

@@ -1,6 +1,7 @@
 export * from './ContextMemoryZones'
 export * from './ContextLedger'
 export * from './ContextMemoryOS'
+export * from './ContextMemoryBudgetGovernor'
 export * from './ProviderRequestCompiler'
 export * from './ContextPayloadStore'
 export * from './ToolResultCanonicalizer'

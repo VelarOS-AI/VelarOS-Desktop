@@ -30,6 +30,7 @@ const SearchDebounceMs = 250
 interface SidebarSessionSearchDialogProps {
   open: boolean
   sessions: ChatSession[]
+  sessionKind: ChatSession['kind']
   activeSessionId: string
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void
@@ -100,6 +101,7 @@ function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
 export function SidebarSessionSearchDialog({
   open,
   sessions,
+  sessionKind,
   activeSessionId,
   onOpenChange,
   onNavigateChat,
@@ -189,6 +191,7 @@ export function SidebarSessionSearchDialog({
       void rendererIpc.chat
         .searchSessions({
           query: query.trim(),
+          kinds: [sessionKind],
           limit: 20,
         })
         .then((result) => {
@@ -216,7 +219,7 @@ export function SidebarSessionSearchDialog({
       cancelled = true
       lease.cancel()
     }
-  }, [hasContentQuery, open, query, timers])
+  }, [hasContentQuery, open, query, sessionKind, timers])
 
   const handleSelectSession = useCallback(
     (session: ChatSession): void => {

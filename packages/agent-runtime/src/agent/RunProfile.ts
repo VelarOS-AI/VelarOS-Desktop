@@ -237,7 +237,7 @@ function applyRunProfileToolExposure(
     toolDescriptors?: readonly ToolDescriptor[]
     toolSchemaChars?: Readonly<Record<string, number>>
     /**
-     * 由分区分配器（ContextZoneAllocator）按真实窗口算出的工具分区字节预算。
+     * 由 ContextOS 预算调度器按真实窗口算出的工具 schema 区字节预算。
      * 提供时覆盖档位静态 maxToolSchemaChars，使工具换页随模型窗口动态伸缩。
      */
     maxToolSchemaCharsOverride?: LooseOptional<number>
@@ -258,8 +258,8 @@ function applyRunProfileToolExposure(
   const toolDescriptorByName = new Map(
     (options.toolDescriptors ?? []).map((tool) => [tool.name, tool])
   )
-  // 工具 schema 字节预算只有在“档位配置了字节上限”且“调用方提供了各工具实测字节”时才生效。
-  // 生效时它是固定工具空间的主约束；maxToolCount 只作为带容错的软护栏。
+  // 工具 schema 字节预算只有在“档位或 ContextOS 提供了字节上限”且“调用方提供了各工具实测字节”时才生效。
+  // 生效时它是动态工具空间的主约束；maxToolCount 只作为带容错的软护栏。
   const schemaBudgetActive = isNumber(maxToolSchemaChars) && isPresent(options.toolSchemaChars)
   const candidateTools = allowedTools.filter((toolName) => {
     const exposure = resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName))
@@ -327,7 +327,7 @@ function applyRunProfileToolExposure(
 
 /**
  * 工具换页：在已按优先级排序的工具上，按累计 schema 字节预算逐个保留，超出即淘汰。
- * page-in 工具只提升优先级，不再无限绕过预算；这是固定工具空间的硬保证。
+ * page-in 工具只提升优先级，不再无限绕过预算；这是动态工具空间的硬保证。
  */
 function applyToolSchemaCharBudget(
   tools: string[],

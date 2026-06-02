@@ -151,8 +151,6 @@
 
 .messageListInner {
   @apply mx-auto flex w-full max-w-[48rem] flex-col gap-5 px-4 pb-44 pt-6;
-  will-change: transform, opacity;
-  animation: session-content-enter 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 70ms both;
 }
 
 .messageListInnerSide {
@@ -490,7 +488,6 @@
 @media (prefers-reduced-motion: reduce) {
   .chatPane,
   .sessionTransitionOverlay::before,
-  .messageListInner,
   .inputDockInner,
   .landingInner,
   .thinkingDot,

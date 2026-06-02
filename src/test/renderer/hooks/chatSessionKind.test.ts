@@ -70,17 +70,15 @@ test('persisted legacy sessions without a kind restore as normal chat sessions',
   assert.equal(restored.kind, 'chat')
 })
 
-test('disk-restored active sessions clear stale streaming runtime state', () => {
+test('disk-restored running sessions clear stale streaming runtime state', () => {
   const runningSession = createSession('stuck-1', 100, 'balanced')
   const stuckPayload: StoredChatSession = {
     ...runningSession,
     isStreaming: true,
     runtime: {
       ...runningSession.runtime,
-      status: 'awaiting-confirmation',
+      status: 'running',
       activeTurn: 2,
-      awaitingConfirmationExecutionId: 'execution-1',
-      awaitingConfirmationMessage: 'Approve?',
     },
   }
 
@@ -89,8 +87,50 @@ test('disk-restored active sessions clear stale streaming runtime state', () => 
   assert.equal(restored.isStreaming, false)
   assert.equal(restored.runtime.status, 'idle')
   assert.equal(restored.runtime.activeTurn, null)
-  assert.equal(restored.runtime.awaitingConfirmationExecutionId, null)
-  assert.equal(restored.runtime.awaitingConfirmationMessage, null)
+})
+
+test('disk-restored awaiting-confirmation sessions preserve pending confirmation UI', () => {
+  const session = createSession('confirm-1', 100, 'balanced')
+  const storedPayload: StoredChatSession = {
+    ...session,
+    isStreaming: false,
+    runtime: {
+      ...session.runtime,
+      status: 'awaiting-confirmation',
+      teamPhase: 'waiting-confirmation',
+      awaitingConfirmationExecutionId: 'execution-1',
+      awaitingConfirmationMessage: 'Approve?',
+    },
+  }
+
+  const restored = restoreSessionFromDisk(storedPayload)
+
+  assert.equal(restored.runtime.status, 'awaiting-confirmation')
+  assert.equal(restored.runtime.teamPhase, 'waiting-confirmation')
+  assert.equal(restored.runtime.awaitingConfirmationExecutionId, 'execution-1')
+  assert.equal(restored.runtime.awaitingConfirmationMessage, 'Approve?')
+})
+
+test('disk-restored awaiting-input sessions preserve pending input UI', () => {
+  const session = createSession('input-1', 100, 'balanced')
+  const storedPayload: StoredChatSession = {
+    ...session,
+    isStreaming: false,
+    runtime: {
+      ...session.runtime,
+      status: 'awaiting-input',
+      teamPhase: 'waiting-confirmation',
+      awaitingInputExecutionId: 'execution-2',
+      awaitingInputQuestion: 'Which file should I edit?',
+    },
+  }
+
+  const restored = restoreSessionFromDisk(storedPayload)
+
+  assert.equal(restored.runtime.status, 'awaiting-input')
+  assert.equal(restored.runtime.teamPhase, 'waiting-confirmation')
+  assert.equal(restored.runtime.awaitingInputExecutionId, 'execution-2')
+  assert.equal(restored.runtime.awaitingInputQuestion, 'Which file should I edit?')
 })
 
 test('disk restore preserves complete runtime context usage estimates', () => {

@@ -440,7 +440,7 @@ export const zhCNMessages = {
     contextUsageSourceEarlyShort: '发送前预估',
     contextUsageSourceRuntimeShort: '运行期估算',
     contextUsageSourceFallbackShort: '会话估算',
-    contextUsageThresholds: '高于 50% 可点击压缩。',
+    contextUsageThresholds: '高于 50% 可手动压缩，达到 80% 自动压缩。',
     contextUsageModel: '当前按 {model} 的上下文窗口估算',
     contextUsageCompactingShort: '压缩中',
     contextUsageCompactingDetail: '正在折叠较早轮次，给当前请求腾出上下文空间。',

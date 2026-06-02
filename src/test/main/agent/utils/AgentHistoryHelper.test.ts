@@ -88,7 +88,7 @@ test('compactHistory keeps the largest recent window that fits the target budget
   )
 })
 
-test('compactHistory triggers on raw payload pressure even with a large token window', () => {
+test('compactHistory does not trigger on raw payload pressure with a large token window', () => {
   const history = [
     ...createLargeUserTurn('turn-1', 100_000),
     ...createLargeUserTurn('turn-2', 100_000),
@@ -101,14 +101,10 @@ test('compactHistory triggers on raw payload pressure even with a large token wi
     contextWindow: 1_000_000,
   })
 
-  assert.equal(compaction.compacted, true)
+  assert.equal(compaction.compacted, false)
   assert.ok(compaction.estimatedBefore.tokenPercent < 75)
   assert.ok(compaction.estimatedBefore.payloadPercent >= 75)
-  assert.equal(
-    compaction.estimatedBefore.percent,
-    Math.max(compaction.estimatedBefore.tokenPercent, compaction.estimatedBefore.payloadPercent)
-  )
-  assert.ok(compaction.estimatedAfter.percent <= compaction.targetPercent)
+  assert.equal(compaction.estimatedBefore.percent, compaction.estimatedBefore.tokenPercent)
 })
 
 test('compactHistory emits structured summary sections for key decisions and verification state', () => {

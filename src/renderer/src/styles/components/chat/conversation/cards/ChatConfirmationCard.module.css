@@ -3,8 +3,9 @@
 .root {
   @apply flex w-full min-w-0 items-center gap-3;
   max-width: min(860px, 100%);
-  padding: 6px 2px;
-  background: transparent;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-control);
+  background: rgba(17, 17, 17, 0.022);
   box-shadow: none;
 }
 
@@ -130,14 +131,17 @@
   padding-inline: 8px;
   background: transparent;
   border-color: transparent;
-  color: var(--status-red);
   box-shadow: none;
 }
 
-.reject:hover {
+.actions .reject:global(.velar-button) {
+  color: var(--status-red);
+}
+
+.actions .reject:global(.velar-button:hover),
+.actions .reject:global(.velar-button:focus-visible) {
+  color: color-mix(in srgb, var(--status-red) 82%, var(--foreground));
   background: transparent;
-  border-color: transparent;
-  color: color-mix(in srgb, var(--status-red) 78%, var(--foreground));
 }
 
 .approve {
@@ -145,12 +149,15 @@
   padding-inline: 8px;
   background: transparent;
   border-color: transparent;
-  color: var(--status-green);
   box-shadow: none;
 }
 
-.approve:hover {
+.actions .approve:global(.velar-button) {
+  color: var(--status-green);
+}
+
+.actions .approve:global(.velar-button:hover),
+.actions .approve:global(.velar-button:focus-visible) {
+  color: color-mix(in srgb, var(--status-green) 82%, var(--foreground));
   background: transparent;
-  border-color: transparent;
-  color: color-mix(in srgb, var(--status-green) 78%, var(--foreground));
 }

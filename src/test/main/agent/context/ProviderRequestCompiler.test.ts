@@ -34,6 +34,47 @@ test('ProviderRequestCompiler measures final messages and tool schema blocks by 
   assert.ok(result.ledger.some((entry) => entry.zone === 'tool-schemas'))
 })
 
+test('ProviderRequestCompiler annotates ledger entries with dynamic zone budgets', () => {
+  const compiler = new ProviderRequestCompiler()
+  const messages: ModelMessage[] = [{ role: 'user', content: 'hello' }]
+
+  const compact = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages,
+    toolSchemaChars: { tool_find: 20_000 },
+    contextWindow: 200_000,
+    reservedOutputTokens: 0,
+    safetyMarginPercent: 0,
+  })
+  const expanded = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages,
+    toolSchemaChars: { tool_find: 20_000 },
+    contextWindow: 1_000_000,
+    reservedOutputTokens: 0,
+    safetyMarginPercent: 0,
+  })
+
+  const compactToolSchemas = compact.ledger.find((entry) => entry.zone === 'tool-schemas')
+  const expandedToolSchemas = expanded.ledger.find((entry) => entry.zone === 'tool-schemas')
+
+  assert.ok(compactToolSchemas)
+  assert.ok(expandedToolSchemas)
+  assert.equal(compactToolSchemas.zoneLimitTokens, 48_000)
+  assert.equal(expandedToolSchemas.zoneLimitTokens, 240_000)
+  const compactEffectiveLimit = compactToolSchemas.zoneEffectiveLimitTokens
+  const expandedEffectiveLimit = expandedToolSchemas.zoneEffectiveLimitTokens
+  const expandedUsedTokens = expandedToolSchemas.zoneUsedTokens
+  assert.ok(typeof compactEffectiveLimit === 'number')
+  assert.ok(typeof expandedEffectiveLimit === 'number')
+  assert.ok(typeof expandedUsedTokens === 'number')
+  assert.ok(expandedEffectiveLimit > compactEffectiveLimit)
+  assert.ok(expandedUsedTokens >= expandedToolSchemas.estimatedTokens)
+  assert.equal(expandedToolSchemas.zoneOverBudgetTokens, 0)
+})
+
 test('ProviderRequestCompiler blocks provider send when final payload exceeds the gate', () => {
   const compiler = new ProviderRequestCompiler()
 
@@ -49,6 +90,27 @@ test('ProviderRequestCompiler blocks provider send when final payload exceeds th
   assert.equal(result.decision.okToSend, false)
   assert.notEqual(result.decision.pressureKind, 'none')
   assert.ok(result.estimate.percent >= 90)
+})
+
+test('ProviderRequestCompiler does not block provider send on payload pressure alone', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [{ role: 'user', content: 'small request' }],
+    contextWindow: 1_000_000,
+    contextUsageOptions: {
+      extraEstimatedChars: 500_000,
+      extraEstimatedTokens: 1,
+    },
+  })
+
+  assert.equal(result.estimate.tokenPercent < 80, true)
+  assert.equal(result.estimate.payloadPercent >= 80, true)
+  assert.equal(result.estimate.percent, result.estimate.tokenPercent)
+  assert.equal(result.decision.okToSend, true)
+  assert.equal(result.decision.pressureKind, 'none')
 })
 
 test('ProviderRequestCompiler rejects orphan tool results before provider send', () => {

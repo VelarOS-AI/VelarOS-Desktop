@@ -95,6 +95,14 @@ const visibleTool: VelaTool<Record<string, never>> = {
   execute: async () => null,
 }
 
+const controlTool: VelaTool<Record<string, never>> = {
+  description: 'control tool',
+  role: 'control',
+  schema: z.object({}),
+  permissions: [],
+  execute: async () => null,
+}
+
 const sessionHiddenGitTool: VelaTool<Record<string, never>> = {
   description: 'git tool',
   schema: z.object({}),
@@ -103,6 +111,23 @@ const sessionHiddenGitTool: VelaTool<Record<string, never>> = {
     !ctx.system.listWorkspaceRoots().some((entry) => entry.active && entry.source === 'session'),
   execute: async () => null,
 }
+
+test('ToolRegistryHelper preserves tool role in available descriptors and category overviews', () => {
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
+  const registry = new Map([
+    ['workspace_roots', { categoryId: 'general' as const, tool: controlTool }],
+  ])
+
+  const context = createContext('user')
+  const availableTools = helper.listAvailable(registry, context)
+  const categories = helper.listCategories(registry, context)
+  const categoryTool = categories
+    .find((category) => category.category.id === 'general')
+    ?.tools.find((tool) => tool.name === 'workspace_roots')
+
+  assert.equal(availableTools[0]?.role, 'control')
+  assert.equal(categoryTool?.role, 'control')
+})
 
 test('ToolRegistryHelper hides session-scoped git tools without affecting file tools', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)

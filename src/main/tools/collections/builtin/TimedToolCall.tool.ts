@@ -79,7 +79,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
   summary:
     '隐藏工具反射代理：在不把目标工具 schema 驻留到 AI SDK tools 的情况下，受控调用一个已授权但当前隐藏的工具。',
   suitable: [
-    '只需要偶发调用一次隐藏工具，page-in 下一轮会浪费固定工具空间。',
+    '只需要偶发调用一次隐藏工具，page-in 下一轮会占用动态工具空间。',
     '已经通过 tool_read 确认目标工具用途，并能提供符合目标 schema 的参数。',
   ],
   forbidden: [

@@ -116,12 +116,8 @@ export function ChatContextUsageIndicator({
     !isCompacting &&
     !isPendingAfterRun &&
     !isAutoArmed
-  const {
-    pressurePercentLabel,
-    tokenPercentLabel,
-    usedTokenLabel,
-    totalTokenLabel,
-  } = buildChatContextUsageDisplayMetrics(usage, locale)
+  const { tokenPercentLabel, usedTokenLabel, totalTokenLabel } =
+    buildChatContextUsageDisplayMetrics(usage, locale)
   const sessionCostLabel = sessionCostEstimate
     ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
     : null
@@ -141,7 +137,7 @@ export function ChatContextUsageIndicator({
             : t('topBar.contextUsageManualUnavailable')
   const ariaLabel = isCompacting
     ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
-    : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
+    : `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as CSSProperties
@@ -168,9 +164,6 @@ export function ChatContextUsageIndicator({
       content={
         <div className={styles.tooltipContent}>
           <Text className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</Text>
-          <Text className={styles.tooltipMeta}>
-            {t('topBar.contextUsagePressure')}: {pressurePercentLabel}
-          </Text>
           <Text className={styles.tooltipMeta}>
             {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedTokenLabel} /{' '}
             {totalTokenLabel} tokens

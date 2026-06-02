@@ -79,7 +79,7 @@ export function useChatConversationViewModel({
     currentSession.workerThreads.length,
     currentSession.workerThreads.last?.updatedAt ?? '',
   ].join(':')
-  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
+  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey, currentSession.id)
   const liveTraceSummary = useMemo(
     () =>
       getLiveTraceSummary(

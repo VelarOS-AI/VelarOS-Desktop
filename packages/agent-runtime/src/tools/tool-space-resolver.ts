@@ -295,6 +295,9 @@ function runtimeUnavailableMessage(toolName: LooseOptional<string>): string {
     case 'update_plan':
       return 'update_plan 需要 plan 提示能力启用；简单任务可直接执行，复杂任务需先启用计划能力后再维护计划。'
     default:
+      if (toolName?.startsWith('browser_')) {
+        return '该 browser 操作工具需要当前会话已有 active browser site；请先调用 enter_browser_site 进入目标网站，成功后再重新查看或调用该浏览器工具。'
+      }
       return '工具注册存在，但当前运行态不可用；通常由角色模式、workspace、prompt feature、插件或工具 isAvailable 条件阻止。'
   }
 }
@@ -345,7 +348,7 @@ function reasonsForTool(input: {
   if (input.visible) {
     reasons.push(reason('resident', 'visible', '该工具已驻留在本轮 AI SDK tools 中。'))
   } else if (input.availability === 'loadable') {
-    reasons.push(reason('resident', 'loadable', '该工具已授权但未驻留，可换入固定工具空间。'))
+    reasons.push(reason('resident', 'loadable', '该工具已授权但未驻留，可换入动态工具空间。'))
     if (!input.categoryEnabled && !input.requiresApproval) {
       reasons.push(
         reason('approval', 'preauthorized', '当前运行态允许 tool_replace 直接启用该工具类别。')

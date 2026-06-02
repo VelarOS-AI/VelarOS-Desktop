@@ -29,6 +29,21 @@ function countSerializedChars(value: any): number {
   }
 }
 
+function finiteNumberOrNull(value: unknown): Nullable<number> {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function mergeZoneBudgetNumber(
+  current: Nullable<number>,
+  next: Nullable<number>
+): Nullable<number> {
+  if (next === null) {
+    return current
+  }
+
+  return current === null ? next : Math.max(current, next)
+}
+
 function buildModelContextSize(snapshot: ChatTurnContextSnapshot): {
   total: number
   systemPrompt: number
@@ -87,6 +102,11 @@ export interface ProviderRequestLedgerZoneTotal {
   chars: number
   estimatedTokens: number
   entries: number
+  reservedTokens: Nullable<number>
+  limitTokens: Nullable<number>
+  effectiveLimitTokens: Nullable<number>
+  usedTokens: Nullable<number>
+  overBudgetTokens: Nullable<number>
 }
 
 export interface ProviderRequestLedgerDetails {
@@ -119,10 +139,35 @@ export function buildProviderRequestLedgerDetails(
       chars: 0,
       estimatedTokens: 0,
       entries: 0,
+      reservedTokens: null,
+      limitTokens: null,
+      effectiveLimitTokens: null,
+      usedTokens: null,
+      overBudgetTokens: null,
     }
     current.chars += Math.max(0, entry.chars)
     current.estimatedTokens += Math.max(0, entry.estimatedTokens)
     current.entries += 1
+    current.reservedTokens = mergeZoneBudgetNumber(
+      current.reservedTokens,
+      finiteNumberOrNull(entry.zoneReservedTokens)
+    )
+    current.limitTokens = mergeZoneBudgetNumber(
+      current.limitTokens,
+      finiteNumberOrNull(entry.zoneLimitTokens)
+    )
+    current.effectiveLimitTokens = mergeZoneBudgetNumber(
+      current.effectiveLimitTokens,
+      finiteNumberOrNull(entry.zoneEffectiveLimitTokens)
+    )
+    current.usedTokens = mergeZoneBudgetNumber(
+      current.usedTokens,
+      finiteNumberOrNull(entry.zoneUsedTokens)
+    )
+    current.overBudgetTokens = mergeZoneBudgetNumber(
+      current.overBudgetTokens,
+      finiteNumberOrNull(entry.zoneOverBudgetTokens)
+    )
     totalsByZone.set(entry.zone, current)
   }
 

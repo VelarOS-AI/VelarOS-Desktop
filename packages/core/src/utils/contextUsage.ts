@@ -38,7 +38,7 @@ export interface EstimateContextUsageOptions {
 
 export const ContextUsageManualCompactionPercent = 50
 export const ContextUsageHighWatermarkPercent = ContextUsageManualCompactionPercent
-export const ContextUsageCompactionPercent = 90
+export const ContextUsageCompactionPercent = 80
 export const ContextUsagePayloadCompactionChars = 400_000
 
 const ContextUsagePayloadWindowChars = Math.ceil(
@@ -472,7 +472,7 @@ export function estimateContextUsage(
   const payloadPercent = Number(
     ((estimatedChars / ContextUsagePayloadWindowChars) * 100).toFixed(2)
   )
-  const percent = Math.max(tokenPercent, payloadPercent)
+  const percent = tokenPercent
 
   return {
     estimatedTokens,

@@ -5,6 +5,9 @@
  * area: main
  */
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
@@ -18,6 +21,8 @@ import {
   resolveAirJellyMaxOutputTokens,
   shouldEnableAirJellyReasoning,
 } from '@velaros/model-runtime'
+
+import { AirJellyGatewayClient } from '../../../../packages/model-runtime/src/AirJellyGatewayClient'
 
 function createConfig(
   overrides: Partial<AirJellyAgentModelConfig> & { thinkingDepth?: ThinkingDepth } = {}
@@ -257,6 +262,63 @@ test('AirJelly Gateway agent-model URL only receives explicit tier selections', 
     buildAirJellyAgentModelUrl('https://gateway.test/', 'anthropic/claude-sonnet-4.6'),
     'https://gateway.test/api/ai/agent-model'
   )
+})
+
+test('AirJelly Gateway stops reusing cached invalid issuer sessions after refresh fails', async () => {
+  const userDataPath = await mkdtemp(join(tmpdir(), 'velaros-airjelly-session-'))
+  const originalFetch = globalThis.fetch
+  const gatewayAuthHeaders: string[] = []
+  let refreshCalls = 0
+
+  await writeFile(
+    join(userDataPath, 'airjelly-session.json'),
+    JSON.stringify({
+      access_token: 'bad-access',
+      refresh_token: 'bad-refresh',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    })
+  )
+
+  globalThis.fetch = (async (input, init) => {
+    const url = String(input)
+    if (url.includes('/auth/v1/token?grant_type=refresh_token')) {
+      refreshCalls += 1
+      return new Response('invalid refresh', { status: 400 })
+    }
+
+    gatewayAuthHeaders.push(new Headers(init?.headers).get('Authorization') ?? '')
+    return new Response('Your authentication token is not from a valid issuer.', { status: 401 })
+  }) as typeof fetch
+
+  try {
+    const client = new AirJellyGatewayClient({
+      getUserDataPath: () => userDataPath,
+      getAppVersion: () => 'test',
+      openExternal: async () => undefined,
+    })
+    ;(client as any).interactiveLoginAllowed = false
+
+    const firstResponse = await client.fetch(
+      'https://gateway.example.test',
+      'https://gateway.example.test/api/ai/agent-model',
+      { method: 'GET' }
+    )
+    assert.equal(firstResponse.status, 401)
+
+    await assert.rejects(
+      () =>
+        client.fetch('https://gateway.example.test', 'https://gateway.example.test/api/ai/agent-model', {
+          method: 'GET',
+        }),
+      /AirJelly 无头 session 不可用/
+    )
+
+    assert.deepEqual(gatewayAuthHeaders, ['Bearer bad-access'])
+    assert.ok(refreshCalls >= 1)
+  } finally {
+    globalThis.fetch = originalFetch
+    await rm(userDataPath, { recursive: true, force: true })
+  }
 })
 
 test('AirJelly dynamic adapter maps selected models to Gateway tiers', () => {

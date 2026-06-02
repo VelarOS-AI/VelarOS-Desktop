@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import { logRuntime } from '@velaros/core/logger'
@@ -26,6 +26,23 @@ class AirJellyGatewaySessionStore {
       this.readSessionFile(config.sessionCachePath),
       this.readSessionFile(config.airJellyAuthStoragePath),
     ].filter((session): session is AirJellySession => !!session)
+  }
+
+  /** 删除 VelarOS 自己缓存的匹配 session；不会删除外部 AirJelly Desktop auth 文件。 */
+  public forgetSession(config: AirJellyGatewayRuntimeConfig, session: AirJellySession): void {
+    const cachedSession = this.readSessionFile(config.sessionCachePath)
+    if (!cachedSession || !this.isSameSession(cachedSession, session)) {
+      return
+    }
+
+    try {
+      unlinkSync(config.sessionCachePath)
+    } catch (error) {
+      this.log.debug('删除 AirJelly 会话缓存失败', {
+        path: config.sessionCachePath,
+        error,
+      })
+    }
   }
 
   /** 规范化 auth 响应为 session，不写磁盘。 */
@@ -146,6 +163,10 @@ class AirJellyGatewaySessionStore {
       .trim()
       .replace(/^Bearer\s+/i, '')
       .trim()
+  }
+
+  private isSameSession(left: AirJellySession, right: AirJellySession): boolean {
+    return left.access_token === right.access_token && left.refresh_token === right.refresh_token
   }
 }
 

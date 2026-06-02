@@ -63,18 +63,11 @@ const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 function resolveRuntimeContextUsagePressureKind(
   estimate: ChatSessionContextView['estimatedAfter']
 ): StreamContextUsagePressureKind {
-  if (estimate.percent < ContextUsageCompactionPercent) {
+  if (estimate.tokenPercent < ContextUsageCompactionPercent) {
     return 'none'
   }
 
-  if (
-    estimate.tokenPercent >= ContextUsageCompactionPercent &&
-    estimate.payloadPercent >= ContextUsageCompactionPercent
-  ) {
-    return 'mixed'
-  }
-
-  return estimate.payloadPercent > estimate.tokenPercent ? 'payload' : 'tokens'
+  return 'tokens'
 }
 
 function getContextViewRestoreBlocker(

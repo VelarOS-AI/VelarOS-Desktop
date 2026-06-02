@@ -295,7 +295,7 @@ test('chat context usage prefers newer manual compaction estimate over stale tur
   assert.ok(snapshot.percent < 50)
 })
 
-test('chat context usage keeps persisted payload pressure in the overall percent', () => {
+test('chat context usage keeps persisted payload pressure out of the overall token percent', () => {
   const snapshot = buildChatContextUsageSnapshot({
     messages: [createChatMessage('user', 'hello', 1)],
     turnContexts: [],
@@ -316,8 +316,8 @@ test('chat context usage keeps persisted payload pressure in the overall percent
   })
 
   assert.ok(snapshot)
-  assert.equal(snapshot.percent, 95)
-  assert.equal(snapshot.tone, 'danger')
+  assert.equal(snapshot.percent, 10)
+  assert.equal(snapshot.tone, 'safe')
 })
 
 test('chat context usage preserves runtime usable window and output reserve', () => {
@@ -348,18 +348,18 @@ test('chat context usage preserves runtime usable window and output reserve', ()
   assert.equal(snapshot.percent, 82.02)
 })
 
-test('chat context usage display keeps pressure percent separate from token ratio', () => {
+test('chat context usage display uses one token occupancy percent', () => {
   const metrics = buildChatContextUsageDisplayMetrics(
     {
       estimatedTokens: 72_000,
       contextWindow: 200_000,
       tokenPercent: 36,
-      percent: 48,
+      percent: 36,
     },
     'en-US'
   )
 
-  assert.equal(metrics.pressurePercentLabel, '48%')
+  assert.equal(metrics.pressurePercentLabel, '36%')
   assert.equal(metrics.tokenPercentLabel, '36%')
   assert.equal(metrics.usedTokenLabel, '72k')
   assert.equal(metrics.totalTokenLabel, '200k')

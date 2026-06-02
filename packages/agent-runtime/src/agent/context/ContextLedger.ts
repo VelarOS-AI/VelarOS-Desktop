@@ -27,6 +27,11 @@ export interface ContextLedgerEntry {
   toolName?: string
   hash?: string
   ref?: string
+  zoneReservedTokens?: number
+  zoneLimitTokens?: number
+  zoneEffectiveLimitTokens?: number
+  zoneUsedTokens?: number
+  zoneOverBudgetTokens?: number
 }
 
 export function estimateBlockChars(value: unknown): number {

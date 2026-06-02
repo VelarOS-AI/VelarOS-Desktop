@@ -250,13 +250,80 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
   assert.deepEqual(calls, [])
 
   context.listToolCategories('all')
-  assert.deepEqual(calls, [{ method: 'listCategories', allowList: ['tool_map'] }])
+  assert.deepEqual(calls, [{ method: 'listCategories', allowList: undefined }])
 
   context.listToolCategories('enabled')
   assert.deepEqual(calls, [
-    { method: 'listCategories', allowList: ['tool_map'] },
+    { method: 'listCategories', allowList: undefined },
     { method: 'listCategories', allowList: ['tool_map'] },
   ])
+})
+
+test('ToolContext all-scope category listing is not narrowed by the current visible allow-list', () => {
+  const calls: Array<{ method: string; allowList?: string[] }> = []
+  const helper = new ToolContextBuilder(
+    {
+      listAvailable: (_ctx: unknown, allowList?: string[]) => {
+        calls.push({ method: 'listAvailable', allowList })
+        return []
+      },
+      listCategories: (_ctx: unknown, allowList?: string[]) => {
+        calls.push({ method: 'listCategories', allowList })
+        return []
+      },
+      getOverviewWithDisabledTools: () => [],
+    } as any,
+    fakeActiveContextStore,
+    fakePayloadStore,
+    fakeContextRetrievalService
+  )
+
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: {
+      getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as any,
+    roleState: {
+      getAllowedToolNames: () => ['tool_map'],
+      getEnabledToolCategories: () => ['general'],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    query: async () => '',
+  })
+
+  context.listToolCategories('all')
+  assert.deepEqual(calls, [{ method: 'listCategories', allowList: undefined }])
 })
 
 test('full access does not auto-approve manual confirmation decisions', async () => {

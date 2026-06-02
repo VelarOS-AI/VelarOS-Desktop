@@ -20,8 +20,6 @@
  * 借用上限不超过其它分区的空闲额度之和；本模块只负责给出静态配额视图，借用决策在 governor。
  */
 
-import { isFiniteNumber } from '../typeGuards'
-
 import { resolveContextWindowBudget } from './contextBudget'
 
 export type ContextZoneId = 'system' | 'tools' | 'recall' | 'history'
@@ -39,8 +37,6 @@ export interface ContextZoneSpec {
   reservedRatio: number
   /** 软上限占可用窗口的比例。 */
   limitRatio: number
-  /** 该分区的绝对 token 上限（避免超大窗口下某分区无意义地膨胀）；null 表示不设绝对上限。 */
-  maxTokens: Nullable<number>
   /** 回收优先级，数字越小越先被回收/换出。 */
   evictionPriority: number
 }
@@ -69,29 +65,24 @@ export const DefaultContextZoneSpecs: Record<ContextZoneId, ContextZoneSpec> = {
     id: 'system',
     reservedRatio: 0.06,
     limitRatio: 0.25,
-    maxTokens: 40_000,
     evictionPriority: 90,
   },
   tools: {
     id: 'tools',
     reservedRatio: 0.04,
     limitRatio: 0.3,
-    // 工具 schema 绝对上限：约 80K tokens（≈320K 字符），与 expanded 档静态上限对齐。
-    maxTokens: 80_000,
     evictionPriority: 40,
   },
   recall: {
     id: 'recall',
     reservedRatio: 0,
     limitRatio: 0.18,
-    maxTokens: 60_000,
     evictionPriority: 10,
   },
   history: {
     id: 'history',
     reservedRatio: 0.25,
     limitRatio: 0.7,
-    maxTokens: null,
     evictionPriority: 70,
   },
 }
@@ -100,12 +91,8 @@ function resolveZoneBudget(
   spec: ContextZoneSpec,
   usableContextWindow: number,
 ): ContextZoneBudget {
-  const cap = isFiniteNumber(spec.maxTokens) ? Math.max(0, Math.floor(spec.maxTokens)) : null
-  const capped = (value: number): number => (cap === null ? value : Math.min(value, cap))
-
-  // 绝对上限同时约束保底与软上限，避免超大窗口下某分区配额无意义地膨胀。
-  const reservedTokens = capped(Math.max(0, Math.floor(usableContextWindow * spec.reservedRatio)))
-  const limitTokens = capped(Math.floor(usableContextWindow * spec.limitRatio))
+  const reservedTokens = Math.max(0, Math.floor(usableContextWindow * spec.reservedRatio))
+  const limitTokens = Math.floor(usableContextWindow * spec.limitRatio)
 
   return {
     id: spec.id,

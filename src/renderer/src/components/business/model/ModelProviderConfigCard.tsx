@@ -168,6 +168,18 @@ function ModelProviderConfigCardImpl({
           <div
             className={cx("apiKeyInputWrap", shouldShowApiKeyStatusIcon && "apiKeyInputWrapWithIcon")}
           >
+            <Input
+              className={cx("apiKeyInput", isApiKeyInvalid && "controlInvalid")}
+              size="sm"
+              type="password"
+              placeholder={copy.apiKeyLabel}
+              value={apiKey.value}
+              disabled={apiKey.disabled || apiKey.validationState?.status === 'valid'}
+              onChange={(event) => {
+                apiKey.onChange(event.target.value)
+              }}
+              onBlur={apiKey.onBlur}
+            />
             {apiKeyValidationStatus === 'valid' && (
               <CheckCircleIcon
                 className={cx("apiKeyStateIcon", "apiKeyStateSuccess")}
@@ -184,18 +196,6 @@ function ModelProviderConfigCardImpl({
                 aria-label={copy.validationInvalidLabel}
               />
             )}
-            <Input
-              className={cx("apiKeyInput", isApiKeyInvalid && "controlInvalid")}
-              size="sm"
-              type="password"
-              placeholder={copy.apiKeyLabel}
-              value={apiKey.value}
-              disabled={apiKey.disabled || apiKey.validationState?.status === 'valid'}
-              onChange={(event) => {
-                apiKey.onChange(event.target.value)
-              }}
-              onBlur={apiKey.onBlur}
-            />
           </div>
           <Button
             size="sm"

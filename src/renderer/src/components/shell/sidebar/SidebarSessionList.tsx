@@ -75,6 +75,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const {
     collapsed,
     sessions,
+    knownSessionIds,
     newSessionKind,
     activeSessionId,
     isDeleteDisabled,
@@ -163,12 +164,12 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     keyboardNavigationActive || transientKeyboardNavigationActive
 
   useEffect(() => {
-    const validSessionIds = new Set(sessions.map((session) => session.id))
+    const validSessionIds = new Set(knownSessionIds)
     setFolderConfig((current) => {
       const next = normalizeSidebarSessionFolderConfig(current, validSessionIds)
       return sameFolderConfig(current, next) ? current : next
     })
-  }, [sessions])
+  }, [knownSessionIds])
 
   useEffect(() => {
     saveSidebarSessionFolderConfig(folderConfig)
@@ -685,6 +686,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       <SidebarSessionSearchDialog
         open={searchOpen}
         sessions={sessions}
+        sessionKind={newSessionKind}
         activeSessionId={activeSessionId}
         onOpenChange={setSearchOpen}
         onNavigateChat={actions.onNavigateChat}
