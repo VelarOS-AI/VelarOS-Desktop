@@ -476,8 +476,13 @@ class PromptStateBuilder {
           output && isObject(output) ? (output as PromptStateToolOutputRecord) : null
         const value = outputRecord ? String(outputRecord.value ?? '') : ''
         const isErrorOutput = outputRecord?.type === 'error-text'
+        const looksTruncated =
+          /"?(?:__)?truncated"?\s*:\s*true/i.test(value) ||
+          /"hasMore"\s*:\s*true/i.test(value) ||
+          /"has_more"\s*:\s*true/i.test(value)
         const looksLikeFailure =
           isErrorOutput ||
+          looksTruncated ||
           /^Error:/i.test(value) ||
           /command not found|not found|success":false/i.test(value)
 

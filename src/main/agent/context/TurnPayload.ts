@@ -11,6 +11,9 @@ import type {
 import type { ToolContext } from '../../tools/ToolTypes'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 
+const RepeatedDebugUserPromptElideChars = 2_000
+const RepeatedDebugUserPromptPreviewChars = 120
+
 interface BuildTurnContextPayloadArgs {
   turn: number
   roleResolution: AgentRoleResolution
@@ -75,17 +78,28 @@ class TurnPayload {
       promptSegments,
       skippedPromptSegments,
       recalledMemories: recalledMemories ?? [],
-      messages: history
-        .filter((message) => !isInternalFollowUpMessage(message))
-        .map((message) => ({
-          role: message.role,
-          content: this.serializeDebugContent(message.content),
-        })),
+      messages: this.serializeDebugMessages(history, turn),
       allowedTools: visibleTools,
       enabledToolCategories: visibleCategories,
       toolSchemaTelemetry: toNullable(toolSchemaTelemetry),
       runProfileTelemetry: toNullable(runProfileTelemetry),
     }
+  }
+
+  private serializeDebugMessages(
+    history: ModelMessage[],
+    turn: number
+  ): StreamTurnContextPayload['messages'] {
+    const visibleHistory = history.filter((message) => !isInternalFollowUpMessage(message))
+
+    return visibleHistory.map((message, index) => ({
+      role: message.role,
+      content: this.serializeDebugContent(message.content, {
+        role: message.role,
+        repeatedTurn: turn > 1,
+        isHistoricalMessage: index < visibleHistory.length - 1,
+      }),
+    }))
   }
 
   private summarizeBinaryValue(value: any): any {
@@ -108,8 +122,27 @@ class TurnPayload {
     return value
   }
 
-  private serializeDebugContent(content: ModelMessage['content']): any {
+  private serializeDebugContent(
+    content: ModelMessage['content'],
+    options: {
+      role?: ModelMessage['role']
+      repeatedTurn?: boolean
+      isHistoricalMessage?: boolean
+    } = {}
+  ): any {
     if (isString(content)) {
+      if (
+        options.role === 'user' &&
+        options.repeatedTurn &&
+        options.isHistoricalMessage &&
+        content.length > RepeatedDebugUserPromptElideChars
+      ) {
+        return [
+          `[earlier user message omitted from repeated debug payload; originalChars=${content.length}]`,
+          content.slice(0, RepeatedDebugUserPromptPreviewChars),
+        ].join('\n')
+      }
+
       return content
     }
 

@@ -463,10 +463,19 @@ class CodingSessionTracker {
       return
     }
 
+    let recordedExternalMutation = false
     for (const raw of relativePaths) {
       const rel = this.normalizeWorkspaceRelativePath(raw)
       if (!rel) continue
+      if (this.externallyTouchedPaths.has(rel)) continue
       this.externallyTouchedPaths.add(rel)
+      this.modifiedPaths.add(rel)
+      recordedExternalMutation = true
+    }
+
+    if (recordedExternalMutation) {
+      this.editVersion += 1
+      this.resetVerificationStateForEdits()
     }
   }
 

@@ -19,12 +19,13 @@ class CommandVerification {
     stdout: string,
     stderr: string,
     timedOut: boolean,
-    success: boolean
+    success: boolean,
+    truncated = false
   ): WorkspaceVerificationSummary {
     return {
       kind: this.detectKind(command),
-      status: this.detectStatus(timedOut, success),
-      issues: this.extractIssues(stdout, stderr),
+      status: this.detectStatus(timedOut, success, truncated),
+      issues: this.extractIssues(stdout, stderr, truncated),
     }
   }
 
@@ -73,16 +74,24 @@ class CommandVerification {
   }
 
   /** 超时优先级高于 exitCode 成功/失败。 */
-  private detectStatus(timedOut: boolean, success: boolean): WorkspaceVerificationStatus {
+  private detectStatus(
+    timedOut: boolean,
+    success: boolean,
+    truncated: boolean
+  ): WorkspaceVerificationStatus {
     if (timedOut) {
       return 'timed-out'
+    }
+
+    if (success && truncated) {
+      return 'unknown'
     }
 
     return success ? 'passed' : 'failed'
   }
 
   /** 从 stderr + stdout 中提取疑似错误行。 */
-  private extractIssues(stdout: string, stderr: string): string[] {
+  private extractIssues(stdout: string, stderr: string, truncated: boolean): string[] {
     const combined = `${stderr}\n${stdout}`
     const lines = combined
       .split(/\r?\n/)
@@ -90,6 +99,12 @@ class CommandVerification {
       .filter(Boolean)
 
     const issueLines = lines.filter((line) => this.looksLikeIssue(line))
+    if (truncated) {
+      issueLines.unshift(
+        'truncated output: command output was cut off and cannot be treated as complete evidence'
+      )
+    }
+
     return issueLines.slice(0, MAX_VERIFICATION_ISSUES)
   }
 

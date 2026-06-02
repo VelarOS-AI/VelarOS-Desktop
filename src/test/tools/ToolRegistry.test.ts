@@ -597,6 +597,8 @@ test('ToolBootstrap registers system and workspace command tools without name co
 
   assert.ok(registry.names.includes('run_command'))
   assert.ok(registry.names.includes('velaros_workspace_run_command'))
+  assert.ok(registry.names.includes('velaros_workspace_read'))
+  assert.ok(registry.names.includes('velaros_workspace_prepare_edit'))
 })
 
 test('ToolBootstrap logs registered tool summary once', () => {

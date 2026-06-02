@@ -1838,6 +1838,50 @@ function summarizeReplacePages(
     .map(summarizeReplacePage)
 }
 
+const DeprecatedWorkspaceToolPageAliases: Readonly<Record<string, readonly string[]>> = {
+  'tool:velaros_workspace_write': [
+    'tool:velaros_workspace_prepare_edit',
+    'tool:velaros_workspace_commit_edit',
+  ],
+  'tool:velaros_workspace_edit_file': [
+    'tool:velaros_workspace_prepare_edit',
+    'tool:velaros_workspace_commit_edit',
+  ],
+  'tool:velaros_workspace_run': ['tool:velaros_workspace_run_command'],
+}
+
+function resolveUnavailableTargetRecommendations(
+  cardsById: ReadonlyMap<string, ToolDiscoveryCard>,
+  unavailableIds: readonly string[]
+): {
+  recommendedPageIn: string[]
+  recommendedTools: string[]
+} {
+  const recommendedPageIn: string[] = []
+  const recommendedTools: string[] = []
+
+  for (const unavailableId of unavailableIds) {
+    for (const candidateId of DeprecatedWorkspaceToolPageAliases[unavailableId] ?? []) {
+      const card = cardsById.get(candidateId)
+      if (!card || card.kind !== 'tool') {
+        continue
+      }
+      if (card.availability === 'visible') {
+        recommendedTools.push(card.name)
+        continue
+      }
+      if (card.availability === 'loadable' || card.availability === 'requires_approval') {
+        recommendedPageIn.push(card.id)
+      }
+    }
+  }
+
+  return {
+    recommendedPageIn: [...new Set(recommendedPageIn)],
+    recommendedTools: [...new Set(recommendedTools)],
+  }
+}
+
 function hasToolSpaceReason(
   details: readonly ToolSpaceReplacePageDetail[],
   layer: ToolDiscoveryReason['layer'],
@@ -1920,6 +1964,14 @@ function buildReplaceNextTurnHint(input: {
 
   if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) {
     return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。'
+  }
+
+  if (!input.recommendedTools.isEmpty) {
+    return `没有新的工具页被换入；目标页不可用。下一步直接调用 ${input.recommendedTools.join(', ')}，不要重复 page-in unavailable targets。`
+  }
+
+  if (!input.recommendedPageIn.isEmpty) {
+    return `没有新的工具页被换入；目标页不可用。先 tool_replace(pageIn:${JSON.stringify(input.recommendedPageIn)}) 换入推荐页，下一轮调用真实工具；不要重复 page-in unavailable targets。`
   }
 
   if (!input.requiresApprovalDetails.isEmpty || !input.requiresUserActionDetails.isEmpty) {
@@ -2078,6 +2130,22 @@ export async function replaceToolSpacePages(
     ...requiresUserActionDetails,
     ...skippedPageDetails,
   ])
+  const unavailableTargetRecommendation = resolveUnavailableTargetRecommendations(
+    cardsById,
+    skippedPages
+  )
+  const recommendedPageIn = [
+    ...new Set([
+      ...bootstrapRecommendation.recommendedPageIn,
+      ...unavailableTargetRecommendation.recommendedPageIn,
+    ]),
+  ]
+  const recommendedTools = [
+    ...new Set([
+      ...bootstrapRecommendation.recommendedTools,
+      ...unavailableTargetRecommendation.recommendedTools,
+    ]),
+  ]
   const preparedToolSet = new Set(preparedTools)
   const enabledCapabilitySetForResult = new Set(enabledCapabilities)
 
@@ -2097,8 +2165,8 @@ export async function replaceToolSpacePages(
     skippedPageDetails,
     unavailableTargets: [...new Set(skippedPages)],
     unavailableTargetDetails,
-    recommendedPageIn: bootstrapRecommendation.recommendedPageIn,
-    recommendedTools: bootstrapRecommendation.recommendedTools,
+    recommendedPageIn,
+    recommendedTools,
     userActionHint: bootstrapRecommendation.userActionHint,
     blockedBy: [
       ...new Set(
@@ -2115,8 +2183,8 @@ export async function replaceToolSpacePages(
       requiresApprovalDetails,
       requiresUserActionDetails,
       skippedPageDetails,
-      recommendedPageIn: bootstrapRecommendation.recommendedPageIn,
-      recommendedTools: bootstrapRecommendation.recommendedTools,
+      recommendedPageIn,
+      recommendedTools,
       userActionHint: bootstrapRecommendation.userActionHint,
       missingWorkspaceRoot: bootstrapRecommendation.missingWorkspaceRoot,
     }),

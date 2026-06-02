@@ -5,6 +5,8 @@ import {
   AgentTurnCapWindDownMargin,
   SoloLoopMaxTurnsHardCap,
 } from '@velaros/core/constants/subAgent'
+import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
+import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import { logRuntime, type ScopedLog } from '@velaros/core/logger'
 import type {
   AgentConfig,
@@ -40,8 +42,8 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import {
-  ContextMemoryBudgetGovernor,
   type ContextMemoryBudgetAllocation,
+  ContextMemoryBudgetGovernor,
 } from './context'
 import {
   type ContextDegradeAction,
@@ -81,6 +83,132 @@ import type {
 // 每隔多少轮触发一次 codingSignals 刷新。3 在“吐槽信号过期”和“重复 IO”之间的折中：
 // 一轮工具调用通常会动几个文件，3 轮内重新收集一次足以反映最新工作区/记忆状态。
 const CodingSignalsRefreshIntervalTurns = 3
+const WorkspaceExecuteCommandToolName = 'velaros_workspace_run_command'
+const WorkspaceCoreProtectedToolNames = new Set<string>([
+  WorkspaceKernelToolNames.status,
+  WorkspaceKernelToolNames.read,
+  WorkspaceKernelToolNames.stat,
+  WorkspaceKernelToolNames.search,
+  WorkspaceKernelToolNames.listFiles,
+  WorkspaceKernelToolNames.diff,
+  WorkspaceKernelToolNames.prepareEdit,
+  WorkspaceKernelToolNames.commitEdit,
+  WorkspaceKernelToolNames.applyEdit,
+  WorkspaceKernelToolNames.validate,
+  WorkspaceExecuteCommandToolName,
+])
+
+interface SoloLoopToolCategory<TTool extends { name: string } = { name: string }> {
+  category: { id: ToolCategoryId }
+  tools: TTool[]
+}
+
+type SoloLoopProtectedToolCategory = SoloLoopToolCategory
+
+interface ResolveSoloLoopProtectedToolsArgs {
+  enabledToolCategories: SoloLoopProtectedToolCategory[]
+  budgetOverrideToolCategories: ReadonlySet<ToolCategoryId> | readonly ToolCategoryId[]
+  budgetOverrideToolNames: readonly string[]
+}
+
+interface ResolveSoloLoopToolCategoriesForExposureArgs<TTool extends { name: string }> {
+  visibleEnabledToolCategories: Array<SoloLoopToolCategory<TTool>>
+  runtimeToolCategories: Array<SoloLoopToolCategory<TTool>>
+  enabledToolCategoryIds: readonly ToolCategoryId[]
+  budgetOverrideToolCategories: ReadonlySet<ToolCategoryId> | readonly ToolCategoryId[]
+}
+
+function mergeSoloLoopToolCategory<TTool extends { name: string }>(
+  target: Map<ToolCategoryId, SoloLoopToolCategory<TTool>>,
+  entry: SoloLoopToolCategory<TTool>
+): void {
+  const existing = target.get(entry.category.id)
+  if (!existing) {
+    target.set(entry.category.id, {
+      category: entry.category,
+      tools: [...entry.tools],
+    })
+    return
+  }
+
+  const existingToolNames = new Set(existing.tools.map((tool) => tool.name))
+  for (const tool of entry.tools) {
+    if (!existingToolNames.has(tool.name)) {
+      existing.tools.push(tool)
+      existingToolNames.add(tool.name)
+    }
+  }
+}
+
+function resolveSoloLoopToolCategoriesForExposure<TTool extends { name: string }>({
+  visibleEnabledToolCategories,
+  runtimeToolCategories,
+  enabledToolCategoryIds,
+  budgetOverrideToolCategories,
+}: ResolveSoloLoopToolCategoriesForExposureArgs<TTool>): Array<SoloLoopToolCategory<TTool>> {
+  const merged = new Map<ToolCategoryId, SoloLoopToolCategory<TTool>>()
+  const budgetOverrideCategoryIds =
+    budgetOverrideToolCategories instanceof Set
+      ? [...budgetOverrideToolCategories]
+      : [...budgetOverrideToolCategories]
+  const recoverableCategoryIds = new Set(
+    expandWorkspaceBundleInCategoryList([...enabledToolCategoryIds, ...budgetOverrideCategoryIds])
+  )
+
+  for (const entry of visibleEnabledToolCategories) {
+    mergeSoloLoopToolCategory(merged, entry)
+  }
+
+  for (const entry of runtimeToolCategories) {
+    if (recoverableCategoryIds.has(entry.category.id)) {
+      mergeSoloLoopToolCategory(merged, entry)
+    }
+  }
+
+  return [...merged.values()]
+}
+
+function resolveSoloLoopProtectedTools({
+  enabledToolCategories,
+  budgetOverrideToolCategories,
+  budgetOverrideToolNames,
+}: ResolveSoloLoopProtectedToolsArgs): string[] {
+  const protectedTools = new Set<string>()
+  const budgetOverrideCategorySet =
+    budgetOverrideToolCategories instanceof Set
+      ? budgetOverrideToolCategories
+      : new Set<ToolCategoryId>(budgetOverrideToolCategories)
+  const enabledToolNames = new Set(
+    enabledToolCategories.flatMap((entry) => entry.tools.map((tool) => tool.name))
+  )
+  const workspaceEnabled = enabledToolCategories.some((entry) =>
+    entry.category.id.startsWith('workspace-')
+  )
+
+  for (const entry of enabledToolCategories) {
+    if (!budgetOverrideCategorySet.has(entry.category.id)) {
+      continue
+    }
+
+    for (const tool of entry.tools) {
+      protectedTools.add(tool.name)
+    }
+  }
+
+  if (workspaceEnabled) {
+    for (const toolName of WorkspaceCoreProtectedToolNames) {
+      if (enabledToolNames.has(toolName)) {
+        protectedTools.add(toolName)
+      }
+    }
+  }
+
+  for (const toolName of budgetOverrideToolNames) {
+    protectedTools.add(toolName)
+  }
+
+  return [...protectedTools]
+}
 
 interface SoloLoopRoleRuntime {
   provider: StreamTurnProvider
@@ -107,6 +235,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
   AutoVerificationToolContext & {
     codingSession: StreamTurnToolContext['codingSession'] & {
       enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+      getEnabledToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolNames: () => string[]
       getToolUsageScores?: () => Readonly<Record<string, number>>
@@ -410,14 +539,20 @@ class SoloStreamLoop<
           `run profile ${runProfile}`
         )
       }
-      const enabledToolCategories = args.toolContext.listToolCategories('enabled')
       const budgetOverrideCategories = new Set(
         args.toolContext.codingSession.getBudgetOverrideToolCategories()
       )
-      const protectedTools = enabledToolCategories
-        .filter((entry) => budgetOverrideCategories.has(entry.category.id))
-        .flatMap((entry) => entry.tools.map((tool) => tool.name))
-      protectedTools.push(...args.toolContext.codingSession.getBudgetOverrideToolNames())
+      const enabledToolCategories = resolveSoloLoopToolCategoriesForExposure({
+        visibleEnabledToolCategories: args.toolContext.listToolCategories('enabled'),
+        runtimeToolCategories: args.toolContext.listToolCategories('all'),
+        enabledToolCategoryIds: args.toolContext.codingSession.getEnabledToolCategories(),
+        budgetOverrideToolCategories: budgetOverrideCategories,
+      })
+      const protectedTools = resolveSoloLoopProtectedTools({
+        enabledToolCategories,
+        budgetOverrideToolCategories: budgetOverrideCategories,
+        budgetOverrideToolNames: args.toolContext.codingSession.getBudgetOverrideToolNames(),
+      })
       const enabledToolDescriptors = enabledToolCategories.flatMap((entry) => entry.tools)
       const baseAllowedTools = resolveSoloLoopTools({
         configuredTools: args.config.tools,
@@ -956,7 +1091,7 @@ class SoloStreamLoop<
   }
 }
 
-export { SoloStreamLoop }
+export { resolveSoloLoopProtectedTools, resolveSoloLoopToolCategoriesForExposure, SoloStreamLoop }
 export { SoloStreamLoop as AgentSoloModeStreamLoop }
 export type {
   ExecuteSoloModeStreamLoopArgs,

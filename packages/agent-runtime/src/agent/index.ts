@@ -16,6 +16,7 @@ export type {
   CodingSessionTrackerOptions,
 } from './CodingSessionTracker'
 export { CodingSessionTracker } from './CodingSessionTracker'
+export * from './context'
 export type { BuiltContext, ContextSegment } from './ContextBuilder'
 export {
   ContextBuilder,
@@ -59,7 +60,6 @@ export {
   MinCalibrationFactor,
 } from './ContextUsageCalibrator'
 export * from './history'
-export * from './context'
 export type {
   AgentLoopContextCompactionPayload,
   AgentLoopLogger,
@@ -174,7 +174,12 @@ export type {
   SoloLoopTurnRunner,
   SoloModeStreamLoopResult,
 } from './SoloLoop'
-export { SoloStreamLoop as AgentSoloModeStreamLoop, SoloStreamLoop } from './SoloLoop'
+export {
+  SoloStreamLoop as AgentSoloModeStreamLoop,
+  resolveSoloLoopProtectedTools,
+  resolveSoloLoopToolCategoriesForExposure,
+  SoloStreamLoop,
+} from './SoloLoop'
 export type { SoloProfileSkillRepository } from './SoloProfile'
 export { SoloProfile as SoloModeAgentProfile, SoloProfile } from './SoloProfile'
 export * from './stream'

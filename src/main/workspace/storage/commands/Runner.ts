@@ -383,7 +383,8 @@ class CommandRunner {
         stdout,
         stderr,
         timedOut,
-        success
+        success,
+        truncated
       ),
       systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
         scope: 'workspace',

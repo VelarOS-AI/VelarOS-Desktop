@@ -9,13 +9,28 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { AgentHistoryHelper } from '@velaros/agent-runtime'
+import { AgentHistoryHelper, AgentLoopHistoryManager } from '@velaros/agent-runtime'
 
 import { serializeToolResultForModel } from '../../../../shared/utils/toolResultSerialization'
 
 const helper = new AgentHistoryHelper()
 const model = 'unknown-model'
 const systemPrompt = 'system'
+
+function createLoopHistoryManager(): AgentLoopHistoryManager<any, any> {
+  return new AgentLoopHistoryManager(
+    new AgentHistoryHelper(),
+    { emitContextCompaction: () => undefined },
+    {
+      listAvailable: () => [],
+      estimateToolsSerializedChars: () => 0,
+    },
+    {
+      info: () => undefined,
+      warn: () => undefined,
+    }
+  )
+}
 
 function createLargeUserTurn(turnId: string, size: number): ModelMessage[] {
   return [
@@ -263,6 +278,37 @@ test('compactHistory does not recycle boilerplate instructions as progress', () 
     summary,
     /- 历史进展：[^\n]*(更早的对话已被压缩|重要：摘要中的所有内容|当前任务以最新)/,
   )
+})
+
+test('prepareHistory proactively compacts long solo task anchors after repeated turns', () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: `original task ${'x'.repeat(24_000)}` },
+    { role: 'assistant', content: 'I inspected the workspace.' },
+    { role: 'user', content: 'continue' },
+    { role: 'assistant', content: 'I found the command routing issue.' },
+    { role: 'user', content: 'continue' },
+    { role: 'assistant', content: 'I found the truncation issue.' },
+    { role: 'user', content: 'continue latest' },
+  ]
+
+  createLoopHistoryManager().prepareHistory({
+    mode: 'solo',
+    model,
+    systemPrompt,
+    history,
+    turn: 6,
+    contextUsageOptions: { contextWindow: 50_000 },
+    toolContext: {
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+    },
+  })
+
+  assert.equal(history[0]?.role, 'assistant')
+  assert.match(extractText(history[0] as ModelMessage), /更早的对话已被压缩/)
+  assert.doesNotMatch(JSON.stringify(history), /x{500}/)
 })
 
 test('sanitizeHistory summarizes large legacy generated-file tool values', () => {

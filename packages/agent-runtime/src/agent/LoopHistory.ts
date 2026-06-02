@@ -41,6 +41,11 @@ const PredictiveLookaheadMarginPercent = 12
 const MinPredictiveTriggerPercent = 55
 /** 逐轮用量增速 EMA 学习率。 */
 const UsageGrowthEmaRate = 0.5
+/** 长 solo 执行进入多轮后，过长首轮任务提示不应一直原样随每轮请求重复发送。 */
+const SoloLongTaskAnchorCompactionTurn = 6
+const SoloLongTaskAnchorMinChars = 4_000
+const SoloLongTaskAnchorMinMessages = 6
+const SoloLongTaskAnchorTargetPercent = 1
 
 interface AgentLoopLogger {
   info(message: string, details?: Record<string, unknown>): void
@@ -216,13 +221,21 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
 
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
 
+    const proactiveSoloCompaction = this.shouldProactivelyCompactLongSoloTaskAnchor(args)
     const predictiveTrigger = this.resolvePredictiveCompactionTrigger()
     const compaction = this.historyHelper.compactHistory(
       args.model,
       args.systemPrompt,
       args.history,
       args.contextUsageOptions,
-      isNumber(predictiveTrigger) ? { triggerPercent: predictiveTrigger } : {}
+      proactiveSoloCompaction
+        ? {
+            triggerPercent: 0,
+            targetPercent: SoloLongTaskAnchorTargetPercent,
+          }
+        : isNumber(predictiveTrigger)
+          ? { triggerPercent: predictiveTrigger }
+          : {}
     )
     this.updateUsageGrowthTracker(compaction.estimatedBefore.percent)
     if (compaction.compacted) {
@@ -578,6 +591,24 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     }
 
     this.lastUsagePercent = currentPercent
+  }
+
+  private shouldProactivelyCompactLongSoloTaskAnchor(
+    args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>
+  ): boolean {
+    if (
+      args.mode !== 'solo' ||
+      args.turn < SoloLongTaskAnchorCompactionTurn ||
+      args.history.length < SoloLongTaskAnchorMinMessages
+    ) {
+      return false
+    }
+
+    const firstUser = args.history.find((message) => message.role === 'user')
+    return (
+      isString(firstUser?.content) &&
+      firstUser.content.length >= SoloLongTaskAnchorMinChars
+    )
   }
 
   private ensureNonEmptyHistory(

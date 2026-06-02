@@ -173,7 +173,8 @@ class SystemCommands {
             stdoutBuffer.text,
             stderrBuffer.text,
             timedOut,
-            !timedOut && exitCode === 0
+            !timedOut && exitCode === 0,
+            truncated
           ),
           systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
             scope: 'system',
@@ -265,6 +266,7 @@ class SystemCommands {
           stdoutBuffer.text
         )
         const success = exitCode === 0 && !!pid
+        const truncated = stdoutBuffer.truncated || stderrBuffer.truncated
         const result: SystemCommandResult = {
           command,
           cwd: cwdPath,
@@ -274,7 +276,7 @@ class SystemCommands {
           stderr: stderrBuffer.text,
           durationMs,
           timedOut: false,
-          truncated: stdoutBuffer.truncated || stderrBuffer.truncated,
+          truncated,
           success,
           backgroundProcess: {
             pid,
@@ -295,7 +297,8 @@ class SystemCommands {
             cleanedStdout,
             stderrBuffer.text,
             false,
-            success
+            success,
+            truncated
           ),
           systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
             scope: 'system',
@@ -356,7 +359,8 @@ class SystemCommands {
         stdout,
         failureStderr,
         false,
-        false
+        false,
+        truncated
       ),
       systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
         scope: 'system',

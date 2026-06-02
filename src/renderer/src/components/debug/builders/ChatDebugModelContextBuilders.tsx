@@ -206,6 +206,14 @@ function resolveProviderRequestEstimateTargetSnapshotId(
   return sorted.at(-1)?.id ?? null
 }
 
+function sortTurnContextSnapshots(
+  snapshots: ChatTurnContextSnapshot[]
+): ChatTurnContextSnapshot[] {
+  return [...snapshots].sort(
+    (left, right) => left.turn - right.turn || left.timestamp - right.timestamp
+  )
+}
+
 function formatTimestampForDownload(timestamp: number, locale: AppLocale): string {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
@@ -475,7 +483,7 @@ export function buildModelContextItems(
   locale: AppLocale,
   providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate> = null
 ): DisclosureItem[] {
-  const sorted = [...turnContexts].sort((left, right) => left.timestamp - right.timestamp)
+  const sorted = sortTurnContextSnapshots(turnContexts)
   const targetSnapshotId = resolveProviderRequestEstimateTargetSnapshotId(
     sorted,
     providerRequestEstimate
@@ -505,7 +513,7 @@ export function buildModelContextDownloadText(
   locale: AppLocale,
   providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate> = null
 ): string {
-  const sorted = [...turnContexts].sort((left, right) => left.timestamp - right.timestamp)
+  const sorted = sortTurnContextSnapshots(turnContexts)
   if (sorted.isEmpty) {
     if (!providerRequestEstimate?.ledger?.length) {
       return ''

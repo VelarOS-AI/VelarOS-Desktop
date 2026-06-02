@@ -14,7 +14,10 @@ import {
   ToolCategoryDefinitions,
 } from '@velaros/agent-runtime'
 
-function createToolCategoryOverview(categoryId: 'general' | 'memory', toolNames: string[]) {
+function createToolCategoryOverview(
+  categoryId: keyof typeof ToolCategoryDefinitions,
+  toolNames: string[]
+) {
   return {
     category: ToolCategoryDefinitions[categoryId],
     enabled: true,
@@ -121,4 +124,108 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
   assert.equal(ids.includes('runtime.tool-capability-map'), false)
   assert.equal(ids.includes('runtime.memory-autonomy'), false)
   assert.equal(ids.includes('runtime.memory-manual-only'), false)
+})
+
+test('PromptStateBuilder treats truncated tool results as recent evidence gaps', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  const result = await builder.build({
+    messages: [
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'tool-1',
+            toolName: 'run_command',
+            output: {
+              type: 'text',
+              value: '{"success":true,"truncated":true,"stdout":"first partial output"}',
+            },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'tool-2',
+            toolName: 'velaros_workspace_read',
+            output: {
+              type: 'text',
+              value: '{"truncated":true,"hasMore":true,"content":"second partial output"}',
+            },
+          },
+        ],
+      },
+    ],
+    roleResolution: {
+      id: 'coder',
+      label: 'Coder',
+      workflowType: 'coding-task',
+      allowedTools: ['tool_map', 'run_command', 'velaros_workspace_read'],
+    },
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+      listToolCategories: (scope: string) =>
+        scope === 'enabled'
+          ? [
+              createToolCategoryOverview('general', ['tool_map', 'run_command']),
+              createToolCategoryOverview('workspace-inspect', ['velaros_workspace_read']),
+            ]
+          : [
+              createToolCategoryOverview('general', ['tool_map', 'run_command']),
+              createToolCategoryOverview('workspace-inspect', ['velaros_workspace_read']),
+            ],
+      isBrowserModeActive: () => false,
+      codingSession: {
+        getSnapshot: () => ({
+          latestVerificationStatus: null,
+          modifiedPaths: [],
+          reminderIssuedForCurrentEdits: false,
+        }),
+        hasToolCategoryAccess: () => true,
+        isMemoryAutonomyEnabled: () => false,
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+        getToolSurfaceProfile: () => 'guided',
+        getRunProfile: () => 'balanced',
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: '/tmp/project',
+          workspaceRoots: [{ path: '/tmp/project', source: 'user', active: true }],
+        }),
+        canRefreshShellEnvironment: () => true,
+        canStartBackgroundCommands: () => true,
+      },
+      browser: {
+        getContext: () => null,
+        listFiles: async () => [],
+      },
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
+    runProfile: 'balanced',
+  })
+
+  assert.equal(result.facts.hasRecentToolFailures, true)
 })

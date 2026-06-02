@@ -367,19 +367,25 @@ class ChatContextRetrievalService {
   public async getRetrievalIndexDiagnostics(
     sessionId: string
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
-    const diagnostics = await (this.indexStore.getDiagnostics?.(sessionId))
+    const normalizedSessionId = sessionId.trim()
+    let diagnostics = await (this.indexStore.getDiagnostics?.(normalizedSessionId))
     if (!diagnostics) {
       return null
     }
 
-    const telemetry = this.indexBuildTelemetryBySession.get(sessionId.trim())
+    if (!diagnostics.fresh) {
+      await this.loadRetrievalIndex(normalizedSessionId)
+      diagnostics = (await this.indexStore.getDiagnostics?.(normalizedSessionId)) ?? diagnostics
+    }
+
+    const telemetry = this.indexBuildTelemetryBySession.get(normalizedSessionId)
 
     return {
       ...diagnostics,
       lastLoadSource: telemetry?.lastLoadSource ?? diagnostics.lastLoadSource,
       lastBuildDurationMs: telemetry?.lastBuildDurationMs ?? diagnostics.lastBuildDurationMs,
       lastBuiltAt: telemetry?.lastBuiltAt ?? diagnostics.lastBuiltAt,
-      recentQueries: this.queryTraceStore.getRecent(sessionId),
+      recentQueries: this.queryTraceStore.getRecent(normalizedSessionId),
     }
   }
 

@@ -2239,6 +2239,59 @@ test('tool_replace page-in records exact tool budget override', async () => {
   assert.equal(result.activeThisTurn, false)
 })
 
+test('tool_replace recommends workspace edit tools for old workspace write aliases', async () => {
+  const result = (await builtinTools.tool_replace.execute(
+    {
+      pageIn: ['tool:velaros_workspace_write', 'tool:velaros_workspace_edit_file'],
+      reason: 'Need to edit workspace files',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', 'workspace-edit'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          ['general', 'workspace-edit'].includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'workspace-edit', label: '工作区修改' },
+          enabled: true,
+          tools: [
+            {
+              name: 'velaros_workspace_prepare_edit',
+              description: '准备编辑事务并返回预览 diff。',
+              permissions: ['fs:write'],
+            },
+            {
+              name: 'velaros_workspace_commit_edit',
+              description: '一步准备、校验并按需应用编辑事务。',
+              permissions: ['fs:write'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    unavailableTargets: string[]
+    recommendedPageIn: string[]
+    nextTurnHint: string
+  }
+
+  assert.deepEqual(result.unavailableTargets, [
+    'tool:velaros_workspace_write',
+    'tool:velaros_workspace_edit_file',
+  ])
+  assert.deepEqual(result.recommendedPageIn, [
+    'tool:velaros_workspace_prepare_edit',
+    'tool:velaros_workspace_commit_edit',
+  ])
+  assert.match(result.nextTurnHint, /velaros_workspace_prepare_edit/)
+})
+
 test('tool_replace can load a hidden tool by enabling its capability first', async () => {
   const loadedToolNames: string[] = []
   const requestedCategories: ToolCategoryId[][] = []

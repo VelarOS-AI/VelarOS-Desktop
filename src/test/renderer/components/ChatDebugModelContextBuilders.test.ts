@@ -8,7 +8,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildProviderRequestLedgerDetails } from '../../../renderer/src/components/debug/builders/ChatDebugModelContextBuilders'
+import {
+  buildModelContextDownloadText,
+  buildModelContextItems,
+  buildProviderRequestLedgerDetails,
+} from '../../../renderer/src/components/debug/builders/ChatDebugModelContextBuilders'
+import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
 
 test('buildProviderRequestLedgerDetails groups compiler ledger entries by memory zone', () => {
   const details = buildProviderRequestLedgerDetails({
@@ -82,4 +87,43 @@ test('buildProviderRequestLedgerDetails groups compiler ledger entries by memory
   assert.equal(details.zoneTotals[1]?.zone, 'tool-payloads')
   assert.equal(details.topLedgerEntries[0]?.id, 'message:1')
   assert.equal(details.topLedgerEntries[1]?.id, 'tool:1')
+})
+
+function createSnapshot(turn: number, timestamp: number): ChatTurnContextSnapshot {
+  return {
+    id: `turn-${turn}`,
+    timestamp,
+    turn,
+    roleId: 'coder',
+    roleLabel: 'Coder',
+    roleDescription: '',
+    workflowType: 'coding-task',
+    roleExpectedOutput: 'implementation',
+    roleSkillMarkdown: '',
+    roleRouteNote: '',
+    roleRuntimeModel: null,
+    systemPrompt: `system ${turn}`,
+    devEnvironmentContext: null,
+    stableCutoff: 0,
+    promptSegments: [],
+    skippedPromptSegments: [],
+    recalledMemories: [],
+    messages: [{ role: 'user', content: `turn ${turn}` }],
+    allowedTools: [],
+    enabledToolCategories: [],
+    clientRequest: null,
+    assistantResponse: null,
+  }
+}
+
+test('model context builders order snapshots by turn before timestamp', () => {
+  const snapshots = [createSnapshot(9, 100), createSnapshot(1, 200)]
+  const items = buildModelContextItems(snapshots, 'zh-CN')
+  const download = buildModelContextDownloadText(snapshots, 'zh-CN')
+
+  assert.deepEqual(
+    items.map((item) => item.id),
+    ['turn-1', 'turn-9']
+  )
+  assert.ok(download.indexOf('# 第 1 轮') < download.indexOf('# 第 9 轮'))
 })

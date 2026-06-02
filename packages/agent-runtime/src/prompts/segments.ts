@@ -305,6 +305,12 @@ function hasWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): boolean {
 function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
   const lines = ['Workspace 工具协议：']
 
+  if (hasRuntimeTool(snapshot, 'run_command') && hasWorkspaceToolProtocol(snapshot)) {
+    lines.push(
+      '- 当前已有工作区工具时，项目文件读写、diff、编辑和项目内命令优先使用 workspace 工具；run_command 只用于系统级诊断、跨工作区探测或 workspace 工具明确不可用的兜底。'
+    )
+  }
+
   if (hasWorkspaceInspectCapability(snapshot)) {
     lines.push(
       '- workspace inspect：遵循 velaros_workspace_list_files/velaros_workspace_search -> velaros_workspace_file_stat/velaros_workspace_read(bounded) -> velaros_workspace_resolve_target -> velaros_workspace_build_evidence；路径、目录树、glob 和深度发现用 velaros_workspace_list_files，limit 必传，深度字段是 maxDepth 不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。velaros_workspace_read 只用于文件正文窗口读取，字段是 paths/range:{startLine,endLine}/maxChars/maxBytes，不支持 ranges 或顶层 startLine/endLine，也不要把 maxDepth 等目录发现字段传给 read。先定位候选，再有界读取，再解析目标，最后形成带 revision/citation 的 EvidencePack。禁止整文件盲读；读结果 stale:true 必须重读。'

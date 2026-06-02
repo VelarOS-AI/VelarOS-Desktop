@@ -565,6 +565,18 @@ test('CodingSessionTracker clears external filesystem touches after successful w
   assert.deepEqual([...tracker.getWorkspaceExternallyTouchedPaths()], [])
 })
 
+test('CodingSessionTracker treats external filesystem touches as unverified workspace changes', () => {
+  const tracker = new CodingSessionTracker(['workspace-inspect', 'workspace-execute'])
+
+  tracker.notifyExternalFilesystemTouches(['src/main.ts'])
+
+  const snapshot = tracker.getSnapshot()
+  assert.deepEqual(snapshot.modifiedPaths, ['src/main.ts'])
+  assert.equal(snapshot.hasWorkspaceEdits, true)
+  assert.equal(snapshot.needsChangeInspection, true)
+  assert.equal(snapshot.needsVerificationCommand, true)
+})
+
 test('CodingSessionTracker reports each tool-space page-in eviction once until it recovers', () => {
   const tracker = new CodingSessionTracker(['general'])
 

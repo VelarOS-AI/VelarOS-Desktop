@@ -452,6 +452,103 @@ test('ChatContextRetrievalService exposes retrieval index diagnostics when avail
   assert.equal(result?.lastLoadSource, 'fresh-index')
 })
 
+test('ChatContextRetrievalService repairs missing retrieval index during diagnostics', async () => {
+  let savedIndex: Nullable<ChatContextRetrievalIndexSnapshot> = null
+  let diagnosticsCalls = 0
+  let loadMessagesCount = 0
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => {
+        loadMessagesCount += 1
+        return [
+          {
+            id: 'message-1',
+            role: 'user',
+            blocks: [{ type: 'text', text: 'Need retrieval diagnostics to self repair' }],
+            timestamp: 100,
+          },
+        ]
+      },
+      loadSessionContextSnapshot: async () => ({
+        contextView: null,
+        evidenceLedger: [],
+      }),
+    } as any,
+    {
+      loadFresh: async () => savedIndex,
+      save: async (_sessionId, snapshot) => {
+        savedIndex = snapshot
+      },
+      getDiagnostics: async () => {
+        diagnosticsCalls += 1
+        if (!savedIndex) {
+          return {
+            sessionId: 'session-1',
+            indexPath: '/tmp/.velaros-context-retrieval-index.json',
+            exists: false,
+            fresh: false,
+            staleReason: 'missing-index',
+            builtAt: null,
+            sourceFingerprint: null,
+            currentFingerprint: {
+              stateMtimeMs: null,
+              payloadMtimeMs: null,
+            },
+            messageCount: 0,
+            toolPayloadCount: 0,
+            evidenceCount: 0,
+            logReferenceCount: 0,
+            artifactReferenceCount: 0,
+            lastLoadSource: 'missing-index',
+            lastBuildDurationMs: null,
+            lastBuiltAt: null,
+            recentQueries: [],
+          }
+        }
+
+        return {
+          sessionId: 'session-1',
+          indexPath: '/tmp/.velaros-context-retrieval-index.json',
+          exists: true,
+          fresh: true,
+          staleReason: null,
+          builtAt: savedIndex.builtAt,
+          sourceFingerprint: savedIndex.sourceFingerprint,
+          currentFingerprint: savedIndex.sourceFingerprint,
+          messageCount: savedIndex.messages.length,
+          toolPayloadCount: savedIndex.toolPayloads.length,
+          evidenceCount: savedIndex.evidence.length,
+          logReferenceCount: 0,
+          artifactReferenceCount: 0,
+          lastLoadSource: 'fresh-index',
+          lastBuildDurationMs: null,
+          lastBuiltAt: savedIndex.builtAt,
+          recentQueries: [],
+        }
+      },
+    }
+  )
+
+  const result = await service.getRetrievalIndexDiagnostics('session-1')
+
+  assert.equal(result?.fresh, true)
+  assert.equal(result?.messageCount, 1)
+  assert.equal(result?.lastLoadSource, 'rebuilt-index')
+  assert.equal(typeof result?.lastBuildDurationMs, 'number')
+  assert.equal(loadMessagesCount, 1)
+  assert.equal(diagnosticsCalls, 2)
+  const storedIndex = savedIndex as Nullable<ChatContextRetrievalIndexSnapshot>
+  assert.equal(storedIndex?.messages.length, 1)
+})
+
 test('ChatContextRetrievalService warns on repeated scoped history searches and exposes query traces', async () => {
   const service = new ChatContextRetrievalService(
     {
