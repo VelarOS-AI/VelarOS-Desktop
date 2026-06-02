@@ -12,6 +12,9 @@ import { test } from 'bun:test'
 
 import {
   buildDeterministicMemoryDrafts,
+  buildMergedMemoryInput,
+  findAutoMergeCandidate,
+  type MemoryMergeCandidate,
   normalizeMemoryCurationInput,
 } from '@velaros/memory-knowledge'
 
@@ -49,4 +52,76 @@ test('deterministic memory curation splits long input into bounded drafts', () =
     assert.ok(draft.content.length <= 1_900)
     assert.equal(typeof draft.metadata.boundary, 'string')
   })
+})
+
+function createMergeCandidate(
+  overrides: Partial<MemoryMergeCandidate> = {}
+): MemoryMergeCandidate {
+  return {
+    id: 'memory-1',
+    kind: MemoryKinds.USER,
+    title: '用户编辑器偏好',
+    summary: '用户偏好使用 Cursor。',
+    content: '用户偏好使用 Cursor 作为默认编辑器。',
+    source: 'chat',
+    tags: ['preference'],
+    metadata: { sourceSessionId: 'original-session' },
+    score: 1,
+    matchType: 'text' as any,
+    snippet: '用户偏好使用 Cursor。',
+    indexStatus: 'ready',
+    indexError: '',
+    chunkCount: 1,
+    indexTextHash: '',
+    embeddingProvider: '',
+    embeddingModel: '',
+    archived: false,
+    createdAt: 1,
+    updatedAt: 1,
+    lastAccessedAt: 1,
+    ...overrides,
+  }
+}
+
+test('merge policy selects exact title auto-merge candidates', () => {
+  const decision = findAutoMergeCandidate(
+    {
+      kind: MemoryKinds.USER,
+      title: '用户编辑器偏好',
+      content: '用户偏好使用 Cursor，并希望相关说明简洁。',
+      tags: ['preference', 'editor'],
+    },
+    [createMergeCandidate()]
+  )
+
+  assert.equal(decision?.existing.id, 'memory-1')
+  assert.equal(decision?.reason, 'title-exact')
+  assert.equal(decision?.confidence, 1)
+})
+
+test('merge policy preserves source session while recording merge metadata', () => {
+  const merged = buildMergedMemoryInput(
+    {
+      kind: MemoryKinds.USER,
+      title: '用户编辑器偏好',
+      summary: '用户偏好 Cursor，并希望相关说明简洁。',
+      content: '补充：回复设置相关问题时保持说明简洁。',
+      tags: ['editor'],
+      metadata: { lastMergeReason: 'title-exact' },
+    },
+    createMergeCandidate(),
+    {
+      reason: 'title-exact',
+      confidence: 1,
+    },
+    {
+      now: () => 123,
+    }
+  )
+
+  assert.equal(merged.id, 'memory-1')
+  assert.equal(merged.metadata?.sourceSessionId, 'original-session')
+  assert.equal(merged.metadata?.lastMergeReason, 'title-exact')
+  assert.equal(merged.metadata?.lastMergedAt, 123)
+  assert.match(merged.content, /保持说明简洁/)
 })
