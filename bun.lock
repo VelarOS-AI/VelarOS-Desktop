@@ -372,6 +372,7 @@
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
+        "@types/picomatch": "^3.0.1",
         "typescript": "^5.0.0",
       },
     },
