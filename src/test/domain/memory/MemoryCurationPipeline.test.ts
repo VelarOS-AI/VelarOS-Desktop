@@ -14,11 +14,13 @@ import {
   buildDeterministicMemoryDrafts,
   buildMergedMemoryInput,
   findAutoMergeCandidate,
+  MemoryCurationPipeline,
   type MemoryMergeCandidate,
   normalizeMemoryCurationInput,
 } from '@velaros/memory-knowledge'
 
 import { MemoryKinds } from '@shared/constants/storage'
+import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
 
 test('deterministic memory curation redacts obvious secrets', () => {
   const input = normalizeMemoryCurationInput({
@@ -124,4 +126,68 @@ test('merge policy preserves source session while recording merge metadata', () 
   assert.equal(merged.metadata?.lastMergeReason, 'title-exact')
   assert.equal(merged.metadata?.lastMergedAt, 123)
   assert.match(merged.content, /保持说明简洁/)
+})
+
+function createMemoryRecord(
+  input: MemoryUpsertInput,
+  id = input.id ?? 'memory-id'
+): MemoryRecord {
+  const now = Date.now()
+  return {
+    id,
+    kind: input.kind,
+    title: input.title,
+    summary: input.summary ?? '',
+    content: input.content,
+    source: input.source ?? '',
+    tags: input.tags ?? [],
+    metadata: input.metadata ?? {},
+    indexStatus: 'ready',
+    indexError: '',
+    chunkCount: 1,
+    indexTextHash: '',
+    embeddingProvider: '',
+    embeddingModel: '',
+    archived: false,
+    createdAt: now,
+    updatedAt: now,
+    lastAccessedAt: now,
+  }
+}
+
+test('memory curation pipeline writes split fallback drafts with curation metadata', async () => {
+  const savedInputs: MemoryUpsertInput[] = []
+  const pipeline = new MemoryCurationPipeline(
+    {
+      searchMemories: async () => [],
+      upsertMemory: async (input: MemoryUpsertInput) => {
+        savedInputs.push(input)
+        return createMemoryRecord(input, `memory-${savedInputs.length}`)
+      },
+    } as any,
+    {
+      createId: () => 'split-group-id',
+      now: () => 123,
+    }
+  )
+
+  const result = await pipeline.upsertCuratedMemory(
+    {
+      kind: MemoryKinds.PROJECT,
+      title: '大型项目记忆',
+      content: Array.from({ length: 24 }, (_value, index) =>
+        `## 主题 ${index + 1}\n这是一段需要保留但应该拆分边界的项目记忆内容。`.repeat(6)
+      ).join('\n\n'),
+      metadata: { workspaceRoot: '/repo/app' },
+    },
+    {
+      useModelCuration: false,
+      curationSource: 'test',
+    }
+  )
+
+  assert.ok(result.records.length > 1)
+  assert.equal(savedInputs[0]?.metadata?.curationGroupId, 'split-group-id')
+  assert.equal(savedInputs[0]?.metadata?.curatedAt, 123)
+  assert.equal(savedInputs[0]?.metadata?.workspaceRoot, '/repo/app')
 })
