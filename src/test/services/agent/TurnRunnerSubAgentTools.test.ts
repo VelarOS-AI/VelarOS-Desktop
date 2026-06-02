@@ -25,17 +25,33 @@ test('TurnRunner excludes dispatch_agent from sub-agent tool allow list', () => 
 test('TurnRunner excludes control tools except parent capability requests', () => {
   const roles: Record<string, string> = {
     tool_map: 'control',
+    workspace_roots: 'control',
+    show_user_action_cards: 'control',
+    switch_run_profile: 'control',
+    switch_tool_surface_profile: 'control',
     orchestrate_thing: 'control',
     'ws.read': 'inspect',
   }
   const runner = new TurnRunner({
-    names: ['tool_map', 'orchestrate_thing', 'ws.read'],
+    names: [
+      'tool_map',
+      'workspace_roots',
+      'show_user_action_cards',
+      'switch_run_profile',
+      'switch_tool_surface_profile',
+      'orchestrate_thing',
+      'ws.read',
+    ],
     getDescriptor: (name: string) => ({ categoryId: 'general', role: roles[name] }),
   } as any)
 
   const allowed = runner.getAllowedSubAgentTools()
-  // 子 Agent 可以通过 tool_map 向父 Agent 申请换入工具页，但不能拿到任意编排工具。
+  // 子 Agent 可以使用 resident bootstrap/control 入口脱困，但不能拿到任意编排工具。
   assert.ok(allowed.includes('tool_map'))
+  assert.ok(allowed.includes('workspace_roots'))
+  assert.ok(allowed.includes('show_user_action_cards'))
+  assert.ok(allowed.includes('switch_run_profile'))
+  assert.ok(allowed.includes('switch_tool_surface_profile'))
   assert.ok(!allowed.includes('orchestrate_thing'))
   assert.ok(allowed.includes('ws.read'))
 })

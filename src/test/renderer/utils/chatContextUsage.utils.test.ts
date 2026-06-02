@@ -12,7 +12,10 @@ import { test } from 'bun:test'
 
 import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import { serializeMessages } from '../../../renderer/src/hooks/chat/state/session/chatSessionMessageState'
-import { buildChatContextUsageSnapshot } from '../../../renderer/src/utils/chat/chatContextUsage.utils'
+import {
+  buildChatContextUsageDisplayMetrics,
+  buildChatContextUsageSnapshot,
+} from '../../../renderer/src/utils/chat/chatContextUsage.utils'
 import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
 import { estimateContextUsage } from '../../../shared/utils/contextUsage'
 
@@ -234,6 +237,38 @@ test('chat context usage uses persisted runtime estimate after restoring a sessi
   assert.ok(snapshot.estimatedTokens < visibleUsage.estimatedTokens)
 })
 
+test('chat context usage prefers newer manual compaction estimate over stale turn context', () => {
+  const turnContext = createTurnContext([
+    {
+      role: 'user',
+      content: 'stale large runtime context '.repeat(4_000),
+    },
+  ])
+  turnContext.timestamp = 10
+  const compactedUsage = estimateContextUsage('gpt-5.4', 'runtime system prompt', [
+    {
+      role: 'assistant',
+      content: '[自动压缩的早期上下文]\n保留当前任务摘要。',
+    },
+  ])
+
+  const snapshot = buildChatContextUsageSnapshot({
+    messages: [createChatMessage('user', 'visible transcript remains long '.repeat(2_000), 1)],
+    turnContexts: [turnContext],
+    lastRuntimeEstimate: {
+      ...compactedUsage,
+      model: 'gpt-5.4',
+      timestamp: 20,
+    },
+    selectedModel: 'gpt-5.4',
+    systemPromptAppend: 'fallback system prompt',
+  })
+
+  assert.ok(snapshot)
+  assert.equal(snapshot.estimatedTokens, compactedUsage.estimatedTokens)
+  assert.ok(snapshot.percent < 50)
+})
+
 test('chat context usage keeps persisted payload pressure in the overall percent', () => {
   const snapshot = buildChatContextUsageSnapshot({
     messages: [createChatMessage('user', 'hello', 1)],
@@ -255,6 +290,23 @@ test('chat context usage keeps persisted payload pressure in the overall percent
   assert.ok(snapshot)
   assert.equal(snapshot.percent, 95)
   assert.equal(snapshot.tone, 'danger')
+})
+
+test('chat context usage display keeps pressure percent separate from token ratio', () => {
+  const metrics = buildChatContextUsageDisplayMetrics(
+    {
+      estimatedTokens: 72_000,
+      contextWindow: 200_000,
+      tokenPercent: 36,
+      percent: 48,
+    },
+    'en-US'
+  )
+
+  assert.equal(metrics.pressurePercentLabel, '48%')
+  assert.equal(metrics.tokenPercentLabel, '36%')
+  assert.equal(metrics.usedTokenLabel, '72k')
+  assert.equal(metrics.totalTokenLabel, '200k')
 })
 
 test('serializeMessages omits display-only assistant error text from model history', () => {

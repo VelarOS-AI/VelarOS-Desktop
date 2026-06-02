@@ -54,7 +54,7 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '# solo-agent',
     '',
     '- 目标：直接完成任务，不做角色协作。',
-    '- 能力边界：工具空间按操作系统方式使用；tool_map/tool_find/tool_page/tool_read/tool_replace 是地图、搜索、分页、读页、换页，tool_reflect 是一次性反射。其它能力先查页表状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。',
+    '- 能力边界：工具空间按操作系统方式使用；系统按 run profile 预驻留外层启动盘，tool_map/tool_find/tool_page/tool_read/tool_replace 是地图、搜索、分页、读页、换页，tool_reflect 是一次性反射。其它能力先查页表状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。',
     '- 前置依赖：缺能力时按索引里的 activation.dependencies / guide.dependencyRules 定位前置入口，workspace_root、插件、连接器等依赖未满足时不要重复调用被拦截的原工具。',
     '- 插件边界：Office、Browser Use、Widget 等插件未开启时，先查 plugin 页并按依赖指南请求用户动作；必须等待用户处理时设 blocking=true。',
     '- 浏览器：URL、网页分析或网站操作默认走内部浏览器；外部浏览器仅在用户明确要求时使用。',

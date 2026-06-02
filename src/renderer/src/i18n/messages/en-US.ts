@@ -376,9 +376,9 @@ export const enUSMessages = {
   topBar: {
     debugView: 'Debug view',
     contextUsage: 'Context',
-    contextUsageEstimate: 'Current context tokens (estimate)',
-    contextUsagePressure: 'Total context token ratio',
-    contextTokenEstimate: 'Total tokens',
+    contextUsageEstimate: 'Current context usage (estimate)',
+    contextUsagePressure: 'Compaction pressure',
+    contextTokenEstimate: 'Tokens',
     contextPayloadEstimate: 'Request chars',
     sessionCostEstimate: 'Session cost (estimate)',
     sessionCostProviderUsageEstimate: 'Session cost (actual token estimate)',
@@ -1022,12 +1022,12 @@ export const enUSMessages = {
     manualTestWorkspaceAddDescription:
       'Verify that the first workspace add requires approval and switches after approval.',
     manualTestWorkspaceAddPrompt:
-      'Add /tmp to the current session workspaces and switch to it using manage_workspace_roots.',
+      'Add /tmp to the current session workspaces and switch to it using workspace_roots.',
     manualTestWorkspaceSwitchTitle: 'Switch suggestion card',
     manualTestWorkspaceSwitchDescription:
       'Verify that switching to an already-added workspace only shows a non-blocking suggestion card.',
     manualTestWorkspaceSwitchPrompt:
-      'Use manage_workspace_roots to suggest switching to another workspace already added to this session. Do not edit files. If no other workspace is available, only say that another workspace must be added first.',
+      'Use workspace_roots to suggest switching to another workspace already added to this session. Do not edit files. If no other workspace is available, only say that another workspace must be added first.',
     manualTestWorkspaceReadTitle: 'Read file in current workspace',
     manualTestWorkspaceReadDescription:
       'Verify that the model prioritizes the active workspace and read actions do not require extra approval.',
@@ -2637,7 +2637,7 @@ export const enUSMessages = {
       diagnose_dev_runtime: 'Diagnose dev runtime',
       list_open_ports: 'Open ports',
       global_search: 'Global search',
-      manage_workspace_roots: 'Workspace roots',
+      workspace_roots: 'Workspace roots',
       refresh_shell_environment: 'Refresh shell environment',
       list_background_tasks: 'Background tasks',
       open_path: 'Open path',
@@ -2864,7 +2864,7 @@ export const enUSMessages = {
         'Diagnose development runtime issues across processes, ports, logs, and config.',
       list_open_ports: 'List currently listening ports.',
       global_search: 'Search paths and file content outside the active workspace.',
-      manage_workspace_roots: 'Manage workspace roots for the current session.',
+      workspace_roots: 'List, add, remove, or switch workspace roots for the current session.',
       refresh_shell_environment: 'Reload the login shell environment and PATH.',
       list_background_tasks: 'List background commands and long-running task state.',
       open_path: 'Open a file or directory with the system default behavior.',

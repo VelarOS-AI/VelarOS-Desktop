@@ -586,16 +586,16 @@ test('workspace inspect tool descriptions include the forced progressive evidenc
   }
 })
 
-test('manage_workspace_roots describes session workspace access without requiring a switch', () => {
-  const description = systemTools.manage_workspace_roots.description
+test('workspace_roots describes session workspace access without requiring a switch', () => {
+  const description = systemTools.workspace_roots.description
 
   assert.doesNotMatch(description, /切回 session 工区/)
   assert.match(description, /session 工区可直接/)
 })
 
-test('manage_workspace_roots documents every action enum value on the action parameter', () => {
+test('workspace_roots documents every action enum value on the action parameter', () => {
   const actionDescription = (
-    systemTools.manage_workspace_roots.schema as any
+    systemTools.workspace_roots.schema as any
   ).shape.action.description
 
   assert.ok(actionDescription)
@@ -1172,9 +1172,9 @@ test('registered velaros_workspace_list_files accepts glob path searches with ma
   )
 })
 
-test('manage_workspace_roots auto-enables workspace categories after entering a project root', async () => {
+test('workspace_roots auto-enables workspace categories after entering a project root', async () => {
   const enabledCategoryRequests: string[][] = []
-  const result = await systemTools.manage_workspace_roots.execute(
+  const result = await systemTools.workspace_roots.execute(
     { action: 'switch', path: '/repo' },
     {
       abortSignal: new AbortController().signal,

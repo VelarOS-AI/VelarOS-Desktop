@@ -117,7 +117,7 @@ export function toolLeadingPhosphorIcon(
       return <GaugeIcon size={s} weight="regular" className={cn} />
     case 'project-discovery-rescan':
       return <ArrowsClockwiseIcon size={s} weight="regular" className={cn} />
-    case 'workspace-roots-manage':
+    case 'workspace-roots':
       return <FoldersIcon size={s} weight="regular" className={cn} />
     case 'project-catalog':
       return <BinocularsIcon size={s} weight="regular" className={cn} />

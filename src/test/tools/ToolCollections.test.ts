@@ -17,6 +17,10 @@ import {
   PromptFeatureManifests,
 } from '@velaros/core/constants/promptFeatures'
 import {
+  ResidentBootstrapToolNamesByProfile,
+  ToolSpaceKernelToolNames,
+} from '@velaros/core/constants/residentTools'
+import {
   DefaultEnabledToolCategories,
   ToolCategoryDefinitions,
   WorkspaceBundleMemberIds,
@@ -72,12 +76,12 @@ test('ToolCollections applies category overrides consistently', () => {
   assert.equal(getToolCategoryId('get_git_commits'), 'workspace-inspect')
   assert.ok(getToolNamesForCategories(['workspace-inspect']).includes('get_git_commits'))
 
-  // manage_workspace_roots 物理上来自 system-control，但核心工作区导航保留在 general。
-  assert.equal(getToolMetadataCategoryId('manage_workspace_roots'), 'general')
-  assert.equal(getToolCategoryId('manage_workspace_roots'), 'general')
-  assert.ok(getToolNamesForCategories(['general']).includes('manage_workspace_roots'))
+  // workspace_roots 物理上来自 system-control，但核心工作区导航保留在 general。
+  assert.equal(getToolMetadataCategoryId('workspace_roots'), 'general')
+  assert.equal(getToolCategoryId('workspace_roots'), 'general')
+  assert.ok(getToolNamesForCategories(['general']).includes('workspace_roots'))
   assert.equal(
-    getToolNamesForCategories(['system-control']).includes('manage_workspace_roots'),
+    getToolNamesForCategories(['system-control']).includes('workspace_roots'),
     false
   )
 
@@ -120,7 +124,10 @@ test('tool metadata category overrides reference registered tools and core categ
       continue
     }
 
-    assert.ok(allToolNames.has(toolName), `metadata category override references unknown tool ${toolName}`)
+    assert.ok(
+      allToolNames.has(toolName),
+      `metadata category override references unknown tool ${toolName}`
+    )
     assert.ok(
       metadata.categoryId in ToolCategoryDefinitions,
       `${toolName} references unknown metadata category ${metadata.categoryId}`
@@ -147,14 +154,36 @@ test('internal tool exposure policy is centralized in the exposure catalog', () 
   }
 })
 
-test('Agent role allow-lists keep workspace root management directly available', () => {
+test('resident tool constants are backed by profile exposure metadata', () => {
+  for (const toolName of ToolSpaceKernelToolNames) {
+    assert.equal(
+      DefaultToolExposureByName[toolName]?.alwaysResident,
+      true,
+      `${toolName} should be resident in every profile`
+    )
+  }
+
+  for (const [profile, toolNames] of Object.entries(ResidentBootstrapToolNamesByProfile)) {
+    for (const toolName of toolNames) {
+      assert.equal(
+        DefaultToolExposureByName[toolName]?.profiles?.[
+          profile as keyof typeof ResidentBootstrapToolNamesByProfile
+        ]?.alwaysResident,
+        true,
+        `${toolName} should be resident in ${profile}`
+      )
+    }
+  }
+})
+
+test('Agent role allow-lists keep workspace root entry directly available', () => {
   const registry = new AgentRoleRegistry(new AgentSkillRepository([new BuiltinRoleProvider()]))
   const roles = registry.buildRoleMap()
 
   for (const roleId of ['chat', 'operator', 'architect', 'coder'] as const) {
     assert.ok(
-      roles.get(roleId)?.toolNames.includes('manage_workspace_roots'),
-      `${roleId} should include manage_workspace_roots`
+      roles.get(roleId)?.toolNames.includes('workspace_roots'),
+      `${roleId} should include workspace_roots`
     )
   }
 })
@@ -200,7 +229,10 @@ test('tool metadata catalog drives render, prompt feature and orchestration sema
     true
   )
   assert.equal(getToolOrchestrationMetadata('move_file')?.nonTransactionalWorkspaceWrite, true)
-  assert.equal(getToolOrchestrationMetadata('velaros_workspace_run_batch')?.disabledInOrchestrator, true)
+  assert.equal(
+    getToolOrchestrationMetadata('velaros_workspace_run_batch')?.disabledInOrchestrator,
+    true
+  )
 })
 
 test('tool space methods use semantic render kinds with generic wrench fallback', () => {
@@ -226,14 +258,23 @@ test('prompt feature manifests only reference registered tools and categories', 
   }
 
   assert.equal(
-    getRequiredPromptFeatureForTool('create_word_document', getToolCategoryId('create_word_document')),
+    getRequiredPromptFeatureForTool(
+      'create_word_document',
+      getToolCategoryId('create_word_document')
+    ),
     'office-document'
   )
   assert.equal(
-    getRequiredPromptFeatureForTool('convert_pdf_to_word', getToolCategoryId('convert_pdf_to_word')),
+    getRequiredPromptFeatureForTool(
+      'convert_pdf_to_word',
+      getToolCategoryId('convert_pdf_to_word')
+    ),
     'office-pdf-convert'
   )
-  assert.equal(getRequiredPromptFeatureForTool('show_widget', getToolCategoryId('show_widget')), 'widget')
+  assert.equal(
+    getRequiredPromptFeatureForTool('show_widget', getToolCategoryId('show_widget')),
+    'widget'
+  )
 
   assert.deepEqual(getToolCategoriesForPromptFeatures(['office-pdf-edit', 'browser', 'widget']), [
     'office',

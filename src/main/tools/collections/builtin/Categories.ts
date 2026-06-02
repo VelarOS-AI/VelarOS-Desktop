@@ -19,6 +19,7 @@ import {
   type ToolSpaceReason,
   type ToolSpaceSchemaPolicy,
 } from '@velaros/agent-runtime'
+import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
   DefaultEnabledToolCategories,
   expandWorkspaceBundleInCategoryList,
@@ -35,6 +36,7 @@ import type { ToolContext } from '../../ToolTypes'
 
 const ToolDiscoveryKindValues = ['tool', 'capability', 'plugin'] as const
 const ToolMapTargetToolRows = 32
+const ToolFindLowConfidenceScoreRatio = 0.3
 const ToolFindQueryAllowedCharacters =
   /^[\p{Script=Han}A-Za-z0-9\s_\-./\\:：,，。;；|()[\]{}"'`+*#@!?=&%<>$~]+$/u
 const ToolFindQueryHasSearchLanguage = /[\p{Script=Han}A-Za-z]/u
@@ -741,12 +743,12 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       required: true,
       summary:
         '工作区类工具必须先有 active workspace root；这是调用工作区读写/执行工具前的硬前置条件。',
-      pageId: 'tool:manage_workspace_roots',
-      pageIn: ['tool:manage_workspace_roots'],
-      nextTool: 'manage_workspace_roots',
+      pageId: 'tool:workspace_roots',
+      pageIn: ['tool:workspace_roots'],
+      nextTool: 'workspace_roots',
       reasonKeys: ['workspace.missing_root'],
       activationHint:
-        '先 tool_replace(pageIn:["tool:manage_workspace_roots"])；下一轮用 manage_workspace_roots(action:list/add/switch) 进入真实项目 root。',
+        '先 tool_replace(pageIn:["tool:workspace_roots"])；下一轮用 workspace_roots(action:list/add/switch) 进入真实项目 root。',
     })
   }
 
@@ -757,9 +759,9 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       state: 'blocked',
       required: true,
       summary: '当前 browser mode 隔离本地项目工具，必须先切回项目工作区或退出隔离状态。',
-      pageId: 'tool:manage_workspace_roots',
-      pageIn: ['tool:manage_workspace_roots'],
-      nextTool: 'manage_workspace_roots',
+      pageId: 'tool:workspace_roots',
+      pageIn: ['tool:workspace_roots'],
+      nextTool: 'workspace_roots',
       reasonKeys: ['browser_mode.isolated'],
       activationHint:
         '先用工具空间换入工作区 root 管理入口，再切换回项目 root；不要重复调用被隔离的本地工具。',
@@ -997,18 +999,18 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     return withActivationDependencies(card, {
       method: 'request_user_action',
       summary: missingWorkspaceRoot
-        ? '缺少 active workspace root；先用 manage_workspace_roots 进入或切换项目 root。'
+        ? '缺少 active workspace root；先用 workspace_roots 进入或切换项目 root。'
         : pluginUserAction
           ? '插件或连接器需要用户手动开启；先用 show_user_action_cards 请求用户动作。'
           : '需要先完成用户动作；查看 reasons 决定是工作区、插件还是连接器。',
       pageIn: missingWorkspaceRoot
-        ? ['tool:manage_workspace_roots']
+        ? ['tool:workspace_roots']
         : pluginUserAction
           ? ['tool:show_user_action_cards']
           : [],
       capabilityId: activationCapabilityIdForCard(card),
       nextTool: missingWorkspaceRoot
-        ? 'manage_workspace_roots'
+        ? 'workspace_roots'
         : pluginUserAction
           ? 'show_user_action_cards'
           : null,
@@ -1245,17 +1247,25 @@ export function searchToolDiscoveryCards(
       }
       return left.card.name.localeCompare(right.card.name)
     })
+  const topScore = scored[0]?.score ?? 0
+  const confidenceCutoffScore = Math.ceil(topScore * ToolFindLowConfidenceScoreRatio)
+  const relevantScored = confidenceCutoffScore > 0
+    ? scored.filter((entry) => entry.score >= confidenceCutoffScore)
+    : scored
+  const lowConfidenceDiscarded = scored.length - relevantScored.length
 
   const offset = parseToolSpaceCursor(input.cursor)
-  const page = scored.slice(offset, offset + input.limit)
+  const page = relevantScored.slice(offset, offset + input.limit)
   const nextOffset = offset + page.length
-  const hasMore = nextOffset < scored.length
+  const hasMore = nextOffset < relevantScored.length
   const nextCursor = hasMore ? String(nextOffset) : null
   const statusSummary = {
     ...buildToolSpaceStatusSummary(domainCards),
     scope: 'search_domain' as const,
-    matchedTotal: scored.length,
-    matchedStatusSummary: buildToolSpaceStatusSummary(scored.map((entry) => entry.card)),
+    matchedTotal: relevantScored.length,
+    lowConfidenceDiscarded,
+    confidenceCutoffScore,
+    matchedStatusSummary: buildToolSpaceStatusSummary(relevantScored.map((entry) => entry.card)),
   }
   return {
     op: 'find' as const,
@@ -1269,7 +1279,9 @@ export function searchToolDiscoveryCards(
     },
     page: {
       returnedPageCount: page.length,
-      matchedTotal: scored.length,
+      matchedTotal: relevantScored.length,
+      lowConfidenceDiscarded,
+      confidenceCutoffScore,
       hasMore,
       nextCursor,
     },
@@ -1368,16 +1380,9 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
   const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
   const hasWorkspaceRoot = ctx.hasWorkspaceRoot?.() ?? true
   const browserModeActive = ctx.isBrowserModeActive?.() ?? false
-  const workspaceRootTool = cards.find((card) => card.id === 'tool:manage_workspace_roots')
+  const workspaceRootTool = cards.find((card) => card.id === 'tool:workspace_roots')
   const showUserActionTool = cards.find((card) => card.id === 'tool:show_user_action_cards')
-  const kernelTools = [
-    'tool_map',
-    'tool_find',
-    'tool_page',
-    'tool_read',
-    'tool_replace',
-    'tool_reflect',
-  ].map((name) => ({
+  const kernelTools = ResidentControlToolNames.map((name) => ({
     name,
     visible: visibleToolNames.has(name),
   }))
@@ -1393,8 +1398,7 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
       {
         availability: 'loadable',
         meaning: '已授权但未驻留在固定工具空间。',
-        nextStep:
-          '按工具页 activation 执行：可反射工具用 tool_read + tool_reflect，control-role 工具用 tool_replace page-in',
+        nextStep: 'follow page.activation.method',
       },
       {
         availability: 'requires_approval',
@@ -1421,13 +1425,13 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
         prerequisite: {
           id: 'workspace_root',
           kind: 'workspace_root',
-          pageId: workspaceRootTool?.id ?? 'tool:manage_workspace_roots',
+          pageId: workspaceRootTool?.id ?? 'tool:workspace_roots',
           availability: workspaceRootTool?.availability ?? 'unavailable',
           pageIn:
             workspaceRootTool && workspaceRootTool.availability !== 'visible'
-              ? ['tool:manage_workspace_roots']
+              ? ['tool:workspace_roots']
               : [],
-          nextTool: 'manage_workspace_roots',
+          nextTool: 'workspace_roots',
         },
       },
       {
@@ -1469,13 +1473,13 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
         prerequisite: {
           id: 'project_workspace_mode',
           kind: 'browser_mode',
-          pageId: workspaceRootTool?.id ?? 'tool:manage_workspace_roots',
+          pageId: workspaceRootTool?.id ?? 'tool:workspace_roots',
           availability: workspaceRootTool?.availability ?? 'unavailable',
           pageIn:
             browserModeActive && workspaceRootTool && workspaceRootTool.availability !== 'visible'
-              ? ['tool:manage_workspace_roots']
+              ? ['tool:workspace_roots']
               : [],
-          nextTool: 'manage_workspace_roots',
+          nextTool: 'workspace_roots',
         },
       },
     ],
@@ -1807,12 +1811,12 @@ function resolveWorkspaceRootBootstrapRecommendation(
     }
   }
 
-  const workspaceRootTool = cardsById.get('tool:manage_workspace_roots')
+  const workspaceRootTool = cardsById.get('tool:workspace_roots')
   if (workspaceRootTool?.availability === 'visible') {
     return {
       missingWorkspaceRoot: true,
       recommendedPageIn: [],
-      recommendedTools: ['manage_workspace_roots'],
+      recommendedTools: ['workspace_roots'],
       userActionHint: null,
     }
   }
@@ -1823,7 +1827,7 @@ function resolveWorkspaceRootBootstrapRecommendation(
   ) {
     return {
       missingWorkspaceRoot: true,
-      recommendedPageIn: ['tool:manage_workspace_roots'],
+      recommendedPageIn: ['tool:workspace_roots'],
       recommendedTools: [],
       userActionHint: null,
     }
@@ -1850,10 +1854,10 @@ function buildReplaceNextTurnHint(input: {
 }): string {
   if (input.missingWorkspaceRoot) {
     if (!input.recommendedTools.isEmpty) {
-      return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 manage_workspace_roots(action=list/add/switch) 确认或进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。'
+      return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 workspace_roots(action=list/add/switch) 确认或进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。'
     }
     if (!input.recommendedPageIn.isEmpty) {
-      return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 manage_workspace_roots(action=list/add/switch) 进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。`
+      return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 workspace_roots(action=list/add/switch) 进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。`
     }
     return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请先让用户添加或切换工作区 root。'}`
   }

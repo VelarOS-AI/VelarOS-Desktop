@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 
-import { streamText } from 'ai'
+import { generateText, Output as AiOutput } from 'ai'
+import { z } from 'zod'
 
 import {
   analyzeAutoMemoryValue,
@@ -44,13 +45,28 @@ import { MemoryCurationService } from './Curation'
 const log = Log.tag('MemoryService')
 const ChatQaSummaryMaxQuestionChars = 8_000
 const ChatQaSummaryMaxAnswerChars = 20_000
-const ChatQaSummaryMaxGeneratedChars = 6_000
 const AiSdkMaxRetries = 0
 const ApprovedCodingRecentSessionLimit = 8
 const ApprovedCodingPathLimit = 12
 const ApprovedCodingCommandLimit = 8
 const ApprovedCodingSymbolLimit = 8
 const ApprovedCodingOutcomeLimit = 6
+
+const ChatQaMemoryDraftOutputSchema = z
+  .object({
+    shouldRemember: z.boolean().optional(),
+    skipReason: z.string().optional(),
+    title: z.string().optional(),
+    summary: z.string().optional(),
+    content: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    memoryCategory: z.string().optional(),
+    memorySubtype: z.string().optional(),
+    confidence: z.number().optional(),
+    sensitivity: z.string().optional(),
+    metadataPatch: z.record(z.string(), z.unknown()).optional(),
+  })
+  .passthrough()
 
 interface ChatQaMemoryDraft {
   shouldRemember: boolean
@@ -364,19 +380,21 @@ class MemoryService {
       const systemConfig = this.configService.systemConfig
       const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
 
-      const text = await this.generateChatQaMemoryDraftText({
+      const draft = await this.generateChatQaMemoryDraftObject({
         model: runtime.provider(runtime.model, runtime.modelRequestOptions),
         prompt: this.buildChatQaSummaryPrompt(question, answer, options.allowSkip),
       })
 
-      return this.parseChatQaMemoryDraft(text, question, answer, options.allowSkip)
+      return this.normalizeChatQaMemoryDraft(draft, question, answer, options.allowSkip)
     } catch (error) {
-      log.warn('failed to generate chat QA memory draft; using fallback', {
+      const logContext = {
         error: AppError.getMessage(error),
-      })
+      }
       if (options.allowSkip) {
+        log.debug('failed to generate automatic chat QA memory draft; skipping auto memory', logContext)
         return this.buildSkippedChatQaMemoryDraft('自动记忆判断失败，已跳过本轮写入。')
       }
+      log.warn('failed to generate chat QA memory draft; using fallback', logContext)
       return this.buildFallbackChatQaMemoryDraft(question, answer)
     }
   }
@@ -444,17 +462,17 @@ class MemoryService {
     return false
   }
 
-  /** 调用模型流式生成 JSON 草稿。 */
-  private async generateChatQaMemoryDraftText(args: {
-    model: Parameters<typeof streamText>[0]['model']
+  /** 调用模型生成结构化 JSON 草稿。 */
+  private async generateChatQaMemoryDraftObject(args: {
+    model: Parameters<typeof generateText>[0]['model']
     prompt: string
-  }): Promise<string> {
-    const stream = streamText({
+  }): Promise<Record<string, unknown>> {
+    const result = await generateText({
       model: args.model,
       system: [
         '你是一个记忆整理助手，负责把一次用户问题和模型回答提炼成可长期复用的记忆。',
         '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
-        '使用原问答的主要语言输出。返回严格 JSON，不要输出 Markdown 代码块或额外解释。',
+        '使用原问答的主要语言输出。',
       ].join('\n'),
       messages: [
         {
@@ -462,19 +480,15 @@ class MemoryService {
           content: args.prompt,
         },
       ],
+      output: AiOutput.object({
+        schema: ChatQaMemoryDraftOutputSchema,
+        name: 'chat_qa_memory_draft',
+        description: 'A structured long-term memory draft extracted from a single chat QA turn.',
+      }),
       maxRetries: AiSdkMaxRetries,
-      onError: () => undefined,
     })
 
-    let text = ''
-    for await (const chunk of stream.textStream) {
-      text += chunk
-      if (text.length > ChatQaSummaryMaxGeneratedChars) {
-        break
-      }
-    }
-
-    return text
+    return result.output as Record<string, unknown>
   }
 
   /** 构造问答记忆提炼提示词。 */
@@ -511,15 +525,13 @@ class MemoryService {
     ].join('\n')
   }
 
-  /** 解析模型返回的 JSON 草稿，并用 fallback 补齐缺失字段。 */
-  private parseChatQaMemoryDraft(
-    rawText: string,
+  /** 归一化模型返回的 JSON 草稿，并用 fallback 补齐缺失字段。 */
+  private normalizeChatQaMemoryDraft(
+    parsed: Record<string, unknown>,
     question: string,
     answer: string,
     allowSkip: boolean
   ): ChatQaMemoryDraft {
-    const jsonText = this.extractJsonObjectText(rawText)
-    const parsed = JSON.parse(jsonText) as Record<string, unknown>
     if (allowSkip && isFalse(parsed.shouldRemember)) {
       return this.buildSkippedChatQaMemoryDraft(
         this.normalizeGeneratedText(parsed.skipReason, '这轮对话没有稳定可复用的记忆。', 180)
@@ -551,19 +563,6 @@ class MemoryService {
       sensitivity: parsed.sensitivity ?? fallback.sensitivity,
       metadataPatch,
     }
-  }
-
-  /** 从模型输出中截取 JSON object。 */
-  private extractJsonObjectText(rawText: string): string {
-    const text = rawText.trim()
-    const firstBrace = text.indexOf('{')
-    const lastBrace = text.lastIndexOf('}')
-
-    if (firstBrace < 0 || lastBrace <= firstBrace) {
-      throw new AppError('VALIDATION', '模型没有返回可解析的问答记忆 JSON。')
-    }
-
-    return text.slice(firstBrace, lastBrace + 1)
   }
 
   /** 本地 fallback 问答记忆草稿。 */

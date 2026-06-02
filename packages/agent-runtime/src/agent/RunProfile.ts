@@ -72,7 +72,10 @@ function resolveToolExposure(
   profile: RunProfileId,
   descriptor?: ToolDescriptor
 ): ResolvedToolExposure {
-  const categoryExposure = optionalWhenLazy(descriptor, () => DefaultToolExposureByCategory[descriptor!.categoryId])
+  const categoryExposure = optionalWhenLazy(
+    descriptor,
+    () => DefaultToolExposureByCategory[descriptor!.categoryId]
+  )
   const exposure = mergeToolExposurePolicies(
     categoryExposure,
     DefaultToolExposureByName[toolName],
@@ -89,7 +92,7 @@ function resolveToolExposure(
     profileExpose: profilePolicy?.expose,
     rankBoost: profilePolicy?.rankBoost ?? 0,
     categoryRank,
-    alwaysResident: exposure.alwaysResident === true,
+    alwaysResident: profilePolicy?.alwaysResident ?? exposure.alwaysResident === true,
   }
 }
 
@@ -188,10 +191,7 @@ function sortToolsByBudgetPriority(
 
 const ToolResidentBoost = 1_500
 
-function getToolResidentBoost(
-  toolName: string,
-  protectedToolSet?: ReadonlySet<string>
-): number {
+function getToolResidentBoost(toolName: string, protectedToolSet?: ReadonlySet<string>): number {
   return protectedToolSet?.has(toolName) ? ToolResidentBoost : 0
 }
 
@@ -203,7 +203,10 @@ function getSoftToolCountLimit(maxToolCount: Nullable<number>): Nullable<number>
     return null
   }
 
-  return maxToolCount + Math.max(ToolCountSoftOverageMin, Math.ceil(maxToolCount * ToolCountSoftOverageRatio))
+  return (
+    maxToolCount +
+    Math.max(ToolCountSoftOverageMin, Math.ceil(maxToolCount * ToolCountSoftOverageRatio))
+  )
 }
 
 function applyToolCountBudget(
@@ -257,8 +260,7 @@ function applyRunProfileToolExposure(
   )
   // 工具 schema 字节预算只有在“档位配置了字节上限”且“调用方提供了各工具实测字节”时才生效。
   // 生效时它是固定工具空间的主约束；maxToolCount 只作为带容错的软护栏。
-  const schemaBudgetActive =
-    isNumber(maxToolSchemaChars) && isPresent(options.toolSchemaChars)
+  const schemaBudgetActive = isNumber(maxToolSchemaChars) && isPresent(options.toolSchemaChars)
   const candidateTools = allowedTools.filter((toolName) => {
     const exposure = resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName))
     return shouldDirectlyExposeTool({
@@ -267,8 +269,9 @@ function applyRunProfileToolExposure(
       exposure,
     })
   })
-  const residentTools = candidateTools.filter((toolName) =>
-    resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName)).alwaysResident
+  const residentTools = candidateTools.filter(
+    (toolName) =>
+      resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName)).alwaysResident
   )
   const pageableTools = candidateTools.filter((toolName) => !residentTools.includes(toolName))
   const orderedResidentTools =

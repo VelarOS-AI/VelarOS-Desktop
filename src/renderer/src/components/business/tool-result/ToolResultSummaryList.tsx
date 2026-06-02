@@ -139,7 +139,7 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <GaugeIcon size={s} />
     case 'project-discovery-rescan':
       return <RefreshCwIcon size={s} />
-    case 'workspace-roots-manage':
+    case 'workspace-roots':
       return <FolderTreeIcon size={s} />
     case 'project-catalog':
       return <BinocularsIcon size={s} />

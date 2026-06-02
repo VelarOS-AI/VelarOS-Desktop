@@ -245,7 +245,7 @@ test('office document creation does not refresh session workspace state', () => 
 test('workspace switch suggestions append once without refreshing workspace state', () => {
   const session = applyToolCallToSession(createSession('session-workspace-switch-suggestion', 1), {
     toolCallId: 'tool-1',
-    toolName: 'manage_workspace_roots',
+    toolName: 'workspace_roots',
     args: { action: 'switch', path: '/repo-b' },
   })
   const suggestion = {
@@ -284,7 +284,7 @@ test('workspace switch suggestions append once without refreshing workspace stat
 test('workspace auto approval is stored in session runtime once; not in message blocks', () => {
   const session = applyToolCallToSession(createSession('session-workspace-auto-approval', 1), {
     toolCallId: 'tool-1',
-    toolName: 'manage_workspace_roots',
+    toolName: 'workspace_roots',
     args: { action: 'add', path: '/repo-b' },
   })
   const notice = {

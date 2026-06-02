@@ -188,6 +188,8 @@ export type ToolExposureProfileId = 'tiny' | 'compact' | 'balanced' | 'expanded'
 export interface ToolExposureProfilePolicy {
   /** false/discoverable 表示该 profile 下不直接暴露给模型，只能通过其它工具发现或切换模式。 */
   expose?: boolean | 'discoverable'
+  /** 在该 profile 下预驻留到模型外层工具空间，不参与普通 page budget 裁剪。 */
+  alwaysResident?: boolean
   /** 在该 profile 下调整排序；负数更靠前，正数更靠后。 */
   rankBoost?: number
 }
@@ -199,7 +201,7 @@ export interface ToolExposurePolicy {
   rank?: number
   /**
    * 运行态内核工具：已授权时始终直接暴露完整 schema，不参与普通工具页 maxToolCount 裁剪。
-   * 适用于 tool_map/tool_find/tool_page/tool_read/tool_replace 和 tool_reflect 这类工具空间启动盘；其它能力默认经工具页按需加载。
+   * 适用于 tool_map/tool_find/tool_page/tool_read/tool_replace 和 tool_reflect 这类工具空间启动盘；其它 profile 级 resident 工具通过 profiles[].alwaysResident 预留。
    */
   alwaysResident?: boolean
   /** 针对某个运行模式的直接暴露/排序覆盖。 */
@@ -243,7 +245,7 @@ export type ToolRenderKind =
   | 'active-project-infer'
   | 'dev-environment-summary'
   | 'project-discovery-rescan'
-  | 'workspace-roots-manage'
+  | 'workspace-roots'
   | 'project-catalog'
   | 'project-metadata'
   | 'generic'

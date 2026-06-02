@@ -1,9 +1,14 @@
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
 
+import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import { type AppError } from '@velaros/core/error'
 
 import { sanitizeHistoryForProvider } from './history'
-import { AgentTurnHistoryHelper, type AgentTurnToolExecutor, type AssistantContentPart } from './history'
+import {
+  AgentTurnHistoryHelper,
+  type AgentTurnToolExecutor,
+  type AssistantContentPart,
+} from './history'
 import {
   type ExecuteQueryTurnArgs,
   QueryTurn,
@@ -21,17 +26,12 @@ import {
 
 export type { ExecuteQueryTurnArgs, ExecuteStreamTurnArgs, QueryTurnResult, StreamTurnResult }
 
-type TurnRunnerToolRegistry = QueryTurnToolRegistry & StreamTurnToolRegistry & {
-  names: Iterable<string>
-}
+type TurnRunnerToolRegistry = QueryTurnToolRegistry &
+  StreamTurnToolRegistry & {
+    names: Iterable<string>
+  }
 
-const ToolSpaceControlToolNames = new Set([
-  'tool_map',
-  'tool_find',
-  'tool_page',
-  'tool_read',
-  'tool_replace',
-])
+const ResidentControlToolNameSet: ReadonlySet<string> = new Set(ResidentControlToolNames)
 
 /**
  * Agent turn 门面。
@@ -91,7 +91,7 @@ class TurnRunner {
         return false
       }
       const role = this.toolRegistry.getDescriptor(toolName)?.role
-      return role !== 'control' || ToolSpaceControlToolNames.has(toolName)
+      return role !== 'control' || ResidentControlToolNameSet.has(toolName)
     })
   }
 

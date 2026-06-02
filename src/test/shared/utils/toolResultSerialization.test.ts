@@ -152,8 +152,8 @@ test('serializeToolResultForModel preserves ContextOS schema and activation stru
               id: 'workspace_root',
               kind: 'workspace_root',
               required: true,
-              pageIn: ['tool:manage_workspace_roots'],
-              nextTool: 'manage_workspace_roots',
+              pageIn: ['tool:workspace_roots'],
+              nextTool: 'workspace_roots',
               reasonKeys: ['workspace.missing_root'],
             },
           ],
@@ -185,9 +185,9 @@ test('serializeToolResultForModel preserves ContextOS schema and activation stru
   assert.equal(parsed.pages[0]?.inputSchema.properties.query.minLength, 1)
   assert.equal(parsed.pages[0]?.inputSchema.properties.max_results.maximum, 10)
   assert.deepEqual(parsed.pages[0]?.activation.dependencies[0]?.pageIn, [
-    'tool:manage_workspace_roots',
+    'tool:workspace_roots',
   ])
-  assert.equal(parsed.pages[0]?.activation.dependencies[0]?.nextTool, 'manage_workspace_roots')
+  assert.equal(parsed.pages[0]?.activation.dependencies[0]?.nextTool, 'workspace_roots')
   assert.match(parsed.pages[0]?.activation.activationFlow.join('\n') ?? '', /tool_reflect/)
 })
 

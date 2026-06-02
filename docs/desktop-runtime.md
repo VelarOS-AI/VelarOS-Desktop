@@ -70,7 +70,7 @@
 - `list_processes`
 - `list_open_ports`
 - `global_search`
-- `manage_workspace_roots`
+- `workspace_roots`
 - `open_path`
 - `reveal_path`
 - `open_application`

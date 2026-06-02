@@ -464,7 +464,9 @@ class SubAgentDispatcher {
   ): ToolCategoryId[] {
     switch (request.input.toolScope ?? 'type_default') {
       case 'inherit':
-        return this.normalizeToolCategories(request.parentCtx.codingSession.getEnabledToolCategories())
+        return this.normalizeToolCategories(
+          request.parentCtx.codingSession.getEnabledToolCategories()
+        )
       case 'custom':
         return this.normalizeToolCategories(request.input.toolCategories ?? [])
       case 'type_default':
@@ -556,7 +558,9 @@ class SubAgentDispatcher {
       ...blockedCategories,
       ...requestedCategories.filter((categoryId) => !enabledSetAfter.has(categoryId)),
     ]
-    const approvedCategories = requestedCategories.filter((categoryId) => enabledSetAfter.has(categoryId))
+    const approvedCategories = requestedCategories.filter((categoryId) =>
+      enabledSetAfter.has(categoryId)
+    )
 
     return {
       enabled: !approvedCategories.isEmpty,
@@ -569,7 +573,7 @@ class SubAgentDispatcher {
         ? '父 Agent 已批准并开放这些工具分类；请在下一轮使用对应工具。'
         : blockedCategories.length > 0
           ? `父 Agent 已处理请求，但子 Agent 永不开放这些工具分类：${blockedCategories.join(', ')}。其他未开放分类：${skippedCategories.filter((categoryId) => !blockedCategories.includes(categoryId)).join(', ') || '无'}。`
-        : `父 Agent 只开放了部分工具分类，未开放：${skippedCategories.join(', ')}。`,
+          : `父 Agent 只开放了部分工具分类，未开放：${skippedCategories.join(', ')}。`,
     }
   }
 
@@ -607,7 +611,7 @@ class SubAgentDispatcher {
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
-      '缺工具时按操作系统页表流程：tool_map/tool_find/tool_page 查状态和 read 指针，复杂说明与参数 schema 用 tool_read 读取；需要常驻时用 tool_replace 向父 Agent 申请换入。',
+      '缺工具时按操作系统页表流程：系统按 run profile 预驻留外层启动盘；tool_map/tool_find/tool_page 查状态和 read 指针，复杂说明与参数 schema 用 tool_read 读取；需要常驻时用 tool_replace 向父 Agent 申请换入。',
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)

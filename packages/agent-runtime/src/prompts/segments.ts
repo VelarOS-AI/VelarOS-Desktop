@@ -189,7 +189,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间按操作系统方式使用：tool_map/tool_find/tool_page/tool_read/tool_replace 分别是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表、状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。'
+      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；tool_map/tool_find/tool_page/tool_read/tool_replace 是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表、状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。'
     )
   }
 
@@ -207,7 +207,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_reflect')) {
     lines.push(
-      '4) tool_reflect 只做一次性隐藏调用；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
+      '4) tool_reflect 只做一次性隐藏调用，不能调用 control-role 工具；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
     )
   }
 
@@ -633,7 +633,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           '- 网站工区只供浏览器能力访问；页面稳定后保存状态和可复用流程；执行前先预演，再执行受控动作。',
           isPresent(snapshot.browserModeProjectActivityCount) &&
           snapshot.browserModeProjectActivityCount > 0
-            ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，用 manage_workspace_roots 直接切换回项目工作区。`
+            ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，用 workspace_roots 直接切换回项目工作区。`
             : null,
         ]
           .filter(Boolean)
@@ -703,7 +703,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
         'session 工区可直接读写；读取工作区外文件用 read_any_file，普通 workspace 工具必须先进入对应项目工作区。',
         'workspace 工具绑定当前 active 项目 root；不能在 A 工作区上下文里调用 B 工作区的 workspace 工具，也不能让一次 workspace 编辑事务横跨多个项目 root。',
-        '需要读取、执行或修改另一个项目时，先用 manage_workspace_roots 请求进入/切换目标工作区；支持 cwd 的工具也会先触发目标工作区授权/切换，再在该 root 内运行。',
+        '需要读取、执行或修改另一个项目时，先用 workspace_roots 请求进入/切换目标工作区；支持 cwd 的工具也会先触发目标工作区授权/切换，再在该 root 内运行。',
         '跨项目改动按项目分开处理：切到目标 root 后重新读取目标文件，再 prepare/apply；回到另一个项目时再次切换并重新读取。',
         '用户拒绝授权时，追问、跳过该改动或说明无法继续。',
       ].join('\n'),
@@ -831,7 +831,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具空间：按 OS 页表方式先用 tool_map/tool_find/tool_page 查索引、状态和 read 指针；完整参数 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
+          '- 工具空间：系统按 run profile 预驻留外层启动盘；按 OS 页表方式先用 tool_map/tool_find/tool_page 查索引、状态和 read 指针；完整参数 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
         ].join('\n'),
     },
     {

@@ -469,7 +469,7 @@ macOS 第一版建议命令：
 
 1. 在 `AgentRunContextHelper` 里注入一句轻量环境摘要。
 2. 当用户没有显式给路径但提到项目名时，优先走：
-   `list_recent_projects -> infer_active_project -> discover_projects -> manage_workspace_roots`
+   `list_recent_projects -> infer_active_project -> discover_projects -> workspace_roots`
 
 这样用户说：
 

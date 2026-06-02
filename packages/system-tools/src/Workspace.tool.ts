@@ -5,14 +5,14 @@ import { renderParameterDescription as parameterDescription } from '@velaros/cor
 
 import { defineSystemTool } from './Types'
 
-// 工作区根目录管理工具：负责 list/add/remove/switch 四种动作。
-const manageWorkspaceRoots = defineSystemTool<{
+// 工作区 root 入口：负责 list/add/remove/switch 四种动作。
+const workspaceRoots = defineSystemTool<{
   action: 'list' | 'add' | 'remove' | 'switch'
   path?: string
 }>({
-  name: 'manage_workspace_roots',
+  name: 'workspace_roots',
   role: 'control',
-  summary: '管理当前会话的工作区根目录。',
+  summary: '查看、加入、移除或切换当前会话的工作区 root。',
   suitable: [
       '需要查看当前 session root、用户项目 root 和 active root 状态。',
       '需要加入、移除或切换项目工作区，以便后续 workspace 工具绑定正确项目。',
@@ -41,7 +41,7 @@ const manageWorkspaceRoots = defineSystemTool<{
         .enum(['list', 'add', 'remove', 'switch'])
         .describe(
           parameterDescription({
-            description: '要执行的工作区 root 管理动作。',
+            description: '要执行的工作区 root 动作。',
             values: [
               'list：列出 roots；不需要 path。',
               'add：加入项目 root 并切换过去；必须提供 path。',
@@ -85,7 +85,7 @@ const manageWorkspaceRoots = defineSystemTool<{
     workspace: { mutation: 'none' },
     concurrency: 'unsafe',
     phaseHints: ['Discovery', 'Synthesis'],
-    reason: 'workspace root management and switching',
+    reason: 'workspace root listing and switching',
   },
   execute: async ({ action, path }, ctx) => {
     const trimmedPath = path?.trim()
@@ -294,7 +294,7 @@ const openApplication = defineSystemTool<{ application: string; targetPath?: str
 
 // 对外注册的工作区/系统打开类工具集合。
 const systemWorkspaceTools = {
-  manage_workspace_roots: manageWorkspaceRoots,
+  workspace_roots: workspaceRoots,
   open_path: openPath,
   reveal_path: revealPath,
   open_application: openApplication,

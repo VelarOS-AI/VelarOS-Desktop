@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import { SubAgentBlockedToolCategories } from '@velaros/core/constants/subAgent'
 import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
 import { AppError } from '@velaros/core/error'
@@ -47,14 +48,6 @@ interface SubAgentToolScope {
   allowedTools: string[]
   allowedCategories: ToolCategoryId[]
 }
-
-const ToolSpaceControlToolNames = [
-  'tool_map',
-  'tool_find',
-  'tool_page',
-  'tool_read',
-  'tool_replace',
-] as const
 
 interface SubAgentContextBase {
   abortSignal: AbortSignal
@@ -168,23 +161,19 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
     (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
   )
   const baseAllowedTools = hasExplicitAuthorizedCategories
-    ? args.getAllowedSubAgentTools(
-        args.getToolNamesForCategories(authorizedToolCategories)
-      )
+    ? args.getAllowedSubAgentTools(args.getToolNamesForCategories(authorizedToolCategories))
     : args.getAllowedSubAgentTools([...args.roleResolution.allowedTools])
 
-  const allowedTools = baseAllowedTools.filter(
-    (toolName) => {
-      const categoryId = args.getToolCategoryId(toolName)
-      if (categoryId && isBlockedSubAgentToolCategory(categoryId)) {
-        return false
-      }
-      return (
-        args.roleResolution.allowedTools.includes(toolName) ||
-        ToolSpaceControlToolNames.includes(toolName as (typeof ToolSpaceControlToolNames)[number])
-      )
+  const allowedTools = baseAllowedTools.filter((toolName) => {
+    const categoryId = args.getToolCategoryId(toolName)
+    if (categoryId && isBlockedSubAgentToolCategory(categoryId)) {
+      return false
     }
-  )
+    return (
+      args.roleResolution.allowedTools.includes(toolName) ||
+      ResidentControlToolNames.includes(toolName as (typeof ResidentControlToolNames)[number])
+    )
+  })
   if (!authorizedToolCategories.isEmpty && allowedTools.isEmpty) {
     throw new AppError(
       'VALIDATION',
@@ -192,9 +181,10 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
     )
   }
 
-  const allowedCategories = args.roleResolution.enabledToolCategories.filter((categoryId) =>
-    !isBlockedSubAgentToolCategory(categoryId) &&
-    allowedTools.some((toolName) => args.getToolCategoryId(toolName) === categoryId)
+  const allowedCategories = args.roleResolution.enabledToolCategories.filter(
+    (categoryId) =>
+      !isBlockedSubAgentToolCategory(categoryId) &&
+      allowedTools.some((toolName) => args.getToolCategoryId(toolName) === categoryId)
   )
 
   return { allowedTools, allowedCategories }
@@ -217,13 +207,15 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
   const allowedToolSet = new Set(args.allowedTools)
   const allowedCategorySet = new Set(args.allowedCategories)
   const roleToolSet = new Set(
-    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, ...ToolSpaceControlToolNames])
+    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, ...ResidentControlToolNames])
   )
   const expandAllowedToolsForCategories = (categories: readonly ToolCategoryId[]): void => {
     const enabledCategories = categories.filter(
       (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
     )
-    const nextToolNames = args.getAllowedSubAgentTools(args.getToolNamesForCategories(enabledCategories))
+    const nextToolNames = args.getAllowedSubAgentTools(
+      args.getToolNamesForCategories(enabledCategories)
+    )
     nextToolNames.forEach((toolName) => {
       if (roleToolSet.has(toolName)) {
         allowedToolSet.add(toolName)
@@ -236,7 +228,9 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
     reason: string
   ): Promise<SubAgentToolCategoryRequestResult> => {
     const expandedCategories = [
-      ...new Set(expandWorkspaceBundleInCategoryList(categories).filter((categoryId) => !!categoryId)),
+      ...new Set(
+        expandWorkspaceBundleInCategoryList(categories).filter((categoryId) => !!categoryId)
+      ),
     ]
     const blockedCategories = expandedCategories.filter(isBlockedSubAgentToolCategory)
     const requestedCategories = expandedCategories.filter(

@@ -31,9 +31,9 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     scope: 'workspace-permission',
     title: '加入并切换工作区',
     description: '验证首次加入工作区需要用户批准，批准后同时切换。',
-    useWhen: '修改工作区加入、修改授权、session root 注册或 manage_workspace_roots add 流程。',
+    useWhen: '修改工作区加入、修改授权、session root 注册或 workspace_roots add 流程。',
     expectedResult: '模型触发一次加入工作区的用户批准；批准后 /tmp 被加入并切换为 active root。',
-    prompt: '请把 /tmp 加入当前会话工作区并切换过去，用 manage_workspace_roots 完成。',
+    prompt: '请把 /tmp 加入当前会话工作区并切换过去，用 workspace_roots 完成。',
   },
   {
     id: 'workspace-switch-suggestion',
@@ -44,7 +44,7 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
       '修改已加入工作区切换、workspace switch suggestion、聊天消息建议卡片或 active root 同步。',
     expectedResult: '模型继续执行不阻塞；聊天中出现可忽略的切换建议卡片，点击后即时切换。',
     prompt:
-      '请用 manage_workspace_roots 建议切换到当前已加入的另一个工作区；不要编辑文件。如果没有另一个已加入工作区，请只说明需要先加入一个工作区。',
+      '请用 workspace_roots 建议切换到当前已加入的另一个工作区；不要编辑文件。如果没有另一个已加入工作区，请只说明需要先加入一个工作区。',
   },
   {
     id: 'workspace-package-read',

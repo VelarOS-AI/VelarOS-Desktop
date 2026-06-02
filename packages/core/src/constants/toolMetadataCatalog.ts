@@ -3,12 +3,14 @@ import type {
   ToolActivityKind,
   ToolCategoryId,
   ToolExposurePolicy,
+  ToolExposureProfileId,
   ToolExposureTier,
   ToolMetadata,
   ToolOrchestrationMetadata,
   ToolRenderKind,
 } from '../types'
 
+import { ToolSpaceKernelToolNames } from './residentTools'
 import { WorkspaceKernelToolNames } from './workspaceToolNames'
 
 const wsTool = WorkspaceKernelToolNames
@@ -21,13 +23,33 @@ const ToolExposureTierRank: Record<ToolExposureTier, number> = {
   experimental: 4_000,
 }
 
+const AllExposureProfiles: ToolExposureProfileId[] = ['tiny', 'compact', 'balanced', 'expanded']
+const CompactAndLargerExposureProfiles: ToolExposureProfileId[] = [
+  'compact',
+  'balanced',
+  'expanded',
+]
+const BalancedAndLargerExposureProfiles: ToolExposureProfileId[] = ['balanced', 'expanded']
+const ExpandedExposureProfiles: ToolExposureProfileId[] = ['expanded']
+
+function residentToolExposure(
+  rank: number,
+  profiles: readonly ToolExposureProfileId[] = AllExposureProfiles
+): ToolExposurePolicy {
+  return {
+    tier: 'essential',
+    rank,
+    profiles: Object.fromEntries(
+      profiles.map((profile) => [profile, { expose: true, alwaysResident: true }])
+    ),
+  }
+}
+
 function toolSpaceMethodMetadata(rank: number, leadingKind: ToolRenderKind): ToolMetadata {
   return {
     exposure: {
-      tier: 'essential',
-      rank,
+      ...residentToolExposure(rank),
       alwaysResident: true,
-      profiles: { tiny: { expose: true } },
     },
     render: { leadingKind },
   }
@@ -71,17 +93,14 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
-  metadataEntry('tool_reflect', toolSpaceMethodMetadata(1, 'tool-reflect')),
-  metadataEntry('tool_map', toolSpaceMethodMetadata(2, 'tool-map')),
-  metadataEntry('tool_find', toolSpaceMethodMetadata(3, 'tool-find')),
-  metadataEntry('tool_page', toolSpaceMethodMetadata(4, 'tool-page')),
-  metadataEntry('tool_read', toolSpaceMethodMetadata(5, 'tool-read')),
-  metadataEntry('tool_replace', toolSpaceMethodMetadata(6, 'tool-replace')),
+  metadataEntry(ToolSpaceKernelToolNames[0], toolSpaceMethodMetadata(1, 'tool-reflect')),
+  metadataEntry(ToolSpaceKernelToolNames[1], toolSpaceMethodMetadata(2, 'tool-map')),
+  metadataEntry(ToolSpaceKernelToolNames[2], toolSpaceMethodMetadata(3, 'tool-find')),
+  metadataEntry(ToolSpaceKernelToolNames[3], toolSpaceMethodMetadata(4, 'tool-page')),
+  metadataEntry(ToolSpaceKernelToolNames[4], toolSpaceMethodMetadata(5, 'tool-read')),
+  metadataEntry(ToolSpaceKernelToolNames[5], toolSpaceMethodMetadata(6, 'tool-replace')),
   metadataEntry('show_user_action_cards', {
-    exposure: {
-      tier: 'essential',
-      rank: 10,
-    },
+    exposure: residentToolExposure(10, CompactAndLargerExposureProfiles),
     render: {
       leadingKind: 'system-tools',
       activityKinds: ['user-input'],
@@ -103,14 +122,11 @@ const DefaultToolMetadataByName = Object.fromEntries([
     render: { leadingKind: 'plan' },
   }),
   metadataEntry('switch_run_profile', {
-    exposure: {
-      tier: 'essential',
-      rank: 40,
-    },
+    exposure: residentToolExposure(40, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'tool-catalog' },
   }),
   metadataEntry('run_command', {
-    exposure: { tier: 'common', rank: 310 },
+    exposure: residentToolExposure(50, BalancedAndLargerExposureProfiles),
     render: {
       leadingKind: 'command',
       activityKinds: ['command'],
@@ -133,11 +149,11 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
   }),
   metadataEntry('switch_tool_surface_profile', {
-    exposure: { tier: 'situational', rank: 710 },
+    exposure: residentToolExposure(45, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'tool-catalog' },
   }),
   metadataEntry('suggest_system_tool_install', {
-    exposure: { tier: 'specialized', rank: 820 },
+    exposure: residentToolExposure(60, ExpandedExposureProfiles),
     render: { leadingKind: 'install', dedicatedRender: true },
   }),
 
@@ -456,13 +472,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('summarize_current_dev_environment', {
     render: { leadingKind: 'dev-environment-summary' },
   }),
-  metadataEntry('manage_workspace_roots', {
+  metadataEntry('workspace_roots', {
     categoryId: 'general',
-    exposure: {
-      tier: 'essential',
-      rank: 5,
-    },
-    render: { leadingKind: 'workspace-roots-manage' },
+    exposure: residentToolExposure(5),
+    render: { leadingKind: 'workspace-roots' },
   }),
   ...metadataEntries(['discover_projects', 'list_recent_projects'], {
     render: { leadingKind: 'project-catalog' },

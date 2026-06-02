@@ -10,6 +10,7 @@ import type {
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { serializeMessages } from '@hooks/chat/state/session/chatSessionMessageState'
+import { formatRoundedKNumber } from '@utils/format/numberFormat.utils'
 
 export type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
 
@@ -18,6 +19,13 @@ export interface ChatContextUsageSnapshot extends ContextUsageEstimate {
   tone: ChatContextUsageTone
   isRuntimeBacked: boolean
   isEarlyEstimate: boolean
+}
+
+export interface ChatContextUsageDisplayMetrics {
+  pressurePercentLabel: string
+  tokenPercentLabel: string
+  usedTokenLabel: string
+  totalTokenLabel: string
 }
 
 interface BuildChatContextUsageArgs {
@@ -42,42 +50,46 @@ export function buildChatContextUsageSnapshot({
   }
 
   const latestTurnContext = turnContexts.last
-  const systemPrompt = latestTurnContext?.systemPrompt ?? systemPromptAppend
-  const toolSchemaReserveChars = latestTurnContext
-    ? (latestTurnContext.toolSchemaTelemetry?.currentSerializedChars ??
-      latestTurnContext.allowedTools.length * 800)
+  const shouldUseRuntimeEstimate =
+    !!lastRuntimeEstimate &&
+    (!latestTurnContext || lastRuntimeEstimate.timestamp >= latestTurnContext.timestamp)
+  const activeTurnContext = shouldUseRuntimeEstimate ? null : latestTurnContext
+  const systemPrompt = activeTurnContext?.systemPrompt ?? systemPromptAppend
+  const toolSchemaReserveChars = activeTurnContext
+    ? (activeTurnContext.toolSchemaTelemetry?.currentSerializedChars ??
+      activeTurnContext.allowedTools.length * 800)
     : 0
   const contextUsageToolOptions =
-    latestTurnContext &&
-    (!latestTurnContext.allowedTools.isEmpty ||
-      !latestTurnContext.enabledToolCategories.isEmpty)
+    activeTurnContext &&
+    (!activeTurnContext.allowedTools.isEmpty ||
+      !activeTurnContext.enabledToolCategories.isEmpty)
       ? {
           extraContext: {
-            allowedTools: latestTurnContext.allowedTools,
-            enabledToolCategories: latestTurnContext.enabledToolCategories,
-            toolSchemaTelemetry: latestTurnContext.toolSchemaTelemetry,
-            runProfileTelemetry: latestTurnContext.runProfileTelemetry,
+            allowedTools: activeTurnContext.allowedTools,
+            enabledToolCategories: activeTurnContext.enabledToolCategories,
+            toolSchemaTelemetry: activeTurnContext.toolSchemaTelemetry,
+            runProfileTelemetry: activeTurnContext.runProfileTelemetry,
           },
           extraEstimatedChars: toolSchemaReserveChars,
           extraEstimatedTokens: Math.ceil(toolSchemaReserveChars / 4),
         }
       : {}
-  const usage = latestTurnContext
+  const usage = activeTurnContext
     ? estimateContextUsage(
-        latestTurnContext.roleRuntimeModel?.model ?? selectedModel,
+        activeTurnContext.roleRuntimeModel?.model ?? selectedModel,
         systemPrompt,
-        latestTurnContext.messages,
+        activeTurnContext.messages,
         {
-          contextWindow: latestTurnContext.roleRuntimeModel?.contextWindow,
+          contextWindow: activeTurnContext.roleRuntimeModel?.contextWindow,
           ...contextUsageToolOptions,
         }
       )
     : lastRuntimeEstimate
       ? mapRuntimeContextUsageEstimate(lastRuntimeEstimate)
       : estimateContextUsage(selectedModel, systemPrompt, serializeMessages(messages))
-  const isRuntimeBacked = !!latestTurnContext || !!lastRuntimeEstimate
+  const isRuntimeBacked = !!activeTurnContext || !!lastRuntimeEstimate
   const model =
-    latestTurnContext?.roleRuntimeModel?.model ?? lastRuntimeEstimate?.model ?? selectedModel
+    activeTurnContext?.roleRuntimeModel?.model ?? lastRuntimeEstimate?.model ?? selectedModel
 
   return {
     ...usage,
@@ -129,4 +141,19 @@ export function formatChatContextUsagePercent(percent: number): string {
   }
 
   return `${percent.toFixed(1)}%`
+}
+
+export function buildChatContextUsageDisplayMetrics(
+  usage: Pick<
+    ContextUsageEstimate,
+    'contextWindow' | 'estimatedTokens' | 'percent' | 'tokenPercent'
+  >,
+  locale: string
+): ChatContextUsageDisplayMetrics {
+  return {
+    pressurePercentLabel: formatChatContextUsagePercent(usage.percent),
+    tokenPercentLabel: formatChatContextUsagePercent(usage.tokenPercent),
+    usedTokenLabel: formatRoundedKNumber(locale, usage.estimatedTokens),
+    totalTokenLabel: formatRoundedKNumber(locale, usage.contextWindow),
+  }
 }

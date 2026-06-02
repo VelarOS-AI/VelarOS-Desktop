@@ -4,7 +4,7 @@ import { asRecord, readBoolean, readStringScalar } from '@velaros/core/utils/unk
 
 // ─── 工具名集合（原位于前端 chatStreamToolState，迁移至此） ──────────────────
 
-const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
+const WorkspaceMutationTools = new Set(['workspace_roots'])
 
 // 会写文件的工作区内核工具。
 //
@@ -127,7 +127,7 @@ function extractNoticeFields(result: unknown): {
 /**
  * 根据工具名和（已清理后的）结果计算副作用语义。
  *
- * @param hasSwitchSuggestion manage_workspace_roots 结果中是否有 workspaceSwitchSuggestion
+ * @param hasSwitchSuggestion workspace_roots 结果中是否有 workspaceSwitchSuggestion
  *        （已被提取，用于判断 workspaceRefresh 逻辑）
  */
 function computeEffects(
@@ -163,7 +163,7 @@ function computeEffects(
     return { workspaceRefresh: true, fileChanged: true, changedRoot: toOptional(changedRoot) }
   }
 
-  // manage_workspace_roots
+  // workspace_roots
   if (WorkspaceMutationTools.has(toolName)) {
     if (hasSwitchSuggestion) return {}
     if (!record) return {}

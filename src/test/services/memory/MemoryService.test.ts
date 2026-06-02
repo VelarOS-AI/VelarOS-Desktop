@@ -8,8 +8,8 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 
-import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
-import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
+import type { LanguageModelV3GenerateResult } from '@ai-sdk/provider'
+import { MockLanguageModelV3 } from 'ai/test'
 import { test } from 'bun:test'
 
 import { MemoryKinds } from '@shared/constants/storage'
@@ -40,6 +40,30 @@ function createMemoryRecord(input: MemoryUpsertInput): MemoryRecord {
     createdAt: now,
     updatedAt: now,
     lastAccessedAt: now,
+  }
+}
+
+function createMockGenerateResult(text: string): LanguageModelV3GenerateResult {
+  return {
+    content: [{ type: 'text', text }],
+    finishReason: {
+      unified: 'stop',
+      raw: 'stop',
+    },
+    usage: {
+      inputTokens: {
+        total: 1,
+        noCache: 1,
+        cacheRead: 0,
+        cacheWrite: 0,
+      },
+      outputTokens: {
+        total: 1,
+        text: 1,
+        reasoning: 0,
+      },
+    },
+    warnings: [],
   }
 }
 
@@ -110,7 +134,7 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
   assert.equal(input.metadata?.['sessionId'], 'session-1')
 })
 
-test('createMemoryFromChatQa generates memory draft through streaming model output', async () => {
+test('createMemoryFromChatQa generates memory draft through structured model output', async () => {
   const captured: { input?: MemoryUpsertInput } = {}
   const memoryDomainService = {
     searchMemories: async () => [],
@@ -119,54 +143,21 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
       return createMemoryRecord(input)
     },
   }
-  const streamedJson = JSON.stringify({
-    title: '流式保存记忆',
-    summary: '保存记忆摘要生成应使用流式模型调用。',
-    content: '切到 streamText 后，网关返回 SSE 时仍能拼出 JSON 并保存记忆。',
-    tags: ['memory', 'streaming'],
+  const generatedJson = JSON.stringify({
+    title: '结构化保存记忆',
+    summary: '保存记忆摘要生成应使用结构化模型调用。',
+    content: '切到结构化输出后，模型调用会携带 JSON schema 并稳定保存记忆。',
+    tags: ['memory', 'structured'],
     memoryCategory: 'semantic',
     memorySubtype: 'qa_summary',
     confidence: 0.88,
     sensitivity: 'internal',
   })
-  const streamChunks: LanguageModelV3StreamPart[] = [
-    { type: 'stream-start', warnings: [] },
-    { type: 'text-start', id: 'text-1' },
-    { type: 'text-delta', id: 'text-1', delta: streamedJson.slice(0, 24) },
-    { type: 'text-delta', id: 'text-1', delta: streamedJson.slice(24) },
-    { type: 'text-end', id: 'text-1' },
-    {
-      type: 'finish',
-      finishReason: {
-        unified: 'stop',
-        raw: 'stop',
-      },
-      usage: {
-        inputTokens: {
-          total: 1,
-          noCache: 1,
-          cacheRead: 0,
-          cacheWrite: 0,
-        },
-        outputTokens: {
-          total: 1,
-          text: 1,
-          reasoning: 0,
-        },
-      },
-    },
-  ]
   const model = new MockLanguageModelV3({
-    doGenerate: async () => {
-      throw new Error('non-streaming generation should not be used')
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
     },
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: streamChunks,
-        initialDelayInMs: null,
-        chunkDelayInMs: null,
-      }),
-    }),
   })
   const service = new MemoryService(
     memoryDomainService as any,
@@ -209,20 +200,26 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
     sessionId: 'session-1',
     userMessageId: 'user-1',
     assistantMessageId: 'assistant-1',
-    question: '保存记忆摘要生成是否应该流式？',
-    answer: '应该切到流式传输，避免非流式 JSON 响应解析兼容问题。',
+    question: '保存记忆摘要生成是否应该结构化？',
+    answer: '应该切到结构化输出，避免自由文本 JSON 响应解析兼容问题。',
   })
 
-  assert.equal(model.doGenerateCalls.length, 0)
-  assert.equal(model.doStreamCalls.length, 1)
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.equal(model.doStreamCalls.length, 0)
+  assert.equal(model.doGenerateCalls[0]?.responseFormat?.type, 'json')
+  assert.ok(
+    model.doGenerateCalls[0]?.responseFormat &&
+      'schema' in model.doGenerateCalls[0].responseFormat &&
+      model.doGenerateCalls[0].responseFormat.schema
+  )
   assert.ok(captured.input)
-  assert.equal(captured.input.title, '流式保存记忆')
-  assert.equal(captured.input.summary, '保存记忆摘要生成应使用流式模型调用。')
+  assert.equal(captured.input.title, '结构化保存记忆')
+  assert.equal(captured.input.summary, '保存记忆摘要生成应使用结构化模型调用。')
   assert.equal(
     captured.input.content,
-    '切到 streamText 后，网关返回 SSE 时仍能拼出 JSON 并保存记忆。'
+    '切到结构化输出后，模型调用会携带 JSON schema 并稳定保存记忆。'
   )
-  assert.deepEqual(captured.input.tags, ['chat', 'qa', 'chat-qa-summary', 'memory', 'streaming'])
+  assert.deepEqual(captured.input.tags, ['chat', 'qa', 'chat-qa-summary', 'memory', 'structured'])
   assert.equal(captured.input.metadata?.['memoryTemplateVersion'], 1)
   assert.equal(captured.input.metadata?.['memoryCategory'], 'semantic')
   assert.equal(captured.input.metadata?.['memorySubtype'], 'qa_summary')
@@ -246,7 +243,7 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
       return createMemoryRecord(input)
     },
   }
-  const streamedJson = JSON.stringify({
+  const generatedJson = JSON.stringify({
     shouldRemember: false,
     skipReason: '这只是一次寒暄，没有长期记忆价值。',
     title: '',
@@ -254,43 +251,11 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
     content: '',
     tags: [],
   })
-  const streamChunks: LanguageModelV3StreamPart[] = [
-    { type: 'stream-start', warnings: [] },
-    { type: 'text-start', id: 'text-1' },
-    { type: 'text-delta', id: 'text-1', delta: streamedJson },
-    { type: 'text-end', id: 'text-1' },
-    {
-      type: 'finish',
-      finishReason: {
-        unified: 'stop',
-        raw: 'stop',
-      },
-      usage: {
-        inputTokens: {
-          total: 1,
-          noCache: 1,
-          cacheRead: 0,
-          cacheWrite: 0,
-        },
-        outputTokens: {
-          total: 1,
-          text: 1,
-          reasoning: 0,
-        },
-      },
-    },
-  ]
   const model = new MockLanguageModelV3({
-    doGenerate: async () => {
-      throw new Error('non-streaming generation should not be used')
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
     },
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: streamChunks,
-        initialDelayInMs: null,
-        chunkDelayInMs: null,
-      }),
-    }),
   })
   const service = new MemoryService(
     memoryDomainService as any,
@@ -339,6 +304,8 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
   })
 
   assert.equal(upsertCalled, false)
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.equal(model.doStreamCalls.length, 0)
   assert.equal(result.skipped, true)
   assert.equal(result.skipReason, '这只是一次寒暄，没有长期记忆价值。')
 })
@@ -446,7 +413,7 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
       return createMemoryRecord(input)
     },
   }
-  const streamedJson = JSON.stringify({
+  const generatedJson = JSON.stringify({
     shouldRemember: true,
     title: '低置信问答',
     summary: '这条问答可能没有长期价值。',
@@ -457,43 +424,11 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
     confidence: 0.4,
     sensitivity: 'internal',
   })
-  const streamChunks: LanguageModelV3StreamPart[] = [
-    { type: 'stream-start', warnings: [] },
-    { type: 'text-start', id: 'text-1' },
-    { type: 'text-delta', id: 'text-1', delta: streamedJson },
-    { type: 'text-end', id: 'text-1' },
-    {
-      type: 'finish',
-      finishReason: {
-        unified: 'stop',
-        raw: 'stop',
-      },
-      usage: {
-        inputTokens: {
-          total: 1,
-          noCache: 1,
-          cacheRead: 0,
-          cacheWrite: 0,
-        },
-        outputTokens: {
-          total: 1,
-          text: 1,
-          reasoning: 0,
-        },
-      },
-    },
-  ]
   const model = new MockLanguageModelV3({
-    doGenerate: async () => {
-      throw new Error('non-streaming generation should not be used')
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
     },
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: streamChunks,
-        initialDelayInMs: null,
-        chunkDelayInMs: null,
-      }),
-    }),
   })
   const service = new MemoryService(
     memoryDomainService as any,
@@ -542,6 +477,8 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
   })
 
   assert.equal(upsertCalled, false)
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.equal(model.doStreamCalls.length, 0)
   assert.equal(result.skipped, true)
   assert.equal(result.skipReason, '模型判断这轮问答的长期复用价值不足，已跳过自动记忆。')
 })
