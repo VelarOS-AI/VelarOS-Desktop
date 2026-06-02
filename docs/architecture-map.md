@@ -39,6 +39,8 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `src/main/system/` | `Runtime.ts`、`domain/Service.ts` | 系统概览、项目发现、Git/Browser/System façade | 工具 schema |
 | `src/renderer/` | `pages/ChatPage.tsx`、feature hooks | 产品 UI、stream 状态归并、工具结果展示 | 直接读写 main/domain |
 
+- Memory curation pipeline and merge policy: `packages/memory-knowledge/src/memory/curation/**`
+
 ## 启动装配
 
 ```text
@@ -130,6 +132,8 @@ ToolService.warmup()
 
 工具执行策略、orchestrator gate、result effects 在 `packages/agent-runtime/src/tools/**`。
 
+- Tool capability policy directory: `packages/agent-runtime/src/tools/capability-registry.ts`
+
 ## 仍然偏重的真实模块
 
 这些不是桥接壳，后续要拆也应该按真实能力抽包：
@@ -144,4 +148,3 @@ ToolService.warmup()
 ## 文档同步触发点
 
 改变启动装配、聊天执行、agent loop、工具集合、workspace 写入、team-agent 或 package 边界时，同步本文档和 `docs/modules/*` 对应文档。
-

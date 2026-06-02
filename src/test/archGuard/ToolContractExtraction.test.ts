@@ -24,3 +24,15 @@ test('workspace tool factory delegates descriptions and examples to core tool-co
   assert.match(source, /buildToolContractDescription/)
   assert.match(source, /ToolContractExampleRegistry/)
 })
+
+test('tool capability registry lives in agent-runtime and stays host agnostic', () => {
+  const files = [
+    'packages/agent-runtime/src/tools/capability-registry.ts',
+    'packages/agent-runtime/src/tools/capability-types.ts',
+  ]
+
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    assert.doesNotMatch(source, /src\/main|electron|@shared\/logger/)
+  }
+})

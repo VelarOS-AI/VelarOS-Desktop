@@ -8,6 +8,16 @@ export {
   isToolCategoryAvailable,
   shouldIsolateBrowserMode,
 } from './access-policy'
+export { ToolCapabilityRegistry } from './capability-registry'
+export type {
+  RegisteredToolMap,
+  ToolCapabilityPage,
+  ToolCapabilityPageKind,
+  ToolCapabilityReason,
+  ToolCapabilityRegistryContext,
+  ToolCapabilityRegistryListOptions,
+  ToolCapabilitySchemaPolicy,
+} from './capability-types'
 export type { CommandExecutionPlan } from './command-policy'
 export {
   analyzeCommandExecution,
@@ -90,6 +100,7 @@ export {
   buildPluginEntries,
   buildToolSpaceCategoryFilter,
   buildToolSpacePages,
+  buildToolSpacePagesFromCapabilities,
   isPluginBackedToolCategory,
   isPromptFeatureEffectivelyEnabled,
   isReflectEligibleToolSpacePage,

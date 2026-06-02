@@ -115,6 +115,20 @@ function createProvider(
   }
 }
 
+test('ToolRegistry delegates visible descriptor listing through capability registry', () => {
+  const registry = new ToolRegistry()
+  registry.register('visible_tool', visibleTool, 'general')
+
+  const descriptors = registry.listAvailable(createToolContext())
+
+  assert.deepEqual(
+    descriptors.map((descriptor) => descriptor.name),
+    ['visible_tool']
+  )
+  assert.equal(descriptors[0]?.systemEnabled, true)
+  assert.equal(descriptors[0]?.registrationStatus, 'active')
+})
+
 test('ToolRegistry registers tools through providers and exposes provider metadata', () => {
   const registry = new ToolRegistry()
   registry.registerProvider(

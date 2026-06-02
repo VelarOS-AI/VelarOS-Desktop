@@ -53,6 +53,12 @@
 
 `src/shared/constants/**` 只能作为 renderer 兼容出口或展示层派生，不再成为第二套配置事实。新增工具时，工具实现仍放在对应 collection/package；但凡涉及“模型是否看见、如何排序裁剪、用什么图标/卡片展示、受哪个 prompt feature gate 控制”，先维护 core metadata。
 
+## Capability Registry
+
+工具系统的后端能力目录由 `packages/agent-runtime/src/tools/capability-registry.ts` 维护。它是注册表之上的只读策略视图，负责把工具、类别、插件能力、可见性、驻留状态和不可用原因整理成统一 capability/page 数据。
+
+`src/main/tools/ToolRegistry.ts` 仍负责 provider 生命周期、override/restore 和 runtime tool lookup；模型可见性、类别概览和 Tool Space page 数据优先通过 Capability Registry 派生。
+
 ## 注册流程
 
 ```text

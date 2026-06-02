@@ -3,11 +3,11 @@ import {
   readNumber,
   readString,
   readStringArray,
-} from '@velaros/core/utils/unknownJsonRecord'
+} from '@utils'
 
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import {
   getToolCategoryLabel,
