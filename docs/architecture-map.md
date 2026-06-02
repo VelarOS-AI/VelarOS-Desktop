@@ -130,6 +130,8 @@ ToolService.warmup()
 
 工具执行策略、orchestrator gate、result effects 在 `packages/agent-runtime/src/tools/**`。
 
+- Tool capability policy directory: `packages/agent-runtime/src/tools/capability-registry.ts`
+
 ## 仍然偏重的真实模块
 
 这些不是桥接壳，后续要拆也应该按真实能力抽包：
@@ -144,4 +146,3 @@ ToolService.warmup()
 ## 文档同步触发点
 
 改变启动装配、聊天执行、agent loop、工具集合、workspace 写入、team-agent 或 package 边界时，同步本文档和 `docs/modules/*` 对应文档。
-
