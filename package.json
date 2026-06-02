@@ -33,6 +33,8 @@
     "@types/react-syntax-highlighter": "^15.5.13",
     "@typescript-eslint/eslint-plugin": "^8.59.3",
     "@typescript-eslint/parser": "^8.59.3",
+    "@velaros/arch-guard": "workspace:*",
+    "@velaros/arch-guard-velaros": "workspace:*",
     "@vitejs/plugin-react": "^4.3.0",
     "bun-types": "^1.3.13",
     "electron": "^41.3.0",
