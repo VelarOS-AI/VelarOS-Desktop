@@ -191,6 +191,11 @@ export {
 export type { AgentRuntimeContextCompactionPayload, AgentRuntimeEventBus } from './RuntimeEvents'
 export { AgentRuntimeEvents } from './RuntimeEvents'
 export type {
+  ExecuteSoloStreamTurnWithContextRecoveryInput,
+  ExecuteSoloStreamTurnWithContextRecoveryResult,
+} from './SoloContextOverflowTurnRunner'
+export { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
+export type {
   ExecuteSoloModeStreamLoopArgs,
   SoloLoopEvents,
   SoloLoopRoleRuntime,

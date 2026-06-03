@@ -41,10 +41,7 @@ import type { CodingContextSignals } from './CodingContext'
 import { type ContextMemoryBudgetAllocation, ContextMemoryBudgetGovernor } from './context'
 import type { ContextDegradeAction } from './ContextDegradeLadder'
 import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
-import {
-  buildAgentRunPlan,
-  resolveRecoveryContextOverflowAction,
-} from './control-plane'
+import { buildAgentRunPlan } from './control-plane'
 import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
@@ -57,13 +54,13 @@ import {
   type SemanticHistorySummarizeFn,
 } from './LoopHistory'
 import { resolveSoloLoopTools } from './LoopRuntime'
-import { isContextOverflowError } from './retry'
 import type { AgentRoleResolution } from './RoleTypes'
 import {
   applyRunProfileToolExposure,
   resolveRunProfileForRuntime,
   RunProfileDefinitions,
 } from './RunProfile'
+import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
 import type {
   ExecuteStreamTurnArgs,
   StreamTurnEvents,
@@ -632,13 +629,16 @@ class SoloStreamLoop<
       // 注入 loop 级共享的 ExecutionPolicy，避免每轮多 new 一个无状态策略对象。
       let executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy)
       try {
-        // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会调用 AI SDK streamText。
-        // 缺页兜底：若模型因上下文超限报错，沿降级阶梯逐级释放压力后用同一轮重试（不计入对外步数）。
-        let turnResult: StreamTurnResult
-        let overflowAttempt = 0
-        for (;;) {
-          try {
-            turnResult = await this.turnHelper.executeStreamTurn({
+        const recoveredTurn = await executeSoloStreamTurnWithContextRecovery({
+          turn,
+          recovery: runPlan.recovery,
+          abortSignal: args.abortController.signal,
+          initialExecutor: executor,
+          createExecutor: () => new ToolExecutor(args.toolContext, args.events, this.executionPolicy),
+          executeStreamTurn: ({ executor: turnExecutor }) =>
+            // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会调用 AI SDK streamText。
+            // 缺页兜底由 executeSoloStreamTurnWithContextRecovery 负责，不计入对外步数。
+            this.turnHelper.executeStreamTurn({
               provider: roleRuntime.provider,
               model: roleRuntime.model,
               modelRequestOptions: roleRuntime.modelRequestOptions,
@@ -650,57 +650,35 @@ class SoloStreamLoop<
               toolContext: args.toolContext,
               allowTools: allowedTools,
               toolChoice: bootstrapToolChoice ?? undefined,
-              executor,
+              executor: turnExecutor,
               events: args.events,
               abortSignal: args.abortController.signal,
               turn,
-            })
-            break
-          } catch (error) {
-            if (args.abortController.signal.aborted || !isContextOverflowError(error)) {
-              throw error
-            }
-            // 沿阶梯前进，直到某一级真正改变了状态（腾出空间/收窄工具/丢历史）再重试；
-            // 阶梯耗尽（surrender）则原样抛出，交由外层 handleStreamError 优雅收口为 error 状态。
-            let stateChanged = false
-            while (!stateChanged) {
-              const action = resolveRecoveryContextOverflowAction(
-                runPlan.recovery,
-                overflowAttempt
-              )
-              overflowAttempt += 1
-              if (action.kind === 'surrender') {
-                this.log.error('solo loop exhausted context degrade ladder; surrendering', {
-                  turn,
-                  attempts: overflowAttempt,
-                })
-                throw error
-              }
-              stateChanged = await this.applySoloContextDegradeAction(action, {
-                roleRuntime,
-                systemPrompt,
-                history: args.history,
-                turn,
-                events: args.events,
-                contextUsageOptions,
-                baseAllowedTools,
-                protectedTools,
-                enabledToolDescriptors,
-                zoneAllocation,
-                toolContext: args.toolContext,
-                currentAllowedTools: allowedTools,
-                summarize: semanticSummarize,
-                signal: args.abortController.signal,
-                onToolsNarrowed: (next) => {
-                  allowedTools = next
-                },
-              })
-            }
-            // 上下文超限发生在请求建立阶段、工具尚未执行，重置 executor 以确保干净重放。
-            executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy)
-            continue
-          }
-        }
+            }),
+          applyDegradeAction: (action) =>
+            this.applySoloContextDegradeAction(action, {
+              roleRuntime,
+              systemPrompt,
+              history: args.history,
+              turn,
+              events: args.events,
+              contextUsageOptions,
+              baseAllowedTools,
+              protectedTools,
+              enabledToolDescriptors,
+              zoneAllocation,
+              toolContext: args.toolContext,
+              currentAllowedTools: allowedTools,
+              summarize: semanticSummarize,
+              signal: args.abortController.signal,
+              onToolsNarrowed: (next) => {
+                allowedTools = next
+              },
+            }),
+          log: this.log,
+        })
+        const turnResult = recoveredTurn.turnResult
+        executor = recoveredTurn.executor
         // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
         this.loopHistory.recordActualUsage(
           roleRuntime.model,
