@@ -59,6 +59,7 @@ import {
 } from './SoloLoopTelemetryBuilder'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 import { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
+import { runSoloToolSpaceBootstrapFallback } from './SoloToolSpaceBootstrapFallback'
 import { runSoloToolUseContinuation } from './SoloToolUseContinuation'
 import type {
   ExecuteStreamTurnArgs,
@@ -604,23 +605,17 @@ class SoloStreamLoop<
           continue
         }
 
-        const bootstrapFallbackReminder = runPlan.prompt.internalReminders.find(
-          (entry) => entry.id === 'tool-space-bootstrap-before-model'
-        )?.text
-        if (
-          bootstrapToolChoice &&
-          bootstrapFallbackReminder &&
-          runPlan.recovery.ignoredToolChoice.enabled &&
-          (this.getToolSpaceBootstrapState(args.toolContext).forcedDiscoveryCount ?? 0) <=
-            runPlan.recovery.ignoredToolChoice.maxRetries
-        ) {
-          args.history.push(
-            createInternalFollowUpMessage(
-              ['[系统] 上一轮未执行必需的工具空间侦察。', bootstrapFallbackReminder].join('\n')
-            )
-          )
-          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-          this.log.debug('turn continued by tool-space bootstrap fallback', { turn })
+        const bootstrapFallback = runSoloToolSpaceBootstrapFallback({
+          turn,
+          history: args.history,
+          bootstrapToolChoice,
+          internalReminders: runPlan.prompt.internalReminders,
+          ignoredToolChoice: runPlan.recovery.ignoredToolChoice,
+          getBootstrapState: () => this.getToolSpaceBootstrapState(args.toolContext),
+          events: args.events,
+          log: this.log,
+        })
+        if (bootstrapFallback.status === 'continue') {
           continue
         }
 

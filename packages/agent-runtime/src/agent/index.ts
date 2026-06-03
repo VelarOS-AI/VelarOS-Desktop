@@ -266,6 +266,12 @@ export type {
 } from './SoloRunPlanPreparer'
 export { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
 export type {
+  RunSoloToolSpaceBootstrapFallbackInput,
+  SoloToolSpaceBootstrapFallbackEvents,
+  SoloToolSpaceBootstrapFallbackResult,
+} from './SoloToolSpaceBootstrapFallback'
+export { runSoloToolSpaceBootstrapFallback } from './SoloToolSpaceBootstrapFallback'
+export type {
   RunSoloToolUseContinuationInput,
   SoloToolUseContinuationEvents,
   SoloToolUseContinuationResult,
