@@ -60,6 +60,21 @@ test('planRecoveryRun disables ignored-tool retry without a forced tool', () => 
   assert.equal(recovery.ignoredToolChoice.maxRetries, 0)
 })
 
+test('planRecoveryRun stops when a missing capability is blocked by role boundary', () => {
+  const recovery = planRecoveryRun({
+    forcedToolChoice: undefined,
+    pageFaults: [
+      {
+        toolName: 'tool_find',
+        reason: 'role-boundary',
+        recoveryHint: 'stop',
+      },
+    ],
+  })
+
+  assert.equal(recovery.missingCapability.action, 'stop')
+})
+
 test('resolveRecoveryContextOverflowAction reads the action from the run plan ladder', () => {
   const recovery = planRecoveryRun({ forcedToolChoice: undefined })
   recovery.contextOverflow.ladder = [{ kind: 'surrender', level: 99 }]

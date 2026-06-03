@@ -3,10 +3,33 @@ import {
   resolveContextDegradeAction,
 } from '../ContextDegradeLadder'
 
-import type { RecoveryRunPlan } from './AgentRunPlan'
+import type { RecoveryRunPlan, ToolPageFault } from './AgentRunPlan'
 
 export interface PlanRecoveryRunInput {
   forcedToolChoice?: { type: 'tool'; toolName: string } | undefined
+  pageFaults?: readonly ToolPageFault[]
+}
+
+function resolveMissingCapabilityAction(
+  pageFaults: readonly ToolPageFault[] = []
+): RecoveryRunPlan['missingCapability']['action'] {
+  if (pageFaults.some((fault) => fault.recoveryHint === 'stop')) {
+    return 'stop'
+  }
+
+  if (pageFaults.some((fault) => fault.recoveryHint === 'request-user-action')) {
+    return 'request-user-action'
+  }
+
+  if (pageFaults.some((fault) => fault.recoveryHint === 'request-approval')) {
+    return 'request-user-action'
+  }
+
+  if (pageFaults.some((fault) => fault.recoveryHint === 'page-out-other-tools')) {
+    return 'discover'
+  }
+
+  return 'discover'
 }
 
 function planRecoveryRun(input: PlanRecoveryRunInput): RecoveryRunPlan {
@@ -28,7 +51,7 @@ function planRecoveryRun(input: PlanRecoveryRunInput): RecoveryRunPlan {
       ),
     },
     missingCapability: {
-      action: 'discover',
+      action: resolveMissingCapabilityAction(input.pageFaults),
     },
     staleEvidence: {
       action: 'none',

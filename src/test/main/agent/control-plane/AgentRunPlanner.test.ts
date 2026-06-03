@@ -120,4 +120,22 @@ test('buildAgentRunPlan records capability page faults in the ledger', () => {
       recoveryHint: 'stop',
     },
   ])
+  assert.equal(plan.recovery.missingCapability.action, 'stop')
+  assert.ok(
+    plan.prompt.internalReminders.some(
+      (reminder) =>
+        reminder.id === 'capability-page-fault-before-model' &&
+        reminder.text.includes('tool_find') &&
+        reminder.text.includes('role-boundary')
+    )
+  )
+  const recoveryEntry = plan.ledger.find((entry) => entry.source === 'recovery')
+  assert.equal(recoveryEntry?.action, 'missing-capability-stop')
+  assert.deepEqual(recoveryEntry?.details?.pageFaults, [
+    {
+      toolName: 'tool_find',
+      reason: 'role-boundary',
+      recoveryHint: 'stop',
+    },
+  ])
 })
