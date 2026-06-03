@@ -37,7 +37,6 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
-import { buildAgentRunPlan } from './control-plane'
 import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
@@ -49,9 +48,7 @@ import {
   type AgentLoopToolRegistry,
   type SemanticHistorySummarizeFn,
 } from './LoopHistory'
-import { resolveSoloLoopTools } from './LoopRuntime'
 import type { AgentRoleResolution } from './RoleTypes'
-import { resolveRunProfileForRuntime, RunProfileDefinitions } from './RunProfile'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
@@ -60,6 +57,7 @@ import {
   buildSoloToolSchemaTelemetry,
 } from './SoloLoopTelemetryBuilder'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
+import { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
 import type {
   ExecuteStreamTurnArgs,
   StreamTurnEvents,
@@ -356,101 +354,38 @@ class SoloStreamLoop<
         providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
         openRouter: args.systemConfig.openRouter,
       })
-      const resolvedRunProfile = resolveRunProfileForRuntime({
-        requested: args.toolContext.codingSession.getRunProfile(),
-        contextWindow: roleRuntime.contextWindow,
-      })
-      const runProfile = resolvedRunProfile.profile
-      const runProfileDefinition = RunProfileDefinitions[runProfile]
-      if (!runProfileDefinition.automaticToolCategories.isEmpty) {
-        args.toolContext.codingSession.enableToolCategories(
-          [...runProfileDefinition.automaticToolCategories],
-          `run profile ${runProfile}`
-        )
-      }
-      const runtimeToolCategories = args.toolContext.listToolCategories('all')
-      const allowedToolCategoryIds = runtimeToolCategories
-        .map((entry) => entry.category.id)
-        .filter((categoryId) => args.toolContext.codingSession.isToolCategoryAllowed(categoryId))
-      const toolSchemaCandidateTools = resolveSoloLoopTools({
-        configuredTools: args.config.tools,
-        roleAllowedTools: args.resolution.allowedTools,
-        enabledToolNames: runtimeToolCategories.flatMap((entry) =>
-          entry.tools.map((tool) => tool.name)
-        ),
-      })
-      const runPlan = buildAgentRunPlan({
+      const preparedRunPlan = prepareSoloRunPlanForTurn({
         turn,
         history: args.history,
+        configuredTools: args.config.tools,
+        roleAllowedTools: args.resolution.allowedTools,
         roleRuntime: {
           providerId: roleRuntime.providerId,
           model: roleRuntime.model,
           contextWindow: roleRuntime.contextWindow,
-          runProfile,
-          runProfileReason: resolvedRunProfile.reason,
           modelRequestOptions: roleRuntime.modelRequestOptions,
         },
-        requestedRunProfile: args.toolContext.codingSession.getRunProfile(),
-        configuredTools: args.config.tools,
-        roleAllowedTools: args.resolution.allowedTools,
-        currentVisibleToolNames: args.toolContext.getCurrentVisibleToolNames(),
-        enabledToolCategoryIds: args.toolContext.codingSession.getEnabledToolCategories(),
-        budgetOverrideToolCategoryIds: args.toolContext.codingSession.getBudgetOverrideToolCategories(),
-        budgetOverrideToolNames: args.toolContext.codingSession.getBudgetOverrideToolNames(),
-        visibleEnabledToolCategories: args.toolContext.listToolCategories('enabled'),
-        runtimeToolCategories,
-        allowedToolCategoryIds,
-        hasWorkspaceRoot: args.toolContext.hasWorkspaceRoot(),
-        toolSchemaChars: this.toolRegistry.estimateToolSerializedCharsByName?.(
-          args.toolContext,
-          toolSchemaCandidateTools
-        ),
-        toolUsageScores: args.toolContext.codingSession.getToolUsageScores?.(),
+        toolContext: args.toolContext,
+        toolRegistry: this.toolRegistry,
         bootstrapState: this.getToolSpaceBootstrapState(args.toolContext),
-        workspaceEvidenceSnapshot: args.toolContext.codingSession.getSnapshot(),
-        collectNewlyEvictedPagedInTools: (evictedToolNames) =>
-          args.toolContext.codingSession.collectNewlyEvictedPagedInTools?.(evictedToolNames) ??
-          evictedToolNames,
+        setBootstrapState: (state) => this.setToolSpaceBootstrapState(args.toolContext, state),
+        log: this.log,
       })
-      if (!runPlan.capabilities.requestedCategories.isEmpty) {
-        args.toolContext.codingSession.enableToolCategories(
-          runPlan.capabilities.requestedCategories,
-          'agent run plan: capability request'
-        )
-      }
-      const zoneAllocation = runPlan.context.zoneAllocation
-      // 把输入侧可用窗口下发给 coding session，供编辑工具做「上下文感知的编辑预算」。
-      args.toolContext.codingSession.setUsableContextWindowTokens?.(
-        zoneAllocation.usableContextWindow
-      )
+      const {
+        resolvedRunProfile,
+        runProfile,
+        runProfileDefinition,
+        runPlan,
+        zoneAllocation,
+        bootstrapToolChoice,
+        enabledToolDescriptors,
+        baseAllowedTools,
+        protectedTools,
+        toolExposure,
+        promptBudget,
+      } = preparedRunPlan
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
-      let allowedTools = runPlan.capabilities.residentToolNames
-      const bootstrapToolChoice = runPlan.capabilities.forcedToolChoice ?? null
-      this.setToolSpaceBootstrapState(args.toolContext, runPlan.capabilities.bootstrapState)
-      args.toolContext.setCurrentVisibleToolNames(allowedTools)
-      for (const reminder of runPlan.prompt.internalReminders.filter(
-        (entry) => entry.phase === 'before-model'
-      )) {
-        args.history.push(createInternalFollowUpMessage(reminder.text))
-      }
-      if (bootstrapToolChoice && runPlan.capabilities.bootstrapReminder) {
-        this.log.info('tool-space bootstrap forced discovery', {
-          turn,
-          toolName: bootstrapToolChoice.toolName,
-          pageInCategories: runPlan.capabilities.requestedCategories,
-        })
-      }
-      const enabledToolDescriptors = runtimeToolCategories
-        .filter((entry) => runPlan.capabilities.enabledCategories.includes(entry.category.id))
-        .flatMap((entry) => entry.tools)
-      const baseAllowedTools = runPlan.capabilities.baseAllowedToolNames
-      const protectedTools = runPlan.capabilities.protectedToolNames
-      const toolExposure = {
-        allowedTools,
-        droppedTools: runPlan.capabilities.droppedToolNames,
-        maxToolCount: RunProfileDefinitions[runProfile].budget.maxToolCount,
-      }
-      const promptBudget = runPlan.prompt.promptBudget ?? null
+      let allowedTools = preparedRunPlan.allowedTools
 
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
       const promptStartedAt = Date.now()

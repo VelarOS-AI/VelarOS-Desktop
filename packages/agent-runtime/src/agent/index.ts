@@ -249,6 +249,16 @@ export type {
   SoloPromptHistoryHelper,
 } from './SoloPromptHistoryPreparer'
 export { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
+export type {
+  PrepareSoloRunPlanForTurnInput,
+  PrepareSoloRunPlanForTurnResult,
+  SoloRunPlanCodingSession,
+  SoloRunPlanRoleRuntime,
+  SoloRunPlanToolCategory,
+  SoloRunPlanToolContext,
+  SoloRunPlanToolRegistry,
+} from './SoloRunPlanPreparer'
+export { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
 export * from './stream'
 export type {
   ExecuteStreamTurnArgs,
