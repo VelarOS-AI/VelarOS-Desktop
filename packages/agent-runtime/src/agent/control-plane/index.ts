@@ -14,6 +14,8 @@ export type {
   VerificationRunPlan,
 } from './AgentRunPlan'
 export { createAgentRunPlanLedgerEntry } from './AgentRunPlanLedger'
+export type { BuildAgentRunPlanInput } from './AgentRunPlanner'
+export { buildAgentRunPlan } from './AgentRunPlanner'
 export type { PlanCapabilityRunInput } from './CapabilityRunPlanner'
 export {
   planCapabilityRun,

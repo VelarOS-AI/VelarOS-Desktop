@@ -1,0 +1,87 @@
+/**
+ * @test-meta
+ * title: Agent runtime run planner
+ * summary: 主进程 · 智能体：验证控制面将 intent、context、capability、prompt、recovery 组合为单一计划。
+ * area: main
+ */
+import assert from 'node:assert/strict'
+
+import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
+
+import { buildAgentRunPlan } from '@velaros/agent-runtime'
+import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
+import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+
+function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
+  return {
+    name,
+    description: `${name} description`,
+    permissions: [],
+    categoryId,
+    systemEnabled: true,
+  }
+}
+
+function user(content: string): ModelMessage {
+  return { role: 'user', content }
+}
+
+test('buildAgentRunPlan composes a workspace discovery run plan', () => {
+  const toolSpaceTools = [
+    'tool_reflect',
+    'tool_map',
+    'tool_find',
+    'tool_page',
+    'tool_read',
+    'tool_replace',
+  ]
+  const plan = buildAgentRunPlan({
+    turn: 1,
+    history: [user('去读代码，根据当前系统实现判断')],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 200_000,
+      runProfile: 'balanced',
+      runProfileReason: 'test',
+    },
+    requestedRunProfile: 'balanced',
+    configuredTools: [...toolSpaceTools, WorkspaceKernelToolNames.read],
+    roleAllowedTools: [...toolSpaceTools, WorkspaceKernelToolNames.read],
+    currentVisibleToolNames: toolSpaceTools,
+    enabledToolCategoryIds: ['general'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: [],
+    visibleEnabledToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: toolSpaceTools.map((name) => descriptor(name, 'general')),
+      },
+    ],
+    runtimeToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: toolSpaceTools.map((name) => descriptor(name, 'general')),
+      },
+      {
+        category: { id: 'workspace-inspect' as ToolCategoryId },
+        tools: [descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect')],
+      },
+    ],
+    allowedToolCategoryIds: ['general', 'workspace-inspect'],
+    hasWorkspaceRoot: true,
+    toolSchemaChars: Object.fromEntries(
+      [...toolSpaceTools, WorkspaceKernelToolNames.read].map((name) => [name, 100])
+    ),
+    toolUsageScores: {},
+  })
+
+  assert.equal(plan.turn, 1)
+  assert.equal(plan.intent.requiresWorkspaceRead, true)
+  assert.equal(plan.capabilities.forcedToolChoice?.toolName, 'tool_find')
+  assert.ok(plan.capabilities.residentToolNames.includes(WorkspaceKernelToolNames.read))
+  assert.equal(plan.recovery.ignoredToolChoice.enabled, true)
+  assert.ok(plan.prompt.internalReminders.some((reminder) => reminder.phase === 'before-model'))
+  assert.ok(plan.ledger.some((entry) => entry.source === 'intent'))
+})
