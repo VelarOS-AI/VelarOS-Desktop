@@ -235,6 +235,12 @@ export {
 } from './SoloLoopToolExposure'
 export type { SoloProfileSkillRepository } from './SoloProfile'
 export { SoloProfile as SoloModeAgentProfile, SoloProfile } from './SoloProfile'
+export type {
+  PrepareSoloPromptHistoryInput,
+  PrepareSoloPromptHistoryResult,
+  SoloPromptHistoryHelper,
+} from './SoloPromptHistoryPreparer'
+export { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 export * from './stream'
 export type {
   ExecuteStreamTurnArgs,

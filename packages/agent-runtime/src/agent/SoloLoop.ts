@@ -58,6 +58,7 @@ import {
   buildSoloRunProfileTelemetry,
   buildSoloToolSchemaTelemetry,
 } from './SoloLoopTelemetryBuilder'
+import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 import type {
   ExecuteStreamTurnArgs,
   StreamTurnEvents,
@@ -537,9 +538,8 @@ class SoloStreamLoop<
           signal: input.signal,
         })
 
-      // TODO[主链路-29]: 调模型前清洗/压缩 history，并把工具 schema 预估进上下文预算。
-      const preparedHistory = this.loopHistory.prepareHistory({
-        mode: 'solo',
+      const { predictedInputTokens } = await prepareSoloPromptHistory({
+        loopHistory: this.loopHistory,
         model: roleRuntime.model,
         systemPrompt,
         history: args.history,
@@ -547,30 +547,9 @@ class SoloStreamLoop<
         events: args.events,
         contextUsageOptions,
         toolContext: args.toolContext,
+        summarize: semanticSummarize,
+        signal: args.abortController.signal,
       })
-      // 多级压缩第二级：高水位时把较老历史升级为语义摘要；带无进展冷却,成本封顶。
-      let predictedInputTokens = preparedHistory.estimate.estimatedTokens
-      if (
-        this.loopHistory.shouldAttemptSemanticCompaction(
-          preparedHistory.estimate.percent,
-          args.history.length
-        )
-      ) {
-        const semantic = await this.loopHistory.semanticCompact({
-          mode: 'solo',
-          model: roleRuntime.model,
-          systemPrompt,
-          history: args.history,
-          turn,
-          events: args.events,
-          contextUsageOptions,
-          summarize: semanticSummarize,
-          signal: args.abortController.signal,
-        })
-        if (semantic.compacted) {
-          predictedInputTokens = semantic.estimatedTokensAfter
-        }
-      }
       this.log.info('prompt build end', {
         turn,
         promptSegments: promptSegments.length,
