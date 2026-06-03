@@ -14,5 +14,9 @@ export type {
   VerificationRunPlan,
 } from './AgentRunPlan'
 export { createAgentRunPlanLedgerEntry } from './AgentRunPlanLedger'
+export type { PlanContextRunInput } from './ContextRunPlanner'
+export { planContextRun } from './ContextRunPlanner'
 export type { PlanAgentIntentInput } from './IntentPlanner'
 export { buildIntentLedger, planAgentIntent } from './IntentPlanner'
+export type { PlanRecoveryRunInput } from './RecoveryRunPlanner'
+export { planRecoveryRun } from './RecoveryRunPlanner'
