@@ -177,6 +177,7 @@ function detectAgentIntentSignals(
 export {
   detectAgentIntentSignals,
   extractLatestUserTextFromMessages,
+  extractTextFromMessageContent,
   isLowSignalIntentText,
   normalizeIntentText,
 }

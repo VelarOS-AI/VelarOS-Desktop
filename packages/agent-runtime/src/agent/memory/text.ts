@@ -5,6 +5,11 @@ import type { ModelMessage } from 'ai'
 
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
+import {
+  extractLatestUserTextFromMessages,
+  extractTextFromMessageContent,
+} from '../IntentSignals'
+
 /** 负责提取和规范化会话记忆里的文本线索。 */
 class MemoryText {
   public hashKey(value: string): string {
@@ -66,14 +71,7 @@ class MemoryText {
   }
 
   public extractLatestUserText(messages: ModelMessage[]): Nullable<string> {
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index]
-      if (message.role !== 'user') continue
-      const text = this.extractTextContent(message)
-      if (text) return text
-    }
-
-    return null
+    return this.normalizeText(extractLatestUserTextFromMessages(messages) ?? '')
   }
 
   public extractLatestAssistantText(messages: ModelMessage[]): Nullable<string> {
@@ -96,26 +94,7 @@ class MemoryText {
   }
 
   private extractTextContent(message: ModelMessage): Nullable<string> {
-    if (isString(message.content)) {
-      return this.normalizeText(message.content)
-    }
-
-    if (!isArray(message.content)) {
-      return null
-    }
-
-    const text = message.content
-      .filter((part): part is { type: 'text'; text: string } => {
-        if (!isObject(part) || !isPresent(part)) {
-          return false
-        }
-        const record = part as { type?: unknown; text?: unknown }
-        return record.type === 'text' && isString(record.text)
-      })
-      .map((part) => part.text)
-      .join(' ')
-
-    return this.normalizeText(text)
+    return this.normalizeText(extractTextFromMessageContent(message.content))
   }
 
   private normalizeText(value: string): Nullable<string> {

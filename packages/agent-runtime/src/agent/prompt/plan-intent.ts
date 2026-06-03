@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { extractTextFromMessageContent } from '../IntentSignals'
+
 const PLAN_REQUEST_PATTERN = /计划|规划|\bplans?\b|\bplanning\b/i
 const PLAN_REQUEST_NEGATION_PATTERN =
   /(不要|别|无需|不需要|不用|别用|不要用).{0,12}(计划|规划)|\b(no|without|dont|don't|do not|skip|avoid)\b.{0,24}\b(plans?|planning)\b/i
@@ -13,28 +15,6 @@ const GENERATED_USER_MESSAGE_PREFIXES = [
   '继续处理当前任务',
 ]
 
-function extractTextFromModelContent(content: ModelMessage['content']): string {
-  if (isString(content)) {
-    return content
-  }
-
-  if (!isArray(content)) {
-    return ''
-  }
-
-  return content
-    .map((part) => {
-      if (!part || !isObject(part)) {
-        return ''
-      }
-
-      const record = part as { type?: unknown; text?: unknown }
-      return record.type === 'text' ? String(record.text ?? '') : ''
-    })
-    .filter(Boolean)
-    .join('\n')
-}
-
 function isGeneratedUserMessage(text: string): boolean {
   const normalized = text.trim()
   return GENERATED_USER_MESSAGE_PREFIXES.some((prefix) => normalized.startsWith(prefix))
@@ -47,7 +27,7 @@ function extractLatestRealUserText(messages: ModelMessage[]): Nullable<string> {
       continue
     }
 
-    const text = extractTextFromModelContent(message.content).trim()
+    const text = extractTextFromMessageContent(message.content).trim()
     if (!text || isGeneratedUserMessage(text)) {
       continue
     }
