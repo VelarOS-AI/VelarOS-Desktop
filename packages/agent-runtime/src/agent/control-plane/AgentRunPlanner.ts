@@ -2,17 +2,14 @@ import type { ModelMessage } from 'ai'
 
 import type { RunProfileSelectionId } from '@velaros/core/types'
 
-import type {
-  AgentRunPlan,
-  AgentRuntimePlan,
-  VerificationRunPlan,
-} from './AgentRunPlan'
+import type { AgentRunPlan, AgentRuntimePlan } from './AgentRunPlan'
 import { buildAgentRunPlanLedger } from './AgentRunPlanLedgerPlanner'
 import { planCapabilityRun, type PlanCapabilityRunInput } from './CapabilityRunPlanner'
 import { planContextRun } from './ContextRunPlanner'
 import { planAgentIntent } from './IntentPlanner'
 import { buildPromptRunPlan } from './PromptRunPlanner'
 import { planRecoveryRun, type WorkspaceEvidenceSnapshot } from './RecoveryRunPlanner'
+import { buildVerificationRunPlan } from './VerificationRunPlanner'
 
 export interface BuildAgentRunPlanInput
   extends Omit<PlanCapabilityRunInput, 'messages' | 'runProfile' | 'toolSchemaCharBudget'> {
@@ -20,30 +17,6 @@ export interface BuildAgentRunPlanInput
   roleRuntime: AgentRuntimePlan
   requestedRunProfile: RunProfileSelectionId
   workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
-}
-
-function buildVerificationRunPlan(input: {
-  requiresEvidence: boolean
-  requiresWorkspaceRead: boolean
-  requiresMutation: boolean
-  requiresVerification: boolean
-}): VerificationRunPlan {
-  const minimumActions: VerificationRunPlan['minimumActions'] = []
-  if (input.requiresWorkspaceRead) {
-    minimumActions.push('read-workspace')
-  }
-  if (input.requiresMutation) {
-    minimumActions.push('inspect-diff')
-  }
-  if (input.requiresVerification) {
-    minimumActions.push('run-targeted-tests')
-  }
-
-  return {
-    evidenceRequired: input.requiresEvidence,
-    minimumActions,
-    finishingGate: input.requiresVerification ? 'auto-verify' : 'none',
-  }
 }
 
 function buildAgentRunPlan(input: BuildAgentRunPlanInput): AgentRunPlan {
