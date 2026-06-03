@@ -18,6 +18,8 @@ export type { BuildAgentRunPlanLedgerInput } from './AgentRunPlanLedgerPlanner'
 export { buildAgentRunPlanLedger } from './AgentRunPlanLedgerPlanner'
 export type { BuildAgentRunPlanInput } from './AgentRunPlanner'
 export { buildAgentRunPlan } from './AgentRunPlanner'
+export type { ResolveCapabilityPageFaultsInput } from './CapabilityPageFaultPlanner'
+export { resolveCapabilityPageFaults } from './CapabilityPageFaultPlanner'
 export type { PlanCapabilityRunInput } from './CapabilityRunPlanner'
 export {
   planCapabilityRun,

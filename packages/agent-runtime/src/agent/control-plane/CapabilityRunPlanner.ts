@@ -9,7 +9,8 @@ import {
   type ToolSpaceBootstrapState,
 } from '../ToolSpaceBootstrapPlanner'
 
-import type { CapabilityRunPlan, ToolPageFault } from './AgentRunPlan'
+import type { CapabilityRunPlan } from './AgentRunPlan'
+import { resolveCapabilityPageFaults } from './CapabilityPageFaultPlanner'
 
 const WorkspaceExecuteCommandToolName = 'velaros_workspace_run_command'
 const WorkspaceCoreProtectedToolNames = new Set<string>([
@@ -135,94 +136,6 @@ function resolveProtectedTools(input: {
   return [...protectedTools]
 }
 
-function resolveForcedToolPageFault(input: {
-  toolName: string
-  enabledToolDescriptors: readonly ToolDescriptor[]
-  baseAllowedToolNames: readonly string[]
-  droppedToolNames: readonly string[]
-}): ToolPageFault {
-  const descriptor = input.enabledToolDescriptors.find((tool) => tool.name === input.toolName)
-  const category = descriptor?.categoryId ? { categoryId: descriptor.categoryId } : {}
-  if (input.droppedToolNames.includes(input.toolName)) {
-    return {
-      toolName: input.toolName,
-      ...category,
-      reason: 'schema-budget',
-      recoveryHint: 'page-out-other-tools',
-    }
-  }
-
-  if (!input.baseAllowedToolNames.includes(input.toolName)) {
-    return {
-      toolName: input.toolName,
-      ...category,
-      reason: 'role-boundary',
-      recoveryHint: 'stop',
-    }
-  }
-
-  return {
-    toolName: input.toolName,
-    ...category,
-    reason: 'runtime-unavailable',
-    recoveryHint: 'request-user-action',
-  }
-}
-
-function resolvePagedInToolEvictionPageFaults(input: {
-  budgetOverrideToolNames: readonly string[]
-  droppedToolNames: readonly string[]
-  enabledToolDescriptors: readonly ToolDescriptor[]
-  collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => readonly string[]
-}): ToolPageFault[] {
-  const pagedIn = new Set(input.budgetOverrideToolNames)
-  const evicted = input.droppedToolNames.filter((toolName) => pagedIn.has(toolName))
-  if (evicted.isEmpty) {
-    input.collectNewlyEvictedPagedInTools?.([])
-    return []
-  }
-
-  const evictedSet = new Set(evicted)
-  const newlyEvicted =
-    input.collectNewlyEvictedPagedInTools?.(evicted)?.filter((toolName) =>
-      evictedSet.has(toolName)
-    ) ?? evicted
-  const seen = new Set<string>()
-
-  return newlyEvicted.flatMap((toolName) => {
-    if (seen.has(toolName)) {
-      return []
-    }
-    seen.add(toolName)
-
-    const descriptor = input.enabledToolDescriptors.find((tool) => tool.name === toolName)
-    const category = descriptor?.categoryId ? { categoryId: descriptor.categoryId } : {}
-    return [
-      {
-        toolName,
-        ...category,
-        reason: 'schema-budget' as const,
-        recoveryHint: 'page-out-other-tools' as const,
-      },
-    ]
-  })
-}
-
-function dedupePageFaults(pageFaults: readonly ToolPageFault[]): ToolPageFault[] {
-  const seen = new Set<string>()
-  const deduped: ToolPageFault[] = []
-  for (const pageFault of pageFaults) {
-    const key = `${pageFault.toolName}:${pageFault.reason}:${pageFault.recoveryHint}`
-    if (seen.has(key)) {
-      continue
-    }
-    seen.add(key)
-    deduped.push(pageFault)
-  }
-
-  return deduped
-}
-
 function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
   const bootstrap = planToolSpaceBootstrap({
     messages: input.messages,
@@ -269,26 +182,15 @@ function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
     bootstrap.forcedToolChoice && exposure.allowedTools.includes(bootstrap.forcedToolChoice.toolName)
       ? bootstrap.forcedToolChoice
       : null
-  const forcedToolPageFaults: ToolPageFault[] =
-    bootstrap.forcedToolChoice && !forcedToolChoice
-      ? [
-          resolveForcedToolPageFault({
-            toolName: bootstrap.forcedToolChoice.toolName,
-            enabledToolDescriptors,
-            baseAllowedToolNames,
-            droppedToolNames: exposure.droppedTools,
-          }),
-        ]
-      : []
-  const pageFaults = dedupePageFaults([
-    ...forcedToolPageFaults,
-    ...resolvePagedInToolEvictionPageFaults({
-      budgetOverrideToolNames: input.budgetOverrideToolNames,
-      droppedToolNames: exposure.droppedTools,
-      enabledToolDescriptors,
-      collectNewlyEvictedPagedInTools: input.collectNewlyEvictedPagedInTools,
-    }),
-  ])
+  const pageFaults = resolveCapabilityPageFaults({
+    requestedForcedToolChoice: bootstrap.forcedToolChoice,
+    resolvedForcedToolChoice: forcedToolChoice,
+    enabledToolDescriptors,
+    baseAllowedToolNames,
+    droppedToolNames: exposure.droppedTools,
+    budgetOverrideToolNames: input.budgetOverrideToolNames,
+    collectNewlyEvictedPagedInTools: input.collectNewlyEvictedPagedInTools,
+  })
   const plan: CapabilityRunPlan = {
     requestedCategories: bootstrap.pageInCategories,
     enabledCategories: nextEnabledCategoryIds,
