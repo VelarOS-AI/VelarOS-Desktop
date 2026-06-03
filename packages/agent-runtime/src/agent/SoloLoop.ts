@@ -17,7 +17,6 @@ import type {
   SystemConfig,
   ToolCategoryId,
   ToolDescriptor,
-  ToolSchemaTelemetryPayload,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -55,6 +54,10 @@ import type { AgentRoleResolution } from './RoleTypes'
 import { resolveRunProfileForRuntime, RunProfileDefinitions } from './RunProfile'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
+import {
+  buildSoloRunProfileTelemetry,
+  buildSoloToolSchemaTelemetry,
+} from './SoloLoopTelemetryBuilder'
 import type {
   ExecuteStreamTurnArgs,
   StreamTurnEvents,
@@ -598,8 +601,15 @@ class SoloStreamLoop<
         history: args.history,
         toolContext: args.toolContext,
         allowedTools,
-        toolSchemaTelemetry: this.buildToolSchemaTelemetry(args.toolContext, allowedTools),
-        runProfileTelemetry: this.buildRunProfileTelemetry({
+        toolSchemaTelemetry: buildSoloToolSchemaTelemetry({
+          toolContext: args.toolContext,
+          allowedTools,
+          estimateCurrentSerializedChars: (toolContext, tools) =>
+            this.toolRegistry.estimateToolsSerializedChars?.(toolContext, tools),
+          estimateBaselineSerializedChars: (toolContext, profile, tools) =>
+            this.toolRegistry.estimateToolsSerializedCharsForProfile?.(toolContext, profile, tools),
+        }),
+        runProfileTelemetry: buildSoloRunProfileTelemetry({
           profile: runProfile,
           reason: resolvedRunProfile.reason,
           contextWindow: toNullable(roleRuntime.contextWindow),
@@ -830,69 +840,6 @@ class SoloStreamLoop<
     return true
   }
 
-  private buildToolSchemaTelemetry(
-    toolContext: TContext,
-    allowedTools: string[]
-  ): Nullable<ToolSchemaTelemetryPayload> {
-    const currentSerializedChars = this.toolRegistry.estimateToolsSerializedChars?.(
-      toolContext,
-      allowedTools
-    )
-    const baselineProfile: ToolSurfaceProfileId = 'direct'
-    const baselineSerializedChars = this.toolRegistry.estimateToolsSerializedCharsForProfile?.(
-      toolContext,
-      baselineProfile,
-      allowedTools
-    )
-
-    if (!isNumber(currentSerializedChars) || !isNumber(baselineSerializedChars)) {
-      return null
-    }
-
-    const savedChars = Math.max(0, baselineSerializedChars - currentSerializedChars)
-    const overheadChars = Math.max(0, currentSerializedChars - baselineSerializedChars)
-    const currentEstimatedTokens = Math.ceil(currentSerializedChars / 4)
-    const baselineEstimatedTokens = Math.ceil(baselineSerializedChars / 4)
-
-    return {
-      currentProfile: toolContext.codingSession.getToolSurfaceProfile(),
-      baselineProfile,
-      currentSerializedChars,
-      baselineSerializedChars,
-      savedChars,
-      overheadChars,
-      savedPercent:
-        baselineSerializedChars > 0
-          ? Math.round((savedChars / baselineSerializedChars) * 1000) / 10
-          : 0,
-      currentEstimatedTokens,
-      baselineEstimatedTokens,
-      savedTokens: Math.max(0, baselineEstimatedTokens - currentEstimatedTokens),
-    }
-  }
-
-  private buildRunProfileTelemetry(input: {
-    profile: RunProfileId
-    reason: string
-    contextWindow: Nullable<number>
-    maxToolCount: Nullable<number>
-    maxSystemPromptChars: Nullable<number>
-    baseAllowedToolCount: number
-    exposedToolCount: number
-    droppedTools: string[]
-    systemPromptChars: number
-    skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
-  }): NonNullable<StreamTurnContextPayload['runProfileTelemetry']> {
-    const { skippedPromptSegments, ...telemetry } = input
-    return {
-      ...telemetry,
-      droppedToolCount: telemetry.droppedTools.length,
-      droppedTools: telemetry.droppedTools.slice(0, 40),
-      promptTrimmedSegmentCount: skippedPromptSegments.filter((segment) =>
-        segment.reason.includes('trimmed by run profile')
-      ).length,
-    }
-  }
 }
 
 export { SoloStreamLoop }

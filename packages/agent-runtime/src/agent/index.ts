@@ -218,6 +218,12 @@ export {
   SoloStreamLoop,
 } from './SoloLoop'
 export type {
+  BuildSoloRunProfileTelemetryInput,
+  BuildSoloToolSchemaTelemetryInput,
+  SoloToolSchemaTelemetryContext,
+} from './SoloLoopTelemetryBuilder'
+export { buildSoloRunProfileTelemetry, buildSoloToolSchemaTelemetry } from './SoloLoopTelemetryBuilder'
+export type {
   ResolveSoloLoopProtectedToolsArgs,
   ResolveSoloLoopToolCategoriesForExposureArgs,
   SoloLoopProtectedToolCategory,
