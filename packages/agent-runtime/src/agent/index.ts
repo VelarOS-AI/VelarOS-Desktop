@@ -11,6 +11,15 @@ export {
   CodingContextCoordinator,
 } from './CodingContext'
 export type {
+  CodingContextCollectionPolicy,
+  CodingContextRecallBudget,
+  ResolveCodingContextCollectionPolicyInput,
+} from './CodingContextPolicy'
+export {
+  collectRecentCodingContextUserText,
+  resolveCodingContextCollectionPolicy,
+} from './CodingContextPolicy'
+export type {
   CodingSessionToolCategoryToolNames,
   CodingSessionToolContext,
   CodingSessionTrackerOptions,
