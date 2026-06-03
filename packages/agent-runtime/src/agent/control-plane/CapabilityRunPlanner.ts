@@ -49,6 +49,7 @@ export interface PlanCapabilityRunInput {
   toolSchemaCharBudget: number
   toolUsageScores?: Readonly<Record<string, number>>
   bootstrapState?: ToolSpaceBootstrapState | undefined
+  collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => readonly string[]
 }
 
 function mergeToolCategory<TTool extends { name: string }>(
@@ -168,6 +169,60 @@ function resolveForcedToolPageFault(input: {
   }
 }
 
+function resolvePagedInToolEvictionPageFaults(input: {
+  budgetOverrideToolNames: readonly string[]
+  droppedToolNames: readonly string[]
+  enabledToolDescriptors: readonly ToolDescriptor[]
+  collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => readonly string[]
+}): ToolPageFault[] {
+  const pagedIn = new Set(input.budgetOverrideToolNames)
+  const evicted = input.droppedToolNames.filter((toolName) => pagedIn.has(toolName))
+  if (evicted.isEmpty) {
+    input.collectNewlyEvictedPagedInTools?.([])
+    return []
+  }
+
+  const evictedSet = new Set(evicted)
+  const newlyEvicted =
+    input.collectNewlyEvictedPagedInTools?.(evicted)?.filter((toolName) =>
+      evictedSet.has(toolName)
+    ) ?? evicted
+  const seen = new Set<string>()
+
+  return newlyEvicted.flatMap((toolName) => {
+    if (seen.has(toolName)) {
+      return []
+    }
+    seen.add(toolName)
+
+    const descriptor = input.enabledToolDescriptors.find((tool) => tool.name === toolName)
+    const category = descriptor?.categoryId ? { categoryId: descriptor.categoryId } : {}
+    return [
+      {
+        toolName,
+        ...category,
+        reason: 'schema-budget' as const,
+        recoveryHint: 'page-out-other-tools' as const,
+      },
+    ]
+  })
+}
+
+function dedupePageFaults(pageFaults: readonly ToolPageFault[]): ToolPageFault[] {
+  const seen = new Set<string>()
+  const deduped: ToolPageFault[] = []
+  for (const pageFault of pageFaults) {
+    const key = `${pageFault.toolName}:${pageFault.reason}:${pageFault.recoveryHint}`
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    deduped.push(pageFault)
+  }
+
+  return deduped
+}
+
 function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
   const bootstrap = planToolSpaceBootstrap({
     messages: input.messages,
@@ -214,7 +269,7 @@ function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
     bootstrap.forcedToolChoice && exposure.allowedTools.includes(bootstrap.forcedToolChoice.toolName)
       ? bootstrap.forcedToolChoice
       : null
-  const pageFaults: ToolPageFault[] =
+  const forcedToolPageFaults: ToolPageFault[] =
     bootstrap.forcedToolChoice && !forcedToolChoice
       ? [
           resolveForcedToolPageFault({
@@ -225,6 +280,15 @@ function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
           }),
         ]
       : []
+  const pageFaults = dedupePageFaults([
+    ...forcedToolPageFaults,
+    ...resolvePagedInToolEvictionPageFaults({
+      budgetOverrideToolNames: input.budgetOverrideToolNames,
+      droppedToolNames: exposure.droppedTools,
+      enabledToolDescriptors,
+      collectNewlyEvictedPagedInTools: input.collectNewlyEvictedPagedInTools,
+    }),
+  ])
   const plan: CapabilityRunPlan = {
     requestedCategories: bootstrap.pageInCategories,
     enabledCategories: nextEnabledCategoryIds,

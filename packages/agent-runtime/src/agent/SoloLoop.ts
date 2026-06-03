@@ -378,34 +378,6 @@ class SoloStreamLoop<
     this.toolSpaceBootstrapStates.set(this.getToolSpaceBootstrapStateKey(toolContext), state)
   }
 
-  /**
-   * ContextOS 缺页提醒：模型 page-in 的工具因动态工具空间字节预算被换出时，
-   * 在下一轮开头告知模型，避免它误以为换入的工具仍然驻留。
-   */
-  private buildToolSpaceEvictionReminder(evictedTools: readonly string[]): string {
-    return [
-      `[系统] ContextOS 工具空间：以下你之前 page-in 的工具因超出本轮动态工具 schema 预算被换出，本轮不可直接调用：${evictedTools.join('、')}。`,
-      '工具空间按当前模型上下文窗口动态计算，page-in 只提升驻留优先级、不能无限突破预算。',
-      '处理建议：用 tool_replace page-out 暂时不需要的工具腾出空间后再换入目标工具；',
-      '或对只需偶发一次的目标改用 tool_reflect 一次性调用（先 tool_read 获取其 inputSchema 构造参数）。',
-    ].join('\n')
-  }
-
-  /** 计算本轮“新缺页”的 page-in 工具：被预算换出（droppedTools ∩ 显式 page-in）且尚未上报过的。 */
-  private collectNewlyEvictedPagedInTools(
-    toolContext: TContext,
-    droppedTools: readonly string[]
-  ): string[] {
-    const collect = toolContext.codingSession.collectNewlyEvictedPagedInTools
-    if (!collect) {
-      return []
-    }
-
-    const pagedIn = new Set(toolContext.codingSession.getBudgetOverrideToolNames())
-    const evicted = droppedTools.filter((toolName) => pagedIn.has(toolName))
-    return evicted.isEmpty ? [] : collect(evicted)
-  }
-
   /** 运行完整 solo loop，直到完成、失败、被中断、墙钟超时或触达隐藏步数熔断。 */
   public async execute(
     args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>
@@ -526,6 +498,9 @@ class SoloStreamLoop<
         toolUsageScores: args.toolContext.codingSession.getToolUsageScores?.(),
         bootstrapState: this.getToolSpaceBootstrapState(args.toolContext),
         workspaceEvidenceSnapshot: args.toolContext.codingSession.getSnapshot(),
+        collectNewlyEvictedPagedInTools: (evictedToolNames) =>
+          args.toolContext.codingSession.collectNewlyEvictedPagedInTools?.(evictedToolNames) ??
+          evictedToolNames,
       })
       if (!runPlan.capabilities.requestedCategories.isEmpty) {
         args.toolContext.codingSession.enableToolCategories(
@@ -564,22 +539,6 @@ class SoloStreamLoop<
         allowedTools,
         droppedTools: runPlan.capabilities.droppedToolNames,
         maxToolCount: RunProfileDefinitions[runProfile].budget.maxToolCount,
-      }
-      // 缺页反馈：模型 page-in 的工具若被动态工具空间预算换出，在本轮开头提醒模型如何腾挪。
-      const newlyEvictedPagedInTools = this.collectNewlyEvictedPagedInTools(
-        args.toolContext,
-        toolExposure.droppedTools
-      )
-      if (!newlyEvictedPagedInTools.isEmpty) {
-        args.history.push(
-          createInternalFollowUpMessage(
-            this.buildToolSpaceEvictionReminder(newlyEvictedPagedInTools)
-          )
-        )
-        this.log.info('solo loop reported tool-space page-in eviction', {
-          turn,
-          evicted: newlyEvictedPagedInTools,
-        })
       }
       const promptBudget = runPlan.prompt.promptBudget ?? null
 

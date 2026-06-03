@@ -122,3 +122,90 @@ test('planCapabilityRun does not pass illegal forced toolChoice when discovery t
     },
   ])
 })
+
+test('planCapabilityRun reports newly evicted page-in tools as schema budget page faults', () => {
+  const largeToolNames = ['large_a', 'large_b']
+  const collectorInputs: string[][] = []
+  const plan = planCapabilityRun({
+    messages: [user('你好')],
+    runProfile: 'balanced',
+    configuredTools: largeToolNames,
+    roleAllowedTools: largeToolNames,
+    currentVisibleToolNames: largeToolNames,
+    enabledToolCategoryIds: ['general'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: largeToolNames,
+    visibleEnabledToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: largeToolNames.map((name) => descriptor(name, 'general')),
+      },
+    ],
+    runtimeToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: largeToolNames.map((name) => descriptor(name, 'general')),
+      },
+    ],
+    allowedToolCategoryIds: ['general'],
+    hasWorkspaceRoot: true,
+    turn: 1,
+    toolSchemaChars: Object.fromEntries(largeToolNames.map((name) => [name, 100])),
+    toolSchemaCharBudget: 150,
+    toolUsageScores: {},
+    collectNewlyEvictedPagedInTools: (toolNames) => {
+      collectorInputs.push([...toolNames])
+      return toolNames
+    },
+  })
+
+  assert.deepEqual(collectorInputs, [['large_b']])
+  assert.deepEqual(plan.pageFaults, [
+    {
+      toolName: 'large_b',
+      categoryId: 'general',
+      reason: 'schema-budget',
+      recoveryHint: 'page-out-other-tools',
+    },
+  ])
+})
+
+test('planCapabilityRun clears page-in eviction reports when no page-in tools are dropped', () => {
+  const largeToolNames = ['large_a', 'large_b']
+  const collectorInputs: string[][] = []
+  const plan = planCapabilityRun({
+    messages: [user('你好')],
+    runProfile: 'balanced',
+    configuredTools: largeToolNames,
+    roleAllowedTools: largeToolNames,
+    currentVisibleToolNames: largeToolNames,
+    enabledToolCategoryIds: ['general'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: largeToolNames,
+    visibleEnabledToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: largeToolNames.map((name) => descriptor(name, 'general')),
+      },
+    ],
+    runtimeToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: largeToolNames.map((name) => descriptor(name, 'general')),
+      },
+    ],
+    allowedToolCategoryIds: ['general'],
+    hasWorkspaceRoot: true,
+    turn: 1,
+    toolSchemaChars: Object.fromEntries(largeToolNames.map((name) => [name, 100])),
+    toolSchemaCharBudget: 500,
+    toolUsageScores: {},
+    collectNewlyEvictedPagedInTools: (toolNames) => {
+      collectorInputs.push([...toolNames])
+      return toolNames
+    },
+  })
+
+  assert.deepEqual(collectorInputs, [[]])
+  assert.deepEqual(plan.pageFaults, [])
+})
