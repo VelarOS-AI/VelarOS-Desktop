@@ -14,6 +14,12 @@ export type {
   VerificationRunPlan,
 } from './AgentRunPlan'
 export { createAgentRunPlanLedgerEntry } from './AgentRunPlanLedger'
+export type { PlanCapabilityRunInput } from './CapabilityRunPlanner'
+export {
+  planCapabilityRun,
+  resolveProtectedTools as resolveControlPlaneProtectedTools,
+  resolveToolCategoriesForExposure as resolveControlPlaneToolCategoriesForExposure,
+} from './CapabilityRunPlanner'
 export type { PlanContextRunInput } from './ContextRunPlanner'
 export { planContextRun } from './ContextRunPlanner'
 export type { PlanAgentIntentInput } from './IntentPlanner'

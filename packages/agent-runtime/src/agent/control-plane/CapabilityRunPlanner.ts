@@ -1,0 +1,204 @@
+import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
+import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
+import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+
+import { resolveSoloLoopTools } from '../LoopRuntime'
+import { applyRunProfileToolExposure } from '../RunProfile'
+import {
+  planToolSpaceBootstrap,
+  type ToolSpaceBootstrapState,
+} from '../ToolSpaceBootstrapPlanner'
+
+import type { CapabilityRunPlan } from './AgentRunPlan'
+
+const WorkspaceExecuteCommandToolName = 'velaros_workspace_run_command'
+const WorkspaceCoreProtectedToolNames = new Set<string>([
+  WorkspaceKernelToolNames.status,
+  WorkspaceKernelToolNames.read,
+  WorkspaceKernelToolNames.stat,
+  WorkspaceKernelToolNames.search,
+  WorkspaceKernelToolNames.listFiles,
+  WorkspaceKernelToolNames.diff,
+  WorkspaceKernelToolNames.prepareEdit,
+  WorkspaceKernelToolNames.commitEdit,
+  WorkspaceKernelToolNames.applyEdit,
+  WorkspaceKernelToolNames.validate,
+  WorkspaceExecuteCommandToolName,
+])
+
+interface ToolCategory<TTool extends { name: string } = ToolDescriptor> {
+  category: { id: ToolCategoryId }
+  tools: TTool[]
+}
+
+export interface PlanCapabilityRunInput {
+  messages: Parameters<typeof planToolSpaceBootstrap>[0]['messages']
+  runProfile: RunProfileId
+  configuredTools?: string[]
+  roleAllowedTools: string[]
+  currentVisibleToolNames: readonly string[]
+  enabledToolCategoryIds: readonly ToolCategoryId[]
+  budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
+  budgetOverrideToolNames: readonly string[]
+  visibleEnabledToolCategories: Array<ToolCategory<ToolDescriptor>>
+  runtimeToolCategories: Array<ToolCategory<ToolDescriptor>>
+  allowedToolCategoryIds: readonly ToolCategoryId[]
+  hasWorkspaceRoot: boolean
+  turn: number
+  toolSchemaChars?: Readonly<Record<string, number>>
+  toolSchemaCharBudget: number
+  toolUsageScores?: Readonly<Record<string, number>>
+  bootstrapState?: ToolSpaceBootstrapState | undefined
+}
+
+function mergeToolCategory<TTool extends { name: string }>(
+  target: Map<ToolCategoryId, ToolCategory<TTool>>,
+  entry: ToolCategory<TTool>
+): void {
+  const existing = target.get(entry.category.id)
+  if (!existing) {
+    target.set(entry.category.id, { category: entry.category, tools: [...entry.tools] })
+    return
+  }
+
+  const existingToolNames = new Set(existing.tools.map((tool) => tool.name))
+  for (const tool of entry.tools) {
+    if (!existingToolNames.has(tool.name)) {
+      existing.tools.push(tool)
+      existingToolNames.add(tool.name)
+    }
+  }
+}
+
+function resolveToolCategoriesForExposure(input: {
+  visibleEnabledToolCategories: Array<ToolCategory<ToolDescriptor>>
+  runtimeToolCategories: Array<ToolCategory<ToolDescriptor>>
+  enabledToolCategoryIds: readonly ToolCategoryId[]
+  budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
+}): Array<ToolCategory<ToolDescriptor>> {
+  const merged = new Map<ToolCategoryId, ToolCategory<ToolDescriptor>>()
+  const recoverableCategoryIds = new Set(
+    expandWorkspaceBundleInCategoryList([
+      ...input.enabledToolCategoryIds,
+      ...input.budgetOverrideToolCategoryIds,
+    ])
+  )
+
+  for (const entry of input.visibleEnabledToolCategories) {
+    mergeToolCategory(merged, entry)
+  }
+  for (const entry of input.runtimeToolCategories) {
+    if (recoverableCategoryIds.has(entry.category.id)) {
+      mergeToolCategory(merged, entry)
+    }
+  }
+
+  return [...merged.values()]
+}
+
+function resolveProtectedTools(input: {
+  enabledToolCategories: Array<ToolCategory<ToolDescriptor>>
+  budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
+  budgetOverrideToolNames: readonly string[]
+}): string[] {
+  const protectedTools = new Set<string>()
+  const budgetOverrideCategorySet = new Set(input.budgetOverrideToolCategoryIds)
+  const enabledToolNames = new Set(
+    input.enabledToolCategories.flatMap((entry) => entry.tools.map((tool) => tool.name))
+  )
+  const workspaceEnabled = input.enabledToolCategories.some((entry) =>
+    entry.category.id.startsWith('workspace-')
+  )
+
+  for (const entry of input.enabledToolCategories) {
+    if (!budgetOverrideCategorySet.has(entry.category.id)) {
+      continue
+    }
+    for (const tool of entry.tools) {
+      protectedTools.add(tool.name)
+    }
+  }
+
+  if (workspaceEnabled) {
+    for (const toolName of WorkspaceCoreProtectedToolNames) {
+      if (enabledToolNames.has(toolName)) {
+        protectedTools.add(toolName)
+      }
+    }
+  }
+
+  for (const toolName of input.budgetOverrideToolNames) {
+    protectedTools.add(toolName)
+  }
+
+  return [...protectedTools]
+}
+
+function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
+  const bootstrap = planToolSpaceBootstrap({
+    messages: input.messages,
+    currentVisibleToolNames: [
+      ...new Set([...input.currentVisibleToolNames, 'tool_map', 'tool_find']),
+    ],
+    enabledToolCategories: input.enabledToolCategoryIds,
+    allowedToolCategories: input.allowedToolCategoryIds,
+    hasWorkspaceRoot: input.hasWorkspaceRoot,
+    turn: input.turn,
+    state: input.bootstrapState,
+  })
+  const nextEnabledCategoryIds = [
+    ...new Set([...input.enabledToolCategoryIds, ...bootstrap.pageInCategories]),
+  ]
+  const nextBudgetOverrideCategoryIds = [
+    ...new Set([...input.budgetOverrideToolCategoryIds, ...bootstrap.pageInCategories]),
+  ]
+  const enabledToolCategories = resolveToolCategoriesForExposure({
+    visibleEnabledToolCategories: input.visibleEnabledToolCategories,
+    runtimeToolCategories: input.runtimeToolCategories,
+    enabledToolCategoryIds: nextEnabledCategoryIds,
+    budgetOverrideToolCategoryIds: nextBudgetOverrideCategoryIds,
+  })
+  const protectedToolNames = resolveProtectedTools({
+    enabledToolCategories,
+    budgetOverrideToolCategoryIds: nextBudgetOverrideCategoryIds,
+    budgetOverrideToolNames: input.budgetOverrideToolNames,
+  })
+  const enabledToolDescriptors = enabledToolCategories.flatMap((entry) => entry.tools)
+  const baseAllowedToolNames = resolveSoloLoopTools({
+    configuredTools: input.configuredTools,
+    roleAllowedTools: input.roleAllowedTools,
+    enabledToolNames: enabledToolDescriptors.map((tool) => tool.name),
+  })
+  const exposure = applyRunProfileToolExposure(baseAllowedToolNames, input.runProfile, {
+    protectedTools: protectedToolNames,
+    toolDescriptors: enabledToolDescriptors,
+    toolSchemaChars: input.toolSchemaChars,
+    maxToolSchemaCharsOverride: input.toolSchemaCharBudget,
+    toolUsageScores: input.toolUsageScores,
+  })
+  const forcedToolChoice =
+    bootstrap.forcedToolChoice && exposure.allowedTools.includes(bootstrap.forcedToolChoice.toolName)
+      ? bootstrap.forcedToolChoice
+      : null
+  const plan: CapabilityRunPlan = {
+    requestedCategories: bootstrap.pageInCategories,
+    enabledCategories: nextEnabledCategoryIds,
+    protectedToolNames,
+    baseAllowedToolNames,
+    residentToolNames: exposure.allowedTools,
+    droppedToolNames: exposure.droppedTools,
+    pageFaults: [],
+    bootstrapState: bootstrap.nextState,
+  }
+
+  if (forcedToolChoice) {
+    plan.forcedToolChoice = forcedToolChoice
+  }
+  if (forcedToolChoice && bootstrap.internalReminder) {
+    plan.bootstrapReminder = bootstrap.internalReminder
+  }
+
+  return plan
+}
+
+export { planCapabilityRun, resolveProtectedTools, resolveToolCategoriesForExposure }
