@@ -12,10 +12,10 @@ import type {
   ToolPageFault,
   VerificationRunPlan,
 } from './AgentRunPlan'
-import { createAgentRunPlanLedgerEntry } from './AgentRunPlanLedger'
+import { buildAgentRunPlanLedger } from './AgentRunPlanLedgerPlanner'
 import { planCapabilityRun, type PlanCapabilityRunInput } from './CapabilityRunPlanner'
 import { planContextRun } from './ContextRunPlanner'
-import { buildIntentLedger, planAgentIntent } from './IntentPlanner'
+import { planAgentIntent } from './IntentPlanner'
 import { planRecoveryRun, type WorkspaceEvidenceSnapshot } from './RecoveryRunPlanner'
 
 export interface BuildAgentRunPlanInput
@@ -174,60 +174,13 @@ function buildAgentRunPlan(input: BuildAgentRunPlanInput): AgentRunPlan {
     recovery,
   })
   const verification = buildVerificationRunPlan(intent)
-  const ledger = [
-    ...buildIntentLedger(intent),
-    createAgentRunPlanLedgerEntry({
-      source: 'context',
-      action: 'allocate-zones',
-      reason: 'ContextOS zone allocation created for this turn',
-      details: {
-        contextWindow: context.contextWindow,
-        usableContextWindow: context.usableContextWindow,
-        toolSchemaCharBudget: context.toolSchemaCharBudget,
-      },
-    }),
-    createAgentRunPlanLedgerEntry({
-      source: 'capability',
-      action: capabilities.forcedToolChoice ? 'force-discovery' : 'resolve-resident-tools',
-      reason: capabilities.forcedToolChoice
-        ? 'capability planner selected a discovery tool'
-        : 'capability planner resolved resident tools without forced discovery',
-      details: {
-        forcedToolChoice: capabilities.forcedToolChoice,
-        requestedCategories: capabilities.requestedCategories,
-        residentToolCount: capabilities.residentToolNames.length,
-        droppedToolCount: capabilities.droppedToolNames.length,
-        pageFaultCount: capabilities.pageFaults.length,
-        pageFaults: capabilities.pageFaults,
-      },
-    }),
-    ...(capabilities.pageFaults.length > 0
-      ? [
-          createAgentRunPlanLedgerEntry({
-            source: 'recovery',
-            action: `missing-capability-${recovery.missingCapability.action}`,
-            reason: 'recovery planner selected a missing capability action',
-            details: {
-              action: recovery.missingCapability.action,
-              pageFaults: capabilities.pageFaults,
-            },
-          }),
-        ]
-      : []),
-    ...(recovery.staleEvidence.action === 'reread-workspace'
-      ? [
-          createAgentRunPlanLedgerEntry({
-            source: 'recovery',
-            action: 'stale-evidence-reread-workspace',
-            reason: 'workspace evidence is stale after later workspace changes',
-            details: {
-              action: recovery.staleEvidence.action,
-              workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
-            },
-          }),
-        ]
-      : []),
-  ]
+  const ledger = buildAgentRunPlanLedger({
+    intent,
+    context,
+    capabilities,
+    recovery,
+    workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
+  })
 
   return {
     id: `agent-run-plan:${input.turn}`,
