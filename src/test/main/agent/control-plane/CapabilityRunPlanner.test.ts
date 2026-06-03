@@ -114,4 +114,11 @@ test('planCapabilityRun does not pass illegal forced toolChoice when discovery t
   })
 
   assert.equal(plan.forcedToolChoice, undefined)
+  assert.deepEqual(plan.pageFaults, [
+    {
+      toolName: 'tool_find',
+      reason: 'role-boundary',
+      recoveryHint: 'stop',
+    },
+  ])
 })

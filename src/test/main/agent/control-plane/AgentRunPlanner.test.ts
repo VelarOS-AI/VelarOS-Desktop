@@ -85,3 +85,39 @@ test('buildAgentRunPlan composes a workspace discovery run plan', () => {
   assert.ok(plan.prompt.internalReminders.some((reminder) => reminder.phase === 'before-model'))
   assert.ok(plan.ledger.some((entry) => entry.source === 'intent'))
 })
+
+test('buildAgentRunPlan records capability page faults in the ledger', () => {
+  const plan = buildAgentRunPlan({
+    turn: 1,
+    history: [user('去读代码')],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 200_000,
+      runProfile: 'balanced',
+      runProfileReason: 'test',
+    },
+    requestedRunProfile: 'balanced',
+    configuredTools: [],
+    roleAllowedTools: [],
+    currentVisibleToolNames: [],
+    enabledToolCategoryIds: ['general'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: [],
+    visibleEnabledToolCategories: [],
+    runtimeToolCategories: [],
+    allowedToolCategoryIds: ['general', 'workspace-inspect'],
+    hasWorkspaceRoot: true,
+    toolSchemaChars: {},
+    toolUsageScores: {},
+  })
+
+  const capabilityEntry = plan.ledger.find((entry) => entry.source === 'capability')
+  assert.deepEqual(capabilityEntry?.details?.pageFaults, [
+    {
+      toolName: 'tool_find',
+      reason: 'role-boundary',
+      recoveryHint: 'stop',
+    },
+  ])
+})

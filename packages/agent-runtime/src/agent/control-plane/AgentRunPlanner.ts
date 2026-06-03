@@ -115,6 +115,8 @@ function buildAgentRunPlan(input: BuildAgentRunPlanInput): AgentRunPlan {
         requestedCategories: capabilities.requestedCategories,
         residentToolCount: capabilities.residentToolNames.length,
         droppedToolCount: capabilities.droppedToolNames.length,
+        pageFaultCount: capabilities.pageFaults.length,
+        pageFaults: capabilities.pageFaults,
       },
     }),
   ]

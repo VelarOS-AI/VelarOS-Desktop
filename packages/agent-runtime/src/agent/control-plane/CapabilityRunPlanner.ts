@@ -9,7 +9,7 @@ import {
   type ToolSpaceBootstrapState,
 } from '../ToolSpaceBootstrapPlanner'
 
-import type { CapabilityRunPlan } from './AgentRunPlan'
+import type { CapabilityRunPlan, ToolPageFault } from './AgentRunPlan'
 
 const WorkspaceExecuteCommandToolName = 'velaros_workspace_run_command'
 const WorkspaceCoreProtectedToolNames = new Set<string>([
@@ -134,6 +134,40 @@ function resolveProtectedTools(input: {
   return [...protectedTools]
 }
 
+function resolveForcedToolPageFault(input: {
+  toolName: string
+  enabledToolDescriptors: readonly ToolDescriptor[]
+  baseAllowedToolNames: readonly string[]
+  droppedToolNames: readonly string[]
+}): ToolPageFault {
+  const descriptor = input.enabledToolDescriptors.find((tool) => tool.name === input.toolName)
+  const category = descriptor?.categoryId ? { categoryId: descriptor.categoryId } : {}
+  if (input.droppedToolNames.includes(input.toolName)) {
+    return {
+      toolName: input.toolName,
+      ...category,
+      reason: 'schema-budget',
+      recoveryHint: 'page-out-other-tools',
+    }
+  }
+
+  if (!input.baseAllowedToolNames.includes(input.toolName)) {
+    return {
+      toolName: input.toolName,
+      ...category,
+      reason: 'role-boundary',
+      recoveryHint: 'stop',
+    }
+  }
+
+  return {
+    toolName: input.toolName,
+    ...category,
+    reason: 'runtime-unavailable',
+    recoveryHint: 'request-user-action',
+  }
+}
+
 function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
   const bootstrap = planToolSpaceBootstrap({
     messages: input.messages,
@@ -180,6 +214,17 @@ function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
     bootstrap.forcedToolChoice && exposure.allowedTools.includes(bootstrap.forcedToolChoice.toolName)
       ? bootstrap.forcedToolChoice
       : null
+  const pageFaults: ToolPageFault[] =
+    bootstrap.forcedToolChoice && !forcedToolChoice
+      ? [
+          resolveForcedToolPageFault({
+            toolName: bootstrap.forcedToolChoice.toolName,
+            enabledToolDescriptors,
+            baseAllowedToolNames,
+            droppedToolNames: exposure.droppedTools,
+          }),
+        ]
+      : []
   const plan: CapabilityRunPlan = {
     requestedCategories: bootstrap.pageInCategories,
     enabledCategories: nextEnabledCategoryIds,
@@ -187,7 +232,7 @@ function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
     baseAllowedToolNames,
     residentToolNames: exposure.allowedTools,
     droppedToolNames: exposure.droppedTools,
-    pageFaults: [],
+    pageFaults,
     bootstrapState: forcedToolChoice ? bootstrap.nextState : input.bootstrapState ?? {},
   }
 
