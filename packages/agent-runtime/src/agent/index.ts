@@ -277,6 +277,11 @@ export type {
   SoloToolUseContinuationResult,
 } from './SoloToolUseContinuation'
 export { runSoloToolUseContinuation } from './SoloToolUseContinuation'
+export type { RunSoloTurnWindDownInput, SoloTurnWindDownResult } from './SoloTurnWindDown'
+export {
+  buildSoloTurnCapWindDownReminder,
+  runSoloTurnWindDown,
+} from './SoloTurnWindDown'
 export * from './stream'
 export type {
   ExecuteStreamTurnArgs,
