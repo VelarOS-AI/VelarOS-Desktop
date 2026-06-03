@@ -22,6 +22,8 @@ const OfficePattern =
 const WebKnowledgePattern =
   /(联网|网页搜索|网上|最新|新闻|资料|web\s*search|latest|news|search\s+the\s+web)/i
 const MemoryKnowledgePattern = /(记忆|知识库|知识|memory|knowledge)/i
+const CapabilityUncertaintyPattern =
+  /(不确定.*(工具|能力)|不知道.*(工具|能力)|需要哪个工具|用什么工具|哪些工具|复杂(任务|问题|场景)|意外情况|异常情况|uncertain|not\s+sure|which\s+tool|what\s+tool|complex\s+(task|problem)|unexpected|edge\s+case)/i
 
 type ToolSpaceBootstrapDecisionKind = 'none' | 'preload' | 'discover'
 
@@ -61,7 +63,7 @@ interface ToolSpaceBootstrapPlan {
 }
 
 interface IntentDomainMatch {
-  id: 'workspace' | 'browser' | 'office' | 'web' | 'memory'
+  id: 'workspace' | 'browser' | 'office' | 'web' | 'memory' | 'unknown'
   categories: ToolCategoryId[]
   requiresDiscovery: boolean
 }
@@ -130,12 +132,17 @@ function detectIntentDomains(
   if (MemoryKnowledgePattern.test(text)) {
     domains.push({ id: 'memory', categories: [], requiresDiscovery: true })
   }
+  if (domains.length === 0 && CapabilityUncertaintyPattern.test(text)) {
+    domains.push({ id: 'unknown', categories: [], requiresDiscovery: true })
+  }
 
   return domains
 }
 
 function resolveDiscoveryTool(domains: readonly IntentDomainMatch[]): 'tool_find' | 'tool_map' {
-  return domains.length >= 2 ? 'tool_map' : 'tool_find'
+  return domains.length >= 2 || domains.some((domain) => domain.id === 'unknown')
+    ? 'tool_map'
+    : 'tool_find'
 }
 
 function buildFingerprint(input: {
@@ -290,7 +297,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
     : pageInCategories.length > 0
       ? 'preload'
       : 'none'
-  const complex = domains.length >= 2
+  const complex = domains.length >= 2 || domains.some((domain) => domain.id === 'unknown')
 
   return {
     decision: {

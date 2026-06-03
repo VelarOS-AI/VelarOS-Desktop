@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 
 import { AgentHistoryHelper, SoloStreamLoop } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
-import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+import type { StreamTurnContextPayload, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
 const ToolSpaceTools = ['tool_reflect', 'tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace']
 
@@ -167,10 +167,10 @@ function createToolRegistry() {
   } as any
 }
 
-function createEvents(turnContexts: any[] = []) {
+function createEvents(turnContexts: StreamTurnContextPayload[] = []) {
   return {
     emitRuntime: () => undefined,
-    emitTurnContext: (payload: any) => {
+    emitTurnContext: (payload: StreamTurnContextPayload) => {
       turnContexts.push(payload)
     },
     emitAssistantRaw: () => undefined,
@@ -248,7 +248,7 @@ test('SoloStreamLoop preloads workspace inspection and forces tool_find discover
   }
   const loop = createLoop(turnRunner)
   const toolContext = createToolContext()
-  const turnContexts: any[] = []
+  const turnContexts: StreamTurnContextPayload[] = []
   const events = createEvents(turnContexts)
 
   const result = await loop.execute(
@@ -266,7 +266,7 @@ test('SoloStreamLoop preloads workspace inspection and forces tool_find discover
   assert.ok(streamTurnCalls[0]?.allowTools.includes(WorkspaceKernelToolNames.read))
   assert.ok(
     turnContexts.some((payload) =>
-      payload.controlPlaneLedger?.some((entry: any) => entry.action === 'force-discovery')
+      payload.controlPlaneLedger?.some((entry) => entry.action === 'force-discovery')
     )
   )
 })

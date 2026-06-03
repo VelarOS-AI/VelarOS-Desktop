@@ -18,6 +18,8 @@ const OfficePattern =
 const WebKnowledgePattern =
   /(联网|网页搜索|网上|最新|新闻|资料|web\s*search|latest|news|search\s+the\s+web)/i
 const MemoryKnowledgePattern = /(记忆|知识库|知识|memory|knowledge)/i
+const CapabilityUncertaintyPattern =
+  /(不确定.*(工具|能力)|不知道.*(工具|能力)|需要哪个工具|用什么工具|哪些工具|复杂(任务|问题|场景)|意外情况|异常情况|uncertain|not\s+sure|which\s+tool|what\s+tool|complex\s+(task|problem)|unexpected|edge\s+case)/i
 
 export interface PlanAgentIntentInput {
   messages: ModelMessage[]
@@ -105,6 +107,9 @@ function planAgentIntent(input: PlanAgentIntentInput): AgentIntentPlan {
   if (MemoryKnowledgePattern.test(latestUserText)) {
     pushDomain(domains, 'memory')
   }
+  if (domains.length === 0 && CapabilityUncertaintyPattern.test(latestUserText)) {
+    pushDomain(domains, 'unknown')
+  }
 
   const requiresWorkspaceEvidence = requiresWorkspaceRead || requiresMutation || requiresVerification
 
@@ -112,7 +117,7 @@ function planAgentIntent(input: PlanAgentIntentInput): AgentIntentPlan {
     latestUserText,
     domains,
     complexity: resolveComplexity(domains),
-    confidence: domains.length === 0 ? 'low' : 'medium',
+    confidence: domains.includes('unknown') || domains.length === 0 ? 'low' : 'medium',
     requiresEvidence: requiresWorkspaceEvidence,
     requiresWorkspaceRead: requiresWorkspaceEvidence,
     requiresToolDiscovery: domains.length > 0,

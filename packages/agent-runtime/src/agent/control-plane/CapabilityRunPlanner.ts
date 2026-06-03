@@ -70,13 +70,13 @@ function mergeToolCategory<TTool extends { name: string }>(
   }
 }
 
-function resolveToolCategoriesForExposure(input: {
-  visibleEnabledToolCategories: Array<ToolCategory<ToolDescriptor>>
-  runtimeToolCategories: Array<ToolCategory<ToolDescriptor>>
+function resolveToolCategoriesForExposure<TTool extends { name: string }>(input: {
+  visibleEnabledToolCategories: Array<ToolCategory<TTool>>
+  runtimeToolCategories: Array<ToolCategory<TTool>>
   enabledToolCategoryIds: readonly ToolCategoryId[]
   budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
-}): Array<ToolCategory<ToolDescriptor>> {
-  const merged = new Map<ToolCategoryId, ToolCategory<ToolDescriptor>>()
+}): Array<ToolCategory<TTool>> {
+  const merged = new Map<ToolCategoryId, ToolCategory<TTool>>()
   const recoverableCategoryIds = new Set(
     expandWorkspaceBundleInCategoryList([
       ...input.enabledToolCategoryIds,
@@ -97,7 +97,7 @@ function resolveToolCategoriesForExposure(input: {
 }
 
 function resolveProtectedTools(input: {
-  enabledToolCategories: Array<ToolCategory<ToolDescriptor>>
+  enabledToolCategories: Array<ToolCategory<{ name: string }>>
   budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
   budgetOverrideToolNames: readonly string[]
 }): string[] {

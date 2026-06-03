@@ -14,7 +14,6 @@ import {
   planToolSpaceBootstrap,
   type ToolSpaceBootstrapState,
 } from '@velaros/agent-runtime'
-import type { ToolCategoryId } from '@velaros/core/types'
 
 function userMessage(text: string): ModelMessage {
   return { role: 'user', content: text }
@@ -74,6 +73,17 @@ test('planToolSpaceBootstrap adds edit and execute categories for implementation
     'workspace-inspect',
   ])
   assert.equal(result.forcedToolChoice?.toolName, 'tool_find')
+})
+
+test('planToolSpaceBootstrap forces global discovery for uncertain capability requests', () => {
+  const result = planToolSpaceBootstrap(
+    plannerInput('我不确定需要哪个工具，帮我处理这个复杂任务')
+  )
+
+  assert.equal(result.decision.kind, 'discover')
+  assert.deepEqual(result.pageInCategories, [])
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
+  assert.match(result.internalReminder ?? '', /tool_map/)
 })
 
 test('planToolSpaceBootstrap uses global map for complex multi-domain requests', () => {

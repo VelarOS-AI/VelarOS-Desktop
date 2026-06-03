@@ -36,4 +36,14 @@ function planRecoveryRun(input: PlanRecoveryRunInput): RecoveryRunPlan {
   }
 }
 
-export { planRecoveryRun }
+function resolveRecoveryContextOverflowAction(
+  recovery: RecoveryRunPlan,
+  attempt: number
+): RecoveryRunPlan['contextOverflow']['ladder'][number] {
+  const ladder = recovery.contextOverflow.ladder
+  const index = Math.max(0, Math.floor(attempt))
+
+  return ladder[index] ?? ladder[ladder.length - 1] ?? { kind: 'surrender', level: 1 }
+}
+
+export { planRecoveryRun, resolveRecoveryContextOverflowAction }

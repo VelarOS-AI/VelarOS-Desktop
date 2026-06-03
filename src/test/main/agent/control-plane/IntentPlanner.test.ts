@@ -42,6 +42,17 @@ test('planAgentIntent requires mutation and verification for fixes', () => {
   assert.equal(intent.requiresVerification, true)
 })
 
+test('planAgentIntent requires discovery for uncertain capability requests', () => {
+  const intent = planAgentIntent({
+    messages: [user('我不确定需要哪个工具，帮我处理这个复杂任务')],
+  })
+
+  assert.deepEqual(intent.domains, ['unknown'])
+  assert.equal(intent.complexity, 'single-domain')
+  assert.equal(intent.confidence, 'low')
+  assert.equal(intent.requiresToolDiscovery, true)
+})
+
 test('planAgentIntent marks browser and office request as multi-domain', () => {
   const intent = planAgentIntent({
     messages: [user('打开 localhost:3000 检查页面，然后生成一个 PPT 保存到项目里')],

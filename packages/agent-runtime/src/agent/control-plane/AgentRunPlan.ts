@@ -2,6 +2,8 @@ import type { ModelMessage } from 'ai'
 
 import type {
   ChatProviderId,
+  ControlPlaneLedgerEntry,
+  ControlPlaneLedgerSource,
   ModelRequestOptions,
   RunProfileId,
   RunProfileSelectionId,
@@ -108,21 +110,9 @@ export interface VerificationRunPlan {
   finishingGate: 'none' | 'remind' | 'auto-verify'
 }
 
-export type AgentRunPlanLedgerSource =
-  | 'intent'
-  | 'capability'
-  | 'context'
-  | 'prompt'
-  | 'recovery'
-  | 'verification'
+export type AgentRunPlanLedgerSource = ControlPlaneLedgerSource
 
-export interface AgentRunPlanLedgerEntry {
-  id: string
-  source: AgentRunPlanLedgerSource
-  action: string
-  reason: string
-  details?: Record<string, unknown>
-}
+export type AgentRunPlanLedgerEntry = ControlPlaneLedgerEntry
 
 export interface AgentRunPlan {
   id: string

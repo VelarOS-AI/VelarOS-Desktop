@@ -4,8 +4,6 @@ import {
   AgentTurnCapWindDownMargin,
   SoloLoopMaxTurnsHardCap,
 } from '@velaros/core/constants/subAgent'
-import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
-import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import { logRuntime, type ScopedLog } from '@velaros/core/logger'
 import type {
   AgentConfig,
@@ -41,9 +39,14 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import { type ContextMemoryBudgetAllocation, ContextMemoryBudgetGovernor } from './context'
-import { type ContextDegradeAction, resolveContextDegradeAction } from './ContextDegradeLadder'
+import type { ContextDegradeAction } from './ContextDegradeLadder'
 import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
-import { buildAgentRunPlan } from './control-plane'
+import {
+  buildAgentRunPlan,
+  resolveControlPlaneProtectedTools,
+  resolveControlPlaneToolCategoriesForExposure,
+  resolveRecoveryContextOverflowAction,
+} from './control-plane'
 import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
@@ -78,20 +81,6 @@ import {
 // 每隔多少轮触发一次 codingSignals 刷新。3 在“吐槽信号过期”和“重复 IO”之间的折中：
 // 一轮工具调用通常会动几个文件，3 轮内重新收集一次足以反映最新工作区/记忆状态。
 const CodingSignalsRefreshIntervalTurns = 3
-const WorkspaceExecuteCommandToolName = 'velaros_workspace_run_command'
-const WorkspaceCoreProtectedToolNames = new Set<string>([
-  WorkspaceKernelToolNames.status,
-  WorkspaceKernelToolNames.read,
-  WorkspaceKernelToolNames.stat,
-  WorkspaceKernelToolNames.search,
-  WorkspaceKernelToolNames.listFiles,
-  WorkspaceKernelToolNames.diff,
-  WorkspaceKernelToolNames.prepareEdit,
-  WorkspaceKernelToolNames.commitEdit,
-  WorkspaceKernelToolNames.applyEdit,
-  WorkspaceKernelToolNames.validate,
-  WorkspaceExecuteCommandToolName,
-])
 
 interface SoloLoopToolCategory<TTool extends { name: string } = { name: string }> {
   category: { id: ToolCategoryId }
@@ -113,54 +102,23 @@ interface ResolveSoloLoopToolCategoriesForExposureArgs<TTool extends { name: str
   budgetOverrideToolCategories: ReadonlySet<ToolCategoryId> | readonly ToolCategoryId[]
 }
 
-function mergeSoloLoopToolCategory<TTool extends { name: string }>(
-  target: Map<ToolCategoryId, SoloLoopToolCategory<TTool>>,
-  entry: SoloLoopToolCategory<TTool>
-): void {
-  const existing = target.get(entry.category.id)
-  if (!existing) {
-    target.set(entry.category.id, {
-      category: entry.category,
-      tools: [...entry.tools],
-    })
-    return
-  }
-
-  const existingToolNames = new Set(existing.tools.map((tool) => tool.name))
-  for (const tool of entry.tools) {
-    if (!existingToolNames.has(tool.name)) {
-      existing.tools.push(tool)
-      existingToolNames.add(tool.name)
-    }
-  }
-}
-
 function resolveSoloLoopToolCategoriesForExposure<TTool extends { name: string }>({
   visibleEnabledToolCategories,
   runtimeToolCategories,
   enabledToolCategoryIds,
   budgetOverrideToolCategories,
 }: ResolveSoloLoopToolCategoriesForExposureArgs<TTool>): Array<SoloLoopToolCategory<TTool>> {
-  const merged = new Map<ToolCategoryId, SoloLoopToolCategory<TTool>>()
   const budgetOverrideCategoryIds =
     budgetOverrideToolCategories instanceof Set
       ? [...budgetOverrideToolCategories]
       : [...budgetOverrideToolCategories]
-  const recoverableCategoryIds = new Set(
-    expandWorkspaceBundleInCategoryList([...enabledToolCategoryIds, ...budgetOverrideCategoryIds])
-  )
 
-  for (const entry of visibleEnabledToolCategories) {
-    mergeSoloLoopToolCategory(merged, entry)
-  }
-
-  for (const entry of runtimeToolCategories) {
-    if (recoverableCategoryIds.has(entry.category.id)) {
-      mergeSoloLoopToolCategory(merged, entry)
-    }
-  }
-
-  return [...merged.values()]
+  return resolveControlPlaneToolCategoriesForExposure({
+    visibleEnabledToolCategories,
+    runtimeToolCategories,
+    enabledToolCategoryIds,
+    budgetOverrideToolCategoryIds: budgetOverrideCategoryIds,
+  })
 }
 
 function resolveSoloLoopProtectedTools({
@@ -168,41 +126,16 @@ function resolveSoloLoopProtectedTools({
   budgetOverrideToolCategories,
   budgetOverrideToolNames,
 }: ResolveSoloLoopProtectedToolsArgs): string[] {
-  const protectedTools = new Set<string>()
-  const budgetOverrideCategorySet =
+  const budgetOverrideToolCategoryIds =
     budgetOverrideToolCategories instanceof Set
-      ? budgetOverrideToolCategories
-      : new Set<ToolCategoryId>(budgetOverrideToolCategories)
-  const enabledToolNames = new Set(
-    enabledToolCategories.flatMap((entry) => entry.tools.map((tool) => tool.name))
-  )
-  const workspaceEnabled = enabledToolCategories.some((entry) =>
-    entry.category.id.startsWith('workspace-')
-  )
+      ? [...budgetOverrideToolCategories]
+      : [...budgetOverrideToolCategories]
 
-  for (const entry of enabledToolCategories) {
-    if (!budgetOverrideCategorySet.has(entry.category.id)) {
-      continue
-    }
-
-    for (const tool of entry.tools) {
-      protectedTools.add(tool.name)
-    }
-  }
-
-  if (workspaceEnabled) {
-    for (const toolName of WorkspaceCoreProtectedToolNames) {
-      if (enabledToolNames.has(toolName)) {
-        protectedTools.add(toolName)
-      }
-    }
-  }
-
-  for (const toolName of budgetOverrideToolNames) {
-    protectedTools.add(toolName)
-  }
-
-  return [...protectedTools]
+  return resolveControlPlaneProtectedTools({
+    enabledToolCategories,
+    budgetOverrideToolCategoryIds,
+    budgetOverrideToolNames,
+  })
 }
 
 interface SoloLoopRoleRuntime {
@@ -789,7 +722,7 @@ class SoloStreamLoop<
       args.events.emitTurnContext({
         ...turnContextPayload,
         controlPlaneLedger: runPlan.ledger,
-      } as StreamTurnContextPayload)
+      })
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
       this.log.debug('turn start', { turn })
 
@@ -829,7 +762,10 @@ class SoloStreamLoop<
             // 阶梯耗尽（surrender）则原样抛出，交由外层 handleStreamError 优雅收口为 error 状态。
             let stateChanged = false
             while (!stateChanged) {
-              const action = resolveContextDegradeAction('solo', overflowAttempt)
+              const action = resolveRecoveryContextOverflowAction(
+                runPlan.recovery,
+                overflowAttempt
+              )
               overflowAttempt += 1
               if (action.kind === 'surrender') {
                 this.log.error('solo loop exhausted context degrade ladder; surrendering', {

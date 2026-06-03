@@ -153,6 +153,22 @@ export interface RunProfileTelemetryPayload {
   promptTrimmedSegmentCount: number
 }
 
+export type ControlPlaneLedgerSource =
+  | 'intent'
+  | 'capability'
+  | 'context'
+  | 'prompt'
+  | 'recovery'
+  | 'verification'
+
+export interface ControlPlaneLedgerEntry {
+  id: string
+  source: ControlPlaneLedgerSource
+  action: string
+  reason: string
+  details?: Record<string, unknown>
+}
+
 export interface StreamTurnContextPayload {
   kind: 'turn-context'
   turn: number
@@ -187,6 +203,7 @@ export interface StreamTurnContextPayload {
   enabledToolCategories: ToolCategoryId[]
   toolSchemaTelemetry?: LooseOptional<ToolSchemaTelemetryPayload>
   runProfileTelemetry?: LooseOptional<RunProfileTelemetryPayload>
+  controlPlaneLedger?: ControlPlaneLedgerEntry[]
 }
 
 export interface StreamAssistantRawPayload {

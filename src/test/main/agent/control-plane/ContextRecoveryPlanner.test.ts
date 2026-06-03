@@ -8,7 +8,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { planContextRun, planRecoveryRun } from '@velaros/agent-runtime'
+import {
+  planContextRun,
+  planRecoveryRun,
+  resolveRecoveryContextOverflowAction,
+} from '@velaros/agent-runtime'
 
 test('planContextRun exposes tool-schemas char budget from ContextOS allocation', () => {
   const context = planContextRun({
@@ -22,6 +26,20 @@ test('planContextRun exposes tool-schemas char budget from ContextOS allocation'
   assert.ok(context.toolSchemaCharBudget > 0)
   assert.equal(context.payloadPolicy, 'dedupe-and-reference')
   assert.equal(context.pressure, 'none')
+})
+
+test('planContextRun accounts tool schema chars as ContextOS pressure', () => {
+  const context = planContextRun({
+    model: 'gpt-test',
+    contextWindow: 10_000,
+    toolSchemaChars: {
+      huge_tool: 1_000_000,
+    },
+  })
+
+  assert.equal(context.pressure, 'tool-schema')
+  assert.ok(context.zoneAllocation.zones['tool-schemas'].usedTokens > 0)
+  assert.ok(context.zoneAllocation.zones['tool-schemas'].overBudgetTokens > 0)
 })
 
 test('planRecoveryRun gives solo context overflow a deterministic ladder', () => {
@@ -40,4 +58,18 @@ test('planRecoveryRun disables ignored-tool retry without a forced tool', () => 
 
   assert.equal(recovery.ignoredToolChoice.enabled, false)
   assert.equal(recovery.ignoredToolChoice.maxRetries, 0)
+})
+
+test('resolveRecoveryContextOverflowAction reads the action from the run plan ladder', () => {
+  const recovery = planRecoveryRun({ forcedToolChoice: undefined })
+  recovery.contextOverflow.ladder = [{ kind: 'surrender', level: 99 }]
+
+  assert.deepEqual(resolveRecoveryContextOverflowAction(recovery, 0), {
+    kind: 'surrender',
+    level: 99,
+  })
+  assert.deepEqual(resolveRecoveryContextOverflowAction(recovery, 99), {
+    kind: 'surrender',
+    level: 99,
+  })
 })
