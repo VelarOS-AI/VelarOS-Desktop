@@ -52,6 +52,7 @@ import {
 } from './SoloLoopTelemetryBuilder'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 import { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
+import { consumeSoloRuntimeGuidance } from './SoloRuntimeGuidance'
 import { runSoloToolSpaceBootstrapFallback } from './SoloToolSpaceBootstrapFallback'
 import { runSoloToolUseContinuation } from './SoloToolUseContinuation'
 import { runSoloTurnWindDown } from './SoloTurnWindDown'
@@ -309,7 +310,13 @@ class SoloStreamLoop<
         return { status: 'aborted' }
       }
 
-      await this.consumeGuidanceMessage(args, turn, 'turn-start')
+      await consumeSoloRuntimeGuidance({
+        turn,
+        phase: 'turn-start',
+        history: args.history,
+        consumeGuidance: args.consumeGuidance,
+        log: this.log,
+      })
 
       const windDown = runSoloTurnWindDown({
         turn,
@@ -631,26 +638,6 @@ class SoloStreamLoop<
         return { status: 'error' }
       }
     }
-  }
-
-  private async consumeGuidanceMessage(
-    args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>,
-    turn: number,
-    phase: 'turn-start' | 'before-complete'
-  ): Promise<boolean> {
-    const message = await args.consumeGuidance?.()
-    if (!message) {
-      return false
-    }
-
-    if (message.role !== 'user') {
-      this.log.warn('ignored non-user runtime guidance message', { turn, phase })
-      return false
-    }
-
-    args.history.push(message)
-    this.log.info('runtime guidance consumed', { turn, phase })
-    return true
   }
 
 }

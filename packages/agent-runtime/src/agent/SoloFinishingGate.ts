@@ -10,6 +10,7 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { AutoVerificationGateResult } from '../coding'
 
 import { createInternalFollowUpMessage } from './history'
+import { consumeSoloRuntimeGuidance } from './SoloRuntimeGuidance'
 
 interface SoloFinishingGateEvents {
   emitRuntime(payload: StreamTurnEndPayload): void
@@ -91,7 +92,14 @@ async function runSoloFinishingGate<
     return { status: 'aborted' }
   }
 
-  if (await consumeFinishingGuidance(input)) {
+  const guidance = await consumeSoloRuntimeGuidance({
+    turn: input.turn,
+    phase: 'before-complete',
+    history: input.history,
+    consumeGuidance: input.consumeGuidance,
+    log: input.log,
+  })
+  if (guidance.consumed) {
     input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
     input.log.debug('turn continued by user guidance', { turn: input.turn })
     return { status: 'continue', reason: 'user-guidance' }
@@ -100,33 +108,6 @@ async function runSoloFinishingGate<
   input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
   input.log.debug('agent done', { turns: input.turn })
   return { status: 'completed' }
-}
-
-async function consumeFinishingGuidance<
-  TToolContext,
-  TEvents extends SoloFinishingGateEvents = SoloFinishingGateEvents,
->(
-  input: RunSoloFinishingGateInput<TToolContext, TEvents>
-): Promise<boolean> {
-  const message = await input.consumeGuidance?.()
-  if (!message) {
-    return false
-  }
-
-  if (message.role !== 'user') {
-    input.log.warn('ignored non-user runtime guidance message', {
-      turn: input.turn,
-      phase: 'before-complete',
-    })
-    return false
-  }
-
-  input.history.push(message)
-  input.log.info('runtime guidance consumed', {
-    turn: input.turn,
-    phase: 'before-complete',
-  })
-  return true
 }
 
 export { runSoloFinishingGate }
