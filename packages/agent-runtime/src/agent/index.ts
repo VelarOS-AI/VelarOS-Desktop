@@ -68,6 +68,17 @@ export {
 export * from './control-plane'
 export * from './history'
 export type {
+  AgentIntentDomainSignal,
+  AgentIntentSignalDomain,
+  AgentIntentSignals,
+} from './IntentSignals'
+export {
+  detectAgentIntentSignals,
+  extractLatestUserTextFromMessages,
+  isLowSignalIntentText,
+  normalizeIntentText,
+} from './IntentSignals'
+export type {
   AgentLoopContextCompactionPayload,
   AgentLoopLogger,
   AgentLoopRuntime,

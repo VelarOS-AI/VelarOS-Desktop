@@ -1,3 +1,5 @@
+import type { ModelMessage } from 'ai'
+
 import type { ToolCategoryId } from '@velaros/core/types'
 
 const GreetingOnlyPattern =
@@ -42,6 +44,48 @@ export interface AgentIntentSignals {
 
 function normalizeIntentText(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
+}
+
+function extractTextFromMessageContent(content: ModelMessage['content']): string {
+  if (typeof content === 'string') {
+    return content.trim()
+  }
+
+  if (!Array.isArray(content)) {
+    return ''
+  }
+
+  return content
+    .map((part) => {
+      if (!part || typeof part !== 'object') {
+        return ''
+      }
+
+      const record = part as { type?: unknown; text?: unknown }
+      return record.type === 'text' && typeof record.text === 'string'
+        ? record.text.trim()
+        : ''
+    })
+    .filter(Boolean)
+    .join('\n')
+}
+
+function extractLatestUserTextFromMessages(
+  messages: readonly ModelMessage[]
+): Nullable<string> {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role !== 'user') {
+      continue
+    }
+
+    const text = extractTextFromMessageContent(message.content)
+    if (text) {
+      return text
+    }
+  }
+
+  return null
 }
 
 function isLowSignalIntentText(text: string): boolean {
@@ -130,4 +174,9 @@ function detectAgentIntentSignals(
   }
 }
 
-export { detectAgentIntentSignals, isLowSignalIntentText, normalizeIntentText }
+export {
+  detectAgentIntentSignals,
+  extractLatestUserTextFromMessages,
+  isLowSignalIntentText,
+  normalizeIntentText,
+}

@@ -2,6 +2,8 @@ import type { ModelMessage } from 'ai'
 
 import { logRuntime } from '@velaros/core/logger'
 
+import { extractLatestUserTextFromMessages } from '../IntentSignals'
+
 const log = logRuntime.tag('BrowserIntentPrompt')
 
 interface BrowserIntentHint {
@@ -83,52 +85,7 @@ function getOrigin(value: LooseOptional<string>): Nullable<string> {
   }
 }
 
-function extractTextFromContent(content: ModelMessage['content']): string {
-  if (isString(content)) {
-    return content
-  }
-
-  if (!isArray(content)) {
-    return ''
-  }
-
-  return content
-    .map((part) => {
-      if (isString(part)) {
-        return part
-      }
-
-      if (!part || !isObject(part)) {
-        return ''
-      }
-
-      const record = part as { type?: unknown; text?: unknown }
-      const type = record.type
-      if (type === 'text') {
-        return String(record.text ?? '')
-      }
-
-      return ''
-    })
-    .filter(Boolean)
-    .join('\n')
-}
-
-function extractLatestUserText(messages: ModelMessage[]): Nullable<string> {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message.role !== 'user') {
-      continue
-    }
-
-    const text = extractTextFromContent(message.content).trim()
-    if (text) {
-      return text
-    }
-  }
-
-  return null
-}
+const extractLatestUserText = extractLatestUserTextFromMessages
 
 function detectBrowserIntent(
   messages: ModelMessage[],

@@ -2,6 +2,7 @@ import type { ModelMessage } from 'ai'
 
 import {
   detectAgentIntentSignals,
+  extractLatestUserTextFromMessages,
   isLowSignalIntentText,
   normalizeIntentText,
 } from '../IntentSignals'
@@ -11,31 +12,6 @@ import { createAgentRunPlanLedgerEntry } from './AgentRunPlanLedger'
 
 export interface PlanAgentIntentInput {
   messages: ModelMessage[]
-}
-
-function extractLatestUserText(messages: readonly ModelMessage[]): string {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.role !== 'user') {
-      continue
-    }
-
-    if (typeof message.content === 'string') {
-      return message.content
-    }
-
-    if (Array.isArray(message.content)) {
-      return message.content
-        .map((part) =>
-          part && typeof part === 'object' && 'text' in part && typeof part.text === 'string'
-            ? part.text
-            : ''
-        )
-        .join('\n')
-    }
-  }
-
-  return ''
 }
 
 function createLowSignalIntent(latestUserText: string): AgentIntentPlan {
@@ -60,7 +36,9 @@ function resolveComplexity(domains: readonly AgentIntentDomain[]): AgentIntentPl
 }
 
 function planAgentIntent(input: PlanAgentIntentInput): AgentIntentPlan {
-  const latestUserText = normalizeIntentText(extractLatestUserText(input.messages))
+  const latestUserText = normalizeIntentText(
+    extractLatestUserTextFromMessages(input.messages) ?? ''
+  )
   if (isLowSignalIntentText(latestUserText)) {
     return createLowSignalIntent(latestUserText)
   }

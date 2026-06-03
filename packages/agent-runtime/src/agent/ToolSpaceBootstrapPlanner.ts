@@ -2,10 +2,10 @@ import type { ModelMessage } from 'ai'
 
 import type { ToolCategoryId } from '@velaros/core/types'
 
-import { extractLatestUserText } from './prompt/browser-intent'
 import {
   type AgentIntentSignalDomain,
   detectAgentIntentSignals,
+  extractLatestUserTextFromMessages,
   isLowSignalIntentText,
   normalizeIntentText,
 } from './IntentSignals'
@@ -160,7 +160,7 @@ function buildDiscoveryReminder(input: {
 }
 
 function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpaceBootstrapPlan {
-  const latestUserText = extractLatestUserText(input.messages)
+  const latestUserText = extractLatestUserTextFromMessages(input.messages)
   const intentText = normalizeIntentText(latestUserText ?? '')
   const emptyState: ToolSpaceBootstrapState = input.state ?? {}
 
