@@ -3,27 +3,15 @@ import type { ModelMessage } from 'ai'
 import type { ToolCategoryId } from '@velaros/core/types'
 
 import { extractLatestUserText } from './prompt/browser-intent'
+import {
+  type AgentIntentSignalDomain,
+  detectAgentIntentSignals,
+  isLowSignalIntentText,
+  normalizeIntentText,
+} from './IntentSignals'
 
 const KernelDiscoveryTools = new Set(['tool_map', 'tool_find'])
 const MaxForcedDiscoveryPerFingerprint = 2
-
-const GreetingOnlyPattern =
-  /^(你好|您好|嗨|哈喽|hello|hi|hey|早上好|晚上好|下午好)[!！。.\s]*$/i
-const WorkspaceInspectPattern =
-  /(读代码|看代码|去读|源码|当前实现|系统实现|代码|文件|仓库|repo|repository|source|implementation|read\s+code|inspect\s+code)/i
-const WorkspaceEditPattern =
-  /(修一下|修复|改一下|修改|实现一下|帮我实现|重构|补一下|bug|保存到项目|保存到工作区|写入项目|写入工作区|fix|change|implement|refactor|patch)/i
-const WorkspaceExecutePattern =
-  /(跑测试|验证|执行命令|命令|终端|typecheck|test|verify|run\s+test|command)/i
-const BrowserPattern =
-  /(localhost|https?:\/\/|网页|网站|浏览器|页面|截图|点击|打开链接|访问|browser|webpage|website|screenshot|click|visit|open\s+.+url)/i
-const OfficePattern =
-  /(ppt|powerpoint|演示文稿|word|docx|excel|xlsx|表格|pdf|幻灯片|presentation|spreadsheet|document)/i
-const WebKnowledgePattern =
-  /(联网|网页搜索|网上|最新|新闻|资料|web\s*search|latest|news|search\s+the\s+web)/i
-const MemoryKnowledgePattern = /(记忆|知识库|知识|memory|knowledge)/i
-const CapabilityUncertaintyPattern =
-  /(不确定.*(工具|能力)|不知道.*(工具|能力)|需要哪个工具|用什么工具|哪些工具|复杂(任务|问题|场景)|意外情况|异常情况|uncertain|not\s+sure|which\s+tool|what\s+tool|complex\s+(task|problem)|unexpected|edge\s+case)/i
 
 type ToolSpaceBootstrapDecisionKind = 'none' | 'preload' | 'discover'
 
@@ -63,80 +51,16 @@ interface ToolSpaceBootstrapPlan {
 }
 
 interface IntentDomainMatch {
-  id: 'workspace' | 'browser' | 'office' | 'web' | 'memory' | 'unknown'
+  id: AgentIntentSignalDomain
   categories: ToolCategoryId[]
   requiresDiscovery: boolean
-}
-
-function normalizeIntentText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim()
-}
-
-function isLowSignalMessage(text: string): boolean {
-  const normalized = normalizeIntentText(text)
-  return !normalized || GreetingOnlyPattern.test(normalized)
-}
-
-function hasCategoryAccess(
-  categoryId: ToolCategoryId,
-  allowedToolCategories?: readonly ToolCategoryId[]
-): boolean {
-  return !allowedToolCategories || allowedToolCategories.includes(categoryId)
-}
-
-function addCategory(
-  categories: Set<ToolCategoryId>,
-  categoryId: ToolCategoryId,
-  allowedToolCategories?: readonly ToolCategoryId[]
-): void {
-  if (hasCategoryAccess(categoryId, allowedToolCategories)) {
-    categories.add(categoryId)
-  }
 }
 
 function detectIntentDomains(
   text: string,
   allowedToolCategories?: readonly ToolCategoryId[]
 ): IntentDomainMatch[] {
-  const domains: IntentDomainMatch[] = []
-  const workspaceCategories = new Set<ToolCategoryId>()
-
-  if (WorkspaceInspectPattern.test(text)) {
-    addCategory(workspaceCategories, 'workspace-inspect', allowedToolCategories)
-  }
-  if (WorkspaceEditPattern.test(text)) {
-    addCategory(workspaceCategories, 'workspace-inspect', allowedToolCategories)
-    addCategory(workspaceCategories, 'workspace-edit', allowedToolCategories)
-  }
-  if (WorkspaceExecutePattern.test(text)) {
-    addCategory(workspaceCategories, 'workspace-inspect', allowedToolCategories)
-    addCategory(workspaceCategories, 'workspace-execute', allowedToolCategories)
-  }
-  if (workspaceCategories.size > 0) {
-    domains.push({
-      id: 'workspace',
-      categories: [...workspaceCategories],
-      requiresDiscovery: true,
-    })
-  }
-
-  if (BrowserPattern.test(text)) {
-    domains.push({ id: 'browser', categories: [], requiresDiscovery: true })
-  }
-  if (OfficePattern.test(text)) {
-    domains.push({ id: 'office', categories: [], requiresDiscovery: true })
-  }
-  if (WebKnowledgePattern.test(text)) {
-    domains.push({ id: 'web', categories: [], requiresDiscovery: true })
-  }
-  if (MemoryKnowledgePattern.test(text)) {
-    domains.push({ id: 'memory', categories: [], requiresDiscovery: true })
-  }
-  if (domains.length === 0 && CapabilityUncertaintyPattern.test(text)) {
-    domains.push({ id: 'unknown', categories: [], requiresDiscovery: true })
-  }
-
-  return domains
+  return detectAgentIntentSignals(text, allowedToolCategories).domains
 }
 
 function resolveDiscoveryTool(domains: readonly IntentDomainMatch[]): 'tool_find' | 'tool_map' {
@@ -240,7 +164,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
   const intentText = normalizeIntentText(latestUserText ?? '')
   const emptyState: ToolSpaceBootstrapState = input.state ?? {}
 
-  if (isLowSignalMessage(intentText)) {
+  if (isLowSignalIntentText(intentText)) {
     return {
       decision: { kind: 'none' },
       pageInCategories: [],

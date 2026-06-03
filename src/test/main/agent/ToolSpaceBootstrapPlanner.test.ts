@@ -75,6 +75,16 @@ test('planToolSpaceBootstrap adds edit and execute categories for implementation
   assert.equal(result.forcedToolChoice?.toolName, 'tool_find')
 })
 
+test('planToolSpaceBootstrap preloads execute tools for mutation requests that require verification', () => {
+  const result = planToolSpaceBootstrap(plannerInput('修一下这个 bug'))
+
+  assert.deepEqual(result.pageInCategories.sort(), [
+    'workspace-edit',
+    'workspace-execute',
+    'workspace-inspect',
+  ])
+})
+
 test('planToolSpaceBootstrap forces global discovery for uncertain capability requests', () => {
   const result = planToolSpaceBootstrap(
     plannerInput('我不确定需要哪个工具，帮我处理这个复杂任务')
@@ -86,6 +96,21 @@ test('planToolSpaceBootstrap forces global discovery for uncertain capability re
   assert.match(result.internalReminder ?? '', /tool_map/)
 })
 
+test('planToolSpaceBootstrap uses global map while preloading concrete uncertain workspace requests', () => {
+  const result = planToolSpaceBootstrap(
+    plannerInput('我不确定怎么修这个复杂 bug，然后跑测试验证')
+  )
+
+  assert.equal(result.decision.kind, 'discover')
+  assert.deepEqual(result.pageInCategories.sort(), [
+    'workspace-edit',
+    'workspace-execute',
+    'workspace-inspect',
+  ])
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
+  assert.match(result.internalReminder ?? '', /跨域|多能力/)
+})
+
 test('planToolSpaceBootstrap uses global map for complex multi-domain requests', () => {
   const result = planToolSpaceBootstrap(
     plannerInput('打开 localhost:3000 检查页面，然后生成一个 PPT 保存到项目里')
@@ -95,6 +120,7 @@ test('planToolSpaceBootstrap uses global map for complex multi-domain requests',
   assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
   assert.deepEqual(result.pageInCategories.sort(), [
     'workspace-edit',
+    'workspace-execute',
     'workspace-inspect',
   ])
   assert.match(result.internalReminder ?? '', /跨域/)

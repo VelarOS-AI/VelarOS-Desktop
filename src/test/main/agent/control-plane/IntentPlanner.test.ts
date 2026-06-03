@@ -53,6 +53,18 @@ test('planAgentIntent requires discovery for uncertain capability requests', () 
   assert.equal(intent.requiresToolDiscovery, true)
 })
 
+test('planAgentIntent keeps concrete domains while marking uncertainty', () => {
+  const intent = planAgentIntent({
+    messages: [user('我不确定怎么修这个复杂 bug，然后跑测试验证')],
+  })
+
+  assert.deepEqual(intent.domains, ['workspace', 'unknown'])
+  assert.equal(intent.complexity, 'multi-domain')
+  assert.equal(intent.confidence, 'low')
+  assert.equal(intent.requiresMutation, true)
+  assert.equal(intent.requiresVerification, true)
+})
+
 test('planAgentIntent marks browser and office request as multi-domain', () => {
   const intent = planAgentIntent({
     messages: [user('打开 localhost:3000 检查页面，然后生成一个 PPT 保存到项目里')],
