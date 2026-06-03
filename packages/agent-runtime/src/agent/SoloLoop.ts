@@ -52,6 +52,7 @@ import type { AgentRoleResolution } from './RoleTypes'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
+import { runSoloFinishingGate } from './SoloFinishingGate'
 import {
   buildSoloRunProfileTelemetry,
   buildSoloToolSchemaTelemetry,
@@ -639,53 +640,23 @@ class SoloStreamLoop<
           continue
         }
 
-        // TODO[主链路-32]: 如果本轮没有工具调用，通常表示模型完成回答；先注入 postEditReminder，再走自动验证 gate。
-        // postEditReminder 在收尾轮统一注入：只在模型真正停下来时才提醒，不在每次写文件后都触发。
-        const finishingReminders = await tickLoopReminders({
-          mode: 'solo',
-          phase: 'finishing',
-          toolContext: args.toolContext,
-          autoVerificationMode: args.systemConfig.autoVerificationMode,
-        })
-        if (finishingReminders.length > 0) {
-          for (const reminder of finishingReminders) {
-            args.history.push(createInternalFollowUpMessage(reminder))
-          }
-          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-          this.log.debug('turn end with post-edit reminder', { turn })
-          continue
-        }
-
-        const verificationGate = await runAutomaticVerification({
-          mode: args.systemConfig.autoVerificationMode,
-          toolContext: args.toolContext,
+        const finishingGate = await runSoloFinishingGate<TContext, TEvents>({
           turn,
+          history: args.history,
+          autoVerificationMode: args.systemConfig.autoVerificationMode,
+          toolContext: args.toolContext,
           events: args.events,
+          abortSignal: args.abortController.signal,
+          emitAbort: () => this.runtimeHelper.emitAbort(args.events),
+          tickLoopReminders,
+          runAutomaticVerification,
+          consumeGuidance: args.consumeGuidance,
+          log: this.log,
         })
-
-        if (verificationGate.followupMessage) {
-          // 自动验证 gate 需要模型继续修复/解释时，作为内部系统消息追加并继续下一轮。
-          args.history.push(createInternalFollowUpMessage(verificationGate.followupMessage))
-          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-          this.log.debug('turn blocked by verification gate', { turn })
+        if (finishingGate.status === 'continue') {
           continue
         }
-
-        // 收尾路径必须 re-check abort：用户在 finishingReminders 与 runAutomaticVerification
-        // 之间（或 verification gate 的 abort 短路里）取消时，loop 头部 abort 检查要等到
-        // 下一次循环才会触发，但当前轮已经走到了"完成路径"。如果不在这里截断，UI 会把
-        // 取消显示成 'completed' 而不是 'aborted'，session 状态也会写错。
-        if (args.abortController.signal.aborted) {
-          this.runtimeHelper.emitAbort(args.events)
-          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-          return { status: 'aborted' }
-        }
-
-        if (await this.consumeGuidanceMessage(args, turn, 'before-complete')) {
-          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-          this.log.debug('turn continued by user guidance', { turn })
-          continue
-        }
+        return { status: finishingGate.status }
       } catch (error) {
         // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。
         this.runtimeHelper.handleStreamError(
@@ -700,10 +671,6 @@ class SoloStreamLoop<
         args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
         return { status: 'error' }
       }
-
-      args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-      this.log.debug('agent done', { turns: turn })
-      return { status: 'completed' }
     }
   }
 

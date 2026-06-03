@@ -211,6 +211,12 @@ export type {
 } from './SoloContextOverflowTurnRunner'
 export { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
 export type {
+  RunSoloFinishingGateInput,
+  SoloFinishingGateEvents,
+  SoloFinishingGateResult,
+} from './SoloFinishingGate'
+export { runSoloFinishingGate } from './SoloFinishingGate'
+export type {
   ExecuteSoloModeStreamLoopArgs,
   SoloLoopEvents,
   SoloLoopRoleRuntime,

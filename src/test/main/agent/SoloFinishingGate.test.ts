@@ -1,0 +1,154 @@
+/**
+ * @test-meta
+ * title: Solo finishing gate
+ * summary: 主进程 · 智能体：验证 SoloLoop 收尾阶段 reminder、自动验证、取消与用户引导编排。
+ * area: main
+ */
+import assert from 'node:assert/strict'
+
+import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
+
+import { runSoloFinishingGate } from '@velaros/agent-runtime'
+
+function user(content: string): ModelMessage {
+  return { role: 'user', content }
+}
+
+function logSink() {
+  const logs: Array<{ level: 'debug' | 'info' | 'warn'; message: string; payload: unknown }> = []
+  return {
+    logs,
+    log: {
+      debug: (message: string, payload: unknown) => {
+        logs.push({ level: 'debug', message, payload })
+      },
+      info: (message: string, payload: unknown) => {
+        logs.push({ level: 'info', message, payload })
+      },
+      warn: (message: string, payload: unknown) => {
+        logs.push({ level: 'warn', message, payload })
+      },
+    },
+  }
+}
+
+test('runSoloFinishingGate injects finishing reminders before verification', async () => {
+  const history: ModelMessage[] = [user('修一下代码')]
+  const emitted: unknown[] = []
+  const { log, logs } = logSink()
+  let verificationCalls = 0
+
+  const result = await runSoloFinishingGate({
+    turn: 3,
+    history,
+    autoVerificationMode: 'quick',
+    toolContext: {},
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => ['请先检查修改并准备验证。'],
+    runAutomaticVerification: async () => {
+      verificationCalls += 1
+      return { followupMessage: null, result: null }
+    },
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'continue', reason: 'finishing-reminder' })
+  assert.equal(verificationCalls, 0)
+  assert.equal(history.at(-1)?.role, 'system')
+  assert.match(String(history.at(-1)?.content), /请先检查修改/)
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 3 }])
+  assert.deepEqual(
+    logs.map((entry) => [entry.level, entry.message]),
+    [['debug', 'turn end with post-edit reminder']]
+  )
+})
+
+test('runSoloFinishingGate continues when verification needs a follow-up', async () => {
+  const history: ModelMessage[] = [user('继续')]
+  const emitted: unknown[] = []
+  const { log } = logSink()
+
+  const result = await runSoloFinishingGate({
+    turn: 4,
+    history,
+    autoVerificationMode: 'standard',
+    toolContext: {},
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => ({
+      followupMessage: '验证失败，请修复。',
+      result: null,
+    }),
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'continue', reason: 'verification-followup' })
+  assert.match(String(history.at(-1)?.content), /验证失败/)
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 4 }])
+})
+
+test('runSoloFinishingGate rechecks abort before completing', async () => {
+  const history: ModelMessage[] = [user('继续')]
+  const emitted: unknown[] = []
+  const abortController = new AbortController()
+  const { log } = logSink()
+  let abortEvents = 0
+
+  const result = await runSoloFinishingGate({
+    turn: 5,
+    history,
+    autoVerificationMode: 'quick',
+    toolContext: {},
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: abortController.signal,
+    emitAbort: () => {
+      abortEvents += 1
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => {
+      abortController.abort()
+      return { followupMessage: null, result: null }
+    },
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'aborted' })
+  assert.equal(abortEvents, 1)
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 5 }])
+})
+
+test('runSoloFinishingGate continues when user guidance arrives before completion', async () => {
+  const history: ModelMessage[] = [user('继续')]
+  const emitted: unknown[] = []
+  const { log, logs } = logSink()
+
+  const result = await runSoloFinishingGate({
+    turn: 6,
+    history,
+    autoVerificationMode: 'off',
+    toolContext: {},
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => ({ followupMessage: null, result: null }),
+    consumeGuidance: async () => user('补充：也检查边界条件'),
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'continue', reason: 'user-guidance' })
+  assert.deepEqual(history.at(-1), user('补充：也检查边界条件'))
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 6 }])
+  assert.equal(logs.at(-1)?.message, 'turn continued by user guidance')
+})
