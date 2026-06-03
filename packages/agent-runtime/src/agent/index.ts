@@ -203,10 +203,18 @@ export type {
 } from './SoloLoop'
 export {
   SoloStreamLoop as AgentSoloModeStreamLoop,
-  resolveSoloLoopProtectedTools,
-  resolveSoloLoopToolCategoriesForExposure,
   SoloStreamLoop,
 } from './SoloLoop'
+export type {
+  ResolveSoloLoopProtectedToolsArgs,
+  ResolveSoloLoopToolCategoriesForExposureArgs,
+  SoloLoopProtectedToolCategory,
+  SoloLoopToolCategory,
+} from './SoloLoopToolExposure'
+export {
+  resolveSoloLoopProtectedTools,
+  resolveSoloLoopToolCategoriesForExposure,
+} from './SoloLoopToolExposure'
 export type { SoloProfileSkillRepository } from './SoloProfile'
 export { SoloProfile as SoloModeAgentProfile, SoloProfile } from './SoloProfile'
 export * from './stream'
