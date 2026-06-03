@@ -24,7 +24,11 @@ export {
   contextBuilderHelper,
   ContextBuilderParts,
 } from './ContextBuilder'
-export type { ContextDegradeAction, ContextDegradeActionKind, ContextDegradeChain } from './ContextDegradeLadder'
+export type {
+  ContextDegradeAction,
+  ContextDegradeActionKind,
+  ContextDegradeChain,
+} from './ContextDegradeLadder'
 export {
   contextDegradeStaircaseLength,
   HardCompactionTargetPercent,
@@ -46,12 +50,14 @@ export type { BuildContextRetrievalHandlesInput } from './ContextRetrievalPlanne
 export { ContextRetrievalPlanner, contextRetrievalPlanner } from './ContextRetrievalPlanner'
 export type {
   SemanticSummaryRequest,
+  SemanticSummaryResult,
   SummarizerCandidateRuntime,
 } from './ContextSemanticSummarizer'
 export {
   MaxSummarizerInputChars,
   resolveSummarizerLanguageModel,
   summarizeOlderHistory,
+  summarizeOlderHistoryWithTitle,
 } from './ContextSemanticSummarizer'
 export {
   ContextUsageCalibrator,
@@ -59,6 +65,7 @@ export {
   MaxCalibrationFactor,
   MinCalibrationFactor,
 } from './ContextUsageCalibrator'
+export * from './control-plane'
 export * from './history'
 export type {
   AgentLoopContextCompactionPayload,
@@ -197,5 +204,15 @@ export {
   agentToolResultHelper,
   AgentToolResultHelper as ToolResults,
 } from './tool-result'
+export type {
+  ToolSpaceBootstrapDecision,
+  ToolSpaceBootstrapPlan,
+  ToolSpaceBootstrapPlannerInput,
+  ToolSpaceBootstrapState,
+} from './ToolSpaceBootstrapPlanner'
+export {
+  markToolSpaceBootstrapDiscoverySatisfied,
+  planToolSpaceBootstrap,
+} from './ToolSpaceBootstrapPlanner'
 export type { TurnRunnerToolRegistry } from './TurnRunner'
 export { TurnRunner as AgentTurnHelper, TurnRunner } from './TurnRunner'
