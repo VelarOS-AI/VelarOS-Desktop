@@ -52,6 +52,7 @@ import {
 import { resolveSoloLoopTools } from './LoopRuntime'
 import type { AgentRoleResolution } from './RoleTypes'
 import { resolveRunProfileForRuntime, RunProfileDefinitions } from './RunProfile'
+import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
 import {
@@ -70,10 +71,6 @@ import {
   markToolSpaceBootstrapDiscoverySatisfied,
   type ToolSpaceBootstrapState,
 } from './ToolSpaceBootstrapPlanner'
-
-// 每隔多少轮触发一次 codingSignals 刷新。3 在“吐槽信号过期”和“重复 IO”之间的折中：
-// 一轮工具调用通常会动几个文件，3 轮内重新收集一次足以反映最新工作区/记忆状态。
-const CodingSignalsRefreshIntervalTurns = 3
 
 interface SoloLoopRoleRuntime {
   provider: StreamTurnProvider
@@ -345,38 +342,14 @@ class SoloStreamLoop<
         })
       }
 
-      // 长会话里按节奏刷新 codingSignals，避免 prompt 长期挂着首轮收集时的过期工作区/记忆状态。
-      if (
-        args.refreshCodingSignals &&
-        turn > 1 &&
-        (turn - 1) % CodingSignalsRefreshIntervalTurns === 0
-      ) {
-        try {
-          const refreshStartedAt = Date.now()
-          args.events.emitRuntime(ChatRuntimeEvents.phase('collecting-context'))
-          this.log.info('coding context refresh start', { turn })
-          const refreshed = await args.refreshCodingSignals(args.history)
-          if (isPresent(refreshed)) {
-            codingSignals = refreshed
-            this.log.info('coding context refresh end', {
-              turn,
-              refreshed: true,
-              durationMs: Date.now() - refreshStartedAt,
-            })
-          } else {
-            this.log.info('coding context refresh end', {
-              turn,
-              refreshed: false,
-              durationMs: Date.now() - refreshStartedAt,
-            })
-          }
-        } catch (error) {
-          this.log.warn('刷新编码信号失败', {
-            turn,
-            error: AppError.getMessage(error),
-          })
-        }
-      }
+      codingSignals = await refreshSoloCodingSignalsForTurn({
+        currentSignals: codingSignals,
+        turn,
+        history: args.history,
+        refreshCodingSignals: args.refreshCodingSignals,
+        events: args.events,
+        log: this.log,
+      })
 
       // TODO[主链路-28]: 解析本轮实际使用的 provider/model；这里会走 ModelRuntime -> AgentModelResolver -> ModelAdapterRegistry，并支持 provider fallback/健康状态变化。
       const roleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {

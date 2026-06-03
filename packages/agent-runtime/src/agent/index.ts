@@ -191,6 +191,14 @@ export {
 export type { AgentRuntimeContextCompactionPayload, AgentRuntimeEventBus } from './RuntimeEvents'
 export { AgentRuntimeEvents } from './RuntimeEvents'
 export type {
+  RefreshSoloCodingSignalsForTurnInput,
+  SoloCodingSignalsRefreshEvents,
+} from './SoloCodingSignalsRefresher'
+export {
+  refreshSoloCodingSignalsForTurn,
+  SoloCodingSignalsRefreshIntervalTurns,
+} from './SoloCodingSignalsRefresher'
+export type {
   ApplySoloContextDegradeActionContext,
   SoloContextDegradeHistoryHelper,
   SoloContextDegradeToolContext,
