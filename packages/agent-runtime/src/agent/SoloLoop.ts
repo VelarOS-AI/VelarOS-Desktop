@@ -752,42 +752,44 @@ class SoloStreamLoop<
       })
 
       // turn context 会写入执行图和调试面板，让 UI 知道本轮角色、模型和 prompt 片段。
-      args.events.emitTurnContext(
-        this.runContextHelper.buildTurnContextPayload({
-          turn,
-          roleResolution: args.resolution,
-          roleRuntimeModel: {
-            provider: roleRuntime.providerId,
-            model: roleRuntime.model,
-            contextWindow: toNullable(roleRuntime.contextWindow),
-            resolutionSource: roleRuntime.resolutionSource,
-            resolutionTrace: roleRuntime.resolutionTrace,
-            fallbackReason: toNullable(roleRuntime.fallbackReason),
-          },
-          systemPrompt,
-          devEnvironmentContext,
-          stableCutoff,
-          promptSegments,
+      const turnContextPayload = this.runContextHelper.buildTurnContextPayload({
+        turn,
+        roleResolution: args.resolution,
+        roleRuntimeModel: {
+          provider: roleRuntime.providerId,
+          model: roleRuntime.model,
+          contextWindow: toNullable(roleRuntime.contextWindow),
+          resolutionSource: roleRuntime.resolutionSource,
+          resolutionTrace: roleRuntime.resolutionTrace,
+          fallbackReason: toNullable(roleRuntime.fallbackReason),
+        },
+        systemPrompt,
+        devEnvironmentContext,
+        stableCutoff,
+        promptSegments,
+        skippedPromptSegments,
+        recalledMemories,
+        history: args.history,
+        toolContext: args.toolContext,
+        allowedTools,
+        toolSchemaTelemetry: this.buildToolSchemaTelemetry(args.toolContext, allowedTools),
+        runProfileTelemetry: this.buildRunProfileTelemetry({
+          profile: runProfile,
+          reason: resolvedRunProfile.reason,
+          contextWindow: toNullable(roleRuntime.contextWindow),
+          maxToolCount: toolExposure.maxToolCount,
+          maxSystemPromptChars: runProfileDefinition.budget.maxSystemPromptChars,
+          baseAllowedToolCount: baseAllowedTools.length,
+          exposedToolCount: allowedTools.length,
+          droppedTools: toolExposure.droppedTools,
+          systemPromptChars: systemPrompt.length,
           skippedPromptSegments,
-          recalledMemories,
-          history: args.history,
-          toolContext: args.toolContext,
-          allowedTools,
-          toolSchemaTelemetry: this.buildToolSchemaTelemetry(args.toolContext, allowedTools),
-          runProfileTelemetry: this.buildRunProfileTelemetry({
-            profile: runProfile,
-            reason: resolvedRunProfile.reason,
-            contextWindow: toNullable(roleRuntime.contextWindow),
-            maxToolCount: toolExposure.maxToolCount,
-            maxSystemPromptChars: runProfileDefinition.budget.maxSystemPromptChars,
-            baseAllowedToolCount: baseAllowedTools.length,
-            exposedToolCount: allowedTools.length,
-            droppedTools: toolExposure.droppedTools,
-            systemPromptChars: systemPrompt.length,
-            skippedPromptSegments,
-          }),
-        })
-      )
+        }),
+      })
+      args.events.emitTurnContext({
+        ...turnContextPayload,
+        controlPlaneLedger: runPlan.ledger,
+      } as StreamTurnContextPayload)
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
       this.log.debug('turn start', { turn })
 

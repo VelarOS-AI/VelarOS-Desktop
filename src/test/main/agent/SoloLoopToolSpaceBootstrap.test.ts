@@ -167,10 +167,12 @@ function createToolRegistry() {
   } as any
 }
 
-function createEvents() {
+function createEvents(turnContexts: any[] = []) {
   return {
     emitRuntime: () => undefined,
-    emitTurnContext: () => undefined,
+    emitTurnContext: (payload: any) => {
+      turnContexts.push(payload)
+    },
     emitAssistantRaw: () => undefined,
     emitToolResult: () => undefined,
     emitToolError: () => undefined,
@@ -189,7 +191,11 @@ function createLoop(turnRunner: any) {
   )
 }
 
-function createExecuteArgs(history: ModelMessage[], toolContext = createToolContext()) {
+function createExecuteArgs(
+  history: ModelMessage[],
+  toolContext = createToolContext(),
+  events = createEvents()
+) {
   return {
     history,
     config: {
@@ -227,7 +233,7 @@ function createExecuteArgs(history: ModelMessage[], toolContext = createToolCont
       ],
       enabledToolCategories: ['general'],
     },
-    events: createEvents(),
+    events,
   } as any
 }
 
@@ -242,9 +248,15 @@ test('SoloStreamLoop preloads workspace inspection and forces tool_find discover
   }
   const loop = createLoop(turnRunner)
   const toolContext = createToolContext()
+  const turnContexts: any[] = []
+  const events = createEvents(turnContexts)
 
   const result = await loop.execute(
-    createExecuteArgs([{ role: 'user', content: '去读代码，根据当前系统实现判断' }], toolContext)
+    createExecuteArgs(
+      [{ role: 'user', content: '去读代码，根据当前系统实现判断' }],
+      toolContext,
+      events
+    )
   )
 
   assert.deepEqual(result, { status: 'completed' })
@@ -252,6 +264,11 @@ test('SoloStreamLoop preloads workspace inspection and forces tool_find discover
   assert.equal(streamTurnCalls[1]?.toolChoice, undefined)
   assert.ok(toolContext.codingSession.getEnabledToolCategories().includes('workspace-inspect'))
   assert.ok(streamTurnCalls[0]?.allowTools.includes(WorkspaceKernelToolNames.read))
+  assert.ok(
+    turnContexts.some((payload) =>
+      payload.controlPlaneLedger?.some((entry: any) => entry.action === 'force-discovery')
+    )
+  )
 })
 
 test('SoloStreamLoop retries forced discovery once when the model ignores toolChoice', async () => {
