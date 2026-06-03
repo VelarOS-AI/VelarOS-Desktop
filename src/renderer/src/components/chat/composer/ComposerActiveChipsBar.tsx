@@ -1,6 +1,7 @@
 import {
   BrainIcon,
   CursorClickIcon,
+  DatabaseIcon,
   FileCodeIcon,
   FlowArrowIcon,
   ListChecksIcon,
@@ -13,7 +14,10 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { Inline } from '@velaros/ui-foundation'
 
-import { DefaultSystemConfig } from '@shared/constants/config'
+import {
+  DefaultSessionAutoMemoryEnabled,
+  DefaultSystemConfig,
+} from '@shared/constants/config'
 import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
@@ -68,6 +72,9 @@ export interface ComposerActiveChipsBarProps {
   showThinkingDepthChip: boolean
   thinkingDepth: ThinkingDepth
   thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
+  showAutoMemoryChip: boolean
+  autoMemoryEnabled: boolean
+  onEnableAutoMemory: () => void
   hasPermissionControl: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   onResetPermissionToLowRisk: () => void
@@ -100,6 +107,9 @@ export function ComposerActiveChipsBar({
   showThinkingDepthChip,
   thinkingDepth,
   thinkingDepthOptions,
+  showAutoMemoryChip,
+  autoMemoryEnabled,
+  onEnableAutoMemory,
   hasPermissionControl,
   permissionApprovalMode,
   onResetPermissionToLowRisk,
@@ -126,6 +136,9 @@ export function ComposerActiveChipsBar({
   const showTeamChip = hasExecutionModeControl && agentExperienceMode === 'team'
   const showNonDefaultThinkingDepthChip =
     showThinkingDepthChip && thinkingDepth !== DefaultSystemConfig.thinkingDepth
+  const showAutoMemoryDisabledChip =
+    showAutoMemoryChip && autoMemoryEnabled !== DefaultSessionAutoMemoryEnabled
+  const autoMemoryChipTitle = `${t('memory.autoMemoryLabel')}: ${t('memory.autoMemoryDisabledShort')}`
   const showFullAccessPermissionChip =
     hasPermissionControl && permissionApprovalMode === 'full-access'
   const permissionChipTitle = `${t('chat.composerPermissions')}: ${t('chat.composerPermissionFullAccess')}`
@@ -194,6 +207,21 @@ export function ComposerActiveChipsBar({
                 label={activeThinkingDepthTitle}
                 icon={<BrainIcon size={12} />}
                 showRemoveButton={false}
+              />,
+            ]
+          : []
+      case 'auto-memory':
+        return showAutoMemoryDisabledChip
+          ? [
+              <ComposerActiveChip
+                key={slot}
+                chipDataPluginId="auto-memory"
+                title={autoMemoryChipTitle}
+                label={autoMemoryChipTitle}
+                icon={<DatabaseIcon size={12} />}
+                disabled={disabled}
+                onRemove={onEnableAutoMemory}
+                removeAriaLabel={autoMemoryChipTitle}
               />,
             ]
           : []

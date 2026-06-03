@@ -671,8 +671,8 @@ export const enUSMessages = {
     richMemoryRunning: 'Reading memories…',
     richGitTitle: 'Git commits',
     richGitRunning: 'Reading commits…',
-    guidedConversation: 'Guided conversation',
-    guidingConversation: 'Guiding conversation',
+    guidedConversation: 'Guidance sent',
+    guidingConversation: 'Guiding',
     copyPrompt: 'Copy prompt',
     copyAnswer: 'Copy answer',
     saveQaMemory: 'Summarize and save to memory',
@@ -737,8 +737,7 @@ export const enUSMessages = {
     checkpointRestoreFiles: 'Restore files too',
     checkpointList: 'Checkpoint list',
     checkpointConversationOnly: 'Conversation only',
-    workspaceMutationInFlight:
-      'A workspace change is still in progress. Please wait.',
+    workspaceMutationInFlight: 'A workspace change is still in progress. Please wait.',
     checkpointHeadCaptureFailed:
       'Could not capture the current workspace state. File restore was cancelled. Ensure this folder is a writable Git repository.',
     branchWhileActive:
@@ -783,10 +782,12 @@ export const enUSMessages = {
     branchControlHelpRestore:
       'When "Restore workspace files" is on, switching checkpoints also restores code files to that snapshot. When off, only the conversation rewinds.',
     branchControlSwitchBranch: 'Switch to this branch',
-    branchControlViewOnlyTimeline: 'Timeline preview only — switch branches from the tree context menu',
+    branchControlViewOnlyTimeline:
+      'Timeline preview only — switch branches from the tree context menu',
     branchControlHelpConversationOnly:
       'This checkpoint only saved the conversation. No workspace file snapshot was captured at this point.',
-    branchControlSwitchHint: 'When enabled, switching checkpoints also restores workspace files to that snapshot.',
+    branchControlSwitchHint:
+      'When enabled, switching checkpoints also restores workspace files to that snapshot.',
     checkpointRestoreFilesShort: 'Restore workspace files',
     thinkingProcess: 'Reasoning',
     thinkingTranslate: 'Translate',
@@ -809,6 +810,8 @@ export const enUSMessages = {
     planModePreflightEnabledDescription:
       'Plan mode is enabled, and this message will include planning capability.',
     planModePreflightCancel: 'Cancel',
+    composerPlanModeHint:
+      'Lets the model maintain a visible plan during execution so steps, progress, and completion stay explicit.',
     composerOrchestratorMode: 'Experimental orchestration',
     composerOrchestratorModeHint:
       'Experimental: available only in Experimental run mode and Solo. When on, Solo runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
@@ -821,6 +824,8 @@ export const enUSMessages = {
     composerSubAgentViaDispatch:
       'Sub-agents are dispatched on demand via the dispatch_agent tool in parallel.',
     composerPermissions: 'Permissions',
+    composerPermissionsHint:
+      'Chooses which confirmations this session can auto-approve. Risky actions still follow the selected permission tier.',
     composerPermissionLowRisk: 'Standard',
     composerPermissionLowRiskHint:
       'Default mode. Workspace edits, long-running dev services, and other low-risk confirmations are auto-approved; dangerous commands and non-workspace mutations still ask you first.',
@@ -864,10 +869,14 @@ export const enUSMessages = {
     composerRunProfile_expanded_hint:
       'For large-context strong models: no tool or prompt caps, experimental orchestration on by default, and Team available manually.',
     composerPlugins: 'Plugins',
+    composerPluginsHint:
+      'Enables plugin capabilities such as Office, Browser Use, and Widget so their tool entrances can appear to the model.',
     composerPluginCount: '3 available plugins',
     composerSkills: 'Skills',
     composerSkillCount: '{count} available skills',
     composerTests: 'Tests',
+    composerTestsHint:
+      'Opens manual test prompts for quickly validating confirmations, plugins, and runtime flows.',
     composerTestCount: '{count} manual tests',
     composerQuickPrompts: 'Quick prompts',
     composerQuickPromptCount: '{count} quick prompts',
@@ -917,7 +926,8 @@ export const enUSMessages = {
     composerQueueRemove: 'Remove',
     composerQueueReturnToInput: 'Return to input',
     composerQueueRunNow: 'Run now',
-    composerQueueGuideNow: 'Guide conversation',
+    composerQueueGuideNow: 'Guide',
+    composerQueueDragToMove: 'Drag to reorder',
     dropFilesHere: 'Drop files here',
     dropFilesHint: 'Images, docs, and code files are supported',
     openImagePreview: 'Open image preview',
@@ -1425,10 +1435,8 @@ export const enUSMessages = {
     openFileCount: '{count} open',
     aiIndexing: 'AI indexing',
     aiIndexReady: 'AI index ready',
-    aiIndexReadyReadonly: 'AI index read-only',
     aiIndexPending: 'AI not indexed',
     aiIndexSkipped: 'AI indexing skipped',
-    aiIndexOff: 'AI memory off',
     aiIndexPreparing: 'Preparing index',
     aiIndexSyncingKnowledge: 'Syncing knowledge',
     aiIndexWritingMemory: 'Writing memory',
@@ -2120,7 +2128,7 @@ export const enUSMessages = {
     agentExperienceSolo: 'Solo mode',
     thinkingDepthLabel: 'Thinking depth',
     thinkingDepthHint:
-      'Adjusts reasoning effort and thinking-token budget for each send. Low also disables autonomous memory writes.',
+      'Adjusts reasoning effort and thinking-token budget for each send.',
     thinkingDepthFast: 'Low',
     thinkingDepthFastShort: 'Low',
     thinkingDepthBalanced: 'Default',
@@ -2294,7 +2302,7 @@ export const enUSMessages = {
       'This text is appended after the built-in prompt for your long-term preferences or rules.',
     systemPromptAppendPlaceholder: 'Add extra rules you want to keep applying…',
     permissionSectionDescription:
-      'Controls automatic memory and debug surfaces. Per-session permissions now live in the composer plus menu.',
+      'Controls debug surfaces. Per-session permissions and automatic memory live in the composer plus menu.',
   },
   memory: {
     panelDescription:
@@ -2307,9 +2315,8 @@ export const enUSMessages = {
     includeArchived: 'Include archived',
     autoMemoryLabel: 'Allow automatic memory',
     autoMemoryHint:
-      'When enabled, the model may proactively maintain stable preferences, project facts, task decisions, or corrections. Writes are still curated, deduplicated, and merged first.',
-    autoMemoryEnabledSuccess: 'Automatic memory is enabled',
-    autoMemoryDisabledSuccess: 'Automatic memory is disabled',
+      'Controls whether this session may proactively maintain stable preferences, project facts, task decisions, or corrections. Writes are still curated, deduplicated, and merged first.',
+    autoMemoryDisabledShort: 'Off',
     searchPlaceholder: 'Search titles, summaries, or content',
     totalMemories: 'Total memories',
     archivedMemories: 'Archived',
@@ -2720,10 +2727,8 @@ export const enUSMessages = {
     toolDescriptions: {
       tool_map:
         'Show the ContextOS tool map with tool states, dependencies, summaries, and activation paths.',
-      tool_find:
-        'Search ContextOS tool pages by task intent, tool name, capability, or plugin.',
-      tool_page:
-        'Read a paginated ContextOS tool table by kind, availability, and category.',
+      tool_find: 'Search ContextOS tool pages by task intent, tool name, capability, or plugin.',
+      tool_page: 'Read a paginated ContextOS tool table by kind, availability, and category.',
       tool_read:
         'Read tool page metadata; for reflect-eligible tools, returns the authoritative input schema.',
       tool_replace:

@@ -3,6 +3,7 @@ import {
   BrainIcon,
   CaretRightIcon,
   ChatsCircleIcon,
+  DatabaseIcon,
   FileCodeIcon,
   FlaskIcon,
   FlowArrowIcon,
@@ -145,15 +146,18 @@ export interface ComposerAddMenuOrchestratorProps {
 export interface ComposerAddMenuExecutionProps {
   showExecutionModeControl: boolean
   showThinkingDepthControl: boolean
+  showAutoMemoryControl: boolean
   showPermissionControl: boolean
   agentExperienceMode: AgentExperienceMode
   teamModeAvailable: boolean
   teamModeUnavailableReason?: string
   thinkingDepth: ThinkingDepth
   thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
+  autoMemoryEnabled: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   updateAgentExperienceMode: (mode: AgentExperienceMode) => void
   updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => void
+  updateAutoMemoryEnabled: (enabled: boolean) => void
   updateThinkingDepth: (strategy: ThinkingDepth) => void
 }
 
@@ -217,15 +221,18 @@ export function ComposerAddMenu({
   execution: {
     showExecutionModeControl,
     showThinkingDepthControl,
+    showAutoMemoryControl,
     showPermissionControl,
     agentExperienceMode,
     teamModeAvailable,
     teamModeUnavailableReason,
     thinkingDepth,
     thinkingDepthOptions,
+    autoMemoryEnabled,
     permissionApprovalMode,
     updateAgentExperienceMode,
     updatePermissionApprovalMode,
+    updateAutoMemoryEnabled,
     updateThinkingDepth,
   },
   toolSurface: { showToolSurfaceControl, toolSurfaceProfile, updateToolSurfaceProfile },
@@ -387,7 +394,10 @@ export function ComposerAddMenu({
                     data-selected={optionalWhenLazy((selectedPromptFeatures.has('plan')), () => 'true')}
                   >
                     <ListChecksIcon size={14} />
-                    <Text className={menu.classes.itemLabel}>{t('chat.composerPlanMode')}</Text>
+                    <ComposerMenuItemBody
+                      label={t('chat.composerPlanMode')}
+                      help={t('chat.composerPlanModeHint')}
+                    />
                     <Switch
                       size="sm"
                       tone="neutral"
@@ -444,6 +454,29 @@ export function ComposerAddMenu({
                     <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
                   </Button>
                 ) : null
+              case 'auto-memory':
+                return showAutoMemoryControl ? (
+                  <div
+                    {...menu.getLeafItemProps<HTMLDivElement>({
+                      className: menu.classes.item,
+                    })}
+                    data-selected={optionalWhenLazy(autoMemoryEnabled, () => 'true')}
+                  >
+                    <DatabaseIcon size={14} />
+                    <ComposerMenuItemBody
+                      label={t('memory.autoMemoryLabel')}
+                      help={t('memory.autoMemoryHint')}
+                    />
+                    <Switch
+                      size="sm"
+                      tone="neutral"
+                      checked={autoMemoryEnabled}
+                      disabled={disabled}
+                      onCheckedChange={updateAutoMemoryEnabled}
+                      className={styles.composerMenuSwitch}
+                    />
+                  </div>
+                ) : null
               case 'tool-surface':
                 return showToolSurfaceControl ? (
                   <Button
@@ -491,7 +524,10 @@ export function ComposerAddMenu({
                     disabled={disabled}
                   >
                     <ShieldCheckIcon size={14} />
-                    <Text className={menu.classes.itemLabel}>{t('chat.composerPermissions')}</Text>
+                    <ComposerMenuItemBody
+                      label={t('chat.composerPermissions')}
+                      help={t('chat.composerPermissionsHint')}
+                    />
                     <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
                   </Button>
                 ) : null
@@ -506,7 +542,10 @@ export function ComposerAddMenu({
                     disabled={disabled}
                   >
                     <PuzzlePieceIcon size={14} />
-                    <Text className={menu.classes.itemLabel}>{t('chat.composerPlugins')}</Text>
+                    <ComposerMenuItemBody
+                      label={t('chat.composerPlugins')}
+                      help={t('chat.composerPluginsHint')}
+                    />
                     <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
                   </Button>
                 ) : null
@@ -536,7 +575,10 @@ export function ComposerAddMenu({
                     disabled={disabled}
                   >
                     <FlaskIcon size={14} />
-                    <Text className={menu.classes.itemLabel}>{t('chat.composerTests')}</Text>
+                    <ComposerMenuItemBody
+                      label={t('chat.composerTests')}
+                      help={t('chat.composerTestsHint')}
+                    />
                     <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
                   </Button>
                 ) : null

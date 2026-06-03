@@ -20,6 +20,10 @@ import {
   saveSessionToDiskSync,
 } from '../../state/session/chatSessionDiskIO'
 import {
+  getPersistableChatSessionsForDisk,
+  shouldPersistChatSessionToDisk,
+} from '../../state/session/chatSessionPersistencePolicy.pure'
+import {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
 } from '../../state/session/chatSessionState'
@@ -47,17 +51,20 @@ export function useChatPersistence(
     })
     prevStreamingRef.current = nextStreaming
 
-    if (justFinished.isEmpty) return
+    const persistableFinished = justFinished.filter(shouldPersistChatSessionToDisk)
 
-    for (const session of justFinished) {
+    if (persistableFinished.isEmpty) return
+
+    for (const session of persistableFinished) {
       saveSessionToDisk(session)
     }
 
-    const fp = buildSessionWorkspacePayloadStateFingerprint(state.sessions)
+    const sessionsForPayloads = getPersistableChatSessionsForDisk(state.sessions)
+    const fp = buildSessionWorkspacePayloadStateFingerprint(sessionsForPayloads)
     if (fp !== workspacePayloadFingerprintRef.current) {
       workspacePayloadFingerprintRef.current = fp
       persistChatSessionWorkspacePayloads({
-        sessions: buildPersistableSessionWorkspacePayloads(state.sessions),
+        sessions: buildPersistableSessionWorkspacePayloads(sessionsForPayloads),
       })
     }
   }, [state])
@@ -66,14 +73,18 @@ export function useChatPersistence(
   useEffect(
     () => () => {
       const current = stateRef.current
-      for (const session of current.sessions) {
+      const sessions = getPersistableChatSessionsForDisk(current.sessions)
+      for (const session of sessions) {
         saveSessionToDisk(session)
       }
-      const fp = buildSessionWorkspacePayloadStateFingerprint(current.sessions)
+      if (sessions.isEmpty) {
+        return
+      }
+      const fp = buildSessionWorkspacePayloadStateFingerprint(sessions)
       if (fp !== workspacePayloadFingerprintRef.current) {
         workspacePayloadFingerprintRef.current = fp
         persistChatSessionWorkspacePayloads({
-          sessions: buildPersistableSessionWorkspacePayloads(current.sessions),
+          sessions: buildPersistableSessionWorkspacePayloads(sessions),
         })
       }
     },
@@ -83,11 +94,15 @@ export function useChatPersistence(
   const handleBeforeUnload = useMemoizedFn((): void => {
     flushPendingStreamTextLatest.current?.()
     const current = stateRef.current
-    for (const session of current.sessions) {
+    const sessions = getPersistableChatSessionsForDisk(current.sessions)
+    for (const session of sessions) {
       saveSessionToDiskSync(session)
     }
+    if (sessions.isEmpty) {
+      return
+    }
     persistChatSessionWorkspacePayloadsSync({
-      sessions: buildPersistableSessionWorkspacePayloads(current.sessions),
+      sessions: buildPersistableSessionWorkspacePayloads(sessions),
     })
   })
 

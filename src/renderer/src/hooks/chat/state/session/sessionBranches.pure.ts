@@ -6,9 +6,8 @@ import type {
   ConversationBranchState,
 } from '../../runtime/models/chatTypes'
 
-import { canCreateBranchFrom } from './sessionBranchTree.pure'
-
 import { forkAtCheckpoint } from './conversationCheckpoints.pure'
+import { canCreateBranchFrom } from './sessionBranchTree.pure'
 
 /**
  * 会话内分支（session 级「类 git」分支）的纯逻辑层。
@@ -76,6 +75,7 @@ function liveBranchState(
 ): ConversationBranchState {
   return {
     messages: session.messages,
+    messagePaging: session.messagePaging,
     messageRunMarkers: session.messageRunMarkers,
     trace: session.trace,
     turnContexts: session.turnContexts,
@@ -90,6 +90,7 @@ function withLiveFromState(session: ChatSession, state: ConversationBranchState)
   return {
     ...session,
     messages: state.messages,
+    messagePaging: state.messagePaging ?? null,
     messageRunMarkers: state.messageRunMarkers,
     trace: state.trace,
     turnContexts: state.turnContexts,
@@ -266,6 +267,7 @@ export function divergeIntoNewBranch(
     worktreePath: null,
     state: {
       messages: head.messages,
+      messagePaging: head.messagePaging ?? null,
       messageRunMarkers: head.messageRunMarkers,
       trace: head.trace,
       turnContexts: head.turnContexts,

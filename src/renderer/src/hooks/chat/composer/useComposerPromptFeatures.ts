@@ -3,12 +3,12 @@ import { useCallback, useMemo } from 'react'
 import type { ChatPromptFeatureId } from '@shared/types'
 import type { ChatInputPromptFeatureGroupOption } from '@components/chat/composer/chatInputTypes'
 import {
-  ChatPromptFeatureOptions,
   ChatPromptFeatureOrder,
   isOfficePromptFeature,
-  NonOfficePromptFeatureOptions,
   OfficePromptFeatureIds,
 } from '@components/chat/composer/chatInputUtils'
+
+import { buildActivePluginOptions } from './useComposerPromptFeatures.pure'
 
 interface UseComposerPromptFeaturesArgs {
   promptFeatures: ChatPromptFeatureId[]
@@ -45,42 +45,10 @@ export function useComposerPromptFeatures({
     [lockedPromptFeatures, promptFeatures]
   )
 
-  const activePluginOptions = useMemo(() => {
-    const options: ChatInputPromptFeatureGroupOption[] = []
-    const selectedOfficeFeatures = OfficePromptFeatureIds.filter((featureId) =>
-      selectedPromptFeatures.has(featureId),
-    )
-
-    if (selectedPromptFeatures.has('office') || !selectedOfficeFeatures.isEmpty) {
-      const officeOption = ChatPromptFeatureOptions.find((option) => option.id === 'office')
-      if (officeOption) {
-        options.push({
-          ...officeOption,
-          featureIds: ['office', ...selectedOfficeFeatures],
-        })
-      }
-    }
-
-    options.push(
-      ...NonOfficePromptFeatureOptions.filter((option) => selectedPromptFeatures.has(option.id)).map(
-        (option) => ({
-          ...option,
-          featureIds: [option.id],
-        }),
-      ),
-    )
-
-    options.sort((a, b) => {
-      const rank = (id: string): number => {
-        const index = ChatPromptFeatureOrder.indexOf(id as ChatPromptFeatureId)
-        return index === -1 ? 999_999 : index
-      }
-
-      return rank(a.id) - rank(b.id)
-    })
-
-    return options
-  }, [selectedPromptFeatures])
+  const activePluginOptions = useMemo(
+    () => buildActivePluginOptions(selectedPromptFeatures),
+    [selectedPromptFeatures]
+  )
 
   const hasOfficeFeatureSelected = useMemo(
     () =>

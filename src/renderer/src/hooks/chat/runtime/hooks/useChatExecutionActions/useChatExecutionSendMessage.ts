@@ -5,6 +5,7 @@ import {
   deleteWorkspaceCheckpoints,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import {
+  provideChatExecutionGuidance,
   provideChatExecutionInput,
   sendChatExecutionRequest,
 } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
@@ -30,6 +31,7 @@ import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspace
 
 import {
   applyAwaitingInputSubmitToSession,
+  applyGuidanceAcceptedToSession,
   applySendStartToSession,
 } from '../../../state/session/chatExecutionActions'
 import {
@@ -58,9 +60,11 @@ function createUserMessage(
     runId: scope.runId,
     turnId: scope.turnId,
     blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
-    attachments: optionalWhen((!submission.attachments.isEmpty), submission.attachments),
-    browserElementSelections:
-      optionalWhenLazy((submission.browserElementSelections && !submission.browserElementSelections.isEmpty), () => [...submission.browserElementSelections!]),
+    attachments: optionalWhen(!submission.attachments.isEmpty, submission.attachments),
+    browserElementSelections: optionalWhenLazy(
+      submission.browserElementSelections && !submission.browserElementSelections.isEmpty,
+      () => [...submission.browserElementSelections!]
+    ),
     serialized: submission.serialized,
     guidanceStatus,
     timestamp: Date.now(),
@@ -189,6 +193,26 @@ export function useChatExecutionSendMessage({
     const hasActiveStream = streamingRef.current && !streamClaimIsStale
     if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
       if (!shouldAppendUserMessage) {
+        return
+      }
+
+      if (submission.isGuidance) {
+        const message = createUserMessage(
+          submission,
+          normalizedText,
+          'sent',
+          resolveLatestRunScope(sessionForStreamingChecks)
+        )
+        const [serializedGuidance] = serializeMessages([message])
+        if (!serializedGuidance) {
+          return
+        }
+
+        await provideChatExecutionGuidance({
+          sessionId,
+          message: serializedGuidance,
+        })
+        updateSession(sessionId, (session) => applyGuidanceAcceptedToSession(session, message))
         return
       }
 
@@ -351,6 +375,7 @@ export function useChatExecutionSendMessage({
       agentExperienceMode: currentSession.agentExperienceMode,
       provider: toOptionalProvider(currentSession.selectedProvider),
       thinkingDepth: currentSession.thinkingDepth,
+      autoMemoryEnabled: currentSession.autoMemoryEnabled,
       permissionApprovalMode: currentSession.permissionApprovalMode,
       model: currentSession.selectedModel || undefined,
       promptFeatures: submission.promptFeatures,

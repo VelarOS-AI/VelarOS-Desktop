@@ -4,7 +4,7 @@
  * 存储架构（简化后）：
  *
  *  磁盘文件（主进程，权威存储）
- *    - 每个 session 一个 chat-state-v1.json，存完整 StoredChatSession
+ *    - 每个 session 一个 manifest-v3.json，消息由主进程拆成 timeline chunks
  *    - 写入时机：streaming 结束时（异步）+ beforeunload 时（同步）
  *    - 读取时机：App 启动后异步批量加载
  *
@@ -12,6 +12,7 @@
  */
 
 import {
+  DefaultSessionAutoMemoryEnabled,
   DefaultSessionPermissionApprovalMode,
   DefaultSystemConfig,
 } from '@shared/constants/config'
@@ -21,6 +22,8 @@ import type {
   AgentExperienceMode,
   ChatMessage,
   ChatProviderId,
+  ChatSessionStateSaveSnapshot,
+  ChatSessionStateTimelineSnapshot,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
@@ -31,6 +34,7 @@ import type {
 } from '@shared/types'
 
 import type {
+  ChatMessagePaging,
   ChatSession,
   ChatSessionKind,
   ChatState,
@@ -104,6 +108,10 @@ function normalizeStoredThinkingDepth(value: unknown): ThinkingDepth {
   return value === 'fast' || value === 'deep' || value === 'balanced'
     ? value
     : DefaultSystemConfig.thinkingDepth
+}
+
+function normalizeStoredAutoMemoryEnabled(value: unknown): boolean {
+  return isBoolean(value) ? value : DefaultSessionAutoMemoryEnabled
 }
 
 function normalizeStoredPermissionApprovalMode(value: unknown): SessionPermissionApprovalMode {
@@ -678,6 +686,7 @@ function normalizeStoredHeadSnapshot(value: unknown): ChatSession['headSnapshot'
   }
   return {
     messages: candidate.messages,
+    messagePaging: normalizeStoredMessagePaging(candidate.messagePaging),
     messageRunMarkers: isArray(candidate.messageRunMarkers) ? candidate.messageRunMarkers : [],
     trace: isArray(candidate.trace) ? candidate.trace : [],
     turnContexts: isArray(candidate.turnContexts) ? candidate.turnContexts : [],
@@ -692,6 +701,22 @@ function normalizeStoredMessageArray(value: unknown): ChatMessage[] {
   return isArray(value) ? (value as ChatMessage[]) : []
 }
 
+function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePaging> {
+  if (!isObject(value)) {
+    return null
+  }
+  const candidate = value as Partial<ChatMessagePaging>
+  if (!isNumber(candidate.loadedFromIndex) || !isNumber(candidate.totalCount)) {
+    return null
+  }
+
+  const loadedFromIndex = Math.max(0, Math.floor(candidate.loadedFromIndex))
+  const totalCount = Math.max(0, Math.floor(candidate.totalCount))
+  return loadedFromIndex > 0 && totalCount >= loadedFromIndex
+    ? { loadedFromIndex, totalCount }
+    : null
+}
+
 function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranchState> {
   if (!isObject(value)) {
     return null
@@ -699,6 +724,7 @@ function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranch
   const candidate = value as Partial<ConversationBranchState>
   return {
     messages: normalizeStoredMessageArray(candidate.messages),
+    messagePaging: normalizeStoredMessagePaging(candidate.messagePaging),
     messageRunMarkers: isArray(candidate.messageRunMarkers)
       ? (candidate.messageRunMarkers as ConversationBranchState['messageRunMarkers'])
       : [],
@@ -877,6 +903,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       title: (stored.title ?? '').trim() || deriveSessionTitle(messages),
       agentExperienceMode: normalizeStoredAgentExperienceMode(stored.agentExperienceMode),
       thinkingDepth: normalizeStoredThinkingDepth(stored.thinkingDepth),
+      autoMemoryEnabled: normalizeStoredAutoMemoryEnabled(stored.autoMemoryEnabled),
       toolSurfaceProfile: normalizeStoredToolSurfaceProfile(stored.toolSurfaceProfile),
       runProfile: normalizeStoredRunProfile(stored.runProfile),
       permissionApprovalMode: normalizeStoredPermissionApprovalMode(stored.permissionApprovalMode),
@@ -915,6 +942,113 @@ export function serializeSessionForDisk(session: ChatSession): string {
   return JSON.stringify(stored)
 }
 
+function branchTimelineKey(branchId: string): string {
+  return `branch:${branchId}`
+}
+
+function headTimelineKey(parentTimelineKey: string): string {
+  return `${parentTimelineKey}:head`
+}
+
+function pushTimeline(
+  timelines: ChatSessionStateTimelineSnapshot[],
+  key: string,
+  messages: ChatMessage[],
+  messagePaging: LooseOptional<ChatMessagePaging>
+): void {
+  timelines.push({
+    key,
+    messages,
+    messagePaging: messagePaging ?? null,
+  })
+}
+
+function stripHeadSnapshotMessages(value: unknown): unknown {
+  if (!isObject(value)) {
+    return value
+  }
+  return {
+    ...(value as Record<string, unknown>),
+    messages: [],
+    messagePaging: null,
+  }
+}
+
+function stripBranchMessages(value: unknown): unknown {
+  if (!isObject(value)) {
+    return value
+  }
+
+  const branch = value as Record<string, unknown>
+  if (!isObject(branch.state)) {
+    return branch
+  }
+
+  const state = branch.state as Record<string, unknown>
+  return {
+    ...branch,
+    state: {
+      ...state,
+      messages: [],
+      messagePaging: null,
+      headSnapshot: stripHeadSnapshotMessages(state.headSnapshot),
+    },
+  }
+}
+
+function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...stored,
+    messages: [],
+    messagePaging: null,
+    headSnapshot: stripHeadSnapshotMessages(stored.headSnapshot),
+    branches: isArray(stored.branches)
+      ? stored.branches.map((branch) => stripBranchMessages(branch))
+      : stored.branches,
+    executionGraph: null,
+    workerThreads: [],
+  }
+}
+
+export function serializeSessionForDiskSnapshot(session: ChatSession): ChatSessionStateSaveSnapshot {
+  const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
+  const timelines: ChatSessionStateTimelineSnapshot[] = []
+  const activeBranchId = session.activeBranchId || 'active'
+  const activeTimelineKey = branchTimelineKey(activeBranchId)
+
+  pushTimeline(timelines, activeTimelineKey, session.messages, session.messagePaging)
+  if (session.headSnapshot) {
+    pushTimeline(
+      timelines,
+      headTimelineKey(activeTimelineKey),
+      session.headSnapshot.messages,
+      session.headSnapshot.messagePaging
+    )
+  }
+
+  for (const branch of session.branches) {
+    if (!branch.state) {
+      continue
+    }
+    const timelineKey = branchTimelineKey(branch.id)
+    pushTimeline(timelines, timelineKey, branch.state.messages, branch.state.messagePaging)
+    if (branch.state.headSnapshot) {
+      pushTimeline(
+        timelines,
+        headTimelineKey(timelineKey),
+        branch.state.headSnapshot.messages,
+        branch.state.headSnapshot.messagePaging
+      )
+    }
+  }
+
+  return {
+    version: 3,
+    session: stripSessionSnapshotMessages(stored),
+    timelines,
+  }
+}
+
 export function getActiveSession(state: ChatState): ChatSession {
   return state.sessions.find((s) => s.id === state.activeSessionId) ?? state.sessions[0]
 }
@@ -938,6 +1072,12 @@ export function updateActiveSession(
   }
 }
 
+export {
+  chooseRestoredChatSessionsForStartup,
+  getPersistableChatSessionsForDisk,
+  sessionHasPersistableConversation,
+  shouldPersistChatSessionToDisk,
+} from './chatSessionPersistencePolicy.pure'
 export {
   applyWorkspacePayloadSnapshotToSession,
   buildPersistableSessionWorkspacePayloads,

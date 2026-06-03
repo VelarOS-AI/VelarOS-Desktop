@@ -59,7 +59,6 @@ type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
 type PersistedContextSummarizerConfigInput =
   NonNullable<PersistedSystemConfigInput>['contextSummarizer']
-type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 type PersistedTeamModelMatrixInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['teamModelMatrix']
 >
@@ -194,7 +193,6 @@ class ConfigNormalizer {
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
-      memory: this.normalizeMemoryConfig(input?.memory),
     }
   }
 
@@ -558,13 +556,6 @@ class ConfigNormalizer {
     }
 
     return { provider: fallback, model }
-  }
-
-  /** 归一化记忆策略配置。 */
-  private normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
-    return {
-      autoMemoryEnabled: input?.autoMemoryEnabled ?? DefaultSystemConfig.memory.autoMemoryEnabled,
-    }
   }
 
   /** 过滤空字符串并去重。 */

@@ -28,12 +28,14 @@ export interface ChatInputComposerAddMenuBridgeInput {
   hasOrchestratorControl: boolean
   hasExecutionModeControl: boolean
   hasThinkingDepthControl: boolean
+  hasAutoMemoryControl: boolean
   hasPermissionControl: boolean
   agentExperienceMode: AgentExperienceMode
   teamModeAvailable: boolean
   teamModeUnavailableReason?: string
   thinkingDepth: ThinkingDepth
   thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
+  autoMemoryEnabled: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   canChooseToolSurface: boolean
   toolSurfaceProfile: ToolSurfaceProfileId
@@ -57,6 +59,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   updateToolSurfaceProfile: ComposerAddMenuProps['toolSurface']['updateToolSurfaceProfile']
   updateRunProfile: ComposerAddMenuProps['runProfile']['updateRunProfile']
   updateThinkingDepth: ComposerAddMenuProps['execution']['updateThinkingDepth']
+  updateAutoMemoryEnabled: ComposerAddMenuProps['execution']['updateAutoMemoryEnabled']
   updateBrowserControlMode: ComposerAddMenuProps['features']['updateBrowserControlMode']
   updatePromptFeature: ComposerAddMenuProps['features']['updatePromptFeature']
   updatePromptFeatureGroup: ComposerAddMenuProps['features']['updatePromptFeatureGroup']
@@ -95,6 +98,7 @@ export function buildChatInputComposerAddMenuProps(
       ...input,
       showExecutionModeControl: input.hasExecutionModeControl,
       showThinkingDepthControl: input.hasThinkingDepthControl,
+      showAutoMemoryControl: input.hasAutoMemoryControl,
       showPermissionControl: input.hasPermissionControl,
     },
     toolSurface: {

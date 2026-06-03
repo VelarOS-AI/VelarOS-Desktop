@@ -48,11 +48,6 @@ export const PersistedContextSummarizerConfigSchema = z.object({
   model: z.string().default(''),
 })
 
-/** 记忆策略配置。 */
-export const PersistedMemoryConfigSchema = z.object({
-  autoMemoryEnabled: z.boolean().default(true),
-})
-
 /** 提示词段启用状态覆盖。 */
 export const PersistedPromptSegmentOverrideSchema = z.object({
   id: z.string().trim(),
@@ -142,7 +137,6 @@ export const PersistedSystemConfigSchema = z
     openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
     memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
     contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
-    memory: PersistedMemoryConfigSchema.optional(),
   })
   .loose()
 

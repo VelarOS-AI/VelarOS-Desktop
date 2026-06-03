@@ -26,6 +26,7 @@ import {
 } from '../../state/session/chatSessionState'
 
 type ChatSessionThinkingDepth = ChatSession['thinkingDepth']
+type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
 type ChatSessionAgentExperienceMode = ChatSession['agentExperienceMode']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 type ChatSessionRunProfile = ChatSession['runProfile']
@@ -50,6 +51,7 @@ interface UseChatSessionActionsReturn {
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
   setSessionThinkingDepth: (thinkingDepth: ChatSessionThinkingDepth) => void
+  setSessionAutoMemoryEnabled: (enabled: ChatSessionAutoMemoryEnabled) => void
   setSessionAgentExperienceMode: (mode: ChatSessionAgentExperienceMode) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
   setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
@@ -178,6 +180,25 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 thinkingDepth,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionAutoMemoryEnabled = useCallback(
+    (autoMemoryEnabled: ChatSessionAutoMemoryEnabled): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId &&
+          session.autoMemoryEnabled !== autoMemoryEnabled
+            ? {
+                ...session,
+                autoMemoryEnabled,
                 updatedAt: Date.now(),
               }
             : session
@@ -441,6 +462,7 @@ export function useChatSessionActions({
     ensureSessionKind,
     selectSession,
     setSessionThinkingDepth,
+    setSessionAutoMemoryEnabled,
     setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode,
     setSessionToolSurfaceProfile,

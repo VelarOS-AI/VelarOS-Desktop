@@ -10,11 +10,11 @@
   transition: width 280ms ease;
 
   &.expanded {
-    width: 240px;
+    width: var(--shell-sidebar-expanded-width);
   }
 
   &.collapsed {
-    width: 78px;
+    width: var(--shell-sidebar-collapsed-width);
   }
 }
 
@@ -23,7 +23,7 @@
   left: auto;
   top: auto;
   z-index: auto;
-  width: 240px;
+  width: var(--shell-sidebar-expanded-width);
   height: 460px;
   border: 1px solid var(--shell-sidebar-border);
   border-radius: var(--ui-radius-panel);
@@ -38,7 +38,7 @@
   @apply flex min-h-0 flex-1 flex-col px-2.5;
 
   &.collapsed {
-    width: 78px;
+    width: var(--shell-sidebar-collapsed-width);
   }
 }
 

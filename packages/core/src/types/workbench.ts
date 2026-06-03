@@ -86,7 +86,6 @@ export type WorkbenchProjectAiIndexState =
   | 'ready'
   | 'not-indexed'
   | 'failed'
-  | 'disabled'
 
 export type WorkbenchProjectAiIndexPhase =
   | 'not-indexed'
@@ -95,7 +94,6 @@ export type WorkbenchProjectAiIndexPhase =
   | 'writing-memory'
   | 'ready'
   | 'failed'
-  | 'disabled'
 
 export interface WorkbenchProjectAiIndexStatusRequest {
   projectRoot: string
@@ -126,7 +124,6 @@ export interface WorkbenchProjectAiIndexStatus {
   projectName: string
   status: WorkbenchProjectAiIndexState
   phase: WorkbenchProjectAiIndexPhase
-  autoMemoryEnabled: boolean
   memoryId: Nullable<string>
   indexedAt: Nullable<number>
   startedAt: Nullable<number>

@@ -4,6 +4,8 @@ import { StyleUtils } from '@utils'
 
 import { IconButton } from '@velaros/ui-foundation'
 
+import { resolveClosedLoopToolbarState } from './composerClosedLoopToolbarState.pure'
+
 import styles from '@/styles/features/devWorkbench/DevWorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -12,6 +14,7 @@ export interface ComposerClosedLoopToolbarProps {
   closedLoopActionLabel: string
   closedLoopActionIsSending: boolean
   closedLoopActionCanStop: boolean
+  closedLoopActionStopPending?: boolean
   canRunClosedLoopAction: boolean
   onClosedLoopPrimaryClick: () => void | Promise<void>
 }
@@ -21,9 +24,17 @@ export function ComposerClosedLoopToolbar({
   closedLoopActionLabel,
   closedLoopActionIsSending,
   closedLoopActionCanStop,
+  closedLoopActionStopPending = false,
   canRunClosedLoopAction,
   onClosedLoopPrimaryClick,
 }: ComposerClosedLoopToolbarProps): ReactElement {
+  const state = resolveClosedLoopToolbarState({
+    canRunClosedLoopAction,
+    closedLoopActionCanStop,
+    closedLoopActionIsSending,
+    closedLoopActionStopPending,
+  })
+
   return (
     <div className={styles.loopRoundsControl}>
       <IconButton
@@ -31,18 +42,18 @@ export function ComposerClosedLoopToolbar({
         size="icon-sm"
         className={cx(
           'closedLoopPassAction',
-          closedLoopActionIsSending && 'closedLoopPassActionSending',
-          closedLoopActionCanStop && !closedLoopActionIsSending && 'closedLoopPassActionStop',
-          !closedLoopActionCanStop && canRunClosedLoopAction && 'closedLoopPassActionReady'
+          state.showSpinner && 'closedLoopPassActionSending',
+          state.tone === 'stop' && 'closedLoopPassActionStop',
+          state.tone === 'ready' && 'closedLoopPassActionReady'
         )}
         label={closedLoopActionLabel}
         title={closedLoopActionLabel}
-        disabled={closedLoopActionIsSending || (!closedLoopActionCanStop && !canRunClosedLoopAction)}
+        disabled={state.disabled}
         onClick={() => {
           void onClosedLoopPrimaryClick()
         }}
       >
-        {closedLoopActionIsSending ? (
+        {state.showSpinner ? (
           <SpinnerGapIcon size={14} className={styles.spinIcon} />
         ) : closedLoopActionCanStop ? (
           <StopCircleIcon size={14} />

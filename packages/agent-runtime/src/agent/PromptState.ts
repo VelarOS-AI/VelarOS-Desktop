@@ -15,7 +15,6 @@ import type {
   ExecutionTaskPlanStepStatus,
   RunProfileId,
   RunProfileSelectionId,
-  SystemMemoryConfig,
   SystemOverview,
   SystemToolPromptHint,
   ThinkingDepth,
@@ -139,7 +138,6 @@ interface BuildRuntimePromptStateArgs {
   selectedPromptFeatures?: ChatPromptFeatureId[]
   thinkingDepth?: LooseOptional<ThinkingDepth>
   runProfile?: LooseOptional<RunProfileId>
-  memoryConfig?: SystemMemoryConfig
 }
 
 interface RuntimeStateContextResult {

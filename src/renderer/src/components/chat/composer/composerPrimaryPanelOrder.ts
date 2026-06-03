@@ -16,6 +16,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'plan',
   'orchestrator',
   'thinking-depth',
+  'auto-memory',
   'tool-surface',
   'permissions',
   'browser-elements',

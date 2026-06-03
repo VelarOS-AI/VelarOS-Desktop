@@ -159,11 +159,6 @@ export interface ContextSummarizerConfig {
   model: string
 }
 
-export interface SystemMemoryConfig {
-  /** 允许智能体在没有显式用户命令时主动保存可复用记忆。 */
-  autoMemoryEnabled: boolean
-}
-
 export type SessionPermissionApprovalMode = 'low-risk' | 'full-access'
 export type ToolApprovalRiskLevel = 'low' | 'high'
 
@@ -219,7 +214,6 @@ export interface SystemConfig {
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
   contextSummarizer: ContextSummarizerConfig
-  memory: SystemMemoryConfig
 }
 
 export interface RendererPreferences {

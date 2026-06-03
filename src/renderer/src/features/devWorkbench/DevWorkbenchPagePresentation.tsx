@@ -1,13 +1,14 @@
 /**
  * 开发工作台主界面拼装：顶部栏 portal、ChatWindow、侧栏、流式卡与背景控制台浮层。
  */
-import { type ReactElement } from 'react'
+import { type ReactElement, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TerminalWindowIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
 import { IconButton, Inline, Paragraph } from '@velaros/ui-foundation'
 
+import { useTimerScope } from '@hooks/generic'
 import {
   ChatBrowserWindowSurface,
   ChatDebugPaneSurface,
@@ -63,24 +64,54 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     items: backgroundConsoleItems,
     open: backgroundConsoleOpen,
   } = backgroundConsole
+  const timers = useTimerScope('DevWorkbenchPagePresentation')
+  const [closedLoopActionPending, setClosedLoopActionPending] =
+    useState<Nullable<'send' | 'stop'>>(null)
+  const closedLoopActionIsSending = closedLoopActionPending === 'send'
+  const closedLoopActionStopPending = closedLoopActionPending === 'stop'
 
   const canRunDevWorkbenchAction =
     !devControlBusy &&
+    !closedLoopActionIsSending &&
+    !closedLoopActionStopPending &&
     !isAwaitingInteraction &&
     (!composerInput.value.trim().isBlank || !composerFiles.isEmpty)
   const composerDevSubmitControl = (
     <ComposerClosedLoopToolbar
       closedLoopActionLabel={isStreaming ? t('chat.stopStreaming') : t('chat.sendMessage')}
-      closedLoopActionIsSending={devControlBusy && !isStreaming}
+      closedLoopActionIsSending={closedLoopActionIsSending}
       closedLoopActionCanStop={isStreaming}
+      closedLoopActionStopPending={closedLoopActionStopPending}
       canRunClosedLoopAction={canRunDevWorkbenchAction}
       onClosedLoopPrimaryClick={async () => {
-        if (isStreaming) {
-          await handleStopDevWorkbenchRun()
+        if (closedLoopActionPending) {
           return
         }
 
-        await handleSendDevWorkbenchMessage()
+        if (isStreaming) {
+          setClosedLoopActionPending('stop')
+          timers.after(
+            1200,
+            () => {
+              setClosedLoopActionPending((pending) => (pending === 'stop' ? null : pending))
+            },
+            { label: 'devWorkbench.stopPendingFallback' }
+          )
+          try {
+            await handleStopDevWorkbenchRun()
+          } catch (error) {
+            setClosedLoopActionPending(null)
+            throw error
+          }
+          return
+        }
+
+        setClosedLoopActionPending('send')
+        try {
+          await handleSendDevWorkbenchMessage()
+        } finally {
+          setClosedLoopActionPending((pending) => (pending === 'send' ? null : pending))
+        }
       }}
     />
   )
@@ -115,6 +146,13 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     ...composerControl,
     input: {
       ...composerControl.input,
+      input: {
+        ...composerControl.input.input,
+        disabled:
+          composerControl.input.input.disabled ||
+          closedLoopActionIsSending ||
+          closedLoopActionStopPending,
+      },
       chrome: {
         ...composerControl.input.chrome,
         submitSlot: composerDevSubmitControl,
@@ -127,6 +165,13 @@ export function DevWorkbenchPagePresentation(): ReactElement {
       </>
     ),
   }
+
+  useEffect(() => {
+    if (!isStreaming && closedLoopActionPending === 'stop') {
+      setClosedLoopActionPending(null)
+    }
+  }, [closedLoopActionPending, isStreaming])
+
   const runLedgerPane = optionalWhen(runLedgerOpen, ((
     <RunVerificationSidePane
       activeRun={activeRun}

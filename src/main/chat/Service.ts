@@ -31,6 +31,7 @@ import type {
   ChatTranslateThinkingResponse,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
+  ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@shared/types'
@@ -96,6 +97,18 @@ class ChatService {
   public handleProvideInput(payload: ExecutionProvideInputRequest): void {
     // 用户对“等待输入”卡片的回复按 sessionId 找到当前执行后写回。
     this.executionService.provideInputForSourceSession(payload)
+  }
+
+  public handleProvideGuidance(payload: ExecutionProvideGuidanceRequest): void {
+    const [message] = this.executionCoordinator.toModelMessages([payload.message])
+    if (!message || message.role !== 'user') {
+      throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
+    }
+
+    this.executionService.provideGuidanceForSourceSession({
+      sessionId: payload.sessionId,
+      message,
+    })
   }
 
   public handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
@@ -251,12 +264,20 @@ class ChatService {
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
 
   public async handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
-    await this.sessionStateStore.saveSession(payload.sessionId, payload.data)
+    const input = payload.snapshot ?? payload.data
+    if (!input) {
+      return
+    }
+    await this.sessionStateStore.saveSession(payload.sessionId, input)
   }
 
   public handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
     try {
-      this.sessionStateStore.saveSessionSync(payload.sessionId, payload.data)
+      const input = payload.snapshot ?? payload.data
+      if (!input) {
+        return
+      }
+      this.sessionStateStore.saveSessionSync(payload.sessionId, input)
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
     }
@@ -272,7 +293,8 @@ class ChatService {
     return this.sessionStateStore.loadOlderMessages(
       payload.sessionId,
       payload.beforeIndex,
-      payload.count
+      payload.count,
+      payload.branchId
     )
   }
 
@@ -304,7 +326,11 @@ class ChatService {
   public async handleApplyActiveContextGovernance(
     payload: ChatApplyActiveContextGovernanceRequest
   ): Promise<ActiveContextGovernanceApplyResult> {
-    return this.activeContextStore.applyGovernanceDecision(payload.sessionId, payload, payload.options ?? {})
+    return this.activeContextStore.applyGovernanceDecision(
+      payload.sessionId,
+      payload,
+      payload.options ?? {}
+    )
   }
 
   public async handleArchiveActiveContext(

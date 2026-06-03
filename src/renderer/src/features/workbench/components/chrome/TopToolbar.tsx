@@ -122,7 +122,6 @@ export function WorkbenchTopTrailing({
 >): ReactElement {
   const { t } = useI18n()
   const aiIndexRunning = isStartingProjectAiIndex || projectAiIndexStatus?.status === 'indexing'
-  const aiIndexDisabled = projectAiIndexStatus?.status === 'disabled'
   const aiIndexActionLabel = getProjectAiIndexActionLabel({
     status: projectAiIndexStatus,
     skipped: projectAiIndexSkipped,
@@ -161,7 +160,7 @@ export function WorkbenchTopTrailing({
           skipped: projectAiIndexSkipped,
           t,
         })}
-        disabled={aiIndexDisabled || aiIndexRunning}
+        disabled={aiIndexRunning}
         onClick={onStartProjectAiIndex}
       >
         {aiIndexRunning ? (
@@ -252,9 +251,6 @@ function getProjectAiIndexActionLabel({
     }
     case 'failed': {
       return t('workbench.aiIndexRetry')
-    }
-    case 'disabled': {
-      return t('workbench.aiIndexOff')
     }
     default: {
       return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')

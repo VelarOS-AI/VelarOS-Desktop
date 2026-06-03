@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
@@ -14,6 +15,7 @@ import type {
 } from '../../../shared/types'
 import { storagePathService } from '../core/PathService'
 
+import { PayloadRootDirectoryName } from './PayloadStore'
 import { ChatSessionStateFileName } from './StateStore'
 
 const ChatContextRetrievalIndexVersion = 1
@@ -169,21 +171,34 @@ function normalizeFingerprint(value: any): Nullable<ChatContextRetrievalIndexSou
 
   const stateMtimeMs =numberOrNull(record.stateMtimeMs)
   const payloadMtimeMs =numberOrNull(record.payloadMtimeMs)
-  return { stateMtimeMs, payloadMtimeMs }
+  const payloadFingerprint = isString(record.payloadFingerprint) ? record.payloadFingerprint : null
+  return { stateMtimeMs, payloadMtimeMs, payloadFingerprint }
 }
 
 function fingerprintsEqual(
   left: ChatContextRetrievalIndexSourceFingerprint,
   right: ChatContextRetrievalIndexSourceFingerprint
 ): boolean {
-  if (!isPresent(left.stateMtimeMs) && !isPresent(left.payloadMtimeMs)) {
+  if (
+    !isPresent(left.stateMtimeMs) &&
+    !isPresent(left.payloadMtimeMs) &&
+    !isPresent(left.payloadFingerprint)
+  ) {
     return false
   }
-  if (!isPresent(right.stateMtimeMs) && !isPresent(right.payloadMtimeMs)) {
+  if (
+    !isPresent(right.stateMtimeMs) &&
+    !isPresent(right.payloadMtimeMs) &&
+    !isPresent(right.payloadFingerprint)
+  ) {
     return false
   }
 
-  return left.stateMtimeMs === right.stateMtimeMs && left.payloadMtimeMs === right.payloadMtimeMs
+  return (
+    left.stateMtimeMs === right.stateMtimeMs &&
+    left.payloadMtimeMs === right.payloadMtimeMs &&
+    left.payloadFingerprint === right.payloadFingerprint
+  )
 }
 
 /**
@@ -364,16 +379,60 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     sessionId: string
   ): Promise<ChatContextRetrievalIndexSourceFingerprint> {
     const sessionDir = storagePathService.getSessionWorkspaceDir(sessionId)
-    const [stateMtimeMs, payloadMtimeMs] = await Promise.all([
+    const payloadRoot = join(sessionDir, PayloadRootDirectoryName)
+    const [stateMtimeMs, payloadMtimeMs, payloadFingerprint] = await Promise.all([
       this.readFileMtimeMs(join(sessionDir, ChatSessionStateFileName)),
-      this.readFileMtimeMs(join(sessionDir, WorkspaceInternalEntryNames.CHAT_SESSION_PAYLOADS)),
+      this.readDirectoryMtimeMs(payloadRoot),
+      this.readDirectoryFingerprint(payloadRoot),
     ])
-    return { stateMtimeMs, payloadMtimeMs }
+    return { stateMtimeMs, payloadMtimeMs, payloadFingerprint }
   }
 
   private async readFileMtimeMs(path: string): Promise<Nullable<number>> {
     const stats = await stat(path).catch(() => null)
     return stats?.isFile() ? stats.mtimeMs : null
+  }
+
+  private async readDirectoryMtimeMs(path: string): Promise<Nullable<number>> {
+    const stats = await stat(path).catch(() => null)
+    return stats?.isDirectory() ? stats.mtimeMs : null
+  }
+
+  private async readDirectoryFingerprint(root: string): Promise<Nullable<string>> {
+    const rootStats = await stat(root).catch(() => null)
+    if (!rootStats?.isDirectory()) {
+      return null
+    }
+
+    const entries: string[] = []
+    const walk = async (dir: string, prefix = ''): Promise<void> => {
+      const dirents = await readdir(dir, { withFileTypes: true }).catch(() => [])
+      await Promise.all(
+        dirents.map(async (dirent) => {
+          const relativePath = prefix ? `${prefix}/${dirent.name}` : dirent.name
+          const absolutePath = join(dir, dirent.name)
+          if (dirent.isDirectory()) {
+            await walk(absolutePath, relativePath)
+            return
+          }
+          if (!dirent.isFile()) {
+            return
+          }
+
+          const fileStats = await stat(absolutePath).catch(() => null)
+          if (fileStats?.isFile()) {
+            entries.push(`${relativePath}:${fileStats.size}:${fileStats.mtimeMs}`)
+          }
+        })
+      )
+    }
+
+    await walk(root)
+    if (entries.isEmpty) {
+      return null
+    }
+
+    return createHash('sha256').update(entries.sort().join('\n')).digest('hex')
   }
 
   private getIndexFilePath(sessionId: string): string {

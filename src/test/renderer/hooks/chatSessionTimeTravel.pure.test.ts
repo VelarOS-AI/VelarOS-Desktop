@@ -141,6 +141,25 @@ test('在旅行中再后退仍以原头部切片（非破坏）', () => {
   })
 })
 
+test('restoreSessionToCheckpoint preserves paging when head only has a loaded window', () => {
+  const session: ChatSession = {
+    ...headSession(),
+    messages: [70, 71, 72, 73, 74].map(message),
+    messagePaging: { loadedFromIndex: 70, totalCount: 75 },
+  }
+
+  const withinWindow = restoreSessionToCheckpoint(session, checkpoint('cp73', 73, 7_350))
+  assert.deepEqual(
+    withinWindow.messages.map((m) => m.id),
+    ['m70', 'm71', 'm72']
+  )
+  assert.deepEqual(withinWindow.messagePaging, { loadedFromIndex: 70, totalCount: 73 })
+
+  const beforeWindow = restoreSessionToCheckpoint(session, checkpoint('cp50', 50, 5_000))
+  assert.deepEqual(beforeWindow.messages, [])
+  assert.deepEqual(beforeWindow.messagePaging, { loadedFromIndex: 50, totalCount: 50 })
+})
+
 test('restoreSessionToHead 恢复完整头部并清空快照', () => {
   const session = headSession()
   const traveled = restoreSessionToCheckpoint(session, checkpoint('cp2', 2, 250))

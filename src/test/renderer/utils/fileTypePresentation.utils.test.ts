@@ -12,6 +12,7 @@ import { test } from 'bun:test'
 
 import {
   getFileExtension,
+  getFilePresentationColor,
   getFilePresentationKind,
 } from '@velaros/ui-foundation/utils/filePresentation'
 
@@ -22,6 +23,17 @@ test('file presentation detects common media and document types', () => {
   assert.equal(getFilePresentationKind({ fileName: 'table.csv' }), 'csv')
   assert.equal(getFilePresentationKind({ fileName: 'budget.xlsx' }), 'spreadsheet')
   assert.equal(getFilePresentationKind({ fileName: 'slides.pptx' }), 'presentation')
+})
+
+test('file presentation gives Word documents a blue accent', () => {
+  assert.equal(getFilePresentationColor({ fileName: 'brief.docx' }), '#2563eb')
+  assert.equal(
+    getFilePresentationColor({
+      fileName: 'attachment.bin',
+      mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }),
+    '#2563eb'
+  )
 })
 
 test('file presentation prefers explicit media type when extension is weak', () => {

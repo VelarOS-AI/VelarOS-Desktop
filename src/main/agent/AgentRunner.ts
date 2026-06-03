@@ -48,6 +48,10 @@ import { CodingSessionTracker } from './CodingSessionTracker'
 import { resolveRuntimePromptFeatures } from './RuntimePromptFeatures'
 import { type SubAgentDispatcher } from './SubAgentDispatcher'
 
+interface StreamSoloWorkerOptions {
+  consumeGuidance?: () => Nullable<ModelMessage>
+}
+
 /**
  * 主进程侧的智能体宿主装配入口。
  *
@@ -137,16 +141,18 @@ class AgentRunner {
   public async stream(
     messages: ModelMessage[],
     config: AgentConfig,
-    events: ExecutionEventBus
+    events: ExecutionEventBus,
+    options: StreamSoloWorkerOptions = {}
   ): Promise<void> {
-    return this.streamSoloWorker(messages, config, events)
+    return this.streamSoloWorker(messages, config, events, options)
   }
 
   /** 创建 solo worker 的执行参数快照，然后进入真正的 solo loop。 */
   public async streamSoloWorker(
     messages: ModelMessage[],
     config: AgentConfig,
-    events: ExecutionEventBus
+    events: ExecutionEventBus,
+    options: StreamSoloWorkerOptions = {}
   ): Promise<void> {
     // TODO[主链路-23]: AgentRunner 收到执行参数后先冻结系统配置和 sessionId，再进入 solo 模式循环。
     const systemConfig = this.configService.systemConfig
@@ -154,7 +160,15 @@ class AgentRunner {
     const abortController = config.abortController ?? new AbortController()
     // sessionId 决定 workspace root、browser site、工具上下文等会话状态。
     const sessionId = config.sessionId ?? `window:${config.windowId ?? 0}`
-    return this.streamSoloMode(messages, config, systemConfig, abortController, sessionId, events)
+    return this.streamSoloMode(
+      messages,
+      config,
+      systemConfig,
+      abortController,
+      sessionId,
+      events,
+      options
+    )
   }
 
   // ─── Solo 模式：统一全能力 worker ─────────────────────────────────────────
@@ -165,7 +179,8 @@ class AgentRunner {
     systemConfig: ConfigService['systemConfig'],
     abortController: AbortController,
     sessionId: string,
-    events: ExecutionEventBus
+    events: ExecutionEventBus,
+    options: StreamSoloWorkerOptions
   ): Promise<void> {
     // TODO[主链路-24]: solo 模式先建立 session 上下文、角色/工具能力和 ToolContext，然后把 history 交给 SoloStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
@@ -194,7 +209,7 @@ class AgentRunner {
         previousApprovedCategories: previousApprovedCategories
           ? [...previousApprovedCategories]
           : [],
-        systemAutoMemoryEnabled: systemConfig.memory.autoMemoryEnabled,
+        autoMemoryEnabled: config.autoMemoryEnabled ?? true,
         thinkingDepth,
       })
       const initialActiveToolCategories = activateToolCategoriesForTurnIntent({
@@ -210,7 +225,6 @@ class AgentRunner {
         {
           allowedToolCategories: surfaceRunPolicy.allowedToolCategories,
           memoryAutonomyEnabled: surfaceRunPolicy.memoryAutonomyEnabled,
-          suppressMemoryCategoryOnFast: surfaceProfile.id !== 'memory-manager',
           thinkingDepth,
           toolSurfaceProfile: config.toolSurfaceProfile,
           runProfile: config.runProfile,
@@ -234,7 +248,6 @@ class AgentRunner {
         selectedSkillIds: config.selectedSkillIds,
       })
       // ToolContext 是工具执行时拿到的“能力包”，包含权限、领域服务、浏览器和执行 API。
-      let toolContext!: ToolContext
       const dispatchConfig: AgentConfig = {
         ...config,
         sessionId,
@@ -242,7 +255,7 @@ class AgentRunner {
         abortController,
         execution: config.execution,
       }
-      toolContext = this.contextHelper.buildToolContext({
+      const toolContext = this.contextHelper.buildToolContext({
         abortController,
         config: { ...config, sessionId, agentSurfaceId: surfaceProfile.id },
         codingSession,
@@ -322,12 +335,16 @@ class AgentRunner {
           resolution,
           codingSignals,
           events,
+          consumeGuidance: options.consumeGuidance,
         })
 
         // 执行结束后（无论完成/中断/出错）将最新授权状态存回 registry，供下次 turn 恢复。
         const approvedNow = codingSession.getSessionApprovedToolCategories()
         if (!approvedNow.isEmpty) {
-          this.sessionApprovalRegistry.set(approvalRegistryKey, new Set<ToolCategoryId>(approvedNow))
+          this.sessionApprovalRegistry.set(
+            approvalRegistryKey,
+            new Set<ToolCategoryId>(approvedNow)
+          )
         }
 
         if (loopResult.status === 'completed') {

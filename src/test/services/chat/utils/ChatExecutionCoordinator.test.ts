@@ -461,10 +461,12 @@ test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionSe
     runProfile: 'balanced',
     orchestratorMode: 'on',
     thinkingDepth: 'fast',
+    autoMemoryEnabled: false,
   })
 
   assert.equal(captured.soloParams?.sourceSessionId, 'session-solo-coordinator')
   assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.autoMemoryEnabled, false)
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 

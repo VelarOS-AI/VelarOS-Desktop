@@ -18,6 +18,7 @@ import { createBackendLogNotificationTransport } from './BackendLogNotification'
 import { MainComposition } from './Composition'
 import {
   DEFAULT_AUX_WINDOW_SIZE,
+  DEFAULT_MAIN_WINDOW_MIN_SIZE,
   DEFAULT_VELAROS_WINDOW_SIZE,
   DEFAULT_WORKSPACE_WINDOW_SIZE,
 } from './DefaultWindowSizes'
@@ -194,6 +195,7 @@ class MainBootstrap {
     return this.createManagedWindow(
       {
         ...DEFAULT_VELAROS_WINDOW_SIZE,
+        ...DEFAULT_MAIN_WINDOW_MIN_SIZE,
         webPreferences: {
           webviewTag: true,
         },

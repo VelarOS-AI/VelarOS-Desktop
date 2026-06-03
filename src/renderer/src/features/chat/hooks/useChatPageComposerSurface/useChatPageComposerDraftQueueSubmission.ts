@@ -72,6 +72,7 @@ export function useChatPageComposerDraftQueueSubmission({
   agentSurfaceId = null,
   developerContext = null,
   setSessionAgentExperienceMode,
+  setSessionAutoMemoryEnabled,
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
   setSessionThinkingDepth,
@@ -110,6 +111,7 @@ export function useChatPageComposerDraftQueueSubmission({
     onAgentExperienceModeChange: setSessionAgentExperienceMode,
     onModelSelectionChange: handleComposerModelSelectionChange,
     onPermissionApprovalModeChange: setSessionPermissionApprovalMode,
+    onAutoMemoryEnabledChange: setSessionAutoMemoryEnabled,
     onThinkingDepthChange: setSessionThinkingDepth,
     providerRuntimeConfigs,
     selectedProvider: currentSession.selectedProvider,
@@ -117,6 +119,7 @@ export function useChatPageComposerDraftQueueSubmission({
     skills,
     permissionApprovalMode: currentSession.permissionApprovalMode,
     thinkingDepth: currentSession.thinkingDepth,
+    autoMemoryEnabled: currentSession.autoMemoryEnabled,
   })
 
   const composerDraft = useChatComposerDraftState({

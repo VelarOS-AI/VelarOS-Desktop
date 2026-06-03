@@ -29,6 +29,7 @@ function createSession(
     updatedAt: 1,
     agentExperienceMode: 'solo',
     thinkingDepth: 'balanced',
+    autoMemoryEnabled: true,
     toolSurfaceProfile: 'guided',
     runProfile: 'balanced',
     permissionApprovalMode: 'low-risk',

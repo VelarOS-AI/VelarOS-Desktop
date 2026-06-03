@@ -652,8 +652,8 @@ export const zhCNMessages = {
     richMemoryRunning: '正在读取记忆…',
     richGitTitle: 'Git 提交',
     richGitRunning: '正在读取提交…',
-    guidedConversation: '已引导对话',
-    guidingConversation: '正在引导对话',
+    guidedConversation: '已完成引导',
+    guidingConversation: '正在引导',
     copyPrompt: '复制问题',
     copyAnswer: '复制回答',
     saveQaMemory: '总结并保存到记忆',
@@ -759,8 +759,7 @@ export const zhCNMessages = {
       '开启「还原工作区文件」后，切换检查点会同步把代码文件恢复到该快照；关闭则只回退对话，不动磁盘文件。',
     branchControlSwitchBranch: '切换到此分支',
     branchControlViewOnlyTimeline: '仅查看时间线；切换分支请右键树节点',
-    branchControlHelpConversationOnly:
-      '该检查点仅保存了对话内容，创建时未捕获工作区文件快照。',
+    branchControlHelpConversationOnly: '该检查点仅保存了对话内容，创建时未捕获工作区文件快照。',
     branchControlSwitchHint: '开启后，切换检查点时会将工作区文件同步恢复到该快照状态。',
     checkpointRestoreFilesShort: '还原工作区文件',
     thinkingProcess: '思考过程',
@@ -783,15 +782,19 @@ export const zhCNMessages = {
     planModePreflightEnabled: '已开启',
     planModePreflightEnabledDescription: '计划模式已开启，这次消息会带上计划能力。',
     planModePreflightCancel: '取消',
+    composerPlanModeHint:
+      '开启后模型会维护可见计划，用于拆分步骤、同步进度和标记完成状态。',
     composerOrchestratorMode: '实验编排',
     composerOrchestratorModeHint:
-      '实验能力：仅在「实验模式」运行档位且 Solo 下可用。开启后 Solo 执行进入 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
-    composerOrchestratorSoloOnly: '实验编排仅在 Solo 且实验模式下可用',
+      '实验能力：仅在「实验」运行档位且 Solo 下可用。开启后 Solo 执行进入 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
+    composerOrchestratorSoloOnly: '实验编排仅在 Solo 且“实验”运行档位下可用',
     composerTeamProviderRequired: 'Team 模式需要至少一个已配置并验证可用的模型供应商。',
     composerTeamOpenRouterOnly: 'Team 模式需要至少一个已配置并验证可用的模型供应商。',
-    composerExperimentalExpandedOnly: '实验能力仅在“实验模式”下可用。',
+    composerExperimentalExpandedOnly: '实验能力仅在“实验”运行档位下可用。',
     composerSubAgentViaDispatch: '子 Agent 已改为通过 dispatch_agent 工具按需并行派发。',
     composerPermissions: '权限',
+    composerPermissionsHint:
+      '控制当前会话哪些确认可以自动批准；高风险操作仍按所选权限档位处理。',
     composerPermissionLowRisk: '标准',
     composerPermissionLowRiskHint:
       '默认模式。自动批准工作区内编辑、长期运行的开发服务等低风险确认；高风险命令和非工作区修改仍需要你确认。',
@@ -815,8 +818,8 @@ export const zhCNMessages = {
     composerToolSurface_expert_hint: '开放批量、XML、脚本等高级入口，适合强模型。',
     composerRunProfile: '运行模式',
     composerRunProfileHint:
-      '预设工具数量与系统提示词预算；选具体档位时会同步默认思考深度、工具模式与编排开关。「实验模式」才解锁 Team 与实验编排。',
-    composerRunProfile_auto: '智能选择',
+      '预设工具数量与系统提示词预算；选具体档位时会同步默认思考深度、工具模式与编排开关。「实验」才解锁 Team 与实验编排。',
+    composerRunProfile_auto: '自动',
     composerRunProfile_auto_hint: '根据当前模型上下文自动选择，适合作为默认值。',
     composerRunProfile_tiny: '极简',
     composerRunProfile_tiny_hint: '给本地小模型用：极少工具、最短提示词、响应更轻。',
@@ -824,14 +827,18 @@ export const zhCNMessages = {
     composerRunProfile_compact_hint: '节省上下文和成本，只保留常用能力。',
     composerRunProfile_balanced: '均衡',
     composerRunProfile_balanced_hint: '日常默认模式，兼顾稳定性、能力和成本。',
-    composerRunProfile_expanded: '实验模式',
+    composerRunProfile_expanded: '实验',
     composerRunProfile_expanded_hint:
       '给大上下文强模型用：放开工具和提示词限制，默认开启实验编排，Team 可手动开启。',
     composerPlugins: '插件',
+    composerPluginsHint:
+      '按能力启用 Office、Browser Use 和 Widget 等插件；启用后模型才会看到对应工具入口。',
     composerPluginCount: '3 个可用插件',
     composerSkills: 'Skills',
     composerSkillCount: '{count} 个可用 Skills',
     composerTests: '测试',
+    composerTestsHint:
+      '打开手动测试提示词列表，用于快速验证确认卡、插件和运行流程。',
     composerTestCount: '{count} 个测试提示词',
     composerQuickPrompts: '快捷提示词',
     composerQuickPromptCount: '{count} 条快捷提示词',
@@ -879,7 +886,8 @@ export const zhCNMessages = {
     composerQueueRemove: '删除',
     composerQueueReturnToInput: '退回输入框',
     composerQueueRunNow: '立即执行',
-    composerQueueGuideNow: '引导对话',
+    composerQueueGuideNow: '引导',
+    composerQueueDragToMove: '拖拽调整位置',
     dropFilesHere: '将文件拖到这里',
     dropFilesHint: '支持图片、文档和代码文件',
     openImagePreview: '打开图片预览',
@@ -964,8 +972,7 @@ export const zhCNMessages = {
     contextCapacityExceeded:
       '模型上下文容量已满，本次请求无法发送。请缩短消息、移除较大的附件，或压缩/新建对话后再试。',
     runTerminated: '运行被终止',
-    stalePendingInteraction:
-      '应用重启后上一轮任务已中断，无法继续批准或回复。请重新发送任务继续。',
+    stalePendingInteraction: '应用重启后上一轮任务已中断，无法继续批准或回复。请重新发送任务继续。',
     userStoppedRun: '用户中止了当前运行',
     userSwitchedSession: '用户切换了会话',
     userDeletedSession: '用户删除了当前会话',
@@ -1367,10 +1374,8 @@ export const zhCNMessages = {
     openFileCount: '已打开 {count}',
     aiIndexing: 'AI 正在建档',
     aiIndexReady: 'AI 索引就绪',
-    aiIndexReadyReadonly: 'AI 索引只读',
     aiIndexPending: 'AI 未建档',
     aiIndexSkipped: 'AI 建档已跳过',
-    aiIndexOff: 'AI 记忆关闭',
     aiIndexPreparing: '准备建档',
     aiIndexSyncingKnowledge: '同步知识',
     aiIndexWritingMemory: '写入记忆',
@@ -1728,8 +1733,7 @@ export const zhCNMessages = {
     settingsAiRules: 'AI 规则',
     settingsCodeGraph: '代码图谱',
     settingsCodeGraphStatus: '索引状态',
-    settingsCodeGraphStatusDescription:
-      '小项目默认跳过代码图谱；大项目在 AI 索引时自动构建。',
+    settingsCodeGraphStatusDescription: '小项目默认跳过代码图谱；大项目在 AI 索引时自动构建。',
     settingsCodeGraphReady: '已构建',
     settingsCodeGraphSkipped: '已跳过（低于行数门槛）',
     settingsCodeGraphNotBuilt: '未构建',
@@ -2044,7 +2048,7 @@ export const zhCNMessages = {
     agentExperienceSolo: 'Solo 模式',
     thinkingDepthLabel: '思考深度',
     thinkingDepthHint:
-      '调整每次发送时模型的 reasoning 强度与思考 token 预算。「低」还会关闭记忆自主写入。',
+      '调整每次发送时模型的 reasoning 强度与思考 token 预算。',
     thinkingDepthFast: '低',
     thinkingDepthFastShort: '低',
     thinkingDepthBalanced: '默认',
@@ -2187,8 +2191,7 @@ export const zhCNMessages = {
     embeddingProviderLabel: '向量供应商',
     embeddingProviderHint: '控制记忆和知识库向量化请求走哪个供应商。',
     providerFollowChatAuto: 'Auto',
-    providerFollowChatAutoHint:
-      '使用与当前聊天相同的供应商与凭证；有会话时跟随该会话的供应商。',
+    providerFollowChatAutoHint: '使用与当前聊天相同的供应商与凭证；有会话时跟随该会话的供应商。',
     embeddingModelLabel: '向量模型',
     embeddingModelHint: '留空时使用当前供应商默认值。',
     embeddingModelPlaceholder: '例如 text-embedding-3-large',
@@ -2208,7 +2211,7 @@ export const zhCNMessages = {
     systemPromptAppendHint: '这部分会追加到系统内置提示词之后，用于补充你的长期偏好或规则。',
     systemPromptAppendPlaceholder: '追加你希望长期生效的额外规则…',
     permissionSectionDescription:
-      '这里控制自动记忆和调试入口。会话级权限在聊天输入框的加号菜单中切换。',
+      '这里控制调试入口。会话级权限和自动记忆在聊天输入框的加号菜单中切换。',
   },
   memory: {
     panelDescription: '查看、编辑和维护本地记忆库，让用户偏好、项目事实和任务经验可持续复用。',
@@ -2220,9 +2223,8 @@ export const zhCNMessages = {
     includeArchived: '包含已归档',
     autoMemoryLabel: '允许模型自动记忆',
     autoMemoryHint:
-      '开启后，模型可在发现稳定偏好、项目事实、任务决策或纠错时主动维护记忆；写入仍会先清洗、查重和合并。',
-    autoMemoryEnabledSuccess: '已允许模型自动记忆',
-    autoMemoryDisabledSuccess: '已关闭模型自动记忆',
+      '控制当前会话是否允许模型在发现稳定偏好、项目事实、任务决策或纠错时主动维护记忆；写入仍会先清洗、查重和合并。',
+    autoMemoryDisabledShort: '关闭',
     searchPlaceholder: '搜索标题、摘要或内容',
     totalMemories: '总记忆',
     archivedMemories: '已归档',
@@ -2618,8 +2620,7 @@ export const zhCNMessages = {
       switch_run_profile: '切换运行模式',
     },
     toolDescriptions: {
-      tool_map:
-        '展开 ContextOS 工具地图，查看工具状态、依赖、摘要和激活路径。',
+      tool_map: '展开 ContextOS 工具地图，查看工具状态、依赖、摘要和激活路径。',
       tool_find: '按任务意图、工具名、能力或插件搜索 ContextOS 工具页。',
       tool_page: '按类型、状态和分类分页读取 ContextOS 工具页表。',
       tool_read: '读取工具页元数据；对可反射工具返回权威输入 schema。',

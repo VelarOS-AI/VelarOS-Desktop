@@ -128,7 +128,6 @@ class RunContext {
       selectedPromptFeatures: promptFeatures,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
-      memoryConfig: systemConfig.memory,
     })
     const isTinyRunProfile = runProfile === 'tiny'
     // identity 可覆盖默认身份；role/skill 段随后注册。
@@ -272,7 +271,6 @@ class RunContext {
       selectedPromptFeatures: promptFeatures,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
-      memoryConfig: systemConfig.memory,
     })
     const isTinyRunProfile = runProfile === 'tiny'
     let builder = this.contextBuilder.withIdentity(

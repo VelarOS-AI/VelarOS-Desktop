@@ -61,6 +61,7 @@ export function useChatMessagePaging({
     try {
       const result = await rendererIpc.chat.loadOlderMessages({
         sessionId,
+        branchId: session.activeBranchId,
         beforeIndex: loadedFromIndex,
         count: MESSAGE_LOAD_CHUNK,
       })

@@ -96,10 +96,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       setContextSummarizerConfig: systemConfigActions.setContextSummarizerConfig,
       setProviderRuntimeConfig: systemConfigActions.setProviderRuntimeConfig,
     },
-    memory: {
-      config: runtimeConfig.memory,
-      setConfig: systemConfigActions.setMemoryConfig,
-    },
     tools: {
       disabledToolNames: runtimeConfig.disabledToolNames,
       isEnabled: systemConfigActions.isToolEnabled,

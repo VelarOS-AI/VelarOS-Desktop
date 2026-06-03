@@ -53,6 +53,7 @@ import type {
   DevWorkbenchUpdateRunRequest,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
+  ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
@@ -183,9 +184,7 @@ export interface RendererIpcMethodTable {
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
   loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
-  searchSessions: (
-    request: ChatSessionSearchRequest
-  ) => Promise<Result<ChatSessionSearchResponse>>
+  searchSessions: (request: ChatSessionSearchRequest) => Promise<Result<ChatSessionSearchResponse>>
   loadOlderMessages: (
     request: ChatLoadOlderMessagesRequest
   ) => Promise<Result<ChatLoadOlderMessagesResponse>>
@@ -212,6 +211,7 @@ export interface RendererIpcMethodTable {
     request: ChatArchiveActiveContextRequest
   ) => Promise<Result<ActiveContextArtifact[]>>
   provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
+  provideExecutionGuidance: (request: ExecutionProvideGuidanceRequest) => Promise<void>
   resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest) => Promise<void>
   hasPendingExecutionInteraction: (
     request: ExecutionHasPendingInteractionRequest
@@ -531,6 +531,7 @@ export interface RendererIpcApi {
     | 'applyActiveContextGovernance'
     | 'archiveActiveContext'
     | 'provideExecutionInput'
+    | 'provideExecutionGuidance'
     | 'resolveExecutionConfirmation'
     | 'hasPendingExecutionInteraction'
     | 'onStreamDelta'

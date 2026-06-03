@@ -8,14 +8,144 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { ChatSessionStateFileName, ChatStateStore } from '../../../main/storage/chat/StateStore'
+import {
+  ChatSessionStateFileName,
+  ChatStateStore,
+  MessageChunkDirectoryName,
+} from '../../../main/storage/chat/StateStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
+import type { ChatMessage, ChatSessionStateSaveSnapshot } from '../../../shared/types'
+
+function sessionDir(rootDir: string, sessionId: string): string {
+  return join(rootDir, 'sessions', sessionId)
+}
+
+function message(index: number, prefix = 'msg'): ChatMessage {
+  return {
+    id: `${prefix}-${index}`,
+    role: index % 2 === 0 ? 'user' : 'assistant',
+    blocks: [
+      {
+        type: 'text',
+        text: `${prefix} message ${index}`,
+      },
+    ],
+    timestamp: index,
+  }
+}
+
+function sessionData(count: number): string {
+  return JSON.stringify({
+    id: 'session-1',
+    title: 'Session 1',
+    updatedAt: count,
+    messages: Array.from({ length: count }, (_, index) => message(index)),
+  })
+}
+
+function branchSessionData(activeCount: number, branchCount: number): string {
+  return JSON.stringify({
+    id: 'session-1',
+    title: 'Session 1',
+    updatedAt: activeCount,
+    activeBranchId: 'branch-main',
+    branches: [
+      {
+        id: 'branch-main',
+        name: 'main',
+        parentBranchId: null,
+        forkedFromCheckpointId: null,
+        createdAt: 1,
+        updatedAt: 1,
+        worktreePath: null,
+        state: null,
+      },
+      {
+        id: 'branch-archived',
+        name: 'archived',
+        parentBranchId: 'branch-main',
+        forkedFromCheckpointId: null,
+        createdAt: 2,
+        updatedAt: 2,
+        worktreePath: null,
+        state: {
+          messages: Array.from({ length: branchCount }, (_, index) =>
+            message(index, 'branch-msg')
+          ),
+          messagePaging: null,
+          messageRunMarkers: [],
+          trace: [],
+          turnContexts: [],
+          checkpoints: { checkpoints: [], activeCheckpointId: null },
+          headSnapshot: null,
+          workspaceSnapshot: { roots: [] },
+          workspaceCheckpointId: null,
+        },
+      },
+    ],
+    messages: Array.from({ length: activeCount }, (_, index) => message(index)),
+  })
+}
+
+function sessionSnapshot(count: number): ChatSessionStateSaveSnapshot {
+  return {
+    version: 3,
+    session: {
+      id: 'session-1',
+      title: 'Session 1',
+      updatedAt: count,
+      activeBranchId: 'branch-main',
+      messages: [],
+      messagePaging: null,
+      branches: [
+        {
+          id: 'branch-main',
+          name: 'main',
+          parentBranchId: null,
+          forkedFromCheckpointId: null,
+          createdAt: 1,
+          updatedAt: 1,
+          worktreePath: null,
+          state: null,
+        },
+      ],
+    },
+    timelines: [
+      {
+        key: 'branch:branch-main',
+        messages: Array.from({ length: count }, (_, index) => message(index)),
+        messagePaging: null,
+      },
+    ],
+  }
+}
+
+async function listChunkFiles(rootDir: string): Promise<string[]> {
+  const root = join(sessionDir(rootDir, 'session-1'), MessageChunkDirectoryName)
+  const files: string[] = []
+
+  async function walk(dir: string, prefix = ''): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    for (const entry of entries) {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        await walk(path, relativePath)
+      } else if (entry.isFile()) {
+        files.push(relativePath)
+      }
+    }
+  }
+
+  await walk(root)
+  return files.sort()
+}
 
 function withMockedNow<T>(initialNow: number, run: (setNow: (next: number) => void) => T): T {
   const originalNow = Date.now
@@ -54,11 +184,11 @@ test('ChatStateStore skips async writes when session state data is unchanged', a
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
 
     const store = new ChatStateStore()
-    const filePath = join(rootDir, 'session-1', ChatSessionStateFileName)
-    const data = JSON.stringify({ id: 'session-1', messages: [] })
+    const filePath = join(sessionDir(rootDir, 'session-1'), ChatSessionStateFileName)
+    const data = sessionData(1)
 
     await withMockedNowAsync(1000, async (setNow) => {
       await store.saveSession('session-1', data)
@@ -71,7 +201,7 @@ test('ChatStateStore skips async writes when session state data is unchanged', a
       assert.equal(secondRaw, firstRaw)
 
       setNow(3000)
-      await store.saveSession('session-1', JSON.stringify({ id: 'session-1', messages: ['new'] }))
+      await store.saveSession('session-1', sessionData(2))
       const changedRaw = await readFile(filePath, 'utf-8')
 
       assert.notEqual(changedRaw, firstRaw)
@@ -88,11 +218,11 @@ test('ChatStateStore skips sync writes when session state data is unchanged', as
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
 
     const store = new ChatStateStore()
-    const filePath = join(rootDir, 'session-1', ChatSessionStateFileName)
-    const data = JSON.stringify({ id: 'session-1', messages: [] })
+    const filePath = join(sessionDir(rootDir, 'session-1'), ChatSessionStateFileName)
+    const data = sessionData(1)
 
     withMockedNow(1000, (setNow) => {
       store.saveSessionSync('session-1', data)
@@ -105,13 +235,229 @@ test('ChatStateStore skips sync writes when session state data is unchanged', as
       assert.equal(secondRaw, firstRaw)
 
       setNow(3000)
-      store.saveSessionSync('session-1', JSON.stringify({ id: 'session-1', messages: ['new'] }))
+      store.saveSessionSync('session-1', sessionData(2))
       const changedRaw = readFileSync(filePath, 'utf-8')
 
       assert.notEqual(changedRaw, firstRaw)
     })
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore restores latest message window and loads older messages from chunks', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', sessionData(130))
+
+    const chunkNames = (await listChunkFiles(rootDir)).map((name) => name.split('/').at(-1))
+    assert.deepEqual(chunkNames.sort(), ['00000000.json', '00000064.json', '00000128.json'])
+
+    const [entry] = await store.loadAllSessions()
+    assert.ok(entry)
+    const restored = JSON.parse(entry.data) as { messages: ChatMessage[]; messagePaging: any }
+
+    assert.equal(restored.messages.length, 60)
+    assert.equal(restored.messages[0].id, 'msg-70')
+    assert.deepEqual(restored.messagePaging, { loadedFromIndex: 70, totalCount: 130 })
+
+    const older = await store.loadOlderMessages('session-1', 70, 40)
+    assert.equal(older.loadedFromIndex, 30)
+    assert.equal(older.messages[0].id, 'msg-30')
+    assert.equal(older.messages.at(-1)?.id, 'msg-69')
+    assert.equal(older.hasMore, true)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore saves renderer split session snapshots', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', sessionSnapshot(90))
+
+    const [entry] = await store.loadAllSessions()
+    assert.ok(entry)
+    const restored = JSON.parse(entry.data) as {
+      messages: ChatMessage[]
+      messagePaging: any
+      branches: Array<{ id: string; state: any }>
+    }
+
+    assert.equal(restored.messages.length, 60)
+    assert.equal(restored.messages[0].id, 'msg-30')
+    assert.deepEqual(restored.messagePaging, { loadedFromIndex: 30, totalCount: 90 })
+    assert.deepEqual(restored.branches[0], {
+      id: 'branch-main',
+      name: 'main',
+      parentBranchId: null,
+      forkedFromCheckpointId: null,
+      createdAt: 1,
+      updatedAt: 1,
+      worktreePath: null,
+      state: null,
+    })
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore ignores async empty snapshots over existing messages', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', sessionSnapshot(4))
+    await store.saveSession('session-1', {
+      ...sessionSnapshot(0),
+      session: {
+        ...sessionSnapshot(0).session,
+        title: 'empty overwrite',
+        updatedAt: 999,
+      },
+    })
+    await store.saveSession('session-1', {
+      ...sessionSnapshot(0),
+      session: {
+        ...sessionSnapshot(0).session,
+        activeBranchId: 'branch-fresh',
+        title: 'empty partial overwrite',
+        updatedAt: 1000,
+      },
+      timelines: [
+        {
+          key: 'branch:branch-fresh',
+          messages: [],
+          messagePaging: { loadedFromIndex: 4, totalCount: 4 },
+        },
+      ],
+    })
+
+    const [entry] = await store.loadAllSessions()
+    assert.ok(entry)
+    const restored = JSON.parse(entry.data) as { title: string; messages: ChatMessage[] }
+    assert.equal(restored.title, 'Session 1')
+    assert.equal(restored.messages.length, 4)
+    assert.equal(restored.messages[0]?.id, 'msg-0')
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore ignores sync empty snapshots over existing messages', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    store.saveSessionSync('session-1', sessionSnapshot(4))
+    store.saveSessionSync('session-1', {
+      ...sessionSnapshot(0),
+      session: {
+        ...sessionSnapshot(0).session,
+        title: 'empty overwrite',
+        updatedAt: 999,
+      },
+    })
+
+    const [entry] = await store.loadAllSessions()
+    assert.ok(entry)
+    const restored = JSON.parse(entry.data) as { title: string; messages: ChatMessage[] }
+    assert.equal(restored.title, 'Session 1')
+    assert.equal(restored.messages.length, 4)
+    assert.equal(restored.messages[0]?.id, 'msg-0')
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore chunks archived branch states and pages them by branch id', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', branchSessionData(130, 95))
+
+    const chunkNames = await listChunkFiles(rootDir)
+    assert.equal(chunkNames.length, 5)
+
+    const [entry] = await store.loadAllSessions()
+    assert.ok(entry)
+    const manifestPath = join(sessionDir(rootDir, 'session-1'), ChatSessionStateFileName)
+    const firstManifest = await readFile(manifestPath, 'utf-8')
+    const restored = JSON.parse(entry.data) as {
+      messages: ChatMessage[]
+      messagePaging: any
+      branches: Array<{ id: string; state: any }>
+    }
+    const archived = restored.branches.find((branch) => branch.id === 'branch-archived')
+
+    assert.equal(restored.messages.length, 60)
+    assert.deepEqual(restored.messagePaging, { loadedFromIndex: 70, totalCount: 130 })
+    assert.ok(archived?.state)
+    assert.equal(archived.state.messages.length, 60)
+    assert.equal(archived.state.messages[0].id, 'branch-msg-35')
+    assert.deepEqual(archived.state.messagePaging, { loadedFromIndex: 35, totalCount: 95 })
+
+    const older = await store.loadOlderMessages('session-1', 35, 20, 'branch-archived')
+    assert.equal(older.loadedFromIndex, 16)
+    assert.equal(older.messages[0].id, 'branch-msg-16')
+    assert.equal(older.messages.at(-1)?.id, 'branch-msg-34')
+    assert.equal(older.hasMore, true)
+
+    assert.deepEqual(await store.loadOlderMessages('session-1', 35, 20, 'missing-branch'), {
+      messages: [],
+      loadedFromIndex: 35,
+      hasMore: false,
+    })
+
+    await store.saveSession('session-1', entry.data)
+    assert.equal(await readFile(manifestPath, 'utf-8'), firstManifest)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })

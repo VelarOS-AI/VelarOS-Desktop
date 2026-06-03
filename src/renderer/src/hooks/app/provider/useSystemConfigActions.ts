@@ -18,7 +18,6 @@ import type {
   SystemConfig,
   SystemDefaultEditorId,
   SystemGitConfig,
-  SystemMemoryConfig,
   SystemProjectDiscoveryConfig,
   SystemSkillsConfig,
   TeamModelMatrix,
@@ -44,7 +43,6 @@ interface UseSystemConfigActionsReturn {
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
-  setMemoryConfig: (patch: Partial<SystemMemoryConfig>) => Promise<Result<void>>
   setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: ThinkingDepth,
@@ -180,18 +178,6 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
-  const setMemoryConfig = useCallback(
-    async (patch: Partial<SystemMemoryConfig>): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        memory: {
-          ...current.memory,
-          ...patch,
-        },
-      })),
-    [persistConfig]
-  )
-
   const setTeamModelMatrix = useCallback(
     async (teamModelMatrix: TeamModelMatrix): Promise<Result<void>> =>
       persistConfig((current) => ({
@@ -297,7 +283,6 @@ export function useSystemConfigActions({
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setContextSummarizerConfig,
-    setMemoryConfig,
     setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setProviderRuntimeConfig,

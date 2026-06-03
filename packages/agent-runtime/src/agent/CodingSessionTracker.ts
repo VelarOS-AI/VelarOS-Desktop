@@ -55,7 +55,6 @@ interface CodingSessionTrackerOptions {
   memoryAutonomyEnabled?: boolean
   thinkingDepth?: ThinkingDepth
   allowedToolCategories?: ToolCategoryId[]
-  suppressMemoryCategoryOnFast?: boolean
   workspaceKernelExternalTouchCooldownMs?: number
   normalizeWorkspaceRelativePath?: LooseOptional<(raw: string) => LooseOptional<string>>
   toolSurfaceProfile?: ToolSurfaceProfileId
@@ -141,7 +140,6 @@ class CodingSessionTracker {
   private activeRunProfile: RunProfileSelectionId = DefaultRunProfileSelectionId
   private readonly memoryAutonomyEnabled: boolean
   private readonly thinkingDepth: ThinkingDepth
-  private readonly suppressMemoryCategoryOnFast: boolean
   private readonly workspaceKernelExternalTouchCooldownMs: number
   private readonly normalizeWorkspaceRelativePath: (raw: string) => LooseOptional<string>
   /** auto-approve 时预置的全局一次性 notice，第一个工具调用消费后清空，整会话只展示一次。 */
@@ -177,11 +175,10 @@ class CodingSessionTracker {
   ) {
     this.toolCategoryToolNames = options.toolCategoryToolNames ?? {}
     this.thinkingDepth = options.thinkingDepth ?? 'balanced'
-    this.suppressMemoryCategoryOnFast = options.suppressMemoryCategoryOnFast ?? true
     this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
     this.activeToolSurfaceProfile = normalizeToolSurfaceProfileId(options.toolSurfaceProfile)
     this.activeRunProfile = normalizeRunProfileSelectionId(options.runProfile)
-    this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled && this.thinkingDepth !== 'fast'
+    this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled
     this.allowedToolCategories = options.allowedToolCategories
       ? new Set(options.allowedToolCategories)
       : null
@@ -281,7 +278,6 @@ class CodingSessionTracker {
         allowedToolCategories: this.allowedToolCategories
           ? [...this.allowedToolCategories]
           : undefined,
-        suppressMemoryCategoryOnFast: this.suppressMemoryCategoryOnFast,
         toolSurfaceProfile: this.activeToolSurfaceProfile,
         runProfile: this.activeRunProfile,
         activeToolCategories: [...this.activeToolCategories],
@@ -852,11 +848,7 @@ class CodingSessionTracker {
       return false
     }
 
-    return !(
-      this.suppressMemoryCategoryOnFast &&
-      this.thinkingDepth === 'fast' &&
-      category === 'memory'
-    )
+    return true
   }
 
   public isMemoryAutonomyEnabled(): boolean {

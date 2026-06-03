@@ -17,6 +17,9 @@ import type {
   SerializedMessage,
   SessionPermissionApprovalMode,
   StreamAssistantRawPayload,
+  StreamContextUsageEstimateSource,
+  StreamContextUsageLedgerEntry,
+  StreamContextUsagePressureKind,
   StreamExecutionGraphPayload,
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
@@ -25,9 +28,6 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
-  StreamContextUsageLedgerEntry,
-  StreamContextUsageEstimateSource,
-  StreamContextUsagePressureKind,
 } from '@shared/types'
 import type { TeamExecutionPhase, ThinkingDepth } from '@shared/types'
 
@@ -247,6 +247,13 @@ export interface ConversationCheckpointTimeline {
   activeCheckpointId: Nullable<string>
 }
 
+export interface ChatMessagePaging {
+  /** 当前 messages[] 在全量数组中的起始下标（messages[loadedFromIndex..] 已在内存） */
+  loadedFromIndex: number
+  /** 全量消息数 */
+  totalCount: number
+}
+
 /**
  * 时间旅行期间保存的「头部」会话状态快照，用于非破坏式前进/重做。
  *
@@ -255,6 +262,7 @@ export interface ConversationCheckpointTimeline {
  */
 export interface ChatSessionHeadSnapshot {
   messages: ChatMessage[]
+  messagePaging?: LooseOptional<ChatMessagePaging>
   messageRunMarkers: ChatMessageRunMarker[]
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
@@ -272,6 +280,7 @@ export interface ChatSessionHeadSnapshot {
  */
 export interface ConversationBranchState {
   messages: ChatMessage[]
+  messagePaging?: LooseOptional<ChatMessagePaging>
   messageRunMarkers: ChatMessageRunMarker[]
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
@@ -309,6 +318,7 @@ export interface ChatSession {
   updatedAt: number
   agentExperienceMode: AgentExperienceMode
   thinkingDepth: ThinkingDepth
+  autoMemoryEnabled: boolean
   toolSurfaceProfile: ToolSurfaceProfileId
   runProfile: RunProfileSelectionId
   permissionApprovalMode: SessionPermissionApprovalMode
@@ -343,12 +353,7 @@ export interface ChatSession {
    * 存在则表示该 session 的消息仅被部分加载，尚有更老的内容在磁盘上等待加载。
    * null 表示全量加载完毕。
    */
-  messagePaging: LooseOptional<{
-    /** 当前 messages[]在全量数组中的起始下标（messages[loadedFromIndex..] 已在内存） */
-    loadedFromIndex: number
-    /** 全量消息数 */
-    totalCount: number
-  }>
+  messagePaging: LooseOptional<ChatMessagePaging>
 }
 
 export interface ChatState {

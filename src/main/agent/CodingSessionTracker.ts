@@ -20,7 +20,6 @@ interface DesktopCodingSessionTrackerOptions {
   memoryAutonomyEnabled?: boolean
   thinkingDepth?: ThinkingDepth
   allowedToolCategories?: ToolCategoryId[]
-  suppressMemoryCategoryOnFast?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   activeToolCategories?: ToolCategoryId[]
@@ -46,7 +45,6 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
         memoryAutonomyEnabled: options.memoryAutonomyEnabled,
         thinkingDepth: options.thinkingDepth,
         allowedToolCategories: options.allowedToolCategories,
-        suppressMemoryCategoryOnFast: options.suppressMemoryCategoryOnFast,
         toolSurfaceProfile: options.toolSurfaceProfile,
         runProfile: options.runProfile,
         activeToolCategories: options.activeToolCategories,

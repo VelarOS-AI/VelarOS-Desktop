@@ -228,7 +228,11 @@ export function LayoutPrimitiveExamples(): ReactElement {
             sidebar={
               <aside
                 className={foundationLayoutExampleStyles.appShellSidebar}
-                style={{ width: shellCollapsed ? 78 : 240 }}
+                style={{
+                  width: shellCollapsed
+                    ? 'var(--shell-sidebar-collapsed-width)'
+                    : 'var(--shell-sidebar-expanded-width)',
+                }}
               >
                 {t(`${F}.sidebarPlaceholder`)}
               </aside>

@@ -17,7 +17,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ComponentType, ReactElement } from 'react'
 
-import { getFilePresentationKind } from '../utils/filePresentation'
+import { getFilePresentationColor, getFilePresentationKind } from '../utils/filePresentation'
 
 interface FileTypeIconProps extends Omit<IconProps, 'children'> {
   fileName?: LooseOptional<string>
@@ -66,8 +66,16 @@ export function FileTypeIcon({
   mediaType,
   size = 14,
   weight = 'duotone',
+  color,
   ...props
 }: FileTypeIconProps): ReactElement {
   const Icon = getIconComponent({ fileName, mediaType })
-  return <Icon size={size} weight={weight} {...props} />
+  return (
+    <Icon
+      size={size}
+      weight={weight}
+      color={color ?? getFilePresentationColor({ fileName, mediaType })}
+      {...props}
+    />
+  )
 }

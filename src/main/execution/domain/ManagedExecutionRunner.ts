@@ -26,6 +26,8 @@ interface ManagedExecutionController {
   events: ExecutionEventBus
   /** 手动刷新 debug payload，供计划/任务变化后立即同步 UI。 */
   emitDebug: () => void
+  /** 读取并移除本执行下一条运行中引导消息。 */
+  consumeGuidance: () => Nullable<ModelMessage>
 }
 
 interface RunManagedExecutionParams {
@@ -53,6 +55,8 @@ interface ManagedExecutionRunnerDependencies {
   abortExecution: (executionId: string, reason: string) => ExecutionRecord
   completeExecution: (executionId: string) => ExecutionRecord
   failExecution: (executionId: string, error: string) => ExecutionRecord
+  consumeExecutionGuidance: (executionId: string) => Nullable<ModelMessage>
+  clearExecutionGuidance: (executionId: string) => void
   isTerminalStatus: (status: ExecutionRecord['status']) => boolean
 }
 
@@ -68,6 +72,8 @@ class ManagedExecutionRunner {
       emitExecutionDebug,
       emitExecutionState,
       failExecution,
+      consumeExecutionGuidance,
+      clearExecutionGuidance,
       getExecution,
       handleAgentEvent,
       isTerminalStatus,
@@ -136,6 +142,7 @@ class ManagedExecutionRunner {
         executionApi: createToolExecutionApi(execution),
         events,
         emitDebug: () => emitExecutionDebug(execution.id),
+        consumeGuidance: () => consumeExecutionGuidance(execution.id),
       })
 
       // run 回调正常返回后，根据当前状态决定 completed 还是 aborted。
@@ -163,6 +170,7 @@ class ManagedExecutionRunner {
       })
       // generation 防止旧执行 finally 把新执行的 session guard 清掉。
       sourceSessionGuard.finish(params.sourceSessionId, generation)
+      clearExecutionGuidance(execution.id)
       store.clearStateListener(execution.id)
       store.clearDebugListener(execution.id)
       releaseWorkspaceSignalSession?.()

@@ -103,3 +103,37 @@ export function getFilePresentationKind(input: {
 
   return 'generic'
 }
+
+export function getFilePresentationColor(input: {
+  fileName?: LooseOptional<string>
+  mediaType?: LooseOptional<string>
+}): string {
+  switch (getFilePresentationKind(input)) {
+    case 'archive':
+      return '#a16207'
+    case 'audio':
+      return '#c2410c'
+    case 'code':
+    case 'html':
+    case 'markdown':
+      return '#7c3aed'
+    case 'csv':
+    case 'spreadsheet':
+      return '#15803d'
+    case 'document':
+      return '#2563eb'
+    case 'image':
+      return '#0f766e'
+    case 'pdf':
+      return '#dc2626'
+    case 'presentation':
+      return '#d97706'
+    case 'video':
+      return '#c026d3'
+    case 'text':
+      return '#3f5f97'
+    case 'generic':
+    default:
+      return '#3f5f97'
+  }
+}

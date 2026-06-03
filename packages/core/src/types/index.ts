@@ -192,6 +192,7 @@ export interface ChatSendRequest {
   agentExperienceMode?: AgentExperienceMode
   provider?: ChatProviderId
   thinkingDepth?: ThinkingDepth
+  autoMemoryEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
@@ -202,6 +203,11 @@ export interface ChatSendRequest {
   runProfile?: RunProfileSelectionId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
+}
+
+export interface ExecutionProvideGuidanceRequest {
+  sessionId: string
+  message: SerializedMessage
 }
 
 export interface ChatTranslateThinkingRequest {
@@ -450,6 +456,7 @@ export interface ChatContextSearchTerminalOutputResult {
 export interface ChatContextRetrievalIndexSourceFingerprint {
   stateMtimeMs: Nullable<number>
   payloadMtimeMs: Nullable<number>
+  payloadFingerprint: Nullable<string>
 }
 
 export type ChatContextRetrievalQueryKind = 'conversation-history' | 'terminal-output' | 'evidence'
@@ -778,14 +785,32 @@ export interface ChatLoadSessionWorkspacePayloadRequest {
 
 // ─── Session State Disk Storage ───────────────────────────────────────────────
 
+export interface ChatSessionStateTimelineSnapshot {
+  key: string
+  messages: ChatMessage[]
+  messagePaging?: LooseOptional<{
+    loadedFromIndex: number
+    totalCount: number
+  }>
+}
+
+export interface ChatSessionStateSaveSnapshot {
+  version: 3
+  /** StoredChatSession metadata with timeline message arrays removed. */
+  session: Record<string, unknown>
+  timelines: ChatSessionStateTimelineSnapshot[]
+}
+
 /**
- * 单个 session 完整状态的保存请求。
- * data 是 JSON 序列化的 StoredChatSession，以字符串形式传输避免再序列化开销。
+ * 单个 session 状态的保存请求。
+ * snapshot 是 renderer 侧已拆分的 metadata + timeline windows；
+ * data 仅作为旧调用兜底，主流程不再依赖完整 StoredChatSession 大 JSON。
  */
 export interface ChatSaveSessionStateRequest {
   sessionId: string
-  /** JSON-serialized StoredChatSession */
-  data: string
+  snapshot?: LooseOptional<ChatSessionStateSaveSnapshot>
+  /** @deprecated JSON-serialized StoredChatSession legacy fallback. */
+  data?: LooseOptional<string>
 }
 
 /** 单个 session 磁盘文件记录。 */
@@ -808,6 +833,8 @@ export interface ChatLoadAllSessionStatesResponse {
  */
 export interface ChatLoadOlderMessagesRequest {
   sessionId: string
+  /** 当前活动分支；省略时由磁盘 manifest 的 activeBranchId 兜底。 */
+  branchId?: LooseOptional<string>
   /** 已在内存中的消息在全量数组里的起始位置 */
   beforeIndex: number
   /** 期望加载的条数 */

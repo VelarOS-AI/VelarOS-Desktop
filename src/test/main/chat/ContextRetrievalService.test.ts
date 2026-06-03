@@ -13,8 +13,8 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
 import { collectReferencedLogPaths } from '../../../main/chat/contextRetrieval/References'
+import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
 import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexSnapshot,
@@ -446,10 +446,12 @@ test('ChatContextRetrievalService exposes retrieval index diagnostics when avail
     sourceFingerprint: {
       stateMtimeMs: 10,
       payloadMtimeMs: 20,
+      payloadFingerprint: 'payload-a',
     },
     currentFingerprint: {
       stateMtimeMs: 10,
       payloadMtimeMs: 20,
+      payloadFingerprint: 'payload-a',
     },
     messageCount: 2,
     toolPayloadCount: 1,
@@ -537,6 +539,7 @@ test('ChatContextRetrievalService repairs missing retrieval index during diagnos
             currentFingerprint: {
               stateMtimeMs: null,
               payloadMtimeMs: null,
+              payloadFingerprint: null,
             },
             messageCount: 0,
             toolPayloadCount: 0,
@@ -623,6 +626,7 @@ test('ChatContextRetrievalService warns on repeated scoped history searches and 
         currentFingerprint: {
           stateMtimeMs: null,
           payloadMtimeMs: null,
+          payloadFingerprint: null,
         },
         messageCount: 0,
         toolPayloadCount: 0,

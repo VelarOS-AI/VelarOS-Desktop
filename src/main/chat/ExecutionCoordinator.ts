@@ -34,6 +34,7 @@ import type {
   ChatSessionContextView,
   CodingOrchestratorMode,
   DebugModelMessage,
+  SerializedMessage,
   SessionPermissionApprovalMode,
   ThinkingDepth,
 } from '@shared/types'
@@ -120,6 +121,10 @@ class ChatExecutionCoordinator {
     private readonly contextSemanticSummarizer?: SemanticHistorySummarizeFn
   ) {}
 
+  public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {
+    return this.messageHelper.toModelMessages(messages)
+  }
+
   /** 执行一次聊天请求，并把智能体运行事件桥接回对应窗口。 */
   public async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
     const streamBridge = new ChatStreamBridge({
@@ -159,8 +164,7 @@ class ChatExecutionCoordinator {
         systemConfig.thinkingDepth
       )
       const orchestratorMode: CodingOrchestratorMode =
-        request.orchestratorMode === 'on' &&
-        surfaceProfile.modelPolicy.allowOrchestratorMode
+        request.orchestratorMode === 'on' && surfaceProfile.modelPolicy.allowOrchestratorMode
           ? 'on'
           : 'off'
       const permissionApprovalMode = this.normalizePermissionApprovalMode(
@@ -182,6 +186,7 @@ class ChatExecutionCoordinator {
           promptFeatures: request.promptFeatures,
           orchestratorMode,
           thinkingDepth,
+          autoMemoryEnabled: request.autoMemoryEnabled ?? true,
           permissionApprovalMode,
           selectedSkillIds: request.selectedSkillIds,
           browserControlMode: request.browserControlMode,
@@ -559,7 +564,7 @@ class ChatExecutionCoordinator {
         log: this.log,
       })
 
-      return summarizeOlderHistory({
+      return await summarizeOlderHistory({
         model,
         olderMessages: input.olderMessages,
         ruleSummary: input.ruleSummary,
@@ -736,10 +741,7 @@ class ChatExecutionCoordinator {
     const appendedMessages = this.messageHelper.toModelMessages(
       request.messages.slice(contextView.coveredMessageCount)
     )
-    return [
-      ...contextView.messages.map((message) => message as ModelMessage),
-      ...appendedMessages,
-    ]
+    return [...contextView.messages.map((message) => message as ModelMessage), ...appendedMessages]
   }
 
   private isUsableContextView(

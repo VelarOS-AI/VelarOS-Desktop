@@ -157,19 +157,16 @@ class ProjectMemoryLifecycle {
     const initialIndex = this.readInitialIndexMetadata(memory)
     const progress = this.inFlightWorkspaceRoots.get(identity.workspaceRoot)
     const failure = this.lastFailuresByWorkspaceRoot.get(identity.workspaceRoot)
-    const autoMemoryEnabled = this.configService.systemConfig.memory.autoMemoryEnabled
     const status = progress
       ? 'indexing'
       : initialIndex
         ? 'ready'
         : failure
           ? 'failed'
-          : autoMemoryEnabled
-            ? 'not-indexed'
-            : 'disabled'
+          : 'not-indexed'
     const phase =
       progress?.phase ??
-      (initialIndex ? 'ready' : failure?.phase ?? (autoMemoryEnabled ? 'not-indexed' : 'disabled'))
+      (initialIndex ? 'ready' : failure?.phase ?? 'not-indexed')
 
     return {
       projectRoot: identity.workspaceRoot,
@@ -177,7 +174,6 @@ class ProjectMemoryLifecycle {
       projectName: identity.projectName,
       status,
       phase,
-      autoMemoryEnabled,
       memoryId: memory ? memory.id : null,
       indexedAt: this.readNumber(initialIndex?.indexedAt),
       startedAt: toNullable(progress?.startedAt ?? failure?.startedAt),
@@ -286,10 +282,6 @@ class ProjectMemoryLifecycle {
     await this.knowledgeDomainService.ensureWorkspaceSynced(identity.workspaceRoot, {
       force: isFirstScan || options.force,
     })
-
-    if (!this.configService.systemConfig.memory.autoMemoryEnabled) {
-      return
-    }
 
     if (!options.force && previousFingerprint === scanProfile.fingerprint) {
       return

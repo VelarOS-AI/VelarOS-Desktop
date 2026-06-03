@@ -75,8 +75,7 @@ const devWorkbenchLedgerIpc = {
   appendDevWorkbenchEvent: (request) => invokeIpc(IpcChannel.DevWorkbench_AppendEvent, request),
   createDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_CreateRun, request),
   updateDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_UpdateRun, request),
-  onDevWorkbenchLedgerChanged: (listener) =>
-    onIpc(IpcChannel.DevWorkbench_LedgerChanged, listener),
+  onDevWorkbenchLedgerChanged: (listener) => onIpc(IpcChannel.DevWorkbench_LedgerChanged, listener),
 } satisfies Pick<
   RendererIpcApi['devWorkbench'],
   | 'getDevWorkbenchSnapshot'
@@ -160,6 +159,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Chat_ApplyActiveContextGovernance, request),
     archiveActiveContext: (request) => invokeIpc(IpcChannel.Chat_ArchiveActiveContext, request),
     provideExecutionInput: (request) => invokeIpc(IpcChannel.Execution_ProvideInput, request),
+    provideExecutionGuidance: (request) => invokeIpc(IpcChannel.Execution_ProvideGuidance, request),
     resolveExecutionConfirmation: (request) =>
       invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
     hasPendingExecutionInteraction: (request) =>
@@ -274,7 +274,10 @@ export const rendererIpc = {
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.System_BrowserSiteChanged, listener),
     onWorkspaceFilesChanged: (listener) => onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
     rescanProjectDiscovery: (sessionId?) =>
-      invokeIpc(IpcChannel.System_RescanProjectDiscovery, optionalWhenLazy(sessionId, () => ({ sessionId: sessionId! }))),
+      invokeIpc(
+        IpcChannel.System_RescanProjectDiscovery,
+        optionalWhenLazy(sessionId, () => ({ sessionId: sessionId! }))
+      ),
     openPath: (sessionId, path) => invokeIpc(IpcChannel.System_OpenPath, { sessionId, path }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
     getFileChangePreview: (sessionId, changeId) =>

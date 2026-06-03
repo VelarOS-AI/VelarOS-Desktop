@@ -2095,7 +2095,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Switch.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"default\" | \"sm\" | \"xs\" | null",
       "defaultValue": "'default'"
     },
     {

@@ -32,7 +32,7 @@ test('memory manager surface exposes only memory tools and skips coding context'
     hasProjectWorkspace: true,
     promptFeatures: ['browser', 'office'],
     previousApprovedCategories: ['workspace-edit', 'browser', 'memory'],
-    systemAutoMemoryEnabled: true,
+    autoMemoryEnabled: true,
     thinkingDepth: 'fast',
   })
 
@@ -51,7 +51,7 @@ test('chat surface preserves aggregate default behavior', () => {
     hasProjectWorkspace: true,
     promptFeatures: ['browser'],
     previousApprovedCategories: ['office'],
-    systemAutoMemoryEnabled: true,
+    autoMemoryEnabled: true,
     thinkingDepth: 'balanced',
   })
 
@@ -82,14 +82,14 @@ test('chat and dev workbench surfaces derive identical initial tool policy', () 
       hasProjectWorkspace: false,
       promptFeatures: [],
       previousApprovedCategories: [],
-      systemAutoMemoryEnabled: false,
+      autoMemoryEnabled: false,
       thinkingDepth: 'balanced',
     },
     {
       hasProjectWorkspace: true,
       promptFeatures: ['browser'],
       previousApprovedCategories: ['office'],
-      systemAutoMemoryEnabled: true,
+      autoMemoryEnabled: true,
       thinkingDepth: 'balanced',
     },
   ] as const
@@ -112,6 +112,22 @@ test('chat and dev workbench surfaces derive identical initial tool policy', () 
     assert.ok(devRunPolicy.initialToolCategories.includes('system-control'))
     assert.ok(devRunPolicy.initialActiveToolCategories.includes('system-control'))
   }
+})
+
+test('fast thinking depth keeps memory autonomy when session auto memory is enabled', () => {
+  const profile = AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' })
+  const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+    profile,
+    hasProjectWorkspace: false,
+    promptFeatures: [],
+    previousApprovedCategories: [],
+    autoMemoryEnabled: true,
+    thinkingDepth: 'fast',
+  })
+
+  assert.ok(runPolicy.initialToolCategories.includes('memory'))
+  assert.ok(runPolicy.initialActiveToolCategories.includes('memory'))
+  assert.equal(runPolicy.memoryAutonomyEnabled, true)
 })
 
 test('turn intent activates workspace edit and execute categories only when enabled', () => {

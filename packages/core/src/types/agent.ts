@@ -340,6 +340,7 @@ export interface AgentConfig {
   agentExperienceMode?: AgentExperienceMode
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
+  autoMemoryEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   grantedPermissions?: ToolPermission[]
   promptFeatures?: ChatPromptFeatureId[]

@@ -4,8 +4,10 @@
   @apply relative overflow-hidden border bg-white;
   --chat-input-radius: var(--ui-radius-overlay);
   --chat-input-menu-divider: var(--border);
-  --chat-input-menu-selected-bg: var(--status-blue-soft);
-  --chat-input-menu-selected-fg: var(--status-blue);
+  --chat-input-accent-blue: #2563eb;
+  --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.1);
+  --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
+  --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
   --chat-input-menu-icon-bg: var(--background-muted);
   --chat-input-menu-icon-fg: var(--foreground-secondary);
   --chat-input-menu-icon-size: calc(
@@ -16,8 +18,8 @@
   --chat-input-menu-skill-width: 12rem;
   --chat-input-menu-flyout-gap: 2px;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
-  --chat-input-chip-bg: var(--status-blue-soft);
-  --chat-input-chip-fg: var(--status-blue);
+  --chat-input-chip-bg: var(--chat-input-accent-blue-soft);
+  --chat-input-chip-fg: var(--chat-input-accent-blue);
   --chat-input-chip-max-width: 10rem;
   --chat-input-toolbar-button-size: var(--ui-icon-button-sm);
   /** 芯片行、文本区、底栏共用，保证左侧与文本起点对齐 */
@@ -35,7 +37,9 @@
 
 .root.dragActive {
   border-color: rgba(var(--status-blue-rgb), 0.24);
-  background: radial-gradient(circle at top, rgba(var(--status-blue-muted-rgb), 0.12), transparent 56%), #ffffff;
+  background:
+    radial-gradient(circle at top, rgba(var(--status-blue-muted-rgb), 0.12), transparent 56%),
+    #ffffff;
   box-shadow:
     0 0 0 1px rgba(var(--status-blue-rgb), 0.08),
     0 14px 36px rgba(var(--status-blue-rgb), 0.12);
@@ -67,15 +71,15 @@
 
 .queuePanel {
   @apply border-b;
-  padding: 8px 10px 7px;
-  border-color: rgba(15, 15, 15, 0.08);
-  background: #fbfbfb;
+  padding: 7px 10px 8px;
+  border-color: rgba(15, 15, 15, 0.075);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 .queueHeader {
   @apply flex items-center justify-between gap-2;
   padding-inline: 2px;
-  padding-bottom: 5px;
+  padding-bottom: 4px;
 }
 
 .queueTitle {
@@ -91,40 +95,69 @@
 
 .queueList {
   @apply flex min-w-0 flex-col;
-  gap: 4px;
+  gap: 2px;
 }
 
 .queueItem {
-  @apply flex min-w-0 items-start justify-between gap-2 border;
-  min-height: 36px;
-  padding: 5px 5px 5px 7px;
-  border-color: rgba(15, 15, 15, 0.075);
-  border-radius: 7px;
-  background: #ffffff;
+  @apply flex min-w-0 items-center justify-between gap-2 border;
+  position: relative;
+  min-height: 34px;
+  padding: 4px 4px 4px 7px;
+  border-color: transparent;
+  border-radius: var(--ui-radius-control-sm);
+  background: transparent;
+}
+
+.queueItem::before,
+.queueItem::after {
+  position: absolute;
+  right: 6px;
+  left: 28px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(var(--status-blue-rgb), 0.5);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+}
+
+.queueItem::before {
+  top: 0;
+}
+
+.queueItem::after {
+  bottom: 0;
 }
 
 .queueItem[data-draining='true'] {
-  border-color: rgba(var(--status-blue-rgb), 0.2);
-  background: rgba(var(--status-blue-rgb), 0.035);
+  border-color: rgba(var(--status-blue-rgb), 0.14);
+  background: rgba(var(--status-blue-rgb), 0.04);
+}
+
+.queueItem[data-dragging='true'] {
+  opacity: 0.46;
+}
+
+.queueItem[data-drop-edge='before']::before,
+.queueItem[data-drop-edge='after']::after {
+  opacity: 1;
 }
 
 .queueItemMain {
-  @apply flex min-w-0 flex-1 items-start gap-2;
+  @apply flex min-w-0 flex-1 items-center gap-2;
 }
 
 .queueIndex {
   @apply flex shrink-0 items-center justify-center font-mono;
   width: 18px;
   height: 18px;
-  margin-top: 1px;
-  border-radius: 999px;
-  color: var(--status-blue-contrast);
-  background: rgba(15, 15, 15, 0.055);
-  font-size: 10px;
+  color: rgba(116, 116, 116, 0.82);
+  font-size: 12px;
 }
 
 .queueCopy {
-  @apply min-w-0 flex-1;
+  @apply flex min-w-0 flex-1 flex-col justify-center;
+  min-height: 30px;
 }
 
 .queueMetaRow {
@@ -141,6 +174,7 @@
 
 .queueStatus {
   color: var(--status-blue);
+  min-height: 13px;
 }
 
 .queueAttachmentCount {
@@ -149,6 +183,7 @@
 
 .queueText {
   @apply m-0 truncate text-foreground;
+  min-height: 15px;
   font-size: 12px;
   line-height: var(--ui-line-compact);
 }
@@ -164,6 +199,7 @@
 
 .queueActions {
   @apply flex shrink-0 items-center gap-1;
+  min-height: 24px;
 }
 
 .queueActionButton {
@@ -174,12 +210,57 @@
   border-radius: 5px;
 }
 
+.queueTextActionButton {
+  @apply inline-flex shrink-0 items-center justify-center gap-1 border bg-transparent text-muted-foreground transition-colors;
+  height: 24px;
+  min-width: 54px;
+  padding: 0 7px;
+  border-color: transparent;
+  border-radius: var(--ui-radius-control-sm);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.queueTextActionButton:hover:not(:disabled) {
+  color: #111827;
+  background: rgba(15, 15, 15, 0.06);
+}
+
+.queueTextActionButton:disabled {
+  opacity: 0.36;
+}
+
 .queueActionButton:hover:not(:disabled) {
   color: #111827;
   background: rgba(15, 15, 15, 0.06);
 }
 
 .queueActionButton:disabled {
+  opacity: 0.36;
+}
+
+.queueDragHandle {
+  @apply flex shrink-0 items-center justify-center border bg-transparent text-muted-foreground transition-colors;
+  width: 22px;
+  height: 22px;
+  border-color: transparent;
+  border-radius: 5px;
+  cursor: grab;
+}
+
+.queueDragHandle:hover:not(:disabled) {
+  color: #111827;
+  background: rgba(15, 15, 15, 0.06);
+}
+
+.queueDragHandle:active:not(:disabled) {
+  cursor: grabbing;
+}
+
+.queueDragHandle:disabled {
+  cursor: default;
   opacity: 0.36;
 }
 
@@ -262,7 +343,7 @@
 }
 
 .fileChipIcon {
-  @apply shrink-0 text-muted-foreground;
+  @apply shrink-0;
 }
 
 .fileChipMeta {
@@ -316,8 +397,8 @@
 }
 
 .activePluginChip[data-plugin-id='plan'] {
-  --composer-plugin-fg: var(--status-blue);
-  --composer-plugin-bg: var(--status-blue-soft);
+  --composer-plugin-fg: var(--chat-input-accent-blue);
+  --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
 .activePluginChip[data-plugin-id='browser'] {
@@ -331,14 +412,53 @@
   --composer-plugin-bg: rgba(var(--status-red-rgb), 0.11);
 }
 
+.activePluginChip[data-plugin-id='thinking-depth'],
+.activePluginChip[data-plugin-id='run-profile'],
+.activePluginChip[data-plugin-id='office-latex-pdf'] {
+  --composer-plugin-fg: #7c3aed;
+  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
+}
+
+.activePluginChip[data-plugin-id='widget'] {
+  --composer-plugin-fg: #7c3aed;
+  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
+}
+
+.activePluginChip[data-plugin-id='office-spreadsheet'] {
+  --composer-plugin-fg: #15803d;
+  --composer-plugin-bg: rgba(21, 128, 61, 0.1);
+}
+
+.activePluginChip[data-plugin-id='permissions'] {
+  --composer-plugin-fg: #dc2626;
+  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
+}
+
+.activePluginChip[data-plugin-id='tool-surface'],
+.activePluginChip[data-plugin-id='office-presentation'] {
+  --composer-plugin-fg: #d97706;
+  --composer-plugin-bg: rgba(217, 119, 6, 0.12);
+}
+
+.activePluginChip[data-plugin-id='office'],
+.activePluginChip[data-plugin-id='office-pdf'] {
+  --composer-plugin-fg: #dc2626;
+  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
+}
+
+.activePluginChip[data-plugin-id='office-document'] {
+  --composer-plugin-fg: #2563eb;
+  --composer-plugin-bg: rgba(37, 99, 235, 0.1);
+}
+
 .activePluginChip[data-plugin-id='browser-element'] {
-  --composer-plugin-fg: var(--status-blue);
-  --composer-plugin-bg: var(--status-blue-soft);
+  --composer-plugin-fg: var(--chat-input-accent-blue);
+  --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
 .activeSkillChip {
-  --composer-plugin-fg: var(--status-blue);
-  --composer-plugin-bg: var(--status-blue-soft);
+  --composer-plugin-fg: #0f766e;
+  --composer-plugin-bg: rgba(15, 118, 110, 0.11);
 }
 
 .activePluginChip:disabled {
@@ -503,8 +623,10 @@
 
 .composerMenuContent[data-slot='popover-content'] {
   --chat-input-menu-divider: var(--border);
-  --chat-input-menu-selected-bg: var(--status-blue-soft);
-  --chat-input-menu-selected-fg: var(--status-blue);
+  --chat-input-accent-blue: #2563eb;
+  --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.1);
+  --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
+  --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
   --chat-input-menu-icon-bg: var(--background-muted);
   --chat-input-menu-icon-fg: var(--foreground-secondary);
   --chat-input-menu-icon-size: calc(
@@ -733,8 +855,8 @@
 
 .composerOfficeDetailItem {
   @apply inline-flex w-full items-center border bg-transparent text-left font-medium transition-colors;
-  --composer-plugin-fg: var(--status-blue);
-  --composer-plugin-bg: var(--status-blue-soft);
+  --composer-plugin-fg: #2563eb;
+  --composer-plugin-bg: rgba(37, 99, 235, 0.1);
   min-width: 0;
   min-height: calc(var(--ui-control-height-xs) - 2px);
   gap: var(--chat-input-menu-item-gap);
@@ -745,6 +867,11 @@
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
   cursor: pointer;
+}
+
+.composerOfficeDetailItem[data-plugin-id='office-document'] {
+  --composer-plugin-fg: #2563eb;
+  --composer-plugin-bg: rgba(37, 99, 235, 0.1);
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-spreadsheet'] {

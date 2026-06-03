@@ -548,8 +548,8 @@
 }
 
 .velar-cascading-menu-content [data-plugin-id='office-document'] {
-  --cascading-menu-item-fg: var(--status-blue);
-  --cascading-menu-item-bg: var(--status-blue-soft);
+  --cascading-menu-item-fg: #2563eb;
+  --cascading-menu-item-bg: rgba(37, 99, 235, 0.1);
 }
 
 .velar-cascading-menu-content [data-plugin-id='browser'] {

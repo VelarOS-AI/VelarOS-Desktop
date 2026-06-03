@@ -41,18 +41,9 @@ import {
 } from '../tools'
 
 import type { CodingContextSignals } from './CodingContext'
-import {
-  type ContextMemoryBudgetAllocation,
-  ContextMemoryBudgetGovernor,
-} from './context'
-import {
-  type ContextDegradeAction,
-  resolveContextDegradeAction,
-} from './ContextDegradeLadder'
-import {
-  resolveSummarizerLanguageModel,
-  summarizeOlderHistory,
-} from './ContextSemanticSummarizer'
+import { type ContextMemoryBudgetAllocation, ContextMemoryBudgetGovernor } from './context'
+import { type ContextDegradeAction, resolveContextDegradeAction } from './ContextDegradeLadder'
+import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
@@ -369,13 +360,13 @@ interface ExecuteSoloModeStreamLoopArgs<
    * 当前轮无法刷新时保留上一份信号继续使用。
    */
   refreshCodingSignals?: (history: ModelMessage[]) => Promise<Nullable<CodingContextSignals>>
+  /** 读取并移除运行中用户引导；有结果时作为下一轮 user message 追加到 history。 */
+  consumeGuidance?: () => Nullable<ModelMessage> | Promise<Nullable<ModelMessage>>
   /** 向 UI 输出 agent/state/debug 事件的总线。 */
   events: TEvents
 }
 
-type SoloModeStreamLoopResult =
-  | { status: 'completed' }
-  | { status: 'aborted' | 'error' }
+type SoloModeStreamLoopResult = { status: 'completed' } | { status: 'aborted' | 'error' }
 
 /**
  * Solo 模式流式智能体循环。
@@ -478,6 +469,8 @@ class SoloStreamLoop<
         this.runtimeHelper.emitAbort(args.events)
         return { status: 'aborted' }
       }
+
+      await this.consumeGuidanceMessage(args, turn, 'turn-start')
 
       // 隐藏步数熔断：接近硬上限时注入一次收尾提醒（不暴露为可调参数），让模型停手并收尾。
       if (!windDownInjected && turn >= turnSoftCap) {
@@ -899,6 +892,12 @@ class SoloStreamLoop<
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           return { status: 'aborted' }
         }
+
+        if (await this.consumeGuidanceMessage(args, turn, 'before-complete')) {
+          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
+          this.log.debug('turn continued by user guidance', { turn })
+          continue
+        }
       } catch (error) {
         // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。
         this.runtimeHelper.handleStreamError(
@@ -918,6 +917,26 @@ class SoloStreamLoop<
       this.log.debug('agent done', { turns: turn })
       return { status: 'completed' }
     }
+  }
+
+  private async consumeGuidanceMessage(
+    args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>,
+    turn: number,
+    phase: 'turn-start' | 'before-complete'
+  ): Promise<boolean> {
+    const message = await args.consumeGuidance?.()
+    if (!message) {
+      return false
+    }
+
+    if (message.role !== 'user') {
+      this.log.warn('ignored non-user runtime guidance message', { turn, phase })
+      return false
+    }
+
+    args.history.push(message)
+    this.log.info('runtime guidance consumed', { turn, phase })
+    return true
   }
 
   /**

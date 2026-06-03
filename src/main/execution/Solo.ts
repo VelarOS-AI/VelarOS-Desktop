@@ -33,7 +33,7 @@ class SoloExecutionService {
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
       events: params.events,
-      run: async ({ execution, abortController, executionApi, events }) => {
+      run: async ({ execution, abortController, executionApi, events, consumeGuidance }) => {
         // AgentConfig 在进入 AgentRunner 前补齐 sessionId、abort 和工具执行 API。
         const soloWorkerConfig: AgentConfig = {
           ...params.config,
@@ -43,7 +43,9 @@ class SoloExecutionService {
         }
 
         // TODO[主链路-19]: 生命周期准备好后进入 AgentRunner.streamSoloWorker，由 agent-runtime 推进各轮推理，并通过 events 回传文本/工具事件。
-        await this.agentRunner.streamSoloWorker(params.messages, soloWorkerConfig, events)
+        await this.agentRunner.streamSoloWorker(params.messages, soloWorkerConfig, events, {
+          consumeGuidance,
+        })
       },
     })
   }

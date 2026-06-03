@@ -78,6 +78,7 @@ export function useChatPageSessionVmSlice({
     setSessionAgentExperienceMode: chat.chatRuntime.setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
     setSessionThinkingDepth: chat.chatRuntime.setSessionThinkingDepth,
+    setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,
     setSessionToolSurfaceProfile: chat.chatRuntime.setSessionToolSurfaceProfile,
     setSessionRunProfile: chat.chatRuntime.setSessionRunProfile,
     skills: chat.system.skillsEntries,

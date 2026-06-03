@@ -55,6 +55,7 @@ class ContextRetrievalIndexBuilder {
       sourceFingerprint: {
         stateMtimeMs: null,
         payloadMtimeMs: null,
+        payloadFingerprint: null,
       },
       messages: messages.map((message, index) => {
         const text = getMessageText(message)

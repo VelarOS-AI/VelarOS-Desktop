@@ -1,5 +1,5 @@
 import { type ReactElement, useMemo, useState } from 'react'
-import { CursorClickIcon } from '@phosphor-icons/react'
+import { ArrowBendDownRightIcon, CheckCircleIcon, CursorClickIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
 import { ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
@@ -68,6 +68,7 @@ export function UserMessageBubble({
       : guidanceStatus === 'sent'
         ? t('chat.guidedConversation')
         : null
+  const GuidanceStatusIcon = guidanceStatus === 'pending' ? ArrowBendDownRightIcon : CheckCircleIcon
 
   return (
     <div
@@ -98,6 +99,10 @@ export function UserMessageBubble({
         <div className={styles.userBubble}>
           {guidanceLabel && (
             <div className={styles.guidedInputLabel} title={guidanceLabel}>
+              <GuidanceStatusIcon
+                size={12}
+                weight={guidanceStatus === 'sent' ? 'fill' : 'regular'}
+              />
               <Text>{guidanceLabel}</Text>
             </div>
           )}

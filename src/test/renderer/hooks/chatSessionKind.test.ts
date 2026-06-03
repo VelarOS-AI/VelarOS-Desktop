@@ -11,17 +11,23 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import type {
+  ChatSession,
   ChatState,
   StoredChatSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
   createFreshSession,
   createSession,
+  makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
+  chooseRestoredChatSessionsForStartup,
   getMostRecentSessionByKind,
+  getPersistableChatSessionsForDisk,
   restoreSessionFromDisk,
   serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
+  sessionHasPersistableConversation,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 test('chat sessions keep chat and dev kinds separate', () => {
@@ -49,11 +55,83 @@ test('fresh sessions reset chip-producing configuration to defaults', () => {
 
   assert.equal(session.agentExperienceMode, 'solo')
   assert.equal(session.thinkingDepth, 'balanced')
+  assert.equal(session.autoMemoryEnabled, true)
   assert.equal(session.permissionApprovalMode, 'low-risk')
   assert.equal(session.toolSurfaceProfile, 'guided')
   assert.equal(session.runProfile, 'auto')
   assert.equal(session.selectedProvider, null)
   assert.equal(session.selectedModel, '')
+})
+
+test('auto memory setting is session-scoped and survives disk serialization', () => {
+  const session = createFreshSession({
+    id: 'auto-memory-1',
+    createdAt: 100,
+    kind: 'chat',
+    thinkingDepth: 'fast',
+    agentExperienceMode: 'solo',
+    autoMemoryEnabled: false,
+  })
+
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
+  )
+
+  assert.equal(session.autoMemoryEnabled, false)
+  assert.equal(restored.autoMemoryEnabled, false)
+})
+
+test('disk persistence skips fresh placeholder sessions', () => {
+  const placeholder = createFreshSession({
+    id: 'placeholder-1',
+    createdAt: 100,
+    kind: 'chat',
+    thinkingDepth: 'balanced',
+    agentExperienceMode: 'solo',
+  })
+  const activeSession = {
+    ...createFreshSession({
+      id: 'active-1',
+      createdAt: 200,
+      kind: 'chat',
+      thinkingDepth: 'balanced',
+      agentExperienceMode: 'solo',
+    }),
+    messages: [
+      {
+        id: 'msg-1',
+        role: 'user',
+        blocks: [makeTextBlock('hello')],
+        timestamp: 200,
+      },
+    ],
+  } satisfies ChatSession
+  const pagedSession = {
+    ...createFreshSession({
+      id: 'paged-1',
+      createdAt: 300,
+      kind: 'chat',
+      thinkingDepth: 'balanced',
+      agentExperienceMode: 'solo',
+    }),
+    messagePaging: { loadedFromIndex: 60, totalCount: 120 },
+  } satisfies ChatSession
+
+  assert.equal(sessionHasPersistableConversation(placeholder), false)
+  assert.equal(sessionHasPersistableConversation(pagedSession), true)
+  assert.deepEqual(getPersistableChatSessionsForDisk([placeholder]), [])
+  assert.deepEqual(
+    getPersistableChatSessionsForDisk([placeholder, activeSession]).map((session) => session.id),
+    ['active-1']
+  )
+  assert.deepEqual(
+    chooseRestoredChatSessionsForStartup([placeholder, activeSession]).map((session) => session.id),
+    ['active-1']
+  )
+  assert.deepEqual(
+    chooseRestoredChatSessionsForStartup([placeholder]).map((session) => session.id),
+    ['placeholder-1']
+  )
 })
 
 test('persisted legacy sessions without a kind restore as normal chat sessions', () => {
@@ -353,4 +431,78 @@ test('all worker thread chat transcripts survive session disk serialization', ()
   assert.equal(restored.workerThreads[1]?.status, 'completed')
   assert.equal(restored.workerThreads[0]?.messages.length, 1)
   assert.equal(restored.workerThreads[1]?.messages[0]?.blocks.length, 2)
+})
+
+test('session disk snapshot separates metadata from message timelines', () => {
+  const session = createSession('snapshot-1', 100, 'balanced')
+  const message = (id: string): ChatSession['messages'][number] => ({
+    id,
+    role: 'user',
+    blocks: [{ type: 'text', text: id }],
+    timestamp: 100,
+  })
+
+  const snapshot = serializeSessionForDiskSnapshot({
+    ...session,
+    activeBranchId: 'branch-main',
+    messages: [message('active-1'), message('active-2')],
+    messagePaging: { loadedFromIndex: 70, totalCount: 72 },
+    headSnapshot: {
+      messages: [message('head-1')],
+      messagePaging: null,
+      messageRunMarkers: [],
+      trace: [],
+      turnContexts: [],
+      workspaceSnapshot: { roots: [] },
+      workspaceCheckpointId: null,
+    },
+    branches: [
+      {
+        id: 'branch-main',
+        name: 'main',
+        parentBranchId: null,
+        forkedFromCheckpointId: null,
+        createdAt: 100,
+        updatedAt: 100,
+        worktreePath: null,
+        state: null,
+      },
+      {
+        id: 'branch-archived',
+        name: 'archived',
+        parentBranchId: 'branch-main',
+        forkedFromCheckpointId: null,
+        createdAt: 100,
+        updatedAt: 100,
+        worktreePath: null,
+        state: {
+          messages: [message('archived-1')],
+          messagePaging: null,
+          messageRunMarkers: [],
+          trace: [],
+          turnContexts: [],
+          checkpoints: { checkpoints: [], activeCheckpointId: null },
+          headSnapshot: null,
+          workspaceSnapshot: { roots: [] },
+          workspaceCheckpointId: null,
+        },
+      },
+    ],
+  })
+
+  const metadata = snapshot.session as any
+  assert.deepEqual(metadata.messages, [])
+  assert.equal(metadata.messagePaging, null)
+  assert.deepEqual(metadata.headSnapshot.messages, [])
+  assert.deepEqual(metadata.branches[1].state.messages, [])
+
+  assert.deepEqual(
+    snapshot.timelines.map((timeline) => [timeline.key, timeline.messages.map((item) => item.id)]),
+    [
+      ['branch:branch-main', ['active-1', 'active-2']],
+      ['branch:branch-main:head', ['head-1']],
+      ['branch:branch-archived', ['archived-1']],
+    ]
+  )
+  assert.deepEqual(snapshot.timelines[0]?.messagePaging, { loadedFromIndex: 70, totalCount: 72 })
 })

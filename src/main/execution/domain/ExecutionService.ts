@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import {
+  ExecutionGuidanceQueue,
   ExecutionInteractions,
   ExecutionRecords,
   ExecutionRoutingCoordinator,
@@ -10,6 +11,7 @@ import {
   SourceSessionGuard,
 } from '@velaros/agent-runtime'
 
+import { AppError } from '@shared/error'
 import type {
   AgentConfig,
   AgentRoleId,
@@ -72,6 +74,8 @@ class ExecutionService {
   private readonly records: ExecutionRecords
   /** 用户输入和确认弹窗的等待/唤醒协调器。 */
   private readonly interactions: ExecutionInteractions
+  /** 运行中引导消息队列；每条消息只在 agent loop 中消费一次。 */
+  private readonly guidanceQueue = new ExecutionGuidanceQueue()
   /** 用户输入、确认与 source session 查找相关 API。 */
   private readonly interactionFacade: ExecutionInteractionFacade
   /** agent 事件账本、turn context 缓存和 runtime 事件副作用。 */
@@ -139,6 +143,8 @@ class ExecutionService {
       abortExecution: (executionId, reason) => this.abortExecution(executionId, reason),
       completeExecution: (executionId) => this.completeExecution(executionId),
       failExecution: (executionId, error) => this.failExecution(executionId, error),
+      consumeExecutionGuidance: (executionId) => this.consumeExecutionGuidance(executionId),
+      clearExecutionGuidance: (executionId) => this.guidanceQueue.clear(executionId),
       isTerminalStatus: (status) => this.isTerminalStatus(status),
     })
   }
@@ -149,7 +155,7 @@ class ExecutionService {
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
       events: params.events,
-      run: async ({ execution, abortController, executionApi, events }) => {
+      run: async ({ execution, abortController, executionApi, events, consumeGuidance }) => {
         await this.agentRunner.stream(
           params.messages,
           {
@@ -158,7 +164,8 @@ class ExecutionService {
             abortController,
             execution: executionApi,
           },
-          events
+          events,
+          { consumeGuidance }
         )
       },
     })
@@ -242,6 +249,27 @@ class ExecutionService {
     return this.interactionFacade.provideInputForSourceSession(request)
   }
 
+  public provideGuidanceForSourceSession(request: {
+    sessionId: string
+    message: ModelMessage
+  }): void {
+    const executionId = this.sourceSessionGuard.getActiveExecutionId(request.sessionId)
+    if (!executionId) {
+      throw new AppError('VALIDATION', '当前会话没有正在运行的执行，无法发送引导。')
+    }
+
+    const enqueued = this.guidanceQueue.enqueue(executionId, request.message)
+    if (!enqueued) {
+      throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
+    }
+
+    this.emitExecutionDebug(executionId)
+  }
+
+  private consumeExecutionGuidance(executionId: string): Nullable<ModelMessage> {
+    return this.guidanceQueue.consume(executionId)
+  }
+
   /** renderer 只知道 sessionId 时，通过当前/最近执行找到等待确认的 execution。 */
   public resolveConfirmationForSourceSession(
     request: ExecutionResolveConfirmationRequest
@@ -275,10 +303,7 @@ class ExecutionService {
   }
 
   /** 创建委派/子任务记录，通常由工具或 team worker 调用。 */
-  public createTask(
-    executionId: string,
-    input: ExecutionTaskCreateInput
-  ): ExecutionTaskRecord {
+  public createTask(executionId: string, input: ExecutionTaskCreateInput): ExecutionTaskRecord {
     return this.taskFacade.createTask(executionId, input)
   }
 

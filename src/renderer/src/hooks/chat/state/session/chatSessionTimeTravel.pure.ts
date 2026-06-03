@@ -23,6 +23,7 @@ function headSourceOf(
   return (
     session.headSnapshot ?? {
       messages: session.messages,
+      messagePaging: session.messagePaging,
       messageRunMarkers: session.messageRunMarkers,
       trace: session.trace,
       turnContexts: session.turnContexts,
@@ -58,6 +59,30 @@ function clearedRuntimeFields(session: ChatSession): Partial<ChatSession> {
   }
 }
 
+function sliceHeadMessagesToCheckpoint(
+  head: ChatSessionHeadSnapshot,
+  checkpointMessageCount: number
+): Pick<ChatSession, 'messages' | 'messagePaging'> {
+  const headPaging = head.messagePaging?.loadedFromIndex ? head.messagePaging : null
+  const headTotalCount = headPaging?.totalCount ?? head.messages.length
+  const messageCount = Math.min(Math.max(0, Math.floor(checkpointMessageCount)), headTotalCount)
+  if (!headPaging) {
+    return {
+      messages: head.messages.slice(0, messageCount),
+      messagePaging: null,
+    }
+  }
+
+  const loadedFromIndex = Math.min(headPaging.loadedFromIndex, messageCount)
+  const visibleCount = Math.max(0, messageCount - headPaging.loadedFromIndex)
+  return {
+    messages: head.messages.slice(0, visibleCount),
+    messagePaging: loadedFromIndex > 0
+      ? { loadedFromIndex, totalCount: messageCount }
+      : null,
+  }
+}
+
 /** 把会话视图还原到某检查点（保留头部到 headSnapshot，可前进/重做）。 */
 export function restoreSessionToCheckpoint(
   session: ChatSession,
@@ -66,12 +91,14 @@ export function restoreSessionToCheckpoint(
   now: number = Date.now()
 ): ChatSession {
   const head = headSourceOf(session, headWorkspace)
-  const messages = head.messages.slice(0, checkpoint.messageCount)
+  const window = sliceHeadMessagesToCheckpoint(head, checkpoint.messageCount)
+  const messages = window.messages
   const keptMessageIds = new Set(messages.map((message) => message.id))
   return {
     ...session,
     ...clearedRuntimeFields(session),
     messages,
+    messagePaging: window.messagePaging,
     messageRunMarkers: head.messageRunMarkers.filter((marker) =>
       keptMessageIds.has(marker.messageId)
     ),
@@ -101,6 +128,7 @@ export function restoreSessionToHead(
     ...session,
     ...clearedRuntimeFields(session),
     messages: head.messages,
+    messagePaging: head.messagePaging ?? null,
     messageRunMarkers: head.messageRunMarkers,
     trace: head.trace,
     turnContexts: head.turnContexts,

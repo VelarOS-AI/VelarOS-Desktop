@@ -26,6 +26,7 @@ export interface ChatComposerCapabilities {
   orchestrator: boolean
   permissions: boolean
   thinkingDepth: boolean
+  autoMemory: boolean
 }
 
 /** 聊天页默认拥有全部组合器能力。 */
@@ -40,6 +41,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   orchestrator: true,
   permissions: true,
   thinkingDepth: true,
+  autoMemory: true,
 }
 
 export interface BuildChatPageComposerControlArgs {
@@ -125,6 +127,10 @@ export function buildChatPageComposerControl({
         onThinkingDepthChange: optionalWhen(
           capabilities.thinkingDepth,
           composerOptions.execution.onThinkingDepthChange
+        ),
+        onAutoMemoryEnabledChange: optionalWhen(
+          capabilities.autoMemory,
+          composerOptions.execution.onAutoMemoryEnabledChange
         ),
         onPermissionApprovalModeChange: optionalWhen(
           capabilities.permissions,

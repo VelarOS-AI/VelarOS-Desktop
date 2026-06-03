@@ -42,7 +42,7 @@ export function ProjectAiIndexDetailsDialog({
 }): ReactElement {
   const { locale, t } = useI18n()
   const running = isStarting || status?.status === 'indexing'
-  const actionDisabled = running || status?.status === 'disabled'
+  const actionDisabled = running
   const rows = [
     {
       label: t('workbench.aiIndexDetailsStatus'),
@@ -223,13 +223,10 @@ function getProjectAiIndexDetailsStatusLabel(
   }
 
   if (status.status === 'ready') {
-    return status.autoMemoryEnabled
-      ? t('workbench.aiIndexReady')
-      : t('workbench.aiIndexReadyReadonly')
+    return t('workbench.aiIndexReady')
   }
 
   const statusLabelByStatus: Partial<Record<WorkbenchProjectAiIndexStatus['status'], string>> = {
-    disabled: t('workbench.aiIndexOff'),
     failed: t('workbench.aiIndexFailed'),
     indexing: t('workbench.aiIndexing'),
   }
@@ -255,8 +252,6 @@ function getProjectAiIndexDetailsPhaseLabel(
       return t('workbench.aiIndexReady')
     case 'failed':
       return t('workbench.aiIndexFailed')
-    case 'disabled':
-      return t('workbench.aiIndexOff')
     default:
       return t('workbench.aiIndexPending')
   }
@@ -272,8 +267,6 @@ function getProjectAiIndexDetailsActionLabel(
       return t('workbench.aiIndexRewarm')
     case 'failed':
       return t('workbench.aiIndexRetry')
-    case 'disabled':
-      return t('workbench.aiIndexOff')
     default:
       return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')
   }

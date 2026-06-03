@@ -1,27 +1,27 @@
 import { DefaultSystemConfig } from '@shared/constants/config'
 import { rendererIpc } from '@/ipc'
 
+import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
 import type { ChatSession, StoredChatSession } from '../../runtime/models/chatTypes'
 
-import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
-
 import {
+  chooseRestoredChatSessionsForStartup,
   restoreSessionFromDisk,
-  serializeSessionForDisk,
+  serializeSessionForDiskSnapshot,
   sortSessions,
 } from './chatSessionPersistence'
 
 export function saveSessionToDisk(session: ChatSession): void {
   void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
-    data: serializeSessionForDisk(session),
+    snapshot: serializeSessionForDiskSnapshot(session),
   })
 }
 
 export function saveSessionToDiskSync(session: ChatSession): void {
   rendererIpc.chat.saveSessionStateSync({
     sessionId: session.id,
-    data: serializeSessionForDisk(session),
+    snapshot: serializeSessionForDiskSnapshot(session),
   })
 }
 
@@ -41,9 +41,10 @@ export async function loadAllSessionsFromDisk(
       }
     })
 
-    if (sessions.isEmpty) return null
+    const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
+    if (startupSessions.isEmpty) return null
 
-    const reconciled = await reconcileSessionsPendingInteractionWithMain(sessions)
+    const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
     const sorted = sortSessions(reconciled)
     return { sessions: sorted, activeSessionId: sorted[0].id }
   } catch (error) {

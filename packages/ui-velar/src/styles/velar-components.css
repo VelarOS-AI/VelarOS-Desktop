@@ -212,11 +212,17 @@
   background: var(--background);
 
   &.velar-app-shell-expanded {
-    margin-left: 240px;
+    margin-left: var(--shell-sidebar-expanded-width);
   }
 
   &.velar-app-shell-collapsed {
-    margin-left: 78px;
+    margin-left: var(--shell-sidebar-collapsed-width);
+  }
+}
+
+@media (max-width: 900px) {
+  .velar-app-shell:not(.velar-app-shell-root-embedded) .velar-app-shell-main {
+    margin-left: 0;
   }
 }
 

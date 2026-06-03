@@ -27,6 +27,7 @@ interface UseChatComposerOptionsInput {
   onAgentExperienceModeChange: (mode: AgentExperienceMode) => void
   onModelSelectionChange: (provider: ChatProviderId, model: string) => void
   onPermissionApprovalModeChange: (mode: SessionPermissionApprovalMode) => void
+  onAutoMemoryEnabledChange: (enabled: boolean) => void
   onThinkingDepthChange: (strategy: ThinkingDepth) => void
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
@@ -34,6 +35,7 @@ interface UseChatComposerOptionsInput {
   skills: AgentSkillConfig[]
   permissionApprovalMode: SessionPermissionApprovalMode
   thinkingDepth: ThinkingDepth
+  autoMemoryEnabled: boolean
 }
 
 interface UseChatComposerOptionsReturn {
@@ -52,6 +54,7 @@ export function useChatComposerOptions({
   onAgentExperienceModeChange,
   onModelSelectionChange,
   onPermissionApprovalModeChange,
+  onAutoMemoryEnabledChange,
   onThinkingDepthChange,
   providerRuntimeConfigs,
   selectedProvider,
@@ -59,6 +62,7 @@ export function useChatComposerOptions({
   skills,
   permissionApprovalMode,
   thinkingDepth,
+  autoMemoryEnabled,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
   const enabledSkills = useMemo(() => skills.filter((skill) => skill.enabled), [skills])
@@ -110,16 +114,20 @@ export function useChatComposerOptions({
       teamModeUnavailableReason: t('chat.composerTeamProviderRequired'),
       thinkingDepth,
       thinkingDepthOptions,
+      autoMemoryEnabled,
       permissionApprovalMode,
       onAgentExperienceModeChange,
       onPermissionApprovalModeChange,
+      onAutoMemoryEnabledChange,
       onThinkingDepthChange,
     }),
     [
       agentExperienceMode,
       onAgentExperienceModeChange,
+      onAutoMemoryEnabledChange,
       onPermissionApprovalModeChange,
       onThinkingDepthChange,
+      autoMemoryEnabled,
       permissionApprovalMode,
       t,
       teamModeAvailable,

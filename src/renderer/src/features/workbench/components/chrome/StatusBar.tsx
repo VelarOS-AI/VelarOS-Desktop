@@ -131,15 +131,10 @@ function getProjectAiIndexLabel(
     })
     }
     case 'ready': {
-      return status.autoMemoryEnabled
-      ? t('workbench.aiIndexReady')
-      : t('workbench.aiIndexReadyReadonly')
+      return t('workbench.aiIndexReady')
     }
     case 'failed': {
       return t('workbench.aiIndexFailed')
-    }
-    case 'disabled': {
-      return t('workbench.aiIndexOff')
     }
     default: {
       return skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending')

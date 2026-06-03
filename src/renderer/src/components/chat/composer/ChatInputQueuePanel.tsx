@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import {
   ArrowBendDownLeftIcon,
-  ArrowDownIcon,
-  ArrowUpIcon,
+  ArrowBendDownRightIcon,
   CheckIcon,
   PaperPlaneRightIcon,
   PencilSimpleIcon,
@@ -17,6 +16,10 @@ import { IconButton, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
 import { ChatComposerInputMaxChars } from '@utils/chat/chatComposerLimits'
 import { useI18n } from '@/i18n'
 
+import {
+  type QueuedDraftDropPlacement,
+  resolveQueuedDraftDragMoves,
+} from './chatInputQueueReorder.pure'
 import type { ChatInputQueuedDraft } from './chatInputTypes'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
@@ -34,6 +37,7 @@ export interface ChatInputQueuePanelProps {
 }
 
 const cx = StyleUtils.bindCx(styles)
+const QueuedDraftDragMimeType = 'application/x-velaros-queued-draft'
 
 export function ChatInputQueuePanel({
   queuedDrafts,
@@ -49,6 +53,9 @@ export function ChatInputQueuePanel({
   const { t } = useI18n()
   const [editingQueuedDraftId, setEditingQueuedDraftId] = useState<Nullable<string>>(null)
   const [queuedDraftEditValue, setQueuedDraftEditValue] = useState('')
+  const [draggedQueuedDraftId, setDraggedQueuedDraftId] = useState<Nullable<string>>(null)
+  const [dragOverQueuedDraft, setDragOverQueuedDraft] =
+    useState<Nullable<{ id: string; placement: QueuedDraftDropPlacement }>>(null)
 
   const hasQueuedDraftActions =
     !!onQueuedDraftMove ||
@@ -81,6 +88,42 @@ export function ChatInputQueuePanel({
   function saveEditingQueuedDraft(id: string): void {
     onQueuedDraftUpdate?.(id, queuedDraftEditValue)
     cancelEditingQueuedDraft()
+  }
+
+  function clearQueuedDraftDragState(): void {
+    setDraggedQueuedDraftId(null)
+    setDragOverQueuedDraft(null)
+  }
+
+  function resolveDropPlacement(event: React.DragEvent<HTMLElement>): QueuedDraftDropPlacement {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    return event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after'
+  }
+
+  function handleQueuedDraftDrop(event: React.DragEvent<HTMLDivElement>, targetId: string): void {
+    if (!onQueuedDraftMove) {
+      return
+    }
+
+    event.preventDefault()
+    const draggedId =
+      draggedQueuedDraftId || toNullable(event.dataTransfer.getData(QueuedDraftDragMimeType))
+    if (!draggedId) {
+      clearQueuedDraftDragState()
+      return
+    }
+
+    const placement = resolveDropPlacement(event)
+    const moves = resolveQueuedDraftDragMoves(
+      queuedDrafts.map((queuedDraft) => queuedDraft.id),
+      draggedId,
+      targetId,
+      placement
+    )
+    for (const move of moves) {
+      onQueuedDraftMove(move.id, move.direction)
+    }
+    clearQueuedDraftDragState()
   }
 
   function formatQueuedDraftText(item: ChatInputQueuedDraft): string {
@@ -125,29 +168,49 @@ export function ChatInputQueuePanel({
         {queuedDrafts.map((item, index) => {
           const isEditing = editingQueuedDraftId === item.id
           const isFirst = index === 0
-          const isLast = index === queuedDrafts.length - 1
           const isItemDraining = isQueueDraining && isFirst
           const displayText = formatQueuedDraftText(item)
+          const isItemDragging = draggedQueuedDraftId === item.id
+          const dropPlacement =
+            dragOverQueuedDraft?.id === item.id && draggedQueuedDraftId !== item.id
+              ? dragOverQueuedDraft.placement
+              : null
 
           return (
             <div
               key={item.id}
               className={styles.queueItem}
               data-draining={isItemDraining ? 'true' : 'false'}
+              data-dragging={isItemDragging ? 'true' : 'false'}
+              data-drop-edge={dropPlacement || undefined}
+              onDragOver={(event) => {
+                if (!onQueuedDraftMove || !draggedQueuedDraftId) {
+                  return
+                }
+
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                setDragOverQueuedDraft({
+                  id: item.id,
+                  placement: resolveDropPlacement(event),
+                })
+              }}
+              onDragLeave={(event) => {
+                const relatedTarget = event.relatedTarget
+                if (relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) {
+                  return
+                }
+
+                setDragOverQueuedDraft((current) => (current?.id === item.id ? null : current))
+              }}
+              onDrop={(event) => handleQueuedDraftDrop(event, item.id)}
             >
               <div className={styles.queueItemMain}>
-                <Text className={styles.queueIndex}>{index + 1}</Text>
+                <Text className={styles.queueIndex}>
+                  <ArrowBendDownRightIcon size={13} />
+                </Text>
                 <div className={styles.queueCopy}>
-                  <div className={styles.queueMetaRow}>
-                    <Text className={styles.queueStatus}>{renderQueuedDraftStatus(index)}</Text>
-                    {!item.files.isEmpty && (
-                      <Text className={styles.queueAttachmentCount}>
-                        {t('chat.composerQueueAttachmentCount', {
-                          count: item.files.length,
-                        })}
-                      </Text>
-                    )}
-                  </div>
+                  <Text className={styles.queueStatus}>{renderQueuedDraftStatus(index)}</Text>
                   {isEditing ? (
                     <Textarea
                       variant="bare"
@@ -203,18 +266,18 @@ export function ChatInputQueuePanel({
                   ) : (
                     <>
                       {onQueuedDraftGuide && isStreaming && (
-                        <IconButton
-                          size="icon-sm"
-                          className={styles.queueActionButton}
+                        <button
+                          type="button"
+                          className={styles.queueTextActionButton}
                           title={t('chat.composerQueueGuideNow')}
-                          label={t('chat.composerQueueGuideNow')}
                           disabled={isItemDraining}
                           onClick={() => {
                             void onQueuedDraftGuide(item.id)
                           }}
                         >
-                          <PaperPlaneRightIcon size={13} weight="fill" />
-                        </IconButton>
+                          <ArrowBendDownRightIcon size={13} />
+                          <span>{t('chat.composerQueueGuideNow')}</span>
+                        </button>
                       )}
                       {onQueuedDraftRunNow && !isStreaming && (
                         <IconButton
@@ -231,28 +294,23 @@ export function ChatInputQueuePanel({
                         </IconButton>
                       )}
                       {onQueuedDraftMove && (
-                        <>
-                          <IconButton
-                            size="icon-sm"
-                            className={styles.queueActionButton}
-                            title={t('chat.composerQueueMoveUp')}
-                            label={t('chat.composerQueueMoveUp')}
-                            disabled={isFirst || isItemDraining}
-                            onClick={() => onQueuedDraftMove(item.id, 'up')}
-                          >
-                            <ArrowUpIcon size={13} weight="bold" />
-                          </IconButton>
-                          <IconButton
-                            size="icon-sm"
-                            className={styles.queueActionButton}
-                            title={t('chat.composerQueueMoveDown')}
-                            label={t('chat.composerQueueMoveDown')}
-                            disabled={isLast || isItemDraining}
-                            onClick={() => onQueuedDraftMove(item.id, 'down')}
-                          >
-                            <ArrowDownIcon size={13} weight="bold" />
-                          </IconButton>
-                        </>
+                        <button
+                          type="button"
+                          className={styles.queueDragHandle}
+                          title={t('chat.composerQueueDragToMove')}
+                          aria-label={t('chat.composerQueueDragToMove')}
+                          draggable={!isItemDraining && queuedDrafts.length > 1}
+                          disabled={isItemDraining || queuedDrafts.length < 2}
+                          onDragStart={(event) => {
+                            event.dataTransfer.effectAllowed = 'move'
+                            event.dataTransfer.setData(QueuedDraftDragMimeType, item.id)
+                            setDraggedQueuedDraftId(item.id)
+                            setDragOverQueuedDraft(null)
+                          }}
+                          onDragEnd={clearQueuedDraftDragState}
+                        >
+                          <ArrowBendDownRightIcon size={13} />
+                        </button>
                       )}
                       {onQueuedDraftUpdate && (
                         <IconButton

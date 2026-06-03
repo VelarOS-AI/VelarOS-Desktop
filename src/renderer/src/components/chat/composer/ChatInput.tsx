@@ -37,6 +37,10 @@ import {
 } from '@utils/chat/chatComposerLimits'
 
 import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
+import {
+  resolveChatInputInteractionState,
+  resolveChatInputStopState,
+} from './chatInputInteractionState.pure'
 import { ChatInputQueuePanel } from './ChatInputQueuePanel'
 import type {
   ChatInputManualTestPromptOption,
@@ -98,10 +102,12 @@ export interface ChatInputExecutionControl {
   teamModeUnavailableReason?: string
   thinkingDepth?: ThinkingDepth
   thinkingDepthOptions?: Array<{ value: ThinkingDepth; label: string }>
+  autoMemoryEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   onAgentExperienceModeChange?: (mode: AgentExperienceMode) => void
   onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
   onThinkingDepthChange?: (strategy: ThinkingDepth) => void
+  onAutoMemoryEnabledChange?: (enabled: boolean) => void
 }
 
 export interface ChatInputFeaturesControl {
@@ -139,7 +145,7 @@ export interface ChatInputChromeControl {
 
 export interface ChatInputStreamingControl {
   isStreaming?: boolean
-  onStop?: () => void
+  onStop?: () => void | Promise<void>
 }
 
 export interface ChatInputControl {
@@ -232,13 +238,14 @@ export function ChatInput({
   const {
     agentExperienceMode = 'solo',
     teamModeAvailable = false,
-    teamModeUnavailableReason,
     thinkingDepth = 'balanced',
     thinkingDepthOptions = [],
+    autoMemoryEnabled = true,
     permissionApprovalMode = 'low-risk',
     onAgentExperienceModeChange,
     onPermissionApprovalModeChange,
     onThinkingDepthChange,
+    onAutoMemoryEnabledChange,
   } = control.execution ?? {}
   const {
     toolSurfaceProfile = 'guided',
@@ -290,6 +297,7 @@ export function ChatInput({
   const [isDragActive, setIsDragActive] = useState(false)
   const [draftLimitError, setDraftLimitError] = useState<Nullable<string>>(null)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
+  const [isStopPending, setIsStopPending] = useState(false)
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const {
     composerMenuOpen,
@@ -357,6 +365,44 @@ export function ChatInput({
   }
 
   const {
+    requestSend,
+    enqueueVoiceSendDraft,
+    isSubmitting,
+    handleKeyDown,
+    handleSelectManualTestPrompt,
+    insertTextAtCursor,
+    canSend,
+    sendButtonTitle,
+  } = useChatInputDraftActions({
+    value,
+    valueRef,
+    onValueChange,
+    onSelectionChange,
+    files,
+    filesRef,
+    textareaRef,
+    disabled,
+    hideSubmit,
+    isStreaming,
+    onSend,
+    isComposing,
+    voiceInsertBridgeRef,
+    setComposerMenuOpenState,
+    onInputLimitExceeded: showInputLimitError,
+    t,
+    timers,
+  })
+  const interactionState = resolveChatInputInteractionState({
+    disabled,
+    fileCount: files.length,
+    hideSubmit,
+    isStreaming,
+    isSubmitting,
+    value,
+  })
+  const composerDisabled = interactionState.composerDisabled
+
+  const {
     fileInputRef,
     canAcceptFiles,
     appendFiles,
@@ -367,7 +413,7 @@ export function ChatInput({
     files,
     onFilesChange,
     filesRef,
-    disabled,
+    disabled: composerDisabled,
     closeComposerMenu: () => setComposerMenuOpenState(false),
     onAttachmentLimitViolation: showAttachmentLimitError,
   })
@@ -401,35 +447,6 @@ export function ChatInput({
     })
 
   const {
-    requestSend,
-    enqueueVoiceSendDraft,
-    isSubmitting,
-    handleKeyDown,
-    handleSelectManualTestPrompt,
-    insertTextAtCursor,
-    canSend,
-    sendButtonTitle,
-  } = useChatInputDraftActions({
-    value,
-    valueRef,
-    onValueChange,
-    onSelectionChange,
-    files,
-    filesRef,
-    textareaRef,
-    disabled,
-    hideSubmit,
-    isStreaming,
-    onSend,
-    isComposing,
-    voiceInsertBridgeRef,
-    setComposerMenuOpenState,
-    onInputLimitExceeded: showInputLimitError,
-    t,
-    timers,
-  })
-
-  const {
     voiceBaseValueRef,
     isVoiceListening,
     voiceInputError,
@@ -442,7 +459,7 @@ export function ChatInput({
     composerValue: value,
     onValueChangeLatest,
     enqueueVoiceSendDraft,
-    disabled,
+    disabled: composerDisabled,
     isStreaming,
     hideSubmit,
     t,
@@ -471,13 +488,14 @@ export function ChatInput({
     !!onAgentExperienceModeChange ||
     !!onPermissionApprovalModeChange ||
     !!onThinkingDepthChange ||
+    !!onAutoMemoryEnabledChange ||
     !!onBrowserControlModeChange ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
     !!manualTestPrompts.length ||
     !!quickPrompts.length
   const showVoiceInput = !hideSubmit
   const voiceInputSupported = !!speechRecognitionConstructor
-  const voiceInputDisabled = disabled || isStreaming
+  const voiceInputDisabled = composerDisabled || isStreaming
   const voiceInputLabel = isVoiceListening
     ? t('chat.voiceInputStop')
     : voiceInputSupported
@@ -497,6 +515,35 @@ export function ChatInput({
         })
       : null
   const visibleLimitMessage = draftLimitError ?? inputLimitHelp
+  const stopState = resolveChatInputStopState({
+    hideSubmit,
+    isStreaming,
+    isStopPending,
+    onStopAvailable: !!onStop,
+  })
+
+  function handleStopRequest(): void {
+    if (!onStop || stopState.stopButtonDisabled) {
+      return
+    }
+
+    setIsStopPending(true)
+    timers.after(1200, () => setIsStopPending(false), {
+      label: 'chatInput.stopPendingFallback',
+    })
+
+    try {
+      const result = onStop()
+      if (result) {
+        void Promise.resolve(result).catch(() => {
+          setIsStopPending(false)
+        })
+      }
+    } catch (error) {
+      setIsStopPending(false)
+      throw error
+    }
+  }
 
   useEffect(() => {
     valueRef.current = value
@@ -533,6 +580,12 @@ export function ChatInput({
     }
   }, [imageSourceFiles.length, previewOpenIndex])
 
+  useEffect(() => {
+    if (!isStreaming && isStopPending) {
+      setIsStopPending(false)
+    }
+  }, [isStopPending, isStreaming])
+
   const previewItems = imageSourceFiles.flatMap((file, index) => {
     const src = imagePreviewUrls[index]
 
@@ -552,7 +605,7 @@ export function ChatInput({
   })
 
   const composerAddMenuChromeInput = {
-    disabled,
+    disabled: composerDisabled,
     t,
   }
   const composerAddMenuNavigationInput = {
@@ -569,18 +622,23 @@ export function ChatInput({
   const composerAddMenuExecutionInput = {
     hasExecutionModeControl: !!onAgentExperienceModeChange,
     hasThinkingDepthControl: !!onThinkingDepthChange,
+    hasAutoMemoryControl: !!onAutoMemoryEnabledChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
     agentExperienceMode,
     teamModeAvailable: effectiveTeamModeAvailable,
     teamModeUnavailableReason: effectiveTeamModeUnavailableReason,
     thinkingDepth,
     thinkingDepthOptions,
+    autoMemoryEnabled,
     permissionApprovalMode,
     updateAgentExperienceMode: (mode: AgentExperienceMode) => {
       onAgentExperienceModeChange?.(mode)
     },
     updateThinkingDepth: (strategy: ThinkingDepth) => {
       onThinkingDepthChange?.(strategy)
+    },
+    updateAutoMemoryEnabled: (enabled: boolean) => {
+      onAutoMemoryEnabledChange?.(enabled)
     },
     updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => {
       onPermissionApprovalModeChange?.(mode)
@@ -717,7 +775,7 @@ export function ChatInput({
 
       <ComposerFilePreview
         files={files}
-        disabled={disabled}
+        disabled={composerDisabled}
         imageOpenPreviewLabel={t('chat.openImagePreview')}
         removeFileLabel={t('chat.removeFile')}
         onPreviewImageSubsetIndex={setPreviewOpenIndex}
@@ -728,7 +786,7 @@ export function ChatInput({
       <div className={styles.textareaWrapper}>
         <ComposerActiveChipsBar
           t={t}
-          disabled={disabled}
+          disabled={composerDisabled}
           canTogglePlanFeature={!!onPromptFeaturesChange}
           planModeActive={selectedPromptFeatures.has('plan')}
           onClearPlanMode={() => updatePromptFeature('plan', false)}
@@ -739,6 +797,9 @@ export function ChatInput({
           showThinkingDepthChip={!!onThinkingDepthChange}
           thinkingDepth={thinkingDepth}
           thinkingDepthOptions={thinkingDepthOptions}
+          showAutoMemoryChip={!!onAutoMemoryEnabledChange}
+          autoMemoryEnabled={autoMemoryEnabled}
+          onEnableAutoMemory={() => onAutoMemoryEnabledChange?.(true)}
           hasPermissionControl={!!onPermissionApprovalModeChange}
           permissionApprovalMode={permissionApprovalMode}
           onResetPermissionToLowRisk={() => onPermissionApprovalModeChange?.('low-risk')}
@@ -809,7 +870,7 @@ export function ChatInput({
             isComposing.current = false
           }}
           placeholder={placeholder}
-          disabled={disabled}
+          disabled={composerDisabled}
           rows={isCompact ? 1 : 2}
           className={styles.textarea}
         />
@@ -825,7 +886,7 @@ export function ChatInput({
 
       <Inline className={styles.toolbar} justify="between">
         <ComposerToolbarLeading
-          disabled={disabled}
+          disabled={composerDisabled}
           fileInputRef={fileInputRef}
           onHiddenFileInputChange={(event) => {
             handleFileSelect(event.target.files)
@@ -860,7 +921,7 @@ export function ChatInput({
             isSubmitting,
             sendButtonClassName: cx(
               'sendButton',
-              isSubmitting ? 'submitting' : canSend ? 'active' : 'disabled'
+              interactionState.sendButtonTone
             ),
             sendShowsPaperPlaneIcon: value.isBlank && files.isEmpty,
             onSendClick: () => {
@@ -868,9 +929,11 @@ export function ChatInput({
             },
           }}
           stop={{
-            showStopButton: !hideSubmit && isStreaming && !!onStop,
+            showStopButton: stopState.showStopButton,
             stopButtonLabel: t('chat.stopStreaming'),
-            onStop,
+            stopButtonDisabled: stopState.stopButtonDisabled,
+            stopButtonPending: stopState.stopButtonPending,
+            onStop: handleStopRequest,
           }}
         />
       </Inline>

@@ -76,6 +76,36 @@ function applySendStartToSession(
   }
 }
 
+function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessage): ChatSession {
+  const acceptedMessage: ChatMessage = {
+    ...message,
+    guidanceStatus: 'sent',
+  }
+  const existingIndex = session.messages.findIndex((entry) => entry.id === message.id)
+
+  if (existingIndex >= 0) {
+    const existingMessage = session.messages[existingIndex]
+
+    if (existingMessage.guidanceStatus === 'sent') {
+      return session
+    }
+
+    return {
+      ...session,
+      updatedAt: Date.now(),
+      messages: session.messages.map((entry, index) =>
+        index === existingIndex ? { ...entry, guidanceStatus: 'sent' } : entry
+      ),
+    }
+  }
+
+  return {
+    ...session,
+    updatedAt: Date.now(),
+    messages: [...session.messages, acceptedMessage],
+  }
+}
+
 function applyStalePendingInteractionNoticeToSession(
   session: ChatSession,
   message: string
@@ -186,6 +216,7 @@ export {
   applyAwaitingInputSubmitToSession,
   applyConfirmationResolveToSession,
   applyExecutionFailureToSession,
+  applyGuidanceAcceptedToSession,
   applySendStartToSession,
   applyStalePendingInteractionNoticeToSession,
 }

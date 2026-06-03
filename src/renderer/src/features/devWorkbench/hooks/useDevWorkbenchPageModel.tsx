@@ -70,6 +70,7 @@ export function useDevWorkbenchPageModel({
     setSessionModelSelection,
     setSessionPermissionApprovalMode,
     setSessionThinkingDepth,
+    setSessionAutoMemoryEnabled,
     setSessionToolSurfaceProfile,
     setSessionRunProfile,
   } = chatRuntime
@@ -148,6 +149,7 @@ export function useDevWorkbenchPageModel({
     setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode,
     setSessionThinkingDepth,
+    setSessionAutoMemoryEnabled,
     setSessionToolSurfaceProfile,
     setSessionRunProfile,
     skills: skills.config.entries,

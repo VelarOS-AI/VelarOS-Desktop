@@ -8,6 +8,7 @@ import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { MessageKey } from '@/i18n'
 
 import { focusComposerTextareaWithCaretNextFrame } from './chatInputComposerFocus.utils'
+import { resolveChatInputInteractionState } from './chatInputInteractionState.pure'
 import type {
   ChatInputManualTestPromptOption,
   ChatInputSelectionRange,
@@ -202,8 +203,14 @@ export function useChatInputDraftActions({
     focusComposerTextareaWithCaretNextFrame(textareaRef, limitedPrompt.value.length, timers)
   }
 
-  const canSend =
-    !hideSubmit && !disabled && !isStreaming && !isSubmitting && (!value.isBlank || !!files.length)
+  const { canSend } = resolveChatInputInteractionState({
+    disabled,
+    fileCount: files.length,
+    hideSubmit,
+    isStreaming,
+    isSubmitting,
+    value,
+  })
   const sendButtonTitle = isSubmitting ? t('chat.sendingMessage') : t('chat.sendMessage')
 
   return {

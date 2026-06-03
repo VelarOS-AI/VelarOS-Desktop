@@ -76,6 +76,10 @@ export function buildMemorySaveCardBlock(
 }
 
 export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoMemoryRequestPlan> {
+  if (!session.autoMemoryEnabled) {
+    return null
+  }
+
   if (session.runtime.status !== 'completed' || session.isStreaming) {
     return null
   }

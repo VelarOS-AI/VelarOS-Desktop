@@ -225,13 +225,6 @@ class MemoryService {
 
     const trigger = input.trigger ?? 'manual'
     const allowSkip = trigger === 'model'
-    if (allowSkip && !this.configService.systemConfig.memory.autoMemoryEnabled) {
-      return {
-        skipped: true,
-        skipReason: '自动记忆已关闭，已跳过本轮写入。',
-      }
-    }
-
     const cheapSkipReason = allowSkip
       ? this.getCheapAutoMemorySkipReason(input, question, answer)
       : null

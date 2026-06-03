@@ -1,0 +1,61 @@
+/**
+ * @test-meta
+ * title: 聊天添加菜单文案
+ * summary: 渲染层 · 聊天输入框：验证添加菜单说明入口和运行模式中文标签。
+ * area: renderer
+ */
+import '../../../shared/extensions'
+
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { test } from 'bun:test'
+
+import type { AppLocale } from '../../../shared/types'
+import type { MessageKey } from '../../../renderer/src/i18n'
+import { readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const ComposerAddMenuPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/ComposerAddMenu.tsx'
+)
+
+function readComposerAddMenuSource(): string {
+  return readFileSync(ComposerAddMenuPath, 'utf8')
+}
+
+const HelpHintKeys = [
+  'chat.composerPlanModeHint',
+  'chat.composerPermissionsHint',
+  'chat.composerPluginsHint',
+  'chat.composerTestsHint',
+] as const satisfies MessageKey[]
+
+test('composer add menu wires help hints for the top-level capability rows', () => {
+  const source = readComposerAddMenuSource()
+
+  for (const key of HelpHintKeys) {
+    assert.match(source, new RegExp(`help=\\{t\\('${key}'\\)\\}`, 'u'))
+  }
+})
+
+test('composer add menu help hints resolve in supported locales', () => {
+  const locales: AppLocale[] = ['zh-CN', 'en-US']
+
+  for (const locale of locales) {
+    for (const key of HelpHintKeys) {
+      const message = readMessage(locale, key)
+
+      assert.notEqual(message, key)
+      assert.notEqual(message.trim(), '')
+    }
+  }
+})
+
+test('zh-CN run profile labels use short menu copy', () => {
+  assert.equal(readMessage('zh-CN', 'chat.composerRunProfile_auto'), '自动')
+  assert.equal(readMessage('zh-CN', 'chat.composerRunProfile_expanded'), '实验')
+})

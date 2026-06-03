@@ -27,7 +27,7 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
   ExecutionHasPendingInteractionRequest,
-  ExecutionHasPendingInteractionResult,
+  ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@shared/types'
@@ -61,6 +61,14 @@ class ChatIpc extends IpcEndpoint {
     )
 
     this.handleRaw(
+      IpcChannel.Execution_ProvideGuidance,
+      (_event, payload: ExecutionProvideGuidanceRequest): void => {
+        // 运行中的非阻塞引导会在下一次 agent loop 作为一条用户消息消费一次。
+        this.chatService.handleProvideGuidance(payload)
+      }
+    )
+
+    this.handleRaw(
       IpcChannel.Execution_ResolveConfirmation,
       (_event, payload: ExecutionResolveConfirmationRequest): void => {
         // confirmation 工具通过这个通道接收用户同意/拒绝结果。
@@ -77,7 +85,7 @@ class ChatIpc extends IpcEndpoint {
     this.handleRaw(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest): void => {
       // Abort 按窗口隔离；找不到窗口时传 null，由服务层走更保守的处理。
       const win = BrowserWindow.fromWebContents(event.sender)
-      this.chatService.handleAbort((toNullable(win?.id)), payload)
+      this.chatService.handleAbort(toNullable(win?.id), payload)
     })
 
     this.handleResult(
@@ -88,8 +96,7 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Chat_CompactContext,
-      (_event, payload: ChatCompactContextRequest) =>
-        this.chatService.handleCompactContext(payload)
+      (_event, payload: ChatCompactContextRequest) => this.chatService.handleCompactContext(payload)
     )
 
     this.handleRaw(
@@ -151,12 +158,10 @@ class ChatIpc extends IpcEndpoint {
       this.chatService.handleLoadAllSessionStates()
     )
 
-    this.handleResult(
-      IpcChannel.Chat_SearchSessions,
-      (_event, payload: ChatSessionSearchRequest) =>
-        embeddingChatProviderContext.runWithManualEmbedding(() =>
-          this.chatService.handleSearchSessions(payload)
-        )
+    this.handleResult(IpcChannel.Chat_SearchSessions, (_event, payload: ChatSessionSearchRequest) =>
+      embeddingChatProviderContext.runWithManualEmbedding(() =>
+        this.chatService.handleSearchSessions(payload)
+      )
     )
 
     this.handleResult(

@@ -9,6 +9,7 @@ import type {
 } from '@velaros/core/types'
 
 export const DefaultSessionPermissionApprovalMode: SessionPermissionApprovalMode = 'low-risk'
+export const DefaultSessionAutoMemoryEnabled = true
 
 export const DefaultSystemConfig: SystemConfig = {
   agentExperienceMode: 'solo',
@@ -42,9 +43,6 @@ export const DefaultSystemConfig: SystemConfig = {
   contextSummarizer: {
     provider: 'chat-config',
     model: '',
-  },
-  memory: {
-    autoMemoryEnabled: true,
   },
 }
 

@@ -403,31 +403,31 @@ test('CodingSessionTracker keeps memory finishing outside runtime reminder histo
   assert.equal(consumeFinishingReminder(tracker), null)
 })
 
-test('CodingSessionTracker suppresses memory finishing reminder at low thinking depth', () => {
+test('CodingSessionTracker keeps memory autonomy at low thinking depth', () => {
   const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
     memoryAutonomyEnabled: true,
     thinkingDepth: 'fast',
   })
 
-  assert.equal(consumeFinishingReminder(tracker), null)
+  assert.equal(tracker.buildReminderInput().memoryAutonomyEnabled, true)
 })
 
-test('CodingSessionTracker disables memory autonomy at low thinking depth', () => {
+test('CodingSessionTracker includes memory autonomy in reminder input at low thinking depth', () => {
   const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
     memoryAutonomyEnabled: true,
     thinkingDepth: 'fast',
   })
 
-  assert.equal(tracker.buildReminderInput().memoryAutonomyEnabled, false)
+  assert.equal(tracker.buildReminderInput().memoryAutonomyEnabled, true)
 })
 
-test('CodingSessionTracker refuses runtime memory enablement at low thinking depth', () => {
+test('CodingSessionTracker allows runtime memory enablement at low thinking depth', () => {
   const tracker = new CodingSessionTracker(['general'], [], [], [], {
     memoryAutonomyEnabled: true,
     thinkingDepth: 'fast',
   })
 
-  assert.deepEqual(tracker.enableToolCategories(['memory'], 'test'), ['general'])
+  assert.deepEqual(tracker.enableToolCategories(['memory'], 'test'), ['general', 'memory'])
 })
 
 test('CodingSessionTracker skips memory finishing reminder when autonomy is disabled', () => {

@@ -79,7 +79,7 @@ interface DeriveSurfaceRunPolicyInput {
   hasProjectWorkspace: boolean
   promptFeatures: readonly ChatPromptFeatureId[]
   previousApprovedCategories: readonly ToolCategoryId[]
-  systemAutoMemoryEnabled: boolean
+  autoMemoryEnabled: boolean
   thinkingDepth: ThinkingDepth
 }
 
@@ -329,20 +329,18 @@ function deriveAgentSurfaceRunPolicy({
   hasProjectWorkspace,
   promptFeatures,
   previousApprovedCategories,
-  systemAutoMemoryEnabled,
-  thinkingDepth,
+  autoMemoryEnabled,
 }: DeriveSurfaceRunPolicyInput): DerivedAgentSurfaceRunPolicy {
   const allowedCategories = profile.toolPolicy.allowedCategories
   const memoryAutonomyEnabled =
-    profile.memoryPolicy.allowAutoWrite && systemAutoMemoryEnabled && thinkingDepth !== 'fast'
+    profile.memoryPolicy.allowAutoWrite && autoMemoryEnabled
   const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
     ? [...promptFeatures]
     : []
   const restoredApprovedCategories = profile.toolPolicy.restoreApprovedCategories
     ? previousApprovedCategories.filter(
         (categoryId) =>
-          isCategoryAllowed(categoryId, allowedCategories) &&
-          (thinkingDepth !== 'fast' || categoryId !== 'memory')
+          isCategoryAllowed(categoryId, allowedCategories)
       )
     : []
   const initialToolCategories = uniqueToolCategories(

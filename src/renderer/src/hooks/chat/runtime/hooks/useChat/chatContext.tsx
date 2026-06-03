@@ -61,6 +61,7 @@ export interface UseChatReturn {
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string) => void
   setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
+  setSessionAutoMemoryEnabled: (enabled: ChatSession['autoMemoryEnabled']) => void
   setSessionAgentExperienceMode: (mode: ChatSession['agentExperienceMode']) => void
   setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
   setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
@@ -123,6 +124,7 @@ type ChatContextSessionSlice = Pick<
   | 'ensureSessionKind'
   | 'selectSession'
   | 'setSessionThinkingDepth'
+  | 'setSessionAutoMemoryEnabled'
   | 'setSessionAgentExperienceMode'
   | 'setSessionPermissionApprovalMode'
   | 'setSessionToolSurfaceProfile'

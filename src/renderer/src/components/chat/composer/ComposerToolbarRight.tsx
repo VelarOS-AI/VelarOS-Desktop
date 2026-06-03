@@ -41,7 +41,9 @@ export interface ComposerToolbarRightSendProps {
 export interface ComposerToolbarRightStopProps {
   showStopButton: boolean
   stopButtonLabel: string
-  onStop?: () => void
+  stopButtonDisabled?: boolean
+  stopButtonPending?: boolean
+  onStop?: () => void | Promise<void>
 }
 
 export interface ComposerToolbarRightProps {
@@ -74,7 +76,13 @@ export function ComposerToolbarRight({
     sendShowsPaperPlaneIcon,
     onSendClick,
   },
-  stop: { showStopButton, stopButtonLabel, onStop },
+  stop: {
+    showStopButton,
+    stopButtonLabel,
+    stopButtonDisabled = false,
+    stopButtonPending = false,
+    onStop,
+  },
 }: ComposerToolbarRightProps): ReactElement {
   return (
     <Inline className={styles.toolbarRight} gap="sm">
@@ -122,9 +130,14 @@ export function ComposerToolbarRight({
           label={stopButtonLabel}
           title={stopButtonLabel}
           onClick={onStop}
+          disabled={stopButtonDisabled}
           className={styles.stopButton}
         >
-          <StopIcon size={16} weight="fill" />
+          {stopButtonPending ? (
+            <SpinnerGapIcon size={16} className={styles.spinIcon} />
+          ) : (
+            <StopIcon size={16} weight="fill" />
+          )}
         </IconButton>
       )}
     </Inline>

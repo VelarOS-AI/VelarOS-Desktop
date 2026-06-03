@@ -9,7 +9,6 @@ import type {
   OpenRouterRoutingConfig,
   SystemDefaultEditorId,
   SystemGitConfig,
-  SystemMemoryConfig,
   SystemProjectDiscoveryConfig,
   SystemSkillsConfig,
   TeamModelMatrix,
@@ -77,11 +76,6 @@ export interface SystemConfigModelProviderContextValue {
   ) => Promise<Result<void>>
 }
 
-export interface SystemConfigMemoryContextValue {
-  config: SystemMemoryConfig
-  setConfig: (patch: Partial<SystemMemoryConfig>) => Promise<Result<void>>
-}
-
 export interface SystemConfigToolsContextValue {
   disabledToolNames: string[]
   isEnabled: (toolName: string) => boolean
@@ -95,6 +89,5 @@ export interface SystemConfigContextValue {
   git: SystemConfigGitContextValue
   skills: SystemConfigSkillsContextValue
   modelProvider: SystemConfigModelProviderContextValue
-  memory: SystemConfigMemoryContextValue
   tools: SystemConfigToolsContextValue
 }

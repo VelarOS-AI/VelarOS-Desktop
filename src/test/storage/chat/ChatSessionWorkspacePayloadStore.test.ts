@@ -8,17 +8,19 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { type Dirent, readdirSync, readFileSync, statSync } from 'node:fs'
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { WorkspaceInternalEntryNames } from '@shared/constants/workspaceVisibility'
 import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
 
-import { ChatPayloadStore } from '../../../main/storage/chat/PayloadStore'
+import {
+  ChatPayloadStore,
+  PayloadRootDirectoryName,
+} from '../../../main/storage/chat/PayloadStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
 
 function withMockedNow<T>(initialNow: number, run: (setNow: (next: number) => void) => T): T {
@@ -50,6 +52,110 @@ async function withMockedNowAsync<T>(
   } finally {
     Date.now = originalNow
   }
+}
+
+async function readPayloadTree(rootDir: string): Promise<Record<string, string>> {
+  const root = join(rootDir, 'session-1', PayloadRootDirectoryName)
+  const entries: Record<string, string> = {}
+
+  async function walk(dir: string, prefix = ''): Promise<void> {
+    const names = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    for (const entry of names) {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name
+      const absolutePath = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        await walk(absolutePath, relativePath)
+      } else if (entry.isFile()) {
+        entries[relativePath] = await readFile(absolutePath, 'utf-8')
+      }
+    }
+  }
+
+  await walk(root)
+  return Object.fromEntries(
+    Object.entries(entries).sort(([left], [right]) => left.localeCompare(right))
+  )
+}
+
+function readPayloadTreeSync(rootDir: string): Record<string, string> {
+  const root = join(rootDir, 'session-1', PayloadRootDirectoryName)
+  const entries: Record<string, string> = {}
+
+  function walk(dir: string, prefix = ''): void {
+    let names: Dirent[]
+    try {
+      names = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+
+    for (const entry of names) {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name
+      const absolutePath = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(absolutePath, relativePath)
+      } else if (entry.isFile()) {
+        entries[relativePath] = readFileSync(absolutePath, 'utf-8')
+      }
+    }
+  }
+
+  walk(root)
+  return Object.fromEntries(
+    Object.entries(entries).sort(([left], [right]) => left.localeCompare(right))
+  )
+}
+
+async function readPayloadMtimes(rootDir: string): Promise<Record<string, number>> {
+  const root = join(rootDir, 'session-1', PayloadRootDirectoryName)
+  const entries: Record<string, number> = {}
+
+  async function walk(dir: string, prefix = ''): Promise<void> {
+    const names = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    for (const entry of names) {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name
+      const absolutePath = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        await walk(absolutePath, relativePath)
+      } else if (entry.isFile()) {
+        entries[relativePath] = (await stat(absolutePath)).mtimeMs
+      }
+    }
+  }
+
+  await walk(root)
+  return Object.fromEntries(
+    Object.entries(entries).sort(([left], [right]) => left.localeCompare(right))
+  )
+}
+
+function readPayloadMtimesSync(rootDir: string): Record<string, number> {
+  const root = join(rootDir, 'session-1', PayloadRootDirectoryName)
+  const entries: Record<string, number> = {}
+
+  function walk(dir: string, prefix = ''): void {
+    let names: Dirent[]
+    try {
+      names = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+
+    for (const entry of names) {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name
+      const absolutePath = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(absolutePath, relativePath)
+      } else if (entry.isFile()) {
+        entries[relativePath] = statSync(absolutePath).mtimeMs
+      }
+    }
+  }
+
+  walk(root)
+  return Object.fromEntries(
+    Object.entries(entries).sort(([left], [right]) => left.localeCompare(right))
+  )
 }
 
 test('ChatPayloadStore saves, loads, and clears session payload files', async () => {
@@ -180,7 +286,6 @@ test('ChatPayloadStore skips async writes when normalized payload content is unc
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
 
     const store = new ChatPayloadStore()
-    const filePath = join(rootDir, 'session-1', WorkspaceInternalEntryNames.CHAT_SESSION_PAYLOADS)
     const snapshot: ChatSessionWorkspacePayloadSnapshot = {
       sessionId: 'session-1',
       userMessages: {
@@ -197,13 +302,16 @@ test('ChatPayloadStore skips async writes when normalized payload content is unc
 
     await withMockedNowAsync(1000, async (setNow) => {
       await store.saveSessionPayloads(snapshot)
-      const firstRaw = await readFile(filePath, 'utf-8')
+      const firstTree = await readPayloadTree(rootDir)
+      const firstMtimes = await readPayloadMtimes(rootDir)
 
       setNow(2000)
       await store.saveSessionPayloads(snapshot)
-      const secondRaw = await readFile(filePath, 'utf-8')
+      const secondTree = await readPayloadTree(rootDir)
+      const secondMtimes = await readPayloadMtimes(rootDir)
 
-      assert.equal(secondRaw, firstRaw)
+      assert.deepEqual(secondTree, firstTree)
+      assert.deepEqual(secondMtimes, firstMtimes)
 
       setNow(3000)
       await store.saveSessionPayloads({
@@ -218,9 +326,9 @@ test('ChatPayloadStore skips async writes when normalized payload content is unc
           },
         },
       })
-      const changedRaw = await readFile(filePath, 'utf-8')
+      const changedTree = await readPayloadTree(rootDir)
 
-      assert.notEqual(changedRaw, firstRaw)
+      assert.notDeepEqual(changedTree, firstTree)
     })
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -237,7 +345,6 @@ test('ChatPayloadStore skips sync writes when normalized payload content is unch
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
 
     const store = new ChatPayloadStore()
-    const filePath = join(rootDir, 'session-1', WorkspaceInternalEntryNames.CHAT_SESSION_PAYLOADS)
     const snapshot: ChatSessionWorkspacePayloadSnapshot = {
       sessionId: 'session-1',
       userMessages: {
@@ -254,13 +361,16 @@ test('ChatPayloadStore skips sync writes when normalized payload content is unch
 
     withMockedNow(1000, (setNow) => {
       store.saveSessionPayloadsSync(snapshot)
-      const firstRaw = readFileSync(filePath, 'utf-8')
+      const firstTree = readPayloadTreeSync(rootDir)
+      const firstMtimes = readPayloadMtimesSync(rootDir)
 
       setNow(2000)
       store.saveSessionPayloadsSync(snapshot)
-      const secondRaw = readFileSync(filePath, 'utf-8')
+      const secondTree = readPayloadTreeSync(rootDir)
+      const secondMtimes = readPayloadMtimesSync(rootDir)
 
-      assert.equal(secondRaw, firstRaw)
+      assert.deepEqual(secondTree, firstTree)
+      assert.deepEqual(secondMtimes, firstMtimes)
 
       setNow(3000)
       store.saveSessionPayloadsSync({
@@ -275,9 +385,9 @@ test('ChatPayloadStore skips sync writes when normalized payload content is unch
           },
         },
       })
-      const changedRaw = readFileSync(filePath, 'utf-8')
+      const changedTree = readPayloadTreeSync(rootDir)
 
-      assert.notEqual(changedRaw, firstRaw)
+      assert.notDeepEqual(changedTree, firstTree)
     })
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir

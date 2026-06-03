@@ -95,9 +95,6 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
             useFreeModelsForDebug: false,
             allowedModels: [],
           },
-          memory: {
-            autoMemoryEnabled: true,
-          },
         }
       },
     } as any
@@ -177,9 +174,6 @@ test('createMemoryFromChatQa generates memory draft through structured model out
           openRouter: {
             useFreeModelsForDebug: false,
             allowedModels: [],
-          },
-          memory: {
-            autoMemoryEnabled: true,
           },
         }
       },
@@ -276,9 +270,6 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
             useFreeModelsForDebug: false,
             allowedModels: [],
           },
-          memory: {
-            autoMemoryEnabled: true,
-          },
         }
       },
     } as any
@@ -325,11 +316,7 @@ test('createMemoryFromChatQa skips short low-value automatic memory before model
     {} as any,
     {
       get systemConfig() {
-        return {
-          memory: {
-            autoMemoryEnabled: true,
-          },
-        }
+        return {}
       },
     } as any
   )
@@ -372,11 +359,7 @@ test('createMemoryFromChatQa skips greeting auto-memory when assistant self-intr
     {} as any,
     {
       get systemConfig() {
-        return {
-          memory: {
-            autoMemoryEnabled: true,
-          },
-        }
+        return {}
       },
     } as any
   )
@@ -448,9 +431,6 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
           openRouter: {
             useFreeModelsForDebug: false,
             allowedModels: [],
-          },
-          memory: {
-            autoMemoryEnabled: true,
           },
         }
       },

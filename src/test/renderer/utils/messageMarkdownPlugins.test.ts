@@ -7,16 +7,25 @@
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
-import rehypeKatex from 'rehype-katex'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
+test('chat markdown renderer exposes Streamdown streaming configuration', async () => {
+  const module =
+    (await import('../../../renderer/src/components/chat/conversation/markdown/messageMarkdownPlugins')) as Record<
+      string,
+      unknown
+    >
+  const resolveMode = module.resolveMessageStreamdownMode as
+    | ((input: { isStreaming: boolean }) => string)
+    | undefined
+  const plugins = module.MESSAGE_STREAMDOWN_PLUGINS as Record<string, unknown> | undefined
 
-import {
-  MESSAGE_REHYPE_PLUGINS,
-  MESSAGE_REMARK_PLUGINS,
-} from '../../../renderer/src/components/chat/conversation/markdown/messageMarkdownPlugins'
-
-test('chat markdown plugins include GFM, math, and KaTeX rendering', () => {
-  assert.deepEqual(MESSAGE_REMARK_PLUGINS, [remarkGfm, remarkMath])
-  assert.deepEqual(MESSAGE_REHYPE_PLUGINS, [rehypeKatex])
+  assert.equal(typeof resolveMode, 'function')
+  assert.equal(resolveMode?.({ isStreaming: true }), 'streaming')
+  assert.equal(resolveMode?.({ isStreaming: false }), 'static')
+  assert.deepEqual(Object.keys(plugins ?? {}).sort(), ['cjk', 'code', 'math'])
+  assert.deepEqual(module.MESSAGE_STREAMDOWN_LINK_SAFETY, { enabled: false })
+  assert.deepEqual(module.MESSAGE_STREAMDOWN_CONTROLS, {
+    code: { copy: true, download: true },
+    mermaid: false,
+    table: { copy: true, download: true, fullscreen: true },
+  })
 })
