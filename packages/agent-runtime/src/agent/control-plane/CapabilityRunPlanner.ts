@@ -188,7 +188,7 @@ function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunPlan {
     residentToolNames: exposure.allowedTools,
     droppedToolNames: exposure.droppedTools,
     pageFaults: [],
-    bootstrapState: bootstrap.nextState,
+    bootstrapState: forcedToolChoice ? bootstrap.nextState : input.bootstrapState ?? {},
   }
 
   if (forcedToolChoice) {

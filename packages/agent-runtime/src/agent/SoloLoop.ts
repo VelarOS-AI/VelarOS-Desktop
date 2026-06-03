@@ -1,6 +1,5 @@
 import type { ModelMessage } from 'ai'
 
-import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import {
   AgentTurnCapWindDownMargin,
   SoloLoopMaxTurnsHardCap,
@@ -44,6 +43,7 @@ import type { CodingContextSignals } from './CodingContext'
 import { type ContextMemoryBudgetAllocation, ContextMemoryBudgetGovernor } from './context'
 import { type ContextDegradeAction, resolveContextDegradeAction } from './ContextDegradeLadder'
 import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
+import { buildAgentRunPlan } from './control-plane'
 import {
   type AgentHistoryHelper,
   type AgentTurnToolExecutor,
@@ -72,7 +72,6 @@ import type {
 } from './StreamTurn'
 import {
   markToolSpaceBootstrapDiscoverySatisfied,
-  planToolSpaceBootstrap,
   type ToolSpaceBootstrapState,
 } from './ToolSpaceBootstrapPlanner'
 
@@ -555,106 +554,82 @@ class SoloStreamLoop<
         )
       }
       const runtimeToolCategories = args.toolContext.listToolCategories('all')
-      const bootstrapPlan = planToolSpaceBootstrap({
-        messages: args.history,
-        currentVisibleToolNames: [
-          ...new Set([
-            ...args.toolContext.getCurrentVisibleToolNames(),
-            // 工具空间内核是 resident；这里先允许 planner 表达强制侦察意图，
-            // 后面仍会用实际 allowedTools 校验，避免角色/权限变化导致非法 toolChoice。
-            'tool_map',
-            'tool_find',
-          ]),
-        ],
-        enabledToolCategories: args.toolContext.codingSession.getEnabledToolCategories(),
-        allowedToolCategories: runtimeToolCategories
-          .map((entry) => entry.category.id)
-          .filter((categoryId) => args.toolContext.codingSession.isToolCategoryAllowed(categoryId)),
-        hasWorkspaceRoot: args.toolContext.hasWorkspaceRoot(),
-        turn,
-        state: this.getToolSpaceBootstrapState(args.toolContext),
-      })
-      if (!bootstrapPlan.pageInCategories.isEmpty) {
-        args.toolContext.codingSession.enableToolCategories(
-          bootstrapPlan.pageInCategories,
-          `tool-space bootstrap: ${bootstrapPlan.decision.reason ?? 'intent'}`
-        )
-      }
-      if (!bootstrapPlan.pageInTools.isEmpty) {
-        args.toolContext.codingSession.enableToolNames(
-          bootstrapPlan.pageInTools,
-          `tool-space bootstrap: ${bootstrapPlan.decision.reason ?? 'intent'}`
-        )
-      }
-      const budgetOverrideCategories = new Set(
-        args.toolContext.codingSession.getBudgetOverrideToolCategories()
-      )
-      const enabledToolCategories = resolveSoloLoopToolCategoriesForExposure({
-        visibleEnabledToolCategories: args.toolContext.listToolCategories('enabled'),
-        runtimeToolCategories: args.toolContext.listToolCategories('all'),
-        enabledToolCategoryIds: args.toolContext.codingSession.getEnabledToolCategories(),
-        budgetOverrideToolCategories: budgetOverrideCategories,
-      })
-      const protectedTools = resolveSoloLoopProtectedTools({
-        enabledToolCategories,
-        budgetOverrideToolCategories: budgetOverrideCategories,
-        budgetOverrideToolNames: args.toolContext.codingSession.getBudgetOverrideToolNames(),
-      })
-      const enabledToolDescriptors = enabledToolCategories.flatMap((entry) => entry.tools)
-      const baseAllowedTools = resolveSoloLoopTools({
+      const allowedToolCategoryIds = runtimeToolCategories
+        .map((entry) => entry.category.id)
+        .filter((categoryId) => args.toolContext.codingSession.isToolCategoryAllowed(categoryId))
+      const toolSchemaCandidateTools = resolveSoloLoopTools({
         configuredTools: args.config.tools,
         roleAllowedTools: args.resolution.allowedTools,
-        enabledToolNames: enabledToolDescriptors.map((tool) => tool.name),
+        enabledToolNames: runtimeToolCategories.flatMap((entry) =>
+          entry.tools.map((tool) => tool.name)
+        ),
       })
-      // 分区分配：把可用窗口切成 ContextOS 细分内存区，工具 schema 上限随真实窗口动态伸缩。
-      const resolvedContextWindow =
-        roleRuntime.contextWindow ?? resolveModelContextWindow(roleRuntime.model)
-      const zoneAllocation: ContextMemoryBudgetAllocation = ContextMemoryBudgetGovernor.allocate({
-        contextWindow: resolvedContextWindow,
-        ledger: [],
+      const runPlan = buildAgentRunPlan({
+        turn,
+        history: args.history,
+        roleRuntime: {
+          providerId: roleRuntime.providerId,
+          model: roleRuntime.model,
+          contextWindow: roleRuntime.contextWindow,
+          runProfile,
+          runProfileReason: resolvedRunProfile.reason,
+          modelRequestOptions: roleRuntime.modelRequestOptions,
+        },
+        requestedRunProfile: args.toolContext.codingSession.getRunProfile(),
+        configuredTools: args.config.tools,
+        roleAllowedTools: args.resolution.allowedTools,
+        currentVisibleToolNames: args.toolContext.getCurrentVisibleToolNames(),
+        enabledToolCategoryIds: args.toolContext.codingSession.getEnabledToolCategories(),
+        budgetOverrideToolCategoryIds: args.toolContext.codingSession.getBudgetOverrideToolCategories(),
+        budgetOverrideToolNames: args.toolContext.codingSession.getBudgetOverrideToolNames(),
+        visibleEnabledToolCategories: args.toolContext.listToolCategories('enabled'),
+        runtimeToolCategories,
+        allowedToolCategoryIds,
+        hasWorkspaceRoot: args.toolContext.hasWorkspaceRoot(),
+        toolSchemaChars: this.toolRegistry.estimateToolSerializedCharsByName?.(
+          args.toolContext,
+          toolSchemaCandidateTools
+        ),
+        toolUsageScores: args.toolContext.codingSession.getToolUsageScores?.(),
+        bootstrapState: this.getToolSpaceBootstrapState(args.toolContext),
       })
+      if (!runPlan.capabilities.requestedCategories.isEmpty) {
+        args.toolContext.codingSession.enableToolCategories(
+          runPlan.capabilities.requestedCategories,
+          'agent run plan: capability request'
+        )
+      }
+      const zoneAllocation = runPlan.context.zoneAllocation
       // 把输入侧可用窗口下发给 coding session，供编辑工具做「上下文感知的编辑预算」。
       args.toolContext.codingSession.setUsableContextWindowTokens?.(
         zoneAllocation.usableContextWindow
       )
-      const toolExposure = applyRunProfileToolExposure(baseAllowedTools, runProfile, {
-        protectedTools,
-        toolDescriptors: enabledToolDescriptors,
-        toolSchemaChars: this.toolRegistry.estimateToolSerializedCharsByName?.(
-          args.toolContext,
-          baseAllowedTools
-        ),
-        maxToolSchemaCharsOverride: ContextMemoryBudgetGovernor.resolveZoneCharBudget(
-          zoneAllocation,
-          'tool-schemas'
-        ),
-        toolUsageScores: args.toolContext.codingSession.getToolUsageScores?.(),
-      })
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
-      let allowedTools = toolExposure.allowedTools
-      const bootstrapToolChoice =
-        bootstrapPlan.forcedToolChoice &&
-        allowedTools.includes(bootstrapPlan.forcedToolChoice.toolName)
-          ? bootstrapPlan.forcedToolChoice
-          : null
-      const nextBootstrapState = bootstrapToolChoice
-        ? bootstrapPlan.nextState
-        : this.getToolSpaceBootstrapState(args.toolContext)
-      this.setToolSpaceBootstrapState(args.toolContext, nextBootstrapState)
-      if (bootstrapPlan.forcedToolChoice && !bootstrapToolChoice) {
-        this.log.warn('tool-space bootstrap discovery tool is not exposed; skipping toolChoice', {
-          turn,
-          toolName: bootstrapPlan.forcedToolChoice.toolName,
-        })
-      }
+      let allowedTools = runPlan.capabilities.residentToolNames
+      const bootstrapToolChoice = runPlan.capabilities.forcedToolChoice ?? null
+      this.setToolSpaceBootstrapState(args.toolContext, runPlan.capabilities.bootstrapState)
       args.toolContext.setCurrentVisibleToolNames(allowedTools)
-      if (bootstrapToolChoice && bootstrapPlan.internalReminder) {
-        args.history.push(createInternalFollowUpMessage(bootstrapPlan.internalReminder))
+      for (const reminder of runPlan.prompt.internalReminders.filter(
+        (entry) => entry.phase === 'before-model'
+      )) {
+        args.history.push(createInternalFollowUpMessage(reminder.text))
+      }
+      if (bootstrapToolChoice && runPlan.capabilities.bootstrapReminder) {
         this.log.info('tool-space bootstrap forced discovery', {
           turn,
           toolName: bootstrapToolChoice.toolName,
-          pageInCategories: bootstrapPlan.pageInCategories,
+          pageInCategories: runPlan.capabilities.requestedCategories,
         })
+      }
+      const enabledToolDescriptors = runtimeToolCategories
+        .filter((entry) => runPlan.capabilities.enabledCategories.includes(entry.category.id))
+        .flatMap((entry) => entry.tools)
+      const baseAllowedTools = runPlan.capabilities.baseAllowedToolNames
+      const protectedTools = runPlan.capabilities.protectedToolNames
+      const toolExposure = {
+        allowedTools,
+        droppedTools: runPlan.capabilities.droppedToolNames,
+        maxToolCount: RunProfileDefinitions[runProfile].budget.maxToolCount,
       }
       // 缺页反馈：模型 page-in 的工具若被动态工具空间预算换出，在本轮开头提醒模型如何腾挪。
       const newlyEvictedPagedInTools = this.collectNewlyEvictedPagedInTools(
@@ -672,12 +647,7 @@ class SoloStreamLoop<
           evicted: newlyEvictedPagedInTools,
         })
       }
-      const promptBudget = isNumber(runProfileDefinition.budget.maxSystemPromptChars)
-        ? {
-            profile: runProfile,
-            maxChars: runProfileDefinition.budget.maxSystemPromptChars,
-          }
-        : null
+      const promptBudget = runPlan.prompt.promptBudget ?? null
 
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
       const promptStartedAt = Date.now()
@@ -937,17 +907,19 @@ class SoloStreamLoop<
           continue
         }
 
+        const bootstrapFallbackReminder = runPlan.prompt.internalReminders.find(
+          (entry) => entry.id === 'tool-space-bootstrap-before-model'
+        )?.text
         if (
           bootstrapToolChoice &&
-          bootstrapPlan.internalReminder &&
-          (this.getToolSpaceBootstrapState(args.toolContext).forcedDiscoveryCount ?? 0) < 2
+          bootstrapFallbackReminder &&
+          runPlan.recovery.ignoredToolChoice.enabled &&
+          (this.getToolSpaceBootstrapState(args.toolContext).forcedDiscoveryCount ?? 0) <=
+            runPlan.recovery.ignoredToolChoice.maxRetries
         ) {
           args.history.push(
             createInternalFollowUpMessage(
-              [
-                '[系统] 上一轮未执行必需的工具空间侦察。',
-                bootstrapPlan.internalReminder,
-              ].join('\n')
+              ['[系统] 上一轮未执行必需的工具空间侦察。', bootstrapFallbackReminder].join('\n')
             )
           )
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))

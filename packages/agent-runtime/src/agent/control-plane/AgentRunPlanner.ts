@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import type { RunProfileId } from '@velaros/core/types'
+import type { RunProfileId, RunProfileSelectionId } from '@velaros/core/types'
 
 import { RunProfileDefinitions } from '../RunProfile'
 
@@ -15,7 +15,7 @@ export interface BuildAgentRunPlanInput
   extends Omit<PlanCapabilityRunInput, 'messages' | 'runProfile' | 'toolSchemaCharBudget'> {
   history: ModelMessage[]
   roleRuntime: AgentRuntimePlan
-  requestedRunProfile: RunProfileId
+  requestedRunProfile: RunProfileSelectionId
 }
 
 function buildPromptRunPlan(input: {

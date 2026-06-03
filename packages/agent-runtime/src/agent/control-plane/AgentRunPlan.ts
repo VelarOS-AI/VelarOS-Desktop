@@ -4,6 +4,7 @@ import type {
   ChatProviderId,
   ModelRequestOptions,
   RunProfileId,
+  RunProfileSelectionId,
   ToolCategoryId,
   ToolDescriptor,
 } from '@velaros/core/types'
@@ -140,7 +141,7 @@ export interface AgentRunPlannerInput<TToolContext = unknown> {
   turn: number
   history: ModelMessage[]
   roleRuntime: AgentRuntimePlan
-  requestedRunProfile: RunProfileId
+  requestedRunProfile: RunProfileSelectionId
   toolContext: TToolContext
   roleAllowedTools: string[]
   configuredTools?: string[]
