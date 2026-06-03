@@ -139,3 +139,73 @@ test('buildAgentRunPlan records capability page faults in the ledger', () => {
     },
   ])
 })
+
+test('buildAgentRunPlan routes stale workspace evidence recovery', () => {
+  const toolSpaceTools = [
+    'tool_reflect',
+    'tool_map',
+    'tool_find',
+    'tool_page',
+    'tool_read',
+    'tool_replace',
+  ]
+  const plan = buildAgentRunPlan({
+    turn: 1,
+    history: [user('去读代码，根据当前系统实现判断')],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 200_000,
+      runProfile: 'balanced',
+      runProfileReason: 'test',
+    },
+    requestedRunProfile: 'balanced',
+    configuredTools: [...toolSpaceTools, WorkspaceKernelToolNames.read],
+    roleAllowedTools: [...toolSpaceTools, WorkspaceKernelToolNames.read],
+    currentVisibleToolNames: toolSpaceTools,
+    enabledToolCategoryIds: ['general', 'workspace-inspect'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: [],
+    visibleEnabledToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: toolSpaceTools.map((name) => descriptor(name, 'general')),
+      },
+      {
+        category: { id: 'workspace-inspect' as ToolCategoryId },
+        tools: [descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect')],
+      },
+    ],
+    runtimeToolCategories: [
+      {
+        category: { id: 'general' as ToolCategoryId },
+        tools: toolSpaceTools.map((name) => descriptor(name, 'general')),
+      },
+      {
+        category: { id: 'workspace-inspect' as ToolCategoryId },
+        tools: [descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect')],
+      },
+    ],
+    allowedToolCategoryIds: ['general', 'workspace-inspect'],
+    hasWorkspaceRoot: true,
+    toolSchemaChars: Object.fromEntries(
+      [...toolSpaceTools, WorkspaceKernelToolNames.read].map((name) => [name, 100])
+    ),
+    toolUsageScores: {},
+    workspaceEvidenceSnapshot: {
+      hasWorkspaceInspection: true,
+      needsChangeInspection: true,
+    },
+  })
+
+  assert.equal(plan.recovery.staleEvidence.action, 'reread-workspace')
+  assert.ok(
+    plan.prompt.internalReminders.some(
+      (reminder) =>
+        reminder.id === 'stale-workspace-evidence-before-model' &&
+        reminder.text.includes('重新读取')
+    )
+  )
+  const recoveryEntry = plan.ledger.find((entry) => entry.action === 'stale-evidence-reread-workspace')
+  assert.equal(recoveryEntry?.source, 'recovery')
+})

@@ -525,6 +525,7 @@ class SoloStreamLoop<
         ),
         toolUsageScores: args.toolContext.codingSession.getToolUsageScores?.(),
         bootstrapState: this.getToolSpaceBootstrapState(args.toolContext),
+        workspaceEvidenceSnapshot: args.toolContext.codingSession.getSnapshot(),
       })
       if (!runPlan.capabilities.requestedCategories.isEmpty) {
         args.toolContext.codingSession.enableToolCategories(

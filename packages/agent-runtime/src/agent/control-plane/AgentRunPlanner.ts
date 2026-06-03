@@ -16,13 +16,14 @@ import { createAgentRunPlanLedgerEntry } from './AgentRunPlanLedger'
 import { planCapabilityRun, type PlanCapabilityRunInput } from './CapabilityRunPlanner'
 import { planContextRun } from './ContextRunPlanner'
 import { buildIntentLedger, planAgentIntent } from './IntentPlanner'
-import { planRecoveryRun } from './RecoveryRunPlanner'
+import { planRecoveryRun, type WorkspaceEvidenceSnapshot } from './RecoveryRunPlanner'
 
 export interface BuildAgentRunPlanInput
   extends Omit<PlanCapabilityRunInput, 'messages' | 'runProfile' | 'toolSchemaCharBudget'> {
   history: ModelMessage[]
   roleRuntime: AgentRuntimePlan
   requestedRunProfile: RunProfileSelectionId
+  workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
 }
 
 function buildPromptRunPlan(input: {
@@ -57,6 +58,16 @@ function buildPromptRunPlan(input: {
       dedupeKey: 'capability-page-fault',
     })
   }
+  const staleEvidenceReminder = buildStaleEvidenceReminder(input.recovery)
+  if (staleEvidenceReminder) {
+    internalReminders.push({
+      id: 'stale-workspace-evidence-before-model',
+      phase: 'before-model',
+      reason: 'recovery planner detected stale workspace evidence',
+      text: staleEvidenceReminder,
+      dedupeKey: 'stale-workspace-evidence',
+    })
+  }
 
   const prompt: PromptRunPlan = {
     runProfile: input.runProfile,
@@ -71,6 +82,14 @@ function buildPromptRunPlan(input: {
   }
 
   return prompt
+}
+
+function buildStaleEvidenceReminder(recovery?: RecoveryRunPlan): Nullable<string> {
+  if (recovery?.staleEvidence.action !== 'reread-workspace') {
+    return null
+  }
+
+  return '[系统] Workspace evidence stale：已有工作区证据在后续变更后可能过期。本轮继续前必须重新读取相关文件、diff 或搜索结果；不要基于旧 evidence 下结论。'
 }
 
 function buildCapabilityPageFaultReminder(input: {
@@ -140,6 +159,8 @@ function buildAgentRunPlan(input: BuildAgentRunPlanInput): AgentRunPlan {
   const recovery = planRecoveryRun({
     forcedToolChoice: capabilities.forcedToolChoice,
     pageFaults: capabilities.pageFaults,
+    requiresWorkspaceEvidence: intent.requiresWorkspaceRead,
+    workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
   })
   const prompt = buildPromptRunPlan({
     runProfile: input.roleRuntime.runProfile,
@@ -184,6 +205,19 @@ function buildAgentRunPlan(input: BuildAgentRunPlanInput): AgentRunPlan {
             details: {
               action: recovery.missingCapability.action,
               pageFaults: capabilities.pageFaults,
+            },
+          }),
+        ]
+      : []),
+    ...(recovery.staleEvidence.action === 'reread-workspace'
+      ? [
+          createAgentRunPlanLedgerEntry({
+            source: 'recovery',
+            action: 'stale-evidence-reread-workspace',
+            reason: 'workspace evidence is stale after later workspace changes',
+            details: {
+              action: recovery.staleEvidence.action,
+              workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
             },
           }),
         ]

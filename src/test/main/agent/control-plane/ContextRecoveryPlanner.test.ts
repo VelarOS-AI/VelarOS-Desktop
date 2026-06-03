@@ -75,6 +75,19 @@ test('planRecoveryRun stops when a missing capability is blocked by role boundar
   assert.equal(recovery.missingCapability.action, 'stop')
 })
 
+test('planRecoveryRun rereads workspace when required evidence is stale', () => {
+  const recovery = planRecoveryRun({
+    forcedToolChoice: undefined,
+    requiresWorkspaceEvidence: true,
+    workspaceEvidenceSnapshot: {
+      hasWorkspaceInspection: true,
+      needsChangeInspection: true,
+    },
+  })
+
+  assert.equal(recovery.staleEvidence.action, 'reread-workspace')
+})
+
 test('resolveRecoveryContextOverflowAction reads the action from the run plan ladder', () => {
   const recovery = planRecoveryRun({ forcedToolChoice: undefined })
   recovery.contextOverflow.ladder = [{ kind: 'surrender', level: 99 }]

@@ -8,6 +8,13 @@ import type { RecoveryRunPlan, ToolPageFault } from './AgentRunPlan'
 export interface PlanRecoveryRunInput {
   forcedToolChoice?: { type: 'tool'; toolName: string } | undefined
   pageFaults?: readonly ToolPageFault[]
+  requiresWorkspaceEvidence?: boolean
+  workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
+}
+
+export interface WorkspaceEvidenceSnapshot {
+  hasWorkspaceInspection: boolean
+  needsChangeInspection: boolean
 }
 
 function resolveMissingCapabilityAction(
@@ -32,6 +39,17 @@ function resolveMissingCapabilityAction(
   return 'discover'
 }
 
+function resolveStaleEvidenceAction(input: {
+  requiresWorkspaceEvidence?: boolean
+  workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
+}): RecoveryRunPlan['staleEvidence']['action'] {
+  if (!input.requiresWorkspaceEvidence || !input.workspaceEvidenceSnapshot?.hasWorkspaceInspection) {
+    return 'none'
+  }
+
+  return input.workspaceEvidenceSnapshot.needsChangeInspection ? 'reread-workspace' : 'none'
+}
+
 function planRecoveryRun(input: PlanRecoveryRunInput): RecoveryRunPlan {
   const forced = Boolean(input.forcedToolChoice)
   return {
@@ -54,7 +72,7 @@ function planRecoveryRun(input: PlanRecoveryRunInput): RecoveryRunPlan {
       action: resolveMissingCapabilityAction(input.pageFaults),
     },
     staleEvidence: {
-      action: 'none',
+      action: resolveStaleEvidenceAction(input),
     },
   }
 }
