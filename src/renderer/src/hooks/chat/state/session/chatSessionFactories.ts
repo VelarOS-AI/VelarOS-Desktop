@@ -23,6 +23,7 @@ import { createMainBranch } from './sessionBranches.pure'
 let msgCounter = 0
 let traceCounter = 0
 let sessionCounter = 0
+let runCounter = 0
 
 type ChatRuntimeProgressFields = Pick<
   ChatRuntimeState,
@@ -61,6 +62,7 @@ type ChatRuntimeAwaitingFields = Pick<
 export const genId = (): string => `msg-${Date.now()}-${++msgCounter}`
 export const genTraceId = (): string => `trace-${Date.now()}-${++traceCounter}`
 export const genSessionId = (): string => `session-${Date.now()}-${++sessionCounter}`
+export const genRunId = (): string => `run-${Date.now()}-${++runCounter}`
 
 export const makeTextBlock = (text: string, tone: TextBlock['tone'] = 'default'): TextBlock => ({
   type: 'text',
@@ -76,10 +78,13 @@ export const makeThinkingBlock = (text: string, streamId?: string): ThinkingBloc
 
 export const createAssistantTextMessage = (
   text: string,
-  tone: TextBlock['tone'] = 'default'
+  tone: TextBlock['tone'] = 'default',
+  scope: Pick<ChatMessage, 'runId' | 'turnId'> = {}
 ): ChatMessage => ({
   id: genId(),
   role: 'assistant',
+  runId: scope.runId,
+  turnId: scope.turnId,
   blocks: [makeTextBlock(text, tone)],
   timestamp: Date.now(),
 })

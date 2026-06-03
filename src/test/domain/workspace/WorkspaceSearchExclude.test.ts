@@ -4,6 +4,8 @@
  * summary: 领域 · 工作区：验证工作区搜索排除的核心行为与回归场景。
  * area: domain
  */
+import '@velaros/core/extensions'
+
 import { strict as assert } from 'node:assert'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -56,11 +58,40 @@ test('ripgrep search does not inject project-specific excludes by default', asyn
   })
 
   assert.deepEqual(result.hits, [])
+  assert.ok(args.includes('--ignore-case'))
   assert.equal(args.includes('!node_modules'), false)
   assert.equal(args.includes('!dist'), false)
   assert.equal(args.includes('!coverage'), false)
   assert.equal(args.includes('!.git'), false)
   assert.equal(args.includes('--no-ignore'), false)
+})
+
+test('ripgrep search keeps explicit case-sensitive mode', async () => {
+  let args: string[] = []
+  const command: CommandProvider = {
+    run(input) {
+      args = input.args ?? []
+      return {
+        exitCode: 1,
+        stdout: '',
+        stderr: '',
+        durationMs: 0,
+      }
+    },
+  }
+
+  const result = await searchWithRipgrep({
+    rootAbs: '/workspace',
+    query: 'needle',
+    regex: false,
+    maxResults: 10,
+    command,
+    policy: DEFAULT_CORE_POLICY,
+    caseSensitive: true,
+  })
+
+  assert.deepEqual(result.hits, [])
+  assert.equal(args.includes('--ignore-case'), false)
 })
 
 test('ripgrep search can opt out of gitignore filtering', async () => {
@@ -89,6 +120,34 @@ test('ripgrep search can opt out of gitignore filtering', async () => {
 
   assert.deepEqual(result.hits, [])
   assert.ok(args.includes('--no-ignore'))
+})
+
+test('workspace search is case-insensitive by default in adapter fallback', async () => {
+  await withTempWorkspace(async (rootPath) => {
+    await mkdir(join(rootPath, 'src'), { recursive: true })
+    await writeFile(join(rootPath, 'src', 'app.txt'), 'Needle in plain text\n')
+
+    const workspace = await createWorkspace({ root: rootPath })
+    const defaultResult = await workspace.search({
+      query: 'needle',
+      root: 'src',
+      maxResults: 10,
+      useRipgrep: false,
+    })
+    assert.deepEqual(
+      defaultResult.hits.map((hit) => hit.path),
+      ['src/app.txt']
+    )
+
+    const strictResult = await workspace.search({
+      query: 'needle',
+      root: 'src',
+      maxResults: 10,
+      useRipgrep: false,
+      caseSensitive: true,
+    })
+    assert.deepEqual(strictResult.hits, [])
+  })
 })
 
 test('ripgrep search receives explicit policy and caller excludes before scanning', async () => {

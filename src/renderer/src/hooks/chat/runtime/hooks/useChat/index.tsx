@@ -40,6 +40,7 @@ import {
   createFreshSession,
   createInitialState,
   createTraceEvent,
+  genRunId,
   getActiveSession,
   makeTextBlock,
   serializeMessages,
@@ -47,7 +48,11 @@ import {
 } from '../../../state/session/chatSessionState'
 
 import { ChatContext, type ChatContextValue, type UseChatReturn } from './chatContext'
-import { buildAutoMemoryRequestPlan, buildMemorySaveCardBlock } from './pure'
+import {
+  buildAutoMemoryRequestPlan,
+  buildMemorySaveCardBlock,
+  resolveLatestRunCompactionBoundary,
+} from './pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
 import { useChatQueuedSubmissionDrainEffect } from './useChatQueuedSubmissionDrain'
@@ -99,9 +104,12 @@ function getContextViewRestoreBlocker(
 
 function createGatewayTaskMessage(event: ChatDevSessionUpsertEvent): ChatMessage {
   const timestamp = event.createdAt || Date.now()
+  const runId = genRunId()
   return {
     id: `msg-gateway-task:${event.sessionId}`,
     role: 'user',
+    runId,
+    turnId: runId,
     blocks: [makeTextBlock(event.objective.trim() || event.title)],
     timestamp,
   }
@@ -236,6 +244,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           throw new RendererError('当前会话没有可压缩的上下文。')
         }
 
+        const boundary = resolveLatestRunCompactionBoundary(session.messages)
+        if (!boundary) {
+          throw new RendererError('当前最后一轮之前没有可压缩的显式运行上下文。')
+        }
+
         const usage = buildChatContextUsageSnapshot({
           messages: session.messages,
           turnContexts: session.turnContexts,
@@ -243,22 +256,18 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           selectedModel: session.selectedModel || chatConfigRef.current.model,
           systemPromptAppend: chatConfigRef.current.systemPromptAppend,
         })
-        const lastMessage = toNullable(session.messages.at(-1))
         const result = await rendererIpc.chat.compactChatContext({
           sessionId,
-          messages: serializeMessages(session.messages),
-          sourceMessageCount: session.messages.length,
-          sourceLastMessageId: toNullable(lastMessage?.id),
-          sourceLastMessageTimestamp: toNullable(lastMessage?.timestamp),
+          messages: serializeMessages(boundary.sourceMessages),
+          sourceMessageCount: boundary.sourceMessageCount,
+          sourceLastMessageId: boundary.sourceLastMessageId,
+          sourceLastMessageTimestamp: boundary.sourceLastMessageTimestamp,
           parentViewId: toNullable(session.contextView?.id),
           trigger,
           model: usage?.model ?? session.selectedModel ?? chatConfigRef.current.model,
           contextWindow: usage?.contextWindow,
           systemPromptAppend: chatConfigRef.current.systemPromptAppend,
-          minPercent:
-            trigger === 'auto'
-              ? ContextUsageCompactionPercent
-              : 0,
+          minPercent: 0,
           evidenceLedger: session.runtime.evidenceLedger,
         })
 
@@ -840,14 +849,14 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         continue
       }
 
-      const lastMessage = toNullable(session.messages.at(-1))
-      if (!lastMessage) {
+      const boundary = resolveLatestRunCompactionBoundary(session.messages)
+      if (!boundary) {
         continue
       }
 
       if (
-        session.contextView?.sourceLastMessageId === lastMessage.id &&
-        session.contextView.coveredMessageCount >= session.messages.length
+        session.contextView?.sourceLastMessageId === boundary.sourceLastMessageId &&
+        session.contextView.coveredMessageCount >= boundary.sourceMessageCount
       ) {
         continue
       }

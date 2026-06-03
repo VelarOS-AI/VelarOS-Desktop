@@ -4,6 +4,7 @@ export {
   createRuntimeState,
   createSession,
   genId,
+  genRunId,
   genSessionId,
   genTraceId,
   makeTextBlock,

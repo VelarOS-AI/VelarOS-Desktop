@@ -137,6 +137,10 @@ export interface SerializedImageAttachment {
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
+  /** 一次用户提交触发的完整运行边界；用于上下文压缩识别最后一轮。 */
+  runId?: string
+  /** 当前聊天轮次边界；初始与 runId 相同，后续可细分多 turn 运行。 */
+  turnId?: string
   /** 结构化内容块列表；纯文本时 blocks 只有一个 TextBlock */
   blocks: ContentBlock[]
   attachments?: ChatAttachmentMeta[]
@@ -158,6 +162,12 @@ export interface ChatMessage {
  * 将 ChatMessage 的 blocks 扁平化，方便主进程直接转为 ai SDK CoreMessage
  */
 export interface SerializedMessage {
+  /** 来源 ChatMessage id，用于跨进程校验压缩边界。 */
+  messageId?: string
+  /** 来源 ChatMessage runId。 */
+  runId?: string
+  /** 来源 ChatMessage turnId。 */
+  turnId?: string
   role: 'user' | 'assistant'
   /** 纯文本块 */
   textBlocks: string[]

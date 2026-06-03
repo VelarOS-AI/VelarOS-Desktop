@@ -103,6 +103,25 @@ test('late done event does not turn an aborted run marker into completed', () =>
   assert.equal(result.session.messageRunMarkers[0]?.status, 'aborted')
 })
 
+test('retrying turn removes the partial assistant message before replay', () => {
+  const runningSession = createRunningSession('session-retry-partial')
+
+  const result = applyStreamStateToSession(runningSession, {
+    kind: 'retrying-turn',
+    turn: 1,
+    attempt: 1,
+    maxAttempts: 5,
+    message: 'terminated',
+  })
+
+  assert.equal(result.session.messages.length, 0)
+  assert.equal(result.session.runtime.status, 'running')
+  assert.equal(result.session.runtime.connectionRetryAttempt, 1)
+  assert.equal(result.session.runtime.connectionRetryMaxAttempts, 5)
+  assert.equal(result.session.runtime.connectionRetryMessage, 'terminated')
+  assert.equal(result.session.trace.at(-1)?.kind, 'reconnecting')
+})
+
 test('provider request context usage updates the runtime estimate before send', () => {
   const result = applyStreamStateToSession(createRunningSession('session-context-estimate'), {
     kind: 'context-usage-estimate',

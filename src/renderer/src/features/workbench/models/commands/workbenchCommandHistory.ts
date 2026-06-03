@@ -1,5 +1,7 @@
 import { isRecord, readNumberScalar as readNumber } from '@utils'
 
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+
 export interface WorkbenchCommandHistoryItem {
   command: string
   lastRunAt: number
@@ -12,75 +14,77 @@ const STORAGE_KEY = 'velaros.workbench.command-history.v1'
 const MAX_HISTORY_ITEMS = 8
 const log = Log.tag('workbench-command-history')
 
-function readCommandHistoryMap(
-  storage = window.localStorage
-): Record<string, WorkbenchCommandHistoryItem[]> {
-  try {
-    const raw = storage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return {}
-    }
-
-    const parsed = JSON.parse(raw)
-    if (!isRecord(parsed)) {
-      return {}
-    }
-
-    const result: Record<string, WorkbenchCommandHistoryItem[]> = {}
-    for (const [projectId, value] of Object.entries(parsed)) {
-      if (!isArray(value)) {
-        continue
-      }
-
-      const items = value
-        .map((item): Nullable<WorkbenchCommandHistoryItem> => {
-          if (!isRecord(item)) {
-            return null
-          }
-
-          const command = trimmedStringOrEmpty(item.command)
-          const lastRunAt = readNumber(item.lastRunAt)
-          const durationMs = readNumber(item.durationMs)
-          const exitCode = numberOrNull(item.exitCode)
-          if (!command || !lastRunAt || !isPresent(durationMs)) {
-            return null
-          }
-
-          return {
-            command,
-            lastRunAt,
-            lastSuccess: isTrue(item.lastSuccess),
-            durationMs,
-            exitCode,
-          }
-        })
-        .filter((item): item is WorkbenchCommandHistoryItem => !!item)
-        .slice(0, MAX_HISTORY_ITEMS)
-
-      if (!items.isEmpty) {
-        result[projectId] = items
-      }
-    }
-
-    return result
-  } catch (error) {
-    log.debug('读取 workbench 命令历史失败，使用空历史', {
-      error: String(error),
-    })
+function normalizeCommandHistoryMap(value: unknown): Record<string, WorkbenchCommandHistoryItem[]> {
+  if (!isRecord(value)) {
     return {}
   }
+
+  const result: Record<string, WorkbenchCommandHistoryItem[]> = {}
+  for (const [projectId, historyValue] of Object.entries(value)) {
+    if (!isArray(historyValue)) {
+      continue
+    }
+
+    const items = historyValue
+      .map((item): Nullable<WorkbenchCommandHistoryItem> => {
+        if (!isRecord(item)) {
+          return null
+        }
+
+        const command = trimmedStringOrEmpty(item.command)
+        const lastRunAt = readNumber(item.lastRunAt)
+        const durationMs = readNumber(item.durationMs)
+        const exitCode = numberOrNull(item.exitCode)
+        if (!command || !lastRunAt || !isPresent(durationMs)) {
+          return null
+        }
+
+        return {
+          command,
+          lastRunAt,
+          lastSuccess: isTrue(item.lastSuccess),
+          durationMs,
+          exitCode,
+        }
+      })
+      .filter((item): item is WorkbenchCommandHistoryItem => !!item)
+      .slice(0, MAX_HISTORY_ITEMS)
+
+    if (!items.isEmpty) {
+      result[projectId] = items
+    }
+  }
+
+  return result
+}
+
+const workbenchCommandHistoryStore = createLocalStorageJsonStore<
+  Record<string, WorkbenchCommandHistoryItem[]>
+>({
+  key: STORAGE_KEY,
+  fallback: () => ({}),
+  normalize: normalizeCommandHistoryMap,
+  log,
+  readErrorMessage: '读取 workbench 命令历史失败，使用空历史',
+  writeErrorMessage: '写入 workbench 命令历史失败',
+})
+
+function readCommandHistoryMap(
+  storage?: StorageLike
+): Record<string, WorkbenchCommandHistoryItem[]> {
+  return workbenchCommandHistoryStore.read(storage)
 }
 
 function writeCommandHistoryMap(
   map: Record<string, WorkbenchCommandHistoryItem[]>,
-  storage = window.localStorage
+  storage?: StorageLike
 ): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(map))
+  workbenchCommandHistoryStore.write(map, storage)
 }
 
 export function readWorkbenchCommandHistory(
   projectId: string,
-  storage = window.localStorage
+  storage?: StorageLike
 ): WorkbenchCommandHistoryItem[] {
   return readCommandHistoryMap(storage)[projectId] ?? []
 }
@@ -88,7 +92,7 @@ export function readWorkbenchCommandHistory(
 export function saveWorkbenchCommandHistory(
   projectId: string,
   items: WorkbenchCommandHistoryItem[],
-  storage = window.localStorage
+  storage?: StorageLike
 ): void {
   const map = readCommandHistoryMap(storage)
   map[projectId] = items.slice(0, MAX_HISTORY_ITEMS)
@@ -98,7 +102,7 @@ export function saveWorkbenchCommandHistory(
 export function upsertWorkbenchCommandHistory(
   projectId: string,
   item: WorkbenchCommandHistoryItem,
-  storage = window.localStorage
+  storage?: StorageLike
 ): WorkbenchCommandHistoryItem[] {
   const current = readWorkbenchCommandHistory(projectId, storage)
   const next = [item, ...current.filter((candidate) => candidate.command !== item.command)].slice(

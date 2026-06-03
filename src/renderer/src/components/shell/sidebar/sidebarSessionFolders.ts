@@ -1,3 +1,5 @@
+import { createLocalStorageJsonStore } from '@utils/storage'
+
 export interface SidebarSessionFolder {
   id: string
   name: string
@@ -11,6 +13,7 @@ export interface SidebarSessionFolderConfig {
 }
 
 const SidebarSessionFolderConfigStorageKey = 'velaros.sidebar.sessionFolders.v1'
+const log = Log.tag('sidebar-session-folders')
 
 const EmptySidebarSessionFolderConfig: SidebarSessionFolderConfig = {
   folders: [],
@@ -73,22 +76,22 @@ export function normalizeSidebarSessionFolderConfig(
   return { folders, sessionFolderMap }
 }
 
+const sidebarSessionFolderConfigStore = createLocalStorageJsonStore<SidebarSessionFolderConfig>({
+  key: SidebarSessionFolderConfigStorageKey,
+  fallback: EmptySidebarSessionFolderConfig,
+  normalize: normalizeSidebarSessionFolderConfig,
+  log,
+  readErrorLevel: 'warn',
+  readErrorMessage: 'failed to load session folder config',
+  writeErrorMessage: 'failed to save session folder config',
+})
+
 export function loadSidebarSessionFolderConfig(): SidebarSessionFolderConfig {
-  try {
-    const raw = localStorage.getItem(SidebarSessionFolderConfigStorageKey)
-    return normalizeSidebarSessionFolderConfig(raw ? JSON.parse(raw) : null)
-  } catch (error) {
-    Log.tag('sidebar-session-folders').warn('failed to load session folder config', { error })
-    return EmptySidebarSessionFolderConfig
-  }
+  return sidebarSessionFolderConfigStore.read()
 }
 
 export function saveSidebarSessionFolderConfig(config: SidebarSessionFolderConfig): void {
-  try {
-    localStorage.setItem(SidebarSessionFolderConfigStorageKey, JSON.stringify(config))
-  } catch (error) {
-    Log.tag('sidebar-session-folders').warn('failed to save session folder config', { error })
-  }
+  sidebarSessionFolderConfigStore.write(config)
 }
 
 export function createSidebarSessionFolder(name: string, folders: SidebarSessionFolder[]) {

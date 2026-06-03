@@ -28,6 +28,7 @@ import {
 type GatewayFetch = typeof fetch
 type GatewayFetchInit = Parameters<GatewayFetch>[1]
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
+type ProviderOptionValue = NonNullable<ProviderOptions[string]>
 
 const openRouterReasoningMergeLog = logRuntime.tag('AirJellyOpenRouterReasoningMerge')
 const AirJellyMaxOutputTokensHardLimit = 32_000
@@ -366,22 +367,7 @@ function createAirJellyReasoningProviderOptions(
   switch (config.provider) {
     case 'anthropic':
     case 'bedrock': {
-      const anthropicOptions = supportsAdaptiveAnthropicThinking(config.model)
-        ? {
-            sendReasoning: true,
-            thinking: {
-              type: 'adaptive',
-              display: 'summarized',
-            },
-            effort: resolveThinkingDepthEffort(config.thinkingDepth),
-          }
-        : {
-            sendReasoning: true,
-            thinking: {
-              type: 'enabled',
-              budgetTokens: resolveThinkingBudget(maxOutputTokens, config.thinkingDepth),
-            },
-          }
+      const anthropicOptions = createAirJellyAnthropicReasoningOptions(config, maxOutputTokens)
 
       return {
         anthropic: anthropicOptions,
@@ -407,8 +393,31 @@ function createAirJellyReasoningProviderOptions(
   }
 }
 
-/** Claude 4.6+ 系列支持 adaptive thinking。 */
-function supportsAdaptiveAnthropicThinking(model: string): boolean {
+function createAirJellyAnthropicReasoningOptions(
+  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>,
+  maxOutputTokens?: number
+): ProviderOptionValue {
+  if (supportsAirJellyAdaptiveClaudeThinking(config.model)) {
+    return {
+      sendReasoning: true,
+      thinking: {
+        type: 'adaptive',
+        display: 'summarized',
+      },
+      effort: resolveThinkingDepthEffort(config.thinkingDepth),
+    }
+  }
+
+  return {
+    sendReasoning: true,
+    thinking: {
+      type: 'enabled',
+      budgetTokens: resolveThinkingBudget(maxOutputTokens, config.thinkingDepth),
+    },
+  }
+}
+
+function supportsAirJellyAdaptiveClaudeThinking(model: string): boolean {
   return CLAUDE_ADAPTIVE_THINKING_MATCHERS.some((matcher) => matcher.test(model))
 }
 

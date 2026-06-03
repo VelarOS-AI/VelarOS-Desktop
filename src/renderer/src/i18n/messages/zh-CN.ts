@@ -959,7 +959,8 @@ export const zhCNMessages = {
     preflightProviderInvalidDescription: '当前供应商的 API Key 校验未通过，请先修正后再开始对话。',
     openModelSettings: '前往设置',
     apiKeyInvalid: 'API Key 未配置或无效，请到 Settings > AI Model 检查当前 provider 的 API Key。',
-    connectionInterrupted: '连接中断，已重试但仍未恢复。请检查网络或稍后再试。',
+    connectionInterrupted: '连接中断。请检查网络或稍后再试。',
+    connectionInterruptedAfterRetry: '连接中断，已重试但仍未恢复。请检查网络或稍后再试。',
     contextCapacityExceeded:
       '模型上下文容量已满，本次请求无法发送。请缩短消息、移除较大的附件，或压缩/新建对话后再试。',
     runTerminated: '运行被终止',

@@ -9,11 +9,9 @@
  * 显示格式、持久化、捕获（事件到短串）是应用特化逻辑，仍由本文件内部实现。
  */
 
-import {
-  type KeyBindingPress,
-  matchKeyBindingPress,
-  parseKeybinding,
-} from 'tinykeys'
+import { type KeyBindingPress, matchKeyBindingPress, parseKeybinding } from 'tinykeys'
+
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 const log = Log.tag('workbench-keyboard-shortcuts')
 
@@ -292,31 +290,30 @@ export function normalizeWorkbenchKeyboardShortcutMap(
   )
 }
 
-export function readWorkbenchKeyboardShortcutMap(
-  storage: Storage = window.localStorage
-): WorkbenchKeyboardShortcutMap {
-  try {
-    const raw = storage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return DEFAULT_WORKBENCH_KEYBOARD_SHORTCUT_MAP
-    }
+const workbenchKeyboardShortcutStore = createLocalStorageJsonStore<WorkbenchKeyboardShortcutMap>({
+  key: STORAGE_KEY,
+  fallback: DEFAULT_WORKBENCH_KEYBOARD_SHORTCUT_MAP,
+  normalize: (value) =>
+    normalizeWorkbenchKeyboardShortcutMap(value as Partial<WorkbenchKeyboardShortcutMap>),
+  log,
+  readErrorLevel: 'warn',
+  readErrorMessage: '工作台快捷键配置读取失败',
+  writeErrorMessage: '工作台快捷键配置写入失败',
+})
 
-    return normalizeWorkbenchKeyboardShortcutMap(
-      JSON.parse(raw) as Partial<WorkbenchKeyboardShortcutMap>
-    )
-  } catch (error) {
-    log.warn('工作台快捷键配置读取失败', { error })
-    return DEFAULT_WORKBENCH_KEYBOARD_SHORTCUT_MAP
-  }
+export function readWorkbenchKeyboardShortcutMap(
+  storage?: StorageLike
+): WorkbenchKeyboardShortcutMap {
+  return workbenchKeyboardShortcutStore.read(storage)
 }
 
 export function saveWorkbenchKeyboardShortcutMap(
   map: WorkbenchKeyboardShortcutMap,
-  storage: Storage = window.localStorage,
+  storage: StorageLike | undefined = undefined,
   target: Window = window
 ): void {
   const normalized = normalizeWorkbenchKeyboardShortcutMap(map)
-  storage.setItem(STORAGE_KEY, JSON.stringify(normalized))
+  workbenchKeyboardShortcutStore.write(normalized, storage)
   target.dispatchEvent(
     new CustomEvent(WORKBENCH_KEYMAP_CHANGED_EVENT, {
       detail: normalized,
@@ -332,5 +329,5 @@ export function getWorkbenchKeyboardShortcut(
     shortcutMatchesEvent(keymap[definition.action], event)
   )?.action
 
-  return (toNullable(action))
+  return toNullable(action)
 }

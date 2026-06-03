@@ -144,7 +144,7 @@ test('AirJelly reasoning derives provider thinking budget from maxOutputTokens',
   )
 })
 
-test('AirJelly reasoning enables summarized adaptive thinking for Claude 4.6', () => {
+test('AirJelly reasoning matches pi-ai adaptive thinking for Claude 4.6 gateway streams', () => {
   const providerOptions = createAirJellyReasoningProviderOptions(
     createConfig({ reasoning: true, maxOutputTokens: 12_000 })
   ) as Record<string, { thinking: { type: string; display?: string }; effort?: string }>

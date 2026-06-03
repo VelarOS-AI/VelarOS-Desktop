@@ -1003,7 +1003,8 @@ export const enUSMessages = {
     openModelSettings: 'Open settings',
     apiKeyInvalid:
       'The API key is missing or invalid. Check the current provider API key in Settings > AI Model.',
-    connectionInterrupted:
+    connectionInterrupted: 'The connection dropped. Check your network or try again later.',
+    connectionInterruptedAfterRetry:
       'The connection dropped and retries did not recover it. Check your network or try again later.',
     contextCapacityExceeded:
       'The model context is full, so this request could not be sent. Shorten the message, remove large attachments, or compact/start a new chat before trying again.',

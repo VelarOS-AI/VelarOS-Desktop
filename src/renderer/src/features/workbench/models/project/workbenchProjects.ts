@@ -1,5 +1,7 @@
 import { isRecord, readNumberScalar as readNumber, readStringScalar as readString } from '@utils'
 
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+
 export interface WorkbenchProject {
   id: string
   name: string
@@ -35,55 +37,52 @@ export function createWorkbenchProject(rootPath: string, now = Date.now()): Work
   }
 }
 
-export function readWorkbenchProjects(storage = window.localStorage): WorkbenchProject[] {
-  try {
-    const raw = storage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return []
-    }
-
-    const parsed = JSON.parse(raw)
-    if (!isArray(parsed)) {
-      return []
-    }
-
-    return parsed
-      .map((item): Nullable<WorkbenchProject> => {
-        if (!isRecord(item)) {
-          return null
-        }
-
-        const id = readString(item.id)
-        const name = readString(item.name)
-        const rootPath = readString(item.rootPath)
-        const createdAt = readNumber(item.createdAt)
-        if (!id || !name || !rootPath || !createdAt) {
-          return null
-        }
-
-        return {
-          id,
-          name,
-          rootPath,
-          createdAt,
-          lastOpenedAt: readNumber(item.lastOpenedAt),
-          pinned: isTrue(item.pinned),
-        }
-      })
-      .filter((project): project is WorkbenchProject => !!project)
-  } catch (error) {
-    log.debug('读取 workbench 项目列表失败，使用空列表', {
-      error: String(error),
-    })
+function normalizeWorkbenchProjects(value: unknown): WorkbenchProject[] {
+  if (!isArray(value)) {
     return []
   }
+
+  return value
+    .map((item): Nullable<WorkbenchProject> => {
+      if (!isRecord(item)) {
+        return null
+      }
+
+      const id = readString(item.id)
+      const name = readString(item.name)
+      const rootPath = readString(item.rootPath)
+      const createdAt = readNumber(item.createdAt)
+      if (!id || !name || !rootPath || !createdAt) {
+        return null
+      }
+
+      return {
+        id,
+        name,
+        rootPath,
+        createdAt,
+        lastOpenedAt: readNumber(item.lastOpenedAt),
+        pinned: isTrue(item.pinned),
+      }
+    })
+    .filter((project): project is WorkbenchProject => !!project)
 }
 
-export function saveWorkbenchProjects(
-  projects: WorkbenchProject[],
-  storage = window.localStorage
-): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(projects))
+const workbenchProjectsStore = createLocalStorageJsonStore<WorkbenchProject[]>({
+  key: STORAGE_KEY,
+  fallback: () => [],
+  normalize: normalizeWorkbenchProjects,
+  log,
+  readErrorMessage: '读取 workbench 项目列表失败，使用空列表',
+  writeErrorMessage: '写入 workbench 项目列表失败',
+})
+
+export function readWorkbenchProjects(storage?: StorageLike): WorkbenchProject[] {
+  return workbenchProjectsStore.read(storage)
+}
+
+export function saveWorkbenchProjects(projects: WorkbenchProject[], storage?: StorageLike): void {
+  workbenchProjectsStore.write(projects, storage)
 }
 
 export function getWorkbenchSessionId(projectId: string): string {

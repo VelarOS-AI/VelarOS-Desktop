@@ -3,10 +3,48 @@ import type { ChatSession } from '@hooks/chat'
 
 import { genId } from '../session/chatSessionState'
 
-export function createAssistantMessage(blocks: ChatMessage['blocks']): ChatMessage {
+type ChatMessageRunScope = Pick<ChatMessage, 'runId' | 'turnId'>
+
+function isNonBlank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function resolveLatestRunScope(session: ChatSession): ChatMessageRunScope {
+  const latest = [...session.messages]
+    .reverse()
+    .find((message) => isNonBlank(message.runId) && isNonBlank(message.turnId))
+
+  return {
+    runId: latest?.runId,
+    turnId: latest?.turnId,
+  }
+}
+
+function applyRunScope(
+  session: ChatSession,
+  message: ChatMessage
+): ChatMessage {
+  if (isNonBlank(message.runId) && isNonBlank(message.turnId)) {
+    return message
+  }
+
+  const scope = resolveLatestRunScope(session)
+  return {
+    ...message,
+    runId: message.runId ?? scope.runId,
+    turnId: message.turnId ?? scope.turnId,
+  }
+}
+
+export function createAssistantMessage(
+  blocks: ChatMessage['blocks'],
+  scope: ChatMessageRunScope = {}
+): ChatMessage {
   return {
     id: genId(),
     role: 'assistant',
+    runId: scope.runId,
+    turnId: scope.turnId,
     blocks,
     timestamp: Date.now(),
   }
@@ -16,7 +54,7 @@ export function appendAssistantMessage(session: ChatSession, message: ChatMessag
   return {
     ...session,
     updatedAt: Date.now(),
-    messages: [...session.messages, message],
+    messages: [...session.messages, applyRunScope(session, message)],
   }
 }
 

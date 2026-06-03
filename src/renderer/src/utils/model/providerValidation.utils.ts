@@ -1,5 +1,6 @@
 import { getModelProviderManifest } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
+import { createLocalStorageJsonStore } from '@utils/storage'
 
 export type CachedProviderValidation = {
   status: 'valid' | 'invalid'
@@ -13,6 +14,17 @@ export type ProviderRuntimeValidationMessages = {
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
 const log = Log.tag('provider-validation-cache')
+const providerValidationCacheStore = createLocalStorageJsonStore<
+  Record<string, CachedProviderValidation>
+>({
+  key: ProviderValidationCacheStorageKey,
+  fallback: {},
+  normalize: (value) =>
+    value && isObject(value) ? (value as Record<string, CachedProviderValidation>) : {},
+  log,
+  readErrorMessage: '读取 provider 校验缓存失败，使用空缓存',
+  writeErrorMessage: '写入 provider 校验缓存失败',
+})
 
 export function normalizeBaseURL(baseURL: string): string {
   return baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
@@ -68,24 +80,11 @@ export function getProviderValidationSignature(
 }
 
 function readProviderValidationCache(): Record<string, CachedProviderValidation> {
-  try {
-    const raw = window.localStorage.getItem(ProviderValidationCacheStorageKey)
-    if (!raw) {
-      return {}
-    }
-
-    const parsed = JSON.parse(raw) as Record<string, CachedProviderValidation>
-    return parsed && isObject(parsed) ? parsed : {}
-  } catch (error) {
-    log.debug('读取 provider 校验缓存失败，使用空缓存', {
-      error: String(error),
-    })
-    return {}
-  }
+  return providerValidationCacheStore.read()
 }
 
 function writeProviderValidationCache(cache: Record<string, CachedProviderValidation>): void {
-  window.localStorage.setItem(ProviderValidationCacheStorageKey, JSON.stringify(cache))
+  providerValidationCacheStore.write(cache)
 }
 
 export function getCachedProviderValidation(signature: string): Nullable<CachedProviderValidation> {

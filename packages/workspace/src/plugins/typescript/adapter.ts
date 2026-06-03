@@ -1,3 +1,5 @@
+import { isTrue } from "@velaros/core/typeGuards";
+
 import type { FileAdapter, FileAdapterFactory } from "../../types/adapter.js";
 import type { FileSnapshot } from "../../types/snapshot.js";
 import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../../types/target.js";
@@ -68,23 +70,24 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
         },
         search({ snapshot, query, maxResults, caseSensitive }) {
           const parsed = parseTs(snapshot.path, snapshot.content ?? "");
-          const ql = isFalse(caseSensitive) ? query.toLowerCase() : query;
+          const caseInsensitive = !isTrue(caseSensitive);
+          const ql = caseInsensitive ? query.toLowerCase() : query;
           return parsed.symbols
             .filter((symbol) => {
-              const name = isFalse(caseSensitive) ? symbol.name.toLowerCase() : symbol.name;
-              const kind = isFalse(caseSensitive) ? symbol.kind.toLowerCase() : symbol.kind;
+              const name = caseInsensitive ? symbol.name.toLowerCase() : symbol.name;
+              const kind = caseInsensitive ? symbol.kind.toLowerCase() : symbol.kind;
               const container = symbol.container ?? "";
-              const c = isFalse(caseSensitive) ? container.toLowerCase() : container;
+              const c = caseInsensitive ? container.toLowerCase() : container;
               return name.includes(ql) || kind.includes(ql) || c.includes(ql);
             })
             .slice(0, maxResults ?? 50)
             .map((symbol) => {
               const exact =
-                isFalse(caseSensitive)
+                caseInsensitive
                   ? symbol.name.toLowerCase() === query.toLowerCase()
                   : symbol.name === query;
               const partial =
-                isFalse(caseSensitive)
+                caseInsensitive
                   ? symbol.name.toLowerCase().includes(query.toLowerCase())
                   : symbol.name.includes(query);
               return {

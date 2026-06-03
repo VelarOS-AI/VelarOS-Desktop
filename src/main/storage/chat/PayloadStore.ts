@@ -66,17 +66,19 @@ class ChatPayloadStore {
       Object.keys(normalized.assistantMessages).isEmpty &&
       Object.keys(normalized.toolResults).isEmpty
     ) {
+      if (!existsSync(filePath)) {
+        return
+      }
+
       await rm(filePath, { force: true })
       return
     }
 
-    await writeJsonFileAtomically(filePath, {
-      version: 2,
-      savedAt: Date.now(),
-      userMessages: normalized.userMessages,
-      assistantMessages: normalized.assistantMessages,
-      toolResults: normalized.toolResults,
-    } satisfies StoredChatPayloadFile)
+    if (await this.hasUnchangedPayloadContent(filePath, normalized)) {
+      return
+    }
+
+    await writeJsonFileAtomically(filePath, this.buildStoredPayload(normalized))
   }
 
   /** 同步写入，仅在 beforeunload / sendSync 通道中使用，确保关闭前数据落盘；同样走 tmp + rename。 */
@@ -92,17 +94,19 @@ class ChatPayloadStore {
       Object.keys(normalized.assistantMessages).isEmpty &&
       Object.keys(normalized.toolResults).isEmpty
     ) {
+      if (!existsSync(filePath)) {
+        return
+      }
+
       rmSync(filePath, { force: true })
       return
     }
 
-    writeJsonFileAtomicallySync(filePath, {
-      version: 2,
-      savedAt: Date.now(),
-      userMessages: normalized.userMessages,
-      assistantMessages: normalized.assistantMessages,
-      toolResults: normalized.toolResults,
-    } satisfies StoredChatPayloadFile)
+    if (this.hasUnchangedPayloadContentSync(filePath, normalized)) {
+      return
+    }
+
+    writeJsonFileAtomicallySync(filePath, this.buildStoredPayload(normalized))
   }
 
   /**
@@ -205,6 +209,65 @@ class ChatPayloadStore {
 
   private getPayloadFilePath(sessionId: string): string {
     return join(storagePathService.getSessionWorkspaceDir(sessionId), WorkspacePayloadFileName)
+  }
+
+  private buildStoredPayload(
+    normalized: ChatSessionWorkspacePayloadSnapshot
+  ): StoredChatPayloadFile {
+    return {
+      version: 2,
+      savedAt: Date.now(),
+      userMessages: normalized.userMessages,
+      assistantMessages: normalized.assistantMessages,
+      toolResults: normalized.toolResults,
+    }
+  }
+
+  private async hasUnchangedPayloadContent(
+    filePath: string,
+    normalized: ChatSessionWorkspacePayloadSnapshot
+  ): Promise<boolean> {
+    if (!existsSync(filePath)) {
+      return false
+    }
+
+    const existing = await this.loadSessionPayloads(normalized.sessionId)
+    return this.payloadContentFingerprint(existing) === this.payloadContentFingerprint(normalized)
+  }
+
+  private hasUnchangedPayloadContentSync(
+    filePath: string,
+    normalized: ChatSessionWorkspacePayloadSnapshot
+  ): boolean {
+    if (!existsSync(filePath)) {
+      return false
+    }
+
+    const existing = this.loadSessionPayloadsSync(normalized.sessionId)
+    return this.payloadContentFingerprint(existing) === this.payloadContentFingerprint(normalized)
+  }
+
+  private payloadContentFingerprint(snapshot: ChatSessionWorkspacePayloadSnapshot): string {
+    return this.stableJsonStringify({
+      version: 2,
+      userMessages: snapshot.userMessages,
+      assistantMessages: snapshot.assistantMessages,
+      toolResults: snapshot.toolResults,
+    })
+  }
+
+  private stableJsonStringify(value: unknown): string {
+    return JSON.stringify(value, (_key, item: unknown) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        return item
+      }
+
+      return Object.fromEntries(
+        Object.keys(item as Record<string, unknown>)
+          .sort()
+          .map((key) => [key, (item as Record<string, unknown>)[key]])
+      )
+    })
   }
 
   private normalizeSnapshot(

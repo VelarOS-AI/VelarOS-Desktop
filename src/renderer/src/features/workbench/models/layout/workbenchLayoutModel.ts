@@ -1,5 +1,7 @@
 import { readNumberScalar as readNumber } from '@utils'
 
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+
 export type WorkbenchResizablePane = 'command' | 'file' | 'right'
 
 export interface WorkbenchLayoutSizes {
@@ -51,26 +53,19 @@ export function normalizeWorkbenchLayoutSizes(
   }
 }
 
-export function readWorkbenchLayoutSizes(storage = window.localStorage): WorkbenchLayoutSizes {
-  try {
-    const raw = storage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return DEFAULT_WORKBENCH_LAYOUT_SIZES
-    }
+const workbenchLayoutSizesStore = createLocalStorageJsonStore<WorkbenchLayoutSizes>({
+  key: STORAGE_KEY,
+  fallback: DEFAULT_WORKBENCH_LAYOUT_SIZES,
+  normalize: (value) => normalizeWorkbenchLayoutSizes(value as Partial<WorkbenchLayoutSizes>),
+  log,
+  readErrorMessage: '读取 workbench 布局尺寸失败，使用默认尺寸',
+  writeErrorMessage: '写入 workbench 布局尺寸失败',
+})
 
-    const parsed = JSON.parse(raw) as Partial<WorkbenchLayoutSizes>
-    return normalizeWorkbenchLayoutSizes(parsed)
-  } catch (error) {
-    log.debug('读取 workbench 布局尺寸失败，使用默认尺寸', {
-      error: String(error),
-    })
-    return DEFAULT_WORKBENCH_LAYOUT_SIZES
-  }
+export function readWorkbenchLayoutSizes(storage?: StorageLike): WorkbenchLayoutSizes {
+  return workbenchLayoutSizesStore.read(storage)
 }
 
-export function saveWorkbenchLayoutSizes(
-  sizes: WorkbenchLayoutSizes,
-  storage = window.localStorage
-): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(normalizeWorkbenchLayoutSizes(sizes)))
+export function saveWorkbenchLayoutSizes(sizes: WorkbenchLayoutSizes, storage?: StorageLike): void {
+  workbenchLayoutSizesStore.write(normalizeWorkbenchLayoutSizes(sizes), storage)
 }

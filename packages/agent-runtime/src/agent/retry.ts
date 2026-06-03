@@ -95,6 +95,7 @@ interface ConnectionRetryOptions {
   phase: 'stream' | 'query'
   turn: Nullable<number>
   abortSignal: AbortSignal
+  allowRetryAfterVisibleOutput?: boolean
   hasVisibleOutput?: () => boolean
   hasToolUse?: () => boolean
   onRetry?: (error: AppError, attempt: number) => void
@@ -157,6 +158,7 @@ class RetryPolicy {
     attempt: number,
     options: {
       abortSignal: AbortSignal
+      allowRetryAfterVisibleOutput?: boolean
       hasVisibleOutput?: () => boolean
       hasToolUse?: () => boolean
     }
@@ -183,7 +185,11 @@ class RetryPolicy {
 
     const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
 
-    if (!isArgsValidationFailure && !!options.hasVisibleOutput?.()) {
+    if (
+      !isArgsValidationFailure &&
+      !options.allowRetryAfterVisibleOutput &&
+      !!options.hasVisibleOutput?.()
+    ) {
       return false
     }
 

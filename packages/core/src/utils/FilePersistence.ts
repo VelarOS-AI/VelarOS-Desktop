@@ -5,13 +5,14 @@ import {
   type WriteFileOptions,
   writeFileSync,
 } from 'node:fs'
-import { mkdir, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import { logRuntime } from '../logger'
 
 const DefaultEncoding: BufferEncoding = 'utf-8'
 const log = logRuntime.tag('FilePersistence')
+let atomicTempFileCounter = 0
 
 interface AtomicTextFileWriteOptions {
   encoding?: BufferEncoding
@@ -30,6 +31,11 @@ function toWriteFileOptions(options: AtomicTextFileWriteOptions = {}): WriteFile
   }
 }
 
+function createAtomicTempPath(filePath: string): string {
+  atomicTempFileCounter = (atomicTempFileCounter + 1) % Number.MAX_SAFE_INTEGER
+  return `${filePath}.${process.pid}.${Date.now()}.${atomicTempFileCounter}.tmp`
+}
+
 /**
  * 原子写文本文件：先写同目录临时文件，再 rename 覆盖正式文件。
  * 这样进程在写入中途退出时，正式文件不会留下半截内容。
@@ -40,12 +46,12 @@ async function writeTextFileAtomically(
   options: AtomicTextFileWriteOptions = {}
 ): Promise<void> {
   await mkdir(dirname(filePath), { recursive: true })
-  const tmpPath = `${filePath}.tmp`
+  const tmpPath = createAtomicTempPath(filePath)
   try {
     await writeFile(tmpPath, content, toWriteFileOptions(options))
     await rename(tmpPath, filePath)
   } catch (error) {
-    await unlink(tmpPath).catch((cleanupError) => {
+    await rm(tmpPath, { force: true }).catch((cleanupError) => {
       log.warn('原子写入失败后清理临时文件失败', {
         cleanupError,
         tmpPath,
@@ -62,7 +68,7 @@ function writeTextFileAtomicallySync(
   options: AtomicTextFileWriteOptions = {}
 ): void {
   mkdirSync(dirname(filePath), { recursive: true })
-  const tmpPath = `${filePath}.tmp`
+  const tmpPath = createAtomicTempPath(filePath)
   try {
     writeFileSync(tmpPath, content, toWriteFileOptions(options))
     renameSync(tmpPath, filePath)

@@ -205,11 +205,17 @@ class StreamTurn {
           phase: 'stream',
           turn: args.turn,
           abortSignal: args.abortSignal,
+          allowRetryAfterVisibleOutput: true,
           hasVisibleOutput: () => turnState.hasVisibleOutput,
           hasToolUse: () => turnState.hasToolUse,
-          onRetry: (_error, attempt) => {
+          onRetry: (error, attempt) => {
             args.events.emitRuntime(
-              ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
+              ChatRuntimeEvents.retryingTurn(
+                args.turn,
+                attempt,
+                MaxConnectionRetryAttempts,
+                error.message
+              )
             )
           },
         }

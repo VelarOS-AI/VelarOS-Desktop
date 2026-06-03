@@ -43,9 +43,14 @@ interface ArtifactManifestSnippet {
   warning: LooseOptional<string>
 }
 
+function looksLikeCompleteJsonContainer(value: string): boolean {
+  return (value.startsWith('{') && value.endsWith('}')) ||
+    (value.startsWith('[') && value.endsWith(']'))
+}
+
 function maybeParseJson(value: string): any {
   const trimmed = value.trim()
-  if (!trimmed || (!trimmed.startsWith('{') && !trimmed.startsWith('['))) {
+  if (!trimmed || !looksLikeCompleteJsonContainer(trimmed)) {
     return null
   }
 

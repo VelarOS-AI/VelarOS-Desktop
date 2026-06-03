@@ -20,6 +20,15 @@ interface AutoMemoryRequestPlan {
   input: MemoryCreateFromChatQaInput
 }
 
+export interface LatestRunCompactionBoundary {
+  latestRunId: string
+  latestTurnId: string
+  sourceMessages: ChatMessage[]
+  sourceMessageCount: number
+  sourceLastMessageId: Nullable<string>
+  sourceLastMessageTimestamp: Nullable<number>
+}
+
 export function removeQueuedSubmission(
   queue: Record<string, QueuedChatSubmission[]>,
   sessionId: string,
@@ -130,6 +139,44 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
       conversationMessageCount: session.messages.length,
       conversationTurnCount,
     },
+  }
+}
+
+export function resolveLatestRunCompactionBoundary(
+  messages: ChatMessage[]
+): Nullable<LatestRunCompactionBoundary> {
+  const latestUserIndex = findLastMessageIndex(
+    messages,
+    (message) => message.role === 'user' && message.guidanceStatus !== 'pending'
+  )
+  if (latestUserIndex < 0) {
+    return null
+  }
+
+  const latestUser = messages[latestUserIndex]
+  if (!isNonBlankString(latestUser.runId) || !isNonBlankString(latestUser.turnId)) {
+    return null
+  }
+
+  const latestRunId = latestUser.runId
+  const latestTurnId = latestUser.turnId
+  const latestRunStartIndex = messages.findIndex(
+    (message) => message.runId === latestRunId && message.turnId === latestTurnId
+  )
+  if (latestRunStartIndex <= 0) {
+    return null
+  }
+
+  const sourceMessages = messages.slice(0, latestRunStartIndex)
+  const sourceLastMessage = sourceMessages.last
+
+  return {
+    latestRunId,
+    latestTurnId,
+    sourceMessages,
+    sourceMessageCount: sourceMessages.length,
+    sourceLastMessageId: toNullable(sourceLastMessage?.id),
+    sourceLastMessageTimestamp: toNullable(sourceLastMessage?.timestamp),
   }
 }
 

@@ -107,8 +107,14 @@ export function applyCachedChatStreamEvent(
       return
     case 'error': {
       const appError = AppError.from(event.payload, 'IPC')
-      const message = formatChatErrorMessage(appError, context.locale)
-      context.updateSession(sessionId, (session) => applyStreamErrorToSession(session, message))
+      context.updateSession(sessionId, (session) =>
+        applyStreamErrorToSession(
+          session,
+          formatChatErrorMessage(appError, context.locale, {
+            didRetry: isPresent(session.runtime.connectionRetryAttempt),
+          })
+        )
+      )
       context.markSessionStreaming(sessionId, false)
       context.clearPendingStreamState(sessionId)
       return
@@ -167,9 +173,15 @@ export function applyLiveChatStreamEvent(
       return
     case 'error': {
       const appError = AppError.from(event.payload, 'IPC')
-      const message = formatChatErrorMessage(appError, context.locale)
       context.flushPendingTextDelta(sessionId, true)
-      context.updateSession(sessionId, (session) => applyStreamErrorToSession(session, message))
+      context.updateSession(sessionId, (session) =>
+        applyStreamErrorToSession(
+          session,
+          formatChatErrorMessage(appError, context.locale, {
+            didRetry: isPresent(session.runtime.connectionRetryAttempt),
+          })
+        )
+      )
       context.markSessionStreaming(sessionId, false)
       context.clearPendingStreamState(sessionId)
       return
@@ -191,6 +203,13 @@ function applyStreamStateEvent(
     context.flushPendingTextDelta(sessionId, true)
     context.getPendingStreamState(sessionId).pendingDonePayload = payload
     context.finalizePendingStop(sessionId)
+    return
+  }
+
+  if (payload.kind === 'retrying-turn') {
+    context.flushPendingTextDelta(sessionId, true)
+    context.updateSession(sessionId, (session) => applyStreamStateToSession(session, payload).session)
+    context.clearPendingStreamState(sessionId)
     return
   }
 

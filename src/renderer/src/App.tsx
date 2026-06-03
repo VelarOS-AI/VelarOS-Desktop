@@ -12,10 +12,6 @@ import { AppShell } from '@velaros/ui-velar'
 import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@components/business'
 import { Sidebar, TopBar } from '@components/shell'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
-import {
-  getChatDebugPanelOpen,
-  setChatDebugPanelOpen as persistChatDebugPanelOpen,
-} from '@utils/chat/chatDebugPanelStorage'
 import { isSettingsFocusTarget, isSettingsTab } from '@utils/settings/settingsRouteGuards'
 import {
   getStandaloneWorkbenchProjectId,
@@ -103,7 +99,7 @@ function MainApp(): ReactElement {
   const navigate = useNavigate()
   const { t } = useI18n()
   const { sidebarCollapsed, setSidebarCollapsed, toggleSidebar } = useLayout()
-  const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(getChatDebugPanelOpen)
+  const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const { messages, currentSession, conversationVersion, isStreaming, runtime, ensureSessionKind } =
@@ -124,8 +120,14 @@ function MainApp(): ReactElement {
     focus: requestedFocusParam,
     request: requestedKeyParam,
   } = useSearchParamValues(settingsSearchParamKeys)
-  const requestedTab = optionalWhenLazy(isSettingsTab(requestedTabParam), () => requestedTabParam as SettingsTab)
-  const requestedFocus = optionalWhenLazy(isSettingsFocusTarget(requestedFocusParam), () => requestedFocusParam as SettingsFocusTarget)
+  const requestedTab = optionalWhenLazy(
+    isSettingsTab(requestedTabParam),
+    () => requestedTabParam as SettingsTab
+  )
+  const requestedFocus = optionalWhenLazy(
+    isSettingsFocusTarget(requestedFocusParam),
+    () => requestedFocusParam as SettingsFocusTarget
+  )
   const requestedKeyValue = requestedKeyParam ? +requestedKeyParam : Number.NaN
   const requestedKey = optionalWhenLazy(Number.isFinite(requestedKeyValue), () => requestedKeyValue)
 
@@ -146,11 +148,7 @@ function MainApp(): ReactElement {
   }
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
-    setChatDebugPanelOpenState((previous) => {
-      const value = isFunction(next) ? next(previous) : next
-      persistChatDebugPanelOpen(value)
-      return value
-    })
+    setChatDebugPanelOpenState((previous) => (isFunction(next) ? next(previous) : next))
   }, [])
 
   const handleBrowserLayoutActiveChange = useCallback(
@@ -245,13 +243,15 @@ function MainApp(): ReactElement {
         <BugIcon size={15} />
       </IconButton>
     ) : null
-  const topBarRightSlot =
-    optionalWhenLazy((chatDebugButton || (!isChatBrowserLayoutActive && devWorkbenchTopActions)), () => (
+  const topBarRightSlot = optionalWhenLazy(
+    chatDebugButton || (!isChatBrowserLayoutActive && devWorkbenchTopActions),
+    () => (
       <>
         {!isChatBrowserLayoutActive && devWorkbenchTopActions}
         {chatDebugButton}
       </>
-    ))
+    )
+  )
   const routeRenderContext: PageRouteRenderContext = {
     currentSessionKind: currentSession.kind,
     chat: {
@@ -291,7 +291,8 @@ function MainApp(): ReactElement {
         header={
           <TopBar
             meta={{
-              contextControl: optionalWhen(isBrowserLayoutCapablePage, ((
+              contextControl: optionalWhen(
+                isBrowserLayoutCapablePage,
                 <>
                   <div
                     id={BROWSER_TOPBAR_CONTROLS_ID}
@@ -314,7 +315,7 @@ function MainApp(): ReactElement {
                     </div>
                   ) : null}
                 </>
-              ))),
+              ),
               contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
             }}
             actions={{

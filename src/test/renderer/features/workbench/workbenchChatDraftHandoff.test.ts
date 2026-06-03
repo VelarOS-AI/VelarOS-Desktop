@@ -56,7 +56,7 @@ test('workbench chat draft handoff writes workbench agent surface metadata', () 
   assert.equal(localStorage.getItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY), null)
 })
 
-test('workbench chat draft handoff maps legacy dev-workbench context to workbench surface', () => {
+test('workbench chat draft handoff ignores unsupported developer context payloads', () => {
   const localStorage = storage()
   const createdAt = Date.now()
   localStorage.setItem(
@@ -72,7 +72,5 @@ test('workbench chat draft handoff maps legacy dev-workbench context to workbenc
 
   const consumed = takeWorkbenchChatDraftHandoff(createdAt, 60_000, localStorage)
 
-  assert.equal(consumed?.id, 'legacy-handoff')
-  assert.equal(consumed?.agentSurfaceId, 'workbench-ai')
-  assert.equal(consumed?.developerContext, null)
+  assert.equal(consumed, null)
 })

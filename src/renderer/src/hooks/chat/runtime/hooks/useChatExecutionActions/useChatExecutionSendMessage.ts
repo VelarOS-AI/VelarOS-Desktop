@@ -34,6 +34,7 @@ import {
 } from '../../../state/session/chatExecutionActions'
 import {
   genId,
+  genRunId,
   getActiveSession,
   makeTextBlock,
   serializeMessages,
@@ -48,11 +49,14 @@ import { buildBranchName, divergeIntoNewBranch } from '../../../state/session/se
 function createUserMessage(
   submission: ChatComposerSubmission,
   normalizedText: string,
-  guidanceStatus?: ChatMessage['guidanceStatus']
+  guidanceStatus?: ChatMessage['guidanceStatus'],
+  scope: Pick<ChatMessage, 'runId' | 'turnId'> = {}
 ): ChatMessage {
   return {
     id: genId(),
     role: 'user',
+    runId: scope.runId,
+    turnId: scope.turnId,
     blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
     attachments: optionalWhen((!submission.attachments.isEmpty), submission.attachments),
     browserElementSelections:
@@ -60,6 +64,24 @@ function createUserMessage(
     serialized: submission.serialized,
     guidanceStatus,
     timestamp: Date.now(),
+  }
+}
+
+function createRunScope(runId = genRunId()): Pick<ChatMessage, 'runId' | 'turnId'> {
+  return {
+    runId,
+    turnId: runId,
+  }
+}
+
+function resolveLatestRunScope(session: ChatSession): Pick<ChatMessage, 'runId' | 'turnId'> {
+  const latest = [...session.messages]
+    .reverse()
+    .find((message) => isNonBlankString(message.runId) && isNonBlankString(message.turnId))
+
+  return {
+    runId: latest?.runId,
+    turnId: latest?.turnId,
   }
 }
 
@@ -173,7 +195,8 @@ export function useChatExecutionSendMessage({
       const message = createUserMessage(
         submission,
         normalizedText,
-        optionalWhenLazy(submission.isGuidance, () => 'pending')
+        optionalWhenLazy(submission.isGuidance, () => 'pending'),
+        createRunScope()
       )
       enqueueDeferredSubmission({
         id: message.id,
@@ -192,6 +215,7 @@ export function useChatExecutionSendMessage({
       const userMessage: ChatMessage = {
         id: genId(),
         role: 'user',
+        ...resolveLatestRunScope(sessionForStreamingChecks),
         blocks: [makeTextBlock(normalizedText)],
         timestamp: Date.now(),
       }
@@ -217,7 +241,8 @@ export function useChatExecutionSendMessage({
     const userMessage = createUserMessage(
       submission,
       normalizedText,
-      optionalWhenLazy(submission.isGuidance, () => 'sent')
+      optionalWhenLazy(submission.isGuidance, () => 'sent'),
+      createRunScope()
     )
 
     try {

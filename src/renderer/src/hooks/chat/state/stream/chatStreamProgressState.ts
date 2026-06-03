@@ -5,6 +5,7 @@ import type {
   StreamDonePayload,
   StreamPhasePayload,
   StreamReconnectingPayload,
+  StreamRetryingTurnPayload,
   StreamTurnEndPayload,
   StreamTurnStartPayload,
   StreamUsageTelemetryPayload,
@@ -198,6 +199,30 @@ export function applyReconnectingState(
       reconnectingTracePayload,
     ),
   }
+}
+
+export function applyRetryingTurnState(
+  session: ChatSession,
+  payload: StreamRetryingTurnPayload
+): ChatStreamSessionUpdateResult {
+  const lastMessage = session.messages.last
+  const nextSession =
+    lastMessage?.role === 'assistant'
+      ? {
+          ...session,
+          messages: session.messages.slice(0, -1),
+          messageRunMarkers: session.messageRunMarkers.filter(
+            (marker) => marker.messageId !== lastMessage.id
+          ),
+        }
+      : session
+
+  return applyReconnectingState(nextSession, {
+    kind: 'reconnecting',
+    attempt: payload.attempt,
+    maxAttempts: payload.maxAttempts,
+    message: payload.message,
+  })
 }
 
 export function applyAbortedState(

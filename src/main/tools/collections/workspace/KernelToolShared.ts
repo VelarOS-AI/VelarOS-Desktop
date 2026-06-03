@@ -144,7 +144,7 @@ export const workspaceRegexParam = parameterDescription({
 
 export const workspaceCaseSensitiveParam = parameterDescription({
   description: '是否区分大小写。',
-  notes: ['文本模式默认 true。'],
+  notes: ['默认 false；只有显式传 true 时才区分大小写。'],
 })
 
 export const workspaceMaxResultsParam = parameterDescription({

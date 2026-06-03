@@ -10,6 +10,7 @@ import {
   applyDoneState,
   applyPhaseState,
   applyReconnectingState,
+  applyRetryingTurnState,
   applyStreamEndToSession,
   applyTurnEndState,
   applyTurnStartState,
@@ -36,6 +37,8 @@ export function applyStreamStateToSession(
       return applyTurnEndState(session, payload)
     case 'reconnecting':
       return applyReconnectingState(session, payload)
+    case 'retrying-turn':
+      return applyRetryingTurnState(session, payload)
     case 'aborted':
       return applyAbortedState(session, payload)
     case 'awaiting-confirmation':

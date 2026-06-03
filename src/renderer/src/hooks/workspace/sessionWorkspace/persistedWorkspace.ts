@@ -12,6 +12,7 @@ import type {
   SystemOverview,
 } from '@shared/types'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
+import { createLocalStorageJsonStore } from '@utils/storage'
 
 const log = Log.tag('session-workspace-persistence')
 
@@ -36,6 +37,17 @@ const EmptyPersistedSessionWorkspace: PersistedSessionWorkspace = {
 }
 
 const MaxBrowserHistoryEntries = 50
+const persistedWorkspaceMapStore = createLocalStorageJsonStore<
+  Record<string, Partial<PersistedSessionWorkspace>>
+>({
+  key: SESSION_WORKSPACE_STORAGE_KEY,
+  fallback: {},
+  normalize: (value) =>
+    value && isObject(value) ? (value as Record<string, Partial<PersistedSessionWorkspace>>) : {},
+  log,
+  readErrorMessage: '会话工作区快照读取失败',
+  writeErrorMessage: '会话工作区快照写入失败',
+})
 
 function normalizeWorkspaceRoots(roots: string[]): string[] {
   return roots
@@ -87,14 +99,17 @@ function normalizeBrowserNavigationHistoryEntries(
     normalizedEntries.push({
       url: normalizedUrl,
       title: readStringScalar(title),
-      pageState:isString(pageState) && pageState ? pageState : null,
+      pageState: isString(pageState) && pageState ? pageState : null,
     })
   }
 
   return normalizedEntries.slice(-MaxBrowserHistoryEntries)
 }
 
-function normalizeBrowserNavigationHistoryIndex(index: number | undefined, entries: BrowserNavigationHistoryEntry[]): number {
+function normalizeBrowserNavigationHistoryIndex(
+  index: number | undefined,
+  entries: BrowserNavigationHistoryEntry[]
+): number {
   if (entries.isEmpty) {
     return -1
   }
@@ -182,23 +197,18 @@ function mergeBrowserNavigationHistory(
 }
 
 function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> {
+  const parsed = persistedWorkspaceMapStore.read()
   try {
-    const raw = window.localStorage.getItem(SESSION_WORKSPACE_STORAGE_KEY)
-
-    if (!raw) {
-      return {}
-    }
-
-    const parsed = JSON.parse(raw) as Record<string, Partial<PersistedSessionWorkspace>>
     const entries = Object.entries(parsed).map(([sessionId, workspace]) => {
       const browserSiteUrl = isString(workspace?.browserSiteUrl)
-          ? toNullable(normalizeBrowserDisplayUrl(workspace.browserSiteUrl))
-          : null
+        ? toNullable(normalizeBrowserDisplayUrl(workspace.browserSiteUrl))
+        : null
       const browserSiteUrls = normalizeBrowserSiteUrls([
         ...(isString(workspace?.browserSiteUrl) ? [workspace.browserSiteUrl] : []),
         ...(isArray(workspace?.browserSiteUrls) ? workspace.browserSiteUrls : []),
       ])
-      const browserNavigationHistory = normalizeBrowserNavigationHistoryEntries(isArray(workspace?.browserNavigationHistory)
+      const browserNavigationHistory = normalizeBrowserNavigationHistoryEntries(
+        isArray(workspace?.browserNavigationHistory)
           ? workspace.browserNavigationHistory
           : getLegacyBrowserNavigationHistoryUrls(browserSiteUrl, browserSiteUrls)
       )
@@ -211,7 +221,11 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
           browserSiteUrl,
           browserSiteUrls,
           browserNavigationHistory,
-          browserNavigationHistoryIndex: normalizeBrowserNavigationHistoryIndex(optionalWhen((isNumber(workspace?.browserNavigationHistoryIndex)), workspace.browserNavigationHistoryIndex),
+          browserNavigationHistoryIndex: normalizeBrowserNavigationHistoryIndex(
+            optionalWhen(
+              isNumber(workspace?.browserNavigationHistoryIndex),
+              workspace.browserNavigationHistoryIndex
+            ),
             browserNavigationHistory
           ),
         } satisfies PersistedSessionWorkspace,
@@ -226,11 +240,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
 }
 
 function persistWorkspaceMap(workspaceMap: Record<string, PersistedSessionWorkspace>): void {
-  try {
-    window.localStorage.setItem(SESSION_WORKSPACE_STORAGE_KEY, JSON.stringify(workspaceMap))
-  } catch (error) {
-    log.warn('会话工作区快照写入失败', { error })
-  }
+  persistedWorkspaceMapStore.write(workspaceMap)
 }
 
 export function loadPersistedSessionWorkspace(sessionId: string): PersistedSessionWorkspace {
@@ -290,13 +300,19 @@ export function toPersistedSessionWorkspace(
     roots,
     activeRoot,
     browserSiteUrl: toNullable(normalizeBrowserDisplayUrl(overview.browserSiteContext?.url)),
-    browserSiteUrls: mergeBrowserSiteUrls(previousWorkspace.browserSiteUrls, overview.browserSiteContext?.url),
+    browserSiteUrls: mergeBrowserSiteUrls(
+      previousWorkspace.browserSiteUrls,
+      overview.browserSiteContext?.url
+    ),
     browserNavigationHistory: browserNavigationHistory.entries,
     browserNavigationHistoryIndex: browserNavigationHistory.index,
   }
 }
 
-export function persistSessionWorkspace(sessionId: string, workspace: PersistedSessionWorkspace): void {
+export function persistSessionWorkspace(
+  sessionId: string,
+  workspace: PersistedSessionWorkspace
+): void {
   const browserNavigationHistory = normalizeBrowserNavigationHistoryEntries(
     workspace.browserNavigationHistory
   )

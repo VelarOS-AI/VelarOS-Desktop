@@ -1,5 +1,7 @@
 import * as ts from 'typescript'
 
+import { isTrue } from '@velaros/core/typeGuards'
+
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from '../types/adapter.js'
 import type { FileSnapshot } from '../types/snapshot.js'
 import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from '../types/target.js'
@@ -328,12 +330,14 @@ export function jsTsAdapterFactory(): FileAdapterFactory {
         parse({ snapshot }) {
           return { ok: true, diagnostics: [], symbols: findJsTsSymbols(snapshot.content ?? '') }
         },
-        search({ snapshot, query, maxResults }) {
-          const q = query.toLowerCase()
+        search({ snapshot, query, maxResults, caseSensitive }) {
+          const q = isTrue(caseSensitive) ? query : query.toLowerCase()
           return findJsTsSymbols(snapshot.content ?? '')
-            .filter(
-              (s) => s.name.toLowerCase().includes(q) || s.container?.toLowerCase().includes(q)
-            )
+            .filter((s) => {
+              const name = isTrue(caseSensitive) ? s.name : s.name.toLowerCase()
+              const container = isTrue(caseSensitive) ? s.container : s.container?.toLowerCase()
+              return name.includes(q) || container?.includes(q)
+            })
             .slice(0, maxResults ?? 20)
             .map((s) => ({
               path: snapshot.path,

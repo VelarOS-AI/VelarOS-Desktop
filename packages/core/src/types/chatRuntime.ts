@@ -137,6 +137,14 @@ export interface StreamReconnectingPayload {
   message?: LooseOptional<string>
 }
 
+export interface StreamRetryingTurnPayload {
+  kind: 'retrying-turn'
+  turn: number
+  attempt: number
+  maxAttempts?: LooseOptional<number>
+  message?: LooseOptional<string>
+}
+
 export interface StreamDonePayload {
   kind: 'done'
   message?: string
@@ -176,6 +184,7 @@ export type ChatRuntimeEvent =
   | StreamTurnStartPayload
   | StreamTurnEndPayload
   | StreamReconnectingPayload
+  | StreamRetryingTurnPayload
   | StreamDonePayload
   | StreamAbortedPayload
   | StreamErrorPayload
@@ -247,6 +256,21 @@ export const ChatRuntimeEvents = {
   ): StreamReconnectingPayload {
     return {
       kind: 'reconnecting',
+      attempt,
+      maxAttempts: (toNullable(maxAttempts)),
+      message: (toNullable(message)),
+    }
+  },
+
+  retryingTurn(
+    turn: number,
+    attempt: number,
+    maxAttempts?: LooseOptional<number>,
+    message?: LooseOptional<string>
+  ): StreamRetryingTurnPayload {
+    return {
+      kind: 'retrying-turn',
+      turn,
       attempt,
       maxAttempts: (toNullable(maxAttempts)),
       message: (toNullable(message)),

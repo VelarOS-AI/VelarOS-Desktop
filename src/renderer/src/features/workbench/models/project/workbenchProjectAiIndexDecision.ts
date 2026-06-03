@@ -1,42 +1,44 @@
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+
 export type WorkbenchProjectAiIndexDecision = 'skipped'
 
 const STORAGE_KEY = 'velaros.workbench.project-ai-index-decisions.v1'
 const log = Log.tag('workbench-project-ai-index-decision')
 
-function readDecisionMap(
-  storage: Storage = window.localStorage
-): Record<string, WorkbenchProjectAiIndexDecision> {
-  try {
-    const raw = storage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return {}
-    }
-
-    const parsed = JSON.parse(raw)
-    if (!isPlainObject(parsed)) {
-      return {}
-    }
-
-    const decisions: Record<string, WorkbenchProjectAiIndexDecision> = {}
-    for (const [projectId, value] of Object.entries(parsed)) {
-      if (value === 'skipped') {
-        decisions[projectId] = value
-      }
-    }
-    return decisions
-  } catch (error) {
-    log.debug('读取项目 AI 索引决策失败，使用空决策表', {
-      error: String(error),
-    })
+function normalizeDecisionMap(value: unknown): Record<string, WorkbenchProjectAiIndexDecision> {
+  if (!isPlainObject(value)) {
     return {}
   }
+
+  const decisions: Record<string, WorkbenchProjectAiIndexDecision> = {}
+  for (const [projectId, decision] of Object.entries(value)) {
+    if (decision === 'skipped') {
+      decisions[projectId] = decision
+    }
+  }
+  return decisions
+}
+
+const workbenchProjectAiIndexDecisionStore = createLocalStorageJsonStore<
+  Record<string, WorkbenchProjectAiIndexDecision>
+>({
+  key: STORAGE_KEY,
+  fallback: () => ({}),
+  normalize: normalizeDecisionMap,
+  log,
+  readErrorMessage: '读取项目 AI 索引决策失败，使用空决策表',
+  writeErrorMessage: '写入项目 AI 索引决策失败',
+})
+
+function readDecisionMap(storage?: StorageLike): Record<string, WorkbenchProjectAiIndexDecision> {
+  return workbenchProjectAiIndexDecisionStore.read(storage)
 }
 
 function writeDecisionMap(
   decisions: Record<string, WorkbenchProjectAiIndexDecision>,
-  storage: Storage = window.localStorage
+  storage?: StorageLike
 ): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(decisions))
+  workbenchProjectAiIndexDecisionStore.write(decisions, storage)
 }
 
 export function getWorkbenchProjectAiIndexDecision(
@@ -60,10 +62,7 @@ export function setWorkbenchProjectAiIndexDecision(
   )
 }
 
-export function clearWorkbenchProjectAiIndexDecision(
-  projectId: string,
-  storage?: Storage
-): void {
+export function clearWorkbenchProjectAiIndexDecision(projectId: string, storage?: Storage): void {
   const decisions = readDecisionMap(storage)
   delete decisions[projectId]
   writeDecisionMap(decisions, storage)

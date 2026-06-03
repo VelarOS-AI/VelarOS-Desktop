@@ -16,6 +16,7 @@ import {
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
 import type { ChatSession } from '@hooks/chat'
+import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
 
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 
@@ -26,6 +27,15 @@ import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 const LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE =
   'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
 const log = Log.tag('chat-stream-tool-state')
+const suppressCapabilityAutoApprovalNoticeStore = createLocalStorageJsonStore<boolean>({
+  key: LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE,
+  fallback: false,
+  normalize: normalizeLocalStorageBooleanFlag,
+  log,
+  readErrorMessage: '读取自动批准提示抑制状态失败，按未抑制处理',
+  writeErrorLevel: 'debug',
+  writeErrorMessage: '写入自动批准提示抑制状态失败，忽略浏览器存储异常',
+})
 
 /**
  * 单会话内证据账本的保留上限。
@@ -76,27 +86,12 @@ function appendAndCapEvidenceLedger(
   return survivors.sort((left, right) => left.index - right.index).map((entry) => entry.record)
 }
 
-function isNoticeGloballySuppressed(storageKey: string): boolean {
-  try {
-    return window.localStorage.getItem(storageKey) === '1'
-  } catch (error) {
-    log.debug('读取自动批准提示抑制状态失败，按未抑制处理', {
-      storageKey,
-      error: String(error),
-    })
-    return false
-  }
+function isNoticeGloballySuppressed(): boolean {
+  return suppressCapabilityAutoApprovalNoticeStore.read()
 }
 
-function markNoticeGloballyShown(storageKey: string): void {
-  try {
-    window.localStorage.setItem(storageKey, '1')
-  } catch (error) {
-    log.debug('写入自动批准提示抑制状态失败，忽略浏览器存储异常', {
-      storageKey,
-      error: String(error),
-    })
-  }
+function markNoticeGloballyShown(): void {
+  suppressCapabilityAutoApprovalNoticeStore.write(true)
 }
 
 // ─── 重复卡片去重 ─────────────────────────────────────────────────────────────
@@ -345,14 +340,14 @@ export function applyNoticeToSession(
 ): ChatSession {
   switch (event.kind) {
     case 'capability-auto-approval': {
-      if (isNoticeGloballySuppressed(LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE)) {
+      if (isNoticeGloballySuppressed()) {
         return session
       }
       const notice = event.payload as CapabilityAutoApprovalNotice
       if (!notice?.id || hasShownCapabilityAutoApprovalNotice(session)) {
         return session
       }
-      markNoticeGloballyShown(LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE)
+      markNoticeGloballyShown()
       return appendAssistantBlock(session, { type: 'capability-auto-approval', notice })
     }
 

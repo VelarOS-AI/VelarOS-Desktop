@@ -1,3 +1,5 @@
+import { isTrue } from "@velaros/core/typeGuards";
+
 import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
@@ -75,12 +77,13 @@ export function treeSitterAdapterFactory(options: TreeSitterPluginOptions): File
         },
         async search({ snapshot, query, maxResults, caseSensitive }) {
           const parsed = await adapter.parse!({ snapshot });
-          const ql = isFalse(caseSensitive) ? query.toLowerCase() : query;
+          const caseInsensitive = !isTrue(caseSensitive);
+          const ql = caseInsensitive ? query.toLowerCase() : query;
           return (parsed.symbols ?? [])
             .filter((s) => {
-              const name = isFalse(caseSensitive) ? s.name.toLowerCase() : s.name;
+              const name = caseInsensitive ? s.name.toLowerCase() : s.name;
               const container = s.container ?? "";
-              const c = isFalse(caseSensitive) ? container.toLowerCase() : container;
+              const c = caseInsensitive ? container.toLowerCase() : container;
               return name.includes(ql) || c.includes(ql);
             })
             .slice(0, maxResults ?? 20)

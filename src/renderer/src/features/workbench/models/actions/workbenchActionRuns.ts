@@ -1,3 +1,4 @@
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 import type { WorkbenchActionPromptId } from '@/features/workbench/models/actions/workbenchActionPrompts'
 import type { WorkbenchActionRunVerificationEvidence } from '@/features/workbench/models/actions/workbenchActionResultEvidence'
 
@@ -31,6 +32,15 @@ export interface WorkbenchActionRunRecord {
 interface WorkbenchActionRunStore {
   [projectId: string]: WorkbenchActionRunRecord[]
 }
+
+const workbenchActionRunsStore = createLocalStorageJsonStore<WorkbenchActionRunStore>({
+  key: WORKBENCH_ACTION_RUNS_STORAGE_KEY,
+  fallback: () => ({}),
+  normalize: (value) => (isPlainObject(value) ? (value as WorkbenchActionRunStore) : {}),
+  log,
+  readErrorMessage: '读取 workbench action 运行记录失败，使用空记录',
+  writeErrorMessage: '写入 workbench action 运行记录失败',
+})
 
 interface CreateWorkbenchActionRunInput {
   projectId: string
@@ -77,25 +87,8 @@ function isVerificationEvidence(value: any): value is WorkbenchActionRunVerifica
   )
 }
 
-function readWorkbenchActionRunStore(storage: Storage = localStorage): WorkbenchActionRunStore {
-  const raw = storage.getItem(WORKBENCH_ACTION_RUNS_STORAGE_KEY)
-  if (!raw) {
-    return {}
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as WorkbenchActionRunStore
-    if (!isPlainObject(parsed)) {
-      return {}
-    }
-
-    return parsed
-  } catch (error) {
-    log.debug('读取 workbench action 运行记录失败，使用空记录', {
-      error: String(error),
-    })
-    return {}
-  }
+function readWorkbenchActionRunStore(storage?: StorageLike): WorkbenchActionRunStore {
+  return workbenchActionRunsStore.read(storage)
 }
 
 function isActionRunRecord(value: any): value is WorkbenchActionRunRecord {
@@ -104,14 +97,20 @@ function isActionRunRecord(value: any): value is WorkbenchActionRunRecord {
   }
 
   const candidate = value as Partial<WorkbenchActionRunRecord>
-  return (isString(candidate.id) && isString(candidate.projectId) && isString(candidate.actionId) &&
+  return (
+    isString(candidate.id) &&
+    isString(candidate.projectId) &&
+    isString(candidate.actionId) &&
     (!isPresent(candidate.targetPath) || isString(candidate.targetPath)) &&
     (!isPresent(candidate.command) || isString(candidate.command)) &&
-    (!isPresent(candidate.sessionId) || isString(candidate.sessionId)) && isString(candidate.promptPreview) &&
+    (!isPresent(candidate.sessionId) || isString(candidate.sessionId)) &&
+    isString(candidate.promptPreview) &&
     (candidate.status === 'drafted' ||
       candidate.status === 'dispatched' ||
       candidate.status === 'completed' ||
-      candidate.status === 'failed') && isNumber(candidate.createdAt) && isNumber(candidate.updatedAt) &&
+      candidate.status === 'failed') &&
+    isNumber(candidate.createdAt) &&
+    isNumber(candidate.updatedAt) &&
     (!isPresent(candidate.dispatchedAt) || isNumber(candidate.dispatchedAt)) &&
     (!isPresent(candidate.completedAt) || isNumber(candidate.completedAt)) &&
     (!isPresent(candidate.resultStatus) || isString(candidate.resultStatus)) &&
@@ -128,12 +127,12 @@ function isActionRunRecord(value: any): value is WorkbenchActionRunRecord {
 function normalizeActionRunRecord(run: WorkbenchActionRunRecord): WorkbenchActionRunRecord {
   return {
     ...run,
-    sessionId: (toNullable(run.sessionId)),
-    dispatchedAt: (toNullable(run.dispatchedAt)),
-    completedAt: (toNullable(run.completedAt)),
-    resultStatus: (toNullable(run.resultStatus)),
-    resultSummary: (toNullable(run.resultSummary)),
-    resultDetails: (toNullable(run.resultDetails)),
+    sessionId: toNullable(run.sessionId),
+    dispatchedAt: toNullable(run.dispatchedAt),
+    completedAt: toNullable(run.completedAt),
+    resultStatus: toNullable(run.resultStatus),
+    resultSummary: toNullable(run.resultSummary),
+    resultDetails: toNullable(run.resultDetails),
     changedFiles: normalizeChangedFiles(run.changedFiles),
     verificationEvidence: isVerificationEvidence(run.verificationEvidence)
       ? run.verificationEvidence
@@ -141,16 +140,13 @@ function normalizeActionRunRecord(run: WorkbenchActionRunRecord): WorkbenchActio
   }
 }
 
-function writeWorkbenchActionRunStore(
-  store: WorkbenchActionRunStore,
-  storage: Storage = localStorage
-): void {
-  storage.setItem(WORKBENCH_ACTION_RUNS_STORAGE_KEY, JSON.stringify(store))
+function writeWorkbenchActionRunStore(store: WorkbenchActionRunStore, storage?: StorageLike): void {
+  workbenchActionRunsStore.write(store, storage)
 }
 
 export function readWorkbenchActionRuns(
   projectId: string,
-  storage: Storage = localStorage
+  storage?: StorageLike
 ): WorkbenchActionRunRecord[] {
   const store = readWorkbenchActionRunStore(storage)
   const runs = isArray(store[projectId]) ? store[projectId] : []
@@ -164,7 +160,7 @@ export function readWorkbenchActionRuns(
 
 export function createWorkbenchActionRun(
   input: CreateWorkbenchActionRunInput,
-  storage: Storage = localStorage
+  storage?: StorageLike
 ): WorkbenchActionRunRecord {
   const now = Date.now()
   const run: WorkbenchActionRunRecord = {
@@ -206,14 +202,15 @@ export function createWorkbenchActionRun(
 export function markWorkbenchActionRunDispatched(
   runId: string,
   sessionId: Nullable<string> = null,
-  storage: Storage = localStorage
+  storage?: StorageLike
 ): Nullable<WorkbenchActionRunRecord> {
   const store = readWorkbenchActionRunStore(storage)
   const now = Date.now()
   let updatedRun: Nullable<WorkbenchActionRunRecord> = null
   const nextStore = Object.fromEntries(
     Object.entries(store).map(([projectId, runs]) => [
-      projectId,isArray(runs)
+      projectId,
+      isArray(runs)
         ? runs.map((run) => {
             if (!isActionRunRecord(run) || run.id !== runId) {
               return run
@@ -249,7 +246,7 @@ export function markWorkbenchActionRunFinished(
     changedFiles?: string[]
     verificationEvidence?: LooseOptional<WorkbenchActionRunVerificationEvidence>
   },
-  storage: Storage = localStorage
+  storage?: StorageLike
 ): Nullable<WorkbenchActionRunRecord> {
   const store = readWorkbenchActionRunStore(storage)
   const now = Date.now()
@@ -262,7 +259,8 @@ export function markWorkbenchActionRunFinished(
     : null
   const nextStore = Object.fromEntries(
     Object.entries(store).map(([projectId, runs]) => [
-      projectId,isArray(runs)
+      projectId,
+      isArray(runs)
         ? runs.map((run) => {
             if (!isActionRunRecord(run) || run.id !== runId) {
               return run

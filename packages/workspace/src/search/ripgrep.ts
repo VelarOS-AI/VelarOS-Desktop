@@ -1,4 +1,4 @@
-import { isFalse, isNumber } from "@velaros/core/typeGuards";
+import { isFalse, isNumber, isTrue } from "@velaros/core/typeGuards";
 
 import type { SearchHit } from "../types/io.js";
 import type { CorePolicy } from "../types/policy.js";
@@ -130,7 +130,7 @@ export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Ripg
   }
 
   if (!ctx.regex) args.push("--fixed-strings");
-  if (isFalse(ctx.caseSensitive)) args.push("--ignore-case");
+  if (!isTrue(ctx.caseSensitive)) args.push("--ignore-case");
 
   args.push("--max-count", String(Math.min(400, maxResults * 8)));
 

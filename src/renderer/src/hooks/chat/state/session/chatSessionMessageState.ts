@@ -24,6 +24,10 @@ export interface RewindSessionBeforeMessageResult {
   removedMessages: ChatMessage[]
 }
 
+interface FormatChatErrorMessageOptions {
+  didRetry?: boolean
+}
+
 function isModelVisibleTextBlock(message: ChatMessage, block: TextBlock): boolean {
   return message.role !== 'assistant' || block.tone !== 'error'
 }
@@ -123,7 +127,11 @@ function dedupeToolCallsById(
   return deduped
 }
 
-export function formatChatErrorMessage(error: AppError, locale: AppLocale): string {
+export function formatChatErrorMessage(
+  error: AppError,
+  locale: AppLocale,
+  options: FormatChatErrorMessageOptions = {}
+): string {
   const message = error.message.trim()
 
   if (
@@ -150,7 +158,10 @@ export function formatChatErrorMessage(error: AppError, locale: AppLocale): stri
   }
 
   if (isConnectionInterruptedError(error, message)) {
-    return translateMessage(locale, 'chat.connectionInterrupted')
+    return translateMessage(
+      locale,
+      options.didRetry ? 'chat.connectionInterruptedAfterRetry' : 'chat.connectionInterrupted'
+    )
   }
 
   return message
@@ -185,7 +196,12 @@ export function appendAssistantFeedbackMessage(
     }
   }
 
-  return [...messages, createAssistantTextMessage(normalizedText, tone)]
+  const latestScope = {
+    runId: messages.last?.runId,
+    turnId: messages.last?.turnId,
+  }
+
+  return [...messages, createAssistantTextMessage(normalizedText, tone, latestScope)]
 }
 
 export function deriveSessionTitle(messages: ChatMessage[]): string {
@@ -211,7 +227,12 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
 export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] {
   return messages.map((message): SerializedMessage => {
     if (message.role === 'user' && message.serialized?.role === 'user') {
-      return message.serialized
+      return {
+        ...message.serialized,
+        messageId: message.id,
+        runId: message.runId,
+        turnId: message.turnId,
+      }
     }
 
     const textBlocks = normalizeTextBlocks(
@@ -245,6 +266,9 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
     )
 
     return {
+      messageId: message.id,
+      runId: message.runId,
+      turnId: message.turnId,
       role: message.role,
       textBlocks,
       toolCalls,

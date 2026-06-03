@@ -16,6 +16,15 @@ import { AppError } from '../../../shared/error'
 test('formatChatErrorMessage describes undici terminated socket failures as connection drops', () => {
   assert.equal(
     formatChatErrorMessage(new AppError('UND_ERR_SOCKET', 'terminated'), 'zh-CN'),
+    '连接中断。请检查网络或稍后再试。'
+  )
+})
+
+test('formatChatErrorMessage mentions exhausted retries only after a retry happened', () => {
+  assert.equal(
+    formatChatErrorMessage(new AppError('UND_ERR_SOCKET', 'terminated'), 'zh-CN', {
+      didRetry: true,
+    }),
     '连接中断，已重试但仍未恢复。请检查网络或稍后再试。'
   )
 })

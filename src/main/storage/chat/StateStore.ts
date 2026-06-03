@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -58,6 +58,10 @@ class ChatStateStore {
   public async saveSession(sessionId: string, data: string): Promise<void> {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     const finalPath = join(dir, ChatSessionStateFileName)
+    if (await this.hasUnchangedSessionData(finalPath, data)) {
+      return
+    }
+
     await writeTextFileAtomically(finalPath, this.buildPayload(data))
   }
 
@@ -65,6 +69,10 @@ class ChatStateStore {
   public saveSessionSync(sessionId: string, data: string): void {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     const finalPath = join(dir, ChatSessionStateFileName)
+    if (this.hasUnchangedSessionDataSync(finalPath, data)) {
+      return
+    }
+
     writeTextFileAtomicallySync(finalPath, this.buildPayload(data))
   }
 
@@ -216,6 +224,41 @@ class ChatStateStore {
   }
 
   // ── 内部工具 ────────────────────────────────────────────────────────────
+
+  private async hasUnchangedSessionData(filePath: string, data: string): Promise<boolean> {
+    if (!existsSync(filePath)) {
+      return false
+    }
+
+    try {
+      const raw = await readFile(filePath, 'utf-8')
+      return this.isSameSessionPayload(raw, data)
+    } catch {
+      return false
+    }
+  }
+
+  private hasUnchangedSessionDataSync(filePath: string, data: string): boolean {
+    if (!existsSync(filePath)) {
+      return false
+    }
+
+    try {
+      const raw = readFileSync(filePath, 'utf-8')
+      return this.isSameSessionPayload(raw, data)
+    } catch {
+      return false
+    }
+  }
+
+  private isSameSessionPayload(raw: string, data: string): boolean {
+    try {
+      const parsed = JSON.parse(raw) as Partial<DiskPayload>
+      return parsed.version === SESSION_STATE_VERSION && parsed.data === data
+    } catch {
+      return false
+    }
+  }
 
   private buildPayload(data: string): string {
     return JSON.stringify({

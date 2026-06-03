@@ -1,3 +1,5 @@
+import { isTrue } from "@velaros/core/typeGuards";
+
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";
 import type { FileSnapshot } from "../types/snapshot.js";
 import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../types/target.js";
@@ -74,8 +76,12 @@ export function codeAdapterFactory(): FileAdapterFactory {
         parse({ snapshot }) {
           return { ok: true, diagnostics: [], symbols: findCodeSymbols(snapshot.content ?? "") };
         },
-        search({ snapshot, query, maxResults }) {
-          const symbols = findCodeSymbols(snapshot.content ?? "").filter((s) => s.name.includes(query));
+        search({ snapshot, query, maxResults, caseSensitive }) {
+          const q = isTrue(caseSensitive) ? query : query.toLowerCase();
+          const symbols = findCodeSymbols(snapshot.content ?? "").filter((s) => {
+            const name = isTrue(caseSensitive) ? s.name : s.name.toLowerCase();
+            return name.includes(q);
+          });
           return symbols.slice(0, maxResults ?? 20).map((s) => ({ path: snapshot.path, score: 2, kind: "symbol", range: s.range, snippet: s.name, adapterId: "core.code" }));
         },
         resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {

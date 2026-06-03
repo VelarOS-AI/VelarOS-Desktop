@@ -1,3 +1,5 @@
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+
 export const WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY = 'velaros.workbench.languagePlugins.v1'
 export const WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT =
   'velaros:workbench-language-plugins-changed'
@@ -11,29 +13,24 @@ function readPluginIds(value: any): string[] {
   return value.filter((item): item is string => isNonBlankString(item))
 }
 
-export function readDownloadedWorkbenchLanguagePluginIds(
-  storage: Storage = window.localStorage
-): Set<string> {
-  try {
-    const raw = storage.getItem(WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY)
-    if (!raw) {
-      return new Set()
-    }
+const downloadedLanguagePluginIdsStore = createLocalStorageJsonStore<string[]>({
+  key: WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
+  fallback: () => [],
+  normalize: readPluginIds,
+  log,
+  readErrorMessage: '读取已下载语言插件状态失败，使用空集合',
+  writeErrorMessage: '写入已下载语言插件状态失败',
+})
 
-    return new Set(readPluginIds(JSON.parse(raw)))
-  } catch (error) {
-    log.debug('读取已下载语言插件状态失败，使用空集合', {
-      error: String(error),
-    })
-    return new Set()
-  }
+export function readDownloadedWorkbenchLanguagePluginIds(storage?: StorageLike): Set<string> {
+  return new Set(downloadedLanguagePluginIdsStore.read(storage))
 }
 
 export function saveDownloadedWorkbenchLanguagePluginIds(
   pluginIds: ReadonlySet<string>,
-  storage: Storage = window.localStorage
+  storage?: StorageLike
 ): void {
-  storage.setItem(WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY, JSON.stringify([...pluginIds].sort()))
+  downloadedLanguagePluginIdsStore.write([...pluginIds].sort(), storage)
   emitWorkbenchLanguagePluginInstallStateChanged(pluginIds)
 }
 
@@ -50,7 +47,7 @@ export function emitWorkbenchLanguagePluginInstallStateChanged(
 
 export function markWorkbenchLanguagePluginDownloaded(
   pluginId: string,
-  storage: Storage = window.localStorage
+  storage?: StorageLike
 ): Set<string> {
   const next = readDownloadedWorkbenchLanguagePluginIds(storage)
   next.add(pluginId)

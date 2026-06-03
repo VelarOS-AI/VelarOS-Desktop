@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
 
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+
 const log = Log.tag('workbench-preferences')
 
 export type WorkbenchThemeId = 'light' | 'classic' | 'graphite' | 'darcula'
@@ -49,11 +51,7 @@ function clampNumber(value: any, min: number, max: number, fallback: number): nu
   return Math.min(max, Math.max(min, value))
 }
 
-function normalizeChoice<T extends string>(
-  value: any,
-  allowed: ReadonlySet<T>,
-  fallback: T
-): T {
+function normalizeChoice<T extends string>(value: any, allowed: ReadonlySet<T>, fallback: T): T {
   return isString(value) && allowed.has(value as T) ? (value as T) : fallback
 }
 
@@ -91,29 +89,27 @@ export function normalizeWorkbenchPreferences(
   }
 }
 
-export function readWorkbenchPreferences(
-  storage: Storage = window.localStorage
-): WorkbenchPreferences {
-  try {
-    const raw = storage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return DEFAULT_WORKBENCH_PREFERENCES
-    }
+const workbenchPreferencesStore = createLocalStorageJsonStore<WorkbenchPreferences>({
+  key: STORAGE_KEY,
+  fallback: DEFAULT_WORKBENCH_PREFERENCES,
+  normalize: (value) => normalizeWorkbenchPreferences(value as Partial<WorkbenchPreferences>),
+  log,
+  readErrorLevel: 'warn',
+  readErrorMessage: '工作台偏好读取失败',
+  writeErrorMessage: '工作台偏好写入失败',
+})
 
-    return normalizeWorkbenchPreferences(JSON.parse(raw) as Partial<WorkbenchPreferences>)
-  } catch (error) {
-    log.warn('工作台偏好读取失败', { error })
-    return DEFAULT_WORKBENCH_PREFERENCES
-  }
+export function readWorkbenchPreferences(storage?: StorageLike): WorkbenchPreferences {
+  return workbenchPreferencesStore.read(storage)
 }
 
 export function saveWorkbenchPreferences(
   preferences: WorkbenchPreferences,
-  storage: Storage = window.localStorage,
+  storage: StorageLike | undefined = undefined,
   target: Window = window
 ): void {
   const normalized = normalizeWorkbenchPreferences(preferences)
-  storage.setItem(STORAGE_KEY, JSON.stringify(normalized))
+  workbenchPreferencesStore.write(normalized, storage)
   target.dispatchEvent(
     new CustomEvent(WORKBENCH_PREFERENCES_CHANGED_EVENT, {
       detail: normalized,
@@ -136,26 +132,28 @@ export function normalizeWorkbenchProjectGitSettings(
   }
 }
 
-function readProjectGitSettingsStore(
-  storage: Storage = window.localStorage
-): Record<string, Partial<WorkbenchProjectGitSettings>> {
-  try {
-    const raw = storage.getItem(PROJECT_GIT_SETTINGS_STORAGE_KEY)
-    if (!raw) {
-      return {}
-    }
+const workbenchProjectGitSettingsStore = createLocalStorageJsonStore<
+  Record<string, Partial<WorkbenchProjectGitSettings>>
+>({
+  key: PROJECT_GIT_SETTINGS_STORAGE_KEY,
+  fallback: () => ({}),
+  normalize: (value) =>
+    isObject(value) ? (value as Record<string, Partial<WorkbenchProjectGitSettings>>) : {},
+  log,
+  readErrorLevel: 'warn',
+  readErrorMessage: '工作台项目 Git 设置读取失败',
+  writeErrorMessage: '工作台项目 Git 设置写入失败',
+})
 
-    const parsed = JSON.parse(raw)
-    return isObject(parsed) ? (parsed as Record<string, Partial<WorkbenchProjectGitSettings>>) : {}
-  } catch (error) {
-    log.warn('工作台项目 Git 设置读取失败', { error })
-    return {}
-  }
+function readProjectGitSettingsStore(
+  storage?: StorageLike
+): Record<string, Partial<WorkbenchProjectGitSettings>> {
+  return workbenchProjectGitSettingsStore.read(storage)
 }
 
 export function readWorkbenchProjectGitSettings(
   projectRoot: LooseOptional<string>,
-  storage: Storage = window.localStorage
+  storage?: StorageLike
 ): WorkbenchProjectGitSettings {
   if (!projectRoot) {
     return DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS
@@ -167,18 +165,18 @@ export function readWorkbenchProjectGitSettings(
 export function saveWorkbenchProjectGitSettings(
   projectRoot: string,
   settings: WorkbenchProjectGitSettings,
-  storage: Storage = window.localStorage,
+  storage: StorageLike | undefined = undefined,
   target: Window = window
 ): void {
   const normalized = normalizeWorkbenchProjectGitSettings(settings)
   const store = readProjectGitSettingsStore(storage)
 
-  storage.setItem(
-    PROJECT_GIT_SETTINGS_STORAGE_KEY,
-    JSON.stringify({
+  workbenchProjectGitSettingsStore.write(
+    {
       ...store,
       [projectRoot]: normalized,
-    })
+    },
+    storage
   )
   target.dispatchEvent(
     new CustomEvent(WORKBENCH_PROJECT_GIT_SETTINGS_CHANGED_EVENT, {

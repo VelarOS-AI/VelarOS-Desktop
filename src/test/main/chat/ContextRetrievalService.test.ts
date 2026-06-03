@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
+import { collectReferencedLogPaths } from '../../../main/chat/contextRetrieval/References'
 import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexSnapshot,
@@ -218,6 +219,41 @@ test('ChatContextRetrievalService expands internal command log references', asyn
     assert.equal(Array.isArray(result.metadata?.referencedLogs), true)
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('ContextRetrievalReferences scans truncated JSON previews without parse debug noise', () => {
+  const logPath = join(tmpdir(), 'vela-command-123456-abcdef.log')
+  const serialized = JSON.stringify({
+    ok: true,
+    logPath,
+    output: 'large output'.repeat(200),
+  })
+  const truncatedPreview = serialized.slice(0, serialized.indexOf(',"output"'))
+  const debugCalls: unknown[][] = []
+  const originalLog = globalThis.Log
+
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: (...args: unknown[]) => debugCalls.push(args),
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    }),
+  })
+
+  try {
+    const references = collectReferencedLogPaths(truncatedPreview, null)
+
+    assert.deepEqual(references, [
+      {
+        path: logPath,
+        source: 'serializedResult',
+      },
+    ])
+    assert.equal(debugCalls.length, 0)
+  } finally {
+    Reflect.set(globalThis, 'Log', originalLog)
   }
 })
 

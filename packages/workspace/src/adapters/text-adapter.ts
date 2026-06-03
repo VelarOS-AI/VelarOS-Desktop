@@ -1,3 +1,5 @@
+import { isTrue } from "@velaros/core/typeGuards";
+
 import type { AdapterSearchHit,FileAdapter, FileAdapterFactory } from "../types/adapter.js";
 import type { FileSnapshot } from "../types/snapshot.js";
 import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../types/target.js";
@@ -47,7 +49,8 @@ export function createTextAdapter(): FileAdapter {
       const content = input.snapshot.content ?? "";
       if (!content) return [];
       const hits: AdapterSearchHit[] = [];
-      const regex = optionalWhen(input.regex, (new RegExp(input.query, isFalse(input.caseSensitive) ? "gi" : "g")));
+      const caseInsensitive = !isTrue(input.caseSensitive);
+      const regex = optionalWhen(input.regex, (new RegExp(input.query, caseInsensitive ? "gi" : "g")));
       if (regex) {
         // 正则搜索模拟 ripgrep 风格输出，但作为回退路径留在进程内执行。
         let match: Nullable<RegExpExecArray>;
@@ -67,8 +70,8 @@ export function createTextAdapter(): FileAdapter {
       }
       let from = 0;
       const q = input.query;
-      const haystack = isFalse(input.caseSensitive) ? content.toLowerCase() : content;
-      const needle = isFalse(input.caseSensitive) ? q.toLowerCase() : q;
+      const haystack = caseInsensitive ? content.toLowerCase() : content;
+      const needle = caseInsensitive ? q.toLowerCase() : q;
       while (hits.length < (input.maxResults ?? 20)) {
         const index = haystack.indexOf(needle, from);
         if (index === -1) break;

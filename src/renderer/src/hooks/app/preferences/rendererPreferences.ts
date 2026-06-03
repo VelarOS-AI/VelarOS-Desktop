@@ -1,11 +1,23 @@
 import { DefaultRendererPreferences } from '@shared/constants/config'
 import type { AppLocale, RendererPreferences } from '@shared/types'
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 export const RENDERER_PREFERENCES_STORAGE_KEY = 'renderer-preferences'
 export const RENDERER_PREFERENCES_CHANGED_EVENT = 'velaros:renderer-preferences-changed'
 
 const AppLocales = new Set<AppLocale>(['zh-CN', 'en-US'])
 const log = Log.tag('renderer-preferences')
+const rendererPreferencesStore = createLocalStorageJsonStore({
+  key: RENDERER_PREFERENCES_STORAGE_KEY,
+  fallback: DefaultRendererPreferences,
+  normalize: (value): RendererPreferences =>
+    normalizeRendererPreferences(
+      isObject(value) ? (value as Partial<RendererPreferences>) : undefined
+    ),
+  log,
+  readErrorMessage: '读取 renderer preferences 失败，使用默认偏好',
+  writeErrorMessage: '写入 renderer preferences 失败',
+})
 
 export function normalizeRendererPreferences(
   preferences: Partial<RendererPreferences> | undefined
@@ -26,32 +38,17 @@ export function normalizeRendererPreferences(
   }
 }
 
-export function loadRendererPreferences(
-  storage: Storage = window.localStorage
-): RendererPreferences {
-  try {
-    const raw = storage.getItem(RENDERER_PREFERENCES_STORAGE_KEY)
-    if (!raw) {
-      return DefaultRendererPreferences
-    }
-
-    const parsed = JSON.parse(raw) as Partial<RendererPreferences>
-    return normalizeRendererPreferences(parsed)
-  } catch (error) {
-    log.debug('读取 renderer preferences 失败，使用默认偏好', {
-      error: String(error),
-    })
-    return DefaultRendererPreferences
-  }
+export function loadRendererPreferences(storage?: StorageLike): RendererPreferences {
+  return rendererPreferencesStore.read(storage)
 }
 
 export function saveRendererPreferences(
   preferences: RendererPreferences,
-  storage: Storage = window.localStorage,
+  storage?: StorageLike,
   target: Window = window
 ): void {
   const normalized = normalizeRendererPreferences(preferences)
-  storage.setItem(RENDERER_PREFERENCES_STORAGE_KEY, JSON.stringify(normalized))
+  rendererPreferencesStore.write(normalized, storage)
   target.dispatchEvent(
     new CustomEvent(RENDERER_PREFERENCES_CHANGED_EVENT, {
       detail: normalized,
