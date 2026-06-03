@@ -21,7 +21,6 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
-import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 
 import {
   type AutoVerificationEvents,
@@ -38,8 +37,6 @@ import {
 } from '../tools'
 
 import type { CodingContextSignals } from './CodingContext'
-import { type ContextMemoryBudgetAllocation, ContextMemoryBudgetGovernor } from './context'
-import type { ContextDegradeAction } from './ContextDegradeLadder'
 import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import { buildAgentRunPlan } from './control-plane'
 import {
@@ -55,11 +52,8 @@ import {
 } from './LoopHistory'
 import { resolveSoloLoopTools } from './LoopRuntime'
 import type { AgentRoleResolution } from './RoleTypes'
-import {
-  applyRunProfileToolExposure,
-  resolveRunProfileForRuntime,
-  RunProfileDefinitions,
-} from './RunProfile'
+import { resolveRunProfileForRuntime, RunProfileDefinitions } from './RunProfile'
+import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
 import type {
   ExecuteStreamTurnArgs,
@@ -656,7 +650,10 @@ class SoloStreamLoop<
               turn,
             }),
           applyDegradeAction: (action) =>
-            this.applySoloContextDegradeAction(action, {
+            applySoloContextDegradeAction(action, {
+              loopHistory: this.loopHistory,
+              toolRegistry: this.toolRegistry,
+              log: this.log,
               roleRuntime,
               systemPrompt,
               history: args.history,
@@ -831,112 +828,6 @@ class SoloStreamLoop<
     args.history.push(message)
     this.log.info('runtime guidance consumed', { turn, phase })
     return true
-  }
-
-  /**
-   * 执行一级缺页降级动作；返回 true 表示该级真正改变了状态（可以重试本轮），
-   * 返回 false 表示该级无法腾出空间，调用方应继续走下一级阶梯。
-   */
-  private async applySoloContextDegradeAction(
-    action: ContextDegradeAction,
-    ctx: {
-      roleRuntime: { model: string }
-      systemPrompt: string
-      history: ModelMessage[]
-      turn: number
-      events: TEvents
-      contextUsageOptions: EstimateContextUsageOptions
-      baseAllowedTools: string[]
-      protectedTools: string[]
-      enabledToolDescriptors: ToolDescriptor[]
-      zoneAllocation: ContextMemoryBudgetAllocation
-      toolContext: TContext
-      currentAllowedTools: string[]
-      summarize: SemanticHistorySummarizeFn
-      signal: AbortSignal
-      onToolsNarrowed: (next: string[]) => void
-    }
-  ): Promise<boolean> {
-    switch (action.kind) {
-      case 'compact-soft':
-      case 'compact-hard': {
-        const recovery = this.loopHistory.emergencyCompact({
-          mode: 'solo',
-          model: ctx.roleRuntime.model,
-          systemPrompt: ctx.systemPrompt,
-          history: ctx.history,
-          turn: ctx.turn,
-          events: ctx.events,
-          contextUsageOptions: ctx.contextUsageOptions,
-          targetPercent: action.targetPercent,
-        })
-        if (recovery.recovered) {
-          this.log.warn('solo loop recovered context overflow via compaction', {
-            turn: ctx.turn,
-            level: action.level,
-            targetPercent: action.targetPercent,
-            removedMessages: recovery.removedMessages,
-            percentBefore: recovery.percentBefore,
-            percentAfter: recovery.percentAfter,
-          })
-        }
-        return recovery.recovered
-      }
-      case 'semantic-compact': {
-        const semantic = await this.loopHistory.semanticCompact({
-          mode: 'solo',
-          model: ctx.roleRuntime.model,
-          systemPrompt: ctx.systemPrompt,
-          history: ctx.history,
-          turn: ctx.turn,
-          events: ctx.events,
-          contextUsageOptions: ctx.contextUsageOptions,
-          summarize: ctx.summarize,
-          signal: ctx.signal,
-        })
-        return semantic.compacted
-      }
-      case 'narrow-tools': {
-        const profile = action.narrowToProfile ?? 'tiny'
-        const narrowed = applyRunProfileToolExposure(ctx.baseAllowedTools, profile, {
-          protectedTools: ctx.protectedTools,
-          toolDescriptors: ctx.enabledToolDescriptors,
-          toolSchemaChars: this.toolRegistry.estimateToolSerializedCharsByName?.(
-            ctx.toolContext,
-            ctx.baseAllowedTools
-          ),
-          maxToolSchemaCharsOverride: ContextMemoryBudgetGovernor.resolveZoneCharBudget(
-            ctx.zoneAllocation,
-            'tool-schemas'
-          ),
-          toolUsageScores: ctx.toolContext.codingSession.getToolUsageScores?.(),
-        })
-        if (narrowed.allowedTools.length >= ctx.currentAllowedTools.length) {
-          return false
-        }
-
-        ctx.toolContext.setCurrentVisibleToolNames(narrowed.allowedTools)
-        ctx.onToolsNarrowed(narrowed.allowedTools)
-        this.log.warn('solo loop narrowed tools for context overflow', {
-          turn: ctx.turn,
-          level: action.level,
-          profile,
-          before: ctx.currentAllowedTools.length,
-          after: narrowed.allowedTools.length,
-        })
-        return true
-      }
-      case 'drop-history': {
-        const dropped = this.loopHistory.dropHistoryToFallback({
-          mode: 'solo',
-          history: ctx.history,
-          turn: ctx.turn,
-        })
-        return dropped.dropped
-      }
-      default:
-        return false
-    }
   }
 
   private buildToolSchemaTelemetry(

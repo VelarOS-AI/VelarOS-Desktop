@@ -191,6 +191,13 @@ export {
 export type { AgentRuntimeContextCompactionPayload, AgentRuntimeEventBus } from './RuntimeEvents'
 export { AgentRuntimeEvents } from './RuntimeEvents'
 export type {
+  ApplySoloContextDegradeActionContext,
+  SoloContextDegradeHistoryHelper,
+  SoloContextDegradeToolContext,
+  SoloContextDegradeToolRegistry,
+} from './SoloContextDegradeActionExecutor'
+export { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
+export type {
   ExecuteSoloStreamTurnWithContextRecoveryInput,
   ExecuteSoloStreamTurnWithContextRecoveryResult,
 } from './SoloContextOverflowTurnRunner'
