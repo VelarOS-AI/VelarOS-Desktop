@@ -265,6 +265,12 @@ export type {
   SoloRunPlanToolRegistry,
 } from './SoloRunPlanPreparer'
 export { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
+export type {
+  RunSoloToolUseContinuationInput,
+  SoloToolUseContinuationEvents,
+  SoloToolUseContinuationResult,
+} from './SoloToolUseContinuation'
+export { runSoloToolUseContinuation } from './SoloToolUseContinuation'
 export * from './stream'
 export type {
   ExecuteStreamTurnArgs,

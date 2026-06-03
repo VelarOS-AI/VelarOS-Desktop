@@ -59,6 +59,7 @@ import {
 } from './SoloLoopTelemetryBuilder'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 import { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
+import { runSoloToolUseContinuation } from './SoloToolUseContinuation'
 import type {
   ExecuteStreamTurnArgs,
   StreamTurnEvents,
@@ -66,10 +67,7 @@ import type {
   StreamTurnResult,
   StreamTurnToolContext,
 } from './StreamTurn'
-import {
-  markToolSpaceBootstrapDiscoverySatisfied,
-  type ToolSpaceBootstrapState,
-} from './ToolSpaceBootstrapPlanner'
+import type { ToolSpaceBootstrapState } from './ToolSpaceBootstrapPlanner'
 
 interface SoloLoopRoleRuntime {
   provider: StreamTurnProvider
@@ -581,42 +579,28 @@ class SoloStreamLoop<
           toNullable(turnResult.inputTokens)
         )
         if (turnResult.hasToolUse) {
-          if (bootstrapToolChoice) {
-            this.setToolSpaceBootstrapState(
-              args.toolContext,
-              markToolSpaceBootstrapDiscoverySatisfied(
-                this.getToolSpaceBootstrapState(args.toolContext)
-              )
-            )
-          }
-          // TODO[主链路-31]: 如果本轮模型发起工具调用，先把工具结果写回 history，然后 continue 进入下一轮 LLM。
-          await this.turnHelper.appendToolResultsToHistory(args.history, executor)
-          // solo 模式 after-tool phase 当前不注入 reminder（验证失败由后面的 auto-verification gate 处理）；
-          // 仍然走 tickLoopReminders 是为了让"未来要不要在 solo after-tool 也加东西"成为单点决定。
-          const afterToolReminders = await tickLoopReminders({
-            mode: 'solo',
-            phase: 'after-tool',
-            toolContext: args.toolContext,
+          const toolUseContinuation = await runSoloToolUseContinuation({
+            turn,
+            history: args.history,
+            executor,
+            bootstrapToolChoice,
+            getBootstrapState: () => this.getToolSpaceBootstrapState(args.toolContext),
+            setBootstrapState: (state) => this.setToolSpaceBootstrapState(args.toolContext, state),
+            appendToolResultsToHistory: (history, turnExecutor) =>
+              this.turnHelper.appendToolResultsToHistory(history, turnExecutor),
             autoVerificationMode: args.systemConfig.autoVerificationMode,
+            toolContext: args.toolContext,
+            tickLoopReminders,
+            windDownInjected,
+            postWindDownTurns,
+            hardCap: SoloLoopMaxTurnsHardCap,
+            events: args.events,
+            log: this.log,
           })
-          for (const reminder of afterToolReminders) {
-            args.history.push(createInternalFollowUpMessage(reminder))
+          postWindDownTurns = toolUseContinuation.postWindDownTurns
+          if (toolUseContinuation.status === 'completed') {
+            return { status: 'completed' }
           }
-          // 隐藏步数熔断：收尾提醒注入后模型仍在调工具，放行有限轮后强制收尾，
-          // 结束本次执行（done 由上层在 'completed' 时发出，模型收尾轮文本已推流给用户）。
-          if (windDownInjected) {
-            postWindDownTurns += 1
-            if (postWindDownTurns >= AgentTurnCapWindDownMargin) {
-              this.log.warn('solo loop hit hidden turn cap; forcing stop', {
-                turn,
-                hardCap: SoloLoopMaxTurnsHardCap,
-              })
-              args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-              return { status: 'completed' }
-            }
-          }
-          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-          this.log.debug('turn end', { turn })
           continue
         }
 
