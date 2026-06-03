@@ -1,9 +1,11 @@
 @reference "../../../index.css";
 
-.panel[data-slot='popover-content'] {
-  @apply overflow-hidden p-0 text-foreground;
-  width: 320px;
-  max-width: min(320px, calc(100vw - 24px));
+.panel.panel[data-slot='popover-content'] {
+  @apply overflow-visible p-0 text-foreground;
+  overflow: visible;
+  width: 160px;
+  min-width: 160px;
+  max-width: min(160px, calc(100vw - 24px));
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-overlay);
   background: #ffffff;
@@ -13,6 +15,7 @@
 
 .panelShell {
   @apply relative flex min-h-0 flex-col;
+  border-radius: inherit;
 }
 
 .panelHeader {
@@ -45,23 +48,26 @@
 }
 
 .panelBody {
-  @apply grid min-h-0;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  @apply min-h-0;
   height: 220px;
 }
 
 .canvasColumn {
-  @apply relative min-h-0 border-r p-1;
-  border-color: rgba(15, 15, 15, 0.06);
+  @apply relative h-full min-h-0 p-1;
 }
 
 .structureTree {
   @apply h-full;
 }
 
-.timelineColumn {
-  @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
+.timelineFlyout {
+  @apply absolute top-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[inherit] border bg-white;
+  border-radius: inherit;
+  left: calc(100% + 4px);
+  width: 160px;
   height: 100%;
+  border-color: var(--border);
+  box-shadow: 0 16px 40px rgba(15, 15, 15, 0.1);
 }
 
 .timelineHeader {
@@ -166,7 +172,7 @@
 }
 
 .panelFooter {
-  @apply flex items-center justify-between gap-2 border-t px-2.5 py-1;
+  @apply flex shrink-0 items-center justify-between gap-2 border-t px-2.5 py-1;
   border-color: rgba(15, 15, 15, 0.06);
 }
 
@@ -226,6 +232,26 @@
 
 .anchor {
   @apply relative inline-flex overflow-visible;
+}
+
+.anchorTopBar {
+  height: 100%;
+  min-height: 0;
+  width: 30px;
+  min-width: 30px;
+  border: 0;
+  border-radius: var(--ui-radius-control-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+  box-shadow: none;
+  transform: none;
+}
+
+.anchorTopBar:hover:not(:disabled),
+.anchorTopBar:focus-visible {
+  background: var(--control-gray-hover-bg);
+  color: var(--foreground);
+  transform: none;
 }
 
 .anchorIcon {

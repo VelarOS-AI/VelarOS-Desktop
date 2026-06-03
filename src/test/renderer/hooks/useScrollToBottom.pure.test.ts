@@ -9,9 +9,9 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  shouldAutoScrollAfterContentResize,
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,
+  shouldAutoScrollAfterContentResize,
 } from '../../../renderer/src/hooks/ui/useScrollToBottom.pure'
 
 test('auto-scroll starts pinned even when the newly mounted container is at the top', () => {

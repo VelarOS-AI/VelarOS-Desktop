@@ -24,7 +24,7 @@ const MAX_EMITTED_TEXT_TAIL_LENGTH = 512
 
 /**
  * 非 force flush 时每次释放的标量数量：积压少时保持逐字「打字机」观感；
- * 积压大时加大步长，减少 ReactMarkdown 全量重解析次数（长回复卡顿的主要来源）。
+ * 积压大时加大步长，减少富文本渲染器全量重解析次数（长回复卡顿的主要来源）。
  */
 export function resolveStreamingFlushChunkSize(backlogScalars: number): number {
   if (backlogScalars <= 96) {

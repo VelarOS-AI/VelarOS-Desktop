@@ -13,9 +13,9 @@ import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
-import type { AppLocale } from '../../../shared/types'
 import type { MessageKey } from '../../../renderer/src/i18n'
 import { readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
+import type { AppLocale } from '../../../shared/types'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const ComposerAddMenuPath = resolve(

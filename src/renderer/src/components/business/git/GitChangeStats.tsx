@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { CSSProperties, ReactElement } from 'react'
 
 import type { SystemWorkspaceGitSummary } from '@shared/types'

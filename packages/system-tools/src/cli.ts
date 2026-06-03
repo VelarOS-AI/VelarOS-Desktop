@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import '@velaros/core/extensions'
-
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,10 +14,13 @@ import type { SystemToolContext } from './Types'
 
 export type { VelarosCliRunOptions as RunSystemToolsCliOptions }
 
-export function runSystemToolsCli(
+let systemToolsCliRuntimeReady: Nullable<Promise<unknown>> = null
+
+export async function runSystemToolsCli(
   argv: string[],
   options: VelarosCliRunOptions = {}
 ): Promise<VelarosCliRunResult> {
+  await ensureSystemToolsCliRuntime()
   return runToolCollectionCli<SystemToolContext>(argv, {
     namespace: 'system',
     binName: 'velaros-system',
@@ -96,6 +97,11 @@ function createLocalSystemToolContext(cwd: string): SystemToolContext {
       canStartBackgroundCommands: () => false,
     },
   }
+}
+
+async function ensureSystemToolsCliRuntime(): Promise<void> {
+  systemToolsCliRuntimeReady ??= import('@velaros/core/extensions')
+  await systemToolsCliRuntimeReady
 }
 
 function hostCapabilityRequired<TArgs extends unknown[], TResult>(

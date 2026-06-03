@@ -3,9 +3,9 @@ import {
   CheckIcon,
   ClockCounterClockwiseIcon,
   DatabaseIcon,
+  GitBranchIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
 
 import {
   Button,
@@ -33,6 +33,7 @@ import {
   type MessageCostEstimate as MessageCostEstimateValue,
 } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -261,6 +262,30 @@ export function MessageMemoryButton({
       ) : (
         <DatabaseIcon size={14} />
       )}
+    </IconButton>
+  )
+}
+
+export function MessageCreateBranchButton({
+  label,
+  disabled = false,
+  onClick,
+}: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+}): ReactElement {
+  return (
+    <IconButton
+      label={label}
+      variant="ghost"
+      size="icon-sm"
+      shape="round"
+      className={styles.assistantBranchButton}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <GitBranchIcon size={14} />
     </IconButton>
   )
 }

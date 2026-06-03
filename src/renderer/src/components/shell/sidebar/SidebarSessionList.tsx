@@ -19,7 +19,12 @@ import {
 } from '@phosphor-icons/react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { Button, IconButton, Input, ScrollArea, Stack, Text } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Input } from '@velaros/ui-foundation/forms/Input'
+import { ScrollArea } from '@velaros/ui-foundation/layout/ScrollArea'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
 
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
@@ -236,10 +241,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     transientKeyboardNavigationTimerRef.current?.cancel()
 
     setTransientKeyboardNavigationActive(true)
-    transientKeyboardNavigationTimerRef.current = timers.after(700, () => {
-      setTransientKeyboardNavigationActive(false)
-      transientKeyboardNavigationTimerRef.current = null
-    }, { label: 'sidebar.keyboardNavigation.transient' })
+    transientKeyboardNavigationTimerRef.current = timers.after(
+      700,
+      () => {
+        setTransientKeyboardNavigationActive(false)
+        transientKeyboardNavigationTimerRef.current = null
+      },
+      { label: 'sidebar.keyboardNavigation.transient' }
+    )
   }, [timers])
 
   useEffect(() => {

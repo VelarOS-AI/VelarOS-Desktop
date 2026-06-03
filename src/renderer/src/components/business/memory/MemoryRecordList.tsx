@@ -1,6 +1,6 @@
 import { type CSSProperties, memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import { DatabaseIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   Badge,

@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useState } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   DotsThreeIcon,
   FolderSimpleIcon,
@@ -6,20 +6,19 @@ import {
   SpinnerGapIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
 
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Input } from '@velaros/ui-foundation/forms/Input'
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  IconButton,
-  Input,
-  Text,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui-foundation/overlays/Dialog'
 
 import { AppError } from '@shared/error'
 import {
@@ -30,6 +29,7 @@ import { useLatest } from '@hooks/generic'
 import { SidebarSessionMenuRootAttribute } from '@hooks/useSidebarSessionState'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   getSidebarSessionDisplayTitle,
@@ -37,6 +37,12 @@ import {
   SidebarSessionKeyboardItemAttribute,
   type SidebarSessionRowControl,
 } from './sidebarSessionList.shared'
+import {
+  buildSidebarSessionTitleAnimationFrames,
+  getSidebarSessionTitleAnimationStepMs,
+  getSidebarSessionTitleDoneFrame,
+  type SidebarSessionTitleAnimationFrame,
+} from './sidebarSessionTitleAnimation.pure'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -45,6 +51,14 @@ const cx = StyleUtils.bindCx(styles)
 
 interface SidebarSessionRowProps {
   control: SidebarSessionRowControl
+}
+
+interface SessionTitleRenderState {
+  key: number
+  frame: SidebarSessionTitleAnimationFrame
+  frames: readonly SidebarSessionTitleAnimationFrame[]
+  frameIndex: number
+  stepMs: number
 }
 
 export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactElement {
@@ -67,15 +81,91 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   } = control
   const actionsLatest = useLatest(actions)
   const isEditing = state.editingSessionId === session.id
-  const displayTitle = getSidebarSessionDisplayTitle(session, {
+  const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
     dev: t('sidebar.newDevSession'),
   })
+  const displayTitle = resolvedSessionTitle
+  const [titleRenderState, setTitleRenderState] = useState<SessionTitleRenderState>(() => {
+    const frame = getSidebarSessionTitleDoneFrame(displayTitle)
+    return {
+      key: 0,
+      frame,
+      frames: [frame],
+      frameIndex: 0,
+      stepMs: getSidebarSessionTitleAnimationStepMs(displayTitle),
+    }
+  })
+  const targetDisplayTitleRef = useRef(displayTitle)
+  const visibleTitleFrameRef = useRef(titleRenderState.frame)
+  const titleAnimationKey = titleRenderState.key
+  const titleAnimationActive = titleRenderState.frame.caretVisible
   const isDeletingThisSession = deletingSessionId === session.id
   const isDeleteActionDisabled = isDeleteDisabled || isPresent(deletingSessionId)
-  const isEmptySession =
-    session.messages.isEmpty && (session.messagePaging?.totalCount ?? 0) === 0
+  const isEmptySession = session.messages.isEmpty && (session.messagePaging?.totalCount ?? 0) === 0
   const hasFolderTargets = folders.length > 0
+
+  useEffect(() => {
+    visibleTitleFrameRef.current = titleRenderState.frame
+  }, [titleRenderState.frame])
+
+  useEffect(() => {
+    if (targetDisplayTitleRef.current === displayTitle) {
+      return
+    }
+
+    targetDisplayTitleRef.current = displayTitle
+    const previousVisibleTitle = visibleTitleFrameRef.current.text
+    const frames = isEditing
+      ? [getSidebarSessionTitleDoneFrame(displayTitle)]
+      : buildSidebarSessionTitleAnimationFrames(previousVisibleTitle, displayTitle)
+    const firstFrame = frames[0] ?? getSidebarSessionTitleDoneFrame(displayTitle)
+
+    setTitleRenderState((current) => ({
+      key: current.key + 1,
+      frame: firstFrame,
+      frames,
+      frameIndex: 0,
+      stepMs: getSidebarSessionTitleAnimationStepMs(displayTitle),
+    }))
+  }, [displayTitle, isEditing])
+
+  useEffect(() => {
+    if (titleRenderState.frameIndex >= titleRenderState.frames.length - 1) {
+      return
+    }
+
+    const frameTimer = window.setTimeout(() => {
+      setTitleRenderState((current) => {
+        if (
+          current.key !== titleRenderState.key ||
+          current.frameIndex !== titleRenderState.frameIndex
+        ) {
+          return current
+        }
+
+        const nextFrameIndex = current.frameIndex + 1
+        const nextFrame = current.frames[nextFrameIndex]
+
+        if (!nextFrame) {
+          return current
+        }
+
+        return {
+          ...current,
+          frame: nextFrame,
+          frameIndex: nextFrameIndex,
+        }
+      })
+    }, titleRenderState.stepMs)
+
+    return () => window.clearTimeout(frameTimer)
+  }, [
+    titleRenderState.frameIndex,
+    titleRenderState.frames,
+    titleRenderState.key,
+    titleRenderState.stepMs,
+  ])
 
   useEffect(() => {
     if (state.openMenuSessionId !== session.id) {
@@ -96,8 +186,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       messageLatest.current.open({
         title: tLatest.current('sidebar.deleteErrorTitle'),
         description: appError.message.trim() || tLatest.current('sidebar.deleteErrorFallback'),
-        tone:
-          appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
+        tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
       })
     }
@@ -200,15 +289,16 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           />
         ) : (
           <span className={styles.sessionTitleWrap}>
-            <Text className={styles.sessionTitle}>
-              {displayTitle}
+            <Text
+              key={`${session.id}:${titleAnimationKey}`}
+              className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}
+              title={displayTitle}
+            >
+              <span className={styles.sessionTitleText}>{titleRenderState.frame.text}</span>
             </Text>
             {session.kind === 'dev' && (
               <Text
-                className={cx(
-                  'sessionKindBadge',
-                  session.isStreaming && 'sessionKindBadgeRunning'
-                )}
+                className={cx('sessionKindBadge', session.isStreaming && 'sessionKindBadgeRunning')}
               >
                 {t('sidebar.devSessionBadge')}
               </Text>
@@ -254,7 +344,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                   onClick={(event) => {
                     event.stopPropagation()
                     actions.onCloseMenu()
-                    actions.onBeginRename(session.id, displayTitle)
+                    actions.onBeginRename(session.id, resolvedSessionTitle)
                   }}
                 >
                   <PencilSimpleIcon size={12} />

@@ -1,5 +1,3 @@
-import '@velaros/core/extensions'
-
 export type { AgentToolDefinition, AgentToolSpec } from './agent-tools.js'
 export {
   CommitEditFinalizerCheckIds,

@@ -5,7 +5,7 @@
  *   ChatSessionPaneSurface
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
-import { type ReactElement, type ReactNode, type RefObject,useMemo } from 'react'
+import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
 
 import type { ChatMessage, UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
@@ -31,6 +31,7 @@ export interface ChatSessionPaneComposerCapabilities {
 }
 
 export interface ChatSessionPaneExecutionCapabilities {
+  createSessionBranch?: (name: string) => Promise<void>
   dismissStickyDockItem: (itemId: string) => void
   resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
@@ -87,33 +88,34 @@ export function ChatSessionPaneSurface({
   return (
     <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
       <ChatConversationSurface
-      composer={composer}
-      browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-      conversation={conversation}
-      conversationRefreshKey={conversationRefreshKey}
-      isLanding={isLanding}
-      landingSideLayout={landingSideLayout}
-      preflightUserActionCard={capabilities.composer.planModePreflightCard}
-      showLandingWorkspaceControl={showLandingWorkspaceControl}
-      scrollRef={scrollRef}
-      sessionId={sessionId}
-      streamSlot={streamSlot}
-      workspaceVersion={workspaceVersion}
-      variant={variant}
-      onOpenBrowserLink={onOpenBrowserLink}
-      onOpenFileChange={onOpenFileChange}
-      onReviewFileChanges={onReviewFileChanges}
-      onResolveConfirmation={(...args) => {
-        void capabilities.execution.resolveConfirmation(...args)
-      }}
-      onSubmitInput={capabilities.composer.submitAwaitingInput}
-      onRewindToMessage={async (messageId) => {
-        const rewoundMessage = await capabilities.execution.rewindToMessage(messageId)
-        await capabilities.composer.restoreMessageToInput(rewoundMessage)
-      }}
-      onTranslateThinkingBlock={capabilities.execution.translateThinkingBlock}
-      onDismissStickyDockItem={capabilities.execution.dismissStickyDockItem}
-      onResolvePreflightUserActionCard={capabilities.composer.resolvePlanModePreflightCard}
+        composer={composer}
+        browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+        conversation={conversation}
+        conversationRefreshKey={conversationRefreshKey}
+        isLanding={isLanding}
+        landingSideLayout={landingSideLayout}
+        preflightUserActionCard={capabilities.composer.planModePreflightCard}
+        showLandingWorkspaceControl={showLandingWorkspaceControl}
+        scrollRef={scrollRef}
+        sessionId={sessionId}
+        streamSlot={streamSlot}
+        workspaceVersion={workspaceVersion}
+        variant={variant}
+        onOpenBrowserLink={onOpenBrowserLink}
+        onOpenFileChange={onOpenFileChange}
+        onReviewFileChanges={onReviewFileChanges}
+        onCreateSessionBranch={capabilities.execution.createSessionBranch}
+        onResolveConfirmation={(...args) => {
+          void capabilities.execution.resolveConfirmation(...args)
+        }}
+        onSubmitInput={capabilities.composer.submitAwaitingInput}
+        onRewindToMessage={async (messageId) => {
+          const rewoundMessage = await capabilities.execution.rewindToMessage(messageId)
+          await capabilities.composer.restoreMessageToInput(rewoundMessage)
+        }}
+        onTranslateThinkingBlock={capabilities.execution.translateThinkingBlock}
+        onDismissStickyDockItem={capabilities.execution.dismissStickyDockItem}
+        onResolvePreflightUserActionCard={capabilities.composer.resolvePlanModePreflightCard}
       />
     </ChatToolRenderCapabilitiesProvider>
   )

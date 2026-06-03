@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import '@velaros/core/extensions'
-
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -22,10 +20,13 @@ const memoryKnowledgeCliTools = {
   ...knowledgeTools,
 }
 
-export function runMemoryKnowledgeCli(
+let memoryKnowledgeCliRuntimeReady: Nullable<Promise<unknown>> = null
+
+export async function runMemoryKnowledgeCli(
   argv: string[],
   options: VelarosCliRunOptions = {}
 ): Promise<VelarosCliRunResult> {
+  await ensureMemoryKnowledgeCliRuntime()
   return runToolCollectionCli<MemoryKnowledgeToolContext>(argv, {
     namespace: 'memory',
     binName: 'velaros-memory',
@@ -55,6 +56,11 @@ function createHostRequiredProxy(capability: string): Record<string, unknown> {
       },
     }
   )
+}
+
+async function ensureMemoryKnowledgeCliRuntime(): Promise<void> {
+  memoryKnowledgeCliRuntimeReady ??= import('@velaros/core/extensions')
+  await memoryKnowledgeCliRuntimeReady
 }
 
 function isDirectCliEntry(): boolean {

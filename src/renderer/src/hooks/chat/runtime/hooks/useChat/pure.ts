@@ -29,6 +29,31 @@ export interface LatestRunCompactionBoundary {
   sourceLastMessageTimestamp: Nullable<number>
 }
 
+export function normalizeManualSessionTitle(title: string): Nullable<string> {
+  const normalized = title.replace(/\s+/g, ' ').trim()
+  return normalized.isBlank ? null : normalized
+}
+
+export function applyGeneratedContextTitle(
+  session: ChatSession,
+  generatedTitle: Nullable<string>
+): ChatSession {
+  if (session.titleManuallyEdited || !isString(generatedTitle)) {
+    return session
+  }
+
+  const normalized = normalizeManualSessionTitle(generatedTitle)
+  if (!normalized || normalized === session.title) {
+    return session
+  }
+
+  return {
+    ...session,
+    title: normalized,
+    updatedAt: Date.now(),
+  }
+}
+
 export function removeQueuedSubmission(
   queue: Record<string, QueuedChatSubmission[]>,
   sessionId: string,

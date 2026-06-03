@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo, useState } from 'react'
 import { ArrowBendDownRightIcon, CheckCircleIcon, CursorClickIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
 

@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo, useState } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { Button, Inline, Label, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
 

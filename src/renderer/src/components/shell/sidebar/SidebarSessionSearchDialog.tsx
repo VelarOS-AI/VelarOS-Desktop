@@ -1,18 +1,18 @@
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Input } from '@velaros/ui-foundation/forms/Input'
+import { ScrollArea } from '@velaros/ui-foundation/layout/ScrollArea'
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  Input,
-  ScrollArea,
-  Text,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui-foundation/overlays/Dialog'
 
 import type { ChatSession } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'

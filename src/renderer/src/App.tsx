@@ -6,13 +6,20 @@ import { type ReactElement, useCallback, useEffect, useRef, useState } from 'rea
 import { BugIcon } from '@phosphor-icons/react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
-import { IconButton } from '@velaros/ui-foundation'
-import { AppShell } from '@velaros/ui-velar'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { AppShell } from '@velaros/ui-velar/layout/AppShell'
 
-import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@components/business'
+import { WorkspaceGitCommitControl } from '@components/business/git/WorkspaceGitCommitControl'
+import { WorkspaceSessionControl } from '@components/business/workspace/WorkspaceSessionControl'
+import { ChatSessionBranchTopBarControl } from '@components/chat/ChatSessionBranchTopBarControl'
 import { Sidebar, TopBar } from '@components/shell'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
-import { isSettingsFocusTarget, isSettingsTab } from '@utils/settings/settingsRouteGuards'
+import {
+  isSettingsFocusTarget,
+  isSettingsTab,
+  type SettingsFocusTarget,
+  type SettingsTab,
+} from '@utils/settings/settingsRouteGuards'
 import {
   getStandaloneWorkbenchProjectId,
   isStandaloneWorkbenchRoute,
@@ -28,6 +35,7 @@ import {
   type PageRouteRenderContext,
   renderPageRoute,
 } from '@/config/pages.config'
+import { scheduleChatConversationPanePreload } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 import { useI18n } from '@/i18n'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
@@ -36,7 +44,6 @@ import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValue
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChat } from './hooks/chat'
 import { LightEditorPage } from './pages/LightEditorPage'
-import type { SettingsFocusTarget, SettingsTab } from './pages/registry/settingsPageTabs'
 import WorkbenchPage from './pages/WorkbenchPage'
 
 import styles from '@/styles/app/App.module.css'
@@ -105,6 +112,8 @@ function MainApp(): ReactElement {
   const { messages, currentSession, conversationVersion, isStreaming, runtime, ensureSessionKind } =
     useChat()
   const browserLayoutWasActiveRef = useRef(false)
+  const previousPagePathRef = useRef(location.pathname)
+  const [pageTransitionKey, setPageTransitionKey] = useState(0)
   const page = getPageIdFromPath(location.pathname)
   const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
@@ -171,6 +180,15 @@ function MainApp(): ReactElement {
   }, [chatDebugPanelOpen, isChatBrowserLayoutActive, setChatDebugPanelOpen])
 
   useEffect(() => {
+    if (previousPagePathRef.current === location.pathname) {
+      return
+    }
+
+    previousPagePathRef.current = location.pathname
+    setPageTransitionKey((key) => key + 1)
+  }, [location.pathname])
+
+  useEffect(() => {
     if (page === 'settings' && requestedTabParam === 'memory') {
       void navigate(getPagePath('memory'), { replace: true })
       return
@@ -206,6 +224,14 @@ function MainApp(): ReactElement {
     requestedTabParam,
   ])
 
+  useEffect(() => {
+    if (!isChatPage || currentSession.kind !== 'chat') {
+      return
+    }
+
+    return scheduleChatConversationPanePreload()
+  }, [currentSession.kind, isChatPage])
+
   const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user')
   const gitSummaryRefreshKey = [
     currentSession.id,
@@ -226,6 +252,7 @@ function MainApp(): ReactElement {
         disabled={isChatWorkspaceSwitchLocked}
       />
     ) : null
+
   const devWorkbenchTopActions = showDevWorkbenchTopActions ? (
     <div id={DEV_WORKBENCH_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
   ) : null
@@ -302,8 +329,9 @@ function MainApp(): ReactElement {
                         : styles.emptyTopBarControlsHost
                     }
                   />
-                  {!isChatBrowserLayoutActive && (messages.length || gitCommitControl) ? (
+                  {!isChatBrowserLayoutActive && (isChatPage || messages.length || gitCommitControl) ? (
                     <div className={styles.topBarWorkspaceControls}>
+                      {isChatPage ? <ChatSessionBranchTopBarControl /> : null}
                       {messages.length ? (
                         <WorkspaceSessionControl
                           sessionId={currentSession.id}
@@ -324,17 +352,27 @@ function MainApp(): ReactElement {
           />
         }
       >
-        <Routes>
-          <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
-          {PageDefinitions.map((definition) => (
-            <Route
-              key={definition.id}
-              path={definition.path}
-              element={renderPageRoute(definition, routeRenderContext, pageGateContext)}
+        <div className={styles.pageTransitionRoot}>
+          <Routes>
+            <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
+            {PageDefinitions.map((definition) => (
+              <Route
+                key={definition.id}
+                path={definition.path}
+                element={renderPageRoute(definition, routeRenderContext, pageGateContext)}
+              />
+            ))}
+            <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
+          </Routes>
+          {pageTransitionKey > 0 ? (
+            <div
+              key={pageTransitionKey}
+              className={styles.pageTransitionSweep}
+              data-testid="page-transition-sweep"
+              aria-hidden="true"
             />
-          ))}
-          <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
-        </Routes>
+          ) : null}
+        </div>
       </AppShell>
     </GlobalMessageProvider>
   )

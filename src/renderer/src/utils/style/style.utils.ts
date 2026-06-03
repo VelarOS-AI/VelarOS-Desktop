@@ -1,4 +1,4 @@
-import { cn } from '@velaros/ui-foundation'
+import { cn } from '@velaros/ui-foundation/lib/cn'
 
 export const StyleUtils = {
   /**

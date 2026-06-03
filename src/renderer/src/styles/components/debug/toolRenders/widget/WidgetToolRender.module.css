@@ -67,12 +67,20 @@
   transform: translateY(0);
 }
 
-.codeBody {
-  display: block;
+.codeStreamdown {
   width: max-content;
   min-width: 100%;
   padding: 12px 14px;
   color: var(--foreground);
+}
+
+.codeStreamdown :global(pre) {
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.codeStreamdown :global(code) {
   font-family:
     ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   font-size: 12px;

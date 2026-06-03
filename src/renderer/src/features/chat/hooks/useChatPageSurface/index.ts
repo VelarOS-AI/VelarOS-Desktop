@@ -27,6 +27,7 @@ export interface UseChatPageSurfaceResult {
   conversation: ReturnType<typeof useChatConversationViewModel>
   session: ChatSession
   execution: {
+    createSessionBranch: ReturnType<typeof useChat>['sessionBranchActions']['createSessionBranch']
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
@@ -82,6 +83,7 @@ export function useChatPageSurface({
     conversation: sessionVm.conversation,
     session: chatContext.chatRuntime.currentSession,
     execution: {
+      createSessionBranch: chatContext.chatRuntime.sessionBranchActions.createSessionBranch,
       resolveConfirmation: chatContext.chatRuntime.resolveConfirmation,
       rewindToMessage: chatContext.chatRuntime.rewindToMessage,
       translateThinkingBlock: chatContext.chatRuntime.translateThinkingBlock,

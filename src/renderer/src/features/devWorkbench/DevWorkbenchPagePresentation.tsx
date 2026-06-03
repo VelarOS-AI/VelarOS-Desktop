@@ -4,7 +4,7 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TerminalWindowIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { IconButton, Inline, Paragraph } from '@velaros/ui-foundation'
 

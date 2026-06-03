@@ -1,6 +1,8 @@
 import type { ReactElement, ReactNode } from 'react'
 
-import { ScrollArea, Stack, Tabs, TabsList, TabsTrigger } from '@velaros/ui-foundation'
+import { ScrollArea } from '@velaros/ui-foundation/layout/ScrollArea'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
+import { Tabs, TabsList, TabsTrigger } from '@velaros/ui-foundation/layout/Tabs'
 
 import styles from '@/styles/components/settings/SettingsTabsFrame.module.css'
 

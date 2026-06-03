@@ -70,6 +70,11 @@ import type {
   StreamTurnResult,
   StreamTurnToolContext,
 } from './StreamTurn'
+import {
+  markToolSpaceBootstrapDiscoverySatisfied,
+  planToolSpaceBootstrap,
+  type ToolSpaceBootstrapState,
+} from './ToolSpaceBootstrapPlanner'
 
 // 每隔多少轮触发一次 codingSignals 刷新。3 在“吐槽信号过期”和“重复 IO”之间的折中：
 // 一轮工具调用通常会动几个文件，3 轮内重新收集一次足以反映最新工作区/记忆状态。
@@ -226,13 +231,17 @@ type SoloLoopToolContext = StreamTurnToolContext &
   AutoVerificationToolContext & {
     codingSession: StreamTurnToolContext['codingSession'] & {
       enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+      enableToolNames: (toolNames: string[], reason?: string) => string[]
       getEnabledToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolNames: () => string[]
+      isToolCategoryAllowed: (category: ToolCategoryId) => boolean
       getToolUsageScores?: () => Readonly<Record<string, number>>
       setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
       collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => string[]
     }
+    hasWorkspaceRoot: () => boolean
+    getCurrentVisibleToolNames: () => string[]
     setCurrentVisibleToolNames: (toolNames: string[]) => void
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
       category: { id: ToolCategoryId }
@@ -390,6 +399,7 @@ class SoloStreamLoop<
    * 每轮创建的 ToolExecutor 会复用它而不是重新 `new` 一份；策略本身无状态，共享即可。
    */
   private readonly executionPolicy: ToolExecutionPolicy
+  private readonly toolSpaceBootstrapStates = new Map<string, ToolSpaceBootstrapState>()
 
   constructor(
     /** 处理模型 runtime、错误、max steps 等通用运行时逻辑。 */
@@ -422,6 +432,18 @@ class SoloStreamLoop<
       '请立即停止调用工具，基于现有进展给出结论或可交付结果；',
       '若确实受阻，请说明卡点并向用户提出下一步建议，然后结束本次回复。',
     ].join('\n')
+  }
+
+  private getToolSpaceBootstrapStateKey(toolContext: TContext): string {
+    return toolContext.sessionId ?? '__default__'
+  }
+
+  private getToolSpaceBootstrapState(toolContext: TContext): ToolSpaceBootstrapState {
+    return this.toolSpaceBootstrapStates.get(this.getToolSpaceBootstrapStateKey(toolContext)) ?? {}
+  }
+
+  private setToolSpaceBootstrapState(toolContext: TContext, state: ToolSpaceBootstrapState): void {
+    this.toolSpaceBootstrapStates.set(this.getToolSpaceBootstrapStateKey(toolContext), state)
   }
 
   /**
@@ -532,6 +554,38 @@ class SoloStreamLoop<
           `run profile ${runProfile}`
         )
       }
+      const runtimeToolCategories = args.toolContext.listToolCategories('all')
+      const bootstrapPlan = planToolSpaceBootstrap({
+        messages: args.history,
+        currentVisibleToolNames: [
+          ...new Set([
+            ...args.toolContext.getCurrentVisibleToolNames(),
+            // 工具空间内核是 resident；这里先允许 planner 表达强制侦察意图，
+            // 后面仍会用实际 allowedTools 校验，避免角色/权限变化导致非法 toolChoice。
+            'tool_map',
+            'tool_find',
+          ]),
+        ],
+        enabledToolCategories: args.toolContext.codingSession.getEnabledToolCategories(),
+        allowedToolCategories: runtimeToolCategories
+          .map((entry) => entry.category.id)
+          .filter((categoryId) => args.toolContext.codingSession.isToolCategoryAllowed(categoryId)),
+        hasWorkspaceRoot: args.toolContext.hasWorkspaceRoot(),
+        turn,
+        state: this.getToolSpaceBootstrapState(args.toolContext),
+      })
+      if (!bootstrapPlan.pageInCategories.isEmpty) {
+        args.toolContext.codingSession.enableToolCategories(
+          bootstrapPlan.pageInCategories,
+          `tool-space bootstrap: ${bootstrapPlan.decision.reason ?? 'intent'}`
+        )
+      }
+      if (!bootstrapPlan.pageInTools.isEmpty) {
+        args.toolContext.codingSession.enableToolNames(
+          bootstrapPlan.pageInTools,
+          `tool-space bootstrap: ${bootstrapPlan.decision.reason ?? 'intent'}`
+        )
+      }
       const budgetOverrideCategories = new Set(
         args.toolContext.codingSession.getBudgetOverrideToolCategories()
       )
@@ -578,7 +632,30 @@ class SoloStreamLoop<
       })
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
       let allowedTools = toolExposure.allowedTools
+      const bootstrapToolChoice =
+        bootstrapPlan.forcedToolChoice &&
+        allowedTools.includes(bootstrapPlan.forcedToolChoice.toolName)
+          ? bootstrapPlan.forcedToolChoice
+          : null
+      const nextBootstrapState = bootstrapToolChoice
+        ? bootstrapPlan.nextState
+        : this.getToolSpaceBootstrapState(args.toolContext)
+      this.setToolSpaceBootstrapState(args.toolContext, nextBootstrapState)
+      if (bootstrapPlan.forcedToolChoice && !bootstrapToolChoice) {
+        this.log.warn('tool-space bootstrap discovery tool is not exposed; skipping toolChoice', {
+          turn,
+          toolName: bootstrapPlan.forcedToolChoice.toolName,
+        })
+      }
       args.toolContext.setCurrentVisibleToolNames(allowedTools)
+      if (bootstrapToolChoice && bootstrapPlan.internalReminder) {
+        args.history.push(createInternalFollowUpMessage(bootstrapPlan.internalReminder))
+        this.log.info('tool-space bootstrap forced discovery', {
+          turn,
+          toolName: bootstrapToolChoice.toolName,
+          pageInCategories: bootstrapPlan.pageInCategories,
+        })
+      }
       // 缺页反馈：模型 page-in 的工具若被动态工具空间预算换出，在本轮开头提醒模型如何腾挪。
       const newlyEvictedPagedInTools = this.collectNewlyEvictedPagedInTools(
         args.toolContext,
@@ -765,6 +842,7 @@ class SoloStreamLoop<
               contextUsageOptions,
               toolContext: args.toolContext,
               allowTools: allowedTools,
+              toolChoice: bootstrapToolChoice ?? undefined,
               executor,
               events: args.events,
               abortSignal: args.abortController.signal,
@@ -820,6 +898,14 @@ class SoloStreamLoop<
           toNullable(turnResult.inputTokens)
         )
         if (turnResult.hasToolUse) {
+          if (bootstrapToolChoice) {
+            this.setToolSpaceBootstrapState(
+              args.toolContext,
+              markToolSpaceBootstrapDiscoverySatisfied(
+                this.getToolSpaceBootstrapState(args.toolContext)
+              )
+            )
+          }
           // TODO[主链路-31]: 如果本轮模型发起工具调用，先把工具结果写回 history，然后 continue 进入下一轮 LLM。
           await this.turnHelper.appendToolResultsToHistory(args.history, executor)
           // solo 模式 after-tool phase 当前不注入 reminder（验证失败由后面的 auto-verification gate 处理）；
@@ -848,6 +934,24 @@ class SoloStreamLoop<
           }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end', { turn })
+          continue
+        }
+
+        if (
+          bootstrapToolChoice &&
+          bootstrapPlan.internalReminder &&
+          (this.getToolSpaceBootstrapState(args.toolContext).forcedDiscoveryCount ?? 0) < 2
+        ) {
+          args.history.push(
+            createInternalFollowUpMessage(
+              [
+                '[系统] 上一轮未执行必需的工具空间侦察。',
+                bootstrapPlan.internalReminder,
+              ].join('\n')
+            )
+          )
+          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
+          this.log.debug('turn continued by tool-space bootstrap fallback', { turn })
           continue
         }
 

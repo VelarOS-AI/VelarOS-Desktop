@@ -1,6 +1,6 @@
 import React from 'react'
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { Badge, Button, Text } from '@velaros/ui-foundation'
 

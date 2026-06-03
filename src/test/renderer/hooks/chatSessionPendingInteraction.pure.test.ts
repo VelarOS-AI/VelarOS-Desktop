@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { createRuntimeState } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { type createRuntimeState } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   clearRestoredPendingInteraction,

@@ -1,0 +1,276 @@
+/**
+ * @test-meta
+ * title: SoloLoop 工具空间启动调度
+ * summary: 主进程 · 智能体：验证 SoloLoop 将 ContextOS bootstrap 决策落实为类别预加载和 toolChoice。
+ * area: main
+ */
+import assert from 'node:assert/strict'
+
+import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
+
+import { AgentHistoryHelper, SoloStreamLoop } from '@velaros/agent-runtime'
+import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
+import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+
+const ToolSpaceTools = ['tool_reflect', 'tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace']
+
+function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
+  return {
+    name,
+    description: `${name} description`,
+    permissions: [],
+    categoryId,
+    systemEnabled: true,
+  }
+}
+
+function createToolContext() {
+  const enabledCategories = new Set<ToolCategoryId>(['general'])
+  const budgetOverrideCategories = new Set<ToolCategoryId>()
+  const budgetOverrideToolNames = new Set<string>()
+  let currentVisibleToolNames: string[] = []
+  const allCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: ToolSpaceTools.map((name) => descriptor(name, 'general')),
+    },
+    {
+      category: { id: 'workspace-inspect' as ToolCategoryId },
+      tools: [
+        descriptor(WorkspaceKernelToolNames.status, 'workspace-inspect'),
+        descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect'),
+        descriptor(WorkspaceKernelToolNames.search, 'workspace-inspect'),
+      ],
+    },
+    {
+      category: { id: 'workspace-edit' as ToolCategoryId },
+      tools: [descriptor(WorkspaceKernelToolNames.applyEdit, 'workspace-edit')],
+    },
+    {
+      category: { id: 'workspace-execute' as ToolCategoryId },
+      tools: [descriptor('velaros_workspace_run_command', 'workspace-execute')],
+    },
+  ]
+
+  return {
+    abortSignal: new AbortController().signal,
+    sessionId: `test-session-${Math.random()}`,
+    locale: 'zh-CN',
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => [...currentVisibleToolNames],
+    setCurrentVisibleToolNames: (toolNames: string[]) => {
+      currentVisibleToolNames = [...toolNames]
+    },
+    listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
+      if (scope === 'enabled') {
+        return allCategories.filter((entry) => enabledCategories.has(entry.category.id))
+      }
+
+      return allCategories
+    },
+    codingSession: {
+      enableToolCategories: (categories: ToolCategoryId[]) => {
+        categories.forEach((categoryId) => {
+          enabledCategories.add(categoryId)
+          budgetOverrideCategories.add(categoryId)
+        })
+        return [...enabledCategories]
+      },
+      enableToolNames: (toolNames: string[]) => {
+        toolNames.forEach((toolName) => budgetOverrideToolNames.add(toolName))
+        return [...budgetOverrideToolNames]
+      },
+      getEnabledToolCategories: () => [...enabledCategories],
+      getBudgetOverrideToolCategories: () => [...budgetOverrideCategories],
+      getBudgetOverrideToolNames: () => [...budgetOverrideToolNames],
+      isToolCategoryAllowed: () => true,
+      getToolUsageScores: () => ({}),
+      getRunProfile: () => 'balanced',
+      getWorkspaceRevisionHints: () => ({}),
+      getWorkspaceExternallyTouchedPaths: () => [],
+      setUsableContextWindowTokens: () => undefined,
+      collectNewlyEvictedPagedInTools: () => [],
+      recordToolResult: () => undefined,
+      recordToolCallResult: () => undefined,
+      recordToolCallFailure: () => undefined,
+      getSnapshot: () => ({
+        modifiedPaths: [],
+        hasWorkspaceEdits: false,
+        hasWorkspaceInspection: false,
+        needsChangeInspection: false,
+        needsVerificationCommand: false,
+        reminderIssuedForCurrentEdits: false,
+        verificationReminderIssuedForCurrentEdits: false,
+        latestVerificationStatus: null,
+        activeVerificationFailure: null,
+        consecutiveVerificationFailures: 0,
+      }),
+      buildReminderInput: () => ({}),
+      getReminderScheduler: () => ({ consume: () => null }),
+      finalizeReminderConsumeResult: () => undefined,
+    },
+  } as any
+}
+
+function createRuntimeHelper() {
+  return {
+    emitContextCompaction: () => undefined,
+    resolveRoleRuntime: async () => ({
+      provider: (() => ({})) as any,
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 200_000,
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+    handleStreamError: () => undefined,
+    emitAbort: () => undefined,
+  } as any
+}
+
+function createRunContextHelper() {
+  return {
+    buildSoloModeSystemPrompt: async () => ({
+      systemPrompt: 'system',
+      devEnvironmentContext: null,
+      stableCutoff: 0,
+      promptSegments: [],
+      skippedPromptSegments: [],
+      recalledMemories: [],
+    }),
+    buildTurnContextPayload: (args: any) => ({
+      kind: 'turn-context',
+      turn: args.turn,
+      roleResolution: args.roleResolution,
+      allowedTools: args.allowedTools,
+    }),
+  } as any
+}
+
+function createToolRegistry() {
+  return {
+    listAvailable: (_toolContext: any, allowedTools: string[]) =>
+      allowedTools.map((name) => ({
+        name,
+        description: `${name} description`,
+        categoryId: name.startsWith('velaros_workspace') ? 'workspace-inspect' : 'general',
+      })),
+    estimateToolsSerializedChars: (_toolContext: any, allowedTools: string[]) =>
+      allowedTools.length * 100,
+    estimateToolSerializedCharsByName: (_toolContext: any, allowedTools: string[]) =>
+      Object.fromEntries(allowedTools.map((name) => [name, 100])),
+    getDescriptor: (toolName: string) => ({
+      categoryId: toolName.startsWith('velaros_workspace') ? 'workspace-inspect' : 'general',
+    }),
+    get: () => undefined,
+  } as any
+}
+
+function createEvents() {
+  return {
+    emitRuntime: () => undefined,
+    emitTurnContext: () => undefined,
+    emitAssistantRaw: () => undefined,
+    emitToolResult: () => undefined,
+    emitToolError: () => undefined,
+    emitToolCallStart: () => undefined,
+    emitToolCallEnd: () => undefined,
+  } as any
+}
+
+function createLoop(turnRunner: any) {
+  return new SoloStreamLoop(
+    createRuntimeHelper(),
+    turnRunner,
+    new AgentHistoryHelper(),
+    createRunContextHelper(),
+    createToolRegistry()
+  )
+}
+
+function createExecuteArgs(history: ModelMessage[], toolContext = createToolContext()) {
+  return {
+    history,
+    config: {
+      provider: 'openai',
+      model: 'gpt-test',
+      tools: [
+        ...ToolSpaceTools,
+        WorkspaceKernelToolNames.status,
+        WorkspaceKernelToolNames.read,
+        WorkspaceKernelToolNames.search,
+        WorkspaceKernelToolNames.applyEdit,
+        'velaros_workspace_run_command',
+      ],
+    },
+    chatConfig: {},
+    systemConfig: {
+      providerRuntimeConfigs: {},
+      openRouter: {},
+      autoVerificationMode: 'off',
+    },
+    abortController: new AbortController(),
+    toolContext,
+    resolution: {
+      id: 'assistant',
+      label: 'Assistant',
+      description: 'Assistant',
+      nextAllowedRoles: [],
+      allowedTools: [
+        ...ToolSpaceTools,
+        WorkspaceKernelToolNames.status,
+        WorkspaceKernelToolNames.read,
+        WorkspaceKernelToolNames.search,
+        WorkspaceKernelToolNames.applyEdit,
+        'velaros_workspace_run_command',
+      ],
+      enabledToolCategories: ['general'],
+    },
+    events: createEvents(),
+  } as any
+}
+
+test('SoloStreamLoop preloads workspace inspection and forces tool_find discovery', async () => {
+  const streamTurnCalls: any[] = []
+  const turnRunner = {
+    executeStreamTurn: async (args: any) => {
+      streamTurnCalls.push(args)
+      return { hasToolUse: streamTurnCalls.length === 1 }
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(turnRunner)
+  const toolContext = createToolContext()
+
+  const result = await loop.execute(
+    createExecuteArgs([{ role: 'user', content: '去读代码，根据当前系统实现判断' }], toolContext)
+  )
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
+  assert.equal(streamTurnCalls[1]?.toolChoice, undefined)
+  assert.ok(toolContext.codingSession.getEnabledToolCategories().includes('workspace-inspect'))
+  assert.ok(streamTurnCalls[0]?.allowTools.includes(WorkspaceKernelToolNames.read))
+})
+
+test('SoloStreamLoop retries forced discovery once when the model ignores toolChoice', async () => {
+  const streamTurnCalls: any[] = []
+  const turnRunner = {
+    executeStreamTurn: async (args: any) => {
+      streamTurnCalls.push(args)
+      return { hasToolUse: false }
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(turnRunner)
+
+  const result = await loop.execute(
+    createExecuteArgs([{ role: 'user', content: '去读代码，根据当前系统实现判断' }])
+  )
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(streamTurnCalls.length, 2)
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
+  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_find')
+})

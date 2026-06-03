@@ -10,8 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { markUserActionCardConsumed } from '../../../renderer/src/components/chat/conversation/tools/userActionCardConsumption.pure'
 import { consumedUserActionCardDisplayMode } from '../../../renderer/src/components/chat/conversation/tools/userActionCardConsumedDisplay.pure'
+import { markUserActionCardConsumed } from '../../../renderer/src/components/chat/conversation/tools/userActionCardConsumption.pure'
 import { shouldRenderUserActionCard } from '../../../renderer/src/components/chat/conversation/tools/userActionCardVisibility'
 import type { UserActionCard } from '../../../shared/types'
 

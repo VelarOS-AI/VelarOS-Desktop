@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { MemoryIpc } from '../../../main/memory/Ipc'
 import { embeddingChatProviderContext } from '../../../main/memory/EmbeddingChatProviderContext'
+import { MemoryIpc } from '../../../main/memory/Ipc'
 
 test('manual chat QA memory trigger runs in manual embedding context', async () => {
   const ipc = new MemoryIpc({} as any)

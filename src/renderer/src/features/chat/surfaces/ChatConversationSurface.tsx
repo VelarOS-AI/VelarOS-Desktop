@@ -3,11 +3,18 @@
  *
  * 依赖树：
  *   ChatConversationSurface
- *   ├─ useChatConversationPaneLazyLoad (when !isLanding)
+ *   ├─ useChatConversationPaneLazyLoad (when conversation UI is immediately needed)
+ *   ├─ scheduleChatConversationPanePreload (after landing first paint)
  *   ├─ ChatLandingPane | ChatConversationPane
  *   └─ ChatConversationSkeleton
  */
-import { type ComponentProps, type ReactElement, type ReactNode, type RefObject } from 'react'
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+} from 'react'
 
 import type { UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
@@ -18,8 +25,14 @@ import type {
 } from '@components/chat/conversation/layout/ChatConversationPane'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
-import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
-
+import {
+  shouldMountChatConversationPaneLoader,
+  shouldScheduleChatConversationPanePreload,
+} from '@/features/chat/hooks/chatConversationPaneLazyLoadPolicy.pure'
+import {
+  scheduleChatConversationPanePreload,
+  useChatConversationPaneLazyLoad,
+} from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 
@@ -41,6 +54,7 @@ interface ChatConversationSurfaceProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  onCreateSessionBranch?: ChatConversationPaneProps['onCreateSessionBranch']
   onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
@@ -71,6 +85,7 @@ export function ChatConversationSurface({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
+  onCreateSessionBranch,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -78,7 +93,24 @@ export function ChatConversationSurface({
   onDismissStickyDockItem,
   onResolvePreflightUserActionCard,
 }: ChatConversationSurfaceProps): ReactElement {
-  const ChatConversationPaneComponent = useChatConversationPaneLazyLoad()
+  const hasPreflightUserActionCard = !!preflightUserActionCard
+  const mountConversationPaneLoader = shouldMountChatConversationPaneLoader({
+    isLanding,
+    hasPreflightUserActionCard,
+  })
+  const scheduleConversationPanePreload = shouldScheduleChatConversationPanePreload({
+    isLanding,
+    hasPreflightUserActionCard,
+  })
+  const ChatConversationPaneComponent = useChatConversationPaneLazyLoad(mountConversationPaneLoader)
+
+  useEffect(() => {
+    if (!scheduleConversationPanePreload) {
+      return
+    }
+
+    return scheduleChatConversationPanePreload()
+  }, [scheduleConversationPanePreload])
 
   if (isLanding && !preflightUserActionCard) {
     return (
@@ -107,6 +139,7 @@ export function ChatConversationSurface({
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}
       onReviewFileChanges={onReviewFileChanges}
+      onCreateSessionBranch={onCreateSessionBranch}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}

@@ -134,6 +134,8 @@ export function useChatPageComposerDraftInteractions({
         return
       }
 
+      composerDraftLatest.current.clearMessageDraft()
+
       const sent = await submitComposerDraft({
         input,
         files,
@@ -153,7 +155,6 @@ export function useChatPageComposerDraftInteractions({
         return
       }
 
-      composerDraftLatest.current.clearMessageDraft()
       workbenchActionBridge.setPendingActionRunId(null)
       workbenchActionBridge.setPendingAgentSurfaceId(null)
       workbenchActionBridge.setPendingDeveloperContext(null)

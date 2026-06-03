@@ -1,5 +1,5 @@
 import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement, ReactNode } from 'react'
 
 import { Inline } from '@velaros/ui-foundation'

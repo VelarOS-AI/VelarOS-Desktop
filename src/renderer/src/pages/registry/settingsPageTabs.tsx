@@ -1,6 +1,6 @@
 import type { ReactElement, RefObject } from 'react'
 
-import { SettingsSection } from '@velaros/ui-velar'
+import { SettingsSection } from '@velaros/ui-velar/layout/Settings'
 
 import {
   ModelSettingsSection,
@@ -10,6 +10,22 @@ import {
   ToolSettingsPanel,
 } from '@components/settings'
 import type { MessageKey, TranslateParams } from '@/i18n'
+
+import {
+  getVisibleSettingsTabRouteDefinitions,
+  SettingsTabRouteDefinitions,
+  type SettingsFocusTarget,
+  type SettingsTab,
+} from './settingsPageRouteModel.pure'
+
+export {
+  DefaultSettingsTab,
+  getSettingsTabForFocusTarget,
+  isSettingsFocusTarget,
+  isSettingsTab,
+  isSettingsTabVisible,
+} from './settingsPageRouteModel.pure'
+export type { SettingsFocusTarget, SettingsTab } from './settingsPageRouteModel.pure'
 
 type SettingsTranslate = (key: MessageKey, params?: TranslateParams) => string
 type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
@@ -21,110 +37,56 @@ export interface SettingsTabRenderContext {
 }
 
 interface SettingsTabDefinitionBase {
-  value: string
+  value: SettingsTab
   labelKey: MessageKey
   debugOnly?: boolean
   render: (context: SettingsTabRenderContext) => ReactElement
 }
 
-export const SettingsTabDefinitions = [
-  {
-    value: 'system',
-    labelKey: 'settings.tabSystem',
-    render: () => <SystemSettingsSection />,
-  },
-  {
-    value: 'permissions',
-    labelKey: 'settings.tabPermissions',
-    render: () => <PermissionsSettingsSection />,
-  },
-  {
-    value: 'model',
-    labelKey: 'settings.tabModel',
-    render: ({ providerCardRef }) => (
-      <ModelSettingsSection providerCardRef={providerCardRef as ModelSettingsProviderCardRef} />
-    ),
-  },
-  {
-    value: 'skills',
-    labelKey: 'settings.tabSkills',
-    render: () => <SkillSettingsPanel />,
-  },
-  {
-    value: 'tools',
-    labelKey: 'settings.tabTools',
-    debugOnly: true,
-    render: ({ t }) => (
-      <SettingsSection title={t('settings.tabTools')}>
-        <ToolSettingsPanel />
-      </SettingsSection>
-    ),
-  },
-] as const satisfies readonly SettingsTabDefinitionBase[]
+const SettingsTabRenderers = {
+  system: () => <SystemSettingsSection />,
+  permissions: () => <PermissionsSettingsSection />,
+  model: ({ providerCardRef }) => (
+    <ModelSettingsSection providerCardRef={providerCardRef as ModelSettingsProviderCardRef} />
+  ),
+  skills: () => <SkillSettingsPanel />,
+  tools: ({ t }) => (
+    <SettingsSection title={t('settings.tabTools')}>
+      <ToolSettingsPanel />
+    </SettingsSection>
+  ),
+} satisfies Record<SettingsTab, (context: SettingsTabRenderContext) => ReactElement>
+
+export const SettingsTabDefinitions = SettingsTabRouteDefinitions.map((definition) => ({
+  ...definition,
+  render: SettingsTabRenderers[definition.value],
+})) satisfies readonly SettingsTabDefinitionBase[]
 
 export type SettingsTabDefinition = (typeof SettingsTabDefinitions)[number]
-export type SettingsTab = SettingsTabDefinition['value']
-
-export const DefaultSettingsTab = 'system' satisfies SettingsTab
-
-interface SettingsFocusTargetDefinitionBase {
-  value: string
-  tab: SettingsTab
-  getElement: (targets: SettingsFocusTargets) => LooseOptional<HTMLElement>
-}
 
 export interface SettingsFocusTargets {
   providerCardRef: ProviderCardRef
 }
 
-export const SettingsFocusTargetDefinitions = [
-  {
-    value: 'provider',
-    tab: 'model',
-    getElement: ({ providerCardRef }) => providerCardRef.current,
-  },
-] as const satisfies readonly SettingsFocusTargetDefinitionBase[]
-
-export type SettingsFocusTarget = (typeof SettingsFocusTargetDefinitions)[number]['value']
-
 export function getVisibleSettingsTabDefinitions(
   debugFeaturesEnabled: boolean
 ): readonly SettingsTabDefinition[] {
-  return SettingsTabDefinitions.filter((definition) => {
-    const debugOnly = (definition as { debugOnly?: boolean }).debugOnly
-    return !debugOnly || debugFeaturesEnabled
-  })
-}
-
-export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {
-  return isString(value) && SettingsTabDefinitions.some((definition) => definition.value === value)
-}
-
-export function isSettingsTabVisible(value: SettingsTab, debugFeaturesEnabled: boolean): boolean {
-  return getVisibleSettingsTabDefinitions(debugFeaturesEnabled).some(
-    (definition) => definition.value === value
+  const visibleTabs = new Set(
+    getVisibleSettingsTabRouteDefinitions(debugFeaturesEnabled).map(
+      (definition) => definition.value
+    )
   )
-}
 
-export function isSettingsFocusTarget(value: LooseOptional<string>): value is SettingsFocusTarget {
-  return (
-    isString(value) &&
-    SettingsFocusTargetDefinitions.some((definition) => definition.value === value)
-  )
-}
-
-export function getSettingsTabForFocusTarget(focus: SettingsFocusTarget): SettingsTab {
-  return (
-    SettingsFocusTargetDefinitions.find((definition) => definition.value === focus)?.tab ??
-    DefaultSettingsTab
-  )
+  return SettingsTabDefinitions.filter((definition) => visibleTabs.has(definition.value))
 }
 
 export function getSettingsFocusElement(
   focus: SettingsFocusTarget,
   targets: SettingsFocusTargets
 ): LooseOptional<HTMLElement> {
-  return SettingsFocusTargetDefinitions.find(
-    (definition) => definition.value === focus
-  )?.getElement(targets)
+  if (focus === 'provider') {
+    return targets.providerCardRef.current
+  }
+
+  return null
 }

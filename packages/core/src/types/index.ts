@@ -585,6 +585,7 @@ export interface ChatSessionContextView {
   evidenceLedger: ChatContextEvidenceRecord[]
   retrievalHandles: ChatContextRetrievalHandle[]
   debugTrace: ChatContextDebugTraceEntry[]
+  generatedTitle?: LooseOptional<string>
 }
 
 export interface ChatSessionContextViewStore {

@@ -1,5 +1,5 @@
 import { FolderIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { MouseEvent, ReactElement } from 'react'
 
 import { Button, FileTypeIcon, Paragraph, Text } from '@velaros/ui-foundation'

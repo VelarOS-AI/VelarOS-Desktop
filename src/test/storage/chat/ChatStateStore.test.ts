@@ -8,7 +8,7 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -318,6 +318,38 @@ test('ChatStateStore saves renderer split session snapshots', async () => {
     })
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore loads sessions from hashed workspace directories', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-real-id', {
+      ...sessionSnapshot(3),
+      session: {
+        ...sessionSnapshot(3).session,
+        id: 'session-real-id',
+        title: 'Hashed session',
+      },
+    })
+    await mkdir(join(rootDir, 'sessions', 'session-empty-no-manifest'), { recursive: true })
+
+    const entries = await store.loadAllSessions()
+    assert.equal(entries.length, 1)
+    assert.equal(entries[0]?.sessionId, 'session-real-id')
+
+    const restored = JSON.parse(entries[0]!.data) as { id: string; title: string; messages: ChatMessage[] }
+    assert.equal(restored.id, 'session-real-id')
+    assert.equal(restored.title, 'Hashed session')
+    assert.equal(restored.messages.length, 3)
+  } finally {
     storagePathService.getRootDir = originalGetRootDir
     await rm(rootDir, { recursive: true, force: true })
   }

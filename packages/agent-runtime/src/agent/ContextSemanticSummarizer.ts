@@ -41,10 +41,18 @@ interface SemanticSummaryRequest {
   signal?: LooseOptional<AbortSignal>
 }
 
+interface SemanticSummaryResult {
+  summary: string
+  title: Nullable<string>
+}
+
 const SummarizerSystemPrompt = [
   '你是上下文压缩器。把下面“较早的对话历史”压成简洁、忠实的结构化摘要，',
-  '供后续轮次作为被移除历史的权威上下文。严格按以下分区输出（无内容的分区可省略）：',
+  '供后续轮次作为被移除历史的权威上下文，同时生成一个简短会话标题。',
+  '只输出 JSON，不要输出 Markdown 代码块。JSON 结构：{"title":"简短标题","summary":"结构化摘要正文"}。',
+  'summary 严格按以下分区输出（无内容的分区可省略）：',
   '目标 / 关键决策 / 涉及文件或模块 / 待解决问题 / 验证状态 / 进展。',
+  'title 不要超过 18 个汉字或 40 个英文字符；不得为空；不得包含换行。',
   '只保留对“继续当前任务”有用的事实锚点；不要复述寒暄、不要臆造、不要给出新的执行建议。',
   '务必精炼。',
 ].join('\n')
@@ -68,7 +76,10 @@ function serializeMessageForSummary(message: ModelMessage): string {
 }
 
 /** 把较老消息序列化为有界文本（从最近的较老消息往前取，直到字节预算用尽）。 */
-function buildSummarizerInput(olderMessages: ModelMessage[], ruleSummary: Nullable<string>): string {
+function buildSummarizerInput(
+  olderMessages: ModelMessage[],
+  ruleSummary: Nullable<string>
+): string {
   const blocks: string[] = []
   let used = 0
   // 从尾部（更接近当前）往前收集，优先保留更相关的较老内容。
@@ -89,13 +100,63 @@ function buildSummarizerInput(olderMessages: ModelMessage[], ruleSummary: Nullab
   return sections.join('\n\n')
 }
 
+function normalizeSummaryTitle(value: unknown): Nullable<string> {
+  if (!isString(value)) {
+    return null
+  }
+
+  const normalized = value.replace(/\s+/g, ' ').trim()
+  return normalized.isBlank ? null : normalized.truncate(40)
+}
+
+function extractJsonObjectText(text: string): string {
+  const trimmed = text.trim()
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+  const candidate = fenceMatch?.[1]?.trim() ?? trimmed
+  const start = candidate.indexOf('{')
+  const end = candidate.lastIndexOf('}')
+  if (start >= 0 && end > start) {
+    return candidate.slice(start, end + 1)
+  }
+
+  return candidate
+}
+
+function parseSemanticSummaryResult(text: string): Nullable<SemanticSummaryResult> {
+  const trimmed = text.trim()
+  if (trimmed.isBlank) {
+    return null
+  }
+
+  try {
+    const parsed = JSON.parse(extractJsonObjectText(trimmed)) as unknown
+    if (isObject(parsed)) {
+      const record = parsed as Record<string, unknown>
+      const summary = isString(record.summary) ? record.summary.trim() : ''
+      if (!summary.isBlank) {
+        return {
+          summary,
+          title: normalizeSummaryTitle(record.title),
+        }
+      }
+    }
+  } catch {
+    // arch-guard:silent-catch-ok 摘要模型可能没有严格返回 JSON；保留旧的纯文本摘要兼容路径。
+  }
+
+  return {
+    summary: trimmed,
+    title: null,
+  }
+}
+
 /**
- * 生成语义摘要正文（不含 marker/说明前缀，由调用方包裹）。
+ * 生成语义摘要正文和标题（不含 marker/说明前缀，由调用方包裹）。
  * 失败、被中断或产出为空时返回 null，调用方回落规则摘要。
  */
-async function summarizeOlderHistory(
+async function summarizeOlderHistoryWithTitle(
   request: SemanticSummaryRequest
-): Promise<Nullable<string>> {
+): Promise<Nullable<SemanticSummaryResult>> {
   if (request.olderMessages.isEmpty) {
     return null
   }
@@ -108,16 +169,28 @@ async function summarizeOlderHistory(
       abortSignal: toOptional(request.signal),
       maxOutputTokens: Math.max(256, Math.ceil(request.targetChars / 3)),
     })
-    const text = result.text.trim()
-    if (text.isBlank) {
+    const parsed = parseSemanticSummaryResult(result.text)
+    if (!parsed || parsed.summary.isBlank) {
       return null
     }
 
-    return text.truncate(Math.max(256, request.targetChars))
+    return {
+      summary: parsed.summary.truncate(Math.max(256, request.targetChars)),
+      title: parsed.title,
+    }
   } catch (error) {
     log.warn('语义摘要调用失败，回落规则摘要', { error: String(error) })
     return null
   }
+}
+
+/**
+ * 生成语义摘要正文（不含 marker/说明前缀，由调用方包裹）。
+ * 保留字符串返回契约，供现有 Solo/Query 压缩循环继续复用。
+ */
+async function summarizeOlderHistory(request: SemanticSummaryRequest): Promise<Nullable<string>> {
+  const result = await summarizeOlderHistoryWithTitle(request)
+  return result?.summary ?? null
 }
 
 /** 解析候选摘要模型运行时（与 SoloLoop/QueryLoop 的角色运行时同构的最小子集）。 */
@@ -188,5 +261,10 @@ async function resolveSummarizerLanguageModel(
   }
 }
 
-export { MaxSummarizerInputChars, resolveSummarizerLanguageModel, summarizeOlderHistory }
-export type { SemanticSummaryRequest, SummarizerCandidateRuntime }
+export {
+  MaxSummarizerInputChars,
+  resolveSummarizerLanguageModel,
+  summarizeOlderHistory,
+  summarizeOlderHistoryWithTitle,
+}
+export type { SemanticSummaryRequest, SemanticSummaryResult, SummarizerCandidateRuntime }

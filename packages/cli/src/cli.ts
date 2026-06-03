@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import '@velaros/core/extensions'
-
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 

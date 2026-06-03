@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ConversationCheckpoint } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import type { ChatMessage } from '@shared/types'
+
+import type { ConversationCheckpoint } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
   appendCheckpoint,
   buildCheckpointLabel,

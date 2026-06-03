@@ -1,7 +1,8 @@
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
 
-import { Button, Text } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { Text } from '@velaros/ui-foundation/display/Text'
 
 import type { ChatProviderId } from '@shared/types'
 import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'

@@ -1,7 +1,9 @@
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
-import { Button, List, Stack } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { List } from '@velaros/ui-foundation/layout/List'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
 
 import { useI18n } from '@/i18n'
 

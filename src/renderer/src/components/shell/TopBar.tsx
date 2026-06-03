@@ -1,8 +1,10 @@
 import { type ReactElement, type ReactNode } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
-import { BubbleTooltip, Inline, Text } from '@velaros/ui-foundation'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Inline } from '@velaros/ui-foundation/layout/Inline'
+import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
 
 import { useWindowDragRegion } from '@hooks/ui/useWindowDragRegion'
 import type { ChatStatusTone } from '@utils/chat/chatStatus.utils'

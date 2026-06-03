@@ -438,7 +438,25 @@ button.sessionAction:hover {
 }
 
 .sessionTitle {
-  @apply min-w-0 flex-1 truncate text-left text-[12px] leading-5;
+  @apply relative min-w-0 flex-1 overflow-hidden text-left text-[12px] leading-5;
+  isolation: isolate;
+}
+
+.sessionTitleText {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-right: 2px solid transparent;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.sessionTitleTyping .sessionTitleText {
+  border-right-color: rgba(63, 63, 70, 0.72);
+  animation: session-title-caret 720ms steps(1, end) infinite;
 }
 
 .sessionKindBadge {
@@ -697,5 +715,26 @@ button.sessionSearchResult {
   50% {
     box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
     opacity: 1;
+  }
+}
+
+@keyframes session-title-caret {
+  0% {
+    border-right-color: rgba(63, 63, 70, 0.72);
+  }
+
+  82% {
+    border-right-color: rgba(63, 63, 70, 0.72);
+  }
+
+  100% {
+    border-right-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sessionTitleTyping .sessionTitleText {
+    animation: none;
+    border-right-color: transparent;
   }
 }

@@ -21,8 +21,8 @@ import {
   validateToolArgsWithNormalization,
 } from '@velaros/agent-runtime'
 import { browserTools } from '@velaros/browser-tools'
-import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
 import { DefaultToolContractExampleRegistry } from '@velaros/core/tool-contract'
+import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
 import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'

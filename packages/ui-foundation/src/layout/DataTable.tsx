@@ -6,8 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
-import { Table2 } from 'lucide-react'
+import { CaretLeftIcon, CaretRightIcon, TableIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui-foundation/buttons/Button'
 import { Checkbox } from '@velaros/ui-foundation/forms/Checkbox'
@@ -516,7 +515,7 @@ function DataTableInner<T>({
                   {isPresent(emptyIcon) ? (
                     <div className={'velar-data-table-empty-state'}>
                       {emptyIcon ?? (
-                        <Table2
+                        <TableIcon
                           size={40}
                           strokeWidth={1.15}
                           className={'velar-data-table-empty-icon'}

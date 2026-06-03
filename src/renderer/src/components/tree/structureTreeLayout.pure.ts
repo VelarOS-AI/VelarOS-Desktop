@@ -3,7 +3,7 @@ export interface StructureTreeLayoutNode<TData> {
   data: TData
   x: number
   y: number
-  children: StructureTreeLayoutNode<TData>[]
+  children: Array<StructureTreeLayoutNode<TData>>
 }
 
 export interface StructureTreeLayoutEdge {
@@ -14,8 +14,8 @@ export interface StructureTreeLayoutEdge {
 }
 
 export interface StructureTreeLayout<TData> {
-  roots: StructureTreeLayoutNode<TData>[]
-  nodes: StructureTreeLayoutNode<TData>[]
+  roots: Array<StructureTreeLayoutNode<TData>>
+  nodes: Array<StructureTreeLayoutNode<TData>>
   edges: StructureTreeLayoutEdge[]
   width: number
   height: number
@@ -31,7 +31,7 @@ export interface StructureTreeLayoutOptions {
 interface LayoutInputNode<TData> {
   id: string
   data: TData
-  children: LayoutInputNode<TData>[]
+  children: Array<LayoutInputNode<TData>>
 }
 
 interface LayoutMeasuredNode<TData> {
@@ -39,8 +39,8 @@ interface LayoutMeasuredNode<TData> {
   width: number
 }
 
-function flattenNodes<TData>(nodes: StructureTreeLayoutNode<TData>[]): StructureTreeLayoutNode<TData>[] {
-  const flat: StructureTreeLayoutNode<TData>[] = []
+function flattenNodes<TData>(nodes: Array<StructureTreeLayoutNode<TData>>): Array<StructureTreeLayoutNode<TData>> {
+  const flat: Array<StructureTreeLayoutNode<TData>> = []
   const walk = (node: StructureTreeLayoutNode<TData>): void => {
     flat.push(node)
     node.children.forEach(walk)
@@ -49,7 +49,7 @@ function flattenNodes<TData>(nodes: StructureTreeLayoutNode<TData>[]): Structure
   return flat
 }
 
-function collectEdges<TData>(nodes: StructureTreeLayoutNode<TData>[]): StructureTreeLayoutEdge[] {
+function collectEdges<TData>(nodes: Array<StructureTreeLayoutNode<TData>>): StructureTreeLayoutEdge[] {
   const edges: StructureTreeLayoutEdge[] = []
   const walk = (node: StructureTreeLayoutNode<TData>): void => {
     for (const child of node.children) {
@@ -85,7 +85,7 @@ function layoutSubtree<TData>(
   }
 
   let cursor = leftX
-  const positionedChildren: StructureTreeLayoutNode<TData>[] = []
+  const positionedChildren: Array<StructureTreeLayoutNode<TData>> = []
   for (const child of node.children) {
     const measured = layoutSubtree(child, depth + 1, cursor, horizontalSpacing, verticalSpacing, padding)
     positionedChildren.push(measured.positioned)
@@ -100,7 +100,7 @@ function layoutSubtree<TData>(
 }
 
 export function buildStructureTreeLayout<TData>(
-  roots: readonly LayoutInputNode<TData>[],
+  roots: ReadonlyArray<LayoutInputNode<TData>>,
   options: StructureTreeLayoutOptions = {}
 ): StructureTreeLayout<TData> {
   const horizontalSpacing = options.horizontalSpacing ?? 34
@@ -109,7 +109,7 @@ export function buildStructureTreeLayout<TData>(
   const nodeRadius = options.nodeRadius ?? 7
 
   let cursor = padding
-  const positionedRoots: StructureTreeLayoutNode<TData>[] = []
+  const positionedRoots: Array<StructureTreeLayoutNode<TData>> = []
   for (const root of roots) {
     const measured = layoutSubtree(root, 0, cursor, horizontalSpacing, verticalSpacing, padding)
     positionedRoots.push(measured.positioned)

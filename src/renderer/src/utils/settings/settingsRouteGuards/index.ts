@@ -1,2 +1,2 @@
-export type { SettingsFocusTarget, SettingsTab } from '@/pages/registry/settingsPageTabs'
-export { isSettingsFocusTarget, isSettingsTab } from '@/pages/registry/settingsPageTabs'
+export type { SettingsFocusTarget, SettingsTab } from '@/pages/registry/settingsPageRouteModel.pure'
+export { isSettingsFocusTarget, isSettingsTab } from '@/pages/registry/settingsPageRouteModel.pure'

@@ -1,5 +1,5 @@
 import { type ReactElement,useEffect, useState } from 'react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -35,7 +35,6 @@ function VelarSailMark({
   size = 'large',
 }: VelarSailMarkProps): ReactElement {
   const resolvedMotion: VelarSailMarkMotion = animated ? motion : 'still'
-  const shouldAnimate = resolvedMotion !== 'still'
   const shouldMorphWaves = resolvedMotion === 'intro'
   const shouldPulseSteady = resolvedMotion === 'steady'
   const shouldShowWaves = showWaves ?? true

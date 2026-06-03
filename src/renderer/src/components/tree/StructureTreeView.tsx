@@ -1,10 +1,10 @@
 import { type MouseEvent, type PointerEvent, type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
-
-import styles from '@/styles/components/tree/StructureTreeView.module.css'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import type { StructureTreeLayout, StructureTreeLayoutNode } from './structureTreeLayout.pure'
+
+import styles from '@/styles/components/tree/StructureTreeView.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -76,7 +76,7 @@ function renderNodeCircles({
   onHoverMove,
   onHoverEnd,
 }: {
-  nodes: StructureTreeLayoutNode<unknown>[]
+  nodes: Array<StructureTreeLayoutNode<unknown>>
   activeNodeId: string
   selectedNodeId: string
   getNodeLabel: (nodeId: string) => string

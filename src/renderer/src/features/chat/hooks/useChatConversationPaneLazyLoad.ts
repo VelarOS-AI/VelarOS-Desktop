@@ -14,6 +14,9 @@ type ChatConversationPaneComponent = typeof ChatConversationPane
 
 let loadedChatConversationPane: Nullable<ChatConversationPaneComponent> = null
 let chatConversationPanePreload: Nullable<Promise<ChatConversationPaneComponent>> = null
+const ChatConversationPanePreloadDelayMs = 120
+const ChatConversationPanePreloadIdleTimeoutMs = 1500
+const StartupIntroSelector = '.appStartupIntro'
 
 function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   if (loadedChatConversationPane) {
@@ -30,9 +33,81 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   return chatConversationPanePreload
 }
 
-void preloadChatConversationPane()
+export function scheduleChatConversationPanePreload(): () => void {
+  if (loadedChatConversationPane || chatConversationPanePreload) {
+    return () => {}
+  }
 
-export function useChatConversationPaneLazyLoad(): Nullable<ChatConversationPaneComponent> {
+  const runtime = globalThis as typeof globalThis & {
+    cancelIdleCallback?: (handle: number) => void
+    requestIdleCallback?: (
+      callback: () => void,
+      options?: { timeout?: number }
+    ) => number
+  }
+
+  let cancelled = false
+  let animationFrameHandle: Nullable<number> = null
+  let delayHandle: Nullable<ReturnType<typeof setTimeout>> = null
+  let idleCleanup: () => void = () => {}
+
+  const scheduleIdlePreload = (): void => {
+    if (cancelled || loadedChatConversationPane || chatConversationPanePreload) {
+      return
+    }
+
+    if (runtime.requestIdleCallback && runtime.cancelIdleCallback) {
+      const handle = runtime.requestIdleCallback(() => {
+        void preloadChatConversationPane()
+      }, { timeout: ChatConversationPanePreloadIdleTimeoutMs })
+
+      idleCleanup = () => runtime.cancelIdleCallback?.(handle)
+      return
+    }
+
+    delayHandle = setTimeout(() => {
+      void preloadChatConversationPane()
+    }, ChatConversationPanePreloadDelayMs)
+  }
+
+  const scheduleAfterStartupIntro = (): void => {
+    animationFrameHandle = null
+
+    if (cancelled) {
+      return
+    }
+
+    if (typeof document === 'undefined' || !document.querySelector(StartupIntroSelector)) {
+      scheduleIdlePreload()
+      return
+    }
+
+    animationFrameHandle = requestAnimationFrame(scheduleAfterStartupIntro)
+  }
+
+  if (typeof requestAnimationFrame === 'function') {
+    animationFrameHandle = requestAnimationFrame(scheduleAfterStartupIntro)
+  } else {
+    scheduleIdlePreload()
+  }
+
+  return () => {
+    cancelled = true
+    idleCleanup()
+
+    if (animationFrameHandle !== null) {
+      cancelAnimationFrame(animationFrameHandle)
+    }
+
+    if (delayHandle !== null) {
+      clearTimeout(delayHandle)
+    }
+  }
+}
+
+export function useChatConversationPaneLazyLoad(
+  enabled = true
+): Nullable<ChatConversationPaneComponent> {
   const [ChatConversationPaneComponent, setChatConversationPaneComponent] =
     useState<Nullable<ChatConversationPaneComponent>>(() => loadedChatConversationPane)
 
@@ -44,7 +119,7 @@ export function useChatConversationPaneLazyLoad(): Nullable<ChatConversationPane
   } = useMonotonicAsyncRequest()
 
   useEffect(() => {
-    if (ChatConversationPaneComponent) {
+    if (!enabled || ChatConversationPaneComponent) {
       return
     }
 
@@ -68,6 +143,7 @@ export function useChatConversationPaneLazyLoad(): Nullable<ChatConversationPane
     ChatConversationPaneComponent,
     abandonInFlightRequests,
     completeIfActive,
+    enabled,
     isActive,
     start,
   ])

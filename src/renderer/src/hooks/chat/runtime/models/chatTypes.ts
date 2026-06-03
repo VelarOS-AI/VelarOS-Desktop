@@ -314,6 +314,7 @@ export interface ChatSession {
   id: string
   kind: ChatSessionKind
   title: string
+  titleManuallyEdited: boolean
   createdAt: number
   updatedAt: number
   agentExperienceMode: AgentExperienceMode
@@ -394,6 +395,7 @@ export interface PersistedChatState {
 export type StoredChatSession = Omit<
   ChatSession,
   | 'kind'
+  | 'titleManuallyEdited'
   | 'turnContexts'
   | 'executionGraph'
   | 'workerThreads'
@@ -401,6 +403,7 @@ export type StoredChatSession = Omit<
   | 'runProfile'
 > & {
   kind?: ChatSessionKind
+  titleManuallyEdited?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   turnContexts?: ChatTurnContextSnapshot[]

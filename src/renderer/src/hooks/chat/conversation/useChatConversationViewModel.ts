@@ -116,6 +116,7 @@ export function useChatConversationViewModel({
     liveTraceSummary: liveTraceSummary || undefined,
     runningLabel,
     activeWorkspaceRoot,
+    workspaceSourceRoot: currentSession.workspaceSourceRoot,
     workspaceRoots,
     billingModel,
     hasOlderMessages,

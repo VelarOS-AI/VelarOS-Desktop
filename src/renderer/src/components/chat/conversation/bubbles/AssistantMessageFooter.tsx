@@ -1,9 +1,11 @@
-import type { ReactElement } from 'react'
+import { type ReactElement, useState } from 'react'
 
 import type { AppLocale, ChatMessage } from '@shared/types'
+import { ChatBranchNameDialog } from '@components/chat/ChatBranchNameDialog'
 import {
   MessageCopyButton,
   MessageCostEstimate,
+  MessageCreateBranchButton,
   MessageMemoryButton,
   MessageTimestamp,
 } from '@components/chat/conversation/actions/MessageBubbleActions'
@@ -20,7 +22,9 @@ export function AssistantMessageFooter({
   answerCostEstimate,
   copyLabel,
   copiedLabel,
+  createBranchLabel,
   locale,
+  onCreateBranch,
 }: {
   message: ChatMessage
   sessionId: string
@@ -30,8 +34,12 @@ export function AssistantMessageFooter({
   answerCostEstimate: Nullable<MessageCostEstimateValue>
   copyLabel: string
   copiedLabel: string
+  createBranchLabel: string
   locale: AppLocale
+  onCreateBranch?: (name: string) => void | Promise<void>
 }): Nullable<ReactElement> {
+  const [branchDialogOpen, setBranchDialogOpen] = useState(false)
+
   if (answerText.isBlank) {
     return null
   }
@@ -52,10 +60,24 @@ export function AssistantMessageFooter({
           answer={answerText}
         />
       )}
+      {onCreateBranch && (
+        <MessageCreateBranchButton
+          label={createBranchLabel}
+          onClick={() => setBranchDialogOpen(true)}
+        />
+      )}
       <div className={styles.assistantMessageMeta}>
         <MessageCostEstimate estimate={answerCostEstimate} locale={locale} />
         <MessageTimestamp timestamp={message.timestamp} locale={locale} />
       </div>
+      {onCreateBranch ? (
+        <ChatBranchNameDialog
+          open={branchDialogOpen}
+          mode="create"
+          onOpenChange={setBranchDialogOpen}
+          onSubmit={onCreateBranch}
+        />
+      ) : null}
     </div>
   )
 }

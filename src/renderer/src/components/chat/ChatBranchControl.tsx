@@ -1,17 +1,30 @@
-import { type MouseEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type ReactElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowsLeftRightIcon,
   CheckIcon,
-  PlusIcon,
   PencilSimpleIcon,
+  PlusIcon,
   QuestionMarkIcon,
   TrashIcon,
   TreeStructureIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
 
-import { AnchoredPopover, BubbleTooltip, Button, IconButton, Input, Switch, Text } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Input } from '@velaros/ui-foundation/forms/Input'
+import { Switch } from '@velaros/ui-foundation/forms/Switch'
+import { AnchoredPopover } from '@velaros/ui-foundation/overlays/AnchoredPopover'
+import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
 
 import { useChat } from '@hooks/chat'
 import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
@@ -19,23 +32,33 @@ import {
   activeCheckpointIndex,
   isTimeTraveling,
 } from '@hooks/chat/state/session/conversationCheckpoints.pure'
-import { isMainBranch } from '@hooks/chat/state/session/sessionBranches.pure'
 import {
-  SessionBranchMaxDepth,
-  SessionBranchMaxRetained,
-  buildSessionBranchTree,
+  getBranchDisplayName,
+  isMainBranch,
+} from '@hooks/chat/state/session/sessionBranches.pure'
+import {
   branchHasChildren,
+  buildSessionBranchTree,
   canCreateBranchFrom,
   resolveBranchCheckpoints,
+  SessionBranchMaxDepth,
+  SessionBranchMaxRetained,
   type SessionBranchTreeNode,
 } from '@hooks/chat/state/session/sessionBranchTree.pure'
-import { StructureTreeView } from '@/components/tree/StructureTreeView'
+import { StyleUtils } from '@utils/style/style.utils'
 import { buildStructureTreeLayout } from '@/components/tree/structureTreeLayout.pure'
+import { StructureTreeView } from '@/components/tree/StructureTreeView'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatBranchControl.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const BranchPanelWidth = 160
+const BranchPanelStyle: CSSProperties = {
+  width: BranchPanelWidth,
+  minWidth: BranchPanelWidth,
+  maxWidth: `min(${BranchPanelWidth}px, calc(100vw - 24px))`,
+}
 
 function formatTimelineTime(timestamp: number): string {
   const date = new Date(timestamp)
@@ -45,7 +68,7 @@ function formatTimelineTime(timestamp: number): string {
 function toLayoutInput(node: SessionBranchTreeNode): {
   id: string
   data: SessionBranchTreeNode
-  children: ReturnType<typeof toLayoutInput>[]
+  children: Array<ReturnType<typeof toLayoutInput>>
 } {
   return {
     id: node.branch.id,
@@ -64,6 +87,10 @@ interface BranchContextMenuState {
   y: number
 }
 
+interface ChatBranchControlProps {
+  variant?: 'composer' | 'topbar'
+}
+
 function isOverlayTarget(target: EventTarget | null, menuRef: Nullable<HTMLDivElement>): boolean {
   if (!(target instanceof Node)) {
     return false
@@ -71,7 +98,7 @@ function isOverlayTarget(target: EventTarget | null, menuRef: Nullable<HTMLDivEl
   return !!menuRef?.contains(target)
 }
 
-function shouldShowBranchControl(session: {
+export function shouldShowBranchControl(session: {
   checkpoints: { checkpoints: readonly unknown[] }
   branches: readonly unknown[]
   workspaceSourceRoot: unknown
@@ -81,7 +108,9 @@ function shouldShowBranchControl(session: {
   return !session.checkpoints.checkpoints.isEmpty || (showBranches && session.branches.length > 1)
 }
 
-export function ChatBranchControl(): Nullable<ReactElement> {
+export function ChatBranchControl({
+  variant = 'composer',
+}: ChatBranchControlProps = {}): Nullable<ReactElement> {
   const { t } = useI18n()
   const {
     currentSession,
@@ -100,7 +129,7 @@ export function ChatBranchControl(): Nullable<ReactElement> {
 
   const [open, setOpen] = useState(false)
   const [restoreFiles, setRestoreFiles] = useState(false)
-  const [selectedBranchId, setSelectedBranchId] = useState(currentSession.activeBranchId)
+  const [selectedBranchId, setSelectedBranchId] = useState<Nullable<string>>(null)
   const [contextMenu, setContextMenu] = useState<Nullable<BranchContextMenuState>>(null)
   const [namePrompt, setNamePrompt] = useState<Nullable<NamePromptState>>(null)
   const [nameDraft, setNameDraft] = useState('')
@@ -108,11 +137,12 @@ export function ChatBranchControl(): Nullable<ReactElement> {
   const namePromptRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    setSelectedBranchId(currentSession.activeBranchId)
-  }, [currentSession.id, currentSession.activeBranchId])
+    setSelectedBranchId(null)
+  }, [currentSession.id])
 
   useEffect(() => {
     if (!open) {
+      setSelectedBranchId(null)
       setContextMenu(null)
       setNamePrompt(null)
     }
@@ -145,14 +175,20 @@ export function ChatBranchControl(): Nullable<ReactElement> {
 
   const branches = currentSession.branches
   const branchingSupported = isPresent(currentSession.workspaceSourceRoot)
+  const showBranches = branchingSupported && branches.length >= 1
+  const detailBranchId = showBranches ? selectedBranchId : currentSession.activeBranchId
+  const showTimeline = isPresent(detailBranchId)
   const selectedBranch = useMemo(
-    () => toNullable(branches.find((branch) => branch.id === selectedBranchId)),
-    [branches, selectedBranchId]
+    () =>
+      detailBranchId
+        ? toNullable(branches.find((branch) => branch.id === detailBranchId))
+        : null,
+    [branches, detailBranchId]
   )
-  const isSelectedActive = selectedBranchId === currentSession.activeBranchId
+  const isSelectedActive = detailBranchId === currentSession.activeBranchId
   const selectedTimeline = useMemo(
-    () => resolveBranchCheckpoints(currentSession, selectedBranchId),
-    [currentSession, selectedBranchId]
+    () => (detailBranchId ? resolveBranchCheckpoints(currentSession, detailBranchId) : null),
+    [currentSession, detailBranchId]
   )
   const branchTree = useMemo(() => buildSessionBranchTree(branches), [branches])
   const treeLayout = useMemo(
@@ -173,17 +209,23 @@ export function ChatBranchControl(): Nullable<ReactElement> {
     runtime.status === 'awaiting-input'
 
   const orderedCheckpoints = useMemo(
-    () => [...selectedTimeline.checkpoints].reverse(),
-    [selectedTimeline.checkpoints]
+    () => (selectedTimeline ? [...selectedTimeline.checkpoints].reverse() : []),
+    [selectedTimeline]
   )
 
-  const showBranches = branchingSupported && branches.length >= 1
+  useEffect(() => {
+    if (!selectedBranchId || branches.some((branch) => branch.id === selectedBranchId)) {
+      return
+    }
+    setSelectedBranchId(null)
+  }, [branches, selectedBranchId])
+
   if (!shouldShowBranchControl(currentSession)) {
     return null
   }
 
-  const traveling = isSelectedActive && isTimeTraveling(selectedTimeline)
-  const timelineInteractive = isSelectedActive && !locked
+  const traveling = !!selectedTimeline && isSelectedActive && isTimeTraveling(selectedTimeline)
+  const timelineInteractive = !!selectedTimeline && isSelectedActive && !locked
   const anchorLabel = isTimeTraveling(currentSession.checkpoints)
     ? `${t('chat.branchControlTitle')} · ${t('chat.checkpointTraveling', {
         position: String(activeCheckpointIndex(currentSession.checkpoints) + 1),
@@ -199,8 +241,12 @@ export function ChatBranchControl(): Nullable<ReactElement> {
 
   const options = { restoreFiles }
 
+  const handleSelectBranchNode = (branchId: string): void => {
+    setSelectedBranchId((current) => current === branchId ? null : branchId)
+  }
+
   const openContextMenu = (branchId: string, event: MouseEvent<SVGGElement>): void => {
-    setSelectedBranchId(branchId)
+    setSelectedBranchId(null)
     setContextMenu({ branchId, x: event.clientX, y: event.clientY })
   }
 
@@ -216,8 +262,9 @@ export function ChatBranchControl(): Nullable<ReactElement> {
 
   const openRenamePrompt = (branch: ConversationBranch): void => {
     setContextMenu(null)
-    setNameDraft(branch.name)
-    setNamePrompt({ kind: 'rename', branchId: branch.id, initialName: branch.name })
+    const displayName = getBranchDisplayName(branch)
+    setNameDraft(displayName)
+    setNamePrompt({ kind: 'rename', branchId: branch.id, initialName: displayName })
   }
 
   const submitNamePrompt = (): void => {
@@ -337,17 +384,22 @@ export function ChatBranchControl(): Nullable<ReactElement> {
         open={open}
         onOpenChange={setOpen}
         className={styles.panel}
-        side="top"
+        side={variant === 'topbar' ? 'bottom' : 'top'}
         align="start"
-        sideOffset={8}
+        sideOffset={variant === 'topbar' ? 6 : 8}
+        style={BranchPanelStyle}
         widthStrategy="content"
         onInteractOutside={preventPopoverDismiss}
         anchor={({ getAnchorProps }) => (
           <IconButton
             {...getAnchorProps<HTMLButtonElement>()}
             label={anchorLabel}
-            size="icon"
-            className={cx('anchor', isTimeTraveling(currentSession.checkpoints) && 'anchorTraveling')}
+            size={variant === 'topbar' ? 'icon-sm' : 'icon'}
+            className={cx(
+              'anchor',
+              variant === 'topbar' && 'anchorTopBar',
+              isTimeTraveling(currentSession.checkpoints) && 'anchorTraveling'
+            )}
           >
             <TreeStructureIcon size={16} weight="bold" className={styles.anchorIcon} />
           </IconButton>
@@ -379,10 +431,13 @@ export function ChatBranchControl(): Nullable<ReactElement> {
                   className={styles.structureTree}
                   layout={treeLayout}
                   activeNodeId={currentSession.activeBranchId}
-                  selectedNodeId={selectedBranchId}
+                  selectedNodeId={selectedBranchId ?? ''}
                   ariaLabel={t('chat.branchControlSessionBranchTitle')}
-                  getNodeLabel={(nodeId) => branches.find((branch) => branch.id === nodeId)?.name ?? nodeId}
-                  onSelectNode={setSelectedBranchId}
+                  getNodeLabel={(nodeId) => {
+                    const branch = branches.find((item) => item.id === nodeId)
+                    return branch ? getBranchDisplayName(branch) : nodeId
+                  }}
+                  onSelectNode={handleSelectBranchNode}
                   onContextMenuNode={openContextMenu}
                   zoomInLabel={t('browser.zoomIn')}
                   zoomOutLabel={t('browser.zoomOut')}
@@ -390,11 +445,38 @@ export function ChatBranchControl(): Nullable<ReactElement> {
                 />
               </div>
             ) : null}
+          </div>
 
-            <div className={styles.timelineColumn}>
+          <div className={styles.panelFooter}>
+            <div className={styles.restoreRow}>
+              <Text className={styles.restoreLabel}>{t('chat.checkpointRestoreFilesShort')}</Text>
+              <BubbleTooltip
+                content={t('chat.branchControlHelpRestore')}
+                ariaLabel={t('chat.branchControlHelpRestore')}
+                side="top"
+                align="center"
+                sideOffset={6}
+              >
+                <span className={styles.helpButton} tabIndex={0}>
+                  <QuestionMarkIcon size={10} weight="bold" />
+                </span>
+              </BubbleTooltip>
+            </div>
+            <Switch
+              size="xs"
+              tone="default"
+              checked={restoreFiles}
+              disabled={locked}
+              aria-label={t('chat.checkpointRestoreFiles')}
+              onCheckedChange={setRestoreFiles}
+            />
+          </div>
+
+          {showTimeline && selectedTimeline ? (
+            <div className={styles.timelineFlyout}>
               <div className={styles.timelineHeader}>
                 <Text className={styles.timelineBranchName} truncate>
-                  {selectedBranch?.name ?? t('chat.branchMenu')}
+                  {selectedBranch ? getBranchDisplayName(selectedBranch) : t('chat.branchMenu')}
                 </Text>
                 {!isSelectedActive ? (
                   <button
@@ -403,7 +485,12 @@ export function ChatBranchControl(): Nullable<ReactElement> {
                     disabled={locked}
                     aria-label={t('chat.branchControlSwitchBranch')}
                     title={t('chat.branchControlSwitchBranch')}
-                    onClick={() => run(() => switchSessionBranch(selectedBranchId, options))}
+                    onClick={() => {
+                      if (!detailBranchId) {
+                        return
+                      }
+                      run(() => switchSessionBranch(detailBranchId, options))
+                    }}
                   >
                     <ArrowsLeftRightIcon size={12} weight="bold" />
                   </button>
@@ -452,32 +539,7 @@ export function ChatBranchControl(): Nullable<ReactElement> {
                 )}
               </div>
             </div>
-          </div>
-
-          <div className={styles.panelFooter}>
-            <div className={styles.restoreRow}>
-              <Text className={styles.restoreLabel}>{t('chat.checkpointRestoreFilesShort')}</Text>
-              <BubbleTooltip
-                content={t('chat.branchControlHelpRestore')}
-                ariaLabel={t('chat.branchControlHelpRestore')}
-                side="top"
-                align="center"
-                sideOffset={6}
-              >
-                <span className={styles.helpButton} tabIndex={0}>
-                  <QuestionMarkIcon size={10} weight="bold" />
-                </span>
-              </BubbleTooltip>
-            </div>
-            <Switch
-              size="xs"
-              tone="default"
-              checked={restoreFiles}
-              disabled={locked}
-              aria-label={t('chat.checkpointRestoreFiles')}
-              onCheckedChange={setRestoreFiles}
-            />
-          </div>
+          ) : null}
 
           {namePrompt ? (
             <div

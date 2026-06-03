@@ -42,6 +42,8 @@ interface ChatTranscriptProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  getCanCreateBranch?: (message: ChatMessage) => boolean
+  onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
@@ -75,6 +77,8 @@ function ChatTranscript({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
+  getCanCreateBranch,
+  onCreateBranch,
   activeUserActionCardIds,
   onResolveUserActionCard,
   onRewindToMessage,
@@ -108,6 +112,11 @@ function ChatTranscript({
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             onReviewFileChanges={onReviewFileChanges}
+            onCreateBranch={
+              getCanCreateBranch?.(message)
+                ? onCreateBranch
+                : undefined
+            }
             activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onRewindToMessage={onRewindToMessage}

@@ -725,6 +725,7 @@ export const zhCNMessages = {
     branchCreate: '新建',
     branchCreateChild: '新建子分支…',
     branchCreateFrom: '从此节点分叉',
+    branchCreateFromMessage: '从此回复创建分支',
     branchCreateNamed: '新建命名分支…',
     branchSwitch: '切换到该分支',
     branchRename: '重命名分支',

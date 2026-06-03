@@ -7,9 +7,11 @@ import {
   GitCommitIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
-import { AnchoredPopover, Button, IconButton } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { AnchoredPopover } from '@velaros/ui-foundation/overlays/AnchoredPopover'
 
 import type { SystemWorkspaceGitActionRequest, WorkspaceGitBranch } from '@shared/types'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'

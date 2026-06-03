@@ -21,7 +21,7 @@ function readSource(path: string): string {
   return readFileSync(path, 'utf8')
 }
 
-test('main window minimum width follows the sidebar expanded width', () => {
+test('main window starts from default size and only constrains the minimum width', () => {
   const defaultWindowSizes = readSource(DefaultWindowSizesPath)
   const bootstrap = readSource(BootstrapPath)
   const designTokens = readSource(DesignTokensPath)
@@ -32,7 +32,21 @@ test('main window minimum width follows the sidebar expanded width', () => {
   assert.ok(sidebarWidthMatch?.groups?.width, 'expected sidebar width token to exist')
   assert.match(
     defaultWindowSizes,
-    new RegExp(`DEFAULT_MAIN_WINDOW_MIN_SIZE\\s*=\\s*\\{\\s*width:\\s*${sidebarWidthMatch.groups.width}\\b`, 'u')
+    /DEFAULT_VELAROS_WINDOW_SIZE\s*=\s*\{\s*width:\s*1280,\s*height:\s*820\s*\}/u
   )
-  assert.match(bootstrap, /\.\.\.DEFAULT_MAIN_WINDOW_MIN_SIZE/u)
+  assert.match(
+    defaultWindowSizes,
+    new RegExp(
+      `DEFAULT_MAIN_WINDOW_MIN_SIZE\\s*=\\s*\\{\\s*minWidth:\\s*${sidebarWidthMatch.groups.width}\\b`,
+      'u'
+    )
+  )
+  assert.doesNotMatch(
+    defaultWindowSizes,
+    /DEFAULT_MAIN_WINDOW_MIN_SIZE\s*=\s*\{[^}]*\b(?:width|height)\s*:/u
+  )
+  assert.match(
+    bootstrap,
+    /\.\.\.DEFAULT_VELAROS_WINDOW_SIZE[\s\S]*\.\.\.DEFAULT_MAIN_WINDOW_MIN_SIZE/u
+  )
 })

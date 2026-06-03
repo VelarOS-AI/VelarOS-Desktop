@@ -31,14 +31,6 @@ void mock.module('file-icon', () => ({
   },
 }))
 
-interface DefaultEditorStoreIconProbeAccess {
-  loadEditorSystemIconDataUrl(
-    definition: SystemDefaultEditorDefinition,
-    applicationPath: Nullable<string>,
-    commandPath: Nullable<string>
-  ): Promise<Nullable<string>>
-}
-
 function restoreProcessPlatform(descriptor: PropertyDescriptor): void {
   Object.defineProperty(process, 'platform', descriptor)
 }

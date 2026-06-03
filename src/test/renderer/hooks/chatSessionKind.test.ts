@@ -10,6 +10,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import {
+  applyGeneratedContextTitle,
+  normalizeManualSessionTitle,
+} from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import type {
   ChatSession,
   ChatState,
@@ -79,6 +83,69 @@ test('auto memory setting is session-scoped and survives disk serialization', ()
 
   assert.equal(session.autoMemoryEnabled, false)
   assert.equal(restored.autoMemoryEnabled, false)
+})
+
+test('manual session title normalization rejects blank titles and trims valid titles', () => {
+  assert.equal(normalizeManualSessionTitle('   '), null)
+  assert.equal(normalizeManualSessionTitle('\n\t'), null)
+  assert.equal(normalizeManualSessionTitle('  Fix   context   title  '), 'Fix context title')
+})
+
+test('generated context title updates only sessions without a manual title', () => {
+  const automaticSession = {
+    ...createSession('auto-title-1', 100, 'balanced'),
+    title: 'first user prompt',
+    titleManuallyEdited: false,
+  } satisfies ChatSession
+  const manualSession = {
+    ...createSession('manual-title-1', 100, 'balanced'),
+    title: '用户手动标题',
+    titleManuallyEdited: true,
+  } satisfies ChatSession
+
+  const titled = applyGeneratedContextTitle(automaticSession, '  上下文标题自动生成  ')
+  const blankIgnored = applyGeneratedContextTitle(automaticSession, '   ')
+  const manualIgnored = applyGeneratedContextTitle(manualSession, '自动标题')
+
+  assert.equal(titled.title, '上下文标题自动生成')
+  assert.equal(titled.titleManuallyEdited, false)
+  assert.equal(blankIgnored.title, 'first user prompt')
+  assert.equal(manualIgnored.title, '用户手动标题')
+})
+
+test('manual title edited flag survives disk serialization', () => {
+  const session = {
+    ...createSession('manual-title-persisted-1', 100, 'balanced'),
+    title: '用户手动标题',
+    titleManuallyEdited: true,
+  } satisfies ChatSession
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
+  )
+
+  assert.equal(restored.title, '用户手动标题')
+  assert.equal(restored.titleManuallyEdited, true)
+})
+
+test('legacy disk restore infers manual titles when stored title differs from derived title', () => {
+  const session = {
+    ...createSession('legacy-manual-title-1', 100, 'balanced'),
+    title: '用户旧标题',
+    messages: [
+      {
+        id: 'msg-legacy-title-1',
+        role: 'user',
+        blocks: [makeTextBlock('first prompt title')],
+        timestamp: 100,
+      },
+    ],
+  } satisfies ChatSession
+  const { titleManuallyEdited: _titleManuallyEdited, ...stored } = session
+
+  const restored = restoreSessionFromDisk(stored as StoredChatSession)
+
+  assert.equal(restored.title, '用户旧标题')
+  assert.equal(restored.titleManuallyEdited, true)
 })
 
 test('disk persistence skips fresh placeholder sessions', () => {

@@ -10,8 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ChatSessionWorkspacePayloadSnapshot } from '../../../shared/types'
 import { ChatContextPayloadStoreAdapter } from '../../../main/storage/chat/ContextPayloadStoreAdapter'
+import type { ChatSessionWorkspacePayloadSnapshot } from '../../../shared/types'
 
 test('ChatContextPayloadStoreAdapter stores one content-addressed payload per session hash', async () => {
   let snapshot: ChatSessionWorkspacePayloadSnapshot = {

@@ -1,13 +1,11 @@
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
-import {
-  Button,
-  HoverRevealRow,
-  ScrollArea,
-  Stack,
-} from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { HoverRevealRow } from '@velaros/ui-foundation/layout/HoverRevealRow'
+import { ScrollArea } from '@velaros/ui-foundation/layout/ScrollArea'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'

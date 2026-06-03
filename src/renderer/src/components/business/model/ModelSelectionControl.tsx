@@ -1,6 +1,6 @@
 import { memo, type ReactElement } from 'react'
 
-import { Select, type SelectOption, type SelectProps } from '@velaros/ui-foundation'
+import { Select, type SelectOption, type SelectProps } from '@velaros/ui-foundation/forms/Select'
 
 export type ModelSelectionOption = SelectOption<string>
 

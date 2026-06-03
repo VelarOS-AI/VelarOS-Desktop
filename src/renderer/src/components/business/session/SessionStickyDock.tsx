@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CaretDoubleDownIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement, ReactNode } from 'react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'

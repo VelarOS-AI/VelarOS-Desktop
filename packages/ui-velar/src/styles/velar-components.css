@@ -221,7 +221,8 @@
 }
 
 @media (max-width: 900px) {
-  .velar-app-shell:not(.velar-app-shell-root-embedded) .velar-app-shell-main {
+  .velar-app-shell:not(.velar-app-shell-root-embedded)
+    .velar-app-shell-main.velar-app-shell-expanded {
     margin-left: 0;
   }
 }

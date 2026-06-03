@@ -1,4 +1,4 @@
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
 import { Paragraph, Stack } from '@velaros/ui-foundation'

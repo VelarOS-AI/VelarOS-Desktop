@@ -1,5 +1,5 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import type { BadgeProps, ButtonProps } from '@velaros/ui-foundation'
 import { Badge, Button, ScrollArea } from '@velaros/ui-foundation'

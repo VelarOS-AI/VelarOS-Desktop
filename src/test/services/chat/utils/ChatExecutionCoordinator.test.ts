@@ -42,7 +42,7 @@ function createCoordinator(input: {
 }): ChatExecutionCoordinator {
   return new ChatExecutionCoordinator(
     {
-      run: input.soloRun ?? (async () => ({} as any)),
+      run: input.soloRun ?? (async () => ({}) as any),
     } as any,
     new ChatMessageHelper(),
     {
@@ -101,7 +101,10 @@ function createUserMessage(text: string): SerializedMessage {
   }
 }
 
-function createSystemConfig(agentExperienceMode: 'solo' | 'team' = 'solo', thinkingDepth: 'fast' | 'balanced' | 'deep' = 'balanced') {
+function createSystemConfig(
+  agentExperienceMode: 'solo' | 'team' = 'solo',
+  thinkingDepth: 'fast' | 'balanced' | 'deep' = 'balanced'
+) {
   return {
     agentExperienceMode,
     thinkingDepth,
@@ -128,7 +131,7 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
     {
-      run: async () => ({} as any),
+      run: async () => ({}) as any,
     } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
@@ -185,11 +188,12 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
   })
 
   assert.equal(result.compacted, true)
-  const compactedText = result.view?.messages
-    .map((message) =>
-      typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-    )
-    .join('\n') ?? ''
+  const compactedText =
+    result.view?.messages
+      .map((message) =>
+        typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+      )
+      .join('\n') ?? ''
   // 关键断言：reconcileEvidenceFreshness 必须真的生效——过期 read 的 excerpt 不能出现在最终视图里。
   assert.equal(
     compactedText.includes('sensitiveExcerpt'),
@@ -197,18 +201,14 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
     'workspaceTruth 给到时，已过期 file-read 的 excerpt 不能仍被作为 fresh 注回'
   )
   const reread = result.view?.evidenceLedger.find((r) => r.path === '/repo/src/stale.ts')
-  assert.equal(
-    reread?.lifecycle,
-    'reread-required',
-    '过期 file-read 必须被降级为 reread-required'
-  )
+  assert.equal(reread?.lifecycle, 'reread-required', '过期 file-read 必须被降级为 reread-required')
 })
 
 test('ChatExecutionCoordinator keeps pinned evidence inline when compacting context', async () => {
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
     {
-      run: async () => ({} as any),
+      run: async () => ({}) as any,
     } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
@@ -282,7 +282,7 @@ test('ChatExecutionCoordinator uses semantic summarizer for persisted context vi
   let summarizeCalls = 0
   const coordinator = new ChatExecutionCoordinator(
     {
-      run: async () => ({} as any),
+      run: async () => ({}) as any,
     } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
@@ -320,15 +320,73 @@ test('ChatExecutionCoordinator uses semantic summarizer for persisted context vi
     contextWindow: 800,
     minPercent: 1,
   })
-  const compactedText = result.view?.messages
-    .map((message) =>
-      typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-    )
-    .join('\n') ?? ''
+  const compactedText =
+    result.view?.messages
+      .map((message) =>
+        typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+      )
+      .join('\n') ?? ''
 
   assert.equal(result.compacted, true)
   assert.equal(summarizeCalls, 1)
   assert.match(compactedText, /模型语义摘要/)
+})
+
+test('ChatExecutionCoordinator stores generated context title separately from semantic summary text', async () => {
+  setTestLogger()
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({}) as any,
+    } as any,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
+    } as any,
+    async () => ({
+      summary: '模型语义摘要：保留了旧轮次里的关键决策和验证状态。',
+      title: '上下文标题自动生成',
+    })
+  )
+  const messages = Array.from({ length: 8 }, (_item, index) =>
+    createUserMessage(`older turn ${index}\n${'semantic title source '.repeat(220)}`)
+  )
+
+  const result = await coordinator.compactContextView({
+    sessionId: 'session-semantic-context-title',
+    messages,
+    sourceMessageCount: messages.length,
+    trigger: 'manual',
+    model: 'deepseek/deepseek-v3.2',
+    contextWindow: 800,
+    minPercent: 1,
+  })
+  const compactedText =
+    result.view?.messages
+      .map((message) =>
+        typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+      )
+      .join('\n') ?? ''
+
+  assert.equal(result.compacted, true)
+  assert.equal(result.view?.generatedTitle, '上下文标题自动生成')
+  assert.match(compactedText, /模型语义摘要/)
+  assert.equal(
+    compactedText.includes('上下文标题自动生成'),
+    false,
+    'generatedTitle must not be injected into the model-visible summary message'
+  )
 })
 
 test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionService', async () => {

@@ -1,6 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import { DatabaseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
-import { CheckIcon } from 'lucide-react'
+import { CheckIcon, DatabaseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { Badge, Inline, Panel, Stack, Switch, Text, Title } from '@velaros/ui-foundation'
 import {

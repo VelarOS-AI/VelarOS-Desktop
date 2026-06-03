@@ -8,9 +8,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { UploadSimpleIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
-import { Trash2Icon } from 'lucide-react'
+import { TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   Badge,
@@ -128,7 +127,7 @@ function SkillEditorDialogImpl({
         ) : (
           <>
             <Button variant="outline" size="sm" onClick={editor.onDelete}>
-              <Trash2Icon size={15} />
+              <TrashIcon size={15} />
               {copy.deleteLabel}
             </Button>
             <Button size="sm" onClick={editor.onSave}>

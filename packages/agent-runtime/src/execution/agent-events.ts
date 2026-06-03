@@ -24,7 +24,7 @@ class ExecAgentEvents {
       case 'text-delta':
       case 'reasoning-delta':
         return
-      case 'turn-context':
+      case 'turn-context': {
         const { roleRuntimeModel, promptSegments, skippedPromptSegments, messages, ...payload } =
           event.payload
         this.store.appendEvent(executionId, {
@@ -45,6 +45,7 @@ class ExecAgentEvents {
           },
         })
         return
+      }
       case 'assistant-raw':
         this.store.appendEvent(executionId, {
           kind: 'assistant-output-captured',

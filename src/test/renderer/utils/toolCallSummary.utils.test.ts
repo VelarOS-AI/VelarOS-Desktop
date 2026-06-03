@@ -11,12 +11,12 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  getMergedToolGroupStatusLabel,
   getToolActivitySummary,
   getToolDescription,
   getToolDetailItems,
   getToolDetailSummary,
   getToolGroupPreview,
-  getMergedToolGroupStatusLabel,
   getToolGroupStatusLabel,
   getToolResultSummary,
   getToolStatusLabel,

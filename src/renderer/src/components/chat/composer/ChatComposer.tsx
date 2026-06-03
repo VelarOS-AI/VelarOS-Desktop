@@ -1,10 +1,9 @@
 import { type ReactElement } from 'react'
 
 import type { ChatProviderId } from '@shared/types'
-import { ProviderModelSelectionControl } from '@components/business/model'
+import { ProviderModelSelectionControl } from '@components/business/model/ProviderModelSelectionControl'
 import type { ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
-import { ChatBranchControl } from '../ChatBranchControl'
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 
 import { ChatInput, type ChatInputChromeControl, type ChatInputControl } from './ChatInput'
@@ -55,7 +54,6 @@ export function ChatComposer({
   const leftActions = (
     <>
       {leftSlot}
-      <ChatBranchControl />
       {modelSelectorAction}
     </>
   )

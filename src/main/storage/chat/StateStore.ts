@@ -175,7 +175,13 @@ class ChatStateStore {
 
     let entries: string[]
     try {
-      entries = readdirSync(sessionsBaseDir).filter((name) => name.startsWith('session-'))
+      entries = readdirSync(sessionsBaseDir, { withFileTypes: true })
+        .filter((entry) =>
+          entry.isDirectory() &&
+          entry.name.startsWith('session-') &&
+          existsSync(join(sessionsBaseDir, entry.name, ChatSessionStateFileName))
+        )
+        .map((entry) => entry.name)
     } catch (error) {
       Log.tag('ChatStateStore').error('failed to read sessions base dir', { error })
       return []
@@ -185,14 +191,13 @@ class ChatStateStore {
 
     await Promise.allSettled(
       entries.map(async (dirName) => {
-        const sessionId = dirName
-        const manifest = await this.loadManifest(sessionId)
+        const manifest = await this.loadManifestFromDir(join(sessionsBaseDir, dirName))
         if (!manifest) return
 
         try {
           const session = await this.rehydrateSessionForRenderer(manifest)
           results.push({
-            sessionId,
+            sessionId: manifest.sessionId,
             data: JSON.stringify(session),
           })
         } catch (error) {
@@ -796,7 +801,14 @@ class ChatStateStore {
   }
 
   private async loadManifest(sessionId: string): Promise<Nullable<SessionManifestV3>> {
-    const path = this.getManifestPath(sessionId)
+    return this.loadManifestFromPath(this.getManifestPath(sessionId))
+  }
+
+  private async loadManifestFromDir(sessionDir: string): Promise<Nullable<SessionManifestV3>> {
+    return this.loadManifestFromPath(join(sessionDir, ChatSessionStateFileName))
+  }
+
+  private async loadManifestFromPath(path: string): Promise<Nullable<SessionManifestV3>> {
     const raw = await readFile(path, 'utf-8').catch(() => null)
     return raw ? this.normalizeManifest(raw) : null
   }

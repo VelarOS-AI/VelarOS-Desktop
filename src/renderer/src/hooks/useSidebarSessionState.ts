@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { useEventListener } from '@hooks/generic'
 
 interface UseSidebarSessionStateOptions {
-  renameSession: (sessionId: string, title: string) => void
+  renameSession: (sessionId: string, title: string) => boolean
 }
 
 interface UseSidebarSessionStateReturn {
@@ -37,7 +37,10 @@ export function useSidebarSessionState({
       return
     }
 
-    renameSession(editingSessionId, editingTitle)
+    if (!renameSession(editingSessionId, editingTitle)) {
+      return
+    }
+
     setEditingSessionId(undefined)
     setEditingTitle('')
   }, [editingSessionId, editingTitle, renameSession])
@@ -78,15 +81,11 @@ export function useSidebarSessionState({
     [closeMenu, openMenuSessionId]
   )
 
-  useEventListener(
-    'pointerdown',
-    handleDocumentPointerDown,
-    {
-      capture: true,
-      enable: !!openMenuSessionId,
-      target: (): Document => document,
-    }
-  )
+  useEventListener('pointerdown', handleDocumentPointerDown, {
+    capture: true,
+    enable: !!openMenuSessionId,
+    target: (): Document => document,
+  })
 
   return {
     editingSessionId,

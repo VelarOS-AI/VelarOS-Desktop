@@ -1,17 +1,29 @@
 import { memo, type ReactElement } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { Streamdown } from 'streamdown'
 
 import { List } from '@velaros/ui-foundation'
+
+import {
+  resolveStreamdownMarkdownMode,
+  STREAMDOWN_MARKDOWN_CONTROLS,
+  STREAMDOWN_MARKDOWN_LINK_SAFETY,
+  STREAMDOWN_MARKDOWN_PLUGINS,
+} from '@utils/markdown/streamdownMarkdown.config'
 
 import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 
 import { CodeSnippet } from './CodeSnippet'
 import { ComponentApiTable } from './ComponentApiTable'
 import { getImportCode } from './componentLibraryCodegen'
-import { getGeneralUsageExamples, getRecommendedUsageExamples } from './componentLibraryExampleSections'
+import {
+  getGeneralUsageExamples,
+  getRecommendedUsageExamples,
+} from './componentLibraryExampleSections'
 import { formatLayer } from './componentLibraryFormatters'
-import type { ComponentLibraryListEntry, ComponentLibraryTranslate } from './componentLibraryPageTypes'
+import type {
+  ComponentLibraryListEntry,
+  ComponentLibraryTranslate,
+} from './componentLibraryPageTypes'
 import { ComponentRecommendationList } from './ComponentRecommendationList'
 import { ExampleDemoCard } from './ExampleDemoCard'
 
@@ -69,7 +81,15 @@ export const ComponentDocument = memo(function ComponentDocument({
         <section id="documentation" className={styles.docSection}>
           <h2>{t('componentLibrary.documentation')}</h2>
           <div className={styles.docMarkdown}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.documentation}</ReactMarkdown>
+            <Streamdown
+              mode={resolveStreamdownMarkdownMode({ isStreaming: false })}
+              plugins={STREAMDOWN_MARKDOWN_PLUGINS}
+              controls={STREAMDOWN_MARKDOWN_CONTROLS}
+              linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
+              className="space-y-0"
+            >
+              {entry.documentation}
+            </Streamdown>
           </div>
         </section>
       ) : null}
@@ -84,14 +104,18 @@ export const ComponentDocument = memo(function ComponentDocument({
           {recommendedExamples.length ? (
             <>
               {hasRecommendations ? (
-                <h3 className={styles.docSubheading}>{t('componentLibrary.recommendedLivePreview')}</h3>
+                <h3 className={styles.docSubheading}>
+                  {t('componentLibrary.recommendedLivePreview')}
+                </h3>
               ) : null}
               <div className={styles.demoGrid}>
                 <List
                   items={recommendedExamples}
                   keyExtractor={(example) => example.id}
                   wrapper="fragment"
-                  renderItem={(example) => <ExampleDemoCard entry={entry} example={example} t={t} />}
+                  renderItem={(example) => (
+                    <ExampleDemoCard entry={entry} example={example} t={t} />
+                  )}
                 />
               </div>
             </>

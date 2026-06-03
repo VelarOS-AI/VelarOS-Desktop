@@ -1,17 +1,23 @@
 import React, { memo, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { PrismAsyncLight as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { Streamdown } from 'streamdown'
 
 import { CollapsibleBlockFrame, Text } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
 
 import type { ToolCallBlock } from '@shared/types'
+import {
+  buildStreamdownCodeFence,
+  resolveStreamdownMarkdownMode,
+  STREAMDOWN_MARKDOWN_CONTROLS,
+  STREAMDOWN_MARKDOWN_LINK_SAFETY,
+  STREAMDOWN_MARKDOWN_PLUGINS,
+} from '@utils/markdown'
 import { useI18n } from '@/i18n'
 
 import { clampHeight, readNumber, readString, resolveWidgetTitle } from './widgetArgs.utils'
 import { WidgetFrame } from './WidgetFrame'
 import { buildWidgetHtml, getWidgetCodeLanguage } from './widgetHtmlDocument'
-import { widgetCodePrismTheme } from './widgetPrismTheme'
 import { WidgetToolbarSection } from './WidgetToolbarSection'
 import { DEFAULT_WIDGET_HEIGHT } from './widgetToolConstants'
 
@@ -32,6 +38,16 @@ const WidgetToolRender = memo(function WidgetToolRender({
   const widgetCode = readString(block.args.widget_code)
   const initialHeight = clampHeight(readNumber(block.args.height) ?? DEFAULT_WIDGET_HEIGHT)
   const html = useMemo(() => (widgetCode ? buildWidgetHtml(widgetCode) : null), [widgetCode])
+  const widgetCodeMarkdown = useMemo(
+    () =>
+      widgetCode
+        ? buildStreamdownCodeFence({
+            code: widgetCode,
+            language: getWidgetCodeLanguage(widgetCode),
+          })
+        : '',
+    [widgetCode]
+  )
   const hasRenderableWidget = !!html && !!widgetCode && !block.error
   const headerMeta = optionalWhenLazy((!hasRenderableWidget && !block.error), () => t('chat.widgetLoading'))
 
@@ -84,15 +100,15 @@ const WidgetToolRender = memo(function WidgetToolRender({
             copiedLabel={t('chat.codeBlockCopied')}
             className={styles.codeCopyButton}
           />
-          <SyntaxHighlighter
-            language={getWidgetCodeLanguage(widgetCode)}
-            style={widgetCodePrismTheme}
-            wrapLongLines={false}
-            customStyle={{ margin: 0, padding: 0, background: 'transparent' }}
-            codeTagProps={{ className: styles.codeBody }}
+          <Streamdown
+            mode={resolveStreamdownMarkdownMode({ isStreaming: false })}
+            plugins={STREAMDOWN_MARKDOWN_PLUGINS}
+            controls={{ ...STREAMDOWN_MARKDOWN_CONTROLS, code: false }}
+            linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
+            className={styles.codeStreamdown}
           >
-            {widgetCode}
-          </SyntaxHighlighter>
+            {widgetCodeMarkdown}
+          </Streamdown>
         </div>
       ) : (
         <div className={styles.frameShell}>

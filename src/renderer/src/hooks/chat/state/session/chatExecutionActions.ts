@@ -52,7 +52,7 @@ function applySendStartToSession(
 
   return {
     ...session,
-    title: deriveSessionTitle(nextMessages),
+    title: session.titleManuallyEdited ? session.title : deriveSessionTitle(nextMessages),
     updatedAt: startedAt,
     messages: nextMessages,
     isStreaming: true,

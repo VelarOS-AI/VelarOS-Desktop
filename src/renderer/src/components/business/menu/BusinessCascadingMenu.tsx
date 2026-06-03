@@ -1,15 +1,14 @@
 import { CheckIcon } from '@phosphor-icons/react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 
+import { Button, type ButtonProps } from '@velaros/ui-foundation/buttons/Button'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { cn } from '@velaros/ui-foundation/lib/cn'
 import {
-  Button,
-  type ButtonProps,
   CascadingMenu,
   type CascadingMenuProps,
   type CascadingMenuRenderProps,
-  cn,
-  Text,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui-foundation/overlays/CascadingMenu'
 
 export type BusinessCascadingMenuProps = CascadingMenuProps
 export type BusinessCascadingMenuRenderProps = CascadingMenuRenderProps

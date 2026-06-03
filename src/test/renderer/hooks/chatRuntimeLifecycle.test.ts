@@ -25,6 +25,7 @@ function createSession(
     id: 'session-1',
     kind: 'chat',
     title: 'Test',
+    titleManuallyEdited: false,
     createdAt: 1,
     updatedAt: 1,
     agentExperienceMode: 'solo',

@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react'
 
-import { Stack } from '@velaros/ui-foundation'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
 
 import { VelarSailMark } from '@components/brand'
-import { WorkspaceSessionControl, type WorkspaceSessionControlProps } from '@components/business'
+import { WorkspaceSessionControl } from '@components/business/workspace/WorkspaceSessionControl'
+import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 
 import styles from '@/styles/components/chat/panes/EmptyState.module.css'
 
@@ -23,22 +24,22 @@ export const EmptyState = ({
   showWorkspaceControl = true,
   workspaceControl,
 }: EmptyStateProps): ReactElement => (
-    <Stack className={styles.root} align="center" gap="lg">
-      <VelarSailMark
-        className={styles.brandMark}
-        motion="steady"
-        showWindLines={false}
-        size="large"
+  <Stack className={styles.root} align="center" gap="lg">
+    <VelarSailMark
+      className={styles.brandMark}
+      motion="steady"
+      showWindLines={false}
+      size="large"
+    />
+    {showWorkspaceControl ? (
+      <WorkspaceSessionControl
+        sessionId={sessionId}
+        refreshKey={refreshKey}
+        mode={workspaceControl?.mode ?? 'add-only'}
+        readOnly={workspaceControl?.readOnly}
+        showAddButton={workspaceControl?.showAddButton}
+        variant={workspaceControl?.variant}
       />
-      {showWorkspaceControl ? (
-        <WorkspaceSessionControl
-          sessionId={sessionId}
-          refreshKey={refreshKey}
-          mode={workspaceControl?.mode ?? 'add-only'}
-          readOnly={workspaceControl?.readOnly}
-          showAddButton={workspaceControl?.showAddButton}
-          variant={workspaceControl?.variant}
-        />
-      ) : null}
-    </Stack>
-  )
+    ) : null}
+  </Stack>
+)

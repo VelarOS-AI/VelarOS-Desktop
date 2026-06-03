@@ -1,14 +1,14 @@
 import { type FormEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleUtils } from '@utils'
 import {
-  ArrowLeft,
-  ArrowRight,
-  Camera,
-  ChevronDown,
-  ExternalLink,
-  LogOut,
-  RefreshCw,
-} from 'lucide-react'
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  ArrowSquareOutIcon,
+  CameraIcon,
+  CaretDownIcon,
+  SignOutIcon,
+} from '@phosphor-icons/react'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   Button,
@@ -157,7 +157,7 @@ export function BrowserHeaderControls({
           disabled={controlsDisabled || !pageState.canGoBack}
           onClick={() => handleNavigate('back')}
         >
-          <ArrowLeft className={styles.chromeIcon} strokeWidth={1.7} />
+          <ArrowLeftIcon className={styles.chromeIcon} />
         </IconButton>
         <IconButton
           variant="ghost"
@@ -168,7 +168,7 @@ export function BrowserHeaderControls({
           disabled={controlsDisabled || !pageState.canGoForward}
           onClick={() => handleNavigate('forward')}
         >
-          <ArrowRight className={styles.chromeIcon} strokeWidth={1.7} />
+          <ArrowRightIcon className={styles.chromeIcon} />
         </IconButton>
         <IconButton
           variant="ghost"
@@ -179,7 +179,7 @@ export function BrowserHeaderControls({
           disabled={controlsDisabled}
           onClick={() => handleNavigate('reload')}
         >
-          <RefreshCw className={styles.chromeIcon} strokeWidth={1.7} />
+          <ArrowsClockwiseIcon className={styles.chromeIcon} />
         </IconButton>
       </div>
 
@@ -239,7 +239,7 @@ export function BrowserHeaderControls({
               }}
             >
               <Text className={styles.addressExternalTooltip}>{t('browser.openExternal')}</Text>
-              <ExternalLink className={styles.chromeIcon} strokeWidth={1.75} />
+              <ArrowSquareOutIcon className={styles.chromeIcon} />
             </Button>
             <span className={styles.addressMenuAnchor}>
               <IconButton
@@ -271,7 +271,7 @@ export function BrowserHeaderControls({
                   }
                 }}
               >
-                <ChevronDown className={styles.chromeIcon} strokeWidth={1.75} />
+                <CaretDownIcon className={styles.chromeIcon} />
               </IconButton>
             </span>
           </form>
@@ -327,7 +327,7 @@ export function BrowserHeaderControls({
             void captureScreenshot()
           }}
         >
-          <Camera className={styles.chromeIcon} strokeWidth={1.75} />
+          <CameraIcon className={styles.chromeIcon} />
         </IconButton>
         <IconButton
           variant="ghost"
@@ -340,7 +340,7 @@ export function BrowserHeaderControls({
             void exitBrowser()
           }}
         >
-          <LogOut className={styles.chromeIcon} strokeWidth={1.75} />
+          <SignOutIcon className={styles.chromeIcon} />
         </IconButton>
       </div>
     </div>

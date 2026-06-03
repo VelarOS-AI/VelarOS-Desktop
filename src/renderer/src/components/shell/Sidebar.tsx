@@ -1,11 +1,14 @@
-import { StyleUtils } from '@utils'
-import { useMemo, type ReactElement } from 'react'
+import { type ReactElement, useMemo } from 'react'
 
-import { Button, Divider, Stack, Text } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Divider } from '@velaros/ui-foundation/layout/Divider'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   DefaultPageId,
   getPageDefinition,
@@ -22,8 +25,8 @@ import { useI18n } from '@/i18n'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
-import { resolveSidebarSessionPane } from './sidebar/sidebarSessionPane.pure'
 import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
+import { resolveSidebarSessionPane } from './sidebar/sidebarSessionPane.pure'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -90,9 +93,7 @@ export function SidebarPreview(): ReactElement {
                       : styles.sessionDot
                   }
                 />
-                <Text className={styles.sessionTitle}>
-                  {session}
-                </Text>
+                <Text className={styles.sessionTitle}>{session}</Text>
               </div>
             ))}
           </div>

@@ -138,6 +138,59 @@ export function restoreSessionToHead(
   }
 }
 
+export function resolveCheckpointReplyCompletionTarget(
+  session: ChatSession,
+  checkpoint: ConversationCheckpoint
+): ConversationCheckpoint {
+  const head = session.headSnapshot ?? {
+    messages: session.messages,
+    messagePaging: session.messagePaging,
+    messageRunMarkers: session.messageRunMarkers,
+    trace: session.trace,
+    turnContexts: session.turnContexts,
+    workspaceSnapshot: { roots: [] },
+    workspaceCheckpointId: null,
+  }
+  const userIndex = checkpoint.messageCount
+  const userMessage = head.messages[userIndex]
+  if (userMessage?.role !== 'user') {
+    return checkpoint
+  }
+
+  for (let index = userIndex + 1; index < head.messages.length; index += 1) {
+    const message = head.messages[index]
+    if (message.role === 'user') {
+      return checkpoint
+    }
+    if (message.role !== 'assistant') {
+      continue
+    }
+
+    const marker = head.messageRunMarkers.find((entry) => entry.messageId === message.id)
+    if (marker && marker.status !== 'completed') {
+      continue
+    }
+
+    const nextUser = head.messages
+      .slice(index + 1)
+      .find((entry) => entry.role === 'user')
+    const cutoffTimestamp =
+      isFiniteNumber(nextUser?.timestamp) && nextUser!.timestamp > 0
+        ? nextUser!.timestamp
+        : isFiniteNumber(message.timestamp) && message.timestamp > 0
+          ? message.timestamp + 1
+          : checkpoint.cutoffTimestamp
+
+    return {
+      ...checkpoint,
+      messageCount: index + 1,
+      cutoffTimestamp: Math.max(checkpoint.cutoffTimestamp, cutoffTimestamp),
+    }
+  }
+
+  return checkpoint
+}
+
 export interface ForkOnSendResult {
   checkpoints: ChatSession['checkpoints']
   headSnapshot: ChatSession['headSnapshot']

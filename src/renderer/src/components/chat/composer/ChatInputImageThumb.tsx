@@ -1,7 +1,8 @@
 import React from 'react'
 import { ImageIcon, XIcon } from '@phosphor-icons/react'
 
-import { Button, IconButton } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
 
 import { useObjectUrl } from '@hooks/ui/useObjectUrl'
 

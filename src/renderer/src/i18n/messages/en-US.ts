@@ -749,6 +749,7 @@ export const enUSMessages = {
     branchCreate: 'Create',
     branchCreateChild: 'New child branch…',
     branchCreateFrom: 'Fork from this node',
+    branchCreateFromMessage: 'Create branch from reply',
     branchCreateNamed: 'New named branch…',
     branchSwitch: 'Switch to this branch',
     branchRename: 'Rename branch',

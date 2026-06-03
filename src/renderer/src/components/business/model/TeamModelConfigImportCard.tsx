@@ -12,7 +12,7 @@ import {
   DownloadSimpleIcon,
   UploadSimpleIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { Button } from '@velaros/ui-foundation'
 

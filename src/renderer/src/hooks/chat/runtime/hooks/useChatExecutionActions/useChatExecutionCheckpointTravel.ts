@@ -16,6 +16,7 @@ import { readMessage } from '@/i18n'
 import { genId, getActiveSession } from '../../../state/session/chatSessionState'
 import type { HeadWorkspaceCapture } from '../../../state/session/chatSessionTimeTravel.pure'
 import {
+  resolveCheckpointReplyCompletionTarget,
   restoreSessionToCheckpoint,
   restoreSessionToHead,
 } from '../../../state/session/chatSessionTimeTravel.pure'
@@ -100,11 +101,12 @@ export function useChatExecutionCheckpointTravel({
         }
 
         if (isPresent(target)) {
+          const resolvedTarget = resolveCheckpointReplyCompletionTarget(session, target)
           if (restoreFiles && !target.workspaceSnapshot.roots.isEmpty) {
             await restoreWorkspaceCheckpoint(sessionId, target.workspaceSnapshot)
           }
           updateSession(sessionId, (current) =>
-            restoreSessionToCheckpoint(current, target, headWorkspace)
+            restoreSessionToCheckpoint(current, resolvedTarget, headWorkspace)
           )
           bumpConversationVersion()
           return

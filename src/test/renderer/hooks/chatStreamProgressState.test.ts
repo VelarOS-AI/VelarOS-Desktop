@@ -15,6 +15,10 @@ import {
   createAssistantTextMessage,
   createSession,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  appendCheckpoint,
+  createCheckpointTimeline,
+} from '../../../renderer/src/hooks/chat/state/session/conversationCheckpoints.pure'
 import { applyDebugPayloadToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamDebugState'
 import { applyStreamStateToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 
@@ -101,6 +105,46 @@ test('late done event does not turn an aborted run marker into completed', () =>
 
   assert.equal(result.session.messageRunMarkers.length, 1)
   assert.equal(result.session.messageRunMarkers[0]?.status, 'aborted')
+})
+
+test('done event advances the latest checkpoint to the completed assistant reply boundary', () => {
+  const runningSession = createRunningSession('session-checkpoint-boundary')
+  const userMessage = {
+    id: 'user-1',
+    role: 'user' as const,
+    blocks: [],
+    timestamp: 1_000,
+  }
+  const assistantMessage = {
+    ...runningSession.messages[0]!,
+    id: 'assistant-1',
+    timestamp: 1_100,
+  }
+  const checkpoint = {
+    id: 'checkpoint-before-user-1',
+    label: '你好',
+    createdAt: 1_000,
+    messageCount: 0,
+    cutoffTimestamp: 1_000,
+    workspaceSnapshot: { roots: [{ root: '/repo', commitId: 'before-user-1' }] },
+    workspaceSupported: true,
+  }
+  const session: ChatSession = {
+    ...runningSession,
+    messages: [userMessage, assistantMessage],
+    checkpoints: appendCheckpoint(createCheckpointTimeline(), checkpoint).timeline,
+  }
+
+  const result = applyStreamStateToSession(session, {
+    kind: 'done',
+    message: 'done',
+  })
+  const restoredCheckpoint = result.session.checkpoints.checkpoints[0]
+
+  assert.equal(restoredCheckpoint?.id, checkpoint.id)
+  assert.equal(restoredCheckpoint?.messageCount, 2)
+  assert.ok((restoredCheckpoint?.cutoffTimestamp ?? 0) > checkpoint.cutoffTimestamp)
+  assert.deepEqual(restoredCheckpoint?.workspaceSnapshot, checkpoint.workspaceSnapshot)
 })
 
 test('retrying turn removes the partial assistant message before replay', () => {

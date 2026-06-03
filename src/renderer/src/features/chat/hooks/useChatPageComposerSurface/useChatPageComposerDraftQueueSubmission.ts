@@ -24,9 +24,9 @@ import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/gener
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
+import { useChatPageComposerCheckpointPromptRestore } from './useChatPageComposerCheckpointPromptRestore'
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
-import { useChatPageComposerCheckpointPromptRestore } from './useChatPageComposerCheckpointPromptRestore'
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
@@ -238,7 +238,6 @@ export function useChatPageComposerDraftQueueSubmission({
   useChatPageComposerCheckpointPromptRestore({
     currentSession,
     composerDraftLatest,
-    restoreMessageToInput,
   })
 
   return {

@@ -2,7 +2,9 @@ import React from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
 import type { ChangeEvent, ReactElement, ReactNode, RefObject } from 'react'
 
-import { IconButton, Inline, Input } from '@velaros/ui-foundation'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { Input } from '@velaros/ui-foundation/forms/Input'
+import { Inline } from '@velaros/ui-foundation/layout/Inline'
 
 import { ComposerAddMenu, type ComposerAddMenuProps } from './ComposerAddMenu'
 

@@ -1,5 +1,3 @@
-import '@velaros/core/extensions'
-
 export * from './agent'
 export * from './chat'
 export * from './coding'

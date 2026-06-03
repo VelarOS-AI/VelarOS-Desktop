@@ -2,7 +2,10 @@ import { useMemo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { FileTypeIcon, IconButton, Inline, Stack } from '@velaros/ui-foundation'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { FileTypeIcon } from '@velaros/ui-foundation/display/FileTypeIcon'
+import { Inline } from '@velaros/ui-foundation/layout/Inline'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
 
 import { ChatInputImageThumb } from './ChatInputImageThumb'
 import { formatChatInputFileSize } from './chatInputUtils'

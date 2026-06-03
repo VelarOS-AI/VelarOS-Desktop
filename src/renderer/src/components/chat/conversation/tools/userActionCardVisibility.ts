@@ -1,7 +1,7 @@
 import type { UserActionCard } from '@shared/types'
 
-import { isUserActionCardConsumed } from './userActionCardConsumption.pure'
 import { shouldHideConsumedUserActionCard } from './userActionCardConsumedDisplay.pure'
+import { isUserActionCardConsumed } from './userActionCardConsumption.pure'
 
 function shouldRenderUserActionCard(
   card: UserActionCard,

@@ -1,10 +1,6 @@
-import type { ChatMessage } from '@shared/types'
 import { useEffect, useRef } from 'react'
+
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  findCheckpoint,
-  resolveCheckpointComposerUserMessage,
-} from '@hooks/chat/state/session/conversationCheckpoints.pure'
 
 interface ComposerDraftLike {
   clearMessageDraft: () => void
@@ -13,7 +9,6 @@ interface ComposerDraftLike {
 interface UseChatPageComposerCheckpointPromptRestoreParams {
   currentSession: ChatSession
   composerDraftLatest: { current: ComposerDraftLike }
-  restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
 }
 
 function buildCheckpointTravelToken(sessionId: string, activeCheckpointId: Nullable<string>): string {
@@ -27,7 +22,6 @@ function wasTimeTravelingToken(token: string): boolean {
 export function useChatPageComposerCheckpointPromptRestore({
   currentSession,
   composerDraftLatest,
-  restoreMessageToInput,
 }: UseChatPageComposerCheckpointPromptRestoreParams): void {
   const lastTravelTokenRef = useRef('')
 
@@ -52,22 +46,9 @@ export function useChatPageComposerCheckpointPromptRestore({
       }
       return
     }
-
-    const checkpoint = findCheckpoint(currentSession.checkpoints, activeCheckpointId)
-    if (!isPresent(checkpoint)) {
-      return
-    }
-
-    const headMessages = currentSession.headSnapshot?.messages ?? currentSession.messages
-    const userMessage = resolveCheckpointComposerUserMessage(headMessages, checkpoint)
-    void restoreMessageToInput(userMessage)
   }, [
     composerDraftLatest,
     currentSession.checkpoints.activeCheckpointId,
-    currentSession.checkpoints,
-    currentSession.headSnapshot,
     currentSession.id,
-    currentSession.messages,
-    restoreMessageToInput,
   ])
 }

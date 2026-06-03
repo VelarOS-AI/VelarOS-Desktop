@@ -1,6 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import { WrenchIcon } from '@phosphor-icons/react'
-import { CheckIcon, TerminalIcon } from 'lucide-react'
+import { CheckIcon, TerminalIcon, WrenchIcon } from '@phosphor-icons/react'
 
 import {
   Checkbox,
@@ -183,7 +182,7 @@ export const disclosureRecommendations = [
         collapseLabel="Collapse"
         onOpenChange={() => undefined}
       >
-        <Text tone="caption">WidgetFrame / SyntaxHighlighter …</Text>
+        <Text tone="caption">WidgetFrame / Streamdown …</Text>
       </CollapsibleBlockFrame>
     ),
     code: `// components/debug/toolRenders/widget/WidgetToolRender.tsx

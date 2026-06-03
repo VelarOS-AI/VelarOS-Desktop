@@ -1,7 +1,7 @@
 import { type ReactElement } from 'react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
-import { VelarSailMark } from '@/components'
+import { VelarSailMark } from '@components/brand/VelarSailMark'
 import { useI18n } from '@/i18n'
 
 export type StartupIntroProps = {

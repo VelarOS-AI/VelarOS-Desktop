@@ -40,6 +40,7 @@ interface MessageBubbleProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
@@ -79,6 +80,11 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       onOpenBrowserLink={props.onOpenBrowserLink}
       onOpenFileChange={props.onOpenFileChange}
       onReviewFileChanges={props.onReviewFileChanges}
+      onCreateBranch={
+        props.onCreateBranch
+          ? (name) => props.onCreateBranch?.(props.message.id, name)
+          : undefined
+      }
       activeUserActionCardIds={props.activeUserActionCardIds}
       onResolveUserActionCard={props.onResolveUserActionCard}
       onTranslateThinkingBlock={props.onTranslateThinkingBlock}
@@ -109,6 +115,7 @@ function areMessageBubblePropsEqual(
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&
     prev.onReviewFileChanges === next.onReviewFileChanges &&
+    prev.onCreateBranch === next.onCreateBranch &&
     prev.activeUserActionCardIds === next.activeUserActionCardIds &&
     prev.onResolveUserActionCard === next.onResolveUserActionCard &&
     prev.onRewindToMessage === next.onRewindToMessage &&

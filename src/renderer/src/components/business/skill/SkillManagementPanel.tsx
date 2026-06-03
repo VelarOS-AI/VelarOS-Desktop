@@ -1,5 +1,5 @@
 import { memo, type ReactElement, useMemo } from 'react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   Badge,

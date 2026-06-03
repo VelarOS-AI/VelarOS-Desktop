@@ -38,12 +38,33 @@ test('expanded app sidebar width is a shared shell token', () => {
   assert.match(sidebarStyles, /width\s*:\s*var\(--shell-sidebar-expanded-width\)/u)
 })
 
+test('app sidebar colors stay close to the light Codex sidebar treatment', () => {
+  const tokens = readCss(DesignTokensPath)
+
+  assert.match(tokens, /--shell-sidebar-bg\s*:\s*rgba\(255,\s*255,\s*255,\s*0\.28\)\s*;/u)
+  assert.match(tokens, /--shell-sidebar-border\s*:\s*rgba\(15,\s*15,\s*15,\s*0\.028\)\s*;/u)
+  assert.match(tokens, /--shell-sidebar-hover-bg\s*:\s*rgba\(15,\s*15,\s*15,\s*0\.042\)\s*;/u)
+  assert.match(tokens, /--shell-sidebar-active-bg\s*:\s*rgba\(15,\s*15,\s*15,\s*0\.042\)\s*;/u)
+  assert.match(tokens, /--shell-sidebar-backdrop-filter\s*:\s*blur\(26px\)\s*saturate\(1\.12\)\s*;/u)
+})
+
 test('narrow app shell overlays the sidebar instead of reserving layout space', () => {
   const appShellStyles = readCss(AppShellStylesPath)
+  const mediaStart = appShellStyles.indexOf('@media (max-width: 900px)')
+  const mediaEnd = appShellStyles.indexOf(
+    '.velar-app-shell:not(.velar-app-shell-root-embedded) .velar-app-shell-main',
+    mediaStart + 1
+  )
+  const narrowShellRules = appShellStyles.slice(mediaStart, mediaEnd)
 
   assert.match(appShellStyles, /@media\s*\(max-width:\s*900px\)/u)
   assert.match(
-    appShellStyles,
-    /@media\s*\(max-width:\s*900px\)[\s\S]*\.velar-app-shell-main[\s\S]*margin-left\s*:\s*0/u
+    narrowShellRules,
+    /\.velar-app-shell-main\.velar-app-shell-expanded[\s\S]*margin-left\s*:\s*0/u
+  )
+  assert.doesNotMatch(
+    narrowShellRules,
+    /\.velar-app-shell-main\s*\{[\s\S]*margin-left\s*:\s*0/u,
+    'collapsed sidebar should still reserve its rail width on narrow screens'
   )
 })

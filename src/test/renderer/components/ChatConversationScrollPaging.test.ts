@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert'
+
 import { test } from 'bun:test'
 
 test('chat conversation older-message sentinel waits until initial bottom scroll settles', async () => {

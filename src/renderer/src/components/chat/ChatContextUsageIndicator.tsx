@@ -1,8 +1,9 @@
 import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
-import { BubbleTooltip, Text } from '@velaros/ui-foundation'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
 
 import { ContextUsageManualCompactionPercent } from '@shared/utils/contextUsage'
 import { useChat, useChatConfig } from '@hooks/chat'

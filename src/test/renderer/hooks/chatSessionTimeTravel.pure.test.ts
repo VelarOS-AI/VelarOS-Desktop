@@ -19,6 +19,7 @@ type ChatMessage = ChatSession['messages'][number]
 import { createFreshSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   forkSessionTimelineOnSend,
+  resolveCheckpointReplyCompletionTarget,
   restoreSessionToCheckpoint,
   restoreSessionToHead,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionTimeTravel.pure'
@@ -120,6 +121,30 @@ test('restoreSessionToCheckpoint 裁剪视图并把头部存入 headSnapshot', (
   assert.equal(restored.headSnapshot?.workspaceCheckpointId, 'head-cp')
   assert.equal(restored.checkpoints.activeCheckpointId, 'cp2')
   assert.equal(restored.runtime.lastContextUsageEstimate, null)
+})
+
+test('resolveCheckpointReplyCompletionTarget advances legacy pre-user checkpoints to the completed reply', () => {
+  const session: ChatSession = {
+    ...headSession(),
+    messages: [0, 1, 2, 3].map(message),
+    messageRunMarkers: [
+      {
+        messageId: 'm1',
+        status: 'completed',
+        detail: null,
+        turnCount: 1,
+        turnKind: 'turn',
+        timestamp: 180,
+      },
+    ],
+  }
+  const legacyCheckpoint = checkpoint('legacy', 0, 100)
+
+  const resolved = resolveCheckpointReplyCompletionTarget(session, legacyCheckpoint)
+
+  assert.equal(resolved.messageCount, 2)
+  assert.equal(resolved.cutoffTimestamp, 300)
+  assert.deepEqual(resolved.workspaceSnapshot, legacyCheckpoint.workspaceSnapshot)
 })
 
 test('在旅行中再后退仍以原头部切片（非破坏）', () => {

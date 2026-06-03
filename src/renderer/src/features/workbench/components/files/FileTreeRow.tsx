@@ -7,7 +7,7 @@ import {
   useRef,
 } from 'react'
 import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { NodeRendererProps } from 'react-arborist'
 
 import { FileTypeIcon, IconButton, Input, Text } from '@velaros/ui-foundation'

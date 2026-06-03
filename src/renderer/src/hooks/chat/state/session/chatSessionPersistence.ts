@@ -50,7 +50,10 @@ import type {
 import { createFreshSession, createRuntimeState } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
-import { createCheckpointTimeline, reconcileCheckpointTimelineWithHead } from './conversationCheckpoints.pure'
+import {
+  createCheckpointTimeline,
+  reconcileCheckpointTimelineWithHead,
+} from './conversationCheckpoints.pure'
 import { createMainBranch } from './sessionBranches.pure'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
@@ -154,13 +157,11 @@ function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
       }
       continue
     }
-    if (
-      rec.kind === 'plan-update' && isString(rec.id) && isString(rec.summary)
-    ) {
+    if (rec.kind === 'plan-update' && isString(rec.id) && isString(rec.summary)) {
       next.push({
         kind: 'plan-update',
         id: rec.id,
-        createdAt:isNumber(rec.createdAt) ? rec.createdAt : Date.now(),
+        createdAt: isNumber(rec.createdAt) ? rec.createdAt : Date.now(),
         summary: rec.summary,
       })
       continue
@@ -184,7 +185,8 @@ function mergeStickyDockFromLegacySource(raw: LegacyRuntimeSource): StickyDockIt
   let items = sanitizeStickyDockItems(raw.stickyDockItems)
   const legacy = raw.workspaceAutoApprovalNotice
   if (
-    legacy && isString(legacy.id) &&
+    legacy &&
+    isString(legacy.id) &&
     !items.some((entry) => entry.kind === 'workspace-auto-approval')
   ) {
     items = [
@@ -341,7 +343,9 @@ type RestoredPendingInteractionFields = Pick<
 function resolveRestoredPendingInteraction(
   rawRuntime: Partial<ChatSession['runtime']>
 ): RestoredPendingInteractionFields & {
-  restoreStatus: Nullable<Extract<ChatSession['runtime']['status'], 'awaiting-confirmation' | 'awaiting-input'>>
+  restoreStatus: Nullable<
+    Extract<ChatSession['runtime']['status'], 'awaiting-confirmation' | 'awaiting-input'>
+  >
 } {
   const cleared: RestoredPendingInteractionFields = {
     awaitingConfirmationExecutionId: null,
@@ -392,8 +396,8 @@ function normalizeRestoredRuntime(
   const rawRuntime = (session.runtime ?? createRuntimeState()) as LegacyRuntimeSource &
     Partial<ChatSession['runtime']>
   const defaultRuntime = createRuntimeState()
-  const { workspaceAutoApprovalNotice: _legacy, ...runtimeSpread } = rawRuntime as LegacyRuntimeSource &
-    Record<string, unknown>
+  const { workspaceAutoApprovalNotice: _legacy, ...runtimeSpread } =
+    rawRuntime as LegacyRuntimeSource & Record<string, unknown>
   const stickyDockItems = mergeStickyDockFromLegacySource(rawRuntime)
   const restoredPendingInteraction = resolveRestoredPendingInteraction(rawRuntime)
   const isRunningEphemeral = rawRuntime.status === 'running' || session.isStreaming
@@ -412,19 +416,21 @@ function normalizeRestoredRuntime(
           ? 'idle'
           : (rawRuntime.contextCompaction?.status ?? defaultRuntime.contextCompaction.status),
     },
-    usageTelemetry:isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
-    evidenceLedger:isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
-    lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(rawRuntime.lastContextUsageEstimate),
+    usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
+    evidenceLedger: isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
+    lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(
+      rawRuntime.lastContextUsageEstimate
+    ),
     status: restoredPendingInteraction.restoreStatus
       ? restoredPendingInteraction.restoreStatus
       : isRunningEphemeral
         ? 'idle'
-        : rawRuntime.status ?? defaultRuntime.status,
+        : (rawRuntime.status ?? defaultRuntime.status),
     teamPhase: restoredPendingInteraction.restoreStatus
       ? 'waiting-confirmation'
       : isRunningEphemeral
         ? null
-        : rawRuntime.teamPhase ?? defaultRuntime.teamPhase,
+        : (rawRuntime.teamPhase ?? defaultRuntime.teamPhase),
     activeTurn: null,
     isContextCompacting: false,
     connectionRetryAttempt: null,
@@ -466,11 +472,15 @@ function normalizeRestoredContextView(
   const usageSource = contextView.usageSource ?? 'local-estimate'
   return {
     ...contextView,
-    parentViewId: (toNullable(contextView.parentViewId)),
+    parentViewId: toNullable(contextView.parentViewId),
     sourceGraph,
     evidenceLedger: contextView.evidenceLedger ?? [],
     retrievalHandles: contextView.retrievalHandles ?? [],
     debugTrace: contextView.debugTrace ?? [],
+    generatedTitle:
+      isString(contextView.generatedTitle) && !contextView.generatedTitle.isBlank
+        ? contextView.generatedTitle
+        : null,
     pipeline,
     protectedEvidenceIds: contextView.protectedEvidenceIds ?? [],
     droppedRanges: contextView.droppedRanges ?? [],
@@ -481,7 +491,7 @@ function normalizeRestoredContextView(
       confidence: usageSource === 'local-estimate' ? 'low' : 'high',
     },
     rollbackMeta: contextView.rollbackMeta ?? {
-      parentViewId: (toNullable(contextView.parentViewId)),
+      parentViewId: toNullable(contextView.parentViewId),
       sourceMessageCount: contextView.sourceMessageCount,
       sourceLastMessageId: contextView.sourceLastMessageId,
       sourceLastMessageTimestamp: contextView.sourceLastMessageTimestamp,
@@ -533,9 +543,7 @@ function normalizeStoredWorkerThreadOutput(value: unknown): Nullable<string> {
 }
 
 function normalizeStringArray(value: unknown): string[] {
-  return isArray(value)
-    ? value.filter((item): item is string => isString(item))
-    : []
+  return isArray(value) ? value.filter((item): item is string => isString(item)) : []
 }
 
 function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag'] {
@@ -567,12 +575,12 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
     inputs: normalizeStringArray(candidate.inputs),
     expectedOutputs: normalizeStringArray(candidate.expectedOutputs),
     dependencies: normalizeStringArray(candidate.dependencies),
-    artifactSchema:isString(candidate.artifactSchema)
-        ? candidate.artifactSchema
-        : 'structured-task-result@v1',
-    summaryPrompt:isString(candidate.summaryPrompt) ? candidate.summaryPrompt : '',
+    artifactSchema: isString(candidate.artifactSchema)
+      ? candidate.artifactSchema
+      : 'structured-task-result@v1',
+    summaryPrompt: isString(candidate.summaryPrompt) ? candidate.summaryPrompt : '',
     dependencySummaries,
-    latestSummary:isString(candidate.latestSummary) ? candidate.latestSummary : null,
+    latestSummary: isString(candidate.latestSummary) ? candidate.latestSummary : null,
   }
 }
 
@@ -785,9 +793,7 @@ function normalizeStoredBranches(
 
   // 强约束：活动分支状态必为 null（其状态即 session 活动字段），其余分支必须携带状态。
   const reconciled = branches
-    .map((branch) =>
-      branch.id === activeBranchId ? { ...branch, state: null } : branch
-    )
+    .map((branch) => (branch.id === activeBranchId ? { ...branch, state: null } : branch))
     .filter((branch) => branch.id === activeBranchId || isPresent(branch.state))
 
   return { branches: reconciled, activeBranchId }
@@ -895,12 +901,25 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     normalizeStoredCheckpoints(stored.checkpoints),
     headSnapshot
   )
+  const storedTitle = (stored.title ?? '').trim()
+  const derivedTitle = deriveSessionTitle(messages)
+  const hasStoredManualTitleFlag = Object.prototype.hasOwnProperty.call(
+    stored,
+    'titleManuallyEdited'
+  )
+  const titleManuallyEdited =
+    stored.titleManuallyEdited === true ||
+    (!hasStoredManualTitleFlag &&
+      !storedTitle.isBlank &&
+      !derivedTitle.isBlank &&
+      storedTitle !== derivedTitle)
 
   return liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
       ...stored,
       kind: normalizeSessionKind(stored.kind),
-      title: (stored.title ?? '').trim() || deriveSessionTitle(messages),
+      title: storedTitle || derivedTitle,
+      titleManuallyEdited,
       agentExperienceMode: normalizeStoredAgentExperienceMode(stored.agentExperienceMode),
       thinkingDepth: normalizeStoredThinkingDepth(stored.thinkingDepth),
       autoMemoryEnabled: normalizeStoredAutoMemoryEnabled(stored.autoMemoryEnabled),
@@ -1010,7 +1029,9 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
   }
 }
 
-export function serializeSessionForDiskSnapshot(session: ChatSession): ChatSessionStateSaveSnapshot {
+export function serializeSessionForDiskSnapshot(
+  session: ChatSession
+): ChatSessionStateSaveSnapshot {
   const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
   const timelines: ChatSessionStateTimelineSnapshot[] = []
   const activeBranchId = session.activeBranchId || 'active'
@@ -1053,10 +1074,7 @@ export function getActiveSession(state: ChatState): ChatSession {
   return state.sessions.find((s) => s.id === state.activeSessionId) ?? state.sessions[0]
 }
 
-export function getMostRecentSessionByKind(
-  state: ChatState,
-  kind: ChatSessionKind
-) {
+export function getMostRecentSessionByKind(state: ChatState, kind: ChatSessionKind) {
   return state.sessions.find((s) => s.kind === kind) || null
 }
 

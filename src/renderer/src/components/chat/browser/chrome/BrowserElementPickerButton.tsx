@@ -1,4 +1,4 @@
-import { MousePointer2 } from 'lucide-react'
+import { CursorClickIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui-foundation'
@@ -42,7 +42,7 @@ export function BrowserElementPickerButton({
         })()
       }}
     >
-      <MousePointer2 size={16} strokeWidth={1.9} />
+      <CursorClickIcon size={16} />
     </IconButton>
   )
 }

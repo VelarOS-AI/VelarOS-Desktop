@@ -12,6 +12,8 @@ import type {
 } from '@shared/types'
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 
+import { advanceLatestCheckpointToMessageBoundary } from '../session/conversationCheckpoints.pure'
+
 import {
   appendSessionTrace,
   type ChatStreamSessionUpdateResult,
@@ -261,14 +263,15 @@ export function applyDoneState(
   session: ChatSession,
   payload: StreamDonePayload
 ): ChatStreamSessionUpdateResult {
+  const finishedAt = Date.now()
   const turnMeta = getRunMarkerTurnMeta(session, 'completed')
   const stoppedSession = createStoppedSession(session, {
     activeTurn: null,
     status: getCompletedRuntimeStatus(session),
     teamPhase: 'completed',
-    lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? Date.now(),
+    lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? finishedAt,
   })
-  const completedSession =
+  const completedSessionBase =
     stoppedSession.runtime.status === 'completed'
       ? setLastAssistantMessageRunMarker(
           stoppedSession,
@@ -277,6 +280,13 @@ export function applyDoneState(
           turnMeta
         )
       : stoppedSession
+  const completedSession = {
+    ...completedSessionBase,
+    checkpoints: advanceLatestCheckpointToMessageBoundary(completedSessionBase.checkpoints, {
+      messageCount: completedSessionBase.messages.length,
+      cutoffTimestamp: finishedAt,
+    }),
+  }
 
   const doneTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
   if (isPresent(payload.message)) {
@@ -290,15 +300,25 @@ export function applyDoneState(
 }
 
 export function applyStreamEndToSession(session: ChatSession): ChatSession {
+  const finishedAt = Date.now()
   const turnMeta = getRunMarkerTurnMeta(session, 'completed')
   const stoppedSession = createStoppedSession(session, {
     activeTurn: null,
     status: getCompletedRuntimeStatus(session),
     teamPhase: session.runtime.status === 'running' ? 'completed' : null,
-    lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? Date.now(),
+    lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? finishedAt,
   })
 
-  return stoppedSession.runtime.status === 'completed'
-    ? setLastAssistantMessageRunMarker(stoppedSession, 'completed', null, turnMeta)
-    : stoppedSession
+  const completedSession =
+    stoppedSession.runtime.status === 'completed'
+      ? setLastAssistantMessageRunMarker(stoppedSession, 'completed', null, turnMeta)
+      : stoppedSession
+
+  return {
+    ...completedSession,
+    checkpoints: advanceLatestCheckpointToMessageBoundary(completedSession.checkpoints, {
+      messageCount: completedSession.messages.length,
+      cutoffTimestamp: finishedAt,
+    }),
+  }
 }

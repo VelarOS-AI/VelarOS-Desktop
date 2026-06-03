@@ -14,7 +14,7 @@ import {
   XCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   Button,
@@ -45,13 +45,10 @@ import type {
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/tools/UserActionCard.module.css'
-
 import {
-  resolveUserActionCardVisualIcon,
-  userActionCardVisualIconClassName,
-  type UserActionCardVisualIcon,
-} from './userActionCardIcon.pure'
+  shouldForceDisableConsumedUserActionCard,
+  shouldHideConsumedUserActionCard,
+} from './userActionCardConsumedDisplay.pure'
 import {
   buildActionCompletionKey,
   isActionCompleted,
@@ -61,10 +58,13 @@ import {
   shouldDisableAfterCompletion,
 } from './userActionCardConsumption.pure'
 import {
-  shouldForceDisableConsumedUserActionCard,
-  shouldHideConsumedUserActionCard,
-} from './userActionCardConsumedDisplay.pure'
+  resolveUserActionCardVisualIcon,
+  type UserActionCardVisualIcon,
+  userActionCardVisualIconClassName,
+} from './userActionCardIcon.pure'
 import { cardHasRejectAction as hasRejectActionEntry } from './userActionCardSkip.pure'
+
+import styles from '@/styles/components/chat/conversation/tools/UserActionCard.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

@@ -1,4 +1,4 @@
-import type { LanguageModel, ModelMessage, TextStreamPart, ToolSet } from 'ai'
+import type { LanguageModel, ModelMessage, TextStreamPart, ToolChoice, ToolSet } from 'ai'
 import { streamText } from 'ai'
 
 import { AppError } from '@velaros/core/error'
@@ -15,18 +15,18 @@ import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsa
 import type { ToolExecutionPolicyRegistry } from '../tools'
 
 import {
+  buildToolPayloadRefsForProviderMessages,
+  type CompiledProviderRequest,
+  type ContextPayloadStore,
+  ProviderRequestCompiler,
+} from './context'
+import {
   type AgentHistoryToolContext,
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
 import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
 import { buildSystemPromptDelivery } from './promptCache'
-import {
-  buildToolPayloadRefsForProviderMessages,
-  type CompiledProviderRequest,
-  type ContextPayloadStore,
-  ProviderRequestCompiler,
-} from './context'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -86,6 +86,8 @@ export interface ExecuteStreamTurnArgs {
   toolContext: StreamTurnToolContext
   /** 本轮允许暴露给模型的工具名。 */
   allowTools?: string[]
+  /** 本轮工具选择策略；缺省时由模型自动决定是否调用工具。 */
+  toolChoice?: ToolChoice<ToolSet>
   /** 本轮工具执行器。 */
   executor: StreamConsumerToolExecutor
   /** 向 UI 输出事件。 */
@@ -178,6 +180,7 @@ class StreamTurn {
             system: compiledRequest.system,
             messages: compiledRequest.messages,
             tools: aiTools,
+            toolChoice: args.toolChoice,
             providerOptions: args.modelRequestOptions?.providerOptions as Parameters<
               typeof streamText
             >[0]['providerOptions'],

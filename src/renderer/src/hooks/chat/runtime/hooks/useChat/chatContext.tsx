@@ -3,7 +3,7 @@
  * 从 useChat/index.tsx 抽出，分离「Context 契约」与「Provider 实现」。
  */
 import { createContext } from 'react'
-import type React from 'react';
+import type React from 'react'
 
 import type {
   ChatMessage,
@@ -75,7 +75,7 @@ export interface UseChatReturn {
       model: string
     }
   ) => void
-  renameSession: (sessionId: string, title: string) => void
+  renameSession: (sessionId: string, title: string) => boolean
   deletingSessionId: Nullable<string>
   deleteSession: (sessionId: string) => Promise<void>
   hasOlderMessages: boolean
@@ -148,8 +148,9 @@ export interface ChatContextValue {
   paging: ChatContextPagingSlice
 }
 
-const chatContextHotData = import.meta.hot?.data as
-  LooseOptional<{ chatContext?: React.Context<Nullable<ChatContextValue>> }>
+const chatContextHotData = import.meta.hot?.data as LooseOptional<{
+  chatContext?: React.Context<Nullable<ChatContextValue>>
+}>
 
 /** 热更新时复用同一 Context，避免 Provider 与 useChat 指向不同实例。 */
 export const ChatContext =

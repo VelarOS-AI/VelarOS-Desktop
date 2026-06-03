@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { StyleUtils } from '@utils'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
@@ -31,9 +30,9 @@ import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatA
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
 import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRecallGroup'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { shouldObserveOlderMessageSentinel } from '@components/chat/conversation/layout/chatConversationScroll.pure'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
-import { shouldObserveOlderMessageSentinel } from '@components/chat/conversation/layout/chatConversationScroll.pure'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ToolActivityDisclosure } from '@components/chat/conversation/tools/MessageToolActivity'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
@@ -47,6 +46,7 @@ import type {
 import { useInterval, useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 
@@ -71,6 +71,7 @@ export interface ChatConversationState {
   liveTraceSummary?: string
   runningLabel: string
   activeWorkspaceRoot?: LooseOptional<string>
+  workspaceSourceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
   billingModel?: LooseOptional<{
     provider: ChatProviderId
@@ -97,6 +98,7 @@ export interface ChatConversationPaneProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  onCreateSessionBranch?: (name: string) => Promise<void>
   onResolveConfirmation?: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
@@ -115,7 +117,7 @@ export interface ChatConversationPaneProps {
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
   const normalized = value?.trim()
-  return optionalWhen((normalized && !normalized.isEmpty), normalized)
+  return optionalWhen(normalized && !normalized.isEmpty, normalized)
 }
 
 function useQueuedLiveStatusText(
@@ -403,7 +405,9 @@ function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Null
       <div className={styles.workerThreadDagTitle}>{t('chat.workerThreadDagTitle')}</div>
       <div className={styles.workerThreadDagNodes}>
         {dagThreads.map((thread) => {
-          const threadIndex = threads.findIndex((candidate) => candidate.threadId === thread.threadId)
+          const threadIndex = threads.findIndex(
+            (candidate) => candidate.threadId === thread.threadId
+          )
           const displayName = formatWorkerThreadDisplayName(thread, Math.max(threadIndex, 0), t)
           const dependencies = thread.dag?.dependencies ?? []
           const inputs = thread.dag?.inputs ?? []
@@ -571,7 +575,9 @@ function WorkerThreadPanel({
                   isRunning={isWorkerThreadActive(thread)}
                   label={activityLabel}
                 >
-                  {metaLabel ? <div className={styles.workerThreadBodyMeta}>{metaLabel}</div> : null}
+                  {metaLabel ? (
+                    <div className={styles.workerThreadBodyMeta}>{metaLabel}</div>
+                  ) : null}
                   <div
                     className={cx(
                       'workerThreadNestedChat',
@@ -614,6 +620,7 @@ export function ChatConversationPane({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
+  onCreateSessionBranch,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -639,6 +646,7 @@ export function ChatConversationPane({
     liveTraceSummary,
     runningLabel,
     activeWorkspaceRoot,
+    workspaceSourceRoot,
     workspaceRoots = [],
     billingModel = null,
     hasOlderMessages = false,
@@ -705,7 +713,7 @@ export function ChatConversationPane({
     () => {
       setRunningClock(Date.now())
     },
-    optionalWhenLazy((isStreaming || runtime.status === 'running'), () => 1000),
+    optionalWhenLazy(isStreaming || runtime.status === 'running', () => 1000),
     { immediate: true }
   )
 
@@ -772,6 +780,18 @@ export function ChatConversationPane({
     () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
     [messageRunMarkers]
   )
+  const latestCompletedAssistantMessageId = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index]
+      if (message.role !== 'assistant') {
+        continue
+      }
+      if (messageRunMarkerMap.get(message.id)?.status === 'completed') {
+        return message.id
+      }
+    }
+    return null
+  }, [messageRunMarkerMap, messages])
   const runtimeCostContextMap = useMemo(() => {
     const nextMap = new Map<string, ChatTurnContextSnapshot[]>()
     const latestAssistantMessage = [...messages]
@@ -907,9 +927,17 @@ export function ChatConversationPane({
 
     return latestPlanBlock && !isPlanToolBlockComplete(latestPlanBlock) ? latestPlanBlock : null
   }, [messages])
-  const activeDockPlanItemId = optionalWhenLazy(activeDockPlanBlock, () => `plan-update:${activeDockPlanBlock!.toolCallId}`)
-  const preflightDockItemId = optionalWhenLazy(preflightUserActionCard, () => `preflight-action:${preflightUserActionCard!.id}`)
-  const activeDockPlanRevealKey = optionalWhenLazy(activeDockPlanBlock, () => getPlanToolBlockSignature(activeDockPlanBlock!))
+  const activeDockPlanItemId = optionalWhenLazy(
+    activeDockPlanBlock,
+    () => `plan-update:${activeDockPlanBlock!.toolCallId}`
+  )
+  const preflightDockItemId = optionalWhenLazy(
+    preflightUserActionCard,
+    () => `preflight-action:${preflightUserActionCard!.id}`
+  )
+  const activeDockPlanRevealKey = optionalWhenLazy(activeDockPlanBlock, () =>
+    getPlanToolBlockSignature(activeDockPlanBlock!)
+  )
   const activeDockPlanSpotlightItemIds = useMemo(
     () => (activeDockPlanItemId ? [activeDockPlanItemId] : []),
     [activeDockPlanItemId]
@@ -928,9 +956,10 @@ export function ChatConversationPane({
               <UserActionCard
                 block={{ type: 'user-action-card', card: item.card }}
                 sessionId={sessionId}
-                onDismiss={
-                  optionalWhenLazy(onDismissStickyDockItem, () => () => onDismissStickyDockItem!(item.id))
-                }
+                onDismiss={optionalWhenLazy(
+                  onDismissStickyDockItem,
+                  () => () => onDismissStickyDockItem!(item.id)
+                )}
               />
             ),
           },
@@ -948,9 +977,10 @@ export function ChatConversationPane({
           content: (
             <WorkspaceAutoApprovalNoticeCard
               notice={item.notice}
-              onDismiss={
-                optionalWhenLazy(onDismissStickyDockItem, () => () => onDismissStickyDockItem!(item.id))
-              }
+              onDismiss={optionalWhenLazy(
+                onDismissStickyDockItem,
+                () => () => onDismissStickyDockItem!(item.id)
+              )}
             />
           ),
         },
@@ -1004,80 +1034,41 @@ export function ChatConversationPane({
           className={styles.messageList}
           aria-label={t('chat.messagesRegionAriaLabel')}
         >
-        <Stack
-          className={cx('messageListInner', variant === 'side' && 'messageListInnerSide')}
-          gap="lg"
-        >
-          {/* 向上翻页哨兵：满屏前即触发加载更旧消息 */}
-          {hasOlderMessages ? (
-            <div ref={loadMoreSentinelRef} className={styles.loadMoreSentinel}>
-              {isLoadingOlderMessages ? '...' : null}
-            </div>
-          ) : null}
-          <SessionStickyDock
-            variant={variant}
-            items={stickyDockItems}
-            autoRevealKey={preflightDockItemId ?? activeDockPlanRevealKey}
-            autoRevealDurationMs={2000}
-            spotlightItemIds={
-              preflightDockItemId ? [preflightDockItemId] : activeDockPlanSpotlightItemIds
-            }
-          />
-          <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
-          <ChatTranscript
-            messages={visibleMessages}
-            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-            sessionId={sessionId}
-            className={styles.messageSequence}
-            itemClassName={styles.messageListItemContain}
-            getQuestionMessage={(message) => toNullable(assistantQuestionMap.get(message.id))}
-            getIsGuidedInput={(message) => guidedInputMessageIds.has(message.id)}
-            getIsStreaming={(message) => isStreaming && message.id === streamingAssistantMessageId}
-            getRunMarker={(message) => toNullable(messageRunMarkerMap.get(message.id))}
-            getInlineNotice={(message) =>
-              message.id === inlineNoticeMessageId ? inlineNotice : null
-            }
-            showToolDetails
-            hidePlanToolBlocks={!!activeDockPlanBlock}
-            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
-            activeWorkspaceRoot={activeWorkspaceRoot}
-            workspaceRoots={workspaceRoots}
-            billingModel={billingModel}
-            getRuntimeCostContexts={(message) =>
-              runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts
-            }
-            onOpenBrowserLink={onOpenBrowserLink}
-            onOpenFileChange={onOpenFileChange}
-            onReviewFileChanges={onReviewFileChanges}
-            activeUserActionCardIds={activeUserActionCardIds}
-            onResolveUserActionCard={resolveUserActionCard}
-            onRewindToMessage={onRewindToMessage}
-            onTranslateThinkingBlock={onTranslateThinkingBlock}
-            canRewindToMessage={canRewindToMessage}
-          />
-          <WorkerThreadPanel
-            threads={workerThreads}
-            sessionId={sessionId}
-            variant={variant}
-            activeWorkspaceRoot={activeWorkspaceRoot}
-            workspaceRoots={workspaceRoots}
-            onOpenBrowserLink={onOpenBrowserLink}
-            onOpenFileChange={onOpenFileChange}
-            onReviewFileChanges={onReviewFileChanges}
-          />
-          {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
-          {!inlineNoticeMessageId && inlineNotice && (
-            <MessageBubble
-              message={{
-                id: 'runtime-inline-notice',
-                role: 'assistant',
-                blocks: [],
-                timestamp: Date.now(),
-              }}
-              sessionId={sessionId}
+          <Stack
+            className={cx('messageListInner', variant === 'side' && 'messageListInnerSide')}
+            gap="lg"
+          >
+            {/* 向上翻页哨兵：满屏前即触发加载更旧消息 */}
+            {hasOlderMessages ? (
+              <div ref={loadMoreSentinelRef} className={styles.loadMoreSentinel}>
+                {isLoadingOlderMessages ? '...' : null}
+              </div>
+            ) : null}
+            <SessionStickyDock
+              variant={variant}
+              items={stickyDockItems}
+              autoRevealKey={preflightDockItemId ?? activeDockPlanRevealKey}
+              autoRevealDurationMs={2000}
+              spotlightItemIds={
+                preflightDockItemId ? [preflightDockItemId] : activeDockPlanSpotlightItemIds
+              }
+            />
+            <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
+            <ChatTranscript
+              messages={visibleMessages}
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-              inlineNotice={inlineNotice}
+              sessionId={sessionId}
+              className={styles.messageSequence}
+              itemClassName={styles.messageListItemContain}
+              getQuestionMessage={(message) => toNullable(assistantQuestionMap.get(message.id))}
+              getIsGuidedInput={(message) => guidedInputMessageIds.has(message.id)}
+              getIsStreaming={(message) =>
+                isStreaming && message.id === streamingAssistantMessageId
+              }
+              getRunMarker={(message) => toNullable(messageRunMarkerMap.get(message.id))}
+              getInlineNotice={(message) =>
+                message.id === inlineNoticeMessageId ? inlineNotice : null
+              }
               showToolDetails
               hidePlanToolBlocks={!!activeDockPlanBlock}
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
@@ -1085,42 +1076,90 @@ export function ChatConversationPane({
               activeWorkspaceRoot={activeWorkspaceRoot}
               workspaceRoots={workspaceRoots}
               billingModel={billingModel}
-              runtimeCostContexts={EmptyRuntimeCostContexts}
+              getRuntimeCostContexts={(message) =>
+                runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts
+              }
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
               onReviewFileChanges={onReviewFileChanges}
+              getCanCreateBranch={(message) =>
+                !!onCreateSessionBranch &&
+                !!workspaceSourceRoot &&
+                canRewindToMessage &&
+                message.id === latestCompletedAssistantMessageId
+              }
+              onCreateBranch={(_messageId, name) => onCreateSessionBranch?.(name)}
               activeUserActionCardIds={activeUserActionCardIds}
               onResolveUserActionCard={resolveUserActionCard}
               onRewindToMessage={onRewindToMessage}
               onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}
             />
-          )}
-          {shouldRenderAwaitingInputCard && (
-            <ChatAwaitingInputCard
-              question={runtime.awaitingInputQuestion}
-              onSubmit={onSubmitInput}
+            <WorkerThreadPanel
+              threads={workerThreads}
+              sessionId={sessionId}
+              variant={variant}
+              activeWorkspaceRoot={activeWorkspaceRoot}
+              workspaceRoots={workspaceRoots}
+              onOpenBrowserLink={onOpenBrowserLink}
+              onOpenFileChange={onOpenFileChange}
+              onReviewFileChanges={onReviewFileChanges}
             />
-          )}
-          {shouldRenderAwaitingConfirmationCard && (
-            <ChatConfirmationCard
-              message={runtime.awaitingConfirmationMessage}
-              onApprove={() => onResolveConfirmation(true)}
-              onReject={(rejectionMessage) => onResolveConfirmation(false, rejectionMessage)}
-            />
-          )}
-          {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (
-            <div className={styles.thinkingRow}>
-              <div className={styles.thinkingText}>
-                <span className={styles.thinkingDot} />
-                <Paragraph spacing="none">{displayedLiveTraceSummary ?? runningLabel}</Paragraph>
+            {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
+            {!inlineNoticeMessageId && inlineNotice && (
+              <MessageBubble
+                message={{
+                  id: 'runtime-inline-notice',
+                  role: 'assistant',
+                  blocks: [],
+                  timestamp: Date.now(),
+                }}
+                sessionId={sessionId}
+                browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+                inlineNotice={inlineNotice}
+                showToolDetails
+                hidePlanToolBlocks={!!activeDockPlanBlock}
+                planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+                latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
+                activeWorkspaceRoot={activeWorkspaceRoot}
+                workspaceRoots={workspaceRoots}
+                billingModel={billingModel}
+                runtimeCostContexts={EmptyRuntimeCostContexts}
+                onOpenBrowserLink={onOpenBrowserLink}
+                onOpenFileChange={onOpenFileChange}
+                onReviewFileChanges={onReviewFileChanges}
+                activeUserActionCardIds={activeUserActionCardIds}
+                onResolveUserActionCard={resolveUserActionCard}
+                onRewindToMessage={onRewindToMessage}
+                onTranslateThinkingBlock={onTranslateThinkingBlock}
+                canRewindToMessage={canRewindToMessage}
+              />
+            )}
+            {shouldRenderAwaitingInputCard && (
+              <ChatAwaitingInputCard
+                question={runtime.awaitingInputQuestion}
+                onSubmit={onSubmitInput}
+              />
+            )}
+            {shouldRenderAwaitingConfirmationCard && (
+              <ChatConfirmationCard
+                message={runtime.awaitingConfirmationMessage}
+                onApprove={() => onResolveConfirmation(true)}
+                onReject={(rejectionMessage) => onResolveConfirmation(false, rejectionMessage)}
+              />
+            )}
+            {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (
+              <div className={styles.thinkingRow}>
+                <div className={styles.thinkingText}>
+                  <span className={styles.thinkingDot} />
+                  <Paragraph spacing="none">{displayedLiveTraceSummary ?? runningLabel}</Paragraph>
+                </div>
               </div>
-            </div>
-          )}
-        </Stack>
-      </ScrollArea>
+            )}
+          </Stack>
+        </ScrollArea>
 
-      <ChatScrollNavigator scrollRef={scrollRef} />
+        <ChatScrollNavigator scrollRef={scrollRef} />
       </div>
 
       <section className={styles.inputDock} aria-label={t('chat.composerRegionAriaLabel')}>

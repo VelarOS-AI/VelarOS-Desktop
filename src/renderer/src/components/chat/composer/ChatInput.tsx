@@ -1,7 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
-import { ImagePreviewDialog, Inline, Stack, Text, Textarea } from '@velaros/ui-foundation'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Textarea } from '@velaros/ui-foundation/forms/Textarea'
+import { Inline } from '@velaros/ui-foundation/layout/Inline'
+import { Stack } from '@velaros/ui-foundation/layout/Stack'
+import { ImagePreviewDialog } from '@velaros/ui-foundation/overlays/ImagePreviewDialog'
 
 import type {
   AgentExperienceMode,
@@ -923,7 +927,6 @@ export function ChatInput({
               'sendButton',
               interactionState.sendButtonTone
             ),
-            sendShowsPaperPlaneIcon: value.isBlank && files.isEmpty,
             onSendClick: () => {
               void requestSend()
             },

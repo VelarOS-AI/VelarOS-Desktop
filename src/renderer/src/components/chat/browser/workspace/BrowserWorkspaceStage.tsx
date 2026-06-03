@@ -6,7 +6,13 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { RefreshCw, RotateCcw, WifiOff, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowsClockwiseIcon,
+  MagnifyingGlassMinusIcon,
+  MagnifyingGlassPlusIcon,
+  WifiSlashIcon,
+} from '@phosphor-icons/react'
 
 import { Button, IconButton, Paragraph, Text } from '@velaros/ui-foundation'
 
@@ -207,7 +213,7 @@ export function BrowserWorkspaceStage({
             <div className={styles.errorOverlay} role="status" aria-live="polite">
               <div className={styles.errorBody}>
                 <span className={styles.errorIconFrame} aria-hidden="true">
-                  <WifiOff className={styles.errorIcon} strokeWidth={1.75} />
+                  <WifiSlashIcon className={styles.errorIcon} />
                 </span>
                 <h2 className={styles.errorTitle}>{t('browser.pageUnavailable')}</h2>
                 <Paragraph spacing="none" className={styles.errorDescription}>
@@ -232,7 +238,7 @@ export function BrowserWorkspaceStage({
                   disabled={isNavigating || !onReload}
                   onClick={() => onReload?.()}
                 >
-                  <RefreshCw className={styles.errorReloadIcon} strokeWidth={1.8} />
+                  <ArrowsClockwiseIcon className={styles.errorReloadIcon} />
                   <Text>{t('browser.reload')}</Text>
                 </Button>
               </div>
@@ -253,7 +259,7 @@ export function BrowserWorkspaceStage({
                 void onPageZoom?.({ action: 'out' })
               }}
             >
-              <ZoomOut className={styles.zoomIcon} strokeWidth={1.8} />
+              <MagnifyingGlassMinusIcon className={styles.zoomIcon} />
             </IconButton>
             <Text className={styles.zoomValue}>{normalizedZoomPercent}%</Text>
             <IconButton
@@ -267,7 +273,7 @@ export function BrowserWorkspaceStage({
                 void onPageZoom?.({ action: 'reset' })
               }}
             >
-              <RotateCcw className={styles.zoomIcon} strokeWidth={1.8} />
+              <ArrowCounterClockwiseIcon className={styles.zoomIcon} />
             </IconButton>
             <IconButton
               variant="ghost"
@@ -280,7 +286,7 @@ export function BrowserWorkspaceStage({
                 void onPageZoom?.({ action: 'in' })
               }}
             >
-              <ZoomIn className={styles.zoomIcon} strokeWidth={1.8} />
+              <MagnifyingGlassPlusIcon className={styles.zoomIcon} />
             </IconButton>
           </div>
         )}

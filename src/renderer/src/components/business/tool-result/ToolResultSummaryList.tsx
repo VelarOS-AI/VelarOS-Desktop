@@ -1,43 +1,44 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import {
+  ArchiveBoxIcon,
+  ArrowCounterClockwiseIcon,
+  ArrowsClockwiseIcon,
   BinocularsIcon,
   BookOpenIcon,
   BookOpenTextIcon,
-  BoxesIcon,
   BrainIcon,
   CpuIcon,
   CrosshairIcon,
-  FileDiffIcon,
-  FilePenIcon,
-  FileSearchIcon,
+  FileMagnifyingGlassIcon,
   FileTextIcon,
-  FolderTreeIcon,
+  FloppyDiskIcon,
+  FlowArrowIcon,
+  FoldersIcon,
   GaugeIcon,
   GitBranchIcon,
+  GitDiffIcon,
   GlobeIcon,
   InfoIcon,
   LaptopIcon,
-  LayoutGridIcon,
+  LayoutIcon,
+  ListBulletsIcon,
   ListChecksIcon,
-  ListTreeIcon,
-  MapIcon,
+  MagnifyingGlassIcon,
+  MapTrifoldIcon,
   MonitorIcon,
+  NotePencilIcon,
   PackageIcon,
+  PathIcon,
+  PencilSimpleIcon,
   PlugIcon,
-  RefreshCwIcon,
-  ReplaceIcon,
-  RotateCcwIcon,
-  RouteIcon,
-  SaveIcon,
-  SearchIcon,
   ShieldCheckIcon,
-  SquarePenIcon,
+  SquaresFourIcon,
+  SwapIcon,
   TargetIcon,
   TerminalIcon,
-  TreePineIcon,
-  WorkflowIcon,
+  TreeEvergreenIcon,
   WrenchIcon,
-} from 'lucide-react'
+} from '@phosphor-icons/react'
 
 import { List, Stack } from '@velaros/ui-foundation'
 import { CompactToolRow } from '@velaros/ui-velar'
@@ -76,27 +77,27 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
     case 'command':
       return <TerminalIcon size={s} />
     case 'file-change':
-      return <FilePenIcon size={s} />
+      return <NotePencilIcon size={s} />
     case 'edit-preview':
-      return <FileSearchIcon size={s} />
+      return <FileMagnifyingGlassIcon size={s} />
     case 'edit-apply':
-      return <SaveIcon size={s} />
+      return <FloppyDiskIcon size={s} />
     case 'edit-diff':
-      return <FileDiffIcon size={s} />
+      return <GitDiffIcon size={s} />
     case 'edit-validate':
       return <ShieldCheckIcon size={s} />
     case 'edit-rollback':
-      return <RotateCcwIcon size={s} />
+      return <ArrowCounterClockwiseIcon size={s} />
     case 'batch-run':
-      return <BoxesIcon size={s} />
+      return <ArchiveBoxIcon size={s} />
     case 'file-move':
-      return <RouteIcon size={s} />
+      return <PathIcon size={s} />
     case 'refactor':
-      return <SquarePenIcon size={s} />
+      return <PencilSimpleIcon size={s} />
     case 'plan':
       return <ListChecksIcon size={s} />
     case 'search':
-      return <SearchIcon size={s} />
+      return <MagnifyingGlassIcon size={s} />
     case 'browse-remote':
       return <GlobeIcon size={s} />
     case 'browser':
@@ -112,7 +113,7 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
     case 'artifact':
       return <PackageIcon size={s} />
     case 'widget':
-      return <LayoutGridIcon size={s} />
+      return <SquaresFourIcon size={s} />
     case 'read-local':
       return <FileTextIcon size={s} />
     case 'install':
@@ -120,33 +121,33 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
     case 'system-tools':
       return <CpuIcon size={s} />
     case 'tool-catalog':
-      return <ListTreeIcon size={s} />
+      return <ListBulletsIcon size={s} />
     case 'tool-map':
-      return <MapIcon size={s} />
+      return <MapTrifoldIcon size={s} />
     case 'tool-find':
-      return <SearchIcon size={s} />
+      return <MagnifyingGlassIcon size={s} />
     case 'tool-page':
-      return <LayoutGridIcon size={s} />
+      return <LayoutIcon size={s} />
     case 'tool-read':
       return <BookOpenTextIcon size={s} />
     case 'tool-replace':
-      return <ReplaceIcon size={s} />
+      return <SwapIcon size={s} />
     case 'tool-reflect':
-      return <WorkflowIcon size={s} />
+      return <FlowArrowIcon size={s} />
     case 'active-project-infer':
       return <CrosshairIcon size={s} />
     case 'dev-environment-summary':
       return <GaugeIcon size={s} />
     case 'project-discovery-rescan':
-      return <RefreshCwIcon size={s} />
+      return <ArrowsClockwiseIcon size={s} />
     case 'workspace-roots':
-      return <FolderTreeIcon size={s} />
+      return <FoldersIcon size={s} />
     case 'project-catalog':
       return <BinocularsIcon size={s} />
     case 'project-metadata':
       return <InfoIcon size={s} />
     case 'workspace-draft':
-      return <TreePineIcon size={s} />
+      return <TreeEvergreenIcon size={s} />
     case 'target-resolve':
       return <TargetIcon size={s} />
     case 'evidence':

@@ -1,7 +1,13 @@
-import { memo, type ReactElement } from 'react'
-import { PrismAsyncLight as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { memo, type ReactElement, useMemo } from 'react'
+import { Streamdown } from 'streamdown'
 
-import { componentLibraryPrismStyle } from './prismComponentLibraryTheme'
+import {
+  buildStreamdownCodeFence,
+  resolveStreamdownMarkdownMode,
+  STREAMDOWN_MARKDOWN_CONTROLS,
+  STREAMDOWN_MARKDOWN_LINK_SAFETY,
+  STREAMDOWN_MARKDOWN_PLUGINS,
+} from '@utils/markdown'
 
 import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
@@ -15,19 +21,23 @@ interface CodeSnippetProps {
 export const CodeSnippet = memo(function CodeSnippet({
   code,
   language = 'tsx',
-  showLineNumbers = false,
 }: CodeSnippetProps): ReactElement {
+  const markdown = useMemo(
+    () => buildStreamdownCodeFence({ code: code.trim(), language }),
+    [code, language]
+  )
+
   return (
     <div className={styles.codeBlock}>
-      <SyntaxHighlighter
-        language={language}
-        style={componentLibraryPrismStyle}
-        showLineNumbers={showLineNumbers}
-        showInlineLineNumbers={!showLineNumbers}
-        codeTagProps={{ className: styles.codeBody }}
+      <Streamdown
+        mode={resolveStreamdownMarkdownMode({ isStreaming: false })}
+        plugins={STREAMDOWN_MARKDOWN_PLUGINS}
+        controls={STREAMDOWN_MARKDOWN_CONTROLS}
+        linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
+        className={styles.codeStreamdown}
       >
-        {code.trim()}
-      </SyntaxHighlighter>
+        {markdown}
+      </Streamdown>
     </div>
   )
 })

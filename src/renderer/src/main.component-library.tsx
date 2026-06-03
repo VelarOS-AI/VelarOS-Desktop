@@ -1,6 +1,4 @@
 /** 组件库独立网页入口：不经 Electron 主应用路由，仅供浏览器预览。 */
-import '@shared/extensions'
-
 import './errors'
 
 import ReactDOM from 'react-dom/client'
@@ -9,17 +7,23 @@ import { ComponentLibraryPreviewRuntime } from './runtime/componentLibraryPrevie
 
 import './index.css'
 
-Log.configure({
-  appName: 'VelarOS Component Library',
-  serviceName: 'component-library-browser',
-  environment: import.meta.env.DEV ? 'development' : 'production',
-  platform: 'browser',
-})
+async function bootstrapComponentLibrary(): Promise<void> {
+  await import('@shared/extensions')
 
-const rootElement = document.querySelector('#root')
+  Log.configure({
+    appName: 'VelarOS Component Library',
+    serviceName: 'component-library-browser',
+    environment: import.meta.env.DEV ? 'development' : 'production',
+    platform: 'browser',
+  })
 
-if (!rootElement) {
-  throw new RendererError('Missing component library root element')
+  const rootElement = document.querySelector('#root')
+
+  if (!rootElement) {
+    throw new RendererError('Missing component library root element')
+  }
+
+  ReactDOM.createRoot(rootElement).render(<ComponentLibraryPreviewRuntime />)
 }
 
-ReactDOM.createRoot(rootElement).render(<ComponentLibraryPreviewRuntime />)
+void bootstrapComponentLibrary()

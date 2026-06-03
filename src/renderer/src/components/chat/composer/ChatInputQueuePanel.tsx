@@ -2,16 +2,19 @@ import React, { useEffect, useState } from 'react'
 import {
   ArrowBendDownLeftIcon,
   ArrowBendDownRightIcon,
+  ArrowUpIcon,
   CheckIcon,
-  PaperPlaneRightIcon,
   PencilSimpleIcon,
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
-import { IconButton, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { Paragraph } from '@velaros/ui-foundation/display/Paragraph'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Textarea } from '@velaros/ui-foundation/forms/Textarea'
 
 import { ChatComposerInputMaxChars } from '@utils/chat/chatComposerLimits'
 import { useI18n } from '@/i18n'
@@ -282,7 +285,7 @@ export function ChatInputQueuePanel({
                       {onQueuedDraftRunNow && !isStreaming && (
                         <IconButton
                           size="icon-sm"
-                          className={styles.queueActionButton}
+                          className={styles.queueSendButton}
                           title={t('chat.composerQueueRunNow')}
                           label={t('chat.composerQueueRunNow')}
                           disabled={isItemDraining}
@@ -290,7 +293,7 @@ export function ChatInputQueuePanel({
                             void onQueuedDraftRunNow(item.id)
                           }}
                         >
-                          <PaperPlaneRightIcon size={13} weight="fill" />
+                          <ArrowUpIcon size={13} weight="bold" />
                         </IconButton>
                       )}
                       {onQueuedDraftMove && (

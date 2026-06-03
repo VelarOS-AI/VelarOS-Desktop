@@ -1,5 +1,7 @@
 import React, { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  CaretDoubleDownIcon,
+  CaretDoubleUpIcon,
   CaretRightIcon,
   CheckCircleIcon,
   GlobeHemisphereWestIcon,
@@ -7,27 +9,35 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import { BubbleTooltip, Link } from '@velaros/ui-foundation'
 
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@shared/types'
-import {
-  MESSAGE_STREAMDOWN_CONTROLS,
-  MESSAGE_STREAMDOWN_LINK_SAFETY,
-  MESSAGE_STREAMDOWN_PLUGINS,
-  resolveMessageStreamdownMode,
-} from '@components/chat/conversation/markdown/messageMarkdownPlugins'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
 } from '@utils/chat/thinkingTranslation.utils'
+import {
+  resolveStreamdownMarkdownMode,
+  STREAMDOWN_MARKDOWN_CONTROLS,
+  STREAMDOWN_MARKDOWN_LINK_SAFETY,
+  STREAMDOWN_MARKDOWN_PLUGINS,
+} from '@utils/markdown/streamdownMarkdown.config'
+import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdownSource.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import {
+  countCodeBlockLines,
+  EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
+  getNextVisibleCodeBlockLines,
+  shouldCollapseCodeBlock,
+  shouldShowCodeBlockCollapseButton,
+} from './expandableCodeBlock.pure'
 
 const cx = StyleUtils.bindCx(styles)
 /** 预留槽位，确保光标和运行标记只挂到一个语法节点上。 */
@@ -42,6 +52,8 @@ const MESSAGE_STREAMDOWN_ANIMATION = {
   duration: 120,
   stagger: 18,
 } as const
+const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
+const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 
 export function ThinkingBlock({
   block,
@@ -197,6 +209,103 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
   return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
 }
 
+function readCodeLanguage(className: unknown): string {
+  if (typeof className !== 'string') {
+    return ''
+  }
+
+  return className.match(CodeLanguageClassPattern)?.[1]?.toLowerCase() ?? ''
+}
+
+function readCodeText(children: unknown): string {
+  return typeof children === 'string' ? children : ''
+}
+
+function ExpandableCodeBlockFrame({
+  children,
+  code,
+}: {
+  children: ReactElement
+  code: string
+}): ReactElement {
+  const { t } = useI18n()
+  const [visibleLines, setVisibleLines] = useState(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)
+  const totalLines = useMemo(() => countCodeBlockLines(code), [code])
+
+  useEffect(() => {
+    setVisibleLines(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)
+  }, [code])
+
+  const collapsed = shouldCollapseCodeBlock({ totalLines, visibleLines })
+  const showCollapseButton = shouldShowCodeBlockCollapseButton({ totalLines, visibleLines })
+  const nextVisibleLines = getNextVisibleCodeBlockLines({ totalLines, visibleLines })
+  const style = {
+    '--chat-code-block-visible-height': `${visibleLines * 1.62 + 1.4}em`,
+  } as React.CSSProperties & Record<'--chat-code-block-visible-height', string>
+
+  return (
+    <div className={styles.expandableCodeBlock} data-collapsed={collapsed} style={style}>
+      {children}
+      {collapsed ? (
+        <button
+          type="button"
+          className={styles.expandableCodeBlockOverlay}
+          aria-expanded="false"
+          aria-label={t('chat.codeBlockExpand')}
+          title={t('chat.codeBlockExpand')}
+          onClick={() => setVisibleLines(nextVisibleLines)}
+        >
+          <span className={styles.expandableCodeBlockButton} aria-hidden="true">
+            <CaretDoubleDownIcon size={18} weight="bold" />
+          </span>
+        </button>
+      ) : null}
+      {showCollapseButton ? (
+        <div className={styles.expandableCodeBlockCollapseSlot}>
+          <button
+            type="button"
+            className={styles.expandableCodeBlockCollapseButton}
+            aria-expanded="true"
+            aria-label={t('chat.codeBlockCollapse')}
+            title={t('chat.codeBlockCollapse')}
+            onClick={() => setVisibleLines(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)}
+          >
+            <CaretDoubleUpIcon size={18} weight="bold" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function MarkdownPreWithExpandableCode({
+  children,
+}: React.ComponentPropsWithoutRef<'pre'>): ReactElement {
+  if (!React.isValidElement(children)) {
+    return <>{children}</>
+  }
+
+  const childElement = children as React.ReactElement<Record<string, unknown>>
+  const childProps = children.props as {
+    children?: unknown
+    className?: unknown
+  }
+  const language = readCodeLanguage(childProps.className)
+  const blockChild = React.cloneElement(childElement, {
+    'data-block': 'true',
+  })
+
+  if (NonExpandableCodeBlockLanguages.has(language)) {
+    return blockChild
+  }
+
+  return (
+    <ExpandableCodeBlockFrame code={readCodeText(childProps.children)}>
+      {blockChild}
+    </ExpandableCodeBlockFrame>
+  )
+}
+
 function useTailAwareMarkdownComponents(
   sourceText: string,
   tailNode?: LooseOptional<ReactElement>,
@@ -204,10 +313,11 @@ function useTailAwareMarkdownComponents(
   tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
 ): StreamdownComponents {
   return useMemo(() => {
-    const linkAwareMarkdownComponents: StreamdownComponents = {}
+    const baseMarkdownComponents: StreamdownComponents = {}
+    baseMarkdownComponents.pre = MarkdownPreWithExpandableCode as StreamdownComponents['pre']
 
     if (onOpenBrowserLink) {
-      linkAwareMarkdownComponents.a = (({
+      baseMarkdownComponents.a = (({
         href,
         onClick,
         rel,
@@ -239,7 +349,7 @@ function useTailAwareMarkdownComponents(
     }
 
     if (!tailNode) {
-      return linkAwareMarkdownComponents
+      return baseMarkdownComponents
     }
 
     const tailAwareEntries = Object.fromEntries(
@@ -273,7 +383,7 @@ function useTailAwareMarkdownComponents(
     )
 
     return {
-      ...linkAwareMarkdownComponents,
+      ...baseMarkdownComponents,
       ...tailAwareEntries,
     }
   }, [onOpenBrowserLink, sourceText, tailNode, tailUiSlotRef])
@@ -290,12 +400,12 @@ function MessageStreamdown({
 }): ReactElement {
   return (
     <Streamdown
-      mode={resolveMessageStreamdownMode({ isStreaming })}
+      mode={resolveStreamdownMarkdownMode({ isStreaming })}
       isAnimating={isStreaming}
       animated={isStreaming ? MESSAGE_STREAMDOWN_ANIMATION : false}
-      plugins={MESSAGE_STREAMDOWN_PLUGINS}
-      linkSafety={MESSAGE_STREAMDOWN_LINK_SAFETY}
-      controls={MESSAGE_STREAMDOWN_CONTROLS}
+      plugins={STREAMDOWN_MARKDOWN_PLUGINS}
+      linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
+      controls={STREAMDOWN_MARKDOWN_CONTROLS}
       caret={isStreaming ? 'block' : undefined}
       className={MESSAGE_STREAMDOWN_CLASS_NAME}
       components={components}
@@ -420,8 +530,9 @@ export function MessageMarkdownBlock({
   }
 
   const tailMarkerNode = tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null
+  const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const components = useTailAwareMarkdownComponents(
-    block.text,
+    streamdownText,
     tailMarkerNode,
     onOpenBrowserLink,
     optionalWhen(tailMarker, tailUiSlotRef)
@@ -433,7 +544,7 @@ export function MessageMarkdownBlock({
 
   return (
     <div className={cx('markdownContent', block.tone === 'error' && 'markdownError')}>
-      <MessageStreamdown text={block.text} isStreaming={false} components={components} />
+      <MessageStreamdown text={streamdownText} isStreaming={false} components={components} />
     </div>
   )
 }
@@ -448,7 +559,8 @@ export function StreamingTextBlock({
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): Nullable<ReactElement> {
-  const components = useTailAwareMarkdownComponents(block.text, null, onOpenBrowserLink)
+  const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
+  const components = useTailAwareMarkdownComponents(streamdownText, null, onOpenBrowserLink)
 
   if (block.text.isBlank) {
     return null
@@ -457,7 +569,7 @@ export function StreamingTextBlock({
   return (
     <div className={styles.streamingMarkdownStack}>
       <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
-        <MessageStreamdown text={block.text} isStreaming={showCaret} components={components} />
+        <MessageStreamdown text={streamdownText} isStreaming={showCaret} components={components} />
       </div>
     </div>
   )

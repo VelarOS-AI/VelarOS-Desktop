@@ -12,9 +12,7 @@ import type {
   StreamContextUsagePressureKind,
   ThinkingBlock,
 } from '@shared/types'
-import {
-  ContextUsageCompactionPercent,
-} from '@shared/utils/contextUsage'
+import { ContextUsageCompactionPercent } from '@shared/utils/contextUsage'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
 import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
@@ -49,6 +47,7 @@ import {
 
 import { ChatContext, type ChatContextValue, type UseChatReturn } from './chatContext'
 import {
+  applyGeneratedContextTitle,
   buildAutoMemoryRequestPlan,
   buildMemorySaveCardBlock,
   resolveLatestRunCompactionBoundary,
@@ -282,46 +281,49 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         }
 
         const finishedAt = Date.now()
-        updateSession(sessionId, (current) => ({
-          ...current,
-          contextView: view,
-          contextViewStore: {
-            maxViews: current.contextViewStore.maxViews,
-            activeViewId: view.id,
-            views: [
-              ...current.contextViewStore.views.filter((item) => item.id !== view.id),
-              view,
-            ].slice(-current.contextViewStore.maxViews),
-          },
-          runtime: {
-            ...current.runtime,
-            isContextCompacting: false,
-            contextCompaction: {
-              status: 'completed',
-              trigger,
-              requestedAt: current.runtime.contextCompaction.requestedAt,
-              startedAt: current.runtime.contextCompaction.startedAt,
-              finishedAt,
-              error: null,
+        updateSession(sessionId, (current) => {
+          const nextSession: ChatSession = {
+            ...current,
+            contextView: view,
+            contextViewStore: {
+              maxViews: current.contextViewStore.maxViews,
+              activeViewId: view.id,
+              views: [
+                ...current.contextViewStore.views.filter((item) => item.id !== view.id),
+                view,
+              ].slice(-current.contextViewStore.maxViews),
             },
-            lastContextCompactionAt: finishedAt,
-            lastContextUsageEstimate: {
-              ...view.estimatedAfter,
-              turn: null,
-              model: view.model,
-              source: 'context-view-compaction',
-              pressureKind: resolveRuntimeContextUsagePressureKind(view.estimatedAfter),
-              ledger: [],
-              timestamp: finishedAt,
+            runtime: {
+              ...current.runtime,
+              isContextCompacting: false,
+              contextCompaction: {
+                status: 'completed',
+                trigger,
+                requestedAt: current.runtime.contextCompaction.requestedAt,
+                startedAt: current.runtime.contextCompaction.startedAt,
+                finishedAt,
+                error: null,
+              },
+              lastContextCompactionAt: finishedAt,
+              lastContextUsageEstimate: {
+                ...view.estimatedAfter,
+                turn: null,
+                model: view.model,
+                source: 'context-view-compaction',
+                pressureKind: resolveRuntimeContextUsagePressureKind(view.estimatedAfter),
+                ledger: [],
+                timestamp: finishedAt,
+              },
             },
-          },
-          trace: appendTraceEvent(
-            current.trace,
-            createTraceEvent('context-compaction', {
-              summary: trigger === 'auto' ? '自动上下文视图已压缩' : '手动上下文视图已压缩',
-            })
-          ),
-        }))
+            trace: appendTraceEvent(
+              current.trace,
+              createTraceEvent('context-compaction', {
+                summary: trigger === 'auto' ? '自动上下文视图已压缩' : '手动上下文视图已压缩',
+              })
+            ),
+          }
+          return applyGeneratedContextTitle(nextSession, toNullable(view.generatedTitle))
+        })
       } catch (error) {
         const message = AppError.getMessage(error)
         log.debug('上下文压缩失败，已写入会话运行态', {
@@ -543,7 +545,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
   })
 
-  useChatPersistence(state, stateRef, flushAllPendingText)
+  useChatPersistence(state, stateRef, flushAllPendingText, {
+    immediatePersistenceReady: isDiskSessionHydrated,
+  })
 
   const {
     sendMessage,
@@ -611,10 +615,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         return
       }
 
-      if (
-        clickResolution.kind === 'show-original' ||
-        clickResolution.kind === 'show-cached'
-      ) {
+      if (clickResolution.kind === 'show-original' || clickResolution.kind === 'show-cached') {
         let nextSessionForDisk: Nullable<ChatSession> = null
         updateSession(session.id, (current) => {
           const nextSession = updateThinkingBlockInSession(

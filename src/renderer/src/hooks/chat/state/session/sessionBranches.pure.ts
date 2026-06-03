@@ -20,6 +20,8 @@ import { canCreateBranchFrom } from './sessionBranchTree.pure'
 export { SessionBranchMaxDepth, SessionBranchMaxRetained } from './sessionBranchTree.pure'
 
 const BranchNameMaxChars = 40
+export const SessionRootBranchName = '会话主线'
+const LegacyMainBranchName = 'main'
 
 export interface BranchWorkspaceCapture {
   snapshot: WorkspaceCheckpointSnapshot
@@ -31,7 +33,7 @@ const UnsupportedWorkspace: BranchWorkspaceCapture = {
   checkpointId: null,
 }
 
-export function createMainBranch(now: number, name = 'main'): ConversationBranch {
+export function createMainBranch(now: number, name = SessionRootBranchName): ConversationBranch {
   return {
     id: `branch-main-${now}`,
     name,
@@ -67,6 +69,16 @@ export function getActiveBranch(session: ChatSession): Nullable<ConversationBran
 /** main 分支（无父分支）。原地多根方案下所有分支都停留在真实源根，仅文件快照不同。 */
 export function isMainBranch(branch: { parentBranchId: Nullable<string> }): boolean {
   return !isPresent(branch.parentBranchId)
+}
+
+export function getBranchDisplayName(
+  branch: Pick<ConversationBranch, 'name' | 'parentBranchId'>
+): string {
+  const normalized = branch.name.replace(/\s+/g, ' ').trim()
+  if (isMainBranch(branch) && (normalized === LegacyMainBranchName || normalized.isBlank)) {
+    return SessionRootBranchName
+  }
+  return normalized.isBlank ? SessionRootBranchName : normalized
 }
 
 function liveBranchState(

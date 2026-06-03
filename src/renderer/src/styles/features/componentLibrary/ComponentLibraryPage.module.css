@@ -248,43 +248,21 @@
   margin-top: 8px;
 }
 
-.codeBody {
-  display: block;
-  width: max-content;
-  min-width: 100%;
+.codeStreamdown {
+  min-width: max-content;
+}
+
+.codeStreamdown :global(pre) {
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.codeStreamdown :global(code) {
   font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   font-size: 12px;
   line-height: 1.6;
-}
-
-/* react-syntax-highlighter gutter (non-inline line numbers): chrome lives in CSS, token colors stay on Prism style object */
-.codeBlock :global(pre[class*='language-']) {
-  overflow: visible;
-}
-
-.codeBlock :global(.codeBody > code:first-of-type) {
-  float: left;
-  padding-right: 10px;
-  margin-right: 12px;
-  border-right: 1px solid var(--border);
-  background: transparent;
-}
-
-.codeBlock :global(span.react-syntax-highlighter-line-number) {
-  display: block;
-  box-sizing: border-box;
-  min-width: 2.75rem;
-  padding-right: 10px;
-  color: var(--foreground-tertiary);
-  text-align: right;
-  user-select: none;
-}
-
-.codeBlock :global(.codeBody)::after {
-  content: '';
-  display: block;
-  clear: both;
 }
 
 .recommendationGrid {

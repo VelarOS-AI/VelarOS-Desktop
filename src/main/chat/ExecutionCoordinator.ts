@@ -10,8 +10,9 @@ import {
   type ContextPipelineStageId,
   contextRetrievalPlanner,
   resolveSummarizerLanguageModel,
-  type SemanticHistorySummarizeFn,
-  summarizeOlderHistory,
+  type SemanticSummaryRequest,
+  type SemanticSummaryResult,
+  summarizeOlderHistoryWithTitle,
 } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import {
@@ -83,8 +84,14 @@ type ChatContextViewGovernanceFields = Pick<
 
 type ChatContextViewArtifactFields = Pick<
   ChatSessionContextView,
-  'evidenceLedger' | 'retrievalHandles' | 'debugTrace'
+  'evidenceLedger' | 'retrievalHandles' | 'debugTrace' | 'generatedTitle'
 >
+
+type ContextViewSemanticSummary = string | SemanticSummaryResult
+
+interface ContextViewSemanticSummarizeFn {
+  (input: Omit<SemanticSummaryRequest, 'model'>): Promise<Nullable<ContextViewSemanticSummary>>
+}
 
 interface ContextViewCompactionResult {
   compacted: boolean
@@ -96,6 +103,7 @@ interface ContextViewCompactionResult {
   keptRecentTurns: number
   targetPercent: number
   semanticSummaryApplied: boolean
+  generatedTitle: Nullable<string>
 }
 
 /**
@@ -118,7 +126,7 @@ class ChatExecutionCoordinator {
     /** 每次执行开始时读取最新系统配置和模型配置。 */
     private readonly configService: ConfigService,
     /** 可选注入：用于测试或定制持久化 Context View 的模型辅助摘要。 */
-    private readonly contextSemanticSummarizer?: SemanticHistorySummarizeFn
+    private readonly contextSemanticSummarizer?: ContextViewSemanticSummarizeFn
   ) {}
 
   public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {
@@ -406,6 +414,7 @@ class ChatExecutionCoordinator {
       evidenceLedger,
       retrievalHandles,
       debugTrace,
+      generatedTitle: compaction.generatedTitle,
     } satisfies ChatContextViewArtifactFields
 
     return {
@@ -446,6 +455,7 @@ class ChatExecutionCoordinator {
     return {
       ...local,
       semanticSummaryApplied: false,
+      generatedTitle: null,
     }
   }
 
@@ -476,11 +486,12 @@ class ChatExecutionCoordinator {
       return null
     }
 
-    const summaryBody = await this.resolveContextViewSemanticSummary({
+    const semanticSummary = await this.resolveContextViewSemanticSummary({
       olderMessages: plan.olderMessages,
       ruleSummary: plan.ruleSummary,
       targetChars: 3_200,
     })
+    const summaryBody = semanticSummary?.summary
     if (!isPresent(summaryBody) || summaryBody.isBlank) {
       return null
     }
@@ -509,6 +520,7 @@ class ChatExecutionCoordinator {
       keptRecentTurns: plan.keptRecentTurns,
       targetPercent: estimatedAfter.percent,
       semanticSummaryApplied: true,
+      generatedTitle: semanticSummary?.title ?? null,
     }
   }
 
@@ -516,9 +528,9 @@ class ChatExecutionCoordinator {
     olderMessages: ModelMessage[]
     ruleSummary: Nullable<string>
     targetChars: number
-  }): Promise<Nullable<string>> {
+  }): Promise<Nullable<SemanticSummaryResult>> {
     if (this.contextSemanticSummarizer) {
-      return this.contextSemanticSummarizer(input)
+      return this.normalizeContextViewSemanticSummary(await this.contextSemanticSummarizer(input))
     }
 
     const chatConfig = this.configService.chatConfig
@@ -564,7 +576,7 @@ class ChatExecutionCoordinator {
         log: this.log,
       })
 
-      return await summarizeOlderHistory({
+      return await summarizeOlderHistoryWithTitle({
         model,
         olderMessages: input.olderMessages,
         ruleSummary: input.ruleSummary,
@@ -575,6 +587,30 @@ class ChatExecutionCoordinator {
         error: String(error),
       })
       return null
+    }
+  }
+
+  private normalizeContextViewSemanticSummary(
+    result: Nullable<ContextViewSemanticSummary>
+  ): Nullable<SemanticSummaryResult> {
+    if (!isPresent(result)) {
+      return null
+    }
+
+    if (isString(result)) {
+      const summary = result.trim()
+      return summary.isBlank ? null : { summary, title: null }
+    }
+
+    const summary = result.summary.trim()
+    if (summary.isBlank) {
+      return null
+    }
+
+    const title = isString(result.title) ? result.title.replace(/\s+/g, ' ').trim() : ''
+    return {
+      summary,
+      title: title.isBlank ? null : title.truncate(40),
     }
   }
 

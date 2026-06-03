@@ -4,12 +4,12 @@ import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatEx
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
 
-import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessionPendingInteractionEffects'
 import {
   applyConfirmationResolveToSession,
   applyStalePendingInteractionNoticeToSession,
 } from '../../../state/session/chatExecutionActions'
 import { getActiveSession } from '../../../state/session/chatSessionState'
+import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessionPendingInteractionEffects'
 
 interface UseChatExecutionResolveConfirmationParams {
   locale: AppLocale

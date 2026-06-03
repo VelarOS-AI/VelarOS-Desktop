@@ -3,13 +3,12 @@ import {
   ArrowUpIcon,
   MicrophoneIcon,
   MicrophoneSlashIcon,
-  PaperPlaneRightIcon,
   SpinnerGapIcon,
-  StopIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { IconButton, Inline } from '@velaros/ui-foundation'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { Inline } from '@velaros/ui-foundation/layout/Inline'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -34,7 +33,6 @@ export interface ComposerToolbarRightSendProps {
   canSend: boolean
   isSubmitting: boolean
   sendButtonClassName: string
-  sendShowsPaperPlaneIcon: boolean
   onSendClick: () => void
 }
 
@@ -73,7 +71,6 @@ export function ComposerToolbarRight({
     canSend,
     isSubmitting,
     sendButtonClassName,
-    sendShowsPaperPlaneIcon,
     onSendClick,
   },
   stop: {
@@ -107,6 +104,7 @@ export function ComposerToolbarRight({
       {submitSlot}
       {!submitSlot && showSendButton && (
         <IconButton
+          variant="ghost"
           label={sendButtonTitle}
           title={sendButtonTitle}
           size="icon"
@@ -116,8 +114,6 @@ export function ComposerToolbarRight({
         >
           {isSubmitting ? (
             <SpinnerGapIcon size={16} className={styles.spinIcon} />
-          ) : sendShowsPaperPlaneIcon ? (
-            <PaperPlaneRightIcon size={16} weight="fill" />
           ) : (
             <ArrowUpIcon size={16} weight="bold" />
           )}
@@ -125,7 +121,7 @@ export function ComposerToolbarRight({
       )}
       {!submitSlot && showStopButton && onStop && (
         <IconButton
-          variant="outline"
+          variant="ghost"
           size="icon"
           label={stopButtonLabel}
           title={stopButtonLabel}
@@ -136,7 +132,7 @@ export function ComposerToolbarRight({
           {stopButtonPending ? (
             <SpinnerGapIcon size={16} className={styles.spinIcon} />
           ) : (
-            <StopIcon size={16} weight="fill" />
+            <span className={styles.stopButtonIcon} aria-hidden />
           )}
         </IconButton>
       )}

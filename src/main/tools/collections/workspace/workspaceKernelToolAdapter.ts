@@ -48,7 +48,7 @@ const WorkspaceAgentToolSpecsByName = new Map<string, AgentToolSpec>(
 export function validateDesktopWorkspaceToolExamples(
   toolName: string,
   schema: AgentToolSpec<Record<string, any>>['schema'],
-  examples: readonly Record<string, unknown>[]
+  examples: ReadonlyArray<Record<string, unknown>>
 ): void {
   for (const example of examples) {
     const parsed = schema.safeParse(example)

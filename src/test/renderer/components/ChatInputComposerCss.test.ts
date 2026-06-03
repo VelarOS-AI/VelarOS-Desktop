@@ -59,3 +59,10 @@ test('active skill chips and file chips do not force muted gray icon color', () 
   assert.doesNotMatch(activeSkillRule, /status-blue/u)
   assert.doesNotMatch(fileChipIconRule, /text-muted-foreground/u)
 })
+
+test('composer textarea uses bold input text', () => {
+  const styles = readChatInputStyles()
+  const textareaRule = readRule(styles, '.textareaWrapper .textarea')
+
+  assert.match(textareaRule, /font-weight:\s*600\b/u)
+})

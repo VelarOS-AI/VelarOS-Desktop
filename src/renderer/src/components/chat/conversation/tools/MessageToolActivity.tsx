@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { CopyButton } from '@velaros/ui-velar'
 
@@ -19,9 +19,9 @@ import {
   mergeToolCallGroups,
 } from '@utils/tool/toolCallRenderGrouping.utils'
 import {
+  getMergedToolGroupStatusLabel,
   getToolDescription,
   getToolDisplayName,
-  getMergedToolGroupStatusLabel,
 } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 

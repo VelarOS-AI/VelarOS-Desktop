@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import '@velaros/core/extensions'
-
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,10 +14,13 @@ import type { OfficeToolContext } from './officeShared'
 
 export type { VelarosCliRunOptions as RunOfficeToolsCliOptions }
 
-export function runOfficeToolsCli(
+let officeToolsCliRuntimeReady: Nullable<Promise<unknown>> = null
+
+export async function runOfficeToolsCli(
   argv: string[],
   options: VelarosCliRunOptions = {}
 ): Promise<VelarosCliRunResult> {
+  await ensureOfficeToolsCliRuntime()
   return runToolCollectionCli<OfficeToolContext>(argv, {
     namespace: 'office',
     binName: 'velaros-office',
@@ -48,6 +49,11 @@ function createHostRequiredProxy(capability: string): Record<string, unknown> {
       },
     }
   )
+}
+
+async function ensureOfficeToolsCliRuntime(): Promise<void> {
+  officeToolsCliRuntimeReady ??= import('@velaros/core/extensions')
+  await officeToolsCliRuntimeReady
 }
 
 function isDirectCliEntry(): boolean {

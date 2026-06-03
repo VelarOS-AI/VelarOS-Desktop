@@ -1,17 +1,21 @@
 import { cjk } from '@streamdown/cjk'
 import { code } from '@streamdown/code'
-import { math } from '@streamdown/math'
+import { createMathPlugin } from '@streamdown/math'
 import type { ControlsConfig, LinkSafetyConfig, PluginConfig } from 'streamdown'
 
-export type MessageStreamdownMode = 'static' | 'streaming'
+export type StreamdownMarkdownMode = 'static' | 'streaming'
 
-export const MESSAGE_STREAMDOWN_PLUGINS = {
+const math = createMathPlugin({
+  singleDollarTextMath: true,
+})
+
+export const STREAMDOWN_MARKDOWN_PLUGINS = {
   cjk,
   code,
   math,
 } satisfies PluginConfig
 
-export const MESSAGE_STREAMDOWN_CONTROLS = {
+export const STREAMDOWN_MARKDOWN_CONTROLS = {
   code: {
     copy: true,
     download: true,
@@ -24,14 +28,14 @@ export const MESSAGE_STREAMDOWN_CONTROLS = {
   },
 } satisfies ControlsConfig
 
-export const MESSAGE_STREAMDOWN_LINK_SAFETY = {
+export const STREAMDOWN_MARKDOWN_LINK_SAFETY = {
   enabled: false,
 } satisfies LinkSafetyConfig
 
-export function resolveMessageStreamdownMode({
+export function resolveStreamdownMarkdownMode({
   isStreaming,
 }: {
   isStreaming: boolean
-}): MessageStreamdownMode {
+}): StreamdownMarkdownMode {
   return isStreaming ? 'streaming' : 'static'
 }

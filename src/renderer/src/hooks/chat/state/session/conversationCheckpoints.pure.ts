@@ -208,3 +208,35 @@ export function removeCheckpoint(
     timeline.activeCheckpointId === checkpointId ? null : timeline.activeCheckpointId
   return { checkpoints, activeCheckpointId }
 }
+
+export function advanceLatestCheckpointToMessageBoundary(
+  timeline: ConversationCheckpointTimeline,
+  input: { messageCount: number; cutoffTimestamp: number }
+): ConversationCheckpointTimeline {
+  const latestCheckpoint = timeline.checkpoints.last
+  if (!latestCheckpoint) {
+    return timeline
+  }
+
+  const messageCount = Math.max(0, Math.floor(input.messageCount))
+  const cutoffTimestamp = Math.max(latestCheckpoint.cutoffTimestamp, input.cutoffTimestamp)
+  if (
+    latestCheckpoint.messageCount >= messageCount &&
+    latestCheckpoint.cutoffTimestamp >= cutoffTimestamp
+  ) {
+    return timeline
+  }
+
+  return {
+    ...timeline,
+    checkpoints: timeline.checkpoints.map((checkpoint, index) =>
+      index === timeline.checkpoints.length - 1
+        ? {
+            ...checkpoint,
+            messageCount: Math.max(checkpoint.messageCount, messageCount),
+            cutoffTimestamp,
+          }
+        : checkpoint
+    ),
+  }
+}

@@ -22,7 +22,7 @@ function validateToolContractExamples(
       | { success: true }
       | { success: false; error: { issues: Array<{ path: PropertyKey[]; message: string }> } }
   },
-  examples: readonly Record<string, unknown>[]
+  examples: ReadonlyArray<Record<string, unknown>>
 ): void {
   for (const example of examples) {
     const parsed = schema.safeParse(example)

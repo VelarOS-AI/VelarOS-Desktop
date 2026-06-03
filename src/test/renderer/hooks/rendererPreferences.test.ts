@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'bun:test'
 
 import { DefaultRendererPreferences } from '@shared/constants/config'
+
 import {
   loadRendererPreferences,
   saveRendererPreferences,

@@ -1,5 +1,5 @@
 import { GitBranchIcon,ListBulletsIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
 import { IconButton, Inline, Text } from '@velaros/ui-foundation'

@@ -9,10 +9,10 @@ import {
   SlidersHorizontalIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement, ReactNode } from 'react'
 
-import { Inline } from '@velaros/ui-foundation'
+import { Inline } from '@velaros/ui-foundation/layout/Inline'
 
 import {
   DefaultSessionAutoMemoryEnabled,
@@ -100,9 +100,6 @@ export function ComposerActiveChipsBar({
   canTogglePlanFeature,
   planModeActive,
   onClearPlanMode,
-  hasExecutionModeControl,
-  agentExperienceMode,
-  onClearTeamMode,
   isOrchestratorModeActive,
   showThinkingDepthChip,
   thinkingDepth,
@@ -133,7 +130,6 @@ export function ComposerActiveChipsBar({
     thinkingDepthOptions.find((option) => option.value === thinkingDepth)?.label
   const activeThinkingDepthTitle = `${t('settings.thinkingDepthLabel')}: ${activeThinkingDepthLabel}`
 
-  const showTeamChip = hasExecutionModeControl && agentExperienceMode === 'team'
   const showNonDefaultThinkingDepthChip =
     showThinkingDepthChip && thinkingDepth !== DefaultSystemConfig.thinkingDepth
   const showAutoMemoryDisabledChip =

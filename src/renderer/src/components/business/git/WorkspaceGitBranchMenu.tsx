@@ -6,9 +6,12 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
-import { AnchoredPopover, Button, HoverRevealRow, Input } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { Input } from '@velaros/ui-foundation/forms/Input'
+import { HoverRevealRow } from '@velaros/ui-foundation/layout/HoverRevealRow'
+import { AnchoredPopover } from '@velaros/ui-foundation/overlays/AnchoredPopover'
 
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
 import { useI18n } from '@/i18n'

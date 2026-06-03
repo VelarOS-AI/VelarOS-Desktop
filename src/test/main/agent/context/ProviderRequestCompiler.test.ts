@@ -248,7 +248,7 @@ test('ProviderRequestCompiler rewrites large stored tool results to payload refs
             type: 'tool-result',
             toolCallId: 'call_1',
             toolName: 'tool_find',
-            output: { type: 'text', value: '{"rows":"' + 'x'.repeat(200) + '"}' },
+            output: { type: 'text', value: `{"rows":"${  'x'.repeat(200)  }"}` },
           },
         ],
       },

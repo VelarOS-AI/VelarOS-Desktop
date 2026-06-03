@@ -1,5 +1,4 @@
 import { type ReactElement, useMemo } from 'react'
-import { StyleUtils } from '@utils'
 
 import type {
   ChatMessage,
@@ -29,6 +28,7 @@ import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
@@ -78,6 +78,7 @@ export function AssistantMessageBubble({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
+  onCreateBranch,
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
@@ -103,6 +104,7 @@ export function AssistantMessageBubble({
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  onCreateBranch?: (name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -250,7 +252,9 @@ export function AssistantMessageBubble({
             answerCostEstimate={answerCostEstimate}
             copyLabel={t('chat.copyAnswer')}
             copiedLabel={t('chat.codeBlockCopied')}
+            createBranchLabel={t('chat.branchCreateFromMessage')}
             locale={locale}
+            onCreateBranch={onCreateBranch}
           />
         )}
       </div>

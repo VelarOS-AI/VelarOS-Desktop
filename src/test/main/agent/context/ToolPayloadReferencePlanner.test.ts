@@ -10,10 +10,10 @@ import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
 import {
-  InMemoryContextPayloadStore,
   buildToolPayloadRefsForProviderMessages,
   type ContextPayloadRecord,
   type ContextPayloadStore,
+  InMemoryContextPayloadStore,
 } from '@velaros/agent-runtime'
 
 class CountingContextPayloadStore implements ContextPayloadStore {

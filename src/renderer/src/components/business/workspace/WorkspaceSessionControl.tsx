@@ -1,8 +1,8 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
-import { Button } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
 
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'

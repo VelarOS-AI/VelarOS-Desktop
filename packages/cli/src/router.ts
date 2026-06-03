@@ -42,6 +42,8 @@ const NamespaceRunners: Record<
   agent: runAgentCli,
 }
 
+let velarosCliRuntimeReady: Nullable<Promise<unknown>> = null
+
 export async function runVelarosCli(
   argv: string[],
   options: VelarosCliRunOptions = {}
@@ -52,6 +54,7 @@ export async function runVelarosCli(
   const json = argv.includes('--json')
 
   try {
+    await ensureVelarosCliRuntime()
     if (namespace === 'help' || namespace === '--help' || namespace === '-h') {
       return formatVelarosCliSuccess({
         namespace: 'root',
@@ -68,7 +71,7 @@ export async function runVelarosCli(
 
     const childArgv = argv.slice(1)
     const runNamespace = NamespaceRunners[namespace]
-    if (runNamespace) return runNamespace(childArgv, { cwd })
+    if (runNamespace) return await runNamespace(childArgv, { cwd })
 
     throw new VelarosCliError('UNKNOWN_NAMESPACE', `Unknown namespace: ${namespace}`, 2, {
       namespace,
@@ -76,4 +79,9 @@ export async function runVelarosCli(
   } catch (error) {
     return formatVelarosCliError(error, json)
   }
+}
+
+async function ensureVelarosCliRuntime(): Promise<void> {
+  velarosCliRuntimeReady ??= import('@velaros/core/extensions')
+  await velarosCliRuntimeReady
 }

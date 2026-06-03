@@ -1,0 +1,132 @@
+/**
+ * @test-meta
+ * title: 工具空间启动调度
+ * summary: 主进程 · 智能体：验证 ContextOS 工具空间的首轮预加载、侦察和去重策略。
+ * area: main
+ */
+import assert from 'node:assert/strict'
+
+import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
+
+import {
+  markToolSpaceBootstrapDiscoverySatisfied,
+  planToolSpaceBootstrap,
+  type ToolSpaceBootstrapState,
+} from '@velaros/agent-runtime'
+import type { ToolCategoryId } from '@velaros/core/types'
+
+function userMessage(text: string): ModelMessage {
+  return { role: 'user', content: text }
+}
+
+function plannerInput(
+  text: string,
+  overrides: Partial<Parameters<typeof planToolSpaceBootstrap>[0]> = {}
+): Parameters<typeof planToolSpaceBootstrap>[0] {
+  return {
+    messages: [userMessage(text)],
+    currentVisibleToolNames: ['tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace'],
+    enabledToolCategories: ['general'],
+    allowedToolCategories: [
+      'general',
+      'workspace-inspect',
+      'workspace-edit',
+      'workspace-execute',
+      'browser',
+      'office',
+      'web',
+      'knowledge',
+      'memory',
+    ],
+    hasWorkspaceRoot: true,
+    turn: 1,
+    ...overrides,
+  }
+}
+
+test('planToolSpaceBootstrap ignores greetings and low-signal chat', () => {
+  const result = planToolSpaceBootstrap(plannerInput('你好'))
+
+  assert.equal(result.decision.kind, 'none')
+  assert.deepEqual(result.pageInCategories, [])
+  assert.equal(result.forcedToolChoice, null)
+})
+
+test('planToolSpaceBootstrap preloads workspace inspection for code-reading requests', () => {
+  const result = planToolSpaceBootstrap(
+    plannerInput('去读代码，根据当前系统实现判断这个问题')
+  )
+
+  assert.equal(result.decision.kind, 'discover')
+  assert.deepEqual(result.pageInCategories, ['workspace-inspect'])
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_find')
+  assert.match(result.internalReminder ?? '', /workspace-inspect/)
+})
+
+test('planToolSpaceBootstrap adds edit and execute categories for implementation requests', () => {
+  const result = planToolSpaceBootstrap(plannerInput('修一下这个 bug，然后跑测试验证'))
+
+  assert.equal(result.decision.kind, 'discover')
+  assert.deepEqual(result.pageInCategories.sort(), [
+    'workspace-edit',
+    'workspace-execute',
+    'workspace-inspect',
+  ])
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_find')
+})
+
+test('planToolSpaceBootstrap uses global map for complex multi-domain requests', () => {
+  const result = planToolSpaceBootstrap(
+    plannerInput('打开 localhost:3000 检查页面，然后生成一个 PPT 保存到项目里')
+  )
+
+  assert.equal(result.decision.kind, 'discover')
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
+  assert.deepEqual(result.pageInCategories.sort(), [
+    'workspace-edit',
+    'workspace-inspect',
+  ])
+  assert.match(result.internalReminder ?? '', /跨域/)
+})
+
+test('planToolSpaceBootstrap suppresses repeated forced discovery for the same intent', () => {
+  const state: ToolSpaceBootstrapState = {
+    lastDecisionFingerprint: 'discover:tool_find:去读代码',
+    forcedDiscoveryCount: 2,
+  }
+  const result = planToolSpaceBootstrap(
+    plannerInput('去读代码', {
+      state,
+    })
+  )
+
+  assert.equal(result.decision.kind, 'preload')
+  assert.equal(result.forcedToolChoice, null)
+  assert.deepEqual(result.nextState.forcedDiscoveryCount, 2)
+})
+
+test('planToolSpaceBootstrap does not preload categories outside the role boundary', () => {
+  const result = planToolSpaceBootstrap(
+    plannerInput('修一下这个 bug，然后跑测试验证', {
+      allowedToolCategories: ['general', 'workspace-inspect'],
+    })
+  )
+
+  assert.deepEqual(result.pageInCategories, ['workspace-inspect'])
+  assert.equal(result.decision.kind, 'discover')
+})
+
+test('markToolSpaceBootstrapDiscoverySatisfied suppresses the next same forced discovery', () => {
+  const first = planToolSpaceBootstrap(plannerInput('去读代码'))
+  const satisfied = markToolSpaceBootstrapDiscoverySatisfied(first.nextState)
+  const second = planToolSpaceBootstrap(
+    plannerInput('去读代码', {
+      state: satisfied,
+    })
+  )
+
+  assert.equal(first.forcedToolChoice?.toolName, 'tool_find')
+  assert.equal(second.decision.kind, 'preload')
+  assert.equal(second.forcedToolChoice, null)
+})

@@ -46,10 +46,7 @@ type ChatRuntimeConnectionFields = Pick<
   'lastError' | 'connectionRetryAttempt' | 'connectionRetryMaxAttempts' | 'connectionRetryMessage'
 >
 
-type ChatRuntimeRunFields = Pick<
-  ChatRuntimeState,
-  'lastRunStartedAt' | 'lastRunFinishedAt'
->
+type ChatRuntimeRunFields = Pick<ChatRuntimeState, 'lastRunStartedAt' | 'lastRunFinishedAt'>
 
 type ChatRuntimeAwaitingFields = Pick<
   ChatRuntimeState,
@@ -159,6 +156,7 @@ export function createSession(
     id,
     kind,
     title: '',
+    titleManuallyEdited: false,
     createdAt,
     updatedAt: createdAt,
   }

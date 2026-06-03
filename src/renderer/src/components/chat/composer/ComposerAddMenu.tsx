@@ -18,14 +18,12 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import {
-  BubbleTooltip,
-  Button,
-  IconButton,
-  SettingsPanelDialog,
-  Switch,
-  Text,
-} from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
+import { Text } from '@velaros/ui-foundation/display/Text'
+import { Switch } from '@velaros/ui-foundation/forms/Switch'
+import { SettingsPanelDialog } from '@velaros/ui-foundation/overlays/SettingsPanelDialog'
+import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
 
 import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
 import { ToolSurfaceProfileIds } from '@shared/constants/toolSurfaceProfiles'
@@ -219,18 +217,13 @@ export function ComposerAddMenu({
   },
   attachments: { showAddFilesItem, onSelectFilesClick },
   execution: {
-    showExecutionModeControl,
     showThinkingDepthControl,
     showAutoMemoryControl,
     showPermissionControl,
-    agentExperienceMode,
-    teamModeAvailable,
-    teamModeUnavailableReason,
     thinkingDepth,
     thinkingDepthOptions,
     autoMemoryEnabled,
     permissionApprovalMode,
-    updateAgentExperienceMode,
     updatePermissionApprovalMode,
     updateAutoMemoryEnabled,
     updateThinkingDepth,
@@ -274,10 +267,6 @@ export function ComposerAddMenu({
   const [fullAccessConfirmOpen, setFullAccessConfirmOpen] = useState(false)
   const [browserControlDetailOpen, setBrowserControlDetailOpen] = useState(false)
   const SubmenuDisclosureIcon = CaretRightIcon
-  const agentExperienceTitle =
-    agentExperienceMode === 'team' || teamModeAvailable
-      ? t('settings.agentExperienceTeam')
-      : (teamModeUnavailableReason ?? t('chat.composerTeamProviderRequired'))
   const permissionOptions = [
     {
       value: 'low-risk' as const,

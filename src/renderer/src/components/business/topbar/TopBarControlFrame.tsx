@@ -1,4 +1,4 @@
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { HTMLAttributes, ReactElement, ReactNode } from 'react'
 
 import styles from '@/styles/components/business/topbar/TopBarControlFrame.module.css'

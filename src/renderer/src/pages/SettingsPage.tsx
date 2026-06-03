@@ -4,7 +4,7 @@
  */
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 
-import { TabsContent } from '@velaros/ui-foundation'
+import { TabsContent } from '@velaros/ui-foundation/layout/Tabs'
 
 import { SettingsTabsFrame } from '@components/settings'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'

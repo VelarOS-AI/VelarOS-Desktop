@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   memo,
   type ReactElement,
   type ReactNode,
@@ -17,12 +16,7 @@ import {
   CaretRightIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
-import {
-  PrismAsyncLight as SyntaxHighlighter,
-  type SyntaxHighlighterProps,
-} from 'react-syntax-highlighter'
-import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button, IconButton } from '@velaros/ui-foundation'
@@ -35,92 +29,6 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-
-const DIFF_CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
-  ...oneLight,
-  'pre[class*="language-"]': {
-    ...oneLight['pre[class*="language-"]'],
-    margin: 0,
-    padding: 0,
-    background: 'transparent',
-    color: 'inherit',
-    textShadow: 'none',
-  },
-  'code[class*="language-"]': {
-    ...oneLight['code[class*="language-"]'],
-    background: 'transparent',
-    color: 'inherit',
-    textShadow: 'none',
-    fontFamily: 'inherit',
-  },
-}
-
-const DIFF_CODE_PRE_STYLE: CSSProperties = {
-  display: 'block',
-  margin: 0,
-  padding: 0,
-  background: 'transparent',
-  color: 'inherit',
-  overflow: 'visible',
-}
-
-const LANGUAGE_BY_EXTENSION: Record<string, string> = {
-  astro: 'astro',
-  bash: 'bash',
-  c: 'c',
-  cc: 'cpp',
-  cjs: 'javascript',
-  clj: 'clojure',
-  cpp: 'cpp',
-  cs: 'csharp',
-  css: 'css',
-  dart: 'dart',
-  diff: 'diff',
-  dockerfile: 'docker',
-  env: 'dotenv',
-  go: 'go',
-  graphql: 'graphql',
-  h: 'c',
-  hpp: 'cpp',
-  html: 'html',
-  java: 'java',
-  js: 'javascript',
-  json: 'json',
-  jsonc: 'json',
-  jsx: 'jsx',
-  kt: 'kotlin',
-  less: 'less',
-  lua: 'lua',
-  mjs: 'javascript',
-  md: 'markdown',
-  mdx: 'markdown',
-  php: 'php',
-  plist: 'xml',
-  prisma: 'prisma',
-  py: 'python',
-  rb: 'ruby',
-  rs: 'rust',
-  sass: 'sass',
-  scss: 'scss',
-  sh: 'bash',
-  sql: 'sql',
-  svelte: 'svelte',
-  swift: 'swift',
-  toml: 'toml',
-  ts: 'typescript',
-  tsx: 'tsx',
-  vue: 'vue',
-  xml: 'xml',
-  yaml: 'yaml',
-  yml: 'yaml',
-  zsh: 'bash',
-}
-
-const LANGUAGE_BY_FILENAME: Record<string, string> = {
-  '.env': 'dotenv',
-  dockerfile: 'docker',
-  makefile: 'makefile',
-}
 
 const DIFF_ROW_HEIGHT = 21
 const DIFF_COLLAPSED_ROW_HEIGHT = 32
@@ -167,36 +75,10 @@ type VirtualDiffItem =
       row: FileDiffRow
     }
 
-function getCodeLanguage(filePath: string): string {
-  const normalizedPath = filePath.split(/[?#]/)[0]?.toLowerCase() ?? ''
-  const fileName = normalizedPath.split(/[\\/]/).pop() ?? ''
-
-  const explicitLanguage = LANGUAGE_BY_FILENAME[fileName]
-  if (explicitLanguage) {
-    return explicitLanguage
-  }
-
-  if (fileName.endsWith('.d.ts')) {
-    return 'typescript'
-  }
-
-  const extension = fileName.match(/\.([a-z0-9]+)$/)?.[1]
-  return extension ? (LANGUAGE_BY_EXTENSION[extension] ?? 'text') : 'text'
-}
-
 const DiffCodeText = memo(
-  ({ text, language }: { text: string; language: string }): ReactElement => (
+  ({ text }: { text: string }): ReactElement => (
     <span className={styles.diffText}>
-      <SyntaxHighlighter
-        language={language}
-        style={DIFF_CODE_THEME}
-        PreTag="span"
-        CodeTag="span"
-        customStyle={DIFF_CODE_PRE_STYLE}
-        codeTagProps={{ className: styles.diffCode }}
-      >
-        {text || ' '}
-      </SyntaxHighlighter>
+      <span className={styles.diffCode}>{text || ' '}</span>
     </span>
   )
 )
@@ -305,13 +187,7 @@ function findVisibleItemIndex(offsets: readonly number[], targetOffset: number):
   return Math.min(low, rowCount - 1)
 }
 
-function DiffTable({
-  summaries,
-  language,
-}: {
-  summaries: readonly FileDiffSummary[]
-  language: string
-}): ReactElement {
+function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): ReactElement {
   const { t } = useI18n()
   const tableRef = useRef<HTMLDivElement>(null)
   const timers = useTimerScope('FileChangeSummaryList')
@@ -463,7 +339,7 @@ function DiffTable({
             <span className={styles.diffMarker}>
               {row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' '}
             </span>
-            <DiffCodeText text={row.text} language={language} />
+            <DiffCodeText text={row.text} />
           </div>
         )
       })}
@@ -493,7 +369,6 @@ function FileChangeSummaryRow({
   const { t } = useI18n()
   const displayPath = formatPathForDisplay ? formatPathForDisplay(entry.path) : entry.path
   const disabled = !!entry.disabled
-  const language = getCodeLanguage(entry.path)
   const canToggleChanges = !!onToggleChanges && (entry.changeIds?.length ?? 0) > 0
   const toggleChangeLabel = entry.rolledBack
     ? t('chat.fileChangeRestore')
@@ -569,7 +444,7 @@ function FileChangeSummaryRow({
       </div>
       {expanded && (
         <div className={styles.fileBody}>
-          <DiffTable summaries={entry.diffSummaries} language={language} />
+          <DiffTable summaries={entry.diffSummaries} />
         </div>
       )}
     </div>

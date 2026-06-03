@@ -8,6 +8,7 @@ import type {
   ToolSurfaceProfileId,
 } from '@shared/types'
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionBranches.pure'
@@ -62,7 +63,7 @@ interface UseChatSessionActionsReturn {
     model: string,
     defaultSelection: { provider: ChatProviderId; model: string }
   ) => void
-  renameSession: (sessionId: string, title: string) => void
+  renameSession: (sessionId: string, title: string) => boolean
   deletingSessionId: Nullable<string>
   deleteSession: (sessionId: string) => Promise<void>
 }
@@ -194,8 +195,7 @@ export function useChatSessionActions({
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId &&
-          session.autoMemoryEnabled !== autoMemoryEnabled
+          session.id === prev.activeSessionId && session.autoMemoryEnabled !== autoMemoryEnabled
             ? {
                 ...session,
                 autoMemoryEnabled,
@@ -250,8 +250,7 @@ export function useChatSessionActions({
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId &&
-          session.toolSurfaceProfile !== toolSurfaceProfile
+          session.id === prev.activeSessionId && session.toolSurfaceProfile !== toolSurfaceProfile
             ? {
                 ...session,
                 toolSurfaceProfile,
@@ -269,8 +268,7 @@ export function useChatSessionActions({
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId &&
-          session.runProfile !== runProfile
+          session.id === prev.activeSessionId && session.runProfile !== runProfile
             ? {
                 ...session,
                 runProfile,
@@ -361,21 +359,32 @@ export function useChatSessionActions({
   )
 
   const renameSession = useCallback(
-    (sessionId: string, title: string): void => {
+    (sessionId: string, title: string): boolean => {
+      const normalizedTitle = normalizeManualSessionTitle(title)
+      if (!normalizedTitle) {
+        return false
+      }
+
+      if (!stateRef.current.sessions.some((session) => session.id === sessionId)) {
+        return false
+      }
+
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
           session.id === sessionId
             ? {
                 ...session,
-                title,
+                title: normalizedTitle,
+                titleManuallyEdited: true,
                 updatedAt: Date.now(),
               }
             : session
         ),
       }))
+      return true
     },
-    [setState]
+    [setState, stateRef]
   )
 
   const deleteSession = useCallback(

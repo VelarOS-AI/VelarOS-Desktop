@@ -208,7 +208,7 @@ function reportBareConditionalUndefinedTernary(
     })
     return
   }
-  if (shapeDependsOnConditionNarrowing(shape, sourceFile)) return
+  if (shapeDependsOnConditionNarrowing(shape)) return
 
   const line = lineOf(sourceFile, node)
   const replacement = formatOptionalWhenCall(shape, sourceFile)
@@ -328,10 +328,7 @@ function readNonNullishGuardUndefinedSelfFromShape(
   return { guardName: callee.text, value: candidate }
 }
 
-function shapeDependsOnConditionNarrowing(
-  shape: ConditionalUndefinedShape,
-  sourceFile: ts.SourceFile
-): boolean {
+function shapeDependsOnConditionNarrowing(shape: ConditionalUndefinedShape): boolean {
   const conditionIdentifiers = identifiersIn(shape.condition)
   if (conditionIdentifiers.size === 0) return false
   const valueIdentifiers = identifiersIn(shape.value)

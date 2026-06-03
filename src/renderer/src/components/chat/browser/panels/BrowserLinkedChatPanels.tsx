@@ -1,4 +1,4 @@
-import { ExternalLink, MessageSquare } from 'lucide-react'
+import { ArrowSquareOutIcon, ChatCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
 import { IconButton, Text } from '@velaros/ui-foundation'
@@ -35,7 +35,7 @@ export function BrowserLinkedChatPane({
     <section className={styles.browserSideChatPanel} aria-label={t('browser.linkedChat')}>
       <header className={styles.browserSideChatHeader}>
         <div className={styles.browserSideChatTitle}>
-          <MessageSquare size={14} strokeWidth={1.8} />
+          <ChatCircleIcon size={14} />
           <Text>{t('browser.linkedChat')}</Text>
         </div>
         <IconButton
@@ -45,7 +45,7 @@ export function BrowserLinkedChatPane({
           className={styles.browserSideChatAction}
           onClick={onOpenPopout}
         >
-          <ExternalLink size={14} strokeWidth={1.8} />
+          <ArrowSquareOutIcon size={14} />
         </IconButton>
       </header>
       <div className={styles.browserSideChatBody}>{chatPane}</div>

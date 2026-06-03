@@ -1,5 +1,5 @@
 import { type ChangeEvent, memo, type ReactElement, useCallback } from 'react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { Input, Select, type SelectOption } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'

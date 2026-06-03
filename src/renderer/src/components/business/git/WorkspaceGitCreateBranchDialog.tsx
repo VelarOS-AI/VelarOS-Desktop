@@ -1,16 +1,16 @@
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
+import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { Label } from '@velaros/ui-foundation/display/Label'
+import { Input } from '@velaros/ui-foundation/forms/Input'
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui-foundation/overlays/Dialog'
 
 import { type SystemWorkspaceGitSummary, type WorkspaceGitBranch } from '@shared/types'
 import { useI18n } from '@/i18n'
