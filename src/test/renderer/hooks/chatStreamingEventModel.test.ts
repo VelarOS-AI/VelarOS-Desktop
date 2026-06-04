@@ -40,7 +40,7 @@ test('stream event model extracts unique supported prompt features', () => {
     readEnabledPromptFeatures({
       enabledPromptFeatures: ['office', 'widget', 'office', 'unknown', 7, 'browser'],
     }),
-    ['office', 'widget', 'browser']
+    ['office', 'browser']
   )
 })
 

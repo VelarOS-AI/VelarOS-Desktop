@@ -106,6 +106,13 @@ test('CodingSessionTracker tracks enabled prompt features independently from cat
   assert.deepEqual([...enabledFeatures].sort(), ['browser', 'office-pdf-convert', 'widget'])
 })
 
+test('CodingSessionTracker enables widget prompt guidance by default', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  assert.equal(tracker.hasPromptFeatureAccess('widget'), true)
+  assert.deepEqual(tracker.getEnabledPromptFeatures(), ['widget'])
+})
+
 test('CodingSessionTracker tracks session-level tool category approvals', () => {
   const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
 

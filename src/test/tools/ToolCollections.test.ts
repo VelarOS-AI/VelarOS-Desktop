@@ -243,7 +243,7 @@ test('tool metadata catalog drives render, prompt feature and orchestration sema
   assert.equal(inferToolRenderKind('browser_click'), 'browser')
 
   assert.equal(getToolPromptFeatureGate('create_spreadsheet', 'office'), 'office-spreadsheet')
-  assert.equal(getToolPromptFeatureGate('show_widget', 'general'), 'widget')
+  assert.equal(getToolPromptFeatureGate('show_widget', 'general'), null)
   assert.equal(getToolPromptFeatureGate('browser_click', 'browser'), 'browser')
 
   assert.equal(
@@ -296,7 +296,7 @@ test('prompt feature manifests only reference registered tools and categories', 
   )
   assert.equal(
     getRequiredPromptFeatureForTool('show_widget', getToolCategoryId('show_widget')),
-    'widget'
+    null
   )
 
   assert.deepEqual(getToolCategoriesForPromptFeatures(['office-pdf-edit', 'browser', 'widget']), [
@@ -306,6 +306,7 @@ test('prompt feature manifests only reference registered tools and categories', 
   ])
   assert.deepEqual(normalizePromptFeatures(['plan', 'browser']), ['plan', 'browser'])
   assert.equal(PluginPromptFeatures.includes('plan'), false)
+  assert.equal(PluginPromptFeatures.includes('widget'), false)
 })
 
 // 历史上还有一个 open_url 工具用于显式调用系统浏览器打开 URL，已被下线，

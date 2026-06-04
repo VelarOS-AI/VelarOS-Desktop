@@ -240,7 +240,7 @@ test('CodingSessionTracker tracks exact tool schema load requests separately fro
   ])
 })
 
-test('ToolRegistryHelper exposes selected plugin tools while gating inactive plugins', () => {
+test('ToolRegistryHelper exposes widget tools by default while gating inactive plugins', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['show_widget', { categoryId: 'general' as const, tool: visibleTool }],
@@ -257,12 +257,12 @@ test('ToolRegistryHelper exposes selected plugin tools while gating inactive plu
   const withoutPlugins = helper.listAvailable(registry, createContext('user', false, 'coder', []))
   assert.deepEqual(
     withoutPlugins.map((tool) => tool.name),
-    []
+    ['show_widget']
   )
 
   const withDocumentAndWidget = helper.listAvailable(
     registry,
-    createContext('user', false, 'coder', ['office-document', 'widget'])
+    createContext('user', false, 'coder', ['office-document'])
   )
   assert.deepEqual([...withDocumentAndWidget.map((tool) => tool.name)].sort(), [
     'create_word_document',
@@ -276,6 +276,7 @@ test('ToolRegistryHelper exposes selected plugin tools while gating inactive plu
   assert.deepEqual([...withPdfConvert.map((tool) => tool.name)].sort(), [
     'convert_pdf_to_word',
     'convert_word_to_pdf',
+    'show_widget',
   ])
 
   const withFullOffice = helper.listAvailable(
@@ -290,6 +291,7 @@ test('ToolRegistryHelper exposes selected plugin tools while gating inactive plu
     'create_spreadsheet',
     'create_word_document',
     'edit_pdf_document',
+    'show_widget',
   ])
 
   const allScopeTools = helper.listAvailable(
@@ -311,11 +313,11 @@ test('ToolRegistryHelper exposes selected plugin tools while gating inactive plu
   ])
 })
 
-test('ToolRegistryHelper preserves CodingSessionTracker this binding for prompt feature checks', () => {
+test('ToolRegistryHelper exposes widget tools without a prompt feature gate', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([['show_widget', { categoryId: 'general' as const, tool: visibleTool }]])
   const context = createContext('user', false, 'coder', [])
-  context.codingSession = new CodingSessionTracker(undefined, ['widget'])
+  context.codingSession = new CodingSessionTracker(undefined, [])
 
   const visibleTools = helper.listAvailable(registry, context)
 

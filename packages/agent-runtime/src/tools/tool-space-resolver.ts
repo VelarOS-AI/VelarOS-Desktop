@@ -127,7 +127,6 @@ const PluginFeatureDescriptions: Partial<Record<ChatPromptFeatureId, string>> = 
   'office-pdf-edit': '编辑 PDF 页面、标注、旋转和元数据，适合轻量 PDF 处理。',
   'office-latex-pdf': '用 LaTeX 生成 PDF，适合公式密集或排版要求较强的文档。',
   browser: '打开、检查和操作网页；可保存页面状态、截图或受控页面动作。',
-  widget: '在对话中展示交互式组件或可视化图表；只有明确需要可视化/交互展示时再建议开启。',
 }
 
 function isPluginBackedToolCategory(categoryId: ToolCategoryId): boolean {

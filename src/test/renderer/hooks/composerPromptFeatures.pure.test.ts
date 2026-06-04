@@ -31,6 +31,5 @@ test('active plugin chips keep prompt feature order across Office children and o
   assert.deepEqual(activePluginIds(['widget', 'office-spreadsheet', 'browser']), [
     'office-spreadsheet',
     'browser',
-    'widget',
   ])
 })

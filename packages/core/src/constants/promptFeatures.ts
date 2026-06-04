@@ -117,7 +117,6 @@ const PromptFeatureManifestDefinitions = [
     labelKey: 'chat.composerPluginWidget',
     iconId: 'widget',
     toolCategoryIds: ['general'],
-    pluginFeature: true,
   },
 ] as const satisfies readonly PromptFeatureManifest[]
 
@@ -199,6 +198,7 @@ export const OfficePromptFeatures = PromptFeatureManifests.filter(isOfficeChildP
 export const PluginPromptFeatures = PromptFeatureManifests.filter(
   isPluginPromptFeatureManifest
 ).map((feature) => feature.id)
+export const DefaultEnabledPromptFeatures = ['widget'] as const satisfies readonly ChatPromptFeatureId[]
 
 const PromptFeatureManifestMap = new Map(
   PromptFeatureManifests.map((feature) => [feature.id, feature])

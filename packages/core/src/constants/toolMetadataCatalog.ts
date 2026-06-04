@@ -427,11 +427,9 @@ const DefaultToolMetadataByName = Object.fromEntries([
   ),
 
   metadataEntry('visualize_read_me', {
-    promptFeatureGate: 'widget',
     render: { leadingKind: 'widget' },
   }),
   metadataEntry('show_widget', {
-    promptFeatureGate: 'widget',
     render: {
       leadingKind: 'widget',
       dedicatedRender: true,

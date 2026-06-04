@@ -1,16 +1,17 @@
+import { DefaultEnabledPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   DefaultRunProfileSelectionId,
 } from '@velaros/core/constants/runProfiles'
 import { DefaultEnabledToolCategories } from '@velaros/core/constants/toolCategories'
+import {
+  DefaultToolSurfaceProfileId,
+} from '@velaros/core/constants/toolSurfaceProfiles'
 import {
   assertRunProfileSelectionId,
   assertToolSurfaceProfileId,
   resolveRunProfileSelectionId,
   resolveToolSurfaceProfileId,
 } from '@velaros/core/constants/typedFieldAsserts'
-import {
-  DefaultToolSurfaceProfileId,
-} from '@velaros/core/constants/toolSurfaceProfiles'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   AutoVerificationMode,
@@ -167,7 +168,7 @@ class CodingSessionTracker {
 
   constructor(
     initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories,
-    initialPromptFeatures: ChatPromptFeatureId[] = [],
+    initialPromptFeatures: ChatPromptFeatureId[] = [...DefaultEnabledPromptFeatures],
     /** 跨 turn 恢复的已批准工具类别，避免每次发消息都重新询问授权。 */
     initialApprovedCategories: ToolCategoryId[] = [],
     /**
