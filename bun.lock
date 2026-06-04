@@ -108,6 +108,8 @@
         "eslint-plugin-unused-imports": "^4.4.1",
         "globals": "^17.6.0",
         "husky": "^9.1.7",
+        "jszip": "^3.10.1",
+        "pdf-lib": "1.17.1",
         "prettier": "^3.8.3",
         "tailwindcss": "^4.0.0",
         "typescript": "^5.7.0",
