@@ -332,6 +332,73 @@ test('tool_find status summary separates search domain from matched candidates',
   assert.equal(result.statusSummary.matchedTotal, 1)
 })
 
+test('tool_batch discover resolves multiple queries and groups pages by category', async () => {
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'discover',
+      queries: ['workspace read', 'commands'],
+      categoryIds: ['workspace'],
+      maxMatchesPerQuery: 4,
+      reason: 'Batch discover coding tools',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          ['general', 'workspace-inspect'].includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_batch', 'tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            { name: 'tool_batch', description: 'Batch manage ToolOS pages.', permissions: [] },
+            {
+              name: 'run_command',
+              description: 'Run local commands.',
+              permissions: ['process:exec'],
+            },
+          ],
+        },
+        {
+          category: { id: 'workspace-inspect', label: '工作区检索' },
+          enabled: true,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: 'Read workspace project files.',
+              permissions: ['fs:read'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    action: string
+    queryResults: Array<{ query: string; pages: Array<{ name: string }> }>
+    groupedByCategory: Array<{ categoryId: string; pages: Array<{ name: string }> }>
+    resolvedPageIn: string[]
+  }
+
+  assert.equal(result.action, 'discover')
+  assert.deepEqual(
+    result.queryResults.map((entry) => entry.query),
+    ['workspace read', 'commands']
+  )
+  assert.ok(result.queryResults[0]?.pages.some((page) => page.name === 'velaros_workspace_read'))
+  assert.ok(result.queryResults[1]?.pages.some((page) => page.name === 'run_command'))
+  assert.ok(result.groupedByCategory.some((entry) => entry.categoryId === 'workspace-inspect'))
+  assert.ok(result.resolvedPageIn.includes('capability:workspace'))
+})
+
 test('tool_map exposes workspace as an explicit bundle category', async () => {
   const result = (await builtinTools.tool_map.execute(
     {
@@ -450,6 +517,62 @@ test('tool_page marks directly enableable categories as loadable without an appr
   assert.equal(result.pages[0]?.name, 'reveal_path')
   assert.equal(result.pages[0]?.availability, 'loadable')
   assert.equal(result.pages[0]?.nextAction, 'replace_page')
+})
+
+test('tool_batch read returns schema previews for multiple tool pages', async () => {
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'read',
+      pageIds: ['tool:call_tool_with_timeout', 'tool:missing_tool'],
+      detail: 'schema_preview',
+      reason: 'Need schemas for batch reflection planning',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_batch', 'call_tool_with_timeout'],
+      describeToolInputSchema: (toolName: string) =>
+        toolName === 'call_tool_with_timeout'
+          ? {
+              profileId: 'guided',
+              description: 'Bounded nested call.',
+              schema: {
+                type: 'object',
+                properties: {
+                  timeoutMs: { type: 'number', description: 'Timeout in milliseconds.' },
+                },
+              },
+            }
+          : null,
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'call_tool_with_timeout',
+              description: 'Bounded nested call.',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    action: string
+    readResult: { pages: Array<{ id: string; inputSchema?: unknown }>; missingIds: string[] }
+  }
+
+  assert.equal(result.action, 'read')
+  assert.equal(result.readResult.pages[0]?.id, 'tool:call_tool_with_timeout')
+  assert.deepEqual(result.readResult.missingIds, ['tool:missing_tool'])
+  assert.ok(result.readResult.pages[0]?.inputSchema)
 })
 
 test('tool_read describes loadable capability pages without control-role reflection wording', async () => {

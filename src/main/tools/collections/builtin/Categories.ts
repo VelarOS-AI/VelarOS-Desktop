@@ -1219,6 +1219,178 @@ function summarizeToolSpacePageRef(card: ToolDiscoveryCard) {
   }
 }
 
+type ToolBatchPageSummary = ReturnType<typeof summarizeToolSpacePageRef>
+
+interface ToolBatchCategorySummary {
+  categoryId: ToolCategoryId
+  categoryLabel: string
+  totalPages: number
+  returnedPageCount: number
+  pages: ToolBatchPageSummary[]
+}
+
+interface ToolBatchQueryResult {
+  query: string
+  pages: ToolSearchResultEntry[]
+}
+
+interface ToolBatchResolvedTargets {
+  matchedCards: ToolDiscoveryCard[]
+  explicitPageIds: string[]
+  missingPageIds: string[]
+  queryResults: ToolBatchQueryResult[]
+  resolvedPageIn: string[]
+  resolvedPageOut: string[]
+}
+
+function uniqueToolSpaceIds(ids: readonly string[]): string[] {
+  return [
+    ...new Set(
+      ids
+        .map((id) => id.trim())
+        .filter((id) => id.length > 0)
+    ),
+  ]
+}
+
+function summarizeToolBatchPage(card: ToolDiscoveryCard): ToolBatchPageSummary {
+  return summarizeToolSpacePageRef(card)
+}
+
+function groupToolBatchPages(
+  cards: readonly ToolDiscoveryCard[],
+  maxToolsPerCategory: number
+): ToolBatchCategorySummary[] {
+  const grouped = new Map<ToolCategoryId, ToolDiscoveryCard[]>()
+  for (const card of cards) {
+    const entries = grouped.get(card.categoryId) ?? []
+    entries.push(card)
+    grouped.set(card.categoryId, entries)
+  }
+
+  return [...grouped.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([categoryId, categoryCards]) => {
+      const sortedCards = [...categoryCards].sort((left, right) => left.name.localeCompare(right.name))
+      const returnedCards = sortedCards.slice(0, maxToolsPerCategory)
+      return {
+        categoryId,
+        categoryLabel: ToolCategoryDefinitions[categoryId]?.label ?? categoryId,
+        totalPages: sortedCards.length,
+        returnedPageCount: returnedCards.length,
+        pages: returnedCards.map(summarizeToolBatchPage),
+      }
+    })
+}
+
+function pageIdsForCategories(
+  cards: readonly ToolDiscoveryCard[],
+  categoryIds: readonly ToolCategoryId[],
+  kinds: readonly ToolDiscoveryKind[],
+  maxToolsPerCategory: number
+): string[] {
+  const categoryFilter = buildToolSpaceCategoryFilter([...categoryIds])
+  if (!categoryFilter) {
+    return []
+  }
+
+  const kindFilter = new Set<ToolDiscoveryKind>(kinds)
+  const grouped = new Map<ToolCategoryId, ToolDiscoveryCard[]>()
+  for (const card of cards) {
+    if (!categoryFilter.has(card.categoryId) || !kindFilter.has(card.kind)) {
+      continue
+    }
+    const entries = grouped.get(card.categoryId) ?? []
+    entries.push(card)
+    grouped.set(card.categoryId, entries)
+  }
+
+  const pageIds: string[] = []
+  for (const categoryId of [...grouped.keys()].sort((left, right) => left.localeCompare(right))) {
+    const sortedCards = [...(grouped.get(categoryId) ?? [])].sort((left, right) =>
+      left.name.localeCompare(right.name)
+    )
+    pageIds.push(...sortedCards.slice(0, maxToolsPerCategory).map((card) => card.id))
+  }
+  return uniqueToolSpaceIds(pageIds)
+}
+
+function capabilityPageIdsForCategories(categoryIds: readonly ToolCategoryId[]): string[] {
+  return uniqueToolSpaceIds(categoryIds.map(activationCapabilityIdForCategory))
+}
+
+function addCardsById(
+  target: Map<string, ToolDiscoveryCard>,
+  cardsById: ReadonlyMap<string, ToolDiscoveryCard>,
+  ids: readonly string[]
+): void {
+  for (const id of ids) {
+    const card = cardsById.get(id)
+    if (card) {
+      target.set(card.id, card)
+    }
+  }
+}
+
+function resolveToolBatchTargets(
+  ctx: ToolContext,
+  input: z.output<typeof toolBatchMethodSchema>
+): ToolBatchResolvedTargets {
+  const cards = buildToolDiscoveryCards(ctx)
+  const cardsById = new Map(cards.map((card) => [card.id, card]))
+  const matchedCardsById = new Map<string, ToolDiscoveryCard>()
+  const explicitPageIds = uniqueToolSpaceIds([...input.pageIds, ...input.pageIn, ...input.pageOut])
+  const categoryCapabilityPageIds = capabilityPageIdsForCategories(input.categoryIds)
+  const categoryPageIds = pageIdsForCategories(
+    cards,
+    input.categoryIds,
+    input.kinds,
+    input.maxToolsPerCategory
+  )
+
+  addCardsById(matchedCardsById, cardsById, explicitPageIds)
+  addCardsById(matchedCardsById, cardsById, categoryCapabilityPageIds)
+  addCardsById(matchedCardsById, cardsById, categoryPageIds)
+
+  const queryResults = input.queries.map((query) => {
+    const result = searchToolDiscoveryCards(
+      ctx,
+      toolSpaceFindSchema.parse({
+        op: 'find',
+        query,
+        kind: input.kinds.length === 1 ? input.kinds[0] : 'all',
+        availability: input.availability,
+        categoryIds: [],
+        limit: input.maxMatchesPerQuery,
+      })
+    )
+    addCardsById(
+      matchedCardsById,
+      cardsById,
+      result.pages.map((page) => page.id)
+    )
+    return {
+      query,
+      pages: result.pages,
+    }
+  })
+
+  return {
+    matchedCards: [...matchedCardsById.values()],
+    explicitPageIds,
+    missingPageIds: explicitPageIds.filter((id) => !cardsById.has(id)),
+    queryResults,
+    resolvedPageIn: uniqueToolSpaceIds([
+      ...categoryCapabilityPageIds,
+      ...categoryPageIds,
+      ...input.pageIds,
+      ...input.pageIn,
+      ...queryResults.flatMap((entry) => entry.pages.map((page) => page.id)),
+    ]),
+    resolvedPageOut: uniqueToolSpaceIds(input.pageOut),
+  }
+}
+
 function buildToolSpaceStatusSummary(cards: readonly ToolDiscoveryCard[]) {
   const byKind = Object.fromEntries(
     ToolDiscoveryKindValues.map((kind) => [kind, cards.filter((card) => card.kind === kind).length])
@@ -2309,15 +2481,70 @@ export async function runToolBatch(
   input: z.output<typeof toolBatchMethodSchema>
 ) {
   ctx.abortSignal.throwIfAborted()
+  const resolved = resolveToolBatchTargets(ctx, input)
+  const dryRun = input.dryRun || input.action === 'plan'
+  const groupedByCategory = groupToolBatchPages(resolved.matchedCards, input.maxToolsPerCategory)
+
+  if (input.action === 'read') {
+    const readIds = uniqueToolSpaceIds([
+      ...resolved.explicitPageIds,
+      ...resolved.matchedCards.map((card) => card.id),
+    ]).slice(0, 12)
+    const readResult = describeToolDiscoveryCards(
+      ctx,
+      toolSpaceReadSchema.parse({
+        op: 'read',
+        ids: readIds,
+        detail: input.detail,
+      })
+    )
+
+    return {
+      action: input.action,
+      dryRun,
+      matchedPages: resolved.matchedCards.map(summarizeToolBatchPage),
+      groupedByCategory,
+      resolvedPageIn: resolved.resolvedPageIn,
+      resolvedPageOut: resolved.resolvedPageOut,
+      missingPageIds: resolved.missingPageIds,
+      readResult,
+      blockedBy: [],
+      nextTurnHint:
+        readResult.missingIds.isEmpty
+          ? '已批量读取工具页详情；需要换入多个工具时下一步用 tool_batch(action:"import" 或 "replace")。'
+          : '部分工具页 id 不存在；请用 tool_batch(action:"discover") 或 tool_find 重新定位。',
+      message: 'ContextOS 批量工具页读取已处理。',
+    }
+  }
+
+  if (input.action === 'discover') {
+    return {
+      action: input.action,
+      dryRun,
+      queryResults: resolved.queryResults,
+      matchedPages: resolved.matchedCards.map(summarizeToolBatchPage),
+      groupedByCategory,
+      resolvedPageIn: resolved.resolvedPageIn,
+      resolvedPageOut: resolved.resolvedPageOut,
+      missingPageIds: resolved.missingPageIds,
+      blockedBy: [],
+      nextTurnHint:
+        '这是批量发现结果；需要读取 schema 时用 tool_batch(action:"read")，需要下一轮暴露工具时用 tool_batch(action:"import" 或 "replace")。',
+      message: 'ContextOS 批量工具发现已处理。',
+    }
+  }
+
   return {
     action: input.action,
-    dryRun: input.dryRun || input.action === 'plan',
-    matchedPages: [],
-    groupedByCategory: [],
-    resolvedPageIn: [],
-    resolvedPageOut: [],
+    dryRun,
+    queryResults: resolved.queryResults,
+    matchedPages: resolved.matchedCards.map(summarizeToolBatchPage),
+    groupedByCategory,
+    resolvedPageIn: resolved.resolvedPageIn,
+    resolvedPageOut: resolved.resolvedPageOut,
+    missingPageIds: resolved.missingPageIds,
     blockedBy: [],
-    nextTurnHint: 'tool_batch 已注册；批量解析会在后续任务实现。',
+    nextTurnHint: 'tool_batch 已解析批量目标；批量替换会在后续任务实现。',
     message: 'ContextOS 批量工具管理已处理。',
   }
 }
