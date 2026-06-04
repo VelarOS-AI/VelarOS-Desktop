@@ -547,7 +547,7 @@ test('ChatExecutionCoordinator does not forward legacy agent experience mode', a
   )
 })
 
-test('ChatExecutionCoordinator uses unified execution with system thinking depth', async () => {
+test('ChatExecutionCoordinator uses unified execution with system run strategy', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({
@@ -571,7 +571,7 @@ test('ChatExecutionCoordinator uses unified execution with system thinking depth
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
-test('ChatExecutionCoordinator keeps request thinking depth on unified path', async () => {
+test('ChatExecutionCoordinator keeps request run strategy on unified path', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({

@@ -1,3 +1,4 @@
+import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
 import type { AppLocale, ChatMessage, ChatProviderId, ChatSendContextView } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
@@ -367,13 +368,16 @@ export function useChatExecutionSendMessage({
       }
     }
 
+    const requestedRunProfile = submission.runProfile ?? currentSession.runProfile
+    const runProfileDefaults = getRunProfileSelectionDefaults(requestedRunProfile)
+
     void sendChatExecutionRequest({
       sessionId,
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       locale,
       provider: toOptionalProvider(currentSession.selectedProvider),
-      thinkingDepth: currentSession.thinkingDepth,
+      thinkingDepth: runProfileDefaults?.thinkingDepth ?? currentSession.thinkingDepth,
       autoMemoryEnabled: currentSession.autoMemoryEnabled,
       permissionApprovalMode: currentSession.permissionApprovalMode,
       model: currentSession.selectedModel || undefined,
@@ -381,8 +385,8 @@ export function useChatExecutionSendMessage({
       browserControlMode: submission.browserControlMode,
       orchestratorMode: submission.orchestratorMode,
       selectedSkillIds: submission.selectedSkillIds,
-      toolSurfaceProfile: submission.toolSurfaceProfile,
-      runProfile: submission.runProfile,
+      toolSurfaceProfile: runProfileDefaults?.toolSurfaceProfile ?? submission.toolSurfaceProfile,
+      runProfile: requestedRunProfile,
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),
     }).catch((error) => {

@@ -64,7 +64,7 @@ export interface RuntimeReminderInput {
   editVersion: number
   /** 自动验证模式；仅部分 producer（如 verification-remind）在 when 中读取。 */
   autoVerificationMode?: AutoVerificationMode
-  /** 当前会话思考深度；低档位用于压制检查/验证类软提醒。 */
+  /** 当前会话运行策略；低档位用于压制检查/验证类软提醒。 */
   thinkingDepth?: ThinkingDepth
   /** 从 ToolCategory 派生工具名；reminder 文案应优先用它代替硬编码工具名。 */
   capabilityToolNames: ReminderCapabilityResolver

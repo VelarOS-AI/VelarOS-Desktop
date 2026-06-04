@@ -355,7 +355,7 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
   assert.match(reminder, /验证只放在最终收尾阶段运行一次/)
 })
 
-test('CodingSessionTracker suppresses coding reminders at low thinking depth', () => {
+test('CodingSessionTracker suppresses coding reminders at low run strategy', () => {
   const tracker = new CodingSessionTracker(
     ['workspace-edit', 'workspace-inspect', 'workspace-execute'],
     [],
@@ -410,7 +410,7 @@ test('CodingSessionTracker keeps memory finishing outside runtime reminder histo
   assert.equal(consumeFinishingReminder(tracker), null)
 })
 
-test('CodingSessionTracker keeps memory autonomy at low thinking depth', () => {
+test('CodingSessionTracker keeps memory autonomy at low run strategy', () => {
   const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
     memoryAutonomyEnabled: true,
     thinkingDepth: 'fast',
@@ -419,7 +419,7 @@ test('CodingSessionTracker keeps memory autonomy at low thinking depth', () => {
   assert.equal(tracker.buildReminderInput().memoryAutonomyEnabled, true)
 })
 
-test('CodingSessionTracker includes memory autonomy in reminder input at low thinking depth', () => {
+test('CodingSessionTracker includes memory autonomy in reminder input at low run strategy', () => {
   const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
     memoryAutonomyEnabled: true,
     thinkingDepth: 'fast',
@@ -428,7 +428,7 @@ test('CodingSessionTracker includes memory autonomy in reminder input at low thi
   assert.equal(tracker.buildReminderInput().memoryAutonomyEnabled, true)
 })
 
-test('CodingSessionTracker allows runtime memory enablement at low thinking depth', () => {
+test('CodingSessionTracker allows runtime memory enablement at low run strategy', () => {
   const tracker = new CodingSessionTracker(['general'], [], [], [], {
     memoryAutonomyEnabled: true,
     thinkingDepth: 'fast',
@@ -491,7 +491,7 @@ test('CodingSessionTracker failed-verification reminder is delivered once per ed
   assert.equal(consumeVerificationFailedReminder(tracker), null)
 })
 
-test('CodingSessionTracker suppresses failed-verification reminders at low thinking depth', () => {
+test('CodingSessionTracker suppresses failed-verification reminders at low run strategy', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'], [], [], [], {
     thinkingDepth: 'fast',
   })

@@ -212,7 +212,7 @@ test('runAutomaticVerification returns a follow-up reminder in remind mode', asy
   assert.match(result.followupMessage ?? '', /src\/main\.ts/)
 })
 
-test('runAutomaticVerification suppresses remind-mode follow-up at low thinking depth', async () => {
+test('runAutomaticVerification suppresses remind-mode follow-up at low run strategy', async () => {
   const snapshot = createSnapshot()
   let verificationRan = false
   const result = await runAutomaticVerification({
@@ -332,7 +332,7 @@ test('runAutomaticVerification blocks completion while a verification failure is
   assert.match(result.followupMessage ?? '', /expected true to be false/)
 })
 
-test('runAutomaticVerification suppresses active failure follow-up at low thinking depth', async () => {
+test('runAutomaticVerification suppresses active failure follow-up at low run strategy', async () => {
   const snapshot = createSnapshot({
     needsVerificationCommand: false,
     latestVerificationStatus: 'failed',

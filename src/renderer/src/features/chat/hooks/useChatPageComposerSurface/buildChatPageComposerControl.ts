@@ -34,11 +34,11 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   promptFeatures: true,
   skills: true,
   manualTests: true,
-  toolSurface: true,
+  toolSurface: false,
   runProfile: true,
   orchestrator: true,
   permissions: true,
-  thinkingDepth: true,
+  thinkingDepth: false,
   autoMemory: true,
 }
 

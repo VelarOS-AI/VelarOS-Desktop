@@ -833,9 +833,9 @@ export const enUSMessages = {
     composerPermissionFullAccessConfirmDescription:
       'High-risk auto-approval allows dangerous Git commands, recursive deletion, and non-workspace file mutations without another risk confirmation. Enable it only when you explicitly trust this task.',
     composerPermissionFullAccessConfirmAction: 'Enable high-risk auto',
-    composerToolSurface: 'Tool mode',
+    composerToolSurface: 'Tool parameters',
     composerToolSurfaceHint:
-      'Chooses the parameter schema tier exposed to the model for each enabled tool. It does not change which tools or plugins are available.',
+      'Tool parameter complexity is built into the selected run mode, not a separate session switch.',
     composerToolSurface_preset: 'Simple',
     composerToolSurface_preset_hint:
       'Show common actions and a few parameters. Lowest context cost.',
@@ -850,7 +850,7 @@ export const enUSMessages = {
       'Open batch, XML, script, and other advanced entrances for strong models.',
     composerRunProfile: 'Run mode',
     composerRunProfileHint:
-      'Presets tool count and system-prompt budgets. Picking a specific tier also syncs default thinking depth, tool mode, and orchestration. Team and experimental orchestration unlock only in Experimental mode.',
+      'Presets tool count, system-prompt budget, run strategy, tool parameter complexity, and orchestration. Team and experimental orchestration unlock only in Experimental mode.',
     composerRunProfile_auto: 'Smart',
     composerRunProfile_auto_hint:
       'Choose automatically from the current model context. Good as the default.',
@@ -1251,7 +1251,7 @@ export const enUSMessages = {
     modelContextSize: 'Captured snapshot size',
     providerRequestLedger: 'Provider request ledger',
     toolSchemaSavingsSummary:
-      'tool mode {profile} · schema {current}/{baseline} · saved {percent}%',
+      'tool parameters {profile} · schema {current}/{baseline} · saved {percent}%',
     modelContextSystem: 'System',
     modelContextMessages: 'Messages',
     modelContextMessageTitle: 'Message {index} · {role}',
@@ -2119,9 +2119,9 @@ export const enUSMessages = {
     tabTools: 'Tools',
     languageLabel: 'Interface language',
     languageHint: 'Switch the desktop interface language.',
-    thinkingDepthLabel: 'Thinking depth',
+    thinkingDepthLabel: 'Run strategy',
     thinkingDepthHint:
-      'Adjusts reasoning effort and thinking-token budget for each send.',
+      'Built into the selected run mode. Controls reasoning effort and verification intensity.',
     thinkingDepthFast: 'Low',
     thinkingDepthFastShort: 'Low',
     thinkingDepthBalanced: 'Default',
@@ -2130,7 +2130,7 @@ export const enUSMessages = {
     thinkingDepthDeepShort: 'High',
     teamMatrixTitle: 'Team Agent role matrix',
     teamMatrixHint:
-      'Configure provider, auto-selected model behavior, and maximum steps per role for each thinking depth.',
+      'Configure provider, auto-selected model behavior, and maximum steps per role for each run strategy.',
     teamMatrixStrategyLabel: 'Editing depth',
     teamMatrixWorkerLabel: 'Role',
     teamMatrixProviderLabel: 'Provider',
@@ -2715,7 +2715,6 @@ export const enUSMessages = {
       search_replace_in_files: 'Search & replace',
       rename_symbol: 'Rename symbol',
       run_command: 'Run command',
-      switch_tool_surface_profile: 'Switch tool mode',
       switch_run_profile: 'Switch run mode',
     },
     toolDescriptions: {
@@ -2961,8 +2960,6 @@ export const enUSMessages = {
       rename_symbol: 'Precisely rename a symbol across the entire project.',
       run_command:
         'Run a shell command in the workspace or any directory. Replaces both workspace and system command runners. Default cwd is the active workspace root; pass an absolute path to run anywhere.',
-      switch_tool_surface_profile:
-        'Switch the tool-parameter mode used by later model requests without enabling new tools.',
       switch_run_profile:
         'Switch the overall run mode used by later model requests, affecting tool exposure, prompt budget, and runtime defaults.',
     },

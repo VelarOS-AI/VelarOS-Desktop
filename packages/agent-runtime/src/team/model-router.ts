@@ -71,7 +71,7 @@ interface EvaluatedRouteCandidate {
 /**
  * 子 Agent 模型路由器。
  *
- * 每个 worker 可以按思考深度、worker 类型和路由类别选择不同 provider/model。
+ * 每个 worker 可以按运行策略、worker 类型和路由类别选择不同 provider/model。
  * 这里会综合用户配置、provider 健康状态、OpenRouter 限制和模型评分，输出 runtimeOverride。
  */
 class TeamRouter {
@@ -99,7 +99,7 @@ class TeamRouter {
     const workerConfig = this.createOpenRouterWorkerConfig(
       systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
     )
-    // 先按思考深度和 worker 配置得到 provider 优先级。
+    // 先按运行策略和 worker 配置得到 provider 优先级。
     const orderedProviders = this.buildOrderedProviders(
       workerConfig,
       category,
@@ -202,7 +202,7 @@ class TeamRouter {
         category,
         provider: chatConfig.provider,
         model,
-        reason: `${systemConfig.thinkingDepth} thinking depth uses shared chat model for ${workerType}/${category}; provider-level Team configuration is only enabled for OpenRouter.`,
+        reason: `${systemConfig.thinkingDepth} run strategy uses shared chat model for ${workerType}/${category}; provider-level Team configuration is only enabled for OpenRouter.`,
         timestamp: now,
       },
     }
@@ -570,7 +570,7 @@ class TeamRouter {
       selection.allowedModels && !selection.allowedModels.isEmpty
       ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
       : ''
-    return `${strategy} thinking depth ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
+    return `${strategy} run strategy ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
   }
 }
 

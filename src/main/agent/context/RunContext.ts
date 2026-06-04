@@ -56,7 +56,7 @@ interface BuildSystemPromptArgs {
   codingSignals: Nullable<CodingContextSignals>
   /** 用户选择的提示词特性。 */
   promptFeatures?: ChatPromptFeatureId[]
-  /** 本次请求选择的思考深度。 */
+  /** 本次请求使用的运行策略。 */
   thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
   runProfile?: LooseOptional<RunProfileId>
   promptBudget?: LooseOptional<{

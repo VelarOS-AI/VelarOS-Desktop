@@ -144,7 +144,7 @@ class CodingSessionTracker {
   private activeToolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId
   private activeRunProfile: RunProfileSelectionId = DefaultRunProfileSelectionId
   private readonly memoryAutonomyEnabled: boolean
-  private readonly thinkingDepth: ThinkingDepth
+  private thinkingDepth: ThinkingDepth
   private readonly workspaceKernelExternalTouchCooldownMs: number
   private readonly normalizeWorkspaceRelativePath: (raw: string) => LooseOptional<string>
   /** auto-approve 时预置的全局一次性 notice，第一个工具调用消费后清空，整会话只展示一次。 */
@@ -267,7 +267,7 @@ class CodingSessionTracker {
   /**
    * 为子 Agent 派生一个隔离的会话追踪器。
    *
-   * 复制「配置类」状态（启用/激活的工具类别、prompt 特性、思考深度、profile、
+   * 复制「配置类」状态（启用/激活的工具类别、prompt 特性、运行策略、profile、
    * 以及当前会话审批的只读快照），但**重置所有易变运行态**：editVersion、
    * modifiedPaths、工具调用去重指纹、验证熔断计数、提醒版本、boundToolContext 等。
    *
@@ -878,6 +878,11 @@ class CodingSessionTracker {
 
   public getToolSurfaceProfile(): ToolSurfaceProfileId {
     return this.activeToolSurfaceProfile
+  }
+
+  public setThinkingDepth(thinkingDepth: ThinkingDepth): ThinkingDepth {
+    this.thinkingDepth = thinkingDepth
+    return this.thinkingDepth
   }
 
   public setToolSurfaceProfile(

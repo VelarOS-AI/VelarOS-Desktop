@@ -1,6 +1,5 @@
 import React, { Fragment, useEffect, useState } from 'react'
 import {
-  BrainIcon,
   CaretRightIcon,
   ChatsCircleIcon,
   DatabaseIcon,
@@ -14,7 +13,6 @@ import {
   QuestionMarkIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
-  WrenchIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -26,14 +24,11 @@ import { SettingsPanelDialog } from '@velaros/ui-foundation/overlays/SettingsPan
 import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
 
 import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
-import { ToolSurfaceProfileIds } from '@shared/constants/toolSurfaceProfiles'
 import type {
   BrowserControlMode,
   ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
-  ThinkingDepth,
-  ToolSurfaceProfileId,
 } from '@shared/types'
 import {
   BusinessCascadingMenu,
@@ -141,22 +136,12 @@ export interface ComposerAddMenuOrchestratorProps {
 }
 
 export interface ComposerAddMenuExecutionProps {
-  showThinkingDepthControl: boolean
   showAutoMemoryControl: boolean
   showPermissionControl: boolean
-  thinkingDepth: ThinkingDepth
-  thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
   autoMemoryEnabled: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => void
   updateAutoMemoryEnabled: (enabled: boolean) => void
-  updateThinkingDepth: (strategy: ThinkingDepth) => void
-}
-
-export interface ComposerAddMenuToolSurfaceProps {
-  showToolSurfaceControl: boolean
-  toolSurfaceProfile: ToolSurfaceProfileId
-  updateToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
 }
 
 export interface ComposerAddMenuRunProfileProps {
@@ -194,7 +179,6 @@ export interface ComposerAddMenuProps {
   menu: ComposerAddMenuMenuProps
   attachments: ComposerAddMenuAttachmentsProps
   execution: ComposerAddMenuExecutionProps
-  toolSurface: ComposerAddMenuToolSurfaceProps
   runProfile: ComposerAddMenuRunProfileProps
   orchestrator: ComposerAddMenuOrchestratorProps
   features: ComposerAddMenuFeaturesProps
@@ -211,18 +195,13 @@ export function ComposerAddMenu({
   },
   attachments: { showAddFilesItem, onSelectFilesClick },
   execution: {
-    showThinkingDepthControl,
     showAutoMemoryControl,
     showPermissionControl,
-    thinkingDepth,
-    thinkingDepthOptions,
     autoMemoryEnabled,
     permissionApprovalMode,
     updatePermissionApprovalMode,
     updateAutoMemoryEnabled,
-    updateThinkingDepth,
   },
-  toolSurface: { showToolSurfaceControl, toolSurfaceProfile, updateToolSurfaceProfile },
   runProfile: {
     showRunProfileControl,
     runProfile,
@@ -419,24 +398,6 @@ export function ComposerAddMenu({
                     />
                   </div>
                 ) : null
-              case 'thinking-depth':
-                return showThinkingDepthControl ? (
-                  <Button
-                    variant="ghost"
-                    size="block"
-                    {...menu.getSubmenuTriggerProps<HTMLButtonElement>('thinking-depth', {
-                      className: menu.classes.item,
-                    })}
-                    disabled={disabled}
-                  >
-                    <BrainIcon size={14} />
-                    <ComposerMenuItemBody
-                      label={t('settings.thinkingDepthLabel')}
-                      help={t('settings.thinkingDepthHint')}
-                    />
-                    <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
-                  </Button>
-                ) : null
               case 'auto-memory':
                 return showAutoMemoryControl ? (
                   <div
@@ -459,24 +420,6 @@ export function ComposerAddMenu({
                       className={styles.composerMenuSwitch}
                     />
                   </div>
-                ) : null
-              case 'tool-surface':
-                return showToolSurfaceControl ? (
-                  <Button
-                    variant="ghost"
-                    size="block"
-                    {...menu.getSubmenuTriggerProps<HTMLButtonElement>('tool-surface', {
-                      className: menu.classes.item,
-                    })}
-                    disabled={disabled}
-                  >
-                    <WrenchIcon size={14} />
-                    <ComposerMenuItemBody
-                      label={t('chat.composerToolSurface')}
-                      help={t('chat.composerToolSurfaceHint')}
-                    />
-                    <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
-                  </Button>
                 ) : null
               case 'run-profile':
                 return showRunProfileControl ? (
@@ -623,33 +566,6 @@ export function ComposerAddMenu({
             </BusinessCascadingSubmenuSection>
           )}
 
-          {showThinkingDepthControl && activeSubmenuId === 'thinking-depth' && (
-            <BusinessCascadingSubmenuSection
-              menu={menu}
-              submenuWidth="13rem"
-              header={t('settings.thinkingDepthLabel')}
-            >
-              {thinkingDepthOptions.map((option) => {
-                const selected = option.value === thinkingDepth
-
-                return (
-                  <BusinessCascadingMenuItem
-                    menu={menu}
-                    key={option.value}
-                    selected={selected}
-                    onClick={() => {
-                      updateThinkingDepth(option.value)
-                      menu.close()
-                    }}
-                    disabled={disabled}
-                  >
-                    <Text className={menu.classes.itemLabel}>{option.label}</Text>
-                  </BusinessCascadingMenuItem>
-                )
-              })}
-            </BusinessCascadingSubmenuSection>
-          )}
-
           {showPermissionControl && activeSubmenuId === 'permissions' && (
             <BusinessCascadingSubmenuSection
               menu={menu}
@@ -678,36 +594,6 @@ export function ComposerAddMenu({
                     >
                       {option.label}
                     </Text>
-                  </BusinessCascadingMenuItem>
-                )
-              })}
-            </BusinessCascadingSubmenuSection>
-          )}
-
-          {showToolSurfaceControl && activeSubmenuId === 'tool-surface' && (
-            <BusinessCascadingSubmenuSection
-              menu={menu}
-              submenuWidth="15rem"
-              header={t('chat.composerToolSurface')}
-            >
-              {ToolSurfaceProfileIds.map((profile) => {
-                const selected = profile === toolSurfaceProfile
-                const labelKey = `chat.composerToolSurface_${profile}` as MessageKey
-                const hintKey = `chat.composerToolSurface_${profile}_hint` as MessageKey
-
-                return (
-                  <BusinessCascadingMenuItem
-                    menu={menu}
-                    key={profile}
-                    selected={selected}
-                    title={t(hintKey)}
-                    onClick={() => {
-                      updateToolSurfaceProfile(profile)
-                      menu.close()
-                    }}
-                    disabled={disabled}
-                  >
-                    <Text className={menu.classes.itemLabel}>{t(labelKey)}</Text>
                   </BusinessCascadingMenuItem>
                 )
               })}

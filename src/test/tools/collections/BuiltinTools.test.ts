@@ -75,6 +75,11 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
+test('tool surface switching is no longer exposed as a standalone builtin control tool', () => {
+  assert.equal(Object.hasOwn(builtinTools, 'switch_tool_surface_profile'), false)
+  assert.equal(Object.hasOwn(builtinTools, 'switch_run_profile'), true)
+})
+
 test('update_plan is available only when plan prompt feature is enabled', () => {
   const createContext = (enabledPromptFeatures: ChatPromptFeatureId[]) =>
     ({
@@ -1920,7 +1925,6 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
         'workspace_roots',
         'show_user_action_cards',
         'switch_run_profile',
-        'switch_tool_surface_profile',
       ],
       listToolCategories: () => [
         {
@@ -1931,11 +1935,6 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
             { name: 'workspace_roots', description: '查看或切换工作区 root。', permissions: [] },
             { name: 'show_user_action_cards', description: '请求用户动作。', permissions: [] },
             { name: 'switch_run_profile', description: '切换运行模式。', permissions: [] },
-            {
-              name: 'switch_tool_surface_profile',
-              description: '切换工具 surface。',
-              permissions: [],
-            },
           ],
         },
       ],
@@ -1954,7 +1953,7 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
   assert.equal(residentTools.get('workspace_roots'), true)
   assert.equal(residentTools.get('show_user_action_cards'), true)
   assert.equal(residentTools.get('switch_run_profile'), true)
-  assert.equal(residentTools.get('switch_tool_surface_profile'), true)
+  assert.equal(residentTools.has('switch_tool_surface_profile'), false)
   assert.equal(residentTools.has('suggest_system_tool_install'), true)
 })
 
@@ -3617,37 +3616,6 @@ test('show_user_action_cards requires an explicit blocking mode', () => {
   })
 
   assert.equal(parsed.success, false)
-})
-
-test('switch_tool_surface_profile updates the current coding session surface', async () => {
-  let activeProfile: ToolSurfaceProfileId = 'guided'
-  const result = (await builtinTools.switch_tool_surface_profile.execute(
-    {
-      profile: 'expert',
-      reason: '需要自定义表单 XML。',
-    },
-    {
-      abortSignal: new AbortController().signal,
-      codingSession: {
-        getToolSurfaceProfile: () => activeProfile,
-        setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => {
-          activeProfile = profile
-          return activeProfile
-        },
-      },
-    } as any
-  )) as {
-    changed: boolean
-    previousProfile: ToolSurfaceProfileId
-    activeProfile: ToolSurfaceProfileId
-    message: string
-  }
-
-  assert.equal(result.changed, true)
-  assert.equal(result.previousProfile, 'guided')
-  assert.equal(result.activeProfile, 'expert')
-  assert.equal(activeProfile, 'expert')
-  assert.match(result.message, /Advanced/)
 })
 
 test('switch_run_profile updates the current coding session run mode', async () => {

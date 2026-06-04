@@ -1,5 +1,4 @@
 import {
-  BrainIcon,
   CursorClickIcon,
   DatabaseIcon,
   FileCodeIcon,
@@ -7,28 +6,21 @@ import {
   ListChecksIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
-  WrenchIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement, ReactNode } from 'react'
 
 import { Inline } from '@velaros/ui-foundation/layout/Inline'
 
-import {
-  DefaultSessionAutoMemoryEnabled,
-  DefaultSystemConfig,
-} from '@shared/constants/config'
+import { DefaultSessionAutoMemoryEnabled } from '@shared/constants/config'
 import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
-import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
   BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
-  ThinkingDepth,
-  ToolSurfaceProfileId,
 } from '@shared/types'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
@@ -44,20 +36,6 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-function resolveThinkingDepthLabel(
-  thinkingDepth: ThinkingDepth,
-  t: (key: MessageKey) => string
-): string {
-  switch (thinkingDepth) {
-    case 'fast':
-      return t('settings.thinkingDepthFastShort')
-    case 'deep':
-      return t('settings.thinkingDepthDeepShort')
-    case 'balanced':
-      return t('settings.thinkingDepthBalancedShort')
-  }
-}
-
 export interface ComposerActiveChipsBarProps {
   t: (key: MessageKey) => string
   disabled: boolean
@@ -65,17 +43,12 @@ export interface ComposerActiveChipsBarProps {
   planModeActive: boolean
   onClearPlanMode: () => void
   isOrchestratorModeActive: boolean
-  showThinkingDepthChip: boolean
-  thinkingDepth: ThinkingDepth
-  thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
   showAutoMemoryChip: boolean
   autoMemoryEnabled: boolean
   onEnableAutoMemory: () => void
   hasPermissionControl: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   onResetPermissionToLowRisk: () => void
-  toolSurfaceProfile: ToolSurfaceProfileId
-  onClearToolSurface: () => void
   runProfile: RunProfileSelectionId
   onClearRunProfile: () => void
   browserControlMode: BrowserControlMode
@@ -97,17 +70,12 @@ export function ComposerActiveChipsBar({
   planModeActive,
   onClearPlanMode,
   isOrchestratorModeActive,
-  showThinkingDepthChip,
-  thinkingDepth,
-  thinkingDepthOptions,
   showAutoMemoryChip,
   autoMemoryEnabled,
   onEnableAutoMemory,
   hasPermissionControl,
   permissionApprovalMode,
   onResetPermissionToLowRisk,
-  toolSurfaceProfile,
-  onClearToolSurface,
   runProfile,
   onClearRunProfile,
   browserControlMode,
@@ -121,23 +89,12 @@ export function ComposerActiveChipsBar({
   updatePromptFeatureGroup,
   updateSelectedSkill,
 }: ComposerActiveChipsBarProps): Nullable<ReactElement> {
-  const activeThinkingDepthLabel =
-    resolveThinkingDepthLabel(thinkingDepth, t) ??
-    thinkingDepthOptions.find((option) => option.value === thinkingDepth)?.label
-  const activeThinkingDepthTitle = `${t('settings.thinkingDepthLabel')}: ${activeThinkingDepthLabel}`
-
-  const showNonDefaultThinkingDepthChip =
-    showThinkingDepthChip && thinkingDepth !== DefaultSystemConfig.thinkingDepth
   const showAutoMemoryDisabledChip =
     showAutoMemoryChip && autoMemoryEnabled !== DefaultSessionAutoMemoryEnabled
   const autoMemoryChipTitle = `${t('memory.autoMemoryLabel')}: ${t('memory.autoMemoryDisabledShort')}`
   const showFullAccessPermissionChip =
     hasPermissionControl && permissionApprovalMode === 'full-access'
   const permissionChipTitle = `${t('chat.composerPermissions')}: ${t('chat.composerPermissionFullAccess')}`
-  const showToolSurfaceChip = toolSurfaceProfile !== DefaultToolSurfaceProfileId
-  const toolSurfaceChipTitle = `${t('chat.composerToolSurface')}: ${t(
-    `chat.composerToolSurface_${toolSurfaceProfile}`
-  )}`
   const showRunProfileChip = runProfile !== DefaultRunProfileSelectionId
   const runProfileChipTitle = `${t('chat.composerRunProfile')}: ${t(
     `chat.composerRunProfile_${runProfile}`
@@ -189,19 +146,6 @@ export function ComposerActiveChipsBar({
               />,
             ]
           : []
-      case 'thinking-depth':
-        return showNonDefaultThinkingDepthChip
-          ? [
-              <ComposerActiveChip
-                key={slot}
-                chipDataPluginId="thinking-depth"
-                title={activeThinkingDepthTitle}
-                label={activeThinkingDepthTitle}
-                icon={<BrainIcon size={12} />}
-                showRemoveButton={false}
-              />,
-            ]
-          : []
       case 'auto-memory':
         return showAutoMemoryDisabledChip
           ? [
@@ -229,21 +173,6 @@ export function ComposerActiveChipsBar({
                 disabled={disabled}
                 onRemove={onResetPermissionToLowRisk}
                 removeAriaLabel={permissionChipTitle}
-              />,
-            ]
-          : []
-      case 'tool-surface':
-        return showToolSurfaceChip
-          ? [
-              <ComposerActiveChip
-                key={slot}
-                chipDataPluginId="tool-surface"
-                title={toolSurfaceChipTitle}
-                label={toolSurfaceChipTitle}
-                icon={<WrenchIcon size={12} />}
-                disabled={disabled}
-                onRemove={onClearToolSurface}
-                removeAriaLabel={toolSurfaceChipTitle}
               />,
             ]
           : []

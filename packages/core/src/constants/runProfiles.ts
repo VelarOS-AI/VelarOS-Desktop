@@ -1,8 +1,3 @@
-import {
-  assertRunProfileId,
-  parseOptionalRunProfileSelectionId,
-  resolveRunProfileSelectionId,
-} from './typedFieldAsserts'
 import type {
   ExperimentalRunFeatureDefinition,
   ExperimentalRunFeatureId,
@@ -13,6 +8,11 @@ import type {
   RunProfileSelectionId,
   ToolCategoryId,
 } from '../types'
+
+import {
+  assertRunProfileId,
+  parseOptionalRunProfileSelectionId,
+} from './typedFieldAsserts'
 
 const AutoRunProfileSelectionId: RunProfileSelectionId = 'auto'
 
@@ -135,6 +135,16 @@ function getRunProfileDefaults(
   return getRunProfileDefinition(profile).defaults
 }
 
+function getRunProfileSelectionDefaults(
+  profile: RunProfileSelectionId
+): Nullable<RunProfileDefaults> {
+  if (profile === AutoRunProfileSelectionId) {
+    return null
+  }
+
+  return getRunProfileDefaults(assertRunProfileId(profile, 'runProfile.defaults'))
+}
+
 function getRunProfileAutomaticToolCategories(
   profile: RunProfileId
 ): readonly ToolCategoryId[] {
@@ -207,6 +217,7 @@ export {
   getRunProfileBudget,
   getRunProfileDefaults,
   getRunProfileDefinition,
+  getRunProfileSelectionDefaults,
   isRunProfileExperimentalFeatureAllowed,
   resolveRunProfileForRuntime,
   RunProfileDefinitions,

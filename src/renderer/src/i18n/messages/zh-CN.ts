@@ -803,9 +803,9 @@ export const zhCNMessages = {
     composerPermissionFullAccessConfirmDescription:
       '高风险自动批准会自动放行危险 Git 命令、递归删除和非工作区文件修改等高风险确认。只在你明确信任当前任务时启用。',
     composerPermissionFullAccessConfirmAction: '启用高风险自动',
-    composerToolSurface: '工具模式',
+    composerToolSurface: '工具参数',
     composerToolSurfaceHint:
-      '选择已启用工具暴露给模型的参数 schema 档位，不改变工具或插件是否可用。',
+      '工具参数复杂度由运行模式内置决定，不作为独立会话开关。',
     composerToolSurface_preset: '简易',
     composerToolSurface_preset_hint: '只给模型常用操作和少量参数，最省上下文。',
     composerToolSurface_guided: '标准',
@@ -816,7 +816,7 @@ export const zhCNMessages = {
     composerToolSurface_expert_hint: '开放批量、XML、脚本等高级入口，适合强模型。',
     composerRunProfile: '运行模式',
     composerRunProfileHint:
-      '预设工具数量与系统提示词预算；选具体档位时会同步默认思考深度、工具模式与编排开关。「实验」才解锁 Team 与实验编排。',
+      '预设工具数量、系统提示词预算、运行策略、工具参数复杂度与编排开关。「实验」才解锁 Team 与实验编排。',
     composerRunProfile_auto: '自动',
     composerRunProfile_auto_hint: '根据当前模型上下文自动选择，适合作为默认值。',
     composerRunProfile_tiny: '极简',
@@ -1192,7 +1192,7 @@ export const zhCNMessages = {
     downloadTurnCount: '轮次数',
     modelContextSize: '捕获快照体量',
     providerRequestLedger: 'Provider 请求账本',
-    toolSchemaSavingsSummary: '工具模式 {profile} · schema {current}/{baseline} · 节省 {percent}%',
+    toolSchemaSavingsSummary: '工具参数 {profile} · schema {current}/{baseline} · 节省 {percent}%',
     modelContextSystem: '系统提示词',
     modelContextMessages: '消息',
     modelContextMessageTitle: '消息 {index} · {role}',
@@ -2040,9 +2040,9 @@ export const zhCNMessages = {
     tabTools: '工具',
     languageLabel: '界面语言',
     languageHint: '切换桌面端界面显示语言。',
-    thinkingDepthLabel: '思考深度',
+    thinkingDepthLabel: '运行策略',
     thinkingDepthHint:
-      '调整每次发送时模型的 reasoning 强度与思考 token 预算。',
+      '由运行模式内置决定，用于控制 reasoning 强度与验证力度。',
     thinkingDepthFast: '低',
     thinkingDepthFastShort: '低',
     thinkingDepthBalanced: '默认',
@@ -2050,7 +2050,7 @@ export const zhCNMessages = {
     thinkingDepthDeep: '高',
     thinkingDepthDeepShort: '高',
     teamMatrixTitle: '团队代理角色矩阵',
-    teamMatrixHint: '按不同思考深度配置各个角色的供应商、自动选模策略和最大步数。',
+    teamMatrixHint: '按不同运行策略配置各个角色的供应商、自动选模策略和最大步数。',
     teamMatrixStrategyLabel: '编辑深度',
     teamMatrixWorkerLabel: '角色',
     teamMatrixProviderLabel: '供应商',
@@ -2611,7 +2611,6 @@ export const zhCNMessages = {
       search_replace_in_files: '全局搜索替换',
       rename_symbol: '重命名符号',
       run_command: '运行命令',
-      switch_tool_surface_profile: '切换工具模式',
       switch_run_profile: '切换运行模式',
     },
     toolDescriptions: {
@@ -2808,8 +2807,6 @@ export const zhCNMessages = {
       search_replace_in_files: '在工作区所有文件中执行文本/正则搜索替换。',
       rename_symbol: '全项目精确重命名符号，不误改注释或字符串中的同名词。',
       run_command: '在工作区或任意目录运行 shell 命令，覆盖工作区指令和系统指令。',
-      switch_tool_surface_profile:
-        '切换后续模型请求使用的工具参数模式，只改变已可见工具的参数复杂度。',
       switch_run_profile:
         '切换后续模型请求使用的综合运行模式，影响工具暴露、提示词预算和运行默认值。',
     },

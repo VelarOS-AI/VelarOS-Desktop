@@ -230,7 +230,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
   }
 
-  /** 仅在 OpenRouter 支持或可能自动路由到 reasoning 模型时注入 thinking depth。 */
+  /** 仅在 OpenRouter 支持或可能自动路由到 reasoning 模型时注入运行策略。 */
   private shouldInjectOpenRouterReasoning(routing: NormalizedOpenRouterRouting): boolean {
     if (!routing.thinkingDepth || routing.useFreeModelsForDebug) {
       return false

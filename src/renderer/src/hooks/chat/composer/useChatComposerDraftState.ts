@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
+import {
+  DefaultRunProfileSelectionId,
+  getRunProfileSelectionDefaults,
+} from '@shared/constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
   BrowserControlMode,
@@ -329,9 +332,13 @@ export function useChatComposerDraftState({
   )
   const setRunProfile = useCallback(
     (runProfile: RunProfileSelectionId): void => {
-      setDraft({ runProfile })
+      const defaults = getRunProfileSelectionDefaults(runProfile)
+      setDraft({
+        runProfile,
+        toolSurfaceProfile: defaults?.toolSurfaceProfile ?? defaultToolSurfaceProfile,
+      })
     },
-    [setDraft]
+    [defaultToolSurfaceProfile, setDraft]
   )
   const setSelection = useCallback(
     (selection: ChatInputSelectionRange): void => {

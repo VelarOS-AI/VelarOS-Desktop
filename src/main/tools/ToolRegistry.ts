@@ -343,7 +343,7 @@ class ToolRegistry {
     return this.surfaceCatalog.describeForContext(toolName, entry.tool, ctx)
   }
 
-  /** 估算指定工具模式下工具 schema 序列化后的字符数。 */
+  /** 估算指定工具参数复杂度下工具 schema 序列化后的字符数。 */
   public estimateToolsSerializedCharsForProfile(
     ctx: ToolContext,
     profile: ToolSurfaceProfileId,

@@ -373,6 +373,7 @@ class SoloStreamLoop<
       } = preparedRunPlan
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
       let allowedTools = preparedRunPlan.allowedTools
+      const activeThinkingDepth = runProfileDefinition.defaults.thinkingDepth
 
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
       const promptStartedAt = Date.now()
@@ -400,7 +401,7 @@ class SoloStreamLoop<
         },
         toolContext: args.toolContext,
         codingSignals,
-        thinkingDepth: args.config.thinkingDepth ?? args.systemConfig.thinkingDepth,
+        thinkingDepth: activeThinkingDepth,
         promptFeatures: args.config.promptFeatures,
         runProfile,
         promptBudget,

@@ -1,5 +1,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
+import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
+import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import { AppError } from '@shared/error'
 import type {
   AppLocale,
@@ -239,20 +241,29 @@ export function useChatSessionActions({
 
   const setSessionRunProfile = useCallback(
     (runProfile: ChatSessionRunProfile): void => {
+      const defaults = getRunProfileSelectionDefaults(runProfile)
+      const thinkingDepth = defaults?.thinkingDepth ?? defaultThinkingDepth
+      const toolSurfaceProfile = defaults?.toolSurfaceProfile ?? DefaultToolSurfaceProfileId
+
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.runProfile !== runProfile
+          session.id === prev.activeSessionId &&
+          (session.runProfile !== runProfile ||
+            session.thinkingDepth !== thinkingDepth ||
+            session.toolSurfaceProfile !== toolSurfaceProfile)
             ? {
                 ...session,
                 runProfile,
+                thinkingDepth,
+                toolSurfaceProfile,
                 updatedAt: Date.now(),
               }
             : session
         ),
       }))
     },
-    [setState]
+    [defaultThinkingDepth, setState]
   )
 
   const setSessionModel = useCallback(

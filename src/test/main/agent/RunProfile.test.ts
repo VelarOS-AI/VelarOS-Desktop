@@ -79,7 +79,6 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
       'workspace_roots',
       'show_user_action_cards',
       'switch_run_profile',
-      'switch_tool_surface_profile',
       'update_plan',
       'get_plan',
       'velaros_workspace_search',
@@ -105,7 +104,6 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
   assert.ok(result.allowedTools.includes('workspace_roots'))
   assert.equal(result.allowedTools.includes('show_user_action_cards'), false)
   assert.equal(result.allowedTools.includes('switch_run_profile'), false)
-  assert.equal(result.allowedTools.includes('switch_tool_surface_profile'), false)
   assert.equal(result.allowedTools.includes('update_plan'), false)
   assert.equal(result.allowedTools.includes('get_plan'), false)
   assert.equal(result.allowedTools.includes('run_command'), false)
@@ -119,7 +117,6 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
       'run_command',
       'show_user_action_cards',
       'switch_run_profile',
-      'switch_tool_surface_profile',
       'update_plan',
       'velaros_workspace_apply_edit',
       'velaros_workspace_prepare_edit',
@@ -161,7 +158,6 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     'update_plan',
     'get_plan',
     'switch_run_profile',
-    'switch_tool_surface_profile',
     'workspace_roots',
     'run_command',
     'suggest_system_tool_install',
@@ -203,7 +199,6 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     'workspace_roots',
     'show_user_action_cards',
     'switch_run_profile',
-    'switch_tool_surface_profile',
   ]) {
     assert.ok(compact.allowedTools.includes(toolName), `compact should reserve ${toolName}`)
   }

@@ -16,7 +16,6 @@ const CompactResidentBootstrapToolNames = [
   ...TinyResidentBootstrapToolNames,
   'show_user_action_cards',
   'switch_run_profile',
-  'switch_tool_surface_profile',
 ] as const
 
 const BalancedResidentBootstrapToolNames = [
@@ -40,7 +39,6 @@ const ResidentBootstrapToolNames = [
   'workspace_roots',
   'show_user_action_cards',
   'switch_run_profile',
-  'switch_tool_surface_profile',
   'run_command',
   'suggest_system_tool_install',
 ] as const

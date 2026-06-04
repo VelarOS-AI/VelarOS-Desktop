@@ -23,7 +23,7 @@ export interface ModelAdapterConfig {
   baseURL: string
   /** 用户上传的自定义 provider adapter。 */
   adapter?: LooseOptional<AgentProviderAdapterConfig>
-  /** 本次请求期望的模型思考深度；adapter 会按 provider 能力映射为 reasoning/thinking 参数。 */
+  /** 本次请求期望的模型运行策略；adapter 会按 provider 能力映射为 reasoning/thinking 参数。 */
   thinkingDepth?: LooseOptional<ThinkingDepth>
 }
 

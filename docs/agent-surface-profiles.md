@@ -245,9 +245,8 @@ interface AgentSurfaceMemoryPolicy {
 - 真删除只能由用户在 Memory 管理页面执行。
 - 模型不暴露 `delete_memory`。
 - 模型侧浏览/召回工具不允许 `includeArchived`，否则归档不可见语义会被破坏。
-- `fast` 思考深度不自动召回、不自动写入记忆。
-- `balanced` 正常召回和自动写入。
-- `deep` 使用更深召回预算和更严格去重/合并。
+- 自动写入由会话级自动记忆开关控制，不再挂在运行策略档位上。
+- 运行模式只影响召回预算、上下文预算和去重/合并力度。
 - Memory 管理台是显式管理场景：可以手动调用记忆工具，但不做聊天页式自动沉淀。
 
 ### Model Policy
@@ -652,7 +651,7 @@ resolve surface profile
 
 - 初始工具类别来自 profile。
 - restore approved categories 由 profile 控制。
-- memory autonomy 由 profile + thinking depth 决定。
+- memory autonomy 由 profile 和会话级自动记忆开关决定。
 - profile 禁止时，`enableToolCategories` 必须拒绝越权分类。
 
 ### PromptState

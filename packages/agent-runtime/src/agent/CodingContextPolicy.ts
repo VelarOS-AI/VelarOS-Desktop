@@ -12,7 +12,7 @@ interface CodingContextCollectOptions {
   memoryMode?: CodingContextMemoryMode
   /** 调用来源，用于识别内部工作台探针/短任务。 */
   developerContext?: LooseOptional<AgentDeveloperContext>
-  /** 当前会话思考深度；auto 召回会跟随深度收窄或放大。 */
+  /** 当前会话运行策略；auto 召回会跟随策略收窄或放大。 */
   thinkingDepth?: LooseOptional<ThinkingDepth>
 }
 
@@ -86,9 +86,9 @@ function resolveCodingContextCollectionPolicy(
 
   switch (thinkingDepthPolicy) {
     case 'off':
-      return createPolicy('off', 'thinking-depth-fast')
+      return createPolicy('off', 'run-strategy-fast')
     case 'deep':
-      return createPolicy('deep', 'thinking-depth-deep')
+      return createPolicy('deep', 'run-strategy-deep')
     default:
       break
   }

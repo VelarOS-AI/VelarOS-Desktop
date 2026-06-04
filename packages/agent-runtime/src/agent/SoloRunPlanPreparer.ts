@@ -6,13 +6,15 @@ import type {
   ModelRequestOptions,
   RunProfileId,
   RunProfileSelectionId,
+  ThinkingDepth,
   ToolCategoryId,
   ToolDescriptor,
+  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
 import {
-  agentRunPlanComposer,
   type AgentRunPlan,
+  agentRunPlanComposer,
   type BuildAgentRunPlanInput,
 } from './control-plane'
 import { createInternalFollowUpMessage } from './history'
@@ -32,6 +34,8 @@ interface SoloRunPlanCodingSession {
   getBudgetOverrideToolCategories(): ToolCategoryId[]
   getBudgetOverrideToolNames(): string[]
   isToolCategoryAllowed(categoryId: ToolCategoryId): boolean
+  setThinkingDepth?(thinkingDepth: ThinkingDepth): ThinkingDepth
+  setToolSurfaceProfile?(profile: ToolSurfaceProfileId, reason?: string): ToolSurfaceProfileId
   getToolUsageScores?: () => Readonly<Record<string, number>>
   setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
   collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => string[]
@@ -104,6 +108,11 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
   })
   const runProfile = resolvedRunProfile.profile
   const runProfileDefinition = RunProfileDefinitions[runProfile]
+  input.toolContext.codingSession.setThinkingDepth?.(runProfileDefinition.defaults.thinkingDepth)
+  input.toolContext.codingSession.setToolSurfaceProfile?.(
+    runProfileDefinition.defaults.toolSurfaceProfile,
+    `run profile ${runProfile}`
+  )
   if (!runProfileDefinition.automaticToolCategories.isEmpty) {
     input.toolContext.codingSession.enableToolCategories(
       [...runProfileDefinition.automaticToolCategories],

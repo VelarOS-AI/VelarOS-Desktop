@@ -1,6 +1,6 @@
 # Tool Surface Profiles
 
-> 状态：第一版落地设计。本文补充 `docs/agent-surface-profiles.md`：Agent Surface 决定“这个场景能做什么”，Tool Surface Profile 决定“同一个工具以多复杂的形态暴露给模型”。
+> 状态：已收敛为 Run Profile 的内部机制。Agent Surface 决定“这个场景能做什么”；Run Profile 决定本轮预算、运行策略和工具参数复杂度。Tool Surface Profile 仍作为底层 schema adapter 存在，但不再是用户或模型可单独切换的外层模式。
 
 ## 背景
 
@@ -10,8 +10,8 @@ VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分
 
 - 能力弱或成本敏感的模型被迫阅读完整复杂 schema，容易误填参数。
 - 能力强的模型又需要 escape hatch，例如自定义表单 XML、批量卡片和精细字段。
-- 用户可能想让当前聊天临时切到“简单工具模式”，但现在只能通过模型策略间接影响。
-- 模型遇到工具不够用时，只能继续硬试，不能明确申请更高复杂度的工具表面。
+- 不同运行档位需要不同工具参数复杂度，但这不应该成为第二套外层控制面。
+- 模型遇到工具不够用时，应申请切换综合运行模式，而不是单独切工具表面。
 
 因此需要一套正交于工具分类和权限的 `ToolSurfaceProfile`。
 
@@ -23,7 +23,7 @@ VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分
 | --- | --- | --- | --- |
 | 能力域 | 模型可以访问哪类能力 | `ToolCategory` / `PromptFeature` / `AgentSurfaceProfile` | 保持不变 |
 | 风险授权 | 某个高风险动作能不能执行 | permissions / confirmation / approval | 保持不变 |
-| 表面复杂度 | 同一个工具给模型看多复杂的参数 | 目前没有 | `ToolSurfaceProfile` |
+| 表面复杂度 | 同一个工具给模型看多复杂的参数 | `RunProfile.defaults.toolSurfaceProfile` | 内部 `ToolSurfaceProfile` |
 
 这三条轴不能混在一起。切换到 `expert` 不应该自动启用 Office、Workspace 或 Browser；它只表示“如果某个工具本来已经可见，就优先展示更完整的 schema”。
 
@@ -36,35 +36,31 @@ VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分
 | `direct` | 较强模型、工程任务 | 暴露当前主 schema，允许细粒度参数 | Workspace edit operations、完整搜索参数 |
 | `expert` | 需要 escape hatch 的强模型 | 暴露 raw XML、script、batch、底层句柄 | 自定义表单 XML、脚本执行、复杂事务 |
 
-默认建议：
+默认映射：
 
-- 聊天页默认 `guided`。
-- Dev/dev-workbench 可默认 `direct`。
-- 高成本强模型可以默认 `direct`，但不直接默认 `expert`。
-- `expert` 应该由用户选择或模型明确申请，避免 schema 膨胀和误用。
+- `tiny -> preset`
+- `compact -> guided`
+- `balanced -> direct`
+- `expanded -> expert`
 
-## 用户选择与模型申请
+## 外层控制
 
-用户侧入口放在聊天页 `+` 菜单，和插件、思考深度、权限模式并列。它是一个会话级设置：
+聊天页 `+` 菜单只暴露 `运行模式`。用户选择具体 Run Profile 后，renderer 和 runtime 会同步应用对应的运行策略和工具参数复杂度：
 
 ```text
 + Add Menu
-  -> Tools
-    -> Tool Surface
-      -> Preset
-      -> Guided
-      -> Direct
-      -> Expert
+  -> Run mode
+      -> Auto / Minimal / Light / Balanced / Experimental
 ```
 
-模型侧保留申请权：当它判断当前 profile 不够完成任务时，可以调用切换工具申请更高或更低的 profile。产品语义不是“模型获得权限”，而是“模型请求换一套更合适的工具说明和 schema”。用户之后仍可以从 `+` 菜单改回来。
+模型侧也只保留 `switch_run_profile`。当它判断当前工具预算或参数复杂度不够时，申请更高的综合运行模式；需要省上下文时申请更低的综合运行模式。
 
 切换规则：
 
-- 用户选择立即生效，优先级高于模型默认判断。
-- 模型可以调用 `switch_tool_surface_profile` 切换当前执行中的 profile。
-- 切换 profile 不改变已启用工具分类、不授予插件、不跳过权限批准。
-- profile 变化只影响后续模型请求看到的工具描述和 schema。
+- 用户选择运行模式立即写入会话 draft/session。
+- `auto` 在 runtime 按模型上下文窗口解析成具体 Run Profile。
+- 运行模式变化不改变已启用工具分类、不授予插件、不跳过风险确认。
+- 内部 tool surface 变化只影响后续模型请求看到的工具描述和 schema。
 
 ## Runtime 状态
 
@@ -83,9 +79,9 @@ interface CodingSessionTracker {
 }
 ```
 
-`ChatSendRequest` 后续应增加可选 `toolSurfaceProfile`。Renderer 在 `+` 菜单里选择后随发送请求传给 main，main 用它初始化 `CodingSessionTracker`。没有显式选择时使用 surface/model policy 的默认值。
+`ChatSendRequest.toolSurfaceProfile` 保留为兼容字段，但聊天页不再单独发送用户选择。Renderer 发送前按 Run Profile defaults 派生；runtime 在解析 `auto` 后再次按实际 Run Profile 写入 `CodingSessionTracker`。
 
-Renderer 同时把用户选择保存到 `ChatSession.toolSurfaceProfile`，与 thinking depth、风险确认模式一样随会话持久化。旧会话没有该字段时恢复为默认 `guided`。
+旧会话中的 `ChatSession.toolSurfaceProfile` 保留用于兼容和调试，不作为新的外层控制来源。
 
 ## Tool Contract
 
@@ -168,9 +164,8 @@ ToolExecutionPolicy
 
 1. 新增 `ToolSurfaceProfileId` 类型和 profile 定义。
 2. `CodingSessionTracker` 保存当前 profile。
-3. 新增 `switch_tool_surface_profile`，模型可申请切换。
-4. `ToolRegistry` 和 `ToolExecutionPolicy` 读取并使用 selected surface。
-5. `show_user_action_cards` 提供 `preset/guided/expert` 三种 surface：
+3. `ToolRegistry` 和 `ToolExecutionPolicy` 读取并使用 selected surface。
+4. `show_user_action_cards` 提供 `preset/guided/expert` 三种 surface：
    - `preset`：预制卡片和表单，适合低能力模型开箱即用。
    - `guided`：结构化动作卡片，支持常见按钮和 formPreset。
    - `expert`：完整 schema，支持 `formXml`。
@@ -197,11 +192,12 @@ ToolExecutionPolicy
 
 ## UI 接入计划
 
-`+` 菜单不直接操作工具注册表，而是更新 composer draft 的 `toolSurfaceProfile`：
+`+` 菜单不直接操作工具注册表，也不暴露单独的 tool surface 菜单；它只更新 composer draft 的 `runProfile`。工具参数复杂度由运行模式内置派生：
 
 ```text
 Composer draft
-  -> toolSurfaceProfile
+  -> runProfile
+  -> RunProfile.defaults.toolSurfaceProfile
   -> ChatSendRequest.toolSurfaceProfile
   -> AgentRunner
   -> CodingSessionTracker
@@ -209,17 +205,17 @@ Composer draft
 
 展示建议：
 
-- 当前 profile 作为 active chip 显示，例如 `Tools: Guided`。
-- 菜单里给每个 profile 一句短说明，不展示内部 schema 细节。
-- 如果模型调用切换工具，流里展示一条轻量工具卡：`工具表面已切换为 Expert`。
+- 当前运行模式作为 active chip 显示，例如 `运行模式：实验`。
+- 菜单里给每个运行模式一句短说明，不展示内部 schema 细节。
+- 如果模型需要更大工具预算或更复杂参数，调用 `switch_run_profile`。
 
 ## 测试
 
 必须覆盖：
 
-- 默认 profile 为 `guided`。
-- 用户传入 profile 后 `CodingSessionTracker` 初始化正确。
-- 模型调用 `switch_tool_surface_profile` 后后续 tool schema 使用新 surface。
+- 默认 `auto` 会解析到实际运行模式，并应用对应 tool surface。
+- 用户传入 run profile 后 `CodingSessionTracker` 初始化正确。
+- 模型调用 `switch_run_profile` 后后续请求使用新运行模式 defaults。
 - `show_user_action_cards` 的 preset/guided 输入能 normalize 成主 schema。
 - `expert` 的 `formXml` 仍可用。
 - 工具 schema 字节估算按 profile 缓存，不能复用旧 profile 的体积。

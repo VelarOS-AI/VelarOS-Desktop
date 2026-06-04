@@ -69,10 +69,10 @@ function buildOpenRouterTeamExport(matrix: TeamModelMatrix): OpenRouterTeamConfi
     version: TeamModelConfigTemplateVersion,
     comments: {
       'zh-CN': [
-        'strategies.<depth>.<role>.allowedModels 是该角色在对应思考深度下允许使用的模型列表。',
+        'strategies.<depth>.<role>.allowedModels 是该角色在对应运行策略下允许使用的模型列表。',
       ],
       'en-US': [
-        'strategies.<depth>.<role>.allowedModels is the list of models that role may use at the matching thinking depth.',
+        'strategies.<depth>.<role>.allowedModels is the list of models that role may use at the matching run strategy.',
       ],
     },
     strategies: Object.fromEntries(

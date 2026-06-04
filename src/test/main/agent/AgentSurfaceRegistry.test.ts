@@ -4,6 +4,8 @@
  * summary: 主进程 · 智能体：验证智能体界面注册表的核心行为与回归场景。
  * area: main
  */
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -114,7 +116,7 @@ test('chat and dev workbench surfaces derive identical initial tool policy', () 
   }
 })
 
-test('fast thinking depth keeps memory autonomy when session auto memory is enabled', () => {
+test('fast run strategy keeps memory autonomy when session auto memory is enabled', () => {
   const profile = AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' })
   const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
     profile,

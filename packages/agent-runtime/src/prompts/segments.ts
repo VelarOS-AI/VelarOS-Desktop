@@ -193,27 +193,21 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     )
   }
 
-  if (hasRuntimeTool(snapshot, 'switch_tool_surface_profile')) {
-    lines.push(
-      `2) 工具模式：当前 ${snapshot.toolSurfaceProfile}；它只改变单工具参数复杂度，不启用新工具/插件，也不跳过风险审批。参数不够时说明原因后再切换。`
-    )
-  }
-
   if (hasRuntimeTool(snapshot, 'tool_find') && hasRuntimeTool(snapshot, 'show_user_action_cards')) {
     lines.push(
-      '3) 插件/连接器和风险审批是外设依赖：不要重复调用被拦截工具；按页表依赖请求用户动作，必须等待时 blocking=true。'
+      '2) 插件/连接器和风险审批是外设依赖：不要重复调用被拦截工具；按页表依赖请求用户动作，必须等待时 blocking=true。'
     )
   }
 
   if (hasRuntimeTool(snapshot, 'tool_reflect')) {
     lines.push(
-      '4) tool_reflect 只做一次性隐藏调用，不能调用 control-role 工具；反射前必须先 tool_read(ids:["tool:<name>"], detail:"schema_preview") 获取权威 inputSchema，不要根据工具名或相似工具猜字段；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
+      '3) tool_reflect 只做一次性隐藏调用，不能调用 control-role 工具；反射前必须先 tool_read(ids:["tool:<name>"], detail:"schema_preview") 获取权威 inputSchema，不要根据工具名或相似工具猜字段；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
     )
   }
 
   if (hasRuntimeTool(snapshot, 'run_command') || hasRuntimeToolCategory(snapshot, 'system-control')) {
     lines.push(
-      '5) system command：先确认执行环境；设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+      '4) system command：先确认执行环境；设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
   }
 
@@ -475,14 +469,14 @@ function buildThinkingDepthPrompt(depth?: LooseOptional<ThinkingDepth>): string 
   switch (depth) {
     case 'fast':
       return [
-        `当前思考深度：${describeThinkingDepth(depth)}。`,
+        `当前运行策略：${describeThinkingDepth(depth)}。`,
         '- 只补足完成当前请求必需的上下文，避免横向扩散。',
         '- 优先选择最直接可交付路径；不为低风险细节停住。',
         '- 回复保持简洁，聚焦结果和必要依据。',
       ].join('\n')
     case 'deep':
       return [
-        `当前思考深度：${describeThinkingDepth(depth)}。`,
+        `当前运行策略：${describeThinkingDepth(depth)}。`,
         '- 在落定方案前主动扩大上下文，检查上下游约束、隐藏依赖和潜在副作用。',
         '- 对初始判断保持怀疑，必要时比较多个可行方案并说明取舍。',
         '- 更偏向正确性、鲁棒性和长期可维护性，而不是最小编辑量。',
@@ -490,7 +484,7 @@ function buildThinkingDepthPrompt(depth?: LooseOptional<ThinkingDepth>): string 
       ].join('\n')
     default:
       return [
-        `当前思考深度：${describeThinkingDepth(depth)}。`,
+        `当前运行策略：${describeThinkingDepth(depth)}。`,
         '- 先补足避免明显误判所需的上下文，但不要做无边界调研。',
         '- 在速度、正确性和改动范围之间做稳妥折中。',
         '- 只有当取舍会影响结果时才展开方案比较，其余情况下直接推进。',
@@ -503,8 +497,8 @@ function createThinkingDepthPromptSegment(
   depth?: LooseOptional<ThinkingDepth>
 ): PromptSegmentDefinition {
   return createTextPromptSegment({
-    id: 'runtime.thinking-depth',
-    label: 'Thinking Depth',
+    id: 'runtime.run-strategy',
+    label: 'Run Strategy',
     stability: 'dynamic',
     source: 'runtime',
     priority: PromptSegmentPriority.runtimeAdvice - 30,
@@ -824,7 +818,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => snapshot.runProfile !== 'tiny',
       text: [
         `运行模式：当前生效 ${snapshot.runProfile}。auto 由模型上下文窗口解析；balanced 保持默认稳定体验；compact/tiny 压缩工具和提示词；expanded 面向大上下文强模型。`,
-        `工具模式：当前 ${snapshot.toolSurfaceProfile}。运行模式只给默认值，用户或后续开关可以显式覆盖。`,
+        `工具参数复杂度由运行模式内置决定，当前为 ${snapshot.toolSurfaceProfile}。不要把它当作独立开关；需要更强或更省的运行策略时只切换运行模式。`,
         '当前模式不够时，先简短说明需要更多上下文/工具，再调用 switch_run_profile 申请切换。',
       ].join('\n'),
     }),

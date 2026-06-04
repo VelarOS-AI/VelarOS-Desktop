@@ -206,7 +206,7 @@ test('AirJelly reasoning adds OpenRouter reasoning effort to request bodies', ()
   })
 })
 
-test('AirJelly reasoning maps thinking depth to OpenRouter effort', () => {
+test('AirJelly reasoning maps run strategy to OpenRouter effort', () => {
   const init = {
     method: 'POST',
     body: JSON.stringify({

@@ -430,7 +430,6 @@
   --composer-plugin-bg: rgba(var(--status-red-rgb), 0.11);
 }
 
-.activePluginChip[data-plugin-id='thinking-depth'],
 .activePluginChip[data-plugin-id='run-profile'],
 .activePluginChip[data-plugin-id='office-latex-pdf'] {
   --composer-plugin-fg: #7c3aed;
@@ -452,7 +451,6 @@
   --composer-plugin-bg: rgba(220, 38, 38, 0.1);
 }
 
-.activePluginChip[data-plugin-id='tool-surface'],
 .activePluginChip[data-plugin-id='office-presentation'] {
   --composer-plugin-fg: #d97706;
   --composer-plugin-bg: rgba(217, 119, 6, 0.12);

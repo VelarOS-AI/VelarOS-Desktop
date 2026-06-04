@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 
+import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -185,6 +186,7 @@ export function useChatComposerSubmission({
 
       const baseSubmission = await buildComposerMessage(input, [...files], locale)
       const browserElementContext = formatBrowserElementSelectionsForPrompt(browserElementSelections)
+      const runProfileDefaults = getRunProfileSelectionDefaults(runProfile)
       const submission = {
         ...baseSubmission,
         displayText: baseSubmission.displayText,
@@ -202,7 +204,7 @@ export function useChatComposerSubmission({
         promptFeatures,
         runProfile,
         selectedSkillIds: [...selectedSkillIds],
-        toolSurfaceProfile,
+        toolSurfaceProfile: runProfileDefaults?.toolSurfaceProfile ?? toolSurfaceProfile,
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),
         isGuidance,

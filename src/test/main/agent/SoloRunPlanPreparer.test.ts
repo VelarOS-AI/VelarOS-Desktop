@@ -13,8 +13,10 @@ import { prepareSoloRunPlanForTurn } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   RunProfileSelectionId,
+  ThinkingDepth,
   ToolCategoryId,
   ToolDescriptor,
+  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
 function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
@@ -54,6 +56,8 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   const enabledCategories: ToolCategoryId[] = ['general']
   const enableCalls: Array<{ categories: ToolCategoryId[]; reason: string | undefined }> = []
   const visibleToolSets: string[][] = []
+  const thinkingDepths: ThinkingDepth[] = []
+  const toolSurfaceProfiles: ToolSurfaceProfileId[] = []
   const logged: Array<{ message: string; payload: unknown }> = []
   const allowedCategoryIds = new Set<ToolCategoryId>([
     'general',
@@ -77,6 +81,14 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
       return categories
     },
     getEnabledToolCategories: () => [...enabledCategories],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => {
+      thinkingDepths.push(thinkingDepth)
+      return thinkingDepth
+    },
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => {
+      toolSurfaceProfiles.push(profile)
+      return profile
+    },
     getBudgetOverrideToolCategories: () => [],
     getBudgetOverrideToolNames: () => [],
     isToolCategoryAllowed: (categoryId: ToolCategoryId) => allowedCategoryIds.has(categoryId),
@@ -147,6 +159,8 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   })
 
   assert.equal(result.runProfile, 'expanded')
+  assert.equal(thinkingDepths.at(-1), 'deep')
+  assert.equal(toolSurfaceProfiles.at(-1), 'expert')
   assert.deepEqual(enableCalls[0], {
     categories: ['web', 'knowledge'],
     reason: 'run profile expanded',

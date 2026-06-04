@@ -148,10 +148,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['verification-command'],
     },
   }),
-  metadataEntry('switch_tool_surface_profile', {
-    exposure: residentToolExposure(45, CompactAndLargerExposureProfiles),
-    render: { leadingKind: 'tool-catalog' },
-  }),
   metadataEntry('suggest_system_tool_install', {
     exposure: residentToolExposure(60, ExpandedExposureProfiles),
     render: { leadingKind: 'install', dedicatedRender: true },

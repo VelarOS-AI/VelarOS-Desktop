@@ -3,8 +3,6 @@ import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
-  ThinkingDepth,
-  ToolSurfaceProfileId,
 } from '@shared/types'
 import {
   type ChatInputManualTestPromptOption,
@@ -25,15 +23,10 @@ export interface ChatInputComposerAddMenuBridgeInput {
   setComposerOfficeDetailOpen: (open: boolean) => void
   onSelectFilesClick: () => void
   hasOrchestratorControl: boolean
-  hasThinkingDepthControl: boolean
   hasAutoMemoryControl: boolean
   hasPermissionControl: boolean
-  thinkingDepth: ThinkingDepth
-  thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
   autoMemoryEnabled: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
-  canChooseToolSurface: boolean
-  toolSurfaceProfile: ToolSurfaceProfileId
   canChooseRunProfile: boolean
   runProfile: RunProfileSelectionId
   canUseOrchestrator: boolean
@@ -50,9 +43,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   selectedSkillIdSet: ReadonlySet<string>
   updateOrchestratorMode: ComposerAddMenuProps['orchestrator']['updateOrchestratorMode']
   updatePermissionApprovalMode: ComposerAddMenuProps['execution']['updatePermissionApprovalMode']
-  updateToolSurfaceProfile: ComposerAddMenuProps['toolSurface']['updateToolSurfaceProfile']
   updateRunProfile: ComposerAddMenuProps['runProfile']['updateRunProfile']
-  updateThinkingDepth: ComposerAddMenuProps['execution']['updateThinkingDepth']
   updateAutoMemoryEnabled: ComposerAddMenuProps['execution']['updateAutoMemoryEnabled']
   updateBrowserControlMode: ComposerAddMenuProps['features']['updateBrowserControlMode']
   updatePromptFeature: ComposerAddMenuProps['features']['updatePromptFeature']
@@ -90,14 +81,8 @@ export function buildChatInputComposerAddMenuProps(
     },
     execution: {
       ...input,
-      showThinkingDepthControl: input.hasThinkingDepthControl,
       showAutoMemoryControl: input.hasAutoMemoryControl,
       showPermissionControl: input.hasPermissionControl,
-    },
-    toolSurface: {
-      showToolSurfaceControl: input.canChooseToolSurface,
-      toolSurfaceProfile: input.toolSurfaceProfile,
-      updateToolSurfaceProfile: input.updateToolSurfaceProfile,
     },
     runProfile: {
       showRunProfileControl: input.canChooseRunProfile,

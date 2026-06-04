@@ -302,8 +302,6 @@ export function normalizeIncomingFile(file: File, index: number): File {
 export const ComposerSubmenuIds: ComposerSubmenuId[] = [
   'plugins',
   'skills',
-  'thinking-depth',
-  'tool-surface',
   'run-profile',
   'permissions',
   'tests',

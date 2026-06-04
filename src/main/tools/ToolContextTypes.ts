@@ -351,7 +351,7 @@ export interface SubAgentRuntimeOverride {
   model: string
   /** 模型请求参数。 */
   modelRequestOptions?: ModelRequestOptions
-  /** 本次子 Agent 模型思考深度。 */
+  /** 本次子 Agent 模型运行策略。 */
   thinkingDepth?: ThinkingDepth
   /** 临时 API key。 */
   apiKey: string

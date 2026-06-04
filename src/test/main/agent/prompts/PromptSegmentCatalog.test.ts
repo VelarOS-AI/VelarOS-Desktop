@@ -41,7 +41,6 @@ const defaultGeneralToolCategory = createToolCategorySummary('general', '通用�
   'tool_map',
   'tool_reflect',
   'show_user_action_cards',
-  'switch_tool_surface_profile',
   'switch_run_profile',
   'search_conversation_history',
   'read_evidence',
@@ -237,6 +236,7 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
   assert.match(capabilityMap.text, /tool_reflect/)
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
   assert.match(capabilityMap.text, /风险审批/)
+  assert.doesNotMatch(capabilityMap.text, /工具模式/)
   assert.doesNotMatch(capabilityMap.text, /插件\/权限/)
   assert.doesNotMatch(capabilityMap.text, /确认输入、权限/)
   assert.doesNotMatch(capabilityMap.text, /不启用新工具\/插件\/权限/)

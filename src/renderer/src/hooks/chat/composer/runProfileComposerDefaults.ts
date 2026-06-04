@@ -1,4 +1,4 @@
-import { RunProfileDefinitions } from '@shared/constants/runProfiles'
+import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
 import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -24,7 +24,11 @@ function resolveComposerRunProfileDefaults(
     return null
   }
 
-  const defaults = RunProfileDefinitions[input.profile].defaults
+  const defaults = getRunProfileSelectionDefaults(input.profile)
+  if (!defaults) {
+    return null
+  }
+
   return {
     thinkingDepth: defaults.thinkingDepth,
     toolSurfaceProfile: defaults.toolSurfaceProfile,

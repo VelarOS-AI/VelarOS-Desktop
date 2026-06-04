@@ -86,13 +86,13 @@ test('ContextBuilder includes role skill prompt segments as stable context', () 
   )
 })
 
-test('ContextBuilder injects thinking depth as dynamic runtime guidance', () => {
+test('ContextBuilder injects run strategy as dynamic runtime guidance', () => {
   const context = new ContextBuilder()
     .registerPromptSegment(createThinkingDepthPromptSegment('deep'))
     .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
     .build()
 
-  assert.match(context.systemPrompt, /当前思考深度：高/)
+  assert.match(context.systemPrompt, /当前运行策略：高/)
   assert.match(context.systemPrompt, /隐藏依赖和潜在副作用/)
   assert.match(context.systemPrompt, /不要暴露隐藏思考过程/)
   assert.deepEqual(
@@ -100,19 +100,19 @@ test('ContextBuilder injects thinking depth as dynamic runtime guidance', () => 
     [
       'core.identity',
       'core.brand-voice',
-      'runtime.thinking-depth',
+      'runtime.run-strategy',
       'runtime.internal-implementation-boundary',
     ]
   )
 })
 
-test('ContextBuilder keeps fast thinking depth free of verification guidance', () => {
+test('ContextBuilder keeps lightweight run strategy free of verification guidance', () => {
   const context = new ContextBuilder()
     .registerPromptSegment(createThinkingDepthPromptSegment('fast'))
     .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
     .build()
 
-  assert.match(context.systemPrompt, /当前思考深度：低/)
+  assert.match(context.systemPrompt, /当前运行策略：低/)
   assert.doesNotMatch(context.systemPrompt, /验证以最高信号/)
   assert.match(context.systemPrompt, /回复保持简洁/)
 })

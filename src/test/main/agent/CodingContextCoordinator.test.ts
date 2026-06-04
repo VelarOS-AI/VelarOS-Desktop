@@ -143,7 +143,7 @@ test('CodingContextCoordinator skips semantic recall for trivial chat input', as
   assert.equal(counters.searchKnowledge ?? 0, 0)
 })
 
-test('CodingContextCoordinator disables recall for fast thinking depth', async () => {
+test('CodingContextCoordinator disables recall for fast run strategy', async () => {
   const counters: Record<string, number> = {}
   const coordinator = createCoordinator({
     counters,
@@ -219,7 +219,7 @@ test('CodingContextCoordinator keeps deep recall when the prompt asks for memory
   assert.equal(counters['searchKnowledgeLimit:7'], 1)
 })
 
-test('CodingContextCoordinator promotes recall for deep thinking depth', async () => {
+test('CodingContextCoordinator promotes recall for deep run strategy', async () => {
   const counters: Record<string, number> = {}
   const coordinator = createCoordinator({ counters })
 

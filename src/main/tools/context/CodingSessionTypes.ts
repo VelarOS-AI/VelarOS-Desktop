@@ -115,9 +115,9 @@ export interface ToolCodingSessionApi {
   getEnabledToolCategories: () => ToolCategoryId[]
   /** 读取本轮实际注入模型 schema 的工具类别。 */
   getActiveToolCategories: () => ToolCategoryId[]
-  /** 当前会话暴露给模型的工具模式复杂度。 */
+  /** 当前会话暴露给模型的工具参数复杂度。 */
   getToolSurfaceProfile: () => ToolSurfaceProfileId
-  /** 切换当前会话暴露给模型的工具模式复杂度。 */
+  /** 切换当前会话暴露给模型的工具参数复杂度。 */
   setToolSurfaceProfile: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
   /** 当前会话的综合运行模式。 */
   getRunProfile: () => RunProfileSelectionId

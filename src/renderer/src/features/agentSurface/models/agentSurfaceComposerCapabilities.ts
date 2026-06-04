@@ -8,8 +8,8 @@ import {
  * 记忆管理台只暴露记忆相关与少量必要的组合器控制。
  *
  * 后端 `memory-manager` profile 已把可用工具收敛到 `memory` 分类；这里同步收口前端「+」菜单，
- * 隐藏编排、工具面、运行档位、自动记忆、计划、插件、技能、测例与附件等聊天页能力。
- * 仅保留思考深度与风险确认两项通用的必要控制。
+ * 隐藏编排、运行档位、自动记忆、计划、插件、技能、测例与附件等聊天页能力。
+ * 仅保留风险确认这种安全控制；运行策略由对应 agent surface 内置。
  */
 const MemoryManagerComposerCapabilities: ChatComposerCapabilities = {
   attachFiles: false,
@@ -20,7 +20,7 @@ const MemoryManagerComposerCapabilities: ChatComposerCapabilities = {
   runProfile: false,
   orchestrator: false,
   permissions: true,
-  thinkingDepth: true,
+  thinkingDepth: false,
   autoMemory: false,
 }
 

@@ -313,7 +313,7 @@ class TeamModelSelection {
       model: selectedModel,
       score: selectedScore === Number.NEGATIVE_INFINITY ? 0 : selectedScore,
       mode: 'auto',
-      reason: `auto-selected best scored model for ${args.strategy} thinking depth/${args.category}`,
+      reason: `auto-selected best scored model for ${args.strategy} run strategy/${args.category}`,
     }
   }
 }

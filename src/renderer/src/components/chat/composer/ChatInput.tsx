@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { Text } from '@velaros/ui-foundation/display/Text'
 import { Textarea } from '@velaros/ui-foundation/forms/Textarea'
@@ -38,6 +37,7 @@ import {
   clampChatComposerInput,
   formatChatComposerLimitViolation,
 } from '@utils/chat/chatComposerLimits'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 import {
@@ -235,18 +235,13 @@ export function ChatInput({
     onOrchestratorModeChange,
   } = control.orchestrator ?? {}
   const {
-    thinkingDepth = 'balanced',
-    thinkingDepthOptions = [],
     autoMemoryEnabled = true,
     permissionApprovalMode = 'low-risk',
     onPermissionApprovalModeChange,
     onThinkingDepthChange,
     onAutoMemoryEnabledChange,
   } = control.execution ?? {}
-  const {
-    toolSurfaceProfile = 'guided',
-    onToolSurfaceProfileChange,
-  } = control.toolSurface ?? {}
+  const { onToolSurfaceProfileChange } = control.toolSurface ?? {}
   const {
     runProfile = 'auto',
     onRunProfileChange,
@@ -482,6 +477,7 @@ export function ChatInput({
     !!onPermissionApprovalModeChange ||
     !!onThinkingDepthChange ||
     !!onAutoMemoryEnabledChange ||
+    !!onRunProfileChange ||
     !!onBrowserControlModeChange ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
     !!manualTestPrompts.length ||
@@ -613,28 +609,15 @@ export function ChatInput({
     canAttachFiles: !!onFilesChange,
   }
   const composerAddMenuExecutionInput = {
-    hasThinkingDepthControl: !!onThinkingDepthChange,
     hasAutoMemoryControl: !!onAutoMemoryEnabledChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
-    thinkingDepth,
-    thinkingDepthOptions,
     autoMemoryEnabled,
     permissionApprovalMode,
-    updateThinkingDepth: (strategy: ThinkingDepth) => {
-      onThinkingDepthChange?.(strategy)
-    },
     updateAutoMemoryEnabled: (enabled: boolean) => {
       onAutoMemoryEnabledChange?.(enabled)
     },
     updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => {
       onPermissionApprovalModeChange?.(mode)
-    },
-  }
-  const composerAddMenuToolSurfaceInput = {
-    canChooseToolSurface: !!onToolSurfaceProfileChange,
-    toolSurfaceProfile,
-    updateToolSurfaceProfile: (profile: ToolSurfaceProfileId) => {
-      onToolSurfaceProfileChange?.(profile)
     },
   }
   const composerAddMenuRunProfileInput = {
@@ -688,7 +671,6 @@ export function ChatInput({
     ...composerAddMenuNavigationInput,
     ...composerAddMenuAttachmentInput,
     ...composerAddMenuExecutionInput,
-    ...composerAddMenuToolSurfaceInput,
     ...composerAddMenuRunProfileInput,
     ...composerAddMenuOrchestratorInput,
     ...composerAddMenuFeatureInput,
@@ -775,17 +757,12 @@ export function ChatInput({
           planModeActive={selectedPromptFeatures.has('plan')}
           onClearPlanMode={() => updatePromptFeature('plan', false)}
           isOrchestratorModeActive={isOrchestratorModeActive}
-          showThinkingDepthChip={!!onThinkingDepthChange}
-          thinkingDepth={thinkingDepth}
-          thinkingDepthOptions={thinkingDepthOptions}
           showAutoMemoryChip={!!onAutoMemoryEnabledChange}
           autoMemoryEnabled={autoMemoryEnabled}
           onEnableAutoMemory={() => onAutoMemoryEnabledChange?.(true)}
           hasPermissionControl={!!onPermissionApprovalModeChange}
           permissionApprovalMode={permissionApprovalMode}
           onResetPermissionToLowRisk={() => onPermissionApprovalModeChange?.('low-risk')}
-          toolSurfaceProfile={toolSurfaceProfile}
-          onClearToolSurface={() => onToolSurfaceProfileChange?.('guided')}
           runProfile={runProfile}
           onClearRunProfile={() => onRunProfileChange?.('auto')}
           browserControlMode={browserControlMode}

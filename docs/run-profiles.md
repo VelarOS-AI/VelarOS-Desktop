@@ -15,7 +15,7 @@
 - 当前模型适合哪个预算档位。
 - 本轮最多暴露多少工具。
 - 系统提示词最多保留多少字符。
-- 默认思考深度、工具模式、Solo/Team 和编排模式。
+- 默认运行策略、工具参数复杂度、Solo/Team 和编排模式。
 - 是否自动启用非插件实验能力。
 
 ## Profile 等级
@@ -36,7 +36,7 @@
 
 用户或模型显式选择具体 profile 时，优先于自动判断；重新选择 `auto` 会恢复自动判断。
 
-选择 Profile 只是设置一组默认值。用户随后单独打开插件、工具模式或其它开关时，显式选择优先于 Profile 的默认策略；预算裁剪会保留这些显式开启能力对应的工具。
+选择 Profile 是唯一的外层运行策略入口。插件、技能、风险确认等仍是独立能力/安全开关；运行策略、工具参数复杂度和编排默认值由 Profile 内置派生，不再作为并列会话开关。
 
 **Team 模式变更：** 旧版静态 DAG Team 已从主路径移除。复杂任务由主 Agent 通过 `dispatch_agent` 工具按需并行派发子 Agent；详见 [team-agent.md](./modules/team-agent.md)。
 
@@ -68,21 +68,22 @@ SoloStreamLoop turn start
 
 运行档位不授予权限、不启用插件、不绕过工具可用性。它只决定本轮 AI SDK tools 的可见工作集：以预估 schema 字符数为主预算，`maxToolCount` 只是软护栏；用户显式 page-in、热工具和常用控制工具会获得更高驻留优先级，但不能无限绕过固定内存空间。
 
-## 与工具模式的关系
+## 与工具参数复杂度的关系
 
-这两组选项是正交的：
+工具参数复杂度已经收敛为 Run Profile 的内部默认行为：
 
-- `Run Profile` 控制“总量和默认策略”：工具数量、系统提示词长度、低优先级上下文裁剪，以及思考深度、工具模式、Solo/Team、编排默认值。四个具体运行档位按位置默认对应四个工具模式：`tiny -> preset`、`compact -> guided`、`balanced -> direct`、`expanded -> expert`。
-- `Tool mode` 控制“单个工具的复杂度”：同一个工具给模型看 `simple/standard/full/advanced` 哪种参数形态。
+- `Run Profile` 控制“总量和运行策略”：工具数量、系统提示词长度、低优先级上下文裁剪、运行策略、工具参数复杂度、Solo/Team 和编排默认值。
+- 四个具体运行档位按位置内置对应四个工具参数复杂度：`tiny -> preset`、`compact -> guided`、`balanced -> direct`、`expanded -> expert`。
+- 用户和模型不再单独切换工具参数复杂度；需要更强或更省的工具表面时，统一切换运行模式。
 
-因此组合是允许的，例如：
+因此外层组合被简化为单个运行模式选择，例如：
 
-- `tiny + standard`：小模型只看到少量全局工具；工具模式影响很小。
-- `tiny + simple`：最省上下文，适合本地小模型。
-- `balanced + simple`：工具数量正常，但单工具参数保持简单。
-- `实验模式 + advanced`：强模型和大上下文场景。
+- `tiny`：最省上下文，适合本地小模型。
+- `compact`：压缩工具和提示词，保留常用能力。
+- `balanced`：默认工程和聊天体验。
+- `expanded`：强模型和大上下文场景，使用高级工具参数复杂度。
 
-运行档位会在用户选择时设置工具模式默认值；之后用户或模型显式切换工具模式时，以显式选择为准。`auto` 只影响运行档位解析，不直接改其它开关。
+`auto` 会在运行时按模型上下文窗口解析成具体档位，并应用该档位的内部默认值。
 
 ## 实验能力
 
@@ -98,7 +99,7 @@ SoloStreamLoop turn start
 核心定义集中在 `packages/core/src/constants/runProfiles.ts`，每个 profile 只分三层：
 
 - `budget`：工具 schema 字符数、工具数量软护栏和系统提示词长度上限。
-- `defaults`：思考深度、工具模式、Solo/Team、编排默认值。
+- `defaults`：运行策略、工具参数复杂度、Solo/Team、编排默认值。
 - `ExperimentalRunFeatureDefinitions`：实验能力与所需运行模式。
 - `automaticToolCategories`：运行时自动启用的非插件工具类别。
 
