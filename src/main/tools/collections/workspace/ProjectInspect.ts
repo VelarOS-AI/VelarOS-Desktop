@@ -1,6 +1,5 @@
 
 import { logRuntime } from '@velaros/core/logger'
-import { isArray, isObject, isPlainObject, isPresent, isString } from '@velaros/core/typeGuards'
 
 import type { VelaTool } from './Types'
 

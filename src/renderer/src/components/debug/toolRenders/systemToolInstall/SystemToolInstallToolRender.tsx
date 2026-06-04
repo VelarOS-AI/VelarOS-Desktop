@@ -1,11 +1,12 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
-import { peekLooseBoolean, peekLooseString, readRecord, StyleUtils } from '@utils'
+import { peekLooseBoolean, peekLooseString, readRecord } from '@utils'
 
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 
 import type { ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
+import { StyleUtils } from '@utils/style/style.utils'
 import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import type { MessageKey } from '@/i18n'

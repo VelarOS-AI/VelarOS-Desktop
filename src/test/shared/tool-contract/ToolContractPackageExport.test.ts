@@ -12,6 +12,7 @@ import { test } from 'bun:test'
 import {
   createToolSchemaBundle,
   defineToolContract,
+  isTrue,
 } from '@velaros/core'
 
 test('@velaros/core publishes the tool-contract subpath', () => {
@@ -28,4 +29,14 @@ test('@velaros/core publishes the tool-contract subpath', () => {
 test('@velaros/core source root re-exports tool-contract primitives', () => {
   assert.equal(typeof defineToolContract, 'function')
   assert.equal(typeof createToolSchemaBundle, 'function')
+})
+
+test('@velaros/core source root re-exports type guard primitives', () => {
+  const packageJson = JSON.parse(readFileSync('packages/core/package.json', 'utf8')) as {
+    exports: Record<string, unknown>
+  }
+
+  assert.equal(packageJson.exports['./typeGuards'], undefined)
+  assert.equal(isTrue(true), true)
+  assert.equal(isTrue(false), false)
 })

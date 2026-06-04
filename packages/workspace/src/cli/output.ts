@@ -1,4 +1,4 @@
-import { isPlainObject, isRecord, isString, isUndefined } from '@velaros/core/typeGuards'
+import { isPlainObject, isRecord, isString, isUndefined } from '@velaros/core'
 import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 
 import { WorkspaceError } from '../errors.js'

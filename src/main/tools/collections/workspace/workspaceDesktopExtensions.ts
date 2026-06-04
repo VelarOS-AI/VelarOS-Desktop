@@ -7,7 +7,6 @@
 import { z } from 'zod'
 
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
-import { isNumber } from '@velaros/core/typeGuards'
 import {
   refineRecursiveTraversalInput,
   requiredResultLimit,

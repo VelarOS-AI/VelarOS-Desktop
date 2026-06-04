@@ -17,7 +17,7 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import { BubbleTooltip, IconButton, Link } from '@velaros/ui-foundation'

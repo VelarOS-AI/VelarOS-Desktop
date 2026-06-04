@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from "@velaros/core/typeGuards";
+import { isPlainObject, isString } from "@velaros/core";
 
 import type { FixInput, FixResult, WorkspaceFixContext, WorkspaceFixer } from "../types/fix.js";
 import type { CommandProvider, WorkspaceProviders } from "../types/provider.js";

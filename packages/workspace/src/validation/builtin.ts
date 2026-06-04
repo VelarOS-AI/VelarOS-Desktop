@@ -1,4 +1,4 @@
-import { isPresent } from "@velaros/core/typeGuards";
+import { isPresent } from "@velaros/core";
 
 import type { PreparedTransaction } from "../types/edit.js";
 import type { CorePolicy } from "../types/policy.js";

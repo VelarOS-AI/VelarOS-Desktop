@@ -16,7 +16,6 @@
 import { z } from 'zod'
 
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
-import { isArray, isFalse, isNonBlankString, isPlainObject, isString } from '@velaros/core/typeGuards'
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 import type { ApplyResult, Diagnostic, FixResult, PreparedTransaction, ValidationResult } from '@velaros/workspace'

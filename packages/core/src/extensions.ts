@@ -90,7 +90,7 @@ type VelarosExtensionsGlobal = typeof globalThis & {
  * 与各 type-guard 函数。避免装配阶段里 `Log`（或后续依赖链）用到 `.isEmpty` / `.isBlank` 等时尚未就绪。
  *
  * **`TypeGuards` 命名空间对象不挂 `globalThis`**：需要整包当值传递时请
- * `import { TypeGuards } from '@velaros/core/typeGuards'`（包内可用相对路径）。
+ * `import { TypeGuards } from '@velaros/core'`（包内可用相对路径）。
  *
  * 渲染进程：`src/renderer/src/main.tsx` 顶部 `import '@velaros/core/extensions'`。
  * 主进程： `src/main/index.ts` 经 `@shared/extensions` 等价加载。

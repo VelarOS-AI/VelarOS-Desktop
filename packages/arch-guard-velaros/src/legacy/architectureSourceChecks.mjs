@@ -81,7 +81,6 @@ const RENDERER_BARREL_ONLY_IMPORTS = new Map([
   ['@/i18n/core/I18nProvider', '@/i18n'],
   ['@/i18n/core/i18n.shared', '@/i18n'],
   ['@/i18n/messages', '@/i18n'],
-  ['@utils/style/style.utils', '@utils'],
 ])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
   'src/main/storage/',
@@ -96,6 +95,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/bootstrap/FileLog.ts',
   'src/main/BrowserWorkspaceFileAccess.ts',
   'src/main/chat/contextRetrieval/ReferenceReader.ts',
+  'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
+  'src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
   'src/main/config/Store.ts',
   'src/main/system/service/SystemService.ts',
   'src/main/tools/collections/builtin/WaitForObservation.ts',
@@ -227,6 +228,12 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     )
   }
 
+  if (/import\s*\{[^}]*\bStyleUtils\b[^}]*\}\s*from\s*['"]@utils['"]/.test(source)) {
+    canonicalSection.add(
+      `${file} -> @utils: import StyleUtils from @utils/style/style.utils so lazy-loaded components do not pull the utils barrel.`
+    )
+  }
+
   for (const specifier of imports) {
     const barrelImport = RENDERER_BARREL_ONLY_IMPORTS.get(specifier)
     if (barrelImport) {
@@ -318,12 +325,22 @@ function checkSourceLayerImports(file, imports, sourceLayer, report) {
 
 function checkForbiddenExternalImports(file, imports, report) {
   const externalSection = report.section('Forbidden external imports')
+  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
 
   for (const specifier of imports) {
     for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
       if (specifier === forbiddenImport || specifier.startsWith(`${forbiddenImport}/`)) {
         externalSection.add(`${file} -> ${specifier}: ${reason}`)
       }
+    }
+
+    if (
+      specifier === '@velaros/core/typeGuards' &&
+      !relativeFile.startsWith('packages/core/src/')
+    ) {
+      externalSection.add(
+        `${relativeFile} -> ${specifier}: import type guard helpers from @velaros/core, or use globals in app runtime code. Do not import the core subpath.`
+      )
     }
   }
 }

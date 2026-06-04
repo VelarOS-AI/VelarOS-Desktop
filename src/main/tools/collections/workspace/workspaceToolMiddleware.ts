@@ -3,7 +3,6 @@ import {
   type DefineToolContractSurfaceInput,
   type ToolContractDescriptionSpec,
 } from '@velaros/core/tool-contract'
-import { isFalse, isFunction, isPlainObject } from '@velaros/core/typeGuards'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 import type { WorkspaceKernel } from '@velaros/workspace'

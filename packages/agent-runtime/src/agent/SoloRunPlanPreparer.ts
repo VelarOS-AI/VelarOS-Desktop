@@ -138,9 +138,12 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
       entry.tools.map((tool) => tool.name)
     ),
   })
-  const runPlan = agentRunPlanComposer.build({
+  const runPlanTurnInput = {
     turn: input.turn,
     history: input.history,
+    requestedRunProfile,
+  } satisfies Pick<BuildAgentRunPlanInput, 'turn' | 'history' | 'requestedRunProfile'>
+  const runPlanRuntimeInput = {
     roleRuntime: {
       providerId: input.roleRuntime.providerId,
       model: input.roleRuntime.model,
@@ -149,7 +152,8 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
       runProfileReason: resolvedRunProfile.reason,
       modelRequestOptions: input.roleRuntime.modelRequestOptions,
     },
-    requestedRunProfile,
+  } satisfies Pick<BuildAgentRunPlanInput, 'roleRuntime'>
+  const runPlanToolInput = {
     configuredTools: input.configuredTools ? [...input.configuredTools] : undefined,
     roleAllowedTools: [...input.roleAllowedTools],
     currentVisibleToolNames: input.toolContext.getCurrentVisibleToolNames(),
@@ -166,11 +170,36 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
       toolSchemaCandidateTools
     ),
     toolUsageScores: input.toolContext.codingSession.getToolUsageScores?.(),
+  } satisfies Pick<
+    BuildAgentRunPlanInput,
+    | 'configuredTools'
+    | 'roleAllowedTools'
+    | 'currentVisibleToolNames'
+    | 'enabledToolCategoryIds'
+    | 'budgetOverrideToolCategoryIds'
+    | 'budgetOverrideToolNames'
+    | 'visibleEnabledToolCategories'
+    | 'runtimeToolCategories'
+    | 'allowedToolCategoryIds'
+    | 'hasWorkspaceRoot'
+    | 'toolSchemaChars'
+    | 'toolUsageScores'
+  >
+  const runPlanRecoveryInput = {
     bootstrapState: input.bootstrapState,
     workspaceEvidenceSnapshot: input.toolContext.codingSession.getSnapshot(),
     collectNewlyEvictedPagedInTools: (evictedToolNames) =>
       input.toolContext.codingSession.collectNewlyEvictedPagedInTools?.(evictedToolNames) ??
       evictedToolNames,
+  } satisfies Pick<
+    BuildAgentRunPlanInput,
+    'bootstrapState' | 'workspaceEvidenceSnapshot' | 'collectNewlyEvictedPagedInTools'
+  >
+  const runPlan = agentRunPlanComposer.build({
+    ...runPlanTurnInput,
+    ...runPlanRuntimeInput,
+    ...runPlanToolInput,
+    ...runPlanRecoveryInput,
   })
 
   if (!runPlan.capabilities.requestedCategories.isEmpty) {

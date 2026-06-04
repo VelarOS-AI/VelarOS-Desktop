@@ -1,4 +1,4 @@
-import { isNull, isUndefined } from '@velaros/core/typeGuards'
+import { isNull, isUndefined } from '@velaros/core'
 import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 
 import { WorkspaceCliError, type WorkspaceCliRequest } from './types.js'

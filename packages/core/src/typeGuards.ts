@@ -3,7 +3,7 @@
  *
  * - 宿主在 `extensions.ts` 中把**同名函数**挂到 `globalThis`（如 **`isPresent` / `isString`**）；业务代码**优先直写全局函数**。
  * - **`TypeGuards`** 命名空间仅作模块导出；需要当值传递时请 **`import { TypeGuards } from '…'`**。**不**再通过全局变量暴露。
- * - 未加载 extensions 的包内测试可 **`import { isPresent, … } from '@velaros/core/typeGuards'`**。
+ * - 未加载 extensions 的包内测试可 **`import { isPresent, … } from '@velaros/core'`**。
  * - 业务代码禁止直接写 `=== null` / `!== null` / `=== undefined` / `!== undefined`（见 arch-guard），应使用上述守卫。
  * - 宽松 **`== null`** / **`!= null`** / **`== undefined`** / **`!= undefined`**（nullish）：分别用 **`!isPresent(...)`** / **`isPresent(...)`**；仅在**严格只要识别 `null`** 时用 **`isNull`** / **`isNotNull`**。
  *

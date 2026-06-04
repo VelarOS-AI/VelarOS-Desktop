@@ -26,10 +26,6 @@
       "types": "./dist/extensions.d.ts",
       "import": "./dist/extensions.js"
     },
-    "./typeGuards": {
-      "types": "./dist/typeGuards.d.ts",
-      "import": "./dist/typeGuards.js"
-    },
     "./result": {
       "types": "./dist/result.d.ts",
       "import": "./dist/result.js"

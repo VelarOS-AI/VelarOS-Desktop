@@ -3,7 +3,7 @@ import type { ComponentType, ReactElement } from 'react'
 
 import type { MessageKey } from '@/i18n'
 
-import type { SettingsFocusTarget, SettingsTab } from './settingsPageRouteModel.pure'
+import type { SettingsFocusTarget, SettingsTab } from './settingsPageTabs'
 
 export const PageIds = [
   'chat',

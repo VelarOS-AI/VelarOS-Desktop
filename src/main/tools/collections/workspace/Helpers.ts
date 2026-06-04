@@ -1,7 +1,5 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
-import { isPlainObject, isPresent } from '@velaros/core/typeGuards'
-
 import type { VelaTool, WorkspaceAuthorizationDecision } from './Types'
 
 /** coding 工具 execute 函数使用的上下文类型。 */

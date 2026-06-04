@@ -1,6 +1,6 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { readStringScalar,StyleUtils } from '@utils'
+import { readStringScalar } from '@utils'
 
 import { ImagePreviewDialog } from '@velaros/ui-foundation'
 
@@ -9,6 +9,7 @@ import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/t
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'

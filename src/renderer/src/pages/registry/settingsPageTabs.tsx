@@ -11,25 +11,57 @@ import {
 } from '@components/settings'
 import type { MessageKey, TranslateParams } from '@/i18n'
 
-import {
-  getVisibleSettingsTabRouteDefinitions,
-  SettingsTabRouteDefinitions,
-  type SettingsFocusTarget,
-  type SettingsTab,
-} from './settingsPageRouteModel.pure'
-
-export {
-  DefaultSettingsTab,
-  getSettingsTabForFocusTarget,
-  isSettingsFocusTarget,
-  isSettingsTab,
-  isSettingsTabVisible,
-} from './settingsPageRouteModel.pure'
-export type { SettingsFocusTarget, SettingsTab } from './settingsPageRouteModel.pure'
-
 type SettingsTranslate = (key: MessageKey, params?: TranslateParams) => string
 type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
 type ModelSettingsProviderCardRef = Parameters<typeof ModelSettingsSection>[0]['providerCardRef']
+
+interface SettingsTabRouteDefinitionBase {
+  value: string
+  labelKey: MessageKey
+  debugOnly?: boolean
+}
+
+export const SettingsTabRouteDefinitions = [
+  {
+    value: 'system',
+    labelKey: 'settings.tabSystem',
+  },
+  {
+    value: 'permissions',
+    labelKey: 'settings.tabPermissions',
+  },
+  {
+    value: 'model',
+    labelKey: 'settings.tabModel',
+  },
+  {
+    value: 'skills',
+    labelKey: 'settings.tabSkills',
+  },
+  {
+    value: 'tools',
+    labelKey: 'settings.tabTools',
+    debugOnly: true,
+  },
+] as const satisfies readonly SettingsTabRouteDefinitionBase[]
+
+export type SettingsTab = (typeof SettingsTabRouteDefinitions)[number]['value']
+
+export const DefaultSettingsTab = 'system' satisfies SettingsTab
+
+interface SettingsFocusTargetDefinitionBase {
+  value: string
+  tab: SettingsTab
+}
+
+export const SettingsFocusTargetDefinitions = [
+  {
+    value: 'provider',
+    tab: 'model',
+  },
+] as const satisfies readonly SettingsFocusTargetDefinitionBase[]
+
+export type SettingsFocusTarget = (typeof SettingsFocusTargetDefinitions)[number]['value']
 
 export interface SettingsTabRenderContext {
   providerCardRef: ProviderCardRef
@@ -71,13 +103,39 @@ export interface SettingsFocusTargets {
 export function getVisibleSettingsTabDefinitions(
   debugFeaturesEnabled: boolean
 ): readonly SettingsTabDefinition[] {
-  const visibleTabs = new Set(
-    getVisibleSettingsTabRouteDefinitions(debugFeaturesEnabled).map(
-      (definition) => definition.value
-    )
-  )
+  return SettingsTabDefinitions.filter((definition) => {
+    const debugOnly = (definition as { debugOnly?: boolean }).debugOnly
+    return !debugOnly || debugFeaturesEnabled
+  })
+}
 
-  return SettingsTabDefinitions.filter((definition) => visibleTabs.has(definition.value))
+export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {
+  return (
+    isString(value) &&
+    SettingsTabDefinitions.some((definition) => definition.value === value)
+  )
+}
+
+export function isSettingsTabVisible(value: SettingsTab, debugFeaturesEnabled: boolean): boolean {
+  return getVisibleSettingsTabDefinitions(debugFeaturesEnabled).some(
+    (definition) => definition.value === value
+  )
+}
+
+export function isSettingsFocusTarget(
+  value: LooseOptional<string>
+): value is SettingsFocusTarget {
+  return (
+    isString(value) &&
+    SettingsFocusTargetDefinitions.some((definition) => definition.value === value)
+  )
+}
+
+export function getSettingsTabForFocusTarget(focus: SettingsFocusTarget): SettingsTab {
+  return (
+    SettingsFocusTargetDefinitions.find((definition) => definition.value === focus)?.tab ??
+    DefaultSettingsTab
+  )
 }
 
 export function getSettingsFocusElement(

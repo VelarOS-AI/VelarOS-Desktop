@@ -4,7 +4,6 @@ import { is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, nativeImage, shell } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
-import { isFunction } from '@velaros/core/typeGuards'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'

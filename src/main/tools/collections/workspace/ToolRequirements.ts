@@ -1,4 +1,3 @@
-import { isPlainObject } from '@velaros/core/typeGuards'
 import type { CommandToolRequirement } from '@velaros/workspace'
 
 import type { ToolContext } from './Types'

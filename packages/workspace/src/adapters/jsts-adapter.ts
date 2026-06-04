@@ -1,6 +1,6 @@
 import * as ts from 'typescript'
 
-import { isTrue } from '@velaros/core/typeGuards'
+import { isTrue } from '@velaros/core'
 
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from '../types/adapter.js'
 import type { FileSnapshot } from '../types/snapshot.js'

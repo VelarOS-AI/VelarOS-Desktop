@@ -1,4 +1,4 @@
-import { isFalse, isNumber, isTrue } from "@velaros/core/typeGuards";
+import { isFalse, isNumber, isTrue } from "@velaros/core";
 
 import type { SearchHit } from "../types/io.js";
 import type { CorePolicy } from "../types/policy.js";

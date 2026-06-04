@@ -8,11 +8,17 @@ import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { loadAllSessionsFromDisk } from '../../../state/session/chatSessionDiskIO'
 import { sortSessions } from '../../../state/session/chatSessionPersistence'
 
+interface UseChatDiskHydrateOptions {
+  initiallyHydrated?: boolean
+}
+
 export function useChatDiskHydrateEffect(
   defaultRunStrategy: ThinkingDepth,
-  setState: Dispatch<SetStateAction<ChatState>>
+  setState: Dispatch<SetStateAction<ChatState>>,
+  options: UseChatDiskHydrateOptions = {}
 ): boolean {
-  const [isHydrated, setIsHydrated] = useState(false)
+  const initiallyHydrated = isTrue(options.initiallyHydrated)
+  const [isHydrated, setIsHydrated] = useState(initiallyHydrated)
   const {
     abandonInFlightRequests: abandonDiskSessionHydrate,
     completeIfActive: completeDiskSessionHydrateIfActive,
@@ -21,6 +27,10 @@ export function useChatDiskHydrateEffect(
   } = useMonotonicAsyncRequest()
 
   useEffect(() => {
+    if (initiallyHydrated) {
+      return
+    }
+
     const generation = startDiskSessionHydrate()
 
     void loadAllSessionsFromDisk(defaultRunStrategy)

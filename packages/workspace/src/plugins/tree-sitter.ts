@@ -1,4 +1,4 @@
-import { isTrue } from "@velaros/core/typeGuards";
+import { isTrue } from "@velaros/core";
 
 import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";

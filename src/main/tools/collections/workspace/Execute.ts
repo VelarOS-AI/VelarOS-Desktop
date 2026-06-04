@@ -1,7 +1,5 @@
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
-import { isString } from '@velaros/core/typeGuards'
-
 import {
   type prepareWorkspaceMutation,
 } from './Helpers'

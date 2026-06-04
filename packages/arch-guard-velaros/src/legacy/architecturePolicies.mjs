@@ -62,6 +62,7 @@ const SHARED_CORE_COMPATIBILITY_REEXPORTS = new Map(
     'constants/team.ts',
     'constants/teamModelScores.ts',
     'constants/toolSurfaceProfiles.ts',
+    'constants/typedFieldAsserts.ts',
     'constants/workspaceVisibility.ts',
     'error.ts',
     'extensions.ts',
@@ -93,6 +94,7 @@ const SHARED_CORE_COMPATIBILITY_REEXPORTS = new Map(
     'utils/PathContainmentHelper.ts',
     'utils/PlatformCompatibilityHelper.ts',
     'utils/contextUsage.ts',
+    'utils/sessionSearchText.ts',
     'utils/toolResultSerialization.ts',
   ].map((relativePath) => {
     const modulePath = relativePath.replace(/\/index\.tsx?$/, '').replace(/\.tsx?$/, '')

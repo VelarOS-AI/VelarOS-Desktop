@@ -1,4 +1,4 @@
-import { isPresent } from "@velaros/core/typeGuards";
+import { isPresent } from "@velaros/core";
 
 import { WorkspaceError } from "../errors.js";
 import type { PreparedPatch } from "../types/edit.js";

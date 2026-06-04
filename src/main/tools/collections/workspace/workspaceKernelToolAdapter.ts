@@ -1,6 +1,5 @@
 import type { WorkspaceKernelToolName } from '@velaros/core/constants/workspaceToolNames'
 import type { ToolContractDescriptionSpec } from '@velaros/core/tool-contract'
-import { isFunction } from '@velaros/core/typeGuards'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { type AgentToolSpec, WorkspaceAgentToolSpecs } from '@velaros/workspace'
 

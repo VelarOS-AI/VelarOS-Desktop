@@ -47,6 +47,28 @@ test('dvd store writes and reads recording by trigger message id', async () => {
   }
 })
 
+test('dvd store treats a missing dvd directory as an empty recording list', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-dvd-store-'))
+  const warnings: unknown[] = []
+  const store = new ExecutionDvdStore({
+    getSessionWorkspaceDir: (sessionId) => join(dir, sessionId),
+    logger: {
+      warn: (message, data) => {
+        warnings.push({ message, data })
+      },
+    },
+  })
+
+  try {
+    const triggerMessageIds = await store.listTriggerMessageIds('empty-session')
+
+    assert.deepEqual(triggerMessageIds, [])
+    assert.deepEqual(warnings, [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('dvd store records user confirmation and input interactions on the active run', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'velaros-dvd-store-'))
   const store = new ExecutionDvdStore({

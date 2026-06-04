@@ -21,6 +21,7 @@ const log = Log.tag('ExecutionDvdStore')
 
 interface ExecutionDvdStoreOptions {
   getSessionWorkspaceDir?: (sessionId: string) => string
+  logger?: Pick<ReturnType<typeof Log.tag>, 'warn'>
 }
 
 interface StartExecutionDvdRecordingInput {
@@ -47,12 +48,17 @@ interface AppendInputInteractionInput {
   answer: string
 }
 
+function isMissingPathError(error: unknown): boolean {
+  return isObject(error) && (error as { code?: unknown }).code === 'ENOENT'
+}
+
 function encodeFilePart(value: string): string {
   return encodeURIComponent(value).replaceAll('%', '_')
 }
 
 class ExecutionDvdStore {
   private readonly getSessionWorkspaceDir: (sessionId: string) => string
+  private readonly logger: Pick<ReturnType<typeof Log.tag>, 'warn'>
   private readonly activeRecorders = new Map<string, ChatExecutionDvdRecorder>()
   private readonly activeTriggerMessageIds = new Map<string, string>()
 
@@ -60,6 +66,7 @@ class ExecutionDvdStore {
     this.getSessionWorkspaceDir =
       options.getSessionWorkspaceDir ??
       ((sessionId) => storagePathService.getSessionWorkspaceDir(sessionId))
+    this.logger = options.logger ?? log
   }
 
   public startRecording(input: StartExecutionDvdRecordingInput): void {
@@ -125,7 +132,7 @@ class ExecutionDvdStore {
       const raw = JSON.parse(await readFile(path, 'utf8')) as unknown
       return isChatExecutionDvdRecording(raw) ? raw : null
     } catch (error) {
-      log.warn('failed to load execution dvd recording', {
+      this.logger.warn('failed to load execution dvd recording', {
         sessionId: input.sessionId,
         triggerMessageId: input.triggerMessageId,
         error: AppError.getMessage(error),
@@ -145,7 +152,11 @@ class ExecutionDvdStore {
           )
         )
     } catch (error) {
-      log.warn('failed to list execution dvd recordings', {
+      if (isMissingPathError(error)) {
+        return []
+      }
+
+      this.logger.warn('failed to list execution dvd recordings', {
         sessionId,
         error: AppError.getMessage(error),
       })

@@ -1,16 +1,2 @@
-/** 折叠空白并小写，用于整段文本比较（标题、本地过滤）。 */
-function normalizeSessionSearchText(value: string): string {
-  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
-}
-
-/** 从查询提取 ≥2 字符的词项，用于高亮与粗排。 */
-function extractSessionSearchTerms(query: string, maxTerms = 12): string[] {
-  return query
-    .toLocaleLowerCase()
-    .split(/\s+/)
-    .map((term) => term.trim())
-    .filter((term) => term.length >= 2)
-    .slice(0, maxTerms)
-}
-
-export { extractSessionSearchTerms, normalizeSessionSearchText }
+// 桌面端兼容出口；规范定义来自 @velaros/core/utils/sessionSearchText。
+export * from '@velaros/core/utils/sessionSearchText'

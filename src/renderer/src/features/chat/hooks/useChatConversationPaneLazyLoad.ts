@@ -77,7 +77,7 @@ export function scheduleChatConversationPanePreload(): () => void {
       return
     }
 
-    if (typeof document === 'undefined' || !document.querySelector(StartupIntroSelector)) {
+    if (!document.querySelector(StartupIntroSelector)) {
       scheduleIdlePreload()
       return
     }

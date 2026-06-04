@@ -1,4 +1,4 @@
-import { isTrue } from "@velaros/core/typeGuards";
+import { isTrue } from "@velaros/core";
 
 import type { AdapterSearchHit,FileAdapter, FileAdapterFactory } from "../types/adapter.js";
 import type { FileSnapshot } from "../types/snapshot.js";

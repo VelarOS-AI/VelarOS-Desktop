@@ -1,7 +1,7 @@
 import * as path from "node:path";
 
 import { AppError } from "@velaros/core/error";
-import { isPresent } from "@velaros/core/typeGuards";
+import { isPresent } from "@velaros/core";
 
 import { AuditJournal } from "../audit/journal.js";
 import { runBatch } from "../batch/runner.js";

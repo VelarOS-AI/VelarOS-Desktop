@@ -1,8 +1,6 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-import { isBigInt, isFunction, isNotNull, isObject, isSymbol } from '@velaros/core/typeGuards'
-
 import type { LogLevel, LogRecord, LogTransport } from '@shared/logger'
 import type { BackendLogNotificationEvent } from '@shared/types'
 

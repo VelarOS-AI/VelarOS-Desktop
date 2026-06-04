@@ -38,7 +38,6 @@ import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import {
   appendTraceEvent,
   createFreshSession,
-  createInitialState,
   createTraceEvent,
   genRunId,
   getActiveSession,
@@ -48,6 +47,10 @@ import {
 } from '../../../state/session/chatSessionState'
 
 import { ChatContext, type ChatContextValue, type UseChatReturn } from './chatContext'
+import {
+  publishChatProviderHmrSnapshot,
+  readChatProviderHmrSnapshot,
+} from './chatProviderHmrState.pure'
 import {
   applyGeneratedContextTitle,
   buildAutoMemoryRequestPlan,
@@ -164,11 +167,21 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { execution } = useSystemConfig()
   const defaultRunStrategy = execution.defaultRunStrategy
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
-  const [state, setState] = useState<ChatState>(() => createInitialState(defaultRunStrategy))
+  const initialHmrSnapshotRef =
+    useRef<Nullable<ReturnType<typeof readChatProviderHmrSnapshot>>>(null)
+  if (!initialHmrSnapshotRef.current) {
+    initialHmrSnapshotRef.current = readChatProviderHmrSnapshot(defaultRunStrategy)
+  }
+  const initialHmrSnapshot = initialHmrSnapshotRef.current
+  const [state, setState] = useState<ChatState>(() => initialHmrSnapshot.state)
+  const [conversationVersion, setConversationVersion] = useState(
+    initialHmrSnapshot.conversationVersion
+  )
 
-  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy, setState)
+  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy, setState, {
+    initiallyHydrated: initialHmrSnapshot.diskSessionHydrated,
+  })
 
-  const [conversationVersion, setConversationVersion] = useState(0)
   const [queueDrainVersion, setQueueDrainVersion] = useState(0)
   const [queuedSubmissionsBySession, setQueuedSubmissionsBySession] = useState<
     Record<string, QueuedChatSubmission[]>
@@ -179,6 +192,14 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const autoMemoryAttemptedKeysRef = useRef(new Set<string>())
   const autoMemoryHydratedRef = useRef(false)
   const timers = useTimerScope('useChat')
+
+  useEffect(() => {
+    publishChatProviderHmrSnapshot({
+      state,
+      conversationVersion,
+      diskSessionHydrated: isDiskSessionHydrated,
+    })
+  }, [conversationVersion, isDiskSessionHydrated, state])
 
   const bumpConversationVersion = useMemoizedFn((): void => {
     setConversationVersion((value) => value + 1)
@@ -676,7 +697,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           blockIndex,
           (entry) => ({
             ...entry,
-            text: entry.text.trim().length > 0 ? entry.text : sourceText,
+            text: entry.text.trim().isBlank ? sourceText : entry.text,
             translatedText,
             translatedLocale: locale,
             translationVisible: true,

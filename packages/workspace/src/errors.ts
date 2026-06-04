@@ -1,4 +1,4 @@
-import { isNull, isUndefined } from "@velaros/core/typeGuards";
+import { isNull, isUndefined } from "@velaros/core";
 
 /** workspace 工具和 CLI 输出使用的稳定、机器可读错误原因。 */
 export type WorkspaceErrorCode =

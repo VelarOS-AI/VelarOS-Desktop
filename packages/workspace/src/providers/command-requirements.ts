@@ -1,5 +1,5 @@
 import { AppError } from "@velaros/core/error";
-import { isUndefined } from "@velaros/core/typeGuards";
+import { isUndefined } from "@velaros/core";
 
 import type {
   CommandRunInput,

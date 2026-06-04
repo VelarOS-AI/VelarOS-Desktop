@@ -1,5 +1,3 @@
-import { trimmedStringOrEmpty } from '@velaros/core/typeGuards'
-
 export interface StreamingMarkdownBlockBuffer {
   kind: 'table'
   text: string

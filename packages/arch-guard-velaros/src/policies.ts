@@ -16,7 +16,6 @@ const VelarosBarrelImports: Readonly<Record<string, string>> = {
   '@/i18n/core/I18nProvider': '@/i18n',
   '@/i18n/core/i18n.shared': '@/i18n',
   '@/i18n/messages': '@/i18n',
-  '@utils/style/style.utils': '@utils',
 }
 
 const VelarosCanonicalCoreDirectImports: Readonly<Record<string, string>> = {
@@ -54,6 +53,7 @@ const VelarosSharedCoreCompatibilityReexports: ReadonlyMap<string, string> = new
     'constants/team.ts',
     'constants/teamModelScores.ts',
     'constants/toolSurfaceProfiles.ts',
+    'constants/typedFieldAsserts.ts',
     'constants/workspaceVisibility.ts',
     'error.ts',
     'extensions.ts',
@@ -85,6 +85,7 @@ const VelarosSharedCoreCompatibilityReexports: ReadonlyMap<string, string> = new
     'utils/PathContainmentHelper.ts',
     'utils/PlatformCompatibilityHelper.ts',
     'utils/contextUsage.ts',
+    'utils/sessionSearchText.ts',
     'utils/toolResultSerialization.ts',
   ].map((relativePath) => {
     const modulePath = relativePath.replace(/\/index\.tsx?$/, '').replace(/\.tsx?$/, '')

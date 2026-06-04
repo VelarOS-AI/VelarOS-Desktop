@@ -2,7 +2,6 @@ import nodePath from 'node:path'
 
 import { pythonLanguage } from '@codemirror/lang-python'
 
-import { isFalse, isPresent } from '@velaros/core/typeGuards'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import type {

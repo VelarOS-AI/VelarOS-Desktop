@@ -1,11 +1,12 @@
 import React, { memo } from 'react'
 import { TerminalWindowIcon } from '@phosphor-icons/react'
-import { isRecord, StyleUtils } from '@utils'
+import { isRecord } from '@utils'
 
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui-velar'
 
 import type { ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
+import { StyleUtils } from '@utils/style/style.utils'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import { useI18n } from '@/i18n'
