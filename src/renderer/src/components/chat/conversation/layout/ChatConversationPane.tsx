@@ -85,6 +85,12 @@ export interface ChatConversationState {
   onLoadOlderMessages?: () => void
 }
 
+export interface ChatConversationDvdAction {
+  label: string
+  disabled?: boolean
+  onPlay: (messageId: string) => void | Promise<void>
+}
+
 export interface ChatConversationPaneProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   conversation: ChatConversationState
@@ -113,6 +119,7 @@ export interface ChatConversationPaneProps {
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
+  getDvdAction?: (message: ChatMessage) => LooseOptional<ChatConversationDvdAction>
 }
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
@@ -627,6 +634,7 @@ export function ChatConversationPane({
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
   onResolvePreflightUserActionCard,
+  getDvdAction,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
   const objectAssemblySource524 = conversation
@@ -1094,6 +1102,7 @@ export function ChatConversationPane({
               onRewindToMessage={onRewindToMessage}
               onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}
+              getDvdAction={getDvdAction}
             />
             <WorkerThreadPanel
               threads={workerThreads}

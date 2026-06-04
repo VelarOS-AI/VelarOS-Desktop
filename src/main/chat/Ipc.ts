@@ -27,6 +27,8 @@ import type {
   ChatAssessActiveContextGovernanceRequest,
   ChatCompactContextRequest,
   ChatContextRetrievalIndexDiagnosticsRequest,
+  ChatListExecutionDvdsRequest,
+  ChatLoadExecutionDvdRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
@@ -43,6 +45,7 @@ import type {
 } from '@shared/types'
 
 import { IpcEndpoint } from '../ipc/Base'
+
 import type { ChatService } from './Service'
 
 class ChatIpc extends IpcEndpoint {
@@ -105,6 +108,18 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_GetStreamSnapshots,
       (_event, payload?: LooseOptional<ChatStreamSnapshotRequest>) =>
         this.chatService.handleGetStreamSnapshots(payload || undefined)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ListExecutionDvds,
+      (_event, payload: ChatListExecutionDvdsRequest) =>
+        this.chatService.handleListExecutionDvds(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_LoadExecutionDvd,
+      (_event, payload: ChatLoadExecutionDvdRequest) =>
+        this.chatService.handleLoadExecutionDvd(payload)
     )
 
     this.handleResult(

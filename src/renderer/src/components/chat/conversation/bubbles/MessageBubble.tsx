@@ -37,6 +37,11 @@ interface MessageBubbleProps {
     model: string
   }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
+  getDvdAction?: (message: ChatMessage) => LooseOptional<{
+    label: string
+    disabled?: boolean
+    onPlay: (messageId: string) => void | Promise<void>
+  }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -57,6 +62,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
     <UserMessageBubble
       message={props.message}
       isGuidedInput={props.isGuidedInput}
+      dvdAction={props.getDvdAction?.(props.message)}
       onRewindToMessage={props.onRewindToMessage}
       canRewindToMessage={props.canRewindToMessage}
     />
@@ -81,9 +87,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       onOpenFileChange={props.onOpenFileChange}
       onReviewFileChanges={props.onReviewFileChanges}
       onCreateBranch={
-        props.onCreateBranch
-          ? (name) => props.onCreateBranch?.(props.message.id, name)
-          : undefined
+        props.onCreateBranch ? (name) => props.onCreateBranch?.(props.message.id, name) : undefined
       }
       activeUserActionCardIds={props.activeUserActionCardIds}
       onResolveUserActionCard={props.onResolveUserActionCard}
@@ -112,6 +116,7 @@ function areMessageBubblePropsEqual(
     prev.billingModel?.provider === next.billingModel?.provider &&
     prev.billingModel?.model === next.billingModel?.model &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&
+    prev.getDvdAction === next.getDvdAction &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&
     prev.onReviewFileChanges === next.onReviewFileChanges &&

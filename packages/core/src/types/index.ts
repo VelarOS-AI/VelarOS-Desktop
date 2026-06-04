@@ -1055,6 +1055,19 @@ export interface ChatStreamSnapshot {
   items: ChatStreamSnapshotItem[]
 }
 
+export interface ChatListExecutionDvdsRequest {
+  sessionId: string
+}
+
+export interface ChatListExecutionDvdsResponse {
+  triggerMessageIds: string[]
+}
+
+export interface ChatLoadExecutionDvdRequest {
+  sessionId: string
+  triggerMessageId: string
+}
+
 export interface ListProviderModelsRequest {
   provider: ChatProviderId
 }

@@ -24,6 +24,7 @@ import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
+import { executionDvdStore } from '../storage/chat/ExecutionDvdStore'
 
 import {
   ContextViewCompactionService,
@@ -67,9 +68,19 @@ class ChatExecutionCoordinator {
   }
 
   public async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
+    const triggerMessage = resolveExecutionDvdTriggerMessage(request)
+    const triggerMessageId = toNullable(triggerMessage?.messageId)
     const streamBridge = new ChatStreamBridge({
       window,
       sourceSessionId: request.sessionId,
+      triggerMessageId: toOptional(triggerMessageId),
+      triggerMessage,
+      dvdStore: executionDvdStore,
+      dvdMetadata: {
+        provider: request.provider,
+        model: request.model,
+        developerContext: toOptional(request.developerContext),
+      },
     })
     let hasStreamFailureEvent = false
     const events = new ExecutionEventBus({
@@ -106,8 +117,7 @@ class ChatExecutionCoordinator {
           ? 'on'
           : 'off'
       const orchestratorMode: CodingOrchestratorMode =
-        requestedOrchestratorMode === 'on' &&
-        surfaceProfile.modelPolicy.allowOrchestratorMode
+        requestedOrchestratorMode === 'on' && surfaceProfile.modelPolicy.allowOrchestratorMode
           ? 'on'
           : 'off'
 
@@ -191,5 +201,24 @@ class ChatExecutionCoordinator {
   }
 }
 
-export { ChatExecutionCoordinator }
+function resolveExecutionDvdTriggerMessage(request: ChatSendRequest): Nullable<SerializedMessage> {
+  for (let index = request.messages.length - 1; index >= 0; index -= 1) {
+    const message = request.messages[index]
+    if (message?.role === 'user' && isString(message.messageId) && !message.messageId.isBlank) {
+      return message
+    }
+  }
+
+  return null
+}
+
+function resolveExecutionDvdTriggerMessageId(request: ChatSendRequest): Nullable<string> {
+  return toNullable(resolveExecutionDvdTriggerMessage(request)?.messageId)
+}
+
+export {
+  ChatExecutionCoordinator,
+  resolveExecutionDvdTriggerMessage,
+  resolveExecutionDvdTriggerMessageId,
+}
 export type { ContextViewSemanticSummarizeFn } from './ContextViewCompactionService'

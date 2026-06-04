@@ -18,6 +18,9 @@ import type {
   ChatCompactContextResponse,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
+  ChatListExecutionDvdsRequest,
+  ChatListExecutionDvdsResponse,
+  ChatLoadExecutionDvdRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -42,6 +45,7 @@ import type { ConfigService } from '../config/Service'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
+import { executionDvdStore } from '../storage/chat/ExecutionDvdStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
@@ -122,7 +126,11 @@ class ChatService {
    * 按 sessionId 定位当前活跃 execution。
    */
   public handleProvideInput(payload: ExecutionProvideInputRequest): void {
-    this.executionService.provideInputForSourceSession(payload)
+    const record = this.executionService.provideInputForSourceSession(payload)
+    executionDvdStore.appendInputInteraction(payload.sessionId, {
+      executionId: record.id,
+      answer: payload.answer,
+    })
   }
 
   /**
@@ -145,7 +153,13 @@ class ChatService {
    * 用户对 permission/confirmation 卡片的 approve/reject。
    */
   public handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
-    this.executionService.resolveConfirmationForSourceSession(payload)
+    const record = this.executionService.resolveConfirmationForSourceSession(payload)
+    executionDvdStore.appendConfirmationInteraction(payload.sessionId, {
+      executionId: record.id,
+      approved: payload.approved,
+      rejectionMessage: toNullable(payload.rejectionMessage),
+      userActionCardResults: payload.userActionCardResults ?? [],
+    })
   }
 
   /**
@@ -258,6 +272,21 @@ class ChatService {
     payload?: ChatStreamSnapshotRequest
   ): ReturnType<typeof chatStreamSnapshotStore.getSnapshots> {
     return chatStreamSnapshotStore.getSnapshots(payload?.cursors)
+  }
+
+  public async handleListExecutionDvds(
+    payload: ChatListExecutionDvdsRequest
+  ): Promise<ChatListExecutionDvdsResponse> {
+    return {
+      triggerMessageIds: await executionDvdStore.listTriggerMessageIds(payload.sessionId),
+    }
+  }
+
+  public handleLoadExecutionDvd(payload: ChatLoadExecutionDvdRequest) {
+    return executionDvdStore.loadRecording({
+      sessionId: payload.sessionId,
+      triggerMessageId: payload.triggerMessageId,
+    })
   }
 
   /**

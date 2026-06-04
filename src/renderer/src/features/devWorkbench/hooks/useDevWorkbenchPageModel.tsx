@@ -8,6 +8,7 @@ import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/App
 import { useChat, useChatConfig } from '@hooks/chat'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
+import { useChatExecutionDvdReplay } from '@hooks/chat/replay/useChatExecutionDvdReplay'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -33,7 +34,9 @@ import { DEV_WORKBENCH_TOPBAR_CONTROLS_ID } from '@/features/devWorkbench/models
 import { rendererIpc } from '@/ipc'
 
 const BrowserWorkspacePromptFeatureId = 'browser' satisfies ChatPromptFeatureId
-const BrowserWorkspaceLockedPromptFeatures: ChatPromptFeatureId[] = [BrowserWorkspacePromptFeatureId]
+const BrowserWorkspaceLockedPromptFeatures: ChatPromptFeatureId[] = [
+  BrowserWorkspacePromptFeatureId,
+]
 const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
 
 export interface DevWorkbenchPageProps {
@@ -120,7 +123,7 @@ export function useDevWorkbenchPageModel({
     })
   }
   const manualTestPrompts = useMemo(
-    () => (optionalWhenLazy(debugFeaturesEnabled, () => buildChatManualTestPrompts(t))),
+    () => optionalWhenLazy(debugFeaturesEnabled, () => buildChatManualTestPrompts(t)),
     [debugFeaturesEnabled, t]
   )
   const composerSurface = useAgentSurfaceComposer({
@@ -195,6 +198,41 @@ export function useDevWorkbenchPageModel({
     isLoadingOlderMessages,
     onLoadOlderMessages: loadOlderMessages,
   })
+  const dvdReplay = useChatExecutionDvdReplay({
+    sessionId: currentSession.id,
+    refreshKey: conversationVersion,
+  })
+  const replaySession = dvdReplay.replayState?.session ?? currentSession
+  const replayConversation = useChatConversationViewModel({
+    activeWorkspaceRoot: toNullable(workspaceBrowser.workspaceOverview?.activeWorkspaceRoot),
+    billingModel: {
+      provider: currentSession.selectedProvider ?? config.provider,
+      model: currentSession.selectedModel || config.model,
+    },
+    currentSession: replaySession,
+    isStreaming: dvdReplay.replayState?.status === 'playing',
+    locale,
+    messages: replaySession.messages,
+    queuedComposerDrafts: [],
+    queuedMessages: [],
+    runningLabel: t('chat.executionDvdPlaying'),
+    runtime: replaySession.runtime,
+    trace: replaySession.trace,
+    workspaceRoots: workspaceBrowser.workspaceOverview?.workspaceRoots ?? [],
+    hasOlderMessages: false,
+    isLoadingOlderMessages: false,
+  })
+  const getDvdAction = useMemo(
+    () => (message: (typeof messages)[number]) =>
+      dvdReplay.canPlayMessage(message)
+        ? {
+            label: t('chat.executionDvdPlay'),
+            disabled: dvdReplay.active,
+            onPlay: dvdReplay.openForMessage,
+          }
+        : null,
+    [dvdReplay.active, dvdReplay.canPlayMessage, dvdReplay.openForMessage, t]
+  )
   const activeRoot = workspaceLock.activeRoot ?? workspaceLock.developmentRoot
   const lockedWorkspaceRoot = workspaceLock.developmentRoot ?? activeRoot
   const ledger = useDevWorkbenchLedger({
@@ -309,6 +347,11 @@ export function useDevWorkbenchPageModel({
       queuedMessages,
       runtime,
       conversation,
+      replayConversation,
+      dvdReplay: {
+        ...dvdReplay,
+        getDvdAction,
+      },
       resolveConfirmation,
       rewindToMessage,
       translateThinkingBlock,

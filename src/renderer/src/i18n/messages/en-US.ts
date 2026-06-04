@@ -728,6 +728,13 @@ export const enUSMessages = {
     rewindWhileActive:
       'The current run is still active, so the conversation cannot be rewound yet.',
     rewindMessageNotFound: 'The message to rewind to could not be found.',
+    executionDvdPlay: 'Replay execution DVD',
+    executionDvdPlaying: 'Playing DVD replay',
+    executionDvdPause: 'Pause DVD replay',
+    executionDvdResume: 'Resume DVD replay',
+    executionDvdExit: 'Exit DVD replay',
+    executionDvdImport: 'Import execution DVD',
+    executionDvdExport: 'Export execution DVD',
     checkpointHeadLabel: 'Latest state before time travel',
     checkpointTraveling: 'Time traveling · {position}/{total}',
     checkpointHistory: 'Checkpoints · {total}',

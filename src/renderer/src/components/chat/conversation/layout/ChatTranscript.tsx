@@ -11,10 +11,7 @@ import type {
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import type {
-  ChatMessageRunMarker,
-  ChatTurnContextSnapshot,
-} from '@hooks/chat'
+import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 
 interface ChatTranscriptProps {
@@ -39,6 +36,11 @@ interface ChatTranscriptProps {
     model: string
   }>
   getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
+  getDvdAction?: (message: ChatMessage) => LooseOptional<{
+    label: string
+    disabled?: boolean
+    onPlay: (messageId: string) => void | Promise<void>
+  }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -74,6 +76,7 @@ function ChatTranscript({
   workspaceRoots,
   billingModel,
   getRuntimeCostContexts,
+  getDvdAction,
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
@@ -109,14 +112,11 @@ function ChatTranscript({
             workspaceRoots={workspaceRoots}
             billingModel={billingModel}
             runtimeCostContexts={getRuntimeCostContexts?.(message) ?? []}
+            getDvdAction={getDvdAction}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             onReviewFileChanges={onReviewFileChanges}
-            onCreateBranch={
-              getCanCreateBranch?.(message)
-                ? onCreateBranch
-                : undefined
-            }
+            onCreateBranch={optionalWhen(getCanCreateBranch?.(message), onCreateBranch)}
             activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onRewindToMessage={onRewindToMessage}

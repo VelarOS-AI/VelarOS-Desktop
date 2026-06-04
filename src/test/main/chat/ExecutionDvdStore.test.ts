@@ -1,0 +1,106 @@
+/**
+ * @test-meta
+ * title: execution DVD store
+ * summary: main · persists session-local DVD recordings and active interactions.
+ * area: main
+ */
+import '../../../shared/extensions'
+
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
+import { ExecutionDvdStore } from '../../../main/storage/chat/ExecutionDvdStore'
+
+test('dvd store writes and reads recording by trigger message id', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-dvd-store-'))
+  const store = new ExecutionDvdStore({
+    getSessionWorkspaceDir: (sessionId) => join(dir, sessionId),
+  })
+
+  try {
+    store.startRecording({
+      sourceSessionId: 'session-1',
+      triggerMessageId: 'message-1',
+      metadata: { model: 'gpt-test' },
+    })
+    store.appendDelta('session-1', 'hello')
+    store.appendEvent('session-1', { type: 'state', payload: { kind: 'done' } })
+    const recording = await store.finalizeRecording('session-1')
+
+    assert.equal(recording?.triggerMessageId, 'message-1')
+
+    const loaded = await store.loadRecording({
+      sessionId: 'session-1',
+      triggerMessageId: 'message-1',
+    })
+    assert.equal(loaded?.metadata.model, 'gpt-test')
+    assert.deepEqual(
+      loaded?.entries.map((entry) => entry.kind),
+      ['delta', 'event']
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('dvd store records user confirmation and input interactions on the active run', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-dvd-store-'))
+  const store = new ExecutionDvdStore({
+    getSessionWorkspaceDir: (sessionId) => join(dir, sessionId),
+  })
+
+  try {
+    store.startRecording({
+      sourceSessionId: 'session-1',
+      triggerMessageId: 'message-1',
+    })
+    store.appendConfirmationInteraction('session-1', {
+      executionId: 'exec-1',
+      approved: true,
+      rejectionMessage: null,
+      userActionCardResults: [
+        {
+          cardId: 'card-1',
+          actionKind: 'acknowledge',
+          approved: true,
+        },
+      ],
+    })
+    store.appendInputInteraction('session-1', {
+      executionId: 'exec-2',
+      answer: 'continue',
+    })
+    const recording = await store.finalizeRecording('session-1')
+
+    const interactions = recording?.entries
+      .filter((entry) => entry.kind === 'interaction')
+      .map((entry) => entry.interaction)
+
+    assert.deepEqual(interactions, [
+      {
+        kind: 'confirmation',
+        executionId: 'exec-1',
+        approved: true,
+        rejectionMessage: null,
+        userActionCardResults: [
+          {
+            cardId: 'card-1',
+            actionKind: 'acknowledge',
+            approved: true,
+          },
+        ],
+      },
+      {
+        kind: 'input',
+        executionId: 'exec-2',
+        answer: 'continue',
+      },
+    ])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

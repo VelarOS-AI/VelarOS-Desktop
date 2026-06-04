@@ -55,12 +55,14 @@ export interface ChatSessionPaneSurfaceProps {
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
   streamSlot?: ReactNode
+  conversationReadOnly?: boolean
   conversationRefreshKey?: number
   workspaceVersion: number
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  getDvdAction?: ChatConversationPaneProps['getDvdAction']
 }
 
 export function ChatSessionPaneSurface({
@@ -75,12 +77,14 @@ export function ChatSessionPaneSurface({
   scrollRef,
   sessionId,
   streamSlot,
+  conversationReadOnly = false,
   conversationRefreshKey,
   workspaceVersion,
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
+  getDvdAction,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
   const composer = <ChatComposer control={composerControl} density={composerDensity} />
@@ -104,18 +108,34 @@ export function ChatSessionPaneSurface({
         onOpenBrowserLink={onOpenBrowserLink}
         onOpenFileChange={onOpenFileChange}
         onReviewFileChanges={onReviewFileChanges}
-        onCreateSessionBranch={capabilities.execution.createSessionBranch}
-        onResolveConfirmation={(...args) => {
+        onCreateSessionBranch={optionalWhen(
+          !conversationReadOnly,
+          capabilities.execution.createSessionBranch
+        )}
+        onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {
           void capabilities.execution.resolveConfirmation(...args)
-        }}
-        onSubmitInput={capabilities.composer.submitAwaitingInput}
-        onRewindToMessage={async (messageId) => {
+        })}
+        onSubmitInput={optionalWhen(
+          !conversationReadOnly,
+          capabilities.composer.submitAwaitingInput
+        )}
+        onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId) => {
           const rewoundMessage = await capabilities.execution.rewindToMessage(messageId)
           await capabilities.composer.restoreMessageToInput(rewoundMessage)
-        }}
-        onTranslateThinkingBlock={capabilities.execution.translateThinkingBlock}
-        onDismissStickyDockItem={capabilities.execution.dismissStickyDockItem}
-        onResolvePreflightUserActionCard={capabilities.composer.resolvePlanModePreflightCard}
+        })}
+        onTranslateThinkingBlock={optionalWhen(
+          !conversationReadOnly,
+          capabilities.execution.translateThinkingBlock
+        )}
+        onDismissStickyDockItem={optionalWhen(
+          !conversationReadOnly,
+          capabilities.execution.dismissStickyDockItem
+        )}
+        onResolvePreflightUserActionCard={optionalWhen(
+          !conversationReadOnly,
+          capabilities.composer.resolvePlanModePreflightCard
+        )}
+        getDvdAction={getDvdAction}
       />
     </ChatToolRenderCapabilitiesProvider>
   )

@@ -1,8 +1,12 @@
 import { type ReactElement, useMemo, useState } from 'react'
-import { ArrowBendDownRightIcon, CheckCircleIcon, CursorClickIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
+import {
+  ArrowBendDownRightIcon,
+  CheckCircleIcon,
+  CursorClickIcon,
+  PlayCircleIcon,
+} from '@phosphor-icons/react'
 
-import { ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
+import { IconButton, ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
 
 import type { ChatMessage } from '@shared/types'
 import {
@@ -16,6 +20,7 @@ import {
   extractMessageText,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
@@ -38,11 +43,17 @@ function formatBrowserElementChipTitle(
 export function UserMessageBubble({
   message,
   isGuidedInput = false,
+  dvdAction,
   onRewindToMessage,
   canRewindToMessage = true,
 }: {
   message: ChatMessage
   isGuidedInput?: boolean
+  dvdAction?: LooseOptional<{
+    label: string
+    disabled?: boolean
+    onPlay: (messageId: string) => void | Promise<void>
+  }>
   onRewindToMessage?: (messageId: string) => Promise<void>
   canRewindToMessage?: boolean
 }): ReactElement {
@@ -60,7 +71,8 @@ export function UserMessageBubble({
     [imageAttachments, message.attachments]
   )
   const canShowRewindAction = !!onRewindToMessage && canRewindToMessage
-  const hasUserActions = canShowRewindAction || !copyText.isBlank
+  const hasDvdAction = !!dvdAction
+  const hasUserActions = hasDvdAction || canShowRewindAction || !copyText.isBlank
   const guidanceStatus = message.guidanceStatus ?? (isGuidedInput ? 'sent' : null)
   const guidanceLabel =
     guidanceStatus === 'pending'
@@ -80,6 +92,21 @@ export function UserMessageBubble({
       <div className={styles.userRow}>
         {hasUserActions && (
           <div className={styles.userCopySlot}>
+            {dvdAction && (
+              <IconButton
+                label={dvdAction.label}
+                variant="ghost"
+                size="icon-sm"
+                shape="round"
+                className={styles.messageRewindButton}
+                disabled={dvdAction.disabled}
+                onClick={() => {
+                  void dvdAction.onPlay(message.id)
+                }}
+              >
+                <PlayCircleIcon size={14} />
+              </IconButton>
+            )}
             {canShowRewindAction && (
               <MessageRewindButton
                 messageId={message.id}

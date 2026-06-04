@@ -705,6 +705,13 @@ export const zhCNMessages = {
     rewindErrorFallback: '回退对话状态时发生错误，请稍后重试。',
     rewindWhileActive: '当前运行尚未结束，暂时不能回退对话状态。',
     rewindMessageNotFound: '未找到要回退到的消息。',
+    executionDvdPlay: '回放执行 DVD',
+    executionDvdPlaying: 'DVD 回放中',
+    executionDvdPause: '暂停 DVD 回放',
+    executionDvdResume: '继续 DVD 回放',
+    executionDvdExit: '退出 DVD 回放',
+    executionDvdImport: '导入执行 DVD',
+    executionDvdExport: '导出执行 DVD',
     checkpointHeadLabel: '时间旅行前的最新状态',
     checkpointTraveling: '时间旅行中 · {position}/{total}',
     checkpointHistory: '历史检查点 · {total}',
@@ -783,8 +790,7 @@ export const zhCNMessages = {
     planModePreflightEnabled: '已开启',
     planModePreflightEnabledDescription: '计划模式已开启，这次消息会带上计划能力。',
     planModePreflightCancel: '取消',
-    composerPlanModeHint:
-      '开启后模型会维护可见计划，用于拆分步骤、同步进度和标记完成状态。',
+    composerPlanModeHint: '开启后模型会维护可见计划，用于拆分步骤、同步进度和标记完成状态。',
     composerOrchestratorMode: '实验编排',
     composerOrchestratorModeHint:
       '实验能力：仅在「实验」运行档位下可用。开启后主 Agent 执行进入 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
@@ -804,8 +810,7 @@ export const zhCNMessages = {
       '高风险自动批准会自动放行危险 Git 命令、递归删除和非工作区文件修改等高风险确认。只在你明确信任当前任务时启用。',
     composerPermissionFullAccessConfirmAction: '启用高风险自动',
     composerToolSurface: '工具参数',
-    composerToolSurfaceHint:
-      '工具参数复杂度由运行模式内置决定，不作为独立会话开关。',
+    composerToolSurfaceHint: '工具参数复杂度由运行模式内置决定，不作为独立会话开关。',
     composerToolSurface_preset: '简易',
     composerToolSurface_preset_hint: '只给模型常用操作和少量参数，最省上下文。',
     composerToolSurface_guided: '标准',
@@ -835,8 +840,7 @@ export const zhCNMessages = {
     composerSkills: 'Skills',
     composerSkillCount: '{count} 个可用 Skills',
     composerTests: '测试',
-    composerTestsHint:
-      '打开手动测试提示词列表，用于快速验证确认卡、插件和运行流程。',
+    composerTestsHint: '打开手动测试提示词列表，用于快速验证确认卡、插件和运行流程。',
     composerTestCount: '{count} 个测试提示词',
     composerQuickPrompts: '快捷提示词',
     composerQuickPromptCount: '{count} 条快捷提示词',
@@ -2041,8 +2045,7 @@ export const zhCNMessages = {
     languageLabel: '界面语言',
     languageHint: '切换桌面端界面显示语言。',
     runStrategyLabel: '运行策略',
-    runStrategyHint:
-      '由运行模式内置决定，用于控制 reasoning 强度与验证力度。',
+    runStrategyHint: '由运行模式内置决定，用于控制 reasoning 强度与验证力度。',
     runStrategyFast: '低',
     runStrategyFastShort: '低',
     runStrategyBalanced: '默认',
@@ -2614,7 +2617,8 @@ export const zhCNMessages = {
       switch_run_profile: '切换运行模式',
     },
     toolDescriptions: {
-      tool_batch: '批量发现、读取、导入、替换或移除 ContextOS 工具页，并保留 ToolOS 授权和下一轮生效规则。',
+      tool_batch:
+        '批量发现、读取、导入、替换或移除 ContextOS 工具页，并保留 ToolOS 授权和下一轮生效规则。',
       tool_map: '展开 ContextOS 工具地图，查看工具状态、依赖、摘要和激活路径。',
       tool_find: '按任务意图、工具名、能力或插件搜索 ContextOS 工具页。',
       tool_page: '按类型、状态和分类分页读取 ContextOS 工具页表。',

@@ -40,6 +40,7 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
 const VelarosSharedCoreCompatibilityReexports: ReadonlyMap<string, string> = new Map(
   [
     'assert.ts',
+    'chat-stream/index.ts',
     'constants/agentRoles.ts',
     'constants/chat.ts',
     'constants/config.ts',

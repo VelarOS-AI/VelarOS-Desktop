@@ -1,14 +1,19 @@
 /**
  * 开发工作台主界面拼装：顶部栏 portal、ChatWindow、侧栏、流式卡与背景控制台浮层。
  */
-import { type ReactElement, useEffect, useState } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { TerminalWindowIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
+import {
+  TerminalWindowIcon,
+  WarningCircleIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react'
 
 import { IconButton, Inline, Paragraph } from '@velaros/ui-foundation'
 
 import { useTimerScope } from '@hooks/generic'
+import { downloadTextFile } from '@utils/dom/download.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   ChatBrowserWindowSurface,
   ChatDebugPaneSurface,
@@ -45,18 +50,17 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     open: runLedgerOpen,
     toggle: toggleRunLedger,
   } = runLedger
-  const {
-    devControlBusy,
-    handleSendDevWorkbenchMessage,
-    handleStopDevWorkbenchRun,
-    isStreaming,
-  } = runControls
+  const { devControlBusy, handleSendDevWorkbenchMessage, handleStopDevWorkbenchRun, isStreaming } =
+    runControls
   const workspaceLock = target.workspaceLock
   const composerControl = composerModel.control
   const composerInput = composerControl.input.input
   const composerFiles = composerControl.input.attachments.files
   const { isAwaitingInteraction } = composerModel
   const currentSession = chat.currentSession
+  const dvdReplay = chat.dvdReplay
+  const dvdReplayActive = dvdReplay.active
+  const dvdReplayPlaying = dvdReplay.replayState?.status === 'playing'
   const restoreContextView = chat.restoreContextView
   const turnContexts = chat.turnContexts
   const {
@@ -65,6 +69,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     open: backgroundConsoleOpen,
   } = backgroundConsole
   const timers = useTimerScope('DevWorkbenchPagePresentation')
+  const dvdImportInputRef = useRef<HTMLInputElement>(null)
   const [closedLoopActionPending, setClosedLoopActionPending] =
     useState<Nullable<'send' | 'stop'>>(null)
   const closedLoopActionIsSending = closedLoopActionPending === 'send'
@@ -74,9 +79,26 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     !devControlBusy &&
     !closedLoopActionIsSending &&
     !closedLoopActionStopPending &&
+    !dvdReplayActive &&
     !isAwaitingInteraction &&
     (!composerInput.value.trim().isBlank || !composerFiles.isEmpty)
-  const composerDevSubmitControl = (
+  const composerDevSubmitControl = dvdReplayActive ? (
+    <ComposerClosedLoopToolbar
+      closedLoopActionLabel={
+        dvdReplayPlaying ? t('chat.executionDvdPause') : t('chat.executionDvdResume')
+      }
+      closedLoopActionIsSending={false}
+      closedLoopActionCanStop={dvdReplayPlaying}
+      canRunClosedLoopAction
+      onClosedLoopPrimaryClick={() => {
+        if (dvdReplayPlaying) {
+          dvdReplay.pause()
+          return
+        }
+        dvdReplay.play()
+      }}
+    />
+  ) : (
     <ComposerClosedLoopToolbar
       closedLoopActionLabel={isStreaming ? t('chat.stopStreaming') : t('chat.sendMessage')}
       closedLoopActionIsSending={closedLoopActionIsSending}
@@ -131,15 +153,62 @@ export function DevWorkbenchPagePresentation(): ReactElement {
       >
         <TerminalWindowIcon size={14} />
       </IconButton>
+      {dvdReplayActive && (
+        <IconButton
+          variant="outline"
+          size="icon-sm"
+          label={t('chat.executionDvdExit')}
+          className="shadow-none"
+          onClick={dvdReplay.close}
+        >
+          <XCircleIcon size={14} />
+        </IconButton>
+      )}
     </Inline>
   )
+  const importExecutionDvd = () => {
+    dvdImportInputRef.current?.click()
+  }
+  const exportExecutionDvd = () => {
+    const recording = dvdReplay.replayState?.recording
+    if (!recording) {
+      return
+    }
+    downloadTextFile(
+      `${recording.triggerMessageId}.velaros-dvd.json`,
+      `${JSON.stringifyPretty(recording)}\n`
+    )
+  }
   const topBarPortalContent = (
-    <TopBarPortalContent
-      worktreeGit={null}
-      runLedgerOpen={runLedgerOpen}
-      runLedgerEventCount={events.length}
-      onToggleRunLedger={toggleRunLedger}
-    />
+    <>
+      <input
+        ref={dvdImportInputRef}
+        type="file"
+        accept=".velaros-dvd.json,application/json"
+        hidden
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (!file) {
+            return
+          }
+
+          void file.text().then((text) => {
+            void dvdReplay.openImportedText(text)
+          })
+        }}
+      />
+      <TopBarPortalContent
+        worktreeGit={null}
+        runLedgerOpen={runLedgerOpen}
+        runLedgerEventCount={events.length}
+        onToggleRunLedger={toggleRunLedger}
+        showExecutionDvdImport={chat.conversation.isLanding}
+        showExecutionDvdExport={dvdReplayActive && Boolean(dvdReplay.replayState)}
+        onImportExecutionDvd={importExecutionDvd}
+        onExportExecutionDvd={exportExecutionDvd}
+      />
+    </>
   )
 
   const devComposerControl = {
@@ -172,7 +241,8 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     }
   }, [closedLoopActionPending, isStreaming])
 
-  const runLedgerPane = optionalWhen(runLedgerOpen, ((
+  const runLedgerPane = optionalWhen(
+    runLedgerOpen,
     <RunVerificationSidePane
       activeRun={activeRun}
       events={events}
@@ -182,7 +252,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
         mergeDevWorkbench({ runLedgerOpen: false })
       }}
     />
-  )))
+  )
 
   const devWorkbenchDebugSidePane = optionalWhenLazy(debugOpen, () => (
     <ChatDebugPaneSurface
@@ -207,13 +277,23 @@ export function DevWorkbenchPagePresentation(): ReactElement {
       capabilities={{ composer: composerModel, execution: chat }}
       composerControl={devComposerControl}
       composerDensity={browser.chrome.browserChatPopoutOpen ? 'compact' : 'default'}
-      conversation={chat.conversation.conversationState}
-      conversationRefreshKey={chat.conversationVersion}
-      isLanding={chat.conversation.isLanding}
+      conversation={
+        dvdReplayActive
+          ? chat.replayConversation.conversationState
+          : chat.conversation.conversationState
+      }
+      conversationRefreshKey={
+        dvdReplayActive
+          ? (dvdReplay.replayState?.cursor ?? chat.conversationVersion)
+          : chat.conversationVersion
+      }
+      isLanding={dvdReplayActive ? false : chat.conversation.isLanding}
       scrollRef={chat.conversation.scrollRef}
       sessionId={currentSession.id}
       workspaceVersion={currentSession.workspaceVersion}
       variant={browser.workspace.isBrowserLayoutActive ? 'side' : 'default'}
+      conversationReadOnly={dvdReplayActive}
+      getDvdAction={chat.dvdReplay.getDvdAction}
       onOpenBrowserLink={browser.workspace.openBrowserLink}
     />
   )

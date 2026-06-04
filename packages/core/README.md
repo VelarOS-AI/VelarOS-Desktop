@@ -17,6 +17,7 @@
 - `@velaros/core/assert`
 - `@velaros/core/error`
 - `@velaros/core/result`
+- `@velaros/core/chat-stream`
 - `@velaros/core/tool-contract`
 - `@velaros/core/memory/*`
 

@@ -168,6 +168,9 @@ export const rendererIpc = {
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onDevSessionUpsert: (listener) => onIpc(IpcChannel.Chat_DevSessionUpsert, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
+    listExecutionDvds: (sessionId) => invokeIpc(IpcChannel.Chat_ListExecutionDvds, { sessionId }),
+    loadExecutionDvd: (sessionId, triggerMessageId) =>
+      invokeIpc(IpcChannel.Chat_LoadExecutionDvd, { sessionId, triggerMessageId }),
     onMemoryBackgroundJobFinished: (listener) =>
       onIpc(IpcChannel.Memory_BackgroundJobFinished, listener),
     createMemoryFromChatQa: (input) => invokeIpc(IpcChannel.Memory_CreateFromChatQa, input),
