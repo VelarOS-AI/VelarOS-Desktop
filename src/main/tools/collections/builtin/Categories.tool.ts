@@ -30,9 +30,17 @@ const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
     'action="plan" 或 dryRun=true 只计划，不改变会话状态。',
     'action="import"/"replace"/"remove" 复用 tool_replace 的 next-turn 工具驻留规则。',
   ],
-  usage: ['传 action、queries/categoryIds/pageIds/pageIn/pageOut 和 reason。'],
+  usage: [
+    '传 action、reason，并用 domainIds/toolOsStates、categoryIds/categoryGroupIds、queries 或 pageIds 指定批量目标。',
+  ],
   examples: [
     { action: 'import', categoryIds: ['workspace'], reason: '需要完整工作区能力' },
+    {
+      action: 'discover',
+      domainIds: ['workspace'],
+      toolOsStates: ['loadable'],
+      reason: '批量查看可换入的工作区工具',
+    },
     { action: 'import', categoryGroupIds: ['workspace-code'], reason: '需要完整编码工具组' },
     {
       action: 'plan',
@@ -67,11 +75,12 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
     '每个 tool 页包含 toolOsState 与 activation：resident 可直接调用，loadable 按 activation.method 换入/反射，needs_setup 先处理 dependencies。',
   ],
   usage: [
-    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、categoryIds/categoryGroupIds 缩小范围；判断下一步优先读 toolOsState。',
+    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、domainIds/toolOsStates、categoryIds/categoryGroupIds 缩小范围；判断下一步优先读 toolOsState。',
   ],
   examples: [
     { kind: 'all', availability: 'all' },
     { kind: 'tool', availability: 'loadable', categoryIds: ['workspace'] },
+    { kind: 'all', domainIds: ['workspace'], toolOsStates: ['loadable'] },
     { kind: 'all', availability: 'all', categoryGroupIds: ['workspace-read'] },
   ],
   notes: [
@@ -98,8 +107,13 @@ const toolSpaceFind = defineVelaTool<z.input<typeof toolSpaceFindMethodSchema>>(
     '返回页 id 后，用 tool_read 看 schema，或用 tool_replace 激活/换入。',
     'page.nextCursor 非空时继续调用 tool_find(cursor: nextCursor)。',
   ],
-  usage: ['传 query；需要包含隐藏/未启用工具时 availability="all"；结果多时用 cursor 续页；判断下一步优先读 toolOsState。'],
-  examples: [{ query: 'workspace read', availability: 'all' }],
+  usage: [
+    '传 query；需要包含隐藏/未启用工具时 availability="all"；可用 domainIds/toolOsStates 缩小 ToolOS v2 范围；结果多时用 cursor 续页；判断下一步优先读 toolOsState。',
+  ],
+  examples: [
+    { query: 'workspace read', availability: 'all' },
+    { query: 'read files', domainIds: ['workspace'], toolOsStates: ['loadable'] },
+  ],
   notes: ['找不到工具或被拦截时优先查 availability="all"，不要重复调用失败工具。'],
   schema: toolSpaceFindMethodSchema,
   permissions: [],

@@ -27,6 +27,7 @@ import {
   DefaultResidentToolCategories,
   expandToolCategoryGroups,
   ToolCategoryDefinitions,
+  ToolCategoryDomainValues,
   ToolCategoryGroupDefinitions,
   ToolOsStateValues,
   WorkspaceBundleMemberIds,
@@ -133,6 +134,15 @@ test('tool category groups expand to stable capability categories', () => {
 })
 
 test('default-open tool categories are explicit low-risk capability defaults', () => {
+  assert.deepEqual(ToolCategoryDomainValues, [
+    'core',
+    'workspace',
+    'research',
+    'memory',
+    'artifacts',
+    'browser',
+    'system',
+  ])
   assert.deepEqual(ToolOsStateValues, ['resident', 'loadable', 'needs_setup', 'unavailable'])
   assert.deepEqual(DefaultResidentToolCategories, ['general'])
   assert.deepEqual(DefaultLoadableToolCategories, ['workspace-inspect', 'web'])

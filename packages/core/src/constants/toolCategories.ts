@@ -1,10 +1,21 @@
 import type {
   ToolCategoryDefinition,
+  ToolCategoryDomainId,
   ToolCategoryGroupDefinition,
   ToolCategoryGroupId,
   ToolCategoryId,
   ToolOsState,
 } from '../types/tool'
+
+const ToolCategoryDomainValues = [
+  'core',
+  'workspace',
+  'research',
+  'memory',
+  'artifacts',
+  'browser',
+  'system',
+] as const satisfies readonly ToolCategoryDomainId[]
 
 const ToolOsStateValues = [
   'resident',
@@ -398,6 +409,7 @@ export {
   isWorkspaceBundleMemberCategory,
   isWorkspaceCategory,
   ToolCategoryDefinitions,
+  ToolCategoryDomainValues,
   ToolCategoryGroupDefinitions,
   ToolOsStateValues,
   WorkspaceBundleMemberIds,

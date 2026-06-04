@@ -108,7 +108,7 @@ ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心�
 - `needs_setup`：缺 workspace root、浏览器站点、插件/连接器或其它用户动作前置。
 - `unavailable`：当前运行态不可用或被策略阻止。
 
-`tool_map/tool_find/tool_page/tool_read` 仍保留旧 `availability` 字段兼容筛选，但 AI 判断下一步时应优先读 `toolOsState`、`activation.method` 和 `activation.dependencies`。
+`tool_map/tool_find/tool_page/tool_read` 仍保留旧 `availability` 字段兼容筛选，但 AI 判断下一步时应优先读 `toolOsState`、`activation.method` 和 `activation.dependencies`。批量入口 `tool_batch` 以及索引入口 `tool_map/tool_find/tool_page` 支持 `domainIds` 和 `toolOsStates` 过滤，大范围找工具时优先按 ToolOS v2 domain/state 批量定位，再按页的 `activation` 决定是否直接调用、换入或处理前置依赖。
 
 ### `ToolExecutionPolicy` 单实例化
 

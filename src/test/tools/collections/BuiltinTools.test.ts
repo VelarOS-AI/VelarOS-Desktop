@@ -208,11 +208,14 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
     action: 'discover',
     queries: ['workspace read', 'run commands'],
     categoryIds: ['workspace'],
+    domainIds: ['workspace'],
+    toolOsStates: ['loadable'],
     reason: 'Need a batch directory before importing tools',
   })
   const importParse = builtinTools.tool_batch.schema.safeParse({
     action: 'import',
-    categoryIds: ['workspace'],
+    domainIds: ['workspace'],
+    toolOsStates: ['loadable'],
     reason: 'Need all workspace tools for a coding task',
   })
 
@@ -255,17 +258,30 @@ test('tool category filters accept workspace child category ids emitted by tool 
     {
       name: 'tool_find',
       schema: builtinTools.tool_find.schema,
-      input: { query: 'workspace read', categoryIds: ['workspace-inspect'] },
+      input: {
+        query: 'workspace read',
+        categoryIds: ['workspace-inspect'],
+        domainIds: ['workspace'],
+        toolOsStates: ['loadable'],
+      },
     },
     {
       name: 'tool_page',
       schema: builtinTools.tool_page.schema,
-      input: { categoryIds: ['workspace-inspect'] },
+      input: {
+        categoryIds: ['workspace-inspect'],
+        domainIds: ['workspace'],
+        toolOsStates: ['loadable'],
+      },
     },
     {
       name: 'tool_map',
       schema: builtinTools.tool_map.schema,
-      input: { categoryIds: ['workspace-inspect'] },
+      input: {
+        categoryIds: ['workspace-inspect'],
+        domainIds: ['workspace'],
+        toolOsStates: ['loadable'],
+      },
     },
   ]
 
@@ -286,6 +302,54 @@ test('tool category filters accept workspace child category ids emitted by tool 
       `${entry.name} should accept workspace-execute`
     )
   }
+})
+
+test('tool_page filters ToolOS domains and page states', async () => {
+  const result = (await builtinTools.tool_page.execute(
+    {
+      kind: 'tool',
+      domainIds: ['research'],
+      toolOsStates: ['loadable'],
+      limit: 10,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_page'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [{ name: 'read_context', description: 'Read context.', permissions: [] }],
+        },
+        {
+          category: { id: 'web', label: '网络搜索' },
+          enabled: false,
+          tools: [{ name: 'web_search', description: 'Search the web.', permissions: [] }],
+        },
+        {
+          category: { id: 'browser', label: '浏览器工作区' },
+          enabled: false,
+          tools: [{ name: 'browser_click', description: 'Click a page.', permissions: [] }],
+        },
+      ],
+    } as any
+  )) as {
+    filters: { domainIds: string[]; toolOsStates: string[]; expandedCategoryIds: string[] }
+    pages: Array<{ name: string; categoryId: string; toolOsState: string }>
+  }
+
+  assert.deepEqual(result.filters.domainIds, ['research'])
+  assert.deepEqual(result.filters.toolOsStates, ['loadable'])
+  assert.deepEqual(result.filters.expandedCategoryIds, ['web'])
+  assert.deepEqual(result.pages.map((page) => page.name), ['web_search'])
+  assert.ok(result.pages.every((page) => page.categoryId === 'web'))
+  assert.ok(result.pages.every((page) => page.toolOsState === 'loadable'))
 })
 
 test('tool_find status summary separates search domain from matched candidates', async () => {
@@ -402,6 +466,84 @@ test('tool_batch discover resolves multiple queries and groups pages by category
   assert.ok(result.queryResults[1]?.pages.some((page) => page.name === 'run_command'))
   assert.ok(result.groupedByCategory.some((entry) => entry.categoryId === 'workspace-inspect'))
   assert.ok(result.resolvedPageIn.includes('capability:workspace'))
+})
+
+test('tool_batch discovers ToolOS domains and state targets without category group indirection', async () => {
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'discover',
+      domainIds: ['workspace'],
+      toolOsStates: ['loadable'],
+      reason: 'Find loadable workspace ToolOS pages',
+    } as any,
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_batch'],
+      listToolCategories: () => [
+        {
+          category: { id: 'workspace-inspect', label: '工作区检索' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: 'Read workspace project files.',
+              permissions: ['fs:read'],
+            },
+          ],
+        },
+        {
+          category: { id: 'workspace-edit', label: '工作区修改' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_prepare_edit',
+              description: 'Prepare workspace edits.',
+              permissions: ['fs:write'],
+            },
+          ],
+        },
+        {
+          category: { id: 'web', label: '网络搜索' },
+          enabled: false,
+          tools: [
+            { name: 'web_search', description: 'Search the web.', permissions: ['network'] },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    filters: {
+      domainIds: string[]
+      toolOsStates: string[]
+      expandedCategoryIds: string[]
+    }
+    matchedPages: Array<{ categoryId: string; toolOsState: string }>
+    resolvedPageIn: string[]
+  }
+
+  assert.deepEqual(result.filters.domainIds, ['workspace'])
+  assert.deepEqual(result.filters.toolOsStates, ['loadable'])
+  assert.deepEqual(result.filters.expandedCategoryIds, [
+    'workspace',
+    'workspace-inspect',
+    'workspace-edit',
+    'workspace-execute',
+    'code-intelligence',
+  ])
+  assert.ok(result.matchedPages.some((page) => page.categoryId === 'workspace-inspect'))
+  assert.equal(result.matchedPages.some((page) => page.categoryId === 'web'), false)
+  assert.ok(result.matchedPages.every((page) => page.toolOsState === 'loadable'))
+  assert.ok(result.resolvedPageIn.includes('tool:velaros_workspace_read'))
 })
 
 test('tool_map exposes workspace as an explicit bundle category', async () => {

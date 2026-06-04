@@ -26,13 +26,19 @@ import {
   expandWorkspaceBundleInCategoryList,
   isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
+  ToolCategoryDomainValues,
   ToolCategoryGroupDefinitions,
   ToolOsStateValues,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 
-import type { ToolCategoryGroupId, ToolCategoryId, ToolOsState } from '@shared/types'
+import type {
+  ToolCategoryDomainId,
+  ToolCategoryGroupId,
+  ToolCategoryId,
+  ToolOsState,
+} from '@shared/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
@@ -171,6 +177,8 @@ const toolDiscoveryCategoryGroupSchema = z.enum(
     ...ToolCategoryGroupId[],
   ]
 )
+const toolDiscoveryDomainSchema = z.enum(ToolCategoryDomainValues)
+const toolDiscoveryToolOsStateSchema = z.enum(ToolOsStateValues)
 
 export const toolAvailabilitySchema = z.enum(ToolDiscoveryAvailabilityValues)
 export const toolDiscoveryKindSchema = z.enum(ToolDiscoveryKindValues)
@@ -178,13 +186,18 @@ export const toolDiscoveryKindSchema = z.enum(ToolDiscoveryKindValues)
 function expandToolCategoryFilterInput(input: {
   categoryIds: readonly ToolCategoryId[]
   categoryGroupIds?: readonly ToolCategoryGroupId[]
+  domainIds?: readonly ToolCategoryDomainId[]
 }): ToolCategoryId[] {
   const result: ToolCategoryId[] = []
   const seen = new Set<ToolCategoryId>()
+  const domainFilter = new Set(input.domainIds ?? [])
 
   for (const categoryId of [
     ...input.categoryIds,
     ...expandToolCategoryGroups(input.categoryGroupIds ?? []),
+    ...Object.values(ToolCategoryDefinitions)
+      .filter((category) => domainFilter.has(category.toolOs.domain))
+      .map((category) => category.id),
   ]) {
     if (!seen.has(categoryId)) {
       seen.add(categoryId)
@@ -266,6 +279,26 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
           '只搜索这些外层工具分类组；分类组只用于发现/批量导入，会展开为现有 categoryIds，不引入新的权限边界。',
       })
     ),
+  domainIds: z
+    .array(toolDiscoveryDomainSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '按 ToolOS v2 能力域过滤；domain 只是产品分类，不是权限边界。',
+      })
+    ),
+  toolOsStates: z
+    .array(toolDiscoveryToolOsStateSchema)
+    .max(4)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '按工具页运行态 toolOsState 过滤：resident/loadable/needs_setup/unavailable。',
+      })
+    ),
   limit: z
     .number()
     .int()
@@ -328,6 +361,24 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
           '只读取这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds。',
       })
     ),
+  domainIds: z
+    .array(toolDiscoveryDomainSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description: '按 ToolOS v2 能力域过滤工具页。',
+      })
+    ),
+  toolOsStates: z
+    .array(toolDiscoveryToolOsStateSchema)
+    .max(4)
+    .default([])
+    .describe(
+      parameterDescription({
+        description: '按工具页运行态 toolOsState 过滤工具页。',
+      })
+    ),
   limit: z
     .number()
     .int()
@@ -388,6 +439,25 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
       parameterDescription({
         description:
           '只展开这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds，不改变底层能力标签语义。',
+      })
+    ),
+  domainIds: z
+    .array(toolDiscoveryDomainSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '按 ToolOS v2 能力域展开工具地图；domain 只是产品分类，不是权限边界。',
+      })
+    ),
+  toolOsStates: z
+    .array(toolDiscoveryToolOsStateSchema)
+    .max(4)
+    .default([])
+    .describe(
+      parameterDescription({
+        description: '按工具页运行态 toolOsState 过滤工具地图。',
       })
     ),
   categoryLimit: z
@@ -537,6 +607,26 @@ const toolBatchSchema = z.object({
           '要批量发现、导入或移除的外层工具分类组；分类组会展开为现有工具分类。',
       })
     ),
+  domainIds: z
+    .array(toolDiscoveryDomainSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '要批量发现、导入或移除的 ToolOS v2 能力域；domain 不是权限边界，会展开为现有工具分类。',
+      })
+    ),
+  toolOsStates: z
+    .array(toolDiscoveryToolOsStateSchema)
+    .max(4)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '要批量匹配的工具页运行态 toolOsState；常用于一次性发现 loadable 或 needs_setup 页。',
+      })
+    ),
   pageIds: z
     .array(z.string().trim().min(1).max(180))
     .max(20)
@@ -596,6 +686,8 @@ export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCt
     value.queries.length +
     value.categoryIds.length +
     value.categoryGroupIds.length +
+    value.domainIds.length +
+    value.toolOsStates.length +
     value.pageIds.length +
     value.pageIn.length +
     value.pageOut.length
@@ -1308,6 +1400,7 @@ interface ToolBatchQueryResult {
 interface ToolBatchResolvedTargets {
   matchedCards: ToolDiscoveryCard[]
   explicitPageIds: string[]
+  expandedCategoryIds: ToolCategoryId[]
   missingPageIds: string[]
   queryResults: ToolBatchQueryResult[]
   resolvedPageIn: string[]
@@ -1358,7 +1451,8 @@ function pageIdsForCategories(
   cards: readonly ToolDiscoveryCard[],
   categoryIds: readonly ToolCategoryId[],
   kinds: readonly ToolDiscoveryKind[],
-  maxToolsPerCategory: number
+  maxToolsPerCategory: number,
+  toolOsStates: readonly ToolOsState[] = []
 ): string[] {
   const categoryFilter = buildToolSpaceCategoryFilter([...categoryIds])
   if (!categoryFilter) {
@@ -1366,9 +1460,14 @@ function pageIdsForCategories(
   }
 
   const kindFilter = new Set<ToolDiscoveryKind>(kinds)
+  const toolOsStateFilter = toolOsStates.isEmpty ? null : new Set<ToolOsState>(toolOsStates)
   const grouped = new Map<ToolCategoryId, ToolDiscoveryCard[]>()
   for (const card of cards) {
-    if (!categoryFilter.has(card.categoryId) || !kindFilter.has(card.kind)) {
+    if (
+      !categoryFilter.has(card.categoryId) ||
+      !kindFilter.has(card.kind) ||
+      (toolOsStateFilter && !toolOsStateFilter.has(card.toolOsState))
+    ) {
       continue
     }
     const entries = grouped.get(card.categoryId) ?? []
@@ -1386,8 +1485,23 @@ function pageIdsForCategories(
   return uniqueToolSpaceIds(pageIds)
 }
 
-function capabilityPageIdsForCategories(categoryIds: readonly ToolCategoryId[]): string[] {
-  return uniqueToolSpaceIds(categoryIds.map(activationCapabilityIdForCategory))
+function capabilityPageIdsForCategories(
+  cardsById: ReadonlyMap<string, ToolDiscoveryCard>,
+  categoryIds: readonly ToolCategoryId[],
+  toolOsStates: readonly ToolOsState[] = []
+): string[] {
+  const toolOsStateFilter = toolOsStates.isEmpty ? null : new Set<ToolOsState>(toolOsStates)
+  return uniqueToolSpaceIds(
+    categoryIds
+      .map(activationCapabilityIdForCategory)
+      .filter((id) => {
+        if (!toolOsStateFilter) {
+          return true
+        }
+        const card = cardsById.get(id)
+        return !!card && toolOsStateFilter.has(card.toolOsState)
+      })
+  )
 }
 
 function addCardsById(
@@ -1412,17 +1526,33 @@ function resolveToolBatchTargets(
   const matchedCardsById = new Map<string, ToolDiscoveryCard>()
   const explicitPageIds = uniqueToolSpaceIds([...input.pageIds, ...input.pageIn, ...input.pageOut])
   const expandedCategoryIds = expandToolCategoryFilterInput(input)
-  const categoryCapabilityPageIds = capabilityPageIdsForCategories(expandedCategoryIds)
+  const categoryCapabilityPageIds = capabilityPageIdsForCategories(
+    cardsById,
+    expandedCategoryIds,
+    input.toolOsStates
+  )
   const categoryPageIds = pageIdsForCategories(
     cards,
     expandedCategoryIds,
     input.kinds,
-    input.maxToolsPerCategory
+    input.maxToolsPerCategory,
+    input.toolOsStates
   )
+  const stateOnlyPageIds =
+    expandedCategoryIds.isEmpty && !input.toolOsStates.isEmpty
+      ? pageIdsForCategories(
+          cards,
+          Object.keys(ToolCategoryDefinitions) as ToolCategoryId[],
+          input.kinds,
+          input.maxToolsPerCategory,
+          input.toolOsStates
+        )
+      : []
 
   addCardsById(matchedCardsById, cardsById, explicitPageIds)
   addCardsById(matchedCardsById, cardsById, categoryCapabilityPageIds)
   addCardsById(matchedCardsById, cardsById, categoryPageIds)
+  addCardsById(matchedCardsById, cardsById, stateOnlyPageIds)
 
   const queryResults = input.queries.map((query) => {
     const result = searchToolDiscoveryCards(
@@ -1433,6 +1563,9 @@ function resolveToolBatchTargets(
         kind: input.kinds.length === 1 ? input.kinds[0] : 'all',
         availability: input.availability,
         categoryIds: [],
+        categoryGroupIds: [],
+        domainIds: input.domainIds,
+        toolOsStates: input.toolOsStates,
         limit: input.maxMatchesPerQuery,
       })
     )
@@ -1453,16 +1586,45 @@ function resolveToolBatchTargets(
   return {
     matchedCards: [...matchedCardsById.values()],
     explicitPageIds,
+    expandedCategoryIds,
     missingPageIds: explicitPageIds.filter((id) => !cardsById.has(id)),
     queryResults,
     resolvedPageIn:
       input.action === 'remove'
         ? []
-        : uniqueToolSpaceIds([...categoryCapabilityPageIds, ...explicitPageIn, ...queryPageIds]),
+        : uniqueToolSpaceIds([
+            ...categoryCapabilityPageIds,
+            ...(input.toolOsStates.isEmpty ? [] : categoryPageIds),
+            ...explicitPageIn,
+            ...queryPageIds,
+            ...stateOnlyPageIds,
+          ]),
     resolvedPageOut:
       input.action === 'remove'
-        ? uniqueToolSpaceIds([...categoryCapabilityPageIds, ...input.pageIds, ...input.pageOut])
+        ? uniqueToolSpaceIds([
+            ...categoryCapabilityPageIds,
+            ...stateOnlyPageIds,
+            ...input.pageIds,
+            ...input.pageOut,
+          ])
         : explicitPageOut,
+  }
+}
+
+function summarizeToolBatchFilters(
+  input: z.output<typeof toolBatchMethodSchema>,
+  resolved: ToolBatchResolvedTargets
+) {
+  return {
+    kinds: input.kinds,
+    availability: input.availability,
+    categoryIds: input.categoryIds,
+    categoryGroupIds: input.categoryGroupIds,
+    domainIds: input.domainIds,
+    toolOsStates: input.toolOsStates,
+    expandedCategoryIds: resolved.expandedCategoryIds,
+    maxMatchesPerQuery: input.maxMatchesPerQuery,
+    maxToolsPerCategory: input.maxToolsPerCategory,
   }
 }
 
@@ -1614,11 +1776,13 @@ export function searchToolDiscoveryCards(
   const categoryFilter = buildToolSpaceCategoryFilter(expandedCategoryIds)
   const kindFilter = input.kind === 'all' ? null : input.kind
   const availabilityFilter = input.availability === 'all' ? null : input.availability
+  const toolOsStateFilter = input.toolOsStates.isEmpty ? null : new Set(input.toolOsStates)
   const cards = buildToolDiscoveryCards(ctx)
   const scoreContext = buildToolSearchScoreContext(ctx, cards)
   const domainCards = cards
     .filter((card) => !kindFilter || card.kind === kindFilter)
     .filter((card) => !availabilityFilter || card.availability === availabilityFilter)
+    .filter((card) => !toolOsStateFilter || toolOsStateFilter.has(card.toolOsState))
     .filter((card) => !categoryFilter || categoryFilter.has(card.categoryId))
   const scored = domainCards
     .map((card) => ({ card, score: scoreCard(card, terms, scoreContext) }))
@@ -1657,6 +1821,8 @@ export function searchToolDiscoveryCards(
       availability: input.availability,
       categoryIds: input.categoryIds,
       categoryGroupIds: input.categoryGroupIds,
+      domainIds: input.domainIds,
+      toolOsStates: input.toolOsStates,
       expandedCategoryIds,
       limit: input.limit,
       cursor: toNullable(input.cursor),
@@ -1700,15 +1866,22 @@ function filterToolSpaceCards(
     availability: ToolAvailability | 'all'
     categoryIds: ToolCategoryId[]
     categoryGroupIds?: ToolCategoryGroupId[]
+    domainIds?: ToolCategoryDomainId[]
+    toolOsStates?: ToolOsState[]
   }
 ): ToolDiscoveryCard[] {
   const categoryFilter = buildToolSpaceCategoryFilter(expandToolCategoryFilterInput(input))
   const kindFilter = input.kind === 'all' ? null : input.kind
   const availabilityFilter = input.availability === 'all' ? null : input.availability
+  const toolOsStateFilter =
+    !input.toolOsStates || input.toolOsStates.isEmpty
+      ? null
+      : new Set<ToolOsState>(input.toolOsStates)
 
   return cards
     .filter((card) => !kindFilter || card.kind === kindFilter)
     .filter((card) => !availabilityFilter || card.availability === availabilityFilter)
+    .filter((card) => !toolOsStateFilter || toolOsStateFilter.has(card.toolOsState))
     .filter((card) => !categoryFilter || categoryFilter.has(card.categoryId))
     .sort((left, right) => {
       if (left.kind !== right.kind) {
@@ -1738,6 +1911,8 @@ export function pageToolDiscoveryCards(
       availability: input.availability,
       categoryIds: input.categoryIds,
       categoryGroupIds: input.categoryGroupIds,
+      domainIds: input.domainIds,
+      toolOsStates: input.toolOsStates,
       expandedCategoryIds,
       limit: input.limit,
       cursor: toNullable(input.cursor),
@@ -1985,6 +2160,8 @@ export function mapToolDiscoveryCards(
       availability: input.availability,
       categoryIds: input.categoryIds,
       categoryGroupIds: input.categoryGroupIds,
+      domainIds: input.domainIds,
+      toolOsStates: input.toolOsStates,
       expandedCategoryIds,
       categoryLimit: input.categoryLimit,
       cursor: toNullable(input.cursor),
@@ -2621,6 +2798,7 @@ export async function runToolBatch(
     return {
       action: input.action,
       dryRun,
+      filters: summarizeToolBatchFilters(input, resolved),
       matchedPages,
       groupedByCategory,
       resolvedPageIn: resolved.resolvedPageIn,
@@ -2640,6 +2818,7 @@ export async function runToolBatch(
     return {
       action: input.action,
       dryRun,
+      filters: summarizeToolBatchFilters(input, resolved),
       queryResults: resolved.queryResults,
       matchedPages,
       groupedByCategory,
@@ -2674,6 +2853,7 @@ export async function runToolBatch(
     return {
       action: input.action,
       dryRun,
+      filters: summarizeToolBatchFilters(input, resolved),
       queryResults: resolved.queryResults,
       matchedPages,
       groupedByCategory,
@@ -2693,6 +2873,7 @@ export async function runToolBatch(
   return {
     action: input.action,
     dryRun,
+    filters: summarizeToolBatchFilters(input, resolved),
     queryResults: resolved.queryResults,
     matchedPages,
     groupedByCategory,
