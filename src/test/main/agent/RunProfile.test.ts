@@ -69,6 +69,7 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
     [
       'create_word_document',
       'browser_click_coordinates',
+      'tool_batch',
       'tool_map',
       'tool_find',
       'tool_page',
@@ -94,6 +95,7 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
     }
   )
 
+  assert.ok(result.allowedTools.includes('tool_batch'))
   assert.ok(result.allowedTools.includes('tool_map'))
   assert.ok(result.allowedTools.includes('tool_find'))
   assert.ok(result.allowedTools.includes('tool_page'))
@@ -148,6 +150,7 @@ test('applyRunProfileToolExposure gives page-in tools priority without bypassing
 
 test('applyRunProfileToolExposure reserves progressively larger bootstrap sets by run profile', () => {
   const tools = [
+    'tool_batch',
     'tool_map',
     'tool_find',
     'tool_page',
@@ -180,6 +183,7 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
   const balanced = applyRunProfileToolExposure(tools, 'balanced', options)
   const expanded = applyRunProfileToolExposure(tools, 'expanded', options)
   const kernelTools = [
+    'tool_batch',
     'tool_map',
     'tool_find',
     'tool_page',
@@ -232,6 +236,7 @@ test('applyRunProfileToolExposure applies strict count to pageable tools when sc
   const protectedTools = Array.from({ length: 8 }, (_value, index) => `browser_tool_${index}`)
   const result = applyRunProfileToolExposure(
     [
+      'tool_batch',
       'tool_map',
       'tool_find',
       'tool_page',
@@ -263,6 +268,7 @@ test('applyRunProfileToolExposure applies strict count to pageable tools when sc
 
 test('applyRunProfileToolExposure keeps workspace tools hidden until page-in or capability activation', () => {
   const tools = [
+    'tool_batch',
     'tool_map',
     'tool_find',
     'tool_page',
@@ -285,7 +291,15 @@ test('applyRunProfileToolExposure keeps workspace tools hidden until page-in or 
 
   assert.deepEqual(
     result.allowedTools.sort(),
-    ['tool_reflect', 'tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace'].sort()
+    [
+      'tool_reflect',
+      'tool_batch',
+      'tool_map',
+      'tool_find',
+      'tool_page',
+      'tool_read',
+      'tool_replace',
+    ].sort()
   )
   assert.equal(result.allowedTools.includes('velaros_workspace_read'), false)
   assert.equal(result.allowedTools.includes('velaros_workspace_apply_edit'), false)

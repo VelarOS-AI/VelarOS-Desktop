@@ -3,7 +3,9 @@ import type { z } from 'zod'
 import { defineVelaTool } from '../../ToolTypes'
 
 import {
+  runToolBatch,
   runToolSpace,
+  toolBatchMethodSchema,
   toolSpaceFindMethodSchema,
   toolSpaceMapMethodSchema,
   toolSpacePageMethodSchema,
@@ -11,6 +13,41 @@ import {
   toolSpaceReplaceMethodSchema,
   toolSpaceSchema,
 } from './Categories'
+
+const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
+  name: 'tool_batch',
+  role: 'control',
+  category: 'general',
+  summary: '批量管理 ContextOS 工具页：批量发现、读取、导入、替换和移除工具能力。',
+  suitable: [
+    '需要一次性按分类导入一组工具。',
+    '需要按多个任务意图批量发现工具。',
+    '需要先 dry-run 查看工具换入/移除影响。',
+  ],
+  forbidden: ['不要用它执行目标工具；批量导入后仍在下一轮调用真实工具。'],
+  protocol: [
+    'action="discover" 批量查看候选页。',
+    'action="plan" 或 dryRun=true 只计划，不改变会话状态。',
+    'action="import"/"replace"/"remove" 复用 tool_replace 的 next-turn 工具驻留规则。',
+  ],
+  usage: ['传 action、queries/categoryIds/pageIds/pageIn/pageOut 和 reason。'],
+  examples: [
+    { action: 'import', categoryIds: ['workspace'], reason: '需要完整工作区能力' },
+    {
+      action: 'plan',
+      queries: ['workspace read', 'run commands'],
+      reason: '先查看需要导入哪些工具',
+    },
+  ],
+  notes: [
+    '批量导入不绕过权限、插件、workspace root 或审批；requiresUserActionDetails 会返回阻塞项。',
+    '连续使用工具时优先 tool_batch；只查一个工具时可继续用 tool_find/tool_read。',
+  ],
+  schema: toolBatchMethodSchema,
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => runToolBatch(ctx, toolBatchMethodSchema.parse(input)),
+})
 
 const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
   name: 'tool_map',
@@ -151,6 +188,7 @@ const toolSpaceReplace = defineVelaTool<z.input<typeof toolSpaceReplaceMethodSch
 })
 
 const categoriesTools = {
+  tool_batch: toolBatch,
   tool_map: toolSpaceMap,
   tool_find: toolSpaceFind,
   tool_page: toolSpacePage,

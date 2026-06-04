@@ -444,6 +444,101 @@ export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
     })
   })
 
+const toolBatchSchema = z.object({
+  action: z
+    .enum(['plan', 'discover', 'read', 'import', 'replace', 'remove'])
+    .describe(parameterDescription({ description: '批量工具管理动作。' })),
+  queries: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(240)
+        .refine(isChineseOrEnglishToolSearchQuery, {
+          message:
+            'tool_batch queries 只允许使用中文或英文搜索词；数字和工具名常用符号可以作为辅助内容。',
+        })
+    )
+    .max(6)
+    .default([])
+    .describe(parameterDescription({ description: '批量搜索的任务意图、工具名或能力名。' })),
+  categoryIds: z
+    .array(toolDiscoveryCategorySchema)
+    .max(8)
+    .default([])
+    .describe(parameterDescription({ description: '要批量发现、导入或移除的工具分类。' })),
+  pageIds: z
+    .array(z.string().trim().min(1).max(180))
+    .max(20)
+    .default([])
+    .describe(parameterDescription({ description: '要批量读取、导入或移除的工具页 id。' })),
+  pageIn: z
+    .array(z.string().trim().min(1).max(180))
+    .max(20)
+    .default([])
+    .describe(parameterDescription({ description: '显式换入的工具页 id。' })),
+  pageOut: z
+    .array(z.string().trim().min(1).max(180))
+    .max(20)
+    .default([])
+    .describe(parameterDescription({ description: '显式换出的工具页 id。' })),
+  kinds: z
+    .array(toolDiscoveryKindSchema)
+    .max(3)
+    .default(['tool', 'capability', 'plugin'])
+    .describe(parameterDescription({ description: '批量匹配的页类型。' })),
+  availability: z
+    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
+    .default('all')
+    .describe(parameterDescription({ description: '批量匹配的页状态过滤。' })),
+  detail: z
+    .enum(['brief', 'schema_preview', 'full'])
+    .default('brief')
+    .describe(parameterDescription({ description: 'read 动作的详情级别。' })),
+  maxMatchesPerQuery: z
+    .number()
+    .int()
+    .min(1)
+    .max(12)
+    .default(4)
+    .describe(parameterDescription({ description: '每个 query 最多导入或返回多少个候选页。' })),
+  maxToolsPerCategory: z
+    .number()
+    .int()
+    .min(1)
+    .max(40)
+    .default(12)
+    .describe(parameterDescription({ description: '每个分类最多返回多少个工具页。' })),
+  dryRun: z
+    .boolean()
+    .default(false)
+    .describe(parameterDescription({ description: '为 true 时只计划，不改变会话工具状态。' })),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .describe(parameterDescription({ description: '为什么需要这次批量工具管理。' })),
+})
+
+export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCtx) => {
+  const targetCount =
+    value.queries.length +
+    value.categoryIds.length +
+    value.pageIds.length +
+    value.pageIn.length +
+    value.pageOut.length
+  if (targetCount > 0) {
+    return
+  }
+  issueCtx.addIssue({
+    code: 'custom',
+    message: 'tool_batch 至少需要 queries、categoryIds、pageIds、pageIn 或 pageOut 一个目标。',
+    path: ['queries'],
+  })
+})
+
 export const toolSpaceSchema = z.discriminatedUnion('op', [
   toolSpaceFindSchema,
   toolSpacePageSchema,
@@ -2207,4 +2302,22 @@ export async function runToolSpace(ctx: ToolContext, input: z.output<typeof tool
   }
 
   return replaceToolSpacePages(ctx, input)
+}
+
+export async function runToolBatch(
+  ctx: ToolContext,
+  input: z.output<typeof toolBatchMethodSchema>
+) {
+  ctx.abortSignal.throwIfAborted()
+  return {
+    action: input.action,
+    dryRun: input.dryRun || input.action === 'plan',
+    matchedPages: [],
+    groupedByCategory: [],
+    resolvedPageIn: [],
+    resolvedPageOut: [],
+    blockedBy: [],
+    nextTurnHint: 'tool_batch 已注册；批量解析会在后续任务实现。',
+    message: 'ContextOS 批量工具管理已处理。',
+  }
 }

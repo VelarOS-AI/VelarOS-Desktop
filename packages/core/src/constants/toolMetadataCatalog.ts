@@ -10,7 +10,6 @@ import type {
   ToolRenderKind,
 } from '../types'
 
-import { ToolSpaceKernelToolNames } from './residentTools'
 import { WorkspaceKernelToolNames } from './workspaceToolNames'
 
 const wsTool = WorkspaceKernelToolNames
@@ -93,12 +92,13 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
-  metadataEntry(ToolSpaceKernelToolNames[0], toolSpaceMethodMetadata(1, 'tool-reflect')),
-  metadataEntry(ToolSpaceKernelToolNames[1], toolSpaceMethodMetadata(2, 'tool-map')),
-  metadataEntry(ToolSpaceKernelToolNames[2], toolSpaceMethodMetadata(3, 'tool-find')),
-  metadataEntry(ToolSpaceKernelToolNames[3], toolSpaceMethodMetadata(4, 'tool-page')),
-  metadataEntry(ToolSpaceKernelToolNames[4], toolSpaceMethodMetadata(5, 'tool-read')),
-  metadataEntry(ToolSpaceKernelToolNames[5], toolSpaceMethodMetadata(6, 'tool-replace')),
+  metadataEntry('tool_reflect', toolSpaceMethodMetadata(1, 'tool-reflect')),
+  metadataEntry('tool_batch', toolSpaceMethodMetadata(2, 'tool-catalog')),
+  metadataEntry('tool_map', toolSpaceMethodMetadata(3, 'tool-map')),
+  metadataEntry('tool_find', toolSpaceMethodMetadata(4, 'tool-find')),
+  metadataEntry('tool_page', toolSpaceMethodMetadata(5, 'tool-page')),
+  metadataEntry('tool_read', toolSpaceMethodMetadata(6, 'tool-read')),
+  metadataEntry('tool_replace', toolSpaceMethodMetadata(7, 'tool-replace')),
   metadataEntry('show_user_action_cards', {
     exposure: residentToolExposure(10, CompactAndLargerExposureProfiles),
     render: {

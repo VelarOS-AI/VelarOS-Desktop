@@ -13,7 +13,15 @@ import { AgentHistoryHelper, SoloStreamLoop } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { StreamTurnContextPayload, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
-const ToolSpaceTools = ['tool_reflect', 'tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace']
+const ToolSpaceTools = [
+  'tool_reflect',
+  'tool_batch',
+  'tool_map',
+  'tool_find',
+  'tool_page',
+  'tool_read',
+  'tool_replace',
+]
 
 function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
   return {

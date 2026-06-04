@@ -180,6 +180,7 @@ test('tool_reflect is registered as a hidden reflection proxy', () => {
 })
 
 test('tool space protocol replaces retired discovery tools', () => {
+  assert.ok(builtinTools.tool_batch)
   assert.ok(builtinTools.tool_map)
   assert.ok(builtinTools.tool_find)
   assert.ok(builtinTools.tool_page)
@@ -193,6 +194,28 @@ test('tool space protocol replaces retired discovery tools', () => {
   assert.equal('list_inactive_plugins' in builtinTools, false)
   assert.equal('enable_tool_categories' in builtinTools, false)
   assert.equal('disable_tool_categories' in builtinTools, false)
+})
+
+test('tool_batch is registered as the ToolOS batch manager', () => {
+  assert.ok(builtinTools.tool_batch)
+
+  const discoverParse = builtinTools.tool_batch.schema.safeParse({
+    action: 'discover',
+    queries: ['workspace read', 'run commands'],
+    categoryIds: ['workspace'],
+    reason: 'Need a batch directory before importing tools',
+  })
+  const importParse = builtinTools.tool_batch.schema.safeParse({
+    action: 'import',
+    categoryIds: ['workspace'],
+    reason: 'Need all workspace tools for a coding task',
+  })
+
+  assert.equal(discoverParse.success, true)
+  assert.equal(importParse.success, true)
+  assert.match(builtinTools.tool_batch.description, /批量|batch/i)
+  assert.match(builtinTools.tool_batch.description, /tool_replace/)
+  assert.match(builtinTools.tool_batch.description, /next turn|下一轮/i)
 })
 
 test('tool_find query accepts only Chinese or English search text', () => {
