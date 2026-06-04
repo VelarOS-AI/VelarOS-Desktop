@@ -232,6 +232,7 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
 
   assert.ok(capabilityMap)
   assert.match(capabilityMap.text, /Agent 工具执行链路/)
+  assert.match(capabilityMap.text, /tool_batch/)
   assert.match(capabilityMap.text, /tool_map/)
   assert.match(capabilityMap.text, /tool_reflect/)
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
@@ -286,6 +287,7 @@ test('createRuntimePromptSegments injects a system-wide progressive tool protoco
   )
   assert.match(capabilityMap.text, /复杂工具/)
   assert.match(capabilityMap.text, /schema\/description/)
+  assert.match(capabilityMap.text, /tool_batch/)
   assert.match(capabilityMap.text, /availability:"all"/)
   assert.match(capabilityMap.text, /availability:"visible"/)
   assert.match(capabilityMap.text, /tool_read\(ids:\["tool:<name>"\], detail:"schema_preview"\)/)
@@ -392,6 +394,7 @@ test('createRuntimePromptSegments injects selected capability labels from compos
   assert.match(capabilityHints.text, /Office/)
   assert.match(capabilityHints.text, /Browser Use/)
   assert.match(capabilityHints.text, /Widget/)
+  assert.match(capabilityHints.text, /tool_batch/)
   assert.match(capabilityHints.text, /tool_map/)
   assert.doesNotMatch(capabilityHints.text, /create_word_document/)
 })
@@ -547,6 +550,7 @@ test('createRuntimePromptSegments uses runtime map for granular capability tools
     .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
 
   assert.ok(capabilityMap)
+  assert.match(capabilityMap.text, /tool_batch/)
   assert.match(capabilityMap.text, /tool_map/)
   assert.match(capabilityMap.text, /工具 schema/)
   assert.doesNotMatch(capabilityMap.text, /create_word_document/)

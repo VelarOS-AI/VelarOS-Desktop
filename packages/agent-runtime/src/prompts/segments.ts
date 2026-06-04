@@ -189,7 +189,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；tool_map/tool_find/tool_page/tool_read/tool_replace 是地图、搜索、分页、读页和换页，tool_reflect 是一次性反射。缺工具时先查页表、状态和 read 指针；复杂说明与参数 schema 用 tool_read 读取。查隐藏、loadable 或不确定工具时默认 availability:"all"；只有确认要找本轮已驻留可直接调用的工具时才用 availability:"visible"。'
+      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；需要一类能力或多个相关工具时优先 tool_batch(action:"discover"|"plan"|"import")，只查一个窄工具时再用 tool_map/tool_find/tool_page 查索引、状态和 read 指针。复杂说明与参数 schema 用 tool_read 读取。查隐藏、loadable 或不确定工具时默认 availability:"all"；只有确认要找本轮已驻留可直接调用的工具时才用 availability:"visible"。'
     )
   }
 
@@ -894,7 +894,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具空间：系统按 run profile 预驻留外层启动盘；按 OS 页表方式先用 tool_map/tool_find/tool_page 查索引、状态和 read 指针；完整参数 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
+          '- 工具空间：系统按 run profile 预驻留外层启动盘；需要一类能力或多个相关工具时先用 tool_batch 批量发现/计划/导入，只查一个窄工具时再用 tool_map/tool_find/tool_page 查索引、状态和 read 指针；完整参数 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
         ].join('\n'),
     },
     {

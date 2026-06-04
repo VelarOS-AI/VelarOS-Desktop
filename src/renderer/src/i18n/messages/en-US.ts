@@ -2544,6 +2544,7 @@ export const enUSMessages = {
       'memory:write': 'Memory write',
     },
     toolNames: {
+      tool_batch: 'Batch tools',
       tool_map: 'Tool map',
       tool_find: 'Find tools',
       tool_page: 'Page tools',
@@ -2718,6 +2719,8 @@ export const enUSMessages = {
       switch_run_profile: 'Switch run mode',
     },
     toolDescriptions: {
+      tool_batch:
+        'Batch discover, read, import, replace, or remove ContextOS tool pages while preserving ToolOS approval and next-turn rules.',
       tool_map:
         'Show the ContextOS tool map with tool states, dependencies, summaries, and activation paths.',
       tool_find: 'Search ContextOS tool pages by task intent, tool name, capability, or plugin.',

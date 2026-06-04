@@ -2440,6 +2440,7 @@ export const zhCNMessages = {
       'memory:write': '记忆写入',
     },
     toolNames: {
+      tool_batch: '批量工具管理',
       tool_map: '工具地图',
       tool_find: '查找工具',
       tool_page: '分页工具表',
@@ -2614,6 +2615,7 @@ export const zhCNMessages = {
       switch_run_profile: '切换运行模式',
     },
     toolDescriptions: {
+      tool_batch: '批量发现、读取、导入、替换或移除 ContextOS 工具页，并保留 ToolOS 授权和下一轮生效规则。',
       tool_map: '展开 ContextOS 工具地图，查看工具状态、依赖、摘要和激活路径。',
       tool_find: '按任务意图、工具名、能力或插件搜索 ContextOS 工具页。',
       tool_page: '按类型、状态和分类分页读取 ContextOS 工具页表。',

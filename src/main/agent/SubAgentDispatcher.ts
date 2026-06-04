@@ -613,7 +613,7 @@ class SubAgentDispatcher {
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
-      '缺工具时按操作系统页表流程：系统按运行配置预驻留外层启动盘；tool_map/tool_find/tool_page 查状态和 read 指针，复杂说明与参数 schema 用 tool_read 读取；需要常驻时用 tool_replace 向主智能体申请换入。',
+      '缺一类工具或多个相关工具时先用 tool_batch；只缺单个窄工具时再用 tool_map/tool_find/tool_page 查状态和 read 指针，复杂说明与参数 schema 用 tool_read 读取；需要常驻时用 tool_replace 向主智能体申请换入。',
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)
