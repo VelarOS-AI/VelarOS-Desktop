@@ -229,6 +229,26 @@ function sumToolSchemaChars(
   return tools.reduce((total, toolName) => total + Math.max(0, toolSchemaChars[toolName] ?? 0), 0)
 }
 
+function resolveEffectiveMaxToolSchemaChars(input: {
+  profile: RunProfileId
+  profileMaxToolSchemaChars: Nullable<number>
+  dynamicMaxToolSchemaChars?: LooseOptional<number>
+}): Nullable<number> {
+  if (input.profile === 'expanded') {
+    return null
+  }
+
+  if (isNumber(input.profileMaxToolSchemaChars) && isNumber(input.dynamicMaxToolSchemaChars)) {
+    return Math.min(input.profileMaxToolSchemaChars, input.dynamicMaxToolSchemaChars)
+  }
+
+  if (isNumber(input.profileMaxToolSchemaChars)) {
+    return input.profileMaxToolSchemaChars
+  }
+
+  return isNumber(input.dynamicMaxToolSchemaChars) ? input.dynamicMaxToolSchemaChars : null
+}
+
 function applyRunProfileToolExposure(
   allowedTools: string[],
   profile: RunProfileId,
@@ -251,9 +271,11 @@ function applyRunProfileToolExposure(
 } {
   const definition = RunProfileDefinitions[profile]
   const maxToolCount = definition.budget.maxToolCount
-  const maxToolSchemaChars = isNumber(options.maxToolSchemaCharsOverride)
-    ? options.maxToolSchemaCharsOverride
-    : definition.budget.maxToolSchemaChars
+  const maxToolSchemaChars = resolveEffectiveMaxToolSchemaChars({
+    profile,
+    profileMaxToolSchemaChars: definition.budget.maxToolSchemaChars,
+    dynamicMaxToolSchemaChars: options.maxToolSchemaCharsOverride,
+  })
   const protectedToolSet = new Set(options.protectedTools ?? [])
   const toolDescriptorByName = new Map(
     (options.toolDescriptors ?? []).map((tool) => [tool.name, tool])

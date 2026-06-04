@@ -188,3 +188,90 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   assert.ok(bootstrapState && typeof bootstrapState === 'object')
   assert.equal(logged.at(-1)?.message, 'tool-space bootstrap forced discovery')
 })
+
+test('prepareSoloRunPlanForTurn resolves auto profile from model catalog when runtime window is missing', () => {
+  const enabledCategories: ToolCategoryId[] = []
+  const enabledByRunProfile: Array<{
+    categories: ToolCategoryId[]
+    reason: string | undefined
+  }> = []
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'auto',
+    enableToolCategories: (categories: ToolCategoryId[], reason?: string): ToolCategoryId[] => {
+      enabledByRunProfile.push({ categories: [...categories], reason })
+      return categories
+    },
+    getEnabledToolCategories: () => [...enabledCategories],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => false,
+    getCurrentVisibleToolNames: () => [],
+    setCurrentVisibleToolNames: () => {},
+    listToolCategories: () => [],
+  }
+
+  const compactResult = prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('hello')],
+    configuredTools: [],
+    roleAllowedTools: [],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-5.3-codex-spark',
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: () => ({}),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => {},
+    log: {
+      info: () => {},
+    },
+  })
+
+  assert.equal(compactResult.runProfile, 'compact')
+  assert.equal(compactResult.resolvedRunProfile.reason, 'model-context-window<192000')
+
+  const expandedResult = prepareSoloRunPlanForTurn({
+    turn: 2,
+    history: [user('hello')],
+    configuredTools: [],
+    roleAllowedTools: [],
+    roleRuntime: {
+      providerId: 'anthropic',
+      model: 'claude-sonnet-4-6',
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: () => ({}),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => {},
+    log: {
+      info: () => {},
+    },
+  })
+
+  assert.equal(expandedResult.runProfile, 'expanded')
+  assert.equal(expandedResult.resolvedRunProfile.reason, 'model-context-window>=1000000')
+  assert.ok(
+    enabledByRunProfile.some(
+      (entry) =>
+        entry.reason === 'run profile expanded' &&
+        entry.categories.includes('web') &&
+        entry.categories.includes('knowledge')
+    )
+  )
+})

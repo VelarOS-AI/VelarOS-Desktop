@@ -9,12 +9,16 @@ import type {
   ToolCategoryId,
 } from '../types'
 
+import { resolveModelContextWindow } from './modelCatalog'
 import {
   assertRunProfileId,
   parseOptionalRunProfileSelectionId,
 } from './typedFieldAsserts'
 
 const AutoRunProfileSelectionId: RunProfileSelectionId = 'auto'
+const TinyRunProfileContextWindowThreshold = 128_000
+const BalancedRunProfileContextWindowThreshold = 192_000
+const ExpandedRunProfileContextWindowThreshold = 1_000_000
 
 const RunProfileIds = [
   'tiny',
@@ -49,7 +53,7 @@ const RunProfileDefinitions: Record<
     id: 'tiny',
     label: 'Tiny',
     description:
-      'For models below 120k context. Keeps the bootstrap set compact while preserving common routing guidance.',
+      'For models below 128k context. Keeps the bootstrap set compact while preserving common routing guidance.',
     budget: {
       maxToolCount: 12,
       maxSystemPromptChars: 12_000,
@@ -66,7 +70,7 @@ const RunProfileDefinitions: Record<
     id: 'compact',
     label: 'Compact',
     description:
-      'For 120k-240k context models. Keeps common capabilities with moderate prompt and schema budgets.',
+      'For 128k-192k context models. Keeps common capabilities with moderate prompt and schema budgets.',
     budget: {
       maxToolCount: 36,
       maxSystemPromptChars: 40_000,
@@ -83,7 +87,7 @@ const RunProfileDefinitions: Record<
     id: 'balanced',
     label: 'Balanced',
     description:
-      'Highest stable automatic profile for general chat and coding work. Preserves most context without enabling experimental behavior.',
+      'Stable automatic profile for 192k-1M context models. Preserves most context without fully opening experimental scale.',
     budget: {
       maxToolCount: 96,
       maxSystemPromptChars: 140_000,
@@ -102,7 +106,7 @@ const RunProfileDefinitions: Record<
     id: 'expanded',
     label: 'Experimental',
     description:
-      'Explicit experimental mode. Removes run-profile budget limits and allows less certain experimental run features.',
+      'Largest automatic profile for 1M+ context models and explicit experimental use. Removes run-profile budget limits and allows less certain experimental run features.',
     budget: {
       maxToolCount: null,
       maxSystemPromptChars: null,
@@ -158,9 +162,34 @@ function isRunProfileExperimentalFeatureAllowed(
   return profile === ExperimentalRunFeatureDefinitions[feature].requiredRunProfile
 }
 
+function resolveRunProfileContextWindow(input: {
+  contextWindow?: LooseOptional<number>
+  model?: LooseOptional<string>
+}): { contextWindow: number; reasonPrefix: string } {
+  if (isNumber(input.contextWindow)) {
+    return {
+      contextWindow: input.contextWindow,
+      reasonPrefix: 'context-window',
+    }
+  }
+
+  if (typeof input.model === 'string' && input.model.trim().length > 0) {
+    return {
+      contextWindow: resolveModelContextWindow(input.model),
+      reasonPrefix: 'model-context-window',
+    }
+  }
+
+  return {
+    contextWindow: TinyRunProfileContextWindowThreshold,
+    reasonPrefix: 'fallback-context-window',
+  }
+}
+
 function resolveRunProfileForRuntime(input: {
   requested?: LooseOptional<unknown>
   contextWindow?: LooseOptional<number>
+  model?: LooseOptional<string>
 }): { profile: RunProfileId; reason: string } {
   const explicitSelection = parseOptionalRunProfileSelectionId(
     input.requested,
@@ -173,31 +202,33 @@ function resolveRunProfileForRuntime(input: {
     }
   }
 
-  const contextWindow = input.contextWindow
-  if (!isNumber(contextWindow)) {
-    return {
-      profile: DefaultRunProfileId,
-      reason: 'default',
-    }
-  }
+  const resolvedContext = resolveRunProfileContextWindow(input)
+  const { contextWindow, reasonPrefix } = resolvedContext
 
-  if (contextWindow < 120_000) {
+  if (contextWindow < TinyRunProfileContextWindowThreshold) {
     return {
       profile: 'tiny',
-      reason: 'context-window<120000',
+      reason: `${reasonPrefix}<${TinyRunProfileContextWindowThreshold}`,
     }
   }
 
-  if (contextWindow < 240_000) {
+  if (contextWindow < BalancedRunProfileContextWindowThreshold) {
     return {
       profile: 'compact',
-      reason: 'context-window<240000',
+      reason: `${reasonPrefix}<${BalancedRunProfileContextWindowThreshold}`,
+    }
+  }
+
+  if (contextWindow >= ExpandedRunProfileContextWindowThreshold) {
+    return {
+      profile: 'expanded',
+      reason: `${reasonPrefix}>=${ExpandedRunProfileContextWindowThreshold}`,
     }
   }
 
   return {
     profile: DefaultRunProfileId,
-    reason: 'context-window-default',
+    reason: `${reasonPrefix}-default`,
   }
 }
 

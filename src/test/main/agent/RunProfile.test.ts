@@ -49,19 +49,50 @@ function directlyExposedToolDescriptor(
   })
 }
 
-test('resolveRunProfileForRuntime caps auto selection at stable balanced profile', () => {
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 119_999 }).profile, 'tiny')
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 120_000 }).profile, 'compact')
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 239_999 }).profile, 'compact')
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 240_000 }).profile, 'balanced')
+test('resolveRunProfileForRuntime selects profiles from model-scale context windows', () => {
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 127_999 }).profile, 'tiny')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 128_000 }).profile, 'compact')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 191_999 }).profile, 'compact')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 192_000 }).profile, 'balanced')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 200_000 }).profile, 'balanced')
   assert.equal(resolveRunProfileForRuntime({ contextWindow: 500_000 }).profile, 'balanced')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 999_999 }).profile, 'balanced')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 1_000_000 }).profile, 'expanded')
   assert.deepEqual(resolveRunProfileForRuntime({ requested: 'expanded' }), {
     profile: 'expanded',
     reason: 'explicit',
   })
-  assert.deepEqual(resolveRunProfileForRuntime({ requested: 'auto', contextWindow: 119_999 }), {
+  assert.deepEqual(resolveRunProfileForRuntime({ requested: 'auto', contextWindow: 127_999 }), {
     profile: 'tiny',
-    reason: 'context-window<120000',
+    reason: 'context-window<128000',
+  })
+})
+
+test('resolveRunProfileForRuntime falls back to model catalog context windows', () => {
+  assert.deepEqual(
+    resolveRunProfileForRuntime({ requested: 'auto', model: 'gpt-5.3-codex-spark' }),
+    {
+      profile: 'compact',
+      reason: 'model-context-window<192000',
+    }
+  )
+  assert.deepEqual(
+    resolveRunProfileForRuntime({ requested: 'auto', model: 'anthropic/claude-sonnet-4.5' }),
+    {
+      profile: 'balanced',
+      reason: 'model-context-window-default',
+    }
+  )
+  assert.deepEqual(
+    resolveRunProfileForRuntime({ requested: 'auto', model: 'claude-sonnet-4-6' }),
+    {
+      profile: 'expanded',
+      reason: 'model-context-window>=1000000',
+    }
+  )
+  assert.deepEqual(resolveRunProfileForRuntime({ requested: 'auto', model: 'unknown-model' }), {
+    profile: 'compact',
+    reason: 'model-context-window<192000',
   })
 })
 
@@ -389,7 +420,7 @@ test('applyRunProfileToolExposure penalizes large schemas when compact mode must
 })
 
 test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced profile', () => {
-  // balanced 是自动最高稳定档，放宽到 240_000 schema 字节预算但仍有硬上限。
+  // balanced 是 192k-1M 的稳定档，放宽到 240_000 schema 字节预算但仍有硬上限。
   // 构造 6 个各 50_000 字节的工具：累计 300_000 超出预算，应淘汰最“冷”的若干个。
   const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
@@ -426,8 +457,8 @@ test('applyRunProfileToolExposure treats page-in tools as resident priority but 
   assert.equal(result.allowedTools.length, 1)
 })
 
-test('applyRunProfileToolExposure honors a dynamic schema byte budget override', () => {
-  // maxToolSchemaCharsOverride 覆盖档位静态上限：把预算压到 60_000，只容得下 1 个 50_000 工具。
+test('applyRunProfileToolExposure tightens balanced schema budget with a smaller dynamic override', () => {
+  // maxToolSchemaCharsOverride 小于档位静态上限时按更小的动态窗口预算执行。
   const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
@@ -443,6 +474,30 @@ test('applyRunProfileToolExposure honors a dynamic schema byte budget override',
   assert.equal(result.allowedTools.length, 1)
 })
 
+test('applyRunProfileToolExposure caps non-expanded dynamic schema budget at profile limit', () => {
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
+  const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
+    toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
+    toolSchemaChars: Object.fromEntries(candidateTools.map((name) => [name, 50_000])),
+    maxToolSchemaCharsOverride: 1_000_000,
+  })
+
+  assert.equal(result.allowedTools.length, 4)
+  assert.equal(result.droppedTools.length, 2)
+})
+
+test('applyRunProfileToolExposure leaves expanded schema budget fully open', () => {
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
+  const result = applyRunProfileToolExposure(candidateTools, 'expanded', {
+    toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
+    toolSchemaChars: Object.fromEntries(candidateTools.map((name) => [name, 50_000])),
+    maxToolSchemaCharsOverride: 1,
+  })
+
+  assert.deepEqual(result.allowedTools.sort(), candidateTools.sort())
+  assert.deepEqual(result.droppedTools, [])
+})
+
 test('applyRunProfileToolExposure keeps hot (recently used) tools when paging out under budget', () => {
   // 同 tier/同体积下，本会话用过的“热”工具应在字节预算淘汰中优先存活。
   const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
@@ -456,7 +511,7 @@ test('applyRunProfileToolExposure keeps hot (recently used) tools when paging ou
       tool_e: 50_000,
       tool_f: 50_000,
     },
-    // 240_000 预算只容得下 4 个；tool_f 是热工具，应挤掉一个冷工具留下来。
+    // balanced 的 240_000 预算只容得下 4 个；tool_f 是热工具，应挤掉一个冷工具留下来。
     toolUsageScores: { tool_f: 9 },
   })
 

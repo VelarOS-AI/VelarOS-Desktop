@@ -105,6 +105,7 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
   const resolvedRunProfile = resolveRunProfileForRuntime({
     requested: requestedRunProfile,
     contextWindow: input.roleRuntime.contextWindow,
+    model: input.roleRuntime.model,
   })
   const runProfile = resolvedRunProfile.profile
   const runProfileDefinition = RunProfileDefinitions[runProfile]

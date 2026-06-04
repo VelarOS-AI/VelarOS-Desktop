@@ -22,18 +22,19 @@
 
 | Profile | 用户文案 | 适用对象 | 默认行为 | 工具/提示词 |
 | --- | --- | --- | --- | --- |
-| `tiny` | 极简 | 低于 120k 上下文模型 | fast + preset tools + solo + 实验关 | 64k schema chars，12 个工具软护栏，12k prompt chars |
-| `compact` | 轻量 | 120k-240k 上下文模型 | fast + guided tools + solo + 实验关 | 140k schema chars，36 个工具软护栏，40k prompt chars |
-| `balanced` | 均衡 | 自动模式最高稳定档，日常聊天和编码任务 | balanced + direct tools + solo + 实验关 | 240k schema chars，96 个工具软护栏，140k prompt chars |
-| `expanded` | 实验模式 | 显式选择的终极实验形态 | deep + expert tools + solo，默认开启实验编排，Team 可手动开启 | run-profile 层不限制工具数量、schema chars 或 prompt chars，并自动启用 `web` / `knowledge` |
+| `tiny` | 极简 | 低于 128k 上下文模型 | fast + preset tools + solo + 实验关 | 64k schema chars，12 个工具软护栏，12k prompt chars |
+| `compact` | 轻量 | 128k-192k 上下文模型 | fast + guided tools + solo + 实验关 | 140k schema chars，36 个工具软护栏，40k prompt chars |
+| `balanced` | 均衡 | 192k-1M 上下文模型的稳定档 | balanced + direct tools + solo + 实验关 | 240k schema chars，96 个工具软护栏，140k prompt chars |
+| `expanded` | 实验模式 | 1M+ 上下文模型或显式选择的终极形态 | deep + expert tools + solo，默认开启实验编排，Team 可手动开启 | run-profile 层不限制工具数量、schema chars 或 prompt chars，并自动启用 `web` / `knowledge` |
 
 用户侧默认选择是 `auto`，运行时再按模型上下文窗口解析成实际 profile：
 
-- `contextWindow < 120000`：`tiny`
-- `contextWindow < 240000`：`compact`
+- `contextWindow < 128000`：`tiny`
+- `contextWindow < 192000`：`compact`
+- `contextWindow >= 1000000`：`expanded`
 - 其他：`balanced`
 
-`auto` 不会自动进入 `expanded`。`balanced` 是自动选择的最高稳定档，目标是保留绝大多数上下文与工具能力，同时仍保留硬预算，避免大模型场景下无界膨胀。`expanded` 只在用户或模型显式选择时启用，代表完全放开的实验形态，允许更高不确定性。
+运行时优先使用 provider 返回的 `contextWindow`；缺省时按模型名回查 catalog；模型未知时使用 128k 兜底，因此不会因为缺少窗口元数据直接进入大档位。`balanced` 是 200k/400k 等常见强模型的稳定档，目标是保留绝大多数上下文与工具能力，同时仍保留硬预算，避免大模型场景下无界膨胀。`expanded` 允许在 1M+ 上下文模型自动进入，也可以由用户或模型显式选择；它代表完全放开的实验形态，允许更高不确定性。
 
 用户或模型显式选择具体 profile 时，优先于自动判断；重新选择 `auto` 会恢复自动判断。
 
@@ -79,10 +80,10 @@ SoloStreamLoop turn start
 
 因此外层组合被简化为单个运行模式选择，例如：
 
-- `tiny`：低于 120k 上下文时的基础档，保留启动盘和常用路由提示。
-- `compact`：120k-240k 上下文的轻量档，保留常用能力并适度压缩。
-- `balanced`：自动模式最高稳定档，保留绝大多数内容但仍有硬预算。
-- `expanded`：显式实验档，完全放开预算并使用高级工具参数复杂度。
+- `tiny`：低于 128k 上下文时的基础档，保留启动盘和常用路由提示。
+- `compact`：128k-192k 上下文的轻量档，保留常用能力并适度压缩。
+- `balanced`：192k-1M 上下文的稳定档，保留绝大多数内容但仍有硬预算。
+- `expanded`：1M+ 或显式实验档，完全放开预算并使用高级工具参数复杂度。
 
 `auto` 会在运行时按模型上下文窗口解析成具体档位，并应用该档位的内部默认值。
 

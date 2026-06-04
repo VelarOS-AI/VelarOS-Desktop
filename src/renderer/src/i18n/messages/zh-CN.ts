@@ -818,16 +818,16 @@ export const zhCNMessages = {
     composerRunProfileHint:
       '预设工具数量、系统提示词预算、运行策略、工具参数复杂度与编排开关。「实验」才解锁 Team 与实验编排。',
     composerRunProfile_auto: '自动',
-    composerRunProfile_auto_hint: '根据当前模型上下文自动选择，最高只到“均衡”。',
+    composerRunProfile_auto_hint: '根据当前模型上下文自动选择，小模型压缩，1M+ 可进入“实验”。',
     composerRunProfile_tiny: '极简',
-    composerRunProfile_tiny_hint: '低于 120k 上下文：保留基础启动盘和较短提示词。',
+    composerRunProfile_tiny_hint: '低于 128k 上下文：保留基础启动盘和较短提示词。',
     composerRunProfile_compact: '轻量',
-    composerRunProfile_compact_hint: '120k-240k 上下文：保留常用能力并适度压缩。',
+    composerRunProfile_compact_hint: '128k-192k 上下文：保留常用能力并适度压缩。',
     composerRunProfile_balanced: '均衡',
-    composerRunProfile_balanced_hint: '自动模式最高稳定档，保留绝大多数内容。',
+    composerRunProfile_balanced_hint: '192k-1M 上下文的稳定档，保留绝大多数内容。',
     composerRunProfile_expanded: '实验',
     composerRunProfile_expanded_hint:
-      '显式实验档：完全放开工具和提示词限制，默认开启实验编排，允许更高不确定性。',
+      '1M+ 上下文或显式实验使用：完全放开工具和提示词限制，默认开启实验编排，允许更高不确定性。',
     composerPlugins: '插件',
     composerPluginsHint:
       '按能力启用 Office、Browser Use 和 Widget 等插件；启用后模型才会看到对应工具入口。',
