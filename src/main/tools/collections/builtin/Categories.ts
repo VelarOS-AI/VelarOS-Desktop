@@ -2252,9 +2252,10 @@ function buildReplaceNextTurnHint(input: {
   return '没有新的工具页被换入；请回到 tool_find/tool_page/tool_read 重新确认目标页。'
 }
 
-export async function replaceToolSpacePages(
+async function planToolSpaceReplacement(
   ctx: ToolContext,
-  input: z.output<typeof toolSpaceReplaceSchema>
+  input: z.output<typeof toolSpaceReplaceSchema>,
+  options: { apply: boolean }
 ) {
   ctx.abortSignal.throwIfAborted()
 
@@ -2336,13 +2337,19 @@ export async function replaceToolSpacePages(
   enabledCapabilities.length = 0
   if (!categoriesToEnable.isEmpty) {
     if (ctx.requestToolCategoryAccess) {
-      const result = await ctx.requestToolCategoryAccess(categoriesToEnable, input.reason)
-      enabledCapabilities.push(...result.enabledCategories)
-      if (!result.approved) {
-        requiresApproval.push(...pageIn.filter((id) => id.startsWith('capability:')))
+      if (options.apply) {
+        const result = await ctx.requestToolCategoryAccess(categoriesToEnable, input.reason)
+        enabledCapabilities.push(...result.enabledCategories)
+        if (!result.approved) {
+          requiresApproval.push(...pageIn.filter((id) => id.startsWith('capability:')))
+        }
+      } else {
+        enabledCapabilities.push(...categoriesToEnable)
       }
     } else {
-      ctx.codingSession.enableToolCategories(categoriesToEnable, input.reason)
+      if (options.apply) {
+        ctx.codingSession.enableToolCategories(categoriesToEnable, input.reason)
+      }
       enabledCapabilities.push(...categoriesToEnable)
     }
   }
@@ -2356,7 +2363,7 @@ export async function replaceToolSpacePages(
     requiresApproval.push(pending.id)
   }
 
-  if (!preparedTools.isEmpty) {
+  if (!preparedTools.isEmpty && options.apply) {
     ctx.codingSession.enableToolNames(preparedTools, input.reason)
   }
 
@@ -2382,10 +2389,10 @@ export async function replaceToolSpacePages(
     requiresUserAction.push(id)
   }
 
-  if (!disabledCapabilities.isEmpty) {
+  if (!disabledCapabilities.isEmpty && options.apply) {
     ctx.codingSession.disableToolCategories([...new Set(disabledCapabilities)], input.reason)
   }
-  if (!pageOutTools.isEmpty) {
+  if (!pageOutTools.isEmpty && options.apply) {
     ctx.codingSession.disableToolNames?.([...new Set(pageOutTools)], input.reason)
   }
 
@@ -2455,8 +2462,24 @@ export async function replaceToolSpacePages(
       userActionHint: bootstrapRecommendation.userActionHint,
       missingWorkspaceRoot: bootstrapRecommendation.missingWorkspaceRoot,
     }),
-    message: 'ContextOS 工具页替换已处理。',
+    message: options.apply
+      ? 'ContextOS 工具页替换已处理。'
+      : 'ContextOS 工具页替换计划已生成；dry-run 未改变会话工具状态。',
   }
+}
+
+export async function replaceToolSpacePages(
+  ctx: ToolContext,
+  input: z.output<typeof toolSpaceReplaceSchema>
+) {
+  return planToolSpaceReplacement(ctx, input, { apply: true })
+}
+
+async function previewToolSpacePagesReplacement(
+  ctx: ToolContext,
+  input: z.output<typeof toolSpaceReplaceSchema>
+) {
+  return planToolSpaceReplacement(ctx, input, { apply: false })
 }
 
 export async function runToolSpace(ctx: ToolContext, input: z.output<typeof toolSpaceSchema>) {
@@ -2483,6 +2506,7 @@ export async function runToolBatch(
   ctx.abortSignal.throwIfAborted()
   const resolved = resolveToolBatchTargets(ctx, input)
   const dryRun = input.dryRun || input.action === 'plan'
+  const matchedPages = resolved.matchedCards.map(summarizeToolBatchPage)
   const groupedByCategory = groupToolBatchPages(resolved.matchedCards, input.maxToolsPerCategory)
 
   if (input.action === 'read') {
@@ -2502,7 +2526,7 @@ export async function runToolBatch(
     return {
       action: input.action,
       dryRun,
-      matchedPages: resolved.matchedCards.map(summarizeToolBatchPage),
+      matchedPages,
       groupedByCategory,
       resolvedPageIn: resolved.resolvedPageIn,
       resolvedPageOut: resolved.resolvedPageOut,
@@ -2522,7 +2546,7 @@ export async function runToolBatch(
       action: input.action,
       dryRun,
       queryResults: resolved.queryResults,
-      matchedPages: resolved.matchedCards.map(summarizeToolBatchPage),
+      matchedPages,
       groupedByCategory,
       resolvedPageIn: resolved.resolvedPageIn,
       resolvedPageOut: resolved.resolvedPageOut,
@@ -2534,11 +2558,48 @@ export async function runToolBatch(
     }
   }
 
+  const shouldPlanReplacement =
+    input.action === 'plan' ||
+    input.action === 'import' ||
+    input.action === 'replace' ||
+    input.action === 'remove'
+
+  if (shouldPlanReplacement) {
+    const replaceInput = toolSpaceReplaceSchema.parse({
+      op: 'replace',
+      pageIn: input.action === 'remove' ? [] : resolved.resolvedPageIn,
+      pageOut: input.action === 'import' ? [] : resolved.resolvedPageOut,
+      reason: input.reason,
+    })
+    const replaceResult =
+      dryRun || input.action === 'plan'
+        ? await previewToolSpacePagesReplacement(ctx, replaceInput)
+        : await replaceToolSpacePages(ctx, replaceInput)
+
+    return {
+      action: input.action,
+      dryRun,
+      queryResults: resolved.queryResults,
+      matchedPages,
+      groupedByCategory,
+      resolvedPageIn: replaceInput.pageIn,
+      resolvedPageOut: replaceInput.pageOut,
+      missingPageIds: resolved.missingPageIds,
+      replaceResult,
+      blockedBy: replaceResult.blockedBy,
+      nextTurnHint: replaceResult.nextTurnHint,
+      message:
+        dryRun || input.action === 'plan'
+          ? 'ContextOS 批量工具计划已生成；未改变会话工具状态。'
+          : 'ContextOS 批量工具替换已处理。',
+    }
+  }
+
   return {
     action: input.action,
     dryRun,
     queryResults: resolved.queryResults,
-    matchedPages: resolved.matchedCards.map(summarizeToolBatchPage),
+    matchedPages,
     groupedByCategory,
     resolvedPageIn: resolved.resolvedPageIn,
     resolvedPageOut: resolved.resolvedPageOut,

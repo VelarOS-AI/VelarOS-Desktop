@@ -636,6 +636,77 @@ test('tool_read describes loadable capability pages without control-role reflect
   assert.doesNotMatch(activationText, /control-role|tool_reflect|call_tool_chain|call_tool_with_timeout/)
 })
 
+test('tool_batch plan returns replacement impact without mutating tool state', async () => {
+  const enabledCategories: ToolCategoryId[] = []
+  const loadedToolNames: string[] = []
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'plan',
+      categoryIds: ['system-control'],
+      pageIds: ['tool:reveal_path'],
+      reason: 'Need to inspect batch impact first',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', ...enabledCategories],
+        getBudgetOverrideToolNames: () => loadedToolNames,
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          enabledCategories.push(...categories)
+          return enabledCategories
+        },
+        enableToolNames: (toolNames: string[]) => {
+          loadedToolNames.push(...toolNames)
+          return loadedToolNames
+        },
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          category === 'general' || enabledCategories.includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_batch'],
+      listToolCategories: () => [
+        {
+          category: {
+            id: 'system-control',
+            label: '系统控制',
+            description: '系统控制。',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: false,
+          tools: [
+            {
+              name: 'reveal_path',
+              description: 'Reveal a path in the OS file manager.',
+              permissions: ['system:open'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    dryRun: boolean
+    resolvedPageIn: string[]
+    replaceResult: {
+      enabledCapabilities: ToolCategoryId[]
+      preparedTools: string[]
+      activeThisTurn: boolean
+    }
+  }
+
+  assert.equal(result.dryRun, true)
+  assert.deepEqual(
+    result.resolvedPageIn.sort(),
+    ['capability:system-control', 'tool:reveal_path'].sort()
+  )
+  assert.deepEqual(result.replaceResult.enabledCapabilities, ['system-control'])
+  assert.deepEqual(result.replaceResult.preparedTools, ['reveal_path'])
+  assert.equal(result.replaceResult.activeThisTurn, false)
+  assert.deepEqual(enabledCategories, [])
+  assert.deepEqual(loadedToolNames, [])
+})
+
 test('tool_replace page-in directly enableable tools enables their category and tool', async () => {
   const loadedToolNames: string[] = []
   const enabledCategories: ToolCategoryId[] = []
