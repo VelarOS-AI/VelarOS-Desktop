@@ -1,4 +1,9 @@
-import type { ToolCategoryDefinition, ToolCategoryId } from '../types/tool'
+import type {
+  ToolCategoryDefinition,
+  ToolCategoryGroupDefinition,
+  ToolCategoryGroupId,
+  ToolCategoryId,
+} from '../types/tool'
 
 /**
  * 工具类别目录。
@@ -104,6 +109,126 @@ const DefaultEnabledToolCategories = Object.values(ToolCategoryDefinitions)
   .filter((category) => category.defaultEnabled)
   .map((category) => category.id)
 
+const DefaultOpenToolCategories: ToolCategoryId[] = ['general', 'workspace-inspect', 'web']
+
+const ToolCategoryGroupDefinitions: Record<ToolCategoryGroupId, ToolCategoryGroupDefinition> = {
+  'tool-os-core': {
+    id: 'tool-os-core',
+    label: 'ToolOS Core',
+    description: 'Tool discovery, batch import, page replacement, reflection and planning control.',
+    categoryIds: ['general'],
+    aliases: ['tool os', 'toolos', 'tool space', 'contextos', '工具系统', '工具空间'],
+    searchHints: ['discover tools', 'batch import tools', 'tool map', 'tool page'],
+    permissionBoundary: false,
+  },
+  'workspace-code': {
+    id: 'workspace-code',
+    label: 'Workspace Coding',
+    description: 'Complete workspace coding bundle: inspect, edit and run project commands.',
+    categoryIds: ['workspace'],
+    aliases: ['workspace', 'project', 'repo', 'coding', '工作区', '项目', '代码'],
+    searchHints: ['read files', 'edit files', 'run tests', 'inspect repository'],
+    permissionBoundary: false,
+  },
+  'workspace-read': {
+    id: 'workspace-read',
+    label: 'Workspace Read',
+    description: 'Read, search and understand project files and code intelligence indexes.',
+    categoryIds: ['workspace-inspect', 'code-intelligence'],
+    aliases: ['read code', 'inspect workspace', 'code search', '读代码', '检索代码'],
+    searchHints: ['read files', 'search symbols', 'code graph', 'dependency analysis'],
+    permissionBoundary: false,
+  },
+  'workspace-write': {
+    id: 'workspace-write',
+    label: 'Workspace Write',
+    description: 'Prepare, apply and manage project file changes.',
+    categoryIds: ['workspace-edit'],
+    aliases: ['edit code', 'modify files', 'write workspace', '改代码', '修改文件'],
+    searchHints: ['prepare edit', 'apply patch', 'commit edit', 'move file'],
+    permissionBoundary: false,
+  },
+  'workspace-run': {
+    id: 'workspace-run',
+    label: 'Workspace Run',
+    description: 'Run project commands, tests and verification plans.',
+    categoryIds: ['workspace-execute'],
+    aliases: ['run tests', 'execute commands', '验证', '运行命令'],
+    searchHints: ['run command', 'verification', 'test command', 'terminal'],
+    permissionBoundary: false,
+  },
+  'web-research': {
+    id: 'web-research',
+    label: 'Web Research',
+    description: 'Search the web and read public web pages.',
+    categoryIds: ['web'],
+    aliases: ['web', 'search', 'internet', '联网', '网页搜索'],
+    searchHints: ['web search', 'read web page', 'online research'],
+    permissionBoundary: false,
+  },
+  'context-memory': {
+    id: 'context-memory',
+    label: 'Context Memory',
+    description: 'Recall and save long-term context, preferences and task memories.',
+    categoryIds: ['memory'],
+    aliases: ['memory', 'recall', 'remember', '记忆', '长期上下文'],
+    searchHints: ['search memories', 'save memory', 'recall context'],
+    permissionBoundary: false,
+  },
+  'knowledge-base': {
+    id: 'knowledge-base',
+    label: 'Knowledge Base',
+    description: 'Search and maintain workspace knowledge snapshots.',
+    categoryIds: ['knowledge'],
+    aliases: ['knowledge', 'docs index', '知识库', '索引'],
+    searchHints: ['knowledge search', 'snapshot', 'rebuild knowledge'],
+    permissionBoundary: false,
+  },
+  'office-docs': {
+    id: 'office-docs',
+    label: 'Office Documents',
+    description: 'Create and edit Word, Excel, PowerPoint, PDF and LaTeX artifacts.',
+    categoryIds: ['office'],
+    aliases: ['office', 'word', 'excel', 'powerpoint', 'pdf', '文档', '表格', '演示'],
+    searchHints: ['create document', 'spreadsheet', 'presentation', 'pdf convert'],
+    permissionBoundary: false,
+  },
+  'browser-automation': {
+    id: 'browser-automation',
+    label: 'Browser Automation',
+    description: 'Open, inspect and control browser workspaces and pages.',
+    categoryIds: ['browser'],
+    aliases: ['browser', 'web automation', '浏览器', '网页操作'],
+    searchHints: ['click browser', 'browser screenshot', 'enter browser site'],
+    permissionBoundary: false,
+  },
+  'system-ops': {
+    id: 'system-ops',
+    label: 'System Operations',
+    description: 'Inspect local system state, open paths or apps, and run system-level helpers.',
+    categoryIds: ['system-control'],
+    aliases: ['system', 'shell', 'terminal', '系统', '终端'],
+    searchHints: ['system command', 'open app', 'reveal path', 'shell environment'],
+    permissionBoundary: false,
+  },
+}
+
+function expandToolCategoryGroups(groups: readonly ToolCategoryGroupId[]): ToolCategoryId[] {
+  const result: ToolCategoryId[] = []
+  const seen = new Set<ToolCategoryId>()
+
+  for (const groupId of groups) {
+    for (const categoryId of ToolCategoryGroupDefinitions[groupId]?.categoryIds ?? []) {
+      if (!seen.has(categoryId)) {
+        seen.add(categoryId)
+        result.push(categoryId)
+      }
+    }
+  }
+
+  return result
+}
+
 /** 工作区虚拟类别展开后的具体工具类别；main 和工具包共享同一份事实来源。 */
 const WorkspaceBundleMemberIds: ToolCategoryId[] = [
   'workspace-inspect',
@@ -203,11 +328,14 @@ export {
   BrowserRestrictedToolCategories,
   collapseWorkspaceBundleInCategoryList,
   DefaultEnabledToolCategories,
+  DefaultOpenToolCategories,
+  expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isBrowserRestrictedCategory,
   isWorkspaceBundleMemberCategory,
   isWorkspaceCategory,
   ToolCategoryDefinitions,
+  ToolCategoryGroupDefinitions,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 }

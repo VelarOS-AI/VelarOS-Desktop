@@ -22,14 +22,16 @@ import {
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
   DefaultEnabledToolCategories,
+  expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
+  ToolCategoryGroupDefinitions,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 
-import type { ToolCategoryId } from '@shared/types'
+import type { ToolCategoryGroupId, ToolCategoryId } from '@shared/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
@@ -162,9 +164,35 @@ interface ToolReadRef {
 const toolDiscoveryCategorySchema = z.enum(
   Object.keys(ToolCategoryDefinitions).sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
+const toolDiscoveryCategoryGroupSchema = z.enum(
+  Object.keys(ToolCategoryGroupDefinitions).sort() as [
+    ToolCategoryGroupId,
+    ...ToolCategoryGroupId[],
+  ]
+)
 
 export const toolAvailabilitySchema = z.enum(ToolDiscoveryAvailabilityValues)
 export const toolDiscoveryKindSchema = z.enum(ToolDiscoveryKindValues)
+
+function expandToolCategoryFilterInput(input: {
+  categoryIds: readonly ToolCategoryId[]
+  categoryGroupIds?: readonly ToolCategoryGroupId[]
+}): ToolCategoryId[] {
+  const result: ToolCategoryId[] = []
+  const seen = new Set<ToolCategoryId>()
+
+  for (const categoryId of [
+    ...input.categoryIds,
+    ...expandToolCategoryGroups(input.categoryGroupIds ?? []),
+  ]) {
+    if (!seen.has(categoryId)) {
+      seen.add(categoryId)
+      result.push(categoryId)
+    }
+  }
+
+  return result
+}
 
 function isChineseOrEnglishToolSearchQuery(query: string): boolean {
   return ToolFindQueryHasSearchLanguage.test(query) && ToolFindQueryAllowedCharacters.test(query)
@@ -227,6 +255,16 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
           '只搜索这些工具分类或能力分类；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
       })
     ),
+  categoryGroupIds: z
+    .array(toolDiscoveryCategoryGroupSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '只搜索这些外层工具分类组；分类组只用于发现/批量导入，会展开为现有 categoryIds，不引入新的权限边界。',
+      })
+    ),
   limit: z
     .number()
     .int()
@@ -279,6 +317,16 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
           '只读取这些分类里的工具页；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
       })
     ),
+  categoryGroupIds: z
+    .array(toolDiscoveryCategoryGroupSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '只读取这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds。',
+      })
+    ),
   limit: z
     .number()
     .int()
@@ -329,6 +377,16 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
       parameterDescription({
         description:
           '只展开这些分类里的工具页；空数组表示系统工具地图。workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
+      })
+    ),
+  categoryGroupIds: z
+    .array(toolDiscoveryCategoryGroupSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '只展开这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds，不改变工具权限语义。',
       })
     ),
   categoryLimit: z
@@ -468,6 +526,16 @@ const toolBatchSchema = z.object({
     .max(8)
     .default([])
     .describe(parameterDescription({ description: '要批量发现、导入或移除的工具分类。' })),
+  categoryGroupIds: z
+    .array(toolDiscoveryCategoryGroupSchema)
+    .max(8)
+    .default([])
+    .describe(
+      parameterDescription({
+        description:
+          '要批量发现、导入或移除的外层工具分类组；分类组会展开为现有工具分类。',
+      })
+    ),
   pageIds: z
     .array(z.string().trim().min(1).max(180))
     .max(20)
@@ -526,6 +594,7 @@ export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCt
   const targetCount =
     value.queries.length +
     value.categoryIds.length +
+    value.categoryGroupIds.length +
     value.pageIds.length +
     value.pageIn.length +
     value.pageOut.length
@@ -1191,6 +1260,14 @@ function buildToolActivationRef(card: ToolDiscoveryCard): ToolActivationRef {
   return summarizeActivationRef(buildToolActivationGuide(card))
 }
 
+function summarizeToolAccessRef(card: ToolDiscoveryCard) {
+  return {
+    finalState: card.access.finalState,
+    nextAction: card.access.nextAction,
+    gates: card.access.gates,
+  }
+}
+
 function readRefForToolSpacePage(card: ToolDiscoveryCard): ToolReadRef {
   return {
     tool: 'tool_read',
@@ -1199,7 +1276,12 @@ function readRefForToolSpacePage(card: ToolDiscoveryCard): ToolReadRef {
   }
 }
 
-function summarizeToolSpacePageRef(card: ToolDiscoveryCard) {
+function summarizeToolSpacePageRef(
+  card: ToolDiscoveryCard,
+  optionsOrIndex: { includeAccess?: boolean } | number = {}
+) {
+  const includeAccess =
+    typeof optionsOrIndex === 'number' ? true : optionsOrIndex.includeAccess !== false
   return {
     id: card.id,
     kind: card.kind,
@@ -1213,6 +1295,7 @@ function summarizeToolSpacePageRef(card: ToolDiscoveryCard) {
     nextAction: card.nextAction,
     resident: card.resident,
     reflectEligible: card.reflectEligible,
+    ...(includeAccess ? { access: summarizeToolAccessRef(card) } : {}),
     reasons: card.reasons.map(summarizeReasonRef),
     activation: buildToolActivationRef(card),
     read: readRefForToolSpacePage(card),
@@ -1340,10 +1423,11 @@ function resolveToolBatchTargets(
   const cardsById = new Map(cards.map((card) => [card.id, card]))
   const matchedCardsById = new Map<string, ToolDiscoveryCard>()
   const explicitPageIds = uniqueToolSpaceIds([...input.pageIds, ...input.pageIn, ...input.pageOut])
-  const categoryCapabilityPageIds = capabilityPageIdsForCategories(input.categoryIds)
+  const expandedCategoryIds = expandToolCategoryFilterInput(input)
+  const categoryCapabilityPageIds = capabilityPageIdsForCategories(expandedCategoryIds)
   const categoryPageIds = pageIdsForCategories(
     cards,
-    input.categoryIds,
+    expandedCategoryIds,
     input.kinds,
     input.maxToolsPerCategory
   )
@@ -1532,7 +1616,8 @@ export function searchToolDiscoveryCards(
   input: z.output<typeof toolSpaceFindSchema>
 ) {
   const terms = splitSearchTerms(input.query)
-  const categoryFilter = buildToolSpaceCategoryFilter(input.categoryIds)
+  const expandedCategoryIds = expandToolCategoryFilterInput(input)
+  const categoryFilter = buildToolSpaceCategoryFilter(expandedCategoryIds)
   const kindFilter = input.kind === 'all' ? null : input.kind
   const availabilityFilter = input.availability === 'all' ? null : input.availability
   const cards = buildToolDiscoveryCards(ctx)
@@ -1577,6 +1662,8 @@ export function searchToolDiscoveryCards(
       kind: input.kind,
       availability: input.availability,
       categoryIds: input.categoryIds,
+      categoryGroupIds: input.categoryGroupIds,
+      expandedCategoryIds,
       limit: input.limit,
       cursor: toNullable(input.cursor),
     },
@@ -1618,9 +1705,10 @@ function filterToolSpaceCards(
     kind: 'tool' | 'capability' | 'plugin' | 'all'
     availability: ToolAvailability | 'all'
     categoryIds: ToolCategoryId[]
+    categoryGroupIds?: ToolCategoryGroupId[]
   }
 ): ToolDiscoveryCard[] {
-  const categoryFilter = buildToolSpaceCategoryFilter(input.categoryIds)
+  const categoryFilter = buildToolSpaceCategoryFilter(expandToolCategoryFilterInput(input))
   const kindFilter = input.kind === 'all' ? null : input.kind
   const availabilityFilter = input.availability === 'all' ? null : input.availability
 
@@ -1643,6 +1731,7 @@ export function pageToolDiscoveryCards(
   ctx: ToolContext,
   input: z.output<typeof toolSpacePageSchema>
 ) {
+  const expandedCategoryIds = expandToolCategoryFilterInput(input)
   const cards = filterToolSpaceCards(buildToolDiscoveryCards(ctx), input)
   const offset = parseToolSpaceCursor(input.cursor)
   const page = cards.slice(offset, offset + input.limit)
@@ -1654,6 +1743,8 @@ export function pageToolDiscoveryCards(
       kind: input.kind,
       availability: input.availability,
       categoryIds: input.categoryIds,
+      categoryGroupIds: input.categoryGroupIds,
+      expandedCategoryIds,
       limit: input.limit,
       cursor: toNullable(input.cursor),
     },
@@ -1670,7 +1761,7 @@ export function pageToolDiscoveryCards(
 }
 
 function summarizeToolSpaceMapPage(card: ToolDiscoveryCard) {
-  return summarizeToolSpacePageRef(card)
+  return summarizeToolSpacePageRef(card, { includeAccess: false })
 }
 
 function effectiveToolMapToolsPerCategory(input: z.output<typeof toolSpaceMapSchema>): number {
@@ -1814,6 +1905,7 @@ export function mapToolDiscoveryCards(
   input: z.output<typeof toolSpaceMapSchema>
 ) {
   const allCards = buildToolDiscoveryCards(ctx)
+  const expandedCategoryIds = expandToolCategoryFilterInput(input)
   const filteredCards = filterToolSpaceCards(allCards, input)
   const categoryOrder = new Map(
     Object.keys(ToolCategoryDefinitions).map((categoryId, index) => [categoryId, index])
@@ -1898,6 +1990,8 @@ export function mapToolDiscoveryCards(
       kind: input.kind,
       availability: input.availability,
       categoryIds: input.categoryIds,
+      categoryGroupIds: input.categoryGroupIds,
+      expandedCategoryIds,
       categoryLimit: input.categoryLimit,
       cursor: toNullable(input.cursor),
       maxToolsPerCategory: input.maxToolsPerCategory,

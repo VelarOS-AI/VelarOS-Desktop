@@ -22,7 +22,10 @@ import {
 } from '@velaros/core/constants/residentTools'
 import {
   DefaultEnabledToolCategories,
+  DefaultOpenToolCategories,
+  expandToolCategoryGroups,
   ToolCategoryDefinitions,
+  ToolCategoryGroupDefinitions,
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
 import {
@@ -114,6 +117,20 @@ test('tool category definitions are centralized in the core category catalog', (
     'workspace-execute',
   ])
   assert.deepEqual(DefaultEnabledToolCategories, ['general'])
+})
+
+test('tool category groups expand to stable capability categories', () => {
+  assert.deepEqual(expandToolCategoryGroups(['workspace-code']), ['workspace'])
+  assert.deepEqual(expandToolCategoryGroups(['workspace-read']), [
+    'workspace-inspect',
+    'code-intelligence',
+  ])
+  assert.deepEqual(expandToolCategoryGroups(['tool-os-core', 'web-research']), ['general', 'web'])
+  assert.equal(ToolCategoryGroupDefinitions['workspace-code'].permissionBoundary, false)
+})
+
+test('default-open tool categories are explicit low-risk capability defaults', () => {
+  assert.deepEqual(DefaultOpenToolCategories, ['general', 'workspace-inspect', 'web'])
 })
 
 test('tool metadata category overrides reference registered tools and core categories', () => {

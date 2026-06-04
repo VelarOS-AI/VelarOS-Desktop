@@ -23,6 +23,7 @@ import {
   type StructuredToolDescriptionParts,
 } from '@velaros/core/utils/ToolDescription'
 
+import { buildToolAccessDecision, type ToolAccessDecision } from './access-decision'
 import { decideToolCategoryAccess, type ToolCategoryUnavailableReason } from './access-policy'
 import type { ToolCapabilityPage } from './capability-types'
 import {
@@ -83,6 +84,7 @@ interface ToolSpacePage {
   nextAction: ToolDiscoveryNextAction
   resident: boolean
   reflectEligible: boolean
+  access: ToolAccessDecision
   reasons: ToolSpaceReason[]
   description?: string
 }
@@ -452,8 +454,26 @@ function createToolPage(input: {
     runtimeAvailable: input.runtimeAvailable,
     hasMissingPermissions,
   })
+  const nextAction = nextActionForDiscoveryAvailability(availability)
+  const reasons = reasonsForTool({
+    toolName: input.tool.name,
+    categoryAllowed: input.categoryAllowed,
+    systemEnabled,
+    hasMissingPermissions,
+    missingPermissions,
+    categoryAccessAllowed: input.categoryAccessAllowed,
+    categoryUnavailableReason: input.categoryUnavailableReason,
+    visible,
+    runtimeAvailable: input.runtimeAvailable,
+    categoryEnabled: input.categoryEnabled,
+    requiresApproval: input.requiresApproval,
+    pluginBacked,
+    reflectionBlocked,
+    availability,
+  })
+  const id = `tool:${input.tool.name}`
   return {
-    id: `tool:${input.tool.name}`,
+    id,
     kind: 'tool',
     name: input.tool.name,
     categoryId: input.categoryId,
@@ -473,15 +493,19 @@ function createToolPage(input: {
     availability,
     schemaState: schemaStateForDiscoveryAvailability(availability),
     schemaPolicy: schemaPolicyForPage('tool', availability),
-    nextAction: nextActionForDiscoveryAvailability(availability),
+    nextAction,
     resident: visible,
     reflectEligible: isReflectEligibleDiscoveryAvailability(availability) && !reflectionBlocked,
-    reasons: reasonsForTool({
+    access: buildToolAccessDecision({
+      targetId: id,
+      kind: 'tool',
       toolName: input.tool.name,
+      categoryId: input.categoryId,
+      finalState: availability,
+      nextAction,
       categoryAllowed: input.categoryAllowed,
       systemEnabled,
       hasMissingPermissions,
-      missingPermissions,
       categoryAccessAllowed: input.categoryAccessAllowed,
       categoryUnavailableReason: input.categoryUnavailableReason,
       visible,
@@ -489,9 +513,9 @@ function createToolPage(input: {
       categoryEnabled: input.categoryEnabled,
       requiresApproval: input.requiresApproval,
       pluginBacked,
-      reflectionBlocked,
-      availability,
+      reasons,
     }),
+    reasons,
     description: normalizeDescription(input.tool.description),
   }
 }
@@ -525,8 +549,19 @@ function createCapabilityPage(input: {
         : availability === 'requires_user_action'
           ? 'request_user_action'
           : 'none'
+  const reasons = reasonsForCapability({
+    categoryAllowed: input.categoryAllowed,
+    categoryAccessAllowed: input.categoryAccessAllowed,
+    categoryUnavailableReason: input.categoryUnavailableReason,
+    enabled: input.enabled,
+    pluginBacked,
+    availability,
+    hasRuntimeAvailableTool: input.hasRuntimeAvailableTool,
+    requiresApproval: input.requiresApproval,
+  })
+  const id = `capability:${input.categoryId}`
   return {
-    id: `capability:${input.categoryId}`,
+    id,
     kind: 'capability',
     name: input.categoryId,
     categoryId: input.categoryId,
@@ -550,16 +585,25 @@ function createCapabilityPage(input: {
     nextAction,
     resident: input.enabled,
     reflectEligible: false,
-    reasons: reasonsForCapability({
+    access: buildToolAccessDecision({
+      targetId: id,
+      kind: 'capability',
+      categoryId: input.categoryId,
+      finalState: availability,
+      nextAction,
       categoryAllowed: input.categoryAllowed,
+      categoryEnabled: input.enabled,
       categoryAccessAllowed: input.categoryAccessAllowed,
       categoryUnavailableReason: input.categoryUnavailableReason,
-      enabled: input.enabled,
+      systemEnabled: true,
       pluginBacked,
-      availability,
-      hasRuntimeAvailableTool: input.hasRuntimeAvailableTool,
+      visible: input.enabled,
+      runtimeAvailable: input.hasRuntimeAvailableTool || input.categoryId === 'workspace',
+      hasMissingPermissions: false,
       requiresApproval: input.requiresApproval,
+      reasons,
     }),
+    reasons,
     description: definition?.description,
   }
 }
@@ -598,8 +642,13 @@ function buildPluginEntries(
 function createPluginPage(plugin: PluginEntry): ToolSpacePage {
   const categoryId = plugin.toolCategoryIds[0] ?? 'general'
   const availability = plugin.enabled ? 'visible' : 'requires_user_action'
+  const nextAction = plugin.enabled ? 'describe' : 'request_user_action'
+  const reasons = plugin.enabled
+    ? [reason('plugin', 'enabled', '插件已经由用户开启。')]
+    : [reason('plugin', 'user_action_required', '插件需要用户手动开启。')]
+  const id = `plugin:${plugin.id}`
   return {
-    id: `plugin:${plugin.id}`,
+    id,
     kind: 'plugin',
     name: plugin.id,
     categoryId,
@@ -619,12 +668,29 @@ function createPluginPage(plugin: PluginEntry): ToolSpacePage {
     availability,
     schemaState: 'not_applicable',
     schemaPolicy: 'none',
-    nextAction: plugin.enabled ? 'describe' : 'request_user_action',
+    nextAction,
     resident: plugin.enabled,
     reflectEligible: false,
-    reasons: plugin.enabled
-      ? [reason('plugin', 'enabled', '插件已经由用户开启。')]
-      : [reason('plugin', 'user_action_required', '插件需要用户手动开启。')],
+    access: buildToolAccessDecision({
+      targetId: id,
+      kind: 'plugin',
+      toolName: plugin.id,
+      categoryId,
+      finalState: availability,
+      nextAction,
+      categoryAllowed: true,
+      categoryEnabled: plugin.enabled,
+      categoryAccessAllowed: true,
+      categoryUnavailableReason: null,
+      systemEnabled: true,
+      pluginBacked: true,
+      visible: plugin.enabled,
+      runtimeAvailable: true,
+      hasMissingPermissions: false,
+      requiresApproval: false,
+      reasons,
+    }),
+    reasons,
     description: plugin.description,
   }
 }
@@ -672,6 +738,11 @@ function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolS
   return pages.map((page) => {
     const descriptor = page.descriptor
     const descriptionParts = parseStructuredToolDescription(descriptor.description)
+    const runtimeAvailable = page.availability !== 'unavailable'
+    const categoryEnabled = page.resident || page.availability === 'loadable'
+    const hasMissingPermissions = page.reasons.some(
+      (entry) => entry.layer === 'permission' && entry.code.includes('missing')
+    )
 
     return {
       id: page.id,
@@ -695,6 +766,25 @@ function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolS
       nextAction: page.nextAction,
       resident: page.resident,
       reflectEligible: page.reflectEligible && !isReflectionBlockedTool(descriptor),
+      access: buildToolAccessDecision({
+        targetId: page.id,
+        kind: 'tool',
+        toolName: page.name,
+        categoryId: page.categoryId,
+        finalState: page.availability,
+        nextAction: page.nextAction,
+        categoryAllowed: true,
+        categoryEnabled,
+        categoryAccessAllowed: page.availability !== 'requires_user_action',
+        categoryUnavailableReason: null,
+        systemEnabled: true,
+        pluginBacked: false,
+        visible: page.resident,
+        runtimeAvailable,
+        hasMissingPermissions,
+        requiresApproval: page.availability === 'requires_approval',
+        reasons: page.reasons,
+      }),
       reasons: page.reasons,
       description: descriptor.description,
     }

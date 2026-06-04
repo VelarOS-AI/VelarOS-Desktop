@@ -1,4 +1,14 @@
 export type {
+  BuildToolAccessDecisionInput,
+  ToolAccessDecision,
+  ToolAccessFinalState,
+  ToolAccessGates,
+  ToolAccessLayer,
+  ToolAccessPageKind,
+  ToolAccessReason,
+} from './access-decision'
+export { buildToolAccessDecision } from './access-decision'
+export type {
   ToolAccessRuntimeState,
   ToolCategoryAccessDecision,
   ToolCategoryUnavailableReason,
@@ -18,14 +28,6 @@ export type {
   ToolCapabilityRegistryListOptions,
   ToolCapabilitySchemaPolicy,
 } from './capability-types'
-export type { CommandExecutionPlan } from '@velaros/core/utils/CommandExecutionPolicy'
-export {
-  analyzeCommandExecution,
-  buildBackgroundCommandNotice as buildBackgroundCommandConfirmationMessage,
-  buildBackgroundCommandNotice,
-  isParallelCommandSafe as isParallelCommandExecutionSafe,
-  isParallelCommandSafe,
-} from '@velaros/core/utils/CommandExecutionPolicy'
 export type {
   ToolDiscoveryAvailability,
   ToolDiscoveryCategoryAvailabilityInput,
@@ -53,12 +55,6 @@ export type {
   ToolSchemaIssueDetail,
 } from './ExecutionPolicy'
 export { ToolExecutionPolicy } from './ExecutionPolicy'
-export {
-  formatToolSchemaIssues,
-  toolArgsSchemaValidator,
-  ToolArgsSchemaValidator,
-  validateToolArgsWithNormalization,
-} from './ToolArgsSchemaValidator'
 export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
 export {
   ReflectToolCallToolName,
@@ -66,18 +62,6 @@ export {
   TimedToolCallToolName,
   ToolExecutor,
 } from './Executor'
-export {
-  optionalReadEndLine,
-  optionalReadMaxChars,
-  optionalReadStartLine,
-  refineBoundedReadInput,
-  refineContentSearchInput,
-  refineRecursiveTraversalInput,
-  requiredNonNegativeMaxDepth,
-  requiredPositiveMaxDepth,
-  requiredResultLimit,
-  ToolInputBoundMessages,
-} from '@velaros/core/utils/ToolInputBounds'
 export {
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,
@@ -111,6 +95,12 @@ export {
   PluginFeatureDescriptions,
   ToolSpacePageKindValues,
 } from './tool-space-resolver'
+export {
+  formatToolSchemaIssues,
+  ToolArgsSchemaValidator,
+  toolArgsSchemaValidator,
+  validateToolArgsWithNormalization,
+} from './ToolArgsSchemaValidator'
 export type {
   RegisteredTool,
   RegistryTool,
@@ -121,10 +111,33 @@ export {
   AllToolCategories,
   BrowserRestrictedToolCategories,
   DefaultEnabledToolCategories,
+  DefaultOpenToolCategories,
+  expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isBrowserRestrictedCategory,
   isWorkspaceCategory,
   ToolCategoryDefinitions,
+  ToolCategoryGroupDefinitions,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
+export type { CommandExecutionPlan } from '@velaros/core/utils/CommandExecutionPolicy'
+export {
+  analyzeCommandExecution,
+  buildBackgroundCommandNotice as buildBackgroundCommandConfirmationMessage,
+  buildBackgroundCommandNotice,
+  isParallelCommandSafe as isParallelCommandExecutionSafe,
+  isParallelCommandSafe,
+} from '@velaros/core/utils/CommandExecutionPolicy'
+export {
+  optionalReadEndLine,
+  optionalReadMaxChars,
+  optionalReadStartLine,
+  refineBoundedReadInput,
+  refineContentSearchInput,
+  refineRecursiveTraversalInput,
+  requiredNonNegativeMaxDepth,
+  requiredPositiveMaxDepth,
+  requiredResultLimit,
+  ToolInputBoundMessages,
+} from '@velaros/core/utils/ToolInputBounds'

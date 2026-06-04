@@ -473,6 +473,74 @@ test('tool_map exposes workspace as an explicit bundle category', async () => {
   assert.equal(inspect?.parentCategoryId, 'workspace')
 })
 
+test('tool_map exposes category group filters without changing category ids', async () => {
+  const result = (await builtinTools.tool_map.execute(
+    {
+      kind: 'all',
+      availability: 'all',
+      categoryGroupIds: ['workspace-read'],
+      maxToolsPerCategory: 10,
+    } as any,
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'workspace-inspect', label: '工作区检索' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: 'Read workspace files.',
+              permissions: ['fs:read'],
+            },
+          ],
+        },
+        {
+          category: { id: 'code-intelligence', label: '代码智能' },
+          enabled: false,
+          tools: [
+            {
+              name: 'codegraph_search_symbols',
+              description: 'Search indexed code symbols.',
+              permissions: ['fs:read'],
+            },
+          ],
+        },
+        {
+          category: { id: 'workspace-edit', label: '工作区修改' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_prepare_edit',
+              description: 'Prepare edits.',
+              permissions: ['fs:write'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    filters: { categoryGroupIds: string[]; expandedCategoryIds: string[] }
+    categories: Array<{ categoryId: string }>
+  }
+
+  assert.deepEqual(result.filters.categoryGroupIds, ['workspace-read'])
+  assert.deepEqual(result.filters.expandedCategoryIds, ['workspace-inspect', 'code-intelligence'])
+  assert.ok(result.categories.some((category) => category.categoryId === 'workspace-inspect'))
+  assert.ok(result.categories.some((category) => category.categoryId === 'code-intelligence'))
+  assert.equal(result.categories.some((category) => category.categoryId === 'workspace-edit'), false)
+})
+
 test('tool_page marks directly enableable categories as loadable without an approval broker', async () => {
   const result = (await builtinTools.tool_page.execute(
     {
@@ -511,12 +579,20 @@ test('tool_page marks directly enableable categories as loadable without an appr
       ],
     } as any
   )) as {
-    pages: Array<{ name: string; availability: string; nextAction: string }>
+    pages: Array<{
+      name: string
+      availability: string
+      nextAction: string
+      access?: { gates?: { capability?: string; security?: string; residency?: string } }
+    }>
   }
 
   assert.equal(result.pages[0]?.name, 'reveal_path')
   assert.equal(result.pages[0]?.availability, 'loadable')
   assert.equal(result.pages[0]?.nextAction, 'replace_page')
+  assert.equal(result.pages[0]?.access?.gates?.capability, 'loadable')
+  assert.equal(result.pages[0]?.access?.gates?.security, 'granted')
+  assert.equal(result.pages[0]?.access?.gates?.residency, 'not_resident')
 })
 
 test('tool_batch read returns schema previews for multiple tool pages', async () => {
@@ -780,6 +856,78 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
   assert.equal(enabledCategories.has('workspace-inspect'), true)
   assert.equal(enabledCategories.has('workspace-edit'), true)
   assert.equal(enabledCategories.has('workspace-execute'), true)
+})
+
+test('tool_batch imports category groups through existing capability pages', async () => {
+  const enabledCategories = new Set<ToolCategoryId>(['general'])
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'import',
+      categoryGroupIds: ['workspace-code'],
+      reason: 'Need grouped workspace coding tools',
+    } as any,
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => [...enabledCategories],
+        getBudgetOverrideToolNames: () => [],
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.add(category))
+          return [...enabledCategories]
+        },
+        enableToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_batch'],
+      listToolCategories: () => [
+        { category: { id: 'workspace', label: '工作区（全部）' }, enabled: false, tools: [] },
+        {
+          category: { id: 'workspace-inspect', label: '工作区检索' },
+          enabled: false,
+          tools: [
+            { name: 'velaros_workspace_read', description: 'Read files.', permissions: ['fs:read'] },
+          ],
+        },
+        {
+          category: { id: 'workspace-edit', label: '工作区修改' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_prepare_edit',
+              description: 'Prepare edits.',
+              permissions: ['fs:write'],
+            },
+          ],
+        },
+        {
+          category: { id: 'workspace-execute', label: '验证与执行' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_run_command',
+              description: 'Run workspace command.',
+              permissions: ['process:exec'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    resolvedPageIn: string[]
+    replaceResult: { enabledCapabilities: ToolCategoryId[] }
+  }
+
+  assert.deepEqual(result.resolvedPageIn, ['capability:workspace'])
+  assert.deepEqual(result.replaceResult.enabledCapabilities, [
+    'workspace-inspect',
+    'workspace-edit',
+    'workspace-execute',
+  ])
 })
 
 test('tool_batch replace supports simultaneous page-in and page-out', async () => {

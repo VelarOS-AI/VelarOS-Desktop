@@ -33,6 +33,7 @@ const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
   usage: ['传 action、queries/categoryIds/pageIds/pageIn/pageOut 和 reason。'],
   examples: [
     { action: 'import', categoryIds: ['workspace'], reason: '需要完整工作区能力' },
+    { action: 'import', categoryGroupIds: ['workspace-code'], reason: '需要完整编码工具组' },
     {
       action: 'plan',
       queries: ['workspace read', 'run commands'],
@@ -66,11 +67,12 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
     '每个 tool 页包含 activation：direct_call、reflect_or_page_in、page_in_only、request_approval、request_user_action 或 inspect_reasons。',
   ],
   usage: [
-    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、categoryIds 缩小范围。',
+    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、categoryIds/categoryGroupIds 缩小范围。',
   ],
   examples: [
     { kind: 'all', availability: 'all' },
     { kind: 'tool', availability: 'loadable', categoryIds: ['workspace'] },
+    { kind: 'all', availability: 'all', categoryGroupIds: ['workspace-read'] },
   ],
   notes: [
     '这是首选入口：先看结构化状态清单、依赖关系和一类激活路径，再决定 read/replace/reflect。',

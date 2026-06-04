@@ -228,8 +228,8 @@ interface ToolExecutionFailureInput {
  * - 记录 coding session 状态和 sibling cancel 策略。
  */
 class ToolExecutionPolicy {
-  /** 需要用户首次批准后才能在当前会话持续使用的工具类别。 */
-  private readonly sessionApprovalToolCategories = new Set<ToolCategoryId>(['office'])
+  /** 会话级类别审批的扩展点；默认不再使用粗类别审批，避免低风险能力反复阻塞。 */
+  private readonly sessionApprovalToolCategories = new Set<ToolCategoryId>()
   private readonly log = logRuntime.tag('ToolExecutionPolicy')
   private readonly staleEvidenceReasons = new Set([
     'BASE_REVISION_MISMATCH',

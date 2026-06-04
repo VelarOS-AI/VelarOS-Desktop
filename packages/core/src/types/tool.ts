@@ -150,6 +150,19 @@ export type ToolCategoryId =
   /** 代码智能（CodeGraph）：仅 Workbench 场景启用，聊天页不暴露。 */
   | 'code-intelligence'
 
+export type ToolCategoryGroupId =
+  | 'tool-os-core'
+  | 'workspace-code'
+  | 'workspace-read'
+  | 'workspace-write'
+  | 'workspace-run'
+  | 'web-research'
+  | 'context-memory'
+  | 'knowledge-base'
+  | 'office-docs'
+  | 'browser-automation'
+  | 'system-ops'
+
 export type ToolAvailabilityScope = 'enabled' | 'all' | 'system-enabled' | 'catalog'
 
 export type ToolProviderKind =
@@ -174,6 +187,17 @@ export interface ToolCategoryDefinition {
   description: string
   defaultEnabled: boolean
   requiresExplicitEnable: boolean
+}
+
+export interface ToolCategoryGroupDefinition {
+  id: ToolCategoryGroupId
+  label: string
+  description: string
+  categoryIds: readonly ToolCategoryId[]
+  aliases: readonly string[]
+  searchHints: readonly string[]
+  /** Taxonomy groups are discovery/import hints, not runtime permission boundaries. */
+  permissionBoundary: boolean
 }
 
 export type ToolExposureTier =
