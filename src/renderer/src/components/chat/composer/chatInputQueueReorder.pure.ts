@@ -14,9 +14,7 @@ function resolveQueuedDraftDragMoves(
   const draggedIndex = orderedIds.indexOf(draggedId)
   const targetIndex = orderedIds.indexOf(targetId)
 
-  if (draggedIndex < 0 || targetIndex < 0 || draggedIndex === targetIndex) {
-    return []
-  }
+  if (draggedIndex < 0 || targetIndex < 0 || draggedIndex === targetIndex) return []
 
   const targetFinalIndex =
     draggedIndex < targetIndex
@@ -27,9 +25,7 @@ function resolveQueuedDraftDragMoves(
         ? targetIndex
         : targetIndex + 1
 
-  if (targetFinalIndex === draggedIndex) {
-    return []
-  }
+  if (targetFinalIndex === draggedIndex) return []
 
   const direction = targetFinalIndex < draggedIndex ? 'up' : 'down'
   const moveCount = Math.abs(targetFinalIndex - draggedIndex)

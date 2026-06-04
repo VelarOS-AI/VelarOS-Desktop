@@ -35,12 +35,9 @@ export const MessageFileChangeSummary = memo(
     const { t } = useI18n()
     const summary = useMessageFileChangeSummaryViewModel({ message, sessionId })
 
-    if (!summary.hasDescriptors) {
-      return null
-    }
+    if (!summary.hasDescriptors) return null
 
-    if (summary.isLoadingInitial) {
-      return (
+    if (summary.isLoadingInitial) return (
         <div className={styles.root}>
           <div className={styles.feedback}>
             <SpinnerGapIcon size={14} className={styles.spinIcon} />
@@ -48,15 +45,12 @@ export const MessageFileChangeSummary = memo(
           </div>
         </div>
       )
-    }
 
-    if (summary.model.entries.isEmpty) {
-      return summary.isUnavailable ? (
+    if (summary.model.entries.isEmpty) return summary.isUnavailable ? (
         <div className={styles.root}>
           <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
         </div>
       ) : null
-    }
 
     return (
       <div className={styles.root}>

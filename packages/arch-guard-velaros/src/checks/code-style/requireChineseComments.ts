@@ -187,16 +187,12 @@ function isOnlyInTypeContext(node: ts.Node): boolean {
       ts.isUnionTypeNode(current) ||
       ts.isTypeAliasDeclaration(current) ||
       ts.isInterfaceDeclaration(current)
-    ) {
-      return true
-    }
+    ) return true
     if (
       ts.isExpressionStatement(current) ||
       ts.isVariableDeclaration(current) ||
       ts.isReturnStatement(current)
-    ) {
-      return false
-    }
+    ) return false
     current = current.parent
   }
   return false

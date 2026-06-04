@@ -89,9 +89,7 @@ function formatBrowserElementSnapshot(
 function formatBrowserElementSelectionsForPrompt(
   selections: readonly BrowserElementSelection[]
 ): string {
-  if (selections.isEmpty) {
-    return ''
-  }
+  if (selections.isEmpty) return ''
 
   const lines = selections.map((selection, index) => {
     const parts = [`${index + 1}. current=${formatBrowserElementSnapshot(selection).join('\n   ')}`]
@@ -119,9 +117,7 @@ function formatBrowserElementSelectionsForPrompt(
 }
 
 function buildBrowserElementDisplayFallback(selections: readonly BrowserElementSelection[]): string {
-  if (selections.isEmpty) {
-    return ''
-  }
+  if (selections.isEmpty) return ''
 
   return `已选择页面元素：${selections.map((selection) => selection.label).join('、').truncate(120)}`
 }
@@ -208,14 +204,10 @@ export function useChatComposerSubmission({
         submission.displayText.isBlank &&
         submission.attachments.isEmpty &&
         submission.serialized.textBlocks.isEmpty
-      ) {
-        return false
-      }
+      ) return false
 
       const canProceed = await validateBeforeSendLatest.current()
-      if (!canProceed) {
-        return false
-      }
+      if (!canProceed) return false
 
       const resolvedPromptFeatures =
         (await resolvePromptFeaturesBeforeSendLatest.current?.({

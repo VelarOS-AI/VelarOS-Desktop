@@ -87,9 +87,7 @@ function shouldSuppressForcedDiscovery(input: {
     isNumber(input.state?.suppressedUntilTurn) &&
     isNumber(input.turn) &&
     input.turn < input.state!.suppressedUntilTurn!
-  ) {
-    return true
-  }
+  ) return true
 
   return (
     input.state?.lastDecisionFingerprint === input.fingerprint &&
@@ -103,12 +101,10 @@ function buildNextState(input: {
   suppressed: boolean
   state?: ToolSpaceBootstrapState
 }): ToolSpaceBootstrapState {
-  if (!input.forced || input.suppressed) {
-    return {
+  if (!input.forced || input.suppressed) return {
       ...input.state,
       lastDecisionFingerprint: input.fingerprint,
     }
-  }
 
   const previousCount =
     input.state?.lastDecisionFingerprint === input.fingerprint
@@ -125,9 +121,7 @@ function buildNextState(input: {
 function markToolSpaceBootstrapDiscoverySatisfied(
   state: ToolSpaceBootstrapState
 ): ToolSpaceBootstrapState {
-  if (!state.lastDecisionFingerprint) {
-    return state
-  }
+  if (!state.lastDecisionFingerprint) return state
 
   return {
     ...state,
@@ -164,8 +158,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
   const intentText = normalizeIntentText(latestUserText ?? '')
   const emptyState: ToolSpaceBootstrapState = input.state ?? {}
 
-  if (isLowSignalIntentText(intentText)) {
-    return {
+  if (isLowSignalIntentText(intentText)) return {
       decision: { kind: 'none' },
       pageInCategories: [],
       pageInTools: [],
@@ -173,7 +166,6 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
       internalReminder: null,
       nextState: emptyState,
     }
-  }
 
   const domains = detectIntentDomains(intentText, input.allowedToolCategories)
   const pageInCategories = [
@@ -184,8 +176,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
     ),
   ]
 
-  if (domains.isEmpty && pageInCategories.isEmpty) {
-    return {
+  if (domains.isEmpty && pageInCategories.isEmpty) return {
       decision: { kind: 'none' },
       pageInCategories: [],
       pageInTools: [],
@@ -193,7 +184,6 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
       internalReminder: null,
       nextState: emptyState,
     }
-  }
 
   const hasDiscoveryNeed =
     domains.some((domain) => domain.requiresDiscovery) || pageInCategories.length > 0

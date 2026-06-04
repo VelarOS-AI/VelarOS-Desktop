@@ -27,26 +27,18 @@ function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<str
 }
 
 function extractChangedValue(current: unknown, previous: unknown): unknown | undefined {
-  if (!isPresent(previous)) {
-    return current
-  }
+  if (!isPresent(previous)) return current
 
-  if (JSON.stringify(current) === JSON.stringify(previous)) {
-    return undefined
-  }
+  if (JSON.stringify(current) === JSON.stringify(previous)) return undefined
 
   if (
     !isPresent(current) ||
     !isObject(current) ||
     !isPresent(previous) ||
     !isObject(previous)
-  ) {
-    return current
-  }
+  ) return current
 
-  if (isArray(current) || isArray(previous)) {
-    return current
-  }
+  if (isArray(current) || isArray(previous)) return current
 
   const currentRecord = current as Record<string, unknown>
   const previousRecord = previous as Record<string, unknown>
@@ -83,11 +75,9 @@ function buildContextDescription(
     )
   }
 
-  if (!requestDiff && !responseDiff) {
-    return !changedLabels.isEmpty
+  if (!requestDiff && !responseDiff) return !changedLabels.isEmpty
       ? changedLabels.join(' · ')
       : translateMessage(locale, 'debug.contextNoChanges')
-  }
 
   if (requestDiff && responseDiff) {
     changedLabels.push(translateMessage(locale, 'debug.contextRequestAndResponseChanged'))

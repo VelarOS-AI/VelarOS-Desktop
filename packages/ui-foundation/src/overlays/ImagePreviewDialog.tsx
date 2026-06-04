@@ -118,9 +118,7 @@ export const ImagePreviewDialog = memo(
     }
 
     function handleImagePointerDown(event: React.PointerEvent<HTMLDivElement>): void {
-      if (event.button !== 0) {
-        return
-      }
+      if (event.button !== 0) return
 
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -134,9 +132,7 @@ export const ImagePreviewDialog = memo(
 
     function handleImagePointerMove(event: React.PointerEvent<HTMLDivElement>): void {
       const dragState = dragStateRef.current
-      if (!dragState || dragState.pointerId !== event.pointerId) {
-        return
-      }
+      if (!dragState || dragState.pointerId !== event.pointerId) return
 
       event.preventDefault()
       const deltaX = event.clientX - dragState.lastX
@@ -168,9 +164,7 @@ export const ImagePreviewDialog = memo(
     }
 
     useEffect(() => {
-      if (!isPresent(openIndex)) {
-        return
-      }
+      if (!isPresent(openIndex)) return
 
       if (!items.length) {
         onOpenIndexChangeLatest.current(null)
@@ -218,9 +212,7 @@ export const ImagePreviewDialog = memo(
       }
     }, [currentItemId, isOpen, resetTransform])
 
-    if (!currentItem) {
-      return null
-    }
+    if (!currentItem) return null
 
     const counterText = hasMultipleItems
       ? formatCounter(messages.imagePreviewCounter, currentIndex + 1, items.length)

@@ -64,12 +64,10 @@ export function SystemToolInstallSuggestionCard({
         : 'warning'
   const buildRejectDraft = (): string => {
     const trimmed = rejectionText.trim()
-    if (trimmed) {
-      return t('systemToolInstall.rejectDraftWithReason', {
+    if (trimmed) return t('systemToolInstall.rejectDraftWithReason', {
         label: suggestion.label,
         reason: trimmed,
       })
-    }
 
     return t('systemToolInstall.rejectDraftFallback', { label: suggestion.label })
   }
@@ -83,9 +81,7 @@ export function SystemToolInstallSuggestionCard({
     )
   }
   const handleUseAlternative = (): void => {
-    if (!onlineAlternative) {
-      return
-    }
+    if (!onlineAlternative) return
 
     window.dispatchEvent(
       new CustomEvent(InsertDraftEventName, {

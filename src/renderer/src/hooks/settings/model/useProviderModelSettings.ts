@@ -201,9 +201,7 @@ export function useProviderModelSettings({
       providerPreset.apiKeyOptional ||
       apiKeyValue.isBlank ||
       currentProviderValidationState?.status === 'valid'
-    ) {
-      return
-    }
+    ) return
 
     validateCurrentProvider()
   }, [

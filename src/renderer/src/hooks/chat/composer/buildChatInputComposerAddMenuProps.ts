@@ -58,9 +58,7 @@ export function buildChatInputComposerAddMenuProps(
   canShowComposerMenu: boolean,
   input: ChatInputComposerAddMenuBridgeInput
 ): Nullable<ComposerAddMenuProps> {
-  if (!canShowComposerMenu) {
-    return null
-  }
+  if (!canShowComposerMenu) return null
 
   return {
     chrome: {

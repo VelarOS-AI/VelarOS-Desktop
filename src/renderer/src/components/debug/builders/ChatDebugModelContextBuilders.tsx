@@ -37,9 +37,7 @@ function mergeZoneBudgetNumber(
   current: Nullable<number>,
   next: Nullable<number>
 ): Nullable<number> {
-  if (next === null) {
-    return current
-  }
+  if (next === null) return current
 
   return current === null ? next : Math.max(current, next)
 }
@@ -74,13 +72,11 @@ function buildToolSchemaTelemetryDetails(
   snapshot: ChatTurnContextSnapshot
 ): Record<string, any> {
   const telemetry = snapshot.toolSchemaTelemetry
-  if (!telemetry) {
-    return {
+  if (!telemetry) return {
       source: 'fallback',
       toolSchemaReserveChars: snapshot.allowedTools.length * 800,
       fallbackRule: 'allowedTools.length * 800',
     }
-  }
 
   return {
     source: 'registry',
@@ -128,9 +124,7 @@ export interface ProviderRequestLedgerDetails {
 export function buildProviderRequestLedgerDetails(
   estimate: Nullable<ChatRuntimeContextUsageEstimate>
 ): Nullable<ProviderRequestLedgerDetails> {
-  if (!estimate?.ledger?.length) {
-    return null
-  }
+  if (!estimate?.ledger?.length) return null
 
   const totalsByZone = new Map<string, ProviderRequestLedgerZoneTotal>()
   for (const entry of estimate.ledger) {
@@ -198,9 +192,7 @@ function resolveProviderRequestEstimateTargetSnapshotId(
 ): Nullable<string> {
   if (isNumber(providerRequestEstimate?.turn)) {
     const matching = sorted.find((snapshot) => snapshot.turn === providerRequestEstimate.turn)
-    if (matching) {
-      return matching.id
-    }
+    if (matching) return matching.id
   }
 
   return sorted.at(-1)?.id ?? null
@@ -233,9 +225,7 @@ function formatDownloadMessageSections(
   snapshot: ChatTurnContextSnapshot,
   locale: AppLocale
 ): string {
-  if (snapshot.messages.isEmpty) {
-    return translateMessage(locale, 'debug.noData')
-  }
+  if (snapshot.messages.isEmpty) return translateMessage(locale, 'debug.noData')
 
   return snapshot.messages
     .map((message, index) =>
@@ -308,13 +298,11 @@ function buildSnapshotDownloadText(
 
 function renderRuntime(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   const runtime = snapshot.roleRuntimeModel
-  if (!runtime) {
-    return (
+  if (!runtime) return (
       <Paragraph spacing="none" className={styles.empty}>
         -
       </Paragraph>
     )
-  }
 
   return (
     <Paragraph spacing="none" className={styles.empty}>
@@ -336,13 +324,11 @@ function renderRuntime(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Re
 }
 
 function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
-  if (snapshot.messages.isEmpty) {
-    return (
+  if (snapshot.messages.isEmpty) return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   return (
     <div className={styles.messageListFlat}>
@@ -365,13 +351,11 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
 }
 
 function renderBadgeList(values: string[]): ReactNode {
-  if (values.isEmpty) {
-    return (
+  if (values.isEmpty) return (
       <Paragraph spacing="none" className={styles.empty}>
         -
       </Paragraph>
     )
-  }
 
   return (
     <div className={styles.badgeWrap}>
@@ -515,9 +499,7 @@ export function buildModelContextDownloadText(
 ): string {
   const sorted = sortTurnContextSnapshots(turnContexts)
   if (sorted.isEmpty) {
-    if (!providerRequestEstimate?.ledger?.length) {
-      return ''
-    }
+    if (!providerRequestEstimate?.ledger?.length) return ''
 
     return [
       `# ${translateMessage(locale, 'debug.modelContextDownloadTitle')}`,

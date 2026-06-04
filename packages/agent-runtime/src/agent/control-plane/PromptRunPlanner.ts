@@ -66,9 +66,7 @@ class PromptRunPlanner {
   }
 
   private buildStaleEvidenceReminder(recovery?: RecoveryRunPlan): Nullable<string> {
-    if (recovery?.staleEvidence.action !== 'reread-workspace') {
-      return null
-    }
+    if (recovery?.staleEvidence.action !== 'reread-workspace') return null
 
     return '[系统] Workspace evidence stale：已有工作区证据在后续变更后可能过期。本轮继续前必须重新读取相关文件、diff 或搜索结果；不要基于旧 evidence 下结论。'
   }
@@ -77,9 +75,7 @@ class PromptRunPlanner {
     pageFaults: readonly ToolPageFault[]
     recovery?: RecoveryRunPlan
   }): Nullable<string> {
-    if (input.pageFaults.length === 0 || !input.recovery) {
-      return null
-    }
+    if (input.pageFaults.length === 0 || !input.recovery) return null
 
     const faultText = input.pageFaults
       .map((fault) => {

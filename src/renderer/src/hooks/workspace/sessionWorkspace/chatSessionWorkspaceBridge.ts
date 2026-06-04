@@ -24,9 +24,7 @@ function buildProjectDiscoveryPreheatKey(overview: SystemOverview): Nullable<str
     .map((root) => root.path)
     .sort((left, right) => left.localeCompare(right, 'en'))
 
-  if (userRoots.isEmpty) {
-    return null
-  }
+  if (userRoots.isEmpty) return null
 
   return JSON.stringify({
     activeRoot: overview.activeWorkspaceRoot,
@@ -39,9 +37,7 @@ async function preheatProjectDiscoveryForOutboundMessage(
   overview: SystemOverview
 ): Promise<void> {
   const preheatKey = buildProjectDiscoveryPreheatKey(overview)
-  if (!preheatKey || projectDiscoveryPreheatKeys.get(sessionId) === preheatKey) {
-    return
-  }
+  if (!preheatKey || projectDiscoveryPreheatKeys.get(sessionId) === preheatKey) return
 
   projectDiscoveryPreheatKeys.set(sessionId, preheatKey)
   try {

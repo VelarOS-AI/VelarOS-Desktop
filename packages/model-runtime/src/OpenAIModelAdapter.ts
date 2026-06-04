@@ -112,14 +112,12 @@ class OpenAIModelAdapter extends ModelAdapter {
     const routing = options?.openRouter
     const useFreeModelsForDebug = !!routing?.useFreeModelsForDebug
 
-    if (useFreeModelsForDebug) {
-      return {
+    if (useFreeModelsForDebug) return {
         model: OpenRouterFreeModelId,
         allowedModels: [],
         useFreeModelsForDebug,
         thinkingDepth,
       }
-    }
 
     return {
       model: modelId.trim() || OpenRouterAutoModelId,
@@ -151,20 +149,14 @@ class OpenAIModelAdapter extends ModelAdapter {
     const shouldInjectProviderPreferences = !!routing.providerPreferences
     const shouldInjectReasoning = this.shouldInjectOpenRouterReasoning(routing)
 
-    if (!shouldInjectAutoRouterPlugin && !shouldInjectProviderPreferences && !shouldInjectReasoning) {
-      return init
-    }
+    if (!shouldInjectAutoRouterPlugin && !shouldInjectProviderPreferences && !shouldInjectReasoning) return init
 
     const rawBody = init?.body
-    if (!isString(rawBody)) {
-      return init
-    }
+    if (!isString(rawBody)) return init
 
     try {
       const body = JSON.parse(rawBody)
-      if (!isPlainObject(body)) {
-        return init
-      }
+      if (!isPlainObject(body)) return init
       const nextBody: Record<string, unknown> = { ...body }
 
       if (shouldInjectAutoRouterPlugin) {
@@ -232,16 +224,12 @@ class OpenAIModelAdapter extends ModelAdapter {
 
   /** 仅在 OpenRouter 支持或可能自动路由到 reasoning 模型时注入运行策略。 */
   private shouldInjectOpenRouterReasoning(routing: NormalizedOpenRouterRouting): boolean {
-    if (!routing.thinkingDepth || routing.useFreeModelsForDebug) {
-      return false
-    }
+    if (!routing.thinkingDepth || routing.useFreeModelsForDebug) return false
 
-    if (routing.model === OpenRouterAutoModelId) {
-      return (
+    if (routing.model === OpenRouterAutoModelId) return (
         routing.allowedModels.isEmpty ||
         routing.allowedModels.some((model) => this.matchesReasoningModel(model))
       )
-    }
 
     return this.matchesReasoningModel(routing.model)
   }
@@ -262,9 +250,7 @@ class OpenAIModelAdapter extends ModelAdapter {
         trimmed === OpenRouterAutoModelId ||
         trimmed === OpenRouterFreeModelId ||
         seen.has(trimmed)
-      ) {
-        return
-      }
+      ) return
 
       seen.add(trimmed)
       normalized.push(trimmed)

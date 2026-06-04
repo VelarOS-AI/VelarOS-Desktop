@@ -56,9 +56,7 @@ class DevWorkbenchRunStore extends Singleton {
 
   private readLedger(workspaceRoot: string): DevWorkbenchLedgerFile {
     const path = this.ledgerPath(workspaceRoot)
-    if (!existsSync(path)) {
-      return { schemaVersion: 1, runs: [], events: [] }
-    }
+    if (!existsSync(path)) return { schemaVersion: 1, runs: [], events: [] }
 
     try {
       const parsed = JSON.parse(readFileSync(path, 'utf8')) as DevWorkbenchLedgerFile
@@ -108,9 +106,7 @@ class DevWorkbenchRunStore extends Singleton {
   public getRun(runId: string, workspaceRoot?: string): Nullable<DevWorkbenchRunRecord> {
     const resolvedWorkspaceRoot =
       workspaceRoot ?? toNullable(DevWorkbenchRunStore.runWorkspaceIndex.get(runId))
-    if (!resolvedWorkspaceRoot) {
-      return null
-    }
+    if (!resolvedWorkspaceRoot) return null
     const run =
       toNullable(this.readLedger(resolvedWorkspaceRoot).runs.find((item) => item.id === runId))
     if (run) {

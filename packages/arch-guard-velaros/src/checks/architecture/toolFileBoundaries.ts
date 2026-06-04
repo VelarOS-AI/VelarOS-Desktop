@@ -221,9 +221,7 @@ function isToolFactoryCallExpression(expression: ts.Expression): boolean {
 
 function unwrapToolFactoryCall(expression: ts.Expression): ts.CallExpression | null {
   if (ts.isCallExpression(expression)) return expression
-  if (ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) {
-    return unwrapToolFactoryCall(expression.expression)
-  }
+  if (ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) return unwrapToolFactoryCall(expression.expression)
   return null
 }
 
@@ -236,12 +234,8 @@ function isAggregateToolMapDeclaration(
   if (declaration.initializer.properties.length === 0) return false
 
   return declaration.initializer.properties.every((property) => {
-    if (ts.isShorthandPropertyAssignment(property)) {
-      return toolConstNames.has(property.name.text)
-    }
-    if (ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer)) {
-      return toolConstNames.has(property.initializer.text)
-    }
+    if (ts.isShorthandPropertyAssignment(property)) return toolConstNames.has(property.name.text)
+    if (ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer)) return toolConstNames.has(property.initializer.text)
     return false
   })
 }
@@ -561,9 +555,7 @@ function getZodCall(expression: ts.Expression, methodName: string): ts.CallExpre
     propertyAccess.name.text === methodName &&
     ts.isIdentifier(propertyAccess.expression) &&
     propertyAccess.expression.text === 'z'
-  ) {
-    return expression
-  }
+  ) return expression
   return getZodCall(propertyAccess.expression, methodName)
 }
 
@@ -664,18 +656,10 @@ function isAllowedAggregateExport(
 }
 
 function forbiddenTopLevelStatementMessage(statement: ts.Statement): string {
-  if (ts.isFunctionDeclaration(statement)) {
-    return '工具定义文件禁止声明 function；请把实现细节移到相邻普通模块。'
-  }
-  if (ts.isClassDeclaration(statement)) {
-    return '工具定义文件禁止声明 class；请把实现细节移到相邻普通模块。'
-  }
-  if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
-    return '工具定义文件禁止堆放类型定义；请内联到工具泛型或移到相邻普通模块。'
-  }
-  if (ts.isExportAssignment(statement) || ts.isExportDeclaration(statement)) {
-    return '工具定义文件只允许在末尾导出一个整体聚合对象或数组。'
-  }
+  if (ts.isFunctionDeclaration(statement)) return '工具定义文件禁止声明 function；请把实现细节移到相邻普通模块。'
+  if (ts.isClassDeclaration(statement)) return '工具定义文件禁止声明 class；请把实现细节移到相邻普通模块。'
+  if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) return '工具定义文件禁止堆放类型定义；请内联到工具泛型或移到相邻普通模块。'
+  if (ts.isExportAssignment(statement) || ts.isExportDeclaration(statement)) return '工具定义文件只允许在末尾导出一个整体聚合对象或数组。'
   return '工具定义文件禁止放置工具定义以外的顶层实现。'
 }
 

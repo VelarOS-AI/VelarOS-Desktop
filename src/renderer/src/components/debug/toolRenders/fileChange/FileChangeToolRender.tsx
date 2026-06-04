@@ -47,18 +47,14 @@ function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDesc
       ? resultRecord.change
       : result
 
-  if (!isPresent(source) || !isObject(source)) {
-    return null
-  }
+  if (!isPresent(source) || !isObject(source)) return null
 
   const sourceRecord = source as Record<string, unknown>
   const changeId = sourceRecord.changeId
   const path = sourceRecord.path
   const created = sourceRecord.created
 
-  if (!isString(changeId) || !isString(path) || !isBoolean(created)) {
-    return null
-  }
+  if (!isString(changeId) || !isString(path) || !isBoolean(created)) return null
 
   const added = sourceRecord.added
   const removed = sourceRecord.removed
@@ -76,15 +72,11 @@ function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDesc
 // 不再使用旧的变更标识、路径、创建标记描述符。这里把事务标识当作变更标识，
 // 并从变更文件或补丁里选一个代表路径。
 function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
-  if (!result || !isObject(result)) {
-    return null
-  }
+  if (!result || !isObject(result)) return null
 
   const resultRecord = result as Record<string, unknown>
   const transactionId = resultRecord.transactionId
-  if (!isString(transactionId) || transactionId.trim().isBlank) {
-    return null
-  }
+  if (!isString(transactionId) || transactionId.trim().isBlank) return null
 
   const changedFiles = resultRecord.changedFiles
   let firstFromChanged: string | undefined
@@ -103,9 +95,7 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
   )
 
   const path: string | undefined = firstFromChanged ?? firstFromPatches
-  if (!path) {
-    return null
-  }
+  if (!path) return null
 
   const newRevisions = resultRecord.newRevisions
   const isDeleted =
@@ -151,28 +141,20 @@ function uniqueStrings(values: string[]): string[] {
 }
 
 function collectPatchPaths(result: Nullable<Record<string, unknown>>): string[] {
-  if (!isArray(result?.patches)) {
-    return []
-  }
+  if (!isArray(result?.patches)) return []
 
   return result.patches.flatMap((patch) => {
-    if (!patch || !isObject(patch)) {
-      return []
-    }
+    if (!patch || !isObject(patch)) return []
     const path = (patch as Record<string, unknown>).path
     return isNonBlankString(path) ? [path] : []
   })
 }
 
 function collectAdvisoryPaths(result: Nullable<Record<string, unknown>>): string[] {
-  if (!isArray(result?.advisories)) {
-    return []
-  }
+  if (!isArray(result?.advisories)) return []
 
   return result.advisories.flatMap((advisory) => {
-    if (!advisory || !isObject(advisory)) {
-      return []
-    }
+    if (!advisory || !isObject(advisory)) return []
     return collectStringArray((advisory as Record<string, unknown>).paths)
   })
 }
@@ -207,18 +189,10 @@ function getWorkspaceApplyStatusText(
   locale: string
 ): string {
   const zh = isZhLocale(locale)
-  if (block.error) {
-    return zh ? '应用失败' : 'Failed'
-  }
-  if (block.isRunning) {
-    return zh ? '正在应用' : 'Applying'
-  }
-  if (isWorkspaceApplyRejected(result)) {
-    return zh ? '已拒绝' : 'Rejected'
-  }
-  if (isWorkspaceApplyPreflight(result)) {
-    return zh ? '待确认' : 'Pending confirmation'
-  }
+  if (block.error) return zh ? '应用失败' : 'Failed'
+  if (block.isRunning) return zh ? '正在应用' : 'Applying'
+  if (isWorkspaceApplyRejected(result)) return zh ? '已拒绝' : 'Rejected'
+  if (isWorkspaceApplyPreflight(result)) return zh ? '待确认' : 'Pending confirmation'
   switch (result?.status) {
     case 'needs_model_review': {
       return zh ? '待模型审核' : 'Needs review'
@@ -230,9 +204,7 @@ function getWorkspaceApplyStatusText(
       return zh ? '已校验' : 'Validated'
     }
   }
-  if (isFalse(result?.changed)) {
-    return zh ? '无变化' : 'No changes'
-  }
+  if (isFalse(result?.changed)) return zh ? '无变化' : 'No changes'
   return zh ? '已写入' : 'Applied'
 }
 
@@ -240,9 +212,7 @@ function getWorkspaceApplyTone(
   block: ToolCallBlock,
   result: Nullable<Record<string, unknown>>
 ): CompactToolTone {
-  if (block.error) {
-    return 'error'
-  }
+  if (block.error) return 'error'
   switch (result?.status) {
     case 'validation_failed': {
       return 'error'
@@ -251,12 +221,8 @@ function getWorkspaceApplyTone(
       return 'neutral'
     }
   }
-  if (isWorkspaceApplyRejected(result) || isFalse(result?.changed)) {
-    return 'neutral'
-  }
-  if (block.isRunning || isWorkspaceApplyPreflight(result)) {
-    return 'running'
-  }
+  if (isWorkspaceApplyRejected(result) || isFalse(result?.changed)) return 'neutral'
+  if (block.isRunning || isWorkspaceApplyPreflight(result)) return 'running'
   return 'success'
 }
 
@@ -274,9 +240,7 @@ function buildTargetLabel(
   fallback: string,
   formatPathForDisplay?: (path: string) => string
 ): { label: string; title: string } {
-  if (paths.isEmpty) {
-    return { label: fallback, title: fallback }
-  }
+  if (paths.isEmpty) return { label: fallback, title: fallback }
 
   const displayPaths = paths.map((path) =>
     formatPathForDisplay ? formatPathForDisplay(path) : path
@@ -412,9 +376,7 @@ const SingleFileChangeToolRender = memo(
     async function handleOpenEntry(entryToOpen: FileChangeSummaryListEntry): Promise<void> {
       const openWorkspacePath = capabilities.openWorkspacePath
 
-      if (!sessionId || !openWorkspacePath) {
-        return
-      }
+      if (!sessionId || !openWorkspacePath) return
 
       try {
         Result.unwrap(await openWorkspacePath(sessionId, entryToOpen.path))
@@ -440,9 +402,7 @@ const SingleFileChangeToolRender = memo(
         isTogglingChange ||
         !restoreFileChange ||
         !rollbackFileChange
-      ) {
-        return
-      }
+      ) return
 
       setIsTogglingChange(true)
 
@@ -467,8 +427,7 @@ const SingleFileChangeToolRender = memo(
       }
     }
 
-    if (block.error) {
-      return (
+    if (block.error) return (
         <CompactToolRow
           tone="error"
           icon={<NotePencilIcon size={12} />}
@@ -478,7 +437,6 @@ const SingleFileChangeToolRender = memo(
           count={getToolStatusLabel(block, locale)}
         />
       )
-    }
 
     return (
       <div className={styles.singleFileChangeList}>
@@ -521,9 +479,7 @@ const FileChangeToolRender = memo((props: FileChangeToolRenderProps): React.Reac
   if (
     props.block.toolName === WORKSPACE_APPLY_EDIT_TOOL_NAME ||
     props.block.toolName === WORKSPACE_COMMIT_EDIT_TOOL_NAME
-  ) {
-    return <WorkspaceEditToolRender {...props} />
-  }
+  ) return <WorkspaceEditToolRender {...props} />
 
   return <SingleFileChangeToolRender {...props} />
 })
@@ -531,9 +487,7 @@ const FileChangeToolRender = memo((props: FileChangeToolRenderProps): React.Reac
 FileChangeToolRender.displayName = 'FileChangeToolRender'
 
 const WorkspaceEditToolRender = memo((props: FileChangeToolRenderProps): React.ReactElement => {
-  if (props.block.toolName === WORKSPACE_PREPARE_EDIT_TOOL_NAME) {
-    return <WorkspacePrepareEditRender {...props} />
-  }
+  if (props.block.toolName === WORKSPACE_PREPARE_EDIT_TOOL_NAME) return <WorkspacePrepareEditRender {...props} />
 
   return <WorkspaceApplyEditRow {...props} />
 })

@@ -121,9 +121,7 @@ class ToolSurfaceCatalog {
 
   private schemaJsonForSurface(name: string, selectedSurface: SelectedToolSurface): unknown {
     const cacheKey = `${name}:${selectedSurface.profileId}`
-    if (this.schemaJsonCache.has(cacheKey)) {
-      return this.schemaJsonCache.get(cacheKey)
-    }
+    if (this.schemaJsonCache.has(cacheKey)) return this.schemaJsonCache.get(cacheKey)
     const computed = schemaToInputSchema(selectedSurface.schema)
     this.schemaJsonCache.set(cacheKey, computed)
     return computed
@@ -132,9 +130,7 @@ class ToolSurfaceCatalog {
   private estimateSurface(name: string, selectedSurface: SelectedToolSurface): number {
     const cacheKey = `${name}:${selectedSurface.profileId}`
     const cached = this.serializedCharsCache.get(cacheKey)
-    if (isNumber(cached)) {
-      return cached
-    }
+    if (isNumber(cached)) return cached
 
     let chars = name.length + (selectedSurface.description?.length ?? 0) + 50
     try {
@@ -159,9 +155,7 @@ class ToolSurfaceCatalog {
     ctx: ToolContext
   ): SelectedToolSurface {
     const selectedSurface = this.selectForProfile(vela, activeProfile)
-    if (!this.shouldUseManifestFirstSurface(name, vela, activeProfile, selectedSurface, ctx)) {
-      return selectedSurface
-    }
+    if (!this.shouldUseManifestFirstSurface(name, vela, activeProfile, selectedSurface, ctx)) return selectedSurface
 
     return this.selectManifestFirstSurface(vela) ?? selectedSurface
   }
@@ -172,13 +166,11 @@ class ToolSurfaceCatalog {
   ): SelectedToolSurface {
     for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
       const surface = vela.surfaces?.[profileId]
-      if (surface) {
-        return {
+      if (surface) return {
           profileId,
           description: surface.description,
           schema: surface.schema,
         }
-      }
     }
 
     return {
@@ -195,15 +187,9 @@ class ToolSurfaceCatalog {
     selectedSurface: SelectedToolSurface,
     ctx: ToolContext
   ): boolean {
-    if (activeProfile !== 'direct' && activeProfile !== 'expert') {
-      return false
-    }
-    if (ctx.codingSession.getBudgetOverrideToolNames().includes(name)) {
-      return false
-    }
-    if (!this.selectManifestFirstSurface(vela)) {
-      return false
-    }
+    if (activeProfile !== 'direct' && activeProfile !== 'expert') return false
+    if (ctx.codingSession.getBudgetOverrideToolNames().includes(name)) return false
+    if (!this.selectManifestFirstSurface(vela)) return false
 
     return this.estimateSurface(name, selectedSurface) > ManifestFirstSurfaceThresholdChars
   }
@@ -211,13 +197,11 @@ class ToolSurfaceCatalog {
   private selectManifestFirstSurface(vela: AnyVelaTool): Nullable<SelectedToolSurface> {
     for (const profileId of ManifestFirstSurfaceFallbacks) {
       const surface = vela.surfaces?.[profileId]
-      if (surface) {
-        return {
+      if (surface) return {
           profileId,
           description: surface.description,
           schema: surface.schema,
         }
-      }
     }
 
     return null

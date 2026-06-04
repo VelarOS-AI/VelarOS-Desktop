@@ -60,9 +60,7 @@ export function filterWorkbenchGitLogCommits(
   logSearch: string
 ): WorkspaceGitLogEntry[] {
   const query = logSearch.trim().toLowerCase()
-  if (!query) {
-    return commits
-  }
+  if (!query) return commits
 
   return commits.filter((commit) =>
     [
@@ -80,9 +78,7 @@ export function filterWorkbenchGitLogCommits(
 }
 
 export function formatWorkbenchGitCommitDate(locale: string, commit: WorkspaceGitLogEntry): string {
-  if (!commit.authoredAt) {
-    return '-'
-  }
+  if (!commit.authoredAt) return '-'
 
   return new Intl.DateTimeFormat(locale, {
     month: '2-digit',

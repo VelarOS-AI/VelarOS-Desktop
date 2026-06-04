@@ -40,9 +40,7 @@ export function AssistantMessageFooter({
 }): Nullable<ReactElement> {
   const [branchDialogOpen, setBranchDialogOpen] = useState(false)
 
-  if (answerText.isBlank) {
-    return null
-  }
+  if (answerText.isBlank) return null
 
   return (
     <div className={styles.assistantCopyFooter}>

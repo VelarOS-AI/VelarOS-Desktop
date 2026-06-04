@@ -19,17 +19,13 @@ export function usePromptFeaturesEnabledBridge({
   const onPromptFeaturesEnabledLatest = useLatest(onPromptFeaturesEnabled)
 
   const handlePromptFeaturesEnabled = useMemoizedFn((event: Event): void => {
-    if (!(event instanceof CustomEvent)) {
-      return
-    }
+    if (!(event instanceof CustomEvent)) return
 
     const settle = isFunction(event.detail?.settle)
       ? (event.detail.settle as PromptFeaturesEnabledSettlement)
       : null
 
-    if (event.detail?.sessionId !== sessionIdLatest.current) {
-      return
-    }
+    if (event.detail?.sessionId !== sessionIdLatest.current) return
 
     const promptFeatures = normalizePromptFeatures(
       isArray(event.detail?.promptFeatures)

@@ -23,9 +23,7 @@ export function focusComposerTextareaWithCaretNextFrame(
     () => {
       const textarea = textareaRef.current
 
-      if (!textarea) {
-        return
-      }
+      if (!textarea) return
 
       textarea.focus()
       textarea.setSelectionRange(caretPosition, caretPosition)

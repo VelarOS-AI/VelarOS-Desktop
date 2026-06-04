@@ -66,9 +66,7 @@ class GitFileActions {
   ): Promise<void> {
     const entry = this.findStatusEntry(status, relativePath)
 
-    if (!entry) {
-      return
-    }
+    if (!entry) return
 
     const pathspecs = this.getEntryPathspecs(entry, relativePath)
     if (entry.indexStatus !== '?') {
@@ -83,9 +81,7 @@ class GitFileActions {
 
     const afterUnstage = await this.loadStatus()
     const nextEntry = this.findStatusEntry(afterUnstage, relativePath)
-    if (!nextEntry) {
-      return
-    }
+    if (!nextEntry) return
 
     if (nextEntry.indexStatus === '?' && nextEntry.workTreeStatus === '?') {
       await this.gitCommandRunner.runGit(['clean', '-fd', '--', relativePath])
@@ -100,9 +96,7 @@ class GitFileActions {
     entry: Nullable<WorkspaceGitFileStatusEntry>,
     fallbackPath: string
   ): string[] {
-    if (!entry?.originalPath) {
-      return [fallbackPath]
-    }
+    if (!entry?.originalPath) return [fallbackPath]
 
     return this.normalizeGitFilePaths([entry.originalPath, fallbackPath])
   }

@@ -136,13 +136,11 @@ test('fixTransaction applies registered overlay fixer as an amendment', async ()
       providers: {
         command: {
           run(input) {
-            if (input.args?.includes('--stdin-filepath')) {
-              return {
+            if (input.args?.includes('--stdin-filepath')) return {
                 exitCode: 0,
                 stdout: '{\n  "ok": false\n}\n',
                 stderr: '',
               }
-            }
             return {
               exitCode: 0,
               stdout: '',

@@ -254,23 +254,19 @@ class CapabilityRunPlanner {
   }): ToolPageFault {
     const descriptor = input.enabledToolDescriptors.find((tool) => tool.name === input.toolName)
     const category = descriptor?.categoryId ? { categoryId: descriptor.categoryId } : {}
-    if (input.droppedToolNames.includes(input.toolName)) {
-      return {
+    if (input.droppedToolNames.includes(input.toolName)) return {
         toolName: input.toolName,
         ...category,
         reason: 'schema-budget',
         recoveryHint: 'page-out-other-tools',
       }
-    }
 
-    if (!input.baseAllowedToolNames.includes(input.toolName)) {
-      return {
+    if (!input.baseAllowedToolNames.includes(input.toolName)) return {
         toolName: input.toolName,
         ...category,
         reason: 'role-boundary',
         recoveryHint: 'stop',
       }
-    }
 
     return {
       toolName: input.toolName,
@@ -301,9 +297,7 @@ class CapabilityRunPlanner {
     const seen = new Set<string>()
 
     return newlyEvicted.flatMap((toolName) => {
-      if (seen.has(toolName)) {
-        return []
-      }
+      if (seen.has(toolName)) return []
       seen.add(toolName)
 
       const descriptor = input.enabledToolDescriptors.find((tool) => tool.name === toolName)

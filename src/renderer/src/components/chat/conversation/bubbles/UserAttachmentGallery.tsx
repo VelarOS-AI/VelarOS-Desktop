@@ -21,17 +21,13 @@ export function UserAttachmentGallery({
   previewLabel: string
   onPreviewImage: (index: number) => void
 }): Nullable<ReactElement> {
-  if (!attachments.length) {
-    return null
-  }
+  if (!attachments.length) return null
 
   const imageAttachmentMap = new Map(
     imageAttachments.map((attachment) => [attachment.id, attachment])
   )
   const previewImages = attachments.flatMap((attachment) => {
-    if (attachment.kind !== 'image') {
-      return []
-    }
+    if (attachment.kind !== 'image') return []
 
     const imageAttachment = imageAttachmentMap.get(attachment.id)
     return imageAttachment ? [{ attachment, imageAttachment }] : []

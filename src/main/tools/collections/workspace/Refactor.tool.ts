@@ -141,14 +141,12 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
         maxResultsPerFile: 200,
       })
 
-      if (matches.length === 0) {
-        return {
+      if (matches.length === 0) return {
           changed: false,
           matchCount: 0,
           fileCount: 0,
           message: `No matches for: ${input.search}`,
         }
-      }
 
       const byFile = new Map<string, typeof matches>()
       for (const m of matches) {
@@ -209,14 +207,12 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
         }
       }
 
-      if (operations.isEmpty) {
-        return {
+      if (operations.isEmpty) return {
           changed: false,
           matchCount: matches.length,
           fileCount: 0,
           message: 'No files changed after replacement',
         }
-      }
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
@@ -340,14 +336,12 @@ const renameSymbol = defineWorkspaceVelaTool<{
         maxResultsPerFile: 500,
       })
 
-      if (matches.length === 0) {
-        return {
+      if (matches.length === 0) return {
           changed: false,
           matchCount: 0,
           fileCount: 0,
           message: `Symbol "${input.oldName}" not found`,
         }
-      }
 
       const byFile = new Map<string, typeof matches>()
       for (const m of matches) {
@@ -396,14 +390,12 @@ const renameSymbol = defineWorkspaceVelaTool<{
         }
       }
 
-      if (operations.isEmpty) {
-        return {
+      if (operations.isEmpty) return {
           changed: false,
           matchCount: matches.length,
           fileCount: 0,
           message: 'No files changed',
         }
-      }
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
@@ -529,8 +521,7 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
         byFile.set(m.path, arr)
       }
 
-      if (input.dryRun) {
-        return {
+      if (input.dryRun) return {
           changed: false,
           dryRun: true,
           fromPath: input.fromPath,
@@ -543,7 +534,6 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
               lines: ms.map((m) => `  L${m.line}: ${m.excerpt.trim()}`),
             })),
         }
-      }
 
       // Build all operations: import updates + rename_file
       const operations: Array<{ operation: Record<string, any> }> = []

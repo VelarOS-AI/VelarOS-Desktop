@@ -135,8 +135,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
   options: DefineWorkspaceVelaToolOptions<TInput>
 ) {
   const middleware = options.middleware
-  if (!middleware) {
-    return {
+  if (!middleware) return {
       description: buildWorkspaceToolDescription(options),
       schema: options.schema,
       permissions: options.permissions,
@@ -146,7 +145,6 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
       surfaces: buildWorkspaceToolSurfaces(options),
       execute: options.execute as VelaTool<TInput>['execute'],
     }
-  }
   const useKernel = middleware?.kernel ?? true
   const normalizeErrors = middleware?.normalizeErrors ?? true
 
@@ -195,22 +193,18 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
           kernel,
         })
 
-      if (middleware?.approval) {
-        return withApprovalContext(
+      if (middleware?.approval) return withApprovalContext(
           {
             execution: ctx.execution!,
             abortSignal: ctx.abortSignal,
           },
           run
         )
-      }
       return run()
     }
 
     const runScoped = async (): Promise<unknown> => {
-      if (middleware?.directory) {
-        return runWithDirectory(ctx, (input as { cwd?: string }).cwd, runBody)
-      }
+      if (middleware?.directory) return runWithDirectory(ctx, (input as { cwd?: string }).cwd, runBody)
       return runBody()
     }
 

@@ -120,9 +120,7 @@ function isPureReExportSource(source) {
 
   while (remainingSource) {
     const match = remainingSource.match(PURE_RE_EXPORT_STATEMENT_PATTERN)
-    if (!match) {
-      return false
-    }
+    if (!match) return false
 
     sawReExport = true
     remainingSource = remainingSource.slice(match[0].length).trim()
@@ -132,25 +130,17 @@ function isPureReExportSource(source) {
 }
 
 function checkNonIndexReExportShims(file, source, report) {
-  if (isIndexSourceFile(file)) {
-    return
-  }
+  if (isIndexSourceFile(file)) return
 
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  if (ALLOWED_NON_INDEX_REEXPORT_SHIMS.has(relativeFile)) {
-    return
-  }
+  if (ALLOWED_NON_INDEX_REEXPORT_SHIMS.has(relativeFile)) return
 
   if (
     relativeFile.startsWith('src/shared/') &&
     SHARED_CORE_COMPATIBILITY_REEXPORTS.has(relativeFile.slice('src/shared/'.length))
-  ) {
-    return
-  }
+  ) return
 
-  if (!isPureReExportSource(source)) {
-    return
-  }
+  if (!isPureReExportSource(source)) return
 
   report
     .section('Non-index re-export shims')
@@ -201,9 +191,7 @@ function checkRedundantStringOptionalFallback(file, source, report) {
 }
 
 function checkRendererCanonicalImports(file, source, imports, sourceLayer, report) {
-  if (sourceLayer !== 'renderer') {
-    return
-  }
+  if (sourceLayer !== 'renderer') return
 
   const canonicalSection = report.section('Renderer canonical imports')
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
@@ -354,16 +342,12 @@ function allowsMainDirectFileSystemImport(relativeFile) {
 
 function checkMainDirectFileSystemBoundary(file, imports, report) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  if (!relativeFile.startsWith('src/main/')) {
-    return
-  }
+  if (!relativeFile.startsWith('src/main/')) return
 
   const directFileSystemImports = imports.filter((specifier) =>
     NODE_FILE_SYSTEM_IMPORTS.has(specifier)
   )
-  if (!directFileSystemImports.length || allowsMainDirectFileSystemImport(relativeFile)) {
-    return
-  }
+  if (!directFileSystemImports.length || allowsMainDirectFileSystemImport(relativeFile)) return
 
   report
     .section('主进程直接文件系统边界')
@@ -382,9 +366,7 @@ function isTestSourceFile(file) {
 }
 
 function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
-  if (isTestSourceFile(file)) {
-    return
-  }
+  if (isTestSourceFile(file)) return
 
   const sourceText = stripCodeComments(source)
   const section = report.section('Source global guardrails')
@@ -424,12 +406,8 @@ function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
 }
 
 function checkFilePersistenceGuardrails(file, source, report) {
-  if (isTestSourceFile(file) || file === FILE_PERSISTENCE_HELPER_FILE) {
-    return
-  }
-  if (PORTABLE_LIBRARY_PACKAGE_DIRS.some((dir) => isInsideDirectory(file, dir))) {
-    return
-  }
+  if (isTestSourceFile(file) || file === FILE_PERSISTENCE_HELPER_FILE) return
+  if (PORTABLE_LIBRARY_PACKAGE_DIRS.some((dir) => isInsideDirectory(file, dir))) return
 
   const sourceText = stripCodeComments(source)
   const hasManualTmpPath = /(?:['"`]\.tmp['"`]|`[^`]*\.tmp`|['"][^'"]*\.tmp['"])/.test(sourceText)
@@ -472,9 +450,7 @@ function collectRendererIpcFlatMemberAccessCounts(source) {
 }
 
 function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
-  if (sourceLayer !== 'renderer' || isInsideDirectory(file, RENDERER_IPC_DIR)) {
-    return
-  }
+  if (sourceLayer !== 'renderer' || isInsideDirectory(file, RENDERER_IPC_DIR)) return
 
   const ipcSection = report.section('Renderer IPC facade')
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))

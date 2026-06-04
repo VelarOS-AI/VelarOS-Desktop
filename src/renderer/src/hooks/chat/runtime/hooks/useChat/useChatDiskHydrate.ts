@@ -27,21 +27,15 @@ export function useChatDiskHydrateEffect(
   } = useMonotonicAsyncRequest()
 
   useEffect(() => {
-    if (initiallyHydrated) {
-      return
-    }
+    if (initiallyHydrated) return
 
     const generation = startDiskSessionHydrate()
 
     void loadAllSessionsFromDisk(defaultRunStrategy)
       .then((diskState) => {
-        if (!isDiskSessionHydrateGenerationActive(generation)) {
-          return
-        }
+        if (!isDiskSessionHydrateGenerationActive(generation)) return
 
-        if (!diskState) {
-          return
-        }
+        if (!diskState) return
 
         setState((prev) => {
           const diskIds = new Set(diskState.sessions.map((s) => s.id))

@@ -151,15 +151,13 @@ export function AssistantMessageSegments({
     segment: MessageRenderSegment,
     index: number
   ): Nullable<ReactElement> => {
-    if (segment.kind !== 'activity-group') {
-      return renderToolRenderSegment(segment.segment, {
+    if (segment.kind !== 'activity-group') return renderToolRenderSegment(segment.segment, {
         autoCollapseThinking: shouldAutoCollapseThinkingSegment(
           messageRenderSegments,
           index,
           isStreaming
         ),
       })
-    }
 
     const shouldCollapseActivityGroup = shouldCollapseActivityGroupSegment(
       messageRenderSegments,
@@ -196,9 +194,7 @@ export function AssistantMessageSegments({
         trailingActivityElementRendered = true
       }
 
-      if (segments.isEmpty) {
-        return
-      }
+      if (segments.isEmpty) return
 
       if (hasFinalSummaryText) {
         renderedSegments.push(
@@ -235,9 +231,7 @@ export function AssistantMessageSegments({
 
       messageRenderSegments.forEach((segment, index) => {
         const renderedSegment = renderMessageRenderSegment(segment, index)
-        if (!renderedSegment) {
-          return
-        }
+        if (!renderedSegment) return
 
         if (index < processedActivitySummaryBoundaryIndex) {
           processedActivitySegments.push(renderedSegment)
@@ -280,9 +274,7 @@ export function AssistantMessageSegments({
     messageRenderSegments.forEach((segment, index) => {
       const renderedSegment = renderMessageRenderSegment(segment, index)
 
-      if (!renderedSegment) {
-        return
-      }
+      if (!renderedSegment) return
 
       if (shouldRenderInlineActivitySegment(segment, index)) {
         inlineActivityKey ??= segment.key

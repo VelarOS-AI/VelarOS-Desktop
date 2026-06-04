@@ -64,9 +64,7 @@ function createInitialReplaySession(recording: ChatExecutionDvdRecording): ChatS
   })
   const triggerMessage = recording.triggerMessage
 
-  if (!triggerMessage) {
-    return session
-  }
+  if (!triggerMessage) return session
 
   return {
     ...session,
@@ -183,12 +181,10 @@ function applyExecutionDvdReplayInteraction(
 }
 
 function applyNextExecutionDvdReplayEntry(state: ExecutionDvdReplayState): ExecutionDvdReplayState {
-  if (state.cursor >= state.recording.entries.length) {
-    return {
+  if (state.cursor >= state.recording.entries.length) return {
       ...state,
       status: 'completed',
     }
-  }
 
   try {
     const nextCursor = state.cursor + 1

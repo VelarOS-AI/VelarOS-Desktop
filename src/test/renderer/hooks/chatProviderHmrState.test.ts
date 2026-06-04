@@ -1,0 +1,80 @@
+/**
+ * @test-meta
+ * title: Chat provider HMR state
+ * summary: Renderer hook: preserves the active chat state across provider-level hot reloads.
+ * area: renderer
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { test } from 'bun:test'
+
+import { normalizeChatProviderHmrSnapshot } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatProviderHmrState.pure'
+import type { ChatState } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import { createFreshSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const RootDir = resolve(TestDir, '../../../..')
+const UseChatSourcePath = resolve(
+  RootDir,
+  'src/renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx'
+)
+const UseChatDiskHydrateSourcePath = resolve(
+  RootDir,
+  'src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatDiskHydrate.ts'
+)
+
+function readFile(path: string): string {
+  return readFileSync(path, 'utf8')
+}
+
+test('HMR snapshot reuses the active chat state instead of creating a fresh session', () => {
+  const session = createFreshSession({
+    id: 'session-hot-active',
+    createdAt: 100,
+    kind: 'chat',
+  })
+  const state: ChatState = {
+    sessions: [session],
+    activeSessionId: session.id,
+  }
+
+  const snapshot = normalizeChatProviderHmrSnapshot({
+    state,
+    conversationVersion: 12,
+    diskSessionHydrated: true,
+  })
+
+  assert.equal(snapshot.state.activeSessionId, 'session-hot-active')
+  assert.equal(snapshot.state.sessions[0], session)
+  assert.equal(snapshot.conversationVersion, 12)
+  assert.equal(snapshot.diskSessionHydrated, true)
+})
+
+test('HMR snapshot falls back when the cached active session is invalid', () => {
+  const snapshot = normalizeChatProviderHmrSnapshot({
+    state: {
+      sessions: [],
+      activeSessionId: 'missing-session',
+    },
+    conversationVersion: 5,
+    diskSessionHydrated: true,
+  })
+
+  assert.equal(snapshot.state.sessions.length, 1)
+  assert.equal(snapshot.state.activeSessionId, snapshot.state.sessions[0].id)
+  assert.equal(snapshot.conversationVersion, 0)
+  assert.equal(snapshot.diskSessionHydrated, false)
+})
+
+test('ChatProvider initializes from HMR state and does not rehydrate over a hydrated hot snapshot', () => {
+  const useChatSource = readFile(UseChatSourcePath)
+  const useChatDiskHydrateSource = readFile(UseChatDiskHydrateSourcePath)
+
+  assert.match(useChatSource, /readChatProviderHmrSnapshot/u)
+  assert.match(useChatSource, /publishChatProviderHmrSnapshot/u)
+  assert.match(useChatSource, /conversationVersion/u)
+  assert.match(useChatDiskHydrateSource, /initiallyHydrated/u)
+})

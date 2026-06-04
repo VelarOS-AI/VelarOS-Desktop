@@ -181,6 +181,19 @@ export const rendererIpc = {
     readLocalAttachmentFile: (request) =>
       invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),
     deleteSession: (sessionId) => invokeIpc(IpcChannel.System_DeleteSession, { sessionId }),
+    listBackgroundTasks: (sessionId, options?) =>
+      invokeIpc(IpcChannel.System_ListBackgroundTasks, { sessionId, ...options }),
+    terminateBackgroundTask: (sessionId, taskId, options?) =>
+      invokeIpc(IpcChannel.System_TerminateBackgroundTask, {
+        sessionId,
+        taskId,
+        force: options?.force,
+      }),
+    terminateSessionBackgroundTasks: (sessionId, options?) =>
+      invokeIpc(IpcChannel.System_TerminateSessionBackgroundTasks, {
+        sessionId,
+        force: options?.force,
+      }),
   },
   devWorkbench: {
     ...devWorkbenchIpc,

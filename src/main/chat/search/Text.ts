@@ -65,9 +65,7 @@ class ChatSearchText {
    * @param maxChars 输出上限
    */
   public stringifyPayload(value: any, maxChars: number): string {
-    if (isString(value)) {
-      return this.truncate(value, maxChars)
-    }
+    if (isString(value)) return this.truncate(value, maxChars)
 
     try {
       return this.truncate(JSON.stringifyPretty(value), maxChars)

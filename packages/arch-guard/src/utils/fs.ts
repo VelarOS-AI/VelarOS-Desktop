@@ -38,9 +38,7 @@ function walkInto(dir: string, allowedExtensions: ReadonlySet<string>, out: stri
 function findProjectRoot(startDir: string): string {
   let current = startDir
   while (true) {
-    if (existsSync(resolve(current, 'package.json'))) {
-      return current
-    }
+    if (existsSync(resolve(current, 'package.json'))) return current
     const parent = resolve(current, '..')
     if (parent === current) {
       throw new Error(`arch-guard: unable to locate project root from ${startDir}`)

@@ -31,14 +31,12 @@ export function buildFileDiffSummary(beforeContent: string, afterContent: string
   let removed = 0
 
   const rows = operations.map((operation): FileDiffRow => {
-    if (operation.kind === 'equal') {
-      return {
+    if (operation.kind === 'equal') return {
         kind: 'context',
         oldLineNumber: oldLineNumber++,
         newLineNumber: newLineNumber++,
         text: operation.text,
       }
-    }
 
     if (operation.kind === 'remove') {
       removed += 1
@@ -67,32 +65,22 @@ export function buildFileDiffSummary(beforeContent: string, afterContent: string
 }
 
 function normalizeLines(content: string): string[] {
-  if (!content) {
-    return []
-  }
+  if (!content) return []
 
   const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   const lines = normalized.split('\n')
 
-  if (lines.length === 1 && lines[0].isEmpty) {
-    return []
-  }
+  if (lines.length === 1 && lines[0].isEmpty) return []
 
   return lines
 }
 
 function buildDiffOperations(beforeLines: string[], afterLines: string[]): DiffOperation[] {
-  if (beforeLines.isEmpty) {
-    return afterLines.map((text) => ({ kind: 'add', text }))
-  }
+  if (beforeLines.isEmpty) return afterLines.map((text) => ({ kind: 'add', text }))
 
-  if (afterLines.isEmpty) {
-    return beforeLines.map((text) => ({ kind: 'remove', text }))
-  }
+  if (afterLines.isEmpty) return beforeLines.map((text) => ({ kind: 'remove', text }))
 
-  if (beforeLines.length * afterLines.length > MAX_LCS_CELLS) {
-    return buildFallbackOperations(beforeLines, afterLines)
-  }
+  if (beforeLines.length * afterLines.length > MAX_LCS_CELLS) return buildFallbackOperations(beforeLines, afterLines)
 
   return buildLcsOperations(beforeLines, afterLines)
 }

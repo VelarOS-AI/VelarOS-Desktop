@@ -39,9 +39,7 @@ export function useMonotonicAsyncRequest(): UseMonotonicAsyncRequestResult {
 
   const completeIfActive = useMemoizedFn(
     (generation: number, finalize?: () => void): void => {
-      if (generationRef.current !== generation) {
-        return
-      }
+      if (generationRef.current !== generation) return
       inFlightRef.current = false
       finalize?.()
     },

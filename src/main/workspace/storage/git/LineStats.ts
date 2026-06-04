@@ -95,26 +95,20 @@ class GitLineStats {
     try {
       const resolvedPath = this.workspacePaths.resolveWithinRoot(path)
       const fileStat = await stat(resolvedPath)
-      if (!fileStat.isFile()) {
-        return emptyStats
-      }
+      if (!fileStat.isFile()) return emptyStats
 
-      if (fileStat.size > MAX_UNTRACKED_LINE_STAT_BYTES) {
-        return {
+      if (fileStat.size > MAX_UNTRACKED_LINE_STAT_BYTES) return {
           ...emptyStats,
           changedFiles: 1,
           binaryFiles: 1,
         }
-      }
 
       const content = await readFile(resolvedPath)
-      if (content.includes(0)) {
-        return {
+      if (content.includes(0)) return {
           ...emptyStats,
           changedFiles: 1,
           binaryFiles: 1,
         }
-      }
 
       return {
         ...emptyStats,
@@ -129,9 +123,7 @@ class GitLineStats {
 
   /** 统计文本行数；末尾换行不额外算空行。 */
   private countTextLines(content: string): number {
-    if (content.isEmpty) {
-      return 0
-    }
+    if (content.isEmpty) return 0
 
     const lines = content.split(/\r\n|\r|\n/)
     return lines[lines.length - 1].isEmpty ? lines.length - 1 : lines.length

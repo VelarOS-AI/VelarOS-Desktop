@@ -151,9 +151,7 @@ async function readJsonPayload<T>(
     throw new WorkspaceCliError('ARGUMENT_ERROR', 'Use inline JSON or file JSON, not both.', 2)
   }
 
-  if (!hasInlineJson && !hasFilePath) {
-    return input.defaultValue
-  }
+  if (!hasInlineJson && !hasFilePath) return input.defaultValue
 
   let text = input.inlineJson
   if (isString(input.filePath)) {

@@ -119,13 +119,11 @@ function getPrefixRange(content: string, selectionStart: number, selectionEnd: n
   const start = clamp(Math.min(selectionStart, selectionEnd), content)
   const end = clamp(Math.max(selectionStart, selectionEnd), content)
 
-  if (start !== end) {
-    return {
+  if (start !== end) return {
       replaceStart: start,
       replaceEnd: end,
       prefix: content.slice(start, end),
     }
-  }
 
   const beforeCursor = content.slice(0, start)
   const match = beforeCursor.match(PREFIX_PATTERN)
@@ -139,9 +137,7 @@ function getPrefixRange(content: string, selectionStart: number, selectionEnd: n
 }
 
 function normalizeLanguage(language: string): string {
-  if (language === 'TSX' || language === 'JSX') {
-    return language === 'TSX' ? 'TypeScript' : 'JavaScript'
-  }
+  if (language === 'TSX' || language === 'JSX') return language === 'TSX' ? 'TypeScript' : 'JavaScript'
 
   return language
 }
@@ -156,25 +152,15 @@ function languageKeywords(
 function scoreCandidate(candidate: CandidateSuggestion, prefix: string): number {
   const searchableText = `${candidate.label} ${candidate.detail ?? ''} ${candidate.insertText}`
 
-  if (!prefix) {
-    return candidate.sourceWeight + candidate.count
-  }
+  if (!prefix) return candidate.sourceWeight + candidate.count
 
-  if (candidate.label === prefix) {
-    return -1
-  }
+  if (candidate.label === prefix) return -1
 
-  if (candidate.label.startsWith(prefix)) {
-    return 1000 + candidate.sourceWeight + candidate.count
-  }
+  if (candidate.label.startsWith(prefix)) return 1000 + candidate.sourceWeight + candidate.count
 
-  if (candidate.label.toLowerCase().startsWith(prefix.toLowerCase())) {
-    return 700 + candidate.sourceWeight + candidate.count
-  }
+  if (candidate.label.toLowerCase().startsWith(prefix.toLowerCase())) return 700 + candidate.sourceWeight + candidate.count
 
-  if (searchableText.toLowerCase().includes(prefix.toLowerCase())) {
-    return 300 + candidate.sourceWeight + candidate.count
-  }
+  if (searchableText.toLowerCase().includes(prefix.toLowerCase())) return 300 + candidate.sourceWeight + candidate.count
 
   return -1
 }
@@ -287,9 +273,7 @@ export function buildLocalWorkbenchEditorSuggestions(
     .sort((left, right) => right.score - left.score || left.label.localeCompare(right.label))
     .filter((candidate) => {
       const key = `${candidate.kind}:${candidate.insertText.toLowerCase()}`
-      if (seen.has(key)) {
-        return false
-      }
+      if (seen.has(key)) return false
       seen.add(key)
       return true
     })
@@ -309,13 +293,9 @@ export function shouldAutoOpenWorkbenchEditorSuggestions(
   request: WorkbenchEditorSuggestionRequest,
   suggestions: readonly WorkbenchEditorSuggestion[]
 ): boolean {
-  if (!suggestions.length || request.selectionStart !== request.selectionEnd) {
-    return false
-  }
+  if (!suggestions.length || request.selectionStart !== request.selectionEnd) return false
 
-  if (request.prefix.length >= AUTO_TRIGGER_PREFIX_LENGTH) {
-    return true
-  }
+  if (request.prefix.length >= AUTO_TRIGGER_PREFIX_LENGTH) return true
 
   const previousCharacter = request.beforeCursor.at(-1) ?? ''
   return AUTO_TRIGGER_CHARACTERS.has(previousCharacter)

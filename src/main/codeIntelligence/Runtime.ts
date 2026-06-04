@@ -44,9 +44,7 @@ const codeGraphCliRunner: CodeGraphCliRunner = (launch, args, cwd, timeoutMs = 3
     })
 
     child.on('close', (exitCode) => {
-      if (settled) {
-        return
-      }
+      if (settled) return
       settled = true
       if (timer) clearTimeout(timer)
       resolvePromise({

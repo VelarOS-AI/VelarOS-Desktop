@@ -86,9 +86,7 @@ export function GitDiffEditorPanel({
             })
           )
 
-          if (!isActive(generation)) {
-            return
-          }
+          if (!isActive(generation)) return
 
           setPreview({
             path: item.path,
@@ -108,9 +106,7 @@ export function GitDiffEditorPanel({
           })
         )
 
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         setPreview({
           path: item.path,
@@ -119,9 +115,7 @@ export function GitDiffEditorPanel({
           truncated: result.truncated,
         })
       } catch (loadError) {
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         setPreview(null)
         setError(AppError.getMessage(loadError))

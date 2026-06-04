@@ -98,9 +98,7 @@ function extractSymbolsFromOpenFile(
   >()
 
   const recordSymbol = (label: string, offset: number, kind: 'declaration' | 'reference'): void => {
-    if (label.length < 2) {
-      return
-    }
+    if (label.length < 2) return
 
     const current = counts.get(label)
     if (current) {

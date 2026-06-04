@@ -51,32 +51,20 @@ class PortStore {
     return rawEntries
       .map((entry) => this.toPortInfo(entry, processInfoByPid))
       .filter((entry) => {
-        if (options.pid && entry.pid !== options.pid) {
-          return false
-        }
+        if (options.pid && entry.pid !== options.pid) return false
 
-        if (options.port && entry.port !== options.port) {
-          return false
-        }
+        if (options.port && entry.port !== options.port) return false
 
-        if (portSet && !portSet.has(entry.port)) {
-          return false
-        }
+        if (portSet && !portSet.has(entry.port)) return false
 
-        if (isPresent(rangeStart) && entry.port < rangeStart) {
-          return false
-        }
+        if (isPresent(rangeStart) && entry.port < rangeStart) return false
 
-        if (isPresent(rangeEnd) && entry.port > rangeEnd) {
-          return false
-        }
+        if (isPresent(rangeEnd) && entry.port > rangeEnd) return false
 
         if (
           normalizedProcessName &&
           !(entry.processName ?? '').toLowerCase().includes(normalizedProcessName)
-        ) {
-          return false
-        }
+        ) return false
 
         return true
       })
@@ -112,9 +100,7 @@ class PortStore {
         code?: number | string
       }
 
-      if (String(maybeError.code) === '1' && !maybeError.stderr?.trim()) {
-        return { stdout: maybeError.stdout ?? '' }
-      }
+      if (String(maybeError.code) === '1' && !maybeError.stderr?.trim()) return { stdout: maybeError.stdout ?? '' }
 
       throw new AppError('PLATFORM', '读取监听端口失败', error)
     }
@@ -182,9 +168,7 @@ class PortStore {
     const pids = [
       ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => isPresent(pid))),
     ]
-    if (pids.isEmpty) {
-      return new Map()
-    }
+    if (pids.isEmpty) return new Map()
 
     const processes = await this.processes.listProcesses({
       pids,
@@ -217,20 +201,14 @@ class PortStore {
   /** 解析 IPv4/IPv6 地址和端口。 */
   private parseAddressAndPort(rawName: string): Nullable<{ address: string; port: number }> {
     const trimmed = rawName.trim()
-    if (!trimmed) {
-      return null
-    }
+    if (!trimmed) return null
 
     if (trimmed.startsWith('[')) {
       const separatorIndex = trimmed.lastIndexOf(']:')
-      if (separatorIndex < 0) {
-        return null
-      }
+      if (separatorIndex < 0) return null
 
       const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 2))
-      if (!isPresent(port)) {
-        return null
-      }
+      if (!isPresent(port)) return null
 
       return {
         address: trimmed.slice(1, separatorIndex),
@@ -239,14 +217,10 @@ class PortStore {
     }
 
     const separatorIndex = trimmed.lastIndexOf(':')
-    if (separatorIndex < 0) {
-      return null
-    }
+    if (separatorIndex < 0) return null
 
     const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 1))
-    if (!isPresent(port)) {
-      return null
-    }
+    if (!isPresent(port)) return null
 
     return {
       address: trimmed.slice(0, separatorIndex),

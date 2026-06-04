@@ -47,9 +47,7 @@ function createLatestPlanPredicate(
   latestPlanUpdateToolCallId: string
 ): ToolActivitySummaryExclusionPredicate {
   return (block) => {
-    if (block.toolName === 'update_plan') {
-      return block.toolCallId === latestPlanUpdateToolCallId
-    }
+    if (block.toolName === 'update_plan') return block.toolCallId === latestPlanUpdateToolCallId
 
     return isToolActivitySummaryExcludedToolCall(block)
   }

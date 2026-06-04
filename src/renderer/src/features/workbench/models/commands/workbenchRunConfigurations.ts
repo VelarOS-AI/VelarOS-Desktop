@@ -23,25 +23,15 @@ const KIND_PRIORITY: WorkbenchRunConfigurationKind[] = [
 function inferRunConfigurationKind(label: string, command: string): WorkbenchRunConfigurationKind {
   const text = `${label} ${command}`.toLowerCase()
 
-  if (/\b(typecheck|check|verify|validate)\b/.test(text)) {
-    return 'check'
-  }
+  if (/\b(typecheck|check|verify|validate)\b/.test(text)) return 'check'
 
-  if (/\b(test|spec)\b/.test(text)) {
-    return 'test'
-  }
+  if (/\b(test|spec)\b/.test(text)) return 'test'
 
-  if (/\b(lint|eslint)\b/.test(text)) {
-    return 'lint'
-  }
+  if (/\b(lint|eslint)\b/.test(text)) return 'lint'
 
-  if (/\b(build|compile)\b/.test(text)) {
-    return 'build'
-  }
+  if (/\b(build|compile)\b/.test(text)) return 'build'
 
-  if (/\b(dev|serve|start)\b/.test(text)) {
-    return 'dev'
-  }
+  if (/\b(dev|serve|start)\b/.test(text)) return 'dev'
 
   return 'task'
 }
@@ -52,9 +42,7 @@ function compareRunConfigurations(
 ): number {
   const leftPriority = KIND_PRIORITY.indexOf(left.kind)
   const rightPriority = KIND_PRIORITY.indexOf(right.kind)
-  if (leftPriority !== rightPriority) {
-    return leftPriority - rightPriority
-  }
+  if (leftPriority !== rightPriority) return leftPriority - rightPriority
 
   return left.label.localeCompare(right.label)
 }

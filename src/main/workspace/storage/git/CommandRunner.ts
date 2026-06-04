@@ -62,9 +62,7 @@ class GitCommandRunner {
 
   /** 从 execa 的错误对象里提取 stderr/stdout，作为用户可读的失败原因。 */
   private getGitErrorOutput(error: any): Nullable<string> {
-    if (!isPresent(error) || !isObject(error)) {
-      return null
-    }
+    if (!isPresent(error) || !isObject(error)) return null
 
     const record = error as { stderr?: unknown; stdout?: unknown }
     const stderr = String(record.stderr ?? '').trim()
@@ -79,9 +77,7 @@ class GitCommandRunner {
     sshKeyPath: LooseOptional<string>
   ): NodeJS.ProcessEnv {
     const normalizedPath = this.normalizeSshKeyPath(sshKeyPath)
-    if (!normalizedPath) {
-      return env
-    }
+    if (!normalizedPath) return env
 
     return {
       ...env,
@@ -91,17 +87,11 @@ class GitCommandRunner {
 
   private normalizeSshKeyPath(sshKeyPath: LooseOptional<string>): string {
     const trimmed = sshKeyPath?.trim() ?? ''
-    if (!trimmed) {
-      return ''
-    }
+    if (!trimmed) return ''
 
-    if (trimmed === '~') {
-      return homedir()
-    }
+    if (trimmed === '~') return homedir()
 
-    if (trimmed.startsWith('~/')) {
-      return join(homedir(), trimmed.slice(2))
-    }
+    if (trimmed.startsWith('~/')) return join(homedir(), trimmed.slice(2))
 
     return trimmed
   }

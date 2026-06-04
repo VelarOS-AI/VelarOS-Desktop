@@ -130,26 +130,21 @@ export function inferMemoryTemplateDefaults(input: {
     (input.tags ?? []).map((tag) => tag.trim().toLowerCase()).filter((tag) => !!tag)
   )
 
-  if (source.includes('chat-qa') || tags.has('chat-qa') || tags.has('chat-qa-summary')) {
-    return {
+  if (source.includes('chat-qa') || tags.has('chat-qa') || tags.has('chat-qa-summary')) return {
       category: MemoryTemplateCategories.SEMANTIC,
       subtype: MemoryTemplateSubtypes.QA_SUMMARY,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.82,
     }
-  }
 
-  if (source.includes('coding') || tags.has('coding') || tags.has('coding-session')) {
-    return {
+  if (source.includes('coding') || tags.has('coding') || tags.has('coding-session')) return {
       category: MemoryTemplateCategories.EPISODIC,
       subtype: MemoryTemplateSubtypes.CODING_SESSION,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.84,
     }
-  }
 
-  if (tags.has('preference') || tags.has('偏好')) {
-    return {
+  if (tags.has('preference') || tags.has('偏好')) return {
       category: MemoryTemplateCategories.SEMANTIC,
       subtype: MemoryTemplateSubtypes.PREFERENCE,
       sensitivity:
@@ -158,52 +153,41 @@ export function inferMemoryTemplateDefaults(input: {
           : MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.8,
     }
-  }
 
-  if (tags.has('procedure') || tags.has('workflow') || tags.has('流程')) {
-    return {
+  if (tags.has('procedure') || tags.has('workflow') || tags.has('流程')) return {
       category: MemoryTemplateCategories.PROCEDURAL,
       subtype: MemoryTemplateSubtypes.PROCEDURE,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.8,
     }
-  }
 
-  if (tags.has('correction') || tags.has('纠错')) {
-    return {
+  if (tags.has('correction') || tags.has('纠错')) return {
       category: MemoryTemplateCategories.SEMANTIC,
       subtype: MemoryTemplateSubtypes.CORRECTION,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.86,
     }
-  }
 
-  if (input.kind === MemoryKinds.TASK) {
-    return {
+  if (input.kind === MemoryKinds.TASK) return {
       category: MemoryTemplateCategories.EPISODIC,
       subtype: MemoryTemplateSubtypes.TASK_STATE,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.78,
     }
-  }
 
-  if (input.kind === MemoryKinds.SESSION) {
-    return {
+  if (input.kind === MemoryKinds.SESSION) return {
       category: MemoryTemplateCategories.EPISODIC,
       subtype: MemoryTemplateSubtypes.TASK_STATE,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.74,
     }
-  }
 
-  if (input.kind === MemoryKinds.PROJECT) {
-    return {
+  if (input.kind === MemoryKinds.PROJECT) return {
       category: MemoryTemplateCategories.SEMANTIC,
       subtype: MemoryTemplateSubtypes.STABLE_FACT,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.8,
     }
-  }
 
   return {
     category: MemoryTemplateCategories.SEMANTIC,
@@ -214,9 +198,7 @@ export function inferMemoryTemplateDefaults(input: {
 }
 
 export function normalizeMemoryTemplateEvidence(value: unknown): MemoryTemplateEvidence[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   const evidence: MemoryTemplateEvidence[] = []
   for (const item of value) {
@@ -277,15 +259,11 @@ export function buildMemoryTemplateMetadata(input: MemoryTemplateMetadataInput):
 }
 
 function normalizeEvidenceItem(value: unknown): Nullable<MemoryTemplateEvidence> {
-  if (!isPlainObject(value)) {
-    return null
-  }
+  if (!isPlainObject(value)) return null
 
   const raw = value
   const type = coerceTrimmedString(raw.type)
-  if (!type) {
-    return null
-  }
+  if (!type) return null
 
   const normalized: MemoryTemplateEvidence = { type }
   for (const [key, itemValue] of Object.entries(raw)) {
@@ -303,17 +281,11 @@ function normalizeEvidenceItem(value: unknown): Nullable<MemoryTemplateEvidence>
 }
 
 function normalizeEvidenceFieldValue(value: unknown): unknown {
-  if (isString(value)) {
-    return truncateText(value.trim(), MaxEvidenceStringLength)
-  }
+  if (isString(value)) return truncateText(value.trim(), MaxEvidenceStringLength)
 
-  if (isFiniteNumber(value)) {
-    return value
-  }
+  if (isFiniteNumber(value)) return value
 
-  if (isBoolean(value) || !isPresent(value)) {
-    return value
-  }
+  if (isBoolean(value) || !isPresent(value)) return value
 
   if (isArray(value)) {
     const normalized = value
@@ -329,13 +301,9 @@ function normalizeEvidenceFieldValue(value: unknown): unknown {
 }
 
 function normalizeOptionalTimestamp(value: unknown): LooseOptional<number> {
-  if (!isPresent(value)) {
-    return null
-  }
+  if (!isPresent(value)) return null
 
-  if (isFiniteNumber(value) && value > 0) {
-    return Math.floor(value)
-  }
+  if (isFiniteNumber(value) && value > 0) return Math.floor(value)
 
   if (isNonBlankString(value)) {
     const timestamp = new Date(value.trim()).getTime()
@@ -346,18 +314,14 @@ function normalizeOptionalTimestamp(value: unknown): LooseOptional<number> {
 }
 
 function normalizeMergeKey(value: unknown): string {
-  if (!isString(value)) {
-    return ''
-  }
+  if (!isString(value)) return ''
 
   return truncateText(value.trim(), MaxMergeKeyLength)
 }
 
 function buildDefaultMergeKey(kind: MemoryKind, title: string, metadata: JsonObject): string {
   const normalizedTitle = normalizeKeyText(title)
-  if (!normalizedTitle) {
-    return ''
-  }
+  if (!normalizedTitle) return ''
 
   const workspaceRoot = coerceTrimmedString(metadata.workspaceRoot)
   const taskKey = coerceTrimmedString(metadata.taskKey)
@@ -380,9 +344,7 @@ function inferSensitivityFromMetadata(
     .filter((value): value is string => isString(value))
     .join('\n')
 
-  if (searchableContent.includes('[redacted')) {
-    return MemoryTemplateSensitivityLevels.SECRET_CANDIDATE
-  }
+  if (searchableContent.includes('[redacted')) return MemoryTemplateSensitivityLevels.SECRET_CANDIDATE
 
   return fallback
 }
@@ -396,9 +358,7 @@ function normalizeKeyText(value: string): string {
 }
 
 function truncateText(value: string, maxLength: number): string {
-  if (value.length <= maxLength) {
-    return value
-  }
+  if (value.length <= maxLength) return value
 
   return value.slice(0, maxLength).trimEnd()
 }

@@ -98,9 +98,7 @@ function buildOverviewChunk(memory: MemoryRecord): string {
 /** 将正文解析为一级区块后逐段展开。 */
 function buildSectionChunks(memory: MemoryRecord): string[] {
   const sections = parseContentSections(memory.content)
-  if (sections.isEmpty) {
-    return []
-  }
+  if (sections.isEmpty) return []
 
   return sections.flatMap((section) => expandSection(memory, section))
 }
@@ -113,9 +111,7 @@ function expandSection(memory: MemoryRecord, section: MemoryContentSection): str
     MemoryConfig.CHUNK_SIZE - prefix.length - '\n内容:\n'.length
   )
 
-  if (section.body.isBlank) {
-    return [prefix]
-  }
+  if (section.body.isBlank) return [prefix]
 
   if (getSectionStyle(section) === 'list') {
     // 路径、命令、符号等列表内容天然是独立条目，按行拼装比按句子切更稳。
@@ -211,9 +207,7 @@ function normalizeHeading(line: string): Nullable<string> {
     .replace(/^#{1,6}\s+/, '')
     .replace(/[:：]\s*$/, '')
 
-  if (!isLikelySectionHeading(normalized)) {
-    return null
-  }
+  if (!isLikelySectionHeading(normalized)) return null
 
   return normalized
 }
@@ -233,9 +227,7 @@ function isLikelySectionHeading(line: string): boolean {
 function getSectionStyle(section: MemoryContentSection): 'list' | 'text' {
   const heading = section.heading?.trim() ?? ''
   const knownStyle = SECTION_STYLE_BY_HEADING.get(heading)
-  if (knownStyle) {
-    return knownStyle
-  }
+  if (knownStyle) return knownStyle
 
   const meaningfulLines = section.bodyLines
     .map((line) => line.trim())
@@ -273,9 +265,7 @@ function isPathLikeLine(line: string): boolean {
 function splitListSection(lines: string[], maxLength: number): string[] {
   const normalizedLines = lines.map((line) => line.trim()).filter((line) => !line.isBlank)
 
-  if (normalizedLines.isEmpty) {
-    return []
-  }
+  if (normalizedLines.isEmpty) return []
 
   const chunks: string[] = []
   let currentLines: string[] = []
@@ -315,9 +305,7 @@ function splitNarrativeSection(
   overlap: number = Math.min(MemoryConfig.CHUNK_OVERLAP, Math.floor(maxLength / 5))
 ): string[] {
   const paragraphs = splitTopLevelSections(text)
-  if (paragraphs.isEmpty) {
-    return splitFragment(text, maxLength, overlap)
-  }
+  if (paragraphs.isEmpty) return splitFragment(text, maxLength, overlap)
 
   const chunks: string[] = []
   let current = ''

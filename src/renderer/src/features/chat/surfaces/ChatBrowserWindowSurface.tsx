@@ -135,9 +135,7 @@ function ChatBrowserMainPane({
     void stage.navigate('reload')
   })
 
-  if (!browserSurface.isBrowserLayoutActive) {
-    return <>{fallbackChatPane}</>
-  }
+  if (!browserSurface.isBrowserLayoutActive) return <>{fallbackChatPane}</>
 
   return (
     <BrowserWorkspaceStage
@@ -172,9 +170,7 @@ function ChatBrowserHeaderPortal({
 }: ChatBrowserHeaderPortalProps): Nullable<ReturnType<typeof createPortal>> {
   const isBrowserLayoutActive = browserSurface.isBrowserLayoutActive
 
-  if (!isBrowserLayoutActive || !chromeState.browserTopBarControlsHost) {
-    return null
-  }
+  if (!isBrowserLayoutActive || !chromeState.browserTopBarControlsHost) return null
 
   const stage = browserSurface.stage
 

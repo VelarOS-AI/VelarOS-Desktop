@@ -95,6 +95,10 @@ import type {
   SystemBrowserSiteChangedEvent,
   SystemBrowserSiteRequest,
   SystemBrowserWorkspaceArtifactsRequest,
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
@@ -116,6 +120,8 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
+  SystemSessionBackgroundTasksTerminateRequest,
+  SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
@@ -596,6 +602,18 @@ export type IpcRequestContracts = {
     Result<SystemProjectRescanResult>
   >
   [IpcChannel.System_DeleteSession]: IpcRequestContract<SystemSessionRequest, Result<void>>
+  [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
+    SystemBackgroundTaskQueryOptions,
+    Result<SystemBackgroundTaskRecord[]>
+  >
+  [IpcChannel.System_TerminateBackgroundTask]: IpcRequestContract<
+    SystemBackgroundTaskTerminateRequest,
+    Result<SystemBackgroundTaskTerminateResult>
+  >
+  [IpcChannel.System_TerminateSessionBackgroundTasks]: IpcRequestContract<
+    SystemSessionBackgroundTasksTerminateRequest,
+    Result<SystemSessionBackgroundTasksTerminateResult>
+  >
   [IpcChannel.System_GetWorktreeStatus]: IpcRequestContract<
     SystemWorktreeStatusRequest,
     Result<{ exists: boolean; merged: boolean }>

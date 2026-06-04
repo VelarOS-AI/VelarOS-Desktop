@@ -27,22 +27,16 @@ export function createDefaultMemoryPromotionMeta(): MemoryPromotionMeta {
 }
 
 function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
-  if (!isArray(value)) {
-    return null
-  }
+  if (!isArray(value)) return null
 
   const ids: string[] = []
   const seen = new Set<string>()
 
   for (const item of value) {
-    if (!isString(item)) {
-      return null
-    }
+    if (!isString(item)) return null
 
     const id = item.trim()
-    if (!id || id.length > MaxKnowledgeDocumentIdLength) {
-      return null
-    }
+    if (!id || id.length > MaxKnowledgeDocumentIdLength) return null
 
     if (seen.has(id)) {
       continue
@@ -50,9 +44,7 @@ function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
 
     seen.add(id)
     ids.push(id)
-    if (ids.length > MaxKnowledgeDocumentIds) {
-      return null
-    }
+    if (ids.length > MaxKnowledgeDocumentIds) return null
   }
 
   return ids
@@ -62,71 +54,47 @@ function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
 export function parseMemoryPromotionMeta(
   metadata: LooseOptional<JsonObject>
 ): Nullable<MemoryPromotionMeta> {
-  if (!metadata || !isObject(metadata)) {
-    return null
-  }
+  if (!metadata || !isObject(metadata)) return null
 
   const raw = metadata[MEMORY_PROMOTION_METADATA_KEY]
-  if (!isPlainObject(raw)) {
-    return null
-  }
+  if (!isPlainObject(raw)) return null
 
   const obj = raw
-  if (obj.schemaVersion !== MEMORY_PROMOTION_META_SCHEMA_VERSION) {
-    return null
-  }
+  if (obj.schemaVersion !== MEMORY_PROMOTION_META_SCHEMA_VERSION) return null
 
-  if (!isMemoryPromotionState(obj.state)) {
-    return null
-  }
+  if (!isMemoryPromotionState(obj.state)) return null
 
   const knowledgeDocumentIds = normalizeKnowledgeDocumentIds(obj.knowledgeDocumentIds)
-  if (!isPresent(knowledgeDocumentIds)) {
-    return null
-  }
+  if (!isPresent(knowledgeDocumentIds)) return null
 
   const requiresIds =
     obj.state === MemoryPromotionStates.LINKED || obj.state === MemoryPromotionStates.SUPERSEDED
   const forbidsIds =
     obj.state === MemoryPromotionStates.NONE || obj.state === MemoryPromotionStates.CANDIDATE
 
-  if (requiresIds && knowledgeDocumentIds.length === 0) {
-    return null
-  }
+  if (requiresIds && knowledgeDocumentIds.length === 0) return null
 
-  if (forbidsIds && knowledgeDocumentIds.length > 0) {
-    return null
-  }
+  if (forbidsIds && knowledgeDocumentIds.length > 0) return null
 
   let workspaceRoot: string | undefined
   if (isPresent(obj.workspaceRoot)) {
-    if (!isString(obj.workspaceRoot)) {
-      return null
-    }
+    if (!isString(obj.workspaceRoot)) return null
     const wr = obj.workspaceRoot.trim()
-    if (wr.length > MaxWorkspaceRootLength) {
-      return null
-    }
+    if (wr.length > MaxWorkspaceRootLength) return null
     workspaceRoot = wr || undefined
   }
 
   let updatedAt: number | undefined
   if (isPresent(obj.updatedAt)) {
-    if (!isFiniteNumber(obj.updatedAt)) {
-      return null
-    }
+    if (!isFiniteNumber(obj.updatedAt)) return null
     updatedAt = obj.updatedAt
   }
 
   let note: string | undefined
   if (isPresent(obj.note)) {
-    if (!isString(obj.note)) {
-      return null
-    }
+    if (!isString(obj.note)) return null
     const n = obj.note.trim()
-    if (n.length > MaxPromotionNoteLength) {
-      return null
-    }
+    if (n.length > MaxPromotionNoteLength) return null
     note = n || undefined
   }
 

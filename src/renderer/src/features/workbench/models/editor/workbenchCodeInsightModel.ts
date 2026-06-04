@@ -38,9 +38,7 @@ function fileNameFromPath(path: string): string {
 
 function truncate(value: string, limit: number): string {
   const trimmed = value.trim()
-  if (trimmed.length <= limit) {
-    return trimmed
-  }
+  if (trimmed.length <= limit) return trimmed
 
   return `${trimmed.slice(0, limit)}...`
 }
@@ -64,9 +62,7 @@ function normalizeCommandLocationPath(rawPath: string, projectRoot: string): Nul
     normalizedPath.includes('/node_modules/') ||
     normalizedPath.startsWith('node_modules/') ||
     normalizedPath.startsWith('<')
-  ) {
-    return null
-  }
+  ) return null
 
   return normalizedPath
 }
@@ -87,9 +83,7 @@ function buildCommandProblemLocations({
   commandResult: Nullable<WorkbenchRunCommandResult>
   selectedFilePath: Nullable<string>
 }): WorkbenchProblemLocation[] {
-  if (!commandResult || commandResult.success) {
-    return []
-  }
+  if (!commandResult || commandResult.success) return []
 
   const lines = [commandResult.stderr, commandResult.stdout].filter((value) => !!value).join('\n').split('\n')
   const locations: WorkbenchProblemLocation[] = []
@@ -181,18 +175,12 @@ export function buildWorkbenchProblemLocations({
 
   return [...commandProblems, ...editorProblems]
     .sort((left, right) => {
-      if (left.isActiveFile !== right.isActiveFile) {
-        return left.isActiveFile ? -1 : 1
-      }
+      if (left.isActiveFile !== right.isActiveFile) return left.isActiveFile ? -1 : 1
 
       const severityDelta = severityRank(left.severity) - severityRank(right.severity)
-      if (severityDelta) {
-        return severityDelta
-      }
+      if (severityDelta) return severityDelta
 
-      if (left.source !== right.source) {
-        return left.source === 'command' ? -1 : 1
-      }
+      if (left.source !== right.source) return left.source === 'command' ? -1 : 1
 
       return (
         left.path.localeCompare(right.path) || left.line - right.line || left.column - right.column

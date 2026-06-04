@@ -12,9 +12,7 @@ export function MessageActionList({
   rows: ChatMessageActionRowViewModel[]
   revealLabel: string
 }): Nullable<ReactElement> {
-  if (!rows.length) {
-    return null
-  }
+  if (!rows.length) return null
 
   return (
     <div className={styles.actionList}>

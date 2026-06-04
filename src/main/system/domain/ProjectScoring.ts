@@ -206,9 +206,7 @@ function createSystemProcessProjectAssociation(
 
 /** 判断候选路径是否在项目根内。 */
 function isSystemPathWithinProject(projectPath: string, candidatePath: Nullable<string>): boolean {
-  if (!candidatePath) {
-    return false
-  }
+  if (!candidatePath) return false
 
   return isPathInsideRoot(projectPath, candidatePath)
 }
@@ -232,21 +230,13 @@ function suggestSystemProjectNextStep(
   openPortCount: number,
   failedCommandCount: number
 ): Nullable<string> {
-  if (failedCommandCount > 0) {
-    return '最近有失败命令，建议先查看最近一次失败输出。'
-  }
+  if (failedCommandCount > 0) return '最近有失败命令，建议先查看最近一次失败输出。'
 
-  if (runningTaskCount > 0 && openPortCount > 0) {
-    return '项目服务正在运行，建议先查看端口和后台任务是否符合预期。'
-  }
+  if (runningTaskCount > 0 && openPortCount > 0) return '项目服务正在运行，建议先查看端口和后台任务是否符合预期。'
 
-  if (gitStatus && !gitStatus.isClean) {
-    return '工作区有未提交改动，建议先检查改动文件和当前分支。'
-  }
+  if (gitStatus && !gitStatus.isClean) return '工作区有未提交改动，建议先检查改动文件和当前分支。'
 
-  if (openPortCount > 0) {
-    return '检测到项目相关端口，建议先确认服务是否已经正常启动。'
-  }
+  if (openPortCount > 0) return '检测到项目相关端口，建议先确认服务是否已经正常启动。'
 
   return null
 }

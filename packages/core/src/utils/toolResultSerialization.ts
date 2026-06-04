@@ -68,14 +68,10 @@ const LARGE_TOOL_INPUT_KEYS = new Set([
 ])
 
 function isToolSpaceProtocolResult(result: unknown): boolean {
-  if (!isPlainObject(result)) {
-    return false
-  }
+  if (!isPlainObject(result)) return false
 
   const op = result['op']
-  if (!isString(op) || !ToolSpaceResultOps.has(op)) {
-    return false
-  }
+  if (!isString(op) || !ToolSpaceResultOps.has(op)) return false
 
   return (
     isPresent(result['pages']) ||
@@ -92,9 +88,7 @@ function applyToolSpaceResultLimits(
   result: unknown,
   limits: ToolResultCompactionLimits
 ): ToolResultCompactionLimits {
-  if (!isToolSpaceProtocolResult(result)) {
-    return limits
-  }
+  if (!isToolSpaceProtocolResult(result)) return limits
 
   // ContextOS 工具空间结果是“页表元数据”，不是普通业务输出。schema / activation /
   // dependencyRules 等深层结构会直接决定下一步 tool_reflect 或 page-in 参数，不能被
@@ -117,13 +111,9 @@ function cloneToolResult(
   depth: number,
   limits: ToolResultCompactionLimits
 ): unknown {
-  if (depth > limits.maxDepth) {
-    return '[Depth limit reached]'
-  }
+  if (depth > limits.maxDepth) return '[Depth limit reached]'
 
-  if (!isPresent(value) || !isObject(value)) {
-    return value
-  }
+  if (!isPresent(value) || !isObject(value)) return value
 
   if (isArray(value)) {
     const items = value
@@ -183,24 +173,17 @@ function trimToolResultStrings(
   parentKey?: string,
   preserveLargeContent = true
 ): unknown {
-  if (depth > limits.maxDepth) {
-    return value
-  }
+  if (depth > limits.maxDepth) return value
 
   if (isString(value)) {
     // 大内容字段豁免 maxStringLength，不在此处截断
-    if (preserveLargeContent && parentKey && LARGE_CONTENT_KEYS.has(parentKey)) {
-      return value
-    }
+    if (preserveLargeContent && parentKey && LARGE_CONTENT_KEYS.has(parentKey)) return value
     return value.length > maxStringLength ? `${value.slice(0, maxStringLength)}…` : value
   }
 
-  if (!isPresent(value) || !isObject(value)) {
-    return value
-  }
+  if (!isPresent(value) || !isObject(value)) return value
 
-  if (isArray(value)) {
-    return value.map((item) =>
+  if (isArray(value)) return value.map((item) =>
       trimToolResultStrings(
         item,
         depth + 1,
@@ -210,7 +193,6 @@ function trimToolResultStrings(
         preserveLargeContent
       )
     )
-  }
 
   const record: Record<string, unknown> = {}
   for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
@@ -237,24 +219,16 @@ function describeSerializationValue(value: unknown): Record<string, unknown> {
 
 function serializationErrorMessage(error: unknown): string {
   const message = readFirstString(error instanceof Error ? error.message : null, error)
-  if (message) {
-    return message
-  }
-  if (isNull(error)) {
-    return 'A null value was caught while serializing the tool result.'
-  }
-  if (isUndefined(error)) {
-    return 'An undefined value was caught while serializing the tool result.'
-  }
+  if (message) return message
+  if (isNull(error)) return 'A null value was caught while serializing the tool result.'
+  if (isUndefined(error)) return 'An undefined value was caught while serializing the tool result.'
   return String(error)
 }
 
 function stringifySerializationError(payload: Record<string, unknown>): string {
   try {
     const serialized = JSON.stringify(payload)
-    if (isString(serialized) && !serialized.isEmpty) {
-      return serialized
-    }
+    if (isString(serialized) && !serialized.isEmpty) return serialized
   } catch {
     // arch-guard:silent-catch-ok The fallback below is static JSON.
   }
@@ -279,9 +253,7 @@ function buildSerializationErrorResult(
 function stringifyToolResult(value: unknown): string {
   try {
     const serialized = JSON.stringify(value)
-    if (isString(serialized) && serialized !== 'null') {
-      return serialized
-    }
+    if (isString(serialized) && serialized !== 'null') return serialized
 
     const reason = isString(serialized)
       ? 'tool_result_returned_null'
@@ -303,9 +275,7 @@ function stringifyToolResult(value: unknown): string {
 }
 
 function looksLikeBinaryPayload(value: string): boolean {
-  if (value.startsWith('data:')) {
-    return true
-  }
+  if (value.startsWith('data:')) return true
 
   return value.length > 2_000 && /^[A-Za-z0-9+/=\s]+$/.test(value)
 }
@@ -333,9 +303,7 @@ function buildTruncatedToolResult(
         serialized.length > previewLength ? `${serialized.slice(0, previewLength)}…` : serialized,
     }
     const nextSerialized = stringifyToolResult(compacted)
-    if (nextSerialized.length <= maxSerializedLength) {
-      return { compacted, serialized: nextSerialized }
-    }
+    if (nextSerialized.length <= maxSerializedLength) return { compacted, serialized: nextSerialized }
 
     if (previewLength === 0) {
       break
@@ -351,9 +319,7 @@ function buildTruncatedToolResult(
   }
   const nextSerialized = stringifyToolResult(compacted)
 
-  if (nextSerialized.length <= maxSerializedLength) {
-    return { compacted, serialized: nextSerialized }
-  }
+  if (nextSerialized.length <= maxSerializedLength) return { compacted, serialized: nextSerialized }
 
   return {
     compacted: { __truncated: true },
@@ -376,28 +342,18 @@ function compactToolInputValue(
       value.length > ModelToolInputLimits.maxStringLength ||
       isLikelyLargeToolField ||
       looksLikeBinaryPayload(value)
-    ) {
-      return summarizeToolInputString(value, parentKey)
-    }
+    ) return summarizeToolInputString(value, parentKey)
 
     return value
   }
 
-  if (!isPresent(value) || !isObject(value)) {
-    return value
-  }
+  if (!isPresent(value) || !isObject(value)) return value
 
-  if (value instanceof ArrayBuffer) {
-    return `[omitted binary ArrayBuffer: ${value.byteLength} bytes]`
-  }
+  if (value instanceof ArrayBuffer) return `[omitted binary ArrayBuffer: ${value.byteLength} bytes]`
 
-  if (ArrayBuffer.isView(value)) {
-    return `[omitted binary ${value.constructor.name}: ${value.byteLength} bytes]`
-  }
+  if (ArrayBuffer.isView(value)) return `[omitted binary ${value.constructor.name}: ${value.byteLength} bytes]`
 
-  if (seen.has(value)) {
-    return '[Circular reference omitted]'
-  }
+  if (seen.has(value)) return '[Circular reference omitted]'
   seen.add(value)
 
   if (isArray(value)) {
@@ -445,9 +401,7 @@ function compactToolResult(
     )
     let serialized = stringifyToolResult(compacted)
 
-    if (serialized.length <= limits.maxSerializedLength) {
-      return { compacted, serialized }
-    }
+    if (serialized.length <= limits.maxSerializedLength) return { compacted, serialized }
 
     let nextMaxStringLength = Math.max(limits.maxStringLength, limits.maxSerializedLength)
     while (serialized.length > limits.maxSerializedLength && nextMaxStringLength > 96) {
@@ -456,9 +410,7 @@ function compactToolResult(
       serialized = stringifyToolResult(compacted)
     }
 
-    if (serialized.length <= limits.maxSerializedLength) {
-      return { compacted, serialized }
-    }
+    if (serialized.length <= limits.maxSerializedLength) return { compacted, serialized }
 
     return buildTruncatedToolResult(serialized, limits.maxSerializedLength)
   } catch (error) {
@@ -473,9 +425,7 @@ function compactToolResult(
         error
       )
     )
-    if (fallback.length > limits.maxSerializedLength) {
-      return buildTruncatedToolResult(fallback, limits.maxSerializedLength)
-    }
+    if (fallback.length > limits.maxSerializedLength) return buildTruncatedToolResult(fallback, limits.maxSerializedLength)
 
     return {
       compacted: deserializeSerializedToolResult(fallback),
@@ -509,18 +459,12 @@ function calcReadFileContentBudget(maxSerializedLength: number): number {
  * 修复：如果 content 超出模型内容预算，按完整行截断并同步更新 truncated / hasMore / returnedChars / nextStartLine。
  */
 function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
-  if (!isPlainObject(result)) {
-    return result
-  }
+  if (!isPlainObject(result)) return result
   const r = result
   const content = r['content']
   const totalLines = r['totalLines']
-  if (!isString(content) || !isNumber(totalLines)) {
-    return result
-  }
-  if (content.length <= contentBudget) {
-    return result
-  }
+  if (!isString(content) || !isNumber(totalLines)) return result
+  if (content.length <= contentBudget) return result
 
   // 按完整行截断，避免在行中间切断。
   const lines = content.split('\n')
@@ -551,13 +495,9 @@ function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
  * 对 read_files 批量结果的 files 数组递归应用 fixReadFileMetadata。
  */
 function fixReadFilesMetadata(result: unknown, contentBudget: number): unknown {
-  if (!isPlainObject(result)) {
-    return result
-  }
+  if (!isPlainObject(result)) return result
   const r = result
-  if (!isArray(r['files'])) {
-    return result
-  }
+  if (!isArray(r['files'])) return result
   return { ...r, files: r['files'].map((f) => fixReadFileMetadata(f, contentBudget)) }
 }
 
@@ -579,9 +519,7 @@ export interface SerializationHints {
 export function extractSerializationHintsFromToolInput(
   toolInput?: unknown
 ): SerializationHints | undefined {
-  if (!isPlainObject(toolInput)) {
-    return undefined
-  }
+  if (!isPlainObject(toolInput)) return undefined
 
   const input = toolInput
   const maxOutputChars = toOptional(numberOrNull(input.maxOutputChars))
@@ -589,9 +527,7 @@ export function extractSerializationHintsFromToolInput(
     ? input.maxChars
     : toOptional(numberOrNull(input.maxBytes))
 
-  if (isPresent(maxOutputChars)) {
-    return { maxOutputChars }
-  }
+  if (isPresent(maxOutputChars)) return { maxOutputChars }
 
   return mapDefined(maxChars, (n) => ({ maxChars: n }))
 }
@@ -642,9 +578,7 @@ export function compactToolInputForModel(input: Record<string, unknown>): Record
   const record = isPlainObject(compacted) ? compacted : { input: compacted }
   const serialized = stringifyToolResult(record)
 
-  if (serialized.length <= ModelToolInputLimits.maxSerializedLength) {
-    return record
-  }
+  if (serialized.length <= ModelToolInputLimits.maxSerializedLength) return record
 
   return {
     __truncated: true,

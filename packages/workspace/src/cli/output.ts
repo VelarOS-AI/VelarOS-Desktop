@@ -42,9 +42,7 @@ export function formatWorkspaceCliSuccess(
 export function normalizeWorkspaceCliError(error: any): WorkspaceCliError {
   if (error instanceof WorkspaceCliError) return error
   const workspaceError = asWorkspaceDomainError(error)
-  if (workspaceError) {
-    return new WorkspaceCliError(workspaceError.reason, workspaceError.message, 1, workspaceErrorDetails(workspaceError))
-  }
+  if (workspaceError) return new WorkspaceCliError(workspaceError.reason, workspaceError.message, 1, workspaceErrorDetails(workspaceError))
   return new WorkspaceCliError('EXECUTION_ERROR', AppError.getMessage(error), 1)
 }
 
@@ -56,14 +54,12 @@ interface WorkspaceDomainErrorLike {
 }
 
 function asWorkspaceDomainError(error: any): Nullable<WorkspaceDomainErrorLike> {
-  if (error instanceof WorkspaceError) {
-    return {
+  if (error instanceof WorkspaceError) return {
       reason: error.reason,
       message: error.message,
       details: recordDetails(error.details),
       suggestedNextAction: error.suggestedNextAction,
     }
-  }
   if (!isErrorLikeWithReason(error)) return null
   return {
     reason: error.reason,
@@ -89,9 +85,7 @@ function isErrorLikeWithReason(value: any): value is {
 }
 
 function recordDetails(details: any): Record<string, any> {
-  if (isPlainObject(details)) {
-    return { ...details }
-  }
+  if (isPlainObject(details)) return { ...details }
   return isUndefined(details) ? {} : { details }
 }
 

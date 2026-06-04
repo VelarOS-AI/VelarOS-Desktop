@@ -176,9 +176,7 @@ class ChatExecutionCoordinator {
 
   private buildRequestModelMessages(request: ChatSendRequest): ModelMessage[] {
     const contextView = request.modelContextView
-    if (!this.isUsableContextView(contextView, request.messages.length)) {
-      return this.messageHelper.toModelMessages(request.messages)
-    }
+    if (!this.isUsableContextView(contextView, request.messages.length)) return this.messageHelper.toModelMessages(request.messages)
 
     const appendedMessages = this.messageHelper.toModelMessages(
       request.messages.slice(contextView.coveredMessageCount)
@@ -204,9 +202,7 @@ class ChatExecutionCoordinator {
 function resolveExecutionDvdTriggerMessage(request: ChatSendRequest): Nullable<SerializedMessage> {
   for (let index = request.messages.length - 1; index >= 0; index -= 1) {
     const message = request.messages[index]
-    if (message?.role === 'user' && isString(message.messageId) && !message.messageId.isBlank) {
-      return message
-    }
+    if (message?.role === 'user' && isString(message.messageId) && !message.messageId.isBlank) return message
   }
 
   return null

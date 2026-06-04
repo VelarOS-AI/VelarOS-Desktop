@@ -58,9 +58,7 @@ function readBatchEditEntries(args: Nullable<Record<string, any>>): BatchEditEnt
   return readRecordsArray(args, 'edits').flatMap((edit) => {
     const kind = readString(edit, 'kind')
     const path = readString(edit, 'path')
-    if (!kind || !path) {
-      return []
-    }
+    if (!kind || !path) return []
 
     const startLine = readNumber(edit, 'startLine')
     const endLine = readNumber(edit, 'endLine')
@@ -101,16 +99,13 @@ export function buildBatchEditModel(
   const dryRun = readBoolean(result, 'dryRun') ?? !!readBoolean(args, 'dryRun')
   const changedFiles = readNumber(result, 'changedFiles')
 
-  if (resultFiles.length) {
-    return {
+  if (resultFiles.length) return {
       dryRun,
       editCount,
       changedFiles,
       files: resultFiles.flatMap((file) => {
         const path = readString(file, 'path')
-        if (!path) {
-          return []
-        }
+        if (!path) return []
 
         const fileEntries = findEntriesForFile(path, entries)
         const change = asRecord(file.change)
@@ -127,7 +122,6 @@ export function buildBatchEditModel(
         }
       }),
     }
-  }
 
   const groupedEntries = groupEntriesByPath(entries)
   const files = [...groupedEntries.entries()].map(([path, fileEntries]) => ({

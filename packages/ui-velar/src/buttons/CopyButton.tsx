@@ -48,9 +48,7 @@ export const CopyButton = memo(
       scheduleResetCopied()
     })
 
-    if (!value) {
-      return null
-    }
+    if (!value) return null
 
     const buttonLabel = copied ? copiedLabel : label
 

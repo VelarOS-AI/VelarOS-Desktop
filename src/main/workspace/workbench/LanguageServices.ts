@@ -115,13 +115,11 @@ class WorkbenchLanguageServices {
       )
       .filter((location): location is WorkbenchLanguageServiceLocation => isPresent(location))
 
-    if (locations.length > 0) {
-      return {
+    if (locations.length > 0) return {
         projectRoot: snapshot.projectRoot,
         path: snapshot.requestPath,
         locations,
       }
-    }
 
     const fallback = await this.getCodeGraphDefinitionFallback(resolved.projectRoot, request)
     return {
@@ -135,8 +133,7 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceCompletionResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return {
+    if (resolved.service?.runtime !== 'typescript-language-service') return {
         projectRoot: resolved.projectRoot,
         path: request.path,
         items: this.getBuiltinLanguageServiceCompletions(
@@ -145,7 +142,6 @@ class WorkbenchLanguageServices {
           (toNullable(resolved.service?.runtime))
         ),
       }
-    }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const offset = this.offsetFromPosition(
@@ -179,8 +175,7 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceDiagnosticsResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return {
+    if (resolved.service?.runtime !== 'typescript-language-service') return {
         projectRoot: resolved.projectRoot,
         path: request.path,
         diagnostics: this.getBuiltinLanguageServiceDiagnostics(
@@ -189,7 +184,6 @@ class WorkbenchLanguageServices {
           (toNullable(resolved.service?.runtime))
         ),
       }
-    }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const diagnostics = [
@@ -213,9 +207,7 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRenameRequest
   ): Promise<WorkbenchLanguageServiceRenameResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
-    }
+    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const offset = this.offsetFromPosition(
@@ -275,9 +267,7 @@ class WorkbenchLanguageServices {
   private capabilitiesForBuiltinService(
     service: WorkbenchLanguageServiceDescriptor
   ): WorkbenchLanguageServiceCapability[] {
-    if (service.runtime === 'typescript-language-service') {
-      return ['completion', 'definition', 'diagnostics', 'rename']
-    }
+    if (service.runtime === 'typescript-language-service') return ['completion', 'definition', 'diagnostics', 'rename']
 
     return ['completion', 'diagnostics']
   }
@@ -328,9 +318,7 @@ class WorkbenchLanguageServices {
     projectRoot: string,
     runtime: Nullable<WorkbenchLanguageServiceDescriptor['runtime']>
   ): WorkbenchLanguageServiceDiagnostic[] {
-    if (runtime === 'html-language-service') {
-      return []
-    }
+    if (runtime === 'html-language-service') return []
 
     if (runtime === 'css-language-service') {
       const languageId = this.cssLanguageIdForPath(request.path)
@@ -388,12 +376,8 @@ class WorkbenchLanguageServices {
 
   private cssLanguageIdForPath(path: string): 'css' | 'less' | 'scss' {
     const extension = getWorkbenchPathExtension(path)
-    if (extension === 'less') {
-      return 'less'
-    }
-    if (extension === 'scss' || extension === 'sass') {
-      return 'scss'
-    }
+    if (extension === 'less') return 'less'
+    if (extension === 'scss' || extension === 'sass') return 'scss'
     return 'css'
   }
 
@@ -480,9 +464,7 @@ class WorkbenchLanguageServices {
   private collectTypeScriptFiles(projectRoot: string): Map<string, string> {
     const files = new Map<string, string>()
     const visit = (directory: string): void => {
-      if (files.size >= MaxTypeScriptProjectFiles) {
-        return
-      }
+      if (files.size >= MaxTypeScriptProjectFiles) return
 
       let entries: Dirent[]
       try {
@@ -493,9 +475,7 @@ class WorkbenchLanguageServices {
       }
 
       for (const entry of entries) {
-        if (files.size >= MaxTypeScriptProjectFiles) {
-          return
-        }
+        if (files.size >= MaxTypeScriptProjectFiles) return
 
         if (entry.isDirectory()) {
           if (!SkippedDirectoryNames.has(entry.name)) {
@@ -537,9 +517,7 @@ class WorkbenchLanguageServices {
 
   private safeReadFile(path: string): Nullable<string> {
     try {
-      if (!existsSync(path) || !statSync(path).isFile()) {
-        return null
-      }
+      if (!existsSync(path) || !statSync(path).isFile()) return null
       return readFileSync(path, 'utf8')
     } catch (error) {
       this.log.debug('读取语言服务文件失败', { path, error })
@@ -548,9 +526,7 @@ class WorkbenchLanguageServices {
   }
 
   private offsetFromPosition(content: string, position: WorkbenchLanguageServicePosition): number {
-    if (isNumber(position.offset)) {
-      return Math.min(Math.max(0, position.offset), content.length)
-    }
+    if (isNumber(position.offset)) return Math.min(Math.max(0, position.offset), content.length)
 
     const lines = content.split('\n')
     const lineIndex = Math.min(Math.max(0, position.line - 1), Math.max(0, lines.length - 1))
@@ -564,9 +540,7 @@ class WorkbenchLanguageServices {
     textSpan: ts.TextSpan
   ): Nullable<WorkbenchLanguageServiceRange> {
     const content = snapshot.files.get(fileName) ?? this.safeReadFile(fileName)
-    if (!isPresent(content)) {
-      return null
-    }
+    if (!isPresent(content)) return null
 
     const sourceFile = ts.createSourceFile(fileName, content, ts.ScriptTarget.Latest, true)
     const start = sourceFile.getLineAndCharacterOfPosition(textSpan.start)
@@ -587,9 +561,7 @@ class WorkbenchLanguageServices {
   ): Nullable<WorkbenchLanguageServiceLocation> {
     const relativePath = this.relativePathFor(snapshot.projectRoot, fileName)
     const range = this.rangeFromTextSpan(snapshot, fileName, textSpan)
-    if (!relativePath || !range) {
-      return null
-    }
+    if (!relativePath || !range) return null
 
     return {
       path: relativePath,
@@ -603,18 +575,14 @@ class WorkbenchLanguageServices {
     snapshot: TypeScriptProjectSnapshot,
     diagnostic: ts.Diagnostic
   ): Nullable<WorkbenchLanguageServiceDiagnostic> {
-    if (!diagnostic.file ||!isNumber(diagnostic.start)) {
-      return null
-    }
+    if (!diagnostic.file ||!isNumber(diagnostic.start)) return null
 
     const range = this.rangeFromTextSpan(snapshot, diagnostic.file.fileName, {
       start: diagnostic.start,
       length: diagnostic.length ?? 1,
     })
     const relativePath = this.relativePathFor(snapshot.projectRoot, diagnostic.file.fileName)
-    if (!range || !relativePath) {
-      return null
-    }
+    if (!range || !relativePath) return null
 
     return {
       path: relativePath,
@@ -629,9 +597,7 @@ class WorkbenchLanguageServices {
     projectRoot: string,
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceLocation[]> {
-    if (!codeIntelligenceService.available) {
-      return []
-    }
+    if (!codeIntelligenceService.available) return []
     try {
       const absolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
       const content = this.safeReadFile(absolutePath) ?? ''
@@ -640,9 +606,7 @@ class WorkbenchLanguageServices {
         request.position.line,
         request.position.column
       )
-      if (!symbol.trim()) {
-        return []
-      }
+      if (!symbol.trim()) return []
       const graphLocations = await codeIntelligenceService.getDefinition({
         projectRoot,
         path: request.path,
@@ -667,9 +631,7 @@ class WorkbenchLanguageServices {
   }
 
   private relativePathFor(projectRoot: string, absolutePath: string): Nullable<string> {
-    if (!this.pathResolver.isAllowedProjectPath(projectRoot, absolutePath)) {
-      return null
-    }
+    if (!this.pathResolver.isAllowedProjectPath(projectRoot, absolutePath)) return null
 
     return this.pathResolver.toProjectRelativePath(projectRoot, absolutePath)
   }

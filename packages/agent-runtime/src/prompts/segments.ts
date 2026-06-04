@@ -639,9 +639,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => !!snapshot.browserIntentHint,
       render: () => {
         const hint = snapshot.browserIntentHint
-        if (!hint) {
-          return null
-        }
+        if (!hint) return null
 
         const lines = ['浏览器路由提示：', `- 触发原因：${hint.reason}`]
         if (hint.targetUrl) {
@@ -733,9 +731,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => !!snapshot.browserAssetSummary,
       render: () => {
         const summary = snapshot.browserAssetSummary
-        if (!summary) {
-          return null
-        }
+        if (!summary) return null
 
         const lines = [
           '当前网站已有可复用产物：',

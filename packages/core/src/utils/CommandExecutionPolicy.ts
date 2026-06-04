@@ -35,9 +35,7 @@ function extractPorts(command: string): number[] {
     // CLI 常见写法：--port 3000 或 -p 3000。
     if (normalized === '--port' || normalized === '-p') {
       const nextToken = tokens[index + 1]
-      if (!nextToken) {
-        return
-      }
+      if (!nextToken) return
 
       const singlePort = parsePortValue(nextToken)
       if (isPresent(singlePort)) {
@@ -102,9 +100,7 @@ function extractPorts(command: string): number[] {
 function resolveLongRunningReason(command: string): Nullable<string> {
   const tokens = tokenizeShellCommand(command)
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
-  if (normalizedTokens.isEmpty) {
-    return null
-  }
+  if (normalizedTokens.isEmpty) return null
 
   const firstToken = normalizedTokens[0]
 
@@ -122,9 +118,7 @@ function resolveLongRunningReason(command: string): Nullable<string> {
       scriptName === 'start' ||
       scriptName === 'serve' ||
       scriptName === 'preview'
-    ) {
-      return '命令看起来会启动开发服务器或预览服务。'
-    }
+    ) return '命令看起来会启动开发服务器或预览服务。'
   }
 
   // 前端开发框架的直接命令，不一定经过 package manager。
@@ -134,9 +128,7 @@ function resolveLongRunningReason(command: string): Nullable<string> {
     containsTokenSequence(normalizedTokens, ['next', 'dev']) ||
     containsTokenSequence(normalizedTokens, ['astro', 'dev']) ||
     containsTokenSequence(normalizedTokens, ['nuxt', 'dev'])
-  ) {
-    return '命令看起来会启动前端开发服务。'
-  }
+  ) return '命令看起来会启动前端开发服务。'
 
   // Python Web 服务和静态文件服务。
   if (
@@ -146,9 +138,7 @@ function resolveLongRunningReason(command: string): Nullable<string> {
     containsTokenSequence(normalizedTokens, ['python3', '-m', 'http.server']) ||
     containsTokenSequence(normalizedTokens, ['flask', 'run']) ||
     containsTokenSequence(normalizedTokens, ['django-admin', 'runserver'])
-  ) {
-    return '命令看起来会启动 Python 服务。'
-  }
+  ) return '命令看起来会启动 Python 服务。'
 
   // 容器、端口转发和 SSH 隧道都会长期占用进程/端口。
   if (
@@ -156,9 +146,7 @@ function resolveLongRunningReason(command: string): Nullable<string> {
     containsTokenSequence(normalizedTokens, ['docker-compose', 'up']) ||
     containsTokenSequence(normalizedTokens, ['kubectl', 'port-forward']) ||
     containsExactSequence(tokens, ['ssh', '-L'])
-  ) {
-    return '命令看起来会建立长期端口映射或容器服务。'
-  }
+  ) return '命令看起来会建立长期端口映射或容器服务。'
 
   // 日志跟随、watch、热重载这类命令通常不会自己结束。
   if (
@@ -167,18 +155,12 @@ function resolveLongRunningReason(command: string): Nullable<string> {
     normalizedTokens.includes('nodemon') ||
     normalizedTokens.includes('ts-node-dev') ||
     normalizedTokens.includes('--watch')
-  ) {
-    return '命令看起来会持续监听文件或保持常驻。'
-  }
+  ) return '命令看起来会持续监听文件或保持常驻。'
 
   // 用户显式要求脱离终端或后台执行。
-  if (firstToken === 'nohup' || firstToken === 'setsid') {
-    return '命令显式请求以后台或脱离终端方式运行。'
-  }
+  if (firstToken === 'nohup' || firstToken === 'setsid') return '命令显式请求以后台或脱离终端方式运行。'
 
-  if (hasStandaloneBackgroundOperator(tokens)) {
-    return '命令显式包含后台执行操作符。'
-  }
+  if (hasStandaloneBackgroundOperator(tokens)) return '命令显式包含后台执行操作符。'
 
   return null
 }
@@ -186,78 +168,48 @@ function resolveLongRunningReason(command: string): Nullable<string> {
 /** 判断命令是否命中明显危险模式，需要用户显式确认。 */
 function resolveDangerousReason(command: string): Nullable<string> {
   const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
-  if (normalizedTokens.isEmpty) {
-    return null
-  }
+  if (normalizedTokens.isEmpty) return null
 
-  if (normalizedTokens.includes('sudo')) {
-    return '命令包含 sudo，可能触发提权或修改系统级资源。'
-  }
+  if (normalizedTokens.includes('sudo')) return '命令包含 sudo，可能触发提权或修改系统级资源。'
 
   if (
     normalizedTokens.includes('shutdown') ||
     normalizedTokens.includes('reboot') ||
     normalizedTokens.includes('halt') ||
     normalizedTokens.includes('poweroff')
-  ) {
-    return '命令可能会关闭、重启或中断当前系统环境。'
-  }
+  ) return '命令可能会关闭、重启或中断当前系统环境。'
 
-  if (normalizedTokens.includes('mkfs')) {
-    return '命令可能会格式化磁盘或破坏现有文件系统。'
-  }
+  if (normalizedTokens.includes('mkfs')) return '命令可能会格式化磁盘或破坏现有文件系统。'
 
-  if (hasRecursiveForceRemove(normalizedTokens)) {
-    return '命令包含高风险的递归删除模式。'
-  }
+  if (hasRecursiveForceRemove(normalizedTokens)) return '命令包含高风险的递归删除模式。'
 
-  if (hasAbsolutePathMutation(normalizedTokens)) {
-    return '命令会修改绝对路径；如果目标不在当前工作区内，可能影响项目外文件。'
-  }
+  if (hasAbsolutePathMutation(normalizedTokens)) return '命令会修改绝对路径；如果目标不在当前工作区内，可能影响项目外文件。'
 
-  if (containsTokenSequence(normalizedTokens, ['git', 'reset'])) {
-    return '命令会重置 Git 状态，可能丢弃或覆盖当前工作区变更。'
-  }
+  if (containsTokenSequence(normalizedTokens, ['git', 'reset'])) return '命令会重置 Git 状态，可能丢弃或覆盖当前工作区变更。'
 
-  if (containsTokenSequence(normalizedTokens, ['git', 'clean'])) {
-    return '命令会清理未跟踪文件，可能删除尚未提交的工作内容。'
-  }
+  if (containsTokenSequence(normalizedTokens, ['git', 'clean'])) return '命令会清理未跟踪文件，可能删除尚未提交的工作内容。'
 
-  if (containsTokenSequence(normalizedTokens, ['git', 'restore'])) {
-    return '命令会恢复文件内容，可能覆盖当前工作区变更。'
-  }
+  if (containsTokenSequence(normalizedTokens, ['git', 'restore'])) return '命令会恢复文件内容，可能覆盖当前工作区变更。'
 
-  if (containsTokenSequence(normalizedTokens, ['git', 'checkout', '--'])) {
-    return '命令会从 Git 恢复文件，可能覆盖当前工作区变更。'
-  }
+  if (containsTokenSequence(normalizedTokens, ['git', 'checkout', '--'])) return '命令会从 Git 恢复文件，可能覆盖当前工作区变更。'
 
   if (
     containsTokenSequence(normalizedTokens, ['git', 'push']) &&
     normalizedTokens.some((token) => token === '-f' || token.startsWith('--force'))
-  ) {
-    return '命令会强制推送 Git 分支，可能覆盖远端历史。'
-  }
+  ) return '命令会强制推送 Git 分支，可能覆盖远端历史。'
 
-  if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) {
-    return '命令看起来会执行底层磁盘或块设备复制。'
-  }
+  if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) return '命令看起来会执行底层磁盘或块设备复制。'
 
-  if (containsTokenSequence(normalizedTokens, ['diskutil', 'erase'])) {
-    return '命令看起来会抹除磁盘或卷。'
-  }
+  if (containsTokenSequence(normalizedTokens, ['diskutil', 'erase'])) return '命令看起来会抹除磁盘或卷。'
 
-  if (normalizedTokens[0] === 'diskutil' && !!normalizedTokens[1]?.startsWith('erase')) {
-    return '命令看起来会抹除磁盘或卷。'
-  }
+  if (normalizedTokens[0] === 'diskutil' && !!normalizedTokens[1]?.startsWith('erase')) return '命令看起来会抹除磁盘或卷。'
 
   return null
 }
 
 function hasRecursiveForceRemove(normalizedTokens: string[]): boolean {
   const rmIndex = normalizedTokens.indexOf('rm')
-  if (rmIndex < 0) {
-    return false
-  }
+  if (rmIndex < 0) return false
 
   const rmArgs = normalizedTokens.slice(rmIndex + 1)
   let hasRecursiveFlag = false
@@ -289,14 +241,10 @@ function hasAbsolutePathMutation(normalizedTokens: string[]): boolean {
   ])
 
   return normalizedTokens.some((token, index) => {
-    if (!mutatingCommands.has(token)) {
-      return false
-    }
+    if (!mutatingCommands.has(token)) return false
 
     return normalizedTokens.slice(index + 1).some((candidate) => {
-      if (!candidate || candidate.startsWith('-')) {
-        return false
-      }
+      if (!candidate || candidate.startsWith('-')) return false
 
       return candidate.startsWith('/')
     })
@@ -305,9 +253,7 @@ function hasAbsolutePathMutation(normalizedTokens: string[]): boolean {
 
 /** 精确匹配 token 序列；用于 ssh -L 这类大小写不能随意归一化的判断。 */
 function containsExactSequence(tokens: string[], sequence: string[]): boolean {
-  if (sequence.isEmpty || sequence.length > tokens.length) {
-    return false
-  }
+  if (sequence.isEmpty || sequence.length > tokens.length) return false
 
   for (let index = 0; index <= tokens.length - sequence.length; index += 1) {
     let matched = true
@@ -319,9 +265,7 @@ function containsExactSequence(tokens: string[], sequence: string[]): boolean {
       }
     }
 
-    if (matched) {
-      return true
-    }
+    if (matched) return true
   }
 
   return false
@@ -334,8 +278,7 @@ function containsExactSequence(tokens: string[], sequence: string[]): boolean {
  */
 function analyzeCommandExecution(command: string): CommandExecutionPlan {
   const trimmed = command.trim()
-  if (!trimmed) {
-    return {
+  if (!trimmed) return {
       shouldRequestConfirmation: false,
       shouldStartInBackground: false,
       reason: null,
@@ -343,13 +286,11 @@ function analyzeCommandExecution(command: string): CommandExecutionPlan {
       dangerousReason: null,
       ports: [],
     }
-  }
 
   const reason = resolveLongRunningReason(trimmed)
   const dangerousReason = resolveDangerousReason(trimmed)
   // 没有长期驻留特征时，只有危险命令需要确认，仍然保持前台执行。
-  if (!reason) {
-    return {
+  if (!reason) return {
       shouldRequestConfirmation: !!dangerousReason,
       shouldStartInBackground: false,
       reason: null,
@@ -357,7 +298,6 @@ function analyzeCommandExecution(command: string): CommandExecutionPlan {
       dangerousReason,
       ports: extractPorts(trimmed),
     }
-  }
 
   // 长期驻留命令默认建议放到后台，并把端口信息带给确认文案。
   return {
@@ -381,13 +321,9 @@ function isParallelCommandSafe(input: {
   background?: unknown
   parallel?: unknown
 }): boolean {
-  if (!isTrue(input.parallel) || !isString(input.command) || !input.command.trim()) {
-    return false
-  }
+  if (!isTrue(input.parallel) || !isString(input.command) || !input.command.trim()) return false
 
-  if (isTrue(input.background)) {
-    return false
-  }
+  if (isTrue(input.background)) return false
 
   const plan = analyzeCommandExecution(input.command)
   return !plan.shouldRequestConfirmation && !plan.shouldStartInBackground && !plan.isDangerous
@@ -404,8 +340,7 @@ function buildBackgroundCommandNotice(
   const portSuffix = !plan.ports.isEmpty ? ` 可能涉及端口：${plan.ports.join(', ')}。` : ''
 
   // 危险命令优先解释风险；如果同时长期运行，再补充后台任务说明。
-  if (plan.isDangerous) {
-    return [
+  if (plan.isDangerous) return [
       `准备在${scopeLabel}执行高风险命令：${command}`,
       plan.dangerousReason ?? '该命令可能修改系统级资源或造成不可逆结果。',
       willRunInBackground
@@ -413,7 +348,6 @@ function buildBackgroundCommandNotice(
         : '这是一次需要显式确认的危险操作。',
       '是否继续？',
     ].join('\n')
-  }
 
   return [
     `准备在${scopeLabel}启动一个可能长期驻留的命令：${command}`,

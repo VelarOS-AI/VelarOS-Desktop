@@ -25,9 +25,7 @@ class SystemPaths {
 
   /** 解析系统路径；相对路径必须依赖活动工作区。 */
   public resolvePath(inputPath: string): string {
-    if (isAbsolute(inputPath)) {
-      return resolve(inputPath)
-    }
+    if (isAbsolute(inputPath)) return resolve(inputPath)
 
     const activeRoot = this.workspaceRootService.getActiveRootPath()
     if (!activeRoot) {

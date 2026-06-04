@@ -1,15 +1,18 @@
-import React, { memo } from 'react'
-import { TerminalWindowIcon } from '@phosphor-icons/react'
+import React, { memo, useCallback, useEffect, useState } from 'react'
+import { SpinnerGapIcon, StopIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
 
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui-velar'
 
+import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
 import type { ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
+import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
-import { useI18n } from '@/i18n'
 
 import {
   getStatusIcon,
@@ -26,9 +29,7 @@ import styles from '@/styles/components/debug/toolRenders/command/CommandToolRen
 const cx = StyleUtils.bindCx(styles)
 
 function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResult {
-  if (!isRecord(value)) {
-    return false
-  }
+  if (!isRecord(value)) return false
 
   return (
     isString(value.command) &&
@@ -49,6 +50,7 @@ const CommandToolRender = memo(
   ({
     block,
     compact = false,
+    sessionId,
     formatPathForDisplay,
   }: {
     block: ToolCallBlock
@@ -56,7 +58,10 @@ const CommandToolRender = memo(
     sessionId?: string
     formatPathForDisplay?: (path: string) => string
   }): React.ReactElement => {
-    const { locale, t } = useI18n()
+    const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+    const capabilities = useChatToolRenderCapabilities()
+    const [isTerminatingBackgroundTask, setIsTerminatingBackgroundTask] = useState(false)
+    const [backgroundTaskTerminated, setBackgroundTaskTerminated] = useState(false)
     const args = normalizeArgs(block.args)
     const result: Nullable<WorkspaceCommandResult> = isWorkspaceCommandResult(block.result)
       ? block.result
@@ -75,6 +80,7 @@ const CommandToolRender = memo(
     const stdout = result?.stdout ? truncateLocalizedCommandOutput(result.stdout, locale) : ''
     const stderr = result?.stderr ? truncateLocalizedCommandOutput(result.stderr, locale) : ''
     const backgroundProcess = (toNullable(result?.backgroundProcess))
+    const backgroundTaskId = toNullable(backgroundProcess?.taskId)
     const displayCommand = command && formatPathForDisplay ? formatPathForDisplay(command) : command
     const displayCwd = cwd && formatPathForDisplay ? formatPathForDisplay(cwd) : cwd
     const displayBackgroundProcess =
@@ -86,12 +92,86 @@ const CommandToolRender = memo(
               : backgroundProcess.logPath,
           }
         : backgroundProcess
+    const terminateBackgroundTask = capabilities.terminateBackgroundTask
+    const canTerminateBackgroundTask = !!(
+      sessionId &&
+      backgroundProcess?.taskId &&
+      terminateBackgroundTask
+    )
+    const handleTerminateBackgroundTask = useCallback(async (): Promise<void> => {
+      if (!sessionId || !backgroundProcess?.taskId || !terminateBackgroundTask) return
+
+      setIsTerminatingBackgroundTask(true)
+
+      try {
+        const termination = Result.unwrap(
+          await terminateBackgroundTask(sessionId, backgroundProcess.taskId)
+        )
+        setBackgroundTaskTerminated(true)
+        messageLatest.current.open({
+          title: tLatest.current('commandTool.terminateBackgroundSuccess'),
+          description: termination.message,
+          tone: 'success',
+        })
+      } catch (error) {
+        const appError = AppError.from(error)
+        messageLatest.current.open({
+          title: tLatest.current('commandTool.terminateBackgroundErrorTitle'),
+          description:
+            appError.message.trim() ||
+            tLatest.current('commandTool.terminateBackgroundErrorFallback'),
+          tone: 'error',
+          showClose: true,
+        })
+      } finally {
+        setIsTerminatingBackgroundTask(false)
+      }
+    }, [
+      backgroundProcess?.taskId,
+      messageLatest,
+      sessionId,
+      terminateBackgroundTask,
+      tLatest,
+    ])
     const compactLine = [purpose.trim().replace(/[。.]$/, ''), displayCommand, summary]
       .filter((value): value is string => isNonBlankString(value))
       .join(' · ')
+    const terminateBackgroundButtonLabel = backgroundTaskTerminated
+      ? t('commandTool.terminateBackgroundDone')
+      : isTerminatingBackgroundTask
+        ? t('commandTool.terminateBackgroundPending')
+        : t('commandTool.terminateBackground')
+    const cardMeta = (
+      <span className={styles.cardHeaderMeta}>
+        {canTerminateBackgroundTask && (
+          <button
+            type="button"
+            className={styles.headerTerminateButton}
+            disabled={isTerminatingBackgroundTask || backgroundTaskTerminated}
+            aria-label={terminateBackgroundButtonLabel}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              void handleTerminateBackgroundTask()
+            }}
+          >
+            {isTerminatingBackgroundTask ? (
+              <SpinnerGapIcon size={13} className={styles.spinIcon} />
+            ) : (
+              <StopIcon size={13} />
+            )}
+            <span>{terminateBackgroundButtonLabel}</span>
+          </button>
+        )}
+        <Text className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</Text>
+      </span>
+    )
 
-    if (compact) {
-      return (
+    useEffect(() => {
+      setBackgroundTaskTerminated(false)
+    }, [backgroundTaskId])
+
+    if (compact) return (
         <CompactToolRow
           tone={tone}
           icon={<TerminalWindowIcon size={12} />}
@@ -111,7 +191,6 @@ const CommandToolRender = memo(
           }
         />
       )
-    }
 
     return (
       <ToolDisclosureCard
@@ -120,9 +199,7 @@ const CommandToolRender = memo(
         statusIcon={getStatusIcon(block, result)}
         leadingIcon={<TerminalWindowIcon size={12} className={styles.terminalIcon} />}
         title={getToolDisplayName(block.toolName, locale)}
-        meta={
-          <Text className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</Text>
-        }
+        meta={cardMeta}
         subtitle={
           <Stack gap="xs">
             <Paragraph spacing="none" className={styles.purpose}>
@@ -140,6 +217,13 @@ const CommandToolRender = memo(
           stdout={stdout}
           stderr={stderr}
           locale={locale}
+          onTerminateBackgroundTask={
+            canTerminateBackgroundTask
+              ? handleTerminateBackgroundTask
+              : undefined
+          }
+          isTerminatingBackgroundTask={isTerminatingBackgroundTask}
+          backgroundTaskTerminated={backgroundTaskTerminated}
         />
       </ToolDisclosureCard>
     )

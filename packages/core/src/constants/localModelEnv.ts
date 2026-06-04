@@ -21,14 +21,10 @@ function readEnvString(name: string): string {
 
 function readPositiveIntegerEnv(name: string): Nullable<number> {
   const raw = readEnvString(name)
-  if (!raw) {
-    return null
-  }
+  if (!raw) return null
 
   const parsed = Number(raw)
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null
-  }
+  if (!Number.isFinite(parsed) || parsed <= 0) return null
 
   return Math.floor(parsed)
 }
@@ -40,9 +36,7 @@ function trimTrailingSlash(value: string): string {
 function normalizeOllamaBaseURL(value: string): string {
   const raw = trimTrailingSlash(value)
   const trimmed = raw && !/^https?:\/\//iu.test(raw) ? `http://${raw}` : raw
-  if (!trimmed) {
-    return ''
-  }
+  if (!trimmed) return ''
 
   return trimmed.endsWith('/v1') ? trimmed : `${trimmed}/v1`
 }

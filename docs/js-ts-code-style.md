@@ -107,6 +107,7 @@ await ctx.browser.captureScreenshot(options)
 - import 由 `simple-import-sort` 统一排序，类型 import 使用 `import type`。
 - 未使用 import/变量会失败；刻意忽略的参数用 `_` 前缀。
 - Promise 必须 `await`、`return` 或 `void`，不能悬空。
+- 单语句 guard return 不包大括号：写 `if (done) return` / `if (!item) return null`，不要写 `if (done) { return }`。
 - 对象字段用 shorthand，数组类型用 `T[]`，对象复制用 spread。
 - 不新增无说明的 `eslint-disable`；确实需要时写清楚原因。
 

@@ -27,9 +27,7 @@ export function BrowserLinkedChatPane({
 }: BrowserLinkedChatPaneProps): Nullable<ReactElement> {
   const { t } = useI18n()
 
-  if (!isVisible) {
-    return null
-  }
+  if (!isVisible) return null
 
   return (
     <section className={styles.browserSideChatPanel} aria-label={t('browser.linkedChat')}>
@@ -60,9 +58,7 @@ export function BrowserLinkedChatPopout({
 }: BrowserLinkedChatPopoutProps): Nullable<ReactElement> {
   const { t } = useI18n()
 
-  if (!isOpen) {
-    return null
-  }
+  if (!isOpen) return null
 
   return (
     <BrowserChatPopoutWindow title={t('browser.linkedChatWindow')} onClose={onClose}>

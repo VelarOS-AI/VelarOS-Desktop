@@ -68,8 +68,7 @@ const BatchEditToolRender = memo(
             ? 'neutral'
             : 'success'
 
-    if (compact) {
-      return (
+    if (compact) return (
         <CompactToolRow
           tone={tone}
           icon={block.isRunning ? <SpinnerGapIcon size={12} /> : <NotePencilIcon size={12} />}
@@ -79,7 +78,6 @@ const BatchEditToolRender = memo(
           count={getToolStatusLabel(block, locale)}
         />
       )
-    }
 
     return (
       <ToolDisclosureCard
@@ -145,21 +143,15 @@ function joinSummaryParts(parts: Array<Nullable<string>>): string {
 }
 
 function formatLineCount(count: number, locale: string): string {
-  if (isZhLocale(locale)) {
-    return `${count} 行`
-  }
+  if (isZhLocale(locale)) return `${count} 行`
   return `${count} line${count === 1 ? '' : 's'}`
 }
 
 function formatRiskLabel(risk: Nullable<string>, locale: string): Nullable<string> {
-  if (!isNonBlankString(risk)) {
-    return null
-  }
+  if (!isNonBlankString(risk)) return null
 
   const normalized = risk.trim().toLowerCase()
-  if (!isZhLocale(locale)) {
-    return `${normalized} risk`
-  }
+  if (!isZhLocale(locale)) return `${normalized} risk`
 
   const riskMap: Record<string, string> = {
     low: '低风险',
@@ -176,22 +168,14 @@ function getPrepareStatusText(
   locale: string
 ): Nullable<string> {
   const zh = isZhLocale(locale)
-  if (block.error) {
-    return zh ? '准备失败' : 'Failed'
-  }
-  if (block.isRunning) {
-    return zh ? '正在准备' : 'Preparing'
-  }
-  if (isTrue(result?.skipped) || isFalse(result?.approved)) {
-    return zh ? '已取消' : 'Skipped'
-  }
+  if (block.error) return zh ? '准备失败' : 'Failed'
+  if (block.isRunning) return zh ? '正在准备' : 'Preparing'
+  if (isTrue(result?.skipped) || isFalse(result?.approved)) return zh ? '已取消' : 'Skipped'
   if (
     isTrue(result?.blocked) ||
     (isString(result?.status) &&
       (result?.status === 'needs_model_review' || result?.status === 'needs_model_confirmation'))
-  ) {
-    return zh ? '待确认' : 'Pending confirmation'
-  }
+  ) return zh ? '待确认' : 'Pending confirmation'
   return null
 }
 
@@ -199,12 +183,8 @@ function getPrepareTone(
   block: ToolCallBlock,
   result: Nullable<Record<string, unknown>>
 ): CompactToolTone {
-  if (block.error) {
-    return 'error'
-  }
-  if (isTrue(result?.skipped) || isFalse(result?.approved)) {
-    return 'neutral'
-  }
+  if (block.error) return 'error'
+  if (isTrue(result?.skipped) || isFalse(result?.approved)) return 'neutral'
   return 'running'
 }
 
@@ -217,23 +197,17 @@ function uniqueStrings(values: string[]): string[] {
 }
 
 function collectAdvisoryPaths(result: Nullable<Record<string, unknown>>): string[] {
-  if (!isArray(result?.advisories)) {
-    return []
-  }
+  if (!isArray(result?.advisories)) return []
 
   return result.advisories.flatMap((advisory) => {
-    if (!advisory || !isObject(advisory)) {
-      return []
-    }
+    if (!advisory || !isObject(advisory)) return []
     return collectStringArray((advisory as Record<string, unknown>).paths)
   })
 }
 
 function collectOperationPaths(args: unknown): string[] {
   const operations = args && isObject(args) ? (args as Record<string, unknown>).operations : null
-  if (!isArray(operations)) {
-    return []
-  }
+  if (!isArray(operations)) return []
 
   return operations.flatMap((item) => {
     const operationWrapper = item && isObject(item) ? (item as Record<string, unknown>) : null
@@ -243,9 +217,7 @@ function collectOperationPaths(args: unknown): string[] {
       wrappedOperation && isObject(wrappedOperation)
         ? (wrappedOperation as Record<string, unknown>)
         : operationWrapper
-    if (!operation || !isObject(operation)) {
-      return []
-    }
+    if (!operation || !isObject(operation)) return []
     const record = operation as Record<string, unknown>
 
     return [record.path, record.from, record.to].filter((path): path is string =>
@@ -350,8 +322,7 @@ const WorkspacePrepareEditRender = memo(
           ? joinSummaryParts([target.label, metricText])
           : status
 
-    if (compact) {
-      return (
+    if (compact) return (
         <CompactToolRow
           icon={icon}
           label={displayName}
@@ -366,7 +337,6 @@ const WorkspacePrepareEditRender = memo(
           tone={tone}
         />
       )
-    }
 
     return (
       <ToolDisclosureCard

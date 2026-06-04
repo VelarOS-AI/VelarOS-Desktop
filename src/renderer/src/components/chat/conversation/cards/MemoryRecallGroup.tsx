@@ -21,9 +21,7 @@ export function MemoryRecallGroup({
 }): Nullable<ReactElement> {
   const { locale, t } = useI18n()
 
-  if (memories.isEmpty) {
-    return null
-  }
+  if (memories.isEmpty) return null
 
   return (
     <section

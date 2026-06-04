@@ -228,35 +228,27 @@ class MemoryService {
     const cheapSkipReason = allowSkip
       ? this.getCheapAutoMemorySkipReason(input, question, answer)
       : null
-    if (cheapSkipReason) {
-      return {
+    if (cheapSkipReason) return {
         skipped: true,
         skipReason: cheapSkipReason,
       }
-    }
 
     const draft = await this.generateChatQaMemoryDraft(question, answer, { allowSkip })
-    if (!draft.shouldRemember) {
-      return {
+    if (!draft.shouldRemember) return {
         skipped: true,
         skipReason: draft.skipReason ?? '这轮对话没有稳定可复用的记忆。',
       }
-    }
 
     const normalizedConfidence = normalizeMemoryTemplateConfidence(draft.confidence, 0.82)
-    if (allowSkip && normalizedConfidence < 0.65) {
-      return {
+    if (allowSkip && normalizedConfidence < 0.65) return {
         skipped: true,
         skipReason: '模型判断这轮问答的长期复用价值不足，已跳过自动记忆。',
       }
-    }
 
-    if (allowSkip && draft.sensitivity === MemoryTemplateSensitivityLevels.SECRET_CANDIDATE) {
-      return {
+    if (allowSkip && draft.sensitivity === MemoryTemplateSensitivityLevels.SECRET_CANDIDATE) return {
         skipped: true,
         skipReason: '这轮问答可能包含敏感凭据或未脱敏信息，已跳过自动记忆。',
       }
-    }
 
     // 问答提炼属于「会话/过程层」捕获，不应直接写入 knowledge。
     // 知识沉淀走工作区文档 + 知识库索引；记忆层可再由用户或策略上移到 project/user。
@@ -408,49 +400,35 @@ class MemoryService {
     }
 
     const conversationTurnCount = this.getAutoMemoryConversationTurnCount(input)
-    if (!valueAnalysis.shouldAttempt) {
-      return this.isCheapAutoMemoryConversationShort(input)
+    if (!valueAnalysis.shouldAttempt) return this.isCheapAutoMemoryConversationShort(input)
         ? '短会话未检测到稳定可复用信息，已跳过自动记忆。'
         : '未检测到稳定可复用信息，已跳过本轮写入。'
-    }
 
     if (
       this.isCheapAutoMemoryConversationShort(input) &&
       !shouldTriggerAutoMemoryExtraction(valueAnalysis, toOptional(conversationTurnCount))
-    ) {
-      return '短会话未检测到稳定可复用信息，已跳过自动记忆。'
-    }
+    ) return '短会话未检测到稳定可复用信息，已跳过自动记忆。'
 
     if (
       isNumber(conversationTurnCount) &&
       !shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount)
-    ) {
-      return '未达到自动记忆提炼阈值，已跳过本轮写入。'
-    }
+    ) return '未达到自动记忆提炼阈值，已跳过本轮写入。'
 
     return null
   }
 
   private getAutoMemoryConversationTurnCount(input: MemoryCreateFromChatQaInput): Nullable<number> {
-    if (isNumber(input.conversationTurnCount)) {
-      return input.conversationTurnCount
-    }
+    if (isNumber(input.conversationTurnCount)) return input.conversationTurnCount
 
-    if (isNumber(input.conversationMessageCount)) {
-      return Math.floor(input.conversationMessageCount / 2)
-    }
+    if (isNumber(input.conversationMessageCount)) return Math.floor(input.conversationMessageCount / 2)
 
     return null
   }
 
   private isCheapAutoMemoryConversationShort(input: MemoryCreateFromChatQaInput): boolean {
-    if (isNumber(input.conversationTurnCount)) {
-      return input.conversationTurnCount < AutoMemoryShortConversationTurnLimit
-    }
+    if (isNumber(input.conversationTurnCount)) return input.conversationTurnCount < AutoMemoryShortConversationTurnLimit
 
-    if (isNumber(input.conversationMessageCount)) {
-      return input.conversationMessageCount < AutoMemoryShortConversationTurnLimit * 2
-    }
+    if (isNumber(input.conversationMessageCount)) return input.conversationMessageCount < AutoMemoryShortConversationTurnLimit * 2
 
     return false
   }
@@ -525,11 +503,9 @@ class MemoryService {
     answer: string,
     allowSkip: boolean
   ): ChatQaMemoryDraft {
-    if (allowSkip && isFalse(parsed.shouldRemember)) {
-      return this.buildSkippedChatQaMemoryDraft(
+    if (allowSkip && isFalse(parsed.shouldRemember)) return this.buildSkippedChatQaMemoryDraft(
         this.normalizeGeneratedText(parsed.skipReason, '这轮对话没有稳定可复用的记忆。', 180)
       )
-    }
 
     const fallback = this.buildFallbackChatQaMemoryDraft(question, answer)
     const title = this.normalizeGeneratedText(parsed.title, fallback.title, 80)
@@ -605,9 +581,7 @@ class MemoryService {
   /** 取回答首句或前一段作为 fallback 摘要。 */
   private summarizeText(value: string, maxLength: number): string {
     const normalized = value.replace(/\s+/g, ' ').trim()
-    if (!normalized) {
-      return '这次问答没有可提取的回答摘要。'
-    }
+    if (!normalized) return '这次问答没有可提取的回答摘要。'
 
     const sentenceEnd = normalized.search(/[。！？.!?](\s|$)/)
     const sentence =
@@ -633,9 +607,7 @@ class MemoryService {
 
     tags.forEach((tag) => {
       const nextTag = this.normalizeTag(tag)
-      if (!nextTag || seen.has(nextTag)) {
-        return
-      }
+      if (!nextTag || seen.has(nextTag)) return
 
       seen.add(nextTag)
       normalized.push(nextTag)
@@ -655,9 +627,7 @@ class MemoryService {
 
   /** 截断文本，超长时用省略号结尾。 */
   private truncateText(value: string, maxLength: number): string {
-    if (value.length <= maxLength) {
-      return value
-    }
+    if (value.length <= maxLength) return value
 
     return `${value.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`
   }
@@ -703,9 +673,7 @@ class MemoryService {
       approvedSessionInput,
       approvedAt
     )
-    if (!snapshot?.workspaceRoot) {
-      return
-    }
+    if (!snapshot?.workspaceRoot) return
 
     const projectId = this.getProjectMemoryId(snapshot.workspaceRoot)
     const existingProjectMemory = await this.getMemoryOrNull(projectId)
@@ -713,9 +681,7 @@ class MemoryService {
       this.buildApprovedProjectMemory(snapshot, existingProjectMemory)
     )
 
-    if (!snapshot.promoteTargets.includes('task') || !snapshot.taskKey) {
-      return
-    }
+    if (!snapshot.promoteTargets.includes('task') || !snapshot.taskKey) return
 
     const taskId = this.getTaskMemoryId(snapshot.workspaceRoot, snapshot.taskKey)
     const existingTaskMemory = await this.getMemoryOrNull(taskId)
@@ -730,9 +696,7 @@ class MemoryService {
     approvedAt: number
   ): Nullable<ApprovedCodingCandidateSnapshot> {
     const workspaceRoot = this.readStringMetadata(candidate, 'workspaceRoot')
-    if (!workspaceRoot) {
-      return null
-    }
+    if (!workspaceRoot) return null
 
     const task =
       this.readStringMetadata(candidate, 'task') ||
@@ -1015,9 +979,7 @@ class MemoryService {
 
   private readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
     const value = memory?.metadata?.[key]
-    if (!isArray(value)) {
-      return []
-    }
+    if (!isArray(value)) return []
 
     return value.filter((entry): entry is string => isNonBlankString(entry))
   }
@@ -1025,9 +987,7 @@ class MemoryService {
   private readContentSection(content: string, label: string): string {
     const lines = content.split(/\r?\n/)
     const startIndex = lines.findIndex((line) => line.trim() === label)
-    if (startIndex < 0) {
-      return ''
-    }
+    if (startIndex < 0) return ''
 
     const sectionLines: string[] = []
     for (let index = startIndex + 1; index < lines.length; index += 1) {

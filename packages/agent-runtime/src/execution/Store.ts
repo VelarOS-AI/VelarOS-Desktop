@@ -63,9 +63,7 @@ class ExecDebugPayload {
       toNullable(this.resolvePlanOwnerTask(currentTask, taskById) ??
       execution.tasks.find((task) => !task.executionPlan.isEmpty))
 
-    if (!planOwnerTask || planOwnerTask.executionPlan.isEmpty) {
-      return null
-    }
+    if (!planOwnerTask || planOwnerTask.executionPlan.isEmpty) return null
 
     const statusById = new Map(planOwnerTask.executionPlan.map((step) => [step.id, step.status]))
     const activeStepId = this.resolveActiveStepId(planOwnerTask, currentTask)
@@ -111,9 +109,7 @@ class ExecDebugPayload {
     let cursor: Nullable<ExecutionTaskRecord> = currentTask
     while (cursor) {
       const isLinkedCurrentTask = currentTask.linkedPlanStepId && cursor.id === currentTask.id
-      if (!cursor.executionPlan.isEmpty && !isLinkedCurrentTask) {
-        return cursor
-      }
+      if (!cursor.executionPlan.isEmpty && !isLinkedCurrentTask) return cursor
 
       if (!cursor.parentTaskId) {
         break
@@ -149,9 +145,7 @@ class ExecDebugPayload {
   private buildExecutionAdvice(
     task: Nullable<ExecutionTaskRecord>
   ): Nullable<ExecutionTaskExecutionAdvice> {
-    if (!task?.recommendedAction) {
-      return null
-    }
+    if (!task?.recommendedAction) return null
 
     const recommendedAction = task.recommendedAction
 
@@ -371,20 +365,14 @@ class ExecutionStore {
 
   /** 从磁盘恢复 execution records；文件损坏时清空内存记录，避免启动失败。 */
   private loadPersistedExecutions(): void {
-    if (!this.persistencePath || !existsSync(this.persistencePath)) {
-      return
-    }
+    if (!this.persistencePath || !existsSync(this.persistencePath)) return
 
     try {
       const raw = readFileSync(this.persistencePath, 'utf-8').trim()
-      if (!raw) {
-        return
-      }
+      if (!raw) return
 
       const parsed = JSON.parse(raw) as Partial<PersistedExecutionStoreFile>
-      if (!isArray(parsed.executions)) {
-        return
-      }
+      if (!isArray(parsed.executions)) return
 
       parsed.executions
         .filter((execution): execution is ExecutionRecord => this.isExecutionRecord(execution))
@@ -482,13 +470,9 @@ class ExecutionStore {
    * disposeAsync 会 await 在途的 persistPromise，保证退出前数据落盘。
    */
   public schedulePersist(): void {
-    if (!this.persistencePath || this.disposed) {
-      return
-    }
+    if (!this.persistencePath || this.disposed) return
 
-    if (this.pendingPersistTimer) {
-      return
-    }
+    if (this.pendingPersistTimer) return
 
     this.pendingPersistTimer = this.timers.after(this.persistThrottleMs, () => {
       this.pendingPersistTimer = null
@@ -524,9 +508,7 @@ class ExecutionStore {
 
   /** 真正的磁盘写入：通过共享 helper 做原子落盘。 */
   private async persistExecutions(): Promise<void> {
-    if (!this.persistencePath) {
-      return
-    }
+    if (!this.persistencePath) return
 
     const payload: PersistedExecutionStoreFile = {
       version: 1,
@@ -538,9 +520,7 @@ class ExecutionStore {
 
   /** 粗略校验持久化对象是否像 ExecutionRecord。 */
   private isExecutionRecord(value: unknown): value is ExecutionRecord {
-    if (!isObject(value)) {
-      return false
-    }
+    if (!isObject(value)) return false
     const record = value as Record<string, unknown>
     return (
       isString(record.id) &&

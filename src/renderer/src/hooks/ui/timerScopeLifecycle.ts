@@ -39,12 +39,8 @@ function markTimerScopeCommitted(
 
   return () => {
     scheduleDisposal(() => {
-      if (state.committedEffectVersion !== committedEffectVersion) {
-        return
-      }
-      if (state.scope !== scope) {
-        return
-      }
+      if (state.committedEffectVersion !== committedEffectVersion) return
+      if (state.scope !== scope) return
 
       scope.dispose()
       state.scope = null

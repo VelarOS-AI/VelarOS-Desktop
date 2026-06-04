@@ -73,13 +73,9 @@ export interface ParsedContextOSGeneratedMessage {
 
 /** 判断一条 ModelMessage 是否是压缩流水线产出的合成消息。 */
 export function isContextOSGeneratedAssistantMessage(message: ModelMessage): boolean {
-  if (message.role !== 'assistant') {
-    return false
-  }
+  if (message.role !== 'assistant') return false
   const content = message.content
-  if (!isString(content)) {
-    return false
-  }
+  if (!isString(content)) return false
   return ContextOSBlockMarkers.some((marker) => content.includes(marker))
 }
 
@@ -92,13 +88,9 @@ export function isContextOSGeneratedAssistantMessage(message: ModelMessage): boo
 export function parseContextOSGeneratedMessage(
   message: ModelMessage,
 ): Nullable<ParsedContextOSGeneratedMessage> {
-  if (!isContextOSGeneratedAssistantMessage(message)) {
-    return null
-  }
+  if (!isContextOSGeneratedAssistantMessage(message)) return null
   const content = isString(message.content) ? message.content : ''
-  if (!content) {
-    return null
-  }
+  if (!content) return null
 
   const positions = [
     { marker: CompactionSummaryMarker, start: content.indexOf(CompactionSummaryMarker) },
@@ -161,9 +153,7 @@ export function buildContextOSGeneratedAssistantMessage(parts: {
     .map((value) => (trimmedStringOrEmpty(value)))
     .filter((value) => value.length > 0)
 
-  if (blocks.isEmpty) {
-    return null
-  }
+  if (blocks.isEmpty) return null
 
   return {
     role: 'assistant',

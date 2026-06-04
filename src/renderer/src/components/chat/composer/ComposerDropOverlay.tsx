@@ -13,9 +13,7 @@ export function ComposerDropOverlay({
   title,
   hint,
 }: ComposerDropOverlayProps): Nullable<ReactElement> {
-  if (!active) {
-    return null
-  }
+  if (!active) return null
 
   return (
     <div className={styles.dropOverlay} aria-hidden="true">

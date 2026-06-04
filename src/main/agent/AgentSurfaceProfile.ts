@@ -264,9 +264,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
 
 function resolveAgentSurfaceId(input: ResolveAgentSurfaceInput): AgentSurfaceId {
   // 新入口优先读 agentSurfaceId；developerContext 仅作迁移期回退。
-  if (input.agentSurfaceId) {
-    return input.agentSurfaceId
-  }
+  if (input.agentSurfaceId) return input.agentSurfaceId
 
   switch (input.developerContext) {
     case 'memory-manager':

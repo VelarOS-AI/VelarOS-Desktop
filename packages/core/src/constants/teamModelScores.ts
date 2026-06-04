@@ -103,16 +103,12 @@ function applyPatch(
   profile: TeamModelCapabilityProfile,
   patch?: Partial<TeamModelCapabilityProfile>
 ): TeamModelCapabilityProfile {
-  if (!patch) {
-    return profile
-  }
+  if (!patch) return profile
 
   const nextProfile = { ...profile }
   ;(Object.keys(patch) as Array<keyof TeamModelCapabilityProfile>).forEach((key) => {
     const value = patch[key]
-    if (!isNumber(value)) {
-      return
-    }
+    if (!isNumber(value)) return
 
     nextProfile[key] = value
   })

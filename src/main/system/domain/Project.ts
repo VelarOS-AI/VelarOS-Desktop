@@ -166,9 +166,7 @@ class ProjectAnalyzer {
     options: SystemProjectContextOptions = {}
   ): Promise<Nullable<SystemProjectContextSummary>> {
     const project = await this.resolveProjectForContext(sessionId, options)
-    if (!project) {
-      return null
-    }
+    if (!project) return null
 
     return this.buildProjectContextFromProject(sessionId, project)
   }
@@ -285,9 +283,7 @@ class ProjectAnalyzer {
     project: Nullable<SystemDiscoveredProject>,
     snapshot?: ProjectAnalysisSnapshot
   ): Promise<Nullable<SystemProjectContextSummary>> {
-    if (!project) {
-      return null
-    }
+    if (!project) return null
 
     const openPorts =
       snapshot?.openPorts ??
@@ -376,9 +372,7 @@ class ProjectAnalyzer {
       const snapshotProject = snapshot?.discoveredProjects.find(
         (project) => project.path === resolvedPath
       )
-      if (snapshotProject) {
-        return snapshotProject
-      }
+      if (snapshotProject) return snapshotProject
 
       const candidates = await this.projects.discoverProjects({
         rootPaths: [resolvedPath],
@@ -394,20 +388,16 @@ class ProjectAnalyzer {
       return this.hydrateDiscoveredProject(sessionId, candidate)
     }
 
-    if (snapshot) {
-      return this.createActiveProjectInference(
+    if (snapshot) return this.createActiveProjectInference(
         await this.buildRecentProjectsFromSnapshot(sessionId, snapshot)
       ).project
-    }
 
     return (await this.inferActiveProject(sessionId)).project
   }
 
   /** 将用户传入的项目路径解析成绝对路径。 */
   public resolveProjectPath(sessionId: string, path: string): string {
-    if (isAbsolute(path)) {
-      return resolve(path)
-    }
+    if (isAbsolute(path)) return resolve(path)
 
     const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
     return activeRoot ? resolve(activeRoot, path) : resolve(homedir(), path)
@@ -452,14 +442,10 @@ class ProjectAnalyzer {
     snapshot?: ProjectAnalysisSnapshot
   ): Promise<Nullable<WorkspaceGitStatusResult>> {
     const gitRootPath = this.getGitRootPathForProject(project)
-    if (!gitRootPath) {
-      return null
-    }
+    if (!gitRootPath) return null
 
     const cache = snapshot?.gitStatusByRootPath
-    if (cache?.has(gitRootPath)) {
-      return toNullable(cache.get(gitRootPath))
-    }
+    if (cache?.has(gitRootPath)) return toNullable(cache.get(gitRootPath))
 
     const gitStatus = await this.workspaceRootService.runWithRootOverride(
       sessionId,
@@ -489,14 +475,10 @@ class ProjectAnalyzer {
     snapshot?: ProjectAnalysisSnapshot
   ): Promise<WorkspaceGitFileStatusEntry[]> {
     const gitRootPath = this.getGitRootPathForProject(project)
-    if (!gitRootPath) {
-      return []
-    }
+    if (!gitRootPath) return []
 
     const cache = snapshot?.changedFilesByRootPath
-    if (cache?.has(gitRootPath)) {
-      return cache.get(gitRootPath) ?? []
-    }
+    if (cache?.has(gitRootPath)) return cache.get(gitRootPath) ?? []
 
     const changedFiles = await this.workspaceRootService.runWithRootOverride(
       sessionId,
@@ -523,9 +505,7 @@ class ProjectAnalyzer {
   private getGitRootPathForProject(
     project: Pick<SystemDiscoveredProject, 'hasGit' | 'repoRoot' | 'path'>
   ): Nullable<string> {
-    if (!project.hasGit) {
-      return null
-    }
+    if (!project.hasGit) return null
 
     return project.repoRoot ?? project.path
   }
@@ -577,14 +557,10 @@ class ProjectAnalyzer {
     let currentPath = resolve(path)
 
     while (true) {
-      if (existsSync(join(currentPath, '.git'))) {
-        return currentPath
-      }
+      if (existsSync(join(currentPath, '.git'))) return currentPath
 
       const parentPath = dirname(currentPath)
-      if (parentPath === currentPath) {
-        return null
-      }
+      if (parentPath === currentPath) return null
 
       currentPath = parentPath
     }
@@ -592,17 +568,11 @@ class ProjectAnalyzer {
 
   /** 根据 Git 和项目类型 marker 计算发现置信度。 */
   private computeDiscoveryConfidence(hasGit: boolean, projectKindCount: number): number {
-    if (hasGit && projectKindCount > 0) {
-      return 0.96
-    }
+    if (hasGit && projectKindCount > 0) return 0.96
 
-    if (projectKindCount > 0) {
-      return 0.88
-    }
+    if (projectKindCount > 0) return 0.88
 
-    if (hasGit) {
-      return 0.72
-    }
+    if (hasGit) return 0.72
 
     return 0.55
   }

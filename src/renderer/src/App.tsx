@@ -55,15 +55,11 @@ const DEV_WORKBENCH_TOPBAR_CONTROLS_ID = 'dev-workbench-topbar-controls'
 function App(): ReactElement {
   const location = useLocation()
 
-  if (location.pathname === '/light') {
-    return <LightEditorApp />
-  }
+  if (location.pathname === '/light') return <LightEditorApp />
 
-  if (isStandaloneWorkbenchRoute(location.pathname, location.search)) {
-    return (
+  if (isStandaloneWorkbenchRoute(location.pathname, location.search)) return (
       <StandaloneWorkbenchApp lockedProjectId={getStandaloneWorkbenchProjectId(location.search)} />
     )
-  }
 
   return (
     <ChatProvider>
@@ -180,9 +176,7 @@ function MainApp(): ReactElement {
   }, [chatDebugPanelOpen, isChatBrowserLayoutActive, setChatDebugPanelOpen])
 
   useEffect(() => {
-    if (previousPagePathRef.current === location.pathname) {
-      return
-    }
+    if (previousPagePathRef.current === location.pathname) return
 
     previousPagePathRef.current = location.pathname
     setPageTransitionKey((key) => key + 1)
@@ -225,9 +219,7 @@ function MainApp(): ReactElement {
   ])
 
   useEffect(() => {
-    if (!isChatPage || currentSession.kind !== 'chat') {
-      return
-    }
+    if (!isChatPage || currentSession.kind !== 'chat') return
 
     return scheduleChatConversationPanePreload()
   }, [currentSession.kind, isChatPage])

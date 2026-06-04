@@ -94,9 +94,7 @@ export function EditorTabBar({
   function getMenuStyle(kind: 'tabs' | 'actions'): { left: number; top: number } {
     const anchor = kind === 'tabs' ? tabListButtonRef.current : actionsButtonRef.current
     const rect = anchor?.getBoundingClientRect()
-    if (!rect) {
-      return { left: Math.max(8, window.innerWidth - 240), top: 40 }
-    }
+    if (!rect) return { left: Math.max(8, window.innerWidth - 240), top: 40 }
 
     const width = kind === 'tabs' ? 280 : 188
     return {
@@ -127,9 +125,7 @@ export function EditorTabBar({
     },
   })
 
-  if (!openTabs.length && !diffTabItem && !lightTabItem) {
-    return null
-  }
+  if (!openTabs.length && !diffTabItem && !lightTabItem) return null
 
   const diffTabTitle = diffTabItem ? getWorkbenchGitChangeDisplayPath(diffTabItem) : ''
   const lightTabFileName = lightTabItem ? fileNameFromPath(lightTabItem.path) : ''

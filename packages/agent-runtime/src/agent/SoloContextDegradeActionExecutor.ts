@@ -126,9 +126,7 @@ async function applySoloContextDegradeAction<
         ),
         toolUsageScores: ctx.toolContext.codingSession.getToolUsageScores?.(),
       })
-      if (narrowed.allowedTools.length >= ctx.currentAllowedTools.length) {
-        return false
-      }
+      if (narrowed.allowedTools.length >= ctx.currentAllowedTools.length) return false
 
       ctx.toolContext.setCurrentVisibleToolNames(narrowed.allowedTools)
       ctx.onToolsNarrowed(narrowed.allowedTools)

@@ -39,9 +39,7 @@ export type UpdatePlanInput = {
 }
 
 export function resolvePlanLifecycle(input: UpdatePlanInput): 'active' | 'completed' | 'archived' {
-  if (input.lifecycle === 'completed' || input.lifecycle === 'archived') {
-    return input.lifecycle
-  }
+  if (input.lifecycle === 'completed' || input.lifecycle === 'archived') return input.lifecycle
 
   const hasSteps = !input.plan.isEmpty
   const allTerminal =

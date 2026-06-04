@@ -19,9 +19,7 @@ function timelineHasPersistableMessages(
 }
 
 export function sessionHasPersistableConversation(session: ChatSession): boolean {
-  if (timelineHasPersistableMessages(session.messages, session.messagePaging)) {
-    return true
-  }
+  if (timelineHasPersistableMessages(session.messages, session.messagePaging)) return true
 
   if (
     session.headSnapshot &&
@@ -29,18 +27,12 @@ export function sessionHasPersistableConversation(session: ChatSession): boolean
       session.headSnapshot.messages,
       session.headSnapshot.messagePaging
     )
-  ) {
-    return true
-  }
+  ) return true
 
   return session.branches.some((branch) => {
     const state = branch.state
-    if (!state) {
-      return false
-    }
-    if (timelineHasPersistableMessages(state.messages, state.messagePaging)) {
-      return true
-    }
+    if (!state) return false
+    if (timelineHasPersistableMessages(state.messages, state.messagePaging)) return true
     return !!state.headSnapshot &&
       timelineHasPersistableMessages(
         state.headSnapshot.messages,
@@ -140,9 +132,7 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
 }
 
 export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSession): string {
-  if (!shouldPersistChatSessionToDisk(session)) {
-    return ''
-  }
+  if (!shouldPersistChatSessionToDisk(session)) return ''
 
   return JSON.stringify({
     activeBranchId: session.activeBranchId,

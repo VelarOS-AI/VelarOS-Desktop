@@ -45,9 +45,7 @@ export function buildSessionMemoryMetadata(
 ): Record<string, unknown> {
   const normalizedSessionId = sessionId.trim()
   // 没有有效 sessionId 时保留原 metadata，不额外写空字段。
-  if (normalizedSessionId.isBlank) {
-    return metadata ?? {}
-  }
+  if (normalizedSessionId.isBlank) return metadata ?? {}
 
   return {
     ...metadata,
@@ -164,14 +162,10 @@ export function applyMemoryScopeMetadata(
 }
 
 export function ensureMemoryScopeCompatible(existing: MemoryRecord, scope: MemoryScope): void {
-  if (!scope.workspaceRoot) {
-    return
-  }
+  if (!scope.workspaceRoot) return
 
   const existingWorkspaceRoot = readStringMetadata(existing.metadata, 'workspaceRoot')
-  if (!existingWorkspaceRoot || existingWorkspaceRoot === scope.workspaceRoot) {
-    return
-  }
+  if (!existingWorkspaceRoot || existingWorkspaceRoot === scope.workspaceRoot) return
 
   throw new Error('mergeWithMemoryId 指向了其他工作区的记忆，已阻止跨项目合并。')
 }
@@ -226,8 +220,7 @@ export async function resolveMemoryMergeDecision(
   }
 
   const autoMergeDecision = findAutoMergeCandidate(input, candidates)
-  if (autoMergeDecision) {
-    return {
+  if (autoMergeDecision) return {
       decision: {
         ...autoMergeDecision,
         action: 'merged',
@@ -235,7 +228,6 @@ export async function resolveMemoryMergeDecision(
       candidates,
       searched: true,
     }
-  }
 
   if (input.upsertByTitle) {
     const existing = await ctx.memory.listMemories({
@@ -246,8 +238,7 @@ export async function resolveMemoryMergeDecision(
     const match = existing.find(
       (memory) => memory.title.trim().toLowerCase() === input.title.trim().toLowerCase()
     )
-    if (match) {
-      return {
+    if (match) return {
         decision: {
           existing: match,
           action: 'updated-by-title',
@@ -257,7 +248,6 @@ export async function resolveMemoryMergeDecision(
         candidates,
         searched: true,
       }
-    }
   }
 
   return { decision: null, candidates, searched: true }

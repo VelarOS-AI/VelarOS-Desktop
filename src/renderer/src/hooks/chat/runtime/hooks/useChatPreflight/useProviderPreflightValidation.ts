@@ -61,8 +61,7 @@ export function useProviderPreflightValidation(): {
       effectiveBaseURL
     )
 
-    if (effectiveApiKey.isBlank && !providerPreset.apiKeyOptional) {
-      return {
+    if (effectiveApiKey.isBlank && !providerPreset.apiKeyOptional) return {
         focus: 'provider',
         notice: {
           tone: 'error',
@@ -70,13 +69,11 @@ export function useProviderPreflightValidation(): {
           description: t('chat.preflightProviderMissingDescription'),
         },
       }
-    }
 
     if (
       providerManifest.validationKind === 'custom-adapter-source' &&
       (runtimeConfig?.adapter?.source ?? '').isBlank
-    ) {
-      return {
+    ) return {
         focus: 'provider',
         notice: {
           tone: 'error',
@@ -84,11 +81,8 @@ export function useProviderPreflightValidation(): {
           description: t('settings.adapterFileMissingValidation'),
         },
       }
-    }
 
-    if (providerPreset.apiKeyOptional) {
-      return { focus: 'provider' }
-    }
+    if (providerPreset.apiKeyOptional) return { focus: 'provider' }
 
     const cachedValidation = getCachedProviderValidation(signature)
     let providerAvailable = cachedValidation?.status === 'valid'

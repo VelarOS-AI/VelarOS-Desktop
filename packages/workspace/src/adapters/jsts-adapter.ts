@@ -291,8 +291,7 @@ async function syntaxDiagnostics(
     for (let i = 0; i < source.length; i++) {
       const ch = source[i]
       if ('{(['.includes(ch)) stack.push(ch)
-      if ('})]'.includes(ch) && stack.pop() !== pairs[ch]) {
-        return [
+      if ('})]'.includes(ch) && stack.pop() !== pairs[ch]) return [
           {
             severity: 'error',
             message: `offset ${i} 附近存在未配平的 token`,
@@ -300,7 +299,6 @@ async function syntaxDiagnostics(
             source: 'jsts.fallback-parser',
           },
         ]
-      }
     }
     if (!stack.isEmpty)
       return [

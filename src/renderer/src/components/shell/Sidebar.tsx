@@ -5,10 +5,12 @@ import { Text } from '@velaros/ui-foundation/display/Text'
 import { Divider } from '@velaros/ui-foundation/layout/Divider'
 import { Stack } from '@velaros/ui-foundation/layout/Stack'
 
+import { Result } from '@shared/result'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { StyleUtils } from '@utils/style/style.utils'
+import { rendererIpc } from '@/ipc'
 import {
   DefaultPageId,
   getPageDefinition,
@@ -193,6 +195,12 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     },
     onSelectSession: selectSession,
     onDeleteSession: deleteSession,
+    onTerminateSessionBackgroundTasks: async (sessionId: string): Promise<number> => {
+      const result = Result.unwrap(
+        await rendererIpc.chat.terminateSessionBackgroundTasks(sessionId)
+      )
+      return result.terminatedCount
+    },
     onBeginRename: beginRename,
     onCommitRename: commitRename,
     onCancelRename: cancelRename,

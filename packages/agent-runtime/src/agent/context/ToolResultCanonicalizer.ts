@@ -55,9 +55,7 @@ export class ToolResultCanonicalizer {
     const hash = sha256(input.serializedResult)
     const existing = await this.store.findByHash(input.sessionId, hash)
 
-    if (existing) {
-      return this.toResult(input, existing, 'dedupe-reference', existing.toolCallId)
-    }
+    if (existing) return this.toResult(input, existing, 'dedupe-reference', existing.toolCallId)
 
     const record = await this.store.put({
       sessionId: input.sessionId,

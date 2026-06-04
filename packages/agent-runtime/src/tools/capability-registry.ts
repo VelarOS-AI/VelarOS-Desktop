@@ -30,9 +30,7 @@ import type { RegisteredTool, RegistryTool, ToolRegistryContext } from './types'
 function schemaPolicyForAvailability(
   availability: ToolDiscoveryAvailability
 ): ToolCapabilitySchemaPolicy {
-  if (availability === 'visible') {
-    return 'full'
-  }
+  if (availability === 'visible') return 'full'
   return 'preview'
 }
 

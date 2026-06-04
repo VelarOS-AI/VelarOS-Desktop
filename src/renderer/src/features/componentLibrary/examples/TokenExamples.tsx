@@ -264,9 +264,7 @@ function TokenMatrix({
 
   useLayoutEffect(() => {
     const target = scope === 'workbench' ? workbenchHost : document.documentElement
-    if (!target) {
-      return
-    }
+    if (!target) return
     setResolved(
       readCustomProperties(
         target,

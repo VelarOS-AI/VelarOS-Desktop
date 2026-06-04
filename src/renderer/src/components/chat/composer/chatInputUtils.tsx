@@ -243,13 +243,9 @@ export function normalizeVoiceCommandText(text: string): string {
 export function parseVoiceTranscript(text: string): { shouldSend: boolean; text: string } {
   const normalizedText = normalizeVoiceCommandText(text)
 
-  if (!normalizedText) {
-    return { shouldSend: false, text: '' }
-  }
+  if (!normalizedText) return { shouldSend: false, text: '' }
 
-  if (ExactVoiceSendCommands.has(normalizedText.toLowerCase())) {
-    return { shouldSend: true, text: '' }
-  }
+  if (ExactVoiceSendCommands.has(normalizedText.toLowerCase())) return { shouldSend: true, text: '' }
 
   const separatedCommandMatch = normalizedText.match(
     new RegExp(
@@ -258,9 +254,7 @@ export function parseVoiceTranscript(text: string): { shouldSend: boolean; text:
     )
   )
 
-  if (separatedCommandMatch?.[1]?.trim()) {
-    return { shouldSend: true, text: separatedCommandMatch[1].trim() }
-  }
+  if (separatedCommandMatch?.[1]?.trim()) return { shouldSend: true, text: separatedCommandMatch[1].trim() }
 
   const connectedCommandMatch = normalizedText.match(
     new RegExp(
@@ -269,9 +263,7 @@ export function parseVoiceTranscript(text: string): { shouldSend: boolean; text:
     )
   )
 
-  if (connectedCommandMatch?.[1]?.trim()) {
-    return { shouldSend: true, text: connectedCommandMatch[1].trim() }
-  }
+  if (connectedCommandMatch?.[1]?.trim()) return { shouldSend: true, text: connectedCommandMatch[1].trim() }
 
   return { shouldSend: false, text: normalizedText }
 }
@@ -289,9 +281,7 @@ export function appendVoiceTranscript(base: string, addition: string): string {
 // ─── File normalization ───────────────────────────────────────────────────────
 
 export function normalizeIncomingFile(file: File, index: number): File {
-  if (file.name && file.name !== 'image.png') {
-    return file
-  }
+  if (file.name && file.name !== 'image.png') return file
   const ext = file.type.split('/')[1] ?? 'bin'
   const newName = `image-${index + 1}.${ext}`
   return new File([file], newName, { type: file.type, lastModified: file.lastModified })

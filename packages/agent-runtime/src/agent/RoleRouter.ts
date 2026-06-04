@@ -64,9 +64,7 @@ class AgentRoleRouter {
     preferredWorkflow?: WorkflowType
   ): WorkflowType {
     const primaryWorkflow = role.workflowTypes[0]
-    if (primaryWorkflow) {
-      return primaryWorkflow
-    }
+    if (primaryWorkflow) return primaryWorkflow
 
     return preferredWorkflow ?? 'chat'
   }

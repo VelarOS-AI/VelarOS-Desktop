@@ -20,9 +20,7 @@ export interface CommandToolArgs {
 }
 
 export function normalizeArgs(value: any): CommandToolArgs {
-  if (!isPlainObject(value)) {
-    return {}
-  }
+  if (!isPlainObject(value)) return {}
 
   const record = value
   return {
@@ -38,21 +36,13 @@ export function getStatusLabel(
   result: Nullable<WorkspaceCommandResult>,
   locale: AppLocale
 ): string {
-  if (block.isRunning) {
-    return translateMessage(locale, 'commandTool.statusRunning')
-  }
+  if (block.isRunning) return translateMessage(locale, 'commandTool.statusRunning')
 
-  if (block.error) {
-    return translateMessage(locale, 'commandTool.statusFailed')
-  }
+  if (block.error) return translateMessage(locale, 'commandTool.statusFailed')
 
-  if (result?.backgroundProcess) {
-    return translateMessage(locale, 'commandTool.statusBackground')
-  }
+  if (result?.backgroundProcess) return translateMessage(locale, 'commandTool.statusBackground')
 
-  if (result?.timedOut) {
-    return translateMessage(locale, 'commandTool.statusTimedOut')
-  }
+  if (result?.timedOut) return translateMessage(locale, 'commandTool.statusTimedOut')
 
   return translateMessage(locale, 'commandTool.statusCompleted')
 }
@@ -61,17 +51,11 @@ export function getStatusTone(
   block: ToolCallBlock,
   result: Nullable<WorkspaceCommandResult>
 ): 'running' | 'success' | 'error' | 'warning' {
-  if (block.isRunning) {
-    return 'running'
-  }
+  if (block.isRunning) return 'running'
 
-  if (block.error) {
-    return 'error'
-  }
+  if (block.error) return 'error'
 
-  if (result?.timedOut) {
-    return 'warning'
-  }
+  if (result?.timedOut) return 'warning'
 
   return 'success'
 }
@@ -80,17 +64,11 @@ export function getStatusIcon(
   block: ToolCallBlock,
   result: Nullable<WorkspaceCommandResult>
 ): ReactElement {
-  if (block.isRunning) {
-    return <span className={styles.runningStatusDot} aria-hidden="true" />
-  }
+  if (block.isRunning) return <span className={styles.runningStatusDot} aria-hidden="true" />
 
-  if (block.error) {
-    return <WarningCircleIcon size={13} weight="fill" />
-  }
+  if (block.error) return <WarningCircleIcon size={13} weight="fill" />
 
-  if (result?.timedOut) {
-    return <ClockCountdownIcon size={13} weight="fill" />
-  }
+  if (result?.timedOut) return <ClockCountdownIcon size={13} weight="fill" />
 
   return <CheckCircleIcon size={13} weight="fill" />
 }
@@ -101,9 +79,7 @@ export function inferCommandPurpose(
   verification?: LooseOptional<WorkspaceVerificationSummary>,
   backgroundProcess?: LooseOptional<WorkspaceBackgroundProcessInfo>
 ): string {
-  if (backgroundProcess?.reason) {
-    return backgroundProcess.reason
-  }
+  if (backgroundProcess?.reason) return backgroundProcess.reason
 
   switch (verification?.kind) {
     case 'typecheck':
@@ -167,13 +143,9 @@ export function inferCommandPurpose(
     }
   }
 
-  if (first === 'python' || first === 'python3' || first === 'uv') {
-    return translateMessage(locale, 'commandTool.purposePython')
-  }
+  if (first === 'python' || first === 'python3' || first === 'uv') return translateMessage(locale, 'commandTool.purposePython')
 
-  if (first === 'rg' || first === 'find' || first === 'ls' || first === 'cat' || first === 'sed') {
-    return translateMessage(locale, 'commandTool.purposeInspectFiles')
-  }
+  if (first === 'rg' || first === 'find' || first === 'ls' || first === 'cat' || first === 'sed') return translateMessage(locale, 'commandTool.purposeInspectFiles')
 
   return translateMessage(locale, 'commandTool.purposeShell')
 }
@@ -182,9 +154,7 @@ export function summarizeOutput(
   result: Nullable<WorkspaceCommandResult>,
   locale: AppLocale
 ): Nullable<string> {
-  if (!result) {
-    return null
-  }
+  if (!result) return null
 
   if (result.backgroundProcess) {
     const portDetail = !result.backgroundProcess.ports.isEmpty
@@ -195,13 +165,9 @@ export function summarizeOutput(
     return `${translateMessage(locale, 'commandTool.backgroundStarted')}${portDetail}`.trim()
   }
 
-  if (result.timedOut) {
-    return translateMessage(locale, 'commandTool.timedOut')
-  }
+  if (result.timedOut) return translateMessage(locale, 'commandTool.timedOut')
 
-  if (result.success) {
-    return translateMessage(locale, 'commandTool.finished')
-  }
+  if (result.success) return translateMessage(locale, 'commandTool.finished')
 
   return null
 }

@@ -74,33 +74,21 @@ interface BuildToolAccessDecisionInput {
 }
 
 function catalogGate(input: BuildToolAccessDecisionInput): ToolAccessGates['catalog'] {
-  if (!input.categoryAllowed) {
-    return 'role_blocked'
-  }
-  if (input.systemEnabled === false) {
-    return 'system_disabled'
-  }
+  if (!input.categoryAllowed) return 'role_blocked'
+  if (input.systemEnabled === false) return 'system_disabled'
   return 'ready'
 }
 
 function capabilityGate(input: BuildToolAccessDecisionInput): ToolAccessGates['capability'] {
-  if (input.categoryEnabled) {
-    return 'enabled'
-  }
-  if (DefaultOpenToolCategories.includes(input.categoryId)) {
-    return 'default_open'
-  }
+  if (input.categoryEnabled) return 'enabled'
+  if (DefaultOpenToolCategories.includes(input.categoryId)) return 'default_open'
   return input.requiresApproval ? 'requires_approval' : 'loadable'
 }
 
 function runtimeGate(input: BuildToolAccessDecisionInput): ToolAccessGates['runtime'] {
   if (!input.categoryAccessAllowed) {
-    if (input.categoryUnavailableReason === 'missing-workspace') {
-      return 'missing_workspace'
-    }
-    if (input.categoryUnavailableReason === 'browser-mode-isolation') {
-      return 'browser_isolated'
-    }
+    if (input.categoryUnavailableReason === 'missing-workspace') return 'missing_workspace'
+    if (input.categoryUnavailableReason === 'browser-mode-isolation') return 'browser_isolated'
     return 'tool_unavailable'
   }
   return input.runtimeAvailable ? 'ready' : 'tool_unavailable'
@@ -115,16 +103,12 @@ function approvalGate(input: BuildToolAccessDecisionInput): ToolAccessGates['app
 }
 
 function residencyGate(input: BuildToolAccessDecisionInput): ToolAccessGates['residency'] {
-  if (input.visible) {
-    return 'visible'
-  }
+  if (input.visible) return 'visible'
   return input.categoryEnabled && input.runtimeAvailable ? 'loadable' : 'not_resident'
 }
 
 function pluginGate(input: BuildToolAccessDecisionInput): ToolAccessGates['plugin'] {
-  if (!input.pluginBacked) {
-    return 'not_required'
-  }
+  if (!input.pluginBacked) return 'not_required'
   return input.finalState === 'requires_user_action' ? 'requires_user_action' : 'enabled'
 }
 

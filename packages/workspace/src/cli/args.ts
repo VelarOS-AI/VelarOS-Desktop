@@ -171,9 +171,7 @@ export function parseWorkspaceCliArgs(argv: string[]): WorkspaceCliRequest {
   const normalizedArgv = normalizeGlobalFlags(argv)
   const command = normalizedArgv[0] ?? 'help'
 
-  if (command === 'help' || command === '--help' || command === '-h') {
-    return baseRequest('help', normalizedArgv, {})
-  }
+  if (command === 'help' || command === '--help' || command === '-h') return baseRequest('help', normalizedArgv, {})
 
   if (command === 'status' || command === 'journal') {
     validateArgs(command, normalizedArgv, new Set(), new Set(['--json']), new Set(['--cwd']))

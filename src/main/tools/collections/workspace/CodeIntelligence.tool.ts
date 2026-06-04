@@ -384,9 +384,7 @@ const codeRoutingManifest = defineWorkspaceVelaTool<{ framework?: string }>({
       projectRoot: root,
       framework: input.framework,
     })
-    if (!manifest) {
-      return { framework: null, entries: [] }
-    }
+    if (!manifest) return { framework: null, entries: [] }
     return {
       framework: manifest.framework,
       entries: manifest.entries.slice(0, 40),

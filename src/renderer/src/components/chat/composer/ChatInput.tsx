@@ -313,9 +313,7 @@ export function ChatInput({
   ): void {
     const nextSelection = readTextareaSelection(textarea, nextValueLength)
 
-    if (selection?.start === nextSelection.start && selection.end === nextSelection.end) {
-      return
-    }
+    if (selection?.start === nextSelection.start && selection.end === nextSelection.end) return
 
     onSelectionChange?.(nextSelection)
   }
@@ -498,9 +496,7 @@ export function ChatInput({
   })
 
   function handleStopRequest(): void {
-    if (!onStop || stopState.stopButtonDisabled) {
-      return
-    }
+    if (!onStop || stopState.stopButtonDisabled) return
 
     setIsStopPending(true)
     timers.after(1200, () => setIsStopPending(false), {
@@ -525,30 +521,22 @@ export function ChatInput({
   }, [value])
 
   useLayoutEffect(() => {
-    if (!selection) {
-      return
-    }
+    if (!selection) return
 
     const textarea = textareaRef.current
-    if (!textarea) {
-      return
-    }
+    if (!textarea) return
 
     const nextSelection = clampChatInputSelection(selection, value.length)
     if (
       textarea.selectionStart === nextSelection.start &&
       textarea.selectionEnd === nextSelection.end
-    ) {
-      return
-    }
+    ) return
 
     textarea.setSelectionRange(nextSelection.start, nextSelection.end)
   }, [selection, textareaRef, value.length])
 
   useEffect(() => {
-    if (!isPresent(previewOpenIndex)) {
-      return
-    }
+    if (!isPresent(previewOpenIndex)) return
 
     if (previewOpenIndex >= imageSourceFiles.length) {
       setPreviewOpenIndex(imageSourceFiles.length ? imageSourceFiles.length - 1 : null)
@@ -564,9 +552,7 @@ export function ChatInput({
   const previewItems = imageSourceFiles.flatMap((file, index) => {
     const src = imagePreviewUrls[index]
 
-    if (!src) {
-      return []
-    }
+    if (!src) return []
 
     return [
       {
@@ -615,9 +601,7 @@ export function ChatInput({
         profile,
         canUseOrchestrator,
       })
-      if (!runProfileDefaults) {
-        return
-      }
+      if (!runProfileDefaults) return
 
       onOrchestratorModeChange?.(runProfileDefaults.orchestratorMode)
     },
@@ -666,26 +650,20 @@ export function ChatInput({
       className={cx('root', isDragActive && 'dragActive', isCompact && 'rootCompact')}
       gap="none"
       onDragEnter={(event) => {
-        if (!canAcceptFiles || !hasDraggedFiles(event.dataTransfer)) {
-          return
-        }
+        if (!canAcceptFiles || !hasDraggedFiles(event.dataTransfer)) return
 
         event.preventDefault()
         dragDepthRef.current += 1
         setIsDragActive(true)
       }}
       onDragOver={(event) => {
-        if (!canAcceptFiles || !hasDraggedFiles(event.dataTransfer)) {
-          return
-        }
+        if (!canAcceptFiles || !hasDraggedFiles(event.dataTransfer)) return
 
         event.preventDefault()
         event.dataTransfer.dropEffect = 'copy'
       }}
       onDragLeave={(event) => {
-        if (!hasDraggedFiles(event.dataTransfer)) {
-          return
-        }
+        if (!hasDraggedFiles(event.dataTransfer)) return
 
         event.preventDefault()
         dragDepthRef.current = Math.max(dragDepthRef.current - 1, 0)
@@ -695,9 +673,7 @@ export function ChatInput({
         }
       }}
       onDrop={(event) => {
-        if (!canAcceptFiles || !hasDraggedFiles(event.dataTransfer)) {
-          return
-        }
+        if (!canAcceptFiles || !hasDraggedFiles(event.dataTransfer)) return
 
         event.preventDefault()
         dragDepthRef.current = 0
@@ -786,17 +762,13 @@ export function ChatInput({
               return
             }
 
-            if (!canAcceptFiles) {
-              return
-            }
+            if (!canAcceptFiles) return
 
             const pastedFiles = Array.from(event.clipboardData.items)
               .map((item) => (item.kind === 'file' ? item.getAsFile() : null))
               .filter((file): file is File => isPresent(file))
 
-            if (pastedFiles.isEmpty) {
-              return
-            }
+            if (pastedFiles.isEmpty) return
 
             event.preventDefault()
             appendFiles(pastedFiles)

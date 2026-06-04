@@ -37,9 +37,7 @@ const WorkerThreadFallbackCodenames = [
 
 export function getWorkerThreadRoleLabel(roleId: Nullable<string>): string {
   const normalizedRoleId = roleId?.trim()
-  if (!normalizedRoleId) {
-    return 'Unknown Role'
-  }
+  if (!normalizedRoleId) return 'Unknown Role'
 
   return WorkerThreadRoleLabels[normalizedRoleId] ?? normalizedRoleId
 }
@@ -59,9 +57,7 @@ function getWorkerThreadAgentName(
   index: number
 ): string {
   const normalizedAgentName = thread.agentName?.trim()
-  if (normalizedAgentName && /^[A-Za-z][A-Za-z -]*$/.test(normalizedAgentName)) {
-    return normalizedAgentName
-  }
+  if (normalizedAgentName && /^[A-Za-z][A-Za-z -]*$/.test(normalizedAgentName)) return normalizedAgentName
 
   const source = thread.threadId?.trim()
   if (source) {

@@ -134,16 +134,12 @@ class TurnHistory {
 
     assistantContent.forEach((part) => {
       if (part.type === 'text') {
-        if (isFalse(part.replayable)) {
-          return
-        }
+        if (isFalse(part.replayable)) return
         modelContent.push({ type: 'text', text: part.text! })
         return
       }
 
-      if (part.type === 'reasoning') {
-        return
-      }
+      if (part.type === 'reasoning') return
 
       modelContent.push({
         type: 'tool-call',
@@ -153,9 +149,7 @@ class TurnHistory {
       })
     })
 
-    if (modelContent.isEmpty) {
-      return
-    }
+    if (modelContent.isEmpty) return
 
     history.push({
       role: 'assistant',

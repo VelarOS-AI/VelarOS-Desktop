@@ -113,9 +113,7 @@ class ExecutionDvdStore {
 
   public async finalizeRecording(sessionId: string): Promise<Nullable<ChatExecutionDvdRecording>> {
     const recorder = this.activeRecorders.get(sessionId)
-    if (!recorder) {
-      return null
-    }
+    if (!recorder) return null
 
     const recording = recorder.finalize()
     this.activeRecorders.delete(sessionId)
@@ -152,9 +150,7 @@ class ExecutionDvdStore {
           )
         )
     } catch (error) {
-      if (isMissingPathError(error)) {
-        return []
-      }
+      if (isMissingPathError(error)) return []
 
       this.logger.warn('failed to list execution dvd recordings', {
         sessionId,

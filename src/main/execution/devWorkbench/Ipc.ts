@@ -107,9 +107,7 @@ class DevWorkbenchIpc extends IpcEndpoint {
    * 仅在「首次创建」时激活该会话，避免后台 run 更新反复抢占焦点。
    */
   private broadcastDevSessionUpsert(event: DevWorkbenchLedgerChangedEvent): void {
-    if (event.changeKind === 'event-appended') {
-      return
-    }
+    if (event.changeKind === 'event-appended') return
     const run = event.run
     const isStreaming = run.status === 'running' || run.status === 'awaiting-confirmation'
     const payload: ChatDevSessionUpsertEvent = {

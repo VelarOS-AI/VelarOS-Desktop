@@ -83,9 +83,7 @@ class AirJellyGatewaySigner {
 
   /** 运行时还原并缓存签名密钥。 */
   private getSecret(): Buffer {
-    if (this.secret) {
-      return this.secret
-    }
+    if (this.secret) return this.secret
 
     const partA = this.xorBuffers(
       Buffer.from(EmbeddedGatewaySigningParts.partA, 'base64'),
@@ -110,13 +108,9 @@ class AirJellyGatewaySigner {
 
   /** 从 fetch input 中提取 URL 字符串。 */
   private getRequestUrl(input: FetchInput): string {
-    if (isString(input)) {
-      return input
-    }
+    if (isString(input)) return input
 
-    if (input instanceof URL) {
-      return input.href
-    }
+    if (input instanceof URL) return input.href
 
     return input.url
   }

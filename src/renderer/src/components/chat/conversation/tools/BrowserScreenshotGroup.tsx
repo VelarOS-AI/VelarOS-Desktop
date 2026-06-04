@@ -68,15 +68,9 @@ function toLocalImageUrl(path: string): string {
 }
 
 function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) {
-    return ''
-  }
-  if (bytes < 1024) {
-    return `${Math.round(bytes)} B`
-  }
-  if (bytes < 1024 * 1024) {
-    return `${Math.round(bytes / 102.4) / 10} KB`
-  }
+  if (!Number.isFinite(bytes) || bytes <= 0) return ''
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 102.4) / 10} KB`
   return `${Math.round(bytes / 1024 / 102.4) / 10} MB`
 }
 
@@ -119,14 +113,10 @@ function getLoginLabel(
   loginGate: Nullable<Record<string, unknown>>
 ): string {
   const prompted = !!readBoolean(loginGate?.prompted)
-  if (prompted) {
-    return readBoolean(loginGate?.approved) ? '登录后继续' : '登录待处理'
-  }
+  if (prompted) return readBoolean(loginGate?.approved) ? '登录后继续' : '登录待处理'
 
   const login = isRecord(metadata?.login) ? metadata.login : null
-  if (!isTrue(login?.requiresLogin)) {
-    return ''
-  }
+  if (!isTrue(login?.requiresLogin)) return ''
 
   const confidence = readNumber(login?.confidence)
   return isNumber(confidence) ? `需登录 ${Math.round(confidence * 100)}%` : '需登录'
@@ -158,8 +148,7 @@ function getScreenshotDisplayImage(
 ): BrowserScreenshotDisplayImage {
   const modelPath = readString(screenshot.modelImage?.path)
   const modelMediaType = screenshot.modelImage?.mediaType
-  if (displayMode === 'model-debug' && modelPath) {
-    return {
+  if (displayMode === 'model-debug' && modelPath) return {
       id: `${screenshot.id}:model:${modelPath}`,
       path: modelPath,
       relativePath: readString(screenshot.modelImage?.relativePath) ?? screenshot.relativePath,
@@ -171,7 +160,6 @@ function getScreenshotDisplayImage(
       height: readNumber(screenshot.modelImage?.height) ?? screenshot.height,
       bytes: readNumber(screenshot.modelImage?.bytes) ?? 0,
     }
-  }
 
   return {
     id: `${screenshot.id}:original:${screenshot.path}`,
@@ -189,26 +177,18 @@ function readBrowserScreenshotArtifact(
   artifact: unknown,
   options: { source: string; skipUnchanged: boolean }
 ): Nullable<BrowserScreenshot> {
-  if (!isRecord(artifact)) {
-    return null
-  }
+  if (!isRecord(artifact)) return null
 
-  if (isFalse(artifact.ok)) {
-    return null
-  }
+  if (isFalse(artifact.ok)) return null
 
   const diff = isRecord(artifact.diff) ? artifact.diff : null
   if (
     options.skipUnchanged &&
     (isFalse(diff?.changed) || readString(diff?.reason) === 'unchanged')
-  ) {
-    return null
-  }
+  ) return null
 
   const path = readString(artifact.path)
-  if (!path) {
-    return null
-  }
+  if (!path) return null
 
   const capturedAt = readNumber(artifact.capturedAt) ?? 0
   return {
@@ -227,20 +207,14 @@ function readBrowserScreenshotArtifact(
 }
 
 function readBrowserScreenshot(block: ToolCallBlockType): Nullable<BrowserScreenshot> {
-  if (!isRecord(block.result)) {
-    return null
-  }
+  if (!isRecord(block.result)) return null
 
-  if (isRecord(block.result.automaticScreenshot)) {
-    return readBrowserScreenshotArtifact(block, block.result.automaticScreenshot, {
+  if (isRecord(block.result.automaticScreenshot)) return readBrowserScreenshotArtifact(block, block.result.automaticScreenshot, {
       source: 'automatic',
       skipUnchanged: true,
     })
-  }
 
-  if (block.toolName !== 'browser_capture_screenshot') {
-    return null
-  }
+  if (block.toolName !== 'browser_capture_screenshot') return null
 
   return readBrowserScreenshotArtifact(block, block.result, {
     source: 'manual',
@@ -250,9 +224,7 @@ function readBrowserScreenshot(block: ToolCallBlockType): Nullable<BrowserScreen
 
 function collectBrowserScreenshots(blocks: ContentBlock[]): BrowserScreenshot[] {
   return blocks.flatMap((block) => {
-    if (block.type !== 'tool-call') {
-      return []
-    }
+    if (block.type !== 'tool-call') return []
 
     const screenshot = readBrowserScreenshot(block)
     return screenshot ? [screenshot] : []
@@ -399,9 +371,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
     }
   }, [capabilities.readLocalAttachmentFile, displayItems, screenshotSignature, sessionId])
 
-  if (screenshots.isEmpty) {
-    return null
-  }
+  if (screenshots.isEmpty) return null
 
   const previewItems = displayItems.map(({ displayImage, screenshot }) => ({
     id: displayImage.id,

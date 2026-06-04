@@ -61,20 +61,14 @@ class AgentRuntimeEvents {
   }
 
   public isAbortError(originalError: unknown, error: AppError, abortSignal: AbortSignal): boolean {
-    if (abortSignal.aborted) {
-      return true
-    }
+    if (abortSignal.aborted) return true
 
-    if (error.code === 'EXECUTION_ABORTED') {
-      return true
-    }
+    if (error.code === 'EXECUTION_ABORTED') return true
 
     const cause = error.cause
     const originalName = this.readErrorName(originalError)
     const causeName = this.readErrorName(cause)
-    if (originalName === 'AbortError' || causeName === 'AbortError') {
-      return true
-    }
+    if (originalName === 'AbortError' || causeName === 'AbortError') return true
 
     const normalized = error.message.toLowerCase()
     return (

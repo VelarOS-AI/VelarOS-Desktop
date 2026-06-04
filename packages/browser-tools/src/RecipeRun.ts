@@ -184,12 +184,10 @@ class BrowserRecipeRunner {
         maxTextChars: this.inspectMaxTextChars,
       })
       const context = getActiveBrowserContext(input.ctx)
-      if (!isSameBrowserOrigin(context.url, input.recipe.url)) {
-        return {
+      if (!isSameBrowserOrigin(context.url, input.recipe.url)) return {
           snapshot: null,
           skippedReason: input.originMismatchMessage,
         }
-      }
 
       const snapshot = await createArtifactManager(input.ctx).savePageSnapshot({
         context,

@@ -27,8 +27,7 @@ function ChatInputImageThumb({
 }): React.ReactElement {
   const previewUrl = useObjectUrl(file)
 
-  if (!previewUrl) {
-    return (
+  if (!previewUrl) return (
       <div className={styles.imageThumbPlaceholder}>
         <ImageIcon size={16} className={styles.fileChipName} />
         <IconButton
@@ -42,7 +41,6 @@ function ChatInputImageThumb({
         </IconButton>
       </div>
     )
-  }
 
   return (
     <div className={styles.imageThumb}>

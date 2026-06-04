@@ -32,19 +32,15 @@ export function useToolSettings(): UseToolSettingsReturn {
 
   const categories = overview?.categories ?? []
 
-  if (error) {
-    return {
+  if (error) return {
       categories: [],
       stateMessage: error.message,
     }
-  }
 
-  if (!overview || !categories.length) {
-    return {
+  if (!overview || !categories.length) return {
       categories: [],
       stateMessage: t('tools.noOverview'),
     }
-  }
 
   return {
     categories: buildToolCatalogCategories({

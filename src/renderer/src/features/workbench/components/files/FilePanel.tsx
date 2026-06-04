@@ -209,9 +209,7 @@ export function FilePanel({
   }
 
   function openRootContextMenu(event: MouseEvent): void {
-    if (event.target instanceof HTMLElement && event.target.closest('button, [data-tree-path]')) {
-      return
-    }
+    if (event.target instanceof HTMLElement && event.target.closest('button, [data-tree-path]')) return
 
     event.preventDefault()
     setContextMenu({
@@ -275,9 +273,7 @@ export function FilePanel({
       activeSearchResultIndex,
       searchNavigationItems.length
     )
-    if (!action) {
-      return
-    }
+    if (!action) return
 
     event.preventDefault()
     if (action.kind === 'set-active') {

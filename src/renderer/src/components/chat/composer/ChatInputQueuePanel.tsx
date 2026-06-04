@@ -104,9 +104,7 @@ export function ChatInputQueuePanel({
   }
 
   function handleQueuedDraftDrop(event: React.DragEvent<HTMLDivElement>, targetId: string): void {
-    if (!onQueuedDraftMove) {
-      return
-    }
+    if (!onQueuedDraftMove) return
 
     event.preventDefault()
     const draggedId =
@@ -132,21 +130,15 @@ export function ChatInputQueuePanel({
   function formatQueuedDraftText(item: ChatInputQueuedDraft): string {
     const text = item.value.trim()
 
-    if (!text.isBlank) {
-      return text
-    }
+    if (!text.isBlank) return text
 
-    if (!item.files.isEmpty) {
-      return item.files.map((file) => file.name).join(', ')
-    }
+    if (!item.files.isEmpty) return item.files.map((file) => file.name).join(', ')
 
     return t('chat.composerQueueEmptyDraft')
   }
 
   function renderQueuedDraftStatus(index: number): string {
-    if (index !== 0) {
-      return t('chat.composerQueueQueued')
-    }
+    if (index !== 0) return t('chat.composerQueueQueued')
 
     return isQueueDraining
       ? t('chat.composerQueueDispatching')
@@ -155,9 +147,7 @@ export function ChatInputQueuePanel({
         : t('chat.composerQueueNext')
   }
 
-  if (!queuedDrafts.length) {
-    return null
-  }
+  if (!queuedDrafts.length) return null
 
   return (
     <div className={styles.queuePanel}>
@@ -187,9 +177,7 @@ export function ChatInputQueuePanel({
               data-dragging={isItemDragging ? 'true' : 'false'}
               data-drop-edge={dropPlacement || undefined}
               onDragOver={(event) => {
-                if (!onQueuedDraftMove || !draggedQueuedDraftId) {
-                  return
-                }
+                if (!onQueuedDraftMove || !draggedQueuedDraftId) return
 
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'move'
@@ -200,9 +188,7 @@ export function ChatInputQueuePanel({
               }}
               onDragLeave={(event) => {
                 const relatedTarget = event.relatedTarget
-                if (relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) {
-                  return
-                }
+                if (relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) return
 
                 setDragOverQueuedDraft((current) => (current?.id === item.id ? null : current))
               }}

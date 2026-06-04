@@ -99,9 +99,7 @@ class BrowserSessionManager {
   /** 获取未销毁的会话。 */
   public getSession(sessionId: string): BrowserSession | undefined {
     const session = this.sessions.get(sessionId)
-    if (!session || session.webContents.isDestroyed()) {
-      return undefined
-    }
+    if (!session || session.webContents.isDestroyed()) return undefined
 
     return session
   }
@@ -109,9 +107,7 @@ class BrowserSessionManager {
   /** 等待会话 WebContents attach 完成。 */
   public waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
     const existing = this.getSession(sessionId)
-    if (existing) {
-      return Promise.resolve(existing)
-    }
+    if (existing) return Promise.resolve(existing)
 
     return new Promise((resolve, reject) => {
       const timeout = this.timers.after(timeoutMs, () => {
@@ -176,9 +172,7 @@ class BrowserSessionManager {
   /** 关闭并清理某个浏览器会话。 */
   public closeSession(sessionId: string): void {
     const session = this.sessions.get(sessionId)
-    if (!session) {
-      return
-    }
+    if (!session) return
 
     this.sessions.delete(sessionId)
     this.failedMainFrameNavigations.delete(sessionId)
@@ -209,9 +203,7 @@ class BrowserSessionManager {
   /** 同步页面 URL 到上层 workspace/session context。 */
   public syncSessionSiteContext(sessionId: string, rawUrl: string): void {
     const session = this.sessions.get(sessionId)
-    if (!session || !rawUrl) {
-      return
-    }
+    if (!session || !rawUrl) return
 
     let normalizedUrl = rawUrl
     try {
@@ -250,9 +242,7 @@ class BrowserSessionManager {
 
   /** 通知上层页面 ready，通常触发自动快照。 */
   public notifyPageReady(sessionId: string, rawUrl: string): void {
-    if (!rawUrl) {
-      return
-    }
+    if (!rawUrl) return
 
     let normalizedUrl = rawUrl
     try {
@@ -347,27 +337,19 @@ class BrowserSessionManager {
       callback(response, '')
     })
     webContents.on('dom-ready', () => {
-      if (!isCurrentWebContents()) {
-        return
-      }
+      if (!isCurrentWebContents()) return
 
       // 每次 DOM ready 都重新安装 bridge，因为页面脚本环境会随导航重建。
       void this.installSameViewNavigationBridge(sessionId, webContents)
     })
     webContents.on('did-start-navigation', (_event, url, _isInPlace, isMainFrame) => {
-      if (!isCurrentWebContents() || !isMainFrame) {
-        return
-      }
+      if (!isCurrentWebContents() || !isMainFrame) return
 
       this.clearFailedNavigationIfDifferent(sessionId, url)
     })
     webContents.on('did-navigate', (_event, url, httpResponseCode) => {
-      if (!isCurrentWebContents()) {
-        return
-      }
-      if (this.isPlaceholderUrl(url)) {
-        return
-      }
+      if (!isCurrentWebContents()) return
+      if (this.isPlaceholderUrl(url)) return
 
       // B2: 记录导航历史
       session.lastNavigation = { url, type: 'load' }
@@ -386,9 +368,7 @@ class BrowserSessionManager {
     webContents.on(
       'did-fail-load',
       (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-        if (!isCurrentWebContents()) {
-          return
-        }
+        if (!isCurrentWebContents()) return
 
         // B3: did-fail-load (-3=ERR_ABORTED 用户取消，忽略)
         if (errorCode !== -3) {
@@ -400,9 +380,7 @@ class BrowserSessionManager {
           }
         }
 
-        if (!isMainFrame) {
-          return
-        }
+        if (!isMainFrame) return
 
         if (errorCode !== -3) {
           this.rememberFailedMainFrameNavigation(sessionId, validatedURL || session.url || '')
@@ -421,12 +399,8 @@ class BrowserSessionManager {
       }
     )
     webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
-      if (!isCurrentWebContents()) {
-        return
-      }
-      if (this.isPlaceholderUrl(url)) {
-        return
-      }
+      if (!isCurrentWebContents()) return
+      if (this.isPlaceholderUrl(url)) return
 
       if (isMainFrame) {
         if (this.isFailedMainFrameNavigation(sessionId, url)) {
@@ -439,9 +413,7 @@ class BrowserSessionManager {
       }
     })
     webContents.on('did-finish-load', () => {
-      if (!isCurrentWebContents()) {
-        return
-      }
+      if (!isCurrentWebContents()) return
 
       const currentUrl = webContents.getURL()
       if (currentUrl && !this.isPlaceholderUrl(currentUrl)) {
@@ -455,9 +427,7 @@ class BrowserSessionManager {
       }
     })
     webContents.on('console-message', (details) => {
-      if (!isCurrentWebContents()) {
-        return
-      }
+      if (!isCurrentWebContents()) return
 
       this.diagnostics.record(session, {
         kind: 'console',
@@ -471,9 +441,7 @@ class BrowserSessionManager {
       })
     })
     webContents.on('render-process-gone', (_event, details) => {
-      if (!isCurrentWebContents()) {
-        return
-      }
+      if (!isCurrentWebContents()) return
 
       this.diagnostics.record(session, {
         kind: 'render-process-gone',
@@ -496,20 +464,14 @@ class BrowserSessionManager {
 
   /** 安装 Electron Session 级事件：下载和权限请求。 */
   private installElectronSessionEventHandlers(electronSession: LooseOptional<electron.Session>): void {
-    if (!electronSession) {
-      return
-    }
+    if (!electronSession) return
 
-    if (this.instrumentedElectronSessions.has(electronSession)) {
-      return
-    }
+    if (this.instrumentedElectronSessions.has(electronSession)) return
 
     this.instrumentedElectronSessions.add(electronSession)
     electronSession.on('will-download', (_event, item, downloadWebContents) => {
       const lookup = this.findSessionByWebContents(downloadWebContents)
-      if (!lookup) {
-        return
-      }
+      if (!lookup) return
 
       const filename = item.getFilename()
       const totalBytes = item.getTotalBytes()
@@ -574,14 +536,10 @@ class BrowserSessionManager {
   private findSessionByWebContents(
     webContents: LooseOptional<electron.WebContents>
   ): Nullable<BrowserSessionLookup> {
-    if (!webContents) {
-      return null
-    }
+    if (!webContents) return null
 
     for (const [sessionId, session] of this.sessions) {
-      if (session.webContents === webContents) {
-        return { sessionId, session }
-      }
+      if (session.webContents === webContents) return { sessionId, session }
     }
 
     return null
@@ -613,9 +571,7 @@ class BrowserSessionManager {
   }
 
   private readEventString(value: unknown, key: string): Nullable<string> {
-    if (!isPlainObject(value)) {
-      return null
-    }
+    if (!isPlainObject(value)) return null
 
     const property = value[key]
     return isString(property) ? property : null
@@ -623,9 +579,7 @@ class BrowserSessionManager {
 
   /** 记录失败主框架导航。 */
   private rememberFailedMainFrameNavigation(sessionId: string, rawUrl: string): void {
-    if (!rawUrl) {
-      return
-    }
+    if (!rawUrl) return
 
     this.failedMainFrameNavigations.set(sessionId, {
       url: this.normalizeComparableUrl(rawUrl),
@@ -640,14 +594,10 @@ class BrowserSessionManager {
     options: { consumeFinish?: boolean } = {}
   ): boolean {
     const failedNavigation = this.failedMainFrameNavigations.get(sessionId)
-    if (!failedNavigation) {
-      return false
-    }
+    if (!failedNavigation) return false
 
     const currentUrl = this.normalizeComparableUrl(rawUrl)
-    if (failedNavigation.url === currentUrl) {
-      return true
-    }
+    if (failedNavigation.url === currentUrl) return true
 
     if (options.consumeFinish && failedNavigation.ignoreNextFinish) {
       // 消耗一次 did-finish-load 后清理失败记录。
@@ -662,9 +612,7 @@ class BrowserSessionManager {
   /** 新导航开始时，如果 URL 已变化，清理旧失败记录。 */
   private clearFailedNavigationIfDifferent(sessionId: string, rawUrl: string): void {
     const failedNavigation = this.failedMainFrameNavigations.get(sessionId)
-    if (!failedNavigation) {
-      return
-    }
+    if (!failedNavigation) return
 
     if (failedNavigation.url !== this.normalizeComparableUrl(rawUrl)) {
       this.failedMainFrameNavigations.delete(sessionId)
@@ -689,9 +637,7 @@ class BrowserSessionManager {
     session: BrowserSession
   ): Nullable<BrowserNavigationHistoryRestore> {
     try {
-      if (session.webContents.isDestroyed()) {
-        return null
-      }
+      if (session.webContents.isDestroyed()) return null
 
       const rawEntries = session.webContents.navigationHistory.getAllEntries()
       const activeIndex = session.webContents.navigationHistory.getActiveIndex()
@@ -699,9 +645,7 @@ class BrowserSessionManager {
       let normalizedIndex = -1
 
       rawEntries.forEach((entry, index) => {
-        if (!entry.url || this.isPlaceholderUrl(entry.url)) {
-          return
-        }
+        if (!entry.url || this.isPlaceholderUrl(entry.url)) return
 
         let url = entry.url
         try {
@@ -726,9 +670,7 @@ class BrowserSessionManager {
         })
       })
 
-      if (entries.isEmpty) {
-        return null
-      }
+      if (entries.isEmpty) return null
 
       return {
         entries,
@@ -745,9 +687,7 @@ class BrowserSessionManager {
   /** 解析等待 attach 的调用。 */
   private resolveAttachWaiters(sessionId: string, session: BrowserSession): void {
     const waiters = this.attachWaiters.get(sessionId)
-    if (!waiters?.length) {
-      return
-    }
+    if (!waiters?.length) return
 
     this.attachWaiters.delete(sessionId)
     waiters.forEach((waiter) => {
@@ -759,9 +699,7 @@ class BrowserSessionManager {
   /** 拒绝等待 attach 的调用。 */
   private rejectAttachWaiters(sessionId: string, error: AppError): void {
     const waiters = this.attachWaiters.get(sessionId)
-    if (!waiters?.length) {
-      return
-    }
+    if (!waiters?.length) return
 
     this.attachWaiters.delete(sessionId)
     waiters.forEach((waiter) => {
@@ -790,9 +728,7 @@ class BrowserSessionManager {
     webContents: electron.WebContents
   ): Promise<void> {
     try {
-      if (webContents.isDestroyed()) {
-        return
-      }
+      if (webContents.isDestroyed()) return
 
       await webContents.executeJavaScript(buildSameViewNavigationBridgeScript(), true)
     } catch (error) {

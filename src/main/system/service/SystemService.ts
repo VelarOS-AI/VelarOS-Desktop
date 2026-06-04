@@ -12,6 +12,10 @@ import {
   type BrowserScreenshotArtifact,
   type BrowserWorkspaceArtifactKind,
   type BrowserWorkspaceArtifactsOverview,
+  type SystemBackgroundTaskQueryOptions,
+  type SystemBackgroundTaskRecord,
+  type SystemBackgroundTaskTerminateRequest,
+  type SystemBackgroundTaskTerminateResult,
   type SystemBrowserPageNavigationRequest,
   type SystemBrowserPagePresentationRequest,
   type SystemBrowserScreenshotRequest,
@@ -36,6 +40,8 @@ import {
   type SystemRestoreWorkspaceCheckpointResult,
   type SystemRevealPathResult,
   type SystemRollbackFileChangeResult,
+  type SystemSessionBackgroundTasksTerminateRequest,
+  type SystemSessionBackgroundTasksTerminateResult,
   type SystemShellEnvironmentRefreshResult,
   type SystemToolInstallRequest,
   type SystemToolInstallResult,
@@ -306,6 +312,24 @@ class SystemService {
 
   public deleteSession(sessionId: string): Promise<void> {
     return this.systemDomainService.deleteSession(sessionId)
+  }
+
+  public listBackgroundTasks(
+    request: SystemBackgroundTaskQueryOptions = {}
+  ): Promise<SystemBackgroundTaskRecord[]> {
+    return this.systemDomainService.listBackgroundTasks(request)
+  }
+
+  public terminateBackgroundTask(
+    request: SystemBackgroundTaskTerminateRequest
+  ): SystemBackgroundTaskTerminateResult {
+    return this.systemDomainService.terminateBackgroundTask(request)
+  }
+
+  public terminateSessionBackgroundTasks(
+    request: SystemSessionBackgroundTasksTerminateRequest
+  ): Promise<SystemSessionBackgroundTasksTerminateResult> {
+    return this.systemDomainService.terminateSessionBackgroundTasks(request)
   }
 
   public refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {

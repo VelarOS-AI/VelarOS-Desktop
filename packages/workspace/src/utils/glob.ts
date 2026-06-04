@@ -33,9 +33,7 @@ function directoryGlobBase(pattern: string): Nullable<string> {
  */
 export function globToRegExp(pattern: string): RegExp {
   const normalized = normalizeRel(pattern);
-  if (!normalized) {
-    return /^$/;
-  }
+  if (!normalized) return /^$/;
   return picomatch.makeRe(normalized, { dot: true });
 }
 
@@ -52,16 +50,10 @@ export function matchesAny(path: string, patterns: string[] = []): boolean {
   const target = normalizeRel(path);
   return patterns.some((pattern) => {
     const normalized = normalizeRel(pattern);
-    if (normalized.endsWith("/")) {
-      return target.startsWith(normalized);
-    }
+    if (normalized.endsWith("/")) return target.startsWith(normalized);
     const directoryBase = directoryGlobBase(normalized);
-    if (directoryBase) {
-      return target === directoryBase || target.startsWith(`${directoryBase}/`);
-    }
-    if (!hasGlobMagic(normalized)) {
-      return target === normalized || target.startsWith(`${normalized}/`);
-    }
+    if (directoryBase) return target === directoryBase || target.startsWith(`${directoryBase}/`);
+    if (!hasGlobMagic(normalized)) return target === normalized || target.startsWith(`${normalized}/`);
     return getMatcher(normalized)(target);
   });
 }

@@ -95,9 +95,7 @@ class ProcessMetrics {
         const match = stdout.match(
           /CPU usage:\s*([\d.]+)% user,\s*([\d.]+)% sys,\s*([\d.]+)% idle/i
         )
-        if (!match) {
-          return null
-        }
+        if (!match) return null
 
         return Number(match[1]) + Number(match[2])
       } catch (error) {
@@ -120,20 +118,14 @@ class ProcessMetrics {
       })
       const lines = stdout.split(/\r?\n/).map((line) => line.trim())
       const row = lines.find((line, index) => index > 0 && line)
-      if (!row) {
-        return null
-      }
+      if (!row) return null
 
       const parts = row.split(/\s+/)
-      if (parts.length < 5) {
-        return null
-      }
+      if (parts.length < 5) return null
 
       const totalBlocks = Number(parts[1])
       const usedBlocks = Number(parts[2])
-      if (!Number.isFinite(totalBlocks) || !Number.isFinite(usedBlocks)) {
-        return null
-      }
+      if (!Number.isFinite(totalBlocks) || !Number.isFinite(usedBlocks)) return null
 
       return {
         usedBytes: usedBlocks * 1024,
@@ -150,9 +142,7 @@ class ProcessMetrics {
     shellEnv: NodeJS.ProcessEnv
   ): Promise<Nullable<{ usedBytes: number; totalBytes: number }>> {
     const commandSpec = platformCompatibility.getSwapStatsCommandSpec()
-    if (!commandSpec) {
-      return null
-    }
+    if (!commandSpec) return null
 
     try {
       const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
@@ -161,9 +151,7 @@ class ProcessMetrics {
       })
       const totalMatch = stdout.match(/total = ([\d.]+)([KMGTP])/)
       const usedMatch = stdout.match(/used = ([\d.]+)([KMGTP])/)
-      if (!totalMatch || !usedMatch) {
-        return null
-      }
+      if (!totalMatch || !usedMatch) return null
 
       return {
         usedBytes: this.convertSizedValueToBytes(Number(usedMatch[1]), usedMatch[2]),
@@ -194,17 +182,11 @@ class ProcessMetrics {
     warnThreshold: number,
     highThreshold: number
   ): SystemMetricLevel {
-    if (!isPresent(value) || !Number.isFinite(value)) {
-      return 'unknown'
-    }
+    if (!isPresent(value) || !Number.isFinite(value)) return 'unknown'
 
-    if (value >= highThreshold) {
-      return 'high'
-    }
+    if (value >= highThreshold) return 'high'
 
-    if (value >= warnThreshold) {
-      return 'warn'
-    }
+    if (value >= warnThreshold) return 'warn'
 
     return 'normal'
   }

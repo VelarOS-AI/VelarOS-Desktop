@@ -62,9 +62,7 @@ export function useChatPersistence(
     )
     immediatePersistenceFingerprintRef.current = plan.fingerprints
 
-    if (!immediatePersistenceReady) {
-      return
-    }
+    if (!immediatePersistenceReady) return
 
     if (!immediatePersistenceInitializedRef.current) {
       immediatePersistenceInitializedRef.current = true
@@ -112,9 +110,7 @@ export function useChatPersistence(
       for (const session of sessions) {
         saveSessionToDisk(session)
       }
-      if (sessions.isEmpty) {
-        return
-      }
+      if (sessions.isEmpty) return
       const fp = buildSessionWorkspacePayloadStateFingerprint(sessions)
       if (fp !== workspacePayloadFingerprintRef.current) {
         workspacePayloadFingerprintRef.current = fp
@@ -133,9 +129,7 @@ export function useChatPersistence(
     for (const session of sessions) {
       saveSessionToDiskSync(session)
     }
-    if (sessions.isEmpty) {
-      return
-    }
+    if (sessions.isEmpty) return
     persistChatSessionWorkspacePayloadsSync({
       sessions: buildPersistableSessionWorkspacePayloads(sessions),
     })

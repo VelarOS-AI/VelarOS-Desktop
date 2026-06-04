@@ -34,13 +34,9 @@ class Verification {
     toolName: string,
     result: unknown
   ): Nullable<CodingVerificationCollectionResult> {
-    if (VerificationCommandToolNames.has(toolName)) {
-      return this.collectRunCommandVerification(result)
-    }
+    if (VerificationCommandToolNames.has(toolName)) return this.collectRunCommandVerification(result)
 
-    if (toolName === 'run_verification_plan') {
-      return this.collectVerificationPlanResult(result)
-    }
+    if (toolName === 'run_verification_plan') return this.collectVerificationPlanResult(result)
 
     return null
   }
@@ -49,9 +45,7 @@ class Verification {
     result: unknown
   ): Nullable<CodingVerificationCollectionResult> {
     const verificationRunResult = this.asWorkspaceVerificationRunResult(result)
-    if (!verificationRunResult) {
-      return null
-    }
+    if (!verificationRunResult) return null
 
     return {
       latestVerificationStatus: verificationRunResult.overallStatus,
@@ -69,21 +63,17 @@ class Verification {
   ): Nullable<string> {
     if (VerificationCommandToolNames.has(toolName)) {
       const command = args.command
-      if (!isString(command) || !this.isVerificationCommand(command)) {
-        return null
-      }
+      if (!isString(command) || !this.isVerificationCommand(command)) return null
 
       return `${toolName}:${this.normalizeVerificationCommand(command)}`
     }
 
-    if (toolName === 'run_verification_plan') {
-      return `run_verification_plan:${this.stringifyStable({
+    if (toolName === 'run_verification_plan') return `run_verification_plan:${this.stringifyStable({
         changedPaths: this.normalizeChangedPathArgs(args.changedPaths),
         goal: isString(args.goal) ? args.goal : 'standard',
         maxCommands: numberOrNull(args.maxCommands),
         stopOnFailure: !isFalse(args.stopOnFailure),
       })}`
-    }
 
     return null
   }
@@ -121,9 +111,7 @@ class Verification {
     result: unknown
   ): Nullable<CodingVerificationCollectionResult> {
     const commandResult = this.asWorkspaceCommandResult(result)
-    if (!commandResult) {
-      return null
-    }
+    if (!commandResult) return null
 
     return {
       latestVerificationStatus: commandResult.verification.status,
@@ -139,14 +127,10 @@ class Verification {
   }
 
   private asWorkspaceCommandResult(result: unknown): Nullable<WorkspaceCommandResult> {
-    if (!result || !isObject(result)) {
-      return null
-    }
+    if (!result || !isObject(result)) return null
 
     const record = result as { command?: unknown; verification?: unknown }
-    if (!record.command || !record.verification) {
-      return null
-    }
+    if (!record.command || !record.verification) return null
 
     return result as WorkspaceCommandResult
   }
@@ -154,14 +138,10 @@ class Verification {
   private asWorkspaceVerificationRunResult(
     result: unknown
   ): Nullable<WorkspaceVerificationRunResult> {
-    if (!result || !isObject(result)) {
-      return null
-    }
+    if (!result || !isObject(result)) return null
 
     const record = result as { overallStatus?: unknown; steps?: unknown }
-    if (!record.overallStatus || !record.steps) {
-      return null
-    }
+    if (!record.overallStatus || !record.steps) return null
 
     return result as WorkspaceVerificationRunResult
   }
@@ -171,9 +151,7 @@ class Verification {
     status: WorkspaceVerificationStatus,
     issues: string[]
   ): Nullable<CodingVerificationFailure> {
-    if (status !== 'failed' && status !== 'timed-out') {
-      return null
-    }
+    if (status !== 'failed' && status !== 'timed-out') return null
 
     return {
       command,
@@ -191,9 +169,7 @@ class Verification {
         step.result.verification.status,
         step.result.verification.issues
       )
-      if (failure) {
-        return failure
-      }
+      if (failure) return failure
     }
 
     return null
@@ -219,9 +195,7 @@ class Verification {
   }
 
   private normalizeChangedPathArgs(value: unknown): string[] {
-    if (!isArray(value)) {
-      return []
-    }
+    if (!isArray(value)) return []
 
     return value
       .filter((path): path is string => isNonBlankString(path))

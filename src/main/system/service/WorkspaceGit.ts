@@ -71,9 +71,7 @@ class WorkspaceGitService {
     const overview = this.systemDomainService.getOverview(sessionId)
     const userRoots = overview.workspaceRoots.filter((r) => r.source === 'user' && r.exists)
 
-    if (userRoots.isEmpty) {
-      return { summaries: [], activeSummary: null }
-    }
+    if (userRoots.isEmpty) return { summaries: [], activeSummary: null }
 
     const summaries = await Promise.all(
       userRoots.map((root) => this.getWorkspaceGitSummaryForRoot(sessionId, root.path))
@@ -109,8 +107,7 @@ class WorkspaceGitService {
       return { rootPath, repository: true, checkedAt: Date.now(), status, branches, lineStats }
     } catch (error) {
       const appError = AppError.from(error)
-      if (appError.code === 'VALIDATION') {
-        return {
+      if (appError.code === 'VALIDATION') return {
           rootPath,
           repository: false,
           checkedAt: Date.now(),
@@ -118,7 +115,6 @@ class WorkspaceGitService {
           branches: [],
           lineStats: emptyLineStats,
         }
-      }
       log.debug('读取工作区 Git 摘要失败，按非仓库摘要降级', {
         rootPath,
         error: String(error),
@@ -142,8 +138,7 @@ class WorkspaceGitService {
     rootPath: string
   ): Promise<SystemWorkspaceGitSummary> {
     const trimmed = rootPath.trim()
-    if (!trimmed) {
-      return {
+    if (!trimmed) return {
         rootPath: null,
         repository: false,
         checkedAt: Date.now(),
@@ -151,7 +146,6 @@ class WorkspaceGitService {
         branches: [],
         lineStats: { additions: 0, deletions: 0, changedFiles: 0, binaryFiles: 0 },
       }
-    }
     return this.getWorkspaceGitSummaryForRoot(sessionId, trimmed)
   }
 
@@ -170,8 +164,7 @@ class WorkspaceGitService {
       binaryFiles: 0,
     }
 
-    if (!activeRoot) {
-      return {
+    if (!activeRoot) return {
         rootPath: overview.activeWorkspaceRoot,
         repository: false,
         checkedAt: Date.now(),
@@ -179,7 +172,6 @@ class WorkspaceGitService {
         branches: [],
         lineStats: emptyLineStats,
       }
-    }
 
     try {
       const { status, branches, lineStats } = await this.workspaceRootService.runWithRootOverride(
@@ -203,8 +195,7 @@ class WorkspaceGitService {
     } catch (error) {
       const appError = AppError.from(error)
       // GitStore 会把"不是 Git 仓库"归为 VALIDATION，这里转成空摘要。
-      if (appError.code === 'VALIDATION') {
-        return {
+      if (appError.code === 'VALIDATION') return {
           rootPath: activeRoot.path,
           repository: false,
           checkedAt: Date.now(),
@@ -212,7 +203,6 @@ class WorkspaceGitService {
           branches: [],
           lineStats: emptyLineStats,
         }
-      }
 
       throw error
     }

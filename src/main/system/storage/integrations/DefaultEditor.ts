@@ -30,9 +30,7 @@ const EditorIconCacheDirName = 'editor-icons'
 const MissingPathErrorCodes = new Set(['ENOENT', 'ENOTDIR'])
 
 function isMissingPathError(error: any): boolean {
-  if (!(error instanceof Error)) {
-    return false
-  }
+  if (!(error instanceof Error)) return false
 
   const code = (error as NodeJS.ErrnoException).code
   return isString(code) && MissingPathErrorCodes.has(code)
@@ -80,8 +78,7 @@ class DefaultEditorStore {
     if (
       definition.id === SystemDefaultEditorSystemId ||
       definition.id === SystemDefaultEditorLightId
-    ) {
-      return {
+    ) return {
         id: definition.id,
         label: definition.label,
         available: true,
@@ -89,7 +86,6 @@ class DefaultEditorStore {
         commandPath: null,
         iconDataUrl: definition.id === SystemDefaultEditorLightId ? VelarSailIconDataUrl : null,
       }
-    }
 
     const applicationPath = definition.darwinApplication
       ? await this.findDarwinApplicationPath(definition.darwinApplication)
@@ -132,9 +128,7 @@ class DefaultEditorStore {
     )
 
     for (const candidatePath of candidatePaths) {
-      if (await this.pathExists(candidatePath)) {
-        return candidatePath
-      }
+      if (await this.pathExists(candidatePath)) return candidatePath
     }
 
     const scannedPath = await this.findDarwinApplicationInSearchRoots(
@@ -142,9 +136,7 @@ class DefaultEditorStore {
       applicationName,
       Array.from(new Set(candidatePaths.map((candidatePath) => dirname(candidatePath))))
     )
-    if (scannedPath) {
-      return scannedPath
-    }
+    if (scannedPath) return scannedPath
 
     return this.findDarwinApplicationWithMetadata(bundleName)
   }
@@ -162,9 +154,7 @@ class DefaultEditorStore {
         applicationName,
         0
       )
-      if (match) {
-        return match
-      }
+      if (match) return match
     }
 
     return null
@@ -197,9 +187,7 @@ class DefaultEditorStore {
         continue
       }
 
-      if (entry.name === bundleName) {
-        return entryPath
-      }
+      if (entry.name === bundleName) return entryPath
 
       if (this.isDarwinApplicationBundleNameMatch(entry.name, applicationName)) {
         prefixMatch ??= entryPath
@@ -211,9 +199,7 @@ class DefaultEditorStore {
       }
     }
 
-    if (prefixMatch) {
-      return prefixMatch
-    }
+    if (prefixMatch) return prefixMatch
 
     for (const childDirectory of childDirectories) {
       const match = await this.findDarwinApplicationInDirectory(
@@ -222,9 +208,7 @@ class DefaultEditorStore {
         applicationName,
         depth + 1
       )
-      if (match) {
-        return match
-      }
+      if (match) return match
     }
 
     return null
@@ -246,18 +230,12 @@ class DefaultEditorStore {
     applicationPath: Nullable<string>,
     commandPath: Nullable<string>
   ): Promise<Nullable<string>> {
-    if (!applicationPath && !commandPath) {
-      return null
-    }
+    if (!applicationPath && !commandPath) return null
 
     const cacheKey = applicationPath || commandPath || definition.id
     const cached = this.iconMemoryCache.get(cacheKey)
-    if (cached === FailedEditorIconCacheSentinel) {
-      return null
-    }
-    if (cached) {
-      return cached
-    }
+    if (cached === FailedEditorIconCacheSentinel) return null
+    if (cached) return cached
 
     const diskPath = this.getEditorIconCachePath(cacheKey)
     const diskIcon = await this.readCachedEditorIconDataUrl(diskPath)
@@ -334,9 +312,7 @@ class DefaultEditorStore {
     applicationPath: Nullable<string>,
     commandPath: Nullable<string>
   ): Promise<Nullable<Uint8Array>> {
-    if (process.platform === 'darwin') {
-      return this.extractDarwinEditorIconBuffer(definition, applicationPath)
-    }
+    if (process.platform === 'darwin') return this.extractDarwinEditorIconBuffer(definition, applicationPath)
 
     if (process.platform === 'win32') {
       const iconSourcePath = commandPath
@@ -380,9 +356,7 @@ class DefaultEditorStore {
       try {
         const image = await app.getFileIcon(candidate, { size: 'large' })
         const buffer = this.nativeImageToPngBuffer(image)
-        if (buffer) {
-          return buffer
-        }
+        if (buffer) return buffer
       } catch (error) {
         this.log.debug('读取 Electron 文件图标候选失败，继续尝试下一个候选', {
           candidate,
@@ -395,9 +369,7 @@ class DefaultEditorStore {
   }
 
   private nativeImageToPngBuffer(image: NativeImage): Nullable<Buffer> {
-    if (image.isEmpty()) {
-      return null
-    }
+    if (image.isEmpty()) return null
 
     const resized = image.resize({
       width: EditorIconSize,
@@ -426,15 +398,11 @@ class DefaultEditorStore {
     definition: SystemDefaultEditorDefinition,
     commandPath: string
   ): Promise<Nullable<string>> {
-    if (extname(commandPath).toLowerCase() === '.exe') {
-      return commandPath
-    }
+    if (extname(commandPath).toLowerCase() === '.exe') return commandPath
 
     const commandDirectory = dirname(commandPath)
     const scriptTarget = await this.resolveWindowsCommandScriptTarget(commandPath)
-    if (scriptTarget) {
-      return scriptTarget
-    }
+    if (scriptTarget) return scriptTarget
 
     const executableNames = this.getWindowsEditorExecutableCandidates(definition)
     const searchDirectories = [
@@ -447,9 +415,7 @@ class DefaultEditorStore {
     for (const directory of searchDirectories) {
       for (const executableName of executableNames) {
         const candidate = join(directory, executableName)
-        if (await this.isExecutable(candidate)) {
-          return candidate
-        }
+        if (await this.isExecutable(candidate)) return candidate
       }
     }
 
@@ -458,17 +424,13 @@ class DefaultEditorStore {
 
   private async resolveWindowsCommandScriptTarget(commandPath: string): Promise<Nullable<string>> {
     const extension = extname(commandPath).toLowerCase()
-    if (extension !== '.cmd' && extension !== '.bat') {
-      return null
-    }
+    if (extension !== '.cmd' && extension !== '.bat') return null
 
     try {
       const source = await readFile(commandPath, 'utf8')
       const match = /(?:"([^"]+\.exe)"|'([^']+\.exe)'|([^\s"']+\.exe))/i.exec(source)
       const rawTarget = match?.[1] ?? match?.[2] ?? match?.[3]
-      if (!rawTarget) {
-        return null
-      }
+      if (!rawTarget) return null
 
       const target = this.resolveWindowsCommandScriptPath(commandPath, rawTarget)
       return (await this.isExecutable(target)) ? target : null
@@ -509,9 +471,7 @@ class DefaultEditorStore {
   /** 通过 macOS metadata 搜索应用包。 */
   private async findDarwinApplicationWithMetadata(bundleName: string): Promise<Nullable<string>> {
     const commandSpec = platformCompatibility.getDarwinApplicationMetadataSearchSpec(bundleName)
-    if (!commandSpec) {
-      return null
-    }
+    if (!commandSpec) return null
 
     try {
       const { stdout } = await execa(commandSpec.file, commandSpec.args, {
@@ -524,9 +484,7 @@ class DefaultEditorStore {
         .filter((line) => basename(line) === bundleName)
 
       for (const candidate of candidates) {
-        if (await this.pathExists(candidate)) {
-          return candidate
-        }
+        if (await this.pathExists(candidate)) return candidate
       }
     } catch (error) {
       this.log.debug('查询 macOS 应用元数据索引失败', {
@@ -544,9 +502,7 @@ class DefaultEditorStore {
     command: string,
     env: NodeJS.ProcessEnv
   ): Promise<Nullable<string>> {
-    if (isAbsolute(command) || platformCompatibility.isPathLikeCommand(command)) {
-      return (await this.isExecutable(command)) ? command : null
-    }
+    if (isAbsolute(command) || platformCompatibility.isPathLikeCommand(command)) return (await this.isExecutable(command)) ? command : null
 
     const lookupEnv = {
       ...process.env,
@@ -559,9 +515,7 @@ class DefaultEditorStore {
     for (const pathEntry of pathEntries) {
       for (const executableCandidate of executableCandidates) {
         const candidate = join(pathEntry, executableCandidate)
-        if (await this.isExecutable(candidate)) {
-          return candidate
-        }
+        if (await this.isExecutable(candidate)) return candidate
       }
     }
 
@@ -574,9 +528,7 @@ class DefaultEditorStore {
       await access(path, constants.F_OK)
       return true
     } catch (error) {
-      if (isMissingPathError(error)) {
-        return false
-      }
+      if (isMissingPathError(error)) return false
 
       this.log.debug('检查默认编辑器路径是否存在失败', { path, error })
       return false
@@ -589,9 +541,7 @@ class DefaultEditorStore {
       await access(path, constants.X_OK)
       return true
     } catch (error) {
-      if (isMissingPathError(error)) {
-        return false
-      }
+      if (isMissingPathError(error)) return false
 
       this.log.debug('检查默认编辑器可执行位失败', { path, error })
       return false

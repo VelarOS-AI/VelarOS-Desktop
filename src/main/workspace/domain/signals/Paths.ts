@@ -9,9 +9,7 @@ import {
  */
 export function normalizeWorkspaceRelativePath(raw: string): Nullable<string> {
   const rel = raw.replace(/\\/g, '/').replace(/^\/+/, '').trim()
-  if (!rel || rel.includes('..')) {
-    return null
-  }
+  if (!rel || rel.includes('..')) return null
   return rel
 }
 

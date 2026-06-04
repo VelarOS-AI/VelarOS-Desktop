@@ -498,9 +498,7 @@ export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
   .omit({ op: true })
   .strict()
   .superRefine((value, issueCtx) => {
-    if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) {
-      return
-    }
+    if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) return
 
     issueCtx.addIssue({
       code: 'custom',
@@ -612,9 +610,7 @@ export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCt
     value.pageIds.length +
     value.pageIn.length +
     value.pageOut.length
-  if (targetCount > 0) {
-    return
-  }
+  if (targetCount > 0) return
   issueCtx.addIssue({
     code: 'custom',
     message:
@@ -718,25 +714,15 @@ function splitIdentifierSearchTerm(term: string): string[] {
 }
 
 function stemEnglishSearchTerm(term: string): string {
-  if (!/^[a-z]+$/.test(term) || term.length <= 3) {
-    return term
-  }
-  if (term.endsWith('ies') && term.length > 4) {
-    return `${term.slice(0, -3)}y`
-  }
+  if (!/^[a-z]+$/.test(term) || term.length <= 3) return term
+  if (term.endsWith('ies') && term.length > 4) return `${term.slice(0, -3)}y`
   if (term.endsWith('ing') && term.length > 5) {
     const stem = term.slice(0, -3)
     return /([a-z])\1$/.test(stem) ? stem.slice(0, -1) : stem
   }
-  if (term.endsWith('ed') && term.length > 4) {
-    return term.slice(0, -2)
-  }
-  if (term.endsWith('es') && term.length > 4) {
-    return term.slice(0, -2)
-  }
-  if (term.endsWith('s') && !term.endsWith('ss')) {
-    return term.slice(0, -1)
-  }
+  if (term.endsWith('ed') && term.length > 4) return term.slice(0, -2)
+  if (term.endsWith('es') && term.length > 4) return term.slice(0, -2)
+  if (term.endsWith('s') && !term.endsWith('ss')) return term.slice(0, -1)
   return term
 }
 
@@ -803,9 +789,7 @@ function scoreCard(
   terms: readonly string[],
   context: ToolSearchScoreContext
 ): number {
-  if (terms.isEmpty) {
-    return 0
-  }
+  if (terms.isEmpty) return 0
 
   const aliasText = card.aliases.join(' ')
   const searchHintText = card.searchHints.join(' ')
@@ -833,9 +817,7 @@ function buildMatchSignal(
   terms: readonly string[]
 ): Nullable<ToolMatchSignal> {
   const matchedTerms = [...new Set(matchedTermsForField(value, terms))].slice(0, 8)
-  if (matchedTerms.isEmpty) {
-    return null
-  }
+  if (matchedTerms.isEmpty) return null
   return {
     field,
     terms: matchedTerms,
@@ -892,9 +874,7 @@ function categoryKindForCategory(categoryId: ToolCategoryId): ToolMapCategoryKin
 }
 
 function activationCapabilityIdForCard(card: ToolDiscoveryCard): Nullable<string> {
-  if (card.kind === 'plugin') {
-    return null
-  }
+  if (card.kind === 'plugin') return null
   return activationCapabilityIdForCategory(card.categoryId)
 }
 
@@ -1114,8 +1094,7 @@ function withActivationDependencies(
 }
 
 function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide {
-  if (card.availability === 'visible') {
-    return withActivationDependencies(card, {
+  if (card.availability === 'visible') return withActivationDependencies(card, {
       method: 'direct_call',
       summary: '已在本轮 AI SDK tools 中暴露完整 schema，可直接调用。',
       pageIn: [],
@@ -1123,12 +1102,10 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
       nextTool: card.kind === 'tool' ? card.name : null,
       notes: ['按当前工具 schema 直接构造参数。'],
     })
-  }
 
   if (card.availability === 'loadable') {
     if (!card.reflectEligible) {
-      if (card.kind === 'capability') {
-        return withActivationDependencies(card, {
+      if (card.kind === 'capability') return withActivationDependencies(card, {
           method: 'page_in_only',
           summary:
             '该能力已预授权但尚未启用；用 tool_replace page-in 启用能力，下一轮再按具体工具页状态调用目标工具。',
@@ -1140,7 +1117,6 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
             'tool_read 可查看能力状态和依赖；需要执行任务时读取具体工具页的 inputSchema。',
           ],
         })
-      }
 
       const controlTool = isControlRoleToolPage(card)
       return withActivationDependencies(card, {
@@ -1377,9 +1353,7 @@ function pageIdsForCategories(
   toolOsStates: readonly ToolOsState[] = []
 ): string[] {
   const categoryFilter = buildToolSpaceCategoryFilter([...categoryIds])
-  if (!categoryFilter) {
-    return []
-  }
+  if (!categoryFilter) return []
 
   const kindFilter = new Set<ToolDiscoveryKind>(kinds)
   const toolOsStateFilter = toolOsStates.isEmpty ? null : new Set<ToolOsState>(toolOsStates)
@@ -1417,9 +1391,7 @@ function capabilityPageIdsForCategories(
     categoryIds
       .map(activationCapabilityIdForCategory)
       .filter((id) => {
-        if (!toolOsStateFilter) {
-          return true
-        }
+        if (!toolOsStateFilter) return true
         const card = cardsById.get(id)
         return !!card && toolOsStateFilter.has(card.toolOsState)
       })
@@ -1577,9 +1549,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function collectSchemaSearchText(value: unknown, output: string[], depth = 0): void {
-  if (depth > 6 || output.length > 240) {
-    return
-  }
+  if (depth > 6 || output.length > 240) return
   if (typeof value === 'string') {
     output.push(value)
     output.push(...splitIdentifierSearchTerm(value))
@@ -1595,9 +1565,7 @@ function collectSchemaSearchText(value: unknown, output: string[], depth = 0): v
     }
     return
   }
-  if (!isPlainObject(value)) {
-    return
-  }
+  if (!isPlainObject(value)) return
   for (const [key, item] of Object.entries(value)) {
     output.push(key)
     output.push(...splitIdentifierSearchTerm(key))
@@ -1608,9 +1576,7 @@ function collectSchemaSearchText(value: unknown, output: string[], depth = 0): v
 function schemaSearchText(
   resolvedSchema: Nullable<{ profileId: string; description: string; schema: unknown }>
 ): string {
-  if (!resolvedSchema) {
-    return ''
-  }
+  if (!resolvedSchema) return ''
   const pieces = [resolvedSchema.profileId, resolvedSchema.description]
   collectSchemaSearchText(resolvedSchema.schema, pieces)
   return pieces.join(' ')
@@ -1704,9 +1670,7 @@ export function searchToolDiscoveryCards(
     .map((card) => ({ card, score: scoreCard(card, terms, scoreContext) }))
     .filter((entry) => entry.score > 0)
     .sort((left, right) => {
-      if (right.score !== left.score) {
-        return right.score - left.score
-      }
+      if (right.score !== left.score) return right.score - left.score
       return left.card.name.localeCompare(right.card.name)
     })
   const topScore = scored[0]?.score ?? 0
@@ -1765,9 +1729,7 @@ export function searchToolDiscoveryCards(
 }
 
 function parseToolSpaceCursor(cursor: Nullable<string> | undefined): number {
-  if (!cursor) {
-    return 0
-  }
+  if (!cursor) return 0
 
   const value = Number(cursor)
   return Number.isSafeInteger(value) && value >= 0 ? value : 0
@@ -1794,12 +1756,8 @@ function filterToolSpaceCards(
     .filter((card) => !toolOsStateFilter || toolOsStateFilter.has(card.toolOsState))
     .filter((card) => !categoryFilter || categoryFilter.has(card.categoryId))
     .sort((left, right) => {
-      if (left.kind !== right.kind) {
-        return left.kind.localeCompare(right.kind)
-      }
-      if (left.categoryId !== right.categoryId) {
-        return left.categoryId.localeCompare(right.categoryId)
-      }
+      if (left.kind !== right.kind) return left.kind.localeCompare(right.kind)
+      if (left.categoryId !== right.categoryId) return left.categoryId.localeCompare(right.categoryId)
       return left.name.localeCompare(right.name)
     })
 }
@@ -1851,9 +1809,7 @@ function toolMapParameterAdjustments(
   input: z.output<typeof toolSpaceMapSchema>,
   effectiveMaxToolsPerCategory: number
 ) {
-  if (effectiveMaxToolsPerCategory === input.maxToolsPerCategory) {
-    return []
-  }
+  if (effectiveMaxToolsPerCategory === input.maxToolsPerCategory) return []
 
   return [
     {
@@ -2103,9 +2059,7 @@ function readToolSchema(
   ctx: ToolContext,
   card: ToolDiscoveryCard
 ): Nullable<{ profileId: string; description: string; schema: unknown }> {
-  if (card.kind !== 'tool' || !ctx.describeToolInputSchema) {
-    return null
-  }
+  if (card.kind !== 'tool' || !ctx.describeToolInputSchema) return null
 
   return ctx.describeToolInputSchema(card.name)
 }
@@ -2346,36 +2300,30 @@ function resolveWorkspaceRootBootstrapRecommendation(
   userActionHint: Nullable<string>
 } {
   const missingWorkspaceRoot = hasToolSpaceReason(blockedDetails, 'workspace', 'missing_root')
-  if (!missingWorkspaceRoot) {
-    return {
+  if (!missingWorkspaceRoot) return {
       missingWorkspaceRoot: false,
       recommendedPageIn: [],
       recommendedTools: [],
       userActionHint: null,
     }
-  }
 
   const workspaceRootTool = cardsById.get('tool:workspace_roots')
-  if (workspaceRootTool?.availability === 'visible') {
-    return {
+  if (workspaceRootTool?.availability === 'visible') return {
       missingWorkspaceRoot: true,
       recommendedPageIn: [],
       recommendedTools: ['workspace_roots'],
       userActionHint: null,
     }
-  }
   if (
     workspaceRootTool &&
     (workspaceRootTool.availability === 'loadable' ||
       workspaceRootTool.availability === 'requires_approval')
-  ) {
-    return {
+  ) return {
       missingWorkspaceRoot: true,
       recommendedPageIn: ['tool:workspace_roots'],
       recommendedTools: [],
       userActionHint: null,
     }
-  }
 
   return {
     missingWorkspaceRoot: true,
@@ -2397,34 +2345,20 @@ function buildReplaceNextTurnHint(input: {
   missingWorkspaceRoot: boolean
 }): string {
   if (input.missingWorkspaceRoot) {
-    if (!input.recommendedTools.isEmpty) {
-      return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 workspace_roots(action=list/add/switch) 确认或进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。'
-    }
-    if (!input.recommendedPageIn.isEmpty) {
-      return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 workspace_roots(action=list/add/switch) 进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。`
-    }
+    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 workspace_roots(action=list/add/switch) 确认或进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。'
+    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 workspace_roots(action=list/add/switch) 进入用户项目 root；如果还没有有效项目路径，先向用户请求真实绝对路径。`
     return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请先让用户添加或切换工作区 root。'}`
   }
 
-  if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) {
-    return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。'
-  }
+  if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。'
 
-  if (!input.recommendedTools.isEmpty) {
-    return `没有新的工具页被换入；目标页不可用。下一步直接调用 ${input.recommendedTools.join(', ')}，不要重复 page-in unavailable targets。`
-  }
+  if (!input.recommendedTools.isEmpty) return `没有新的工具页被换入；目标页不可用。下一步直接调用 ${input.recommendedTools.join(', ')}，不要重复 page-in unavailable targets。`
 
-  if (!input.recommendedPageIn.isEmpty) {
-    return `没有新的工具页被换入；目标页不可用。先 tool_replace(pageIn:${JSON.stringify(input.recommendedPageIn)}) 换入推荐页，下一轮调用真实工具；不要重复 page-in unavailable targets。`
-  }
+  if (!input.recommendedPageIn.isEmpty) return `没有新的工具页被换入；目标页不可用。先 tool_replace(pageIn:${JSON.stringify(input.recommendedPageIn)}) 换入推荐页，下一轮调用真实工具；不要重复 page-in unavailable targets。`
 
-  if (!input.requiresApprovalDetails.isEmpty || !input.requiresUserActionDetails.isEmpty) {
-    return '没有新的工具页被换入；请根据 requiresApprovalDetails / requiresUserActionDetails 的 reasons 处理授权、插件或用户动作。'
-  }
+  if (!input.requiresApprovalDetails.isEmpty || !input.requiresUserActionDetails.isEmpty) return '没有新的工具页被换入；请根据 requiresApprovalDetails / requiresUserActionDetails 的 reasons 处理授权、插件或用户动作。'
 
-  if (!input.skippedPageDetails.isEmpty) {
-    return '没有新的工具页被换入；请查看 skippedPageDetails 的 reasons，并改用可见工具、换入推荐页或重新查询工具页。'
-  }
+  if (!input.skippedPageDetails.isEmpty) return '没有新的工具页被换入；请查看 skippedPageDetails 的 reasons，并改用可见工具、换入推荐页或重新查询工具页。'
 
   return '没有新的工具页被换入；请回到 tool_find/tool_page/tool_read 重新确认目标页。'
 }
@@ -2660,18 +2594,10 @@ async function previewToolSpacePagesReplacement(
 }
 
 export async function runToolSpace(ctx: ToolContext, input: z.output<typeof toolSpaceSchema>) {
-  if (input.op === 'find') {
-    return searchToolDiscoveryCards(ctx, input)
-  }
-  if (input.op === 'page') {
-    return pageToolDiscoveryCards(ctx, input)
-  }
-  if (input.op === 'map') {
-    return mapToolDiscoveryCards(ctx, input)
-  }
-  if (input.op === 'read') {
-    return describeToolDiscoveryCards(ctx, input)
-  }
+  if (input.op === 'find') return searchToolDiscoveryCards(ctx, input)
+  if (input.op === 'page') return pageToolDiscoveryCards(ctx, input)
+  if (input.op === 'map') return mapToolDiscoveryCards(ctx, input)
+  if (input.op === 'read') return describeToolDiscoveryCards(ctx, input)
 
   return replaceToolSpacePages(ctx, input)
 }
@@ -2719,8 +2645,7 @@ export async function runToolBatch(
     }
   }
 
-  if (input.action === 'discover') {
-    return {
+  if (input.action === 'discover') return {
       action: input.action,
       dryRun,
       filters: summarizeToolBatchFilters(input, resolved),
@@ -2735,7 +2660,6 @@ export async function runToolBatch(
         '这是批量发现结果；需要读取 schema 时用 tool_batch(action:"read")，需要下一轮暴露工具时用 tool_batch(action:"import" 或 "replace")。',
       message: 'ContextOS 批量工具发现已处理。',
     }
-  }
 
   const shouldPlanReplacement =
     input.action === 'plan' ||

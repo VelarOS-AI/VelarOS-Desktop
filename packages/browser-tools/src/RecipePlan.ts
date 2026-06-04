@@ -69,49 +69,41 @@ function buildRecipeStepPlan(
   // condition 支持 {{inputName}} 占位；解析后为空则跳过该步骤。
   if (isPresent(step.condition)) {
     const resolved = step.condition.replace(/\{\{(\w+)\}\}/g, (_m, key) => inputs[key] ?? '')
-    if (!resolved.trim()) {
-      return {
+    if (!resolved.trim()) return {
         step,
         status: 'skipped',
         action: null,
         message: `条件不满足（condition: ${step.condition}），已跳过。`,
       }
-    }
   }
 
   // 只执行 runner 支持的步骤类型，且必须有 target。
-  if (!isExecutableRecipeStep(step) || !step.target) {
-    return {
+  if (!isExecutableRecipeStep(step) || !step.target) return {
       step,
       status: 'skipped',
       action: null,
       message: step.target ? '不可执行步骤，已跳过。' : '缺少 target，已跳过。',
     }
-  }
 
   // fill_field 需要 input schema，并从调用方 inputs 中取值。
   if (step.kind === 'fill_field') {
-    if (!step.input) {
-      return {
+    if (!step.input) return {
         step,
         status: 'skipped',
         action: null,
         message: '缺少 input schema，已跳过。',
       }
-    }
 
     const inputName = step.input.name
     const hasInput = !Object.is(inputs[inputName], undefined)
     // 必填输入缺失会阻止真实执行；可选输入缺失只跳过该步骤。
-    if (!hasInput) {
-      return {
+    if (!hasInput) return {
         step,
         status: step.input.required ? 'missing_input' : 'skipped',
         action: null,
         message: step.input.required ? `缺少必填输入：${inputName}` : `缺少可选输入：${inputName}`,
         inputName,
       }
-    }
 
     // input 存在时生成 fill 动作。
     return {

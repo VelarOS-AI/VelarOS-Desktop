@@ -28,9 +28,7 @@ class MemoryText {
 
   public getTaskPathHints(messages: ModelMessage[]): string[] {
     const task = this.extractLatestUserText(messages)
-    if (!task) {
-      return []
-    }
+    if (!task) return []
 
     const rawMatches = task.match(/[`'"]?([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+|[A-Za-z0-9_.-]+\.[A-Za-z0-9]+)[`'"]?/g) ?? []
     const hints = rawMatches
@@ -44,9 +42,7 @@ class MemoryText {
 
   public getTaskSymbolHints(messages: ModelMessage[]): string[] {
     const task = this.extractLatestUserText(messages)
-    if (!task) {
-      return []
-    }
+    if (!task) return []
 
     const rawMatches = task.match(/[`'"]?([A-Za-z_$][\w$]{2,})[`'"]?/g) ?? []
     return rawMatches
@@ -58,14 +54,10 @@ class MemoryText {
 
   public buildRecallQuery(messages: ModelMessage[], workspaceRoot: string): string {
     const task = this.extractLatestUserText(messages)
-    if (task) {
-      return task
-    }
+    if (task) return task
 
     const pathHints = this.getTaskPathHints(messages)
-    if (!pathHints.isEmpty) {
-      return pathHints.join(' ')
-    }
+    if (!pathHints.isEmpty) return pathHints.join(' ')
 
     return basename(workspaceRoot) || 'coding'
   }
@@ -111,9 +103,7 @@ class MemoryText {
 
   private isLikelySymbolHint(value: string): boolean {
     const normalized = value.trim()
-    if (normalized.length < 3) {
-      return false
-    }
+    if (normalized.length < 3) return false
 
     const commonWords = new Set([
       'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'file', 'files',
@@ -121,9 +111,7 @@ class MemoryText {
       'build', 'test', 'lint', 'code', 'task', 'project',
     ])
 
-    if (commonWords.has(normalized.toLowerCase())) {
-      return false
-    }
+    if (commonWords.has(normalized.toLowerCase())) return false
 
     return /[A-Z_$]/.test(normalized) || normalized.includes('_') || normalized.includes('$')
   }

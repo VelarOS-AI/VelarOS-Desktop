@@ -91,9 +91,7 @@ export class ChatStreamSessionLog {
   }
 
   private trim(entries: ChatStreamLogEntry[]): ChatStreamLogEntry[] {
-    if (entries.length <= this.maxEntries) {
-      return entries
-    }
+    if (entries.length <= this.maxEntries) return entries
 
     return entries.slice(entries.length - this.maxEntries)
   }

@@ -128,12 +128,10 @@ export class MemoryMaintenance {
       MemoryConfig.SESSION_AUTO_ARCHIVE_BATCH_LIMIT
     )
 
-    if (candidates.isEmpty) {
-      return {
+    if (candidates.isEmpty) return {
         archivedSessionMemories: 0,
         failedArchives: 0,
       }
-    }
 
     let archivedSessionMemories = 0
     let failedArchives = 0

@@ -45,9 +45,7 @@ export class ReminderScheduler {
   /** 找到首个匹配的 producer 并返回渲染文本与 producerId；按 scope 标记已发。 */
   public consume(trigger: ReminderTrigger, input: RuntimeReminderInput): Nullable<RuntimeReminderConsumeResult> {
     const candidate = this.selectCandidate(trigger, input)
-    if (!candidate) {
-      return null
-    }
+    if (!candidate) return null
 
     this.markIssued(candidate.producer, candidate.scopeKey)
     return { producerId: candidate.producer.id, text: candidate.text }
@@ -59,14 +57,10 @@ export class ReminderScheduler {
    */
   public consumeProducer(producerId: string, input: RuntimeReminderInput): Nullable<string> {
     const producer = this.producers.get(producerId)
-    if (!producer) {
-      return null
-    }
+    if (!producer) return null
 
     const candidate = this.evaluateProducer(producer, input)
-    if (!candidate) {
-      return null
-    }
+    if (!candidate) return null
 
     this.markIssued(producer, candidate.scopeKey)
     return candidate.text
@@ -80,9 +74,7 @@ export class ReminderScheduler {
   /** 与 consume 相同的选择逻辑，但不标记已发；返回 producerId 供调用方比对。 */
   public peekWithProducer(trigger: ReminderTrigger, input: RuntimeReminderInput): Nullable<RuntimeReminderConsumeResult> {
     const candidate = this.selectCandidate(trigger, input)
-    if (!candidate) {
-      return null
-    }
+    if (!candidate) return null
 
     return { producerId: candidate.producer.id, text: candidate.text }
   }
@@ -111,9 +103,7 @@ export class ReminderScheduler {
 
     for (const producer of matched) {
       const evaluation = this.evaluateProducer(producer, input)
-      if (evaluation) {
-        return { producer, ...evaluation }
-      }
+      if (evaluation) return { producer, ...evaluation }
     }
 
     return null
@@ -125,18 +115,12 @@ export class ReminderScheduler {
     input: RuntimeReminderInput
   ): Nullable<{ scopeKey: string; text: string }> {
     const scopeKey = this.resolveScopeKey(producer.scope, input)
-    if (this.hasIssued(producer.id, scopeKey)) {
-      return null
-    }
+    if (this.hasIssued(producer.id, scopeKey)) return null
 
-    if (!producer.when(input)) {
-      return null
-    }
+    if (!producer.when(input)) return null
 
     const text = producer.render(input)?.trim()
-    if (!text) {
-      return null
-    }
+    if (!text) return null
 
     return { scopeKey, text }
   }
@@ -163,9 +147,7 @@ export class ReminderScheduler {
   }
 
   private markIssued(producer: RuntimeReminderProducer, scopeKey: string): void {
-    if (scopeKey.startsWith('floating:')) {
-      return
-    }
+    if (scopeKey.startsWith('floating:')) return
 
     let bucket = this.issued.get(producer.id)
     if (!bucket) {

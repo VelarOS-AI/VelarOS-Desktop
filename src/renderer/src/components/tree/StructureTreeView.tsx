@@ -94,17 +94,13 @@ function renderNodeCircles({
         key={node.id}
         className={cx('nodeGroup', isActive && 'nodeGroupActive', isSelected && 'nodeGroupSelected')}
         onClick={(event) => {
-          if (event.button !== 0) {
-            return
-          }
+          if (event.button !== 0) return
           event.stopPropagation()
           onSelectNode(node.id)
         }}
         onContextMenu={(event) => openNodeContextMenu(node.id, event, onContextMenuNode)}
         onPointerDown={(event) => {
-          if (event.button !== 2) {
-            return
-          }
+          if (event.button !== 2) return
           openNodeContextMenu(node.id, event, onContextMenuNode)
         }}
         onMouseEnter={(event) =>
@@ -154,9 +150,7 @@ export function StructureTreeView({
 
   const centerLayout = useCallback((): void => {
     const viewport = viewportRef.current
-    if (!viewport) {
-      return
-    }
+    if (!viewport) return
     const nextPan = {
       x: Math.max(8, (viewport.clientWidth - layout.width) / 2),
       y: Math.max(8, (viewport.clientHeight - layout.height) / 2),
@@ -167,14 +161,10 @@ export function StructureTreeView({
 
   const zoomAt = useCallback((clientX: number, clientY: number, nextScale: number): void => {
     const viewport = viewportRef.current
-    if (!viewport) {
-      return
-    }
+    if (!viewport) return
     const clamped = clampScale(nextScale)
     const currentScale = scaleRef.current
-    if (clamped === currentScale) {
-      return
-    }
+    if (clamped === currentScale) return
     const rect = viewport.getBoundingClientRect()
     const localX = clientX - rect.left
     const localY = clientY - rect.top
@@ -193,9 +183,7 @@ export function StructureTreeView({
   const zoomByStep = useCallback(
     (delta: number): void => {
       const viewport = viewportRef.current
-      if (!viewport) {
-        return
-      }
+      if (!viewport) return
       const rect = viewport.getBoundingClientRect()
       zoomAt(
         rect.left + rect.width / 2,
@@ -220,9 +208,7 @@ export function StructureTreeView({
 
   useEffect(() => {
     const viewport = viewportRef.current
-    if (!viewport) {
-      return
-    }
+    if (!viewport) return
     const handleWheel = (event: WheelEvent): void => {
       event.preventDefault()
       const zoomFactor = Math.exp(-event.deltaY * 0.002)
@@ -247,9 +233,7 @@ export function StructureTreeView({
         className={cx('viewport', isPanning && 'viewportPanning', className)}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
-          if (event.button !== 1) {
-            return
-          }
+          if (event.button !== 1) return
           event.preventDefault()
           panSessionRef.current = {
             pointerId: event.pointerId,
@@ -263,9 +247,7 @@ export function StructureTreeView({
         }}
         onPointerMove={(event) => {
           const session = panSessionRef.current
-          if (!session || session.pointerId !== event.pointerId) {
-            return
-          }
+          if (!session || session.pointerId !== event.pointerId) return
           const nextPan = {
             x: session.originX + (event.clientX - session.startX),
             y: session.originY + (event.clientY - session.startY),

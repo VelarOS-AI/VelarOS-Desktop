@@ -416,13 +416,9 @@ class RunContext {
     messages: ModelMessage[]
   ): Nullable<string> {
     const snapshot = codingSession.getSnapshot()
-    if (snapshot.hasWorkspaceInspection || !codingSignals) {
-      return null
-    }
+    if (snapshot.hasWorkspaceInspection || !codingSignals) return null
 
-    if (!this.contextHelper.hasStrongCodingSignals(codingSignals)) {
-      return null
-    }
+    if (!this.contextHelper.hasStrongCodingSignals(codingSignals)) return null
 
     return this.memoryHelper.buildCodingPreflightReminder(
       this.createCodingContext(messages, codingSignals)
@@ -434,9 +430,7 @@ class RunContext {
     codingSignals: Nullable<CodingContextSignals>,
     messages: ModelMessage[]
   ): Nullable<string> {
-    if (!codingSignals || !this.contextHelper.hasStrongCodingSignals(codingSignals)) {
-      return null
-    }
+    if (!codingSignals || !this.contextHelper.hasStrongCodingSignals(codingSignals)) return null
 
     return this.memoryHelper.buildInitialCodingStrategyReminder(
       this.createCodingContext(messages, codingSignals)
@@ -449,9 +443,7 @@ class RunContext {
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]
   ): Nullable<string> {
-    if (!codingSignals || codingSession.getSnapshot().hasWorkspaceInspection) {
-      return null
-    }
+    if (!codingSignals || codingSession.getSnapshot().hasWorkspaceInspection) return null
 
     return this.memoryHelper.buildStalledCodingRecoveryReminder(
       this.createCodingContext(messages, codingSignals)
@@ -464,14 +456,10 @@ class RunContext {
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]
   ): Nullable<string> {
-    if (!codingSignals) {
-      return null
-    }
+    if (!codingSignals) return null
 
     const failure = codingSession.getSnapshot().activeVerificationFailure
-    if (!failure) {
-      return null
-    }
+    if (!failure) return null
 
     return this.memoryHelper.buildFailedVerificationRecoveryReminder({
       ...this.createCodingContext(messages, codingSignals),
@@ -495,9 +483,7 @@ class RunContext {
   private buildRecalledMemoryTraces(
     signals: LooseOptional<CodingContextSignals>
   ): RecalledMemoryTrace[] {
-    if (!signals) {
-      return []
-    }
+    if (!signals) return []
 
     const records: RecalledMemoryTrace[] = []
     const seen = new Set<string>()
@@ -506,9 +492,7 @@ class RunContext {
       memory: Nullable<MemoryRecord>,
       sourceRole: RecalledMemoryTrace['sourceRole']
     ): void => {
-      if (!memory || seen.has(memory.id)) {
-        return
-      }
+      if (!memory || seen.has(memory.id)) return
 
       seen.add(memory.id)
       records.push({

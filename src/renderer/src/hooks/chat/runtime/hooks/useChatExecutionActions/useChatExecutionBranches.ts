@@ -63,12 +63,8 @@ function hasActiveRun(session: ChatSession, streaming: boolean): boolean {
 }
 
 function branchLimitMessage(locale: AppLocale, reason: BranchCreateLimitReason): string {
-  if (reason === 'max-depth') {
-    return translateMessage(locale, 'chat.branchMaxDepth', { max: String(SessionBranchMaxDepth) })
-  }
-  if (reason === 'max-count') {
-    return translateMessage(locale, 'chat.branchMaxCount', { max: String(SessionBranchMaxRetained) })
-  }
+  if (reason === 'max-depth') return translateMessage(locale, 'chat.branchMaxDepth', { max: String(SessionBranchMaxDepth) })
+  if (reason === 'max-count') return translateMessage(locale, 'chat.branchMaxCount', { max: String(SessionBranchMaxRetained) })
   return readMessage(locale, 'chat.branchNotFound')
 }
 
@@ -145,9 +141,7 @@ export function useChatExecutionBranches({
       await withWorkspaceMutationLock(async () => {
       const session = getActiveSession(stateRef.current)
       const sessionId = session.id
-      if (branchId === session.activeBranchId) {
-        return
-      }
+      if (branchId === session.activeBranchId) return
       assertIdle(session)
 
       const target = findBranch(session, branchId)
@@ -194,9 +188,7 @@ export function useChatExecutionBranches({
         throw new AppError('VALIDATION', readMessage(locale, 'chat.branchDeleteActive'))
       }
       const target = findBranch(session, branchId)
-      if (!isPresent(target)) {
-        return
-      }
+      if (!isPresent(target)) return
       if (branchHasChildren(session.branches, branchId)) {
         throw new AppError('VALIDATION', readMessage(locale, 'chat.branchDeleteHasChildren'))
       }

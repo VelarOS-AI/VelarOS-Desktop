@@ -15,9 +15,7 @@ function stripFileReferenceLocation(value: string): string {
 }
 
 function normalizeFileUrlPath(href: string): Nullable<string> {
-  if (!FileUrlPattern.test(href)) {
-    return null
-  }
+  if (!FileUrlPattern.test(href)) return null
 
   return URL.canParse(href) ? new URL(href).pathname : href.replace(FileUrlPattern, '')
 }
@@ -30,9 +28,7 @@ export function isMessageMarkdownFileReference(value: string): boolean {
     ExternalNonWebLinkPattern.test(trimmed) ||
     /[(){}[\]]/u.test(trimmed) ||
     /(?:^|\s)(?:cd|node|npm|npx|pnpm|yarn|bun|python|python3|sh|bash|zsh|git)\s/u.test(trimmed)
-  ) {
-    return false
-  }
+  ) return false
 
   return FileReferencePattern.test(trimmed)
 }
@@ -40,31 +36,21 @@ export function isMessageMarkdownFileReference(value: string): boolean {
 export function normalizeMessageMarkdownFileReference(value: string): Nullable<string> {
   const trimmed = value.trim()
   const fileUrlPath = normalizeFileUrlPath(trimmed)
-  if (fileUrlPath) {
-    return stripFileReferenceLocation(fileUrlPath)
-  }
+  if (fileUrlPath) return stripFileReferenceLocation(fileUrlPath)
 
-  if (!isMessageMarkdownFileReference(trimmed)) {
-    return null
-  }
+  if (!isMessageMarkdownFileReference(trimmed)) return null
 
   return stripFileReferenceLocation(trimmed)
 }
 
 export function resolveMessageMarkdownHrefTarget(href: string): MessageMarkdownHrefTarget {
   const link = href.trim()
-  if (WebLinkPattern.test(link)) {
-    return { kind: 'web', url: link }
-  }
+  if (WebLinkPattern.test(link)) return { kind: 'web', url: link }
 
-  if (ExternalNonWebLinkPattern.test(link)) {
-    return { kind: 'external-protocol', url: link }
-  }
+  if (ExternalNonWebLinkPattern.test(link)) return { kind: 'external-protocol', url: link }
 
   const filePath = normalizeMessageMarkdownFileReference(link)
-  if (filePath) {
-    return { kind: 'workspace-file', path: filePath }
-  }
+  if (filePath) return { kind: 'workspace-file', path: filePath }
 
   return { kind: 'passthrough', href }
 }

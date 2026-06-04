@@ -9,9 +9,7 @@ interface DomOutlineEntry {
 
 function getElementLabel(element: Element): Nullable<string> {
   const ariaLabel = element.getAttribute('aria-label')?.trim()
-  if (ariaLabel) {
-    return ariaLabel.truncate(90)
-  }
+  if (ariaLabel) return ariaLabel.truncate(90)
 
   const text = element.textContent?.replace(/\s+/g, ' ').trim()
   return text ? text.truncate(90) : null
@@ -24,18 +22,14 @@ function shouldSkipElement(element: Element): boolean {
 
 function readClassName(element: Element): Nullable<string> {
   const className = element.getAttribute('class')?.trim()
-  if (!className) {
-    return null
-  }
+  if (!className) return null
 
   return className.split(/\s+/).slice(0, 3).join(' ')
 }
 
 export function collectDomOutline(limit = 160): DomOutlineEntry[] {
   const body = document.body
-  if (!body) {
-    return []
-  }
+  if (!body) return []
 
   const entries: DomOutlineEntry[] = []
   const queue: Array<{ element: Element; depth: number }> = [{ element: body, depth: 0 }]

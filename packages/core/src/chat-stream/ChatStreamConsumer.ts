@@ -56,14 +56,10 @@ export class ChatStreamConsumer {
   }
 
   acceptAppliedSequence(sequence?: number): boolean {
-    if (!Number.isFinite(sequence)) {
-      return true
-    }
+    if (!Number.isFinite(sequence)) return true
 
     const next = Math.floor(sequence as number)
-    if (next <= this.appliedSequence) {
-      return false
-    }
+    if (next <= this.appliedSequence) return false
 
     this.appliedSequence = next
     return true

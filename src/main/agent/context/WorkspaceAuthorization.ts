@@ -46,15 +46,13 @@ class WorkspaceAuthorization {
     const approvalRisk = this.resolveWorkspaceApprovalRisk(args, rootPath)
 
     // 已是当前激活根：短路成功，不再弹授权卡。
-    if (wasActive) {
-      return this.buildWorkspaceAuthorizationDecision({
+    if (wasActive) return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
         switched: false,
         alreadyAuthorized: true,
         message: '目标工作区已经是当前激活工作区。',
       })
-    }
 
     // 本会话曾批准过该根：直接切换，不再打扰用户。
     if (isRegistered && hasSwitchAuthorization) {
@@ -80,8 +78,7 @@ class WorkspaceAuthorization {
     )
     autoApproved = isTrue(decision.autoApproved)
 
-    if (!decision.approved) {
-      return this.buildWorkspaceAuthorizationDecision({
+    if (!decision.approved) return this.buildWorkspaceAuthorizationDecision({
         approved: false,
         rootPath,
         switched: false,
@@ -91,7 +88,6 @@ class WorkspaceAuthorization {
           ? `用户拒绝进入工作区，并说明：${decision.message.trim()}`
           : '用户拒绝进入工作区，且没有提供原因。',
       })
-    }
 
     args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
     return this.buildWorkspaceAuthorizationDecision({
@@ -121,8 +117,7 @@ class WorkspaceAuthorization {
     const wasActive = args.workspaceRootService.getActiveRootPath(args.sessionId) === rootPath
 
     // 变更类操作要求目标根已激活；否则引导先切换/加入。
-    if (wasActive) {
-      return this.buildWorkspaceAuthorizationDecision({
+    if (wasActive) return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
         switched: false,
@@ -130,10 +125,8 @@ class WorkspaceAuthorization {
         authorizationScope: 'workspace',
         message: '目标工作区已经激活，工作区相关工具可直接执行。',
       })
-    }
 
-    if (!shouldActivateRoot) {
-      return this.buildWorkspaceAuthorizationDecision({
+    if (!shouldActivateRoot) return this.buildWorkspaceAuthorizationDecision({
         approved: false,
         rootPath,
         switched: false,
@@ -141,7 +134,6 @@ class WorkspaceAuthorization {
         rejectionMessage: null,
         message: '目标工作区尚未激活；当前策略要求先进入对应工作区后再执行工作区相关操作。',
       })
-    }
 
     const isRegistered = args.workspaceRootService.isWorkspaceRootRegistered(
       args.sessionId,
@@ -201,9 +193,7 @@ class WorkspaceAuthorization {
     if (
       args.workspaceRootService.isWorkspaceRootRegistered(args.sessionId, rootPath) ||
       args.workspaceRootService.hasWorkspaceSwitchAuthorization(args.sessionId, rootPath)
-    ) {
-      return 'low'
-    }
+    ) return 'low'
 
     return args.workspaceRootService.isPathInSessionWorkspace(args.sessionId, rootPath)
       ? 'low'
@@ -216,9 +206,7 @@ class WorkspaceAuthorization {
   ): string | undefined {
     const cwd = input.cwd?.trim()
     const targetPath = input.targetPath?.trim()
-    if (!targetPath) {
-      return cwd
-    }
+    if (!targetPath) return cwd
 
     if (isAbsolute(targetPath)) {
       const resolvedTargetPath = resolve(targetPath)
@@ -229,9 +217,7 @@ class WorkspaceAuthorization {
       return userRoot ?? dirname(resolvedTargetPath)
     }
 
-    if (!cwd) {
-      return targetPath
-    }
+    if (!cwd) return targetPath
 
     return resolve(
       args.workspaceRootService.resolveWorkspaceRootPath(args.sessionId, cwd),

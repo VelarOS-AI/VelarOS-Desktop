@@ -138,9 +138,7 @@ class ChatStreamSnapshotStore {
 
     managed.cleanupTimer = this.timers.after(TerminalSnapshotTtlMs, () => {
       const current = this.sessions.get(managed.log.sessionId)
-      if (!current || current !== managed || current.log.isOpen) {
-        return
-      }
+      if (!current || current !== managed || current.log.isOpen) return
       this.sessions.delete(managed.log.sessionId)
     })
   }

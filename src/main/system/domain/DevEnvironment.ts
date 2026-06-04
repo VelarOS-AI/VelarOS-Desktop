@@ -192,9 +192,7 @@ class DevEnvironmentAnalyzer {
       )
     )
     const relatedPorts = (snapshot.openPorts ?? []).filter((entry) => {
-      if (isPresent(targetPid) && entry.pid === targetPid) {
-        return true
-      }
+      if (isPresent(targetPid) && entry.pid === targetPid) return true
 
       return isPresent(targetPort) ? entry.port === targetPort : false
     })
@@ -224,17 +222,11 @@ class DevEnvironmentAnalyzer {
         onlyCurrentUser: true,
       })
       .filter((association) => {
-        if (isPresent(targetPid)) {
-          return association.process.pid === targetPid
-        }
+        if (isPresent(targetPid)) return association.process.pid === targetPid
 
-        if (projectContext?.project.path) {
-          return association.project?.path === projectContext.project.path
-        }
+        if (projectContext?.project.path) return association.project?.path === projectContext.project.path
 
-        if (isPresent(targetPort)) {
-          return association.ports.some((port) => port.port === targetPort)
-        }
+        if (isPresent(targetPort)) return association.ports.some((port) => port.port === targetPort)
 
         return isPresent(association.project)
       })
@@ -242,13 +234,9 @@ class DevEnvironmentAnalyzer {
       projectContext && !projectContext.runningTasks.isEmpty
       ? projectContext.runningTasks
       : snapshot.backgroundTasks.filter((task) => {
-          if (isPresent(targetPid) && task.pid === targetPid) {
-            return true
-          }
+          if (isPresent(targetPid) && task.pid === targetPid) return true
 
-          if (isPresent(targetPort) && task.ports.includes(targetPort)) {
-            return true
-          }
+          if (isPresent(targetPort) && task.ports.includes(targetPort)) return true
 
           return projectContext?.project.path
             ? this.projectAnalyzer.isPathWithinProject(projectContext.project.path, task.cwd)
@@ -311,13 +299,9 @@ class DevEnvironmentAnalyzer {
       return `当前最可能活跃项目是 ${projectContext.project.name}${branchText}${taskText}${portText}。`
     }
 
-    if (activeProject.project) {
-      return `当前最可能活跃项目是 ${activeProject.project.name}，但还没有收集到完整项目上下文。`
-    }
+    if (activeProject.project) return `当前最可能活跃项目是 ${activeProject.project.name}，但还没有收集到完整项目上下文。`
 
-    if (!runningTasks.isEmpty || !openPorts.isEmpty) {
-      return `当前没有明确推断出活跃项目，但机器上还有 ${runningTasks.length} 个后台任务和 ${openPorts.length} 个监听端口。`
-    }
+    if (!runningTasks.isEmpty || !openPorts.isEmpty) return `当前没有明确推断出活跃项目，但机器上还有 ${runningTasks.length} 个后台任务和 ${openPorts.length} 个监听端口。`
 
     return '当前没有明显的活跃开发现场信号。'
   }

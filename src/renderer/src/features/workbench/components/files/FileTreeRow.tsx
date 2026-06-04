@@ -73,9 +73,7 @@ export function FileTreeRow({
   const fileKind = entry.type === 'file' ? getFilePresentationKind({ fileName: entry.name }) : null
 
   useEffect(() => {
-    if (!node.isEditing) {
-      return
-    }
+    if (!node.isEditing) return
 
     inputRef.current?.focus()
     inputRef.current?.select()

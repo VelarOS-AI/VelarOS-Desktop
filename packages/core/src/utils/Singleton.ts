@@ -16,9 +16,7 @@ abstract class Singleton {
 
   protected constructor() {
     const singletonType = new.target
-    if (!singletonType) {
-      return
-    }
+    if (!singletonType) return
 
     if (Singleton.instantiatedTypes.has(singletonType)) {
       throw new AppError(

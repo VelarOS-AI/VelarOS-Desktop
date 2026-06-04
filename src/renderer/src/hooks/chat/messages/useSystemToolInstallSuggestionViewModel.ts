@@ -38,9 +38,7 @@ export function useSystemToolInstallSuggestionViewModel({
   const canInstall = suggestion.installAvailable && !!suggestion.installCommand
 
   const install = useLockFn(async (): Promise<void> => {
-    if (!canInstall || status === 'installing' || status === 'installed') {
-      return
-    }
+    if (!canInstall || status === 'installing' || status === 'installed') return
 
     setStatus('installing')
 

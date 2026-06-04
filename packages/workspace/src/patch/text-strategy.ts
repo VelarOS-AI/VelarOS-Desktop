@@ -41,9 +41,7 @@ export function textPatchStrategy(): PatchStrategy {
     },
     prepare(input: PatchStrategyInput): PreparedPatch[] {
       const op: any = input.intent.operation;
-      if (op.type === "create_file") {
-        return [patch(op.path, undefined, "", op.content, "core.text-patch", { op: "create_file", overwrite: !!op.overwrite })];
-      }
+      if (op.type === "create_file") return [patch(op.path, undefined, "", op.content, "core.text-patch", { op: "create_file", overwrite: !!op.overwrite })];
       if (op.type === "delete_file") {
         const snap = input.snapshot;
         if (!snap?.exists) throw new WorkspaceError("TARGET_NOT_FOUND", `无法删除不存在的文件：${op.path}`);
@@ -135,9 +133,7 @@ export function textPatchStrategy(): PatchStrategy {
             "请使用更具体的 anchorText，或重新读取文件后选择其它操作。"
           );
         }
-        if (op.skipIfAlreadyPresent && content.includes(op.text)) {
-          return [patch(snap.path, snap.revision, content, content, "core.text-patch", { op: "insert_text_at_anchor", noop: true })];
-        }
+        if (op.skipIfAlreadyPresent && content.includes(op.text)) return [patch(snap.path, snap.revision, content, content, "core.text-patch", { op: "insert_text_at_anchor", noop: true })];
         const at = op.position === "before" ? found.index : found.index + op.anchorText.length;
         const newContent = content.slice(0, at) + op.text + content.slice(at);
         return [

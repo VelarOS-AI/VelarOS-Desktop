@@ -42,9 +42,7 @@ export function useChatExecutionResolveConfirmation({
     ): Promise<void> => {
       const currentSession = getActiveSession(stateRef.current)
 
-      if (currentSession.runtime.status !== 'awaiting-confirmation') {
-        return
-      }
+      if (currentSession.runtime.status !== 'awaiting-confirmation') return
 
       const sessionId = currentSession.id
       const reconciled = await reconcileSessionPendingInteractionWithMain(currentSession)

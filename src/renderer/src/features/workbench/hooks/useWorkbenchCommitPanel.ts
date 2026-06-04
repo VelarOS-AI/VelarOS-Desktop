@@ -111,9 +111,7 @@ export function useWorkbenchCommitPanel({
   }, [changeItems])
 
   function warnUnsavedOpenTabs(): boolean {
-    if (!hasUnsavedOpenTabs) {
-      return false
-    }
+    if (!hasUnsavedOpenTabs) return false
 
     messageLatest.current.warning({
       title: t('workbench.gitUnsavedBlockedTitle'),
@@ -150,9 +148,7 @@ export function useWorkbenchCommitPanel({
   }
 
   function toggleGroupSelection(items: WorkbenchGitChangeItem[]): void {
-    if (items.isEmpty) {
-      return
-    }
+    if (items.isEmpty) return
 
     const paths = items.map((item) => item.path)
     const shouldDeselect = paths.every((path) => selectedCommitPaths.has(path))
@@ -203,13 +199,9 @@ export function useWorkbenchCommitPanel({
   }
 
   async function rollbackItems(items: WorkbenchGitChangeItem[]): Promise<void> {
-    if (items.isEmpty || pendingFileAction) {
-      return
-    }
+    if (items.isEmpty || pendingFileAction) return
 
-    if (warnUnsavedOpenTabs()) {
-      return
-    }
+    if (warnUnsavedOpenTabs()) return
 
     const confirmed =
       items.length === 1
@@ -218,9 +210,7 @@ export function useWorkbenchCommitPanel({
             tLatest.current('workbench.gitDiscardSelectedConfirm', { count: items.length })
           )
 
-    if (!confirmed) {
-      return
-    }
+    if (!confirmed) return
 
     try {
       setPendingFileAction(items.length === 1 ? `discard:${items[0].path}` : 'discard:selected')
@@ -274,13 +264,9 @@ export function useWorkbenchCommitPanel({
   }
 
   async function commitChanges(): Promise<void> {
-    if (!summary?.repository || status?.isClean || isCommitting) {
-      return
-    }
+    if (!summary?.repository || status?.isClean || isCommitting) return
 
-    if (warnUnsavedOpenTabs()) {
-      return
-    }
+    if (warnUnsavedOpenTabs()) return
 
     try {
       setCommitAction('commit')
@@ -317,17 +303,11 @@ export function useWorkbenchCommitPanel({
   }
 
   async function pushChanges(): Promise<void> {
-    if (!summary?.repository || isCommitting) {
-      return
-    }
+    if (!summary?.repository || isCommitting) return
 
-    if (warnUnsavedOpenTabs()) {
-      return
-    }
+    if (warnUnsavedOpenTabs()) return
 
-    if (!window.confirm(tLatest.current('workbench.gitPushConfirm'))) {
-      return
-    }
+    if (!window.confirm(tLatest.current('workbench.gitPushConfirm'))) return
 
     try {
       setCommitAction('push')
@@ -359,9 +339,7 @@ export function useWorkbenchCommitPanel({
   }
 
   async function generateCommitMessage(): Promise<void> {
-    if (!summary?.repository || status?.isClean || isGeneratingCommitMessage) {
-      return
-    }
+    if (!summary?.repository || status?.isClean || isGeneratingCommitMessage) return
 
     try {
       setIsGeneratingCommitMessage(true)
@@ -401,9 +379,7 @@ export function useWorkbenchCommitPanel({
     if (
       event.target instanceof HTMLElement &&
       isCommitPanelEditableKeyboardTarget(event.target.tagName, event.target.isContentEditable)
-    ) {
-      return
-    }
+    ) return
 
     if (isPrimaryShortcut && event.key.toLowerCase() === 'a') {
       event.preventDefault()

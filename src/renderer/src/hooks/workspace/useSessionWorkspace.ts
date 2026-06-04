@@ -82,16 +82,12 @@ export function useSessionWorkspace(
 
     try {
       const nextOverview = await ensureSessionWorkspaceHydratedWithIpc(owningSessionId)
-      if (!isActive(generation) || sessionIdRef.current !== owningSessionId) {
-        return
-      }
+      if (!isActive(generation) || sessionIdRef.current !== owningSessionId) return
 
       setOverview(nextOverview)
       setPersistedWorkspace(loadPersistedSessionWorkspace(owningSessionId))
     } catch (err) {
-      if (!isActive(generation) || sessionIdRef.current !== owningSessionId) {
-        return
-      }
+      if (!isActive(generation) || sessionIdRef.current !== owningSessionId) return
 
       setError(formatWorkspaceError(err, tLatest.current('workspace.operationFailed')))
     } finally {
@@ -103,21 +99,15 @@ export function useSessionWorkspace(
     await mutateWorkspaceOverview(async (): Promise<void> => {
       const owningSessionId = sessionId
       const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
-      if (!pickedPath) {
-        return
-      }
+      if (!pickedPath) return
 
-      if (sessionIdRef.current !== owningSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== owningSessionId) return
 
       const nextOverview = Result.unwrap(
         await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, pickedPath)
       )
 
-      if (sessionIdRef.current !== owningSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== owningSessionId) return
 
       setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
       setOverview(nextOverview)
@@ -131,9 +121,7 @@ export function useSessionWorkspace(
 
         const nextOverview = Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, path))
 
-        if (sessionIdRef.current !== owningSessionId) {
-          return
-        }
+        if (sessionIdRef.current !== owningSessionId) return
 
         setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
@@ -151,9 +139,7 @@ export function useSessionWorkspace(
           await rendererIpc.workspace.setActiveWorkspaceRoot(owningSessionId, path)
         )
 
-        if (sessionIdRef.current !== owningSessionId) {
-          return
-        }
+        if (sessionIdRef.current !== owningSessionId) return
 
         setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
@@ -169,9 +155,7 @@ export function useSessionWorkspace(
 
         const nextOverview = Result.unwrap(await rendererIpc.workspace.enterBrowserSite(owningSessionId, url))
 
-        if (sessionIdRef.current !== owningSessionId) {
-          return
-        }
+        if (sessionIdRef.current !== owningSessionId) return
 
         setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
@@ -187,9 +171,7 @@ export function useSessionWorkspace(
 
         const nextOverview = Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(owningSessionId))
 
-        if (sessionIdRef.current !== owningSessionId) {
-          return
-        }
+        if (sessionIdRef.current !== owningSessionId) return
 
         setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
@@ -200,9 +182,7 @@ export function useSessionWorkspace(
 
   const onSessionWorkspaceChanged = useMemoizedFn((event: Event): void => {
     const detail = (event as CustomEvent<SessionWorkspaceChangedEventDetail>).detail
-    if (detail.sessionId !== sessionId) {
-      return
-    }
+    if (detail.sessionId !== sessionId) return
 
     setOverview(detail.overview)
     setPersistedWorkspace(loadPersistedSessionWorkspace(sessionId))
@@ -216,9 +196,7 @@ export function useSessionWorkspace(
   }, [refresh, refreshKey])
 
   useEffect(() => rendererIpc.workspace.onBrowserSiteChanged((event) => {
-      if (event.sessionId !== sessionId) {
-        return
-      }
+      if (event.sessionId !== sessionId) return
 
       setPersistedWorkspace(
         persistSessionWorkspaceOverview(sessionId, event.overview, event.navigationHistory)

@@ -39,9 +39,7 @@ export interface ToolRenderGroupingOptions {
 export function isToolActivitySummaryExcludedToolCall(
   block: Pick<ToolCallBlockType, 'toolName' | 'isRunning' | 'error'>
 ): boolean {
-  if (!block.isRunning && isPresent(block.error)) {
-    return false
-  }
+  if (!block.isRunning && isPresent(block.error)) return false
 
   return (
     ToolActivitySummaryExcludedToolNameSet.has(block.toolName) ||
@@ -51,14 +49,10 @@ export function isToolActivitySummaryExcludedToolCall(
 
 export function pickRepresentativeToolBlock(blocks: ToolCallBlockType[]): ToolCallBlockType {
   const latestRunning = [...blocks].reverse().find((block) => block.isRunning)
-  if (latestRunning) {
-    return latestRunning
-  }
+  if (latestRunning) return latestRunning
 
   const latestError = [...blocks].reverse().find((block) => !!block.error)
-  if (latestError) {
-    return latestError
-  }
+  if (latestError) return latestError
 
   return blocks[blocks.length - 1] ?? blocks[0]
 }
@@ -99,9 +93,7 @@ export function buildToolRenderSegments(
     options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingToolBlocks = (): void => {
-    if (pendingToolBlocks.isEmpty) {
-      return
-    }
+    if (pendingToolBlocks.isEmpty) return
 
     const mergedGroups = mergeToolCallGroups(pendingToolBlocks)
 

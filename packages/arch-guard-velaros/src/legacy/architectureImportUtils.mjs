@@ -32,31 +32,21 @@ function collectInternalDependencyNames(packageManifest) {
 }
 
 function exportsReferenceSourceFiles(exportsValue, conditionKey = null) {
-  if (typeof exportsValue === 'string') {
-    return conditionKey !== 'source' && (exportsValue.startsWith('./src') || exportsValue.includes('/src/'))
-  }
+  if (typeof exportsValue === 'string') return conditionKey !== 'source' && (exportsValue.startsWith('./src') || exportsValue.includes('/src/'))
 
-  if (Array.isArray(exportsValue)) {
-    return exportsValue.some((item) => exportsReferenceSourceFiles(item, conditionKey))
-  }
+  if (Array.isArray(exportsValue)) return exportsValue.some((item) => exportsReferenceSourceFiles(item, conditionKey))
 
-  if (exportsValue && typeof exportsValue === 'object') {
-    return Object.entries(exportsValue).some(([key, value]) =>
+  if (exportsValue && typeof exportsValue === 'object') return Object.entries(exportsValue).some(([key, value]) =>
       exportsReferenceSourceFiles(value, key)
     )
-  }
 
   return false
 }
 
 function exportKeyToPublicImport(packageName, exportKey) {
-  if (exportKey === '.') {
-    return packageName
-  }
+  if (exportKey === '.') return packageName
 
-  if (exportKey.startsWith('./')) {
-    return `${packageName}/${exportKey.slice(2)}`
-  }
+  if (exportKey.startsWith('./')) return `${packageName}/${exportKey.slice(2)}`
 
   return null
 }
@@ -64,22 +54,14 @@ function exportKeyToPublicImport(packageName, exportKey) {
 function getPackageExportKeys(packageManifest) {
   const exportsValue = packageManifest.exports
 
-  if (!exportsValue) {
-    return packageManifest.main ? ['.'] : []
-  }
+  if (!exportsValue) return packageManifest.main ? ['.'] : []
 
-  if (typeof exportsValue === 'string' || Array.isArray(exportsValue)) {
-    return ['.']
-  }
+  if (typeof exportsValue === 'string' || Array.isArray(exportsValue)) return ['.']
 
-  if (typeof exportsValue !== 'object') {
-    return []
-  }
+  if (typeof exportsValue !== 'object') return []
 
   const keys = Object.keys(exportsValue)
-  if (keys.some((key) => key.startsWith('.'))) {
-    return keys
-  }
+  if (keys.some((key) => key.startsWith('.'))) return keys
 
   // Conditional exports object for the root entry.
   return ['.']
@@ -93,31 +75,21 @@ function collectPublicImportsFromPackageManifest(packageManifest) {
 }
 
 function exportKeyMatchesSpecifier(exportKey, subpathKey) {
-  if (exportKey === subpathKey) {
-    return true
-  }
+  if (exportKey === subpathKey) return true
 
-  if (!exportKey.includes('*')) {
-    return false
-  }
+  if (!exportKey.includes('*')) return false
 
   const [prefix, suffix = ''] = exportKey.split('*')
   return subpathKey.startsWith(prefix) && subpathKey.endsWith(suffix)
 }
 
 function packageManifestSupportsSpecifier(packageManifest, specifier) {
-  if (getInternalPackageNameFromSpecifier(specifier) !== packageManifest.name) {
-    return false
-  }
+  if (getInternalPackageNameFromSpecifier(specifier) !== packageManifest.name) return false
 
-  if (specifier === packageManifest.name) {
-    return getPackageExportKeys(packageManifest).includes('.') || Boolean(packageManifest.main)
-  }
+  if (specifier === packageManifest.name) return getPackageExportKeys(packageManifest).includes('.') || Boolean(packageManifest.main)
 
   const exportsValue = packageManifest.exports
-  if (!exportsValue || typeof exportsValue !== 'object' || Array.isArray(exportsValue)) {
-    return false
-  }
+  if (!exportsValue || typeof exportsValue !== 'object' || Array.isArray(exportsValue)) return false
 
   const subpathKey = `.${specifier.slice(packageManifest.name.length)}`
   return getPackageExportKeys(packageManifest).some((exportKey) =>
@@ -173,65 +145,37 @@ function detectLayer(filePath) {
 }
 
 function resolveImport(fromFile, specifier) {
-  if (specifier.startsWith('@shared/')) {
-    return resolve(SHARED_ALIAS_DIR, specifier.slice('@shared/'.length))
-  }
+  if (specifier.startsWith('@shared/')) return resolve(SHARED_ALIAS_DIR, specifier.slice('@shared/'.length))
 
-  if (specifier === '@shared') {
-    return SHARED_ALIAS_DIR
-  }
+  if (specifier === '@shared') return SHARED_ALIAS_DIR
 
-  if (specifier.startsWith('@/')) {
-    return resolve(RENDERER_ALIAS_DIR, specifier.slice(2))
-  }
+  if (specifier.startsWith('@/')) return resolve(RENDERER_ALIAS_DIR, specifier.slice(2))
 
-  if (specifier.startsWith('@hooks/')) {
-    return resolve(RENDERER_ALIAS_DIR, 'hooks', specifier.slice('@hooks/'.length))
-  }
+  if (specifier.startsWith('@hooks/')) return resolve(RENDERER_ALIAS_DIR, 'hooks', specifier.slice('@hooks/'.length))
 
-  if (specifier === '@business') {
-    return resolve(RENDERER_ALIAS_DIR, 'components/business')
-  }
+  if (specifier === '@business') return resolve(RENDERER_ALIAS_DIR, 'components/business')
 
-  if (specifier.startsWith('@business/')) {
-    return resolve(RENDERER_ALIAS_DIR, 'components/business', specifier.slice('@business/'.length))
-  }
+  if (specifier.startsWith('@business/')) return resolve(RENDERER_ALIAS_DIR, 'components/business', specifier.slice('@business/'.length))
 
-  if (specifier.startsWith('@business-styles/')) {
-    return resolve(
+  if (specifier.startsWith('@business-styles/')) return resolve(
       RENDERER_ALIAS_DIR,
       'styles/components/business',
       specifier.slice('@business-styles/'.length)
     )
-  }
 
-  if (specifier === '@utils') {
-    return resolve(RENDERER_ALIAS_DIR, 'utils')
-  }
+  if (specifier === '@utils') return resolve(RENDERER_ALIAS_DIR, 'utils')
 
-  if (specifier.startsWith('@utils/')) {
-    return resolve(RENDERER_ALIAS_DIR, 'utils', specifier.slice('@utils/'.length))
-  }
+  if (specifier.startsWith('@utils/')) return resolve(RENDERER_ALIAS_DIR, 'utils', specifier.slice('@utils/'.length))
 
-  if (specifier.startsWith('@components/')) {
-    return resolve(RENDERER_ALIAS_DIR, 'components', specifier.slice('@components/'.length))
-  }
+  if (specifier.startsWith('@components/')) return resolve(RENDERER_ALIAS_DIR, 'components', specifier.slice('@components/'.length))
 
-  if (specifier.startsWith('@features/')) {
-    return resolve(RENDERER_ALIAS_DIR, 'features', specifier.slice('@features/'.length))
-  }
+  if (specifier.startsWith('@features/')) return resolve(RENDERER_ALIAS_DIR, 'features', specifier.slice('@features/'.length))
 
-  if (specifier.startsWith('@pages/')) {
-    return resolve(RENDERER_ALIAS_DIR, 'pages', specifier.slice('@pages/'.length))
-  }
+  if (specifier.startsWith('@pages/')) return resolve(RENDERER_ALIAS_DIR, 'pages', specifier.slice('@pages/'.length))
 
-  if (specifier.startsWith('@styles/')) {
-    return resolve(RENDERER_ALIAS_DIR, 'styles', specifier.slice('@styles/'.length))
-  }
+  if (specifier.startsWith('@styles/')) return resolve(RENDERER_ALIAS_DIR, 'styles', specifier.slice('@styles/'.length))
 
-  if (specifier.startsWith('.')) {
-    return resolve(dirname(fromFile), specifier)
-  }
+  if (specifier.startsWith('.')) return resolve(dirname(fromFile), specifier)
 
   return null
 }

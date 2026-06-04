@@ -47,27 +47,19 @@ function _normalizeEdgeKind(value: unknown): CodeEdgeKind {
 
 export function normalizePortablePath(projectRoot: string, filePath: string): string {
   const trimmed = filePath.trim().replace(/\\/g, '/')
-  if (!trimmed) {
-    return trimmed
-  }
-  if (trimmed.startsWith(projectRoot)) {
-    return toPortableRelativePath(trimmed.slice(projectRoot.length).replace(/^\//, ''))
-  }
+  if (!trimmed) return trimmed
+  if (trimmed.startsWith(projectRoot)) return toPortableRelativePath(trimmed.slice(projectRoot.length).replace(/^\//, ''))
   return toPortableRelativePath(trimmed.replace(/^\.\//, ''))
 }
 
 export function parseCodeGraphNode(projectRoot: string, raw: unknown): Nullable<CodeNode> {
   const record = asRecord(raw)
-  if (!record) {
-    return null
-  }
+  if (!record) return null
 
   const id = readString(record, 'id')
   const name = readString(record, 'name')
   const filePath = readString(record, 'filePath')
-  if (!id || !name || !filePath) {
-    return null
-  }
+  if (!id || !name || !filePath) return null
 
   const startLine = readNumber(record, 'startLine') ?? 1
   const endLine = readNumber(record, 'endLine') ?? startLine
@@ -94,9 +86,7 @@ export function parseCodeGraphNode(projectRoot: string, raw: unknown): Nullable<
 }
 
 export function parseCodeGraphSearchResults(projectRoot: string, raw: unknown): CodeSearchResult[] {
-  if (!isArray(raw)) {
-    return []
-  }
+  if (!isArray(raw)) return []
 
   const results: CodeSearchResult[] = []
   for (const entry of raw) {
@@ -171,20 +161,14 @@ export function parseCodeGraphStatus(projectRoot: string, raw: unknown): {
 }
 
 export function parseCodeGraphFiles(projectRoot: string, raw: unknown): CodeFileRecord[] {
-  if (!isArray(raw)) {
-    return []
-  }
+  if (!isArray(raw)) return []
 
   return raw
     .map((entry) => {
       const record = asRecord(entry)
-      if (!record) {
-        return null
-      }
+      if (!record) return null
       const path = readString(record, 'path')
-      if (!path) {
-        return null
-      }
+      if (!path) return null
       return {
         path: normalizePortablePath(projectRoot, path),
         language: readString(record, 'language') ?? 'unknown',
@@ -202,9 +186,7 @@ function parseRelationUsages(
 ): CodeUsage[] {
   const record = asRecord(raw)
   const relations = record?.[relationKey]
-  if (!isArray(relations)) {
-    return []
-  }
+  if (!isArray(relations)) return []
 
   const usages: CodeUsage[] = []
   for (const entry of relations) {
@@ -228,9 +210,7 @@ export function parseCalleesUsages(projectRoot: string, raw: unknown): CodeUsage
 export function parseImpactAffected(projectRoot: string, raw: unknown): CodeNode[] {
   const record = asRecord(raw)
   const affected = record?.affected
-  if (!isArray(affected)) {
-    return []
-  }
+  if (!isArray(affected)) return []
 
   const nodes: CodeNode[] = []
   for (const entry of affected) {
@@ -282,9 +262,7 @@ export function resolveImportToProjectPath(
   specifier: string,
   indexedPaths: Set<string>
 ): Nullable<string> {
-  if (!specifier.startsWith('.')) {
-    return null
-  }
+  if (!specifier.startsWith('.')) return null
 
   const absoluteImporter = resolve(projectRoot, importerPath)
   const base = resolve(dirname(absoluteImporter), specifier)
@@ -303,9 +281,7 @@ export function resolveImportToProjectPath(
 
   for (const candidate of candidates) {
     const relative = normalizePortablePath(projectRoot, candidate)
-    if (indexedPaths.has(relative)) {
-      return relative
-    }
+    if (indexedPaths.has(relative)) return relative
   }
 
   return null

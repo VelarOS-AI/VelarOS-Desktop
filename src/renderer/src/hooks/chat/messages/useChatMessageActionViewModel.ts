@@ -50,9 +50,7 @@ export function useChatMessageActionViewModel({
       const itemPaths = [item.openPath, item.detail]
 
       itemPaths.forEach((path) => {
-        if (!path?.trim()) {
-          return
-        }
+        if (!path?.trim()) return
 
         candidates.add(resolveWorkspacePath(path, activeWorkspaceRoot))
       })

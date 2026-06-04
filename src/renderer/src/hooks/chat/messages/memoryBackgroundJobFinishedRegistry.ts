@@ -25,9 +25,7 @@ export function createMemoryBackgroundJobFinishedRegistry(
     }
 
     const subscribers = subscribersByJobId.get(event.jobId)
-    if (!subscribers) {
-      return
-    }
+    if (!subscribers) return
 
     for (const subscriber of [...subscribers]) {
       subscriber(event)
@@ -35,17 +33,13 @@ export function createMemoryBackgroundJobFinishedRegistry(
   }
 
   const ensureSourceSubscription = (): void => {
-    if (unsubscribeSource) {
-      return
-    }
+    if (unsubscribeSource) return
 
     unsubscribeSource = sourceSubscribe(handleSourceEvent)
   }
 
   const disposeSourceSubscriptionIfIdle = (): void => {
-    if (subscribersByJobId.size || globalSubscribers.size || !unsubscribeSource) {
-      return
-    }
+    if (subscribersByJobId.size || globalSubscribers.size || !unsubscribeSource) return
 
     unsubscribeSource()
     unsubscribeSource = null
@@ -58,9 +52,7 @@ export function createMemoryBackgroundJobFinishedRegistry(
 
       let isSubscribed = true
       return () => {
-        if (!isSubscribed) {
-          return
-        }
+        if (!isSubscribed) return
         isSubscribed = false
 
         globalSubscribers.delete(handler)
@@ -78,9 +70,7 @@ export function createMemoryBackgroundJobFinishedRegistry(
 
       let isSubscribed = true
       return () => {
-        if (!isSubscribed) {
-          return
-        }
+        if (!isSubscribed) return
         isSubscribed = false
 
         const currentSubscribers = subscribersByJobId.get(jobId)

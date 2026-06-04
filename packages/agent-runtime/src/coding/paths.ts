@@ -79,18 +79,14 @@ function getPortableBasename(path: string): string {
 
 function getExtension(filename: string): string {
   const index = filename.lastIndexOf('.')
-  if (index <= 0) {
-    return ''
-  }
+  if (index <= 0) return ''
 
   return filename.slice(index)
 }
 
 function isVerificationPath(path: string): boolean {
   const filename = getPortableBasename(path)
-  if (!filename) {
-    return false
-  }
+  if (!filename) return false
 
   return (
     CodeVerificationFilenames.has(filename) ||
@@ -99,9 +95,7 @@ function isVerificationPath(path: string): boolean {
 }
 
 function hasRelevantVerificationPaths(paths: string[]): boolean {
-  if (paths.isEmpty) {
-    return true
-  }
+  if (paths.isEmpty) return true
 
   return paths.some(isVerificationPath)
 }

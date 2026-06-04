@@ -69,11 +69,9 @@ class StreamDiagnosticRecorder {
         ? '模型服务返回了空内容响应，并报告输出到达长度限制。请稍后重试，或适当提高输出 token 上限。'
         : '模型服务返回了成功结束的空内容响应。可能是上游 provider / 网关返回了空 completion，或内容过滤没有透出错误。请稍后重试，或切换模型。'
 
-    if (locale === 'en-US') {
-      return finishReason === 'length'
+    if (locale === 'en-US') return finishReason === 'length'
         ? 'The model service returned an empty response and reported a length limit. Try again shortly or raise the output token limit.'
         : 'The model service returned a successful but empty response. This may be an upstream provider or gateway empty-completion issue, or content filtering that did not surface an error. Try again shortly or switch models.'
-    }
 
     return zhRetryHint
   }
@@ -151,9 +149,7 @@ class StreamDiagnosticRecorder {
   }
 
   private recordRawChunkDiagnostic(diagnostics: StreamDiagnostics, rawValue: unknown): void {
-    if (diagnostics.rawSamples.length >= MaxRawDiagnosticSamples) {
-      return
-    }
+    if (diagnostics.rawSamples.length >= MaxRawDiagnosticSamples) return
 
     if (!isPlainObject(rawValue)) {
       diagnostics.rawSamples.push({
@@ -263,9 +259,7 @@ class StreamDiagnosticRecorder {
   private readNestedNumber(value: unknown, path: string[]): Nullable<number> {
     let current = value
     for (const key of path) {
-      if (!current || !isObject(current)) {
-        return null
-      }
+      if (!current || !isObject(current)) return null
 
       current = (current as Record<string, unknown>)[key]
     }
@@ -274,27 +268,19 @@ class StreamDiagnosticRecorder {
   }
 
   private maxNullableNumber(left: Nullable<number>, right: Nullable<number>): Nullable<number> {
-    if (!isPresent(left)) {
-      return right
-    }
+    if (!isPresent(left)) return right
 
-    if (!isPresent(right)) {
-      return left
-    }
+    if (!isPresent(right)) return left
 
     return Math.max(left, right)
   }
 
   private readContentTypes(value: unknown): string[] {
-    if (!isArray(value)) {
-      return []
-    }
+    if (!isArray(value)) return []
 
     return value
       .map((item) => {
-        if (!isPlainObject(item)) {
-          return null
-        }
+        if (!isPlainObject(item)) return null
 
         const type = (item).type
         return isString(type) ? type : null

@@ -62,9 +62,7 @@ class WriteLeaseCoordinator {
 
   /** 读取当前租约持有者。 */
   public getLease(workspaceRoot: Nullable<string>, scope: Nullable<string>): Nullable<WorkspaceWriteLease> {
-    if (!workspaceRoot || !scope) {
-      return null
-    }
+    if (!workspaceRoot || !scope) return null
 
     return toNullable(this.leases.get(`${workspaceRoot}::${scope}`))
   }

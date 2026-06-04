@@ -22,9 +22,7 @@ class CheckReport {
   /** 获取（或创建）一个 section。同名 section 会被合并。 */
   public section(title: string): CheckReportSection {
     const existing = this.sections.get(title)
-    if (existing) {
-      return existing
-    }
+    if (existing) return existing
     const section = new CheckReportSection(this, title)
     this.sections.set(title, section)
     return section
@@ -165,20 +163,12 @@ function resolveSeverityOverride(
   defaultSeverity: SeverityLevel,
   override: unknown
 ): SeverityLevel {
-  if (override === undefined || override === null) {
-    return defaultSeverity
-  }
-  if (override === false) {
-    return 'off'
-  }
-  if (typeof override === 'string') {
-    return coerceSeverity(override, defaultSeverity)
-  }
+  if (override === undefined || override === null) return defaultSeverity
+  if (override === false) return 'off'
+  if (typeof override === 'string') return coerceSeverity(override, defaultSeverity)
   if (typeof override === 'object') {
     const record = override as { severity?: unknown }
-    if (record.severity !== undefined) {
-      return coerceSeverity(record.severity, defaultSeverity)
-    }
+    if (record.severity !== undefined) return coerceSeverity(record.severity, defaultSeverity)
   }
   return defaultSeverity
 }

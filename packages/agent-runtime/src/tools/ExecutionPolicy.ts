@@ -245,19 +245,13 @@ class ToolExecutionPolicy {
     toolName: string
   ): LooseOptional<ToolExecutionPolicySurface<any, any>> {
     const visibleSurfaceProfile = context.getCurrentVisibleToolSurfaceProfile(toolName)
-    if (visibleSurfaceProfile === 'base') {
-      return null
-    }
-    if (visibleSurfaceProfile) {
-      return tool.surfaces![visibleSurfaceProfile]!
-    }
+    if (visibleSurfaceProfile === 'base') return null
+    if (visibleSurfaceProfile) return tool.surfaces![visibleSurfaceProfile]!
 
     const activeProfile = context.codingSession.getToolSurfaceProfile()
     for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
       const surface = tool.surfaces?.[profileId]
-      if (surface) {
-        return surface
-      }
+      if (surface) return surface
     }
 
     return null
@@ -270,26 +264,20 @@ class ToolExecutionPolicy {
     toolContext: ToolExecutionPolicyContext
   }): ToolArgsValidationResult<any> {
     const selectedSurface = input.selectedSurface
-    if (!selectedSurface) {
-      return toolArgsSchemaValidator.validateWithNormalization(input.tool.schema, input.args)
-    }
+    if (!selectedSurface) return toolArgsSchemaValidator.validateWithNormalization(input.tool.schema, input.args)
 
     const surfaceResult = toolArgsSchemaValidator.validateWithNormalization(
       selectedSurface.schema,
       input.args
     )
-    if (!surfaceResult.success) {
-      return surfaceResult
-    }
+    if (!surfaceResult.success) return surfaceResult
 
     const normalizedInput = selectedSurface.normalize
       ? selectedSurface.normalize(surfaceResult.data, input.toolContext)
       : surfaceResult.data
     const baseArgs = isPlainObject(normalizedInput) ? normalizedInput : {}
     const baseResult = toolArgsSchemaValidator.validateWithNormalization(input.tool.schema, baseArgs)
-    if (!baseResult.success) {
-      return baseResult
-    }
+    if (!baseResult.success) return baseResult
 
     return {
       ...baseResult,
@@ -300,12 +288,10 @@ class ToolExecutionPolicy {
   /** 准备执行工具；返回 allowed=false 时 ToolExecutor 会把 error 作为 tool result。 */
   public prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
     const tool = this.toolRegistry.get(request.toolName)
-    if (!tool) {
-      return {
+    if (!tool) return {
         allowed: false,
         error: `No such tool: ${request.toolName}`,
       }
-    }
 
     const toolContext = this.createToolContext(
       request.baseContext,
@@ -341,12 +327,10 @@ class ToolExecutionPolicy {
       [request.toolName],
       request.availabilityScope ?? 'enabled'
     )
-    if (!available.some((entry) => entry.name === request.toolName)) {
-      return {
+    if (!available.some((entry) => entry.name === request.toolName)) return {
         allowed: false,
         error: `Tool is not available in the current context: ${request.toolName}`,
       }
-    }
 
     const normalizedForPolicy = this.validateAndNormalizeToolInput({
       tool,
@@ -375,8 +359,7 @@ class ToolExecutionPolicy {
       categoryId: descriptor?.categoryId,
       snapshot: orchestratorSnapshot,
     })
-    if (!evaluation.decision.allowed && orchestratorSnapshot) {
-      return {
+    if (!evaluation.decision.allowed && orchestratorSnapshot) return {
         allowed: false,
         error: formatOrchestratorDenial({
           toolName: request.toolName,
@@ -384,7 +367,6 @@ class ToolExecutionPolicy {
           decision: evaluation.decision,
         }),
       }
-    }
 
     return {
       allowed: true,
@@ -528,14 +510,10 @@ class ToolExecutionPolicy {
     error: unknown,
     toolContext: ToolExecutionPolicyContext
   ): LooseOptional<string> {
-    if (toolContext.orchestrator?.getSnapshot().mode !== 'on') {
-      return null
-    }
+    if (toolContext.orchestrator?.getSnapshot().mode !== 'on') return null
 
     const mapping = this.mapOrchestratorError(error)
-    if (!mapping) {
-      return null
-    }
+    if (!mapping) return null
 
     return `${mapping.kind}:${mapping.route} (${mapping.sourceReason}). ${mapping.message}`
   }
@@ -547,11 +525,9 @@ class ToolExecutionPolicy {
     toolContext: ToolExecutionPolicyContext
   ): ToolFailureResult {
     const tool = this.toolRegistry.get(toolName)
-    if (!tool) {
-      return this.buildToolFailureResult('tool_not_found', reason, toolName, {
+    if (!tool) return this.buildToolFailureResult('tool_not_found', reason, toolName, {
         recovery: buildToolSpaceRecoveryGuide({ toolName }),
       })
-    }
 
     const categoryId = this.toolRegistry.getDescriptor(toolName)?.categoryId
     if (categoryId) {
@@ -580,12 +556,10 @@ class ToolExecutionPolicy {
       }
     }
 
-    if (/not available|不可使用|不可用/i.test(reason)) {
-      return this.buildToolFailureResult('tool_unavailable', reason, toolName, {
+    if (/not available|不可使用|不可用/i.test(reason)) return this.buildToolFailureResult('tool_unavailable', reason, toolName, {
         details: optionalWhenLazy(categoryId, () => ({ categoryId })),
         recovery: buildToolSpaceRecoveryGuide({ toolName, categoryId }),
       })
-    }
 
     return this.buildToolFailureResult('tool_blocked', reason, toolName, {
       details: optionalWhenLazy(categoryId, () => ({ categoryId })),
@@ -595,9 +569,7 @@ class ToolExecutionPolicy {
   /** 把执行异常变成结构化工具结果，避免失败路径显示为 null。 */
   public buildExecutionFailureResult(toolName: string, error: AppError): ToolFailureResult {
     const embeddedFailure = this.readEmbeddedToolFailure(error.context.toolFailure)
-    if (embeddedFailure) {
-      return this.withRuntimeToolIssue(embeddedFailure)
-    }
+    if (embeddedFailure) return this.withRuntimeToolIssue(embeddedFailure)
 
     const workspaceReason = this.extractWorkspaceErrorReason(error)
     const details: Record<string, unknown> = {}
@@ -640,9 +612,7 @@ class ToolExecutionPolicy {
   /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */
   public resolveConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
     const definition = this.toolRegistry.get(toolName)
-    if (!definition?.isConcurrencySafe) {
-      return false
-    }
+    if (!definition?.isConcurrencySafe) return false
 
     try {
       return definition.isConcurrencySafe(input)
@@ -666,13 +636,9 @@ class ToolExecutionPolicy {
   }): Promise<LooseOptional<Record<string, unknown>>> {
     const descriptor = this.toolRegistry.getDescriptor(input.toolName)
     const categoryId = descriptor?.categoryId
-    if (!categoryId || !this.sessionApprovalToolCategories.has(categoryId)) {
-      return null
-    }
+    if (!categoryId || !this.sessionApprovalToolCategories.has(categoryId)) return null
 
-    if (input.toolContext.codingSession.hasSessionToolCategoryApproval(categoryId)) {
-      return null
-    }
+    if (input.toolContext.codingSession.hasSessionToolCategoryApproval(categoryId)) return null
 
     const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
     const execution = input.toolContext.execution!
@@ -687,8 +653,7 @@ class ToolExecutionPolicy {
       input.toolContext.abortSignal
     )
 
-    if (!decision.approved) {
-      return {
+    if (!decision.approved) return {
         approved: false,
         skipped: true,
         changed: false,
@@ -699,7 +664,6 @@ class ToolExecutionPolicy {
           ? `用户拒绝授权 ${categoryLabel} 工具，并说明：${decision.message.trim()}`
           : `用户拒绝授权 ${categoryLabel} 工具。`,
       }
-    }
 
     input.toolContext.codingSession.grantSessionToolCategoryApproval?.(categoryId)
     return null
@@ -756,9 +720,7 @@ class ToolExecutionPolicy {
   }
 
   private withRuntimeToolIssue(result: ToolFailureResult): ToolFailureResult {
-    if (!this.shouldAnnotateRuntimeToolIssue(result) || result.runtimeToolIssue) {
-      return result
-    }
+    if (!this.shouldAnnotateRuntimeToolIssue(result) || result.runtimeToolIssue) return result
 
     const existingNextActions = result.nextActions ?? []
     return {
@@ -792,13 +754,9 @@ class ToolExecutionPolicy {
   }
 
   private readEmbeddedToolFailure(value: unknown): Nullable<ToolFailureResult> {
-    if (!isObject(value)) {
-      return null
-    }
+    if (!isObject(value)) return null
     const record = value as Partial<ToolFailureResult>
-    if (!isNonBlankString(record.error) || !isNonBlankString(record.reason)) {
-      return null
-    }
+    if (!isNonBlankString(record.error) || !isNonBlankString(record.reason)) return null
     const result: ToolFailureResult = {
       error: record.error.trim(),
       reason: record.reason.trim(),
@@ -848,9 +806,7 @@ class ToolExecutionPolicy {
 
   private updateOrchestratorTransactionState(input: ToolExecutionSuccessInput): void {
     const orchestrator = input.toolContext.orchestrator
-    if (!orchestrator || orchestrator.getSnapshot().mode !== 'on') {
-      return
-    }
+    if (!orchestrator || orchestrator.getSnapshot().mode !== 'on') return
 
     if (input.toolName === 'velaros_workspace_prepare_edit') {
       const transactionId = this.extractTransactionId(input.output)
@@ -904,27 +860,21 @@ class ToolExecutionPolicy {
     while (current && isObject(current) && !seen.has(current)) {
       seen.add(current)
       const record = current as ErrorCauseRecord
-      if (isNonBlankString(record.reason)) {
-        return record.reason.trim()
-      }
+      if (isNonBlankString(record.reason)) return record.reason.trim()
       current = record.cause
     }
     return null
   }
 
   private extractTransactionId(value: unknown): LooseOptional<string> {
-    if (!value || !isObject(value)) {
-      return null
-    }
+    if (!value || !isObject(value)) return null
     const record = value as TransactionIdRecord
     return readStringScalar(record.transactionId)
   }
 
   private mapOrchestratorError(error: unknown): Nullable<OrchestratorErrorMapping> {
     const reason = this.extractOrchestratorErrorReason(error)
-    if (!reason || !this.staleEvidenceReasons.has(reason)) {
-      return null
-    }
+    if (!reason || !this.staleEvidenceReasons.has(reason)) return null
 
     return {
       kind: 'stale-evidence',
@@ -936,9 +886,7 @@ class ToolExecutionPolicy {
   }
 
   private extractOrchestratorErrorReason(error: unknown, depth = 0): Nullable<string> {
-    if (!error || !isObject(error) || depth > 3) {
-      return null
-    }
+    if (!error || !isObject(error) || depth > 3) return null
 
     const candidate = error as {
       reason?: unknown
@@ -946,13 +894,9 @@ class ToolExecutionPolicy {
       cause?: unknown
     }
 
-    if (isNonBlankString(candidate.reason)) {
-      return candidate.reason.trim()
-    }
+    if (isNonBlankString(candidate.reason)) return candidate.reason.trim()
 
-    if (isNonBlankString(candidate.code)) {
-      return candidate.code.trim()
-    }
+    if (isNonBlankString(candidate.code)) return candidate.code.trim()
 
     return this.extractOrchestratorErrorReason(candidate.cause, depth + 1)
   }

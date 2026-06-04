@@ -109,9 +109,7 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
       visibleToolSets.push([...toolNames])
     },
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
-      if (scope === 'all') {
-        return runtimeToolCategories
-      }
+      if (scope === 'all') return runtimeToolCategories
       return runtimeToolCategories.filter((entry) =>
         enabledCategories.includes(entry.category.id)
       )

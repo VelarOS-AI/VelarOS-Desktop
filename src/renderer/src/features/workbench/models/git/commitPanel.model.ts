@@ -67,9 +67,7 @@ export function deriveRollbackTargetItems(
   selectedCommitPaths: ReadonlySet<string>,
   selectedItem: Nullable<WorkbenchGitChangeItem>
 ): WorkbenchGitChangeItem[] {
-  if (selectedCommitPaths.size) {
-    return changeItems.filter((item) => selectedCommitPaths.has(item.path))
-  }
+  if (selectedCommitPaths.size) return changeItems.filter((item) => selectedCommitPaths.has(item.path))
 
   return selectedItem ? [selectedItem] : []
 }
@@ -103,9 +101,7 @@ export function pruneCommitPanelSelectedPaths(
   current: ReadonlySet<string>,
   changeItems: readonly WorkbenchGitChangeItem[]
 ): ReadonlySet<string> {
-  if (!current.size) {
-    return current
-  }
+  if (!current.size) return current
 
   const existingPaths = new Set(changeItems.map((item) => item.path))
   const next = new Set([...current].filter((path) => existingPaths.has(path)))
@@ -117,9 +113,7 @@ export function resolveRelativeCommitPanelPath(
   selectedItem: Nullable<WorkbenchGitChangeItem>,
   offset: number
 ): Nullable<string> {
-  if (!visibleChangeItems.length) {
-    return null
-  }
+  if (!visibleChangeItems.length) return null
 
   const selectedIndex = selectedItem
     ? visibleChangeItems.findIndex((item) => item.path === selectedItem.path)

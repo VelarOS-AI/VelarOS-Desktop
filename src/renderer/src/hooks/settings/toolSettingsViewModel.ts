@@ -130,9 +130,7 @@ function buildWorkspaceCatalogCategory(
     })
     .filter((group) => !group.tools.isEmpty)
 
-  if (groups.isEmpty) {
-    return null
-  }
+  if (groups.isEmpty) return null
 
   const tools = groups.flatMap((group) => group.tools)
   const enabledCount = tools.filter((tool) => tool.enabled && !tool.overridden).length

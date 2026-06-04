@@ -171,9 +171,7 @@ export class KnowledgeQuery {
     }
 
     const mergedCandidates = [...merged.values()]
-    if (mergedCandidates.isEmpty) {
-      return []
-    }
+    if (mergedCandidates.isEmpty) return []
 
     const knowledgeIds = mergedCandidates.map((candidate) => candidate.documentId)
     const documents = this.repository.findKnowledgeByIds(knowledgeIds)
@@ -208,9 +206,7 @@ export class KnowledgeQuery {
       .sort((left, right) => right.score - left.score)
       .slice(0, limit)
 
-    if (rankedCandidates.isEmpty) {
-      return []
-    }
+    if (rankedCandidates.isEmpty) return []
 
     // 搜到的文档更新 last_accessed_at，后续空查询/新鲜度排序会受影响。
     this.repository.touchKnowledge(
@@ -239,9 +235,7 @@ export class KnowledgeQuery {
     knowledge: KnowledgeRecord,
     pathHints: string[]
   ): number {
-    if (pathHints.isEmpty) {
-      return score
-    }
+    if (pathHints.isEmpty) return score
 
     const normalizedPath = knowledge.path.toLowerCase()
     let boost = 0
@@ -277,9 +271,7 @@ export class KnowledgeQuery {
     knowledge: KnowledgeRecord,
     symbolHints: string[]
   ): number {
-    if (knowledge.sourceKind !== 'code' || symbolHints.isEmpty) {
-      return score
-    }
+    if (knowledge.sourceKind !== 'code' || symbolHints.isEmpty) return score
 
     const normalizedTags = knowledge.tags.map((tag) => tag.toLowerCase())
     let boost = 0
@@ -310,9 +302,7 @@ export class KnowledgeQuery {
     knowledge: KnowledgeRecord,
     requestedSourceKinds: KnowledgeSearchOptions['sourceKinds']
   ): number {
-    if (!requestedSourceKinds?.length) {
-      return score
-    }
+    if (!requestedSourceKinds?.length) return score
 
     return requestedSourceKinds.includes(knowledge.sourceKind) ? (score + 0.02).clamp(0, 1) : score
   }

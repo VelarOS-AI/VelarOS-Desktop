@@ -283,18 +283,14 @@ test('ToolExecutor lets a model wrap a visible tool call with an explicit timeou
   }> = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_with_timeout') {
-      return {
+    if (toolName === 'call_tool_with_timeout') return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('wrapper should be handled by ToolExecutor')
         },
       } as any
-    }
 
-    if (toolName !== 'slow_tool') {
-      return undefined
-    }
+    if (toolName !== 'slow_tool') return undefined
 
     return {
       schema: passthroughSchema,
@@ -415,18 +411,14 @@ test('ToolExecutor preserves nested target display when a wrapped tool fails', a
   }> = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_with_timeout') {
-      return {
+    if (toolName === 'call_tool_with_timeout') return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('wrapper should be handled by ToolExecutor')
         },
       } as any
-    }
 
-    if (toolName !== 'failing_tool') {
-      return undefined
-    }
+    if (toolName !== 'failing_tool') return undefined
 
     return {
       schema: passthroughSchema,
@@ -529,18 +521,14 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
   let executed = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_with_timeout') {
-      return {
+    if (toolName === 'call_tool_with_timeout') return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('wrapper should be handled by ToolExecutor')
         },
       } as any
-    }
 
-    if (toolName !== 'hidden_tool') {
-      return undefined
-    }
+    if (toolName !== 'hidden_tool') return undefined
 
     return {
       schema: passthroughSchema,
@@ -602,18 +590,14 @@ test('ToolExecutor lets reflection proxy call an authorized hidden tool', async 
   let executedArgs: unknown = null
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === ReflectToolCallToolName) {
-      return {
+    if (toolName === ReflectToolCallToolName) return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('reflection proxy should be handled by ToolExecutor')
         },
       } as any
-    }
 
-    if (toolName !== 'hidden_tool') {
-      return undefined
-    }
+    if (toolName !== 'hidden_tool') return undefined
 
     return {
       schema: passthroughSchema,
@@ -674,15 +658,13 @@ test('ToolExecutor reflection proxy refuses a control-role target', async () => 
   let executed = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === ReflectToolCallToolName || toolName === 'dispatch_agent') {
-      return {
+    if (toolName === ReflectToolCallToolName || toolName === 'dispatch_agent') return {
         schema: passthroughSchema,
         execute: async () => {
           executed = true
           return { ok: true }
         },
       } as any
-    }
 
     return undefined
   }
@@ -742,18 +724,14 @@ test('ToolExecutor lets a model execute a visible serial tool chain', async () =
   }> = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_chain') {
-      return {
+    if (toolName === 'call_tool_chain') return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('chain wrapper should be handled by ToolExecutor')
         },
       } as any
-    }
 
-    if (toolName !== 'chain_first' && toolName !== 'chain_second') {
-      return undefined
-    }
+    if (toolName !== 'chain_first' && toolName !== 'chain_second') return undefined
 
     return {
       schema: passthroughSchema,
@@ -872,18 +850,14 @@ test('ToolExecutor stops a serial tool chain on the first failed step by default
   const executed: string[] = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_chain') {
-      return {
+    if (toolName === 'call_tool_chain') return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('chain wrapper should be handled by ToolExecutor')
         },
       } as any
-    }
 
-    if (!['chain_ok', 'chain_fail', 'chain_after_fail'].includes(toolName)) {
-      return undefined
-    }
+    if (!['chain_ok', 'chain_fail', 'chain_after_fail'].includes(toolName)) return undefined
 
     return {
       schema: passthroughSchema,
@@ -1016,34 +990,28 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   let writeToolExecuted = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'enter_browser_site') {
-      return {
+    if (toolName === 'enter_browser_site') return {
         schema: passthroughSchema,
         execute: async () => {
           browserModeActive = true
           return { active: true }
         },
       } as any
-    }
 
-    if (toolName === 'write_file') {
-      return {
+    if (toolName === 'write_file') return {
         schema: passthroughSchema,
         execute: async () => {
           writeToolExecuted = true
           return { ok: true }
         },
       } as any
-    }
 
     return undefined
   }
 
   toolRegistry.listAvailable = (_ctx, allowList) => {
     const toolName = allowList?.[0]
-    if (toolName === 'write_file' && browserModeActive) {
-      return []
-    }
+    if (toolName === 'write_file' && browserModeActive) return []
 
     return [{ name: toolName ?? 'unknown' }] as any
   }
@@ -1244,14 +1212,11 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'tool_reflect') {
-      return {
+    if (toolName === 'tool_reflect') return {
         schema: passthroughSchema,
         execute: async () => ({ ok: true }),
       } as any
-    }
-    if (toolName === 'velaros_workspace_read') {
-      return {
+    if (toolName === 'velaros_workspace_read') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1262,7 +1227,6 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
         },
         execute: async () => ({ ok: true }),
       } as any
-    }
     return undefined
   }
   toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
@@ -1316,14 +1280,11 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'tool_reflect') {
-      return {
+    if (toolName === 'tool_reflect') return {
         schema: passthroughSchema,
         execute: async () => ({ ok: true }),
       } as any
-    }
-    if (toolName === 'velaros_workspace_read') {
-      return {
+    if (toolName === 'velaros_workspace_read') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1334,7 +1295,6 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
         },
         execute: async () => ({ ok: true }),
       } as any
-    }
     return undefined
   }
   toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
@@ -1397,8 +1357,7 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'velaros_workspace_list_files') {
-      return {
+    if (toolName === 'velaros_workspace_list_files') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1409,9 +1368,7 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
         },
         execute: async () => ({ ok: true }),
       } as any
-    }
-    if (toolName === 'velaros_workspace_read') {
-      return {
+    if (toolName === 'velaros_workspace_read') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1422,7 +1379,6 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
         },
         execute: async () => ({ ok: true }),
       } as any
-    }
     return undefined
   }
   toolRegistry.listAvailable = () =>
@@ -1482,16 +1438,13 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
   let siblingObservedAbort = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'failing_terminal') {
-      return {
+    if (toolName === 'failing_terminal') return {
         schema: passthroughSchema,
         execute: async () => {
           throw new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。')
         },
       } as any
-    }
-    if (toolName === 'long_running_sibling') {
-      return {
+    if (toolName === 'long_running_sibling') return {
         schema: passthroughSchema,
         execute: async (_input: unknown, ctx: { abortSignal: AbortSignal }) =>
           new Promise((resolve) => {
@@ -1503,7 +1456,6 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
             ctx.abortSignal.addEventListener('abort', onAbort, { once: true })
           }),
       } as any
-    }
     return undefined
   }
   toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
@@ -1544,34 +1496,28 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
   let writeToolExecuted = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'enter_browser_site') {
-      return {
+    if (toolName === 'enter_browser_site') return {
         schema: passthroughSchema,
         execute: async () => {
           browserModeActive = true
           return { active: true }
         },
       } as any
-    }
 
-    if (toolName === 'write_file') {
-      return {
+    if (toolName === 'write_file') return {
         schema: passthroughSchema,
         execute: async () => {
           writeToolExecuted = true
           return { ok: true }
         },
       } as any
-    }
 
     return undefined
   }
 
   toolRegistry.listAvailable = (ctx: { role: { id: string } }, allowList?: string[]) => {
     const toolName = allowList?.[0]
-    if (toolName === 'write_file' && browserModeActive && ctx.role.id !== 'solo-agent') {
-      return []
-    }
+    if (toolName === 'write_file' && browserModeActive && ctx.role.id !== 'solo-agent') return []
 
     return [{ name: toolName ?? 'unknown' }] as any
   }
@@ -1857,8 +1803,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
   const executed: string[] = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'update_plan') {
-      return {
+    if (toolName === 'update_plan') return {
         schema: passthroughSchema,
         permissions: [],
         execute: async () => {
@@ -1869,7 +1814,6 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
           return { ok: true }
         },
       } as any
-    }
     return {
       schema: passthroughSchema,
       permissions: ['fs:read'],

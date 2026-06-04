@@ -134,9 +134,7 @@ export class LogRuntime implements GlobalLog {
   }
 
   public tryAddTransport(transport: LogTransport): boolean {
-    if (this.transports.has(transport.id)) {
-      return false
-    }
+    if (this.transports.has(transport.id)) return false
 
     this.transports.set(transport.id, transport)
     return true
@@ -237,9 +235,7 @@ export class LogRuntime implements GlobalLog {
   }
 
   private emit(record: LogRecord): void {
-    if (record.kind === 'message' && !this.shouldLog(record.level)) {
-      return
-    }
+    if (record.kind === 'message' && !this.shouldLog(record.level)) return
 
     if (this.isPaused) {
       this.pausedRecords.push(record)

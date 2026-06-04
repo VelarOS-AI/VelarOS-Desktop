@@ -20,14 +20,10 @@ interface ComposerRunProfileDefaults {
 function resolveComposerRunProfileDefaults(
   input: ResolveComposerRunProfileDefaultsInput
 ): Nullable<ComposerRunProfileDefaults> {
-  if (input.profile === 'auto') {
-    return null
-  }
+  if (input.profile === 'auto') return null
 
   const defaults = getRunProfileSelectionDefaults(input.profile)
-  if (!defaults) {
-    return null
-  }
+  if (!defaults) return null
 
   return {
     thinkingDepth: defaults.thinkingDepth,

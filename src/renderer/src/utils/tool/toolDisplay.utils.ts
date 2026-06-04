@@ -27,9 +27,7 @@ export function formatUnknownPayload(value: any): string {
  * 保留正文、空行和截断提示的展示格式。
  */
 export function truncateForDisplay(text: string, maxChars: number, bracketInner: string): string {
-  if (text.length <= maxChars) {
-    return text
-  }
+  if (text.length <= maxChars) return text
 
   return `${text.slice(0, maxChars)}\n\n... [${bracketInner}]`
 }

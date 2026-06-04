@@ -42,9 +42,7 @@ export function useChatQueuedSubmissionDrainEffect(params: {
       contextCompactionStatus === 'pending-after-run' ||
       contextCompactionStatus === 'auto-armed' ||
       contextCompactionStatus === 'compacting'
-    ) {
-      return
-    }
+    ) return
 
     isDrainingQueuedSubmissionRef.current = true
     setQueuedSubmissionsBySession((prev) =>

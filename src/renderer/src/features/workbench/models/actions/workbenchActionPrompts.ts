@@ -61,25 +61,19 @@ interface ContextSummaryOptions {
 }
 
 function truncateText(value: string, limit: number): string {
-  if (value.length <= limit) {
-    return value
-  }
+  if (value.length <= limit) return value
 
   return `${value.slice(0, limit)}\n...`
 }
 
 function formatTarget(input: BuildWorkbenchActionPromptsInput): string {
-  if (input.selectedFilePath) {
-    return input.locale === 'zh-CN'
+  if (input.selectedFilePath) return input.locale === 'zh-CN'
       ? `当前文件：${input.selectedFilePath}`
       : `Current file: ${input.selectedFilePath}`
-  }
 
-  if (input.selectedEntry) {
-    return input.locale === 'zh-CN'
+  if (input.selectedEntry) return input.locale === 'zh-CN'
       ? `当前条目：${input.selectedEntry.path}（${input.selectedEntry.type}）`
       : `Current entry: ${input.selectedEntry.path} (${input.selectedEntry.type})`
-  }
 
   return input.locale === 'zh-CN' ? '当前目标：整个工程' : 'Current target: whole project'
 }
@@ -137,8 +131,7 @@ function formatContextSummary(
     .map((item) => `${item.kind} ${item.label} @ L${item.line}`)
   const validationDetail = formatValidationDetail(input)
 
-  if (input.locale === 'zh-CN') {
-    return [
+  if (input.locale === 'zh-CN') return [
       `工程：${input.projectName}`,
       `根目录：${input.projectRoot}`,
       formatTarget(input),
@@ -158,7 +151,6 @@ function formatContextSummary(
         : validationStatus,
       validationDetail,
     ].filter((line): line is string => !!line)
-  }
 
   return [
     `Project: ${input.projectName}`,
@@ -194,14 +186,10 @@ function getValidationCommand(input: BuildWorkbenchActionPromptsInput): string {
 
 function formatValidationDetail(input: BuildWorkbenchActionPromptsInput): Nullable<string> {
   const result = input.commandResult
-  if (!result) {
-    return null
-  }
+  if (!result) return null
 
   const output = [result.stdout, result.stderr].filter((value) => !!value).join('\n').trim()
-  if (!output) {
-    return null
-  }
+  if (!output) return null
 
   const excerpt = truncateText(output, VALIDATION_EXCERPT_LIMIT)
   return input.locale === 'zh-CN'
@@ -219,14 +207,12 @@ function buildCommonHeader(
 function buildProjectReviewPrompt(input: BuildWorkbenchActionPromptsInput): string {
   const header = buildCommonHeader(input)
 
-  if (input.locale === 'zh-CN') {
-    return `${header}
+  if (input.locale === 'zh-CN') return `${header}
 
 请先做一次工程级巡检，不要只凭文件名猜测。优先阅读关键入口、配置、测试和当前目标相关文件，然后用中文输出：
 1. 当前工程结构和主要模块职责。
 2. 已发现的风险、阻塞点和需要确认的假设。
 3. 下一轮最小可交付闭环，包含要改的文件和验证命令。`
-  }
 
   return `${header}
 
@@ -241,8 +227,7 @@ function buildSelectedFilePrompt(input: BuildWorkbenchActionPromptsInput): strin
   const excerpt = truncateText(input.selectedFileContent, FILE_EXCERPT_LIMIT)
   const language = input.selectedFileLanguage || 'text'
 
-  if (input.locale === 'zh-CN') {
-    return `${header}
+  if (input.locale === 'zh-CN') return `${header}
 ${input.hasUnsavedChanges ? '\n注意：当前编辑器存在未保存改动，下面内容来自编辑器草稿。\n' : ''}
 当前文件内容片段：
 \`\`\`${language.toLowerCase()}
@@ -250,7 +235,6 @@ ${excerpt}
 \`\`\`
 
 请围绕当前文件做一次聚焦处理：先解释它在工程中的职责，再指出可以安全改进的地方，最后实现一个小闭环并说明需要运行的验证命令。`
-  }
 
   return `${header}
 ${input.hasUnsavedChanges ? '\nNote: the editor has unsaved changes; the excerpt below comes from the editor draft.\n' : ''}
@@ -265,8 +249,7 @@ Focus on this file: explain its role in the project, identify safe improvements,
 function buildImplementationPrompt(input: BuildWorkbenchActionPromptsInput): string {
   const header = buildCommonHeader(input)
 
-  if (input.locale === 'zh-CN') {
-    return `${header}
+  if (input.locale === 'zh-CN') return `${header}
 
 请继续推进当前工程工作台任务，保持小闭环但每轮尽量多完成一些：
 1. 先确认最直接的下一步，不要偏离当前目标。
@@ -274,7 +257,6 @@ function buildImplementationPrompt(input: BuildWorkbenchActionPromptsInput): str
 3. 复用现有结构和测试习惯。
 4. 完成代码修改后运行合适验证。
 5. 如果验证失败，基于失败输出修复并重跑。`
-  }
 
   return `${header}
 
@@ -290,15 +272,13 @@ function buildFixProblemsPrompt(input: BuildWorkbenchActionPromptsInput): string
   const header = buildCommonHeader(input)
   const command = getValidationCommand(input)
 
-  if (input.locale === 'zh-CN') {
-    return `${header}
+  if (input.locale === 'zh-CN') return `${header}
 
 请优先修复 Problems 中列出的具体问题，包括编辑器轻量问题和验证输出定位到的文件行。要求：
 1. 先定位每个 Problem 是否真实需要修改，避免机械清理造成行为变化。
 2. 做最小代码修改；如果需要跨文件调整，先检查相关调用。
 3. ${command ? `修改后优先运行：\`${command}\`。` : '修改后识别并运行最合适的验证命令。'}
 4. 如果验证失败，继续基于失败输出修复并重跑。`
-  }
 
   return `${header}
 
@@ -313,11 +293,9 @@ function buildVerificationPrompt(input: BuildWorkbenchActionPromptsInput): strin
   const header = buildCommonHeader(input)
   const command = getValidationCommand(input)
 
-  if (input.locale === 'zh-CN') {
-    return `${header}
+  if (input.locale === 'zh-CN') return `${header}
 
 请执行一次验证闭环。${command ? `优先运行：\`${command}\`。` : '先识别本工程最合适的验证命令。'}如果失败，请根据错误定位原因，做最小修复，然后重新运行验证。最后用中文说明验证结果和剩余风险。`
-  }
 
   return `${header}
 
@@ -337,8 +315,7 @@ function buildDevWorkbenchPrompt(input: BuildWorkbenchActionPromptsInput): strin
   })
   const projectGuidance = buildDevWorkbenchProjectGuidancePrompt(input.locale)
 
-  if (input.locale === 'zh-CN') {
-    return `${header}
+  if (input.locale === 'zh-CN') return `${header}
 
 ${projectGuidance}
 
@@ -349,7 +326,6 @@ ${projectGuidance}
 4. 修改完成后优先运行：\`${DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND}\`。
 5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。
 6. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度、剩余风险，以及是否需要宿主重启。`
-  }
 
   return `${header}
 

@@ -26,9 +26,7 @@ export function useComposerOrchestratorMode({
 
   const updateOrchestratorMode = useCallback(
     (enabled: boolean): void => {
-      if (!onOrchestratorModeChange || !canUseOrchestrator) {
-        return
-      }
+      if (!onOrchestratorModeChange || !canUseOrchestrator) return
 
       onOrchestratorModeChange(enabled ? 'on' : 'off')
     },

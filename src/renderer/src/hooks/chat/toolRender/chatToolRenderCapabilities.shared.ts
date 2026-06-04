@@ -1,5 +1,5 @@
 import type { Result } from '@shared/result'
-import type { SystemFileChangePreviewResult } from '@shared/types'
+import type { SystemBackgroundTaskTerminateResult, SystemFileChangePreviewResult } from '@shared/types'
 
 export interface LocalAttachmentReadRequest {
   sessionId: string
@@ -27,6 +27,11 @@ export interface ChatToolRenderCapabilities {
   revealWorkspacePath?: (sessionId: string, path: string) => Promise<Result<unknown>>
   restoreFileChange?: (sessionId: string, changeId: string) => Promise<Result<unknown>>
   rollbackFileChange?: (sessionId: string, changeId: string) => Promise<Result<unknown>>
+  terminateBackgroundTask?: (
+    sessionId: string,
+    taskId: string,
+    force?: boolean
+  ) => Promise<Result<SystemBackgroundTaskTerminateResult>>
 }
 
 export const emptyChatToolRenderCapabilities: ChatToolRenderCapabilities = {}

@@ -113,11 +113,9 @@ class MemoryQuery {
       source.tags.trim(),
     ].find((value) => !value.isBlank)
 
-    if (!matchedField && !fallbackField) {
-      return source.summary.isBlank
+    if (!matchedField && !fallbackField) return source.summary.isBlank
         ? source.content.truncate(MemoryConfig.TEXT_SNIPPET_LENGTH)
         : source.summary
-    }
 
     return this.trimSnippetAroundMatch(matchedField ?? fallbackField ?? '', terms)
   }
@@ -172,9 +170,7 @@ class MemoryQuery {
 
   /** 围绕第一个命中词截取摘要，必要时加省略号。 */
   private trimSnippetAroundMatch(value: string, terms: string[]): string {
-    if (value.length <= MemoryConfig.TEXT_SNIPPET_LENGTH) {
-      return value
-    }
+    if (value.length <= MemoryConfig.TEXT_SNIPPET_LENGTH) return value
 
     const normalizedValue = value.toLowerCase()
     const firstMatchIndex = terms
@@ -182,9 +178,7 @@ class MemoryQuery {
       .filter((index) => index >= 0)
       .sort((left, right) => left - right).first
 
-    if (!isNumber(firstMatchIndex)) {
-      return value.truncate(MemoryConfig.TEXT_SNIPPET_LENGTH)
-    }
+    if (!isNumber(firstMatchIndex)) return value.truncate(MemoryConfig.TEXT_SNIPPET_LENGTH)
 
     // 命中词前保留一小段上下文，读搜索结果时更容易判断为什么命中。
     const start = Math.max(0, firstMatchIndex - MemoryConfig.TEXT_SNIPPET_CONTEXT_CHARS)
@@ -196,15 +190,11 @@ class MemoryQuery {
 
   /** 半衰期时间衰减：越近期越接近 1，越久远指数下降。 */
   private calculateTimeDecayScore(timestamp: number, now: number, halfLifeDays: number): number {
-    if (!Number.isFinite(timestamp) || timestamp <= 0) {
-      return 0
-    }
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return 0
 
     const ageMs = Math.max(0, now - timestamp)
     const halfLifeMs = halfLifeDays * 24 * 60 * 60 * 1000
-    if (halfLifeMs <= 0) {
-      return 0
-    }
+    if (halfLifeMs <= 0) return 0
 
     return Math.exp((-Math.LN2 * ageMs) / halfLifeMs).clamp(0, 1)
   }

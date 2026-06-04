@@ -13,9 +13,7 @@ function readToolMessage(
   section: ToolMessageSection,
   id: string
 ): Nullable<string> {
-  if (isTranslationKeyDebugModeEnabled()) {
-    return `tools.${section}.${id}`
-  }
+  if (isTranslationKeyDebugModeEnabled()) return `tools.${section}.${id}`
 
   const sectionMessages = messages[locale].tools[section] as Record<string, unknown>
   const value = sectionMessages?.[id]

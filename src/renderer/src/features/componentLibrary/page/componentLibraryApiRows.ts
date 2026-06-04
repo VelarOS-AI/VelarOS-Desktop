@@ -30,13 +30,9 @@ function mergeApiRows(
   generatedRows: ComponentLibraryApiRow[],
   overrideRows: ComponentLibraryApiRow[] = []
 ): ComponentLibraryApiRow[] {
-  if (generatedRows.isEmpty) {
-    return overrideRows
-  }
+  if (generatedRows.isEmpty) return overrideRows
 
-  if (overrideRows.isEmpty) {
-    return generatedRows
-  }
+  if (overrideRows.isEmpty) return generatedRows
 
   const overridesByName = new Map(overrideRows.map((row) => [row.name, row]))
   const mergedRows = generatedRows.map((row) => ({
@@ -55,13 +51,9 @@ export function getDefaultApiRows(
 ): ComponentLibraryApiRow[] {
   const generatedRows = getGeneratedApiRows(entry)
 
-  if (entry.api && !entry.api.isEmpty) {
-    return mergeApiRows(generatedRows, entry.api)
-  }
+  if (entry.api && !entry.api.isEmpty) return mergeApiRows(generatedRows, entry.api)
 
-  if (!generatedRows.isEmpty) {
-    return generatedRows
-  }
+  if (!generatedRows.isEmpty) return generatedRows
 
   switch (entry.layer) {
     case 'UI': {

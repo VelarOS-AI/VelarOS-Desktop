@@ -115,9 +115,7 @@ function isChangedDiffRow(row: FileDiffRow): boolean {
 function trimDiffSummaryToChangedRange(summary: FileDiffSummary): FileDiffSummary {
   const firstChangedIndex = summary.rows.findIndex(isChangedDiffRow)
 
-  if (firstChangedIndex < 0) {
-    return summary
-  }
+  if (firstChangedIndex < 0) return summary
 
   let lastChangedIndex = firstChangedIndex
   for (let index = summary.rows.length - 1; index > firstChangedIndex; index -= 1) {
@@ -151,26 +149,18 @@ function trimDiffSummaryToChangedRange(summary: FileDiffSummary): FileDiffSummar
 }
 
 function getVirtualDiffItemHeight(item: VirtualDiffItem): number {
-  if (item.type === 'separator') {
-    return DIFF_SUMMARY_SEPARATOR_HEIGHT
-  }
+  if (item.type === 'separator') return DIFF_SUMMARY_SEPARATOR_HEIGHT
 
   return item.type === 'collapsed' ? DIFF_COLLAPSED_ROW_HEIGHT : DIFF_ROW_HEIGHT
 }
 
 function findVisibleItemIndex(offsets: readonly number[], targetOffset: number): number {
   const rowCount = offsets.length - 1
-  if (rowCount <= 0) {
-    return 0
-  }
+  if (rowCount <= 0) return 0
 
-  if (targetOffset <= 0) {
-    return 0
-  }
+  if (targetOffset <= 0) return 0
 
-  if (targetOffset >= offsets[rowCount]) {
-    return rowCount - 1
-  }
+  if (targetOffset >= offsets[rowCount]) return rowCount - 1
 
   let low = 0
   let high = rowCount - 1
@@ -212,14 +202,12 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
     }
   }, [items])
   const visibleWindow = useMemo(() => {
-    if (items.isEmpty) {
-      return {
+    if (items.isEmpty) return {
         startIndex: 0,
         endIndex: 0,
         topSpacerHeight: 0,
         bottomSpacerHeight: 0,
       }
-    }
 
     const viewportBottom = scrollTop + Math.max(viewportHeight, 1)
     const firstVisibleIndex = findVisibleItemIndex(itemMetrics.offsets, scrollTop)
@@ -240,9 +228,7 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
   )
   const updateViewportHeight = useCallback(() => {
     const table = tableRef.current
-    if (!table) {
-      return
-    }
+    if (!table) return
 
     setViewportHeight(table.clientHeight || DIFF_TABLE_FALLBACK_HEIGHT)
   }, [])
@@ -250,9 +236,7 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
     (event: UIEvent<HTMLDivElement>) => {
       pendingScrollTopRef.current = event.currentTarget.scrollTop
 
-      if (isPresent(scrollFrameRef.current)) {
-        return
-      }
+      if (isPresent(scrollFrameRef.current)) return
 
       scrollFrameRef.current = timers.nextFrame(() => {
         scrollFrameRef.current = null
@@ -264,15 +248,11 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
 
   useEffect(() => {
     const table = tableRef.current
-    if (!table) {
-      return undefined
-    }
+    if (!table) return undefined
 
     updateViewportHeight()
 
-    if (!DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER) {
-      return undefined
-    }
+    if (!DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER) return undefined
 
     const observer = new ResizeObserver(updateViewportHeight)
     observer.observe(table)
@@ -313,9 +293,7 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
     >
       <div className={styles.diffVirtualSpacer} style={{ height: visibleWindow.topSpacerHeight }} />
       {visibleItems.map((item) => {
-        if (item.type === 'separator') {
-          return <div key={item.key} className={styles.diffSummarySeparator} />
-        }
+        if (item.type === 'separator') return <div key={item.key} className={styles.diffSummarySeparator} />
 
         const { row } = item
         return row.kind === 'collapsed' ? (

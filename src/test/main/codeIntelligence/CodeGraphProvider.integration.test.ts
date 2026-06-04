@@ -17,9 +17,7 @@ test('CodeGraphProvider getNodesInFile returns function symbols', async () => {
   const { codeGraphBinaryResolver } = await import(
     '../../../main/codeIntelligence/codegraph/CodeGraphBinaryResolver'
   )
-  if (!codeGraphBinaryResolver.resolve()) {
-    return
-  }
+  if (!codeGraphBinaryResolver.resolve()) return
 
   const { CodeGraphCli } = await import('../../../main/codeIntelligence/codegraph/CodeGraphCli')
   const { CodeGraphProvider } = await import(

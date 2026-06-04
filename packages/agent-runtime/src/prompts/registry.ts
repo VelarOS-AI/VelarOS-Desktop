@@ -214,9 +214,7 @@ class SegmentRegistry {
     }
 
     return [...definitions.values()].sort((left, right) => {
-      if (left.priority !== right.priority) {
-        return left.priority - right.priority
-      }
+      if (left.priority !== right.priority) return left.priority - right.priority
 
       return left.id.localeCompare(right.id)
     })

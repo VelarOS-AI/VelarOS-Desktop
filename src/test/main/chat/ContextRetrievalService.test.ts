@@ -527,8 +527,7 @@ test('ChatContextRetrievalService repairs missing retrieval index during diagnos
       },
       getDiagnostics: async () => {
         diagnosticsCalls += 1
-        if (!savedIndex) {
-          return {
+        if (!savedIndex) return {
             sessionId: 'session-1',
             indexPath: '/tmp/.velaros-context-retrieval-index.json',
             exists: false,
@@ -551,7 +550,6 @@ test('ChatContextRetrievalService repairs missing retrieval index during diagnos
             lastBuiltAt: null,
             recentQueries: [],
           }
-        }
 
         return {
           sessionId: 'session-1',

@@ -41,9 +41,7 @@ interface BranchTrieNode {
 
 function insertBranchTrie(root: Map<string, BranchTrieNode>, branch: WorkspaceGitBranch): void {
   const parts = branch.name.split('/').filter((p) => !p.isEmpty)
-  if (parts.isEmpty) {
-    return
-  }
+  if (parts.isEmpty) return
 
   let level = root
   let pathAcc = ''
@@ -203,9 +201,7 @@ export function WorkspaceGitBranchMenu({
             aria-disabled={isCurrentBranch || isBusy}
             title={entry.name}
             onClick={() => {
-              if (isCurrentBranch || isBusy) {
-                return
-              }
+              if (isCurrentBranch || isBusy) return
               onSwitchBranch(entry.name, status)
             }}
           >
@@ -227,9 +223,7 @@ export function WorkspaceGitBranchMenu({
     const hasChildren = !childKeys.isEmpty
 
     if (!hasChildren) {
-      if (!node.branch) {
-        return null
-      }
+      if (!node.branch) return null
       return renderBranchRow(node.branch, leafPad)
     }
 

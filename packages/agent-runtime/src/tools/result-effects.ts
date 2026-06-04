@@ -66,9 +66,7 @@ function readChangedRoot(record: Nullable<Record<string, unknown>>): Nullable<st
 
 function shouldEmitUserActionCardNotice(card: unknown): boolean {
   const record = asRecord(card)
-  if (!record) {
-    return false
-  }
+  if (!record) return false
 
   // 阻塞型行动卡必须走等待确认流程，这样执行会暂停，并继续绑定到当前助手轮次。
   return !isTrue(record?.blocking)
@@ -83,9 +81,7 @@ function extractNoticeFields(result: unknown): {
   notices: NoticeLike[]
 } {
   const record = asRecord(result)
-  if (!record) {
-    return { cleanResult: result, notices: [] }
-  }
+  if (!record) return { cleanResult: result, notices: [] }
 
   const notices: NoticeLike[] = []
   const noticeKeys = [
@@ -141,15 +137,11 @@ function computeEffects(
   const record = asRecord(cleanResult)
 
   // 浏览器工具
-  if (BrowserContextMutationTools.has(toolName)) {
-    return { workspaceRefresh: true, browserContextChanged: true }
-  }
+  if (BrowserContextMutationTools.has(toolName)) return { workspaceRefresh: true, browserContextChanged: true }
 
   // 写文件工具（需判断是否实际有改动）
   if (WorkspaceFileMutationTools.has(toolName)) {
-    if (!!readBoolean(record, 'dryRun') || isFalse(record?.changed)) {
-      return {}
-    }
+    if (!!readBoolean(record, 'dryRun') || isFalse(record?.changed)) return {}
     const changed = readBoolean(record, 'changed')
     if (isFalse(changed)) return {}
     const fileChanged =
@@ -196,9 +188,7 @@ export function resolveToolResultMeta(
   result: unknown,
   error?: string
 ): ToolResultMeta {
-  if (error) {
-    return { cleanResult: result, effects: {}, notices: [] }
-  }
+  if (error) return { cleanResult: result, effects: {}, notices: [] }
 
   const { cleanResult, notices } = extractNoticeFields(result)
 

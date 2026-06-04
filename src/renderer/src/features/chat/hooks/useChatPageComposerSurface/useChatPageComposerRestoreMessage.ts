@@ -16,9 +16,7 @@ async function restoreComposerAttachmentFile(
 ): Promise<Nullable<File>> {
   const path = attachment.path?.trim()
 
-  if (!path) {
-    return null
-  }
+  if (!path) return null
 
   try {
     const result = Result.unwrap(
@@ -78,17 +76,13 @@ export function useChatPageComposerRestoreMessage({
     const generation = start()
 
     try {
-      if (!message || message.role !== 'user') {
-        return
-      }
+      if (!message || message.role !== 'user') return
 
       const text = getChatMessageComposerDraftText(message)
       const restorableAttachments = getChatMessageComposerRestorableAttachments(message)
       composerDraftLatest.current.replaceWithPrompt(text)
 
-      if (!restorableAttachments.length) {
-        return
-      }
+      if (!restorableAttachments.length) return
 
       const restoredFiles = (
         await Promise.all(
@@ -98,9 +92,7 @@ export function useChatPageComposerRestoreMessage({
         )
       ).filter((file): file is File => !!file)
 
-      if (restoredFiles.isEmpty || !isActive(generation)) {
-        return
-      }
+      if (restoredFiles.isEmpty || !isActive(generation)) return
 
       composerDraftLatest.current.setFiles(restoredFiles)
     } finally {

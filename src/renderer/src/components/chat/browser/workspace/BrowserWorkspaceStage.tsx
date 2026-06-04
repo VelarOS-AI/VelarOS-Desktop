@@ -95,9 +95,7 @@ export function BrowserWorkspaceStage({
 
   useEffect(() => {
     const viewport = viewportRef.current
-    if (!viewport) {
-      return
-    }
+    if (!viewport) return
 
     const updateViewportSize = (): void => {
       const rect = viewport.getBoundingClientRect()
@@ -125,9 +123,7 @@ export function BrowserWorkspaceStage({
   }, [viewportRef])
 
   useEffect(() => {
-    if (!onPageZoom) {
-      return
-    }
+    if (!onPageZoom) return
 
     const shouldUseZoomModifier = (event: KeyboardEvent): boolean => event.metaKey || event.ctrlKey
 
@@ -135,12 +131,8 @@ export function BrowserWorkspaceStage({
       target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
 
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (!shouldUseZoomModifier(event) || event.altKey) {
-        return
-      }
-      if (isTypingTarget(event.target)) {
-        return
-      }
+      if (!shouldUseZoomModifier(event) || event.altKey) return
+      if (isTypingTarget(event.target)) return
 
       const key = event.key
       const code = event.code
@@ -153,9 +145,7 @@ export function BrowserWorkspaceStage({
               ? 'reset'
               : null
 
-      if (!action) {
-        return
-      }
+      if (!action) return
 
       event.preventDefault()
       event.stopPropagation()

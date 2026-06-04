@@ -80,13 +80,9 @@ function clampOffset(offset: number, max: number): number {
 }
 
 function withPreservedLeadingTrivia(original: string, replacement: string): string {
-  if (!replacement) {
-    return replacement
-  }
+  if (!replacement) return replacement
   const leadingTrivia = readLeadingTrivia(original)
-  if (!leadingTrivia) {
-    return replacement
-  }
+  if (!leadingTrivia) return replacement
   return `${leadingTrivia}${replacement.trimStart()}`
 }
 
@@ -107,9 +103,7 @@ function readNextTrivia(text: string, index: number): number {
   while (cursor < text.length && /\s/.test(text[cursor] ?? '')) {
     cursor += 1
   }
-  if (cursor > index) {
-    return cursor
-  }
+  if (cursor > index) return cursor
 
   if (text.startsWith('//', index)) {
     const newline = text.indexOf('\n', index + 2)

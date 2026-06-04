@@ -1,7 +1,9 @@
 import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
+import { SpinnerGapIcon, StopIcon } from '@phosphor-icons/react'
 
 import { Paragraph, Stack } from '@velaros/ui-foundation'
+import { Button } from '@velaros/ui-foundation/buttons/Button'
 
 import {
   type AppLocale,
@@ -25,6 +27,9 @@ interface CommandToolRenderDetailsProps {
   stdout: string
   stderr: string
   locale: AppLocale
+  onTerminateBackgroundTask?: () => void | Promise<void>
+  isTerminatingBackgroundTask?: boolean
+  backgroundTaskTerminated?: boolean
 }
 
 export function CommandToolRenderDetails({
@@ -35,6 +40,9 @@ export function CommandToolRenderDetails({
   stdout,
   stderr,
   locale,
+  onTerminateBackgroundTask,
+  isTerminatingBackgroundTask = false,
+  backgroundTaskTerminated = false,
 }: CommandToolRenderDetailsProps): ReactElement {
   const t = (key: MessageKey, params?: Parameters<typeof translateMessage>[2]) =>
     translateMessage(locale, key, params)
@@ -82,21 +90,45 @@ export function CommandToolRenderDetails({
           <Paragraph spacing="none" className={styles.sectionLabel}>
             {t('commandTool.sectionBackground')}
           </Paragraph>
-          <pre className={styles.code}>
-            {truncateLocalizedCommandOutput(
-              formatUnknownPayload({
-                pid: backgroundProcess.pid,
-                logPath: backgroundProcess.logPath,
-                ports: backgroundProcess.ports,
-                reason: backgroundProcess.reason,
-                terminateCommand: backgroundProcess.terminateCommand,
-                forceTerminateCommand: backgroundProcess.forceTerminateCommand,
-                fallbackTerminateCommand: backgroundProcess.fallbackTerminateCommand,
-              }),
-              locale,
-              2400
+          <div className={styles.backgroundInfoRow}>
+            <pre className={cx('code', 'backgroundInfoCode')}>
+              {truncateLocalizedCommandOutput(
+                formatUnknownPayload({
+                  taskId: backgroundProcess.taskId,
+                  sessionId: backgroundProcess.sessionId,
+                  pid: backgroundProcess.pid,
+                  logPath: backgroundProcess.logPath,
+                  ports: backgroundProcess.ports,
+                  reason: backgroundProcess.reason,
+                  terminateCommand: backgroundProcess.terminateCommand,
+                  forceTerminateCommand: backgroundProcess.forceTerminateCommand,
+                  fallbackTerminateCommand: backgroundProcess.fallbackTerminateCommand,
+                }),
+                locale,
+                2400
+              )}
+            </pre>
+            {!!onTerminateBackgroundTask && (
+              <Button
+                variant="outline"
+                size="sm"
+                className={styles.backgroundTerminateButton}
+                disabled={isTerminatingBackgroundTask || backgroundTaskTerminated}
+                onClick={() => void onTerminateBackgroundTask()}
+              >
+                {isTerminatingBackgroundTask ? (
+                  <SpinnerGapIcon size={13} className={styles.spinIcon} />
+                ) : (
+                  <StopIcon size={13} />
+                )}
+                {backgroundTaskTerminated
+                  ? t('commandTool.terminateBackgroundDone')
+                  : isTerminatingBackgroundTask
+                    ? t('commandTool.terminateBackgroundPending')
+                    : t('commandTool.terminateBackground')}
+              </Button>
             )}
-          </pre>
+          </div>
         </Stack>
       )}
 

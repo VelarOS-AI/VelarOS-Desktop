@@ -12,9 +12,7 @@ import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatType
 import { translateMessage } from '@/i18n'
 
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
-  if (!message || message.role !== 'user') {
-    return ''
-  }
+  if (!message || message.role !== 'user') return ''
 
   return message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
@@ -27,9 +25,7 @@ export function getChatMessageComposerDraftText(message: ChatMessage | undefined
 export function getChatMessageComposerRestorableAttachments(
   message: ChatMessage | undefined
 ): ChatAttachmentMeta[] {
-  if (!message || message.role !== 'user') {
-    return []
-  }
+  if (!message || message.role !== 'user') return []
 
   return (message.attachments ?? []).filter((attachment) => !!attachment.path?.trim())
 }
@@ -131,13 +127,9 @@ function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
 }
 
 function buildSummary(input: string, attachments: ChatAttachmentMeta[]): string {
-  if (!input.isBlank) {
-    return input.truncate(160)
-  }
+  if (!input.isBlank) return input.truncate(160)
 
-  if (attachments.isEmpty) {
-    return ''
-  }
+  if (attachments.isEmpty) return ''
 
   return attachments
     .map((attachment) => attachment.name)

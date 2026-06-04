@@ -44,9 +44,7 @@ class ModelService {
   /** 返回 provider 可见模型目录；当前来源是本地 preset catalog。 */
   public async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {
     const fetchedAt = Date.now()
-    if (provider === 'airjelly') {
-      return this.listAirJellyProviderModels(fetchedAt)
-    }
+    if (provider === 'airjelly') return this.listAirJellyProviderModels(fetchedAt)
 
     const models = this.getPresetModels(provider)
 
@@ -68,18 +66,14 @@ class ModelService {
   ): Promise<{ ok: boolean; message: Nullable<string> }> {
     // apiKey 必填的 provider 如果没填，直接返回不可用，不发网络请求。
     const manifest = getModelProviderManifest(request.provider)
-    if (request.apiKey.isBlank && !manifest.apiKeyOptional) {
-      return { ok: false, message: null }
-    }
+    if (request.apiKey.isBlank && !manifest.apiKeyOptional) return { ok: false, message: null }
 
     const baseURL = resolveChatBaseURL({
       provider: request.provider,
       baseURL: request.baseURL,
     })
 
-    if (manifest.validationKind === 'custom-adapter-source') {
-      return { ok: true, message: null }
-    }
+    if (manifest.validationKind === 'custom-adapter-source') return { ok: true, message: null }
 
     if (manifest.validationKind === 'airjelly-agent-config') {
       // AirJelly gateway 使用自定义配置接口，不走通用 /models 校验。
@@ -99,9 +93,7 @@ class ModelService {
       headers: validationRequest.headers,
     })
 
-    if (response.ok) {
-      return { ok: true, message: null }
-    }
+    if (response.ok) return { ok: true, message: null }
 
     const text = (await response.text()).trim()
     return {
@@ -255,9 +247,7 @@ class ModelService {
         /missing authentication header/i.test(message) ||
         /invalid api key/i.test(message) ||
         /authentication/i.test(message)
-      ) {
-        return invalidLabel
-      }
+      ) return invalidLabel
 
       return message.slice(0, 160)
     } catch (error) {
@@ -271,9 +261,7 @@ class ModelService {
         /missing authentication header/i.test(text) ||
         /invalid api key/i.test(text) ||
         /authentication/i.test(text)
-      ) {
-        return invalidLabel
-      }
+      ) return invalidLabel
 
       return text.isBlank ? `HTTP ${status}` : text.slice(0, 160)
     }
@@ -286,9 +274,7 @@ class ModelService {
 
     values.forEach((value) => {
       const trimmed = value.trim()
-      if (!trimmed || seen.has(trimmed)) {
-        return
-      }
+      if (!trimmed || seen.has(trimmed)) return
 
       seen.add(trimmed)
       normalizedValues.push(trimmed)

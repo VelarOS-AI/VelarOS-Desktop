@@ -81,18 +81,14 @@ function extractLatestRealUserText(messages: ModelMessage[]): Nullable<string> {
 
 function detectPlanRequest(messages: ModelMessage[]): boolean {
   const text = extractLatestRealUserText(messages)
-  if (!text) {
-    return false
-  }
+  if (!text) return false
 
   return PLAN_REQUEST_PATTERN.test(text) && !PLAN_REQUEST_NEGATION_PATTERN.test(text)
 }
 
 function detectWidgetRequest(messages: ModelMessage[]): boolean {
   const latestUserText = extractLatestUserText(messages)
-  if (!latestUserText) {
-    return false
-  }
+  if (!latestUserText) return false
 
   return (
     VisualWidgetIntentPattern.test(latestUserText) &&

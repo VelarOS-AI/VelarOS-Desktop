@@ -50,17 +50,13 @@ function buildSystemPromptDelivery(
   systemPrompt: string,
   stableCutoff: LooseOptional<number>
 ): SystemPromptDelivery {
-  if (!isPositiveNumber(stableCutoff)) {
-    return { system: systemPrompt, leadingMessages: [] }
-  }
+  if (!isPositiveNumber(stableCutoff)) return { system: systemPrompt, leadingMessages: [] }
 
   const cutoff = Math.min(Math.floor(stableCutoff), systemPrompt.length)
   const stablePart = systemPrompt.slice(0, cutoff)
   const dynamicPart = systemPrompt.slice(cutoff)
 
-  if (stablePart.length < PromptCacheMinStableSystemChars) {
-    return { system: systemPrompt, leadingMessages: [] }
-  }
+  if (stablePart.length < PromptCacheMinStableSystemChars) return { system: systemPrompt, leadingMessages: [] }
 
   const leadingMessages: ModelMessage[] = [
     {
@@ -267,9 +263,7 @@ class StreamTurn {
       })
       didLogTurnEnd = true
       // 取消时丢弃尚未完成的 assistantContent；否则会写入孤儿 tool-call 而后续不会再追加 tool-result，破坏 history 的成对结构。
-      if (args.abortSignal.aborted) {
-        return { hasToolUse: false }
-      }
+      if (args.abortSignal.aborted) return { hasToolUse: false }
 
       // TODO[主链路-43]: stream 结束后把 assistant 文本/tool-call 写回 history；如果有工具，外层 loop 会继续追加 tool result。
       this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
@@ -325,9 +319,7 @@ class StreamTurn {
     const toolNames = allowTools ?? Object.keys(tools)
     const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, toolNames)
 
-    if (measured) {
-      return measured
-    }
+    if (measured) return measured
 
     return Object.fromEntries(
       Object.entries(tools).map(([toolName, tool]) => [
@@ -341,9 +333,7 @@ class StreamTurn {
     toolContext: StreamTurnToolContext,
     messages: ModelMessage[]
   ): Promise<Record<string, string> | undefined> {
-    if (!toolContext.sessionId || !toolContext.contextPayloadStore) {
-      return undefined
-    }
+    if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
 
     const refs = await buildToolPayloadRefsForProviderMessages({
       sessionId: toolContext.sessionId,
@@ -366,9 +356,7 @@ class StreamTurn {
     compiledRequest: CompiledProviderRequest,
     turn: number
   ): void {
-    if (compiledRequest.decision.okToSend) {
-      return
-    }
+    if (compiledRequest.decision.okToSend) return
 
     this.log.warn('compiled stream request blocked before provider send', {
       turn,

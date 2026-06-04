@@ -90,12 +90,10 @@ const webSearch = defineVelaTool<WebSearchInput>({
           optionalWhenLazy(!(!related.isEmpty || compactAnswer), () => 'No web results were returned by the search provider.'),
       }
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        return {
+      if (error instanceof Error && error.name === 'AbortError') return {
           error: true,
           message: 'Search was cancelled.',
         }
-      }
 
       return {
         error: true,
@@ -131,26 +129,22 @@ const webRead = defineVelaTool<WebReadInput>({
     pruneSourceCache()
 
     const cached = getCachedSource(source_id)
-    if (!cached) {
-      return {
+    if (!cached) return {
         error: true,
         message:
           'Unknown source_id. Use web_search first, then pass one of the returned source_id values to web_read.',
       }
-    }
 
     // 第一次读取时会尝试抓取完整正文，并生成 chunks。
     await loadFullSourceContent(cached, ctx.abortSignal)
     const chunks = cached.chunks ?? []
-    if (chunks.length === 0) {
-      return {
+    if (chunks.length === 0) return {
         source_id,
         title: cached.title,
         url: cached.url,
         content: cached.snippet,
         has_more: false,
       }
-    }
 
     const index = Math.max(0, Math.min(cached.nextChunkIndex, chunks.length - 1))
     const content = chunks[index]

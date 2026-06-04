@@ -16,35 +16,25 @@ import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDial
 const cx = StyleUtils.bindCx(inspectStyles)
 
 function actionIconForFooter(icon: MemoryRecordDetailAction['icon']): LooseOptional<ReactElement> {
-  if (!icon) {
-    return null
-  }
-  if (isValidElement(icon)) {
-    return cloneElement(icon, { size: 18 } as { size?: number })
-  }
+  if (!icon) return null
+  if (isValidElement(icon)) return cloneElement(icon, { size: 18 } as { size?: number })
   return null
 }
 
 function iconButtonVariant(
   action: MemoryRecordDetailAction
 ): 'ghost' | 'destructiveGhost' | 'destructiveOutline' {
-  if (action.variant === 'destructiveOutline') {
-    return 'destructiveOutline'
-  }
+  if (action.variant === 'destructiveOutline') return 'destructiveOutline'
   if (
     action.variant === 'destructive' ||
     action.variant === 'destructiveGhost' ||
     action.id === 'delete'
-  ) {
-    return 'destructiveGhost'
-  }
+  ) return 'destructiveGhost'
   return 'ghost'
 }
 
 function actionAriaLabel(action: MemoryRecordDetailAction): string {
-  if (isString(action.label)) {
-    return action.label
-  }
+  if (isString(action.label)) return action.label
   return action.id
 }
 

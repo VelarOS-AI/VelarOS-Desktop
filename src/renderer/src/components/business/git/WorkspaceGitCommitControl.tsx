@@ -171,9 +171,7 @@ export function WorkspaceGitCommitControl({
 
   const status = toNullable(summary?.status)
 
-  if (!summary?.repository || !status) {
-    return null
-  }
+  if (!summary?.repository || !status) return null
 
   const isDirty = !status.isClean
   const isDisabled = disabled || !isDirty || panel.isBusy

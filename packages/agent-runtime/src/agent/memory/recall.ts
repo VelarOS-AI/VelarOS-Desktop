@@ -82,9 +82,7 @@ class AgentMemory {
 
   public getTaskMemoryId(initialMessages: ModelMessage[], workspaceRoot: string): Nullable<string> {
     const userTask = this.textHelper.extractLatestUserText(initialMessages)
-    if (!userTask) {
-      return null
-    }
+    if (!userTask) return null
 
     return `task:${this.textHelper.hashKey(`${workspaceRoot}\n${this.textHelper.normalizeTaskKey(userTask)}`)}`
   }

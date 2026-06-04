@@ -52,9 +52,7 @@ class SystemSearch {
       throw new AppError('VALIDATION', `搜索根目录不存在：${rootPath}`)
     }
 
-    if (mode === 'content') {
-      return this.searchContent(rootPath, normalizedQuery, options)
-    }
+    if (mode === 'content') return this.searchContent(rootPath, normalizedQuery, options)
 
     return this.searchPaths(rootPath, normalizedQuery, options)
   }
@@ -178,14 +176,10 @@ class SystemSearch {
     limit: number
     onMatch: () => void
   }): Promise<void> {
-    if (args.depth > args.maxDepth) {
-      return
-    }
+    if (args.depth > args.maxDepth) return
 
     const currentStats = await stat(args.currentPath).catch(() => null)
-    if (!currentStats) {
-      return
-    }
+    if (!currentStats) return
 
     if (currentStats.isFile()) {
       this.pushPathCandidateIfMatch(args.currentPath, 'file', args)
@@ -199,9 +193,7 @@ class SystemSearch {
     const directoryEntries = await readdir(args.currentPath, { withFileTypes: true }).catch(
       () => null
     )
-    if (!directoryEntries) {
-      return
-    }
+    if (!directoryEntries) return
 
     const sortedEntries = [...directoryEntries].sort((left, right) =>
       left.name.localeCompare(right.name, 'en')
@@ -251,26 +243,20 @@ class SystemSearch {
       onMatch: () => void
     }
   ): void {
-    if (!args.entryTypes.has(entryType)) {
-      return
-    }
+    if (!args.entryTypes.has(entryType)) return
 
     if (
       entryType === 'file' &&
       args.extensions.size > 0 &&
       !args.extensions.has(extname(entryPath).toLowerCase())
-    ) {
-      return
-    }
+    ) return
 
     const relativePath = platformCompatibility.toPortablePathText(
       relative(args.rootPath, entryPath)
     )
     const rawScore = this.scorePathMatch(relativePath, [args.query])
     const score = rawScore > 0 ? rawScore : null
-    if (!isPresent(score)) {
-      return
-    }
+    if (!isPresent(score)) return
 
     args.onMatch()
     this.insertCandidate(
@@ -307,26 +293,18 @@ class SystemSearch {
     depth: number
     results: WorkspaceSearchMatch[]
   }): Promise<boolean> {
-    if (args.results.length >= args.limit) {
-      return true
-    }
+    if (args.results.length >= args.limit) return true
 
-    if (args.depth > args.maxDepth) {
-      return false
-    }
+    if (args.depth > args.maxDepth) return false
 
     const currentStats = await stat(args.currentPath).catch(() => null)
-    if (!currentStats) {
-      return false
-    }
+    if (!currentStats) return false
 
     if (currentStats.isFile()) {
       if (
         args.extensions.size > 0 &&
         !args.extensions.has(extname(args.currentPath).toLowerCase())
-      ) {
-        return false
-      }
+      ) return false
       await this.searchFile(args)
       return args.results.length >= args.limit
     }
@@ -334,17 +312,13 @@ class SystemSearch {
     const directoryEntries = await readdir(args.currentPath, { withFileTypes: true }).catch(
       () => null
     )
-    if (!directoryEntries) {
-      return false
-    }
+    if (!directoryEntries) return false
 
     const sortedEntries = [...directoryEntries].sort((left, right) =>
       left.name.localeCompare(right.name, 'en')
     )
     for (const entry of sortedEntries) {
-      if (args.results.length >= args.limit) {
-        return true
-      }
+      if (args.results.length >= args.limit) return true
 
       if (
         this.shouldSkipEntry(entry.name, entry.isDirectory(), args.includeHidden, args.unrestricted)
@@ -363,9 +337,7 @@ class SystemSearch {
           currentPath: entryPath,
           depth: args.depth + 1,
         })
-        if (truncated) {
-          return true
-        }
+        if (truncated) return true
         continue
       }
 
@@ -402,22 +374,16 @@ class SystemSearch {
     results: WorkspaceSearchMatch[]
   }): Promise<void> {
     const fileStats = await stat(args.currentPath).catch(() => null)
-    if (!fileStats || fileStats.size > MAX_SEARCH_FILE_BYTES) {
-      return
-    }
+    if (!fileStats || fileStats.size > MAX_SEARCH_FILE_BYTES) return
 
     const contentBuffer = await readFile(args.currentPath).catch(() => null)
-    if (!contentBuffer || !this.isLikelyTextFile(contentBuffer)) {
-      return
-    }
+    if (!contentBuffer || !this.isLikelyTextFile(contentBuffer)) return
 
     const lines = contentBuffer.toString('utf-8').split(/\r?\n/)
     let fileResultCount = 0
 
     for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-      if (args.results.length >= args.limit || fileResultCount >= args.maxResultsPerFile) {
-        return
-      }
+      if (args.results.length >= args.limit || fileResultCount >= args.maxResultsPerFile) return
 
       const line = lines[lineIndex]
       const matchIndex = args.regex
@@ -501,9 +467,7 @@ class SystemSearch {
 
   /** 正则匹配前重置 lastIndex，避免全局正则跨行残留状态。 */
   private findRegexMatchIndex(line: string, matcher: Nullable<RegExp>): number {
-    if (!matcher) {
-      return -1
-    }
+    if (!matcher) return -1
 
     matcher.lastIndex = 0
     const match = matcher.exec(line)
@@ -514,9 +478,7 @@ class SystemSearch {
   private isLikelyTextFile(buffer: Buffer): boolean {
     const sample = buffer.subarray(0, Math.min(512, buffer.length))
     for (let index = 0; index < sample.length; index += 1) {
-      if (sample[index] === 0) {
-        return false
-      }
+      if (sample[index] === 0) return false
     }
     return true
   }

@@ -35,9 +35,7 @@ interface BackgroundConsoleOverlayProps {
 const cx = StyleUtils.bindCx(styles)
 
 function formatTime(timestamp: number | undefined): string {
-  if (!timestamp) {
-    return '-'
-  }
+  if (!timestamp) return '-'
 
   return new Date(timestamp).toLocaleTimeString()
 }

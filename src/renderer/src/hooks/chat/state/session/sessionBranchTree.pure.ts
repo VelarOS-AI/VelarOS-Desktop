@@ -37,15 +37,9 @@ export function canCreateBranchFrom(
   sourceBranchId: string
 ): { allowed: true } | { allowed: false; reason: BranchCreateLimitReason } {
   const source = session.branches.find((branch) => branch.id === sourceBranchId)
-  if (!isPresent(source)) {
-    return { allowed: false, reason: 'not-found' }
-  }
-  if (session.branches.length >= SessionBranchMaxRetained) {
-    return { allowed: false, reason: 'max-count' }
-  }
-  if (branchDepth(session.branches, sourceBranchId) + 1 >= SessionBranchMaxDepth) {
-    return { allowed: false, reason: 'max-depth' }
-  }
+  if (!isPresent(source)) return { allowed: false, reason: 'not-found' }
+  if (session.branches.length >= SessionBranchMaxRetained) return { allowed: false, reason: 'max-count' }
+  if (branchDepth(session.branches, sourceBranchId) + 1 >= SessionBranchMaxDepth) return { allowed: false, reason: 'max-depth' }
   return { allowed: true }
 }
 
@@ -80,9 +74,7 @@ export function resolveBranchCheckpoints(
   session: ChatSession,
   branchId: string
 ): ConversationCheckpointTimeline {
-  if (branchId === session.activeBranchId) {
-    return session.checkpoints
-  }
+  if (branchId === session.activeBranchId) return session.checkpoints
   const branch = session.branches.find((item) => item.id === branchId)
   return branch?.state?.checkpoints ?? { checkpoints: [], activeCheckpointId: null }
 }

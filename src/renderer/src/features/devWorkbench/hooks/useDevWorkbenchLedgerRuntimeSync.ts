@@ -49,22 +49,16 @@ export function useDevWorkbenchLedgerRuntimeSync({
   loadSnapshot,
 }: UseDevWorkbenchLedgerRuntimeSyncOptions): void {
   useEffect(() => {
-    if (!activeRun || isTerminalDevWorkbenchRun(activeRun)) {
-      return
-    }
+    if (!activeRun || isTerminalDevWorkbenchRun(activeRun)) return
 
     const nextStatus = mapLedgerRuntimeStatus(runtimeStatus)
     const nextPhase = mapLedgerRuntimePhase(runtimePhase)
-    if (!nextStatus && !nextPhase) {
-      return
-    }
+    if (!nextStatus && !nextPhase) return
 
     const resolvedStatus = nextStatus ?? activeRun.status
     const resolvedPhase = nextPhase ?? activeRun.phase
     const syncKey = `${activeRun.id}:${resolvedStatus}:${resolvedPhase}:${runtimeStatus}`
-    if (statusSyncRef.current === syncKey) {
-      return
-    }
+    if (statusSyncRef.current === syncKey) return
 
     statusSyncRef.current = syncKey
     void updateRun({
@@ -84,17 +78,13 @@ export function useDevWorkbenchLedgerRuntimeSync({
   }, [activeRun, runtimePhase, runtimeStatus, trace, updateRun])
 
   useEffect(() => {
-    if (!activeRun || isTerminalDevWorkbenchRun(activeRun)) {
-      return
-    }
+    if (!activeRun || isTerminalDevWorkbenchRun(activeRun)) return
 
     const nextEvents = trace.filter(
       (event) =>
         event.timestamp >= activeRun.createdAt && !recordedTraceIdsRef.current.has(event.id)
     )
-    if (nextEvents.isEmpty) {
-      return
-    }
+    if (nextEvents.isEmpty) return
 
     for (const event of nextEvents) {
       recordedTraceIdsRef.current.add(event.id)

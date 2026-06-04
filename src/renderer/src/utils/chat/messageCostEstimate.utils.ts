@@ -197,9 +197,7 @@ function getGatewayModelAliases(model: string): string[] {
 
 function getModelLookupCandidates(provider: ChatProviderId, model: string): string[] {
   const normalizedModel = normalizeModelId(model)
-  if (!normalizedModel) {
-    return []
-  }
+  if (!normalizedModel) return []
 
   const candidates = new Set([normalizedModel])
   getGatewayModelAliases(normalizedModel).forEach((candidate) => candidates.add(candidate))
@@ -224,9 +222,7 @@ function resolveModelPrice(provider: ChatProviderId, model: string): Nullable<Mo
 
   for (const candidate of candidates) {
     const price = ExactModelPrices[candidate]
-    if (price) {
-      return price
-    }
+    if (price) return price
   }
 
   return null
@@ -247,9 +243,7 @@ function calculateTokenCost(
 }
 
 function estimateTextTokens(model: string, role: 'user' | 'assistant', text: string): number {
-  if (text.trim().isBlank) {
-    return 0
-  }
+  if (text.trim().isBlank) return 0
 
   return estimateContextUsage(model, '', [{ role, content: text }]).estimatedTokens
 }
@@ -297,12 +291,10 @@ function resolveRuntimeCostModel(input: {
     const model = (runtimeModel?.model ?? input.model).trim()
     const price = resolveModelPrice(provider, model)
 
-    if (price) {
-      return {
+    if (price) return {
         provider,
         model,
       }
-    }
   }
 
   return null
@@ -316,9 +308,7 @@ function estimateVisibleSessionCost(input: {
   const model = input.model.trim()
   const price = resolveModelPrice(input.provider, model)
 
-  if (!price) {
-    return null
-  }
+  if (!price) return null
 
   const estimate = createEmptySessionCostEstimate(false)
   let latestQuestion = ''
@@ -349,9 +339,7 @@ function estimateRuntimeTelemetryCost(input: {
   usageTelemetry: StreamUsageTelemetryPayload[]
   turnContexts?: LooseOptional<ChatTurnContextSnapshot[]>
 }): Nullable<SessionCostEstimate> {
-  if (input.usageTelemetry.isEmpty) {
-    return null
-  }
+  if (input.usageTelemetry.isEmpty) return null
 
   const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
     ? resolveRuntimeCostModel({
@@ -402,15 +390,11 @@ export function estimateMessageCost(input: {
   answer: string
 }): Nullable<MessageCostEstimate> {
   const answer = input.answer.trim()
-  if (answer.isBlank) {
-    return null
-  }
+  if (answer.isBlank) return null
 
   const model = input.model.trim()
   const price = resolveModelPrice(input.provider, model)
-  if (!price) {
-    return null
-  }
+  if (!price) return null
 
   const inputTokens = estimateTextTokens(model, 'user', input.question)
   const outputTokens = estimateTextTokens(model, 'assistant', answer)
@@ -425,9 +409,7 @@ export function estimateAssistantMessageCost(input: {
   turnContexts?: ChatTurnContextSnapshot[]
 }): Nullable<MessageCostEstimate> {
   const answer = input.answer.trim()
-  if (answer.isBlank) {
-    return null
-  }
+  if (answer.isBlank) return null
 
   const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
     ? resolveRuntimeCostModel({
@@ -457,9 +439,7 @@ export function estimateSessionCost(input: {
     turnContexts: input.turnContexts,
     usageTelemetry: input.usageTelemetry ?? [],
   })
-  if (runtimeEstimate) {
-    return runtimeEstimate
-  }
+  if (runtimeEstimate) return runtimeEstimate
 
   const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
     ? resolveRuntimeCostModel({
@@ -481,21 +461,13 @@ export function formatMessageCostEstimate(locale: AppLocale, usd: number): strin
   const amount = isChinese ? usd * CnyPerUsdEstimate : usd
   const symbol = isChinese ? '¥' : '$'
 
-  if (amount <= 0) {
-    return `${symbol}0`
-  }
+  if (amount <= 0) return `${symbol}0`
 
-  if (amount < 0.0001) {
-    return `<${symbol}0.0001`
-  }
+  if (amount < 0.0001) return `<${symbol}0.0001`
 
-  if (amount < 0.01) {
-    return `${symbol}${amount.toFixed(4).replace(/0+$/u, '').replace(/\.$/u, '')}`
-  }
+  if (amount < 0.01) return `${symbol}${amount.toFixed(4).replace(/0+$/u, '').replace(/\.$/u, '')}`
 
-  if (amount < 1) {
-    return `${symbol}${amount.toFixed(3).replace(/0+$/u, '').replace(/\.$/u, '')}`
-  }
+  if (amount < 1) return `${symbol}${amount.toFixed(3).replace(/0+$/u, '').replace(/\.$/u, '')}`
 
   return `${symbol}${amount.toFixed(2)}`
 }

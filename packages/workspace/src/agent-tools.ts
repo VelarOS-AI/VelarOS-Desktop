@@ -156,12 +156,8 @@ export async function executeWorkspaceCommitEdit(workspace: WorkspaceKernel, inp
         }
       : {}),
   }
-  if (!validation.ok) {
-    return { ...baseResult, status: 'validation_failed', changed: false, applied: false }
-  }
-  if (!autoApply) {
-    return { ...baseResult, status: 'validated', changed: false, applied: false }
-  }
+  if (!validation.ok) return { ...baseResult, status: 'validation_failed', changed: false, applied: false }
+  if (!autoApply) return { ...baseResult, status: 'validated', changed: false, applied: false }
   const apply = await workspace.applyEdit({ transactionId: tx.transactionId })
   return {
     ...baseResult,

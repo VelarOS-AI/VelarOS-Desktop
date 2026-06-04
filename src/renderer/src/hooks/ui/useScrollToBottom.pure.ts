@@ -31,13 +31,9 @@ export function resolveAutoScrollPinnedAfterScroll({
 }: AutoScrollPinnedAfterScrollInput): boolean {
   const isScrollingUp = currentScrollTop < previousScrollTop - upwardScrollTolerancePx
 
-  if (isScrollingUp) {
-    return false
-  }
+  if (isScrollingUp) return false
 
-  if (isNearBottom) {
-    return true
-  }
+  if (isNearBottom) return true
 
   return previousPinned
 }

@@ -77,9 +77,7 @@ export class MemoryVectorQuery {
     return rows
       .map((row) => {
         if (!isString(row.memory_id) || !isString(row.chunk_id) || !isString(row.content) || !isFiniteNumber(row._distance)
-        ) {
-          return null
-        }
+        ) return null
 
         return {
           memoryId: row.memory_id,

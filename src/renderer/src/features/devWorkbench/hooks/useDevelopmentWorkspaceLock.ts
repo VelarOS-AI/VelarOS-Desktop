@@ -52,13 +52,9 @@ export function useDevelopmentWorkspaceLock(
   } = useMonotonicAsyncRequest()
 
   const ensureActiveRoot = useMemoizedFn(async (path: string): Promise<void> => {
-    if (!overview) {
-      return
-    }
+    if (!overview) return
 
-    if (overview.activeWorkspaceRoot === path) {
-      return
-    }
+    if (overview.activeWorkspaceRoot === path) return
 
     const hasRoot = overview.workspaceRoots.some((root) => root.path === path)
     if (hasRoot) {
@@ -113,25 +109,15 @@ export function useDevelopmentWorkspaceLock(
   ])
 
   const status = useMemo<DevelopmentWorkspaceLockStatus>(() => {
-    if (!import.meta.env.DEV) {
-      return 'disabled'
-    }
+    if (!import.meta.env.DEV) return 'disabled'
 
-    if (workspaceError) {
-      return 'error'
-    }
+    if (workspaceError) return 'error'
 
-    if (isLoading) {
-      return 'loading'
-    }
+    if (isLoading) return 'loading'
 
-    if (!desiredActiveRoot) {
-      return 'unavailable'
-    }
+    if (!desiredActiveRoot) return 'unavailable'
 
-    if (isLocking || isMutating) {
-      return 'locking'
-    }
+    if (isLocking || isMutating) return 'locking'
 
     return activeWorkspaceRoot === desiredActiveRoot ? 'locked' : 'locking'
   }, [

@@ -142,9 +142,7 @@ function useQueuedLiveStatusText(
   const enabledLatest = useLatest(enabled)
 
   const clearTimer = useCallback((): void => {
-    if (!isPresent(timerRef.current)) {
-      return
-    }
+    if (!isPresent(timerRef.current)) return
 
     timerRef.current.cancel()
     timerRef.current = null
@@ -153,9 +151,7 @@ function useQueuedLiveStatusText(
   const flushQueue = useCallback((): void => {
     clearTimer()
 
-    if (!enabledLatest.current || queueRef.current.isEmpty) {
-      return
-    }
+    if (!enabledLatest.current || queueRef.current.isEmpty) return
 
     const elapsed = Date.now() - lastChangeAtRef.current
     const delay = !isPresent(displayValueRef.current)
@@ -206,13 +202,9 @@ function useQueuedLiveStatusText(
   }, [clearTimer, enabled, flushQueue, nextValue])
 
   useEffect(() => {
-    if (!enabled) {
-      return
-    }
+    if (!enabled) return
 
-    if (Object.is(nextValue, displayValueRef.current) && queueRef.current.isEmpty) {
-      return
-    }
+    if (Object.is(nextValue, displayValueRef.current) && queueRef.current.isEmpty) return
 
     const hasQueuedValue = !queueRef.current.isEmpty
     const lastQueuedValue = optionalWhen(hasQueuedValue, queueRef.current.last)
@@ -240,9 +232,7 @@ function getLatestPlanToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlock
     for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex -= 1) {
       const block = message.blocks[blockIndex]
 
-      if (block.type === 'tool-call' && block.toolName === 'update_plan') {
-        return block
-      }
+      if (block.type === 'tool-call' && block.toolName === 'update_plan') return block
     }
   }
 
@@ -251,17 +241,13 @@ function getLatestPlanToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlock
 
 function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<string> {
   const target = thread.workspaceTarget
-  if (!target) {
-    return null
-  }
+  if (!target) return null
 
   switch (target.kind) {
     case 'project':
     case 'session': {
       const rootPath = target.rootPath?.trim()
-      if (!rootPath) {
-        return target.kind === 'project' ? 'project' : 'session'
-      }
+      if (!rootPath) return target.kind === 'project' ? 'project' : 'session'
 
       const parts = rootPath.split(/[\\/]/).filter((value) => !!value)
       return parts[parts.length - 1] ?? rootPath
@@ -308,9 +294,7 @@ function formatWorkerThreadList(
   items: readonly string[],
   emptyLabel: string
 ): string {
-  if ((items as string[]).isEmpty) {
-    return `${label}: ${emptyLabel}`
-  }
+  if ((items as string[]).isEmpty) return `${label}: ${emptyLabel}`
 
   return [label, ...items.map((item) => `- ${item}`)].join('\n')
 }
@@ -403,9 +387,7 @@ function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Null
   const { t } = useI18n()
   const dagThreads = threads.filter((thread) => !!thread.dag)
 
-  if (dagThreads.isEmpty) {
-    return null
-  }
+  if (dagThreads.isEmpty) return null
 
   return (
     <div className={styles.workerThreadDagView}>
@@ -503,9 +485,7 @@ function WorkerThreadPanel({
 }): Nullable<ReactElement> {
   const { t } = useI18n()
 
-  if (threads.length === 0) {
-    return null
-  }
+  if (threads.length === 0) return null
   const layoutKind = resolveWorkerThreadLayoutKind(threads.length)
   const shouldScrollThreadBody = layoutKind === 'three' || layoutKind === 'grid'
   const activeThreadIndex = threads.findIndex(isWorkerThreadActive)
@@ -744,14 +724,10 @@ export function ChatConversationPane({
 
   const resolveUserActionCard = useCallback(
     (result: UserActionCardResult): void => {
-      if (!onResolveConfirmation || activeUserActionCardIds.isEmpty) {
-        return
-      }
+      if (!onResolveConfirmation || activeUserActionCardIds.isEmpty) return
 
       setUserActionCardResults((current) => {
-        if (current[result.cardId]) {
-          return current
-        }
+        if (current[result.cardId]) return current
 
         const next = {
           ...current,
@@ -794,9 +770,7 @@ export function ChatConversationPane({
       if (message.role !== 'assistant') {
         continue
       }
-      if (messageRunMarkerMap.get(message.id)?.status === 'completed') {
-        return message.id
-      }
+      if (messageRunMarkerMap.get(message.id)?.status === 'completed') return message.id
     }
     return null
   }, [messageRunMarkerMap, messages])
@@ -806,9 +780,7 @@ export function ChatConversationPane({
       .reverse()
       .find((message) => message.role === 'assistant')
 
-    if (!latestAssistantMessage || turnContexts.length === 0) {
-      return nextMap
-    }
+    if (!latestAssistantMessage || turnContexts.length === 0) return nextMap
 
     const marker = messageRunMarkerMap.get(latestAssistantMessage.id)
     const maxTurn =
@@ -846,9 +818,7 @@ export function ChatConversationPane({
 
     messages.forEach((message) => {
       message.blocks.forEach((block) => {
-        if (block.type !== 'tool-call' || block.toolName !== 'update_plan') {
-          return
-        }
+        if (block.type !== 'tool-call' || block.toolName !== 'update_plan') return
 
         nextMap.set(block.toolCallId, planUpdateIndex)
         latestToolCallId = block.toolCallId
@@ -897,9 +867,7 @@ export function ChatConversationPane({
     return nextIds
   }, [messageRunMarkerMap, messages])
   const activeAwaitingInputMessageId = useMemo(() => {
-    if (!shouldRenderAwaitingInputCard) {
-      return null
-    }
+    if (!shouldRenderAwaitingInputCard) return null
 
     const expectedQuestion = toNullable(runtime.awaitingInputQuestion?.trim())
 
@@ -916,9 +884,7 @@ export function ChatConversationPane({
         continue
       }
 
-      if (!expectedQuestion || marker.detail?.trim() === expectedQuestion) {
-        return message.id
-      }
+      if (!expectedQuestion || marker.detail?.trim() === expectedQuestion) return message.id
     }
 
     return null
@@ -955,8 +921,7 @@ export function ChatConversationPane({
     : optionalWhenLazy(visibleMessages.last?.role === 'assistant', () => visibleMessages.last!.id)
   const stickyDockItems = useMemo<SessionStickyDockItem[]>(() => {
     const dockItems = runtime.stickyDockItems.flatMap((item): SessionStickyDockItem[] => {
-      if (item.kind === 'user-action-card') {
-        return [
+      if (item.kind === 'user-action-card') return [
           {
             id: item.id,
             createdAt: item.createdAt,
@@ -972,11 +937,8 @@ export function ChatConversationPane({
             ),
           },
         ]
-      }
 
-      if (item.kind !== 'workspace-auto-approval') {
-        return []
-      }
+      if (item.kind !== 'workspace-auto-approval') return []
 
       return [
         {

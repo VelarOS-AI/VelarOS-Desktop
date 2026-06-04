@@ -51,14 +51,12 @@ test('BrowserWorkspaceAssetPromptHelper ignores missing artifact directories', a
   const summary = await summarizeBrowserWorkspaceAssets(
     {
       listFiles: async (options) => {
-        if (options?.path === 'runs') {
-          return [
+        if (options?.path === 'runs') return [
             {
               path: '/tmp/session/.velaros-browser/example-com/runs/latest.json',
               type: 'file',
             },
           ]
-        }
 
         throw new Error('missing directory')
       },

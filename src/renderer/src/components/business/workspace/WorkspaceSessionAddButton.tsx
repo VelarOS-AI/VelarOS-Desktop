@@ -29,8 +29,7 @@ export function WorkspaceSessionAddButton({
   onClick,
   onMouseEnter,
 }: WorkspaceSessionAddButtonProps): ReactElement {
-  if (iconOnly) {
-    return (
+  if (iconOnly) return (
       <IconButton
         label={label}
         size="icon-sm"
@@ -42,7 +41,6 @@ export function WorkspaceSessionAddButton({
         <PlusIcon size={12} weight="bold" />
       </IconButton>
     )
-  }
 
   return (
     <Button

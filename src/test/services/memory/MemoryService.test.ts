@@ -507,11 +507,8 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
   const upserts: MemoryUpsertInput[] = []
   const memoryDomainService = {
     getMemory: async (id: string) => {
-      if (id === candidate.id) {
-        return candidate
-      }
-      if (id.startsWith('project:')) {
-        return createMemoryRecord({
+      if (id === candidate.id) return candidate
+      if (id.startsWith('project:')) return createMemoryRecord({
           id,
           kind: MemoryKinds.PROJECT,
           title: '项目：velaros',
@@ -527,7 +524,6 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
             focusPaths: ['old.ts'],
           },
         })
-      }
       throw new AppError('NOT_FOUND', 'memory not found')
     },
     searchMemories: async () => [],

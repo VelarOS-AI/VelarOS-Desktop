@@ -106,9 +106,7 @@ export function useQueuedComposerDrafts({
       const index = items.findIndex((item) => item.id === id)
       const targetIndex = direction === 'up' ? index - 1 : index + 1
 
-      if (index < 0 || targetIndex < 0 || targetIndex >= items.length) {
-        return items
-      }
+      if (index < 0 || targetIndex < 0 || targetIndex >= items.length) return items
 
       const nextItems = [...items]
       const [item] = nextItems.splice(index, 1)
@@ -129,34 +127,26 @@ export function useQueuedComposerDrafts({
 
   function takeDraftToInput(id: string): Nullable<QueuedComposerDraft> {
     const draft = toNullable(drafts.find((item) => item.id === id))
-    if (!draft) {
-      return null
-    }
+    if (!draft) return null
 
     removeDraft(id)
     return draft
   }
 
   async function runDraftNow(id: string): Promise<void> {
-    if (isRunBlocked || drainingDraftId) {
-      return
-    }
+    if (isRunBlocked || drainingDraftId) return
 
     const owningSessionId = sessionId
 
     const draft = drafts.find((item) => item.id === id)
-    if (!draft) {
-      return
-    }
+    if (!draft) return
 
     setBlockedDraftId(null)
     setDrainingDraftId(draft.id)
     try {
       const sent = await submitDraftLatest.current(draft)
 
-      if (sessionIdRef.current !== owningSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== owningSessionId) return
 
       if (sent) {
         removeDraft(draft.id)
@@ -172,18 +162,14 @@ export function useQueuedComposerDrafts({
     const nextDraft = toNullable(drafts[0])
     const owningSessionId = sessionId
 
-    if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) {
-      return
-    }
+    if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) return
 
     setDrainingDraftId(nextDraft.id)
     void (async () => {
       try {
         const sent = await submitDraftLatest.current(nextDraft)
 
-        if (sessionIdRef.current !== owningSessionId) {
-          return
-        }
+        if (sessionIdRef.current !== owningSessionId) return
 
         if (sent) {
           removeDraft(nextDraft.id)

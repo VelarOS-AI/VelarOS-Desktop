@@ -58,9 +58,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
           })
         )
 
-        if (activeProjectRef.current?.id !== owningProjectId) {
-          return null
-        }
+        if (activeProjectRef.current?.id !== owningProjectId) return null
 
         setChildrenByPath((current) => {
           const next = options.replace
@@ -71,9 +69,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
         })
         return result
       } catch (error) {
-        if (activeProjectRef.current?.id !== owningProjectId) {
-          return null
-        }
+        if (activeProjectRef.current?.id !== owningProjectId) return null
 
         const appError = AppError.from(error)
         messageLatest.current.error({
@@ -106,17 +102,13 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
   })
 
   const refreshRootDirectory = useMemoizedFn(async (): Promise<void> => {
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
     await loadRootDirectory(activeProject)
   })
 
   const refreshLoadedDirectories = useMemoizedFn(async (): Promise<void> => {
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
     const loadedPaths = [...childrenByPathRef.current.keys()]
     if (loadedPaths.isEmpty) {
@@ -128,16 +120,12 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
   })
 
   const toggleDirectory = useMemoizedFn(async (path: string): Promise<void> => {
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
     setSelectedEntryPath(path)
     const isExpanded = expandedPaths.has(path)
     if (isExpanded) {
-      if (isWorkbenchTreeRoot({ path })) {
-        return
-      }
+      if (isWorkbenchTreeRoot({ path })) return
       setExpandedPaths((current) => {
         const next = new Set(current)
         next.delete(path)
@@ -153,15 +141,11 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
   })
 
   const setDirectoryOpen = useMemoizedFn(async (path: string, open: boolean): Promise<void> => {
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
     setSelectedEntryPath(path)
     if (!open) {
-      if (isWorkbenchTreeRoot({ path })) {
-        return
-      }
+      if (isWorkbenchTreeRoot({ path })) return
       setExpandedPaths((current) => {
         const next = new Set(current)
         next.delete(path)
@@ -185,9 +169,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
   })
 
   const revealEntryPath = useMemoizedFn(async (path: string): Promise<void> => {
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
     const ancestorDirectories = getWorkbenchPathAncestorDirectories(path)
     setSelectedEntryPath(path)
@@ -215,9 +197,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
   })
 
   const refreshMutationParent = useMemoizedFn(async (parentPath: string): Promise<void> => {
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
     setExpandedPaths((current) => new Set(current).add(parentPath))
     await loadDirectory(activeProject, parentPath)
@@ -230,9 +210,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
       for (const [directoryPath, entries] of current) {
         let changed = false
         const nextEntries = entries.map((entry) => {
-          if (entry.path !== file.path) {
-            return entry
-          }
+          if (entry.path !== file.path) return entry
 
           changed = true
           return {

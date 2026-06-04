@@ -109,9 +109,7 @@ export function ThinkingBlock({
     }
   }, [buttonKind, locale])
 
-  if (displayText.isBlank) {
-    return null
-  }
+  if (displayText.isBlank) return null
 
   const label = t('chat.thinkingProcess')
   const canTranslate =
@@ -124,9 +122,7 @@ export function ThinkingBlock({
         : t('chat.thinkingTranslate')
 
   const handleTranslate = async (): Promise<void> => {
-    if (!canTranslate || isTranslating || !isPresent(blockIndex)) {
-      return
-    }
+    if (!canTranslate || isTranslating || !isPresent(blockIndex)) return
 
     setTranslateError(null)
     setIsTranslating(true)
@@ -203,9 +199,7 @@ export function ThinkingBlock({
 }
 
 function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
-  if (!node || !isObject(node)) {
-    return false
-  }
+  if (!node || !isObject(node)) return false
 
   const position = (node as Record<string, unknown>).position
   const end = optionalWhenLazy(
@@ -221,9 +215,7 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
 }
 
 function readCodeLanguage(className: unknown): string {
-  if (!isString(className)) {
-    return ''
-  }
+  if (!isString(className)) return ''
 
   return className.match(CodeLanguageClassPattern)?.[1]?.toLowerCase() ?? ''
 }
@@ -271,9 +263,7 @@ function readCssPixelValue(value: string): number {
 
 function measureRenderedCodeBlockLines(container: Nullable<HTMLDivElement>): Nullable<number> {
   const body = container?.querySelector<HTMLElement>('[data-streamdown="code-block-body"]')
-  if (!body || body.scrollHeight <= 0) {
-    return null
-  }
+  if (!body || body.scrollHeight <= 0) return null
 
   const computedStyle = window.getComputedStyle(body)
   const lineHeight = readCssPixelValue(computedStyle.lineHeight)
@@ -369,9 +359,7 @@ function ExpandableCodeBlockFrame({
 function MarkdownPreWithExpandableCode({
   children,
 }: React.ComponentPropsWithoutRef<'pre'>): ReactElement {
-  if (!React.isValidElement(children)) {
-    return <>{children}</>
-  }
+  if (!React.isValidElement(children)) return <>{children}</>
 
   const childElement = children as React.ReactElement<Record<string, unknown>>
   const childProps = children.props as {
@@ -383,9 +371,7 @@ function MarkdownPreWithExpandableCode({
     'data-block': 'true',
   })
 
-  if (NonExpandableCodeBlockLanguages.has(language)) {
-    return blockChild
-  }
+  if (NonExpandableCodeBlockLanguages.has(language)) return blockChild
 
   return (
     <ExpandableCodeBlockFrame code={readCodeText(childProps.children)}>
@@ -415,22 +401,18 @@ function useTailAwareMarkdownComponents(
         ? normalizeMessageMarkdownFileReference(readCodeText(children))
         : null
 
-      if (!filePath || !onOpenWorkspacePath) {
-        return (
+      if (!filePath || !onOpenWorkspacePath) return (
           <code className={className} {...props}>
             {children}
           </code>
         )
-      }
 
       return (
         <Link
           href={filePath}
           className={styles.markdownFileLink}
           onClick={(event) => {
-            if (!isPrimaryPointerClick(event)) {
-              return
-            }
+            if (!isPrimaryPointerClick(event)) return
 
             event.preventDefault()
             void onOpenWorkspacePath(filePath)
@@ -454,27 +436,22 @@ function useTailAwareMarkdownComponents(
         const shouldOpenInBrowser = linkTarget.kind === 'web' && !!onOpenBrowserLink
         const shouldOpenExternally = linkTarget.kind === 'external-protocol'
 
-        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath) {
-          return (
+        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath) return (
             <Link
               href={href}
               className={styles.markdownFileLink}
               {...props}
               onClick={(event) => {
                 onClick?.(event)
-                if (event.defaultPrevented || !isPrimaryPointerClick(event)) {
-                  return
-                }
+                if (event.defaultPrevented || !isPrimaryPointerClick(event)) return
 
                 event.preventDefault()
                 void onOpenWorkspacePath(linkTarget.path)
               }}
             />
           )
-        }
 
-        if (linkTarget.kind === 'web') {
-          return (
+        if (linkTarget.kind === 'web') return (
             <span className={styles.markdownWebLinkGroup}>
               <Link
                 href={href}
@@ -484,9 +461,7 @@ function useTailAwareMarkdownComponents(
                 target={target}
                 onClick={(event) => {
                   onClick?.(event)
-                  if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) {
-                    return
-                  }
+                  if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
 
                   event.preventDefault()
                   void onOpenBrowserLink?.(linkTarget.url)
@@ -495,7 +470,6 @@ function useTailAwareMarkdownComponents(
               <MarkdownExternalOpenButton label={externalOpenLabel} url={linkTarget.url} />
             </span>
           )
-        }
 
         return (
           <Link
@@ -506,9 +480,7 @@ function useTailAwareMarkdownComponents(
             {...(shouldOpenExternally ? {} : { rel, target })}
             onClick={(event) => {
               onClick?.(event)
-              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) {
-                return
-              }
+              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
 
               event.preventDefault()
               void onOpenBrowserLink?.(link)
@@ -518,9 +490,7 @@ function useTailAwareMarkdownComponents(
       }) as StreamdownComponents['a']
     }
 
-    if (!tailNode) {
-      return baseMarkdownComponents
-    }
+    if (!tailNode) return baseMarkdownComponents
 
     const tailAwareEntries = Object.fromEntries(
       TailMarkerEligibleTags.map((tag) => [
@@ -720,9 +690,7 @@ export function MessageMarkdownBlock({
     optionalWhen(tailMarker, tailUiSlotRef)
   )
 
-  if (block.text.isBlank) {
-    return null
-  }
+  if (block.text.isBlank) return null
 
   return (
     <div className={cx('markdownContent', block.tone === 'error' && 'markdownError')}>
@@ -753,9 +721,7 @@ export function StreamingTextBlock({
     t('browser.openExternal')
   )
 
-  if (block.text.isBlank) {
-    return null
-  }
+  if (block.text.isBlank) return null
 
   return (
     <div className={styles.streamingMarkdownStack}>

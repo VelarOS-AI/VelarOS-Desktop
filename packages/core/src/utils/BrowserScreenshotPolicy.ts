@@ -42,17 +42,11 @@ function mergeModelImageOptions(
   input: BrowserCaptureScreenshotOptions['includeModelImage'],
   modelFacing: boolean
 ): BrowserCaptureScreenshotOptions['includeModelImage'] {
-  if (isFalse(input)) {
-    return modelFacing ? BrowserScreenshotDefaultModelImage : false
-  }
+  if (isFalse(input)) return modelFacing ? BrowserScreenshotDefaultModelImage : false
 
-  if (!input) {
-    return optionalWhen(modelFacing, BrowserScreenshotDefaultModelImage)
-  }
+  if (!input) return optionalWhen(modelFacing, BrowserScreenshotDefaultModelImage)
 
-  if (isTrue(input)) {
-    return BrowserScreenshotDefaultModelImage
-  }
+  if (isTrue(input)) return BrowserScreenshotDefaultModelImage
 
   return {
     ...BrowserScreenshotDefaultModelImage,

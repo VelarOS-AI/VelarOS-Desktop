@@ -42,9 +42,7 @@ export function useWidgetPromptBridge({
         ? event.detail.prompt.trim()
         : ''
 
-    if (prompt.isBlank) {
-      return
-    }
+    if (prompt.isBlank) return
 
     if (isAwaitingInteractionLatest.current) {
       onFallbackDraftLatest.current(prompt)
@@ -57,15 +55,11 @@ export function useWidgetPromptBridge({
       try {
         const submission = await buildComposerMessage(prompt, [], localeLatest.current)
 
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         const canProceed = await validateBeforeSendLatest.current()
 
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         if (!canProceed) {
           onFallbackDraftLatest.current(prompt)

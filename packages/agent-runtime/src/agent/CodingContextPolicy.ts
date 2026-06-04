@@ -64,13 +64,11 @@ function resolveCodingContextCollectionPolicy(
   const wantsBroadContext = hasBroadContextIntent(promptText)
   const requestedMode = input.options.memoryMode ?? 'auto'
   const thinkingDepthPolicy = resolveThinkingDepthPolicy(input.options.thinkingDepth)
-  if (requestedMode !== 'auto') {
-    return createCollectionPolicy(
+  if (requestedMode !== 'auto') return createCollectionPolicy(
       requestedMode,
       'explicit',
       resolveRecallBudget(promptText, requestedMode, wantsMemory, wantsBroadContext)
     )
-  }
 
   const isTrivialInput = hasTrivialInput(promptText)
   const hasTaskHints = !input.taskPathHints.isEmpty
@@ -93,21 +91,13 @@ function resolveCodingContextCollectionPolicy(
       break
   }
 
-  if (!wantsMemory && !wantsBroadContext && isTrivialInput) {
-    return createPolicy('off', 'trivial-input')
-  }
+  if (!wantsMemory && !wantsBroadContext && isTrivialInput) return createPolicy('off', 'trivial-input')
 
-  if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isLightTask) {
-    return createPolicy('off', 'internal-light-task')
-  }
+  if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isLightTask) return createPolicy('off', 'internal-light-task')
 
-  if (!wantsMemory && !wantsBroadContext && hasTaskHints && isLightTask) {
-    return createPolicy('scoped', 'path-scoped-task')
-  }
+  if (!wantsMemory && !wantsBroadContext && hasTaskHints && isLightTask) return createPolicy('scoped', 'path-scoped-task')
 
-  if (!wantsMemory && !wantsBroadContext && input.symbolHints.isEmpty && isLightTask) {
-    return createPolicy('scoped', 'light-task')
-  }
+  if (!wantsMemory && !wantsBroadContext && input.symbolHints.isEmpty && isLightTask) return createPolicy('scoped', 'light-task')
 
   return createPolicy(wantsMemory || wantsBroadContext ? 'deep' : 'standard', 'default')
 }
@@ -200,13 +190,9 @@ function getRecallComplexity(promptText: string): 'small' | 'medium' | 'large' {
   const wordCount = trimmed.split(/\s+/).filter((part) => !part.isBlank).length
   const charCount = trimmed.length
 
-  if (charCount <= 30 || wordCount <= 5) {
-    return 'small'
-  }
+  if (charCount <= 30 || wordCount <= 5) return 'small'
 
-  if (charCount <= 120 || wordCount <= 20) {
-    return 'medium'
-  }
+  if (charCount <= 120 || wordCount <= 20) return 'medium'
 
   return 'large'
 }
@@ -219,9 +205,7 @@ function hasMemoryRecallIntent(text: string): boolean {
 
 function hasTrivialInput(text: string): boolean {
   const trimmed = text.trim()
-  if (trimmed.isBlank) {
-    return true
-  }
+  if (trimmed.isBlank) return true
 
   return (
     trimmed.length <= 12 &&

@@ -595,9 +595,7 @@ class SoloStreamLoop<
             log: this.log,
           })
           postWindDownTurns = toolUseContinuation.postWindDownTurns
-          if (toolUseContinuation.status === 'completed') {
-            return { status: 'completed' }
-          }
+          if (toolUseContinuation.status === 'completed') return { status: 'completed' }
           continue
         }
 

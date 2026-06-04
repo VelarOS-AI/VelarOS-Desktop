@@ -16,9 +16,7 @@ export function getComponentDisplayName(entry: ComponentLibraryEntry): string {
     .map((segment) => segment.trim())
     .filter((value) => !!value)
 
-  if (slashNames.length > 1) {
-    return slashNames.map(pascalToken).join('')
-  }
+  if (slashNames.length > 1) return slashNames.map(pascalToken).join('')
 
   return pascalToken(slashNames[0] ?? entry.name) || 'Component'
 }
@@ -29,8 +27,7 @@ export function getExampleImportNameList(entry: ComponentLibraryEntry): string[]
     .map((segment) => segment.trim())
     .filter((value) => !!value)
 
-  if (slashNames.length > 1) {
-    return slashNames
+  if (slashNames.length > 1) return slashNames
       .map((segment) =>
         segment
           .replace(/[^a-zA-Z0-9]+/g, ' ')
@@ -41,7 +38,6 @@ export function getExampleImportNameList(entry: ComponentLibraryEntry): string[]
           .join('')
       )
       .filter((value) => !!value)
-  }
 
   return [getComponentDisplayName(entry) || 'Component']
 }
@@ -59,15 +55,12 @@ export function getImportCode(entry: ComponentLibraryEntry): string {
 }
 
 export function getExampleCode(entry: ComponentLibraryEntry, label: string, code?: string): string {
-  if (code) {
-    return code.trim()
-  }
+  if (code) return code.trim()
 
   const componentName = getComponentDisplayName(entry) || 'Component'
   const componentNames = getExampleImportNameList(entry)
 
-  if (componentNames.length > 1) {
-    return [
+  if (componentNames.length > 1) return [
       getImportCode(entry),
       '',
       `export function ${componentName}Example() {`,
@@ -80,7 +73,6 @@ export function getExampleCode(entry: ComponentLibraryEntry, label: string, code
       '',
       `// ${label}`,
     ].join('\n')
-  }
 
   return [
     getImportCode(entry),

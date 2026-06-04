@@ -122,11 +122,9 @@ class ExecAgentEvents {
   }
 
   private describeAssistantRawContent(content: unknown): Record<string, unknown> {
-    if (!isArray(content)) {
-      return {
+    if (!isArray(content)) return {
         type: typeof content,
       }
-    }
 
     return {
       type: 'array',

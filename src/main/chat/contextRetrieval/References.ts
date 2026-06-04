@@ -125,9 +125,7 @@ class ContextRetrievalReferences {
       ...this.collectLogPathsFromValue(serializedResult, 'serializedResult'),
       ...this.collectLogPathsFromValue(displayResult, 'displayResult'),
     ].filter((entry) => {
-      if (seen.has(entry.path)) {
-        return false
-      }
+      if (seen.has(entry.path)) return false
       seen.add(entry.path)
       return true
     })
@@ -145,9 +143,7 @@ class ContextRetrievalReferences {
       ...this.collectArtifactPathsFromValue(serializedResult, 'serializedResult'),
       ...this.collectArtifactPathsFromValue(displayResult, 'displayResult'),
     ].filter((entry) => {
-      if (seen.has(entry.path)) {
-        return false
-      }
+      if (seen.has(entry.path)) return false
       seen.add(entry.path)
       return true
     })
@@ -158,9 +154,7 @@ class ContextRetrievalReferences {
    * 必须：绝对路径 + basename 以 internalCommandLogPrefixes 之一开头 + 以 `.log` 结尾。
    */
   public isInternalCommandLogPath(path: string): boolean {
-    if (!isAbsolute(path)) {
-      return false
-    }
+    if (!isAbsolute(path)) return false
 
     const fileName = basename(path)
     return this.internalCommandLogPrefixes.some((prefix) => fileName.startsWith(prefix)) &&
@@ -171,9 +165,7 @@ class ContextRetrievalReferences {
    * 判断是否为内部 artifact 存储路径（含 internalArtifactPathMarker）。
    */
   public isInternalArtifactPath(path: string): boolean {
-    if (!isAbsolute(path)) {
-      return false
-    }
+    if (!isAbsolute(path)) return false
 
     return path.replaceAll('\\', '/').includes(this.internalArtifactPathMarker)
   }
@@ -194,9 +186,7 @@ class ContextRetrievalReferences {
     const normalized = path.replaceAll('\\', '/')
     const marker = this.internalArtifactPathMarker
     const markerIndex = normalized.indexOf(marker)
-    if (markerIndex < 0) {
-      return extname(path).replace(/^\./, '') || 'unknown'
-    }
+    if (markerIndex < 0) return extname(path).replace(/^\./, '') || 'unknown'
 
     const tail = normalized.slice(markerIndex + marker.length)
     return tail.split('/')[0] || extname(path).replace(/^\./, '') || 'unknown'
@@ -221,9 +211,7 @@ class ContextRetrievalReferences {
     source: string,
     paths: ReferencedLogPath[] = []
   ): ReferencedLogPath[] {
-    if (paths.length >= this.maxReferencedLogs) {
-      return paths
-    }
+    if (paths.length >= this.maxReferencedLogs) return paths
 
     if (isString(value)) {
       const parsed = this.maybeParseJson(value)
@@ -255,9 +243,7 @@ class ContextRetrievalReferences {
     }
 
     const record = asRecord(value)
-    if (!record) {
-      return paths
-    }
+    if (!record) return paths
 
     for (const [key, nestedValue] of Object.entries(record)) {
       if (key === 'logPath' && isString(nestedValue) && this.isInternalCommandLogPath(nestedValue)) {
@@ -288,9 +274,7 @@ class ContextRetrievalReferences {
     source: string,
     paths: ReferencedArtifactPath[] = []
   ): ReferencedArtifactPath[] {
-    if (paths.length >= this.maxReferencedArtifacts) {
-      return paths
-    }
+    if (paths.length >= this.maxReferencedArtifacts) return paths
 
     if (isString(value)) {
       const parsed = this.maybeParseJson(value)
@@ -316,9 +300,7 @@ class ContextRetrievalReferences {
     }
 
     const record = asRecord(value)
-    if (!record) {
-      return paths
-    }
+    if (!record) return paths
 
     for (const [key, nestedValue] of Object.entries(record)) {
       if (
@@ -351,9 +333,7 @@ class ContextRetrievalReferences {
       !trimmed ||
       !((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
         (trimmed.startsWith('[') && trimmed.endsWith(']')))
-    ) {
-      return null
-    }
+    ) return null
 
     try {
       return JSON.parse(trimmed)

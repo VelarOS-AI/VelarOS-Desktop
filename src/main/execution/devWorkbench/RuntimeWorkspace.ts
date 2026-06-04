@@ -155,9 +155,7 @@ class RuntimeWorkspaceStore {
     const branchKey = sanitizeBranchKey(input.branchKey)
     const digest = createHash('sha1').update(`${sessionId}\0${branchKey}`).digest('hex').slice(0, 8)
     const base = `${this.options.branchPrefix}/${sessionId}/${branchKey}`
-    if (base.length <= MAX_BRANCH_SLUG_LENGTH) {
-      return base
-    }
+    if (base.length <= MAX_BRANCH_SLUG_LENGTH) return base
     const suffix = `-${digest}`
     const headBudget = MAX_BRANCH_SLUG_LENGTH - suffix.length
     return `${base.slice(0, Math.max(headBudget, this.options.branchPrefix.length + 2))}${suffix}`
@@ -175,9 +173,7 @@ class RuntimeWorkspaceStore {
     const sessionBranchName = this.buildSessionBranchName({ sourceRoot, sessionId })
     const targetRoot = this.getTargetRoot(normalizedRoot, sessionBranchName)
 
-    if (!existsSync(targetRoot)) {
-      return { exists: false, merged: true }
-    }
+    if (!existsSync(targetRoot)) return { exists: false, merged: true }
 
     // 检查 session 主线分支是否已被合并到源工作区当前分支（HEAD）。
     let merged = false
@@ -211,9 +207,7 @@ class RuntimeWorkspaceStore {
     const sessionBranchName = this.buildSessionBranchName({ sourceRoot, sessionId })
     const targetRoot = this.getTargetRoot(normalizedRoot, sessionBranchName)
 
-    if (!existsSync(targetRoot)) {
-      return
-    }
+    if (!existsSync(targetRoot)) return
 
     const forceFlag = force ? '--force' : ''
     const args = ['worktree', 'remove', forceFlag, targetRoot].filter(Boolean)
@@ -253,14 +247,10 @@ class RuntimeWorkspaceStore {
   private resolveContainerDir(sourceRoot: string): string {
     const sibling = this.siblingContainerDir(sourceRoot)
     const resolver = this.options.resolveContainerDir
-    if (!resolver) {
-      return sibling
-    }
+    if (!resolver) return sibling
     try {
       const managed = resolver(sourceRoot)
-      if (this.isSameDevice(sourceRoot, managed)) {
-        return managed
-      }
+      if (this.isSameDevice(sourceRoot, managed)) return managed
       this.log.debug('worktree 受管容器与源根跨卷，回退同级目录', {
         sourceRoot,
         managed,
@@ -281,9 +271,7 @@ class RuntimeWorkspaceStore {
       let probe = containerDir
       while (!existsSync(probe)) {
         const parent = dirname(probe)
-        if (parent === probe) {
-          return false
-        }
+        if (parent === probe) return false
         probe = parent
       }
       return statSync(sourceRoot).dev === statSync(probe).dev
@@ -302,9 +290,7 @@ class RuntimeWorkspaceStore {
   private ensureDependencyLink(sourceRoot: string, targetRoot: string): void {
     const sourceNodeModules = join(sourceRoot, 'node_modules')
     const targetNodeModules = join(targetRoot, 'node_modules')
-    if (!existsSync(sourceNodeModules) || existsSync(targetNodeModules)) {
-      return
-    }
+    if (!existsSync(sourceNodeModules) || existsSync(targetNodeModules)) return
 
     try {
       symlinkSync(

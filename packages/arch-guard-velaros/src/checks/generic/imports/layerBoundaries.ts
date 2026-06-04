@@ -48,9 +48,7 @@ const layerBoundaries = defineCheck({
       isLayerRules
     )
 
-    if (Object.keys(layers).length === 0 || Object.keys(rules).length === 0) {
-      return
-    }
+    if (Object.keys(layers).length === 0 || Object.keys(rules).length === 0) return
 
     const resolveImport = createAliasResolver({ rootDir: context.rootDir, aliases })
 

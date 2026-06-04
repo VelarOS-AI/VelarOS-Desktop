@@ -91,9 +91,7 @@ export function useDevWorkbenchLedger({
 
   const fetchLedgerSnapshot = useCallback(
     async (runId?: string): Promise<Nullable<DevWorkbenchSnapshot>> => {
-      if (!workspaceRoot) {
-        return null
-      }
+      if (!workspaceRoot) return null
 
       return Result.unwrap(
         await rendererIpc.devWorkbench.getDevWorkbenchSnapshot({
@@ -138,14 +136,10 @@ export function useDevWorkbenchLedger({
       setError(null)
       const refreshRunId = optionalWhen((scope === 'session'), activeRun?.id)
       const next = await fetchLedgerSnapshot(refreshRunId)
-      if (!isActive(gen)) {
-        return
-      }
+      if (!isActive(gen)) return
       applyLedgerSnapshot(next)
     } catch (nextError) {
-      if (!isActive(gen)) {
-        return
-      }
+      if (!isActive(gen)) return
       setError(nextError instanceof Error ? nextError.message : 'Failed to load ledger')
     } finally {
       completeIfActive(gen, () => setIsLoading(false))
@@ -178,9 +172,7 @@ export function useDevWorkbenchLedger({
 
   const appendEvent = useCallback<DevWorkbenchLedgerState['appendEvent']>(
     async (input) => {
-      if (!activeRun) {
-        return null
-      }
+      if (!activeRun) return null
 
       const event = Result.unwrap(
         await rendererIpc.devWorkbench.appendDevWorkbenchEvent({
@@ -255,9 +247,7 @@ export function useDevWorkbenchLedger({
 
   const updateRun = useCallback<DevWorkbenchLedgerState['updateRun']>(
     async (input) => {
-      if (!activeRun) {
-        return null
-      }
+      if (!activeRun) return null
 
       const updated = Result.unwrap(
         await rendererIpc.devWorkbench.updateDevWorkbenchRun({
@@ -282,9 +272,7 @@ export function useDevWorkbenchLedger({
 
   const abortRun = useCallback<DevWorkbenchLedgerState['abortRun']>(
     async (input = {}) => {
-      if (!activeRun || !workspaceRoot) {
-        return null
-      }
+      if (!activeRun || !workspaceRoot) return null
 
       try {
         setIsMutating(true)

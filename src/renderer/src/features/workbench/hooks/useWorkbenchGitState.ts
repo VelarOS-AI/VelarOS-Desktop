@@ -36,17 +36,13 @@ export function useWorkbenchGitState({
   const topRefreshKey = `${saveRevision}:${summary?.status?.branch ?? ''}:${summary?.status?.changedFiles ?? 0}`
 
   useEffect(() => {
-    if (!activeProject || !commandResult) {
-      return
-    }
+    if (!activeProject || !commandResult) return
 
     void refresh()
   }, [activeProject, commandResult, refresh])
 
   useEffect(() => {
-    if (!saveRevision || refreshedSaveRevisionRef.current === saveRevision) {
-      return
-    }
+    if (!saveRevision || refreshedSaveRevisionRef.current === saveRevision) return
 
     refreshedSaveRevisionRef.current = saveRevision
     void refresh()

@@ -8,9 +8,7 @@ export function pickNextActiveSessionIdAfterDelete(
   remainingSessions: readonly SessionIdentity[],
   previousActiveSessionId: string
 ): Nullable<string> {
-  if (previousActiveSessionId !== deletedSession.id) {
-    return previousActiveSessionId
-  }
+  if (previousActiveSessionId !== deletedSession.id) return previousActiveSessionId
 
   return remainingSessions.find((session) => session.kind === deletedSession.kind)?.id ?? null
 }

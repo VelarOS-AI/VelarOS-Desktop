@@ -68,9 +68,7 @@ function usePopoverContext(componentName: string): PopoverContextValue {
 }
 
 function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
-  if (!ref) {
-    return
-  }
+  if (!ref) return
 
   if (isFunction(ref)) {
     ref(value)
@@ -87,9 +85,7 @@ function composeRefs<T>(...refs: Array<LooseOptional<Ref<T>>>): (node: Nullable<
 }
 
 function clamp(value: number, min: number, max: number): number {
-  if (max < min) {
-    return min
-  }
+  if (max < min) return min
 
   return Math.min(Math.max(value, min), max)
 }
@@ -243,9 +239,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
     const onOpenChangeLatest = useLatest(onOpenChange)
 
     const updatePosition = useCallback((): void => {
-      if (!anchorElement || !contentElement) {
-        return
-      }
+      if (!anchorElement || !contentElement) return
 
       setPositionStyle(
         getPosition(
@@ -265,9 +259,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       if (
         isElementNodeForTarget(target, anchorElement) &&
         (contentElement?.contains(target) || anchorElement?.contains(target))
-      ) {
-        return
-      }
+      ) return
 
       onInteractOutsideLatest.current?.(event)
       if (!event.defaultPrevented) {
@@ -283,9 +275,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
     })
 
     useLayoutEffect(() => {
-      if (!open) {
-        return
-      }
+      if (!open) return
 
       updatePosition()
     }, [open, updatePosition])
@@ -340,9 +330,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       wasOpenRef.current = open
     }, [anchorElement, open])
 
-    if (!open) {
-      return null
-    }
+    if (!open) return null
 
     return createPortal(
       <div

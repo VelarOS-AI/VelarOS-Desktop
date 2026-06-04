@@ -1,6 +1,8 @@
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCommandResult,
   SystemCommandRunQueryOptions,
   SystemCommandRunRecord,
@@ -10,6 +12,8 @@ import type {
   SystemProcessInfo,
   SystemProcessQueryOptions,
   SystemRunCommandOptions,
+  SystemSessionBackgroundTasksTerminateRequest,
+  SystemSessionBackgroundTasksTerminateResult,
 } from '@shared/types'
 
 import type { BackgroundTasks } from '../storage/commands/BackgroundTasks'
@@ -69,6 +73,20 @@ class RuntimeResources {
     options?: SystemBackgroundTaskQueryOptions
   ): Promise<SystemBackgroundTaskRecord[]> {
     return this.systemBackgroundTaskStore.listBackgroundTasks(options)
+  }
+
+  /** 终止单个受管后台任务。 */
+  public terminateBackgroundTask(
+    request: SystemBackgroundTaskTerminateRequest
+  ): SystemBackgroundTaskTerminateResult {
+    return this.systemBackgroundTaskStore.terminateBackgroundTask(request)
+  }
+
+  /** 终止某个会话下所有仍在运行的受管后台任务。 */
+  public terminateSessionBackgroundTasks(
+    request: SystemSessionBackgroundTasksTerminateRequest
+  ): Promise<SystemSessionBackgroundTasksTerminateResult> {
+    return this.systemBackgroundTaskStore.terminateSessionBackgroundTasks(request)
   }
 }
 

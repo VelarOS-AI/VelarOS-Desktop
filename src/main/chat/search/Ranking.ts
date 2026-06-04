@@ -277,9 +277,7 @@ class ChatSearchRanking {
     maxChars: number
   ): LooseOptional<string> {
     const trimmed = text.trim()
-    if (!trimmed) {
-      return null
-    }
+    if (!trimmed) return null
 
     const lower = trimmed.toLowerCase()
     const firstMatch = terms
@@ -313,14 +311,12 @@ class ChatSearchRanking {
       }
     }
 
-    if (normalizedScores.isEmpty) {
-      return {
+    if (normalizedScores.isEmpty) return {
         min: null,
         max: null,
         average: null,
         buckets,
       }
-    }
 
     const min = Math.min(...normalizedScores)
     const max = Math.max(...normalizedScores)

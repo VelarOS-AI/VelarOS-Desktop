@@ -45,9 +45,7 @@ export function useChatStreamingListen({
       const activeSessionId = getActiveSessionId()
 
       if (sourceSessionId !== activeSessionId) {
-        if (!consumer.acceptAppliedSequence(sequence)) {
-          return
-        }
+        if (!consumer.acceptAppliedSequence(sequence)) return
         consumer.enqueuePendingDelta(sequence ?? 0, text)
         return
       }
@@ -62,9 +60,7 @@ export function useChatStreamingListen({
 
       if (!isSessionStreaming(sourceSessionId)) {
         if (isSessionAwaitingInteraction(sourceSessionId)) {
-          if (!consumer.acceptAppliedSequence(sequence)) {
-            return
-          }
+          if (!consumer.acceptAppliedSequence(sequence)) return
 
           getPendingStreamState(sourceSessionId).pendingTextDelta += text
           flushPendingTextDelta(sourceSessionId, true)
@@ -74,9 +70,7 @@ export function useChatStreamingListen({
         markSessionRecoveredStreaming(sourceSessionId)
       }
 
-      if (!consumer.acceptAppliedSequence(sequence)) {
-        return
-      }
+      if (!consumer.acceptAppliedSequence(sequence)) return
 
       getPendingStreamState(sourceSessionId).pendingTextDelta += text
       schedulePendingTextFlush(sourceSessionId)
@@ -86,9 +80,7 @@ export function useChatStreamingListen({
       const activeSessionId = getActiveSessionId()
 
       if (sourceSessionId !== activeSessionId) {
-        if (!consumer.acceptAppliedSequence(sequence)) {
-          return
-        }
+        if (!consumer.acceptAppliedSequence(sequence)) return
         consumer.enqueuePendingEvent(sequence ?? 0, event)
         return
       }
@@ -108,18 +100,14 @@ export function useChatStreamingListen({
 
       if (!isSessionStreaming(sourceSessionId)) {
         if (isSessionAwaitingInteraction(sourceSessionId)) {
-          if (!consumer.acceptAppliedSequence(sequence)) {
-            return
-          }
+          if (!consumer.acceptAppliedSequence(sequence)) return
 
           applicator.applyCached(sourceSessionId, event)
           return
         }
 
         if (!shouldRecoverStoppedSessionForStreamEvent(event)) {
-          if (!consumer.acceptAppliedSequence(sequence)) {
-            return
-          }
+          if (!consumer.acceptAppliedSequence(sequence)) return
 
           applicator.applyCached(sourceSessionId, event)
           return
@@ -128,9 +116,7 @@ export function useChatStreamingListen({
         markSessionRecoveredStreaming(sourceSessionId)
       }
 
-      if (!consumer.acceptAppliedSequence(sequence)) {
-        return
-      }
+      if (!consumer.acceptAppliedSequence(sequence)) return
 
       applicator.applyLive(sourceSessionId, event)
     },

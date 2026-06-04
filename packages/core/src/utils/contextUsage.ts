@@ -66,58 +66,39 @@ function summarizeBase64(data: string): string {
 }
 
 function summarizeBinaryValue(value: unknown): unknown {
-  if (isString(value)) {
-    return summarizeBase64(value)
-  }
+  if (isString(value)) return summarizeBase64(value)
 
-  if (value instanceof URL) {
-    return value.toString()
-  }
+  if (value instanceof URL) return value.toString()
 
-  if (value instanceof ArrayBuffer) {
-    return `[binary ${value.byteLength} bytes]`
-  }
+  if (value instanceof ArrayBuffer) return `[binary ${value.byteLength} bytes]`
 
-  if (ArrayBuffer.isView(value)) {
-    return `[binary ${value.byteLength} bytes]`
-  }
+  if (ArrayBuffer.isView(value)) return `[binary ${value.byteLength} bytes]`
 
   return value
 }
 
 function sanitizeContextValue(value: unknown): unknown {
-  if (isArray(value)) {
-    return value.map((entry) => sanitizeContextValue(entry))
-  }
+  if (isArray(value)) return value.map((entry) => sanitizeContextValue(entry))
 
-  if (!value || !isObject(value)) {
-    return value
-  }
+  if (!value || !isObject(value)) return value
 
   const record = value as Record<string, unknown>
-  if (record.type === 'image' && isPresent(record.image)) {
-    return {
+  if (record.type === 'image' && isPresent(record.image)) return {
       ...record,
       image: summarizeBinaryValue(record.image),
     }
-  }
 
-  if (record.type === 'file' && isPresent(record.data)) {
-    return {
+  if (record.type === 'file' && isPresent(record.data)) return {
       ...record,
       data: summarizeBinaryValue(record.data),
     }
-  }
 
   return Object.fromEntries(
     Object.entries(record).map(([key, entry]) => {
-      if (key === 'imageAttachments' && isArray(entry)) {
-        return [
+      if (key === 'imageAttachments' && isArray(entry)) return [
           key,
           entry.map((attachment) => {
-            if (!attachment || !isObject(attachment)) {
-              return attachment
-            }
+            if (!attachment || !isObject(attachment)) return attachment
 
             const attachmentRecord = attachment as Record<string, unknown>
             return {
@@ -126,7 +107,6 @@ function sanitizeContextValue(value: unknown): unknown {
             }
           }),
         ]
-      }
 
       return [key, sanitizeContextValue(entry)]
     })
@@ -172,9 +152,7 @@ function isUnicodePunctuation(char: string): boolean {
 }
 
 function estimateAsciiRunTokens(run: string): number {
-  if (!run) {
-    return 0
-  }
+  if (!run) return 0
 
   const segments = run.split(/[^A-Za-z0-9]+/u).filter(Boolean)
   let punctuationCount = 0
@@ -195,9 +173,7 @@ function estimateAsciiRunTokens(run: string): number {
 
 function looksLikeStructuredText(text: string): boolean {
   const trimmed = text.trim()
-  if (!trimmed) {
-    return false
-  }
+  if (!trimmed) return false
 
   return (
     ((trimmed.startsWith('{') && trimmed.endsWith('}'))
@@ -208,17 +184,13 @@ function looksLikeStructuredText(text: string): boolean {
 }
 
 function estimateStringTokens(text: string): number {
-  if (!text) {
-    return 0
-  }
+  if (!text) return 0
 
   let estimated = 0
   let asciiRun = ''
 
   const flushAsciiRun = (): void => {
-    if (!asciiRun) {
-      return
-    }
+    if (!asciiRun) return
 
     estimated += estimateAsciiRunTokens(asciiRun)
     asciiRun = ''
@@ -272,9 +244,7 @@ function estimateStringTokens(text: string): number {
 }
 
 function isModelMessageLike(value: unknown): value is { role: string; content: unknown } {
-  if (!isObject(value) || !isPresent(value)) {
-    return false
-  }
+  if (!isObject(value) || !isPresent(value)) return false
 
   const record = value as Record<string, unknown>
   return isString(record.role) && isPresent(record.content)
@@ -349,55 +319,33 @@ function estimateTypedPartTokens(
 }
 
 function estimateValueTokens(value: unknown, seen: Set<object>): number {
-  if (isString(value)) {
-    return estimateStringTokens(value)
-  }
+  if (isString(value)) return estimateStringTokens(value)
 
-  if (isNumber(value)) {
-    return estimateStringTokens(String(value))
-  }
+  if (isNumber(value)) return estimateStringTokens(String(value))
 
-  if (isBoolean(value)) {
-    return 1
-  }
+  if (isBoolean(value)) return 1
 
-  if (!isPresent(value)) {
-    return 1
-  }
+  if (!isPresent(value)) return 1
 
-  if (value instanceof URL) {
-    return estimateStringTokens(value.toString())
-  }
+  if (value instanceof URL) return estimateStringTokens(value.toString())
 
-  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
-    return estimateStringTokens(String(summarizeBinaryValue(value)))
-  }
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return estimateStringTokens(String(summarizeBinaryValue(value)))
 
-  if (isArray(value)) {
-    return value.reduce<number>(
+  if (isArray(value)) return value.reduce<number>(
       (total, entry) => total + estimateValueTokens(entry, seen),
       ArrayBoundaryTokenCost,
     )
-  }
 
-  if (!isObject(value)) {
-    return estimateStringTokens(String(value))
-  }
+  if (!isObject(value)) return estimateStringTokens(String(value))
 
-  if (seen.has(value)) {
-    return UnknownCycleTokenCost
-  }
+  if (seen.has(value)) return UnknownCycleTokenCost
 
   seen.add(value)
 
-  if (isModelMessageLike(value)) {
-    return estimateMessageTokens(value, seen)
-  }
+  if (isModelMessageLike(value)) return estimateMessageTokens(value, seen)
 
   const record = value as Record<string, unknown>
-  if (isString(record.type)) {
-    return estimateTypedPartTokens(record, seen)
-  }
+  if (isString(record.type)) return estimateTypedPartTokens(record, seen)
 
   return estimateEntriesTokens(Object.entries(record), seen)
 }

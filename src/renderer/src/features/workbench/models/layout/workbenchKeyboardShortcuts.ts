@@ -98,9 +98,7 @@ function toTinykeysSyntax(shortcut: string): string {
 const parsedShortcutCache = new Map<string, Nullable<KeyBindingPress>>()
 
 function parseTinykeysShortcut(shortcut: string): Nullable<KeyBindingPress> {
-  if (parsedShortcutCache.has(shortcut)) {
-    return toNullable(parsedShortcutCache.get(shortcut))
-  }
+  if (parsedShortcutCache.has(shortcut)) return toNullable(parsedShortcutCache.get(shortcut))
   try {
     const presses = parseKeybinding(toTinykeysSyntax(shortcut))
     // 当前只支持单 press（"Mod+P"），不接受多键序列（"g g"）。
@@ -132,9 +130,7 @@ function parseTinykeysShortcut(shortcut: string): Nullable<KeyBindingPress> {
  * 真实键盘事件自带这个方法；测试用裸字段对象时缺这个方法，因此这里适配一层让两种调用都能走同一路径。
  */
 function toMatchableEvent(event: WorkbenchKeyboardEventLike): KeyboardEvent {
-  if (isFunction((event as Partial<KeyboardEvent>).getModifierState)) {
-    return event as KeyboardEvent
-  }
+  if (isFunction((event as Partial<KeyboardEvent>).getModifierState)) return event as KeyboardEvent
 
   const shim = {
     altKey: event.altKey,
@@ -166,22 +162,14 @@ function toMatchableEvent(event: WorkbenchKeyboardEventLike): KeyboardEvent {
 
 function normalizeShortcutKey(key: string): string {
   const normalized = key.trim()
-  if (!normalized) {
-    return ''
-  }
+  if (!normalized) return ''
 
   const lower = normalized.toLowerCase()
-  if (lower === ' ') {
-    return 'Space'
-  }
+  if (lower === ' ') return 'Space'
 
-  if (lower === 'escape' || lower === 'esc') {
-    return 'Escape'
-  }
+  if (lower === 'escape' || lower === 'esc') return 'Escape'
 
-  if (lower === 'enter' || lower === 'return') {
-    return 'Enter'
-  }
+  if (lower === 'enter' || lower === 'return') return 'Enter'
 
   switch (lower) {
     case 'arrowup': {
@@ -198,30 +186,20 @@ function normalizeShortcutKey(key: string): string {
     }
   }
 
-  if (/^f\d{1,2}$/i.test(normalized)) {
-    return normalized.toUpperCase()
-  }
+  if (/^f\d{1,2}$/i.test(normalized)) return normalized.toUpperCase()
 
-  if (normalized.length === 1) {
-    return normalized.toUpperCase()
-  }
+  if (normalized.length === 1) return normalized.toUpperCase()
 
   return normalized[0].toUpperCase() + normalized.slice(1)
 }
 
 function isSupportedShortcutKey(key: string): boolean {
-  if (key.length === 1) {
-    return true
-  }
+  if (key.length === 1) return true
 
-  if (SUPPORTED_NAMED_SHORTCUT_KEYS.has(key)) {
-    return true
-  }
+  if (SUPPORTED_NAMED_SHORTCUT_KEYS.has(key)) return true
 
   const functionKeyMatch = /^F(\d{1,2})$/.exec(key)
-  if (!functionKeyMatch) {
-    return false
-  }
+  if (!functionKeyMatch) return false
 
   const functionKeyNumber = +functionKeyMatch[1]
   return functionKeyNumber >= 1 && functionKeyNumber <= 24
@@ -229,9 +207,7 @@ function isSupportedShortcutKey(key: string): boolean {
 
 function shortcutMatchesEvent(shortcut: string, event: WorkbenchKeyboardEventLike): boolean {
   const press = parseTinykeysShortcut(shortcut)
-  if (!press) {
-    return false
-  }
+  if (!press) return false
   return matchKeyBindingPress(toMatchableEvent(event), press)
 }
 
@@ -247,9 +223,7 @@ export function shortcutFromWorkbenchKeyboardEvent(
     key === 'Meta' ||
     key === 'Shift' ||
     key === 'Dead'
-  ) {
-    return null
-  }
+  ) return null
 
   const parts: string[] = []
   if (eventHasPrimaryModifier(event)) {

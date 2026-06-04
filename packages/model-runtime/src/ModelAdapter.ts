@@ -69,9 +69,7 @@ abstract class ModelAdapter {
 
   /** 优先使用显式 apiKey，其次按 provider preset 读取环境变量。 */
   protected resolveApiKey(config: ModelAdapterConfig): string {
-    if (!config.apiKey.isBlank) {
-      return config.apiKey
-    }
+    if (!config.apiKey.isBlank) return config.apiKey
 
     const envName = getChatProviderApiKeyEnv(config.provider)
     return envName ? process.env[envName] || '' : ''
@@ -80,14 +78,10 @@ abstract class ModelAdapter {
   /** 获取必需 API key；可选 key provider 允许返回空字符串。 */
   protected requireApiKey(config: ModelAdapterConfig): string {
     const apiKey = this.resolveApiKey(config)
-    if (!apiKey.isBlank) {
-      return apiKey
-    }
+    if (!apiKey.isBlank) return apiKey
 
     const preset = getModelProviderManifest(config.provider)
-    if (preset.apiKeyOptional) {
-      return ''
-    }
+    if (preset.apiKeyOptional) return ''
 
     throw new AppError(
       'VALIDATION',

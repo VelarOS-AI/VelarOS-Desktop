@@ -143,9 +143,7 @@ function getRunProfileDefaults(
 function getRunProfileSelectionDefaults(
   profile: RunProfileSelectionId
 ): Nullable<RunProfileDefaults> {
-  if (profile === AutoRunProfileSelectionId) {
-    return null
-  }
+  if (profile === AutoRunProfileSelectionId) return null
 
   return getRunProfileDefaults(assertRunProfileId(profile, 'runProfile.defaults'))
 }
@@ -167,19 +165,15 @@ function resolveRunProfileContextWindow(input: {
   contextWindow?: LooseOptional<number>
   model?: LooseOptional<string>
 }): { contextWindow: number; reasonPrefix: string } {
-  if (isNumber(input.contextWindow)) {
-    return {
+  if (isNumber(input.contextWindow)) return {
       contextWindow: input.contextWindow,
       reasonPrefix: 'context-window',
     }
-  }
 
-  if (typeof input.model === 'string' && input.model.trim().length > 0) {
-    return {
+  if (typeof input.model === 'string' && input.model.trim().length > 0) return {
       contextWindow: resolveModelContextWindow(input.model),
       reasonPrefix: 'model-context-window',
     }
-  }
 
   return {
     contextWindow: TinyRunProfileContextWindowThreshold,

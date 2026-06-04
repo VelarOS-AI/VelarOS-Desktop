@@ -19,9 +19,7 @@ import { MemoryKinds } from '../../../../shared/constants/storage'
 import type { MemoryRecord } from '../../../../shared/types'
 
 function t(key: MessageKey, params?: Record<string, string | number>): string {
-  if (params?.value) {
-    return `${key}:${params.value}`
-  }
+  if (params?.value) return `${key}:${params.value}`
 
   return key
 }

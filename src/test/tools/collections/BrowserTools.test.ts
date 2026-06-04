@@ -464,9 +464,7 @@ function createBrowserHarness(active = true): {
       listFiles: async (options?: { path?: string; limit?: number }) =>
         [...files.keys()]
           .filter((path) => {
-            if (!options?.path || options.path === '.') {
-              return true
-            }
+            if (!options?.path || options.path === '.') return true
 
             return path === options.path || path.startsWith(`${options.path}/`)
           })

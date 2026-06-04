@@ -24,19 +24,13 @@ function readTextToolResult(part: unknown): Nullable<{
   toolName: string
   serializedResult: string
 }> {
-  if (!isPlainRecord(part) || part.type !== 'tool-result') {
-    return null
-  }
+  if (!isPlainRecord(part) || part.type !== 'tool-result') return null
 
-  if (!isString(part.toolCallId) || !isString(part.toolName) || !isPlainRecord(part.output)) {
-    return null
-  }
+  if (!isString(part.toolCallId) || !isString(part.toolName) || !isPlainRecord(part.output)) return null
 
   const outputType = part.output.type
   const outputValue = part.output.value
-  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) {
-    return null
-  }
+  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) return null
 
   return {
     toolCallId: part.toolCallId,
@@ -49,9 +43,7 @@ export async function buildToolPayloadRefsForProviderMessages(
   input: BuildToolPayloadRefsForProviderMessagesInput
 ): Promise<Record<string, string>> {
   const sessionId = input.sessionId.trim()
-  if (!sessionId) {
-    return {}
-  }
+  if (!sessionId) return {}
 
   const canonicalizer = new ToolResultCanonicalizer(input.store)
   const refs: Record<string, string> = {}

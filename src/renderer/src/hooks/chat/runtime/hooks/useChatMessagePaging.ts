@@ -46,9 +46,7 @@ export function useChatMessagePaging({
   }, [mono.abandonInFlightRequests, sessionId])
 
   const loadOlderMessages = useCallback(async (): Promise<void> => {
-    if (mono.inFlightRef.current) {
-      return
-    }
+    if (mono.inFlightRef.current) return
 
     const session = stateRef.current.sessions.find((s) => s.id === sessionId)
     if (!session?.messagePaging?.loadedFromIndex) return   // 0 = 已加载全部
@@ -66,9 +64,7 @@ export function useChatMessagePaging({
         count: MESSAGE_LOAD_CHUNK,
       })
 
-      if (!mono.isActive(generation)) {
-        return
-      }
+      if (!mono.isActive(generation)) return
 
       if (!result.ok) {
         Log.tag('chat-paging').error('loadOlderMessages failed', { error: result.error })

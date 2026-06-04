@@ -124,9 +124,7 @@ class KnowledgeWorkspace {
     }
 
     const content = contentBuffer.toString('utf-8').trim()
-    if (content.isBlank) {
-      return null
-    }
+    if (content.isBlank) return null
 
     return {
       file,
@@ -147,9 +145,7 @@ class KnowledgeWorkspace {
   public async listCodeCandidates(input: CodeCandidateInput): Promise<KnowledgeWorkspaceCodeCandidate[]> {
     const workspaceRoot = resolve(input.workspaceRoot)
     const providerCandidates = await this.listCodeCandidatesViaProvider(workspaceRoot, input)
-    if (providerCandidates.length > 0) {
-      return providerCandidates
-    }
+    if (providerCandidates.length > 0) return providerCandidates
     // 用户传入的路径提示统一转成工作区内 portable 相对路径。
     const pathHints = input.pathHints
       .map((hint) => platformCompatibility.toPortablePathText(hint.trim()).replace(/^\.?\//, ''))
@@ -192,9 +188,7 @@ class KnowledgeWorkspace {
     input: CodeCandidateInput
   ): Promise<KnowledgeWorkspaceCodeCandidate[]> {
     const api = this.codeIntelligence
-    if (!api?.isProjectEnabled(workspaceRoot)) {
-      return []
-    }
+    if (!api?.isProjectEnabled(workspaceRoot)) return []
 
     const limit = input.limit ?? DEFAULT_CODE_CANDIDATE_LIMIT
     const pathHints = input.pathHints
@@ -300,12 +294,10 @@ class KnowledgeWorkspace {
     const normalizedPath = platformCompatibility
       .toPortablePathText(relativePath)
       .replace(/^\.?\//, '')
-    if (normalizedPath.isBlank || !this.isWorkspacePathVisible(normalizedPath)) {
-      return {
+    if (normalizedPath.isBlank || !this.isWorkspacePathVisible(normalizedPath)) return {
         exists: false,
         indexable: false,
       }
-    }
 
     const absolutePath = resolve(workspaceRoot, normalizedPath)
     const normalizedResolvedPath = this.toRelativeWorkspacePath(workspaceRoot, absolutePath)
@@ -318,12 +310,10 @@ class KnowledgeWorkspace {
     }
 
     const fileStats = await stat(absolutePath).catch(() => null)
-    if (!fileStats?.isFile()) {
-      return {
+    if (!fileStats?.isFile()) return {
         exists: false,
         indexable: false,
       }
-    }
 
     const fileName = basename(normalizedPath)
     // code 和 document 使用不同的纳入规则。
@@ -345,14 +335,10 @@ class KnowledgeWorkspace {
     depth: number,
     files: KnowledgeWorkspaceFileEntry[]
   ): Promise<void> {
-    if (depth > MAX_SCAN_DEPTH) {
-      return
-    }
+    if (depth > MAX_SCAN_DEPTH) return
 
     const entries = await readdir(currentPath, { withFileTypes: true }).catch(() => null)
-    if (!entries) {
-      return
-    }
+    if (!entries) return
 
     const sortedEntries = [...entries].sort((left, right) =>
       left.name.localeCompare(right.name, 'en')
@@ -406,22 +392,16 @@ class KnowledgeWorkspace {
     candidates: PathSearchCandidate[]
     scanState: { scannedFiles: number }
   }): Promise<void> {
-    if (args.depth > MAX_SCAN_DEPTH || args.scanState.scannedFiles >= MAX_CODE_SCAN_FILES) {
-      return
-    }
+    if (args.depth > MAX_SCAN_DEPTH || args.scanState.scannedFiles >= MAX_CODE_SCAN_FILES) return
 
     const entries = await readdir(args.currentPath, { withFileTypes: true }).catch(() => null)
-    if (!entries) {
-      return
-    }
+    if (!entries) return
 
     const sortedEntries = [...entries].sort((left, right) =>
       left.name.localeCompare(right.name, 'en')
     )
     for (const entry of sortedEntries) {
-      if (args.scanState.scannedFiles >= MAX_CODE_SCAN_FILES) {
-        return
-      }
+      if (args.scanState.scannedFiles >= MAX_CODE_SCAN_FILES) return
       if (shouldSkipSystemSearchEntry(entry.name, entry.isDirectory(), false)) {
         continue
       }
@@ -463,9 +443,7 @@ class KnowledgeWorkspace {
   /** 判断普通文档文件是否允许进入知识库。 */
   private shouldIncludeDocumentFile(name: string): boolean {
     const extension = extname(name).toLowerCase()
-    if (TEXT_EXTENSIONS.has(extension)) {
-      return true
-    }
+    if (TEXT_EXTENSIONS.has(extension)) return true
 
     return ALLOWED_CONFIG_NAMES.some((pattern) => pattern.test(name))
   }
@@ -473,9 +451,7 @@ class KnowledgeWorkspace {
   /** 判断代码文件是否允许作为候选。 */
   private shouldIncludeCodeFile(name: string): boolean {
     const extension = extname(name).replace(/^\./, '').toLowerCase()
-    if (!getCodeExtensions().includes(extension)) {
-      return false
-    }
+    if (!getCodeExtensions().includes(extension)) return false
 
     // 声明文件和压缩产物通常信息密度低或体积异常，默认排除。
     return !name.endsWith('.d.ts') && !name.endsWith('.min.js')
@@ -490,9 +466,7 @@ class KnowledgeWorkspace {
     signalContext: CodeSignalContext
   ): Promise<Nullable<PathSearchCandidate>> {
     const fileStats = await stat(absolutePath).catch(() => null)
-    if (!fileStats?.isFile() || fileStats.size <= 0 || fileStats.size > MAX_CODE_FILE_BYTES) {
-      return null
-    }
+    if (!fileStats?.isFile() || fileStats.size <= 0 || fileStats.size > MAX_CODE_FILE_BYTES) return null
 
     const relativePath = relative(workspaceRoot, absolutePath).replaceAll('\\', '/')
     const pathScore = this.scorePathHints(relativePath, absolutePath, pathHints)
@@ -504,14 +478,10 @@ class KnowledgeWorkspace {
     }
 
     const contentBuffer = await readFile(absolutePath).catch(() => null)
-    if (!contentBuffer || !isLikelyTextFile(contentBuffer)) {
-      return null
-    }
+    if (!contentBuffer || !isLikelyTextFile(contentBuffer)) return null
 
     const content = contentBuffer.toString('utf-8').trim()
-    if (content.isBlank) {
-      return null
-    }
+    if (content.isBlank) return null
 
     const symbols = extractSymbols(relativePath, content)
     const symbolScore = this.scoreSymbolHints(content, symbols, symbolHints)
@@ -622,12 +592,8 @@ class KnowledgeWorkspace {
   /** 根据扩展名解析知识来源类型。 */
   private resolveSourceKind(path: string): KnowledgeSourceKind {
     const extension = extname(path).toLowerCase()
-    if (extension === '.json') {
-      return 'json'
-    }
-    if (TEXT_EXTENSIONS.has(extension)) {
-      return extension === '.md' || extension === '.mdx' ? 'markdown' : 'text'
-    }
+    if (extension === '.json') return 'json'
+    if (TEXT_EXTENSIONS.has(extension)) return extension === '.md' || extension === '.mdx' ? 'markdown' : 'text'
     return 'config'
   }
 
@@ -638,12 +604,10 @@ class KnowledgeWorkspace {
       .map((line) => line.trim())
       .find((line) => /^#{1,6}\s+\S+/.test(line))
 
-    if (heading) {
-      return heading
+    if (heading) return heading
         .replace(/^#{1,6}\s+/, '')
         .trim()
         .truncate(120)
-    }
 
     return basename(path).truncate(120)
   }
@@ -692,9 +656,7 @@ class KnowledgeWorkspace {
       .slice(0, 6)
       .map((symbol) => `${symbol.name}:${symbol.kind}`)
 
-    if (!preferredSymbols.isEmpty) {
-      return `代码符号：${preferredSymbols.join(', ')}`.truncate(220)
-    }
+    if (!preferredSymbols.isEmpty) return `代码符号：${preferredSymbols.join(', ')}`.truncate(220)
 
     const firstMeaningfulLine = content
       .split(/\r?\n/)
@@ -732,9 +694,7 @@ class KnowledgeWorkspace {
 
   /** 根据路径 hint 对代码文件评分。 */
   private scorePathHints(relativePath: string, absolutePath: string, pathHints: string[]): number {
-    if (pathHints.isEmpty) {
-      return 0
-    }
+    if (pathHints.isEmpty) return 0
 
     let bestScore = 0
     for (const hint of pathHints) {
@@ -774,9 +734,7 @@ class KnowledgeWorkspace {
     symbols: WorkspaceCodeSymbol[],
     symbolHints: string[]
   ): number {
-    if (symbolHints.isEmpty) {
-      return 0
-    }
+    if (symbolHints.isEmpty) return 0
 
     const normalizedContent = content.toLowerCase()
     let score = 0
@@ -861,9 +819,7 @@ class KnowledgeWorkspace {
   /** 把 path hint 解析为工作区内绝对路径。 */
   private resolveHintPath(workspaceRoot: string, pathHint: string): Nullable<string> {
     const normalizedHint = platformCompatibility.toPortablePathText(pathHint.trim())
-    if (normalizedHint.isBlank) {
-      return null
-    }
+    if (normalizedHint.isBlank) return null
 
     const absolutePath = resolve(workspaceRoot, normalizedHint)
     const relativePath = this.toRelativeWorkspacePath(workspaceRoot, absolutePath)
@@ -873,18 +829,14 @@ class KnowledgeWorkspace {
   /** 将绝对路径安全转换为工作区内 portable 相对路径。 */
   private toRelativeWorkspacePath(workspaceRoot: string, absolutePath: string): Nullable<string> {
     const relativePath = getRelativePathInsideRoot(workspaceRoot, absolutePath)
-    if (!relativePath || relativePath === '.') {
-      return null
-    }
+    if (!relativePath || relativePath === '.') return null
     return toPortableRelativePath(relativePath)
   }
 
   /** 判断相对路径每一级是否都属于可见工作区内容。 */
   private isWorkspacePathVisible(relativePath: string): boolean {
     const segments = relativePath.split('/').filter(Boolean)
-    if (segments.isEmpty) {
-      return false
-    }
+    if (segments.isEmpty) return false
 
     return segments.every(
       (segment, index) => !shouldSkipSystemSearchEntry(segment, index < segments.length - 1, false)

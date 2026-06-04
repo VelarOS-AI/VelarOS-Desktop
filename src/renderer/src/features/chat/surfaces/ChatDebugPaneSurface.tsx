@@ -80,9 +80,7 @@ export function ChatDebugPaneSurface({
     }
 
     void rendererIpc.chat.getChatContextRetrievalIndexDiagnostics(sessionId).then((result) => {
-      if (!active) {
-        return
-      }
+      if (!active) return
 
       setRetrievalIndexDiagnostics(result.ok ? result.data : null)
     })

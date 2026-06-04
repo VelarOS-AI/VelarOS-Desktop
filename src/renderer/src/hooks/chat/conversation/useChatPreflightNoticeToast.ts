@@ -32,9 +32,7 @@ export function useChatPreflightNoticeToast({
   const onOpenSettingsLocationLatest = useLatest(onOpenSettingsLocation)
 
   useEffect(() => {
-    if (!notice) {
-      return
-    }
+    if (!notice) return
 
     messageLatest.current.open({
       title: notice.title,

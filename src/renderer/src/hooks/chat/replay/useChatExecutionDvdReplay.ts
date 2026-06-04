@@ -58,9 +58,7 @@ function useChatExecutionDvdReplay({
   useEffect(() => {
     let active = true
     void rendererIpc.chat.listExecutionDvds(sessionId).then((result) => {
-      if (!active) {
-        return
-      }
+      if (!active) return
 
       setAvailableMessageIds(new Set(result.ok ? result.data.triggerMessageIds : []))
     })
@@ -71,9 +69,7 @@ function useChatExecutionDvdReplay({
   }, [refreshKey, sessionId])
 
   useEffect(() => {
-    if (replayState?.status !== 'playing') {
-      return
-    }
+    if (replayState?.status !== 'playing') return
 
     const lease = timers.after(
       DvdReplayStepMs,
@@ -112,9 +108,7 @@ function useChatExecutionDvdReplay({
   const openImportedText = useCallback(
     async (text: string): Promise<boolean> => {
       const recording = parseExecutionDvdText(text)
-      if (!recording) {
-        return false
-      }
+      if (!recording) return false
 
       openRecording(recording)
       return true

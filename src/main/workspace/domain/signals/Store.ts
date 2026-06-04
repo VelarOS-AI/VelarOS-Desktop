@@ -52,9 +52,7 @@ class WorkspaceAgentSignalsStore {
   /** 记录一次执行会话中被触碰的工作区相对路径。 */
   public addTouches(chatSessionId: string, rootPath: string, relativePaths: Iterable<string>): void {
     const sid = chatSessionId.trim()
-    if (!sid) {
-      return
-    }
+    if (!sid) return
 
     const root = this.normalizeRoot(rootPath)
     const key = this.sessionRootKey(sid, root)
@@ -115,9 +113,7 @@ class WorkspaceAgentSignalsStore {
     const root = this.normalizeRoot(rootPath)
     const key = this.editorSnapshotKey(chatSessionId, root)
     const snap = this.editorSnapshots.get(key)
-    if (!snap || Date.now() - snap.updatedAt > WorkspaceAgentEditorSnapshotTtlMs) {
-      return null
-    }
+    if (!snap || Date.now() - snap.updatedAt > WorkspaceAgentEditorSnapshotTtlMs) return null
 
     const sel = snap.selection
     const selText =

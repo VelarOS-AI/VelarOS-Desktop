@@ -38,9 +38,7 @@ function buildPatterns(pattern: string, baseRel: string): string[] {
   const body = normalizeRel(pattern.replace(/^\/+/, ""));
   if (!body) return [];
 
-  if (anchored || body.includes("/")) {
-    return addDescendantPatterns([withBase(baseRel, body)]);
-  }
+  if (anchored || body.includes("/")) return addDescendantPatterns([withBase(baseRel, body)]);
 
   const unanchored = baseRel
     ? [withBase(baseRel, body), withBase(baseRel, `**/${body}`)]

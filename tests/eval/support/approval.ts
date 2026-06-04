@@ -31,26 +31,18 @@ const CONFIRM_FLAG = '--i-understand-this-costs-money'
 export function evaluateApproval(context: ApprovalContext): ApprovalDecision {
   const { mode, providerCost, env, argv } = context
 
-  if (providerCost === 'free') {
-    return { approved: true, reason: '免费 provider（mock/cassette），无支出风险。' }
-  }
+  if (providerCost === 'free') return { approved: true, reason: '免费 provider（mock/cassette），无支出风险。' }
 
-  if (mode === 'dry-run') {
-    return { approved: true, reason: 'dry-run 不调用模型。' }
-  }
+  if (mode === 'dry-run') return { approved: true, reason: 'dry-run 不调用模型。' }
 
-  if (env.VELAROS_EVAL_ENABLED !== 'true') {
-    return {
+  if (env.VELAROS_EVAL_ENABLED !== 'true') return {
       approved: false,
       reason: '总开关未开启：需要 VELAROS_EVAL_ENABLED=true 才允许付费 eval。',
     }
-  }
 
   const isCi = env.CI === 'true'
   if (isCi) {
-    if (env.VELAROS_EVAL_APPROVED === 'true') {
-      return { approved: true, reason: 'CI 受保护环境已注入人工批准（VELAROS_EVAL_APPROVED）。' }
-    }
+    if (env.VELAROS_EVAL_APPROVED === 'true') return { approved: true, reason: 'CI 受保护环境已注入人工批准（VELAROS_EVAL_APPROVED）。' }
     return {
       approved: false,
       reason:
@@ -58,9 +50,7 @@ export function evaluateApproval(context: ApprovalContext): ApprovalDecision {
     }
   }
 
-  if (argv.includes(CONFIRM_FLAG)) {
-    return { approved: true, reason: `本地已显式确认（${CONFIRM_FLAG}）。` }
-  }
+  if (argv.includes(CONFIRM_FLAG)) return { approved: true, reason: `本地已显式确认（${CONFIRM_FLAG}）。` }
 
   return {
     approved: false,

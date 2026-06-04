@@ -33,13 +33,9 @@ export function useSidebarSessionState({
   }, [])
 
   const commitRename = useCallback((): void => {
-    if (!editingSessionId) {
-      return
-    }
+    if (!editingSessionId) return
 
-    if (!renameSession(editingSessionId, editingTitle)) {
-      return
-    }
+    if (!renameSession(editingSessionId, editingTitle)) return
 
     setEditingSessionId(undefined)
     setEditingTitle('')
@@ -62,9 +58,7 @@ export function useSidebarSessionState({
 
   const handleDocumentPointerDown = useCallback(
     (event: PointerEvent): void => {
-      if (!openMenuSessionId) {
-        return
-      }
+      if (!openMenuSessionId) return
 
       const target = event.target
       if (!(target instanceof Element)) {
@@ -72,9 +66,7 @@ export function useSidebarSessionState({
         return
       }
 
-      if (target.closest(`[${SidebarSessionMenuRootAttribute}]`)) {
-        return
-      }
+      if (target.closest(`[${SidebarSessionMenuRootAttribute}]`)) return
 
       closeMenu()
     },

@@ -37,9 +37,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
   const openFile = useCallback(
     async (path: string): Promise<void> => {
       const normalizedPath = path.trim()
-      if (!normalizedPath) {
-        return
-      }
+      if (!normalizedPath) return
 
       if (tabsLatest.current.some((tab) => tab.id === normalizedPath)) {
         setActiveTabId(normalizedPath)
@@ -59,9 +57,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
         const tab = buildLightEditorTab(file)
 
         setTabs((current) => {
-          if (current.some((existing) => existing.id === tab.id)) {
-            return current
-          }
+          if (current.some((existing) => existing.id === tab.id)) return current
           return [...current, tab]
         })
         setActiveTabId(tab.id)
@@ -90,9 +86,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
       .getLightOpenFiles()
       .then(async (paths) => {
         for (const path of paths) {
-          if (disposed) {
-            return
-          }
+          if (disposed) return
           await openFile(path)
         }
       })
@@ -118,9 +112,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
     (tabId: string): void => {
       setTabs((current) => current.filter((tab) => tab.id !== tabId))
       setActiveTabId((current) => {
-        if (current !== tabId) {
-          return current
-        }
+        if (current !== tabId) return current
 
         const index = tabs.findIndex((tab) => tab.id === tabId)
         return tabs[index + 1]?.id || tabs[index - 1]?.id || null

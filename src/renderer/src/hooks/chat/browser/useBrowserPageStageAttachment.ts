@@ -55,9 +55,7 @@ export function useBrowserPageStageAttachment({
   const browserUrlRef = useRef<string>(null)
 
   const clearAttachRetry = useCallback((): void => {
-    if (!isPresent(attachRetryTimerRef.current)) {
-      return
-    }
+    if (!isPresent(attachRetryTimerRef.current)) return
 
     attachRetryTimerRef.current.cancel()
     attachRetryTimerRef.current = null
@@ -66,9 +64,7 @@ export function useBrowserPageStageAttachment({
   const attachBrowserPage = useCallback(async (): Promise<boolean> => {
     const targetSessionId = sessionId
 
-    if (!hasBrowserContext) {
-      return true
-    }
+    if (!hasBrowserContext) return true
 
     let webContentsId: number | undefined
     try {
@@ -81,15 +77,11 @@ export function useBrowserPageStageAttachment({
       })
       webContentsId = undefined
     }
-    if (!webContentsId) {
-      return false
-    }
+    if (!webContentsId) return false
 
     const attachKey = [targetSessionId, webContentsId, browserUrlRef.current ?? ''].join(':')
 
-    if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey) {
-      return true
-    }
+    if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey) return true
 
     try {
       pendingAttachKeyRef.current = attachKey
@@ -101,9 +93,7 @@ export function useBrowserPageStageAttachment({
         )
       )
 
-      if (sessionIdRef.current !== targetSessionId) {
-        return true
-      }
+      if (sessionIdRef.current !== targetSessionId) return true
 
       lastAttachKeyRef.current = attachKey
       attachRetryAttemptsRef.current = 0
@@ -137,17 +127,13 @@ export function useBrowserPageStageAttachment({
 
   const requestAttachBrowserPage = useCallback(
     (options: { showLoading?: boolean } = {}): void => {
-      if (!hasBrowserContext) {
-        return
-      }
+      if (!hasBrowserContext) return
 
       if (options.showLoading) {
         beginPagePresenting()
       }
 
-      if (isPresent(attachRetryTimerRef.current)) {
-        return
-      }
+      if (isPresent(attachRetryTimerRef.current)) return
 
       const runAttach = async (): Promise<void> => {
         attachRetryTimerRef.current = null

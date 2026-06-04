@@ -32,16 +32,12 @@ export function useRafSchedule(callback: () => void): () => void {
   }, [])
 
   return useMemoizedFn((): void => {
-    if (!mountedRef.current) {
-      return
-    }
+    if (!mountedRef.current) return
 
     frameRef.current?.cancel()
     frameRef.current = getTimers().nextFrame(() => {
       frameRef.current = null
-      if (!mountedRef.current) {
-        return
-      }
+      if (!mountedRef.current) return
 
       cb.current()
     })

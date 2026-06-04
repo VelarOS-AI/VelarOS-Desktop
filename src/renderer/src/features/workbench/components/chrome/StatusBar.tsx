@@ -120,9 +120,7 @@ function getProjectAiIndexLabel(
   skipped: boolean,
   t: ReturnType<typeof useI18n>['t']
 ): Nullable<string> {
-  if (!status) {
-    return null
-  }
+  if (!status) return null
 
   switch (status.status) {
     case 'indexing': {

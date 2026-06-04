@@ -82,9 +82,7 @@ function isCodingReviewCandidate(memory: MemoryRecord): boolean {
 }
 
 function memoryTemplateCategoryKey(value: unknown): Nullable<MessageKey> {
-  if (!isMemoryTemplateCategory(value)) {
-    return null
-  }
+  if (!isMemoryTemplateCategory(value)) return null
 
   switch (value) {
     case 'semantic':
@@ -99,9 +97,7 @@ function memoryTemplateCategoryKey(value: unknown): Nullable<MessageKey> {
 }
 
 function memoryTemplateSubtypeKey(value: unknown): Nullable<MessageKey> {
-  if (!isMemoryTemplateSubtype(value)) {
-    return null
-  }
+  if (!isMemoryTemplateSubtype(value)) return null
 
   switch (value) {
     case 'preference':
@@ -128,9 +124,7 @@ function memoryTemplateSubtypeKey(value: unknown): Nullable<MessageKey> {
 }
 
 function memoryTemplateSensitivityKey(value: unknown): Nullable<MessageKey> {
-  if (!isMemoryTemplateSensitivity(value)) {
-    return null
-  }
+  if (!isMemoryTemplateSensitivity(value)) return null
 
   switch (value) {
     case 'public':
@@ -152,17 +146,13 @@ function readMemoryMetaNumber(value: unknown): Nullable<number> {
 
 function formatMemoryConfidence(value: unknown): Nullable<string> {
   const confidence = readMemoryMetaNumber(value)
-  if (!isPresent(confidence)) {
-    return null
-  }
+  if (!isPresent(confidence)) return null
 
   return `${Math.round(Math.max(0, Math.min(1, confidence)) * 100)}%`
 }
 
 function readMemoryMetaTimestamp(value: unknown): Nullable<number> {
-  if (isFiniteNumber(value) && value > 0) {
-    return value
-  }
+  if (isFiniteNumber(value) && value > 0) return value
 
   if (isNonBlankString(value)) {
     const timestamp = new Date(value.trim()).getTime()
@@ -174,9 +164,7 @@ function readMemoryMetaTimestamp(value: unknown): Nullable<number> {
 
 function formatMemoryMetaTimestamp(value: unknown): Nullable<string> {
   const timestamp = readMemoryMetaTimestamp(value)
-  if (!isPresent(timestamp)) {
-    return null
-  }
+  if (!isPresent(timestamp)) return null
 
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',

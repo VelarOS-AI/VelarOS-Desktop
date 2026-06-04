@@ -151,9 +151,7 @@ function findMatchingBrace(source, openIndex) {
 
     if (char === '}') {
       depth -= 1
-      if (depth === 0) {
-        return index
-      }
+      if (depth === 0) return index
     }
   }
 
@@ -218,9 +216,7 @@ function skipTopLevelValue(source, index) {
 
     if (char === '{') curlyDepth += 1
     if (char === '}') {
-      if (curlyDepth === 0 && bracketDepth === 0 && parenDepth === 0) {
-        return cursor
-      }
+      if (curlyDepth === 0 && bracketDepth === 0 && parenDepth === 0) return cursor
       curlyDepth -= 1
     }
     if (char === '[') bracketDepth += 1
@@ -228,9 +224,7 @@ function skipTopLevelValue(source, index) {
     if (char === '(') parenDepth += 1
     if (char === ')') parenDepth -= 1
 
-    if (char === ',' && curlyDepth === 0 && bracketDepth === 0 && parenDepth === 0) {
-      return cursor + 1
-    }
+    if (char === ',' && curlyDepth === 0 && bracketDepth === 0 && parenDepth === 0) return cursor + 1
 
     cursor += 1
   }
@@ -295,9 +289,7 @@ function isObjectAssemblyExcludedFile(file) {
 }
 
 function getTsPropertyNameText(name) {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
-    return name.text
-  }
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
 
   return null
 }
@@ -350,20 +342,14 @@ function classifyObjectAssemblyDomains(names) {
 function describeObjectAssemblyContainer(sourceFile, objectLiteral) {
   const parent = objectLiteral.parent
 
-  if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
-    return `object "${parent.name.text}"`
-  }
+  if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) return `object "${parent.name.text}"`
 
   if (ts.isPropertyAssignment(parent)) {
     const propertyName = getTsPropertyNameText(parent.name)
-    if (propertyName) {
-      return `property "${propertyName}"`
-    }
+    if (propertyName) return `property "${propertyName}"`
   }
 
-  if (ts.isReturnStatement(parent)) {
-    return 'returned object'
-  }
+  if (ts.isReturnStatement(parent)) return 'returned object'
 
   return 'object literal'
 }
@@ -371,15 +357,11 @@ function describeObjectAssemblyContainer(sourceFile, objectLiteral) {
 function findObjectLiteralBody(source, declarationName) {
   const pattern = new RegExp(`\\bconst\\s+${declarationName}\\s*(?::[^=]+)?=\\s*\\{`, 'm')
   const match = pattern.exec(source)
-  if (!match) {
-    return null
-  }
+  if (!match) return null
 
   const openIndex = match.index + match[0].lastIndexOf('{')
   const closeIndex = findMatchingBrace(source, openIndex)
-  if (closeIndex === -1) {
-    return null
-  }
+  if (closeIndex === -1) return null
 
   return source.slice(openIndex + 1, closeIndex)
 }
@@ -427,19 +409,13 @@ function checkProviderValues(file, source, section) {
 
 function checkPageModelSnapshots(file, source, section) {
   const normalizedFile = normalizePathSeparators(file)
-  if (!/\/use[A-Z]\w*PageModel\.tsx?$/.test(normalizedFile)) {
-    return
-  }
+  if (!/\/use[A-Z]\w*PageModel\.tsx?$/.test(normalizedFile)) return
 
   const objectBody = findObjectLiteralBody(source, 'snapshot')
-  if (!objectBody) {
-    return
-  }
+  if (!objectBody) return
 
   const propertyNames = collectTopLevelObjectPropertyNames(objectBody)
-  if (propertyNames.length <= LARGE_PAGE_MODEL_OBJECT_LIMIT) {
-    return
-  }
+  if (propertyNames.length <= LARGE_PAGE_MODEL_OBJECT_LIMIT) return
 
   section.add(
     `${file}: page model snapshot exposes ${propertyNames.length} flat fields. Group page model output by presentation domain.`
@@ -480,9 +456,7 @@ function getSourceFileKind(file) {
 }
 
 function checkLargeTypedObjectAssembly(file, source, section) {
-  if (isObjectAssemblyExcludedFile(file)) {
-    return
-  }
+  if (isObjectAssemblyExcludedFile(file)) return
 
   const sourceFile = ts.createSourceFile(
     file,

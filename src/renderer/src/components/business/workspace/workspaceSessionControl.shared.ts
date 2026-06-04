@@ -47,9 +47,7 @@ export function getWorkspaceSourceLabel(
 
 export function sortWorkspaceRoots(roots: WorkspaceRootEntry[]): WorkspaceRootEntry[] {
   return [...roots].sort((left, right) => {
-    if (left.active !== right.active) {
-      return left.active ? -1 : 1
-    }
+    if (left.active !== right.active) return left.active ? -1 : 1
 
     return left.path.localeCompare(right.path)
   })

@@ -81,9 +81,7 @@ export function useChatInputDraftActions({
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   async function requestSend(draft?: ChatInputSendDraft): Promise<void> {
-    if (isSubmittingRef.current || disabledLatest.current || hideSubmitLatest.current) {
-      return
-    }
+    if (isSubmittingRef.current || disabledLatest.current || hideSubmitLatest.current) return
 
     const sendDraft = draft ?? {
       value: valueRef.current,
@@ -114,9 +112,7 @@ export function useChatInputDraftActions({
       isStreamingLatest.current ||
       hideSubmitLatest.current ||
       isSubmittingRef.current
-    ) {
-      return
-    }
+    ) return
 
     const nextFiles = filesRef.current
 
@@ -125,9 +121,7 @@ export function useChatInputDraftActions({
       onInputLimitExceededLatest.current?.()
     }
 
-    if (limitedValue.value.trim().isBlank && !nextFiles.length) {
-      return
-    }
+    if (limitedValue.value.trim().isBlank && !nextFiles.length) return
 
     void requestSend({
       value: limitedValue.value,

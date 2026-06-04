@@ -46,6 +46,7 @@ export interface SidebarSessionListActions {
   onStartNewSession: () => string
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => Promise<void>
+  onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
   onBeginRename: (sessionId: string, title: string) => void
   onCommitRename: () => void
   onCancelRename: () => void

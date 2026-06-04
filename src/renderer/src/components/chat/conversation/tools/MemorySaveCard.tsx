@@ -27,9 +27,7 @@ export function MemorySaveCard({
   const savedAt = formatDateTime(locale, block.savedAt)
   const detail = [memory.title, memory.summary].filter((value) => !!value).join(' · ')
 
-  if (isDeleted) {
-    return null
-  }
+  if (isDeleted) return null
 
   return (
     <>

@@ -209,9 +209,7 @@ class QueryTurn {
       let hasTextOutput = false
       const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
       const appendQueryText = (text: string): void => {
-        if (!text) {
-          return
-        }
+        if (!text) return
 
         currentText += text
         accumulatedText += text
@@ -221,9 +219,7 @@ class QueryTurn {
         }
       }
       const flushPendingRawTextFallback = (): void => {
-        if (hasTextOutput || !pendingRawTextFallback) {
-          return
-        }
+        if (hasTextOutput || !pendingRawTextFallback) return
 
         hasTextOutput = true
         appendQueryText(pendingRawTextFallback)
@@ -438,9 +434,7 @@ class QueryTurn {
     toolContext: QueryTurnToolContext,
     messages: ModelMessage[]
   ): Promise<Record<string, string> | undefined> {
-    if (!toolContext.sessionId || !toolContext.contextPayloadStore) {
-      return undefined
-    }
+    if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
 
     const refs = await buildToolPayloadRefsForProviderMessages({
       sessionId: toolContext.sessionId,
@@ -458,9 +452,7 @@ class QueryTurn {
   ): Record<string, number> {
     const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, allowedTools)
 
-    if (measured) {
-      return measured
-    }
+    if (measured) return measured
 
     return Object.fromEntries(
       Object.entries(tools).map(([toolName, tool]) => [
@@ -482,9 +474,7 @@ class QueryTurn {
     compiledRequest: CompiledProviderRequest,
     turn: LooseOptional<number>
   ): void {
-    if (compiledRequest.decision.okToSend) {
-      return
-    }
+    if (compiledRequest.decision.okToSend) return
 
     this.log.warn('compiled query request blocked before provider send', {
       turn: toNullable(turn),
@@ -531,9 +521,7 @@ class QueryTurn {
       isNotNull(diagnostics.reasoningTokens) ||
       isNotNull(diagnostics.costUsd)
 
-    if (!hasProviderUsage) {
-      return
-    }
+    if (!hasProviderUsage) return
 
     args.events?.emitRuntime(
       ChatRuntimeEvents.usageTelemetry({

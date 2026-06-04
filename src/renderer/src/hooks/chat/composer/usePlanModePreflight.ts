@@ -82,9 +82,7 @@ export function usePlanModePreflight({
 
   const finishPending = useMemoizedFn((enablePlanMode: boolean): void => {
     const pending = pendingRef.current
-    if (!pending) {
-      return
-    }
+    if (!pending) return
 
     pendingRef.current = null
     setPlanModePreflightCard(null)
@@ -93,9 +91,7 @@ export function usePlanModePreflight({
 
   const resolvePlanModePreflightCard = useMemoizedFn((result: UserActionCardResult): void => {
     const pending = pendingRef.current
-    if (!pending || result.cardId !== pending.cardId) {
-      return
-    }
+    if (!pending || result.cardId !== pending.cardId) return
 
     finishPending(result.approved && result.actionKind === 'enable_prompt_features')
   })
@@ -109,9 +105,7 @@ export function usePlanModePreflight({
         !enabled ||
         promptFeatures.includes(PlanModeFeatureId) ||
         !detectPlanModePromptHint(input)
-      ) {
-        return promptFeatures
-      }
+      ) return promptFeatures
 
       finishPending(false)
 

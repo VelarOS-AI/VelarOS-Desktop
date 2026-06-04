@@ -92,9 +92,7 @@ interface ChatBranchControlProps {
 }
 
 function isOverlayTarget(target: EventTarget | null, menuRef: Nullable<HTMLDivElement>): boolean {
-  if (!(target instanceof Node)) {
-    return false
-  }
+  if (!(target instanceof Node)) return false
   return !!menuRef?.contains(target)
 }
 
@@ -149,19 +147,11 @@ export function ChatBranchControl({
   }, [open])
 
   useEffect(() => {
-    if (!contextMenu) {
-      return
-    }
+    if (!contextMenu) return
     const dismissPointer = (event: Event): void => {
-      if (!(event instanceof PointerEvent) || event.button !== 0) {
-        return
-      }
-      if (isOverlayTarget(event.target, contextMenuRef.current)) {
-        return
-      }
-      if (namePromptRef.current?.contains(event.target as Node)) {
-        return
-      }
+      if (!(event instanceof PointerEvent) || event.button !== 0) return
+      if (isOverlayTarget(event.target, contextMenuRef.current)) return
+      if (namePromptRef.current?.contains(event.target as Node)) return
       setContextMenu(null)
     }
     const dismissScroll = (): void => setContextMenu(null)
@@ -214,15 +204,11 @@ export function ChatBranchControl({
   )
 
   useEffect(() => {
-    if (!selectedBranchId || branches.some((branch) => branch.id === selectedBranchId)) {
-      return
-    }
+    if (!selectedBranchId || branches.some((branch) => branch.id === selectedBranchId)) return
     setSelectedBranchId(null)
   }, [branches, selectedBranchId])
 
-  if (!shouldShowBranchControl(currentSession)) {
-    return null
-  }
+  if (!shouldShowBranchControl(currentSession)) return null
 
   const traveling = !!selectedTimeline && isSelectedActive && isTimeTraveling(selectedTimeline)
   const timelineInteractive = !!selectedTimeline && isSelectedActive && !locked
@@ -269,9 +255,7 @@ export function ChatBranchControl({
 
   const submitNamePrompt = (): void => {
     const normalized = nameDraft.replace(/\s+/g, ' ').trim()
-    if (normalized.isBlank || !namePrompt) {
-      return
-    }
+    if (normalized.isBlank || !namePrompt) return
     if (namePrompt.kind === 'create') {
       run(() => createSessionBranch(normalized, namePrompt.sourceBranchId))
     } else {
@@ -283,9 +267,7 @@ export function ChatBranchControl({
 
   const preventPopoverDismiss = (event: Event): void => {
     const target = event.target
-    if (!(target instanceof Node)) {
-      return
-    }
+    if (!(target instanceof Node)) return
     if (
       isOverlayTarget(target, contextMenuRef.current) ||
       namePromptRef.current?.contains(target) ||
@@ -296,9 +278,7 @@ export function ChatBranchControl({
   }
 
   const renderContextMenu = (): Nullable<ReactElement> => {
-    if (!contextMenu || !contextBranch) {
-      return null
-    }
+    if (!contextMenu || !contextBranch) return null
     const branch = contextBranch
     const isActive = branch.id === currentSession.activeBranchId
     const forkLimit = canCreateBranchFrom(currentSession, branch.id)
@@ -486,9 +466,7 @@ export function ChatBranchControl({
                     aria-label={t('chat.branchControlSwitchBranch')}
                     title={t('chat.branchControlSwitchBranch')}
                     onClick={() => {
-                      if (!detailBranchId) {
-                        return
-                      }
+                      if (!detailBranchId) return
                       run(() => switchSessionBranch(detailBranchId, options))
                     }}
                   >

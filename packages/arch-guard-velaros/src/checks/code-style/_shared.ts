@@ -202,9 +202,7 @@ function enclosingConditionalIfDirectCondition(expr: ts.Node): ts.ConditionalExp
     if (
       ts.isConditionalExpression(p) &&
       unwrapParensExpression(p.condition) === unwrapParensExpression(cur as ts.Expression)
-    ) {
-      return p
-    }
+    ) return p
     if (ts.isParenthesizedExpression(p) && p.expression === cur) {
       cur = p
       continue

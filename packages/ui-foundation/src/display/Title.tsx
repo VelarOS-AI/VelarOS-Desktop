@@ -39,8 +39,7 @@ export const Title = memo(
   ({ className, level = 4, asChild = false, children, ...props }: TitleProps): React.ReactElement => {
     const safeLevel = level ?? 4
 
-    if (asChild) {
-      return (
+    if (asChild) return (
         <Slot
           data-slot="title"
           className={cn(titleVariants({ level: safeLevel }), className)}
@@ -49,7 +48,6 @@ export const Title = memo(
           {children}
         </Slot>
       )
-    }
 
     const H = headingTags[safeLevel]
 

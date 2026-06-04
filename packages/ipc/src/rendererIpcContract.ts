@@ -80,6 +80,10 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateResult,
+  SystemSessionBackgroundTasksTerminateResult,
   SystemBrowserSiteChangedEvent,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
@@ -421,6 +425,19 @@ export interface RendererIpcMethodTable {
     request: SystemLocalAttachmentFileRequest
   ) => Promise<Result<SystemLocalAttachmentFileResult>>
   deleteSession: (sessionId: string) => Promise<Result<void>>
+  listBackgroundTasks: (
+    sessionId: string,
+    options?: Omit<SystemBackgroundTaskQueryOptions, 'sessionId'>
+  ) => Promise<Result<SystemBackgroundTaskRecord[]>>
+  terminateBackgroundTask: (
+    sessionId: string,
+    taskId: string,
+    options?: { force?: boolean }
+  ) => Promise<Result<SystemBackgroundTaskTerminateResult>>
+  terminateSessionBackgroundTasks: (
+    sessionId: string,
+    options?: { force?: boolean }
+  ) => Promise<Result<SystemSessionBackgroundTasksTerminateResult>>
   openPath: (
     sessionId: string,
     path: string,
@@ -559,6 +576,9 @@ export interface RendererIpcApi {
     | 'deleteMemoriesAfterCheckpoint'
     | 'readLocalAttachmentFile'
     | 'deleteSession'
+    | 'listBackgroundTasks'
+    | 'terminateBackgroundTask'
+    | 'terminateSessionBackgroundTasks'
   >
   workbench: RendererIpcMethodPick<
     | 'listWorkbenchDirectory'

@@ -124,9 +124,7 @@ function nodePosition(content: string, node: PythonSyntaxNode): { line: number; 
 function pythonStringLiteralValue(raw: string): Nullable<string> {
   const trimmed = raw.trim().replace(/^[rRuUbBfF]+/, '')
   for (const quote of ['"""', "'''", '"', "'"]) {
-    if (trimmed.startsWith(quote) && trimmed.endsWith(quote)) {
-      return trimmed.slice(quote.length, -quote.length)
-    }
+    if (trimmed.startsWith(quote) && trimmed.endsWith(quote)) return trimmed.slice(quote.length, -quote.length)
   }
   return null
 }
@@ -156,9 +154,7 @@ async function collectPythonFiles(
   const extensions = normalizeExtensions(input.extensions)
   const selectedPath = optionalWhenLazy(input.path?.trim(), () => normalizePath(input.path!.trim()))
 
-  if (selectedPath && isPythonFile(selectedPath, extensions)) {
-    return { files: [selectedPath], truncated: false }
-  }
+  if (selectedPath && isPythonFile(selectedPath, extensions)) return { files: [selectedPath], truncated: false }
 
   const maxFiles = input.maxFiles ?? 2500
   const entries = await kernel.listFiles({

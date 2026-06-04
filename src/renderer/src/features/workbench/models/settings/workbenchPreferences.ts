@@ -44,9 +44,7 @@ const WorkbenchDensities = new Set<WorkbenchDensity>(['compact', 'balanced', 'co
 const WorkbenchAccents = new Set<WorkbenchAccent>(['blue', 'teal', 'amber', 'violet'])
 
 function clampNumber(value: any, min: number, max: number, fallback: number): number {
-  if (!isFiniteNumber(value)) {
-    return fallback
-  }
+  if (!isFiniteNumber(value)) return fallback
 
   return Math.min(max, Math.max(min, value))
 }
@@ -155,9 +153,7 @@ export function readWorkbenchProjectGitSettings(
   projectRoot: LooseOptional<string>,
   storage?: StorageLike
 ): WorkbenchProjectGitSettings {
-  if (!projectRoot) {
-    return DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS
-  }
+  if (!projectRoot) return DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS
 
   return normalizeWorkbenchProjectGitSettings(readProjectGitSettingsStore(storage)[projectRoot])
 }

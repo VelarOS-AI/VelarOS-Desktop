@@ -24,9 +24,7 @@ function applyRunScope(
   session: ChatSession,
   message: ChatMessage
 ): ChatMessage {
-  if (isNonBlank(message.runId) && isNonBlank(message.turnId)) {
-    return message
-  }
+  if (isNonBlank(message.runId) && isNonBlank(message.turnId)) return message
 
   const scope = resolveLatestRunScope(session)
   return {
@@ -75,9 +73,7 @@ export function appendAssistantBlock(
 ): ChatSession {
   const lastMessage = session.messages.last
 
-  if (!lastMessage || lastMessage.role !== 'assistant') {
-    return appendAssistantMessage(session, createAssistantMessage([block]))
-  }
+  if (!lastMessage || lastMessage.role !== 'assistant') return appendAssistantMessage(session, createAssistantMessage([block]))
 
   return replaceLastAssistantMessage(session, {
     ...lastMessage,

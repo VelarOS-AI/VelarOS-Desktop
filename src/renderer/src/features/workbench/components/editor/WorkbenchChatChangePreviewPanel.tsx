@@ -37,21 +37,13 @@ interface WorkbenchChatChangePreviewPanelProps {
 function getChangeAction(item: WorkbenchGitChangeItem): WorkbenchChatChangeAction {
   const statuses = `${item.indexStatus}${item.workTreeStatus}`
 
-  if (item.originalPath || statuses.includes('R')) {
-    return 'renamed'
-  }
+  if (item.originalPath || statuses.includes('R')) return 'renamed'
 
-  if (statuses.includes('C')) {
-    return 'copied'
-  }
+  if (statuses.includes('C')) return 'copied'
 
-  if (statuses.includes('D')) {
-    return 'deleted'
-  }
+  if (statuses.includes('D')) return 'deleted'
 
-  if (statuses.includes('A') || statuses.includes('?')) {
-    return 'added'
-  }
+  if (statuses.includes('A') || statuses.includes('?')) return 'added'
 
   return 'modified'
 }
@@ -125,9 +117,7 @@ export function WorkbenchChatChangePreviewPanel({
     event: KeyboardEvent<HTMLDivElement>,
     item: WorkbenchGitChangeItem
   ): void {
-    if (event.key !== 'Enter' && event.key !== ' ') {
-      return
-    }
+    if (event.key !== 'Enter' && event.key !== ' ') return
 
     event.preventDefault()
     onSelectItem(item)

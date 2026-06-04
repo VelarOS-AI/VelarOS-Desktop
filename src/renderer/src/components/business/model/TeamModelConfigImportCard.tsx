@@ -58,9 +58,7 @@ function TeamModelConfigImportCardImpl({
 
   const importFile = useCallback(
     (file: File | undefined): void => {
-      if (!file) {
-        return
-      }
+      if (!file) return
 
       onImportFile(file)
     },

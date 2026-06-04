@@ -83,9 +83,7 @@ export function clearConnectionRetryState(session: ChatSession): ChatSession {
     !isPresent(session.runtime.connectionRetryAttempt) &&
     !isPresent(session.runtime.connectionRetryMaxAttempts) &&
     !isPresent(session.runtime.connectionRetryMessage)
-  ) {
-    return session
-  }
+  ) return session
 
   return createRuntimeUpdatedSession(session, {
     isContextCompacting: false,
@@ -110,26 +108,20 @@ export function getRunMarkerTurnMeta(
   session: ChatSession,
   status: ChatMessageRunMarkerStatus
 ): ChatMessageRunMarkerTurnMeta {
-  if (status === 'completed' && session.runtime.completedTurns > 0) {
-    return {
+  if (status === 'completed' && session.runtime.completedTurns > 0) return {
       turnCount: session.runtime.completedTurns,
       turnKind: 'totalTurns',
     }
-  }
 
-  if (session.runtime.activeTurn && session.runtime.activeTurn > 0) {
-    return {
+  if (session.runtime.activeTurn && session.runtime.activeTurn > 0) return {
       turnCount: session.runtime.activeTurn,
       turnKind: 'turn',
     }
-  }
 
-  if (session.runtime.completedTurns > 0) {
-    return {
+  if (session.runtime.completedTurns > 0) return {
       turnCount: session.runtime.completedTurns,
       turnKind: 'totalTurns',
     }
-  }
 
   return {
     turnCount: null,
@@ -148,9 +140,7 @@ export function setLastAssistantMessageRunMarker(
 ): ChatSession {
   const lastAssistantMessage = [...session.messages].reverse().find((message) => message.role === 'assistant')
 
-  if (!lastAssistantMessage) {
-    return session
-  }
+  if (!lastAssistantMessage) return session
 
   const normalizedDetail = readStringScalar(detail)
   const nextMarker = {
@@ -170,18 +160,14 @@ export function setLastAssistantMessageRunMarker(
   if (existingIndex >= 0) {
     const currentMarker = session.messageRunMarkers[existingIndex]
 
-    if (currentMarker.status === 'aborted' && nextMarker.status === 'completed') {
-      return session
-    }
+    if (currentMarker.status === 'aborted' && nextMarker.status === 'completed') return session
 
     if (
       currentMarker.status === nextMarker.status &&
       currentMarker.detail === nextMarker.detail &&
       currentMarker.turnCount === nextMarker.turnCount &&
       currentMarker.turnKind === nextMarker.turnKind
-    ) {
-      return session
-    }
+    ) return session
 
     return {
       ...session,

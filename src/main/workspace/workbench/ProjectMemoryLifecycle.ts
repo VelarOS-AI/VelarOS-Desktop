@@ -116,9 +116,7 @@ class ProjectMemoryLifecycle {
     options: ProjectMemoryIndexOptions = {}
   ): void {
     const workspaceRoot = result.projectRoot
-    if (this.inFlightWorkspaceRoots.has(workspaceRoot)) {
-      return
-    }
+    if (this.inFlightWorkspaceRoots.has(workspaceRoot)) return
 
     this.setProgress(workspaceRoot, {
       phase: 'syncing-knowledge',
@@ -209,9 +207,7 @@ class ProjectMemoryLifecycle {
     }
 
     const service = this.codeIntelligenceService
-    if (!service?.isProjectEnabled(projectRoot)) {
-      return empty
-    }
+    if (!service?.isProjectEnabled(projectRoot)) return empty
 
     const subgraph = await service.getDependencyGraph({
       projectRoot,
@@ -283,9 +279,7 @@ class ProjectMemoryLifecycle {
       force: isFirstScan || options.force,
     })
 
-    if (!options.force && previousFingerprint === scanProfile.fingerprint) {
-      return
-    }
+    if (!options.force && previousFingerprint === scanProfile.fingerprint) return
 
     this.setProgress(identity.workspaceRoot, {
       phase: 'writing-memory',
@@ -404,9 +398,7 @@ class ProjectMemoryLifecycle {
   }
 
   private emitStatusChanged(workspaceRoot: string): void {
-    if (this.statusListeners.size === 0) {
-      return
-    }
+    if (this.statusListeners.size === 0) return
 
     void this.getProjectAiIndexStatus(workspaceRoot)
       .then((status) => {
@@ -451,14 +443,10 @@ class ProjectMemoryLifecycle {
     }
 
     while (true) {
-      if (existsSync(join(current, '.git'))) {
-        return current
-      }
+      if (existsSync(join(current, '.git'))) return current
 
       const parent = dirname(current)
-      if (parent === current) {
-        return null
-      }
+      if (parent === current) return null
       current = parent
     }
   }
@@ -599,9 +587,7 @@ class ProjectMemoryLifecycle {
   }
 
   private mergeInitialIndexContent(existingContent: string | undefined, nextContent: string): string {
-    if (!existingContent?.trim()) {
-      return nextContent.truncate(MaxProjectContentChars)
-    }
+    if (!existingContent?.trim()) return nextContent.truncate(MaxProjectContentChars)
 
     const marker = '项目初始索引'
     const markerIndex = existingContent.indexOf(marker)
@@ -615,9 +601,7 @@ class ProjectMemoryLifecycle {
   }
 
   private parsePackageJson(file: Nullable<WorkbenchIndexedTextFile>): Nullable<Record<string, any>> {
-    if (!file) {
-      return null
-    }
+    if (!file) return null
 
     try {
       const parsed = JSON.parse(file.content)
@@ -632,9 +616,7 @@ class ProjectMemoryLifecycle {
 
   private readPackageScripts(packageJson: Nullable<Record<string, any>>): string[] {
     const scripts = packageJson?.scripts
-    if (!scripts || !isObject(scripts)) {
-      return []
-    }
+    if (!scripts || !isObject(scripts)) return []
 
     return Object.keys(scripts)
       .filter((script) => isString((scripts as Record<string, unknown>)[script]))
@@ -652,9 +634,7 @@ class ProjectMemoryLifecycle {
   }
 
   private buildLikelyCommands(packageManager: Nullable<string>, scripts: string[]): string[] {
-    if (!packageManager || scripts.isEmpty) {
-      return []
-    }
+    if (!packageManager || scripts.isEmpty) return []
 
     const priority = ['dev', 'build', 'test', 'lint', 'typecheck', 'check', 'format']
     const selected = [
@@ -721,9 +701,7 @@ class ProjectMemoryLifecycle {
 
   private readInitialIndexFingerprint(memory: Nullable<MemoryRecord>): Nullable<string> {
     const projectInitialIndex = this.readInitialIndexMetadata(memory)
-    if (!projectInitialIndex) {
-      return null
-    }
+    if (!projectInitialIndex) return null
 
     return readStringScalar(projectInitialIndex.fingerprint)
   }
@@ -737,9 +715,7 @@ class ProjectMemoryLifecycle {
 
   private readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
     const value = memory?.metadata?.[key]
-    if (!isArray(value)) {
-      return []
-    }
+    if (!isArray(value)) return []
 
     return value.filter((item): item is string => isNonBlankString(item))
   }

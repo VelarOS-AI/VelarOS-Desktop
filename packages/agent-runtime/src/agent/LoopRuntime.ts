@@ -119,9 +119,7 @@ function isBlockedSubAgentToolCategory(categoryId: ToolCategoryId): boolean {
 
 /** 无显式合约时，从 query 参数构造最小委派合约。 */
 function resolveSubAgentDelegation(args: ResolveSubAgentDelegationArgs): AgentDelegationContract {
-  if (args.opts.delegation) {
-    return args.opts.delegation
-  }
+  if (args.opts.delegation) return args.opts.delegation
 
   const targetRoleId = args.opts.roleId ?? 'operator'
   return {
@@ -166,9 +164,7 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
 
   const allowedTools = baseAllowedTools.filter((toolName) => {
     const categoryId = args.getToolCategoryId(toolName)
-    if (categoryId && isBlockedSubAgentToolCategory(categoryId)) {
-      return false
-    }
+    if (categoryId && isBlockedSubAgentToolCategory(categoryId)) return false
     return (
       args.roleResolution.allowedTools.includes(toolName) ||
       ResidentControlToolNames.includes(toolName as (typeof ResidentControlToolNames)[number])
@@ -237,8 +233,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
       (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
     )
 
-    if (expandedCategories.isEmpty) {
-      return {
+    if (expandedCategories.isEmpty) return {
         enabled: false,
         approved: false,
         reason,
@@ -247,10 +242,8 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
         skippedCategories: [],
         message: '没有请求任何工具分类。',
       }
-    }
 
-    if (requestedCategories.isEmpty) {
-      return {
+    if (requestedCategories.isEmpty) return {
         enabled: false,
         approved: false,
         reason,
@@ -259,10 +252,8 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
         skippedCategories: expandedCategories,
         message: `子 Agent 不开放这些工具分类：${blockedCategories.join(', ')}。`,
       }
-    }
 
-    if (!args.requestToolCategories) {
-      return {
+    if (!args.requestToolCategories) return {
         enabled: false,
         approved: false,
         reason,
@@ -271,14 +262,11 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
         skippedCategories: expandedCategories,
         message: '父上下文未提供子 Agent 工具授权通道。',
       }
-    }
 
     const decision = await args.requestToolCategories(requestedCategories, reason, {
       childRoleId: args.roleResolution.id,
     })
-    if (!decision.approved) {
-      return decision
-    }
+    if (!decision.approved) return decision
 
     const approvedCategories = requestedCategories.filter(
       (categoryId) => !decision.skippedCategories.includes(categoryId)
@@ -363,23 +351,15 @@ function resolveSoloLoopTools(args: ResolveSoloLoopToolsArgs): string[] {
 
 /** 从 assistant 消息里提取纯文本，用于 maxSteps 错误摘要。 */
 function extractAssistantText(message?: ModelMessage): string {
-  if (!message || message.role !== 'assistant') {
-    return ''
-  }
+  if (!message || message.role !== 'assistant') return ''
 
-  if (isString(message.content)) {
-    return message.content
-  }
+  if (isString(message.content)) return message.content
 
-  if (!isArray(message.content)) {
-    return ''
-  }
+  if (!isArray(message.content)) return ''
 
   return message.content
     .filter((part): part is { type: 'text'; text: string } => {
-      if (!isObject(part) || !isPresent(part)) {
-        return false
-      }
+      if (!isObject(part) || !isPresent(part)) return false
       const record = part as { type?: unknown; text?: unknown }
       return record.type === 'text' && isString(record.text)
     })

@@ -541,14 +541,10 @@ function getToolRenderKind(toolName: string): Nullable<ToolRenderKind> {
 function inferToolRenderKind(toolName: string): ToolRenderKind {
   const normalizedToolName = normalizeToolName(toolName)
   const exactKind = getToolRenderKind(normalizedToolName)
-  if (exactKind) {
-    return exactKind
-  }
+  if (exactKind) return exactKind
 
   for (const [prefix, kind] of ToolRenderKindPrefixEntries) {
-    if (normalizedToolName.startsWith(prefix)) {
-      return kind
-    }
+    if (normalizedToolName.startsWith(prefix)) return kind
   }
 
   return 'generic'
@@ -585,9 +581,7 @@ function getToolPromptFeatureGate(
   categoryId?: LooseOptional<ToolCategoryId>
 ): Nullable<ChatPromptFeatureId> {
   const toolFeatureGate = getToolMetadata(toolName)?.promptFeatureGate
-  if (toolFeatureGate) {
-    return toolFeatureGate
-  }
+  if (toolFeatureGate) return toolFeatureGate
 
   return categoryId ? toNullable(getToolCategoryMetadata(categoryId).promptFeatureGate) : null
 }

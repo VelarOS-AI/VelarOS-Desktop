@@ -40,9 +40,7 @@ function isWorkspaceCommandResult(value: any): value is WorkspaceCommandResult {
 
 function readInstallResult(value: any): Nullable<InstallToolResult> {
   const record = readRecord(value)
-  if (!record) {
-    return null
-  }
+  if (!record) return null
 
   const commandResult = isWorkspaceCommandResult(record.commandResult) ? record.commandResult : null
 
@@ -70,31 +68,25 @@ function getStatus(
 ): { tone: 'running' | 'success' | 'warning' | 'error'; label: string; summary: string } {
   const toolLabel = result?.label ?? result?.command ?? t('systemToolInstall.defaultTool')
 
-  if (block.isRunning) {
-    return {
+  if (block.isRunning) return {
       tone: 'running',
       label: t('systemToolInstall.awaitingOrInstalling'),
       summary: t('systemToolInstall.awaitingOrInstallingSummary'),
     }
-  }
 
-  if (block.error || result?.error) {
-    return {
+  if (block.error || result?.error) return {
       tone: 'error',
       label: t('systemToolInstall.installFailed'),
       summary: block.error ?? result?.error ?? '',
     }
-  }
 
-  if (result?.available) {
-    return {
+  if (result?.available) return {
       tone: 'success',
       label: t('systemToolInstall.alreadyAvailable'),
       summary: t('systemToolInstall.availableSummary', {
         command: result.command ?? toolLabel,
       }),
     }
-  }
 
   if (isPresent(result) && isFalse(result.approved)) {
     const rejectionMessage = result.rejectionMessage?.trim()
@@ -108,24 +100,19 @@ function getStatus(
     }
   }
 
-  if (result?.installed) {
-    return {
+  if (result?.installed) return {
       tone: 'success',
       label: t('systemToolInstall.installed'),
       summary: t('systemToolInstall.installedSummary', { label: toolLabel }),
     }
-  }
 
-  if (result?.approved) {
-    return {
+  if (result?.approved) return {
       tone: 'error',
       label: t('systemToolInstall.notCompleted'),
       summary: t('systemToolInstall.commandStillMissingDescription', { label: toolLabel }),
     }
-  }
 
-  if (isPresent(result) && isFalse(result.suggested) && isFalse(result.available)) {
-    return {
+  if (isPresent(result) && isFalse(result.suggested) && isFalse(result.available)) return {
       tone: 'warning',
       label: t('systemToolInstall.notCompleted'),
       summary: result.label
@@ -134,7 +121,6 @@ function getStatus(
             command: result.command ?? toolLabel,
           }),
     }
-  }
 
   return {
     tone: 'warning',
@@ -147,17 +133,11 @@ function getStatusIcon(
   block: ToolCallBlock,
   result: Nullable<InstallToolResult>
 ): React.ReactElement {
-  if (block.isRunning) {
-    return <span className={styles.runningStatusDot} aria-hidden="true" />
-  }
+  if (block.isRunning) return <span className={styles.runningStatusDot} aria-hidden="true" />
 
-  if (block.error || result?.error || (!!result?.approved && !result.installed)) {
-    return <XCircleIcon size={13} weight="fill" />
-  }
+  if (block.error || result?.error || (!!result?.approved && !result.installed)) return <XCircleIcon size={13} weight="fill" />
 
-  if (isPresent(result) && isFalse(result.approved)) {
-    return <WarningCircleIcon size={13} weight="fill" />
-  }
+  if (isPresent(result) && isFalse(result.approved)) return <WarningCircleIcon size={13} weight="fill" />
 
   return <CheckCircleIcon size={13} weight="fill" />
 }
@@ -178,8 +158,7 @@ const SystemToolInstallToolRender = memo(
       .filter((value): value is string => isNonBlankString(value))
       .join(' · ')
 
-    if (compact) {
-      return (
+    if (compact) return (
         <CompactToolRow
           tone={status.tone}
           icon={<WrenchIcon size={12} />}
@@ -189,7 +168,6 @@ const SystemToolInstallToolRender = memo(
           count={getToolStatusLabel(block, locale)}
         />
       )
-    }
 
     return (
       <ToolDisclosureCard

@@ -25,14 +25,10 @@ function createFolderId(): string {
 }
 
 function readFolderEntry(value: unknown): Nullable<SidebarSessionFolder> {
-  if (!value || !isObject(value)) {
-    return null
-  }
+  if (!value || !isObject(value)) return null
 
   const record = value as Record<string, unknown>
-  if (!isNonBlankString(record.id) || !isString(record.name)) {
-    return null
-  }
+  if (!isNonBlankString(record.id) || !isString(record.name)) return null
 
   return {
     id: record.id.trim(),
@@ -46,9 +42,7 @@ export function normalizeSidebarSessionFolderConfig(
   value: unknown,
   validSessionIds?: ReadonlySet<string>
 ): SidebarSessionFolderConfig {
-  if (!value || !isObject(value)) {
-    return EmptySidebarSessionFolderConfig
-  }
+  if (!value || !isObject(value)) return EmptySidebarSessionFolderConfig
 
   const record = value as Record<string, unknown>
   const rawFolders = isArray(record.folders) ? record.folders : []

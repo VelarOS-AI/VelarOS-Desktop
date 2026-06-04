@@ -54,9 +54,7 @@ export interface AnchoredPopoverProps extends Omit<PopoverContentProps, 'childre
 }
 
 function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
-  if (!ref) {
-    return
-  }
+  if (!ref) return
 
   if (isFunction(ref)) {
     ref(value)
@@ -115,9 +113,7 @@ export function AnchoredPopover({
       'data-state': open ? 'open' : 'closed',
       onClick: (event) => {
         onClick?.(event)
-        if (event.defaultPrevented || disabled) {
-          return
-        }
+        if (event.defaultPrevented || disabled) return
 
         event.preventDefault()
         if (event.detail === 0) {
@@ -126,9 +122,7 @@ export function AnchoredPopover({
       },
       onPointerDown: (event) => {
         onPointerDown?.(event)
-        if (event.defaultPrevented || disabled || event.button !== 0) {
-          return
-        }
+        if (event.defaultPrevented || disabled || event.button !== 0) return
 
         event.preventDefault()
         setOpen(!open)

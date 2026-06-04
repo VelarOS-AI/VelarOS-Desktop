@@ -40,9 +40,7 @@ export function useChatStreamingLifecycle({
 
   const interruptActiveStream = useMemoizedFn((summary: string): void => {
     const activeSessionId = getActiveSessionId()
-    if (!isSessionStreaming(activeSessionId)) {
-      return
-    }
+    if (!isSessionStreaming(activeSessionId)) return
 
     flushPendingTextDelta(activeSessionId, true)
     clearPendingStreamState(activeSessionId)

@@ -128,9 +128,7 @@ export function getLatestAssistantOutput(messages: ChatMessage[]): Nullable<stri
   const assistantMessages = messages.filter((message) => message.role === 'assistant')
   const latestMessage = assistantMessages.last
 
-  if (!latestMessage) {
-    return null
-  }
+  if (!latestMessage) return null
 
   const text = latestMessage.blocks
     .filter((block) => block.type === 'text')
@@ -142,13 +140,9 @@ export function getLatestAssistantOutput(messages: ChatMessage[]): Nullable<stri
 }
 
 export function formatDebugValue(value: any): string {
-  if (!isPresent(value)) {
-    return ''
-  }
+  if (!isPresent(value)) return ''
 
-  if (isString(value)) {
-    return value
-  }
+  if (isString(value)) return value
 
   try {
     return JSON.stringifyPretty(value)
@@ -161,18 +155,14 @@ export function formatDebugValue(value: any): string {
 }
 
 function formatTurnLabel(turn: Nullable<number>, locale: AppLocale): string {
-  if (!isPresent(turn)) {
-    return translateMessage(locale, 'trace.currentTurn')
-  }
+  if (!isPresent(turn)) return translateMessage(locale, 'trace.currentTurn')
 
   return translateMessage(locale, 'trace.turnLabel', { turn })
 }
 
 function findLatestTraceTurn(trace: ChatTraceEvent[]): Nullable<number> {
   for (const event of [...trace].reverse()) {
-    if (isNumber(event.turn)) {
-      return event.turn
-    }
+    if (isNumber(event.turn)) return event.turn
   }
 
   return null
@@ -180,9 +170,7 @@ function findLatestTraceTurn(trace: ChatTraceEvent[]): Nullable<number> {
 
 function getLatestRunTrace(trace: ChatTraceEvent[]): ChatTraceEvent[] {
   for (let index = trace.length - 1; index >= 0; index -= 1) {
-    if (trace[index]?.kind === 'run-start') {
-      return trace.slice(index)
-    }
+    if (trace[index]?.kind === 'run-start') return trace.slice(index)
   }
 
   return trace
@@ -192,13 +180,9 @@ function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: Nullable<number>)
   const records = new Map<string, { timestamp: number; block: ToolCallBlock }>()
 
   trace.forEach((event) => {
-    if (event.kind !== 'tool-start' && event.kind !== 'tool-finish') {
-      return
-    }
+    if (event.kind !== 'tool-start' && event.kind !== 'tool-finish') return
 
-    if (((toNullable(event.turn))) !== turn) {
-      return
-    }
+    if (((toNullable(event.turn))) !== turn) return
 
     const id = event.toolCallId ?? event.id
     const current = records.get(id)
@@ -258,9 +242,7 @@ function liveTraceKindsPredicate(
   event: ChatTraceEvent,
   connectionRetryAttempt: LooseOptional<number>
 ): boolean {
-  if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) {
-    return false
-  }
+  if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) return false
   return (
     event.kind === 'tool-start' ||
     event.kind === 'tool-finish' ||
@@ -285,9 +267,7 @@ function getTraceTurnStatus(
   const latest = findLatestTurnTraceEvent(trace, turn, connectionRetryAttempt)
   const latestRunningTool = [...blocks].reverse().find((block) => block.isRunning)
 
-  if (latest?.kind === 'error' || blocks.some((block) => block.error)) {
-    return { text: translateMessage(locale, 'trace.hitError'), tone: 'error' }
-  }
+  if (latest?.kind === 'error' || blocks.some((block) => block.error)) return { text: translateMessage(locale, 'trace.hitError'), tone: 'error' }
 
   switch (latest?.kind) {
     case 'awaiting-confirmation':
@@ -316,14 +296,12 @@ function getTraceTurnStatus(
       }
   }
 
-  if (latestRunningTool) {
-    return {
+  if (latestRunningTool) return {
       text:
         getToolActivitySummary(latestRunningTool, locale, pathFormatter) ??
         translateMessage(locale, 'trace.liveTool'),
       tone: 'running',
     }
-  }
 
   switch (latest?.kind) {
     case 'turn-start':
@@ -340,9 +318,7 @@ function getTraceTurnStatus(
       }
   }
 
-  if (latest?.kind === 'done' || latest?.kind === 'turn-end') {
-    return { text: translateMessage(locale, 'trace.turnCompleted'), tone: 'success' }
-  }
+  if (latest?.kind === 'done' || latest?.kind === 'turn-end') return { text: translateMessage(locale, 'trace.turnCompleted'), tone: 'success' }
 
   return {
     text: latest?.summary ?? translateMessage(locale, 'trace.processing'),
@@ -356,9 +332,7 @@ export function getLatestTraceTurnActivitySummary(
   pathFormatter?: PathDisplayFormatter,
   connectionRetryAttempt?: LooseOptional<number>
 ): TraceTurnActivitySummary | undefined {
-  if (trace.isEmpty) {
-    return undefined
-  }
+  if (trace.isEmpty) return undefined
 
   const latestRunTrace = getLatestRunTrace(trace)
   const turn = findLatestTraceTurn(latestRunTrace)
@@ -403,15 +377,11 @@ export function getLiveTraceSummary(
     break
   }
 
-  if (!latest) {
-    return undefined
-  }
+  if (!latest) return undefined
 
   switch (latest.kind) {
     case 'tool-start': {
-      if (!latest.toolName) {
-        return translateMessage(locale, 'trace.liveTool')
-      }
+      if (!latest.toolName) return translateMessage(locale, 'trace.liveTool')
 
       return (
         getToolActivitySummary(
@@ -427,14 +397,12 @@ export function getLiveTraceSummary(
       )
     }
     case 'tool-finish':
-      if (latest.error) {
-        return latest.toolName
+      if (latest.error) return latest.toolName
           ? `${translateMessage(locale, 'trace.liveFailed')} · ${getToolDisplayName(
               latest.toolName,
               locale
             )}`
           : translateMessage(locale, 'trace.liveFailed')
-      }
       return latest.toolName
         ? `${translateMessage(locale, 'trace.liveCompleted')} · ${getToolDisplayName(
             latest.toolName,

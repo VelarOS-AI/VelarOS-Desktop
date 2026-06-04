@@ -56,9 +56,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
     const shouldInjectOllamaContext =
       provider === OllamaProviderId && !!resolveOllamaContextWindow()
 
-    if (!shouldStripBlankAuth && !shouldInjectOllamaContext) {
-      return undefined
-    }
+    if (!shouldStripBlankAuth && !shouldInjectOllamaContext) return undefined
 
     return async (input, init) => {
       let nextInit = shouldStripBlankAuth ? this.stripBlankAuthorization(init) : init
@@ -72,9 +70,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
 
   /** 移除 AI SDK 自动生成的空 Bearer 头。 */
   private stripBlankAuthorization(init: OpenAIFetchInit | undefined): OpenAIFetchInit | undefined {
-    if (!init?.headers) {
-      return init
-    }
+    if (!init?.headers) return init
 
     const headers = new Headers(init.headers)
     const authorization = headers.get('Authorization') ?? ''
@@ -95,15 +91,11 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
     init: OpenAIFetchInit | undefined
   ): OpenAIFetchInit | undefined {
     const contextWindow = resolveOllamaContextWindow()
-    if (!contextWindow || !this.isChatCompletionsRequest(input) || !isString(init?.body)) {
-      return init
-    }
+    if (!contextWindow || !this.isChatCompletionsRequest(input) || !isString(init?.body)) return init
 
     try {
       const body = JSON.parse(init.body)
-      if (!this.isRecord(body)) {
-        return init
-      }
+      if (!this.isRecord(body)) return init
 
       const options = this.isRecord(body.options) ? body.options : {}
       return {

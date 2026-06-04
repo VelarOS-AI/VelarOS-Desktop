@@ -181,19 +181,13 @@ function isErrorResultObject(obj: ts.ObjectLiteralExpression): boolean {
       (name === 'status' || name === 'state') &&
       ts.isStringLiteralLike(property.initializer) &&
       (property.initializer.text === 'failed' || property.initializer.text === 'error')
-    ) {
-      return true
-    }
+    ) return true
     if (
       (name === 'kind' || name === 'tone') &&
       ts.isStringLiteralLike(property.initializer) &&
       property.initializer.text === 'error'
-    ) {
-      return true
-    }
-    if (ts.isObjectLiteralExpression(property.initializer) && isErrorResultObject(property.initializer)) {
-      return true
-    }
+    ) return true
+    if (ts.isObjectLiteralExpression(property.initializer) && isErrorResultObject(property.initializer)) return true
   }
   return false
 }
@@ -209,9 +203,7 @@ function readCalleeName(expression: ts.Expression): string | undefined {
   if (
     ts.isElementAccessExpression(expression) &&
     ts.isStringLiteralLike(expression.argumentExpression)
-  ) {
-    return expression.argumentExpression.text
-  }
+  ) return expression.argumentExpression.text
   return undefined
 }
 

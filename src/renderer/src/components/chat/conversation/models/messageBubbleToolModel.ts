@@ -21,9 +21,7 @@ function getCurrentPlanDetailStep(steps: PlanToolStepPreview[]): Nullable<PlanTo
 function isWorkspaceTargetDetail(detail: Nullable<string>): boolean {
   const normalized = detail ? normalizeInline(detail).toLowerCase() : ''
 
-  if (!normalized) {
-    return false
-  }
+  if (!normalized) return false
 
   return (
     /^(写入|保存|输出|生成到).*(session|会话).*(工区|工作区)$/.test(normalized) ||
@@ -32,9 +30,7 @@ function isWorkspaceTargetDetail(detail: Nullable<string>): boolean {
 }
 
 function getVisiblePlanObjective(step: PlanToolStepPreview): Nullable<string> {
-  if (!step.objective || isWorkspaceTargetDetail(step.objective)) {
-    return null
-  }
+  if (!step.objective || isWorkspaceTargetDetail(step.objective)) return null
 
   return normalizeInline(step.objective) === normalizeInline(step.title) ? null : step.objective
 }
@@ -45,9 +41,7 @@ function getPlanMergedDetail(block: ToolCallBlockType): Nullable<string> {
   const explanation = getPlanToolBlockExplanation(block)
   const visibleExplanation = isWorkspaceTargetDetail(explanation) ? null : explanation
 
-  if (!currentStep) {
-    return visibleExplanation
-  }
+  if (!currentStep) return visibleExplanation
 
   const objective = getVisiblePlanObjective(currentStep)
   return [currentStep.title, objective ?? visibleExplanation]
@@ -72,9 +66,7 @@ export function getMergedToolDetails(
         : getToolDetailItems(block, formatPathForDisplay, locale)
 
     blockDetails.forEach((detail) => {
-      if (!detail || seen.has(detail)) {
-        return
-      }
+      if (!detail || seen.has(detail)) return
 
       seen.add(detail)
       details.push(detail)
@@ -94,26 +86,20 @@ function getToolBlockCommand(block: ToolCallBlockType): Nullable<string> {
 }
 
 export function getMergedCommandCopyValue(group: MergedToolCallGroup): Nullable<string> {
-  if (!isCommandToolName(group.toolName)) {
-    return null
-  }
+  if (!isCommandToolName(group.toolName)) return null
 
   const seen = new Set<string>()
   const commands: string[] = []
 
   group.blocks.forEach((block) => {
     const command = getToolBlockCommand(block)
-    if (!command || command.trim().isBlank || seen.has(command)) {
-      return
-    }
+    if (!command || command.trim().isBlank || seen.has(command)) return
 
     seen.add(command)
     commands.push(command)
   })
 
-  if (commands.isEmpty) {
-    return null
-  }
+  if (commands.isEmpty) return null
 
   return commands.join('\n')
 }

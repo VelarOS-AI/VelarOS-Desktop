@@ -58,9 +58,7 @@ class ModelAdapterRegistry extends Singleton {
 /** 开发开关开启时才注册 AirJelly gateway adapter。 */
 function createDevOnlyModelAdapters(): ModelAdapter[] {
   const providerIds = getModelProviderIdsByAdapterKind('airjelly-gateway')
-  if (!providerIds.length) {
-    return []
-  }
+  if (!providerIds.length) return []
 
   return [new AirJellyModelAdapter(providerIds)]
 }

@@ -21,9 +21,7 @@ export function readString(
   record: LooseOptional<Record<string, unknown>>,
   key: string
 ): Nullable<string> {
-  if (!record || !isString(record[key])) {
-    return null
-  }
+  if (!record || !isString(record[key])) return null
 
   const value = String(record[key]).trim()
   return value.isBlank ? null : value
@@ -36,9 +34,7 @@ export function readStringPreserveOuterWhitespace(
   record: LooseOptional<Record<string, unknown>>,
   key: string
 ): Nullable<string> {
-  if (!record || !isString(record[key])) {
-    return null
-  }
+  if (!record || !isString(record[key])) return null
 
   const value = String(record[key])
   return value.trim().isBlank ? null : value
@@ -46,9 +42,7 @@ export function readStringPreserveOuterWhitespace(
 
 /** 读取 JSON 字符串叶子：trim，并用 `isBlank` 丢弃空白。 */
 export function readStringScalar(value: unknown): Nullable<string> {
-  if (!isString(value)) {
-    return null
-  }
+  if (!isString(value)) return null
   const trimmed = value.trim()
   return trimmed.isBlank ? null : trimmed
 }
@@ -57,9 +51,7 @@ export function readStringScalar(value: unknown): Nullable<string> {
 export function readFirstString(...values: unknown[]): Nullable<string> {
   for (const value of values) {
     const text = readStringScalar(value)
-    if (text) {
-      return text
-    }
+    if (text) return text
   }
 
   return null
@@ -113,9 +105,7 @@ export function readStringArray(
   record: LooseOptional<Record<string, unknown>>,
   key: string
 ): string[] {
-  if (!record || !isArray(record[key])) {
-    return []
-  }
+  if (!record || !isArray(record[key])) return []
 
   return record[key]
     .filter((value): value is string => isString(value))
@@ -132,9 +122,7 @@ export function readRecordsArray(
   record: LooseOptional<Record<string, unknown>>,
   key: string
 ): Array<Record<string, unknown>> {
-  if (!record || !isArray(record[key])) {
-    return []
-  }
+  if (!record || !isArray(record[key])) return []
 
   return record[key].flatMap((item) => {
     const itemRecord = asRecord(item)

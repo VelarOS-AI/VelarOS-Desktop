@@ -251,9 +251,7 @@ class ConfigNormalizer {
   private normalizeTeamModelProviderTarget(
     value: string | undefined
   ): Nullable<TeamModelProviderTarget> {
-    if (value === 'auto' || value === 'chat-config') {
-      return value
-    }
+    if (value === 'auto' || value === 'chat-config') return value
 
     return this.normalizeProviderId(value)
   }
@@ -330,9 +328,7 @@ class ConfigNormalizer {
     })
     const envAwareBaseConfig = this.applyProviderEnvFallback(baseConfig)
 
-    if (envAwareBaseConfig.provider !== chatConfig.provider) {
-      return envAwareBaseConfig
-    }
+    if (envAwareBaseConfig.provider !== chatConfig.provider) return envAwareBaseConfig
 
     return this.applyApiKeyFallback({
       ...envAwareBaseConfig,
@@ -355,14 +351,10 @@ class ConfigNormalizer {
       source?: string
     }>
   ): Nullable<AgentProviderAdapterConfig> {
-    if (!input || input.kind !== 'js') {
-      return null
-    }
+    if (!input || input.kind !== 'js') return null
 
     const source = input.source?.trim() ?? ''
-    if (source.isBlank) {
-      return null
-    }
+    if (source.isBlank) return null
 
     return {
       kind: 'js',
@@ -374,9 +366,7 @@ class ConfigNormalizer {
 
   /** 只接受已知 provider id。 */
   private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
-    if (!isString(providerId) || providerId.isBlank) {
-      return null
-    }
+    if (!isString(providerId) || providerId.isBlank) return null
 
     return KnownProviderIds.has(providerId as ChatProviderId)
       ? (providerId as ChatProviderId)
@@ -466,9 +456,7 @@ class ConfigNormalizer {
   /** 归一化技能 id；没有 id 时从 label 生成可读 id。 */
   private normalizeSkillId(id: LooseOptional<string>, label: string): LooseOptional<string> {
     const normalizedId = id?.trim()
-    if (normalizedId && !normalizedId.isBlank) {
-      return normalizedId
-    }
+    if (normalizedId && !normalizedId.isBlank) return normalizedId
 
     const readable = label
       .trim()
@@ -524,17 +512,11 @@ class ConfigNormalizer {
       (raw === OllamaProviderId || (!raw && envModel) ? envModel : '') ||
       DefaultSystemConfig.memoryEmbedding.model
     const fallback = DefaultSystemConfig.memoryEmbedding.provider
-    if (!raw) {
-      return { provider: envModel ? OllamaProviderId : fallback, model }
-    }
+    if (!raw) return { provider: envModel ? OllamaProviderId : fallback, model }
 
-    if (raw === 'auto' || raw === 'chat-config') {
-      return { provider: raw, model }
-    }
+    if (raw === 'auto' || raw === 'chat-config') return { provider: raw, model }
 
-    if (KnownProviderIds.has(raw as ChatProviderId)) {
-      return { provider: raw as ChatProviderId, model }
-    }
+    if (KnownProviderIds.has(raw as ChatProviderId)) return { provider: raw as ChatProviderId, model }
 
     return { provider: fallback, model }
   }
@@ -546,13 +528,9 @@ class ConfigNormalizer {
     const raw = input?.provider?.trim()
     const model = input?.model?.trim() || DefaultSystemConfig.contextSummarizer.model
     const fallback = DefaultSystemConfig.contextSummarizer.provider
-    if (!raw || raw === 'chat-config') {
-      return { provider: 'chat-config', model }
-    }
+    if (!raw || raw === 'chat-config') return { provider: 'chat-config', model }
 
-    if (KnownProviderIds.has(raw as ChatProviderId)) {
-      return { provider: raw as ChatProviderId, model }
-    }
+    if (KnownProviderIds.has(raw as ChatProviderId)) return { provider: raw as ChatProviderId, model }
 
     return { provider: fallback, model }
   }
@@ -564,9 +542,7 @@ class ConfigNormalizer {
 
   /** 限制项目发现深度。 */
   private normalizeProjectDiscoveryMaxDepth(maxDepth?: number): number {
-    if (!isFiniteNumber(maxDepth)) {
-      return DefaultSystemConfig.projectDiscovery.maxDepth
-    }
+    if (!isFiniteNumber(maxDepth)) return DefaultSystemConfig.projectDiscovery.maxDepth
 
     return Math.max(0, Math.min(Math.round(maxDepth), 12))
   }
@@ -583,9 +559,7 @@ class ConfigNormalizer {
 
   /** 应用本地模型环境变量，避免用户必须进设置页手填 Ollama 细节。 */
   private applyProviderEnvFallback<T extends AgentProviderRuntimeConfig>(config: T): T {
-    if (config.provider !== OllamaProviderId) {
-      return config
-    }
+    if (config.provider !== OllamaProviderId) return config
 
     return {
       ...config,
@@ -609,9 +583,7 @@ class ConfigNormalizer {
 
   /** API Key 优先使用配置，其次使用 provider 对应环境变量，最后使用 preset 默认值。 */
   private resolveApiKey(provider: ChatProviderId, apiKey: string): string {
-    if (!apiKey.isBlank) {
-      return apiKey
-    }
+    if (!apiKey.isBlank) return apiKey
 
     const preset = getModelProviderManifest(provider)
     const envName = getChatProviderApiKeyEnv(provider)

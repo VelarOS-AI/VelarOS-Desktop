@@ -62,9 +62,7 @@ class FakeWebContents extends EventEmitter {
 
   private goToHistoryIndex(index: number): void {
     const entry = this.historyEntries[index]
-    if (!entry) {
-      return
-    }
+    if (!entry) return
 
     this.activeHistoryIndex = index
     this.loading = true

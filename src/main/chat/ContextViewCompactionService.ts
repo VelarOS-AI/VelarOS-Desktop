@@ -155,23 +155,19 @@ class ContextViewCompactionService {
       contextUsageOptions
     )
     const minPercent = request.minPercent ?? ContextUsageManualCompactionPercent
-    if (history.isEmpty) {
-      return {
+    if (history.isEmpty) return {
         compacted: false,
         view: null,
         estimatedBefore,
         skippedReason: 'empty-history',
       }
-    }
 
-    if (request.trigger === 'manual' && estimatedBefore.percent <= minPercent) {
-      return {
+    if (request.trigger === 'manual' && estimatedBefore.percent <= minPercent) return {
         compacted: false,
         view: null,
         estimatedBefore,
         skippedReason: 'below-threshold',
       }
-    }
 
     const compaction = await this.compactHistory({
       model,
@@ -180,14 +176,12 @@ class ContextViewCompactionService {
       contextUsageOptions,
       triggerPercent: minPercent,
     })
-    if (!compaction.compacted) {
-      return {
+    if (!compaction.compacted) return {
         compacted: false,
         view: null,
         estimatedBefore: compaction.estimatedBefore,
         skippedReason: 'no-reduction',
       }
-    }
 
     return this.assembleCompactedView(request, {
       model,
@@ -339,9 +333,7 @@ class ContextViewCompactionService {
     triggerPercent: number
   }): Promise<ContextViewCompactionResult> {
     const semantic = await this.trySemanticCompact(input)
-    if (semantic?.compacted) {
-      return semantic
-    }
+    if (semantic?.compacted) return semantic
 
     const local = this.historyHelper.compactHistory(
       input.model,
@@ -376,9 +368,7 @@ class ContextViewCompactionService {
       input.history,
       input.contextUsageOptions
     )
-    if (estimatedBefore.percent < input.triggerPercent) {
-      return null
-    }
+    if (estimatedBefore.percent < input.triggerPercent) return null
 
     const plan = this.historyHelper.buildSemanticCompactionPlan(
       input.model,
@@ -386,18 +376,14 @@ class ContextViewCompactionService {
       input.history,
       input.contextUsageOptions
     )
-    if (!plan) {
-      return null
-    }
+    if (!plan) return null
 
     const semanticSummary = await this.resolveSemanticSummary({
       olderMessages: plan.olderMessages,
       ruleSummary: plan.ruleSummary,
     })
     const summaryBody = semanticSummary?.summary
-    if (!isPresent(summaryBody) || summaryBody.isBlank) {
-      return null
-    }
+    if (!isPresent(summaryBody) || summaryBody.isBlank) return null
 
     const semanticHistory = this.historyHelper.assembleSemanticHistory(
       this.historyHelper.wrapSemanticSummary(summaryBody),
@@ -409,9 +395,7 @@ class ContextViewCompactionService {
       semanticHistory,
       input.contextUsageOptions
     )
-    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) {
-      return null
-    }
+    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) return null
 
     return {
       compacted: true,
@@ -432,15 +416,13 @@ class ContextViewCompactionService {
     olderMessages: ModelMessage[]
     ruleSummary: Nullable<string>
   }): Promise<Nullable<SemanticSummaryResult>> {
-    if (this.contextSemanticSummarizer) {
-      return this.normalizeSemanticSummary(
+    if (this.contextSemanticSummarizer) return this.normalizeSemanticSummary(
         await this.contextSemanticSummarizer({
           olderMessages: input.olderMessages,
           ruleSummary: input.ruleSummary,
           targetChars: semanticSummaryTargetChars,
         })
       )
-    }
 
     const chatConfig = this.configService.chatConfig
     const systemConfig = this.configService.systemConfig
@@ -448,9 +430,7 @@ class ContextViewCompactionService {
       !isArray(systemConfig.providerRuntimeConfigs) ||
       !systemConfig.openRouter ||
       !systemConfig.contextSummarizer
-    ) {
-      return null
-    }
+    ) return null
 
     try {
       const runtime = await this.modelResolver.resolve(
@@ -502,9 +482,7 @@ class ContextViewCompactionService {
   private normalizeSemanticSummary(
     result: Nullable<ContextViewSemanticSummary>
   ): Nullable<SemanticSummaryResult> {
-    if (!isPresent(result)) {
-      return null
-    }
+    if (!isPresent(result)) return null
 
     if (isString(result)) {
       const summary = result.trim()
@@ -512,9 +490,7 @@ class ContextViewCompactionService {
     }
 
     const summary = result.summary.trim()
-    if (summary.isBlank) {
-      return null
-    }
+    if (summary.isBlank) return null
 
     const title = isString(result.title) ? result.title.replace(/\s+/g, ' ').trim() : ''
     return {
@@ -673,9 +649,7 @@ class ContextViewCompactionService {
     removedMessages: number
     retrievalHandles: ChatSessionContextView['retrievalHandles']
   }): ChatContextDroppedRange[] {
-    if (input.removedMessages <= 0) {
-      return []
-    }
+    if (input.removedMessages <= 0) return []
 
     const endMessageIndex = Math.max(0, input.removedMessages - 1)
     return [

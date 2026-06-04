@@ -34,9 +34,7 @@ export class InMemoryContextPayloadStore implements ContextPayloadStore {
     const key = createStoreKey(record.sessionId, record.hash)
     const existing = this.recordsByKey.get(key)
 
-    if (existing) {
-      return existing
-    }
+    if (existing) return existing
 
     this.recordsByKey.set(key, record)
     return record

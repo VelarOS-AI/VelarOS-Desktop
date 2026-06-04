@@ -11,14 +11,10 @@ export async function runWithDirectory<T>(
   cwd: string | undefined,
   action: () => Promise<T>
 ): Promise<T> {
-  if (!cwd) {
-    return action()
-  }
+  if (!cwd) return action()
 
   const authorization = await prepareWorkspaceAccess(ctx, cwd)
-  if (authorization) {
-    return buildWorkspaceMutationSkippedResult(authorization) as T
-  }
+  if (authorization) return buildWorkspaceMutationSkippedResult(authorization) as T
 
   // 在 runInDirectory 的 override context 内捕获实际根路径，
   // override 退出后 getRootPath() 会回到 activeRoot，所以必须在 callback 内捕获。
@@ -75,9 +71,7 @@ async function prepareWorkspaceAccess(
   cwd: string
 ): Promise<Nullable<WorkspaceAuthorizationDecision>> {
   const targetPath = isAbsolute(cwd) ? resolve(cwd) : resolve(ctx.workspace.getRootPath(), cwd)
-  if (isSameOrChild(ctx.workspace.getRootPath(), targetPath)) {
-    return null
-  }
+  if (isSameOrChild(ctx.workspace.getRootPath(), targetPath)) return null
 
   const authorization = await ctx.workspace.prepareMutationWorkspace({
     cwd,

@@ -50,13 +50,9 @@ class WorkspacePaths {
       : resolve(rootPath, normalizedInputPath)
 
     // 部分系统级工作流需要访问根目录外资源，这个权限必须由 WorkspaceRootService 明确开启。
-    if (this.workspaceRootService.canAccessOutsideRoot()) {
-      return resolvedPath
-    }
+    if (this.workspaceRootService.canAccessOutsideRoot()) return resolvedPath
 
-    if (getRelativePathInsideRoot(rootPath, resolvedPath)) {
-      return resolvedPath
-    }
+    if (getRelativePathInsideRoot(rootPath, resolvedPath)) return resolvedPath
 
     throw new AppError('PERMISSION', `路径超出工作区范围：${inputPath}`)
   }
@@ -75,9 +71,7 @@ class WorkspacePaths {
     const rootPath = this.getRootPath()
     const relativePath = getRelativePathInsideRoot(rootPath, absolutePath)
 
-    if (!relativePath) {
-      return resolve(absolutePath)
-    }
+    if (!relativePath) return resolve(absolutePath)
 
     return toPortableRelativePath(relativePath)
   }
@@ -111,16 +105,12 @@ class WorkspacePaths {
   public assertCommandIsModelVisible(command: string): void {
     const canAccessBrowserWorkspace = this.isBrowserWorkspaceRootActive()
     const blockedEntry = WorkspaceInternalEntryNameList.find((entryName) => {
-      if (!command.includes(entryName)) {
-        return false
-      }
+      if (!command.includes(entryName)) return false
 
       if (
         entryName === WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES &&
         canAccessBrowserWorkspace
-      ) {
-        return false
-      }
+      ) return false
 
       return true
     })
@@ -162,14 +152,10 @@ class WorkspacePaths {
    */
   private isBrowserWorkspaceRootActive(): boolean {
     const sessionRoot = this.workspaceRootService.getSessionRootPath()
-    if (!sessionRoot) {
-      return false
-    }
+    if (!sessionRoot) return false
 
     const relativePath = getRelativePathInsideRoot(sessionRoot, this.getRootPath())
-    if (!relativePath || relativePath === '.') {
-      return false
-    }
+    if (!relativePath || relativePath === '.') return false
 
     return platformCompatibility
       .toPortablePathText(relativePath)

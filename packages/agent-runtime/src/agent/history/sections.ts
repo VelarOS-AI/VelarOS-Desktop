@@ -118,9 +118,7 @@ class SummarySectionsHelper {
     item: string,
   ): void {
     const sanitized = this.sanitizeSummaryItem(item, key)
-    if (!sanitized || sections[key].includes(sanitized)) {
-      return
-    }
+    if (!sanitized || sections[key].includes(sanitized)) return
 
     sections[key].push(sanitized)
   }
@@ -133,9 +131,7 @@ class SummarySectionsHelper {
   /** 把摘要分段渲染成可注入模型历史的压缩摘要文本。 */
   public buildCompactionSummaryText(sections: SummarySections): LooseOptional<string> {
     const lines = this.renderSummarySections(sections)
-    if (lines.isEmpty) {
-      return null
-    }
+    if (lines.isEmpty) return null
 
     return [COMPACTION_PREFIX, COMPACTION_INSTRUCTION, ...lines].join('\n')
   }
@@ -157,13 +153,9 @@ class SummarySectionsHelper {
 
   /** 从压缩摘要消息中剥离系统前缀，返回真正的摘要正文。 */
   public extractCompactionSummaryText(message: ModelMessage): LooseOptional<string> {
-    if (message.role !== 'assistant' ||!isString(message.content)) {
-      return null
-    }
+    if (message.role !== 'assistant' ||!isString(message.content)) return null
 
-    if (message.content.startsWith(COMPACTION_PREFIX)) {
-      return message.content.slice(COMPACTION_PREFIX.length).trim()
-    }
+    if (message.content.startsWith(COMPACTION_PREFIX)) return message.content.slice(COMPACTION_PREFIX.length).trim()
 
     return null
   }
@@ -173,9 +165,7 @@ class SummarySectionsHelper {
       .trim()
       .replace(/\s+\|\s+/g, ' / ')
       .replace(/\s+/g, ' ')
-    if (!normalized) {
-      return null
-    }
+    if (!normalized) return null
 
     return this.messageHelper.previewText(normalized, SummarySectionItemLengths[key])
   }
@@ -189,14 +179,10 @@ class SummarySectionsHelper {
 
     SummarySectionOrder.forEach((key) => {
       const selectedItems = this.selectSummarySectionItems(key, sections[key])
-      if (selectedItems.isEmpty) {
-        return
-      }
+      if (selectedItems.isEmpty) return
 
       const value = this.buildSummarySectionValue(key, selectedItems)
-      if (!value) {
-        return
-      }
+      if (!value) return
 
       this.appendSummaryLine(lines, `- ${SummarySectionLabels[key]}：${value}`)
     })
@@ -212,13 +198,9 @@ class SummarySectionsHelper {
 
     while (!currentItems.isEmpty) {
       const joined = currentItems.join(' | ')
-      if (joined.length <= SummarySectionLineLengths[key]) {
-        return joined
-      }
+      if (joined.length <= SummarySectionLineLengths[key]) return joined
 
-      if (currentItems.length === 1) {
-        return this.messageHelper.previewText(currentItems[0], SummarySectionLineLengths[key])
-      }
+      if (currentItems.length === 1) return this.messageHelper.previewText(currentItems[0], SummarySectionLineLengths[key])
 
       currentItems = this.dropLessImportantSummaryItems(key, currentItems)
     }
@@ -248,9 +230,7 @@ class SummarySectionsHelper {
     key: SummarySectionKey,
     items: string[],
   ): string[] {
-    if (items.length <= SummarySectionMaxItems[key]) {
-      return items
-    }
+    if (items.length <= SummarySectionMaxItems[key]) return items
 
     switch (key) {
       case 'goal': {
@@ -291,9 +271,7 @@ class SummarySectionsHelper {
 
   private consumeCompactionSummaryLine(sections: SummarySections, line: string): void {
     const normalized = line.replace(/^-+\s*/, '').trim()
-    if (!normalized) {
-      return
-    }
+    if (!normalized) return
 
     if (normalized.startsWith('承接信息：')) {
       this.consumeCompactionSummaryLine(sections, normalized.slice('承接信息：'.length).trim())
@@ -330,12 +308,10 @@ class SummarySectionsHelper {
     for (const key of SummarySectionOrder) {
       const labels = [`${SummarySectionLabels[key]}：`, `${SummarySectionLabels[key]}:`]
       const matchedLabel = labels.find((label) => line.startsWith(label))
-      if (matchedLabel) {
-        return {
+      if (matchedLabel) return {
           key,
           items: this.splitSummaryItems(line.slice(matchedLabel.length).trim()),
         }
-      }
     }
 
     return null
@@ -368,15 +344,11 @@ class SummarySectionsHelper {
 
   private appendSummaryLine(lines: string[], line: string): void {
     const normalizedLine = line.trim()
-    if (!normalizedLine || lines.length >= this.maxSummaryLines) {
-      return
-    }
+    if (!normalizedLine || lines.length >= this.maxSummaryLines) return
 
     const nextLines = [...lines, normalizedLine]
     const nextLength = [COMPACTION_PREFIX, COMPACTION_INSTRUCTION, ...nextLines].join('\n').length
-    if (nextLength > this.maxSummaryCharacters) {
-      return
-    }
+    if (nextLength > this.maxSummaryCharacters) return
 
     lines.push(normalizedLine)
   }

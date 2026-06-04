@@ -123,13 +123,9 @@ class ToolRegistry {
       toolName,
       categoryId
     )
-    if (!requiredPromptFeature) {
-      return true
-    }
+    if (!requiredPromptFeature) return true
 
-    if (ctx.codingSession.hasPromptFeatureAccess(requiredPromptFeature)) {
-      return true
-    }
+    if (ctx.codingSession.hasPromptFeatureAccess(requiredPromptFeature)) return true
 
     return (
       this.promptFeaturePolicy.isOfficeFeature(requiredPromptFeature) &&
@@ -252,16 +248,12 @@ class ToolRegistry {
     return Object.values(ToolCategoryDefinitions).map((category) => {
       const tools = (grouped.get(category.id) ?? []).sort((left, right) => {
         const nameOrder = left.name.localeCompare(right.name)
-        if (nameOrder !== 0) {
-          return nameOrder
-        }
+        if (nameOrder !== 0) return nameOrder
 
         const statusOrder =
           (left.registrationStatus === 'overridden' ? 1 : 0) -
           (right.registrationStatus === 'overridden' ? 1 : 0)
-        if (statusOrder !== 0) {
-          return statusOrder
-        }
+        if (statusOrder !== 0) return statusOrder
 
         return (left.providerId ?? '').localeCompare(right.providerId ?? '')
       })

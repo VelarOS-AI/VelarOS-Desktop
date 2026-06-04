@@ -152,9 +152,7 @@ export const ChatDebugPanel = memo(
       ]
     )
     const handleDownload = useCallback(() => {
-      if (!downloadText) {
-        return
-      }
+      if (!downloadText) return
 
       downloadTextFile(buildDownloadFilename(), downloadText)
     }, [downloadText])

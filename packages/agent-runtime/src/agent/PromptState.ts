@@ -411,9 +411,7 @@ class PromptStateBuilder {
   }
 
   private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): Nullable<string> {
-    if (plan.isEmpty) {
-      return null
-    }
+    if (plan.isEmpty) return null
 
     const preview = plan
       .slice(0, 6)
@@ -520,9 +518,7 @@ class PromptStateBuilder {
     messages: ModelMessage[],
     browserWorkspaceRoot: Nullable<string>
   ): number {
-    if (!browserWorkspaceRoot) {
-      return 0
-    }
+    if (!browserWorkspaceRoot) return 0
 
     let count = 0
     const recentAssistantMessages = messages.filter((m) => m.role === 'assistant').slice(-6)

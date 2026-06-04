@@ -33,9 +33,7 @@ interface ToolActivityCounts {
 }
 
 function addPath(target: Set<string>, path: LooseOptional<string>): void {
-  if (!isPresent(path) || path.trim().isBlank) {
-    return
-  }
+  if (!isPresent(path) || path.trim().isBlank) return
 
   target.add(path.trim())
 }
@@ -54,9 +52,7 @@ function collectPathsFromResultFiles(block: ToolCallBlock, target: Set<string>):
 }
 
 function collectPatchPaths(patch: Nullable<string>, target: Set<string>): void {
-  if (!patch) {
-    return
-  }
+  if (!patch) return
 
   patch.split(/\r?\n/).forEach((line) => {
     const match = line.match(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/)
@@ -66,18 +62,14 @@ function collectPatchPaths(patch: Nullable<string>, target: Set<string>): void {
 }
 
 function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
-  if (block.error || !isFileChangeToolName(block.toolName)) {
-    return false
-  }
+  if (block.error || !isFileChangeToolName(block.toolName)) return false
 
   const args = asRecord(block.args)
   const result = asRecord(block.result)
   const isDryRun = !!readBoolean(args, 'dryRun') || !!readBoolean(result, 'dryRun')
   const changed = readBoolean(result, 'changed')
 
-  if (isDryRun || isFalse(changed)) {
-    return false
-  }
+  if (isDryRun || isFalse(changed)) return false
 
   const sizeBefore = target.size
 
@@ -87,9 +79,7 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
     result.changedFiles.forEach((item) => {
       addPath(target, isString(item) ? item : readString(asRecord(item), 'path'))
     })
-    if (target.size > sizeBefore) {
-      return true
-    }
+    if (target.size > sizeBefore) return true
   }
 
   // 优先读规范字段 fileChanges
@@ -98,9 +88,7 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
       const rec = asRecord(item)
       addPath(target, readString(rec, 'path'))
     })
-    if (target.size > sizeBefore) {
-      return true
-    }
+    if (target.size > sizeBefore) return true
   }
 
   // 兼容旧格式
@@ -141,9 +129,7 @@ function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
     return
   }
 
-  if (!isMultiFileReadActivityToolName(block.toolName)) {
-    return
-  }
+  if (!isMultiFileReadActivityToolName(block.toolName)) return
 
   const resultFiles = readRecordsArray(result, 'files')
   if (resultFiles.length) {
@@ -155,13 +141,9 @@ function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
 }
 
 function getCommandCount(block: ToolCallBlock): number {
-  if (isCommandToolName(block.toolName)) {
-    return 1
-  }
+  if (isCommandToolName(block.toolName)) return 1
 
-  if (!isVerificationCommandActivityToolName(block.toolName)) {
-    return 0
-  }
+  if (!isVerificationCommandActivityToolName(block.toolName)) return 0
 
   const steps = readRecordsArray(asRecord(block.result), 'steps')
   const stepCommandCount = steps.filter((step) => !!readString(step, 'command')).length
@@ -288,14 +270,10 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
       return
     }
 
-    if (collectEditPaths(block, counts.editedFiles)) {
-      return
-    }
+    if (collectEditPaths(block, counts.editedFiles)) return
 
     // FileChangeTool 即使 dryRun / changed=false / 出错也不计入 genericCount
-    if (isFileChangeToolName(block.toolName)) {
-      return
-    }
+    if (isFileChangeToolName(block.toolName)) return
 
     if (!block.error && isFileMoveLegacyActivityToolName(block.toolName)) {
       const args = asRecord(block.args)
@@ -326,9 +304,7 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
 
     const exploredBefore = counts.exploredFiles.size
     collectExploredPaths(block, counts.exploredFiles)
-    if (counts.exploredFiles.size > exploredBefore) {
-      return
-    }
+    if (counts.exploredFiles.size > exploredBefore) return
 
     counts.genericCount += 1
   })

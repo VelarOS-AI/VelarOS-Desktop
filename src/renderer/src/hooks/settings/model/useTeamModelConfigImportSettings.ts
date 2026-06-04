@@ -48,14 +48,10 @@ function normalizeStringList(value: any, fallback: string[]): string[] {
   const normalized: string[] = []
 
   source.forEach((item) => {
-    if (!isString(item)) {
-      return
-    }
+    if (!isString(item)) return
 
     const trimmed = item.trim()
-    if (!trimmed || seen.has(trimmed)) {
-      return
-    }
+    if (!trimmed || seen.has(trimmed)) return
 
     seen.add(trimmed)
     normalized.push(trimmed)
@@ -103,17 +99,11 @@ function resolveStrategySource(value: any): AnyRecord {
     throw new RendererError(InvalidTeamConfigMessage)
   }
 
-  if (isRecord(value.strategies)) {
-    return value.strategies
-  }
+  if (isRecord(value.strategies)) return value.strategies
 
-  if (isRecord(value.teamModelMatrix)) {
-    return value.teamModelMatrix
-  }
+  if (isRecord(value.teamModelMatrix)) return value.teamModelMatrix
 
-  if (ThinkingDepthOrder.every((strategy) => isRecord(value[strategy]))) {
-    return value
-  }
+  if (ThinkingDepthOrder.every((strategy) => isRecord(value[strategy]))) return value
 
   throw new RendererError(InvalidTeamConfigMessage)
 }
@@ -151,13 +141,9 @@ function getImportErrorMessage(error: any, fallback: string): string {
   if (
     error instanceof SyntaxError ||
     (error instanceof Error && error.message === InvalidTeamConfigMessage)
-  ) {
-    return fallback
-  }
+  ) return fallback
 
-  if (error instanceof Error && !error.message.isBlank) {
-    return error.message
-  }
+  if (error instanceof Error && !error.message.isBlank) return error.message
 
   return fallback
 }

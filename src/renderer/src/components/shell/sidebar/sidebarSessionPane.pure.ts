@@ -18,13 +18,11 @@ export function resolveSidebarSessionPane<TSession extends SidebarPaneSession>({
   pageGateContext: PageGateContext
   sessions: readonly TSession[]
 }): SidebarSessionPaneState<TSession> {
-  if (!isPageVisible(activePageDefinition, pageGateContext) || !activePageDefinition.sessionKind) {
-    return {
+  if (!isPageVisible(activePageDefinition, pageGateContext) || !activePageDefinition.sessionKind) return {
       visible: false,
       mode: null,
       sessions: [],
     }
-  }
 
   const mode = activePageDefinition.sessionKind
   return {

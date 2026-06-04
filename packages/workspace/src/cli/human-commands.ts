@@ -173,19 +173,15 @@ async function runCommitEdit(
     validation,
   }
 
-  if (!validation.ok) {
-    return jsonCommandResult(request.command, {
+  if (!validation.ok) return jsonCommandResult(request.command, {
       ...baseResult,
       status: 'validation_failed',
     })
-  }
 
-  if (!autoApply) {
-    return jsonCommandResult(request.command, {
+  if (!autoApply) return jsonCommandResult(request.command, {
       ...baseResult,
       status: 'validated',
     })
-  }
 
   const apply = await workspace.applyEdit({ transactionId: transaction.transactionId })
   return jsonCommandResult(request.command, {

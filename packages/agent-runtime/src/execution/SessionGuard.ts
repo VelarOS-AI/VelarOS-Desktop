@@ -51,9 +51,7 @@ class SourceSessionGuard {
   /** 用户主动停止当前 session 的活跃执行。 */
   public abort(sourceSessionId: string, reason = '用户停止了运行。'): Nullable<string> {
     const current = this.activeExecutions.get(sourceSessionId)
-    if (!current) {
-      return null
-    }
+    if (!current) return null
 
     current.abortController.abort(reason)
     return current.executionId
@@ -62,9 +60,7 @@ class SourceSessionGuard {
   /** 执行结束时清理 active 状态；generation 不匹配说明已经被新执行取代。 */
   public finish(sourceSessionId: string, generation: number): boolean {
     const current = this.activeExecutions.get(sourceSessionId)
-    if (!current || current.generation !== generation) {
-      return false
-    }
+    if (!current || current.generation !== generation) return false
 
     this.activeExecutions.delete(sourceSessionId)
     return true

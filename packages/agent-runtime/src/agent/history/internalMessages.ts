@@ -29,9 +29,7 @@ function buildInternalFollowUpContent(content: string): string {
 
 function isInternalFollowUpMessage(message: Pick<ModelMessage, 'content' | 'role'>): boolean {
   const internal = (message as InternalFollowUpModelMessage).velarosInternal
-  if (internal?.kind === 'follow-up') {
-    return true
-  }
+  if (internal?.kind === 'follow-up') return true
 
   return (
     isString(message.content) &&
@@ -46,9 +44,7 @@ function mapInternalFollowUpsForProvider(history: ModelMessage[]): {
 } {
   let changedMessages = 0
   const providerHistory = history.map((message) => {
-    if (!isInternalFollowUpMessage(message)) {
-      return message
-    }
+    if (!isInternalFollowUpMessage(message)) return message
 
     changedMessages += 1
     return {

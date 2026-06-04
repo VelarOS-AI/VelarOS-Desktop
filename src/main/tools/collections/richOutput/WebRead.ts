@@ -93,9 +93,7 @@ async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<str
   if (!body) return ''
 
   // HTML 走简单文本化；JSON/text 直接归一化空白。
-  if (contentType.includes('text/html')) {
-    return stripHtmlToText(body)
-  }
+  if (contentType.includes('text/html')) return stripHtmlToText(body)
   return normalizeSnippet(body)
 }
 
@@ -104,9 +102,7 @@ export async function loadFullSourceContent(
   cached: CachedSource,
   signal?: AbortSignal
 ): Promise<void> {
-  if (cached.fullContent && cached.chunks && !cached.chunks.isEmpty) {
-    return
-  }
+  if (cached.fullContent && cached.chunks && !cached.chunks.isEmpty) return
 
   let fullText = ''
   try {

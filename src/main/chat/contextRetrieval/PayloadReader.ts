@@ -68,9 +68,7 @@ class ContextRetrievalPayloadReader {
     if (
       evidence.fullPayloadRef?.startsWith(this.toolPayloadHandlePrefix) ||
       evidence.fullPayloadRef?.startsWith(this.contentAddressedPayloadRefPrefix)
-    ) {
-      return evidence.fullPayloadRef
-    }
+    ) return evidence.fullPayloadRef
 
     return evidence.toolCallId ? `${this.toolPayloadHandlePrefix}${evidence.toolCallId}` : null
   }
@@ -103,8 +101,7 @@ class ContextRetrievalPayloadReader {
     const snapshot = await this.payloadStore.loadSessionPayloads(input.sessionId)
     const resolved = this.resolveToolPayload(snapshot, input.handleId)
 
-    if (!resolved) {
-      return {
+    if (!resolved) return {
         handleId: input.handleId,
         sessionId: input.sessionId,
         found: false,
@@ -115,7 +112,6 @@ class ContextRetrievalPayloadReader {
         warning: '未在会话工作区 payload 存储中找到工具 payload。',
         metadata: this.buildMissingToolPayloadMetadata(input.handleId),
       }
-    }
     const { payload, toolCallId, payloadRef, storageKey } = resolved
 
     const logReferences = contextRetrievalReferences.collectReferencedLogPaths(
@@ -219,19 +215,15 @@ class ContextRetrievalPayloadReader {
         : null
     }
 
-    if (!handleId.startsWith(this.contentAddressedPayloadRefPrefix)) {
-      return null
-    }
+    if (!handleId.startsWith(this.contentAddressedPayloadRefPrefix)) return null
 
     const directPayload = snapshot.toolResults[handleId]
-    if (directPayload) {
-      return {
+    if (directPayload) return {
         payload: directPayload,
         storageKey: handleId,
         toolCallId: directPayload.toolCallId ?? null,
         payloadRef: directPayload.payloadRef ?? handleId,
       }
-    }
 
     for (const [storageKey, payload] of Object.entries(snapshot.toolResults)) {
       if (payload.payloadRef !== handleId) {
@@ -255,13 +247,9 @@ class ContextRetrievalPayloadReader {
    * found=false 时 metadata 里尽量留下可 debug 的 id 片段。
    */
   private buildMissingToolPayloadMetadata(handleId: string): Record<string, unknown> {
-    if (handleId.startsWith(this.toolPayloadHandlePrefix)) {
-      return { toolCallId: handleId.slice(this.toolPayloadHandlePrefix.length) }
-    }
+    if (handleId.startsWith(this.toolPayloadHandlePrefix)) return { toolCallId: handleId.slice(this.toolPayloadHandlePrefix.length) }
 
-    if (handleId.startsWith(this.contentAddressedPayloadRefPrefix)) {
-      return { payloadRef: handleId }
-    }
+    if (handleId.startsWith(this.contentAddressedPayloadRefPrefix)) return { payloadRef: handleId }
 
     return { handleId }
   }
@@ -281,8 +269,7 @@ class ContextRetrievalPayloadReader {
     retrievalCount: number
   }): Promise<ChatContextRetrievedPayload> {
     const index = Number.parseInt(input.handleId.slice('message:'.length), 10)
-    if (!Number.isInteger(index) || index < 0) {
-      return {
+    if (!Number.isInteger(index) || index < 0) return {
         handleId: input.handleId,
         sessionId: input.sessionId,
         found: false,
@@ -292,12 +279,10 @@ class ContextRetrievalPayloadReader {
         retrievalCount: input.retrievalCount,
         warning: '消息 handle 索引无效。',
       }
-    }
 
     const messages = await this.stateStore.loadSessionMessages(input.sessionId)
     const message = messages[index]
-    if (!message) {
-      return {
+    if (!message) return {
         handleId: input.handleId,
         sessionId: input.sessionId,
         found: false,
@@ -308,7 +293,6 @@ class ContextRetrievalPayloadReader {
         warning: '未在已保存的会话状态中找到该消息。',
         metadata: { index },
       }
-    }
 
     const serialized = await this.loadSerializedMessage(input.sessionId, message)
     const text = chatSearchMessages.getMessageText(message)
@@ -362,13 +346,9 @@ class ContextRetrievalPayloadReader {
     sessionId: string,
     message: ChatMessage
   ): Promise<LooseOptional<SerializedMessage>> {
-    if (message.serialized) {
-      return message.serialized
-    }
+    if (message.serialized) return message.serialized
 
-    if (!message.serializedStoredInWorkspace) {
-      return null
-    }
+    if (!message.serializedStoredInWorkspace) return null
 
     const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
     return message.role === 'assistant'

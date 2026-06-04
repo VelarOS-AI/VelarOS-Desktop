@@ -101,9 +101,7 @@ function composeHandler<EventType>(
 }
 
 function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
-  if (!ref) {
-    return
-  }
+  if (!ref) return
 
   if (isFunction(ref)) {
     ref(value)
@@ -431,9 +429,7 @@ export function CascadingMenu({
           if (
             nextFocusedElement instanceof Node &&
             event.currentTarget.contains(nextFocusedElement)
-          ) {
-            return
-          }
+          ) return
 
           scheduleSubmenuClose()
         }}

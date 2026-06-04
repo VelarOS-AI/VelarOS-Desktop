@@ -45,9 +45,7 @@ export function useWorkbenchGitChangeActions({
   const isBranchBusy = isPresent(pendingBranchAction)
 
   function warnUnsavedOpenTabs(): boolean {
-    if (!hasUnsavedOpenTabs) {
-      return false
-    }
+    if (!hasUnsavedOpenTabs) return false
 
     messageLatest.current.warning({
       title: t('workbench.gitUnsavedBlockedTitle'),
@@ -61,20 +59,14 @@ export function useWorkbenchGitChangeActions({
     action: WorkspaceGitFileAction
   ): Promise<void> {
     const actionId = `${action}:${item.path}`
-    if (pendingFileAction) {
-      return
-    }
+    if (pendingFileAction) return
 
-    if (warnUnsavedOpenTabs()) {
-      return
-    }
+    if (warnUnsavedOpenTabs()) return
 
     if (
       action === 'discard' &&
       !window.confirm(tLatest.current('workbench.gitDiscardConfirm', { path: item.path }))
-    ) {
-      return
-    }
+    ) return
 
     try {
       setPendingFileAction(actionId)
@@ -112,13 +104,9 @@ export function useWorkbenchGitChangeActions({
   }
 
   async function switchBranch(targetBranch: string): Promise<void> {
-    if (!targetBranch || targetBranch === status?.branch || isBranchBusy) {
-      return
-    }
+    if (!targetBranch || targetBranch === status?.branch || isBranchBusy) return
 
-    if (warnUnsavedOpenTabs()) {
-      return
-    }
+    if (warnUnsavedOpenTabs()) return
 
     if (status?.changedFiles) {
       messageLatest.current.warning({
@@ -161,13 +149,9 @@ export function useWorkbenchGitChangeActions({
     event.preventDefault()
 
     const branchName = newBranchName.trim()
-    if (!branchName || isBranchBusy) {
-      return
-    }
+    if (!branchName || isBranchBusy) return
 
-    if (warnUnsavedOpenTabs()) {
-      return
-    }
+    if (warnUnsavedOpenTabs()) return
 
     try {
       setPendingBranchAction('create')

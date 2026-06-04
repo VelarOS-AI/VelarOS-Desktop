@@ -59,9 +59,7 @@ function normalizePromptPreview(prompt: string): string {
 }
 
 function normalizeChangedFiles(value: any): string[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return [
     ...new Set(
@@ -74,9 +72,7 @@ function normalizeChangedFiles(value: any): string[] {
 }
 
 function isVerificationEvidence(value: any): value is WorkbenchActionRunVerificationEvidence {
-  if (!isPlainObject(value)) {
-    return false
-  }
+  if (!isPlainObject(value)) return false
 
   const candidate = value as Partial<WorkbenchActionRunVerificationEvidence>
   return (
@@ -92,9 +88,7 @@ function readWorkbenchActionRunStore(storage?: StorageLike): WorkbenchActionRunS
 }
 
 function isActionRunRecord(value: any): value is WorkbenchActionRunRecord {
-  if (!value || !isObject(value)) {
-    return false
-  }
+  if (!value || !isObject(value)) return false
 
   const candidate = value as Partial<WorkbenchActionRunRecord>
   return (
@@ -212,9 +206,7 @@ export function markWorkbenchActionRunDispatched(
       projectId,
       isArray(runs)
         ? runs.map((run) => {
-            if (!isActionRunRecord(run) || run.id !== runId) {
-              return run
-            }
+            if (!isActionRunRecord(run) || run.id !== runId) return run
 
             updatedRun = {
               ...normalizeActionRunRecord(run),
@@ -262,9 +254,7 @@ export function markWorkbenchActionRunFinished(
       projectId,
       isArray(runs)
         ? runs.map((run) => {
-            if (!isActionRunRecord(run) || run.id !== runId) {
-              return run
-            }
+            if (!isActionRunRecord(run) || run.id !== runId) return run
 
             updatedRun = {
               ...normalizeActionRunRecord(run),

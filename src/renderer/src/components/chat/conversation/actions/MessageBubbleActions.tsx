@@ -48,9 +48,7 @@ export function MessageCopyButton({
   label: string
   copiedLabel: string
 }): Nullable<ReactElement> {
-  if (text.isBlank) {
-    return null
-  }
+  if (text.isBlank) return null
 
   return <CopyButton value={text} label={label} copiedLabel={copiedLabel} />
 }
@@ -72,9 +70,7 @@ export function MessageRewindButton({
   const handleConfirm = useLockFn(async (): Promise<void> => {
     const rewind = onRewindLatest.current
 
-    if (!rewind) {
-      return
-    }
+    if (!rewind) return
 
     try {
       setIsRewinding(true)
@@ -98,9 +94,7 @@ export function MessageRewindButton({
     }
   })
 
-  if (!onRewind || disabled) {
-    return null
-  }
+  if (!onRewind || disabled) return null
 
   return (
     <>
@@ -174,9 +168,7 @@ export function MessageTimestamp({
 }): Nullable<ReactElement> {
   const date = new Date(timestamp)
 
-  if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) {
-    return null
-  }
+  if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) return null
 
   const label = formatMessageTime(timestamp, locale)
   const title = formatMessageDateTime(timestamp, locale)
@@ -199,9 +191,7 @@ export function MessageCostEstimate({
   estimate: Nullable<MessageCostEstimateValue>
   locale: AppLocale
 }): Nullable<ReactElement> {
-  if (!estimate) {
-    return null
-  }
+  if (!estimate) return null
 
   const label = formatMessageCostEstimate(locale, estimate.usd)
   const title = `${formatExactNumber(locale, estimate.inputTokens)} input tokens · ${formatExactNumber(locale, estimate.outputTokens)} output tokens`
@@ -234,9 +224,7 @@ export function MessageMemoryButton({
     sessionId,
   })
 
-  if (!memoryAction.isVisible) {
-    return null
-  }
+  if (!memoryAction.isVisible) return null
 
   return (
     <IconButton

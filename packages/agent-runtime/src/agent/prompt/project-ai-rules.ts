@@ -130,23 +130,15 @@ async function isSafeRelativePath(
   expectedKind: 'directory' | 'file'
 ): Promise<boolean> {
   const segments = normalizeRelativePath(relativePath).split('/').filter(Boolean)
-  if (segments.isEmpty) {
-    return false
-  }
+  if (segments.isEmpty) return false
 
   let currentPath = workspaceRoot
   for (let index = 0; index < segments.length; index += 1) {
     currentPath = join(currentPath, segments[index])
     const stats = await lstat(currentPath).catch(() => null)
-    if (!stats?.isDirectory() && !(index === segments.length - 1 && stats?.isFile())) {
-      return false
-    }
-    if (stats.isSymbolicLink()) {
-      return false
-    }
-    if (index === segments.length - 1) {
-      return expectedKind === 'directory' ? stats.isDirectory() : stats.isFile()
-    }
+    if (!stats?.isDirectory() && !(index === segments.length - 1 && stats?.isFile())) return false
+    if (stats.isSymbolicLink()) return false
+    if (index === segments.length - 1) return expectedKind === 'directory' ? stats.isDirectory() : stats.isFile()
   }
 
   return false
@@ -170,9 +162,7 @@ async function readFilePreview(
   maxBytes: number
 ): Promise<Nullable<{ content: string; truncated: boolean }>> {
   const stats = await lstat(filePath).catch(() => null)
-  if (!stats?.isFile() || stats.isSymbolicLink()) {
-    return null
-  }
+  if (!stats?.isFile() || stats.isSymbolicLink()) return null
 
   const handle = await open(filePath, 'r')
   try {
@@ -303,9 +293,7 @@ async function scanProjectAiRules(
     totalChars += content.length
   }
 
-  if (files.isEmpty) {
-    return null
-  }
+  if (files.isEmpty) return null
 
   return {
     workspaceRoot,
@@ -324,9 +312,7 @@ class ProjectAiRulesPrompt {
     workspaceRoot: Nullable<string>,
     options: ProjectAiRulesScanOptions = {}
   ): Promise<Nullable<ProjectAiRulesContext>> {
-    if (!workspaceRoot) {
-      return null
-    }
+    if (!workspaceRoot) return null
 
     const cacheKey = JSON.stringify({
       workspaceRoot,
@@ -335,9 +321,7 @@ class ProjectAiRulesPrompt {
       maxCursorRuleFiles: options.maxCursorRuleFiles ?? DEFAULT_MAX_CURSOR_RULE_FILES,
     })
     const cached = this.cache.get(cacheKey)
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.context
-    }
+    if (cached && cached.expiresAt > Date.now()) return cached.context
 
     try {
       const context = await scanProjectAiRules(workspaceRoot, options)
@@ -360,9 +344,7 @@ class ProjectAiRulesPrompt {
   }
 
   public formatProjectAiRulesContext(context: Nullable<ProjectAiRulesContext>): Nullable<string> {
-    if (!context || context.files.isEmpty) {
-      return null
-    }
+    if (!context || context.files.isEmpty) return null
 
     const loadedFiles = context.files
       .map((file) => `${file.relativePath} (${ProjectAiRulesSourceLabels[file.source]})`)

@@ -35,19 +35,11 @@ function reportClassNameJoinIfNeeded(
   sourceFile: ts.SourceFile,
   node: ts.Node
 ): void {
-  if (!ts.isJsxAttribute(node)) {
-    return
-  }
-  if (!ts.isIdentifier(node.name) || node.name.escapedText !== 'className') {
-    return
-  }
-  if (!node.initializer || !ts.isJsxExpression(node.initializer)) {
-    return
-  }
+  if (!ts.isJsxAttribute(node)) return
+  if (!ts.isIdentifier(node.name) || node.name.escapedText !== 'className') return
+  if (!node.initializer || !ts.isJsxExpression(node.initializer)) return
   const expr = node.initializer.expression
-  if (expr === undefined || !isJoinSpaceArray(expr)) {
-    return
-  }
+  if (expr === undefined || !isJoinSpaceArray(expr)) return
   const line = lineOf(sourceFile, node)
   section.add({
     ruleId: 'classname-join-array',
@@ -60,36 +52,22 @@ function reportClassNameJoinIfNeeded(
 }
 
 function isJoinSpaceArray(expr: ts.Expression): boolean {
-  if (!ts.isCallExpression(expr)) {
-    return false
-  }
+  if (!ts.isCallExpression(expr)) return false
   const callee = expr.expression
-  if (!ts.isPropertyAccessExpression(callee)) {
-    return false
-  }
-  if (callee.name.text !== 'join') {
-    return false
-  }
-  if (expr.arguments.length !== 1) {
-    return false
-  }
+  if (!ts.isPropertyAccessExpression(callee)) return false
+  if (callee.name.text !== 'join') return false
+  if (expr.arguments.length !== 1) return false
   const sep = expr.arguments[0]
-  if (sep === undefined) {
-    return false
-  }
+  if (sep === undefined) return false
   const sepText = ts.isStringLiteral(sep)
     ? sep.text
     : ts.isNoSubstitutionTemplateLiteral(sep)
       ? sep.text
       : undefined
-  if (sepText !== ' ') {
-    return false
-  }
+  if (sepText !== ' ') return false
 
   const target = callee.expression
-  if (!ts.isArrayLiteralExpression(target) || target.elements.length < 2) {
-    return false
-  }
+  if (!ts.isArrayLiteralExpression(target) || target.elements.length < 2) return false
   return true
 }
 

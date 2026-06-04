@@ -36,9 +36,7 @@ export function useContextSummarizerModelSettings(): ContextSummarizerModelSetti
   )
 
   const providerSelection = useMemo((): ContextSummarizerProviderTarget => {
-    if (optionValueSet.has(contextSummarizer.provider)) {
-      return contextSummarizer.provider
-    }
+    if (optionValueSet.has(contextSummarizer.provider)) return contextSummarizer.provider
 
     return 'chat-config'
   }, [contextSummarizer.provider, optionValueSet])
@@ -52,9 +50,7 @@ export function useContextSummarizerModelSettings(): ContextSummarizerModelSetti
 
   const commitModelDraft = useCallback(() => {
     const next = modelDraft.trim()
-    if (next === contextSummarizer.model) {
-      return
-    }
+    if (next === contextSummarizer.model) return
 
     void setContextSummarizerConfig({ model: next })
   }, [contextSummarizer.model, modelDraft, setContextSummarizerConfig])

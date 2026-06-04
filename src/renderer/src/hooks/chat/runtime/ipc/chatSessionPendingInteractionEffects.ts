@@ -27,9 +27,7 @@ async function isPendingInteractionAvailableOnMain(
 export async function reconcileSessionPendingInteractionWithMain(
   session: ChatSession
 ): Promise<ChatSession> {
-  if (!sessionNeedsPendingInteractionReconcile(session)) {
-    return session
-  }
+  if (!sessionNeedsPendingInteractionReconcile(session)) return session
 
   const kind: ExecutionPendingInteractionKind =
     session.runtime.status === 'awaiting-input' ? 'input' : 'confirmation'

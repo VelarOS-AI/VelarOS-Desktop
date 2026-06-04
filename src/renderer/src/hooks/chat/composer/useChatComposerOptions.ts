@@ -102,9 +102,7 @@ export function useChatComposerOptions({
     ]
   )
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
-    if (providerModelOptions.isEmpty) {
-      return undefined
-    }
+    if (providerModelOptions.isEmpty) return undefined
 
     return {
       label: t('chat.selectModel'),

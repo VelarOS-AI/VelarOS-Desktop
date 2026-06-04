@@ -136,14 +136,10 @@ function applySort<T>(
   columns: Array<DataTableColumn<T>>,
   sortState: Nullable<DataTableSortState>
 ): T[] {
-  if (!sortState) {
-    return [...rows]
-  }
+  if (!sortState) return [...rows]
 
   const column = columns.find((item) => item.key === sortState.columnKey)
-  if (!column?.sortable || !column.sorter) {
-    return [...rows]
-  }
+  if (!column?.sortable || !column.sorter) return [...rows]
 
   const direction = sortState.order === 'asc' ? 1 : -1
   return [...rows].sort((a, b) => direction * column.sorter!(a, b))
@@ -156,9 +152,7 @@ function DataTablePaginationBar({
   config: DataTablePaginationConfig
   rowCount: number
 }): Nullable<ReactElement> {
-  if (rowCount === 0) {
-    return null
-  }
+  if (rowCount === 0) return null
 
   const {
     page,
@@ -269,9 +263,7 @@ function DataTableInner<T>({
 
   const { visibleRows, rowCount } = useMemo(() => {
     const rowCountInner = sortedData.length
-    if (!pagination || loading) {
-      return { visibleRows: sortedData, rowCount: rowCountInner }
-    }
+    if (!pagination || loading) return { visibleRows: sortedData, rowCount: rowCountInner }
     const pageSize = Math.max(1, pagination.pageSize)
     const pageCount = Math.max(1, Math.ceil(rowCountInner / pageSize))
     const effectivePage = Math.min(Math.max(1, pagination.page), pageCount)
@@ -297,9 +289,7 @@ function DataTableInner<T>({
   const somePageSelected = hasSelection && pageRowKeys.some((key) => selectionKeySet.has(key))
 
   const togglePageSelection = (): void => {
-    if (!rowSelection) {
-      return
-    }
+    if (!rowSelection) return
     const prev = [...rowSelection.selectedRowKeys]
     if (allPageSelected) {
       rowSelection.onChange(prev.filter((key) => !pageRowKeys.includes(key)))
@@ -309,9 +299,7 @@ function DataTableInner<T>({
   }
 
   const toggleRowSelection = (record: T, rowIndex: number): void => {
-    if (!rowSelection) {
-      return
-    }
+    if (!rowSelection) return
     const key = getRowKey(record, rowIndex)
     const prev = [...rowSelection.selectedRowKeys]
     if (selectionKeySet.has(key)) {
@@ -322,9 +310,7 @@ function DataTableInner<T>({
   }
 
   const handleHeaderSortClick = (column: DataTableColumn<T>): void => {
-    if (!column.sortable || !column.sorter || loading) {
-      return
-    }
+    if (!column.sortable || !column.sorter || loading) return
 
     if (sortState?.columnKey === column.key) {
       setSortState({
@@ -345,9 +331,7 @@ function DataTableInner<T>({
     record: T,
     index: number
   ) => {
-    if (!onRowClick) {
-      return
-    }
+    if (!onRowClick) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       onRowClick(record, index)
@@ -355,9 +339,7 @@ function DataTableInner<T>({
   }
 
   const headerAriaSort = (column: DataTableColumn<T>): 'ascending' | 'descending' | 'none' => {
-    if (!column.sortable || sortState?.columnKey !== column.key) {
-      return 'none'
-    }
+    if (!column.sortable || sortState?.columnKey !== column.key) return 'none'
 
     return sortState.order === 'asc' ? 'ascending' : 'descending'
   }
@@ -365,9 +347,7 @@ function DataTableInner<T>({
   const showFooter = !!(footerSlot ?? (pagination && !loading))
 
   const tableScrollStyle = useMemo(() => {
-    if (!isPresent(bodyMaxHeight)) {
-      return undefined
-    }
+    if (!isPresent(bodyMaxHeight)) return undefined
 
     return {
       maxHeight: isNumber(bodyMaxHeight) ? `${bodyMaxHeight}px` : bodyMaxHeight,

@@ -18,13 +18,11 @@ const AllConfiguredRoots = '<arch-guard:all-configured-roots>'
 
 function applyCliFileScope(config: ResolvedConfig, args: ParsedArgs): CliFileScopeResult {
   const files = collectCliFileScopeFiles(config.rootDir, args)
-  if (files.length === 0) {
-    return {
+  if (files.length === 0) return {
       config,
       active: false,
       files: [],
     }
-  }
 
   const includePatterns = files.flatMap((path) => fileScopePatternsFor(config.rootDir, path))
   const roots = narrowScopeRoots(
@@ -74,9 +72,7 @@ function normalizeFileScopeInput(rootDir: string, entry: string): string[] {
 
 function collectChangedFiles(rootDir: string, args: ParsedArgs): string[] {
   const base = toString(args.options.base)
-  if (base) {
-    return gitLines(rootDir, ['diff', '--name-only', base, '--'])
-  }
+  if (base) return gitLines(rootDir, ['diff', '--name-only', base, '--'])
   return unique([
     ...collectStagedFiles(rootDir),
     ...gitLines(rootDir, ['diff', '--name-only', '--']),
@@ -110,9 +106,7 @@ function fileScopePatternsFor(rootDir: string, path: string): string[] {
     if (normalized === '.') return ['**/*']
     return [`${normalized}/**`]
   }
-  if (!isSupportedSourcePath(normalized) && !normalized.includes('.')) {
-    return [`${normalized}/**`]
-  }
+  if (!isSupportedSourcePath(normalized) && !normalized.includes('.')) return [`${normalized}/**`]
   return [normalized]
 }
 
@@ -126,9 +120,7 @@ function fileScopeRootsFor(rootDir: string, path: string): string[] {
     if (normalized === '.') return [AllConfiguredRoots]
     return [normalized]
   }
-  if (!isSupportedSourcePath(normalized) && !normalized.includes('.')) {
-    return [normalized]
-  }
+  if (!isSupportedSourcePath(normalized) && !normalized.includes('.')) return [normalized]
 
   const directory = posix.dirname(normalized)
   return [normalizeScopeRoot(directory)]

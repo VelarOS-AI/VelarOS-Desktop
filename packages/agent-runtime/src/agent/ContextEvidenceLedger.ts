@@ -54,19 +54,13 @@ function hashText(value: string): string {
 }
 
 function normalizePathList(value: unknown): string[] {
-  if (isNonBlankString(value)) {
-    return [value]
-  }
+  if (isNonBlankString(value)) return [value]
 
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value
     .flatMap((item) => {
-      if (isString(item)) {
-        return item.trim() ? [item] : []
-      }
+      if (isString(item)) return item.trim() ? [item] : []
 
       const record = asRecord(item)
       const path = readFirstString(record?.path, record?.file, record?.relativePath)
@@ -88,17 +82,13 @@ function readSnapshot(record: LooseOptional<Record<string, unknown>>): {
 
 function collectWorkspaceReadItems(result: unknown): Array<Record<string, unknown>> {
   const record = asRecord(result)
-  if (!record) {
-    return []
-  }
+  if (!record) return []
 
   const files = record.files
-  if (isArray(files)) {
-    return files
+  if (isArray(files)) return files
       .map((item) => asRecord(item))
       .filter((item): item is Record<string, unknown> => Boolean(item))
       .slice(0, MaxEvidencePerTool)
-  }
 
   return [record]
 }
@@ -111,14 +101,10 @@ function readCommandText(record: LooseOptional<Record<string, unknown>>): string
 }
 
 function readCommandStatus(record: LooseOptional<Record<string, unknown>>, error?: string): string {
-  if (error) {
-    return 'failed'
-  }
+  if (error) return 'failed'
 
   const status = readString(record, 'status')
-  if (status) {
-    return status
-  }
+  if (status) return status
 
   const exitCode = readNumber(record, 'exitCode')
   return !isPresent(exitCode) || exitCode === 0 ? 'completed' : `exit ${exitCode}`
@@ -177,21 +163,13 @@ class ContextEvidenceLedger {
       input.error &&
       !CommandEvidenceToolNames.has(input.toolName) &&
       input.toolName !== 'run_verification_plan'
-    ) {
-      return []
-    }
+    ) return []
 
-    if (input.toolName === 'velaros_workspace_read') {
-      return this.extractWorkspaceReadEvidence(input)
-    }
+    if (input.toolName === 'velaros_workspace_read') return this.extractWorkspaceReadEvidence(input)
 
-    if (this.isWorkspaceChangeEvidence(input)) {
-      return this.extractWorkspaceChangeEvidence(input)
-    }
+    if (this.isWorkspaceChangeEvidence(input)) return this.extractWorkspaceChangeEvidence(input)
 
-    if (CommandEvidenceToolNames.has(input.toolName) || input.toolName === 'run_verification_plan') {
-      return this.extractCommandEvidence(input)
-    }
+    if (CommandEvidenceToolNames.has(input.toolName) || input.toolName === 'run_verification_plan') return this.extractCommandEvidence(input)
 
     return []
   }
@@ -233,25 +211,17 @@ class ContextEvidenceLedger {
     records: ChatContextEvidenceRecord[],
     workspaceTruth?: LooseOptional<ChatCompactContextWorkspaceTruth>
   ): ChatContextEvidenceRecord[] {
-    if (!workspaceTruth) {
-      return records
-    }
+    if (!workspaceTruth) return records
 
     const revisionLookup = createRevisionLookup(workspaceTruth.workspaceRevisionByPath)
     const externalTouches = createPathLookup(workspaceTruth.workspaceExternallyTouchedPaths)
-    if (!revisionLookup.size && !externalTouches.exact.size) {
-      return records
-    }
+    if (!revisionLookup.size && !externalTouches.exact.size) return records
 
     return records.map((record) => {
-      if (record.kind !== 'file-read') {
-        return record
-      }
+      if (record.kind !== 'file-read') return record
 
       const path = normalizeEvidencePath(record.path)
-      if (!path) {
-        return record
-      }
+      if (!path) return record
 
       const pathWithoutLeadingSlash = stripLeadingSlash(path)
       const externallyTouched =
@@ -262,9 +232,7 @@ class ContextEvidenceLedger {
       const obsoleteRevision = readStringScalar(record.revision)
       const revisionAdvanced =
         !!obsoleteRevision && !!currentRevision && obsoleteRevision !== currentRevision
-      if (!externallyTouched && !revisionAdvanced) {
-        return record
-      }
+      if (!externallyTouched && !revisionAdvanced) return record
 
       const reason = externallyTouched
         ? 'external-filesystem-change'
@@ -299,24 +267,20 @@ class ContextEvidenceLedger {
     evidenceLedger: ChatContextEvidenceRecord[]
   ): ModelMessage[] {
     const evidenceText = this.buildPinnedEvidenceText(evidenceLedger)
-    if (!evidenceText) {
-      return history
-    }
+    if (!evidenceText) return history
 
     const firstMessage = history[0]
     if (
       firstMessage?.role === 'assistant' &&
       isString(firstMessage.content) &&
       firstMessage.content.includes(CompactionSummaryMarker)
-    ) {
-      return [
+    ) return [
         {
           ...firstMessage,
           content: `${firstMessage.content}\n\n${evidenceText}`,
         },
         ...history.slice(1),
       ]
-    }
 
     return [
       {
@@ -333,9 +297,7 @@ class ContextEvidenceLedger {
     const now = Date.now()
     return collectWorkspaceReadItems(input.result).flatMap((item, index) => {
       const { path, revision } = readSnapshot(item)
-      if (!path) {
-        return []
-      }
+      if (!path) return []
 
       const content = readFirstString(item.content, item.text) ?? ''
       const stale = isTrue(item.stale)
@@ -374,14 +336,10 @@ class ContextEvidenceLedger {
   }
 
   private isWorkspaceChangeEvidence(input: ExtractToolEvidenceInput): boolean {
-    if (input.effects?.fileChanged) {
-      return true
-    }
+    if (input.effects?.fileChanged) return true
 
     const record = asRecord(input.result)
-    if (!record) {
-      return false
-    }
+    if (!record) return false
 
     return (
       isArray(record.changedFiles) ||
@@ -394,9 +352,7 @@ class ContextEvidenceLedger {
     input: ExtractToolEvidenceInput
   ): ChatContextEvidenceRecord[] {
     const record = asRecord(input.result)
-    if (!record) {
-      return []
-    }
+    if (!record) return []
 
     const now = Date.now()
     const newRevisions = asRecord(record.newRevisions)
@@ -438,9 +394,7 @@ class ContextEvidenceLedger {
     const args = asRecord(input.args)
     const command = readFirstString(record?.command, args?.command, args?.cmd) ?? input.toolName
 
-    if (!text && !isVerification) {
-      return []
-    }
+    if (!text && !isVerification) return []
 
     const failed =
       Boolean(input.error) ||
@@ -512,13 +466,9 @@ class ContextEvidenceLedger {
   }
 
   private shouldRetainEvidence(record: ChatContextEvidenceRecord): boolean {
-    if (record.lifecycle === 'consumed' || record.lifecycle === 'demoted') {
-      return false
-    }
+    if (record.lifecycle === 'consumed' || record.lifecycle === 'demoted') return false
 
-    if (record.importance === 'pinned' || record.importance === 'high') {
-      return true
-    }
+    if (record.importance === 'pinned' || record.importance === 'high') return true
 
     return record.lifecycle === 'pinned' || record.lifecycle === 'active'
   }
@@ -547,9 +497,7 @@ class ContextEvidenceLedger {
   private buildPinnedEvidenceText(
     evidenceLedger: ChatContextEvidenceRecord[]
   ): LooseOptional<string> {
-    if (evidenceLedger.isEmpty) {
-      return null
-    }
+    if (evidenceLedger.isEmpty) return null
 
     const lines = [PinnedEvidenceMarker, PinnedEvidenceInstruction]
     let inlineChars = lines.join('\n').length

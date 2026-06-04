@@ -22,13 +22,9 @@ declare global {
 const MAX_CONSOLE_ENTRIES = 160
 
 function stringifyConsoleArg(value: any): string {
-  if (isString(value)) {
-    return value
-  }
+  if (isString(value)) return value
 
-  if (value instanceof Error) {
-    return value.stack ?? value.message
-  }
+  if (value instanceof Error) return value.stack ?? value.message
 
   try {
     return JSON.stringify(value)
@@ -39,9 +35,7 @@ function stringifyConsoleArg(value: any): string {
 }
 
 export function installRuntimeInspectionBuffer(): void {
-  if (window.__VELAROS_RUNTIME_INSPECTOR__?.installed) {
-    return
-  }
+  if (window.__VELAROS_RUNTIME_INSPECTOR__?.installed) return
 
   let entries: RuntimeInspectionConsoleEntry[] = []
   const listeners = new Set<RuntimeInspectionListener>()
@@ -49,9 +43,7 @@ export function installRuntimeInspectionBuffer(): void {
 
   /** 在当前调用栈之后派发快照，避免渲染或错误上报触发控制台时出现嵌套更新。 */
   const scheduleNotify = (): void => {
-    if (notifyScheduled) {
-      return
-    }
+    if (notifyScheduled) return
     notifyScheduled = true
     queueMicrotask(() => {
       notifyScheduled = false

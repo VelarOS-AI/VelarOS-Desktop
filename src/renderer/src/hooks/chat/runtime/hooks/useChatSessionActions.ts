@@ -89,9 +89,7 @@ export function useChatSessionActions({
   const ensureSessionKind = useCallback(
     (kind: ChatSessionKind): void => {
       const currentState = stateRef.current
-      if (getActiveSession(currentState).kind === kind) {
-        return
-      }
+      if (getActiveSession(currentState).kind === kind) return
 
       // 切换 session 类型时：后台 execution 继续运行（不 abort），
       // 切回时 flushSessionCache 会自动回放积压事件。
@@ -107,12 +105,10 @@ export function useChatSessionActions({
 
       setState((prev) => {
         const existingSessionInState = getMostRecentSessionByKind(prev, kind)
-        if (existingSessionInState) {
-          return {
+        if (existingSessionInState) return {
             ...prev,
             activeSessionId: existingSessionInState.id,
           }
-        }
 
         return {
           sessions: sortSessions([nextSession, ...prev.sessions]),
@@ -132,9 +128,7 @@ export function useChatSessionActions({
 
   const selectSession = useCallback(
     (sessionId: string): void => {
-      if (sessionId === stateRef.current.activeSessionId) {
-        return
-      }
+      if (sessionId === stateRef.current.activeSessionId) return
 
       // 切换 session：不 abort 后台 execution，直接切换 activeSessionId。
       // 切走时该 session 的新事件会进入 ChatStreamConsumer pending；
@@ -287,13 +281,9 @@ export function useChatSessionActions({
   const renameSession = useCallback(
     (sessionId: string, title: string): boolean => {
       const normalizedTitle = normalizeManualSessionTitle(title)
-      if (!normalizedTitle) {
-        return false
-      }
+      if (!normalizedTitle) return false
 
-      if (!stateRef.current.sessions.some((session) => session.id === sessionId)) {
-        return false
-      }
+      if (!stateRef.current.sessions.some((session) => session.id === sessionId)) return false
 
       setState((prev) => ({
         ...prev,
@@ -326,12 +316,8 @@ export function useChatSessionActions({
 
       const currentState = stateRef.current
 
-      if (!currentState.sessions.some((session) => session.id === sessionId)) {
-        return
-      }
-      if (!isPresent(targetSession)) {
-        return
-      }
+      if (!currentState.sessions.some((session) => session.id === sessionId)) return
+      if (!isPresent(targetSession)) return
 
       setDeletingSessionId(sessionId)
 

@@ -79,8 +79,7 @@ export const DefaultToolRender = memo(
           .filter((value) => !!value)
           .join(' · ') || description
 
-    if (compact) {
-      return (
+    if (compact) return (
         <CompactToolRow
           tone={tone === 'success' ? 'success' : tone}
           icon={toolLeadingPhosphorIconForTool(block.toolName, 12)}
@@ -90,7 +89,6 @@ export const DefaultToolRender = memo(
           count={statusLabel}
         />
       )
-    }
 
     return (
       <ToolDisclosureCard

@@ -22,37 +22,25 @@ function isPascalCaseName(name: LooseOptional<string>): boolean {
 }
 
 function getComponentNameFromFunctionPath(path: any): string | null {
-  if (isPascalCaseName(path.node.id?.name)) {
-    return path.node.id.name
-  }
+  if (isPascalCaseName(path.node.id?.name)) return path.node.id.name
 
   const parent = path.parentPath
 
-  if (parent?.isVariableDeclarator?.() && isPascalCaseName(parent.node.id?.name)) {
-    return parent.node.id.name
-  }
+  if (parent?.isVariableDeclarator?.() && isPascalCaseName(parent.node.id?.name)) return parent.node.id.name
 
-  if (!parent?.isCallExpression?.()) {
-    return null
-  }
+  if (!parent?.isCallExpression?.()) return null
 
   const immediateDeclarator = parent.parentPath
-  if (immediateDeclarator?.isVariableDeclarator?.() && isPascalCaseName(immediateDeclarator.node.id?.name)) {
-    return immediateDeclarator.node.id.name
-  }
+  if (immediateDeclarator?.isVariableDeclarator?.() && isPascalCaseName(immediateDeclarator.node.id?.name)) return immediateDeclarator.node.id.name
 
   const wrappedDeclarator = parent.parentPath?.parentPath
-  if (wrappedDeclarator?.isVariableDeclarator?.() && isPascalCaseName(wrappedDeclarator.node.id?.name)) {
-    return wrappedDeclarator.node.id.name
-  }
+  if (wrappedDeclarator?.isVariableDeclarator?.() && isPascalCaseName(wrappedDeclarator.node.id?.name)) return wrappedDeclarator.node.id.name
 
   return null
 }
 
 function isHostJsxName(nameNode: any): boolean {
-  if (nameNode?.type !== 'JSXIdentifier') {
-    return false
-  }
+  if (nameNode?.type !== 'JSXIdentifier') return false
 
   return /^[a-z]/.test(nameNode.name)
 }
@@ -66,9 +54,7 @@ function hasJsxAttribute(openingElement: any, attributeName: string): boolean {
 function addComponentAttributeToJsxElement(path: any, componentName: string, t: any): void {
   const openingElement = path.node.openingElement
 
-  if (!isHostJsxName(openingElement.name) || hasJsxAttribute(openingElement, 'data-component')) {
-    return
-  }
+  if (!isHostJsxName(openingElement.name) || hasJsxAttribute(openingElement, 'data-component')) return
 
   openingElement.attributes.push(
     t.jsxAttribute(t.jsxIdentifier('data-component'), t.stringLiteral(componentName))
@@ -124,20 +110,14 @@ function devBindDataComponentBabelPlugin({ types: t }: any) {
     visitor: {
       FunctionDeclaration(path: any) {
         const componentName = getComponentNameFromFunctionPath(path)
-        if (!componentName) {
-          return
-        }
+        if (!componentName) return
 
         path.get('body').traverse({
           ReturnStatement(returnPath: any) {
-            if (returnPath.getFunctionParent() !== path) {
-              return
-            }
+            if (returnPath.getFunctionParent() !== path) return
 
             const argumentPath = returnPath.get('argument')
-            if (Array.isArray(argumentPath) || !argumentPath.node) {
-              return
-            }
+            if (Array.isArray(argumentPath) || !argumentPath.node) return
 
             annotateReturnedExpression(argumentPath, componentName, t)
           },
@@ -145,20 +125,14 @@ function devBindDataComponentBabelPlugin({ types: t }: any) {
       },
       FunctionExpression(path: any) {
         const componentName = getComponentNameFromFunctionPath(path)
-        if (!componentName) {
-          return
-        }
+        if (!componentName) return
 
         path.get('body').traverse({
           ReturnStatement(returnPath: any) {
-            if (returnPath.getFunctionParent() !== path) {
-              return
-            }
+            if (returnPath.getFunctionParent() !== path) return
 
             const argumentPath = returnPath.get('argument')
-            if (Array.isArray(argumentPath) || !argumentPath.node) {
-              return
-            }
+            if (Array.isArray(argumentPath) || !argumentPath.node) return
 
             annotateReturnedExpression(argumentPath, componentName, t)
           },
@@ -166,23 +140,17 @@ function devBindDataComponentBabelPlugin({ types: t }: any) {
       },
       ArrowFunctionExpression(path: any) {
         const componentName = getComponentNameFromFunctionPath(path)
-        if (!componentName) {
-          return
-        }
+        if (!componentName) return
 
         const bodyPath = path.get('body')
 
         if (bodyPath.isBlockStatement?.()) {
           bodyPath.traverse({
             ReturnStatement(returnPath: any) {
-              if (returnPath.getFunctionParent() !== path) {
-                return
-              }
+              if (returnPath.getFunctionParent() !== path) return
 
               const argumentPath = returnPath.get('argument')
-              if (Array.isArray(argumentPath) || !argumentPath.node) {
-                return
-              }
+              if (Array.isArray(argumentPath) || !argumentPath.node) return
 
               annotateReturnedExpression(argumentPath, componentName, t)
             },
@@ -201,9 +169,7 @@ export function createDevBindDataComponentVitePlugin(): Plugin {
     name: 'dev-bind-data-component-vite-plugin',
     enforce: 'pre',
     async transform(code: string, id: string) {
-      if (!id.includes('/src/renderer/src/') || !/\.(t|j)sx$/.test(id)) {
-        return null
-      }
+      if (!id.includes('/src/renderer/src/') || !/\.(t|j)sx$/.test(id)) return null
 
       const { transformAsync } = await loadBabelCore()
       const result = await transformAsync(code, {
@@ -218,9 +184,7 @@ export function createDevBindDataComponentVitePlugin(): Plugin {
         plugins: [devBindDataComponentBabelPlugin],
       })
 
-      if (!result?.code) {
-        return null
-      }
+      if (!result?.code) return null
 
       return {
         code: result.code,

@@ -36,17 +36,13 @@ class CommandVerification {
       normalized.includes(' typecheck') ||
       normalized.includes('tsc') ||
       normalized.includes('vue-tsc')
-    ) {
-      return 'typecheck'
-    }
+    ) return 'typecheck'
 
     if (
       normalized.includes(' eslint') ||
       normalized.includes(' lint') ||
       normalized.includes('biome')
-    ) {
-      return 'lint'
-    }
+    ) return 'lint'
 
     if (
       normalized.includes(' test') ||
@@ -55,9 +51,7 @@ class CommandVerification {
       normalized.includes('mocha') ||
       normalized.includes('playwright') ||
       normalized.includes('cypress')
-    ) {
-      return 'test'
-    }
+    ) return 'test'
 
     if (
       normalized.includes(' dev') ||
@@ -66,9 +60,7 @@ class CommandVerification {
       normalized.includes('tsup') ||
       normalized.includes('webpack') ||
       normalized.includes('rollup')
-    ) {
-      return 'build'
-    }
+    ) return 'build'
 
     return 'unknown'
   }
@@ -79,13 +71,9 @@ class CommandVerification {
     success: boolean,
     truncated: boolean
   ): WorkspaceVerificationStatus {
-    if (timedOut) {
-      return 'timed-out'
-    }
+    if (timedOut) return 'timed-out'
 
-    if (success && truncated) {
-      return 'unknown'
-    }
+    if (success && truncated) return 'unknown'
 
     return success ? 'passed' : 'failed'
   }

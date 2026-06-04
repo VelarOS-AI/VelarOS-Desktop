@@ -52,9 +52,7 @@ function buildSoloToolSchemaTelemetry<TContext extends SoloToolSchemaTelemetryCo
     input.allowedTools
   )
 
-  if (!isNumber(currentSerializedChars) || !isNumber(baselineSerializedChars)) {
-    return null
-  }
+  if (!isNumber(currentSerializedChars) || !isNumber(baselineSerializedChars)) return null
 
   const savedChars = Math.max(0, baselineSerializedChars - currentSerializedChars)
   const overheadChars = Math.max(0, currentSerializedChars - baselineSerializedChars)

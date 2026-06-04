@@ -50,13 +50,11 @@ const getSessionEditLog = defineWorkspaceVelaTool<{ limit?: number }>({
     const all = ctx.codingSession.getRecentFileChanges()
     const entries = limit ? all.slice(-limit) : all
 
-    if (entries.length === 0) {
-      return {
+    if (entries.length === 0) return {
         count: 0,
         entries: [],
         message: '本次 agent run 内尚未记录到任何文件变更。',
       }
-    }
 
     return {
       count: entries.length,

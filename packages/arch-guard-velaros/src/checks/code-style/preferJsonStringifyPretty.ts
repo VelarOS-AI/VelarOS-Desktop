@@ -53,9 +53,7 @@ function readPrettyStringifyValueArgument(
     !ts.isPropertyAccessExpression(callee) ||
     callee.name.text !== 'stringify' ||
     callee.expression.getText(sourceFile) !== 'JSON'
-  ) {
-    return undefined
-  }
+  ) return undefined
 
   if (node.arguments.length !== 3) return undefined
   const [value, replacer, space] = node.arguments

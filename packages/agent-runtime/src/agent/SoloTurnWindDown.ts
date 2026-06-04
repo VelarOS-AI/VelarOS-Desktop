@@ -28,9 +28,7 @@ function buildSoloTurnCapWindDownReminder(): string {
 
 function runSoloTurnWindDown(input: RunSoloTurnWindDownInput): SoloTurnWindDownResult {
   const turnSoftCap = input.hardCap - AgentTurnCapWindDownMargin
-  if (input.windDownInjected || input.turn < turnSoftCap) {
-    return { windDownInjected: input.windDownInjected, injected: false }
-  }
+  if (input.windDownInjected || input.turn < turnSoftCap) return { windDownInjected: input.windDownInjected, injected: false }
 
   input.history.push(createInternalFollowUpMessage(buildSoloTurnCapWindDownReminder()))
   input.log.warn('solo loop approaching hidden turn cap; injected wind-down', {

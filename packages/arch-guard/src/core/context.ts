@@ -58,24 +58,16 @@ class FileCollections {
       const relative = normalizePathSeparators(file).slice(
         normalizePathSeparators(this.rootDir).length + 1
       )
-      if (include && include.length > 0 && !matchesAnyGlob(relative, include)) {
-        return false
-      }
+      if (include && include.length > 0 && !matchesAnyGlob(relative, include)) return false
       if (
         this.fileScope?.includePatterns &&
         !matchesAnyGlob(relative, this.fileScope.includePatterns)
-      ) {
-        return false
-      }
-      if (exclude && exclude.length > 0 && matchesAnyGlob(relative, exclude)) {
-        return false
-      }
+      ) return false
+      if (exclude && exclude.length > 0 && matchesAnyGlob(relative, exclude)) return false
       if (
         this.fileScope?.excludePatterns &&
         matchesAnyGlob(relative, this.fileScope.excludePatterns)
-      ) {
-        return false
-      }
+      ) return false
       return true
     })
   }
@@ -133,9 +125,7 @@ class SharedCache {
   public readSource(filePath: string): string {
     const stats = statSync(filePath)
     const cached = this.sourceCache.get(filePath)
-    if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) {
-      return cached.text
-    }
+    if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) return cached.text
     const text = readFileSync(filePath, 'utf-8')
     this.sourceCache.set(filePath, { mtimeMs: stats.mtimeMs, size: stats.size, text })
     return text
@@ -143,9 +133,7 @@ class SharedCache {
 
   /** 通用 memo：第一次调用 factory，后续直接复用结果。 */
   public memo<T>(key: string, factory: () => T): T {
-    if (this.anyCache.has(key)) {
-      return this.anyCache.get(key) as T
-    }
+    if (this.anyCache.has(key)) return this.anyCache.get(key) as T
     const value = factory()
     this.anyCache.set(key, value)
     return value

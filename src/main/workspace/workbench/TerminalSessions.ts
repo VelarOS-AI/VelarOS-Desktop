@@ -158,9 +158,7 @@ class TerminalSessions {
    */
   public stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
-    if (!session) {
-      return
-    }
+    if (!session) return
 
     this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
     session.timers.after(this.commandHelper.getForceKillDelayMs(), () => {
@@ -187,9 +185,7 @@ class TerminalSessions {
    */
   public async closeAllSessions(): Promise<void> {
     const sessions = [...this.terminalSessions.entries()]
-    if (sessions.isEmpty) {
-      return
-    }
+    if (sessions.isEmpty) return
 
     const forceKillDelayMs = this.commandHelper.getForceKillDelayMs()
     await Promise.all(

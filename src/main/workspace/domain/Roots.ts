@@ -219,17 +219,13 @@ class WorkspaceRootService {
   /** 只读取已存在 session 的 active 项目 root；不会因 watcher 查询而创建新 session。 */
   public getKnownActiveProjectRootPath(sessionId: string): Nullable<string> {
     const state = this.sessionStates.get(sessionId)
-    if (!state?.activeRoot) {
-      return null
-    }
+    if (!state?.activeRoot) return null
 
     const activeRoot = resolve(state.activeRoot)
     // 分支 worktree 受管根不进 roots 列表，但同样是有效的活动项目根（需被 FS watcher 监听）。
     const isBranchManaged =
       isPresent(state.branchManagedRoot) && resolve(state.branchManagedRoot) === activeRoot
-    if (!isBranchManaged && !state.roots.some((rootPath) => resolve(rootPath) === activeRoot)) {
-      return null
-    }
+    if (!isBranchManaged && !state.roots.some((rootPath) => resolve(rootPath) === activeRoot)) return null
 
     return existsSync(activeRoot) ? activeRoot : null
   }
@@ -237,9 +233,7 @@ class WorkspaceRootService {
   /** 只判断已存在 session 是否仍注册指定 user root；不会创建新 session。 */
   public hasKnownUserRoot(sessionId: string, rootPath: string): boolean {
     const state = this.sessionStates.get(sessionId)
-    if (!state) {
-      return false
-    }
+    if (!state) return false
 
     const root = resolve(rootPath)
     return state.roots.some((candidate) => resolve(candidate) === root && existsSync(root))
@@ -269,9 +263,7 @@ class WorkspaceRootService {
   public resolveWorkspaceRootPath(sessionId: string, path?: string): string {
     const state = this.getCurrentState(sessionId)
     const trimmedPath = path?.trim()
-    if (!trimmedPath) {
-      return this.getExecutionRootPath(sessionId)
-    }
+    if (!trimmedPath) return this.getExecutionRootPath(sessionId)
 
     return this.resolveRootOverridePath(state, trimmedPath)
   }
@@ -513,13 +505,9 @@ class WorkspaceRootService {
   /** 优先使用 AsyncLocalStorage 当前状态，其次按 sessionId 查找，最后返回 detached 状态。 */
   private getCurrentState(sessionId?: string): WorkspaceSessionState {
     const contextState = this.contextStorage.getStore()
-    if (contextState) {
-      return contextState
-    }
+    if (contextState) return contextState
 
-    if (sessionId) {
-      return this.ensureSessionState(sessionId)
-    }
+    if (sessionId) return this.ensureSessionState(sessionId)
 
     return this.createDetachedState()
   }
@@ -527,9 +515,7 @@ class WorkspaceRootService {
   /** 确保 session 状态存在；普通 session 只默认拥有应用管理的临时工作区。 */
   private ensureSessionState(sessionId: string): WorkspaceSessionState {
     const existingState = this.sessionStates.get(sessionId)
-    if (existingState) {
-      return existingState
-    }
+    if (existingState) return existingState
 
     const nextState: WorkspaceSessionState = {
       sessionId,
@@ -578,9 +564,7 @@ class WorkspaceRootService {
   /** 从父子关系索引中移除指定 session。 */
   private detachFromParent(sessionId: string): void {
     const parentSessionId = this.parentSessionIds.get(sessionId)
-    if (!parentSessionId) {
-      return
-    }
+    if (!parentSessionId) return
 
     this.parentSessionIds.delete(sessionId)
     const siblingIds = this.childSessionIds.get(parentSessionId)
@@ -599,14 +583,10 @@ class WorkspaceRootService {
 
   /** 防止用户把 session 内部隐藏目录当作普通项目 root 选择。 */
   private assertRootPathIsSelectable(state: WorkspaceSessionState, resolvedPath: string): void {
-    if (!state.sessionRoot) {
-      return
-    }
+    if (!state.sessionRoot) return
 
     const relativePath = getRelativePathInsideRoot(state.sessionRoot, resolvedPath)
-    if (!relativePath || relativePath === '.') {
-      return
-    }
+    if (!relativePath || relativePath === '.') return
 
     const segments = relativePath.split(sep).filter(Boolean)
     if (
@@ -626,32 +606,22 @@ class WorkspaceRootService {
 
   /** 按持久状态判断 root 来源，避免把 session/browser 临时目录当成项目。 */
   private classifyRootKind(state: WorkspaceSessionState, path: Nullable<string>): WorkspaceRootKind {
-    if (!path) {
-      return 'detached'
-    }
+    if (!path) return 'detached'
 
     const resolvedPath = resolve(path)
     if (
       state.browserSiteContext &&
       this.isSameOrChild(state.browserSiteContext.workspaceRoot, resolvedPath)
-    ) {
-      return 'browser'
-    }
+    ) return 'browser'
 
-    if (state.roots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))) {
-      return 'project'
-    }
+    if (state.roots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))) return 'project'
 
     if (
       state.branchManagedRoot &&
       this.isSameOrChild(state.branchManagedRoot, resolvedPath)
-    ) {
-      return 'project'
-    }
+    ) return 'project'
 
-    if (state.sessionRoot && this.isSameOrChild(state.sessionRoot, resolvedPath)) {
-      return 'session'
-    }
+    if (state.sessionRoot && this.isSameOrChild(state.sessionRoot, resolvedPath)) return 'session'
 
     return 'detached'
   }
@@ -673,9 +643,7 @@ class WorkspaceRootService {
 
   /** 解析 root override：绝对路径直接 resolve，相对路径基于当前执行根。 */
   private resolveRootOverridePath(state: WorkspaceSessionState, path: string): string {
-    if (isAbsolute(path)) {
-      return resolve(path)
-    }
+    if (isAbsolute(path)) return resolve(path)
 
     const baseRoot = state.executionRootOverride ?? state.activeRoot ?? state.sessionRoot
     return baseRoot ? resolve(baseRoot, path) : resolve(path)

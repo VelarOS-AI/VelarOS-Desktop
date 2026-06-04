@@ -75,9 +75,7 @@ export function formatDateTime(locale: string, timestamp: number): string {
 }
 
 export function formatScore(score?: number): Nullable<string> {
-  if (!isNumber(score) || Number.isNaN(score)) {
-    return null
-  }
+  if (!isNumber(score) || Number.isNaN(score)) return null
 
   return `${Math.round(score * 100)}%`
 }
@@ -105,15 +103,11 @@ export function parseTags(value: string): string[] {
 }
 
 export function parseMetadata(value: string): Nullable<Record<string, any>> {
-  if (value.trim().isEmpty) {
-    return {}
-  }
+  if (value.trim().isEmpty) return {}
 
   try {
     const parsed = JSON.parse(value)
-    if (!isPlainObject(parsed)) {
-      return null
-    }
+    if (!isPlainObject(parsed)) return null
 
     return parsed
   } catch (error) {

@@ -86,9 +86,7 @@ function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessa
   if (existingIndex >= 0) {
     const existingMessage = session.messages[existingIndex]
 
-    if (existingMessage.guidanceStatus === 'sent') {
-      return session
-    }
+    if (existingMessage.guidanceStatus === 'sent') return session
 
     return {
       ...session,
@@ -113,9 +111,7 @@ function applyStalePendingInteractionNoticeToSession(
   const cleared = clearRestoredPendingInteraction(session)
   const normalizedMessage = message.trim()
 
-  if (normalizedMessage.isBlank) {
-    return cleared
-  }
+  if (normalizedMessage.isBlank) return cleared
 
   return {
     ...cleared,

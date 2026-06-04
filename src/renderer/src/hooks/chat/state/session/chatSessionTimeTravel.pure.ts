@@ -66,12 +66,10 @@ function sliceHeadMessagesToCheckpoint(
   const headPaging = head.messagePaging?.loadedFromIndex ? head.messagePaging : null
   const headTotalCount = headPaging?.totalCount ?? head.messages.length
   const messageCount = Math.min(Math.max(0, Math.floor(checkpointMessageCount)), headTotalCount)
-  if (!headPaging) {
-    return {
+  if (!headPaging) return {
       messages: head.messages.slice(0, messageCount),
       messagePaging: null,
     }
-  }
 
   const loadedFromIndex = Math.min(headPaging.loadedFromIndex, messageCount)
   const visibleCount = Math.max(0, messageCount - headPaging.loadedFromIndex)
@@ -118,12 +116,10 @@ export function restoreSessionToHead(
   now: number = Date.now()
 ): ChatSession {
   const head = session.headSnapshot
-  if (!isPresent(head)) {
-    return {
+  if (!isPresent(head)) return {
       ...session,
       checkpoints: { ...session.checkpoints, activeCheckpointId: null },
     }
-  }
   return {
     ...session,
     ...clearedRuntimeFields(session),
@@ -153,15 +149,11 @@ export function resolveCheckpointReplyCompletionTarget(
   }
   const userIndex = checkpoint.messageCount
   const userMessage = head.messages[userIndex]
-  if (userMessage?.role !== 'user') {
-    return checkpoint
-  }
+  if (userMessage?.role !== 'user') return checkpoint
 
   for (let index = userIndex + 1; index < head.messages.length; index += 1) {
     const message = head.messages[index]
-    if (message.role === 'user') {
-      return checkpoint
-    }
+    if (message.role === 'user') return checkpoint
     if (message.role !== 'assistant') {
       continue
     }
@@ -205,9 +197,7 @@ export interface ForkOnSendResult {
  */
 export function forkSessionTimelineOnSend(session: ChatSession): ForkOnSendResult {
   const activeId = session.checkpoints.activeCheckpointId
-  if (!isPresent(activeId)) {
-    return { checkpoints: session.checkpoints, headSnapshot: session.headSnapshot, evicted: [] }
-  }
+  if (!isPresent(activeId)) return { checkpoints: session.checkpoints, headSnapshot: session.headSnapshot, evicted: [] }
   const fork = forkAtCheckpoint(session.checkpoints, activeId)
   return { checkpoints: fork.timeline, headSnapshot: null, evicted: fork.evicted }
 }

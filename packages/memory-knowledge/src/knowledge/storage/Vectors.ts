@@ -87,9 +87,7 @@ class KnowledgeVectors {
 
     // 先删除旧向量，再写入新分块，保证搜索结果和 SQLite chunk 快照一致。
     await table.delete(this.helper.buildDeletePredicate(knowledge.id))
-    if (rows.isEmpty) {
-      return
-    }
+    if (rows.isEmpty) return
 
     await table.add(rows)
     await this.ensureIndexes()
@@ -142,15 +140,13 @@ class KnowledgeVectors {
     await this.ensureInitialized()
 
     const table = await this.getTable()
-    if (!table) {
-      return {
+    if (!table) return {
         path: this.storagePathProvider.getLanceDatabasePath(),
         tableName: KNOWLEDGE_VECTOR_TABLE_NAME,
         rowCount: 0,
         dimensions: null,
         indices: [],
       }
-    }
 
     const [rowCount, dimensions, indices] = await Promise.all([
       table.countRows(),
@@ -272,9 +268,7 @@ class KnowledgeVectors {
   /** 校验查询/写入向量维度是否与表 schema 匹配。 */
   private async assertVectorDimensions(table: lancedb.Table, dimensions: number): Promise<void> {
     const tableDimensions = await this.getVectorDimensions(table)
-    if (!isPresent(tableDimensions) || tableDimensions === dimensions) {
-      return
-    }
+    if (!isPresent(tableDimensions) || tableDimensions === dimensions) return
 
     throw new AppError(
       'VALIDATION',

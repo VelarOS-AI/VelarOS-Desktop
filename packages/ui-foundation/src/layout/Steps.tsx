@@ -29,22 +29,15 @@ export interface StepsProps extends React.ComponentProps<'div'>, VariantProps<ty
 }
 
 function resolveStatus(item: StepItem, index: number, current: number): StepStatus {
-  if (isPresent(item.status)) {
-    return item.status
-  }
-  if (index < current) {
-    return 'finish'
-  }
-  if (index === current) {
-    return 'process'
-  }
+  if (isPresent(item.status)) return item.status
+  if (index < current) return 'finish'
+  if (index === current) return 'process'
   return 'wait'
 }
 
 export const Steps = memo(
   ({ className, direction, current, items, ...props }: StepsProps): React.ReactElement => {
-    if (direction === 'vertical') {
-      return (
+    if (direction === 'vertical') return (
         <div data-slot="steps" className={cn(stepsVariants({ direction }), className)} {...props}>
           {items.map((item, index) => {
             const status = resolveStatus(item, index, current)
@@ -85,7 +78,6 @@ export const Steps = memo(
           })}
         </div>
       )
-    }
 
     return (
       <div data-slot="steps" className={cn(stepsVariants({ direction: 'horizontal' }), className)} {...props}>

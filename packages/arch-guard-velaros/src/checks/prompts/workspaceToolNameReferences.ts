@@ -63,13 +63,9 @@ const workspaceToolNameReferences = defineCheck({
 })
 
 function readStringLiteralSegments(node: ts.Node): Array<{ text: string; node: ts.Node }> {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    return [{ text: node.text, node }]
-  }
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return [{ text: node.text, node }]
 
-  if (!ts.isTemplateExpression(node)) {
-    return []
-  }
+  if (!ts.isTemplateExpression(node)) return []
 
   const segments: Array<{ text: string; node: ts.Node }> = [
     { text: node.head.text, node: node.head },

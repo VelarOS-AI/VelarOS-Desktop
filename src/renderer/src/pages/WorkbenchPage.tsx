@@ -19,9 +19,7 @@ function WorkbenchPage({
   standalone = false,
   lockedProjectId = null,
 }: WorkbenchPageProps): ReactElement {
-  if (!standalone) {
-    return <WorkbenchProjectManagerRoute />
-  }
+  if (!standalone) return <WorkbenchProjectManagerRoute />
 
   return <StandaloneWorkbenchPage lockedProjectId={lockedProjectId} />
 }

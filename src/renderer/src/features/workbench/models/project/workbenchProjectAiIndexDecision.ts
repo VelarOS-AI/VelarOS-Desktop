@@ -6,9 +6,7 @@ const STORAGE_KEY = 'velaros.workbench.project-ai-index-decisions.v1'
 const log = Log.tag('workbench-project-ai-index-decision')
 
 function normalizeDecisionMap(value: unknown): Record<string, WorkbenchProjectAiIndexDecision> {
-  if (!isPlainObject(value)) {
-    return {}
-  }
+  if (!isPlainObject(value)) return {}
 
   const decisions: Record<string, WorkbenchProjectAiIndexDecision> = {}
   for (const [projectId, decision] of Object.entries(value)) {

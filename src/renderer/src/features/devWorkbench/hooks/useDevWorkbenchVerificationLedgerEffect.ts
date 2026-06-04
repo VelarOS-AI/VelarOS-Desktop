@@ -27,12 +27,8 @@ export function useDevWorkbenchVerificationLedgerEffect(
   } = input
 
   useEffect(() => {
-    if (!activeSelfRun || !latestVerification) {
-      return
-    }
-    if (recordedVerificationTraceIdsRef.current.has(latestVerification.traceId)) {
-      return
-    }
+    if (!activeSelfRun || !latestVerification) return
+    if (recordedVerificationTraceIdsRef.current.has(latestVerification.traceId)) return
 
     recordedVerificationTraceIdsRef.current.add(latestVerification.traceId)
     void rendererIpc.devWorkbench.appendDevWorkbenchEvent({

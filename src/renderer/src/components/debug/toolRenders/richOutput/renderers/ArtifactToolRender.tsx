@@ -53,34 +53,26 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
   const title = readString(result?.title) ?? readString(args?.title) ?? filename
   const subtitle = [filename, bytes].filter((value) => !!value).join(' · ')
 
-  if (block.error) {
-    return (
+  if (block.error) return (
       <RichOutputToolErrorCard
         block={block}
         compact={compact}
         title={t('chat.richArtifactTitle')}
       />
     )
-  }
 
   async function openPath(kind: 'open' | 'reveal'): Promise<void> {
     const openWorkspacePath = capabilities.openWorkspacePath
     const revealWorkspacePath = capabilities.revealWorkspacePath
 
-    if (!sessionId || !path) {
-      return
-    }
+    if (!sessionId || !path) return
 
     try {
       if (kind === 'open') {
-        if (!openWorkspacePath) {
-          return
-        }
+        if (!openWorkspacePath) return
         Result.unwrap(await openWorkspacePath(sessionId, path))
       } else {
-        if (!revealWorkspacePath) {
-          return
-        }
+        if (!revealWorkspacePath) return
         Result.unwrap(await revealWorkspacePath(sessionId, path))
       }
     } catch (errorValue) {

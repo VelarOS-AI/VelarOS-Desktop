@@ -104,9 +104,7 @@ class GitStore {
         message.includes('does not have any commits') ||
         message.includes('bad revision') ||
         message.includes('unknown revision')
-      ) {
-        return []
-      }
+      ) return []
 
       throw error
     }
@@ -123,9 +121,7 @@ class GitStore {
    * commitSha 存在时转到 show patch；否则默认比较工作区，staged=true 时比较暂存区。
    */
   public async getDiff(options: WorkspaceGitDiffOptions = {}): Promise<WorkspaceGitDiffResult> {
-    if (options.commitSha) {
-      return this.getCommitDiff(options)
-    }
+    if (options.commitSha) return this.getCommitDiff(options)
 
     const args = ['diff']
     if (options.staged) {
@@ -207,9 +203,7 @@ class GitStore {
 
   /** 把用户路径标准化成 git 相对路径，并去重。 */
   private normalizeCommitPaths(paths?: readonly string[]): string[] {
-    if (!paths || paths.isEmpty) {
-      return []
-    }
+    if (!paths || paths.isEmpty) return []
 
     const normalized = new Set<string>()
     for (const path of paths) {
@@ -322,9 +316,7 @@ class GitStore {
     commitSha: string
   ): Promise<Nullable<WorkspaceGitRestoreResult>> {
     const headCommitSha = await this.getHeadCommitSha()
-    if (headCommitSha !== commitSha) {
-      return null
-    }
+    if (headCommitSha !== commitSha) return null
 
     await this.gitCommandRunner.runGit(['reset', '--mixed', 'HEAD~1'])
     const status = await this.getStatus()
@@ -365,9 +357,7 @@ class GitStore {
 
   /** 限制 log 数量，防止一次性拉取过多历史。 */
   private normalizeLogLimit(limit?: number): number {
-    if (!Number.isFinite(limit)) {
-      return DEFAULT_GIT_LOG_LIMIT
-    }
+    if (!Number.isFinite(limit)) return DEFAULT_GIT_LOG_LIMIT
 
     return Math.min(Math.max(Math.floor(limit ?? DEFAULT_GIT_LOG_LIMIT), 1), MAX_GIT_LOG_LIMIT)
   }

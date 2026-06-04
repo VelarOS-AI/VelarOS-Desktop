@@ -35,9 +35,7 @@ function createOffsetReplaceCheck({
     run({ context, report }) {
       const source = readFileSync(join(context.rootDir, TestFile), 'utf-8')
       const start = source.indexOf(needle)
-      if (start === -1) {
-        return
-      }
+      if (start === -1) return
 
       report.section('Fix').add({
         ruleId: 'replace',

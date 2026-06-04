@@ -136,9 +136,7 @@ class CommandHelper {
 
   /** 把 stdout/stderr 原样追加到完整日志。 */
   public appendOutputLog(outputLog: WorkspaceCommandOutputLog, chunk: string): void {
-    if (outputLog.failed || !chunk) {
-      return
-    }
+    if (outputLog.failed || !chunk) return
 
     outputLog.stream.write(chunk)
   }
@@ -156,9 +154,7 @@ class CommandHelper {
       outputLog.stream.end(() => resolve())
     })
 
-    if (keep && !outputLog.failed) {
-      return outputLog.path
-    }
+    if (keep && !outputLog.failed) return outputLog.path
 
     await rm(outputLog.path, { force: true }).catch(() => undefined)
     return null
@@ -180,9 +176,7 @@ class CommandHelper {
    * 在支持进程组的平台先杀进程组；如果进程组不存在，再回退到 shell 进程本身。
    */
   public terminateForegroundProcess(pid: number | undefined, signal: NodeJS.Signals = 'SIGTERM'): void {
-    if (!pid) {
-      return
-    }
+    if (!pid) return
 
     const killPid = platformCompatibility.getProcessKillPid(pid)
     try {
@@ -198,9 +192,7 @@ class CommandHelper {
       // Fall back to the shell process if the process group is already gone.
     }
 
-    if (killPid === pid) {
-      return
-    }
+    if (killPid === pid) return
 
     try {
       process.kill(pid, signal)
@@ -231,9 +223,7 @@ class CommandHelper {
       .map((line) => line.trim())
       .find((line) => line.startsWith(BACKGROUND_PID_MARKER))
 
-    if (!markerLine) {
-      return null
-    }
+    if (!markerLine) return null
 
     const pid = Number(markerLine.slice(BACKGROUND_PID_MARKER.length))
     return Number.isInteger(pid) && pid > 0 ? pid : null
@@ -265,13 +255,9 @@ class CommandHelper {
    */
   private isDangerousCommand(command: string): boolean {
     const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
-    if (normalizedTokens.isEmpty) {
-      return false
-    }
+    if (normalizedTokens.isEmpty) return false
 
-    if (normalizedTokens.includes('sudo')) {
-      return true
-    }
+    if (normalizedTokens.includes('sudo')) return true
 
     if (
       normalizedTokens.includes('shutdown') ||
@@ -279,29 +265,19 @@ class CommandHelper {
       normalizedTokens.includes('halt') ||
       normalizedTokens.includes('poweroff') ||
       normalizedTokens.includes('mkfs')
-    ) {
-      return true
-    }
+    ) return true
 
     if (
       normalizedTokens.includes('rm') &&
       normalizedTokens.some((token) => token === '-rf' || token === '-fr') &&
       normalizedTokens.includes('/')
-    ) {
-      return true
-    }
+    ) return true
 
-    if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) {
-      return true
-    }
+    if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) return true
 
-    if (containsTokenSequence(normalizedTokens, ['diskutil', 'erase'])) {
-      return true
-    }
+    if (containsTokenSequence(normalizedTokens, ['diskutil', 'erase'])) return true
 
-    if (normalizedTokens[0] === 'diskutil' && (!!normalizedTokens[1]?.startsWith('erase'))) {
-      return true
-    }
+    if (normalizedTokens[0] === 'diskutil' && (!!normalizedTokens[1]?.startsWith('erase'))) return true
 
     return false
   }

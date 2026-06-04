@@ -27,9 +27,7 @@ const log = Log.tag('browser-page-stage-pure')
 export type BrowserElementSelectionBase = Omit<BrowserElementSelection, 'interactionSteps'>
 
 export function clampPageZoomFactor(value: number | undefined, fallback = 1): number {
-  if (!isNumber(value)) {
-    return fallback
-  }
+  if (!isNumber(value)) return fallback
 
   return Math.min(
     Math.max(Math.round(value * 100) / 100, BrowserPageZoomMinFactor),
@@ -38,9 +36,7 @@ export function clampPageZoomFactor(value: number | undefined, fallback = 1): nu
 }
 
 export function clampPageZoomStep(value: number | undefined): number {
-  if (!isNumber(value)) {
-    return BrowserPageZoomDefaultStep
-  }
+  if (!isNumber(value)) return BrowserPageZoomDefaultStep
 
   return Math.min(Math.max(Math.round(value * 100) / 100, 0.05), 0.5)
 }
@@ -74,9 +70,7 @@ export function readPickerNumber(value: any, fallback = 0): number {
 }
 
 export function readPickerStringMap(value: any): Record<string, string> {
-  if (!isPlainObject(value)) {
-    return {}
-  }
+  if (!isPlainObject(value)) return {}
 
   return Object.fromEntries(
     Object.entries(value)
@@ -97,9 +91,7 @@ export function readBrowserZoomInputAction(event: Event): Nullable<BrowserPageZo
     message.startsWith(item)
   )
 
-  if (!prefix) {
-    return null
-  }
+  if (!prefix) return null
 
   try {
     const payload = JSON.parse(message.slice(prefix.length))
@@ -123,21 +115,13 @@ export function isBrowserPageZoomTypingTarget(target: Nullable<EventTarget>): bo
 export function readBrowserPageZoomKeyAction(
   event: KeyboardEvent
 ): Nullable<BrowserPageZoomOptions['action']> {
-  if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) {
-    return null
-  }
+  if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) return null
 
   const key = event.key
   const code = event.code
-  if (key === '+' || key === '=' || code === 'Equal' || code === 'NumpadAdd') {
-    return 'in'
-  }
-  if (key === '-' || key === '_' || code === 'Minus' || code === 'NumpadSubtract') {
-    return 'out'
-  }
-  if (key === '0' || code === 'Digit0' || code === 'Numpad0') {
-    return 'reset'
-  }
+  if (key === '+' || key === '=' || code === 'Equal' || code === 'NumpadAdd') return 'in'
+  if (key === '-' || key === '_' || code === 'Minus' || code === 'NumpadSubtract') return 'out'
+  if (key === '0' || code === 'Digit0' || code === 'Numpad0') return 'reset'
 
   return null
 }
@@ -151,14 +135,10 @@ export function normalizeBrowserPageZoomWheelDelta(event: WheelEvent): number {
 export function normalizeBrowserElementSelectionBase(
   value: any
 ): Nullable<BrowserElementSelectionBase> {
-  if (!isPlainObject(value)) {
-    return null
-  }
+  if (!isPlainObject(value)) return null
 
   const rect = isPlainObject(value.rect) ? value.rect : null
-  if (!rect) {
-    return null
-  }
+  if (!rect) return null
 
   const target = isPlainObject(value.target)
     ? {
@@ -201,9 +181,7 @@ export function normalizeBrowserElementSelectionStep(
 ): Nullable<BrowserElementSelectionStep> {
   const normalized = normalizeBrowserElementSelectionBase(value)
 
-  if (!normalized || !isPlainObject(value)) {
-    return null
-  }
+  if (!normalized || !isPlainObject(value)) return null
 
   return {
     ...normalized,
@@ -213,15 +191,11 @@ export function normalizeBrowserElementSelectionStep(
 }
 
 export function normalizeBrowserElementSelection(value: any): Nullable<BrowserElementSelection> {
-  if (!isPlainObject(value)) {
-    return null
-  }
+  if (!isPlainObject(value)) return null
 
   const selection = isPlainObject(value.selection) ? value.selection : value
   const normalized = normalizeBrowserElementSelectionBase(selection)
-  if (!normalized) {
-    return null
-  }
+  if (!normalized) return null
 
   const interactionSteps = isArray(selection.interactionSteps)
     ? selection.interactionSteps

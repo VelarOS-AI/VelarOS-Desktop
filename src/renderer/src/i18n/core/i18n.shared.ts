@@ -23,20 +23,14 @@ export function isTranslationKeyDebugModeEnabled(): boolean {
 }
 
 export function readMessage(locale: AppLocale, key: MessageKey): string {
-  if (!isString(key) || key.isEmpty) {
-    return ''
-  }
+  if (!isString(key) || key.isEmpty) return ''
 
-  if (showTranslationKeys) {
-    return key
-  }
+  if (showTranslationKeys) return key
 
   const value = key
     .split('.')
     .reduce<unknown>((current, segment) => {
-      if (!current || !isObject(current)) {
-        return null
-      }
+      if (!current || !isObject(current)) return null
 
       return (current as Record<string, unknown>)[segment]
     }, messages[locale])
@@ -45,9 +39,7 @@ export function readMessage(locale: AppLocale, key: MessageKey): string {
 }
 
 export function interpolate(template: string, params?: TranslateParams): string {
-  if (!params) {
-    return template
-  }
+  if (!params) return template
 
   return template.replace(/\{(\w+)\}/g, (_match, token: string) => String(params[token] ?? ''))
 }

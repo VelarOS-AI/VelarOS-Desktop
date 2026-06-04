@@ -23,9 +23,7 @@ export function useSessionWorkspaceChangedRefresh(
 
   const handler = useMemoizedFn((event: Event): void => {
     const detail = (event as CustomEvent<SessionWorkspaceChangedEventDetail>).detail
-    if (detail.sessionId !== sessionId || refreshInFlightRef.current) {
-      return
-    }
+    if (detail.sessionId !== sessionId || refreshInFlightRef.current) return
 
     void refresh()
   })

@@ -177,13 +177,9 @@ function collectCssModuleImportNames(sourceFile: ts.SourceFile): string[] {
 }
 
 function isCssModuleAccess(node: ts.Node, cssModuleNames: ReadonlySet<string>): boolean {
-  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
-    return cssModuleNames.has(node.expression.text)
-  }
+  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) return cssModuleNames.has(node.expression.text)
 
-  if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression)) {
-    return cssModuleNames.has(node.expression.text)
-  }
+  if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression)) return cssModuleNames.has(node.expression.text)
 
   return false
 }

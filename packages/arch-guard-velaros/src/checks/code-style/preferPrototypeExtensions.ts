@@ -171,59 +171,33 @@ function readLengthIsEmptyPattern(node: ts.Node): LengthIsEmptyPattern | undefin
     const oR = isOneLiteral(R)
 
     if (lenL && zR) {
-      if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken) {
-        return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
-      }
-      if (op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
-        return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
-      }
-      if (op === ts.SyntaxKind.GreaterThanToken) {
-        return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
-      }
-      if (op === ts.SyntaxKind.LessThanEqualsToken) {
-        return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
-      }
+      if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken) return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
+      if (op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
+      if (op === ts.SyntaxKind.GreaterThanToken) return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
+      if (op === ts.SyntaxKind.LessThanEqualsToken) return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
       return undefined
     }
     if (lenL && oR) {
-      if (op === ts.SyntaxKind.GreaterThanEqualsToken) {
-        return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
-      }
-      if (op === ts.SyntaxKind.LessThanToken) {
-        return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
-      }
+      if (op === ts.SyntaxKind.GreaterThanEqualsToken) return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
+      if (op === ts.SyntaxKind.LessThanToken) return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
       return undefined
     }
     if (zL && lenR) {
-      if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken) {
-        return { lengthAccess: R, replaceNode: node, preferNonEmpty: false }
-      }
-      if (op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
-        return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
-      }
-      if (op === ts.SyntaxKind.LessThanToken) {
-        return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
-      }
-      if (op === ts.SyntaxKind.GreaterThanEqualsToken) {
-        return { lengthAccess: R, replaceNode: node, preferNonEmpty: false }
-      }
+      if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken) return { lengthAccess: R, replaceNode: node, preferNonEmpty: false }
+      if (op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
+      if (op === ts.SyntaxKind.LessThanToken) return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
+      if (op === ts.SyntaxKind.GreaterThanEqualsToken) return { lengthAccess: R, replaceNode: node, preferNonEmpty: false }
       return undefined
     }
-    if (oL && lenR && op === ts.SyntaxKind.LessThanEqualsToken) {
-      return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
-    }
+    if (oL && lenR && op === ts.SyntaxKind.LessThanEqualsToken) return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
     return undefined
   }
   if (
     ts.isPrefixUnaryExpression(node) &&
     node.operator === ts.SyntaxKind.ExclamationToken &&
     isLengthAccess(node.operand)
-  ) {
-    return { lengthAccess: node.operand, replaceNode: node, preferNonEmpty: false }
-  }
-  if (isLengthAccess(node) && isBooleanContextNode(node)) {
-    return { lengthAccess: node, replaceNode: node, preferNonEmpty: true }
-  }
+  ) return { lengthAccess: node.operand, replaceNode: node, preferNonEmpty: false }
+  if (isLengthAccess(node) && isBooleanContextNode(node)) return { lengthAccess: node, replaceNode: node, preferNonEmpty: true }
   return undefined
 }
 
@@ -251,9 +225,7 @@ function isBooleanContextNode(node: ts.Node): boolean {
   if (
     (ts.isIfStatement(parent) || ts.isWhileStatement(parent) || ts.isDoStatement(parent)) &&
     parent.expression === expression
-  ) {
-    return true
-  }
+  ) return true
   if (ts.isConditionalExpression(parent) && parent.condition === expression) return true
   if (ts.isForStatement(parent) && parent.condition === expression) return true
   if (
@@ -261,9 +233,7 @@ function isBooleanContextNode(node: ts.Node): boolean {
     ts.isIdentifier(parent.expression) &&
     parent.expression.text === 'Boolean' &&
     parent.arguments[0] === expression
-  ) {
-    return true
-  }
+  ) return true
   return false
 }
 
@@ -292,9 +262,7 @@ function looksLikeArrayFactory(expression: ts.Expression, hints: RuntimeHints): 
   if (ArrayFactoryMethodNames.has(callee.name.text)) return true
   if (ts.isIdentifier(callee.expression)) {
     if (callee.expression.text === 'Array' && callee.name.text === 'from') return true
-    if (callee.expression.text === 'Object' && ['entries', 'keys', 'values'].includes(callee.name.text)) {
-      return true
-    }
+    if (callee.expression.text === 'Object' && ['entries', 'keys', 'values'].includes(callee.name.text)) return true
   }
   const name = readCalleeName(callee)
   return Boolean(name && ArrayReturningNamePattern.test(name))

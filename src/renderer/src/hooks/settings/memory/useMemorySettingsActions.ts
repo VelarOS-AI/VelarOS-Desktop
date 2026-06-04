@@ -158,9 +158,7 @@ export function useMemorySettingsActions({
   )
 
   const deleteMemory = useCallback(async (): Promise<void> => {
-    if (!deleteTarget) {
-      return
-    }
+    if (!deleteTarget) return
 
     await runSubmittingTask(async () => {
       const targetId = deleteTarget.id
@@ -236,9 +234,7 @@ export function useMemorySettingsActions({
 
   const batchArchive = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (ids.isEmpty) {
-        return
-      }
+      if (ids.isEmpty) return
       await runSubmittingTask(async () => {
         for (const id of ids) {
           const result = await rendererIpc.settings.setMemoryArchived(id, true)
@@ -262,9 +258,7 @@ export function useMemorySettingsActions({
 
   const batchRestore = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (ids.isEmpty) {
-        return
-      }
+      if (ids.isEmpty) return
       await runSubmittingTask(async () => {
         for (const id of ids) {
           const result = await rendererIpc.settings.setMemoryArchived(id, false)
@@ -288,9 +282,7 @@ export function useMemorySettingsActions({
 
   const batchReindex = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (ids.isEmpty) {
-        return
-      }
+      if (ids.isEmpty) return
       await runSubmittingTask(async () => {
         const result = await rendererIpc.settings.reindexMemories({
           ids,
@@ -318,9 +310,7 @@ export function useMemorySettingsActions({
 
   const batchDeleteMemories = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (ids.isEmpty) {
-        return
-      }
+      if (ids.isEmpty) return
       await runSubmittingTask(async () => {
         for (const id of ids) {
           const result = await rendererIpc.settings.deleteMemory(id)

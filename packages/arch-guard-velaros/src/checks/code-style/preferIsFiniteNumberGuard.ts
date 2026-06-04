@@ -166,9 +166,7 @@ function formatFiniteOperand(expression: ts.Expression, sourceFile: ts.SourceFil
     ts.isPropertyAccessExpression(expression) ||
     ts.isElementAccessExpression(expression) ||
     ts.isMetaProperty(expression)
-  ) {
-    return text
-  }
+  ) return text
   return `(${text})`
 }
 

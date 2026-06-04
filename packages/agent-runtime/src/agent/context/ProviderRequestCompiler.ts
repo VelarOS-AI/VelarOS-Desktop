@@ -100,17 +100,11 @@ function resolvePressureKind(
     (!toolSchemaPressure && estimate.tokenPercent >= ContextUsageCompactionPercent)
   const pressureCount = [tokenPressure, toolSchemaPressure].filter(Boolean).length
 
-  if (pressureCount === 0) {
-    return 'none'
-  }
+  if (pressureCount === 0) return 'none'
 
-  if (pressureCount > 1) {
-    return 'mixed'
-  }
+  if (pressureCount > 1) return 'mixed'
 
-  if (toolSchemaPressure) {
-    return 'tool-schema'
-  }
+  if (toolSchemaPressure) return 'tool-schema'
 
   return 'tokens'
 }
@@ -124,19 +118,13 @@ function sha256(text: string): string {
 }
 
 function readToolResultPayload(part: unknown): Nullable<ToolResultPayloadIdentity> {
-  if (!isPlainRecord(part) || part.type !== 'tool-result') {
-    return null
-  }
+  if (!isPlainRecord(part) || part.type !== 'tool-result') return null
 
-  if (!isString(part.toolCallId) || !isString(part.toolName) || !isPlainRecord(part.output)) {
-    return null
-  }
+  if (!isString(part.toolCallId) || !isString(part.toolName) || !isPlainRecord(part.output)) return null
 
   const outputType = part.output.type
   const outputValue = part.output.value
-  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) {
-    return null
-  }
+  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) return null
 
   return {
     toolCallId: part.toolCallId,
@@ -208,16 +196,12 @@ function dedupeToolResultMessages(
   const seenByHash = new Map<string, ToolResultPayloadSeenEntry>()
   const ledger: ContextLedgerEntry[] = []
   const nextMessages = messages.map((message, messageIndex) => {
-    if (message.role !== 'tool' || !Array.isArray(message.content)) {
-      return message
-    }
+    if (message.role !== 'tool' || !Array.isArray(message.content)) return message
 
     let changed = false
     const content = message.content.map((part, partIndex) => {
       const payload = readToolResultPayload(part)
-      if (!payload) {
-        return part
-      }
+      if (!payload) return part
 
       const hash = sha256(payload.value)
       const payloadRef = options.payloadRefsByToolCallId?.[payload.toolCallId]
@@ -229,9 +213,7 @@ function dedupeToolResultMessages(
           payloadRef,
         })
 
-        if (!payloadRef || payload.value.length <= options.referenceBudgetChars) {
-          return part
-        }
+        if (!payloadRef || payload.value.length <= options.referenceBudgetChars) return part
 
         const referenceValue = buildToolPayloadReference(payload, hash, payloadRef)
         const chars = referenceValue.length
@@ -287,9 +269,7 @@ function dedupeToolResultMessages(
       }
     })
 
-    if (!changed) {
-      return message
-    }
+    if (!changed) return message
 
     return {
       ...message,

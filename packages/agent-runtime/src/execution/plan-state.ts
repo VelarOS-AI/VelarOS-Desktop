@@ -34,9 +34,7 @@ class ExecPlanState {
     plan: ExecutionTaskPlanStep[],
     roleId: Nullable<AgentRoleId>,
   ): Nullable<ExecutionTaskPlanStep> {
-    if (!roleId) {
-      return null
-    }
+    if (!roleId) return null
 
     return toNullable(this.refreshExecutionPlan(plan).find((step) =>
       step.mode === 'self'
@@ -48,13 +46,10 @@ class ExecPlanState {
 
   public resolveRecommendedAction(task: ExecutionTaskRecord): Nullable<ExecutionTaskRecommendedAction> {
     const plan = this.refreshExecutionPlan(task.executionPlan)
-    if (plan.isEmpty) {
-      return null
-    }
+    if (plan.isEmpty) return null
 
     const actionableDelegatedStep = this.selectPreferredActionableDelegatedStep(plan)
-    if (actionableDelegatedStep) {
-      return {
+    if (actionableDelegatedStep) return {
         kind: 'delegate',
         planStepId: actionableDelegatedStep.id,
         roleId: actionableDelegatedStep.roleId,
@@ -62,15 +57,13 @@ class ExecPlanState {
         objective: actionableDelegatedStep.objective,
         blockingStepIds: [],
       }
-    }
 
     const actionableSelfStep = plan.find((step) =>
       step.mode === 'self'
       && step.actionable
       && (step.status === 'pending' || step.status === 'running')
     )
-    if (actionableSelfStep) {
-      return {
+    if (actionableSelfStep) return {
         kind: 'self',
         planStepId: actionableSelfStep.id,
         roleId: actionableSelfStep.roleId,
@@ -78,13 +71,11 @@ class ExecPlanState {
         objective: actionableSelfStep.objective,
         blockingStepIds: [],
       }
-    }
 
     const pendingStep = plan.find((step) =>
       step.status === 'pending' || step.status === 'delegated' || step.status === 'running'
     )
-    if (pendingStep) {
-      return {
+    if (pendingStep) return {
         kind: 'wait',
         planStepId: pendingStep.id,
         roleId: pendingStep.roleId,
@@ -92,13 +83,11 @@ class ExecPlanState {
         objective: pendingStep.objective,
         blockingStepIds: pendingStep.dependsOn,
       }
-    }
 
     const completedOrSkipped = plan.every((step) =>
       step.status === 'completed' || step.status === 'skipped'
     )
-    if (completedOrSkipped) {
-      return {
+    if (completedOrSkipped) return {
         kind: 'done',
         planStepId: null,
         roleId: task.roleId,
@@ -106,16 +95,13 @@ class ExecPlanState {
         objective: '该任务节点的计划步骤已经全部结束。',
         blockingStepIds: [],
       }
-    }
 
     return null
   }
 
   public resolveExecutionAdvice(task: ExecutionTaskRecord): Nullable<ExecutionTaskExecutionAdvice> {
     const recommendedAction = this.resolveRecommendedAction(task)
-    if (!recommendedAction) {
-      return null
-    }
+    if (!recommendedAction) return null
 
     switch (recommendedAction.kind) {
       case 'self':
@@ -170,15 +156,11 @@ class ExecPlanState {
       && step.status === 'pending'
     )
 
-    if (actionableSteps.isEmpty) {
-      return null
-    }
+    if (actionableSteps.isEmpty) return null
 
     return toNullable(actionableSteps
       .sort((left, right) => {
-        if (left.required !== right.required) {
-          return left.required ? -1 : 1
-        }
+        if (left.required !== right.required) return left.required ? -1 : 1
 
         return plan.findIndex((step) => step.id === left.id)
           - plan.findIndex((step) => step.id === right.id)

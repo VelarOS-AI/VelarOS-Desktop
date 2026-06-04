@@ -12,9 +12,7 @@ import { AppError } from '../error'
 import type { StoredChatSession } from '../types'
 
 function resolveStoredAutoMemoryEnabled(value: unknown): boolean {
-  if (value === undefined || value === null) {
-    return DefaultSessionAutoMemoryEnabled
-  }
+  if (value === undefined || value === null) return DefaultSessionAutoMemoryEnabled
 
   if (typeof value !== 'boolean') {
     throw new AppError('VALIDATION', `无效的 StoredChatSession.autoMemoryEnabled：${String(value)}`)

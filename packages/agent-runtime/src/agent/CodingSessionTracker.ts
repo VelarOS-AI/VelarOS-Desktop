@@ -69,9 +69,7 @@ interface CodingSessionTrackerOptions {
 
 function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<string> {
   const rel = raw.replace(/\\/g, '/').replace(/^\/+/, '').trim()
-  if (!rel || rel.includes('..')) {
-    return null
-  }
+  if (!rel || rel.includes('..')) return null
   return rel
 }
 
@@ -468,9 +466,7 @@ class CodingSessionTracker {
    * 因此该缝隙不会破坏数据完整性，只是 stale 提示可能晚一轮才生效。
    */
   public notifyExternalFilesystemTouches(relativePaths: readonly string[]): void {
-    if (Date.now() < this.kernelMutationCooldownUntil) {
-      return
-    }
+    if (Date.now() < this.kernelMutationCooldownUntil) return
 
     let recordedExternalMutation = false
     for (const raw of relativePaths) {
@@ -497,13 +493,9 @@ class CodingSessionTracker {
     // 工作集计数：无论结果是否“有效编辑”，工具被实际调用就记一次热度。
     this.toolUsageCounts.set(toolName, (this.toolUsageCounts.get(toolName) ?? 0) + 1)
 
-    if (this.editResultHelper.isSkippedOrUnchangedResult(result)) {
-      return
-    }
+    if (this.editResultHelper.isSkippedOrUnchangedResult(result)) return
 
-    if (this.editResultHelper.isNonCodingArtifactEdit(toolName, result)) {
-      return
-    }
+    if (this.editResultHelper.isNonCodingArtifactEdit(toolName, result)) return
 
     this.mergeWorkspaceRevisionHints(toolName, result)
 
@@ -520,9 +512,7 @@ class CodingSessionTracker {
       this.hasWorkspaceInspection = true
     }
 
-    if (this.editVersion === 0) {
-      return
-    }
+    if (this.editVersion === 0) return
 
     if (this.inspectionTools.has(toolName)) {
       this.lastInspectionVersion = this.editVersion
@@ -546,9 +536,7 @@ class CodingSessionTracker {
     this.toolCallDeduper.notifyWorkspaceEditToolSuccess(toolName, args)
 
     const fingerprint = this.buildVerificationToolFingerprint(toolName, args)
-    if (!fingerprint || !this.isPassedVerificationResult(toolName, result)) {
-      return
-    }
+    if (!fingerprint || !this.isPassedVerificationResult(toolName, result)) return
 
     this.getPassedVerificationFingerprintsForCurrentVersion().add(fingerprint)
   }
@@ -561,38 +549,26 @@ class CodingSessionTracker {
       toolName,
       args
     )
-    if (redundantPromptFeatureMessage) {
-      return redundantPromptFeatureMessage
-    }
+    if (redundantPromptFeatureMessage) return redundantPromptFeatureMessage
 
     const repeatedIdempotentMessage = this.toolCallDeduper.getRepeatedIdempotentToolCallMessage(
       toolName,
       args
     )
-    if (repeatedIdempotentMessage) {
-      return repeatedIdempotentMessage
-    }
+    if (repeatedIdempotentMessage) return repeatedIdempotentMessage
 
     // 工作区编辑工具不在幂等白名单里，但"上一次同参数刚抛 BASE_REVISION_MISMATCH、
     // 这次原封不动重试"也是一种重复调用：拦截下来给模型升级提示，避免反复白跑内核校验。
     const repeatedWorkspaceEditFailureMessage =
       this.toolCallDeduper.getRepeatedWorkspaceEditFailureMessage(toolName, args)
-    if (repeatedWorkspaceEditFailureMessage) {
-      return repeatedWorkspaceEditFailureMessage
-    }
+    if (repeatedWorkspaceEditFailureMessage) return repeatedWorkspaceEditFailureMessage
 
     const fingerprint = this.buildVerificationToolFingerprint(toolName, args)
-    if (!fingerprint) {
-      return null
-    }
+    if (!fingerprint) return null
 
-    if (isTrue(args.allowRepeat)) {
-      return null
-    }
+    if (isTrue(args.allowRepeat)) return null
 
-    if (!this.getPassedVerificationFingerprintsForCurrentVersion().has(fingerprint)) {
-      return null
-    }
+    if (!this.getPassedVerificationFingerprintsForCurrentVersion().has(fingerprint)) return null
 
     return [
       '已拦截重复验证：同一轮改动后已经成功运行过相同的验证步骤。',
@@ -615,9 +591,7 @@ class CodingSessionTracker {
   }
 
   public finalizeReminderConsumeResult(result: LooseOptional<RuntimeReminderConsumeResult>): void {
-    if (!result) {
-      return
-    }
+    if (!result) return
 
     if (result.producerId === BUILT_IN_CODING_REMINDER_PRODUCER_IDS.postEditFinishing) {
       this.reminderIssuedForVersion = this.editVersion
@@ -637,9 +611,7 @@ class CodingSessionTracker {
         .listTools('all')
         .filter((tool) => tool.categoryId === category)
         .map((tool) => tool.name)
-      if (!visible.isEmpty) {
-        return visible
-      }
+      if (!visible.isEmpty) return visible
       // 回退：static catalog；保证测试/早期 boot 阶段也能渲染。
       return [...(this.toolCategoryToolNames[category] ?? [])]
     }
@@ -761,9 +733,7 @@ class CodingSessionTracker {
 
   public enableToolCategories(categories: ToolCategoryId[], _reason?: string): ToolCategoryId[] {
     categories.forEach((categoryId) => {
-      if (!this.isToolCategoryAllowed(categoryId)) {
-        return
-      }
+      if (!this.isToolCategoryAllowed(categoryId)) return
       this.enabledToolCategories.add(categoryId)
       this.activeToolCategories.add(categoryId)
       this.budgetOverrideToolCategories.add(categoryId)
@@ -857,9 +827,7 @@ class CodingSessionTracker {
   }
 
   public isToolCategoryAllowed(category: ToolCategoryId): boolean {
-    if (this.allowedToolCategories && !this.allowedToolCategories.has(category)) {
-      return false
-    }
+    if (this.allowedToolCategories && !this.allowedToolCategories.has(category)) return false
 
     return true
   }
@@ -932,9 +900,7 @@ class CodingSessionTracker {
     category: ToolCategoryId,
     _reason?: string
   ): ToolCategoryId[] {
-    if (!this.isToolCategoryAllowed(category)) {
-      return this.getSessionApprovedToolCategories()
-    }
+    if (!this.isToolCategoryAllowed(category)) return this.getSessionApprovedToolCategories()
     this.sessionApprovedToolCategories.add(category)
     return this.getSessionApprovedToolCategories()
   }
@@ -1021,18 +987,14 @@ class CodingSessionTracker {
 
   private collectVerificationNotes(toolName: string, result: unknown): void {
     const verification = this.verificationHelper.collectVerificationToolResult(toolName, result)
-    if (!verification) {
-      return
-    }
+    if (!verification) return
 
     this.applyVerificationCollectionResult(verification)
   }
 
   private collectVerificationPlanResult(result: unknown): void {
     const verification = this.verificationHelper.collectVerificationPlanResult(result)
-    if (!verification) {
-      return
-    }
+    if (!verification) return
 
     this.applyVerificationCollectionResult(verification)
   }
@@ -1061,9 +1023,7 @@ class CodingSessionTracker {
 
   private getPassedVerificationFingerprintsForCurrentVersion(): Set<string> {
     const existing = this.passedVerificationFingerprintsByVersion.get(this.editVersion)
-    if (existing) {
-      return existing
-    }
+    if (existing) return existing
 
     // editVersion 持续递增，老 version 上挂的 fingerprint Set 不再被读到（recordToolResult
     // 只会写当前 editVersion）。这里在新建一条桶位时做一次 LRU 清理：只保留最近若干个

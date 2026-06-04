@@ -84,9 +84,7 @@ export function ChatContextUsageIndicator({
       currentSession.runtime.status !== 'running' ||
       !isNumber(lastCompactionAt) ||
       currentSession.runtime.isContextCompacting
-    ) {
-      return undefined
-    }
+    ) return undefined
 
     const remaining = lastCompactionAt + ContextCompactionVisualDurationMs - Date.now()
     return optionalWhen((remaining > 0), remaining)
@@ -100,9 +98,7 @@ export function ChatContextUsageIndicator({
     setRenderClock(Date.now())
   }, compactionVisualDelayMs)
 
-  if (!usage) {
-    return null
-  }
+  if (!usage) return null
 
   const isIconOnly = variant === 'icon'
   const compactionStatus = currentSession.runtime.contextCompaction.status

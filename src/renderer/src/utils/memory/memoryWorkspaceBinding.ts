@@ -8,9 +8,7 @@ export function readMemoryMetaString(value: any): Nullable<string> {
 
 function readNestedWorkspaceRoot(metadata: MemoryRecord['metadata']): Nullable<string> {
   const promotion = metadata.memoryPromotion
-  if (!isPlainObject(promotion)) {
-    return null
-  }
+  if (!isPlainObject(promotion)) return null
 
   return readMemoryMetaString((promotion).workspaceRoot)
 }

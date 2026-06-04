@@ -63,17 +63,11 @@ export function formatCount(count: Nullable<number>, fallback: number): string {
 }
 
 export function formatBytes(value: Nullable<number>): Nullable<string> {
-  if (!isPresent(value)) {
-    return null
-  }
+  if (!isPresent(value)) return null
 
-  if (value < 1024) {
-    return `${value} B`
-  }
+  if (value < 1024) return `${value} B`
 
-  if (value < 1024 * 1024) {
-    return `${(value / 1024).toFixed(1)} KB`
-  }
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
 
   return `${(value / 1024 / 1024).toFixed(1)} MB`
 }
@@ -81,9 +75,7 @@ export function formatBytes(value: Nullable<number>): Nullable<string> {
 export function formatDate(value: unknown, locale: string): Nullable<string> {
   const date = isNumber(value) ? new Date(value) : isString(value) ? new Date(value) : null
 
-  if (!date || Number.isNaN(date.getTime())) {
-    return null
-  }
+  if (!date || Number.isNaN(date.getTime())) return null
 
   return new Intl.DateTimeFormat(locale, {
     month: 'short',

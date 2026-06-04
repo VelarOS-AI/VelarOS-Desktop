@@ -136,9 +136,7 @@ export function useBrowserPageStage({
     (): boolean => !pageStateNavigationUrlLatest.current || isPageSiteSwitchPendingLatest.current
   )
   const beginWebviewLoadingIfNeeded = useMemoizedFn((): void => {
-    if (!shouldShowBrowserLoadingMask()) {
-      return
-    }
+    if (!shouldShowBrowserLoadingMask()) return
 
     try {
       if (webviewRef.current?.isLoading?.()) {
@@ -222,9 +220,7 @@ export function useBrowserPageStage({
   useEffect(() => {
     browserUrlRef.current = browserUrl
 
-    if (!hasBrowserContext || !browserUrl) {
-      return
-    }
+    if (!hasBrowserContext || !browserUrl) return
 
     lastAttachKeyRef.current = null
     requestAttachBrowserPageLatest.current({

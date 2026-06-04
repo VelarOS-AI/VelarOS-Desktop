@@ -355,14 +355,10 @@ class AirJellyGatewayClient {
     const payload = isPlainObject(raw) ? raw : {}
     const tiers = (isArray(payload.tiers) ? payload.tiers : [])
       .map((item): Nullable<AirJellyModelTierOption> => {
-        if (!isPlainObject(item)) {
-          return null
-        }
+        if (!isPlainObject(item)) return null
 
         const tier = String(item.tier ?? '').trim()
-        if (!isAirJellyModelTierId(tier)) {
-          return null
-        }
+        if (!isAirJellyModelTierId(tier)) return null
 
         const label = String(item.label ?? '').trim()
         const minPlan = String(item.minPlan ?? '').trim()
@@ -461,15 +457,11 @@ class AirJellyGatewayClient {
   private async ensureAccessToken(config: AirJellyGatewayRuntimeConfig): Promise<string> {
     this.hydrateSession(config)
 
-    if (this.isAccessTokenFresh()) {
-      return this.accessToken
-    }
+    if (this.isAccessTokenFresh()) return this.accessToken
 
     if (this.refreshToken) {
       const refreshed = await this.refreshSession(config)
-      if (refreshed) {
-        return refreshed
-      }
+      if (refreshed) return refreshed
     }
 
     if (!this.interactiveLoginAllowed) {
@@ -483,38 +475,28 @@ class AirJellyGatewayClient {
 
   /** 从 session store 恢复进程内 token。 */
   private hydrateSession(config: AirJellyGatewayRuntimeConfig): void {
-    if (this.accessToken || this.refreshToken) {
-      return
-    }
+    if (this.accessToken || this.refreshToken) return
 
     const session = this.sessionStore
       .getSessionCandidates(config)
       .find((candidate) => !this.isRejectedSession(candidate))
-    if (!session) {
-      return
-    }
+    if (!session) return
 
     this.applySession(session)
   }
 
   /** access token 至少还剩 120 秒才认为新鲜。 */
   private isAccessTokenFresh(): boolean {
-    if (!this.accessToken) {
-      return false
-    }
+    if (!this.accessToken) return false
 
-    if (!this.expiresAt) {
-      return true
-    }
+    if (!this.expiresAt) return true
 
     return this.expiresAt > Math.floor(Date.now() / 1000) + 120
   }
 
   /** 刷新 session，使用 Promise 去重。 */
   private async refreshSession(config: AirJellyGatewayRuntimeConfig): Promise<string> {
-    if (this.refreshPromise) {
-      return this.refreshPromise
-    }
+    if (this.refreshPromise) return this.refreshPromise
 
     this.refreshPromise = this.doRefreshSession(config).finally(() => {
       this.refreshPromise = null
@@ -543,9 +525,7 @@ class AirJellyGatewayClient {
     }
 
     const session = await response.json()
-    if (!isPlainObject(session)) {
-      return ''
-    }
+    if (!isPlainObject(session)) return ''
     this.applySession(
       this.persistSession
         ? this.sessionStore.rememberSession(config, session, this.refreshToken)
@@ -556,9 +536,7 @@ class AirJellyGatewayClient {
 
   /** 启动 Google OAuth 登录，使用 Promise 去重。 */
   private async loginWithGoogle(config: AirJellyGatewayRuntimeConfig): Promise<string> {
-    if (this.loginPromise) {
-      return this.loginPromise
-    }
+    if (this.loginPromise) return this.loginPromise
 
     this.loginPromise = this.doLoginWithGoogle(config).finally(() => {
       this.loginPromise = null
@@ -609,9 +587,7 @@ class AirJellyGatewayClient {
   }
 
   private getCurrentSession(): Nullable<AirJellySession> {
-    if (!this.accessToken && !this.refreshToken) {
-      return null
-    }
+    if (!this.accessToken && !this.refreshToken) return null
 
     return {
       access_token: this.accessToken,
@@ -624,9 +600,7 @@ class AirJellyGatewayClient {
     config: AirJellyGatewayRuntimeConfig,
     session: Nullable<AirJellySession>
   ): void {
-    if (!session) {
-      return
-    }
+    if (!session) return
 
     this.rejectedSessionFingerprints.add(this.getSessionFingerprint(session))
     this.sessionStore.forgetSession(config, session)
@@ -726,9 +700,7 @@ class AirJellyGatewayClient {
   private getUserDataPath(): string {
     try {
       const userDataPath = this.hostBridge.getUserDataPath?.()
-      if (userDataPath) {
-        return userDataPath
-      }
+      if (userDataPath) return userDataPath
     } catch (error) {
       this.log.debug('主机用户数据路径不可用，使用默认路径', { error })
       // Fall back to the package default below.

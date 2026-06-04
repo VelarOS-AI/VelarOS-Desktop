@@ -50,9 +50,7 @@ class StoragePathService extends Singleton {
 
   /** 确保目录存在并返回原路径。失败时仅记录日志，不抛错。 */
   private ensureDir(path: string): string {
-    if (existsSync(path)) {
-      return path
-    }
+    if (existsSync(path)) return path
     try {
       mkdirSync(path, { recursive: true })
     } catch (error) {
@@ -87,9 +85,7 @@ class StoragePathService extends Singleton {
 
   /** Electron userData 目录，开发环境下使用隔离目录。 */
   public getElectronUserDataDir(): string {
-    if (this.isDevelopmentEnvironment()) {
-      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
-    }
+    if (this.isDevelopmentEnvironment()) return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
 
     return this.ensureDir(app.getPath('userData'))
   }
@@ -136,9 +132,7 @@ class StoragePathService extends Singleton {
 
   /** 日志目录；生产环境使用 Electron logs 目录。 */
   public getLogsDir(): string {
-    if (this.isDevelopmentEnvironment()) {
-      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
-    }
+    if (this.isDevelopmentEnvironment()) return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
 
     return this.ensureDir(app.getPath('logs'))
   }
@@ -224,18 +218,14 @@ class StoragePathService extends Singleton {
 
     const normalizedUrl = this.parseBrowserWorkspaceUrl(rawUrl)
 
-    if (isLocalBrowserUrl(normalizedUrl)) {
-      return `local://${normalizedUrl.host.toLowerCase()}`
-    }
+    if (isLocalBrowserUrl(normalizedUrl)) return `local://${normalizedUrl.host.toLowerCase()}`
 
     if (
       (normalizedUrl.protocol === 'http:' || normalizedUrl.protocol === 'https:') &&
       normalizedUrl.hostname
     ) {
       const siteHost = getBrowserSiteHost(normalizedUrl.hostname)
-      if (siteHost) {
-        return `site://${siteHost}${normalizedUrl.port ? `:${normalizedUrl.port}` : ''}`
-      }
+      if (siteHost) return `site://${siteHost}${normalizedUrl.port ? `:${normalizedUrl.port}` : ''}`
     }
 
     normalizedUrl.hash = ''

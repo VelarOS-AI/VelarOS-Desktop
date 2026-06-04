@@ -71,9 +71,7 @@ function createStrategyConfig(
 
   TeamWorkerOrder.forEach((workerType) => {
     const override = overrides[workerType]
-    if (!override) {
-      return
-    }
+    if (!override) return
 
     defaults[workerType] = {
       ...defaults[workerType],

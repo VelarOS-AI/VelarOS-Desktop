@@ -55,9 +55,7 @@ class GitMessageGenerator {
         }
       )
 
-      if (snapshot.status.isClean) {
-        return null
-      }
+      if (snapshot.status.isClean) return null
 
       // 模型配置沿用聊天配置；这里只请求一行短文本，不进行重试。
       const chatConfig = this.configService.chatConfig
@@ -158,9 +156,7 @@ class GitMessageGenerator {
 
   /** 标准化并去重 paths。 */
   private normalizeCommitMessagePaths(paths?: readonly string[]): string[] {
-    if (!paths?.length) {
-      return []
-    }
+    if (!paths?.length) return []
 
     return [...new Set(paths.map((path) => path.trim()).filter(Boolean))]
   }
@@ -171,9 +167,7 @@ class GitMessageGenerator {
     paths?: readonly string[]
   ): WorkspaceGitStatusResult {
     const scopedPaths = this.normalizeCommitMessagePaths(paths)
-    if (scopedPaths.isEmpty) {
-      return status
-    }
+    if (scopedPaths.isEmpty) return status
 
     const pathSet = new Set(scopedPaths)
     const entries = status.entries.filter((entry) => pathSet.has(entry.path))
@@ -242,9 +236,7 @@ class GitMessageGenerator {
       .map((line) => line.trim())
       .find((line) => line && !line.startsWith('```'))
 
-    if (!candidate) {
-      return null
-    }
+    if (!candidate) return null
 
     const normalized = candidate
       .replace(/^["'`]+|["'`]+$/g, '')
@@ -252,13 +244,9 @@ class GitMessageGenerator {
       .replace(/\s+/g, ' ')
       .trim()
 
-    if (!normalized) {
-      return null
-    }
+    if (!normalized) return null
 
-    if (normalized.length <= CommitSubjectMaxChars) {
-      return normalized
-    }
+    if (normalized.length <= CommitSubjectMaxChars) return normalized
 
     return `${normalized.slice(0, CommitSubjectMaxChars - 3).trimEnd()}...`
   }

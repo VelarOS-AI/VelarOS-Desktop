@@ -120,9 +120,7 @@ export function resolveUserActionCardTimeout({
 
 function getFormFields(form: LooseOptional<UserActionForm>): UserActionFormField[] {
   const fields = form?.fields
-  if (!isArray(fields)) {
-    return []
-  }
+  if (!isArray(fields)) return []
 
   return fields.filter(
     (field): field is UserActionFormField =>
@@ -134,9 +132,7 @@ function getFormFields(form: LooseOptional<UserActionForm>): UserActionFormField
 }
 
 function stringifyDefaultValue(value: LooseOptional<UserActionFormValue>): string {
-  if (isString(value) || isNumber(value)) {
-    return String(value)
-  }
+  if (isString(value) || isNumber(value)) return String(value)
 
   return ''
 }
@@ -150,9 +146,7 @@ function arrayDefaultValue(value: LooseOptional<UserActionFormValue>): string[] 
 }
 
 function buildInitialFormValues(form: LooseOptional<UserActionForm>): FormDraftValues {
-  if (!form) {
-    return {}
-  }
+  if (!form) return {}
 
   return Object.fromEntries(
     getFormFields(form).map((field) => {
@@ -180,9 +174,7 @@ function normalizeFieldValue(
   }
   if (field.type === 'number') {
     const text = trimmedStringOrEmpty(value)
-    if (text.isBlank) {
-      return ''
-    }
+    if (text.isBlank) return ''
     const parsed = +text
     return Number.isFinite(parsed) ? parsed : null
   }
@@ -291,9 +283,7 @@ function getDefaultActionIcon(action: UserActionCardAction): UserActionCardActio
 }
 
 function renderActionIcon(action: UserActionCardAction, completed: boolean): ReactElement {
-  if (completed) {
-    return <CheckIcon size={15} weight="bold" />
-  }
+  if (completed) return <CheckIcon size={15} weight="bold" />
 
   const icon = action.icon ?? getDefaultActionIcon(action)
 
@@ -325,9 +315,7 @@ function shouldRenderTextAction(action: UserActionCardAction): boolean {
 }
 
 function getTextActionLabel(action: UserActionCardAction, t: Translate): string {
-  if (action.label.trim()) {
-    return action.label
-  }
+  if (action.label.trim()) return action.label
 
   switch (action.kind) {
     case 'acknowledge':
@@ -371,9 +359,7 @@ function normalizeActionIcon(value: unknown): UserActionCardActionIcon | undefin
 }
 
 function normalizeTextInput(value: unknown): UserActionCardTextInput | undefined {
-  if (!isRecord(value)) {
-    return undefined
-  }
+  if (!isRecord(value)) return undefined
 
   return {
     placeholder: optionalWhen(isNonBlankString, value.placeholder),
@@ -383,14 +369,10 @@ function normalizeTextInput(value: unknown): UserActionCardTextInput | undefined
 }
 
 function normalizeUserActionCardAction(value: unknown): Nullable<UserActionCardAction> {
-  if (!isRecord(value)) {
-    return null
-  }
+  if (!isRecord(value)) return null
 
   const label = optionalWhen(isNonBlankString, value.label)
-  if (!label) {
-    return null
-  }
+  if (!label) return null
 
   const base = {
     label,
@@ -719,20 +701,14 @@ export function UserActionCard({
   }, [card.id, effectiveTimeoutMs])
 
   useEffect(() => {
-    if (!effectiveTimeoutMs || effectiveTimeoutMs <= 0 || timeoutPaused || settledRef.current) {
-      return undefined
-    }
+    if (!effectiveTimeoutMs || effectiveTimeoutMs <= 0 || timeoutPaused || settledRef.current) return undefined
 
     const remainingMs = timeoutRemainingMsRef.current ?? effectiveTimeoutMs
-    if (remainingMs <= 0) {
-      return undefined
-    }
+    if (remainingMs <= 0) return undefined
 
     timeoutStartedAtRef.current = window.performance.now()
     const timer = timers.after(remainingMs, () => {
-      if (settledRef.current || pendingActionKeyRef.current) {
-        return
-      }
+      if (settledRef.current || pendingActionKeyRef.current) return
       timeoutRemainingMsRef.current = 0
       settledRef.current = true
       setSettled(true)
@@ -754,9 +730,7 @@ export function UserActionCard({
   const isConsumed = isUserActionCardConsumed(sessionId, card)
   const interactionDisabled = disabled || shouldForceDisableConsumedUserActionCard(isConsumed)
 
-  if (shouldHideConsumedUserActionCard(isConsumed)) {
-    return null
-  }
+  if (shouldHideConsumedUserActionCard(isConsumed)) return null
 
   const finishAction = (entry: UserActionEntry, resolution: UserActionResolution): void => {
     if (shouldDisableAfterCompletion(card, entry.action)) {
@@ -779,26 +753,18 @@ export function UserActionCard({
 
   const submitAction = (entry: UserActionEntry, message?: string): void => {
     const { action } = entry
-    if (interactionDisabled || settledRef.current || pendingActionKeyRef.current) {
-      return
-    }
+    if (interactionDisabled || settledRef.current || pendingActionKeyRef.current) return
 
     const completedAndDisabled =
       completedActionKeyRef.current === entry.key && shouldDisableAfterCompletion(card, action)
-    if (completedAndDisabled) {
-      return
-    }
+    if (completedAndDisabled) return
 
     if (action.kind === 'submit_form') {
-      if (!card.form) {
-        return
-      }
+      if (!card.form) return
 
       const validation = validateUserActionForm(card.form, formValues, t)
       setFormErrors(validation.errors)
-      if (!Object.keys(validation.errors).isEmpty) {
-        return
-      }
+      if (!Object.keys(validation.errors).isEmpty) return
 
       pendingActionKeyRef.current = entry.key
       setPendingActionKey(entry.key)
@@ -862,19 +828,13 @@ export function UserActionCard({
 
   const isInputSubmitDisabled = (entry: UserActionEntry): boolean => {
     const { action } = entry
-    if (action.kind !== 'submit_input' && action.kind !== 'reject') {
-      return false
-    }
-    if (!action.input?.required) {
-      return false
-    }
+    if (action.kind !== 'submit_input' && action.kind !== 'reject') return false
+    if (!action.input?.required) return false
     return inputValue.trim().isBlank
   }
 
   const skipCard = (): void => {
-    if (interactionDisabled || settledRef.current || pendingActionKeyRef.current) {
-      return
-    }
+    if (interactionDisabled || settledRef.current || pendingActionKeyRef.current) return
 
     setInputActionKey(null)
     setInputValue('')
@@ -895,9 +855,7 @@ export function UserActionCard({
   }
 
   const renderSkipButton = (className: string): Nullable<ReactElement> => {
-    if (!shouldShowSkipButton) {
-      return null
-    }
+    if (!shouldShowSkipButton) return null
 
     return (
       <Button
@@ -948,8 +906,7 @@ export function UserActionCard({
                     normalizePromptFeatures(action.promptFeatures).isEmpty) ||
                   (isCompleted && shouldDisableAfterCompletion(card, action))
 
-                if (shouldRenderTextAction(action)) {
-                  return (
+                if (shouldRenderTextAction(action)) return (
                     <Button
                       key={entry.key}
                       size="sm"
@@ -961,7 +918,6 @@ export function UserActionCard({
                       {label}
                     </Button>
                   )
-                }
 
                 return (
                   <ActionCardIconButton
@@ -993,9 +949,7 @@ export function UserActionCard({
                 [fieldId]: value,
               }))
               setFormErrors((current) => {
-                if (!current[fieldId]) {
-                  return current
-                }
+                if (!current[fieldId]) return current
                 const next = { ...current }
                 delete next[fieldId]
                 return next
@@ -1034,9 +988,7 @@ export function UserActionCard({
               }
               onChange={(event) => setInputValue(event.currentTarget.value)}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter' || isInputSubmitDisabled(activeInputEntry)) {
-                  return
-                }
+                if (event.key !== 'Enter' || isInputSubmitDisabled(activeInputEntry)) return
                 submitAction(activeInputEntry, inputValue)
               }}
               autoFocus

@@ -25,9 +25,7 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
       }
 
       const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
-      if (!session || !sessionNeedsWorkspacePayloadHydration(session)) {
-        return
-      }
+      if (!session || !sessionNeedsWorkspacePayloadHydration(session)) return
 
       const hydrationPromise = (async () => {
         const snapshot = await loadChatSessionWorkspacePayloadSnapshot(sessionId)

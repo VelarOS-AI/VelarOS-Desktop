@@ -83,9 +83,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
         const stmt = normalizeImport(rawImport);
         // 去重命中：返回显式 noop 补丁（与 TS 策略一致），而不是空数组——
         // 空数组会让该操作从事务里凭空消失，易被误读为成功执行。
-        if (!isFalse(op.dedupe) && content.includes(stmt)) {
-          return [makePatch(snap.path, snap.revision, content, content, { op: "add_import", noop: true })];
-        }
+        if (!isFalse(op.dedupe) && content.includes(stmt)) return [makePatch(snap.path, snap.revision, content, content, { op: "add_import", noop: true })];
         const at = importInsertOffset(content);
         const prefix = at > 0 && !content.slice(0, at).endsWith("\n") ? "\n" : "";
         const suffix = content.slice(at).startsWith("\n") || at === content.length ? "" : "\n";

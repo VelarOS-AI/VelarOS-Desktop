@@ -104,13 +104,9 @@ class ExecWorkflowRoute {
     roleId: Nullable<AgentRoleId>,
     workflowType: Nullable<WorkflowType>,
   ): AgentRoleId[] {
-    if (roleId === 'architect' || workflowType === 'architecture-task') {
-      return ['operator', 'coder', 'browser']
-    }
+    if (roleId === 'architect' || workflowType === 'architecture-task') return ['operator', 'coder', 'browser']
 
-    if (roleId === 'chat' || workflowType === 'chat') {
-      return ['operator', 'architect', 'coder', 'browser']
-    }
+    if (roleId === 'chat' || workflowType === 'chat') return ['operator', 'architect', 'coder', 'browser']
 
     return []
   }
@@ -301,20 +297,14 @@ class ExecRouting {
     currentTask: ExecutionTaskRecord,
     currentRoleId: Nullable<AgentRoleId>,
   ): AgentRoleId[] {
-    if (currentTask.delegation && !currentTask.delegation.canDelegateFurther) {
-      return []
-    }
+    if (currentTask.delegation && !currentTask.delegation.canDelegateFurther) return []
 
     const taskSuggestedRoles = this.resolveActionableDelegationRoles(currentTask)
     const roleAllowedRoles = currentRoleId ? getBuiltInNextRoles(currentRoleId) : []
 
-    if (!roleAllowedRoles.length) {
-      return [...taskSuggestedRoles]
-    }
+    if (!roleAllowedRoles.length) return [...taskSuggestedRoles]
 
-    if (taskSuggestedRoles.isEmpty) {
-      return [...roleAllowedRoles]
-    }
+    if (taskSuggestedRoles.isEmpty) return [...roleAllowedRoles]
 
     return roleAllowedRoles.filter((roleId) => taskSuggestedRoles.includes(roleId))
   }
@@ -355,9 +345,7 @@ class ExecRouting {
   private resolveActionableDelegationRoles(
     currentTask: ExecutionTaskRecord,
   ): AgentRoleId[] {
-    if (currentTask.executionPlan.isEmpty) {
-      return currentTask.suggestedNextRoles
-    }
+    if (currentTask.executionPlan.isEmpty) return currentTask.suggestedNextRoles
 
     const actionableRoles = this.planStateHelper.refreshExecutionPlan(currentTask.executionPlan)
       .filter((step) => step.mode === 'delegated' && step.actionable && step.status === 'pending')

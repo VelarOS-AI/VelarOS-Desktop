@@ -98,8 +98,7 @@ class DevWorkbenchDomainService {
     const requestedBy =
       isString(rawRequestedBy) && rawRequestedBy.length === 0 ? null : toNullable(rawRequestedBy)
 
-    if (this.isTerminalRunStatus(run.status)) {
-      return {
+    if (this.isTerminalRunStatus(run.status)) return {
         schemaVersion: 1,
         kind: 'velaros.devWorkbenchRunAbortResult',
         generatedAt: new Date().toISOString(),
@@ -110,7 +109,6 @@ class DevWorkbenchDomainService {
           'Run was already terminal; use devWorkbench.getDevWorkbenchRunEventTail to inspect its final events.',
         ],
       }
-    }
 
     const updated = this.store.updateRun({
       runId: run.id,

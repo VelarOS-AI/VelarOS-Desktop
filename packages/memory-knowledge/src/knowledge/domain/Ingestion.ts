@@ -306,9 +306,7 @@ export class KnowledgeIngestion {
 
     // 文件快照变化后需要重新读取内容，空文件/二进制文件会跳过索引。
     const prepared = await this.workspaceStore.prepareDocument(file)
-    if (!prepared) {
-      return null
-    }
+    if (!prepared) return null
 
     const synced = await this.syncPreparedDocument(prepared, existing, snapshot, runtime)
     return synced.outcome

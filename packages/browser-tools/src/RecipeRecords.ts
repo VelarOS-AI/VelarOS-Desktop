@@ -155,36 +155,28 @@ export async function writeBrowserRecipeRunRecord(input: {
   runSaveSkippedReason: LooseOptional<string>
 }> {
   // dryRun 只预检，不持久化运行记录。
-  if (input.dryRun) {
-    return {
+  if (input.dryRun) return {
       runArtifact: null,
       runSaveSkippedReason: 'dryRun=true，仅预检，不写入运行记录。',
     }
-  }
 
   // 调用方可显式关闭 run 保存。
-  if (isFalse(input.saveRun)) {
-    return {
+  if (isFalse(input.saveRun)) return {
       runArtifact: null,
       runSaveSkippedReason: null,
     }
-  }
 
   // 没有当前 browser context 时无法确定写入哪个站点工区。
-  if (!input.currentContext) {
-    return {
+  if (!input.currentContext) return {
       runArtifact: null,
       runSaveSkippedReason: '当前没有激活的浏览器网站工区。',
     }
-  }
 
   // 如果执行导致跨站跳转，不把原站点 recipe 的 run record 写到新站点目录。
-  if (!isSameBrowserOrigin(input.currentContext.url, input.recipe.url)) {
-    return {
+  if (!isSameBrowserOrigin(input.currentContext.url, input.recipe.url)) return {
       runArtifact: null,
       runSaveSkippedReason: 'recipe 执行后已切换到不同网站，未把运行记录写入新的站点工区。',
     }
-  }
 
   // run record 作为 json artifact 写入当前站点 runs/。
   const runArtifact = await createArtifactManager(input.ctx).writeArtifact({

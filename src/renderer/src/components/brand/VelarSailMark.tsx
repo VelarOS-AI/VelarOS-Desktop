@@ -75,8 +75,7 @@ function VelarSailMark({
     }
   }, [shouldPulseSteady])
 
-  if (size === 'tiny') {
-    return (
+  if (size === 'tiny') return (
       <div
         {...rootProps}
         className={StyleUtils.cn(
@@ -118,7 +117,6 @@ function VelarSailMark({
         </svg>
       </div>
     )
-  }
 
   return (
     <div

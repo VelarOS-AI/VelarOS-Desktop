@@ -21,9 +21,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
 
   const syncFallbackRuntimeModel = useMemoizedFn(
     (runtimeModel: StreamTurnContextPayload['roleRuntimeModel'], sessionId: string): void => {
-      if (!runtimeModel) {
-        return
-      }
+      if (!runtimeModel) return
 
       const currentConfig = chatConfigRef.current
       const shouldSyncAirJellyRuntimeModel =
@@ -32,9 +30,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
         !runtimeModel.model.isBlank &&
         runtimeModel.model !== currentConfig.model
 
-      if (!runtimeModel.fallbackReason && !shouldSyncAirJellyRuntimeModel) {
-        return
-      }
+      if (!runtimeModel.fallbackReason && !shouldSyncAirJellyRuntimeModel) return
 
       updateSession(sessionId, (session) =>
         session.selectedProvider ===
@@ -59,9 +55,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
   )
 
   const emitPromptFeaturesEnabled = useMemoizedFn((features: ChatPromptFeatureId[], sessionId: string): void => {
-    if (features.isEmpty) {
-      return
-    }
+    if (features.isEmpty) return
 
     window.dispatchEvent(
       new CustomEvent(PromptFeaturesEnabledEventName, {

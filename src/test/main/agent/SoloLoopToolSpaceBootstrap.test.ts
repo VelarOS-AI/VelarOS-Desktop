@@ -71,9 +71,7 @@ function createToolContext() {
       currentVisibleToolNames = [...toolNames]
     },
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
-      if (scope === 'enabled') {
-        return allCategories.filter((entry) => enabledCategories.has(entry.category.id))
-      }
+      if (scope === 'enabled') return allCategories.filter((entry) => enabledCategories.has(entry.category.id))
 
       return allCategories
     },

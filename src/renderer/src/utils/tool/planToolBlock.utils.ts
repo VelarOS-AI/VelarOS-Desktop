@@ -10,17 +10,13 @@ export interface PlanToolStepPreview {
 }
 
 function readPlanSteps(value: any): PlanToolStepPreview[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value.flatMap((item): PlanToolStepPreview[] => {
     const record = asRecord(item)
     const title = readFirstString(record?.title, record?.step)
 
-    if (!title) {
-      return []
-    }
+    if (!title) return []
 
     return [
       {

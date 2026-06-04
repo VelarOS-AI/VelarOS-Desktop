@@ -18,9 +18,7 @@ function useElementSize(): [
   const [size, setSize] = useState({ width: DEFAULT_TREE_WIDTH, height: 1 })
 
   useEffect(() => {
-    if (!node) {
-      return
-    }
+    if (!node) return
 
     const updateSize = (): void => {
       const nextRect = node.getBoundingClientRect()
@@ -146,15 +144,11 @@ export function useFileTreeActions({
   })
 
   const handleTreeToggle = useMemoizedFn((id: string): void => {
-    if (syncingOpenStateRef.current) {
-      return
-    }
+    if (syncingOpenStateRef.current) return
 
     const tree = treeRef.current
     const node = tree?.get(id)
-    if (!node || node.data.entry.type !== 'directory') {
-      return
-    }
+    if (!node || node.data.entry.type !== 'directory') return
 
     if (id === ROOT_PATH && !node.isOpen) {
       syncingOpenStateRef.current = true

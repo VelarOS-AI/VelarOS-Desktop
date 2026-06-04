@@ -2,12 +2,17 @@ import { open } from 'node:fs/promises'
 
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { AppError } from '@shared/error'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskStatus,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCommandResult,
   SystemCommandScope,
+  SystemSessionBackgroundTasksTerminateRequest,
+  SystemSessionBackgroundTasksTerminateResult,
 } from '@shared/types'
 
 import { databaseManager } from '../../../storage/core/Database'
@@ -24,6 +29,7 @@ type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 interface BackgroundTaskRow {
   id: string
   run_id: string
+  session_id: Nullable<string>
   scope: SystemCommandScope
   command: string
   cwd: string
@@ -65,25 +71,24 @@ class BackgroundTasks extends Singleton {
     result: SystemCommandResult
   }): void {
     const processInfo = input.result.backgroundProcess
-    if (!processInfo?.pid) {
-      return
-    }
+    if (!processInfo?.pid) return
 
     // runId 同时作为任务 id，便于和 command_runs 表互相跳转。
     this.db
       .prepare(
         `
       INSERT INTO background_tasks (
-        id, run_id, scope, command, cwd, pid, log_path, ports_json, reason,
+        id, run_id, session_id, scope, command, cwd, pid, log_path, ports_json, reason,
         terminate_command, force_terminate_command, fallback_terminate_command,
         requested, auto_started, output_preview, started_at, updated_at
       ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         run_id = excluded.run_id,
+        session_id = excluded.session_id,
         scope = excluded.scope,
         command = excluded.command,
         cwd = excluded.cwd,
@@ -104,6 +109,7 @@ class BackgroundTasks extends Singleton {
       .run(
         input.runId,
         input.runId,
+        toNullable(processInfo.sessionId),
         input.scope,
         input.result.command,
         input.result.cwd,
@@ -132,16 +138,26 @@ class BackgroundTasks extends Singleton {
   ): Promise<SystemBackgroundTaskRecord[]> {
     const limit = this.normalizeLimit(options.limit)
     const candidateLimit = Math.min(limit * 5, MAX_LIST_LIMIT)
+    const whereParts: string[] = []
+    const params: Array<string | number> = []
+
+    if (options.sessionId) {
+      whereParts.push('session_id = ?')
+      params.push(options.sessionId)
+    }
+
+    const whereClause = !whereParts.isEmpty ? `WHERE ${whereParts.join(' AND ')}` : ''
     const rows = this.db
       .prepare(
         `
       SELECT *
       FROM background_tasks
+      ${whereClause}
       ORDER BY started_at DESC
       LIMIT ?
     `
       )
-      .all(candidateLimit) as BackgroundTaskRow[]
+      .all(...params, candidateLimit) as BackgroundTaskRow[]
 
     const records = await Promise.all(rows.map((row) => this.mapBackgroundTaskRow(row)))
     const filtered = options.onlyRunning
@@ -151,6 +167,101 @@ class BackgroundTasks extends Singleton {
     return filtered.slice(0, limit)
   }
 
+  /** 终止单个受管后台任务。 */
+  public terminateBackgroundTask(
+    request: SystemBackgroundTaskTerminateRequest
+  ): SystemBackgroundTaskTerminateResult {
+    const taskId = request.taskId.trim()
+    if (!taskId) {
+      throw new AppError('VALIDATION', '后台任务 id 不能为空。')
+    }
+
+    const row = this.db
+      .prepare('SELECT * FROM background_tasks WHERE id = ?')
+      .get(taskId) as BackgroundTaskRow | undefined
+
+    if (!row) {
+      throw new AppError('NOT_FOUND', `未找到后台任务：${taskId}`)
+    }
+
+    if (request.sessionId && row.session_id !== request.sessionId) {
+      throw new AppError('PERMISSION', '后台任务不属于当前会话。', undefined, {
+        taskId,
+        sessionId: request.sessionId,
+        ownerSessionId: row.session_id,
+      })
+    }
+
+    const statusBefore = this.resolveStatus(row.pid)
+    const signal = request.force ? 'SIGKILL' : 'SIGTERM'
+    let terminated = false
+    let message = statusBefore === 'running' ? '后台进程已发送终止信号。' : '后台进程已经不在运行。'
+
+    if (statusBefore === 'running') {
+      try {
+        process.kill(row.pid, signal)
+        terminated = true
+      } catch (error) {
+        if (this.isProcessMissingError(error)) {
+          message = '后台进程已经退出。'
+        } else {
+          throw new AppError('PLATFORM', '终止后台进程失败。', error, {
+            taskId,
+            pid: row.pid,
+            signal,
+          })
+        }
+      }
+    }
+
+    this.db
+      .prepare('UPDATE background_tasks SET updated_at = ? WHERE id = ?')
+      .run(Date.now(), row.id)
+
+    const statusAfter = this.resolveStatus(row.pid)
+
+    return {
+      taskId: row.id,
+      sessionId: row.session_id,
+      pid: row.pid,
+      signal,
+      statusBefore,
+      statusAfter,
+      terminated,
+      message,
+    }
+  }
+
+  /** 终止某个会话下所有仍在运行的受管后台任务。 */
+  public async terminateSessionBackgroundTasks(
+    request: SystemSessionBackgroundTasksTerminateRequest
+  ): Promise<SystemSessionBackgroundTasksTerminateResult> {
+    const sessionId = request.sessionId.trim()
+    if (!sessionId) {
+      throw new AppError('VALIDATION', '会话 id 不能为空。')
+    }
+
+    const tasks = await this.listBackgroundTasks({
+      sessionId,
+      onlyRunning: true,
+      limit: MAX_LIST_LIMIT,
+    })
+    const results = tasks.map((task) =>
+      this.terminateBackgroundTask({
+        taskId: task.id,
+        sessionId,
+        force: request.force,
+      })
+    )
+
+    return {
+      sessionId,
+      requestedCount: tasks.length,
+      terminatedCount: results.filter((result) => result.terminated).length,
+      results,
+    }
+  }
+
   /** 把数据库行转换成领域记录，并补充实时状态和最近输出。 */
   private async mapBackgroundTaskRow(row: BackgroundTaskRow): Promise<SystemBackgroundTaskRecord> {
     const recentOutput = await this.readRecentOutput(row.log_path, row.output_preview)
@@ -158,6 +269,7 @@ class BackgroundTasks extends Singleton {
     return {
       id: row.id,
       runId: row.run_id,
+      sessionId: row.session_id,
       scope: row.scope,
       command: row.command,
       cwd: row.cwd,
@@ -205,6 +317,10 @@ class BackgroundTasks extends Singleton {
     }
   }
 
+  private isProcessMissingError(error: unknown): boolean {
+    return isObject(error) && String((error as { code?: unknown }).code) === 'ESRCH'
+  }
+
   /**
    * 读取后台日志尾部。
    *
@@ -214,21 +330,15 @@ class BackgroundTasks extends Singleton {
     logPath: Nullable<string>,
     fallbackOutput: string
   ): Promise<Nullable<string>> {
-    if (!logPath) {
-      return fallbackOutput.trim() || null
-    }
+    if (!logPath) return fallbackOutput.trim() || null
 
     const handle = await open(logPath, 'r').catch(() => null)
-    if (!handle) {
-      return fallbackOutput.trim() || null
-    }
+    if (!handle) return fallbackOutput.trim() || null
 
     try {
       const stats = await handle.stat()
       const bytesToRead = Math.min(stats.size, MAX_RECENT_OUTPUT_BYTES)
-      if (bytesToRead <= 0) {
-        return fallbackOutput.trim() || null
-      }
+      if (bytesToRead <= 0) return fallbackOutput.trim() || null
 
       const buffer = Buffer.alloc(bytesToRead)
       await handle.read(buffer, 0, bytesToRead, Math.max(stats.size - bytesToRead, 0))
@@ -242,9 +352,7 @@ class BackgroundTasks extends Singleton {
   /** 创建数据库里的短输出预览，优先保存 stderr。 */
   private buildOutputPreview(result: SystemCommandResult): string {
     const stderr = result.stderr.trim()
-    if (stderr) {
-      return stderr.slice(0, MAX_RECENT_OUTPUT_BYTES)
-    }
+    if (stderr) return stderr.slice(0, MAX_RECENT_OUTPUT_BYTES)
 
     return result.stdout.trim().slice(0, MAX_RECENT_OUTPUT_BYTES)
   }

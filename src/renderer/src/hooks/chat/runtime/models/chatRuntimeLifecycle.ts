@@ -28,9 +28,7 @@ export function shouldStartPreparedChatExecution(
 }
 
 export function clearInactiveStreamingFlag(session: ChatSession): ChatSession {
-  if (!session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
-    return session
-  }
+  if (!session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) return session
 
   return {
     ...session,

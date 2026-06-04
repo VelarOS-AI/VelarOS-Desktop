@@ -65,13 +65,9 @@ export function resolveReservedOutputTokens(
   contextWindow: number,
   requested?: LooseOptional<number>,
 ): number {
-  if (isFiniteNumber(requested) && requested >= 0) {
-    return Math.floor(requested)
-  }
+  if (isFiniteNumber(requested) && requested >= 0) return Math.floor(requested)
 
-  if (!isFiniteNumber(contextWindow) || contextWindow <= 0) {
-    return MinOutputReserveTokens
-  }
+  if (!isFiniteNumber(contextWindow) || contextWindow <= 0) return MinOutputReserveTokens
 
   const ratioReserve = Math.round(contextWindow * DefaultOutputReserveRatio)
   return Math.floor(clampNumber(ratioReserve, MinOutputReserveTokens, MaxOutputReserveTokens))
@@ -83,9 +79,7 @@ export function resolveUsableContextWindow(input: {
   reservedOutputTokens: number
   safetyMarginPercent: number
 }): number {
-  if (!isFiniteNumber(input.contextWindow) || input.contextWindow <= 0) {
-    return 1
-  }
+  if (!isFiniteNumber(input.contextWindow) || input.contextWindow <= 0) return 1
 
   const margin = clampNumber(input.safetyMarginPercent, 0, 90)
   const afterMargin = Math.floor(input.contextWindow * (1 - margin / 100))

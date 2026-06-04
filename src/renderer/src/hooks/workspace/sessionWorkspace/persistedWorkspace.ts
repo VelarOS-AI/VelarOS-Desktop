@@ -110,13 +110,9 @@ function normalizeBrowserNavigationHistoryIndex(
   index: number | undefined,
   entries: BrowserNavigationHistoryEntry[]
 ): number {
-  if (entries.isEmpty) {
-    return -1
-  }
+  if (entries.isEmpty) return -1
 
-  if (!Number.isInteger(index)) {
-    return entries.length - 1
-  }
+  if (!Number.isInteger(index)) return entries.length - 1
 
   return Math.min(Math.max(index as number, 0), entries.length - 1)
 }
@@ -135,9 +131,7 @@ function getLegacyBrowserNavigationHistoryUrls(
 
 function mergeBrowserSiteUrls(previousUrls: string[], nextUrl: string | undefined): string[] {
   const normalizedNextUrl = normalizeBrowserDisplayUrl(nextUrl)
-  if (!normalizedNextUrl) {
-    return normalizeBrowserSiteUrls(previousUrls)
-  }
+  if (!normalizedNextUrl) return normalizeBrowserSiteUrls(previousUrls)
 
   return normalizeBrowserSiteUrls([normalizedNextUrl, ...previousUrls])
 }
@@ -158,27 +152,21 @@ function mergeBrowserNavigationHistory(
   )
   const normalizedNextUrl = normalizeBrowserDisplayUrl(nextUrl)
 
-  if (!normalizedNextUrl) {
-    return {
+  if (!normalizedNextUrl) return {
       entries: previousEntries,
       index: previousIndex,
     }
-  }
 
-  if (previousIndex >= 0 && previousEntries[previousIndex]?.url === normalizedNextUrl) {
-    return {
+  if (previousIndex >= 0 && previousEntries[previousIndex]?.url === normalizedNextUrl) return {
       entries: previousEntries,
       index: previousIndex,
     }
-  }
 
   for (let index = previousEntries.length - 1; index >= 0; index -= 1) {
-    if (previousEntries[index]?.url === normalizedNextUrl) {
-      return {
+    if (previousEntries[index]?.url === normalizedNextUrl) return {
         entries: previousEntries,
         index,
       }
-    }
   }
 
   const baseEntries = previousIndex >= 0 ? previousEntries.slice(0, previousIndex + 1) : []
@@ -261,9 +249,7 @@ export function hasPersistedSessionWorkspace(sessionId: string): boolean {
 export function clearPersistedSessionWorkspace(sessionId: string): void {
   const workspaceMap = loadPersistedWorkspaceMap()
 
-  if (!workspaceMap[sessionId]) {
-    return
-  }
+  if (!workspaceMap[sessionId]) return
 
   delete workspaceMap[sessionId]
   persistWorkspaceMap(workspaceMap)

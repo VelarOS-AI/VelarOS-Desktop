@@ -38,16 +38,12 @@ function detectMissingCommandRequirement(
   const missingByCode = code === "ENOENT";
   const missingByText = /command not found|not found|not recognized|enoent/i.test(text);
 
-  if (!missingByExit && !missingByCode && !missingByText) {
-    return null;
-  }
+  if (!missingByExit && !missingByCode && !missingByText) return null;
 
   const command =
     extractCommandFromText(text) ??
     input.command.trim();
-  if (!command) {
-    return null;
-  }
+  if (!command) return null;
 
   return createMissingCommandRequirement({
     command,
@@ -87,9 +83,7 @@ function extractCommandFromText(text: string): Nullable<string> {
   for (const pattern of patterns) {
     const match = text.match(pattern);
     const command = match?.[1]?.trim();
-    if (command) {
-      return command;
-    }
+    if (command) return command;
   }
 
   return null;

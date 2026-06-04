@@ -46,9 +46,7 @@ export function clampChatComposerInput(input: string): {
   value: string
   truncated: boolean
 } {
-  if (input.length <= ChatComposerInputMaxChars) {
-    return { value: input, truncated: false }
-  }
+  if (input.length <= ChatComposerInputMaxChars) return { value: input, truncated: false }
 
   return {
     value: input.slice(0, ChatComposerInputMaxChars),
@@ -69,24 +67,20 @@ export function getImageAttachmentLimitViolation(
       continue
     }
 
-    if (file.size > ChatComposerImageMaxBytesPerFile) {
-      return {
+    if (file.size > ChatComposerImageMaxBytesPerFile) return {
         kind: 'image-file',
         fileName: file.name,
         actualBytes: file.size,
         maxBytes: ChatComposerImageMaxBytesPerFile,
       }
-    }
 
     totalBytes += file.size
 
-    if (totalBytes > ChatComposerImageMaxBytesTotal) {
-      return {
+    if (totalBytes > ChatComposerImageMaxBytesTotal) return {
         kind: 'image-total',
         actualBytes: totalBytes,
         maxBytes: ChatComposerImageMaxBytesTotal,
       }
-    }
   }
 
   return null
@@ -98,26 +92,20 @@ export function getChatComposerDraftLimitViolation({
 }: ChatComposerDraftLimitInput): Nullable<ChatComposerLimitViolation> {
   const normalizedInput = input.trim()
 
-  if (normalizedInput.length > ChatComposerInputMaxChars) {
-    return {
+  if (normalizedInput.length > ChatComposerInputMaxChars) return {
       kind: 'input',
       actualChars: normalizedInput.length,
       maxChars: ChatComposerInputMaxChars,
     }
-  }
 
   const attachmentViolation = getImageAttachmentLimitViolation(files)
-  if (attachmentViolation) {
-    return attachmentViolation
-  }
+  if (attachmentViolation) return attachmentViolation
 
-  if (normalizedInput.length > ChatComposerRequestTextMaxChars) {
-    return {
+  if (normalizedInput.length > ChatComposerRequestTextMaxChars) return {
       kind: 'request',
       actualChars: normalizedInput.length,
       maxChars: ChatComposerRequestTextMaxChars,
     }
-  }
 
   return null
 }

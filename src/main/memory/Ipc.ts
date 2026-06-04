@@ -173,9 +173,7 @@ class MemoryIpc extends IpcEndpoint {
     trigger: MemoryCreateFromChatQaInput['trigger'],
     callback: () => T
   ): T {
-    if ((trigger ?? 'manual') === 'model') {
-      return embeddingChatProviderContext.runWithAnswerEmbedding(callback)
-    }
+    if ((trigger ?? 'manual') === 'model') return embeddingChatProviderContext.runWithAnswerEmbedding(callback)
     return this.runWithManualEmbedding(callback)
   }
 }

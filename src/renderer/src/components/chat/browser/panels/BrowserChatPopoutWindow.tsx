@@ -73,9 +73,7 @@ export function BrowserChatPopoutWindow({
     enable: isPresent(container),
     target: (): Window | undefined => {
       const w = popoutWindowRef.current
-      if (!w) {
-        return undefined
-      }
+      if (!w) return undefined
       return w
     },
   })
@@ -108,9 +106,7 @@ export function BrowserChatPopoutWindow({
 
   useEffect(() => {
     const popoutWindow = popoutWindowRef.current
-    if (!popoutWindow || popoutWindow.closed) {
-      return
-    }
+    if (!popoutWindow || popoutWindow.closed) return
 
     popoutWindow.document.title = title
   }, [title])

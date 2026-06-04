@@ -56,9 +56,7 @@ export function useChatConfigState({
       const currentSerialized = serializeChatConfig(configRef.current)
       const nextSerialized = serializeChatConfig(normalizedConfig)
 
-      if (currentSerialized === nextSerialized) {
-        return
-      }
+      if (currentSerialized === nextSerialized) return
 
       setError(null)
       setConfigState(normalizedConfig)
@@ -82,9 +80,7 @@ export function useChatConfigState({
   )
 
   useEffect(() => {
-    if (!isReady) {
-      return
-    }
+    if (!isReady) return
 
     const isOpenRouterProvider = isOpenRouterCompatibleProvider(config.provider)
     const useFreeModelsForDebug = isOpenRouterProvider && config.model === OpenRouterFreeModelId
@@ -122,9 +118,7 @@ export function useChatConfigState({
       const loadedConfig = buildLoadedChatConfig(data)
       const normalizedConfig = normalizeChatConfig(loadedConfig)
 
-      if (!isActive(generation)) {
-        return
-      }
+      if (!isActive(generation)) return
 
       setConfigState(normalizedConfig)
       rememberPersistedConfig(loadedConfig)
@@ -135,9 +129,7 @@ export function useChatConfigState({
         void persistConfig(normalizedConfig, { silent: true })
       }
     } catch (loadError: any) {
-      if (!isActive(generation)) {
-        return
-      }
+      if (!isActive(generation)) return
 
       setError(AppError.from(loadError, 'IPC'))
       setIsReady(true)
@@ -170,9 +162,7 @@ export function useChatConfigState({
 
   const updateModel = useCallback(
     async (model: string): Promise<void> => {
-      if (configRef.current.model === model) {
-        return
-      }
+      if (configRef.current.model === model) return
 
       await updateConfig({ model }, { persist: 'immediate' })
     },

@@ -59,9 +59,7 @@ export function getVisibleSections({
     .map((section) => ({
       ...section,
       entries: section.entries.filter((entry) => {
-        if (!normalizedQuery) {
-          return true
-        }
+        if (!normalizedQuery) return true
 
         return getEntrySearchText(entry, section.title, t).includes(normalizedQuery)
       }),

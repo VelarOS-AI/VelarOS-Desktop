@@ -333,9 +333,7 @@ export function WorkbenchSettingsDialog({
   const pluginDescriptors = useMemo(() => getDownloadableWorkbenchLanguagePlugins(), [])
   const filteredPluginDescriptors = useMemo(() => {
     const query = pluginQuery.trim().toLowerCase()
-    if (!query) {
-      return pluginDescriptors
-    }
+    if (!query) return pluginDescriptors
 
     return pluginDescriptors.filter((plugin) =>
       [plugin.id, plugin.label, plugin.packageName, ...plugin.extensions, ...plugin.languages]
@@ -362,9 +360,7 @@ export function WorkbenchSettingsDialog({
   }, [project?.rootPath])
 
   useEffect(() => {
-    if (!open || activeSection !== 'ai-rules') {
-      return
-    }
+    if (!open || activeSection !== 'ai-rules') return
 
     void refreshProjectAiRules()
   }, [activeSection, open, refreshProjectAiRules])
@@ -389,9 +385,7 @@ export function WorkbenchSettingsDialog({
     }
   }, [])
 
-  if (!open) {
-    return null
-  }
+  if (!open) return null
 
   function closeDialog(): void {
     onOpenChange(false)
@@ -418,26 +412,20 @@ export function WorkbenchSettingsDialog({
     }
 
     const shortcut = shortcutFromWorkbenchKeyboardEvent(event.nativeEvent)
-    if (!shortcut) {
-      return
-    }
+    if (!shortcut) return
 
     onSetShortcut(action, shortcut)
     setCapturingAction(null)
   }
 
   function installLanguagePlugin(plugin: WorkbenchLanguagePluginDescriptor): void {
-    if (downloadedPluginIds.has(plugin.id)) {
-      return
-    }
+    if (downloadedPluginIds.has(plugin.id)) return
 
     setDownloadedPluginIds(markWorkbenchLanguagePluginDownloaded(plugin.id))
   }
 
   async function createProjectAiRulesFile(): Promise<void> {
-    if (!onCreateProjectAiRulesFile) {
-      return
-    }
+    if (!onCreateProjectAiRulesFile) return
 
     setIsCreatingProjectAiRulesFile(true)
     setProjectAiRulesError(null)

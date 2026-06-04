@@ -195,13 +195,11 @@ class HistoryHelper {
 
     // 调用方（如 prepareHistory）若已确认请求时会再走 sanitizeHistoryForProvider 做 per-message 预算/截断，
     // 可设置 skipPerMessageBudget 跳过这里的重复计算，避免每个 turn 双重 sanitize 同一份消息体。
-    if (flags?.skipPerMessageBudget) {
-      return {
+    if (flags?.skipPerMessageBudget) return {
         history: sanitized,
         removedMessages,
         changedMessages,
       }
-    }
 
     const budgeted = sanitizeModelHistory(sanitized, options)
 
@@ -222,8 +220,7 @@ class HistoryHelper {
     const estimatedBefore = this.estimateContextUsage(model, systemPrompt, history, options)
     const triggerPercent = policy.triggerPercent ?? this.compactionPercent
     const targetPercent = this.resolveCompactionTargetPercent(policy)
-    if (estimatedBefore.percent < triggerPercent) {
-      return {
+    if (estimatedBefore.percent < triggerPercent) return {
         compacted: false,
         history,
         estimatedBefore,
@@ -233,7 +230,6 @@ class HistoryHelper {
         keptRecentTurns: 0,
         targetPercent,
       }
-    }
 
     let currentHistory = history
     let currentEstimate = estimatedBefore
@@ -269,8 +265,7 @@ class HistoryHelper {
       passes += 1
     }
 
-    if (!passes) {
-      return {
+    if (!passes) return {
         compacted: false,
         history,
         estimatedBefore,
@@ -280,7 +275,6 @@ class HistoryHelper {
         keptRecentTurns: 0,
         targetPercent,
       }
-    }
 
     return {
       compacted: true,
@@ -310,16 +304,12 @@ class HistoryHelper {
     const turns = this.splitHistoryIntoTurns(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message)),
     )
-    if (turns.length <= this.minRecentTurnsToKeep) {
-      return null
-    }
+    if (turns.length <= this.minRecentTurnsToKeep) return null
 
     const olderTurns = turns.slice(0, turns.length - this.minRecentTurnsToKeep)
     const recentTurns = turns.slice(-this.minRecentTurnsToKeep)
     const olderMessages = olderTurns.flatMap((turn) => turn.messages)
-    if (olderMessages.isEmpty) {
-      return null
-    }
+    if (olderMessages.isEmpty) return null
 
     return {
       olderMessages,
@@ -351,9 +341,7 @@ class HistoryHelper {
 
   public buildFallbackHistory(history: ModelMessage[]): ModelMessage[] {
     const lastUserMessage = [...history].reverse().find((message) => message.role === 'user')
-    if (lastUserMessage) {
-      return [lastUserMessage]
-    }
+    if (lastUserMessage) return [lastUserMessage]
 
     const lastAssistantPreview = [...history]
       .reverse()
@@ -361,14 +349,12 @@ class HistoryHelper {
     const preview = lastAssistantPreview
       ? this.summaryHelper.previewText(this.messageHelper.extractTextContent(lastAssistantPreview))
       : null
-    if (preview) {
-      return [
+    if (preview) return [
         {
           role: 'user',
           content: `继续处理刚才的任务。最近上下文摘要：${preview}`,
         },
       ]
-    }
 
     return [
       {
@@ -411,16 +397,12 @@ class HistoryHelper {
     const turns = this.splitHistoryIntoTurns(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message))
     )
-    if (turns.isEmpty) {
-      return null
-    }
+    if (turns.isEmpty) return null
 
     const maxKeepRecentTurns = this.summaryHelper.hasSummarySections(existingSummarySections)
       ? turns.length
       : turns.length - 1
-    if (maxKeepRecentTurns < this.minRecentTurnsToKeep) {
-      return null
-    }
+    if (maxKeepRecentTurns < this.minRecentTurnsToKeep) return null
 
     let strongestReduction: Nullable<HistoryCompactionCandidate> = null
 
@@ -462,18 +444,14 @@ class HistoryHelper {
         keptRecentTurns: keepRecentTurns,
       }
 
-      if (estimatedAfter.percent <= targetPercent) {
-        return candidate
-      }
+      if (estimatedAfter.percent <= targetPercent) return candidate
 
       if (!strongestReduction || this.isStrongerReductionCandidate(candidate, strongestReduction)) {
         strongestReduction = candidate
       }
     }
 
-    if (!strongestReduction) {
-      return null
-    }
+    if (!strongestReduction) return null
 
     const madeProgress =
       strongestReduction.estimatedAfter.estimatedTokens < estimatedBefore.estimatedTokens
@@ -485,21 +463,15 @@ class HistoryHelper {
     candidate: HistoryCompactionCandidate,
     currentBest: HistoryCompactionCandidate,
   ): boolean {
-    if (candidate.estimatedAfter.estimatedTokens !== currentBest.estimatedAfter.estimatedTokens) {
-      return candidate.estimatedAfter.estimatedTokens < currentBest.estimatedAfter.estimatedTokens
-    }
+    if (candidate.estimatedAfter.estimatedTokens !== currentBest.estimatedAfter.estimatedTokens) return candidate.estimatedAfter.estimatedTokens < currentBest.estimatedAfter.estimatedTokens
 
-    if (candidate.history.length !== currentBest.history.length) {
-      return candidate.history.length < currentBest.history.length
-    }
+    if (candidate.history.length !== currentBest.history.length) return candidate.history.length < currentBest.history.length
 
     return candidate.keptRecentTurns < currentBest.keptRecentTurns
   }
 
   private resolveCompactionTargetPercent(policy: HistoryCompactionPolicy): number {
-    if (isFiniteNumber(policy.targetPercent)) {
-      return Math.max(1, Math.min(policy.targetPercent, 100))
-    }
+    if (isFiniteNumber(policy.targetPercent)) return Math.max(1, Math.min(policy.targetPercent, 100))
 
     return this.getCompactionTargetPercent()
   }

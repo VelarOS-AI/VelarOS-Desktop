@@ -92,9 +92,7 @@ class StreamConsumer {
     let pendingRawTextFallback = ''
     let hasTextOutput = false
     const flushPendingRawTextFallback = (): void => {
-      if (hasTextOutput || !pendingRawTextFallback) {
-        return
-      }
+      if (hasTextOutput || !pendingRawTextFallback) return
 
       hasTextOutput = true
       this.appendTextDelta(pendingRawTextFallback, turnState, args.events, (text) => {
@@ -283,9 +281,7 @@ class StreamConsumer {
       isNotNull(diagnostics.reasoningTokens) ||
       isNotNull(diagnostics.costUsd)
 
-    if (!hasProviderUsage) {
-      return
-    }
+    if (!hasProviderUsage) return
 
     // 把真实输入 token 暴露给上层 turn helper，用于 MMU 用量校准反馈。
     turnState.inputTokens = diagnostics.inputTokens
@@ -312,9 +308,7 @@ class StreamConsumer {
     events: Pick<StreamConsumerEvents, 'emitTextDelta'>,
     appendCurrentText: (text: string) => void
   ): void {
-    if (!text) {
-      return
-    }
+    if (!text) return
 
     appendCurrentText(text)
     turnState.accumulatedText += text

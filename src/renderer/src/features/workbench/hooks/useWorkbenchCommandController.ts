@@ -107,9 +107,7 @@ export function useWorkbenchCommandController({
         setTerminalSessions((current) => [...current, session])
         setActiveTerminalSessionId(result.sessionId)
       } catch (error) {
-        if (activeProjectRef.current?.id !== owningProjectId) {
-          return
-        }
+        if (activeProjectRef.current?.id !== owningProjectId) return
 
         const appError = AppError.from(error)
         messageLatest.current.error({
@@ -160,9 +158,7 @@ export function useWorkbenchCommandController({
 
   const runCommand = useMemoizedFn(async (commandOverride?: string): Promise<void> => {
     const projectNow = activeProjectRef.current
-    if (!projectNow || isRunningCommandRef.current) {
-      return
-    }
+    if (!projectNow || isRunningCommandRef.current) return
 
     const command = (commandOverride ?? commandInput).trim()
     if (!command) {
@@ -194,9 +190,7 @@ export function useWorkbenchCommandController({
         })
       )
 
-      if (activeProjectRef.current?.id !== owningProjectId || activeRunIdRef.current !== runId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId || activeRunIdRef.current !== runId) return
 
       setCommandResult(result)
       const resultFooter = [
@@ -223,9 +217,7 @@ export function useWorkbenchCommandController({
         })
       )
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId || activeRunIdRef.current !== runId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId || activeRunIdRef.current !== runId) return
 
       const appError = AppError.from(error)
       setRunOutputLines((current) =>
@@ -262,14 +254,10 @@ export function useWorkbenchCommandController({
 
   const runTerminalInput = useMemoizedFn(async (sessionId: string): Promise<void> => {
     const session = terminalSessionsRef.current.find((candidate) => candidate.id === sessionId)
-    if (!session || !session.isRunning) {
-      return
-    }
+    if (!session || !session.isRunning) return
 
     const command = session.input.trimEnd()
-    if (!command.trim()) {
-      return
-    }
+    if (!command.trim()) return
 
     setTerminalSessions((current) =>
       current.map((candidate) =>

@@ -158,9 +158,7 @@ function compactSearchHints(items: ReadonlyArray<LooseOptional<string>>): string
 
 function capabilitySearchHints(tool: ToolDescriptor): string[] {
   const capabilities = tool.capabilities
-  if (!capabilities) {
-    return []
-  }
+  if (!capabilities) return []
 
   return compactSearchHints([
     capabilities.effectKind,
@@ -202,15 +200,9 @@ function searchHintsForTool(input: {
 
 function riskForTool(tool: ToolDescriptor): ToolSpacePageRisk {
   const permissions = tool.permissions ?? []
-  if (permissions.includes('process:exec:unsafe')) {
-    return 'destructive'
-  }
-  if (permissions.some((permission) => permission.startsWith('process:exec'))) {
-    return 'execute'
-  }
-  if (permissions.some((permission) => ['fs:write', 'memory:write'].includes(permission))) {
-    return 'write'
-  }
+  if (permissions.includes('process:exec:unsafe')) return 'destructive'
+  if (permissions.some((permission) => permission.startsWith('process:exec'))) return 'execute'
+  if (permissions.some((permission) => ['fs:write', 'memory:write'].includes(permission))) return 'write'
   if (
     permissions.some((permission) =>
       [
@@ -222,25 +214,19 @@ function riskForTool(tool: ToolDescriptor): ToolSpacePageRisk {
         'system:app',
       ].includes(permission)
     )
-  ) {
-    return 'external'
-  }
+  ) return 'external'
   if (
     permissions.some((permission) =>
       ['fs:read', 'memory:read', 'workspace:root'].includes(permission)
     )
-  ) {
-    return 'read'
-  }
+  ) return 'read'
   return 'none'
 }
 
 function schemaPolicyForToolAvailability(
   availability: ToolDiscoveryAvailability
 ): ToolSpaceSchemaPolicy {
-  if (availability === 'visible') {
-    return 'full'
-  }
+  if (availability === 'visible') return 'full'
   return 'preview'
 }
 
@@ -279,12 +265,8 @@ function reason(
 function reasonForCategoryAccess(
   unavailableReason: Nullable<ToolCategoryUnavailableReason>
 ): Nullable<ToolSpaceReason> {
-  if (unavailableReason === 'missing-workspace') {
-    return reason('workspace', 'missing_root', '当前没有可用工作区 root。')
-  }
-  if (unavailableReason === 'browser-mode-isolation') {
-    return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
-  }
+  if (unavailableReason === 'missing-workspace') return reason('workspace', 'missing_root', '当前没有可用工作区 root。')
+  if (unavailableReason === 'browser-mode-isolation') return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
   return null
 }
 
@@ -297,9 +279,7 @@ function runtimeUnavailableMessage(toolName: LooseOptional<string>): string {
     case 'update_plan':
       return 'update_plan 需要 plan 提示能力启用；简单任务可直接执行，复杂任务需先启用计划能力后再维护计划。'
     default:
-      if (toolName?.startsWith('browser_')) {
-        return '该 browser 操作工具需要当前会话已有 active browser site；请先调用 enter_browser_site 进入目标网站，成功后再重新查看或调用该浏览器工具。'
-      }
+      if (toolName?.startsWith('browser_')) return '该 browser 操作工具需要当前会话已有 active browser site；请先调用 enter_browser_site 进入目标网站，成功后再重新查看或调用该浏览器工具。'
       return '工具注册存在，但当前运行态不可用；通常由角色模式、workspace、prompt feature、插件或工具 isAvailable 条件阻止。'
   }
 }
@@ -593,9 +573,7 @@ function isPromptFeatureEffectivelyEnabled(
   enabledFeatures: ReadonlySet<ChatPromptFeatureId>,
   feature: ChatPromptFeatureId
 ): boolean {
-  if (enabledFeatures.has(feature)) {
-    return true
-  }
+  if (enabledFeatures.has(feature)) return true
 
   return feature !== 'office' && isOfficePromptFeature(feature) && enabledFeatures.has('office')
 }
@@ -706,12 +684,8 @@ function hasRuntimeToolInWorkspaceBundle(
 }
 
 function schemaPolicyFromCapabilityPage(page: ToolCapabilityPage): ToolSpaceSchemaPolicy {
-  if (page.schemaPolicy === 'full' || page.schemaPolicy === 'preview') {
-    return page.schemaPolicy
-  }
-  if (page.schemaPolicy === 'none') {
-    return 'none'
-  }
+  if (page.schemaPolicy === 'full' || page.schemaPolicy === 'preview') return page.schemaPolicy
+  if (page.schemaPolicy === 'none') return 'none'
   return 'hidden'
 }
 
@@ -831,9 +805,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
 function buildToolSpaceCategoryFilter(
   categoryIds: readonly ToolCategoryId[]
 ): Nullable<Set<ToolCategoryId>> {
-  if (categoryIds.isEmpty) {
-    return null
-  }
+  if (categoryIds.isEmpty) return null
 
   return new Set<ToolCategoryId>([
     ...categoryIds,
@@ -842,18 +814,10 @@ function buildToolSpaceCategoryFilter(
 }
 
 function matchReasonForToolSpacePage(card: ToolSpacePage): string {
-  if (card.availability === 'visible') {
-    return '工具页已驻留，可直接调用完整 schema。'
-  }
-  if (card.availability === 'loadable') {
-    return '工具页可按需换入；调用前用 tool_replace page-in。'
-  }
-  if (card.availability === 'requires_approval') {
-    return '能力尚未启用；需要先通过 tool_replace 请求授权。'
-  }
-  if (card.availability === 'requires_user_action') {
-    return '能力依赖用户手动开启插件、连接器或工作区。'
-  }
+  if (card.availability === 'visible') return '工具页已驻留，可直接调用完整 schema。'
+  if (card.availability === 'loadable') return '工具页可按需换入；调用前用 tool_replace page-in。'
+  if (card.availability === 'requires_approval') return '能力尚未启用；需要先通过 tool_replace 请求授权。'
+  if (card.availability === 'requires_user_action') return '能力依赖用户手动开启插件、连接器或工作区。'
   return '当前运行环境、权限、系统设置或角色边界不可用。'
 }
 

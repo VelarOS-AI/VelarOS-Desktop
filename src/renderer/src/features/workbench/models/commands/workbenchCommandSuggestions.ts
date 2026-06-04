@@ -16,17 +16,11 @@ export function inferPackageManagerCommand(
 ): PackageManagerCommand {
   const names = new Set(rootEntries.map((entry) => entry.name))
 
-  if (names.has('bun.lock') || names.has('bun.lockb')) {
-    return 'bun'
-  }
+  if (names.has('bun.lock') || names.has('bun.lockb')) return 'bun'
 
-  if (names.has('pnpm-lock.yaml')) {
-    return 'pnpm'
-  }
+  if (names.has('pnpm-lock.yaml')) return 'pnpm'
 
-  if (names.has('yarn.lock')) {
-    return 'yarn'
-  }
+  if (names.has('yarn.lock')) return 'yarn'
 
   return 'npm'
 }
@@ -35,10 +29,8 @@ function compareScriptNames(left: string, right: string): number {
   const leftPriority = COMMON_SCRIPT_PRIORITY.indexOf(left)
   const rightPriority = COMMON_SCRIPT_PRIORITY.indexOf(right)
 
-  if (leftPriority !== -1 || rightPriority !== -1) {
-    return (leftPriority === -1 ? COMMON_SCRIPT_PRIORITY.length : leftPriority) -
+  if (leftPriority !== -1 || rightPriority !== -1) return (leftPriority === -1 ? COMMON_SCRIPT_PRIORITY.length : leftPriority) -
       (rightPriority === -1 ? COMMON_SCRIPT_PRIORITY.length : rightPriority)
-  }
 
   return left.localeCompare(right)
 }
@@ -62,14 +54,10 @@ export function buildPackageScriptCommandSuggestions(
     return []
   }
 
-  if (!manifest || !isObject(manifest)) {
-    return []
-  }
+  if (!manifest || !isObject(manifest)) return []
 
   const scripts = (manifest as Record<string, unknown>).scripts
-  if (!isPlainObject(scripts)) {
-    return []
-  }
+  if (!isPlainObject(scripts)) return []
 
   return Object.entries(scripts)
     .filter(([, value]) => isNonBlankString(value))

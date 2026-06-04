@@ -361,9 +361,7 @@ const runCommand = defineSystemTool<{
       plan.isDangerous
     )
 
-    if (!result.backgroundProcess) {
-      return result
-    }
+    if (!result.backgroundProcess) return result
 
     return {
       ...result,

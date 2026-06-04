@@ -79,9 +79,7 @@ export function recordOrchestratorToolTrace(input: {
   reason: string
 }): void {
   const snapshot = input.snapshot
-  if (!snapshot || !isOrchestratorPolicyActive(snapshot)) {
-    return
-  }
+  if (!snapshot || !isOrchestratorPolicyActive(snapshot)) return
 
   try {
     input.toolContext.orchestrator!.recordTrace({

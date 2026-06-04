@@ -25,19 +25,13 @@ export function useWorkspaceFilesChangedRefresh({
   onChanged,
 }: UseWorkspaceFilesChangedRefreshOptions): void {
   const handleChanged = useMemoizedFn((event: SystemWorkspaceFilesChangedEvent): void => {
-    if (!enabled || refreshInFlightRef?.current) {
-      return
-    }
+    if (!enabled || refreshInFlightRef?.current) return
 
     const scopedSessionId = sessionId?.trim() || null
-    if (scopedSessionId && !event.sessionIds.includes(scopedSessionId)) {
-      return
-    }
+    if (scopedSessionId && !event.sessionIds.includes(scopedSessionId)) return
 
     const scopedRootPath = normalizeRootPath(rootPath)
-    if (scopedRootPath && normalizeRootPath(event.rootPath) !== scopedRootPath) {
-      return
-    }
+    if (scopedRootPath && normalizeRootPath(event.rootPath) !== scopedRootPath) return
 
     void onChanged(event)
   })

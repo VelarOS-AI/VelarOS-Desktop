@@ -14,9 +14,7 @@ export function prepareStreamdownMarkdownText(markdown: string): string {
 
   return lines
     .map((part) => {
-      if (part === '\n') {
-        return part
-      }
+      if (part === '\n') return part
 
       const fenceMatch = part.match(FenceLinePattern)
       if (fenceMatch) {
@@ -29,9 +27,7 @@ export function prepareStreamdownMarkdownText(markdown: string): string {
         return part
       }
 
-      if (fenceDelimiter) {
-        return part
-      }
+      if (fenceDelimiter) return part
 
       return prepareInlineMarkdownText(part)
     })
@@ -106,32 +102,24 @@ function guardLiteralDollars(text: string): string {
 
 function findClosingDoubleDollar(text: string, startIndex: number): number {
   for (let index = startIndex; index < text.length - 1; index += 1) {
-    if (text[index] === '$' && text[index + 1] === '$' && !isEscapedAt(text, index)) {
-      return index
-    }
+    if (text[index] === '$' && text[index + 1] === '$' && !isEscapedAt(text, index)) return index
   }
 
   return -1
 }
 
 function findInlineMathClosingDollar(text: string, openingIndex: number): number {
-  if (!isPotentialInlineMathOpening(text, openingIndex)) {
-    return -1
-  }
+  if (!isPotentialInlineMathOpening(text, openingIndex)) return -1
 
   for (let index = openingIndex + 1; index < text.length; index += 1) {
     if (text[index] !== '$' || isEscapedAt(text, index)) {
       continue
     }
 
-    if (text[index + 1] === '$') {
-      return -1
-    }
+    if (text[index + 1] === '$') return -1
 
     const content = text.slice(openingIndex + 1, index)
-    if (isPotentialInlineMathClosing(text, index) && isLikelyInlineMathContent(content)) {
-      return index
-    }
+    if (isPotentialInlineMathClosing(text, index) && isLikelyInlineMathContent(content)) return index
   }
 
   return -1
@@ -141,9 +129,7 @@ function isPotentialInlineMathOpening(text: string, index: number): boolean {
   const previous = text[index - 1] ?? ''
   const next = text[index + 1] ?? ''
 
-  if (!next || /\s/.test(next) || next === '{') {
-    return false
-  }
+  if (!next || /\s/.test(next) || next === '{') return false
 
   return !/[A-Za-z0-9_]/.test(previous)
 }
@@ -152,9 +138,7 @@ function isPotentialInlineMathClosing(text: string, index: number): boolean {
   const previous = text[index - 1] ?? ''
   const next = text[index + 1] ?? ''
 
-  if (!previous || /\s/.test(previous)) {
-    return false
-  }
+  if (!previous || /\s/.test(previous)) return false
 
   return !/[A-Za-z0-9_$]/.test(next)
 }
@@ -167,9 +151,7 @@ function isLikelyInlineMathContent(content: string): boolean {
     trimmed.includes('\n') ||
     trimmed.includes('$') ||
     PlainCurrencyAmountPattern.test(trimmed)
-  ) {
-    return false
-  }
+  ) return false
 
   return (
     SingleIdentifierPattern.test(trimmed) ||

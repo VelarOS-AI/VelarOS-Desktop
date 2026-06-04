@@ -22,9 +22,7 @@ export interface DefaultEditorSelectRowProps {
 }
 
 function renderEditorIcon(option: DefaultEditorSelectOption): ReactElement | undefined {
-  if (!option.iconDataUrl) {
-    return undefined
-  }
+  if (!option.iconDataUrl) return undefined
 
   return <img className={styles.icon} src={option.iconDataUrl} alt="" title={option.label} />
 }

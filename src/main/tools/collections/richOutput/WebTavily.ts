@@ -45,9 +45,7 @@ const WebSearchProviderEnvName = 'VELAROS_WEB_SEARCH_PROVIDER'
 function resolveTavilyTransport(): TavilyTransport {
   const configured = String(process.env[WebSearchProviderEnvName] || '').trim().toLowerCase()
 
-  if (!configured) {
-    return 'airjelly'
-  }
+  if (!configured) return 'airjelly'
 
   switch (configured) {
     case 'airjelly':
@@ -202,15 +200,11 @@ export async function tavilyExtract(
 }
 
 function normalizeTavilySearchResults(results: any): TavilySearchResult[] {
-  if (!isArray(results)) {
-    return []
-  }
+  if (!isArray(results)) return []
 
   return results
     .map((item) => {
-      if (!item || !isObject(item)) {
-        return null
-      }
+      if (!item || !isObject(item)) return null
 
       const record = item as {
         title?: unknown
@@ -224,9 +218,7 @@ function normalizeTavilySearchResults(results: any): TavilySearchResult[] {
       const rawScore = isNumber(record.score) ? record.score : 0
       const score = Number.isFinite(rawScore) ? rawScore : 0
 
-      if (!url || !content) {
-        return null
-      }
+      if (!url || !content) return null
 
       return {
         title: title || url,

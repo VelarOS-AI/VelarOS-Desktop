@@ -37,9 +37,7 @@ function createChatStreamingStore(): ChatStreamingStore {
 }
 
 function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): ChatStreamingStore {
-  if (!candidate) {
-    return createChatStreamingStore()
-  }
+  if (!candidate) return createChatStreamingStore()
 
   const legacyConsumers =
     (candidate as { sessionKernels?: Map<string, ChatStreamConsumer> }).sessionKernels ??

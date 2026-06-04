@@ -98,9 +98,7 @@ export function getGuidelines(modules: GuidelineModule[]): string {
   const seen = new Set<GuidelineModule>()
   // 去重保序，避免模型重复请求同一模块导致说明膨胀。
   const sections = selectedModules.flatMap((module) => {
-    if (seen.has(module)) {
-      return []
-    }
+    if (seen.has(module)) return []
 
     seen.add(module)
     return [ModuleGuidelines[module]]

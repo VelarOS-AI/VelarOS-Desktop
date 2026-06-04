@@ -32,9 +32,7 @@ function getActionIcon(item: ChatActionItem): ReactElement {
 }
 
 function getFileKindClass(item: ChatActionItem): Nullable<keyof typeof styles> {
-  if (item.action === 'log') {
-    return null
-  }
+  if (item.action === 'log') return null
 
   switch (getFilePresentationKind({ fileName: getActionFileName(item) })) {
     case 'archive':
@@ -87,13 +85,9 @@ export const MessageActionRow = memo(
       }
     }
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-      if (!clickable || event.defaultPrevented) {
-        return
-      }
+      if (!clickable || event.defaultPrevented) return
 
-      if (event.key !== 'Enter' && event.key !== ' ') {
-        return
-      }
+      if (event.key !== 'Enter' && event.key !== ' ') return
 
       event.preventDefault()
       onClick?.(item)

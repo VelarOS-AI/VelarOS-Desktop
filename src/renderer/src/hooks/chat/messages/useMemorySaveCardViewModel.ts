@@ -39,9 +39,7 @@ export function useMemorySaveCardViewModel({
   const isDeleted = deleteStatus === 'deleted'
 
   const deleteMemory = useLockFn(async (): Promise<void> => {
-    if (deleteStatus !== 'idle') {
-      return
-    }
+    if (deleteStatus !== 'idle') return
 
     setDeleteStatus('deleting')
 

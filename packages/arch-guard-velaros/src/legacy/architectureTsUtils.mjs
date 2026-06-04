@@ -17,9 +17,7 @@ function unwrapTsExpression(expression) {
 }
 
 function getTsPropertyNameText(name) {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
-    return name.text
-  }
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
 
   return null
 }
@@ -44,9 +42,7 @@ function findExportedMessagesObject(sourceFile) {
       if (!declaration.name.text.endsWith('Messages')) continue
 
       const initializer = unwrapTsExpression(declaration.initializer)
-      if (ts.isObjectLiteralExpression(initializer)) {
-        return initializer
-      }
+      if (ts.isObjectLiteralExpression(initializer)) return initializer
     }
   }
 

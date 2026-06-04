@@ -39,9 +39,7 @@ export function QuickOpen({
   )
 
   useEffect(() => {
-    if (!isOpen) {
-      return
-    }
+    if (!isOpen) return
 
     setQuery('')
     setActiveIndex(0)
@@ -66,9 +64,7 @@ export function QuickOpen({
     row?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex])
 
-  if (!isOpen) {
-    return null
-  }
+  if (!isOpen) return null
 
   function selectItem(path: string): void {
     onClose()

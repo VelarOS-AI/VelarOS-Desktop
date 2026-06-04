@@ -113,9 +113,7 @@ class ExecutionInteractionFacade {
     const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceSessionId)
     if (activeExecutionId) {
       const activeExecution = this.store.require(activeExecutionId)
-      if (statuses.includes(activeExecution.status)) {
-        return activeExecution
-      }
+      if (statuses.includes(activeExecution.status)) return activeExecution
       return null
     }
 

@@ -44,14 +44,10 @@ export function RichToolOutputCard({
   const shouldRenderBody = shouldShowBody && isIntersecting
 
   useEffect(() => {
-    if (!shouldRenderBody) {
-      return undefined
-    }
+    if (!shouldRenderBody) return undefined
 
     const body = bodyRef.current
-    if (!body) {
-      return undefined
-    }
+    if (!body) return undefined
 
     const updateBodyHeight = (): void => {
       setBodyHeight(body.offsetHeight)
@@ -59,9 +55,7 @@ export function RichToolOutputCard({
 
     updateBodyHeight()
 
-    if (!window.ResizeObserver) {
-      return undefined
-    }
+    if (!window.ResizeObserver) return undefined
 
     const observer = new ResizeObserver(updateBodyHeight)
     observer.observe(body)
@@ -69,8 +63,7 @@ export function RichToolOutputCard({
     return () => observer.disconnect()
   }, [children, shouldRenderBody])
 
-  if (compact) {
-    return (
+  if (compact) return (
       <CompactToolRow
         tone={tone}
         icon={icon}
@@ -80,7 +73,6 @@ export function RichToolOutputCard({
         count={statusLabel ?? badge}
       />
     )
-  }
 
   return (
     <RichCardCollapsibleShell

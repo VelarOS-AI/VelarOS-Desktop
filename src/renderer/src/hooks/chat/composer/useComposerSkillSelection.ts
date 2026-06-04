@@ -21,9 +21,7 @@ export function useComposerSkillSelection({
 }: UseComposerSkillSelectionArgs): UseComposerSkillSelectionResult {
   const updateSelectedSkill = useCallback(
     (skillId: string, enabled: boolean): void => {
-      if (!onSelectedSkillIdsChange) {
-        return
-      }
+      if (!onSelectedSkillIdsChange) return
 
       const nextSkillIds = new Set(selectedSkillIds)
 

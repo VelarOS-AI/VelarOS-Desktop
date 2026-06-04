@@ -61,9 +61,7 @@ export function useWorkbenchProjectController() {
     try {
       setIsPicking(true)
       const selectedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
-      if (!selectedPath) {
-        return
-      }
+      if (!selectedPath) return
 
       const currentProjects = projectsRef.current
 

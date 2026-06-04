@@ -39,6 +39,31 @@
   }
 }
 
+.cardHeaderMeta {
+  @apply ml-auto inline-flex shrink-0 items-center gap-1.5;
+}
+
+.headerTerminateButton {
+  @apply inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-semibold;
+  max-width: 96px;
+  border-color: rgba(220, 38, 38, 0.25);
+  color: var(--status-red);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.headerTerminateButton span {
+  @apply truncate;
+}
+
+.headerTerminateButton:hover:not(:disabled) {
+  border-color: rgba(220, 38, 38, 0.42);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.headerTerminateButton:disabled {
+  opacity: 0.62;
+}
+
 .purpose {
   @apply text-[12px] leading-5 text-foreground;
 }
@@ -96,6 +121,30 @@
   color: var(--status-red);
 }
 
+.backgroundInfoRow {
+  @apply mt-1 flex items-start gap-2;
+}
+
+.backgroundInfoCode {
+  @apply mt-0 min-w-0 flex-1;
+}
+
+.backgroundTerminateButton {
+  @apply h-8 shrink-0 gap-1 px-2 text-[11px] font-semibold;
+  border-color: rgba(220, 38, 38, 0.25);
+  color: var(--status-red);
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.backgroundTerminateButton:hover:not(:disabled) {
+  border-color: rgba(220, 38, 38, 0.42);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.spinIcon {
+  animation: command-spin 0.8s linear infinite;
+}
+
 @keyframes command-running-dot {
   0%,
   100% {
@@ -109,8 +158,18 @@
   }
 }
 
+@keyframes command-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .runningStatusDot {
+    animation: none;
+  }
+
+  .spinIcon {
     animation: none;
   }
 }

@@ -70,14 +70,12 @@ class ToolArgsSchemaValidator {
       lastResult = schema.safeParse(current)
     }
 
-    if (lastResult.success) {
-      return {
+    if (lastResult.success) return {
         success: true,
         data: lastResult.data,
         args: current,
         normalized,
       }
-    }
 
     return {
       success: false,
@@ -96,9 +94,7 @@ class ToolArgsSchemaValidator {
   }
 
   public describeValidationHint(toolName: string, issues: string): string {
-    if (toolName === 'velaros_workspace_list_files') {
-      return 'velaros_workspace_list_files requires an explicit result limit. Use maxDepth, not depth; query/glob/extensions filters must include maxDepth. '
-    }
+    if (toolName === 'velaros_workspace_list_files') return 'velaros_workspace_list_files requires an explicit result limit. Use maxDepth, not depth; query/glob/extensions filters must include maxDepth. '
 
     if (toolName === 'velaros_workspace_read') {
       const rangeHint = this.hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])
@@ -174,9 +170,7 @@ class ToolArgsSchemaValidator {
     expected?: unknown
     code?: unknown
   }): Nullable<string> {
-    if (isString(issue.expected)) {
-      return issue.expected.toLowerCase()
-    }
+    if (isString(issue.expected)) return issue.expected.toLowerCase()
 
     const message = issue.message.toLowerCase()
     if (message.includes('expected array')) return 'array'
@@ -189,9 +183,7 @@ class ToolArgsSchemaValidator {
   private readPathValue(root: unknown, path: readonly PropertyKey[]): unknown {
     let current = root
     for (const segment of path) {
-      if (!isObject(current) && !isArray(current)) {
-        return undefined
-      }
+      if (!isObject(current) && !isArray(current)) return undefined
       current = (current as Record<PropertyKey, unknown>)[segment]
     }
     return current
@@ -202,32 +194,22 @@ class ToolArgsSchemaValidator {
 
     let current = root
     for (const segment of path.slice(0, -1)) {
-      if (!isObject(current) && !isArray(current)) {
-        return false
-      }
+      if (!isObject(current) && !isArray(current)) return false
       current = (current as Record<PropertyKey, unknown>)[segment]
     }
 
-    if (!isObject(current) && !isArray(current)) {
-      return false
-    }
+    if (!isObject(current) && !isArray(current)) return false
     const lastSegment = path[path.length - 1]
-    if (!isPresent(lastSegment)) {
-      return false
-    }
+    if (!isPresent(lastSegment)) return false
     ;(current as Record<PropertyKey, unknown>)[lastSegment] = value
     return true
   }
 
   private cloneJsonLikeValue(value: unknown): unknown {
-    if (isArray(value)) {
-      return value.map((item) => this.cloneJsonLikeValue(item))
-    }
-    if (isPlainObject(value)) {
-      return Object.fromEntries(
+    if (isArray(value)) return value.map((item) => this.cloneJsonLikeValue(item))
+    if (isPlainObject(value)) return Object.fromEntries(
         Object.entries(value).map(([key, item]) => [key, this.cloneJsonLikeValue(item)])
       )
-    }
     return value
   }
 
@@ -244,19 +226,13 @@ class ToolArgsSchemaValidator {
     expected: Nullable<string>
   ): { changed: boolean; value: unknown } {
     const trimmed = value.trim()
-    if (trimmed.isEmpty) {
-      return { changed: false, value }
-    }
+    if (trimmed.isEmpty) return { changed: false, value }
 
     if (expected === 'array' || expected === 'object') {
       const parsed = this.parseJsonString(trimmed)
       if (!parsed.ok) return { changed: false, value }
-      if (expected === 'array' && isArray(parsed.value)) {
-        return { changed: true, value: parsed.value }
-      }
-      if (expected === 'object' && isPlainObject(parsed.value)) {
-        return { changed: true, value: parsed.value }
-      }
+      if (expected === 'array' && isArray(parsed.value)) return { changed: true, value: parsed.value }
+      if (expected === 'object' && isPlainObject(parsed.value)) return { changed: true, value: parsed.value }
       return { changed: false, value }
     }
 
@@ -281,9 +257,7 @@ class ToolArgsSchemaValidator {
 
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
       const parsed = this.parseJsonString(trimmed)
-      if (parsed.ok && (isPlainObject(parsed.value) || isArray(parsed.value))) {
-        return { changed: true, value: parsed.value }
-      }
+      if (parsed.ok && (isPlainObject(parsed.value) || isArray(parsed.value))) return { changed: true, value: parsed.value }
     }
 
     return { changed: false, value }
@@ -294,9 +268,7 @@ class ToolArgsSchemaValidator {
     issues: ToolSchemaIssue[]
   ): { args: Record<string, unknown>; changed: boolean } {
     const next = this.cloneJsonLikeValue(args)
-    if (!isPlainObject(next)) {
-      return { args, changed: false }
-    }
+    if (!isPlainObject(next)) return { args, changed: false }
 
     let changed = false
     const seen = new Set<string>()

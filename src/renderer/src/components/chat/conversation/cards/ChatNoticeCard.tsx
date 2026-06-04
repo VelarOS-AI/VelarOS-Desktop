@@ -45,9 +45,7 @@ export function ChatNoticeCard({
   const { t } = useI18n()
   const notice = overrideNotice ?? getChatNoticeMeta(runtime, t)
 
-  if (!notice) {
-    return null
-  }
+  if (!notice) return null
 
   const icon = renderNoticeIcon({ tone: notice.tone })
 

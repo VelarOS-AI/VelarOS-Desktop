@@ -84,8 +84,7 @@ function MemoryRecordDetailImpl({
 }: MemoryRecordDetailProps): ReactElement {
   if (!value) {
     const empty = <div className={styles.emptyState}>{emptyLabel}</div>
-    if (surface === 'plain') {
-      return (
+    if (surface === 'plain') return (
         <div
           data-business-memory-record-detail
           className={StyleUtils.cn(cx("rootPlain", embeddedInDialog && "rootPlainEmbedded"), className)}
@@ -93,7 +92,6 @@ function MemoryRecordDetailImpl({
           {empty}
         </div>
       )
-    }
 
     return (
       <SettingsCard
@@ -180,8 +178,7 @@ function MemoryRecordDetailImpl({
     </div>
   )
 
-  if (surface === 'plain') {
-    return (
+  if (surface === 'plain') return (
       <div
         data-business-memory-record-detail
         className={StyleUtils.cn(cx("rootPlain", embeddedInDialog && "rootPlainEmbedded"), className)}
@@ -189,7 +186,6 @@ function MemoryRecordDetailImpl({
         {body}
       </div>
     )
-  }
 
   return (
     <SettingsCard

@@ -60,9 +60,7 @@ class BuiltInIntegration implements SystemIntegration {
     const editor = options.editor ?? SystemDefaultEditorSystemId
 
     if (editor === SystemDefaultEditorLightId) {
-      if (!(await this.isFile(resolvedPath))) {
-        return this.openPathWithSystemDefault(resolvedPath)
-      }
+      if (!(await this.isFile(resolvedPath))) return this.openPathWithSystemDefault(resolvedPath)
 
       if (!this.options.openLightPath) {
         throw new AppError('PLATFORM', '当前没有可用的 Light 文件窗口。')

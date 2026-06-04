@@ -107,15 +107,12 @@ export function ChatConversationSurface({
   const ChatConversationPaneComponent = useChatConversationPaneLazyLoad(mountConversationPaneLoader)
 
   useEffect(() => {
-    if (!scheduleConversationPanePreload) {
-      return
-    }
+    if (!scheduleConversationPanePreload) return
 
     return scheduleChatConversationPanePreload()
   }, [scheduleConversationPanePreload])
 
-  if (isLanding && !preflightUserActionCard) {
-    return (
+  if (isLanding && !preflightUserActionCard) return (
       <ChatLandingPane
         sessionId={sessionId}
         workspaceVersion={workspaceVersion}
@@ -126,7 +123,6 @@ export function ChatConversationSurface({
         workspaceControl={workspaceControl}
       />
     )
-  }
 
   return ChatConversationPaneComponent ? (
     <ChatConversationPaneComponent

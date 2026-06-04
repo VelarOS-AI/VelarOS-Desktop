@@ -98,13 +98,9 @@ export function renderPageRoute(
   context: PageRouteRenderContext,
   gateContext: PageGateContext
 ): LooseOptional<ReactElement> {
-  if (!isPageVisible(definition, gateContext)) {
-    return <Navigate to={DefaultPagePath} replace />
-  }
+  if (!isPageVisible(definition, gateContext)) return <Navigate to={DefaultPagePath} replace />
 
-  if (definition.sessionKind && definition.sessionKind !== context.currentSessionKind) {
-    return null
-  }
+  if (definition.sessionKind && definition.sessionKind !== context.currentSessionKind) return null
 
   return definition.render(context)
 }

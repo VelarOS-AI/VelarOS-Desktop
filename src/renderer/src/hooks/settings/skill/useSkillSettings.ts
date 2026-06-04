@@ -35,9 +35,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
 
   const filteredEntries = useMemo(() => {
     const q = skillSearchQuery.trim().toLowerCase()
-    if (!q) {
-      return skills.entries
-    }
+    if (!q) return skills.entries
     return skills.entries.filter((skill) => {
       const rolesText = skill.roleIds
         .map((roleId) => getRoleLabel(roleId, t))
@@ -62,9 +60,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
   )
 
   useEffect(() => {
-    if (mode === 'creating') {
-      return
-    }
+    if (mode === 'creating') return
 
     if (selectedSkill) {
       setDraft(createSkillDraft(selectedSkill))
@@ -123,26 +119,16 @@ export function useSkillSettings(): UseSkillSettingsReturn {
 
   const validateDraft = (): Nullable<string> => {
     if (mode === 'creating') {
-      if (!draft.markdown.trim()) {
-        return t('settings.skillCreateFileRequired')
-      }
-      if (draft.roleIds.isEmpty) {
-        return t('settings.skillRoleRequired')
-      }
+      if (!draft.markdown.trim()) return t('settings.skillCreateFileRequired')
+      if (draft.roleIds.isEmpty) return t('settings.skillRoleRequired')
       return null
     }
 
-    if (draft.label.trim().isBlank) {
-      return t('settings.skillNameRequired')
-    }
+    if (draft.label.trim().isBlank) return t('settings.skillNameRequired')
 
-    if (draft.roleIds.isEmpty) {
-      return t('settings.skillRoleRequired')
-    }
+    if (draft.roleIds.isEmpty) return t('settings.skillRoleRequired')
 
-    if (draft.markdown.trim().isBlank) {
-      return t('settings.skillMarkdownRequired')
-    }
+    if (draft.markdown.trim().isBlank) return t('settings.skillMarkdownRequired')
 
     return null
   }
@@ -198,9 +184,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       return
     }
 
-    if (!selectedId) {
-      return
-    }
+    if (!selectedId) return
 
     const entriesSnapshot = skillsLatest.current.entries
     const nextEntries = entriesSnapshot.filter((skill) => skill.id !== selectedId)
@@ -275,9 +259,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
 
   const emptyLabel = useMemo(() => {
     const q = skillSearchQuery.trim()
-    if (!q.isEmpty && !skills.entries.isEmpty && filteredEntries.length === 0) {
-      return t('settings.skillEmptySearch')
-    }
+    if (!q.isEmpty && !skills.entries.isEmpty && filteredEntries.length === 0) return t('settings.skillEmptySearch')
     return t('settings.skillEmpty')
   }, [filteredEntries.length, skillSearchQuery, skills.entries.length, t])
 

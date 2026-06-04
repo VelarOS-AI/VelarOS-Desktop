@@ -79,9 +79,7 @@ class ProjectDiscovery {
     const cacheKey = JSON.stringify({ roots, maxDepth, excludeNames })
     const cached = this.cache.get(cacheKey)
 
-    if (!options.refresh && cached && cached.expiresAt > Date.now()) {
-      return cached.candidates.slice(0, limit)
-    }
+    if (!options.refresh && cached && cached.expiresAt > Date.now()) return cached.candidates.slice(0, limit)
 
     const results: ProjectDiscoveryCandidate[] = []
     const seenPaths = new Set<string>()
@@ -135,16 +133,12 @@ class ProjectDiscovery {
     limit: number
     excludeNames: Set<string>
   }): Promise<void> {
-    if (args.depth > args.maxDepth || args.results.length >= args.limit) {
-      return
-    }
+    if (args.depth > args.maxDepth || args.results.length >= args.limit) return
 
     const directoryEntries = await readdir(args.currentPath, { withFileTypes: true }).catch(
       () => null
     )
-    if (!directoryEntries) {
-      return
-    }
+    if (!directoryEntries) return
 
     const hasGit = directoryEntries.some((entry) => entry.name === '.git')
     const repoRoot = hasGit ? args.currentPath : args.inheritedRepoRoot
@@ -169,9 +163,7 @@ class ProjectDiscovery {
       })
     }
 
-    if (args.depth === args.maxDepth || args.results.length >= args.limit) {
-      return
-    }
+    if (args.depth === args.maxDepth || args.results.length >= args.limit) return
 
     for (const entry of directoryEntries) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) {
@@ -189,9 +181,7 @@ class ProjectDiscovery {
         inheritedRepoRoot: repoRoot,
       })
 
-      if (args.results.length >= args.limit) {
-        return
-      }
+      if (args.results.length >= args.limit) return
     }
   }
 
@@ -229,9 +219,7 @@ class ProjectDiscovery {
     )
 
     return resolvedRoots.filter((rootPath, index, values): rootPath is string => {
-      if (!rootPath) {
-        return false
-      }
+      if (!rootPath) return false
 
       return values.indexOf(rootPath) === index
     })

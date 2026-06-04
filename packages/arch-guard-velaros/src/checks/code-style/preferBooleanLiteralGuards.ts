@@ -26,9 +26,7 @@ const preferBooleanLiteralGuards = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         const replacement = readReplacement(node, sourceFile)
-        if (!replacement) {
-          return
-        }
+        if (!replacement) return
 
         const replaceNode = expandParenthesizedExpression(node)
         const line = lineOf(sourceFile, node)
@@ -48,15 +46,11 @@ const preferBooleanLiteralGuards = defineCheck({
 })
 
 function readReplacement(node: ts.Node, sourceFile: ts.SourceFile): string | undefined {
-  if (ts.isCallExpression(node)) {
-    return (
+  if (ts.isCallExpression(node)) return (
       readBooleanGuardCallReplacement(node, sourceFile) ??
       readObjectIsBooleanLiteralReplacement(node, sourceFile)
     )
-  }
-  if (ts.isBinaryExpression(node)) {
-    return readReadBooleanComparisonReplacement(node, sourceFile)
-  }
+  if (ts.isBinaryExpression(node)) return readReadBooleanComparisonReplacement(node, sourceFile)
   return undefined
 }
 
@@ -64,24 +58,16 @@ function readObjectIsBooleanLiteralReplacement(
   call: ts.CallExpression,
   sourceFile: ts.SourceFile
 ): string | undefined {
-  if (!isObjectIsCall(call) || call.arguments.length !== 2) {
-    return undefined
-  }
+  if (!isObjectIsCall(call) || call.arguments.length !== 2) return undefined
 
   const leftLiteral = readBooleanLiteral(call.arguments[0])
   const rightLiteral = readBooleanLiteral(call.arguments[1])
-  if (!leftLiteral && !rightLiteral) {
-    return undefined
-  }
-  if (leftLiteral && rightLiteral) {
-    return undefined
-  }
+  if (!leftLiteral && !rightLiteral) return undefined
+  if (leftLiteral && rightLiteral) return undefined
 
   const literal = leftLiteral ?? rightLiteral
   const expression = leftLiteral ? call.arguments[1] : call.arguments[0]
-  if (!literal || !expression) {
-    return undefined
-  }
+  if (!literal || !expression) return undefined
 
   return formatBooleanGuard(expression, literal, sourceFile)
 }
@@ -94,28 +80,18 @@ function readReadBooleanComparisonReplacement(
   if (
     op !== ts.SyntaxKind.EqualsEqualsEqualsToken &&
     op !== ts.SyntaxKind.ExclamationEqualsEqualsToken
-  ) {
-    return undefined
-  }
+  ) return undefined
 
   const leftLiteral = readBooleanLiteral(node.left)
   const rightLiteral = readBooleanLiteral(node.right)
-  if (!leftLiteral && !rightLiteral) {
-    return undefined
-  }
-  if (leftLiteral && rightLiteral) {
-    return undefined
-  }
+  if (!leftLiteral && !rightLiteral) return undefined
+  if (leftLiteral && rightLiteral) return undefined
 
   const expression = unwrapParens(leftLiteral ? node.right : node.left)
-  if (!ts.isCallExpression(expression) || !isReadBooleanCall(expression)) {
-    return undefined
-  }
+  if (!ts.isCallExpression(expression) || !isReadBooleanCall(expression)) return undefined
 
   const literal = leftLiteral ?? rightLiteral
-  if (!literal) {
-    return undefined
-  }
+  if (!literal) return undefined
 
   return formatBooleanGuard(
     expression,
@@ -130,22 +106,14 @@ function readBooleanGuardCallReplacement(
   sourceFile: ts.SourceFile
 ): string | undefined {
   const callee = unwrapParens(call.expression)
-  if (!ts.isIdentifier(callee) || (callee.text !== 'isTrue' && callee.text !== 'isFalse')) {
-    return undefined
-  }
-  if (call.arguments.length !== 1) {
-    return undefined
-  }
+  if (!ts.isIdentifier(callee) || (callee.text !== 'isTrue' && callee.text !== 'isFalse')) return undefined
+  if (call.arguments.length !== 1) return undefined
 
   const argument = call.arguments[0]
-  if (!argument || !ts.isCallExpression(unwrapParens(argument))) {
-    return undefined
-  }
+  if (!argument || !ts.isCallExpression(unwrapParens(argument))) return undefined
 
   const subject = readBooleanSubject(unwrapParens(argument) as ts.CallExpression, sourceFile)
-  if (!subject) {
-    return undefined
-  }
+  if (!subject) return undefined
 
   return `${callee.text}(${subject})`
 }
@@ -172,37 +140,23 @@ function readBooleanSubject(
   call: ts.CallExpression,
   sourceFile: ts.SourceFile
 ): string | undefined {
-  if (!isReadBooleanCall(call)) {
-    return undefined
-  }
+  if (!isReadBooleanCall(call)) return undefined
 
-  if (call.arguments.length === 1) {
-    return call.arguments[0]?.getText(sourceFile)
-  }
+  if (call.arguments.length === 1) return call.arguments[0]?.getText(sourceFile)
 
-  if (call.arguments.length !== 2) {
-    return undefined
-  }
+  if (call.arguments.length !== 2) return undefined
 
   const record = call.arguments[0]
   const key = call.arguments[1]
-  if (!record || !ts.isStringLiteralLike(key)) {
-    return undefined
-  }
+  if (!record || !ts.isStringLiteralLike(key)) return undefined
 
   return formatOptionalPropertyAccess(record, key.text, sourceFile)
 }
 
 function readBooleanLiteral(node: ts.Node | undefined): 'true' | 'false' | undefined {
-  if (!node) {
-    return undefined
-  }
-  if (node.kind === ts.SyntaxKind.TrueKeyword) {
-    return 'true'
-  }
-  if (node.kind === ts.SyntaxKind.FalseKeyword) {
-    return 'false'
-  }
+  if (!node) return undefined
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return 'true'
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return 'false'
   return undefined
 }
 
@@ -233,9 +187,7 @@ function formatOptionalPropertyAccess(
 function formatOptionalAccessReceiver(record: ts.Expression, sourceFile: ts.SourceFile): string {
   const unwrapped = unwrapParens(record)
   const text = unwrapped.getText(sourceFile)
-  if (isSimpleOptionalAccessReceiver(unwrapped)) {
-    return text
-  }
+  if (isSimpleOptionalAccessReceiver(unwrapped)) return text
   return `(${text})`
 }
 

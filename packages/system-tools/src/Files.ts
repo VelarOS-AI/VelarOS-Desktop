@@ -48,9 +48,7 @@ export function countOccurrences(value: string, needle: string): number {
 
   while (true) {
     const foundIndex = value.indexOf(needle, index)
-    if (foundIndex === -1) {
-      return count
-    }
+    if (foundIndex === -1) return count
 
     count += 1
     index = foundIndex + needle.length
@@ -79,9 +77,7 @@ export function truncateToChars(
     const nextChars = usedChars + separatorChars + line.length
 
     if (nextChars > maxChars) {
-      if (outputLines.isEmpty) {
-        return { content: line.slice(0, maxChars), lineCount: 1, firstLineTruncated: true }
-      }
+      if (outputLines.isEmpty) return { content: line.slice(0, maxChars), lineCount: 1, firstLineTruncated: true }
       return {
         content: outputLines.join('\n'),
         lineCount: outputLines.length,

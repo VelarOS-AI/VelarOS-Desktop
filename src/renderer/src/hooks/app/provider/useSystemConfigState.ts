@@ -16,9 +16,7 @@ interface UseSystemConfigStateReturn {
 type SystemConfigApi = Pick<typeof rendererIpc.settings, 'getSystemConfig' | 'setSystemConfig'>
 
 function getSystemConfigApi(): Nullable<SystemConfigApi> {
-  if (!rendererIpcAvailable) {
-    return null
-  }
+  if (!rendererIpcAvailable) return null
 
   return rendererIpc.settings
 }
@@ -50,17 +48,13 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
     const systemConfigApi = getSystemConfigApi()
     systemConfigApiRef.current = systemConfigApi || null
 
-    if (!systemConfigApi) {
-      return
-    }
+    if (!systemConfigApi) return
 
     const generation = startHydrate()
     void systemConfigApi
       .getSystemConfig()
       .then((result) => {
-        if (!isHydrateGenerationActive(generation)) {
-          return
-        }
+        if (!isHydrateGenerationActive(generation)) return
 
         if (result.ok) {
           runtimeConfigRef.current = result.data

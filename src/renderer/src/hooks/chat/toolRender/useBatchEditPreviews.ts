@@ -68,9 +68,7 @@ export function useBatchEditPreviews({
       const getFileChangePreview = capabilities.getFileChangePreview
 
       if (!sessionId || changeIds.isEmpty || !getFileChangePreview) {
-        if (!isBatchEditPreviewGenerationActive(generation)) {
-          return
-        }
+        if (!isBatchEditPreviewGenerationActive(generation)) return
 
         setPreviews(new Map())
         setIsLoadingPreviews(false)
@@ -94,9 +92,7 @@ export function useBatchEditPreviews({
         })
       )
 
-      if (!isBatchEditPreviewGenerationActive(generation)) {
-        return
-      }
+      if (!isBatchEditPreviewGenerationActive(generation)) return
 
       const nextPreviews = new Map<string, SystemFileChangePreviewResult>()
       results.forEach((preview) => {
@@ -107,9 +103,7 @@ export function useBatchEditPreviews({
       setPreviews(nextPreviews)
     } catch (error) {
       log.debug('刷新批量编辑预览失败', { sessionId, error })
-      if (!isBatchEditPreviewGenerationActive(generation)) {
-        return
-      }
+      if (!isBatchEditPreviewGenerationActive(generation)) return
     } finally {
       completeBatchEditPreviewIfActive(generation, () => setIsLoadingPreviews(false))
     }
@@ -148,9 +142,7 @@ export function useBatchEditPreviews({
     async (entry: FileChangeSummaryListEntry): Promise<void> => {
       const openWorkspacePath = capabilities.openWorkspacePath
 
-      if (!sessionId || !openWorkspacePath) {
-        return
-      }
+      if (!sessionId || !openWorkspacePath) return
 
       try {
         Result.unwrap(await openWorkspacePath(sessionId, entry.path))
@@ -177,9 +169,7 @@ export function useBatchEditPreviews({
         togglingEntryKey ||
         !restoreFileChange ||
         !rollbackFileChange
-      ) {
-        return
-      }
+      ) return
 
       setTogglingEntryKey(entry.key)
 

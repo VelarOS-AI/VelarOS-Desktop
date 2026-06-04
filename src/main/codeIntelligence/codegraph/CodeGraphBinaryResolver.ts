@@ -41,9 +41,7 @@ class CodeGraphBinaryResolver {
     if (platform === 'win32') {
       const nodeExe = join(packageRoot, 'node.exe')
       const entry = join(packageRoot, 'lib', 'dist', 'bin', 'codegraph.js')
-      if (!existsSync(nodeExe) || !existsSync(entry)) {
-        return null
-      }
+      if (!existsSync(nodeExe) || !existsSync(entry)) return null
       return {
         command: nodeExe,
         args: ['--liftoff-only', entry],
@@ -54,9 +52,7 @@ class CodeGraphBinaryResolver {
     }
 
     const launcher = join(packageRoot, 'bin', 'codegraph')
-    if (!existsSync(launcher)) {
-      return null
-    }
+    if (!existsSync(launcher)) return null
 
     return {
       command: launcher,

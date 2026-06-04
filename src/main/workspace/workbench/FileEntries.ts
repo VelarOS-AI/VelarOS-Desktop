@@ -36,17 +36,11 @@ class DirectoryEntries {
   }
 
   public shouldIncludeEntry(name: string, isDirectory: boolean, includeHidden: boolean): boolean {
-    if (WorkspaceInternalEntryNameSet.has(name)) {
-      return false
-    }
+    if (WorkspaceInternalEntryNameSet.has(name)) return false
 
-    if (isDirectory && shouldSkipWorkspaceToolDirectory(name)) {
-      return false
-    }
+    if (isDirectory && shouldSkipWorkspaceToolDirectory(name)) return false
 
-    if (!includeHidden && name.startsWith('.')) {
-      return false
-    }
+    if (!includeHidden && name.startsWith('.')) return false
 
     return true
   }
@@ -56,17 +50,11 @@ class DirectoryEntries {
     isDirectory: boolean,
     includeHidden: boolean
   ): boolean {
-    if (WorkspaceInternalEntryNameSet.has(name) || WorkspaceInternalDirectoryNameSet.has(name)) {
-      return false
-    }
+    if (WorkspaceInternalEntryNameSet.has(name) || WorkspaceInternalDirectoryNameSet.has(name)) return false
 
-    if (isDirectory && name === '.git') {
-      return false
-    }
+    if (isDirectory && name === '.git') return false
 
-    if (!includeHidden && name.startsWith('.')) {
-      return false
-    }
+    if (!includeHidden && name.startsWith('.')) return false
 
     return true
   }

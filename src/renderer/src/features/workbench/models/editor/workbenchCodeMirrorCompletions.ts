@@ -57,13 +57,9 @@ export function buildWorkbenchCodeMirrorCompletionResult({
     projectContext: projectContextIndex,
   })
 
-  if (!explicit && !shouldAutoOpenWorkbenchEditorSuggestions(request, suggestions)) {
-    return null
-  }
+  if (!explicit && !shouldAutoOpenWorkbenchEditorSuggestions(request, suggestions)) return null
 
-  if (!suggestions.length) {
-    return null
-  }
+  if (!suggestions.length) return null
 
   return {
     from: request.replaceStart,

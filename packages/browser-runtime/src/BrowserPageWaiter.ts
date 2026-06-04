@@ -30,9 +30,7 @@ class BrowserPageWaiter {
       let cleanedUp = false
       let sawNavigationAbort = false
       const cleanup = (): void => {
-        if (cleanedUp) {
-          return
-        }
+        if (cleanedUp) return
 
         cleanedUp = true
         this.clearTimer(timeout)
@@ -45,9 +43,7 @@ class BrowserPageWaiter {
       }
 
       const resolveOnce = (): void => {
-        if (settled) {
-          return
-        }
+        if (settled) return
 
         settled = true
         cleanup()
@@ -55,9 +51,7 @@ class BrowserPageWaiter {
       }
 
       const rejectOnce = (error: unknown): void => {
-        if (settled) {
-          return
-        }
+        if (settled) return
 
         settled = true
         cleanup()
@@ -148,9 +142,7 @@ class BrowserPageWaiter {
       let settled = false
       let cleanedUp = false
       const cleanup = (): void => {
-        if (cleanedUp) {
-          return
-        }
+        if (cleanedUp) return
 
         cleanedUp = true
         this.clearTimer(timeout)
@@ -163,9 +155,7 @@ class BrowserPageWaiter {
       }
 
       const settle = (): void => {
-        if (settled) {
-          return
-        }
+        if (settled) return
 
         settled = true
         cleanup()
@@ -173,9 +163,7 @@ class BrowserPageWaiter {
       }
 
       const rejectOnce = (error: unknown): void => {
-        if (settled) {
-          return
-        }
+        if (settled) return
 
         settled = true
         cleanup()
@@ -192,13 +180,9 @@ class BrowserPageWaiter {
         validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (isFalse(isMainFrame)) {
-          return
-        }
+        if (isFalse(isMainFrame)) return
 
-        if (this.isNavigationAbort(errorCode)) {
-          return
-        }
+        if (this.isNavigationAbort(errorCode)) return
 
         rejectOnce(
           new AppError(
@@ -258,9 +242,7 @@ class BrowserPageWaiter {
       let settled = false
       let cleanedUp = false
       const cleanup = (): void => {
-        if (cleanedUp) {
-          return
-        }
+        if (cleanedUp) return
 
         cleanedUp = true
         this.clearTimer(timeout)
@@ -275,9 +257,7 @@ class BrowserPageWaiter {
       }
 
       const settle = (): void => {
-        if (settled) {
-          return
-        }
+        if (settled) return
 
         settled = true
         cleanup()
@@ -285,9 +265,7 @@ class BrowserPageWaiter {
       }
 
       const rejectOnce = (error: unknown): void => {
-        if (settled) {
-          return
-        }
+        if (settled) return
 
         settled = true
         cleanup()
@@ -316,13 +294,9 @@ class BrowserPageWaiter {
         validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (isFalse(isMainFrame)) {
-          return
-        }
+        if (isFalse(isMainFrame)) return
 
-        if (this.isNavigationAbort(errorCode)) {
-          return
-        }
+        if (this.isNavigationAbort(errorCode)) return
 
         rejectOnce(
           new AppError('NETWORK', `浏览器导航失败：${errorDescription || errorCode}`, undefined, {
@@ -386,9 +360,7 @@ class BrowserPageWaiter {
     listener: (...args: any[]) => void
   ): void {
     try {
-      if (!this.isLiveWebContents(webContents) && eventName !== 'destroyed') {
-        return
-      }
+      if (!this.isLiveWebContents(webContents) && eventName !== 'destroyed') return
 
       const eventEmitter = webContents as {
         off(eventName: string, listener: (...args: any[]) => void): void
@@ -422,9 +394,7 @@ class BrowserPageWaiter {
 
   /** 判断错误是否是 Electron 导航取消。 */
   private isNavigationAbort(errorCodeOrError: unknown): boolean {
-    if (errorCodeOrError === BrowserNavigationAbortErrorCode) {
-      return true
-    }
+    if (errorCodeOrError === BrowserNavigationAbortErrorCode) return true
 
     const appError = AppError.from(errorCodeOrError)
     return (
@@ -519,9 +489,7 @@ class BrowserPageWaiter {
     options: BrowserDomStabilityOptions = {},
     abortSignal?: AbortSignal
   ): Promise<BrowserPageStabilityResult> {
-    if (!this.isLiveWebContents(webContents)) {
-      return this.createUnavailableStabilityResult()
-    }
+    if (!this.isLiveWebContents(webContents)) return this.createUnavailableStabilityResult()
 
     abortSignal?.throwIfAborted()
 
@@ -694,9 +662,7 @@ class BrowserPageWaiter {
     max: number,
     fallback: number
   ): number {
-    if (!Number.isFinite(value)) {
-      return fallback
-    }
+    if (!Number.isFinite(value)) return fallback
 
     return Math.min(Math.max(Math.round(value as number), min), max)
   }

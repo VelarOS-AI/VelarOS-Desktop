@@ -11,14 +11,10 @@ import type {
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
 
 export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
-  if (!result || !isObject(result)) {
-    return []
-  }
+  if (!result || !isObject(result)) return []
 
   const features = (result as Record<string, unknown>).enabledPromptFeatures
-  if (!isArray(features)) {
-    return []
-  }
+  if (!isArray(features)) return []
 
   return [...new Set(features)].filter(
     (feature): feature is ChatPromptFeatureId =>
@@ -54,9 +50,7 @@ export function shouldRecoverStreamSnapshot(
   snapshot: Pick<ChatStreamSnapshot, 'isStreaming' | 'items'>,
   isLocallyInterrupted: boolean
 ): boolean {
-  if (!snapshot.isStreaming || isLocallyInterrupted) {
-    return false
-  }
+  if (!snapshot.isStreaming || isLocallyInterrupted) return false
 
   return !snapshot.items.some(
     (item) => item.kind === 'event' && chatStreamProtocol.isTerminalEvent(item.event)

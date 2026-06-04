@@ -44,9 +44,7 @@ function parseInstallConfirmationMessage(message: Nullable<string>): Nullable<In
   const lines = getMessageLines(message)
   const title = lines.find((line) => !line.isBlank)
 
-  if (title !== '系统工具安装申请') {
-    return null
-  }
+  if (title !== '系统工具安装申请') return null
 
   const installLabelIndex = lines.findIndex((line) => line === '安装命令：')
   const installCommand =
@@ -76,9 +74,7 @@ function formatConfirmationDescription({
 }): string {
   const lines = getMessageLines(message)
 
-  if (lines.isEmpty) {
-    return fallback
-  }
+  if (lines.isEmpty) return fallback
 
   if (lines[0] === '模型请求加载按需能力。') {
     const plugin = readPrefixedLine(lines, '插件：')
@@ -134,8 +130,7 @@ export function ChatConfirmationCard({
     [message, t]
   )
 
-  if (isInstallRequest && installDetail) {
-    return (
+  if (isInstallRequest && installDetail) return (
       <div
         className={cx("root", "installRoot")}
         role="group"
@@ -240,7 +235,6 @@ export function ChatConfirmationCard({
         </div>
       </div>
     )
-  }
 
   return (
     <div className={styles.root} role="group" aria-label={t('status.awaitingConfirmation')}>

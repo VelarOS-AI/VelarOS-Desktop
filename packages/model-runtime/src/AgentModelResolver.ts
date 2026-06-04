@@ -109,8 +109,7 @@ class AgentModelResolver {
 
     if (
       this.isProviderAvailable(chatConfig.provider, chatConfig.apiKey, true, providerRuntimeConfigs)
-    ) {
-      return this.createRuntime(
+    ) return this.createRuntime(
         chatConfig.provider,
         chatModelResolution.model,
         chatConfig.apiKey,
@@ -142,7 +141,6 @@ class AgentModelResolver {
             ],
         optionalWhenLazy(chatModelResolution.didFallback, () => `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`)
       )
-    }
 
     const fallback = this.getFirstAvailableProviderConfig(providerRuntimeConfigs)
     if (fallback) {
@@ -256,27 +254,17 @@ class AgentModelResolver {
     enabled: boolean,
     providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   ): boolean {
-    if (!enabled || !modelAdapterRegistry.supportsProvider(providerId)) {
-      return false
-    }
+    if (!enabled || !modelAdapterRegistry.supportsProvider(providerId)) return false
 
     const runtimeConfig = this.getProviderRuntimeConfig(providerRuntimeConfigs, providerId)
-    if (getModelProviderManifest(providerId).adapterKind === 'custom-js') {
-      return !(runtimeConfig?.adapter?.source ?? '').isBlank
-    }
+    if (getModelProviderManifest(providerId).adapterKind === 'custom-js') return !(runtimeConfig?.adapter?.source ?? '').isBlank
 
     const preset = getModelProviderManifest(providerId)
-    if (preset.apiKeyOptional) {
-      return true
-    }
+    if (preset.apiKeyOptional) return true
 
-    if (!apiKey.isBlank) {
-      return true
-    }
+    if (!apiKey.isBlank) return true
 
-    if (!!runtimeConfig?.apiKey && !runtimeConfig.apiKey.isBlank) {
-      return true
-    }
+    if (!!runtimeConfig?.apiKey && !runtimeConfig.apiKey.isBlank) return true
 
     const envName = getChatProviderApiKeyEnv(providerId)
     return !!envName && !String(process.env[envName] ?? '').isBlank
@@ -348,9 +336,7 @@ class AgentModelResolver {
   }
 
   private resolveContextWindow(providerId: ChatProviderId): number | undefined {
-    if (providerId !== OllamaProviderId) {
-      return undefined
-    }
+    if (providerId !== OllamaProviderId) return undefined
 
     return toOptional(resolveOllamaContextWindow())
   }
@@ -359,9 +345,7 @@ class AgentModelResolver {
     requestOptions: ModelRequestOptions | undefined,
     providerOptions: Nullable<Record<string, unknown>>
   ): ModelRequestOptions | undefined {
-    if (!providerOptions) {
-      return requestOptions
-    }
+    if (!providerOptions) return requestOptions
 
     return {
       ...(requestOptions ?? {}),
@@ -377,19 +361,16 @@ class AgentModelResolver {
     model: string,
     openRouterConfig: OpenRouterRoutingConfig
   ): { model: string; requestOptions?: ModelRequestOptions } {
-    if (!isOpenRouterCompatibleProvider(providerId)) {
-      return {
+    if (!isOpenRouterCompatibleProvider(providerId)) return {
         model: getResolvedProviderModel(providerId, model),
       }
-    }
 
     const requestedModel = model.trim()
     if (
       requestedModel === OpenRouterFreeModelId ||
       (openRouterConfig.useFreeModelsForDebug &&
         (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId))
-    ) {
-      return {
+    ) return {
         model: OpenRouterFreeModelId,
         requestOptions: {
           openRouter: {
@@ -397,10 +378,8 @@ class AgentModelResolver {
           },
         },
       }
-    }
 
-    if (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId) {
-      return {
+    if (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId) return {
         model: OpenRouterAutoModelId,
         requestOptions: {
           openRouter: {
@@ -408,7 +387,6 @@ class AgentModelResolver {
           },
         },
       }
-    }
 
     return {
       model: getResolvedProviderModel(providerId, requestedModel),
@@ -420,9 +398,7 @@ class AgentModelResolver {
     model: string,
     baseURL: string
   ): Promise<Nullable<AirJellyRuntimeMetadata>> {
-    if (providerId !== 'airjelly') {
-      return null
-    }
+    if (providerId !== 'airjelly') return null
 
     try {
       const config = await airJellyGatewayClient.getAgentModelConfig(baseURL, model)
@@ -449,13 +425,9 @@ class AgentModelResolver {
 
   private resolveAirJellyContextModel(provider: string, model: string): string {
     const normalizedModel = model.trim()
-    if (normalizedModel.isBlank) {
-      return AirJellyAutoModelId
-    }
+    if (normalizedModel.isBlank) return AirJellyAutoModelId
 
-    if (normalizedModel.includes('/')) {
-      return normalizedModel
-    }
+    if (normalizedModel.includes('/')) return normalizedModel
 
     const providerPrefix = this.resolveAirJellyOpenRouterProviderPrefix(provider)
     return providerPrefix ? `${providerPrefix}/${normalizedModel}` : normalizedModel

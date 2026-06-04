@@ -18,6 +18,7 @@ function backgroundTask(overrides: Partial<SystemBackgroundTaskRecord>): SystemB
   return {
     id: 'task-1',
     runId: 'run-1',
+    sessionId: null,
     scope: 'workspace',
     command: 'bun run dev',
     cwd: '/project',

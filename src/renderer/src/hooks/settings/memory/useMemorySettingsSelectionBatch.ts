@@ -61,25 +61,19 @@ export function useMemorySettingsSelectionBatch({
   })
 
   const runBatchArchive = useMemoizedFn(async (): Promise<void> => {
-    if (!selectedRowKeys.length) {
-      return
-    }
+    if (!selectedRowKeys.length) return
     await batchArchive(selectedRowKeys)
     setSelectedRowKeys([])
   })
 
   const runBatchRestore = useMemoizedFn(async (): Promise<void> => {
-    if (!selectedRowKeys.length) {
-      return
-    }
+    if (!selectedRowKeys.length) return
     await batchRestore(selectedRowKeys)
     setSelectedRowKeys([])
   })
 
   const runBatchReindex = useMemoizedFn(async (): Promise<void> => {
-    if (!selectedRowKeys.length) {
-      return
-    }
+    if (!selectedRowKeys.length) return
     await batchReindex(selectedRowKeys)
     setSelectedRowKeys([])
   })

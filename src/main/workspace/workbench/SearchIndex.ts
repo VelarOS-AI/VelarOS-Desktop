@@ -128,14 +128,12 @@ class SearchIndex {
     }
 
     const query = this.normalizeSearchQuery(request.query)
-    if (!query) {
-      return {
+    if (!query) return {
         projectRoot,
         query: '',
         entries: [],
         truncated: false,
       }
-    }
 
     const candidates: WorkbenchSearchCandidate[] = []
     const state = {
@@ -180,17 +178,13 @@ class SearchIndex {
   }
 
   private normalizeSearchLimit(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_SEARCH_LIMIT
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_SEARCH_LIMIT
 
     return Math.min(MAX_SEARCH_LIMIT, Math.max(1, Math.round(value)))
   }
 
   private normalizeSearchDepth(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_SEARCH_MAX_DEPTH
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_SEARCH_MAX_DEPTH
 
     return Math.min(MAX_SEARCH_MAX_DEPTH, Math.max(0, Math.round(value)))
   }
@@ -213,9 +207,7 @@ class SearchIndex {
       return
     }
 
-    if (options.state.visitedRealPaths.has(options.realPath)) {
-      return
-    }
+    if (options.state.visitedRealPaths.has(options.realPath)) return
     options.state.visitedRealPaths.add(options.realPath)
 
     const entries = await readdir(options.realPath, { withFileTypes: true }).catch(() => [])
@@ -269,41 +261,31 @@ class SearchIndex {
           depth: options.depth + 1,
         })
 
-        if (options.state.truncated) {
-          return
-        }
+        if (options.state.truncated) return
       }
     }
   }
 
   private normalizeIndexDepth(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_INDEX_MAX_DEPTH
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_INDEX_MAX_DEPTH
 
     return Math.min(MAX_INDEX_MAX_DEPTH, Math.max(0, Math.round(value)))
   }
 
   private normalizeIndexFileLimit(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_INDEX_MAX_FILES
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_INDEX_MAX_FILES
 
     return Math.min(MAX_INDEX_MAX_FILES, Math.max(1, Math.round(value)))
   }
 
   private normalizeIndexFileBytes(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_INDEX_MAX_FILE_BYTES
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_INDEX_MAX_FILE_BYTES
 
     return Math.min(MAX_INDEX_MAX_FILE_BYTES, Math.max(1, Math.round(value)))
   }
 
   private normalizeIndexCharsPerFile(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_INDEX_MAX_CHARS_PER_FILE
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_INDEX_MAX_CHARS_PER_FILE
 
     return Math.min(MAX_INDEX_MAX_CHARS_PER_FILE, Math.max(1, Math.round(value)))
   }
@@ -320,9 +302,7 @@ class SearchIndex {
     state: WorkbenchIndexCollectionState
   }): Promise<void> {
     const sorted = [...options.state.candidates].sort((left, right) => {
-      if (left.isProfile !== right.isProfile) {
-        return left.isProfile ? -1 : 1
-      }
+      if (left.isProfile !== right.isProfile) return left.isProfile ? -1 : 1
       return left.requestedPath.localeCompare(right.requestedPath, 'en')
     })
 
@@ -370,9 +350,7 @@ class SearchIndex {
       return
     }
 
-    if (options.state.visitedRealPaths.has(options.realPath)) {
-      return
-    }
+    if (options.state.visitedRealPaths.has(options.realPath)) return
     options.state.visitedRealPaths.add(options.realPath)
 
     const entries = await readdir(options.realPath, { withFileTypes: true }).catch(() => [])
@@ -381,9 +359,7 @@ class SearchIndex {
         this.entryHelper.shouldIncludeEntry(entry.name, entry.isDirectory(), options.includeHidden)
       )
       .sort((left, right) => {
-        if (left.isDirectory() !== right.isDirectory()) {
-          return left.isDirectory() ? -1 : 1
-        }
+        if (left.isDirectory() !== right.isDirectory()) return left.isDirectory() ? -1 : 1
 
         return left.name.localeCompare(right.name, 'en')
       })
@@ -424,9 +400,7 @@ class SearchIndex {
           options.state.truncated = true
         }
 
-        if (options.state.truncated && options.state.candidates.length >= MAX_INDEX_CANDIDATES) {
-          return
-        }
+        if (options.state.truncated && options.state.candidates.length >= MAX_INDEX_CANDIDATES) return
         continue
       }
 
@@ -458,9 +432,7 @@ class SearchIndex {
     maxCharsPerFile: number
   }): Promise<Nullable<WorkbenchIndexedTextFile>> {
     const buffer = await readFile(options.realPath).catch(() => null)
-    if (!buffer || !isLikelyTextFile(buffer)) {
-      return null
-    }
+    if (!buffer || !isLikelyTextFile(buffer)) return null
 
     const fullContent = buffer.toString('utf8')
     const truncated = fullContent.length > options.maxCharsPerFile
@@ -487,9 +459,7 @@ class SearchIndex {
     const extensionIndex = lowerName.lastIndexOf('.')
     const lowerNameStem = extensionIndex > 0 ? lowerName.slice(0, extensionIndex) : lowerName
 
-    if (!queryTokens.every((token) => lowerPath.includes(token) || lowerName.includes(token))) {
-      return null
-    }
+    if (!queryTokens.every((token) => lowerPath.includes(token) || lowerName.includes(token))) return null
 
     let score = entry.type === 'file' ? 0 : 1
     if (lowerName === lowerQuery || lowerNameStem === lowerQuery) {

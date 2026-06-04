@@ -49,9 +49,7 @@ class WorkspaceFilesystemWatcher {
   ) {}
 
   public start(): void {
-    if (this.unsubscribeRoots) {
-      return
-    }
+    if (this.unsubscribeRoots) return
 
     this.unsubscribeRoots = this.workspaceRootService.addWorkspaceRootsListener(() => {
       this.refreshWatchTargetsSafely()
@@ -61,9 +59,7 @@ class WorkspaceFilesystemWatcher {
 
   public retainSession(sessionId: string): () => void {
     const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) {
-      return () => undefined
-    }
+    if (!normalizedSessionId) return () => undefined
 
     this.syncRetainedRootForSession(normalizedSessionId)
     this.activeExecutionRetainsBySession.set(
@@ -74,9 +70,7 @@ class WorkspaceFilesystemWatcher {
 
     let released = false
     return () => {
-      if (released) {
-        return
-      }
+      if (released) return
 
       released = true
       const nextCount =
@@ -108,9 +102,7 @@ class WorkspaceFilesystemWatcher {
   }
 
   private refreshWatchTargetsSafely(): void {
-    if (!this.unsubscribeRoots) {
-      return
-    }
+    if (!this.unsubscribeRoots) return
 
     try {
       this.refreshWatchTargets()
@@ -179,9 +171,7 @@ class WorkspaceFilesystemWatcher {
     this.releaseRetainedSession(sessionId)
 
     const activeRoot = this.workspaceRootService.getKnownActiveProjectRootPath(sessionId)
-    if (!activeRoot) {
-      return
-    }
+    if (!activeRoot) return
 
     const root = resolve(activeRoot)
     let sessions = this.rootSessionHolders.get(root)
@@ -266,9 +256,7 @@ class WorkspaceFilesystemWatcher {
   }
 
   private async trackPendingNewFiles(rootPath: string, paths: readonly string[]): Promise<void> {
-    if (!paths.length) {
-      return
-    }
+    if (!paths.length) return
 
     try {
       await this.trackNewFiles(rootPath, paths)

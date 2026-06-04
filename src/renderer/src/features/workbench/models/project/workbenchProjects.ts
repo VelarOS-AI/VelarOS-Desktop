@@ -38,23 +38,17 @@ export function createWorkbenchProject(rootPath: string, now = Date.now()): Work
 }
 
 function normalizeWorkbenchProjects(value: unknown): WorkbenchProject[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value
     .map((item): Nullable<WorkbenchProject> => {
-      if (!isRecord(item)) {
-        return null
-      }
+      if (!isRecord(item)) return null
 
       const id = readString(item.id)
       const name = readString(item.name)
       const rootPath = readString(item.rootPath)
       const createdAt = readNumber(item.createdAt)
-      if (!id || !name || !rootPath || !createdAt) {
-        return null
-      }
+      if (!id || !name || !rootPath || !createdAt) return null
 
       return {
         id,

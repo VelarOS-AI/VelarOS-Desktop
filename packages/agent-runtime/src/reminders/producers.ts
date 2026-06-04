@@ -37,18 +37,12 @@ export function createCodingReminderProducers(): RuntimeReminderProducer[] {
     scope: 'per-edit-version',
     capabilities: ['workspace-edit', 'workspace-inspect', 'workspace-execute'],
     when: (input) => {
-      if (shouldSuppressRuntimeReminder(input)) {
-        return false
-      }
+      if (shouldSuppressRuntimeReminder(input)) return false
 
       const { snapshot, autoVerificationMode } = input
-      if (!snapshot.hasWorkspaceEdits) {
-        return false
-      }
+      if (!snapshot.hasWorkspaceEdits) return false
 
-      if (snapshot.reminderIssuedForCurrentEdits) {
-        return false
-      }
+      if (snapshot.reminderIssuedForCurrentEdits) return false
 
       // remind 模式下「仅缺验证」的场景由 verification-remind-mode producer 独占（否则 post-edit 优先级 200 会先于 300 被选中）。
       if (
@@ -56,9 +50,7 @@ export function createCodingReminderProducers(): RuntimeReminderProducer[] {
         snapshot.needsVerificationCommand &&
         !snapshot.verificationReminderIssuedForCurrentEdits &&
         hasRelevantVerificationPaths(snapshot.modifiedPaths)
-      ) {
-        return false
-      }
+      ) return false
 
       return snapshot.needsChangeInspection || snapshot.needsVerificationCommand
     },
@@ -89,22 +81,14 @@ export function createCodingReminderProducers(): RuntimeReminderProducer[] {
     scope: 'per-edit-version',
     capabilities: ['workspace-execute'],
     when: (input) => {
-      if (shouldSuppressRuntimeReminder(input)) {
-        return false
-      }
+      if (shouldSuppressRuntimeReminder(input)) return false
 
       const { snapshot, autoVerificationMode } = input
-      if (autoVerificationMode !== 'remind') {
-        return false
-      }
+      if (autoVerificationMode !== 'remind') return false
 
-      if (!snapshot.hasWorkspaceEdits || !snapshot.needsVerificationCommand) {
-        return false
-      }
+      if (!snapshot.hasWorkspaceEdits || !snapshot.needsVerificationCommand) return false
 
-      if (snapshot.verificationReminderIssuedForCurrentEdits) {
-        return false
-      }
+      if (snapshot.verificationReminderIssuedForCurrentEdits) return false
 
       return hasRelevantVerificationPaths(snapshot.modifiedPaths)
     },

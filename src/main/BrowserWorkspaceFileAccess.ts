@@ -22,9 +22,7 @@ interface BrowserWorkspaceResolvedPath {
 }
 
 function clampInteger(value: LooseOptional<number>, min: number, max: number, fallback: number): number {
-  if (!Number.isFinite(value)) {
-    return fallback
-  }
+  if (!Number.isFinite(value)) return fallback
 
   return Math.min(Math.max(Math.trunc(value as number), min), max)
 }
@@ -58,23 +56,15 @@ class BrowserWorkspaceFileAccess {
   public async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
     const target = await this.resolveExistingPath(options.path ?? '.')
     const targetStats = await stat(target.path).catch((error: any) => {
-      if (isMissingFileError(error)) {
-        return null
-      }
+      if (isMissingFileError(error)) return null
       throw error
     })
 
-    if (!targetStats) {
-      return []
-    }
+    if (!targetStats) return []
 
-    if (targetStats.isFile()) {
-      return [{ path: target.path, type: 'file' }]
-    }
+    if (targetStats.isFile()) return [{ path: target.path, type: 'file' }]
 
-    if (!targetStats.isDirectory()) {
-      return []
-    }
+    if (!targetStats.isDirectory()) return []
 
     const recursive = !!options.recursive
     const limit = clampInteger(options.limit, 1, MaxListLimit, DefaultListLimit)
@@ -87,22 +77,16 @@ class BrowserWorkspaceFileAccess {
     const entries: WorkspaceFileEntry[] = []
 
     const visit = async (directory: string, depth: number): Promise<void> => {
-      if (entries.length >= limit) {
-        return
-      }
+      if (entries.length >= limit) return
 
       const dirents = await readdir(directory, { withFileTypes: true }).catch((error: any) => {
-        if (isMissingFileError(error)) {
-          return []
-        }
+        if (isMissingFileError(error)) return []
         throw error
       })
       dirents.sort((a, b) => a.name.localeCompare(b.name))
 
       for (const dirent of dirents) {
-        if (entries.length >= limit) {
-          return
-        }
+        if (entries.length >= limit) return
         if (dirent.isSymbolicLink()) {
           continue
         }
@@ -178,9 +162,7 @@ class BrowserWorkspaceFileAccess {
   ): Promise<WorkspaceWriteFileResult> {
     const target = await this.resolveWritablePath(path)
     const existing = await readFile(target.path, 'utf8').catch((error: any) => {
-      if (isMissingFileError(error)) {
-        return null
-      }
+      if (isMissingFileError(error)) return null
       throw error
     })
 
@@ -202,9 +184,7 @@ class BrowserWorkspaceFileAccess {
     const root = await this.ensureRoot()
     const resolvedPath = this.resolveInsideRoot(root, path)
     const existingStats = await lstat(resolvedPath).catch((error: any) => {
-      if (isMissingFileError(error)) {
-        return null
-      }
+      if (isMissingFileError(error)) return null
       throw error
     })
     if (existingStats?.isSymbolicLink()) {
@@ -234,9 +214,7 @@ class BrowserWorkspaceFileAccess {
     }
 
     const existingStats = await lstat(resolvedPath).catch((error: any) => {
-      if (isMissingFileError(error)) {
-        return null
-      }
+      if (isMissingFileError(error)) return null
       throw error
     })
     if (existingStats?.isSymbolicLink()) {

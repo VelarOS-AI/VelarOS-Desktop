@@ -400,32 +400,26 @@ export function buildCardForm(input: {
 }): BuildCardFormResult {
   if (input.formPreset) {
     const preset = getUserActionFormPreset(input.formPreset)
-    if (!preset) {
-      return {
+    if (!preset) return {
         ok: false,
         error: 'unknown_form_preset',
         reason: `未知表单预设：${input.formPreset}。`,
         details: [`可用预设：${UserActionFormPresetIds.join(', ')}`],
       }
-    }
 
     return { ok: true, form: preset }
   }
 
   const formXml = input.formXml
-  if (!formXml) {
-    return { ok: true }
-  }
+  if (!formXml) return { ok: true }
 
   const parsed = parseUserActionFormXml(formXml)
-  if (!parsed.ok) {
-    return {
+  if (!parsed.ok) return {
       ok: false,
       error: 'invalid_form_xml',
       reason: parsed.reason,
       details: parsed.details,
     }
-  }
 
   return { ok: true, form: parsed.form }
 }
@@ -439,9 +433,7 @@ export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUser
       formXml: toNullable(card.formXml),
       formPreset: toNullable(card.formPreset),
     })
-    if (!formResult.ok) {
-      return formResult
-    }
+    if (!formResult.ok) return formResult
 
     cards.push({
       id: card.id?.trim() || `user-action-card:${createdAt}:${index}`,
@@ -469,18 +461,12 @@ export function buildConfirmationMessage(cards: UserActionCard[]): string {
 }
 
 export function normalizeResultValues(value: any): Record<string, UserActionFormValue> | undefined {
-  if (!isPlainObject(value)) {
-    return undefined
-  }
+  if (!isPlainObject(value)) return undefined
 
   const entries = Object.entries(value).flatMap(
     ([key, item]): Array<[string, UserActionFormValue]> => {
-      if (isString(item) || isNumber(item) || isBoolean(item)) {
-        return [[key, item]]
-      }
-      if (isArray(item) && item.every((entry) => isString(entry))) {
-        return [[key, item]]
-      }
+      if (isString(item) || isNumber(item) || isBoolean(item)) return [[key, item]]
+      if (isArray(item) && item.every((entry) => isString(entry))) return [[key, item]]
       return []
     }
   )
@@ -489,18 +475,14 @@ export function normalizeResultValues(value: any): Record<string, UserActionForm
 }
 
 export function readActionCardResults(message: Nullable<string>): UserActionCardResult[] {
-  if (!message) {
-    return []
-  }
+  if (!message) return []
 
   try {
     const parsed = JSON.parse(message)
     const record = isPlainObject(parsed) ? (parsed as ParsedUserActionCardResults) : null
     return isArray(record?.userActionCardResults)
       ? record.userActionCardResults.flatMap((item: any): UserActionCardResult[] => {
-          if (!isPlainObject(item)) {
-            return []
-          }
+          if (!isPlainObject(item)) return []
           const record = item as Partial<UserActionCardResult>
           return isString(record.cardId) &&
             isString(record.actionKind) &&
@@ -540,9 +522,7 @@ export function enablePromptFeatureActions(
       )
     ) as ChatPromptFeatureId[]
 
-  if (features.isEmpty) {
-    return ctx.codingSession.getEnabledPromptFeatures()
-  }
+  if (features.isEmpty) return ctx.codingSession.getEnabledPromptFeatures()
 
   const categories = getToolCategoriesForPromptFeatures(features)
   if (!categories.isEmpty) {

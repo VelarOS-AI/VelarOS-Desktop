@@ -38,15 +38,11 @@ export function WidgetFrame({
   useEffect(() => {
     const host = hostRef.current
 
-    if (!host) {
-      return undefined
-    }
+    if (!host) return undefined
 
     host.replaceChildren()
 
-    if (!isInViewport) {
-      return undefined
-    }
+    if (!isInViewport) return undefined
 
     const revokeCurrentBlob = (): void => {
       if (blobUrlRef.current) {
@@ -105,9 +101,7 @@ export function WidgetFrame({
 
   const handleIframeMessage = useMemoizedFn((event: MessageEvent): void => {
     const iframeWindow = iframeRef.current?.contentWindow
-    if (!iframeWindow || event.source !== iframeWindow) {
-      return
-    }
+    if (!iframeWindow || event.source !== iframeWindow) return
 
     const data = event.data as {
       type?: any
@@ -115,9 +109,7 @@ export function WidgetFrame({
       prompt?: any
       url?: any
     }
-    if (!data || !isObject(data)) {
-      return
-    }
+    if (!data || !isObject(data)) return
 
     if (data.type === WIDGET_MSG_RESIZE && isNumber(data.height)) {
       const nextHeight = clampHeight(data.height)

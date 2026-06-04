@@ -112,12 +112,10 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
         index -= 1
         continue
       }
-      if (error instanceof WorkspaceError && error.reason === 'SCOPE_VIOLATION') {
-        return buildModelReviewResult(wsTool.commitEdit, [error.message], {
+      if (error instanceof WorkspaceError && error.reason === 'SCOPE_VIOLATION') return buildModelReviewResult(wsTool.commitEdit, [error.message], {
           failedGroupId: group.groupId,
           error: { reason: error.reason, message: error.message, details: error.details },
         })
-      }
       augmentRevisionMismatchMessage(error)
       augmentPrepareEditSnapshotHints(error)
       return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {
@@ -204,8 +202,7 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
   }
 
   const failedGroups = preparedGroups.filter((group) => !group.validation.ok)
-  if (!failedGroups.isEmpty) {
-    return buildModelReviewResult(
+  if (!failedGroups.isEmpty) return buildModelReviewResult(
       wsTool.commitEdit,
       failedGroups.map((group) => `子事务 ${group.tx.transactionId} 校验失败`),
       {
@@ -213,16 +210,13 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
         failedTransactions: failedGroups.map(summarizeCommitGroup),
       }
     )
-  }
 
-  if (!shouldAutoApply) {
-    return {
+  if (!shouldAutoApply) return {
       ...baseResult,
       status: 'validated' as const,
       changed: false,
       applied: false,
     }
-  }
 
   // 上下文感知的编辑预算：用本轮模型可用窗口（agent loop 下发到 coding session）评估 diff 体量。
   const usableContextWindowTokens = ctx.codingSession.getUsableContextWindowTokens?.()
@@ -236,12 +230,10 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
     ...transactionRequiresModelReview(group.tx, group.operations, { usableContextWindowTokens }),
     ...transactionPreflightAdvisories(group.tx).map((advisory) => advisory.message),
   ])
-  if (!reviewReasons.isEmpty && !input.confirmRisk) {
-    return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), {
+  if (!reviewReasons.isEmpty && !input.confirmRisk) return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), {
       ...baseResult,
       editBudget: optionalWhen(!overBudget.isEmpty, buildEditBudgetGuidance(overBudget)),
     })
-  }
 
   const applyResults: ApplyResult[] = []
   try {

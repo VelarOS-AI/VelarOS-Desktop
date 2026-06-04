@@ -19,9 +19,7 @@ const ChatConversationPanePreloadIdleTimeoutMs = 1500
 const StartupIntroSelector = '.appStartupIntro'
 
 function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
-  if (loadedChatConversationPane) {
-    return Promise.resolve(loadedChatConversationPane)
-  }
+  if (loadedChatConversationPane) return Promise.resolve(loadedChatConversationPane)
 
   chatConversationPanePreload ??= import('@components/chat/conversation/layout/ChatConversationPane').then(
     (module) => {
@@ -34,9 +32,7 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
 }
 
 export function scheduleChatConversationPanePreload(): () => void {
-  if (loadedChatConversationPane || chatConversationPanePreload) {
-    return () => {}
-  }
+  if (loadedChatConversationPane || chatConversationPanePreload) return () => {}
 
   const runtime = globalThis as typeof globalThis & {
     cancelIdleCallback?: (handle: number) => void
@@ -52,9 +48,7 @@ export function scheduleChatConversationPanePreload(): () => void {
   let idleCleanup: () => void = () => {}
 
   const scheduleIdlePreload = (): void => {
-    if (cancelled || loadedChatConversationPane || chatConversationPanePreload) {
-      return
-    }
+    if (cancelled || loadedChatConversationPane || chatConversationPanePreload) return
 
     if (runtime.requestIdleCallback && runtime.cancelIdleCallback) {
       const handle = runtime.requestIdleCallback(() => {
@@ -73,9 +67,7 @@ export function scheduleChatConversationPanePreload(): () => void {
   const scheduleAfterStartupIntro = (): void => {
     animationFrameHandle = null
 
-    if (cancelled) {
-      return
-    }
+    if (cancelled) return
 
     if (!document.querySelector(StartupIntroSelector)) {
       scheduleIdlePreload()
@@ -119,16 +111,12 @@ export function useChatConversationPaneLazyLoad(
   } = useMonotonicAsyncRequest()
 
   useEffect(() => {
-    if (!enabled || ChatConversationPaneComponent) {
-      return
-    }
+    if (!enabled || ChatConversationPaneComponent) return
 
     const generation = start()
     void preloadChatConversationPane()
       .then((component) => {
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         setChatConversationPaneComponent(() => component)
       })

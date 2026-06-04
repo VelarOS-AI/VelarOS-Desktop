@@ -76,9 +76,7 @@ class UserJsModelAdapter extends ModelAdapter {
     const createEmbeddingRequest =
       adapter.createEmbeddingRequest ?? adapter.default?.createEmbeddingRequest
 
-    if (!isFunction(createEmbeddingRequest)) {
-      return super.createEmbeddingRequest(config, model, texts)
-    }
+    if (!isFunction(createEmbeddingRequest)) return super.createEmbeddingRequest(config, model, texts)
 
     return createEmbeddingRequest({
       config,

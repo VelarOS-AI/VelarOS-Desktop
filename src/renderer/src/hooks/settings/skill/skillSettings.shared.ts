@@ -7,9 +7,7 @@ export function createSkillId(): string {
 }
 
 export function createSkillDraft(skill?: AgentSkillConfig): AgentSkillConfig {
-  if (skill) {
-    return structuredClone(skill)
-  }
+  if (skill) return structuredClone(skill)
 
   return {
     id: createSkillId(),

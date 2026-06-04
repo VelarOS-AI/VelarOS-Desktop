@@ -38,17 +38,13 @@ export function useScrollToBottom<T extends HTMLElement>(
     if (
       !element ||
       !shouldAutoScrollAfterContentResize({ pinned: shouldStickToBottomRef.current })
-    ) {
-      return
-    }
+    ) return
 
     scrollToBottom(element)
   }, [scrollToBottom])
 
   const cancelPendingScroll = useCallback((): void => {
-    if (!isPresent(scrollFrameRef.current)) {
-      return
-    }
+    if (!isPresent(scrollFrameRef.current)) return
 
     window.cancelAnimationFrame(scrollFrameRef.current)
     scrollFrameRef.current = null
@@ -57,9 +53,7 @@ export function useScrollToBottom<T extends HTMLElement>(
   const updatePinnedState = useCallback((): void => {
     const element = ref.current
 
-    if (!element) {
-      return
-    }
+    if (!element) return
 
     const currentScrollTop = element.scrollTop
     shouldStickToBottomRef.current = resolveAutoScrollPinnedAfterScroll({
@@ -78,9 +72,7 @@ export function useScrollToBottom<T extends HTMLElement>(
   useEffect(() => {
     const element = ref.current
 
-    if (!element) {
-      return
-    }
+    if (!element) return
 
     shouldStickToBottomRef.current = true
     lastScrollTopRef.current = element.scrollTop
@@ -95,9 +87,7 @@ export function useScrollToBottom<T extends HTMLElement>(
       resetKeyChanged,
     })
 
-    if (!element || !shouldStickToBottomRef.current) {
-      return
-    }
+    if (!element || !shouldStickToBottomRef.current) return
 
     cancelPendingScroll()
     scrollToBottom(element)
@@ -115,9 +105,7 @@ export function useScrollToBottom<T extends HTMLElement>(
   useEffect(() => {
     const element = ref.current
     const ResizeObserverConstructor = globalThis.ResizeObserver
-    if (!element || !ResizeObserverConstructor) {
-      return
-    }
+    if (!element || !ResizeObserverConstructor) return
 
     const observer = new ResizeObserverConstructor(scrollToBottomIfPinned)
     observer.observe(element)

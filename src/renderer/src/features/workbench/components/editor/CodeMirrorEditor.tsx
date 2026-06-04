@@ -241,9 +241,7 @@ function getIdentifierAt(state: EditorState, position: number): Nullable<Workben
   for (const match of content.matchAll(IDENTIFIER_PATTERN)) {
     const from = match.index ?? 0
     const to = from + match[0].length
-    if (target >= from && target <= to) {
-      return { text: match[0], from, to }
-    }
+    if (target >= from && target <= to) return { text: match[0], from, to }
   }
 
   return null
@@ -265,9 +263,7 @@ function findWorkbenchDefinitionTarget({
     candidates.find((symbol) => symbol.path === path) ??
     candidates.find((symbol) => symbol.path !== path))
 
-  if (!target) {
-    return null
-  }
+  if (!target) return null
 
   return {
     path: target.path,
@@ -322,9 +318,7 @@ function findImportFoldRange(state: EditorState): Nullable<{ from: number; to: n
     lineNumber += 1
   }
 
-  if (!isPresent(firstImportLine) || !isPresent(lastImportLine) || lastImportLine <= firstImportLine) {
-    return null
-  }
+  if (!isPresent(firstImportLine) || !isPresent(lastImportLine) || lastImportLine <= firstImportLine) return null
 
   const firstLine = state.doc.line(firstImportLine)
   const lastLine = state.doc.line(lastImportLine)
@@ -334,9 +328,7 @@ function findImportFoldRange(state: EditorState): Nullable<{ from: number; to: n
 
 function foldImportBlock(view: EditorView): boolean {
   const range = findImportFoldRange(view.state)
-  if (!range || range.to <= range.from) {
-    return false
-  }
+  if (!range || range.to <= range.from) return false
 
   view.dispatch({ effects: foldEffect.of(range) })
   return true
@@ -438,9 +430,7 @@ function createWorkbenchCompletionSource({
       projectContextIndex,
     })
 
-    if (!path) {
-      return localResult || null
-    }
+    if (!path) return localResult || null
 
     const lspResult = await rendererIpc.workbench.getWorkbenchLanguageServiceCompletions({
       projectRoot,
@@ -449,9 +439,7 @@ function createWorkbenchCompletionSource({
       content: context.state.doc.toString(),
       position: positionLineColumnFromState(context.state, selection.head),
     })
-    if (!lspResult.ok || lspResult.data.items.isEmpty) {
-      return localResult || null
-    }
+    if (!lspResult.ok || lspResult.data.items.isEmpty) return localResult || null
 
     const localOptions = localResult?.options ?? []
     const localLabels = new Set(localOptions.map((option) => option.label))
@@ -611,9 +599,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const getDefinitionTarget = (
       word: Nullable<WorkbenchIdentifierRange>
     ): Nullable<{ path: string; line: number; column: number }> => {
-      if (!word) {
-        return null
-      }
+      if (!word) return null
 
       return findWorkbenchDefinitionTarget({
         word: word.text,
@@ -624,18 +610,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const getCurrentIdentifier = (): Nullable<WorkbenchIdentifierRange> => {
       const view = viewRef.current
-      if (!view) {
-        return null
-      }
+      if (!view) return null
 
       return getIdentifierAt(view.state, view.state.selection.main.head)
     }
 
     const openCompletionMenu = (): void => {
       const view = viewRef.current
-      if (!view) {
-        return
-      }
+      if (!view) return
 
       setContextMenu(null)
       view.focus()
@@ -673,9 +655,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       }
 
       const target = getDefinitionTarget(identifier)
-      if (!target) {
-        return
-      }
+      if (!target) return
 
       setContextMenu(null)
       callbacksRef.current.onGoToDefinition(target.path, target.line, target.column)
@@ -684,17 +664,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const renameIdentifier = async (word: Nullable<WorkbenchIdentifierRange>): Promise<void> => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
-      if (!view || !identifier || view.state.facet(EditorState.readOnly)) {
-        return
-      }
+      if (!view || !identifier || view.state.facet(EditorState.readOnly)) return
 
       const nextName = window
         .prompt(t('workbench.renameSymbolPrompt', { symbol: identifier.text }), identifier.text)
         ?.trim()
 
-      if (!nextName || nextName === identifier.text || !/^[A-Za-z_$][\w$]*$/.test(nextName)) {
-        return
-      }
+      if (!nextName || nextName === identifier.text || !/^[A-Za-z_$][\w$]*$/.test(nextName)) return
 
       if (pathRef.current) {
         try {
@@ -739,9 +715,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         identifier.text,
         nextName
       )
-      if (changes.isEmpty) {
-        return
-      }
+      if (changes.isEmpty) return
 
       setContextMenu(null)
       view.dispatch({
@@ -754,14 +728,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const selectAllOccurrences = (word: Nullable<WorkbenchIdentifierRange>): void => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
-      if (!view || !identifier) {
-        return
-      }
+      if (!view || !identifier) return
 
       const ranges = buildIdentifierSelectionRanges(view.state.doc.toString(), identifier.text)
-      if (ranges.isEmpty) {
-        return
-      }
+      if (ranges.isEmpty) return
 
       setContextMenu(null)
       view.dispatch({
@@ -774,9 +744,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const selectNextIdentifierOccurrence = (word: Nullable<WorkbenchIdentifierRange>): void => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
-      if (!view || !identifier) {
-        return
-      }
+      if (!view || !identifier) return
 
       setContextMenu(null)
       if (view.state.selection.main.empty) {
@@ -788,9 +756,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const toggleSelectedComment = (): void => {
       const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) {
-        return
-      }
+      if (!view || view.state.facet(EditorState.readOnly)) return
 
       setContextMenu(null)
       toggleComment(view)
@@ -799,9 +765,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const indentSelectionMore = (): void => {
       const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) {
-        return
-      }
+      if (!view || view.state.facet(EditorState.readOnly)) return
 
       setContextMenu(null)
       indentMore(view)
@@ -810,9 +774,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const indentSelectionLess = (): void => {
       const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) {
-        return
-      }
+      if (!view || view.state.facet(EditorState.readOnly)) return
 
       setContextMenu(null)
       indentLess(view)
@@ -821,9 +783,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const formatDocument = (): void => {
       const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) {
-        return
-      }
+      if (!view || view.state.facet(EditorState.readOnly)) return
 
       const content = view.state.doc.toString()
       let nextContent = content
@@ -844,9 +804,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         }
       }
 
-      if (nextContent === content) {
-        return
-      }
+      if (nextContent === content) return
 
       setContextMenu(null)
       view.dispatch({
@@ -857,9 +815,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const foldImportsNow = (): void => {
       const view = viewRef.current
-      if (!view) {
-        return
-      }
+      if (!view) return
 
       setContextMenu(null)
       foldImportBlock(view)
@@ -868,9 +824,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const unfoldAllNow = (): void => {
       const view = viewRef.current
-      if (!view) {
-        return
-      }
+      if (!view) return
 
       setContextMenu(null)
       unfoldAll(view)
@@ -879,9 +833,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const openEditorContextMenu = (event: ReactMouseEvent<HTMLDivElement>): void => {
       const view = viewRef.current
-      if (!view) {
-        return
-      }
+      if (!view) return
 
       event.preventDefault()
       const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
@@ -939,9 +891,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       },
       moveToLine: (line, column = 1) => {
         const view = viewRef.current
-        if (!view) {
-          return
-        }
+        if (!view) return
 
         const targetLine = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines))
         const targetPosition = clampPosition(
@@ -958,18 +908,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       },
       openCompletion: () => {
         const view = viewRef.current
-        if (!view) {
-          return
-        }
+        if (!view) return
 
         view.focus()
         startCompletion(view)
       },
       selectRange: (from, to) => {
         const view = viewRef.current
-        if (!view) {
-          return
-        }
+        if (!view) return
 
         const start = clampPosition(from, view.state.doc.length)
         const end = clampPosition(to, view.state.doc.length)
@@ -984,9 +930,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     useEffect(() => {
       const container = containerRef.current
-      if (!container || viewRef.current) {
-        return
-      }
+      if (!container || viewRef.current) return
 
       const updateListener = EditorView.updateListener.of((update: ViewUpdate) => {
         if (update.docChanged) {
@@ -1006,9 +950,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       const symbolHoverTooltip = hoverTooltip((view, position) => {
         const word = getIdentifierAt(view.state, position)
         const target = getDefinitionTarget(word)
-        if (!word || !target) {
-          return null
-        }
+        if (!word || !target) return null
 
         return {
           pos: word.from,
@@ -1113,15 +1055,11 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       const mouseHandlers = EditorView.domEventHandlers({
         mousedown: (event, view) => {
-          if (event.button !== 0 || (!event.metaKey && !event.ctrlKey)) {
-            return false
-          }
+          if (event.button !== 0 || (!event.metaKey && !event.ctrlKey)) return false
 
           const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
           const word = !isPresent(position) ? null : getIdentifierAt(view.state, position)
-          if (!word && !getDefinitionTarget(word)) {
-            return false
-          }
+          if (!word && !getDefinitionTarget(word)) return false
 
           event.preventDefault()
           void goToDefinitionForWord(word)
@@ -1176,14 +1114,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     useEffect(() => {
       const view = viewRef.current
-      if (!view) {
-        return
-      }
+      if (!view) return
 
       const currentValue = view.state.doc.toString()
-      if (currentValue === value) {
-        return
-      }
+      if (currentValue === value) return
 
       view.dispatch({
         changes: { from: 0, to: currentValue.length, insert: value },
@@ -1220,9 +1154,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     useEffect(() => {
       const view = viewRef.current
-      if (!view || !path || autoFoldedPathRef.current === path) {
-        return
-      }
+      if (!view || !path || autoFoldedPathRef.current === path) return
 
       autoFoldedPathRef.current = path
       timers.nextFrame(

@@ -59,13 +59,9 @@ export function useComposerPromptFeatures({
 
   const updatePromptFeature = useCallback(
     (feature: ChatPromptFeatureId, enabled: boolean): void => {
-      if (!onPromptFeaturesChange) {
-        return
-      }
+      if (!onPromptFeaturesChange) return
 
-      if (!enabled && lockedPromptFeatureSet.has(feature)) {
-        return
-      }
+      if (!enabled && lockedPromptFeatureSet.has(feature)) return
 
       const nextFeatures = new Set([...promptFeatures, ...lockedPromptFeatures])
 
@@ -103,9 +99,7 @@ export function useComposerPromptFeatures({
 
   const updatePromptFeatureGroup = useCallback(
     (option: ChatInputPromptFeatureGroupOption, enabled: boolean): void => {
-      if (!onPromptFeaturesChange) {
-        return
-      }
+      if (!onPromptFeaturesChange) return
 
       const nextFeatures = new Set([...promptFeatures, ...lockedPromptFeatures])
       const touchesOffice = option.featureIds.some((feature: ChatPromptFeatureId) =>

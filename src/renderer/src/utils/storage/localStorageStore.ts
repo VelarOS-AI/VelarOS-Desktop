@@ -27,9 +27,7 @@ export interface LocalStorageJsonStore<T> {
 }
 
 function cloneFallbackValue<T>(value: T): T {
-  if (!value || typeof value !== 'object') {
-    return value
-  }
+  if (!value || typeof value !== 'object') return value
 
   try {
     return structuredClone(value)
@@ -57,9 +55,7 @@ function logStorageError(
   key: string,
   error: unknown
 ): void {
-  if (!message) {
-    return
-  }
+  if (!message) return
 
   log?.[level]?.(message, {
     key,
@@ -83,9 +79,7 @@ export function createLocalStorageJsonStore<T>({
   const read = (storageOverride?: StorageLike): T => {
     try {
       const raw = resolveStorage(storageOverride ?? storage).getItem(key)
-      if (!raw) {
-        return resolveFallback(fallback)
-      }
+      if (!raw) return resolveFallback(fallback)
 
       const parsed = JSON.parse(raw)
       return normalize ? normalize(parsed) : (parsed as T)

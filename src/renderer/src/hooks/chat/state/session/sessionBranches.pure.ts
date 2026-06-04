@@ -49,9 +49,7 @@ export function createMainBranch(now: number, name = SessionRootBranchName): Con
 
 export function buildBranchName(summary: LooseOptional<string>, createdAt: number): string {
   const normalized = (summary ?? '').replace(/\s+/g, ' ').trim()
-  if (normalized.isBlank) {
-    return `分支 · ${new Date(createdAt).toLocaleTimeString()}`
-  }
+  if (normalized.isBlank) return `分支 · ${new Date(createdAt).toLocaleTimeString()}`
   return normalized.truncate(BranchNameMaxChars)
 }
 
@@ -75,9 +73,7 @@ export function getBranchDisplayName(
   branch: Pick<ConversationBranch, 'name' | 'parentBranchId'>
 ): string {
   const normalized = branch.name.replace(/\s+/g, ' ').trim()
-  if (isMainBranch(branch) && (normalized === LegacyMainBranchName || normalized.isBlank)) {
-    return SessionRootBranchName
-  }
+  if (isMainBranch(branch) && (normalized === LegacyMainBranchName || normalized.isBlank)) return SessionRootBranchName
   return normalized.isBlank ? SessionRootBranchName : normalized
 }
 
@@ -134,13 +130,9 @@ export function switchToBranch(
   currentWorkspace: BranchWorkspaceCapture,
   now: number = Date.now()
 ): Nullable<ChatSession> {
-  if (targetBranchId === session.activeBranchId) {
-    return null
-  }
+  if (targetBranchId === session.activeBranchId) return null
   const target = findBranch(session, targetBranchId)
-  if (!isPresent(target) || !isPresent(target.state)) {
-    return null
-  }
+  if (!isPresent(target) || !isPresent(target.state)) return null
 
   const archived = archiveActive(
     session.branches,
@@ -190,14 +182,10 @@ export function createBranchFromSource(
     now?: number
   }
 ): Nullable<ChatSession> {
-  if (!canCreateBranchFrom(session, sourceBranchId).allowed) {
-    return null
-  }
+  if (!canCreateBranchFrom(session, sourceBranchId).allowed) return null
 
   const source = findBranch(session, sourceBranchId)
-  if (!isPresent(source)) {
-    return null
-  }
+  if (!isPresent(source)) return null
 
   const now = input.now ?? Date.now()
 
@@ -225,9 +213,7 @@ export function createBranchFromSource(
     }
   }
 
-  if (!isPresent(source.state)) {
-    return null
-  }
+  if (!isPresent(source.state)) return null
 
   const archived = archiveActive(
     session.branches,
@@ -264,9 +250,7 @@ export function divergeIntoNewBranch(
 ): ChatSession {
   const head = session.headSnapshot
   const activeId = session.checkpoints.activeCheckpointId
-  if (!isPresent(head) || !isPresent(activeId)) {
-    return session
-  }
+  if (!isPresent(head) || !isPresent(activeId)) return session
   const now = input.now ?? Date.now()
   const fork = forkAtCheckpoint(session.checkpoints, activeId)
   const futureBranch: ConversationBranch = {
@@ -299,9 +283,7 @@ export function divergeIntoNewBranch(
 
 export function renameBranch(session: ChatSession, branchId: string, name: string): ChatSession {
   const normalized = name.replace(/\s+/g, ' ').trim().truncate(BranchNameMaxChars)
-  if (normalized.isBlank) {
-    return session
-  }
+  if (normalized.isBlank) return session
   return {
     ...session,
     branches: session.branches.map((branch) =>
@@ -366,16 +348,10 @@ export function collectSessionWorkspaceSnapshots(session: ChatSession): EvictedW
 
 /** 删除一个归档分支（不可删活动分支），并上报其工作区快照供清理。 */
 export function removeBranch(session: ChatSession, branchId: string): RemoveBranchResult {
-  if (branchId === session.activeBranchId) {
-    return { session, evicted: [] }
-  }
+  if (branchId === session.activeBranchId) return { session, evicted: [] }
   const target = findBranch(session, branchId)
-  if (!isPresent(target)) {
-    return { session, evicted: [] }
-  }
-  if (session.branches.some((branch) => branch.parentBranchId === branchId)) {
-    return { session, evicted: [] }
-  }
+  if (!isPresent(target)) return { session, evicted: [] }
+  if (session.branches.some((branch) => branch.parentBranchId === branchId)) return { session, evicted: [] }
   const evicted = isPresent(target.state) ? collectBranchWorkspaceSnapshots(target.state) : []
   return {
     session: {

@@ -22,9 +22,7 @@ const WorkerThreadOutputMaxChars = 8000
 const WorkerThreadOutputTruncatedSuffix = '\n...'
 
 function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
-  if (!isPresent(value) || value.length <= WorkerThreadOutputMaxChars) {
-    return value
-  }
+  if (!isPresent(value) || value.length <= WorkerThreadOutputMaxChars) return value
 
   return `${value.slice(0, WorkerThreadOutputMaxChars - WorkerThreadOutputTruncatedSuffix.length).trimEnd()}${WorkerThreadOutputTruncatedSuffix}`
 }
@@ -64,13 +62,11 @@ function appendAssistantBlock(
 ): ChatMessage[] {
   const last = messages[messages.length - 1]
 
-  if (last?.role === 'assistant') {
-    return replaceLastMessage(messages, {
+  if (last?.role === 'assistant') return replaceLastMessage(messages, {
       ...last,
       blocks: [...last.blocks, block],
       timestamp,
     })
-  }
 
   return [...messages, createWorkerMessage(threadId, 'assistant', [block], timestamp, messages)]
 }
@@ -81,15 +77,12 @@ function appendTextDelta(
   text: string,
   timestamp: number
 ): ChatMessage[] {
-  if (!text) {
-    return messages
-  }
+  if (!text) return messages
 
   const last = messages[messages.length - 1]
   const lastBlock = last?.blocks[last.blocks.length - 1]
 
-  if (last?.role === 'assistant' && lastBlock?.type === 'text') {
-    return replaceLastMessage(messages, {
+  if (last?.role === 'assistant' && lastBlock?.type === 'text') return replaceLastMessage(messages, {
       ...last,
       blocks: [
         ...last.blocks.slice(0, -1),
@@ -100,7 +93,6 @@ function appendTextDelta(
       ],
       timestamp,
     })
-  }
 
   return appendAssistantBlock(messages, threadId, { type: 'text', text }, timestamp)
 }
@@ -112,30 +104,22 @@ function replaceAssistantText(
   timestamp: number,
   tone: TextBlock['tone'] = 'default'
 ): ChatMessage[] {
-  if (!text) {
-    return messages
-  }
+  if (!text) return messages
 
   const last = messages[messages.length - 1]
-  if (last?.role !== 'assistant') {
-    return appendAssistantBlock(messages, threadId, { type: 'text', text, tone }, timestamp)
-  }
+  if (last?.role !== 'assistant') return appendAssistantBlock(messages, threadId, { type: 'text', text, tone }, timestamp)
 
   const firstTextIndex = last.blocks.findIndex((block) => block.type === 'text')
-  if (firstTextIndex < 0) {
-    return replaceLastMessage(messages, {
+  if (firstTextIndex < 0) return replaceLastMessage(messages, {
       ...last,
       blocks: [{ type: 'text', text, tone }, ...last.blocks],
       timestamp,
     })
-  }
 
   return replaceLastMessage(messages, {
     ...last,
     blocks: last.blocks.map((block, index) => {
-      if (index !== firstTextIndex) {
-        return block
-      }
+      if (index !== firstTextIndex) return block
       const textBlock = block as TextBlock
       return { ...textBlock, text, tone } satisfies TextBlock
     }),
@@ -152,8 +136,7 @@ function appendReasoningDelta(
   const last = messages[messages.length - 1]
   const lastBlock = last?.blocks[last.blocks.length - 1]
 
-  if (last?.role === 'assistant' && lastBlock?.type === 'thinking') {
-    return replaceLastMessage(messages, {
+  if (last?.role === 'assistant' && lastBlock?.type === 'thinking') return replaceLastMessage(messages, {
       ...last,
       blocks: [
         ...last.blocks.slice(0, -1),
@@ -165,7 +148,6 @@ function appendReasoningDelta(
       ],
       timestamp,
     })
-  }
 
   return appendAssistantBlock(
     messages,
@@ -187,9 +169,7 @@ function appendToolCall(
   event: Extract<StreamWorkerThreadChatEvent, { type: 'tool-start' }>,
   timestamp: number
 ): ChatMessage[] {
-  if (hasToolCall(messages, event.toolCallId)) {
-    return messages
-  }
+  if (hasToolCall(messages, event.toolCallId)) return messages
 
   return appendAssistantBlock(
     messages,
@@ -215,9 +195,7 @@ function applyToolResult(
   return messages.map((message) => ({
     ...message,
     blocks: message.blocks.map((block): ContentBlock => {
-      if (block.type !== 'tool-call' || block.toolCallId !== event.toolCallId) {
-        return block
-      }
+      if (block.type !== 'tool-call' || block.toolCallId !== event.toolCallId) return block
 
       return {
         ...block,
@@ -252,9 +230,7 @@ function appendNotice(
   const id = payload && isObject(payload) && isString((payload as { id?: unknown }).id)
     ? (payload as { id: string }).id
     : null
-  if (!id) {
-    return messages
-  }
+  if (!id) return messages
 
   switch (event.kind) {
     case 'capability-auto-approval':

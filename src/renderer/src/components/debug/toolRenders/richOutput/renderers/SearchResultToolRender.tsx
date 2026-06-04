@@ -44,11 +44,9 @@ export const SearchResultToolRender = memo(function SearchResultToolRender({
     [result?.results, t]
   )
 
-  if (block.error) {
-    return (
+  if (block.error) return (
       <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richSearchTitle')} />
     )
-  }
 
   return (
     <RichToolOutputCard

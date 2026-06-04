@@ -155,9 +155,7 @@ export const BASE_REVISION_MISMATCH_AGENT_HINT =
   ' 提示：请重新通过「读文件」能力获取内容并限定 range/maxBytes 等上界，再基于本次返回的 snapshot.revision 准备新的编辑事务（勿沿用过期 revision）。'
 
 export function augmentRevisionMismatchMessage(error: any): void {
-  if (!(error instanceof WorkspaceError) || error.reason !== 'BASE_REVISION_MISMATCH') {
-    return
-  }
+  if (!(error instanceof WorkspaceError) || error.reason !== 'BASE_REVISION_MISMATCH') return
   error.message = `${error.message}${BASE_REVISION_MISMATCH_AGENT_HINT}`
   error.suggestedNextAction ??=
     '请重新读取受影响路径，并用最新的 baseRevision 重建编辑事务准备步骤。'
@@ -411,9 +409,7 @@ export const WorkspaceTransactionBatchCapability = {
 
 /** 将内核 NOT_SUPPORTED（文本补丁快照相关）补充为对模型更友好的中文上下文。 */
 export function augmentPrepareEditSnapshotHints(error: any): void {
-  if (!(error instanceof WorkspaceError) || error.reason !== 'NOT_SUPPORTED') {
-    return
-  }
+  if (!(error instanceof WorkspaceError) || error.reason !== 'NOT_SUPPORTED') return
   const msg = error.message
   if (msg.includes('cannot edit binary files')) {
     error.message = `${msg} 请改用非文本补丁流程处理该二进制文件。`
@@ -493,9 +489,7 @@ export function hasSearchNoiseExclusion(
     coveredByPreset.has('dependencies') &&
     coveredByPreset.has('build-output') &&
     coveredByPreset.has('test-artifacts')
-  ) {
-    return true
-  }
+  ) return true
   const excludeText = (exclude ?? []).join('\n')
   return ['.git', 'node_modules', 'dist', 'coverage'].every((marker) =>
     excludeText.includes(marker)
@@ -1243,9 +1237,7 @@ export function splitCommitOperations(
   operations: WorkspaceCommitEditInput['operations'],
   mode: WorkspaceCommitEditInput['split']
 ): Array<{ groupId: string; operations: WorkspaceCommitEditInput['operations'] }> {
-  if (mode === 'off' || operations.length <= 1) {
-    return [{ groupId: 'all', operations }]
-  }
+  if (mode === 'off' || operations.length <= 1) return [{ groupId: 'all', operations }]
 
   const groups = new Map<string, WorkspaceCommitEditInput['operations']>()
   operations.forEach((operation, index) => {

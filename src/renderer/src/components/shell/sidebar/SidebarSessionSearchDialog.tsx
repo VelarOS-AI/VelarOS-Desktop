@@ -64,9 +64,7 @@ function formatSessionSearchTime(locale: string, timestamp: number): string {
 
 function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
   const terms = extractSessionSearchTerms(query)
-  if (terms.isEmpty || snippet.isBlank) {
-    return snippet
-  }
+  if (terms.isEmpty || snippet.isBlank) return snippet
 
   const pattern = new RegExp(
     `(${terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
@@ -76,9 +74,7 @@ function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
 
   return parts.map((part, index) => {
     const highlighted = terms.includes(part.toLocaleLowerCase())
-    if (!highlighted) {
-      return part
-    }
+    if (!highlighted) return part
 
     return (
       <mark key={`${part}-${index}`} className={styles.sessionSearchHighlight}>
@@ -130,9 +126,7 @@ export function SidebarSessionSearchDialog({
   )
 
   const groupedResults = useMemo<SidebarSessionSearchGroupView[]>(() => {
-    if (!hasContentQuery || searching || remoteGroups.isEmpty) {
-      return []
-    }
+    if (!hasContentQuery || searching || remoteGroups.isEmpty) return []
 
     return remoteGroups.map((group) => {
       const session = toNullable(sessions.find((item) => item.id === group.sessionId))
@@ -182,9 +176,7 @@ export function SidebarSessionSearchDialog({
           limit: 20,
         })
         .then((result) => {
-          if (cancelled) {
-            return
-          }
+          if (cancelled) return
 
           if (!result.ok) {
             setRemoteGroups([])

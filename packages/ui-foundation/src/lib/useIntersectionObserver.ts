@@ -31,9 +31,7 @@ export function useIntersectionObserver<T extends Element>({
   useEffect(() => {
     const target = ref.current
 
-    if (!target) {
-      return undefined
-    }
+    if (!target) return undefined
 
     const win = globalThis.window
     if (!win?.IntersectionObserver) {

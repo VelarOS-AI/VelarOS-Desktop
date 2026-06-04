@@ -37,9 +37,7 @@ export class AppError extends Error {
   readonly context: ErrorContext
 
   public static [Symbol.hasInstance](value: unknown): boolean {
-    if (this !== AppError) {
-      return Function.prototype[Symbol.hasInstance].call(this, value)
-    }
+    if (this !== AppError) return Function.prototype[Symbol.hasInstance].call(this, value)
 
     const record = value as Error & { code?: unknown; message?: unknown }
     return (
@@ -61,18 +59,14 @@ export class AppError extends Error {
   /** 从未知 catch 值构造 AppError */
   public static from(err: unknown, code: ErrorCode = 'UNKNOWN'): AppError {
     if (err instanceof AppError) return err
-    if (this.isSerializedError(err)) {
-      return new AppError(err.code, err.message, undefined, err.context ?? {})
-    }
+    if (this.isSerializedError(err)) return new AppError(err.code, err.message, undefined, err.context ?? {})
     const message = this.getMessage(err)
     const resolvedCode = code === 'UNKNOWN' ? (this.getCode(err) ?? code) : code
     return new AppError(resolvedCode, message, err)
   }
 
   public static getMessage(err: unknown): string {
-    if (this.isSerializedError(err)) {
-      return err.message
-    }
+    if (this.isSerializedError(err)) return err.message
 
     return this.findMessage(err) ?? this.stringifyUnknown(err)
   }
@@ -91,31 +85,21 @@ export class AppError extends Error {
   }
 
   private static findMessage(value: unknown, depth = 0): Nullable<string> {
-    if (depth > 5 || !isPresent(value)) {
-      return null
-    }
+    if (depth > 5 || !isPresent(value)) return null
 
-    if (isString(value)) {
-      return this.normalizeMessage(value)
-    }
+    if (isString(value)) return this.normalizeMessage(value)
 
-    if (isNumber(value) || isBoolean(value)) {
-      return String(value)
-    }
+    if (isNumber(value) || isBoolean(value)) return String(value)
 
-    if (value instanceof Error) {
-      return (
+    if (value instanceof Error) return (
         this.normalizeMessage(value.message) ??
         this.findMessage((value as Error & { cause?: unknown }).cause, depth + 1)
       )
-    }
 
     if (isArray(value)) {
       for (const item of value) {
         const message = this.findMessage(item, depth + 1)
-        if (message) {
-          return message
-        }
+        if (message) return message
       }
       return null
     }
@@ -135,17 +119,11 @@ export class AppError extends Error {
   }
 
   private static getCode(value: unknown, depth = 0): Nullable<ErrorCode> {
-    if (depth > 5 || !isPresent(value)) {
-      return null
-    }
+    if (depth > 5 || !isPresent(value)) return null
 
-    if (this.isSerializedError(value)) {
-      return value.code
-    }
+    if (this.isSerializedError(value)) return value.code
 
-    if (value instanceof AppError) {
-      return value.code
-    }
+    if (value instanceof AppError) return value.code
 
     if (value instanceof Error) {
       const error = value as Error & { code?: unknown; cause?: unknown }
@@ -155,16 +133,12 @@ export class AppError extends Error {
     if (isArray(value)) {
       for (const item of value) {
         const code = this.getCode(item, depth + 1)
-        if (code) {
-          return code
-        }
+        if (code) return code
       }
       return null
     }
 
-    if (!isObject(value)) {
-      return null
-    }
+    if (!isObject(value)) return null
 
     const record = value as Record<string, unknown>
     const nestedCode =
@@ -188,46 +162,32 @@ export class AppError extends Error {
       normalized === '[object Object]' ||
       normalized === 'undefined' ||
       normalized === 'null'
-    ) {
-      return null
-    }
+    ) return null
 
     return normalized
   }
 
   private static normalizeCode(code: unknown): Nullable<ErrorCode> {
-    if (!isString(code)) {
-      return null
-    }
+    if (!isString(code)) return null
 
     const normalized = code.trim()
-    if (!normalized || normalized === 'error') {
-      return null
-    }
+    if (!normalized || normalized === 'error') return null
 
     return normalized
   }
 
   private static stringifyUnknown(value: unknown): string {
-    if (!isPresent(value)) {
-      return String(value)
-    }
+    if (!isPresent(value)) return String(value)
 
-    if (!isObject(value)) {
-      return String(value)
-    }
+    if (!isObject(value)) return String(value)
 
     try {
       const seen = new WeakSet<object>()
       const json = JSON.stringify(value, (key, nestedValue) => {
-        if (this.isSensitiveErrorField(key)) {
-          return '[redacted]'
-        }
+        if (this.isSensitiveErrorField(key)) return '[redacted]'
 
         if (isObject(nestedValue)) {
-          if (seen.has(nestedValue)) {
-            return '[circular]'
-          }
+          if (seen.has(nestedValue)) return '[circular]'
           seen.add(nestedValue)
         }
 
@@ -254,17 +214,13 @@ export class AppError extends Error {
   }
 
   private static truncate(value: string, maxLength: number): string {
-    if (value.length <= maxLength) {
-      return value
-    }
+    if (value.length <= maxLength) return value
 
     return `${value.slice(0, maxLength - 1)}…`
   }
 
   private static isSerializedError(value: unknown): value is SerializedError {
-    if (!isObject(value) || !isPresent(value)) {
-      return false
-    }
+    if (!isObject(value) || !isPresent(value)) return false
 
     const record = value as Record<string, unknown>
     return (

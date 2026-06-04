@@ -25,9 +25,7 @@ export function EditorBreadcrumbBar({
 }: EditorBreadcrumbBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
 
-  if (!selectedFilePath) {
-    return null
-  }
+  if (!selectedFilePath) return null
 
   return (
     <nav className={styles.editorBreadcrumbBar} aria-label={t('workbench.editorBreadcrumbs')}>

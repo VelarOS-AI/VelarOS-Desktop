@@ -169,9 +169,7 @@ class WorkspaceKernelRegistry {
       event: 'AfterPrepareEdit',
       run: (ctx) => {
         const tx = ctx.data as PreparedTransaction | undefined
-        if (!tx?.transactionId) {
-          return
-        }
+        if (!tx?.transactionId) return
         this.txPreviewCache.recordPrepared(rootPath, tx)
         const newFiles = this.getNewFilePaths(tx)
         if (!newFiles.isEmpty) {
@@ -185,9 +183,7 @@ class WorkspaceKernelRegistry {
       event: 'AfterApplyEdit',
       run: async (ctx) => {
         const result = ctx.data as ApplyResult | undefined
-        if (!result?.transactionId) {
-          return
-        }
+        if (!result?.transactionId) return
         this.txPreviewCache.markApplied(result.transactionId)
         const newFiles = this.newFilesByTransactionId.get(result.transactionId) ?? []
         this.newFilesByTransactionId.delete(result.transactionId)
@@ -202,9 +198,7 @@ class WorkspaceKernelRegistry {
       event: 'AfterRollback',
       run: (ctx) => {
         const result = ctx.data as RollbackResult | undefined
-        if (!result?.transactionId) {
-          return
-        }
+        if (!result?.transactionId) return
         this.txPreviewCache.markRolledBack(result.transactionId)
         this.newFilesByTransactionId.delete(result.transactionId)
       },
@@ -225,14 +219,10 @@ class WorkspaceKernelRegistry {
     patch: PreparedPatch,
     baseSnapshotExistsByPath: ReadonlyMap<string, boolean>
   ): boolean {
-    if (!isPresent(patch.oldContent)) {
-      return true
-    }
+    if (!isPresent(patch.oldContent)) return true
 
     const op = patch.metadata?.op
-    if (op !== 'create_file') {
-      return false
-    }
+    if (op !== 'create_file') return false
 
     return isFalse(baseSnapshotExistsByPath.get(patch.path))
   }

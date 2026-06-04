@@ -36,9 +36,7 @@ export function buildSidebarSessionTitleAnimationFrames(
   previousTitle: string,
   nextTitle: string
 ): SidebarSessionTitleAnimationFrame[] {
-  if (previousTitle === nextTitle) {
-    return [getSidebarSessionTitleDoneFrame(nextTitle)]
-  }
+  if (previousTitle === nextTitle) return [getSidebarSessionTitleDoneFrame(nextTitle)]
 
   const previousCharacters = splitTitleCharacters(previousTitle)
   const nextCharacters = splitTitleCharacters(nextTitle)

@@ -14,9 +14,7 @@ export function useMemorySectionSearchPopover(): UseMemorySectionSearchPopoverRe
   const timers = useTimerScope('useMemorySectionSearchPopover')
 
   useEffect(() => {
-    if (!open) {
-      return
-    }
+    if (!open) return
     const frame = timers.nextFrame(() => {
       panelRef.current?.querySelector<HTMLInputElement>('input[data-slot="input"]')?.focus()
     })

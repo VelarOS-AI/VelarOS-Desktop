@@ -24,9 +24,7 @@ export function useWorkbenchAgentWorkspaceSignalsReporting({
   debounceMs = WorkbenchAgentSignalsReportDebounceMs,
 }: UseWorkbenchAgentWorkspaceSignalsReportingOptions): void {
   const flushReport = useMemoizedFn(() => {
-    if (!projectRoot) {
-      return
-    }
+    if (!projectRoot) return
 
     void rendererIpc.workbench.reportWorkbenchAgentWorkspaceSignals({
       projectRoot,

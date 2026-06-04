@@ -31,17 +31,13 @@ function createTypedEnumAsserts<const T extends string>(
   }
 
   function assert(value: unknown, field = defaultFieldName): T {
-    if (is(value)) {
-      return value
-    }
+    if (is(value)) return value
 
     throw new AppError('VALIDATION', `无效的 ${field}：${String(value)}`)
   }
 
   function parseOptional(value: unknown, field = defaultFieldName): T | undefined {
-    if (value === undefined || value === null) {
-      return undefined
-    }
+    if (value === undefined || value === null) return undefined
 
     return assert(value, field)
   }
@@ -183,9 +179,7 @@ function assertChatPromptFeatureIds(
   value: unknown,
   field = 'promptFeatures'
 ): ChatPromptFeatureId[] {
-  if (value === undefined || value === null) {
-    return []
-  }
+  if (value === undefined || value === null) return []
 
   if (!Array.isArray(value)) {
     throw new AppError('VALIDATION', `无效的 ${field}：必须是数组`)

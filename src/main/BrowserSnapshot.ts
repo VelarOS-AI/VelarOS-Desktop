@@ -83,9 +83,7 @@ class BrowserAutoSnapshotService {
     generation: number
   ): Promise<void> {
     const context = this.getCurrentSnapshotContext(sessionId, [url], generation)
-    if (!context) {
-      return
-    }
+    if (!context) return
 
     try {
       const inspection = await this.browserRuntime.inspectPage(
@@ -103,9 +101,7 @@ class BrowserAutoSnapshotService {
         [url, inspection.url],
         generation
       )
-      if (!latestContext) {
-        return
-      }
+      if (!latestContext) return
 
       const artifactManager = this.createArtifactManager(sessionId, latestContext)
       const snapshot = await artifactManager.savePageSnapshot({
@@ -121,9 +117,7 @@ class BrowserAutoSnapshotService {
         overwrite: true,
       })
     } catch (error) {
-      if (this.isStaleSnapshotError(error)) {
-        return
-      }
+      if (this.isStaleSnapshotError(error)) return
 
       this.log.warn('auto browser page snapshot failed', {
         sessionId,
@@ -139,14 +133,10 @@ class BrowserAutoSnapshotService {
     urls: string[],
     generation: number
   ): Nullable<BrowserSiteContext> {
-    if (this.generations.get(sessionId) !== generation) {
-      return null
-    }
+    if (this.generations.get(sessionId) !== generation) return null
 
     const context = this.workspaceRootService.getBrowserSiteContext(sessionId)
-    if (!context) {
-      return null
-    }
+    if (!context) return null
 
     const currentUrl = this.normalizeComparableUrl(context.url)
     return urls.some((url) => currentUrl === this.normalizeComparableUrl(url)) ? context : null

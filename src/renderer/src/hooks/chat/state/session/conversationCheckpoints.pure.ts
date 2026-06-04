@@ -26,17 +26,13 @@ export function createCheckpointTimeline(): ConversationCheckpointTimeline {
 /** 从一段文本派生检查点标签（折叠空白、截断）；空文本回退到时间戳。 */
 export function buildCheckpointLabel(summary: LooseOptional<string>, createdAt: number): string {
   const normalized = (summary ?? '').replace(/\s+/g, ' ').trim()
-  if (normalized.isBlank) {
-    return `检查点 · ${new Date(createdAt).toLocaleTimeString()}`
-  }
+  if (normalized.isBlank) return `检查点 · ${new Date(createdAt).toLocaleTimeString()}`
   return normalized.truncate(CheckpointLabelMaxChars)
 }
 
 /** 当前活动检查点在数组中的下标；停在头部时返回 checkpoints.length。 */
 export function activeCheckpointIndex(timeline: ConversationCheckpointTimeline): number {
-  if (!isPresent(timeline.activeCheckpointId)) {
-    return timeline.checkpoints.length
-  }
+  if (!isPresent(timeline.activeCheckpointId)) return timeline.checkpoints.length
   const index = timeline.checkpoints.findIndex(
     (checkpoint) => checkpoint.id === timeline.activeCheckpointId
   )
@@ -75,9 +71,7 @@ export function reconcileCheckpointTimelineWithHead(
   timeline: ConversationCheckpointTimeline,
   headSnapshot: Nullable<{ messages: unknown[] }>
 ): ConversationCheckpointTimeline {
-  if (headSnapshot === null && isPresent(timeline.activeCheckpointId)) {
-    return { ...timeline, activeCheckpointId: null }
-  }
+  if (headSnapshot === null && isPresent(timeline.activeCheckpointId)) return { ...timeline, activeCheckpointId: null }
   return timeline
 }
 
@@ -125,9 +119,7 @@ export function jumpToCheckpoint(
   checkpointId: string
 ): Nullable<StepResult> {
   const target = findCheckpoint(timeline, checkpointId)
-  if (!isPresent(target)) {
-    return null
-  }
+  if (!isPresent(target)) return null
   return {
     timeline: { ...timeline, activeCheckpointId: checkpointId },
     target,
@@ -136,9 +128,7 @@ export function jumpToCheckpoint(
 
 /** 后退一格（更早的检查点）。 */
 export function stepBack(timeline: ConversationCheckpointTimeline): Nullable<StepResult> {
-  if (!canStepBack(timeline)) {
-    return null
-  }
+  if (!canStepBack(timeline)) return null
   const target = timeline.checkpoints[activeCheckpointIndex(timeline) - 1]
   return {
     timeline: { ...timeline, activeCheckpointId: target.id },
@@ -150,16 +140,12 @@ export function stepBack(timeline: ConversationCheckpointTimeline): Nullable<Ste
  * 前进一格（更晚的检查点）；越过最后一个检查点即回到「活动头部」（清空游标）。
  */
 export function stepForward(timeline: ConversationCheckpointTimeline): Nullable<StepResult> {
-  if (!canStepForward(timeline)) {
-    return null
-  }
+  if (!canStepForward(timeline)) return null
   const nextIndex = activeCheckpointIndex(timeline) + 1
-  if (nextIndex >= timeline.checkpoints.length) {
-    return {
+  if (nextIndex >= timeline.checkpoints.length) return {
       timeline: { ...timeline, activeCheckpointId: null },
       target: null,
     }
-  }
   const target = timeline.checkpoints[nextIndex]
   return {
     timeline: { ...timeline, activeCheckpointId: target.id },
@@ -183,13 +169,9 @@ export function forkAtCheckpoint(
   timeline: ConversationCheckpointTimeline,
   checkpointId: Nullable<string>
 ): ForkResult {
-  if (!isPresent(checkpointId)) {
-    return { timeline: { ...timeline, activeCheckpointId: null }, evicted: [] }
-  }
+  if (!isPresent(checkpointId)) return { timeline: { ...timeline, activeCheckpointId: null }, evicted: [] }
   const index = timeline.checkpoints.findIndex((checkpoint) => checkpoint.id === checkpointId)
-  if (index < 0) {
-    return { timeline: { ...timeline, activeCheckpointId: null }, evicted: [] }
-  }
+  if (index < 0) return { timeline: { ...timeline, activeCheckpointId: null }, evicted: [] }
   const kept = timeline.checkpoints.slice(0, index + 1)
   const evicted = timeline.checkpoints.slice(index + 1)
   return {
@@ -214,18 +196,14 @@ export function advanceLatestCheckpointToMessageBoundary(
   input: { messageCount: number; cutoffTimestamp: number }
 ): ConversationCheckpointTimeline {
   const latestCheckpoint = timeline.checkpoints.last
-  if (!latestCheckpoint) {
-    return timeline
-  }
+  if (!latestCheckpoint) return timeline
 
   const messageCount = Math.max(0, Math.floor(input.messageCount))
   const cutoffTimestamp = Math.max(latestCheckpoint.cutoffTimestamp, input.cutoffTimestamp)
   if (
     latestCheckpoint.messageCount >= messageCount &&
     latestCheckpoint.cutoffTimestamp >= cutoffTimestamp
-  ) {
-    return timeline
-  }
+  ) return timeline
 
   return {
     ...timeline,

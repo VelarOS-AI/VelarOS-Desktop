@@ -73,9 +73,7 @@ export class KnowledgeVectorQuery {
     return rows
       .map((row) => {
         if (!isString(row.document_id) || !isString(row.chunk_id) || !isString(row.content) || !isFiniteNumber(row._distance)
-        ) {
-          return null
-        }
+        ) return null
 
         return {
           documentId: row.document_id,

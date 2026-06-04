@@ -160,11 +160,9 @@ function hasDefaultModifier(node: ts.Node): boolean {
 
 function bindingNames(name: ts.BindingName): string[] {
   if (ts.isIdentifier(name)) return [name.text]
-  if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
-    return name.elements.flatMap((element) =>
+  if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) return name.elements.flatMap((element) =>
       ts.isBindingElement(element) ? bindingNames(element.name) : []
     )
-  }
   return []
 }
 
@@ -287,9 +285,7 @@ function declarationExportName(node: ts.Node): string | undefined {
     ts.isTypeAliasDeclaration(node) ||
     ts.isEnumDeclaration(node) ||
     ts.isModuleDeclaration(node)
-  ) {
-    return node.name?.text
-  }
+  ) return node.name?.text
   return undefined
 }
 
@@ -436,9 +432,7 @@ async function collectJsTsFiles(
   const extensions = normalizeExtensions(input.extensions)
   const selectedPath = optionalWhenLazy(input.path?.trim(), () => normalizePath(input.path!.trim()))
 
-  if (selectedPath && isJsTsFile(selectedPath, extensions)) {
-    return { files: [selectedPath], truncated: false }
-  }
+  if (selectedPath && isJsTsFile(selectedPath, extensions)) return { files: [selectedPath], truncated: false }
 
   const maxFiles = input.maxFiles ?? 2500
   const entries = await kernel.listFiles({

@@ -84,9 +84,7 @@ interface ChatContextRetrievalIndexStore {
 
 function normalizeReferencedPath(value: any): Nullable<ChatContextRetrievalIndexReferencedPath> {
   const record = asRecord(value)
-  if (!record || !isString(record.path) || !isString(record.source)) {
-    return null
-  }
+  if (!record || !isString(record.path) || !isString(record.source)) return null
 
   return {
     path: record.path,
@@ -98,9 +96,7 @@ function normalizeMessageEntry(value: any): Nullable<ChatContextRetrievalIndexMe
   const record = asRecord(value)
   if (
     !record ||!isString(record.handleId) ||!isString(record.messageId) ||!isNumber(record.messageIndex) ||!isString(record.role) ||!isNumber(record.timestamp) ||!isString(record.text) ||!isString(record.searchableText) ||!isString(record.summary)
-  ) {
-    return null
-  }
+  ) return null
 
   return {
     handleId: record.handleId,
@@ -121,9 +117,7 @@ function normalizeToolPayloadEntry(value: any): Nullable<ChatContextRetrievalInd
   const record = asRecord(value)
   if (
     !record ||!isString(record.handleId) ||!isString(record.toolCallId) ||!isString(record.searchableText)
-  ) {
-    return null
-  }
+  ) return null
 
   return {
     handleId: record.handleId,
@@ -154,9 +148,7 @@ function normalizeEvidence(value: unknown): Nullable<ChatContextEvidenceRecord> 
     !isString(record.lifecycle) ||
     !isNumber(record.createdAt) ||
     !isString(record.summary)
-  ) {
-    return null
-  }
+  ) return null
 
   const evidence: ChatContextEvidenceRecord = {
     id: record.id,
@@ -185,9 +177,7 @@ function normalizeEvidence(value: unknown): Nullable<ChatContextEvidenceRecord> 
 
 function normalizeFingerprint(value: any): Nullable<ChatContextRetrievalIndexSourceFingerprint> {
   const record = asRecord(value)
-  if (!record) {
-    return null
-  }
+  if (!record) return null
 
   const stateMtimeMs =numberOrNull(record.stateMtimeMs)
   const payloadMtimeMs =numberOrNull(record.payloadMtimeMs)
@@ -207,16 +197,12 @@ function fingerprintsEqual(
     !isPresent(left.stateMtimeMs) &&
     !isPresent(left.payloadMtimeMs) &&
     !isPresent(left.payloadFingerprint)
-  ) {
-    return false
-  }
+  ) return false
   if (
     !isPresent(right.stateMtimeMs) &&
     !isPresent(right.payloadMtimeMs) &&
     !isPresent(right.payloadFingerprint)
-  ) {
-    return false
-  }
+  ) return false
 
   return (
     left.stateMtimeMs === right.stateMtimeMs &&
@@ -246,8 +232,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     const indexPath = this.getIndexFilePath(normalizedSessionId)
     const currentFingerprint = await this.readSourceFingerprint(normalizedSessionId)
     const raw = await readFile(indexPath, 'utf-8').catch(() => null)
-    if (!raw) {
-      return this.buildDiagnostics({
+    if (!raw) return this.buildDiagnostics({
         sessionId: normalizedSessionId,
         indexPath,
         currentFingerprint,
@@ -255,11 +240,9 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
         snapshot: null,
         staleReason: 'missing-index',
       })
-    }
 
     const snapshot = this.normalizeSnapshot(raw)
-    if (!snapshot) {
-      return this.buildDiagnostics({
+    if (!snapshot) return this.buildDiagnostics({
         sessionId: normalizedSessionId,
         indexPath,
         currentFingerprint,
@@ -267,7 +250,6 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
         snapshot: null,
         staleReason: 'invalid-index',
       })
-    }
 
     const fresh = fingerprintsEqual(snapshot.sourceFingerprint, currentFingerprint)
     return this.buildDiagnostics({
@@ -283,21 +265,15 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
   /** 只读取与当前会话消息和载荷指纹匹配的检索索引快照。 */
   public async loadFresh(sessionId: string): Promise<Nullable<ChatContextRetrievalIndexSnapshot>> {
     const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) {
-      return null
-    }
+    if (!normalizedSessionId) return null
 
     const indexPath = this.getIndexFilePath(normalizedSessionId)
     const raw = await readFile(indexPath, 'utf-8').catch(() => null)
-    if (!raw) {
-      return null
-    }
+    if (!raw) return null
 
     const currentFingerprint = await this.readSourceFingerprint(normalizedSessionId)
     const snapshot = this.normalizeSnapshot(raw)
-    if (!snapshot || snapshot.sessionId !== normalizedSessionId) {
-      return null
-    }
+    if (!snapshot || snapshot.sessionId !== normalizedSessionId) return null
 
     return fingerprintsEqual(snapshot.sourceFingerprint, currentFingerprint)
       ? snapshot
@@ -307,9 +283,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
   /** 保存检索索引快照，并在写入前刷新版本号、会话号和源指纹。 */
   public async save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void> {
     const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) {
-      return
-    }
+    if (!normalizedSessionId) return
 
     const indexPath = this.getIndexFilePath(normalizedSessionId)
     const durableSnapshot: ChatContextRetrievalIndexSnapshot = {
@@ -377,9 +351,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
         !record ||
         record.version !== ChatContextRetrievalIndexVersion ||!isString(record.sessionId) ||!isNumber(record.builtAt) ||
         !sourceFingerprint
-      ) {
-        return null
-      }
+      ) return null
 
       return {
         version: ChatContextRetrievalIndexVersion,
@@ -433,9 +405,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
 
   private async readDirectoryFingerprint(root: string): Promise<Nullable<string>> {
     const rootStats = await stat(root).catch(() => null)
-    if (!rootStats?.isDirectory()) {
-      return null
-    }
+    if (!rootStats?.isDirectory()) return null
 
     const entries: string[] = []
     const walk = async (dir: string, prefix = ''): Promise<void> => {
@@ -448,9 +418,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
             await walk(absolutePath, relativePath)
             return
           }
-          if (!dirent.isFile()) {
-            return
-          }
+          if (!dirent.isFile()) return
 
           const fileStats = await stat(absolutePath).catch(() => null)
           if (fileStats?.isFile()) {
@@ -461,9 +429,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     }
 
     await walk(root)
-    if (entries.isEmpty) {
-      return null
-    }
+    if (entries.isEmpty) return null
 
     return createHash('sha256').update(entries.sort().join('\n')).digest('hex')
   }

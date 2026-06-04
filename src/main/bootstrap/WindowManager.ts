@@ -305,8 +305,7 @@ class MainWindowManager {
       const isChatPopout =
         details.frameName === BrowserChatPopoutWindowFrameName && details.url === 'about:blank'
 
-      if (isChatPopout) {
-        return {
+      if (isChatPopout) return {
           action: 'allow',
           overrideBrowserWindowOptions: this.createWindowOptions(
             {
@@ -326,7 +325,6 @@ class MainWindowManager {
             { includePreload: false }
           ),
         }
-      }
 
       void shell.openExternal(details.url)
       return { action: 'deny' }

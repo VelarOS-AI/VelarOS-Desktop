@@ -43,9 +43,7 @@ function isProviderReplayToolCallBlock(block: ToolCallBlock): boolean {
 }
 
 function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) => boolean): T[] {
-  if (values.length < 2) {
-    return values
-  }
+  if (values.length < 2) return values
 
   for (let length = 1; length <= Math.floor(values.length / 2); length += 1) {
     if (values.length % length !== 0) {
@@ -60,9 +58,7 @@ function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) =
       }
     }
 
-    if (repeated) {
-      return values.slice(0, length)
-    }
+    if (repeated) return values.slice(0, length)
   }
 
   return values
@@ -138,31 +134,21 @@ export function formatChatErrorMessage(
     message.includes('Incorrect API key provided') ||
     message.includes('API Key 未配置') ||
     message.includes('API key not valid')
-  ) {
-    return translateMessage(locale, 'chat.apiKeyInvalid')
-  }
+  ) return translateMessage(locale, 'chat.apiKeyInvalid')
 
-  if (error.code === 'EXECUTION_ABORTED') {
-    return translateMessage(locale, 'chat.runTerminated')
-  }
+  if (error.code === 'EXECUTION_ABORTED') return translateMessage(locale, 'chat.runTerminated')
 
   if (
     error.code === 'NOT_FOUND' &&
     (message.includes('等待确认') || message.includes('等待输入'))
-  ) {
-    return translateMessage(locale, 'chat.stalePendingInteraction')
-  }
+  ) return translateMessage(locale, 'chat.stalePendingInteraction')
 
-  if (isContextCapacityError(error, message)) {
-    return translateMessage(locale, 'chat.contextCapacityExceeded')
-  }
+  if (isContextCapacityError(error, message)) return translateMessage(locale, 'chat.contextCapacityExceeded')
 
-  if (isConnectionInterruptedError(error, message)) {
-    return translateMessage(
+  if (isConnectionInterruptedError(error, message)) return translateMessage(
       locale,
       options.didRetry ? 'chat.connectionInterruptedAfterRetry' : 'chat.connectionInterrupted'
     )
-  }
 
   return message
 }
@@ -178,9 +164,7 @@ export function appendAssistantFeedbackMessage(
 ): ChatMessage[] {
   const normalizedText = text.trim()
 
-  if (normalizedText.isBlank) {
-    return messages
-  }
+  if (normalizedText.isBlank) return messages
 
   const lastMessage = messages.last
 
@@ -191,9 +175,7 @@ export function appendAssistantFeedbackMessage(
       .join('\n')
       .trim()
 
-    if (lastAssistantText === normalizedText) {
-      return messages
-    }
+    if (lastAssistantText === normalizedText) return messages
   }
 
   const latestScope = {
@@ -226,14 +208,12 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
 
 export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] {
   return messages.map((message): SerializedMessage => {
-    if (message.role === 'user' && message.serialized?.role === 'user') {
-      return {
+    if (message.role === 'user' && message.serialized?.role === 'user') return {
         ...message.serialized,
         messageId: message.id,
         runId: message.runId,
         turnId: message.turnId,
       }
-    }
 
     const textBlocks = normalizeTextBlocks(
       message.blocks
@@ -282,9 +262,7 @@ export function rewindSessionBeforeMessage(
   now: number = Date.now()
 ): Nullable<RewindSessionBeforeMessageResult> {
   const targetIndex = session.messages.findIndex((message) => message.id === messageId)
-  if (targetIndex < 0) {
-    return null
-  }
+  if (targetIndex < 0) return null
 
   const targetMessage = session.messages[targetIndex]
   const cutoffTimestamp =

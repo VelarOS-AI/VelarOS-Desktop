@@ -1,5 +1,6 @@
 import { InitialStorageMigration } from './Migration001Initial'
 import { MemoryScopeMigration } from './Migration002MemoryScope'
+import { BackgroundTaskSessionOwnershipMigration } from './Migration003BackgroundTaskSessionOwnership'
 import type { StorageMigration } from './MigrationTypes'
 
 /**
@@ -14,4 +15,5 @@ import type { StorageMigration } from './MigrationTypes'
 export const StorageMigrations: StorageMigration[] = [
   InitialStorageMigration,
   MemoryScopeMigration,
+  BackgroundTaskSessionOwnershipMigration,
 ]

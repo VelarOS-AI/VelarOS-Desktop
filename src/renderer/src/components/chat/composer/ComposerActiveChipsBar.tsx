@@ -106,13 +106,9 @@ export function ComposerActiveChipsBar({
   )}`
 
   function slotChips(slot: ComposerPrimaryPanelSlotId): ReactNode[] {
-    if (showRunProfileChip && slot !== 'run-profile') {
-      return []
-    }
+    if (showRunProfileChip && slot !== 'run-profile') return []
 
-    if (COMPOSER_PRIMARY_PANEL_SLOTS_WITHOUT_ACTIVE_CHIPS.has(slot)) {
-      return []
-    }
+    if (COMPOSER_PRIMARY_PANEL_SLOTS_WITHOUT_ACTIVE_CHIPS.has(slot)) return []
 
     switch (slot) {
       case 'plan':
@@ -276,9 +272,7 @@ export function ComposerActiveChipsBar({
 
   const chipNodes = COMPOSER_PRIMARY_PANEL_SLOT_ORDER.flatMap((slot) => slotChips(slot))
 
-  if (chipNodes.isEmpty) {
-    return null
-  }
+  if (chipNodes.isEmpty) return null
 
   return (
     <Inline className={styles.activePluginBar} gap="sm" wrap="wrap">

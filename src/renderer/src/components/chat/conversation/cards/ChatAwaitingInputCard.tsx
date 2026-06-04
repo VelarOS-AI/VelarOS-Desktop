@@ -66,9 +66,7 @@ export function ChatAwaitingInputCard({
   }
 
   async function submitAnswer(): Promise<void> {
-    if (!canSubmit) {
-      return
-    }
+    if (!canSubmit) return
 
     setSubmitting(true)
     try {
@@ -79,9 +77,7 @@ export function ChatAwaitingInputCard({
   }
 
   async function continueExecution(): Promise<void> {
-    if (!canContinue) {
-      return
-    }
+    if (!canContinue) return
 
     setSubmitting(true)
     try {
@@ -92,9 +88,7 @@ export function ChatAwaitingInputCard({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (isComposingRef.current) {
-      return
-    }
+    if (isComposingRef.current) return
 
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
@@ -158,16 +152,12 @@ export function ChatAwaitingInputCard({
           onChange={(event) => updateAnswer(event.currentTarget.value)}
           onPaste={(event) => {
             const pastedText = event.clipboardData.getData('text/plain')
-            if (!pastedText) {
-              return
-            }
+            if (!pastedText) return
 
             const selectionStart = event.currentTarget.selectionStart ?? answer.length
             const selectionEnd = event.currentTarget.selectionEnd ?? answer.length
             const nextAnswer = `${answer.slice(0, selectionStart)}${pastedText}${answer.slice(selectionEnd)}`
-            if (nextAnswer.length <= ChatComposerInputMaxChars) {
-              return
-            }
+            if (nextAnswer.length <= ChatComposerInputMaxChars) return
 
             event.preventDefault()
             updateAnswer(nextAnswer)

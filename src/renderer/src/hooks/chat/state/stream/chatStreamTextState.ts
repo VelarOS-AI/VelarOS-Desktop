@@ -24,30 +24,20 @@ function findSuffixPrefixOverlap(left: string, right: string): number {
   const maxLength = Math.min(left.length, right.length, MAX_REASONING_OVERLAP_SCAN_LENGTH)
 
   for (let length = maxLength; length > 0; length -= 1) {
-    if (left.endsWith(right.slice(0, length))) {
-      return length
-    }
+    if (left.endsWith(right.slice(0, length))) return length
   }
 
   return 0
 }
 
 function getReasoningAppendText(previousText: string, nextText: string): string {
-  if (!nextText) {
-    return ''
-  }
+  if (!nextText) return ''
 
-  if (!previousText) {
-    return nextText
-  }
+  if (!previousText) return nextText
 
-  if (nextText.startsWith(previousText)) {
-    return nextText.slice(previousText.length)
-  }
+  if (nextText.startsWith(previousText)) return nextText.slice(previousText.length)
 
-  if (previousText.endsWith(nextText)) {
-    return ''
-  }
+  if (previousText.endsWith(nextText)) return ''
 
   const overlapLength = findSuffixPrefixOverlap(previousText, nextText)
   return nextText.slice(overlapLength)
@@ -59,12 +49,10 @@ function updateLastThinkingBlock(
 ): ThinkingBlock {
   const appendText = getReasoningAppendText(lastBlock.text, payload.text)
 
-  if (!appendText) {
-    return {
+  if (!appendText) return {
       ...lastBlock,
       streamId: lastBlock.streamId ?? payload.id,
     }
-  }
 
   return {
     ...lastBlock,
@@ -80,13 +68,9 @@ function findCurrentActivityThinkingBlockIndex(blocks: readonly ContentBlock[]):
       continue
     }
 
-    if (block.type === 'thinking') {
-      return index
-    }
+    if (block.type === 'thinking') return index
 
-    if (block.type !== 'tool-call') {
-      return -1
-    }
+    if (block.type !== 'tool-call') return -1
   }
 
   return -1
@@ -95,22 +79,18 @@ function findCurrentActivityThinkingBlockIndex(blocks: readonly ContentBlock[]):
 export function applyDeltaToSession(session: ChatSession, chunk: string): ChatSession {
   const lastMessage = session.messages.last
 
-  if (!lastMessage || lastMessage.role !== 'assistant') {
-    return clearConnectionRetryState(
+  if (!lastMessage || lastMessage.role !== 'assistant') return clearConnectionRetryState(
       appendAssistantMessage(session, createAssistantMessage([makeTextBlock(chunk)]))
     )
-  }
 
   const lastBlock = lastMessage.blocks.last
 
-  if (lastBlock?.type === 'text') {
-    return clearConnectionRetryState(
+  if (lastBlock?.type === 'text') return clearConnectionRetryState(
       replaceLastAssistantMessage(session, {
         ...lastMessage,
         blocks: [...lastMessage.blocks.slice(0, -1), updateLastTextBlock(lastBlock, chunk)],
       })
     )
-  }
 
   return clearConnectionRetryState(appendAssistantBlock(session, makeTextBlock(chunk)))
 }
@@ -121,19 +101,16 @@ export function applyReasoningDeltaToSession(
 ): ChatSession {
   const lastMessage = session.messages.last
 
-  if (!lastMessage || lastMessage.role !== 'assistant') {
-    return clearConnectionRetryState(
+  if (!lastMessage || lastMessage.role !== 'assistant') return clearConnectionRetryState(
       appendAssistantMessage(
         session,
         createAssistantMessage([makeThinkingBlock(payload.text, payload.id)])
       )
     )
-  }
 
   const thinkingBlockIndex = findCurrentActivityThinkingBlockIndex(lastMessage.blocks)
 
-  if (thinkingBlockIndex >= 0) {
-    return clearConnectionRetryState(
+  if (thinkingBlockIndex >= 0) return clearConnectionRetryState(
       replaceLastAssistantMessage(session, {
         ...lastMessage,
         blocks: lastMessage.blocks.map((block, index) =>
@@ -143,7 +120,6 @@ export function applyReasoningDeltaToSession(
         ),
       })
     )
-  }
 
   return clearConnectionRetryState(
     appendAssistantBlock(session, makeThinkingBlock(payload.text, payload.id))

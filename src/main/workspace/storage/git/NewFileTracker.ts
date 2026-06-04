@@ -41,9 +41,7 @@ class GitNewFileTracker {
       error: null,
     }
 
-    if (requestedPaths.isEmpty) {
-      return result
-    }
+    if (requestedPaths.isEmpty) return result
 
     try {
       const gitRoot = await this.findGitRoot(normalizedRoot)
@@ -139,9 +137,7 @@ class GitNewFileTracker {
     gitRoot: string,
     relativePaths: readonly string[]
   ): Promise<string[]> {
-    if (relativePaths.isEmpty) {
-      return []
-    }
+    if (relativePaths.isEmpty) return []
 
     const output = await this.runGit(gitRoot, [
       'ls-files',
@@ -165,9 +161,7 @@ class GitNewFileTracker {
   }
 
   private getErrorMessage(error: any): string {
-    if (!isPresent(error) || !isObject(error)) {
-      return String(error)
-    }
+    if (!isPresent(error) || !isObject(error)) return String(error)
 
     const record = error as { stderr?: unknown; stdout?: unknown; message?: unknown }
     const stderr = String(record.stderr ?? '').trim()

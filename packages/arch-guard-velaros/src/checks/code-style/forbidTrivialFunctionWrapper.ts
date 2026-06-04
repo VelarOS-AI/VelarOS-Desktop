@@ -89,9 +89,7 @@ function reportIfTrivialForwarder(
   declaredName: string,
   importedValueNames: ReadonlySet<string>
 ): void {
-  if (functionLikeIsAsync(fn)) {
-    return
-  }
+  if (functionLikeIsAsync(fn)) return
   const body = fn.body
   if (!body) return
 
@@ -182,9 +180,7 @@ function argsMatchParamsInOrder(
   if (args.length !== paramNames.length) return false
   for (let i = 0; i < paramNames.length; i++) {
     const arg = args[i]!
-    if (!ts.isIdentifier(arg) || arg.text !== paramNames[i]) {
-      return false
-    }
+    if (!ts.isIdentifier(arg) || arg.text !== paramNames[i]) return false
   }
   return true
 }

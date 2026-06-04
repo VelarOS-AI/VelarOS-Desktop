@@ -189,9 +189,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     const reasoningOptions = createAirJellyReasoningProviderOptions(config)
     const maxOutputTokens = resolveAirJellyMaxOutputTokens(config)
 
-    if (!reasoningOptions && !maxOutputTokens) {
-      return options
-    }
+    if (!reasoningOptions && !maxOutputTokens) return options
 
     return {
       ...options,
@@ -290,21 +288,15 @@ function applyAirJellyOpenRouterReasoningRequestBody(
   init: GatewayFetchInit,
   config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>
 ): GatewayFetchInit {
-  if (config.provider !== 'openrouter' || !shouldEnableAirJellyReasoning(config)) {
-    return init
-  }
+  if (config.provider !== 'openrouter' || !shouldEnableAirJellyReasoning(config)) return init
 
   const initRecord = init as GatewayFetchInit & { body?: unknown }
   const rawBody = initRecord?.body
-  if (!isString(rawBody)) {
-    return init
-  }
+  if (!isString(rawBody)) return init
 
   try {
     const body = JSON.parse(rawBody)
-    if (!isPlainObject(body)) {
-      return init
-    }
+    if (!isPlainObject(body)) return init
 
     return {
       ...init,
@@ -323,18 +315,14 @@ function applyAirJellyOpenRouterReasoningRequestBody(
 
 /** 根据显式 reasoning 开关或模型名判断是否开启推理参数。 */
 function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolean {
-  if (isBoolean(config.reasoning)) {
-    return config.reasoning
-  }
+  if (isBoolean(config.reasoning)) return config.reasoning
 
   const matchers = REASONING_MODEL_MATCHERS[config.provider]
   return Boolean(matchers?.some((matcher) => matcher.test(config.model)))
 }
 
 function toPositiveInteger(value?: number): number | undefined {
-  if (!Number.isFinite(value) || !value || value <= 0) {
-    return undefined
-  }
+  if (!Number.isFinite(value) || !value || value <= 0) return undefined
 
   return Math.floor(value)
 }
@@ -347,9 +335,7 @@ function clampAirJellyOutputTokens(value: number, contextWindow?: number): numbe
 
 function resolveAirJellyMaxOutputTokens(config: AirJellyAgentModelConfig): number | undefined {
   const explicitMaxOutputTokens = toPositiveInteger(config.maxOutputTokens)
-  if (explicitMaxOutputTokens) {
-    return clampAirJellyOutputTokens(explicitMaxOutputTokens, config.contextWindow)
-  }
+  if (explicitMaxOutputTokens) return clampAirJellyOutputTokens(explicitMaxOutputTokens, config.contextWindow)
 
   return undefined
 }
@@ -358,9 +344,7 @@ function resolveAirJellyMaxOutputTokens(config: AirJellyAgentModelConfig): numbe
 function createAirJellyReasoningProviderOptions(
   config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>
 ): Nullable<ProviderOptions> {
-  if (!shouldEnableAirJellyReasoning(config)) {
-    return null
-  }
+  if (!shouldEnableAirJellyReasoning(config)) return null
 
   const maxOutputTokens = resolveAirJellyMaxOutputTokens(config)
 
@@ -397,8 +381,7 @@ function createAirJellyAnthropicReasoningOptions(
   config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>,
   maxOutputTokens?: number
 ): ProviderOptionValue {
-  if (supportsAirJellyAdaptiveClaudeThinking(config.model)) {
-    return {
+  if (supportsAirJellyAdaptiveClaudeThinking(config.model)) return {
       sendReasoning: true,
       thinking: {
         type: 'adaptive',
@@ -406,7 +389,6 @@ function createAirJellyAnthropicReasoningOptions(
       },
       effort: resolveThinkingDepthEffort(config.thinkingDepth),
     }
-  }
 
   return {
     sendReasoning: true,

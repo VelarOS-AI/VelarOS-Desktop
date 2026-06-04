@@ -29,9 +29,7 @@ export interface WorkbenchRunOutputLine {
 }
 
 export function formatRunDuration(durationMs: number): string {
-  if (durationMs < 1000) {
-    return `${durationMs}ms`
-  }
+  if (durationMs < 1000) return `${durationMs}ms`
 
   return `${(durationMs / 1000).toFixed(1)}s`
 }

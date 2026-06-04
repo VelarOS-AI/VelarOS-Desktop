@@ -27,9 +27,7 @@ class CodeGraphMcpSessionRegistry {
   ): Promise<CodeGraphMcpSessionEntry> {
     const key = resolve(projectRoot)
     const existing = this.sessions.get(key)
-    if (existing) {
-      return existing
-    }
+    if (existing) return existing
 
     const transport = new StdioClientTransport({
       command: launch.command,
@@ -90,9 +88,7 @@ class CodeGraphMcpSessionRegistry {
   public async closeProject(projectRoot: string): Promise<void> {
     const key = resolve(projectRoot)
     const session = this.sessions.get(key)
-    if (!session) {
-      return
-    }
+    if (!session) return
     this.sessions.delete(key)
     try {
       await session.client.close()

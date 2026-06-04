@@ -49,12 +49,8 @@ const forbidConsole = defineCheck({
 })
 
 function readConsoleAccess(sourceFile: ts.SourceFile, node: ts.Node): string | undefined {
-  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'console') {
-    return `console.${node.name.text}`
-  }
-  if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'console') {
-    return `console[${node.argumentExpression.getText(sourceFile)}]`
-  }
+  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'console') return `console.${node.name.text}`
+  if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'console') return `console[${node.argumentExpression.getText(sourceFile)}]`
   return undefined
 }
 

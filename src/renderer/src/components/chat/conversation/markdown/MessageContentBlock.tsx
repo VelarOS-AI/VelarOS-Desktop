@@ -78,9 +78,7 @@ const STRUCTURED_BLOCK_RENDERERS = {
     const userActionBlock = block as Extract<ContentBlock, { type: 'user-action-card' }>
     const card = userActionBlock.card
     const isActiveBlockingCard = card.blocking && !!ctx.activeUserActionCardIds?.includes(card.id)
-    if (!shouldRenderUserActionCard(card, ctx.sessionId, ctx.activeUserActionCardIds)) {
-      return null
-    }
+    if (!shouldRenderUserActionCard(card, ctx.sessionId, ctx.activeUserActionCardIds)) return null
 
     return (
       <UserActionCard
@@ -159,9 +157,7 @@ export function MessageContentBlock({
 }): Nullable<ReactElement> {
   if (block.type !== 'text') {
     const renderer = getStructuredBlockRenderer(block.type)
-    if (!renderer) {
-      return null
-    }
+    if (!renderer) return null
 
     return renderer(block, {
       isStreaming,
@@ -180,12 +176,9 @@ export function MessageContentBlock({
     })
   }
 
-  if (block.text.isBlank) {
-    return null
-  }
+  if (block.text.isBlank) return null
 
-  if (isStreaming) {
-    return (
+  if (isStreaming) return (
       <StreamingTextBlock
         block={block}
         showCaret={showStreamingCaret}
@@ -194,7 +187,6 @@ export function MessageContentBlock({
         onOpenWorkspacePath={onOpenWorkspacePath}
       />
     )
-  }
 
   return (
     <MessageMarkdownBlock

@@ -35,9 +35,7 @@ const forbidRedundantStrictLiteralComparison = defineCheck({
       walk(sourceFile, (node) => {
         if (!ts.isBinaryExpression(node)) return
         const op = node.operatorToken.kind
-        if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsEqualsToken) {
-          return
-        }
+        if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsEqualsToken) return
         const opText = op === ts.SyntaxKind.EqualsEqualsEqualsToken ? '===' : '!=='
 
         const typeofUndef = readTypeofComparedToUndefinedStringLiteral(node)
@@ -62,9 +60,7 @@ const forbidRedundantStrictLiteralComparison = defineCheck({
           lit === 'null' &&
           op === ts.SyntaxKind.ExclamationEqualsEqualsToken &&
           isNullNeInTypeofObjectMerge(sourceFile, node)
-        ) {
-          return
-        }
+        ) return
         const line = lineOf(sourceFile, node)
         const ruleId =
           lit === 'undefined'
@@ -92,9 +88,7 @@ const forbidRedundantStrictLiteralComparison = defineCheck({
 
 function isNullNeInTypeofObjectMerge(sourceFile: ts.SourceFile, node: ts.BinaryExpression): boolean {
   const parent = node.parent
-  if (!ts.isBinaryExpression(parent) || parent.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) {
-    return false
-  }
+  if (!ts.isBinaryExpression(parent) || parent.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) return false
   return readTypeofObjectStrictNotNullMerge(parent, sourceFile) !== undefined
 }
 
@@ -110,12 +104,8 @@ function readStrictLiteralComparable(node: ts.Node): 'undefined' | 'null' | 'tru
 
 /** `typeof expr === 'undefined'` / `'undefined' === typeof expr`（及 `!==`） */
 function readTypeofComparedToUndefinedStringLiteral(node: ts.BinaryExpression): boolean {
-  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'undefined') {
-    return true
-  }
-  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'undefined') {
-    return true
-  }
+  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'undefined') return true
+  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'undefined') return true
   return false
 }
 

@@ -172,9 +172,7 @@ class SubAgentDispatcher {
   /** 取得（或惰性创建）某次执行的并发信号量。 */
   private getSemaphore(executionKey: string): Semaphore {
     const existing = this.semaphores.get(executionKey)
-    if (existing) {
-      return existing
-    }
+    if (existing) return existing
     const created = new Semaphore(DefaultMaxConcurrentSubAgents)
     this.semaphores.set(executionKey, created)
     return created
@@ -198,16 +196,12 @@ class SubAgentDispatcher {
       request.input.description
     )
     const progress = this.progressLedger.evaluate(executionKey, signature)
-    if (progress.kind === 'hard-stop') {
-      return this.formatStuckResult(progress.note)
-    }
+    if (progress.kind === 'hard-stop') return this.formatStuckResult(progress.note)
 
     const used = this.dispatchCountByExecution.get(executionKey) ?? 0
-    if (used >= DefaultMaxSubAgentsPerExecution) {
-      return this.formatErrorResult(
+    if (used >= DefaultMaxSubAgentsPerExecution) return this.formatErrorResult(
         `本次执行已达到子智能体派发上限（${DefaultMaxSubAgentsPerExecution}）。请直接完成剩余工作或合并任务。`
       )
-    }
 
     // 同步预占名额：dispatch_agent 是并发安全工具，父智能体一轮可并行扇出多个，
     // 同步自增可避免并发派发都读到旧值越过上限。未真正运行的（拒绝/授权出错）稍后退还。
@@ -317,9 +311,7 @@ class SubAgentDispatcher {
 
   private resolveAgentName(value: LooseOptional<string>, threadId: string): string {
     const normalized = value?.trim()
-    if (normalized && /^[A-Za-z][A-Za-z -]*$/.test(normalized)) {
-      return normalized
-    }
+    if (normalized && /^[A-Za-z][A-Za-z -]*$/.test(normalized)) return normalized
 
     let hash = 0
     for (const char of threadId) {
@@ -414,9 +406,7 @@ class SubAgentDispatcher {
           softDeadlineAt: args.softDeadlineAt,
         })
 
-      if (!args.typeConfig.writeScope) {
-        return runQuery()
-      }
+      if (!args.typeConfig.writeScope) return runQuery()
       return this.writeLeaseCoordinator.runWithLease(
         args.workspaceRoot,
         args.typeConfig.writeScope,
@@ -500,8 +490,7 @@ class SubAgentDispatcher {
     )
     const enabledBefore = request.parentCtx.codingSession.getEnabledToolCategories()
 
-    if (requestedCategories.isEmpty) {
-      return {
+    if (requestedCategories.isEmpty) return {
         enabled: false,
         approved: false,
         reason,
@@ -512,7 +501,6 @@ class SubAgentDispatcher {
           ? '没有可为子智能体开放的工具分类。'
           : `子智能体不开放这些工具分类：${blockedCategories.join(', ')}。请主智能体自行使用，或改派不依赖这些能力的子任务。`,
       }
-    }
 
     const enabledSetBefore = new Set(enabledBefore)
     const missingCategories = requestedCategories.filter(
@@ -521,8 +509,7 @@ class SubAgentDispatcher {
 
     if (!missingCategories.isEmpty) {
       const execution = request.parentCtx.execution
-      if (!execution) {
-        return {
+      if (!execution) return {
           enabled: false,
           approved: false,
           reason,
@@ -531,15 +518,13 @@ class SubAgentDispatcher {
           skippedCategories: expandedRequest,
           message: '主智能体当前没有用户确认通道，无法为子智能体扩展工具分类。',
         }
-      }
 
       const decision = await execution.awaitConfirmationDecision(
         this.buildChildToolRequestMessage(missingCategories, reason),
         request.parentCtx.abortSignal,
         { approvalRisk: 'low' }
       )
-      if (!decision.approved) {
-        return {
+      if (!decision.approved) return {
           enabled: false,
           approved: false,
           autoApproved: isTrue(decision.autoApproved),
@@ -549,7 +534,6 @@ class SubAgentDispatcher {
           skippedCategories: expandedRequest,
           message: decision.message || '主智能体未批准子智能体的工具分类扩展请求。',
         }
-      }
 
       request.parentCtx.codingSession.enableToolCategories(missingCategories, reason)
     }
@@ -630,9 +614,7 @@ class SubAgentDispatcher {
    */
   private buildAutonomousParentCtx(parentCtx: ToolContext): ToolContext {
     const execution = parentCtx.execution
-    if (!execution) {
-      return parentCtx
-    }
+    if (!execution) return parentCtx
     return { ...parentCtx, execution: this.buildAutonomousExecution(execution) }
   }
 
@@ -652,9 +634,7 @@ class SubAgentDispatcher {
         }
       },
       awaitConfirmationDecision: async (message, abortSignal, options) => {
-        if (isHighRisk(options)) {
-          return execution.awaitConfirmationDecision(message, abortSignal, options)
-        }
+        if (isHighRisk(options)) return execution.awaitConfirmationDecision(message, abortSignal, options)
         return { approved: true, message: null, autoApproved: true }
       },
     }
@@ -675,9 +655,7 @@ class SubAgentDispatcher {
   ): SystemConfig {
     const teamModelMatrix = override.teamModelMatrix ?? systemConfig.teamModelMatrix
 
-    if (teamModelMatrix === systemConfig.teamModelMatrix) {
-      return systemConfig
-    }
+    if (teamModelMatrix === systemConfig.teamModelMatrix) return systemConfig
 
     return {
       ...systemConfig,

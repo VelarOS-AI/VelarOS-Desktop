@@ -19,9 +19,7 @@ function collapseRepeatedSequence<T>(
   values: T[],
   isEqual: (left: T, right: T) => boolean
 ): T[] {
-  if (values.length < 2) {
-    return values
-  }
+  if (values.length < 2) return values
 
   for (let length = 1; length <= Math.floor(values.length / 2); length += 1) {
     if (values.length % length !== 0) {
@@ -36,9 +34,7 @@ function collapseRepeatedSequence<T>(
       }
     }
 
-    if (repeated) {
-      return values.slice(0, length)
-    }
+    if (repeated) return values.slice(0, length)
   }
 
   return values
@@ -181,9 +177,7 @@ class ChatMessages {
   private requireSerializedResult(
     toolCall: SerializedMessage['toolCalls'][number]
   ): string {
-    if (isNonBlankString(toolCall.serializedResult)) {
-      return toolCall.serializedResult
-    }
+    if (isNonBlankString(toolCall.serializedResult)) return toolCall.serializedResult
 
     throw new AppError(
       'VALIDATION',

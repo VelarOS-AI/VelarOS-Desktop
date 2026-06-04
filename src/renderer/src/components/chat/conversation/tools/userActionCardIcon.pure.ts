@@ -34,14 +34,10 @@ export function resolveUserActionCardVisualIcon(
   card: Pick<UserActionCard, 'icon' | 'actions' | 'title' | 'description'>
 ): UserActionCardVisualIcon {
   const explicit = card.icon
-  if (explicit && explicit !== 'info') {
-    return explicit
-  }
+  if (explicit && explicit !== 'info') return explicit
 
   const action = primaryAction(card)
-  if (!action) {
-    return explicit ?? 'info'
-  }
+  if (!action) return explicit ?? 'info'
 
   switch (action.kind) {
     case 'enable_prompt_features':

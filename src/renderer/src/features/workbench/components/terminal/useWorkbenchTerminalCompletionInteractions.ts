@@ -65,14 +65,10 @@ function useWorkbenchTerminalCompletionInteractions<TSession extends TerminalSes
   }, [activeTerminalSession?.input, activeTerminalSession?.id])
 
   function chooseTerminalSuggestion(index: number): void {
-    if (!activeTerminalSession || terminalSuggestions.isEmpty) {
-      return
-    }
+    if (!activeTerminalSession || terminalSuggestions.isEmpty) return
 
     const suggestion = terminalSuggestions[index] ?? terminalSuggestions[0]
-    if (!suggestion) {
-      return
-    }
+    if (!suggestion) return
 
     onTerminalInputChange(
       activeTerminalSession.id,
@@ -81,9 +77,7 @@ function useWorkbenchTerminalCompletionInteractions<TSession extends TerminalSes
   }
 
   function handleTerminalKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (!activeTerminalSession) {
-      return
-    }
+    if (!activeTerminalSession) return
 
     if (event.key === 'Tab') {
       if (!terminalSuggestions.isEmpty) {

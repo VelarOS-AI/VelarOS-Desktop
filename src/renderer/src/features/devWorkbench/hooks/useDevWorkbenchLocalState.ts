@@ -60,9 +60,7 @@ function normalizeDevWorkbenchDraftSelection(
   selection: Nullable<ChatInputSelectionRange>,
   inputLength: number
 ): Nullable<ChatInputSelectionRange> {
-  if (!selection) {
-    return null
-  }
+  if (!selection) return null
 
   return {
     start: Math.min(Math.max(selection.start, 0), inputLength),

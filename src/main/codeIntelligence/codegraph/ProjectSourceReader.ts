@@ -13,20 +13,14 @@ export async function readProjectSourceUtf8(
   relativePath: string
 ): Promise<Nullable<string>> {
   const normalized = relativePath.trim().replace(/\\/g, '/').replace(/^\.\//, '')
-  if (!normalized || normalized.includes('..')) {
-    return null
-  }
+  if (!normalized || normalized.includes('..')) return null
 
   const absolute = resolve(projectRoot, normalized)
-  if (!absolute.startsWith(resolve(projectRoot))) {
-    return null
-  }
+  if (!absolute.startsWith(resolve(projectRoot))) return null
 
   try {
     const buffer = await readFile(absolute)
-    if (buffer.byteLength > MAX_PROJECT_SOURCE_BYTES) {
-      return null
-    }
+    if (buffer.byteLength > MAX_PROJECT_SOURCE_BYTES) return null
     return buffer.toString('utf-8')
   } catch (error) {
     Log.tag('ProjectSourceReader').debug('读取项目源文件失败', {

@@ -12,6 +12,10 @@ import type {
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
   SystemBrowserWorkspaceArtifactsRequest,
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
@@ -33,6 +37,8 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
+  SystemSessionBackgroundTasksTerminateRequest,
+  SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
@@ -110,6 +116,37 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_DeleteSession,
       (event, request?: SystemSessionRequest): Promise<void> =>
         this.systemService.deleteSession(withResolvedSystemSession(event, request).sessionId)
+    )
+
+    this.handleResult(
+      IpcChannel.System_ListBackgroundTasks,
+      (
+        event,
+        request?: SystemBackgroundTaskQueryOptions
+      ): Promise<SystemBackgroundTaskRecord[]> => {
+        const normalized = withResolvedSystemSession(event, request || undefined)
+        return this.systemService.listBackgroundTasks(normalized)
+      }
+    )
+
+    this.handleResult(
+      IpcChannel.System_TerminateBackgroundTask,
+      (
+        event,
+        request: SystemBackgroundTaskTerminateRequest
+      ): SystemBackgroundTaskTerminateResult =>
+        this.systemService.terminateBackgroundTask(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_TerminateSessionBackgroundTasks,
+      (
+        event,
+        request?: SystemSessionBackgroundTasksTerminateRequest
+      ): Promise<SystemSessionBackgroundTasksTerminateResult> =>
+        this.systemService.terminateSessionBackgroundTasks(
+          withResolvedSystemSession(event, request)
+        )
     )
 
     this.handleResult(

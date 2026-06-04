@@ -111,6 +111,7 @@ function createSummary(): SystemDevEnvironmentSummary {
       recentFailedCommandRuns: [
         {
           id: 'run-1',
+          sessionId: 'session-1',
           scope: 'workspace',
           command: 'bun run typecheck',
           cwd: '/repo/VelarOS-Desktop',

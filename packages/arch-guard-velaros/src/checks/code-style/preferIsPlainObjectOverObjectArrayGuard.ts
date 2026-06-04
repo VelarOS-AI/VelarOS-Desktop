@@ -255,9 +255,7 @@ function formatPlainObjectOperand(expression: ts.Expression, sourceFile: ts.Sour
     ts.isPropertyAccessExpression(expression) ||
     ts.isElementAccessExpression(expression) ||
     ts.isMetaProperty(expression)
-  ) {
-    return text
-  }
+  ) return text
   return `(${text})`
 }
 

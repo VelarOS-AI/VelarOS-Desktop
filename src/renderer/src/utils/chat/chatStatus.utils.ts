@@ -76,13 +76,9 @@ export function isContextCompactionVisible(
   runtime: ContextCompactionRuntime,
   now = Date.now()
 ): boolean {
-  if (runtime.status !== 'running') {
-    return false
-  }
+  if (runtime.status !== 'running') return false
 
-  if (runtime.isContextCompacting) {
-    return true
-  }
+  if (runtime.isContextCompacting) return true
 
   return (
     isNumber(runtime.lastContextCompactionAt) &&
@@ -93,12 +89,10 @@ export function isContextCompactionVisible(
 function getReconnectingLabel(runtime: ChatRuntimeState, t: Translate): string {
   const attempt = runtime.connectionRetryAttempt ?? 1
 
-  if (isPresent(runtime.connectionRetryMaxAttempts)) {
-    return t('status.reconnecting', {
+  if (isPresent(runtime.connectionRetryMaxAttempts)) return t('status.reconnecting', {
       attempt,
       count: runtime.connectionRetryMaxAttempts,
     })
-  }
 
   return t('status.reconnectingIndefinite', { attempt })
 }
@@ -113,17 +107,11 @@ export function getChatStatusMeta(runtime: ChatRuntimeState, t: Translate): Chat
 }
 
 function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | undefined {
-  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) {
-    return getReconnectingLabel(runtime, t)
-  }
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) return getReconnectingLabel(runtime, t)
 
-  if (isContextCompactionVisible(runtime)) {
-    return t('status.contextCompacting')
-  }
+  if (isContextCompactionVisible(runtime)) return t('status.contextCompacting')
 
-  if (runtime.teamPhase) {
-    return t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase])
-  }
+  if (runtime.teamPhase) return t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase])
 
   switch (runtime.status) {
     case 'running':
@@ -152,8 +140,7 @@ export function getChatNoticeMeta(
   runtime: ChatRuntimeState,
   t: Translate
 ): Nullable<ChatNoticeMeta> {
-  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) {
-    return {
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) return {
       title: t('status.reconnectingTitle'),
       description: isPresent(runtime.connectionRetryMaxAttempts)
         ? t('status.reconnectingDescription', {
@@ -165,7 +152,6 @@ export function getChatNoticeMeta(
           }),
       tone: 'running',
     }
-  }
 
   switch (runtime.status) {
     case 'failed':
@@ -208,18 +194,14 @@ function buildInlineNoticeText(title: string, detail: string | undefined): strin
 function formatRunningElapsedShort(startedAt: number, now: number, t: Translate): string {
   const elapsedSeconds = Math.max(1, Math.floor((now - startedAt) / 1000))
 
-  if (elapsedSeconds < 60) {
-    return t('status.elapsedSeconds', { seconds: elapsedSeconds })
-  }
+  if (elapsedSeconds < 60) return t('status.elapsedSeconds', { seconds: elapsedSeconds })
 
   const elapsedMinutes = Math.floor(elapsedSeconds / 60)
   const remainingSeconds = elapsedSeconds % 60
-  if (elapsedMinutes < 60) {
-    return t('status.elapsedMinutesSeconds', {
+  if (elapsedMinutes < 60) return t('status.elapsedMinutesSeconds', {
       minutes: elapsedMinutes,
       seconds: remainingSeconds,
     })
-  }
 
   const elapsedHours = Math.floor(elapsedMinutes / 60)
   const remainingMinutes = elapsedMinutes % 60
@@ -243,9 +225,7 @@ function buildRunningInlineNoticeText(
       ? formatRunningElapsedShort(runtime.lastRunStartedAt, options?.now ?? Date.now(), t)
       : null,
   ].filter((value, index, values): value is string => {
-    if (!value || value.isBlank) {
-      return false
-    }
+    if (!value || value.isBlank) return false
 
     return values.indexOf(value) === index
   })
@@ -258,19 +238,15 @@ export function getChatInlineNoticeMeta(
   t: Translate,
   options?: ChatInlineNoticeOptions
 ): Nullable<ChatInlineNoticeMeta> {
-  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) {
-    return {
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) return {
       tone: 'running',
       text: getReconnectingLabel(runtime, t),
     }
-  }
 
-  if (runtime.status === 'running') {
-    return {
+  if (runtime.status === 'running') return {
       tone: 'running',
       text: buildRunningInlineNoticeText(runtime, t, options),
     }
-  }
 
   switch (runtime.status) {
     case 'failed':

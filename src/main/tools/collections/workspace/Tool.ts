@@ -15,9 +15,7 @@ class CodingToolHelper {
 
     const snapshot = ctx.codingSession.getSnapshot()
     // 没有 cwd 时可以直接信任当前 coding session 记录的修改路径。
-    if (!cwd && !snapshot.modifiedPaths.isEmpty) {
-      return snapshot.modifiedPaths
-    }
+    if (!cwd && !snapshot.modifiedPaths.isEmpty) return snapshot.modifiedPaths
 
     // 传了 cwd 或 session 没记录时，读取 Git 变更作为兜底。
     const changedEntries = cwd
@@ -44,12 +42,10 @@ class CodingToolHelper {
     fullCount: number,
     formatCompact: (item: T) => TCompact
   ): { results: Array<T | TCompact>; truncated: boolean } {
-    if (items.length <= fullCount) {
-      return {
+    if (items.length <= fullCount) return {
         results: items,
         truncated: false,
       }
-    }
 
     return {
       results: [...items.slice(0, fullCount), ...items.slice(fullCount).map(formatCompact)],

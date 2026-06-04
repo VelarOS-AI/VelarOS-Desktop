@@ -69,12 +69,8 @@ function readLowValueUseMemo(node: ts.Node): LowValueUseMemoMatch | undefined {
   if (dependencyCount < MinimumDependencyCount) return undefined
 
   const literal = unwrapParensExpression(returned)
-  if (ts.isObjectLiteralExpression(literal)) {
-    return readLiteralMatch(literal, 'object', dependencyCount)
-  }
-  if (ts.isArrayLiteralExpression(literal)) {
-    return readLiteralMatch(literal, 'array', dependencyCount)
-  }
+  if (ts.isObjectLiteralExpression(literal)) return readLiteralMatch(literal, 'object', dependencyCount)
+  if (ts.isArrayLiteralExpression(literal)) return readLiteralMatch(literal, 'array', dependencyCount)
   return undefined
 }
 
@@ -91,21 +87,15 @@ function readReturnedExpression(factory: ts.Expression | undefined): ts.Expressi
   if (!factory) return undefined
   const unwrappedFactory = unwrapParensExpression(factory)
 
-  if (ts.isArrowFunction(unwrappedFactory)) {
-    return readConciseBodyExpression(unwrappedFactory.body)
-  }
+  if (ts.isArrowFunction(unwrappedFactory)) return readConciseBodyExpression(unwrappedFactory.body)
 
-  if (ts.isFunctionExpression(unwrappedFactory)) {
-    return readSingleReturnExpression(unwrappedFactory.body)
-  }
+  if (ts.isFunctionExpression(unwrappedFactory)) return readSingleReturnExpression(unwrappedFactory.body)
 
   return undefined
 }
 
 function readConciseBodyExpression(body: ts.ConciseBody): ts.Expression | undefined {
-  if (ts.isBlock(body)) {
-    return readSingleReturnExpression(body)
-  }
+  if (ts.isBlock(body)) return readSingleReturnExpression(body)
   return body
 }
 
@@ -113,9 +103,7 @@ function readSingleReturnExpression(block: ts.Block): ts.Expression | undefined 
   if (block.statements.length !== 1) return undefined
 
   const statement = block.statements[0]
-  if (!statement || !ts.isReturnStatement(statement) || !statement.expression) {
-    return undefined
-  }
+  if (!statement || !ts.isReturnStatement(statement) || !statement.expression) return undefined
   return statement.expression
 }
 

@@ -47,19 +47,13 @@ function normalizeIntentText(text: string): string {
 }
 
 function extractTextFromMessageContent(content: ModelMessage['content']): string {
-  if (typeof content === 'string') {
-    return content.trim()
-  }
+  if (typeof content === 'string') return content.trim()
 
-  if (!Array.isArray(content)) {
-    return ''
-  }
+  if (!Array.isArray(content)) return ''
 
   return content
     .map((part) => {
-      if (!part || typeof part !== 'object') {
-        return ''
-      }
+      if (!part || typeof part !== 'object') return ''
 
       const record = part as { type?: unknown; text?: unknown }
       return record.type === 'text' && typeof record.text === 'string'
@@ -80,9 +74,7 @@ function extractLatestUserTextFromMessages(
     }
 
     const text = extractTextFromMessageContent(message.content)
-    if (text) {
-      return text
-    }
+    if (text) return text
   }
 
   return null

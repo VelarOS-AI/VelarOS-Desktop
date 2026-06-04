@@ -4,6 +4,7 @@ import {
   FolderSimpleIcon,
   PencilSimpleIcon,
   SpinnerGapIcon,
+  StopIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 
@@ -65,6 +66,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [folderMenuOpen, setFolderMenuOpen] = useState(false)
+  const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
   // dev session worktree 弹窗：'idle' | 'ask-worktree' | 'ask-force'
   const [worktreeStep, setWorktreeStep] = useState<'idle' | 'ask-worktree' | 'ask-force'>('idle')
   const [worktreeRoot, setWorktreeRoot] = useState<Nullable<string>>(null)
@@ -110,9 +112,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   }, [titleRenderState.frame])
 
   useEffect(() => {
-    if (targetDisplayTitleRef.current === displayTitle) {
-      return
-    }
+    if (targetDisplayTitleRef.current === displayTitle) return
 
     targetDisplayTitleRef.current = displayTitle
     const previousVisibleTitle = visibleTitleFrameRef.current.text
@@ -131,25 +131,19 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   }, [displayTitle, isEditing])
 
   useEffect(() => {
-    if (titleRenderState.frameIndex >= titleRenderState.frames.length - 1) {
-      return
-    }
+    if (titleRenderState.frameIndex >= titleRenderState.frames.length - 1) return
 
     const frameTimer = window.setTimeout(() => {
       setTitleRenderState((current) => {
         if (
           current.key !== titleRenderState.key ||
           current.frameIndex !== titleRenderState.frameIndex
-        ) {
-          return current
-        }
+        ) return current
 
         const nextFrameIndex = current.frameIndex + 1
         const nextFrame = current.frames[nextFrameIndex]
 
-        if (!nextFrame) {
-          return current
-        }
+        if (!nextFrame) return current
 
         return {
           ...current,
@@ -189,6 +183,38 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
       })
+    }
+  }
+
+  const handleTerminateSessionBackgroundTasks = async (): Promise<void> => {
+    if (terminatingBackgroundTasks) return
+
+    setTerminatingBackgroundTasks(true)
+
+    try {
+      const terminatedCount =
+        await actionsLatest.current.onTerminateSessionBackgroundTasks(session.id)
+      messageLatest.current.open({
+        title:
+          terminatedCount > 0
+            ? tLatest.current('sidebar.terminateBackgroundTasksSuccess', {
+                count: terminatedCount,
+              })
+            : tLatest.current('sidebar.terminateBackgroundTasksEmpty'),
+        tone: terminatedCount > 0 ? 'success' : 'info',
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.open({
+        title: tLatest.current('sidebar.terminateBackgroundTasksErrorTitle'),
+        description:
+          appError.message.trim() ||
+          tLatest.current('sidebar.terminateBackgroundTasksErrorFallback'),
+        tone: 'error',
+        showClose: true,
+      })
+    } finally {
+      setTerminatingBackgroundTasks(false)
     }
   }
 
@@ -314,13 +340,34 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         )}
       >
         {isEditing ? null : (
-          <div
-            {...{ [SidebarSessionMenuRootAttribute]: 'true' }}
-            className={cx(
-              'sessionMenuRoot',
-              state.openMenuSessionId === session.id && 'sessionMenuRootOpen'
-            )}
-          >
+          <>
+            <IconButton
+              label={
+                terminatingBackgroundTasks
+                  ? t('sidebar.terminateBackgroundTasksPending')
+                  : t('sidebar.terminateBackgroundTasks')
+              }
+              size="icon-sm"
+              className={styles.sessionAction}
+              disabled={isDeletingThisSession || terminatingBackgroundTasks}
+              onClick={(event) => {
+                event.stopPropagation()
+                void handleTerminateSessionBackgroundTasks()
+              }}
+            >
+              {terminatingBackgroundTasks ? (
+                <SpinnerGapIcon size={14} className={styles.spinIcon} />
+              ) : (
+                <StopIcon size={14} />
+              )}
+            </IconButton>
+            <div
+              {...{ [SidebarSessionMenuRootAttribute]: 'true' }}
+              className={cx(
+                'sessionMenuRoot',
+                state.openMenuSessionId === session.id && 'sessionMenuRootOpen'
+              )}
+            >
             <IconButton
               label={t('sidebar.more')}
               size="icon-sm"
@@ -409,6 +456,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               </div>
             )}
           </div>
+          </>
         )}
       </div>
 

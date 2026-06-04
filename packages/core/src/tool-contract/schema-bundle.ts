@@ -182,9 +182,7 @@ function attachReferenceDescription(
   ) {
     const definitionName = value.$ref.slice(context.bundleSharedSchemaRefPrefix.length)
     const definition = definitions[definitionName]
-    if (isRecord(definition) && isString(definition.description)) {
-      return { ...value, description: definition.description }
-    }
+    if (isRecord(definition) && isString(definition.description)) return { ...value, description: definition.description }
   }
   return value
 }

@@ -55,9 +55,7 @@ function isAlwaysExiting(node: ts.Statement): boolean {
     ts.isThrowStatement(node) ||
     ts.isContinueStatement(node) ||
     ts.isBreakStatement(node)
-  ) {
-    return true
-  }
+  ) return true
   if (!ts.isBlock(node)) return false
   const last = node.statements[node.statements.length - 1]
   if (!last) return false

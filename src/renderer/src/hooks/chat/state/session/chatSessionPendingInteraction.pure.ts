@@ -3,9 +3,7 @@ import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 /** 主进程已无对应等待态时，清掉 renderer 从磁盘恢复的交互壳状态。 */
 export function clearRestoredPendingInteraction(session: ChatSession): ChatSession {
   const status = session.runtime.status
-  if (status !== 'awaiting-confirmation' && status !== 'awaiting-input') {
-    return session
-  }
+  if (status !== 'awaiting-confirmation' && status !== 'awaiting-input') return session
 
   return {
     ...session,

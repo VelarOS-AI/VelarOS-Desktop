@@ -46,13 +46,9 @@ interface CodingToolCallDeduperOptions {
 }
 
 function normalizeToolCallFingerprintValue(value: unknown): unknown {
-  if (isArray(value)) {
-    return value.map(normalizeToolCallFingerprintValue)
-  }
+  if (isArray(value)) return value.map(normalizeToolCallFingerprintValue)
 
-  if (!value || !isObject(value)) {
-    return value
-  }
+  if (!value || !isObject(value)) return value
 
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
@@ -65,9 +61,7 @@ function buildToolFingerprint(
   toolName: string,
   args: Record<string, unknown>
 ): LooseOptional<string> {
-  if (!IDEMPOTENT_TOOL_CALLS.has(toolName)) {
-    return null
-  }
+  if (!IDEMPOTENT_TOOL_CALLS.has(toolName)) return null
 
   if (toolName.startsWith('tool_')) {
     const normalized = normalizeToolCallFingerprintValue(args) as Record<string, unknown>
@@ -93,9 +87,7 @@ function buildWorkspaceEditFailureFingerprint(
   toolName: string,
   args: Record<string, unknown>
 ): LooseOptional<string> {
-  if (!WorkspaceEditTools.has(toolName)) {
-    return null
-  }
+  if (!WorkspaceEditTools.has(toolName)) return null
   return JSON.stringify(normalizeToolCallFingerprintValue(args))
 }
 
@@ -114,9 +106,7 @@ function buildWorkspaceEditFailureFingerprint(
  */
 function normalizeWorkspacePathForDedupe(raw: string): LooseOptional<string> {
   const rel = raw.replace(/\\/g, '/').replace(/^\/+/, '').trim()
-  if (!rel || rel.includes('..')) {
-    return null
-  }
+  if (!rel || rel.includes('..')) return null
   return rel
 }
 
@@ -186,9 +176,7 @@ class ToolCallDeduper {
 
   public recordIdempotentToolCall(toolName: string, args: Record<string, unknown>): void {
     const fingerprint = buildToolFingerprint(toolName, args)
-    if (!fingerprint) {
-      return
-    }
+    if (!fingerprint) return
 
     this.lastIdempotentToolCallFingerprints.set(toolName, fingerprint)
   }
@@ -198,9 +186,7 @@ class ToolCallDeduper {
     args: Record<string, unknown>
   ): LooseOptional<string> {
     const fingerprint = buildToolFingerprint(toolName, args)
-    if (!fingerprint || this.lastIdempotentToolCallFingerprints.get(toolName) !== fingerprint) {
-      return null
-    }
+    if (!fingerprint || this.lastIdempotentToolCallFingerprints.get(toolName) !== fingerprint) return null
 
     switch (toolName) {
       case 'update_plan': {
@@ -229,13 +215,9 @@ class ToolCallDeduper {
     args: Record<string, unknown>,
     reason: LooseOptional<string>
   ): void {
-    if (!reason || !RecordableWorkspaceEditFailureReasons.has(reason)) {
-      return
-    }
+    if (!reason || !RecordableWorkspaceEditFailureReasons.has(reason)) return
     const fingerprint = buildWorkspaceEditFailureFingerprint(toolName, args)
-    if (!fingerprint) {
-      return
-    }
+    if (!fingerprint) return
     this.lastWorkspaceEditFailures.set(toolName, {
       fingerprint,
       reason,
@@ -253,21 +235,15 @@ class ToolCallDeduper {
     args: Record<string, unknown>
   ): LooseOptional<string> {
     const memory = this.lastWorkspaceEditFailures.get(toolName)
-    if (!memory) {
-      return null
-    }
+    if (!memory) return null
     const fingerprint = buildWorkspaceEditFailureFingerprint(toolName, args)
-    if (!fingerprint || memory.fingerprint !== fingerprint) {
-      return null
-    }
+    if (!fingerprint || memory.fingerprint !== fingerprint) return null
 
-    if (toolName === WorkspaceKernelToolNames.applyEdit) {
-      return [
+    if (toolName === WorkspaceKernelToolNames.applyEdit) return [
         `已拦截重复的 ${toolName}：上一次已经因为 ${memory.reason} 失败。`,
         '不要原封不动重试同一个 transactionId——该事务的 baseRevision 已经过期。',
         '请先 velaros_workspace_read 取最新 snapshot.revision，再 velaros_workspace_prepare_edit 准备新事务，再 apply。',
       ].join('\n')
-    }
 
     return [
       `已拦截重复的 ${toolName}：上一次已经因为 ${memory.reason} 失败。`,
@@ -318,9 +294,7 @@ class ToolCallDeduper {
     toolName: string,
     args: Record<string, unknown>
   ): LooseOptional<string> {
-    if (toolName !== 'tool_replace') {
-      return null
-    }
+    if (toolName !== 'tool_replace') return null
 
     const requestedPromptFeatures = this.promptFeaturePolicy.normalize(
       readStringArray(args.pageIn)
@@ -343,9 +317,7 @@ class ToolCallDeduper {
       ...requestedCategoryPromptFeatures,
     ])
 
-    if (requestedCategories.isEmpty && requestedFeatures.isEmpty) {
-      return null
-    }
+    if (requestedCategories.isEmpty && requestedFeatures.isEmpty) return null
 
     const enabledToolCategories = this.options.getEnabledToolCategories()
     const enabledPromptFeatures = this.options.getEnabledPromptFeatures()
@@ -357,16 +329,12 @@ class ToolCallDeduper {
       (feature) => !enabledPromptFeatures.has(feature)
     )
 
-    if (hasMissingCategory || hasMissingFeature) {
-      return null
-    }
+    if (hasMissingCategory || hasMissingFeature) return null
 
     const requestsOfficeApproval =
       requestedCategories.includes('office') ||
       requestedFeatures.some((feature) => this.promptFeaturePolicy.isOfficeFeature(feature))
-    if (requestsOfficeApproval && !sessionApprovedToolCategories.has('office')) {
-      return null
-    }
+    if (requestsOfficeApproval && !sessionApprovedToolCategories.has('office')) return null
 
     return [
       '请求的工具分类或用户已手动开启的插件已经可用，无需重复加载。',

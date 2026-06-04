@@ -72,21 +72,15 @@ class DirectoryListing {
       limitedDirents.map(async (entry): Promise<Nullable<WorkbenchDirectoryEntry>> => {
         const requestedEntryPath = resolve(directoryPath.requestedPath, entry.name)
         const realEntryPath = await realpath(requestedEntryPath).catch(() => null)
-        if (!realEntryPath) {
-          return null
-        }
+        if (!realEntryPath) return null
 
         if (
           !this.pathResolver.isAllowedProjectPath(projectRoot, requestedEntryPath) ||
           !this.pathResolver.isAllowedProjectPath(projectRoot, realEntryPath)
-        ) {
-          return null
-        }
+        ) return null
 
         const entryStats = await stat(realEntryPath).catch(() => null)
-        if (!entryStats) {
-          return null
-        }
+        if (!entryStats) return null
 
         const isDirectory = entryStats?.isDirectory() ?? entry.isDirectory()
 
@@ -113,9 +107,7 @@ class DirectoryListing {
     const entries = entryResults.filter((entry): entry is WorkbenchDirectoryEntry => !!entry)
 
     entries.sort((a, b) => {
-      if (a.type !== b.type) {
-        return a.type === 'directory' ? -1 : 1
-      }
+      if (a.type !== b.type) return a.type === 'directory' ? -1 : 1
 
       return a.name.localeCompare(b.name)
     })
@@ -130,9 +122,7 @@ class DirectoryListing {
 
   private async getGitIgnoredPaths(projectRoot: string, paths: string[]): Promise<Set<string>> {
     const normalizedPaths = paths.filter((path) => path && path !== '.')
-    if (normalizedPaths.isEmpty) {
-      return new Set()
-    }
+    if (normalizedPaths.isEmpty) return new Set()
 
     // `git check-ignore --stdin -z`：通过 stdin 注入 NUL 分隔的相对路径，stdout 回吐被忽略的路径子集。
     // execa 的 `input` 选项直接处理 stdin 写入与关闭；非零退出（含 1=无任何路径被忽略）按"空集合"对待。
@@ -147,9 +137,7 @@ class DirectoryListing {
           reject: false,
         }
       )
-      if (result.exitCode !== 0) {
-        return new Set()
-      }
+      if (result.exitCode !== 0) return new Set()
       const ignoredPaths = result.stdout
         .split('\0')
         .filter(Boolean)
@@ -165,9 +153,7 @@ class DirectoryListing {
   }
 
   private normalizeLimit(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_DIRECTORY_LIMIT
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_DIRECTORY_LIMIT
 
     return Math.min(MAX_DIRECTORY_LIMIT, Math.max(1, Math.round(value)))
   }

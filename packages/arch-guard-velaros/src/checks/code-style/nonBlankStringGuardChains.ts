@@ -15,9 +15,7 @@ function expressionsTextEqual(a: ts.Expression, b: ts.Expression, sourceFile: ts
 function enclosingTopAndChain(node: ts.Node): ts.BinaryExpression | undefined {
   let cur: ts.Node | undefined = node
   while (cur) {
-    if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
-      return topOfAndChain(cur)
-    }
+    if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return topOfAndChain(cur)
     cur = cur.parent
   }
   return undefined
@@ -27,12 +25,8 @@ function tryParseTypeofEqualsStringOperand(node: ts.Node): ts.Expression | undef
   if (!ts.isBinaryExpression(node)) return undefined
   const op = node.operatorToken.kind
   if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken) return undefined
-  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'string') {
-    return node.left.expression
-  }
-  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'string') {
-    return node.right.expression
-  }
+  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'string') return node.left.expression
+  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'string') return node.right.expression
   return undefined
 }
 

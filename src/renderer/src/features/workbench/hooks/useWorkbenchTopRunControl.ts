@@ -81,9 +81,7 @@ export function useWorkbenchTopRunControl({
   }, [selectedCommand, options])
 
   const run = useCallback((): void => {
-    if (!activeCommand || isRunningCommand) {
-      return
-    }
+    if (!activeCommand || isRunningCommand) return
 
     onOpenRunToolLatest.current()
     void onRunCommandLatest.current(activeCommand)

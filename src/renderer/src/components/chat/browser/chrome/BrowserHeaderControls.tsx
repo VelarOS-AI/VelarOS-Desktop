@@ -80,9 +80,7 @@ export function BrowserHeaderControls({
   const switchableBrowserSiteUrls = useMemo(
     () =>
       savedBrowserSiteUrls.filter((url) => {
-        if (!activeSiteKey) {
-          return true
-        }
+        if (!activeSiteKey) return true
 
         return getBrowserSiteKey(url) !== activeSiteKey
       }),
@@ -134,9 +132,7 @@ export function BrowserHeaderControls({
   }
 
   const handleAddressFocus = (): void => {
-    if (controlsDisabled) {
-      return
-    }
+    if (controlsDisabled) return
 
     setAddressDraft(fullAddress)
     setIsAddressEditing(true)
@@ -191,9 +187,7 @@ export function BrowserHeaderControls({
             onSubmit={handleAddressSubmit}
             onBlur={(event) => {
               const nextFocused = event.relatedTarget
-              if (nextFocused instanceof Node && event.currentTarget.contains(nextFocused)) {
-                return
-              }
+              if (nextFocused instanceof Node && event.currentTarget.contains(nextFocused)) return
 
               resetAddressDraft()
             }}
@@ -231,9 +225,7 @@ export function BrowserHeaderControls({
               onClick={(event) => {
                 event.preventDefault()
                 event.stopPropagation()
-                if (!externalUrl) {
-                  return
-                }
+                if (!externalUrl) return
 
                 window.open(externalUrl, '_blank', 'noopener,noreferrer')
               }}
@@ -253,17 +245,13 @@ export function BrowserHeaderControls({
                 data-state={siteMenuOpen ? 'open' : 'closed'}
                 disabled={!canOpenSiteMenu}
                 onPointerDown={(event) => {
-                  if (!canOpenSiteMenu || event.button !== 0) {
-                    return
-                  }
+                  if (!canOpenSiteMenu || event.button !== 0) return
 
                   event.preventDefault()
                   setSiteMenuOpen((open) => !open)
                 }}
                 onClick={(event) => {
-                  if (!canOpenSiteMenu) {
-                    return
-                  }
+                  if (!canOpenSiteMenu) return
 
                   event.preventDefault()
                   if (event.detail === 0) {

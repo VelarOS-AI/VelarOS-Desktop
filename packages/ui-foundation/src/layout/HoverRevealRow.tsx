@@ -45,9 +45,7 @@ export function HoverRevealRow<TElement extends HTMLElement = HTMLElement>({
 
   const showFromTarget = useCallback(
     (target: TElement): void => {
-      if (disabled) {
-        return
-      }
+      if (disabled) return
 
       const nextRect = target.getBoundingClientRect()
       setRect({

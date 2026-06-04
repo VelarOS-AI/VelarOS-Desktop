@@ -83,9 +83,7 @@ export interface MemoryRecordListProps {
 }
 
 function memoryPillClass(tone: MemoryRecordListPillTone | undefined): string | undefined {
-  if (!tone) {
-    return undefined
-  }
+  if (!tone) return undefined
   switch (tone) {
     case 'kind-session':
       return styles.memoryTagKindSession
@@ -180,9 +178,7 @@ function MemoryRecordListImpl({
       render: (item) => {
         const rec = item.sourceRecord.trim()
         const ws = item.sourceWorkspaceFolder?.trim() ?? ''
-        if (!rec && !ws) {
-          return <span className={styles.cellMuted}>—</span>
-        }
+        if (!rec && !ws) return <span className={styles.cellMuted}>—</span>
         const tooltipLines = [rec || null, item.sourceWorkspaceTitle ?? (ws || null)].filter(
           (line): line is string => !!line?.trim()
         )

@@ -129,23 +129,17 @@ class Embeddings {
     chatProvider: ChatProviderId,
     sessionChatProvider: Nullable<ChatProviderId>
   ): ChatProviderId {
-    if (target === 'chat-config' || target === 'auto') {
-      return sessionChatProvider ?? chatProvider
-    }
+    if (target === 'chat-config' || target === 'auto') return sessionChatProvider ?? chatProvider
 
     return target
   }
 
   /** 解析 embedding model；AirJelly 由 Gateway 决定模型，所以返回空字符串。 */
   private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
-    if (provider === 'airjelly') {
-      return ''
-    }
+    if (provider === 'airjelly') return ''
 
     const model = requestedModel.trim()
-    if (!model.isBlank) {
-      return model
-    }
+    if (!model.isBlank) return model
 
     return MemoryConfig.DEFAULT_EMBEDDING_MODEL
   }

@@ -60,9 +60,7 @@ function workspaceSanitizeOptions(
   const externalTouches = codingSession.getWorkspaceExternallyTouchedPaths()
   const hasRev = revisionHints && !Object.keys(revisionHints).isEmpty
   const hasExt = externalTouches && !externalTouches.isEmpty
-  if (!hasRev && !hasExt) {
-    return undefined
-  }
+  if (!hasRev && !hasExt) return undefined
 
   return {
     workspaceRevisionByPath: optionalWhen(hasRev, revisionHints),
@@ -72,13 +70,9 @@ function workspaceSanitizeOptions(
 
 function collectOrchestratorRedactedToolCallIds(toolContext: AgentHistoryToolContext): string[] {
   const snapshot = toolContext.orchestrator?.getSnapshot()
-  if (!snapshot || snapshot.mode !== 'on') {
-    return []
-  }
+  if (!snapshot || snapshot.mode !== 'on') return []
 
-  if (snapshot.phase === 'Discovery' || snapshot.phase === 'Replay') {
-    return []
-  }
+  if (snapshot.phase === 'Discovery' || snapshot.phase === 'Replay') return []
 
   const traces = toolContext.orchestrator!.listToolTraces()
   const redactedIds = new Set<string>()
@@ -105,9 +99,7 @@ function modelSanitizeOptions(
 ): SanitizeModelHistoryOptions | undefined {
   const workspaceOptions = workspaceSanitizeOptions(toolContext.codingSession)
   const redactedToolCallIds = collectOrchestratorRedactedToolCallIds(toolContext)
-  if (!workspaceOptions && redactedToolCallIds.isEmpty) {
-    return undefined
-  }
+  if (!workspaceOptions && redactedToolCallIds.isEmpty) return undefined
 
   return {
     ...(workspaceOptions ?? {}),

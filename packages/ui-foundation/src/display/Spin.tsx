@@ -31,8 +31,7 @@ export const Spin = memo(
   }: SpinProps): React.ReactElement => {
     const iconClass = cn('velar-spin-icon', size === 'sm' && 'velar-spin-icon-sm')
 
-    if (!isPresent(children)) {
-      return (
+    if (!isPresent(children)) return (
         <div
           data-slot="spin"
           role="status"
@@ -43,7 +42,6 @@ export const Spin = memo(
           {isPresent(tip) ? <span className={'velar-spin-tip'}>{tip}</span> : null}
         </div>
       )
-    }
 
     return (
       <div data-slot="spin" className={cn('velar-spin-wrapper', className)} {...props}>

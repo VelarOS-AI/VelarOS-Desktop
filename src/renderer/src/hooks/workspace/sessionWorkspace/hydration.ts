@@ -48,9 +48,7 @@ function persistedUserRootsContain(
   candidatePath: string
 ): boolean {
   const normalized = candidatePath.trim()
-  if (normalized.isEmpty) {
-    return false
-  }
+  if (normalized.isEmpty) return false
 
   return workspace.roots.some((root) => root.trim() === normalized)
 }
@@ -65,9 +63,7 @@ async function reconcileActiveWorkspaceWithPersist(
     overview.workspaceRoots.find((root) => root.path === workspace.activeRoot) || null
 
   if (persistedActiveRootEntry) {
-    if (overview.activeWorkspaceRoot === persistedActiveRootEntry.path) {
-      return overview
-    }
+    if (overview.activeWorkspaceRoot === persistedActiveRootEntry.path) return overview
 
     const currentActiveEntry =
       overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) || null
@@ -76,17 +72,13 @@ async function reconcileActiveWorkspaceWithPersist(
       currentActiveEntry?.source === 'user' &&
       persistedActiveRootEntry.source === 'user' &&
       persistedActiveRootEntry.path !== currentActiveEntry.path
-    ) {
-      return overview
-    }
+    ) return overview
 
     if (
       persistedActiveRootEntry.source === 'session' &&
       currentActiveEntry?.source === 'user' &&
       !persistedUserRootsContain(workspace, currentActiveEntry.path)
-    ) {
-      return overview
-    }
+    ) return overview
 
     return Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, persistedActiveRootEntry.path))
   }
@@ -94,9 +86,7 @@ async function reconcileActiveWorkspaceWithPersist(
   const userRoots = overview.workspaceRoots.filter((root) => root.source === 'user')
   const fallbackUserRoot = userRoots.at(-1)?.path || null
 
-  if (!fallbackUserRoot) {
-    return overview
-  }
+  if (!fallbackUserRoot) return overview
 
   const activeRoot = overview.activeWorkspaceRoot
   const activeRootEntry = overview.workspaceRoots.find((root) => root.path === activeRoot) || null

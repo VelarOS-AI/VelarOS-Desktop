@@ -37,26 +37,20 @@ function normalizeText(value: string): string {
 
 function truncate(value: string, limit: number): string {
   const trimmed = value.trim()
-  if (trimmed.length <= limit) {
-    return trimmed
-  }
+  if (trimmed.length <= limit) return trimmed
 
   return `${trimmed.slice(0, limit)}...`
 }
 
 function tail(value: string, limit: number): string {
   const trimmed = value.trim()
-  if (trimmed.length <= limit) {
-    return trimmed
-  }
+  if (trimmed.length <= limit) return trimmed
 
   return `...${trimmed.slice(trimmed.length - limit)}`
 }
 
 function extractMessageText(message: ChatMessage | undefined): string {
-  if (!message) {
-    return ''
-  }
+  if (!message) return ''
 
   return message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
@@ -68,13 +62,9 @@ function extractMessageText(message: ChatMessage | undefined): string {
 
 function readResultRecord(block: ToolCallBlock): Nullable<Record<string, any>> {
   const result = asRecord(block.result)
-  if (result) {
-    return result
-  }
+  if (result) return result
 
-  if (!isNonBlankString(block.serializedResult)) {
-    return null
-  }
+  if (!isNonBlankString(block.serializedResult)) return null
 
   try {
     return asRecord(JSON.parse(block.serializedResult))
@@ -109,9 +99,7 @@ function readCommandOutputSummary(
     error,
   ].filter((part): part is string => !!part)
 
-  if (parts.isEmpty) {
-    return null
-  }
+  if (parts.isEmpty) return null
 
   return truncate(parts.join('\n'), VERIFICATION_SUMMARY_LIMIT)
 }
@@ -120,9 +108,7 @@ function buildCommandEvidence(
   block: ToolCallBlock
 ): Nullable<WorkbenchActionRunVerificationEvidence> {
   const result = readResultRecord(block)
-  if (!isCommandToolName(block.toolName)) {
-    return null
-  }
+  if (!isCommandToolName(block.toolName)) return null
 
   const exitCode = readNumber(result, 'exitCode')
   const success = readBoolean(result, 'success') ?? (!isPresent(exitCode) ? null : exitCode === 0)
@@ -148,9 +134,7 @@ function readStepResult(step: Record<string, any>): Nullable<Record<string, any>
 function buildVerificationPlanEvidence(
   block: ToolCallBlock
 ): Nullable<WorkbenchActionRunVerificationEvidence> {
-  if (block.toolName !== 'run_verification_plan') {
-    return null
-  }
+  if (block.toolName !== 'run_verification_plan') return null
 
   const result = readResultRecord(block)
   const steps = readRecordsArray(result, 'steps')
@@ -185,9 +169,7 @@ function buildVerificationPlanEvidence(
 function buildVerificationEvidence(
   message: ChatMessage | undefined
 ): Nullable<WorkbenchActionRunVerificationEvidence> {
-  if (!message) {
-    return null
-  }
+  if (!message) return null
 
   const toolBlocks = message.blocks.filter(
     (block): block is ToolCallBlock => block.type === 'tool-call'
@@ -195,23 +177,17 @@ function buildVerificationEvidence(
 
   for (const block of [...toolBlocks].reverse()) {
     const verificationPlanEvidence = buildVerificationPlanEvidence(block)
-    if (verificationPlanEvidence) {
-      return verificationPlanEvidence
-    }
+    if (verificationPlanEvidence) return verificationPlanEvidence
 
     const commandEvidence = buildCommandEvidence(block)
-    if (commandEvidence) {
-      return commandEvidence
-    }
+    if (commandEvidence) return commandEvidence
   }
 
   return null
 }
 
 function buildChangedFiles(message: ChatMessage | undefined): string[] {
-  if (!message) {
-    return []
-  }
+  if (!message) return []
 
   return [
     ...new Set(

@@ -60,13 +60,9 @@ export function shouldSkipProjectDiscoveryDirectory(
   name: string,
   excludeNames: ReadonlySet<string>
 ): boolean {
-  if (excludeNames.has(name)) {
-    return true
-  }
+  if (excludeNames.has(name)) return true
 
-  if (name.startsWith('.') && !WorkspaceHiddenDirectoryAllowlistSet.has(name)) {
-    return true
-  }
+  if (name.startsWith('.') && !WorkspaceHiddenDirectoryAllowlistSet.has(name)) return true
 
   return WorkspaceDiscoverySkippedDirectoryNameSet.has(name)
 }
@@ -77,25 +73,15 @@ export function shouldSkipSystemSearchEntry(
   includeHidden: boolean,
   unrestricted = false
 ): boolean {
-  if (unrestricted) {
-    return false
-  }
+  if (unrestricted) return false
 
-  if (!isDirectory && WorkspaceInternalEntryNameSet.has(name)) {
-    return true
-  }
+  if (!isDirectory && WorkspaceInternalEntryNameSet.has(name)) return true
 
-  if (isDirectory && WorkspaceInternalDirectoryNameSet.has(name)) {
-    return true
-  }
+  if (isDirectory && WorkspaceInternalDirectoryNameSet.has(name)) return true
 
-  if (!includeHidden && name.startsWith('.')) {
-    return true
-  }
+  if (!includeHidden && name.startsWith('.')) return true
 
-  if (isDirectory && WorkspaceDiscoverySkippedDirectoryNameSet.has(name)) {
-    return true
-  }
+  if (isDirectory && WorkspaceDiscoverySkippedDirectoryNameSet.has(name)) return true
 
   return false
 }

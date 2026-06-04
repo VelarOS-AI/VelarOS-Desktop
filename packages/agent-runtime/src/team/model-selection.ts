@@ -43,8 +43,7 @@ class TeamModelSelection {
     const supportedModels = this.buildSupportedModels(provider, chatConfig, runtimeConfig)
     const explicitModel = workerConfig.provider === 'auto' ? '' : workerConfig.model.trim()
 
-    if (isOpenRouterCompatibleProvider(provider)) {
-      return this.pickOpenRouterRoutedModel({
+    if (isOpenRouterCompatibleProvider(provider)) return this.pickOpenRouterRoutedModel({
         workerConfig,
         category,
         strategy,
@@ -54,16 +53,13 @@ class TeamModelSelection {
         chatModel: provider === chatConfig.provider ? chatConfig.model : '',
         openRouterConfig,
       })
-    }
 
-    if (!explicitModel.isBlank && supportedModels.includes(explicitModel)) {
-      return {
+    if (!explicitModel.isBlank && supportedModels.includes(explicitModel)) return {
         model: explicitModel,
         score: scoreTeamModelCandidate(provider, explicitModel, category, strategy) + 0.08,
         mode: 'explicit',
         reason: 'preserved explicit model selection',
       }
-    }
 
     const rankedModel = this.pickBestSupportedModel({
       provider,
@@ -74,13 +70,11 @@ class TeamModelSelection {
       supportedModels,
     })
 
-    if (!explicitModel.isBlank) {
-      return {
+    if (!explicitModel.isBlank) return {
         ...rankedModel,
         mode: 'fallback',
         reason: `explicit model ${explicitModel} is unavailable on ${provider}; fell back to scored auto-selection`,
       }
-    }
 
     return rankedModel
   }
@@ -123,8 +117,7 @@ class TeamModelSelection {
       args.explicitModel === OpenRouterFreeModelId ||
       args.defaultModel.trim() === OpenRouterFreeModelId ||
       args.chatModel.trim() === OpenRouterFreeModelId
-    ) {
-      return {
+    ) return {
         model: OpenRouterFreeModelId,
         modelRequestOptions: {
           openRouter: {
@@ -136,7 +129,6 @@ class TeamModelSelection {
         mode: 'openrouter-free',
         reason: 'OpenRouter free-model debug routing is enabled',
       }
-    }
 
     const allowedModels = this.resolveOpenRouterAllowedModels(args.workerConfig, args.explicitModel)
     const providerPreferences = this.resolveOpenRouterProviderPreferences(
@@ -178,9 +170,7 @@ class TeamModelSelection {
     strategy: SystemConfig['thinkingDepth'],
     category: TeamModelRouteCategory
   ): OpenRouterProviderRoutingPreferences | undefined {
-    if (strategy !== 'fast') {
-      return undefined
-    }
+    if (strategy !== 'fast') return undefined
 
     return {
       sort: {
@@ -193,9 +183,7 @@ class TeamModelSelection {
   private resolveFastOpenRouterProviderSort(
     category: TeamModelRouteCategory
   ): 'latency' | 'throughput' {
-    if (category === 'classifier' || category === 'scout' || category === 'browser') {
-      return 'latency'
-    }
+    if (category === 'classifier' || category === 'scout' || category === 'browser') return 'latency'
 
     return 'throughput'
   }
@@ -206,9 +194,7 @@ class TeamModelSelection {
   ): string[] {
     return this.normalizeModelList(
       allowedModels.flatMap((model) => {
-        if (!model.includes('*')) {
-          return [model]
-        }
+        if (!model.includes('*')) return [model]
 
         const matches = supportedModels.filter((supportedModel) =>
           this.matchesOpenRouterPattern(supportedModel, model)
@@ -232,9 +218,7 @@ class TeamModelSelection {
 
     models.forEach((model) => {
       const trimmed = model.trim()
-      if (!trimmed || seen.has(trimmed)) {
-        return
-      }
+      if (!trimmed || seen.has(trimmed)) return
 
       seen.add(trimmed)
       normalized.push(trimmed)
@@ -254,9 +238,7 @@ class TeamModelSelection {
     models: string[]
   ): number {
     const scoredModels = models.filter((model) => !this.isOpenRouterRoutingModel(model))
-    if (scoredModels.isEmpty) {
-      return scoreTeamModelCandidate(provider, '', category, strategy)
-    }
+    if (scoredModels.isEmpty) return scoreTeamModelCandidate(provider, '', category, strategy)
 
     return scoredModels.reduce(
       (bestScore, model) =>

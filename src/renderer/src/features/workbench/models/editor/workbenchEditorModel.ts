@@ -121,17 +121,13 @@ export function getWorkbenchEditorCursorPosition(
 
 export function getWorkbenchEditorLineStartOffset(content: string, line: number): number {
   const targetLine = Math.max(1, Math.floor(line))
-  if (targetLine === 1) {
-    return 0
-  }
+  if (targetLine === 1) return 0
 
   let currentLine = 1
   for (let index = 0; index < content.length; index += 1) {
     if (content[index] === '\n') {
       currentLine += 1
-      if (currentLine === targetLine) {
-        return index + 1
-      }
+      if (currentLine === targetLine) return index + 1
     }
   }
 
@@ -143,20 +139,14 @@ export function parseWorkbenchGoToLineInput(
   maxLine: number
 ): Nullable<WorkbenchEditorGoToLineTarget> {
   const trimmedInput = input.trim()
-  if (!trimmedInput) {
-    return null
-  }
+  if (!trimmedInput) return null
 
   const match = /^(\d+)(?:\s*[:,]\s*(\d+))?$/.exec(trimmedInput)
-  if (!match) {
-    return null
-  }
+  if (!match) return null
 
   const line = Number.parseInt(match[1], 10)
   const column = match[2] ? Number.parseInt(match[2], 10) : 1
-  if (line < 1 || column < 1) {
-    return null
-  }
+  if (line < 1 || column < 1) return null
 
   return {
     line: Math.min(Math.max(1, Math.floor(maxLine)), line),
@@ -254,9 +244,7 @@ export function buildWorkbenchEditorFindMatches(
   query: string,
   limit = MAX_EDITOR_FIND_MATCHES
 ): WorkbenchEditorFindMatch[] {
-  if (!query) {
-    return []
-  }
+  if (!query) return []
 
   const normalizedContent = content.toLocaleLowerCase()
   const normalizedQuery = query.toLocaleLowerCase()
@@ -286,9 +274,7 @@ export function buildWorkbenchEditorFindMatches(
 
 function matchMarkdownHeading(line: string): Nullable<{ label: string; column: number }> {
   const match = /^(#{1,6})\s+(.+?)\s*$/.exec(line)
-  if (!match) {
-    return null
-  }
+  if (!match) return null
 
   return {
     label: match[2],
@@ -356,9 +342,7 @@ export function buildWorkbenchEditorProblems(content: string): WorkbenchEditorPr
   const problems: WorkbenchEditorProblemItem[] = []
 
   content.split('\n').forEach((line, index) => {
-    if (problems.length >= MAX_EDITOR_PROBLEMS) {
-      return
-    }
+    if (problems.length >= MAX_EDITOR_PROBLEMS) return
 
     const lineNumber = index + 1
     const todoMatch = /\b(TODO|FIXME|HACK|XXX)\b:?/i.exec(line)
@@ -414,17 +398,11 @@ export function buildWorkbenchEditorProblems(content: string): WorkbenchEditorPr
 }
 
 function removeLineIndent(line: string, indent: string): { line: string; removed: number } {
-  if (line.startsWith(indent)) {
-    return { line: line.slice(indent.length), removed: indent.length }
-  }
+  if (line.startsWith(indent)) return { line: line.slice(indent.length), removed: indent.length }
 
-  if (line.startsWith('\t')) {
-    return { line: line.slice(1), removed: 1 }
-  }
+  if (line.startsWith('\t')) return { line: line.slice(1), removed: 1 }
 
-  if (line.startsWith(' ')) {
-    return { line: line.slice(1), removed: 1 }
-  }
+  if (line.startsWith(' ')) return { line: line.slice(1), removed: 1 }
 
   return { line, removed: 0 }
 }
@@ -439,13 +417,11 @@ export function applyWorkbenchEditorTabEdit(
   const start = clampSelection(Math.min(selectionStart, selectionEnd), content)
   const end = clampSelection(Math.max(selectionStart, selectionEnd), content)
 
-  if (start === end && !options.unindent) {
-    return {
+  if (start === end && !options.unindent) return {
       content: `${content.slice(0, start)}${indent}${content.slice(end)}`,
       selectionStart: start + indent.length,
       selectionEnd: start + indent.length,
     }
-  }
 
   const lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1
   const rawLineEnd = end > start && content[end - 1] === '\n' ? end - 1 : end

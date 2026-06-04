@@ -52,9 +52,7 @@ function buildToolTraceRecords(trace: ChatTraceEvent[]): ToolTraceRecord[] {
   const records = new Map<string, ToolTraceRecord>()
 
   trace.forEach((event) => {
-    if (event.kind !== 'tool-start' && event.kind !== 'tool-finish') {
-      return
-    }
+    if (event.kind !== 'tool-start' && event.kind !== 'tool-finish') return
 
     const id = event.toolCallId || event.id
     const current = records.get(id)

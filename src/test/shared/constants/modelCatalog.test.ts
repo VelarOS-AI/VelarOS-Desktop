@@ -78,9 +78,7 @@ test('model provider manifests bind presets to adapter and validation policies',
 test('model catalog keeps provider defaults inside visible suggestions', () => {
   ChatProviderPresets.forEach((preset) => {
     const defaultModel = DefaultProviderModels[preset.id]
-    if (!defaultModel) {
-      return
-    }
+    if (!defaultModel) return
 
     assert.ok(
       getSharedProviderSuggestedModels(preset.id).includes(defaultModel),

@@ -142,9 +142,7 @@ export function getSettingsFocusElement(
   focus: SettingsFocusTarget,
   targets: SettingsFocusTargets
 ): LooseOptional<HTMLElement> {
-  if (focus === 'provider') {
-    return targets.providerCardRef.current
-  }
+  if (focus === 'provider') return targets.providerCardRef.current
 
   return null
 }

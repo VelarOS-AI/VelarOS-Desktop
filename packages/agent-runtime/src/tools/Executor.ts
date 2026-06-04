@@ -461,17 +461,11 @@ export class ToolExecutor {
     wrapperTool: PendingTool,
     toolAbort: AbortController
   ): Promise<ToolResult> {
-    if (wrapperTool.toolName === TimedToolCallToolName) {
-      return this.runTimedToolCall(wrapperTool, toolAbort)
-    }
+    if (wrapperTool.toolName === TimedToolCallToolName) return this.runTimedToolCall(wrapperTool, toolAbort)
 
-    if (wrapperTool.toolName === SerialToolChainToolName) {
-      return this.runToolChainCall(wrapperTool, toolAbort)
-    }
+    if (wrapperTool.toolName === SerialToolChainToolName) return this.runToolChainCall(wrapperTool, toolAbort)
 
-    if (wrapperTool.toolName === ReflectToolCallToolName) {
-      return this.runReflectToolCall(wrapperTool, toolAbort)
-    }
+    if (wrapperTool.toolName === ReflectToolCallToolName) return this.runReflectToolCall(wrapperTool, toolAbort)
 
     return this.buildControlToolFailure(wrapperTool, {
       error: 'tool_call_invalid',
@@ -503,8 +497,7 @@ export class ToolExecutor {
       abortSignal: toolAbort.signal,
       orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
-    if (!wrapperDecision.allowed) {
-      return {
+    if (!wrapperDecision.allowed) return {
         toolCallId: wrapperTool.toolCallId,
         toolName: wrapperTool.toolName,
         error: wrapperDecision.error,
@@ -514,26 +507,21 @@ export class ToolExecutor {
           this.ctx
         ),
       }
-    }
 
     const parsed = this.parseTimedToolCallInput(wrapperTool.args)
-    if (!parsed.ok) {
-      return this.buildControlToolFailure(wrapperTool, {
+    if (!parsed.ok) return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: parsed.reason,
         targetToolName: TimedToolCallToolName,
       })
-    }
 
     const { toolName, args, timeoutMs, reason } = parsed.input
-    if (this.isForbiddenNestedTarget(toolName)) {
-      return this.buildControlToolFailure(wrapperTool, {
+    if (this.isForbiddenNestedTarget(toolName)) return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: `Control tool "${wrapperTool.toolName}" cannot call another control tool: ${toolName}.`,
         targetToolName: toolName,
         timeoutMs,
       })
-    }
 
     if (!this.isToolVisible(toolName)) {
       const unavailable = `Tool is not available in the current model turn: ${toolName}`
@@ -651,8 +639,7 @@ export class ToolExecutor {
       abortSignal: toolAbort.signal,
       orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
-    if (!wrapperDecision.allowed) {
-      return {
+    if (!wrapperDecision.allowed) return {
         toolCallId: wrapperTool.toolCallId,
         toolName: wrapperTool.toolName,
         error: wrapperDecision.error,
@@ -662,26 +649,21 @@ export class ToolExecutor {
           this.ctx
         ),
       }
-    }
 
     const parsed = this.parseTimedToolCallInput(wrapperTool.args)
-    if (!parsed.ok) {
-      return this.buildControlToolFailure(wrapperTool, {
+    if (!parsed.ok) return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: parsed.reason,
         targetToolName: ReflectToolCallToolName,
       })
-    }
 
     const { toolName, args, timeoutMs, reason } = parsed.input
-    if (this.isForbiddenNestedTarget(toolName)) {
-      return this.buildControlToolFailure(wrapperTool, {
+    if (this.isForbiddenNestedTarget(toolName)) return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: `Reflection proxy cannot call a control tool: ${toolName}.`,
         targetToolName: toolName,
         timeoutMs,
       })
-    }
 
     const startedAt = Date.now()
     const nestedExecution = await this.executeNestedToolCall({
@@ -784,8 +766,7 @@ export class ToolExecutor {
       abortSignal: toolAbort.signal,
       orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
-    if (!wrapperDecision.allowed) {
-      return {
+    if (!wrapperDecision.allowed) return {
         toolCallId: wrapperTool.toolCallId,
         toolName: wrapperTool.toolName,
         error: wrapperDecision.error,
@@ -795,16 +776,13 @@ export class ToolExecutor {
           this.ctx
         ),
       }
-    }
 
     const parsed = this.parseToolChainInput(wrapperTool.args)
-    if (!parsed.ok) {
-      return this.buildControlToolFailure(wrapperTool, {
+    if (!parsed.ok) return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_chain_invalid',
         reason: parsed.reason,
         targetToolName: SerialToolChainToolName,
       })
-    }
 
     const chain = parsed.input
     const hiddenStep = chain.steps.find((step) => !this.isToolVisible(step.toolName))
@@ -820,13 +798,11 @@ export class ToolExecutor {
     }
 
     const controlStep = chain.steps.find((step) => this.isForbiddenNestedTarget(step.toolName))
-    if (controlStep) {
-      return this.buildControlToolFailure(wrapperTool, {
+    if (controlStep) return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_chain_invalid',
         reason: `Control tool "${wrapperTool.toolName}" cannot include another control tool step: ${controlStep.toolName}.`,
         targetToolName: controlStep.toolName,
       })
-    }
 
     const startedAt = Date.now()
     const stepSummaries: ToolChainStepSummary[] = []
@@ -999,9 +975,7 @@ export class ToolExecutor {
         elapsedMs: Date.now() - startedAt,
       }
     }
-    if (execution.status === 'timeout') {
-      return execution
-    }
+    if (execution.status === 'timeout') return execution
 
     return {
       ...execution,
@@ -1017,9 +991,7 @@ export class ToolExecutor {
     const orchestratorMessage = toolContext
       ? this.executionPolicy.describeOrchestratorError(error, toolContext)
       : null
-    if (!orchestratorMessage) {
-      return rawAppError
-    }
+    if (!orchestratorMessage) return rawAppError
 
     return new AppError(
       rawAppError.code,
@@ -1077,19 +1049,13 @@ export class ToolExecutor {
 
   private parseTimedToolCallInput(args: Record<string, unknown>): TimedToolCallParseResult {
     const rawToolName = args.toolName
-    if (!isString(rawToolName) || rawToolName.trim().isEmpty) {
-      return { ok: false, reason: 'toolName must be a non-empty string.' }
-    }
+    if (!isString(rawToolName) || rawToolName.trim().isEmpty) return { ok: false, reason: 'toolName must be a non-empty string.' }
 
     const rawArgs = args.args
-    if (isPresent(rawArgs) && !isPlainObject(rawArgs)) {
-      return { ok: false, reason: 'args must be an object when provided.' }
-    }
+    if (isPresent(rawArgs) && !isPlainObject(rawArgs)) return { ok: false, reason: 'args must be an object when provided.' }
 
     const rawTimeoutMs = args.timeoutMs
-    if (!isFiniteNumber(rawTimeoutMs) || rawTimeoutMs <= 0) {
-      return { ok: false, reason: 'timeoutMs must be a positive number of milliseconds.' }
-    }
+    if (!isFiniteNumber(rawTimeoutMs) || rawTimeoutMs <= 0) return { ok: false, reason: 'timeoutMs must be a positive number of milliseconds.' }
 
     const timeoutMs = Math.min(Math.floor(rawTimeoutMs), MaxTimedToolCallTimeoutMs)
     const rawReason = args.reason
@@ -1109,51 +1075,35 @@ export class ToolExecutor {
     const defaultTimeoutMs = isPresent(rawDefaultTimeoutMs)
       ? this.parsePositiveTimeoutMs(rawDefaultTimeoutMs)
       : DefaultToolChainStepTimeoutMs
-    if (!defaultTimeoutMs) {
-      return { ok: false, reason: 'defaultTimeoutMs must be a positive number of milliseconds.' }
-    }
+    if (!defaultTimeoutMs) return { ok: false, reason: 'defaultTimeoutMs must be a positive number of milliseconds.' }
 
     const rawSteps = args.steps
-    if (!isArray(rawSteps)) {
-      return { ok: false, reason: 'steps must be a non-empty array.' }
-    }
-    if (rawSteps.length === 0) {
-      return { ok: false, reason: 'steps must include at least one tool call.' }
-    }
-    if (rawSteps.length > MaxToolChainSteps) {
-      return {
+    if (!isArray(rawSteps)) return { ok: false, reason: 'steps must be a non-empty array.' }
+    if (rawSteps.length === 0) return { ok: false, reason: 'steps must include at least one tool call.' }
+    if (rawSteps.length > MaxToolChainSteps) return {
         ok: false,
         reason: `steps cannot contain more than ${MaxToolChainSteps} tool calls.`,
       }
-    }
 
     const steps: ToolChainStepInput[] = []
     for (const [index, rawStep] of rawSteps.entries()) {
-      if (!isPlainObject(rawStep)) {
-        return { ok: false, reason: `steps[${index}] must be an object.` }
-      }
+      if (!isPlainObject(rawStep)) return { ok: false, reason: `steps[${index}] must be an object.` }
 
       const step = rawStep
       const rawToolName = step.toolName
-      if (!isString(rawToolName) || rawToolName.trim().isEmpty) {
-        return { ok: false, reason: `steps[${index}].toolName must be a non-empty string.` }
-      }
+      if (!isString(rawToolName) || rawToolName.trim().isEmpty) return { ok: false, reason: `steps[${index}].toolName must be a non-empty string.` }
 
       const rawArgs = step.args
-      if (isPresent(rawArgs) && !isPlainObject(rawArgs)) {
-        return { ok: false, reason: `steps[${index}].args must be an object when provided.` }
-      }
+      if (isPresent(rawArgs) && !isPlainObject(rawArgs)) return { ok: false, reason: `steps[${index}].args must be an object when provided.` }
 
       const rawStepTimeoutMs = step.timeoutMs
       const timeoutMs = isPresent(rawStepTimeoutMs)
         ? this.parsePositiveTimeoutMs(rawStepTimeoutMs)
         : defaultTimeoutMs
-      if (!timeoutMs) {
-        return {
+      if (!timeoutMs) return {
           ok: false,
           reason: `steps[${index}].timeoutMs must be a positive number of milliseconds.`,
         }
-      }
 
       const rawId = step.id
       const rawReason = step.reason
@@ -1180,9 +1130,7 @@ export class ToolExecutor {
   }
 
   private parsePositiveTimeoutMs(value: unknown): Nullable<number> {
-    if (!isFiniteNumber(value) || value <= 0) {
-      return null
-    }
+    if (!isFiniteNumber(value) || value <= 0) return null
 
     return Math.min(Math.floor(value), MaxTimedToolCallTimeoutMs)
   }
@@ -1208,9 +1156,7 @@ export class ToolExecutor {
 
   private isToolVisible(toolName: string): boolean {
     const visibleToolNames = this.ctx.getCurrentVisibleToolNames?.()
-    if (!visibleToolNames || visibleToolNames.length === 0) {
-      return true
-    }
+    if (!visibleToolNames || visibleToolNames.length === 0) return true
 
     return visibleToolNames.includes(toolName)
   }
@@ -1350,18 +1296,14 @@ export class ToolExecutor {
       modelImage?: ToolResultModelImage
     }>
   > {
-    if (!this.shouldCaptureScreenFirstBrowserScreenshot(tool)) {
-      return null
-    }
+    if (!this.shouldCaptureScreenFirstBrowserScreenshot(tool)) return null
 
     try {
       this.events.emitRuntime(ChatRuntimeEvents.phase('capturing-browser-screenshot'))
       const firstArtifact = await this.ctx.browser.captureScreenshot(
         this.buildAutomaticBrowserScreenshotOptions(tool)
       )
-      if (!this.shouldSendAutomaticBrowserScreenshot(firstArtifact)) {
-        return null
-      }
+      if (!this.shouldSendAutomaticBrowserScreenshot(firstArtifact)) return null
 
       const loginGate = await this.maybeWaitForBrowserLogin(firstArtifact)
       const artifact = loginGate?.approved
@@ -1394,9 +1336,7 @@ export class ToolExecutor {
 
   private shouldSendAutomaticBrowserScreenshot(artifact: BrowserScreenshotArtifact): boolean {
     const diff = artifact.diff
-    if (!diff) {
-      return true
-    }
+    if (!diff) return true
 
     return diff.changed || diff.reason === 'first-capture'
   }
@@ -1460,19 +1400,13 @@ export class ToolExecutor {
     if (
       tool.toolName !== 'browser_capture_screenshot' ||
       !this.isBrowserScreenshotArtifact(output)
-    ) {
-      return null
-    }
+    ) return null
 
     const modelImage = output.modelImage
-    if (!modelImage || !isNonBlankString(modelImage.data)) {
-      return null
-    }
+    if (!modelImage || !isNonBlankString(modelImage.data)) return null
 
     const mediaType = modelImage.mediaType
-    if (mediaType !== 'image/png' && mediaType !== 'image/jpeg') {
-      return null
-    }
+    if (mediaType !== 'image/png' && mediaType !== 'image/jpeg') return null
 
     return {
       result: {
@@ -1488,9 +1422,7 @@ export class ToolExecutor {
   }
 
   private isBrowserScreenshotArtifact(value: unknown): value is BrowserScreenshotArtifact {
-    if (!isPlainObject(value)) {
-      return false
-    }
+    if (!isPlainObject(value)) return false
 
     return (
       isString(value.url) &&
@@ -1540,9 +1472,7 @@ export class ToolExecutor {
     artifact: BrowserScreenshotArtifact
   ): Promise<Nullable<BrowserLoginGateMetadata>> {
     const detection = this.readBlockingBrowserLoginDetection(artifact)
-    if (!detection) {
-      return null
-    }
+    if (!detection) return null
 
     const base: BrowserLoginGateMetadata = {
       prompted: false,
@@ -1580,13 +1510,9 @@ export class ToolExecutor {
     artifact: BrowserScreenshotArtifact
   ): Nullable<BrowserLoginDetection> {
     const detection = artifact.metadata?.login
-    if (!detection?.requiresLogin) {
-      return null
-    }
+    if (!detection?.requiresLogin) return null
 
-    if (detection.confidence < AutomaticBrowserScreenshotLoginConfidenceThreshold) {
-      return null
-    }
+    if (detection.confidence < AutomaticBrowserScreenshotLoginConfidenceThreshold) return null
 
     return detection
   }
@@ -1647,12 +1573,10 @@ export class ToolExecutor {
     result: unknown,
     automaticScreenshot: Record<string, unknown>
   ): unknown {
-    if (isPlainObject(result)) {
-      return {
+    if (isPlainObject(result)) return {
         ...result,
         automaticScreenshot,
       }
-    }
 
     return {
       result,

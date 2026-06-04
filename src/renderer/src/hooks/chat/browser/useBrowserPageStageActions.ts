@@ -890,15 +890,11 @@ export function useBrowserPageStageActions({
 
   const navigate = useMemoizedFn(
     async (action: BrowserPageNavigationAction, url?: string): Promise<void> => {
-      if (!browserContext || navigationActionRef.current) {
-        return
-      }
+      if (!browserContext || navigationActionRef.current) return
 
       const targetSessionId = sessionId
       const nextUrl = url?.trim()
-      if (action === 'goto' && !nextUrl) {
-        return
-      }
+      if (action === 'goto' && !nextUrl) return
 
       let didNavigate = false
       try {
@@ -938,9 +934,7 @@ export function useBrowserPageStageActions({
   )
 
   const captureScreenshot = useMemoizedFn(async (): Promise<void> => {
-    if (!browserContext || isCapturingRef.current) {
-      return
-    }
+    if (!browserContext || isCapturingRef.current) return
 
     const targetSessionId = sessionId
 
@@ -957,9 +951,7 @@ export function useBrowserPageStageActions({
         }))
       )
 
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== targetSessionId) return
 
       messageLatest.current.success({
         title: tLatest.current('browser.screenshotSaved'),
@@ -971,9 +963,7 @@ export function useBrowserPageStageActions({
         },
       })
     } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== targetSessionId) return
 
       messageLatest.current.error({
         title: tLatest.current('browser.screenshotFailed'),
@@ -990,21 +980,15 @@ export function useBrowserPageStageActions({
 
   const pickElement = useMemoizedFn(
     async (options: BrowserElementPickOptions = {}): Promise<Nullable<BrowserElementSelection>> => {
-      if (!browserContext || isPickingElementRef.current) {
-        return null
-      }
+      if (!browserContext || isPickingElementRef.current) return null
 
       const targetSessionId = sessionId
       const webview = webviewRef.current
-      if (!webview?.executeJavaScript) {
-        return null
-      }
+      if (!webview?.executeJavaScript) return null
 
       const handleConsoleMessage = (event: Event): void => {
         const message = readWebviewConsoleMessage(event)
-        if (!message.startsWith(BrowserElementPickerConsolePrefix)) {
-          return
-        }
+        if (!message.startsWith(BrowserElementPickerConsolePrefix)) return
 
         try {
           const payload = JSON.parse(message.slice(BrowserElementPickerConsolePrefix.length))
@@ -1026,18 +1010,12 @@ export function useBrowserPageStageActions({
           webview.executeJavaScript(buildBrowserElementPickerScript(), true)
         )
 
-        if (sessionIdRef.current !== targetSessionId) {
-          return null
-        }
+        if (sessionIdRef.current !== targetSessionId) return null
 
-        if (isPlainObject(result) && isTrue(result.cancelled)) {
-          return null
-        }
+        if (isPlainObject(result) && isTrue(result.cancelled)) return null
 
         const selection = normalizeBrowserElementSelection(result)
-        if (!selection) {
-          return null
-        }
+        if (!selection) return null
 
         options.onSelection?.(selection)
         return selection
@@ -1056,14 +1034,10 @@ export function useBrowserPageStageActions({
 
   const stopPickingElement = useMemoizedFn(
     async (): Promise<Nullable<BrowserElementSelection>> => {
-      if (!isPickingElementRef.current) {
-        return null
-      }
+      if (!isPickingElementRef.current) return null
 
       const webview = webviewRef.current
-      if (!webview?.executeJavaScript) {
-        return null
-      }
+      if (!webview?.executeJavaScript) return null
 
       try {
         const result = await Promise.resolve(
@@ -1102,9 +1076,7 @@ export function useBrowserPageStageActions({
 
   const readCurrentZoomFactor = useMemoizedFn(async (): Promise<number> => {
     const webview = webviewRef.current
-    if (!webview?.getZoomFactor) {
-      return pageZoomFactorRef.current
-    }
+    if (!webview?.getZoomFactor) return pageZoomFactorRef.current
 
     try {
       return clampPageZoomFactor(await Promise.resolve(webview.getZoomFactor()))
@@ -1117,9 +1089,7 @@ export function useBrowserPageStageActions({
   })
 
   const setPageZoom = useMemoizedFn(async (options: BrowserPageZoomOptions): Promise<void> => {
-    if (!browserContext || isZoomingRef.current) {
-      return
-    }
+    if (!browserContext || isZoomingRef.current) return
 
     const targetSessionId = sessionId
     const webview = webviewRef.current
@@ -1138,16 +1108,12 @@ export function useBrowserPageStageActions({
       const nextZoomFactor = resolveNextPageZoomFactor(options, currentZoomFactor)
       await Promise.resolve(webview.setZoomFactor(nextZoomFactor))
 
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== targetSessionId) return
 
       setPageZoomFactor(nextZoomFactor)
       showZoomOverlay()
     } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== targetSessionId) return
 
       messageLatest.current.error({
         title: tLatest.current('browser.zoomFailed'),
@@ -1162,9 +1128,7 @@ export function useBrowserPageStageActions({
   const requestPageZoomFromInput = useMemoizedFn(
     (action: BrowserPageZoomOptions['action']): void => {
       const now = performance.now()
-      if (now - lastPageZoomInputAtRef.current < BrowserPageZoomInputDedupeMs) {
-        return
-      }
+      if (now - lastPageZoomInputAtRef.current < BrowserPageZoomInputDedupeMs) return
 
       lastPageZoomInputAtRef.current = now
       void setPageZoom({ action })
@@ -1172,14 +1136,10 @@ export function useBrowserPageStageActions({
   )
 
   const injectPageZoomInputBridge = useMemoizedFn(async (): Promise<void> => {
-    if (!browserContext) {
-      return
-    }
+    if (!browserContext) return
 
     const webview = webviewRef.current
-    if (!webview?.executeJavaScript) {
-      return
-    }
+    if (!webview?.executeJavaScript) return
 
     try {
       await Promise.resolve(webview.executeJavaScript(buildBrowserPageZoomInputBridgeScript(), true))
@@ -1191,14 +1151,10 @@ export function useBrowserPageStageActions({
   })
 
   useEffect(() => {
-    if (!browserContext) {
-      return
-    }
+    if (!browserContext) return
 
     const webview = webviewRef.current
-    if (!webview) {
-      return
-    }
+    if (!webview) return
 
     let hostLastWheelEmitAt = 0
     let hostWheelDeltaBucket = 0
@@ -1222,9 +1178,7 @@ export function useBrowserPageStageActions({
     const readHostWheelAction = (
       event: WheelEvent
     ): Nullable<BrowserPageZoomOptions['action']> => {
-      if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) {
-        return null
-      }
+      if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) return null
 
       const delta = normalizeBrowserPageZoomWheelDelta(event)
       const absDelta = Math.abs(delta)
@@ -1245,9 +1199,7 @@ export function useBrowserPageStageActions({
       if (
         hostWheelDeltaBucket < BrowserPageZoomWheelThreshold ||
         now - hostLastWheelEmitAt < BrowserPageZoomWheelCooldownMs
-      ) {
-        return null
-      }
+      ) return null
 
       hostWheelDeltaBucket = 0
       hostLastWheelEmitAt = now
@@ -1256,32 +1208,24 @@ export function useBrowserPageStageActions({
 
     const handleConsoleMessage = (event: Event): void => {
       const action = readBrowserZoomInputAction(event)
-      if (!action) {
-        return
-      }
+      if (!action) return
 
       requestPageZoomFromInput(action)
     }
     const handleHostWheel = (event: WheelEvent): void => {
-      if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) {
-        return
-      }
+      if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) return
 
       event.preventDefault()
       event.stopPropagation()
 
       const action = readHostWheelAction(event)
-      if (!action) {
-        return
-      }
+      if (!action) return
 
       requestPageZoomFromInput(action)
     }
     const handleHostKeyDown = (event: KeyboardEvent): void => {
       const action = readBrowserPageZoomKeyAction(event)
-      if (!action) {
-        return
-      }
+      if (!action) return
 
       event.preventDefault()
       event.stopPropagation()
@@ -1317,9 +1261,7 @@ export function useBrowserPageStageActions({
   }, [browserContext, injectPageZoomInputBridge, requestPageZoomFromInput, webviewRef])
 
   const exitBrowser = useMemoizedFn(async (): Promise<void> => {
-    if (isExitingRef.current) {
-      return
-    }
+    if (isExitingRef.current) return
 
     const targetSessionId = sessionId
 
@@ -1332,15 +1274,11 @@ export function useBrowserPageStageActions({
         Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(targetSessionId))
       }
 
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== targetSessionId) return
 
       resetStageAfterExit()
     } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
+      if (sessionIdRef.current !== targetSessionId) return
 
       messageLatest.current.error({
         title: tLatest.current('browser.exitFailed'),

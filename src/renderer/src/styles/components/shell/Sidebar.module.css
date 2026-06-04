@@ -391,7 +391,7 @@ button.sessionMain {
 }
 
 .sessionItem > .sessionActions {
-  width: var(--shell-sidebar-action-size);
+  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
 }
 
 .sessionItem:hover .sessionActions,

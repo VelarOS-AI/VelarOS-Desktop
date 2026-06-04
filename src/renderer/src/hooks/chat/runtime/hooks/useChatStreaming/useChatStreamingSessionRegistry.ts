@@ -39,9 +39,7 @@ export function useChatStreamingSessionRegistry({
       .filter((t): t is string => isString(t))
       .join('\n\n')
 
-    if (!text) {
-      return ''
-    }
+    if (!text) return ''
 
     return text.slice(Math.max(0, text.length - STREAM_TEXT_TAIL_SEED_LENGTH))
   })
@@ -85,9 +83,7 @@ export function useChatStreamingSessionRegistry({
   const markSessionRecoveredStreaming = useMemoizedFn((sessionId: string): void => {
     markSessionStreaming(sessionId, true)
     updateSession(sessionId, (session) => {
-      if (session.isStreaming && session.runtime.status !== 'idle') {
-        return session
-      }
+      if (session.isStreaming && session.runtime.status !== 'idle') return session
 
       return {
         ...session,
@@ -106,18 +102,14 @@ export function useChatStreamingSessionRegistry({
   })
 
   const acceptStreamSequence = useMemoizedFn((sessionId: string, sequence?: number): boolean => {
-    if (!isFiniteNumber(sequence)) {
-      return true
-    }
+    if (!isFiniteNumber(sequence)) return true
 
     return getChatStreamConsumer(sessionId).acceptAppliedSequence(sequence)
   })
 
   const cancelPendingTextFlush = useMemoizedFn((sessionId: string): void => {
     const pending = s.streamSessions.get(sessionId)
-    if (!pending || !isPresent(pending.textFlushFrame)) {
-      return
-    }
+    if (!pending || !isPresent(pending.textFlushFrame)) return
 
     pending.textFlushFrame.cancel()
     pending.textFlushFrame = null

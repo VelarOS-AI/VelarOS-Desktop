@@ -84,6 +84,7 @@ class CommandRunner {
     const shellPath = shellEnvService.getShellPath(shellEnv)
     const startedAt = Date.now()
     const runId = randomUUID()
+    const sessionId = toNullable(options.sessionId?.trim())
 
     // 命令流水是辅助功能，失败不能影响真实命令执行，所以用 safe 包裹。
     this.safeRecordCommandStart(
@@ -91,7 +92,8 @@ class CommandRunner {
       normalizedCommand,
       absoluteCwd,
       startedAt,
-      !!options.background
+      !!options.background,
+      sessionId
     )
 
     log.info('workspace command start', {
@@ -102,8 +104,7 @@ class CommandRunner {
     })
 
     // 后台命令走独立路径：返回 pid、日志路径和终止命令，而不是长时间占住请求。
-    if (options.background) {
-      return this.runBackgroundCommand(
+    if (options.background) return this.runBackgroundCommand(
         runId,
         normalizedCommand,
         cwdPath,
@@ -111,9 +112,9 @@ class CommandRunner {
         shellEnv,
         shellPath,
         startedAt,
-        options.maxOutputChars
+        options.maxOutputChars,
+        sessionId
       )
-    }
 
     const shellSpec = this.commandHelper.getShellSpec(normalizedCommand, shellPath || undefined)
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
@@ -233,7 +234,8 @@ class CommandRunner {
     shellEnv: NodeJS.ProcessEnv,
     shellPath: string,
     startedAt: number,
-    maxOutputChars?: number
+    maxOutputChars?: number,
+    sessionId: Nullable<string> = null
   ): Promise<WorkspaceCommandResult> {
     const logPath = join(
       tmpdir(),
@@ -306,7 +308,13 @@ class CommandRunner {
           timedOut: false,
           truncated: this.hasTruncatedOutput(outputBuffers),
           success,
-          backgroundProcess: this.buildBackgroundProcessInfo(command, pid, logPath),
+          backgroundProcess: this.buildBackgroundProcessInfo(
+            command,
+            pid,
+            logPath,
+            runId,
+            sessionId
+          ),
         })
 
         this.safeCompleteCommandRun(runId, result)
@@ -398,9 +406,13 @@ class CommandRunner {
   private buildBackgroundProcessInfo(
     command: string,
     pid: Nullable<number>,
-    logPath: string
+    logPath: string,
+    taskId: string,
+    sessionId: Nullable<string>
   ): WorkspaceBackgroundProcessInfo {
     return {
+      taskId,
+      sessionId,
       pid,
       logPath,
       ports: [],
@@ -451,7 +463,8 @@ class CommandRunner {
     command: string,
     cwd: string,
     startedAt: number,
-    background: boolean
+    background: boolean,
+    sessionId: Nullable<string>
   ): void {
     try {
       systemCommandJournalStore.recordCommandStart({
@@ -461,6 +474,7 @@ class CommandRunner {
         cwd,
         startedAt,
         background,
+        sessionId: sessionId ?? undefined,
       })
     } catch (error) {
       log.warn('failed to record workspace command start', error)
@@ -482,9 +496,7 @@ class CommandRunner {
     result: WorkspaceCommandResult,
     startedAt: number
   ): void {
-    if (!result.backgroundProcess?.pid) {
-      return
-    }
+    if (!result.backgroundProcess?.pid) return
 
     try {
       systemBackgroundTaskStore.recordBackgroundTask({
@@ -506,9 +518,7 @@ class CommandRunner {
    */
   private async resolveCommandLogDir(): Promise<string | undefined> {
     const sessionRoot = this.workspacePaths.getSessionRootPath()
-    if (!sessionRoot) {
-      return undefined
-    }
+    if (!sessionRoot) return undefined
 
     const logsDir = join(sessionRoot, 'logs')
     try {

@@ -295,9 +295,7 @@ function getLocalizedRecommendations(entry: ComponentLibraryEntry): ComponentLib
   return entry.recommendations?.map((recommendation) => {
     const patch = zhRecommendationPatches[`${entry.id}:${recommendation.id}`]
 
-    if (!patch) {
-      return recommendation
-    }
+    if (!patch) return recommendation
 
     return {
       ...recommendation,
@@ -343,8 +341,7 @@ export function resolveComponentLibraryEntryDisplayName(
 function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry {
   const patch = zhEntryPatches[entry.id]
 
-  if (!patch) {
-    return {
+  if (!patch) return {
       ...entry,
       examples: entry.examples.map((example) => ({
         ...example,
@@ -356,7 +353,6 @@ function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry 
       })),
       recommendations: getLocalizedRecommendations(entry),
     }
-  }
 
   return {
     ...entry,

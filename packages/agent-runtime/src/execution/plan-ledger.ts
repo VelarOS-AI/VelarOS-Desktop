@@ -44,13 +44,9 @@ class ExecPlanLedger {
     currentPlan: ExecutionTaskPlanStep[],
     nextPlan: ExecutionTaskPlanStep[],
   ): ExecutionTaskPlanStep[] {
-    if (currentPlan.isEmpty) {
-      return nextPlan
-    }
+    if (currentPlan.isEmpty) return nextPlan
 
-    if (nextPlan.isEmpty) {
-      return currentPlan
-    }
+    if (nextPlan.isEmpty) return currentPlan
 
     const currentById = new Map(currentPlan.map((step) => [step.id, step]))
     return this.routingCoordinator.refreshExecutionPlan(nextPlan.map((step) => {

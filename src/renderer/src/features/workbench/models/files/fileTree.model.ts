@@ -48,15 +48,11 @@ export function getDefaultCreateName(
   const extension = type === 'file' ? '.txt' : ''
   const firstName = `${baseName}${extension}`
 
-  if (!siblingNames.has(firstName)) {
-    return firstName
-  }
+  if (!siblingNames.has(firstName)) return firstName
 
   for (let index = 2; index < 1000; index += 1) {
     const candidate = `${baseName}-${index}${extension}`
-    if (!siblingNames.has(candidate)) {
-      return candidate
-    }
+    if (!siblingNames.has(candidate)) return candidate
   }
 
   return `${baseName}-${Date.now()}${extension}`

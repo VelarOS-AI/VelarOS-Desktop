@@ -175,18 +175,14 @@ export class OrchestratorReplayAudit {
     input: OrchestratorReplayToolInput
   ): Nullable<OrchestratorRuntimeSnapshot> {
     const liveSnapshot = input.snapshot ?? input.toolContext.orchestrator?.getSnapshot()
-    if (!liveSnapshot) {
-      return null
-    }
+    if (!liveSnapshot) return null
 
     const snapshot = cloneOrchestratorSnapshot(liveSnapshot)
     // 回放专用阶段：下游策略会把读取视为证据刷新而非 apply。
-    if (snapshot.mode === 'on') {
-      return {
+    if (snapshot.mode === 'on') return {
         ...snapshot,
         phase: 'Replay',
       }
-    }
     return snapshot
   }
 }

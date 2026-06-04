@@ -95,24 +95,18 @@ function buildModelContextViewPayload(
   nextMessages: ChatMessage[]
 ): Nullable<ChatSendContextView> {
   const view = session.contextView
-  if (!view || view.coveredMessageCount > nextMessages.length) {
-    return null
-  }
+  if (!view || view.coveredMessageCount > nextMessages.length) return null
 
-  if (view.coveredMessageCount === 0) {
-    return !isPresent(view.sourceLastMessageId)
+  if (view.coveredMessageCount === 0) return !isPresent(view.sourceLastMessageId)
       ? {
           viewId: view.id,
           messages: view.messages,
           coveredMessageCount: view.coveredMessageCount,
         }
       : null
-  }
 
   const coveredMessage = nextMessages[view.coveredMessageCount - 1]
-  if (!coveredMessage || coveredMessage.id !== view.sourceLastMessageId) {
-    return null
-  }
+  if (!coveredMessage || coveredMessage.id !== view.sourceLastMessageId) return null
 
   return {
     viewId: view.id,
@@ -193,9 +187,7 @@ export function useChatExecutionSendMessage({
 
     const hasActiveStream = streamingRef.current && !streamClaimIsStale
     if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-      if (!shouldAppendUserMessage) {
-        return
-      }
+      if (!shouldAppendUserMessage) return
 
       if (submission.isGuidance) {
         const message = createUserMessage(
@@ -205,9 +197,7 @@ export function useChatExecutionSendMessage({
           resolveLatestRunScope(sessionForStreamingChecks)
         )
         const [serializedGuidance] = serializeMessages([message])
-        if (!serializedGuidance) {
-          return
-        }
+        if (!serializedGuidance) return
 
         await provideChatExecutionGuidance({
           sessionId,
@@ -233,9 +223,7 @@ export function useChatExecutionSendMessage({
     }
 
     if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-      if (normalizedText.isBlank) {
-        return
-      }
+      if (normalizedText.isBlank) return
 
       const userMessage: ChatMessage = {
         id: genId(),
@@ -259,9 +247,7 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    if (!shouldAppendUserMessage) {
-      return
-    }
+    if (!shouldAppendUserMessage) return
 
     const userMessage = createUserMessage(
       submission,

@@ -62,9 +62,7 @@ function makeToastDedupeFingerprint(options: GlobalMessageOptions): string {
 }
 
 function pruneStaleDedupeEntries(now: number): void {
-  if (now - dedupeLastPruneAt < DEDUPE_PRUNE_MIN_INTERVAL_MS && dedupeRecent.size < 80) {
-    return
-  }
+  if (now - dedupeLastPruneAt < DEDUPE_PRUNE_MIN_INTERVAL_MS && dedupeRecent.size < 80) return
   dedupeLastPruneAt = now
   for (const [key, at] of dedupeRecent) {
     if (now - at > DEDUPE_WINDOW_MS) {
@@ -76,18 +74,14 @@ function pruneStaleDedupeEntries(now: number): void {
 function shouldSkipDuplicateToast(options: GlobalMessageOptions, now: number): boolean {
   const key = makeToastDedupeFingerprint(options)
   const last = dedupeRecent.get(key)
-  if (isPresent(last) && now - last < DEDUPE_WINDOW_MS) {
-    return true
-  }
+  if (isPresent(last) && now - last < DEDUPE_WINDOW_MS) return true
   dedupeRecent.set(key, now)
   pruneStaleDedupeEntries(now)
   return false
 }
 
 function dispatchToast(options: GlobalMessageOptions): void {
-  if (shouldSkipDuplicateToast(options, Date.now())) {
-    return
-  }
+  if (shouldSkipDuplicateToast(options, Date.now())) return
 
   const tone: GlobalMessageTone = options.tone ?? 'info'
   const toastFn =

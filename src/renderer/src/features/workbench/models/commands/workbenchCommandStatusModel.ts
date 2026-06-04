@@ -15,21 +15,13 @@ export function getWorkbenchCommandStatusLabel(
   state: WorkbenchCommandStatusState,
   t: Translate
 ): string {
-  if (state.isRunningCommand) {
-    return t('workbench.commandRunning')
-  }
+  if (state.isRunningCommand) return t('workbench.commandRunning')
 
-  if (state.isValidationStale) {
-    return t('workbench.commandStale')
-  }
+  if (state.isValidationStale) return t('workbench.commandStale')
 
-  if (!state.commandResult) {
-    return t('workbench.commandIdle')
-  }
+  if (!state.commandResult) return t('workbench.commandIdle')
 
-  if (state.commandResult.success) {
-    return t('workbench.commandSucceeded')
-  }
+  if (state.commandResult.success) return t('workbench.commandSucceeded')
 
   return state.commandResult.timedOut
     ? t('workbench.commandTimedOut')

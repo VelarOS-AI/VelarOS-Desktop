@@ -92,9 +92,7 @@ type LegacyRuntimeSource = {
 }
 
 function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
-  if (!isArray(raw)) {
-    return []
-  }
+  if (!isArray(raw)) return []
 
   const next: StickyDockItem[] = []
   for (const item of raw) {
@@ -202,9 +200,7 @@ function isRuntimeContextUsagePressureKind(
 function normalizeRuntimeContextUsageLedgerEntry(
   value: unknown
 ): Nullable<RestoredRuntimeContextUsageEstimate['ledger'][number]> {
-  if (!value || !isObject(value)) {
-    return null
-  }
+  if (!value || !isObject(value)) return null
 
   const record = value as Record<string, unknown>
   if (
@@ -214,9 +210,7 @@ function normalizeRuntimeContextUsageLedgerEntry(
     !isFiniteNumeric(record.estimatedTokens) ||
     !isString(record.action) ||
     !isString(record.reason)
-  ) {
-    return null
-  }
+  ) return null
 
   return {
     id: record.id,
@@ -246,9 +240,7 @@ function normalizeRuntimeContextUsageLedgerEntry(
 function normalizeRuntimeContextUsageEstimate(
   value: unknown
 ): ChatSession['runtime']['lastContextUsageEstimate'] {
-  if (!value || !isObject(value)) {
-    return null
-  }
+  if (!value || !isObject(value)) return null
 
   const record = value as Record<string, unknown>
   if (
@@ -266,9 +258,7 @@ function normalizeRuntimeContextUsageEstimate(
     !isRuntimeContextUsagePressureKind(record.pressureKind) ||
     !isArray(record.ledger) ||
     !isFiniteNumeric(record.timestamp)
-  ) {
-    return null
-  }
+  ) return null
 
   return {
     turn: record.turn,
@@ -315,8 +305,7 @@ function resolveRestoredPendingInteraction(
   if (
     rawRuntime.status === 'awaiting-confirmation' &&
     isNonBlankString(rawRuntime.awaitingConfirmationExecutionId)
-  ) {
-    return {
+  ) return {
       restoreStatus: 'awaiting-confirmation',
       awaitingConfirmationExecutionId: rawRuntime.awaitingConfirmationExecutionId,
       awaitingConfirmationMessage: rawRuntime.awaitingConfirmationMessage ?? null,
@@ -326,20 +315,17 @@ function resolveRestoredPendingInteraction(
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
     }
-  }
 
   if (
     rawRuntime.status === 'awaiting-input' &&
     isNonBlankString(rawRuntime.awaitingInputExecutionId) &&
     isNonBlankString(rawRuntime.awaitingInputQuestion)
-  ) {
-    return {
+  ) return {
       restoreStatus: 'awaiting-input',
       ...cleared,
       awaitingInputExecutionId: rawRuntime.awaitingInputExecutionId,
       awaitingInputQuestion: rawRuntime.awaitingInputQuestion,
     }
-  }
 
   return {
     restoreStatus: null,
@@ -405,9 +391,7 @@ function normalizeRestoredRuntime(
 function normalizeRestoredContextView(
   contextView: StoredChatSession['contextView']
 ): ChatSession['contextView'] {
-  if (!contextView) {
-    return null
-  }
+  if (!contextView) return null
 
   const pipeline = contextView.pipeline ?? {
     profile: contextView.trigger === 'manual' ? 'manual-aggressive' : 'auto-conservative',
@@ -490,9 +474,7 @@ function normalizeRestoredContextViewStore(
 const StoredWorkerThreadOutputMaxChars = 8000
 
 function normalizeStoredWorkerThreadOutput(value: unknown): Nullable<string> {
-  if (!isString(value)) {
-    return null
-  }
+  if (!isString(value)) return null
 
   return value.length > StoredWorkerThreadOutputMaxChars
     ? `${value.slice(0, StoredWorkerThreadOutputMaxChars - 4).trimEnd()}\n...`
@@ -504,21 +486,15 @@ function normalizeStringArray(value: unknown): string[] {
 }
 
 function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag'] {
-  if (!value || !isObject(value)) {
-    return null
-  }
+  if (!value || !isObject(value)) return null
 
   const candidate = value as Partial<NonNullable<ChatWorkerThread['dag']>>
-  if (!isString(candidate.nodeId)) {
-    return null
-  }
+  if (!isString(candidate.nodeId)) return null
 
   const dependencySummaries = isArray(candidate.dependencySummaries)
     ? candidate.dependencySummaries
         .map((entry) => {
-          if (!entry || !isObject(entry)) {
-            return null
-          }
+          if (!entry || !isObject(entry)) return null
           const item = entry as Record<string, unknown>
           return isString(item.nodeId) && isString(item.summary)
             ? { nodeId: item.nodeId, summary: item.summary }
@@ -542,14 +518,10 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
 }
 
 function normalizeStoredWorkerThreadMessages(value: unknown): ChatMessage[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value.filter((message): message is ChatMessage => {
-    if (!message || !isObject(message)) {
-      return false
-    }
+    if (!message || !isObject(message)) return false
     const candidate = message as Partial<ChatMessage>
     return (
       isString(candidate.id) &&
@@ -561,15 +533,11 @@ function normalizeStoredWorkerThreadMessages(value: unknown): ChatMessage[] {
 }
 
 function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value
     .filter((thread): thread is Partial<ChatWorkerThread> & { threadId: string; title: string } => {
-      if (!thread || !isObject(thread)) {
-        return false
-      }
+      if (!thread || !isObject(thread)) return false
       const candidate = thread as Partial<ChatWorkerThread>
       return isString(candidate.threadId) && isString(candidate.title)
     })
@@ -598,23 +566,15 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
  * 无法可靠还原，统一兜底为空快照（仅对话）。新版 `workspaceSnapshot.roots[{root,commitId}]` 校验后保留。
  */
 function normalizeStoredWorkspaceSnapshot(value: unknown): WorkspaceCheckpointSnapshot {
-  if (!isObject(value)) {
-    return { roots: [] }
-  }
+  if (!isObject(value)) return { roots: [] }
   const rawRoots = (value as { roots?: unknown }).roots
-  if (!isArray(rawRoots)) {
-    return { roots: [] }
-  }
+  if (!isArray(rawRoots)) return { roots: [] }
   const roots = rawRoots
     .map((entry): Nullable<WorkspaceCheckpointSnapshot['roots'][number]> => {
-      if (!isObject(entry)) {
-        return null
-      }
+      if (!isObject(entry)) return null
       const root = (entry as { root?: unknown }).root
       const commitId = (entry as { commitId?: unknown }).commitId
-      if (isNonBlankString(root) && isNonBlankString(commitId)) {
-        return { root, commitId }
-      }
+      if (isNonBlankString(root) && isNonBlankString(commitId)) return { root, commitId }
       return null
     })
     .filter((entry): entry is WorkspaceCheckpointSnapshot['roots'][number] => isPresent(entry))
@@ -622,13 +582,9 @@ function normalizeStoredWorkspaceSnapshot(value: unknown): WorkspaceCheckpointSn
 }
 
 function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpoint> {
-  if (!isObject(value)) {
-    return null
-  }
+  if (!isObject(value)) return null
   const candidate = value as Partial<ConversationCheckpoint>
-  if (!isString(candidate.id) || candidate.id.isBlank) {
-    return null
-  }
+  if (!isString(candidate.id) || candidate.id.isBlank) return null
   const snapshot = normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot)
   return {
     id: candidate.id,
@@ -642,13 +598,9 @@ function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpo
 }
 
 function normalizeStoredHeadSnapshot(value: unknown): ChatSession['headSnapshot'] {
-  if (!isObject(value)) {
-    return null
-  }
+  if (!isObject(value)) return null
   const candidate = value as Partial<NonNullable<ChatSession['headSnapshot']>>
-  if (!isArray(candidate.messages)) {
-    return null
-  }
+  if (!isArray(candidate.messages)) return null
   return {
     messages: candidate.messages,
     messagePaging: normalizeStoredMessagePaging(candidate.messagePaging),
@@ -667,13 +619,9 @@ function normalizeStoredMessageArray(value: unknown): ChatMessage[] {
 }
 
 function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePaging> {
-  if (!isObject(value)) {
-    return null
-  }
+  if (!isObject(value)) return null
   const candidate = value as Partial<ChatMessagePaging>
-  if (!isNumber(candidate.loadedFromIndex) || !isNumber(candidate.totalCount)) {
-    return null
-  }
+  if (!isNumber(candidate.loadedFromIndex) || !isNumber(candidate.totalCount)) return null
 
   const loadedFromIndex = Math.max(0, Math.floor(candidate.loadedFromIndex))
   const totalCount = Math.max(0, Math.floor(candidate.totalCount))
@@ -683,9 +631,7 @@ function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePagin
 }
 
 function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranchState> {
-  if (!isObject(value)) {
-    return null
-  }
+  if (!isObject(value)) return null
   const candidate = value as Partial<ConversationBranchState>
   return {
     messages: normalizeStoredMessageArray(candidate.messages),
@@ -707,13 +653,9 @@ function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranch
 }
 
 function normalizeStoredBranch(value: unknown): Nullable<ConversationBranch> {
-  if (!isObject(value)) {
-    return null
-  }
+  if (!isObject(value)) return null
   const candidate = value as Partial<ConversationBranch>
-  if (!isString(candidate.id) || candidate.id.isBlank) {
-    return null
-  }
+  if (!isString(candidate.id) || candidate.id.isBlank) return null
   return {
     id: candidate.id,
     name: isString(candidate.name) ? candidate.name : '',
@@ -757,9 +699,7 @@ function normalizeStoredBranches(
 }
 
 function normalizeStoredCheckpoints(value: unknown): ConversationCheckpointTimeline {
-  if (!isObject(value)) {
-    return createCheckpointTimeline()
-  }
+  if (!isObject(value)) return createCheckpointTimeline()
   const stored = value as Partial<ConversationCheckpointTimeline>
   const checkpoints = (isArray(stored.checkpoints) ? stored.checkpoints : [])
     .map((checkpoint) => normalizeStoredCheckpoint(checkpoint))
@@ -780,9 +720,7 @@ function extractFirstWorkspaceAutoApprovalNotice(
 ): Nullable<WorkspaceAutoApprovalNotice> {
   for (const message of messages) {
     for (const block of message.blocks) {
-      if (block.type === 'workspace-auto-approval') {
-        return block.notice
-      }
+      if (block.type === 'workspace-auto-approval') return block.notice
     }
   }
   return null
@@ -802,13 +740,9 @@ function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): Chat
     (item) => item.kind === 'workspace-auto-approval'
   )
 
-  if (hasWorkspaceDock) {
-    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
-  }
+  if (hasWorkspaceDock) return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
 
-  if (!lifted) {
-    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
-  }
+  if (!lifted) return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
 
   const notice = lifted
 
@@ -949,9 +883,7 @@ function pushTimeline(
 }
 
 function stripHeadSnapshotMessages(value: unknown): unknown {
-  if (!isObject(value)) {
-    return value
-  }
+  if (!isObject(value)) return value
   return {
     ...(value as Record<string, unknown>),
     messages: [],
@@ -960,14 +892,10 @@ function stripHeadSnapshotMessages(value: unknown): unknown {
 }
 
 function stripBranchMessages(value: unknown): unknown {
-  if (!isObject(value)) {
-    return value
-  }
+  if (!isObject(value)) return value
 
   const branch = value as Record<string, unknown>
-  if (!isObject(branch.state)) {
-    return branch
-  }
+  if (!isObject(branch.state)) return branch
 
   const state = branch.state as Record<string, unknown>
   return {

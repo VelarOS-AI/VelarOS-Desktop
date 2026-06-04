@@ -783,9 +783,7 @@ function dedupeModelsPreservingOrder(models: string[]): string[] {
 
   models.forEach((model) => {
     const trimmed = model.trim()
-    if (!trimmed || seen.has(trimmed)) {
-      return
-    }
+    if (!trimmed || seen.has(trimmed)) return
 
     seen.add(trimmed)
     normalizedModels.push(trimmed)
@@ -796,9 +794,7 @@ function dedupeModelsPreservingOrder(models: string[]): string[] {
 
 function buildModelLookupCandidates(model: string): string[] {
   const trimmed = model.trim().toLowerCase()
-  if (!trimmed) {
-    return []
-  }
+  if (!trimmed) return []
 
   const candidates: string[] = []
   const seen = new Set<string>()
@@ -831,9 +827,7 @@ function buildModelLookupCandidates(model: string): string[] {
 
 function addCandidate(candidates: string[], seen: Set<string>, value: string): void {
   const trimmed = value.trim().toLowerCase()
-  if (!trimmed || seen.has(trimmed)) {
-    return
-  }
+  if (!trimmed || seen.has(trimmed)) return
 
   seen.add(trimmed)
   candidates.push(trimmed)
@@ -858,9 +852,7 @@ export function resolveOpenRouterCompatibleModelContextWindow(
 
   for (const candidate of candidates) {
     const contextWindow = OpenRouterCompatibleModelContextWindows.get(candidate)
-    if (isNumber(contextWindow)) {
-      return contextWindow
-    }
+    if (isNumber(contextWindow)) return contextWindow
   }
 
   return null
@@ -868,15 +860,11 @@ export function resolveOpenRouterCompatibleModelContextWindow(
 
 function resolveKnownModelContextWindow(model: string): Nullable<number> {
   const lookupCandidates = buildModelLookupCandidates(model)
-  if (lookupCandidates.isEmpty) {
-    return null
-  }
+  if (lookupCandidates.isEmpty) return null
 
   for (const candidate of lookupCandidates) {
     const exactMatch = KnownModelContextWindows.get(candidate)
-    if (isNumber(exactMatch)) {
-      return exactMatch
-    }
+    if (isNumber(exactMatch)) return exactMatch
   }
 
   for (const candidate of lookupCandidates) {
@@ -886,9 +874,7 @@ function resolveKnownModelContextWindow(model: string): Nullable<number> {
         candidate.startsWith(`${entry.prefix}-`) ||
         candidate.startsWith(`${entry.prefix}.`)
     )
-    if (familyMatch) {
-      return familyMatch.contextWindow
-    }
+    if (familyMatch) return familyMatch.contextWindow
   }
 
   return null
@@ -930,9 +916,7 @@ function resolveAirJellySpecificModelContextWindow(
     }
 
     const contextWindow = resolveKnownModelContextWindow(bedrockAnthropicModel)
-    if (isNumber(contextWindow)) {
-      return contextWindow
-    }
+    if (isNumber(contextWindow)) return contextWindow
   }
 
   return null
@@ -979,19 +963,15 @@ export function resolveProviderModelSelection(
   const requestedModel = currentModel?.trim() ?? ''
   const suggestions = getVisibleProviderModels(providerId, getSharedProviderModels(providerId))
 
-  if (CustomModelProviderIds.includes(providerId) && !requestedModel.isBlank) {
-    return {
+  if (CustomModelProviderIds.includes(providerId) && !requestedModel.isBlank) return {
       model: requestedModel,
       didFallback: false,
     }
-  }
 
-  if (!requestedModel.isBlank && suggestions.includes(requestedModel)) {
-    return {
+  if (!requestedModel.isBlank && suggestions.includes(requestedModel)) return {
       model: requestedModel,
       didFallback: false,
     }
-  }
 
   return {
     model: suggestions.first ?? requestedModel,

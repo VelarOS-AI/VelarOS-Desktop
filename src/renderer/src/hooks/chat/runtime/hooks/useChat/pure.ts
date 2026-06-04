@@ -38,14 +38,10 @@ export function applyGeneratedContextTitle(
   session: ChatSession,
   generatedTitle: Nullable<string>
 ): ChatSession {
-  if (session.titleManuallyEdited || !isString(generatedTitle)) {
-    return session
-  }
+  if (session.titleManuallyEdited || !isString(generatedTitle)) return session
 
   const normalized = normalizeManualSessionTitle(generatedTitle)
-  if (!normalized || normalized === session.title) {
-    return session
-  }
+  if (!normalized || normalized === session.title) return session
 
   return {
     ...session,
@@ -60,9 +56,7 @@ export function removeQueuedSubmission(
   queuedId: string
 ): Record<string, QueuedChatSubmission[]> {
   const existing = queue[sessionId]
-  if (!existing?.length) {
-    return queue
-  }
+  if (!existing?.length) return queue
 
   const nextQueue = existing.filter((item) => item.id !== queuedId)
   const nextBySession = { ...queue }
@@ -79,9 +73,7 @@ export function removeQueuedSubmission(
 export function buildMemorySaveCardBlock(
   event: MemoryBackgroundJobFinishedEvent
 ): Nullable<MemorySaveCardBlock> {
-  if (!event.ok || !event.memory) {
-    return null
-  }
+  if (!event.ok || !event.memory) return null
 
   return {
     type: 'memory-save-card',
@@ -101,60 +93,42 @@ export function buildMemorySaveCardBlock(
 }
 
 export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoMemoryRequestPlan> {
-  if (!session.autoMemoryEnabled) {
-    return null
-  }
+  if (!session.autoMemoryEnabled) return null
 
-  if (session.runtime.status !== 'completed' || session.isStreaming) {
-    return null
-  }
+  if (session.runtime.status !== 'completed' || session.isStreaming) return null
 
   const markerByMessageId = new Map(
     session.messageRunMarkers.map((marker) => [marker.messageId, marker])
   )
   const assistantIndex = findLastMessageIndex(session.messages, (message) => {
-    if (message.role !== 'assistant') {
-      return false
-    }
+    if (message.role !== 'assistant') return false
 
     const marker = markerByMessageId.get(message.id)
     return marker?.status === 'completed'
   })
-  if (assistantIndex < 0) {
-    return null
-  }
+  if (assistantIndex < 0) return null
 
   const assistantMessage = session.messages[assistantIndex]
-  if (!assistantMessage || shouldSkipAssistantForAutoMemory(assistantMessage)) {
-    return null
-  }
+  if (!assistantMessage || shouldSkipAssistantForAutoMemory(assistantMessage)) return null
 
   const userMessage = findPreviousUserMessage(session.messages, assistantIndex)
-  if (!userMessage) {
-    return null
-  }
+  if (!userMessage) return null
 
   const question = getMessagePlainText(userMessage)
   const answer = getMessagePlainText(assistantMessage)
-  if (question.isBlank || answer.isBlank) {
-    return null
-  }
+  if (question.isBlank || answer.isBlank) return null
 
   const valueAnalysis = analyzeAutoMemoryValue(question, answer)
   if (
     valueAnalysis.skipReason === 'explicit-no-memory' ||
     valueAnalysis.skipReason === 'sensitive-secret'
-  ) {
-    return null
-  }
+  ) return null
 
   const conversationTurnCount = countCompletedQaTurns(
     session.messages.slice(0, assistantIndex + 1),
     markerByMessageId
   )
-  if (!shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount)) {
-    return null
-  }
+  if (!shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount)) return null
 
   return {
     key: `${session.id}:${assistantMessage.id}`,
@@ -178,23 +152,17 @@ export function resolveLatestRunCompactionBoundary(
     messages,
     (message) => message.role === 'user' && message.guidanceStatus !== 'pending'
   )
-  if (latestUserIndex < 0) {
-    return null
-  }
+  if (latestUserIndex < 0) return null
 
   const latestUser = messages[latestUserIndex]
-  if (!isNonBlankString(latestUser.runId) || !isNonBlankString(latestUser.turnId)) {
-    return null
-  }
+  if (!isNonBlankString(latestUser.runId) || !isNonBlankString(latestUser.turnId)) return null
 
   const latestRunId = latestUser.runId
   const latestTurnId = latestUser.turnId
   const latestRunStartIndex = messages.findIndex(
     (message) => message.runId === latestRunId && message.turnId === latestTurnId
   )
-  if (latestRunStartIndex <= 0) {
-    return null
-  }
+  if (latestRunStartIndex <= 0) return null
 
   const sourceMessages = messages.slice(0, latestRunStartIndex)
   const sourceLastMessage = sourceMessages.last
@@ -214,9 +182,7 @@ function findLastMessageIndex(
   predicate: (message: ChatMessage) => boolean
 ): number {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    if (predicate(messages[index])) {
-      return index
-    }
+    if (predicate(messages[index])) return index
   }
 
   return -1
@@ -228,9 +194,7 @@ function findPreviousUserMessage(
 ): Nullable<ChatMessage> {
   for (let index = beforeIndex - 1; index >= 0; index -= 1) {
     const message = messages[index]
-    if (message.role === 'user' && message.guidanceStatus !== 'pending') {
-      return message
-    }
+    if (message.role === 'user' && message.guidanceStatus !== 'pending') return message
   }
 
   return null

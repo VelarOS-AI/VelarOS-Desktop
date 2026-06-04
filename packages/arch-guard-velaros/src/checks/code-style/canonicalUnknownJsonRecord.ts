@@ -70,9 +70,7 @@ function reportForbiddenDuplicateDeclarations(
   node: ts.Node
 ): void {
   const name = readForbiddenBoundName(node)
-  if (!name) {
-    return
-  }
+  if (!name) return
 
   const line = lineOf(sourceFile, node)
   section.add({
@@ -95,13 +93,9 @@ function reportRendererCoreDirectImport(
     !ts.isImportDeclaration(node) ||
     !node.moduleSpecifier ||
     !ts.isStringLiteral(node.moduleSpecifier)
-  ) {
-    return
-  }
+  ) return
 
-  if (node.moduleSpecifier.text !== CoreUnknownJsonRecordSpecifier) {
-    return
-  }
+  if (node.moduleSpecifier.text !== CoreUnknownJsonRecordSpecifier) return
 
   const line = lineOf(sourceFile, node)
   section.add({
@@ -147,14 +141,10 @@ function reportReadStringNullishChains(
   sourceFile: ts.SourceFile
 ): void {
   const importInfo = findUnknownJsonReadStringImport(sourceFile)
-  if (!importInfo) {
-    return
-  }
+  if (!importInfo) return
 
   const plans = collectReadStringNullishChainPlans(sourceFile)
-  if (plans.length === 0) {
-    return
-  }
+  if (plans.length === 0) return
 
   const firstPlan = plans[0]
   const line = lineOf(sourceFile, firstPlan.node)
@@ -211,9 +201,7 @@ function collectReadStringNullishChainPlans(sourceFile: ts.SourceFile): ReadStri
   const plans: ReadStringChainFixPlan[] = []
 
   walk(sourceFile, (node) => {
-    if (!isNullishBinary(node) || hasNullishBinaryParent(node)) {
-      return
-    }
+    if (!isNullishBinary(node) || hasNullishBinaryParent(node)) return
 
     const plan = buildReadStringNullishChainPlan(sourceFile, node)
     if (plan) {
@@ -243,9 +231,7 @@ function buildReadStringNullishChainPlan(
     readStringIdentifierStarts.push(...readReadStringIdentifierStarts(operands[index]))
   }
 
-  if (readStringOperands.length < 2) {
-    return undefined
-  }
+  if (readStringOperands.length < 2) return undefined
 
   const readFirstStringCall = `readFirstString(${readStringOperands
     .map((operand) => operand.accessText)
@@ -271,28 +257,18 @@ function readReadStringOperand(
 ): ReadStringOperandPlan | undefined {
   const expression = stripParentheses(operand)
   const call = readDirectReadStringCall(expression)
-  if (call) {
-    return { accessText: formatOptionalPropertyAccess(sourceFile, call.base, call.key) }
-  }
+  if (call) return { accessText: formatOptionalPropertyAccess(sourceFile, call.base, call.key) }
 
-  if (!ts.isConditionalExpression(expression)) {
-    return undefined
-  }
+  if (!ts.isConditionalExpression(expression)) return undefined
 
-  if (!isNullishLiteral(stripParentheses(expression.whenFalse))) {
-    return undefined
-  }
+  if (!isNullishLiteral(stripParentheses(expression.whenFalse))) return undefined
 
   const guardedCall = readDirectReadStringCall(stripParentheses(expression.whenTrue))
-  if (!guardedCall) {
-    return undefined
-  }
+  if (!guardedCall) return undefined
 
   const conditionText = stripParentheses(expression.condition).getText(sourceFile)
   const baseText = guardedCall.base.getText(sourceFile)
-  if (conditionText !== baseText) {
-    return undefined
-  }
+  if (conditionText !== baseText) return undefined
 
   return { accessText: formatOptionalPropertyAccess(sourceFile, guardedCall.base, guardedCall.key) }
 }
@@ -300,18 +276,12 @@ function readReadStringOperand(
 function readDirectReadStringCall(
   expression: ts.Expression
 ): { base: ts.Expression; key: string } | undefined {
-  if (!ts.isCallExpression(expression) || !ts.isIdentifier(expression.expression)) {
-    return undefined
-  }
+  if (!ts.isCallExpression(expression) || !ts.isIdentifier(expression.expression)) return undefined
 
-  if (expression.expression.text !== 'readString' || expression.arguments.length < 2) {
-    return undefined
-  }
+  if (expression.expression.text !== 'readString' || expression.arguments.length < 2) return undefined
 
   const key = expression.arguments[1]
-  if (!isStringLiteralLike(key)) {
-    return undefined
-  }
+  if (!isStringLiteralLike(key)) return undefined
 
   return {
     base: expression.arguments[0],
@@ -331,9 +301,7 @@ function readReadStringIdentifierStarts(expression: ts.Expression): number[] {
 
 function flattenNullishOperands(expression: ts.Expression): ts.Expression[] {
   const unwrapped = stripParentheses(expression)
-  if (isNullishBinary(unwrapped)) {
-    return [...flattenNullishOperands(unwrapped.left), ...flattenNullishOperands(unwrapped.right)]
-  }
+  if (isNullishBinary(unwrapped)) return [...flattenNullishOperands(unwrapped.left), ...flattenNullishOperands(unwrapped.right)]
   return [unwrapped]
 }
 
@@ -449,13 +417,9 @@ function shouldRemoveReadStringImport(
   let hasUncoveredReadStringReference = false
 
   walk(sourceFile, (node) => {
-    if (!ts.isIdentifier(node) || node.text !== 'readString') {
-      return
-    }
+    if (!ts.isIdentifier(node) || node.text !== 'readString') return
 
-    if (isImportSpecifierIdentifier(node)) {
-      return
-    }
+    if (isImportSpecifierIdentifier(node)) return
 
     if (!coveredStarts.has(node.getStart())) {
       hasUncoveredReadStringReference = true
@@ -476,9 +440,7 @@ function formatUnknownJsonImport(
 ): string {
   const importClause = importInfo.node.importClause
   const namedBindings = importClause?.namedBindings
-  if (!importClause || !namedBindings || !ts.isNamedImports(namedBindings)) {
-    return importInfo.node.getText(sourceFile)
-  }
+  if (!importClause || !namedBindings || !ts.isNamedImports(namedBindings)) return importInfo.node.getText(sourceFile)
 
   const moduleSpecifier = importInfo.node.moduleSpecifier.getText(sourceFile)
   const specifiers = namedBindings.elements
@@ -501,24 +463,16 @@ function formatUnknownJsonImport(
 }
 
 function readForbiddenBoundName(node: ts.Node): string | undefined {
-  if (ts.isFunctionDeclaration(node) && node.name && ts.isIdentifier(node.name)) {
-    return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
-  }
+  if (ts.isFunctionDeclaration(node) && node.name && ts.isIdentifier(node.name)) return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
 
-  if (ts.isMethodDeclaration(node) && node.name && ts.isIdentifier(node.name)) {
-    return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
-  }
+  if (ts.isMethodDeclaration(node) && node.name && ts.isIdentifier(node.name)) return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
 
   if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-    if (!ForbiddenDuplicateHelperNames.has(node.name.text)) {
-      return undefined
-    }
+    if (!ForbiddenDuplicateHelperNames.has(node.name.text)) return undefined
     if (
       node.initializer &&
       (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
-    ) {
-      return node.name.text
-    }
+    ) return node.name.text
   }
 
   return undefined

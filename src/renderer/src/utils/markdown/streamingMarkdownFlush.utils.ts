@@ -25,27 +25,17 @@ const MAX_EMITTED_TEXT_TAIL_LENGTH = 512
  * 积压大时加大步长，减少富文本渲染器全量重解析次数（长回复卡顿的主要来源）。
  */
 export function resolveStreamingFlushChunkSize(backlogScalars: number): number {
-  if (backlogScalars <= 96) {
-    return 1
-  }
-  if (backlogScalars <= 768) {
-    return Math.min(24, backlogScalars)
-  }
-  if (backlogScalars <= 6144) {
-    return Math.min(96, backlogScalars)
-  }
-  if (backlogScalars <= 24_000) {
-    return Math.min(256, backlogScalars)
-  }
+  if (backlogScalars <= 96) return 1
+  if (backlogScalars <= 768) return Math.min(24, backlogScalars)
+  if (backlogScalars <= 6144) return Math.min(96, backlogScalars)
+  if (backlogScalars <= 24_000) return Math.min(256, backlogScalars)
   return Math.min(512, backlogScalars)
 }
 
 function splitTextForStreamingFlush(text: string): [string, string] {
   const scalars = Array.from(text)
   const backlog = scalars.length
-  if (backlog === 0) {
-    return ['', '']
-  }
+  if (backlog === 0) return ['', '']
 
   const take = Math.min(resolveStreamingFlushChunkSize(backlog), backlog)
   return [scalars.slice(0, take).join(''), scalars.slice(take).join('')]
@@ -80,9 +70,7 @@ export function isMarkdownTableDelimiterRow(line: string): boolean {
 export function isPotentialMarkdownTableRow(line: string): boolean {
   const trimmed = stripMarkdownLineEnding(line).trim()
 
-  if (!trimmed.includes('|') || isMarkdownTableDelimiterRow(trimmed)) {
-    return false
-  }
+  if (!trimmed.includes('|') || isMarkdownTableDelimiterRow(trimmed)) return false
 
   return splitTableCells(trimmed).some((cell) => !cell.trim().isEmpty)
 }
@@ -110,9 +98,7 @@ export function isCompleteMarkdownTableBlock(text: string): boolean {
     lines.pop()
   }
 
-  if (lines.length < 2) {
-    return false
-  }
+  if (lines.length < 2) return false
 
   const tableStartIndex = lines.findIndex(
     (line, index) =>
@@ -120,13 +106,9 @@ export function isCompleteMarkdownTableBlock(text: string): boolean {
       isMarkdownTableDelimiterRow(trimmedStringOrEmpty(lines[index + 1]))
   )
 
-  if (tableStartIndex < 0) {
-    return false
-  }
+  if (tableStartIndex < 0) return false
 
-  if (lines.slice(0, tableStartIndex).some((line) => !line.isEmpty)) {
-    return false
-  }
+  if (lines.slice(0, tableStartIndex).some((line) => !line.isEmpty)) return false
 
   for (let index = tableStartIndex + 2; index < lines.length; index += 1) {
     const line = lines[index]
@@ -134,9 +116,7 @@ export function isCompleteMarkdownTableBlock(text: string): boolean {
       continue
     }
 
-    if (!isPotentialMarkdownTableRow(line)) {
-      return false
-    }
+    if (!isPotentialMarkdownTableRow(line)) return false
   }
 
   return true
@@ -159,14 +139,12 @@ export function takeNextStreamingMarkdownFlush({
   }
 
   const text = `${blockBuffer?.text ?? ''}${pendingText}`
-  if (!text) {
-    return {
+  if (!text) return {
       emitText: null,
       pendingText: '',
       blockBuffer: null,
       waitingForBlock: false,
     }
-  }
 
   const [first, rest] = splitTextForStreamingFlush(text)
   return {

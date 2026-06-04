@@ -24,9 +24,7 @@ function fileNameFromPath(path: string): string {
 
 function compactExcerpt(line: string, matchIndex: number, queryLength: number): string {
   const compactLine = line.replace(/\s+/g, ' ').trim()
-  if (compactLine.length <= MAX_EXCERPT_LENGTH) {
-    return compactLine
-  }
+  if (compactLine.length <= MAX_EXCERPT_LENGTH) return compactLine
 
   const start = Math.max(0, matchIndex - 46)
   const end = Math.min(line.length, matchIndex + queryLength + 78)
@@ -46,9 +44,7 @@ export function buildWorkbenchContentSearchMatches({
   limit?: number
 }): WorkbenchContentSearchMatch[] {
   const normalizedQuery = normalizeQuery(query)
-  if (normalizedQuery.length < 2) {
-    return []
-  }
+  if (normalizedQuery.length < 2) return []
 
   const filesByPath = new Map<
     string,

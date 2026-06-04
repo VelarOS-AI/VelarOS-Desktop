@@ -35,9 +35,7 @@ class SummaryHighlights {
       ]
       matches.forEach((match) => {
         const value = this.messageHelper.previewText(match[0], this.maxFileItemLength)
-        if (!value || seen.has(value)) {
-          return
-        }
+        if (!value || seen.has(value)) return
 
         seen.add(value)
         files.push(value)
@@ -56,14 +54,10 @@ class SummaryHighlights {
 
     texts.forEach((text) => {
       this.extractSentences(text).forEach((sentence) => {
-        if (!predicate(sentence)) {
-          return
-        }
+        if (!predicate(sentence)) return
 
         const preview = this.messageHelper.previewText(sentence, this.maxSummaryLength)
-        if (!preview || seen.has(preview)) {
-          return
-        }
+        if (!preview || seen.has(preview)) return
 
         seen.add(preview)
         highlights.push(preview)

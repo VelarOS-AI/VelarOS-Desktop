@@ -33,9 +33,7 @@ export function useChatPageComposerCheckpointPromptRestore({
     const activeCheckpointId = currentSession.checkpoints.activeCheckpointId
     const token = buildCheckpointTravelToken(currentSession.id, activeCheckpointId)
 
-    if (lastTravelTokenRef.current === token) {
-      return
-    }
+    if (lastTravelTokenRef.current === token) return
 
     const previousToken = lastTravelTokenRef.current
     lastTravelTokenRef.current = token

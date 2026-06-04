@@ -38,9 +38,7 @@ export function ComposerFilePreview({
   const imageEntries = indexed.filter(({ file }) => file.type.startsWith('image/'))
   const otherEntries = indexed.filter(({ file }) => !file.type.startsWith('image/'))
 
-  if (!files.length) {
-    return null
-  }
+  if (!files.length) return null
 
   return (
     <Stack className={styles.filePreview} gap="none">

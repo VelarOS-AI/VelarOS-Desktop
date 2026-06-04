@@ -40,9 +40,7 @@ function updateGitStatRollState(
   previous: number,
   next: number
 ): GitStatRollState {
-  if (previous === next) {
-    return current
-  }
+  if (previous === next) return current
 
   return {
     from: previous,

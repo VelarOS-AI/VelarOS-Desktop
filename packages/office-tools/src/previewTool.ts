@@ -146,8 +146,7 @@ export async function normalizePreviewInput(
   }
 
   const libreOffice = await resolveLibreOfficeCommand(ctx)
-  if (!libreOffice) {
-    return {
+  if (!libreOffice) return {
       success: false,
       result: buildMissingSystemToolResult({
         ctx,
@@ -168,7 +167,6 @@ export async function normalizePreviewInput(
         ],
       }),
     }
-  }
 
   const normalized = await normalizeWordInputToDocx({
     ctx,

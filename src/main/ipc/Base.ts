@@ -45,9 +45,7 @@ abstract class IpcEndpoint implements IpcAdapter {
   private registered = false
 
   public register(): void {
-    if (this.registered) {
-      return
-    }
+    if (this.registered) return
 
     this.registerHandlers()
     this.registered = true

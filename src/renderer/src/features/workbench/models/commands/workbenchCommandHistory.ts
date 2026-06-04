@@ -15,9 +15,7 @@ const MAX_HISTORY_ITEMS = 8
 const log = Log.tag('workbench-command-history')
 
 function normalizeCommandHistoryMap(value: unknown): Record<string, WorkbenchCommandHistoryItem[]> {
-  if (!isRecord(value)) {
-    return {}
-  }
+  if (!isRecord(value)) return {}
 
   const result: Record<string, WorkbenchCommandHistoryItem[]> = {}
   for (const [projectId, historyValue] of Object.entries(value)) {
@@ -27,17 +25,13 @@ function normalizeCommandHistoryMap(value: unknown): Record<string, WorkbenchCom
 
     const items = historyValue
       .map((item): Nullable<WorkbenchCommandHistoryItem> => {
-        if (!isRecord(item)) {
-          return null
-        }
+        if (!isRecord(item)) return null
 
         const command = trimmedStringOrEmpty(item.command)
         const lastRunAt = readNumber(item.lastRunAt)
         const durationMs = readNumber(item.durationMs)
         const exitCode = numberOrNull(item.exitCode)
-        if (!command || !lastRunAt || !isPresent(durationMs)) {
-          return null
-        }
+        if (!command || !lastRunAt || !isPresent(durationMs)) return null
 
         return {
           command,

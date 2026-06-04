@@ -31,9 +31,7 @@ export function useDismissOnWindowInteract({
   const ignoreMouseDownLatest = useLatest(ignoreMouseDown)
 
   const handleDismissMouseDown = useMemoizedFn((event: globalThis.MouseEvent): void => {
-    if (ignoreMouseDownLatest.current?.(event)) {
-      return
-    }
+    if (ignoreMouseDownLatest.current?.(event)) return
     invokeDismiss()
   })
 

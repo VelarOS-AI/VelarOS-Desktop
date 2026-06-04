@@ -30,9 +30,7 @@ const preferDoubleBangOverNullishFalse = defineCheck({
     for (const info of collectCodeStyleFiles(context)) {
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
-        if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken) {
-          return
-        }
+        if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken) return
         if (node.right.kind !== ts.SyntaxKind.FalseKeyword) return
 
         const line = lineOf(sourceFile, node)
@@ -68,9 +66,7 @@ function fixReplaceNullishFalse(
 }
 
 function formatDoubleBangReplacement(left: ts.Expression, sourceFile: ts.SourceFile): string {
-  if (isAlreadyDoubleBooleanCoercion(left)) {
-    return left.getText(sourceFile)
-  }
+  if (isAlreadyDoubleBooleanCoercion(left)) return left.getText(sourceFile)
   const inner = left.getText(sourceFile)
   return shouldWrapLeftInParensForDoubleBang(left) ? `!!(${inner})` : `!!${inner}`
 }
@@ -85,9 +81,7 @@ function unwrapParens(expr: ts.Expression): ts.Expression {
 
 function isAlreadyDoubleBooleanCoercion(expr: ts.Expression): boolean {
   const u = unwrapParens(expr)
-  if (!ts.isPrefixUnaryExpression(u) || u.operator !== ts.SyntaxKind.ExclamationToken) {
-    return false
-  }
+  if (!ts.isPrefixUnaryExpression(u) || u.operator !== ts.SyntaxKind.ExclamationToken) return false
   const inner = unwrapParens(u.operand)
   return ts.isPrefixUnaryExpression(inner) && inner.operator === ts.SyntaxKind.ExclamationToken
 }
@@ -104,19 +98,13 @@ function shouldWrapLeftInParensForDoubleBang(expr: ts.Expression): boolean {
     ts.isNewExpression(u) ||
     ts.isNonNullExpression(u) ||
     ts.isMetaProperty(u)
-  ) {
-    return false
-  }
+  ) return false
   if (
     u.kind === ts.SyntaxKind.NullKeyword ||
     u.kind === ts.SyntaxKind.TrueKeyword ||
     u.kind === ts.SyntaxKind.FalseKeyword
-  ) {
-    return false
-  }
-  if (ts.isLiteralExpression(u)) {
-    return false
-  }
+  ) return false
+  if (ts.isLiteralExpression(u)) return false
   return true
 }
 

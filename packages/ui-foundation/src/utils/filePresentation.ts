@@ -61,9 +61,7 @@ export function getFileExtension(fileName: string): string {
   const normalizedName = pathSegments[pathSegments.length - 1] ?? ''
   const dotIndex = normalizedName.lastIndexOf('.')
 
-  if (dotIndex <= 0 || dotIndex === normalizedName.length - 1) {
-    return ''
-  }
+  if (dotIndex <= 0 || dotIndex === normalizedName.length - 1) return ''
 
   return normalizedName.slice(dotIndex + 1).toLowerCase()
 }
@@ -89,17 +87,13 @@ export function getFilePresentationKind(input: {
   if (AudioExtensions.has(extension)) return 'audio'
   if (ArchiveExtensions.has(extension)) return 'archive'
   if (extension === 'pdf') return 'pdf'
-  if (SpreadsheetExtensions.has(extension) || extension === 'csv') {
-    return extension === 'csv' ? 'csv' : 'spreadsheet'
-  }
+  if (SpreadsheetExtensions.has(extension) || extension === 'csv') return extension === 'csv' ? 'csv' : 'spreadsheet'
   if (PresentationExtensions.has(extension)) return 'presentation'
   if (DocumentExtensions.has(extension)) return 'document'
   if (MarkdownExtensions.has(extension)) return 'markdown'
   if (HtmlExtensions.has(extension)) return 'html'
   if (TextExtensions.has(extension)) return 'text'
-  if (CodeExtensions.has(extension) || mediaType.includes('json') || mediaType.includes('xml')) {
-    return 'code'
-  }
+  if (CodeExtensions.has(extension) || mediaType.includes('json') || mediaType.includes('xml')) return 'code'
 
   return 'generic'
 }

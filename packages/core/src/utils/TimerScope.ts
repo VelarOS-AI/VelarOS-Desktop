@@ -114,9 +114,7 @@ function normalizeDelay(delayMs: number): number {
 }
 
 function maybeUnref(handle: unknown, enabled?: boolean): void {
-  if (!enabled || !isPresent(handle) || !isObject(handle)) {
-    return
-  }
+  if (!enabled || !isPresent(handle) || !isObject(handle)) return
 
   const timer = handle as NativeTimerWithUnref
   timer.unref?.()
@@ -126,9 +124,7 @@ function createNamedError(message: string, name: string): Error {
   const runtime = globalThis as typeof globalThis & {
     DOMException?: new (message?: string, name?: string) => Error
   }
-  if (runtime.DOMException) {
-    return new runtime.DOMException(message, name)
-  }
+  if (runtime.DOMException) return new runtime.DOMException(message, name)
 
   const error = new Error(message)
   error.name = name
@@ -204,9 +200,7 @@ class TimerScope {
     const id = this.createId()
     const nativeHandle = this.host.setTimeout(() => {
       const record = this.takeRecord(id)
-      if (!record) {
-        return
-      }
+      if (!record) return
 
       record.abortCleanup?.()
       callback()
@@ -237,9 +231,7 @@ class TimerScope {
     const id = this.createId()
     const nativeHandle = this.host.requestAnimationFrame?.((time) => {
       const record = this.takeRecord(id)
-      if (!record) {
-        return
-      }
+      if (!record) return
 
       record.abortCleanup?.()
       callback(time)
@@ -256,9 +248,7 @@ class TimerScope {
   /** 返回一个跟随作用域释放或 AbortSignal 中止的延迟 Promise。 */
   public sleep(delayMs: number, options: TimerTaskOptions = {}): Promise<void> {
     this.assertActive()
-    if (options.signal?.aborted) {
-      return Promise.reject(createAbortError())
-    }
+    if (options.signal?.aborted) return Promise.reject(createAbortError())
 
     return new Promise((resolve, reject) => {
       let settled = false
@@ -268,9 +258,7 @@ class TimerScope {
         options.signal?.removeEventListener('abort', abort)
       }
       const abort = (): void => {
-        if (settled) {
-          return
-        }
+        if (settled) return
 
         settled = true
         lease?.cancel()
@@ -283,9 +271,7 @@ class TimerScope {
       lease = this.after(
         delayMs,
         () => {
-          if (settled) {
-            return
-          }
+          if (settled) return
 
           settled = true
           cleanup()
@@ -363,9 +349,7 @@ class TimerScope {
       return cancelled
     }
     const flush = (): void => {
-      if (!latestArgs) {
-        return
-      }
+      if (!latestArgs) return
 
       const args = latestArgs
       lease?.cancel()
@@ -392,9 +376,7 @@ class TimerScope {
 
   /** 取消一个由当前作用域创建的 lease。 */
   public cancel(lease?: LooseOptional<TimerLease>): boolean {
-    if (!lease) {
-      return false
-    }
+    if (!lease) return false
 
     return this.cancelRecord(lease.id, lease.kind)
   }
@@ -412,9 +394,7 @@ class TimerScope {
 
   /** 释放作用域和所有子作用域。 */
   public dispose(): void {
-    if (this.disposed) {
-      return
-    }
+    if (this.disposed) return
 
     this.disposed = true
     this.disposeController.abort(createAbortError())
@@ -441,9 +421,7 @@ class TimerScope {
 
   private cancelRecord(id: number, expectedKind?: TimerScopeKind): boolean {
     const record = this.records.get(id)
-    if (!record || (expectedKind && record.kind !== expectedKind)) {
-      return false
-    }
+    if (!record || (expectedKind && record.kind !== expectedKind)) return false
 
     this.records.delete(id)
     record.abortCleanup?.()

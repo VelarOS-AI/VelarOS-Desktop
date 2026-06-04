@@ -109,9 +109,7 @@ export function useWorkbenchController() {
   }
 
   function closeProject(): void {
-    if (!editor.ensureNoUnsavedChanges()) {
-      return
-    }
+    if (!editor.ensureNoUnsavedChanges()) return
 
     project.clearActiveProject()
     tree.resetTree()

@@ -50,14 +50,10 @@ function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[]
   const latestApplyByTransactionId = new Map<string, ToolCallBlockType>()
 
   blocks.forEach((block) => {
-    if (block.type !== 'tool-call') {
-      return
-    }
+    if (block.type !== 'tool-call') return
 
     const transactionId = readWorkspaceEditTransactionId(block)
-    if (!transactionId) {
-      return
-    }
+    if (!transactionId) return
 
     if (block.toolName === WorkspacePrepareEditToolName) {
       previewTransactionIds.add(transactionId)
@@ -69,9 +65,7 @@ function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[]
     }
   })
 
-  if (previewTransactionIds.size === 0 || latestApplyByTransactionId.size === 0) {
-    return blocks
-  }
+  if (previewTransactionIds.size === 0 || latestApplyByTransactionId.size === 0) return blocks
 
   const result: ContentBlock[] = []
   blocks.forEach((block) => {
@@ -102,9 +96,7 @@ function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[]
     if (
       block.toolName === WorkspaceApplyEditToolName &&
       previewTransactionIds.has(transactionId)
-    ) {
-      return
-    }
+    ) return
 
     result.push(block)
   })
@@ -121,13 +113,9 @@ export function extractMessageText(message: ChatMessage): string {
 }
 
 export function formatAttachmentSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`
-  }
+  if (bytes < 1024) return `${bytes} B`
 
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`
-  }
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
 
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
@@ -160,19 +148,11 @@ export function getVisibleMessageBlocks(
   )
 
   const visibleBlocks = message.blocks.filter((block) => {
-    if (block.type === 'workspace-auto-approval') {
-      return false
-    }
-    if (hasBlockingUserActionCard && block.type === 'text') {
-      return false
-    }
-    if (block.type !== 'tool-call') {
-      return true
-    }
+    if (block.type === 'workspace-auto-approval') return false
+    if (hasBlockingUserActionCard && block.type === 'text') return false
+    if (block.type !== 'tool-call') return true
 
-    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') {
-      return false
-    }
+    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') return false
 
     return showToolDetails && !HiddenToolCallNames.has(block.toolName)
   })
@@ -243,9 +223,7 @@ export function buildMessageRenderSegments(
     options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingSegments = (): void => {
-    if (pendingSegments.isEmpty) {
-      return
-    }
+    if (pendingSegments.isEmpty) return
 
     messageSegments.push({
       kind: 'activity-group',
@@ -282,9 +260,7 @@ export function messageSegmentHasSupersededPlanUpdate(
   segment: MessageRenderSegment,
   latestPlanUpdateToolCallId?: LooseOptional<string>
 ): boolean {
-  if (!latestPlanUpdateToolCallId || segment.kind !== 'activity-group') {
-    return false
-  }
+  if (!latestPlanUpdateToolCallId || segment.kind !== 'activity-group') return false
 
   return segment.blocks.some(
     (block) => block.toolName === 'update_plan' && block.toolCallId !== latestPlanUpdateToolCallId
@@ -305,9 +281,7 @@ export function hasVisibleTextSegment(segments: MessageRenderSegment[]): boolean
 }
 
 function messageRenderSegmentHasVisibleContent(segment: MessageRenderSegment): boolean {
-  if (segment.kind === 'activity-group') {
-    return segment.segments.some(hasVisibleSegmentContent)
-  }
+  if (segment.kind === 'activity-group') return segment.segments.some(hasVisibleSegmentContent)
 
   return hasVisibleSegmentContent(segment.segment)
 }
@@ -367,9 +341,7 @@ export function shouldAutoCollapseThinkingSegment(
   isStreaming: boolean
 ): boolean {
   const segment = segments[index]
-  if (!segment || !messageSegmentIsThinking(segment)) {
-    return false
-  }
+  if (!segment || !messageSegmentIsThinking(segment)) return false
 
   return (
     !isStreaming ||
@@ -385,9 +357,7 @@ export function shouldCollapseActivityGroupSegment(
   latestPlanUpdateToolCallId?: LooseOptional<string>
 ): boolean {
   const segment = segments[index]
-  if (!segment || segment.kind !== 'activity-group') {
-    return false
-  }
+  if (!segment || segment.kind !== 'activity-group') return false
 
   return (
     segment.blocks.length > 1 ||
@@ -417,13 +387,9 @@ export function areRunMarkersEqual(
   prev: LooseOptional<ChatMessageRunMarker>,
   next: LooseOptional<ChatMessageRunMarker>
 ): boolean {
-  if (prev === next) {
-    return true
-  }
+  if (prev === next) return true
 
-  if (!prev || !next) {
-    return prev === next
-  }
+  if (!prev || !next) return prev === next
 
   return (
     prev.messageId === next.messageId &&
@@ -439,13 +405,9 @@ export function areInlineNoticesEqual(
   prev: LooseOptional<ChatInlineNoticeMeta>,
   next: LooseOptional<ChatInlineNoticeMeta>
 ): boolean {
-  if (prev === next) {
-    return true
-  }
+  if (prev === next) return true
 
-  if (!prev || !next) {
-    return prev === next
-  }
+  if (!prev || !next) return prev === next
 
   return prev.text === next.text && prev.tone === next.tone
 }
@@ -459,14 +421,10 @@ export function buildPreviewItems(
   )
 
   return attachments.flatMap((attachment) => {
-    if (attachment.kind !== 'image') {
-      return []
-    }
+    if (attachment.kind !== 'image') return []
 
     const imageAttachment = imageAttachmentMap.get(attachment.id)
-    if (!imageAttachment) {
-      return []
-    }
+    if (!imageAttachment) return []
 
     return [
       {

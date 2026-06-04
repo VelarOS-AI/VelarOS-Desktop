@@ -173,9 +173,7 @@ export class MemoryRows {
     kinds: MemoryKind[] | undefined,
     column = 'kind'
   ): { sql: string; params: SqlParam[] } {
-    if (!kinds || kinds.isEmpty) {
-      return { sql: '', params: [] }
-    }
+    if (!kinds || kinds.isEmpty) return { sql: '', params: [] }
 
     const placeholders = kinds.map(() => '?').join(', ')
     return {
@@ -189,9 +187,7 @@ export class MemoryRows {
     statuses: MemoryIndexStatus[] | undefined,
     column = 'index_status'
   ): { sql: string; params: SqlParam[] } {
-    if (!statuses || statuses.isEmpty) {
-      return { sql: '', params: [] }
-    }
+    if (!statuses || statuses.isEmpty) return { sql: '', params: [] }
 
     const placeholders = statuses.map(() => '?').join(', ')
     return {
@@ -251,9 +247,7 @@ export class MemoryRows {
   public sanitizeFtsQuery(query: string): string {
     const normalized = query.replace(/[^\p{L}\p{N}\s_-]/gu, ' ').trim()
 
-    if (normalized.isBlank) {
-      return ''
-    }
+    if (normalized.isBlank) return ''
 
     return (
       normalized
@@ -272,9 +266,7 @@ export class MemoryRows {
 
   /** 安全解析 JSON，坏数据时返回 fallback，避免单条损坏记录拖垮整个列表。 */
   private parseJson<T>(raw: string, fallback: T): T {
-    if (raw.isBlank) {
-      return fallback
-    }
+    if (raw.isBlank) return fallback
 
     try {
       return JSON.parse(raw) as T

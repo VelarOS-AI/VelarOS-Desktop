@@ -13,5 +13,7 @@ export function createLiveChatToolRenderCapabilities(): ChatToolRenderCapabiliti
       rendererIpc.workspace.restoreFileChange(sessionId, changeId),
     rollbackFileChange: (sessionId, changeId) =>
       rendererIpc.workspace.rollbackFileChange(sessionId, changeId),
+    terminateBackgroundTask: (sessionId, taskId, force) =>
+      rendererIpc.chat.terminateBackgroundTask(sessionId, taskId, { force }),
   }
 }

@@ -44,9 +44,7 @@ export function getWorkbenchFileSearchKeyboardAction(
   activeIndex: number,
   itemCount: number
 ): Nullable<WorkbenchFileSearchKeyboardAction> {
-  if (!itemCount) {
-    return null
-  }
+  if (!itemCount) return null
 
   switch (key) {
     case 'ArrowDown': {

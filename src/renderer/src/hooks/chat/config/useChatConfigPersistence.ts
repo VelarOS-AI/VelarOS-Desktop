@@ -75,9 +75,7 @@ export function useChatConfigPersistence({
       try {
         const result = await rendererIpc.settings.setChatConfig(normalizedConfig)
 
-        if (!isActive(generation)) {
-          return result.ok
-        }
+        if (!isActive(generation)) return result.ok
 
         if (result.ok) {
           lastPersistedConfigRef.current = serialized
@@ -101,9 +99,7 @@ export function useChatConfigPersistence({
         }
         return false
       } catch (persistError: any) {
-        if (!isActive(generation)) {
-          return false
-        }
+        if (!isActive(generation)) return false
 
         const appError = AppError.from(persistError, 'IPC')
         onErrorChangeLatest.current(appError)

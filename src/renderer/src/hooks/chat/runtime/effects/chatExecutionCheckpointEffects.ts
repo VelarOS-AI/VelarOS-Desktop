@@ -32,9 +32,7 @@ export async function restoreWorkspaceCheckpoint(
   sessionId: string,
   snapshot: WorkspaceCheckpointSnapshot
 ): Promise<boolean> {
-  if (snapshot.roots.isEmpty) {
-    return false
-  }
+  if (snapshot.roots.isEmpty) return false
   const result = Result.unwrap(
     await rendererIpc.workspace.restoreWorkspaceCheckpoint({ sessionId, snapshot })
   )

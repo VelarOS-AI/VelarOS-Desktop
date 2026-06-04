@@ -13,9 +13,7 @@ export function useChatSupportedModelsGateEffect(params: {
   const { chatProvider, isChatConfigReady, setState } = params
 
   useEffect(() => {
-    if (!isChatConfigReady) {
-      return
-    }
+    if (!isChatConfigReady) return
 
     const supportedModels = new Set(
       getVisibleProviderModels(chatProvider, getModelProviderManifest(chatProvider).modelSuggestions)
@@ -30,9 +28,7 @@ export function useChatSupportedModelsGateEffect(params: {
           provider !== chatProvider ||
           supportedModels.has(session.selectedModel) ||
           provider === 'airjelly'
-        ) {
-          return session
-        }
+        ) return session
 
         didChange = true
         return {

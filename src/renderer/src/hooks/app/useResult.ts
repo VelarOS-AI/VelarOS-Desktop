@@ -44,9 +44,7 @@ function useResult(): UseResultReturn {
       try {
         const result = await call()
 
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         Result.match(result, {
           ok: (data) => {
@@ -59,9 +57,7 @@ function useResult(): UseResultReturn {
           },
         })
       } catch (unexpectedError: any) {
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         const appError = AppError.from(unexpectedError)
         setState({ loading: false, error: appError })

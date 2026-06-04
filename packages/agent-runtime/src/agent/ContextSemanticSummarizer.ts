@@ -101,9 +101,7 @@ function buildSummarizerInput(
 }
 
 function normalizeSummaryTitle(value: unknown): Nullable<string> {
-  if (!isString(value)) {
-    return null
-  }
+  if (!isString(value)) return null
 
   const normalized = value.replace(/\s+/g, ' ').trim()
   return normalized.isBlank ? null : normalized.truncate(40)
@@ -115,30 +113,24 @@ function extractJsonObjectText(text: string): string {
   const candidate = fenceMatch?.[1]?.trim() ?? trimmed
   const start = candidate.indexOf('{')
   const end = candidate.lastIndexOf('}')
-  if (start >= 0 && end > start) {
-    return candidate.slice(start, end + 1)
-  }
+  if (start >= 0 && end > start) return candidate.slice(start, end + 1)
 
   return candidate
 }
 
 function parseSemanticSummaryResult(text: string): Nullable<SemanticSummaryResult> {
   const trimmed = text.trim()
-  if (trimmed.isBlank) {
-    return null
-  }
+  if (trimmed.isBlank) return null
 
   try {
     const parsed = JSON.parse(extractJsonObjectText(trimmed)) as unknown
     if (isObject(parsed)) {
       const record = parsed as Record<string, unknown>
       const summary = isString(record.summary) ? record.summary.trim() : ''
-      if (!summary.isBlank) {
-        return {
+      if (!summary.isBlank) return {
           summary,
           title: normalizeSummaryTitle(record.title),
         }
-      }
     }
   } catch {
     // arch-guard:silent-catch-ok 摘要模型可能没有严格返回 JSON；保留旧的纯文本摘要兼容路径。
@@ -157,9 +149,7 @@ function parseSemanticSummaryResult(text: string): Nullable<SemanticSummaryResul
 async function summarizeOlderHistoryWithTitle(
   request: SemanticSummaryRequest
 ): Promise<Nullable<SemanticSummaryResult>> {
-  if (request.olderMessages.isEmpty) {
-    return null
-  }
+  if (request.olderMessages.isEmpty) return null
 
   try {
     const result = await generateText({
@@ -170,9 +160,7 @@ async function summarizeOlderHistoryWithTitle(
       maxOutputTokens: Math.max(256, Math.ceil(request.targetChars / 3)),
     })
     const parsed = parseSemanticSummaryResult(result.text)
-    if (!parsed || parsed.summary.isBlank) {
-      return null
-    }
+    if (!parsed || parsed.summary.isBlank) return null
 
     return {
       summary: parsed.summary.truncate(Math.max(256, request.targetChars)),
@@ -228,16 +216,12 @@ async function resolveSummarizerLanguageModel(
   input: ResolveSummarizerModelInput
 ): Promise<LanguageModel> {
   const summarizer = toNullable(input.summarizer)
-  if (!summarizer || summarizer.provider === 'chat-config' || summarizer.model.isBlank) {
-    return input.mainModel()
-  }
+  if (!summarizer || summarizer.provider === 'chat-config' || summarizer.model.isBlank) return input.mainModel()
 
   const creds = input.providerRuntimeConfigs.find(
     (config) => config.provider === summarizer.provider
   )
-  if (!creds || creds.apiKey.isBlank) {
-    return input.mainModel()
-  }
+  if (!creds || creds.apiKey.isBlank) return input.mainModel()
 
   try {
     const aux = await input.resolveConfigured({
@@ -246,9 +230,7 @@ async function resolveSummarizerLanguageModel(
       apiKey: creds.apiKey,
       baseURL: creds.baseURL,
     })
-    if (aux.resolutionSource === 'provider-pool') {
-      return input.mainModel()
-    }
+    if (aux.resolutionSource === 'provider-pool') return input.mainModel()
 
     return aux.provider(aux.model, aux.modelRequestOptions)
   } catch (error) {

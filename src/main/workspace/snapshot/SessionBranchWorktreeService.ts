@@ -48,9 +48,7 @@ class SessionBranchWorktreeService {
 
   /** 确保分支 worktree 存在并返回其路径；非 git 根返回 `supported: false`。 */
   public async ensure(input: EnsureBranchWorktreeInput): Promise<EnsureBranchWorktreeResult> {
-    if (!(await this.gitEngine.isAvailable(input.sourceRoot))) {
-      return { supported: false, worktreePath: null }
-    }
+    if (!(await this.gitEngine.isAvailable(input.sourceRoot))) return { supported: false, worktreePath: null }
     const worktreePath = await this.store.ensureWorktree(
       input.sourceRoot,
       input.sessionId,
@@ -62,9 +60,7 @@ class SessionBranchWorktreeService {
 
   /** 删除分支 worktree 及其后备分支（幂等；非 git 根直接返回）。 */
   public async remove(input: RemoveBranchWorktreeInput): Promise<void> {
-    if (!(await this.gitEngine.isAvailable(input.sourceRoot))) {
-      return
-    }
+    if (!(await this.gitEngine.isAvailable(input.sourceRoot))) return
     try {
       await this.store.removeWorktree(input.sourceRoot, input.sessionId, input.branchId)
     } catch (error) {

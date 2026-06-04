@@ -381,9 +381,7 @@ export function buildExecutionItems(
   executionGraph: LooseOptional<StreamExecutionGraphPayload>,
   locale: AppLocale
 ): DisclosureItem[] {
-  if (!executionGraph) {
-    return []
-  }
+  if (!executionGraph) return []
 
   const taskById = new Map(executionGraph.tasks.map((task) => [task.id, task]))
   const currentTask = executionGraph.currentTaskId

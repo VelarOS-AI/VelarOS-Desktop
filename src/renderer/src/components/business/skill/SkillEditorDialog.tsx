@@ -70,9 +70,7 @@ function SkillEditorDialogImpl({
 
   const applyFile = useCallback(
     (file: File | undefined): void => {
-      if (!file) {
-        return
-      }
+      if (!file) return
       const reader = new FileReader()
       reader.onload = (): void => {
         const text = String(reader.result ?? '')

@@ -167,14 +167,10 @@ class ExecTaskLedger {
 
   public startOwnSelfStepIfNeeded(executionId: string, taskId: string): void {
     const task = this.findTask(executionId, taskId)!
-    if (task.linkedPlanStepId || !task.roleId) {
-      return
-    }
+    if (task.linkedPlanStepId || !task.roleId) return
 
     const step = this.routingCoordinator.findFirstActionableSelfStep(task.executionPlan, task.roleId)
-    if (!step || step.status !== 'pending') {
-      return
-    }
+    if (!step || step.status !== 'pending') return
 
     this.updatePlanStep(executionId, taskId, step.id, {
       status: 'running',
@@ -184,14 +180,10 @@ class ExecTaskLedger {
 
   public completeOwnSelfStep(executionId: string, taskId: string): void {
     const task = this.findTask(executionId, taskId)!
-    if (task.linkedPlanStepId || !task.roleId) {
-      return
-    }
+    if (task.linkedPlanStepId || !task.roleId) return
 
     const step = this.findCurrentSelfStep(task)
-    if (!step) {
-      return
-    }
+    if (!step) return
 
     this.updatePlanStep(executionId, taskId, step.id, {
       status: 'completed',
@@ -201,14 +193,10 @@ class ExecTaskLedger {
 
   public failOwnSelfStep(executionId: string, taskId: string): void {
     const task = this.findTask(executionId, taskId)!
-    if (task.linkedPlanStepId || !task.roleId) {
-      return
-    }
+    if (task.linkedPlanStepId || !task.roleId) return
 
     const step = this.findCurrentSelfStep(task)
-    if (!step) {
-      return
-    }
+    if (!step) return
 
     this.updatePlanStep(executionId, taskId, step.id, {
       status: 'failed',
@@ -226,14 +214,10 @@ class ExecTaskLedger {
   ): void {
     const task = this.findTask(executionId, taskId)!
     const parentTaskId = task.parentTaskId
-    if (!parentTaskId) {
-      return
-    }
+    if (!parentTaskId) return
 
     const execution = this.store.require(executionId)
-    if (execution.currentTaskId !== taskId) {
-      return
-    }
+    if (execution.currentTaskId !== taskId) return
 
     patchExecution(executionId, (current) => ({
       ...current,

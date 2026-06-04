@@ -146,8 +146,7 @@ export function MergedToolCallRow({
     .join(' ')
   const planUpdateIndex = planUpdateIndexByToolCallId?.get(group.representative.toolCallId)
 
-  if (count <= 1) {
-    return (
+  if (count <= 1) return (
       <div className={styles.toolGroupRow}>
         <ToolCallBlock
           block={group.representative}
@@ -158,7 +157,6 @@ export function MergedToolCallRow({
         />
       </div>
     )
-  }
 
   return (
     <ToolResultSummaryList

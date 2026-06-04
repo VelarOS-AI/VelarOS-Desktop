@@ -48,9 +48,7 @@ function writeStorageFlag(prefix: string, key: string): void {
 }
 
 export function isActionCompleted(key: string): boolean {
-  if (completedActionKeys.has(key)) {
-    return true
-  }
+  if (completedActionKeys.has(key)) return true
 
   return readStorageFlag(CompletedActionStoragePrefix, key)
 }
@@ -71,9 +69,7 @@ export function isUserActionCardConsumed(
   card: Pick<UserActionCard, 'id' | 'actions' | 'blocking'>
 ): boolean {
   const cardKey = buildCardConsumptionKey(sessionId, card.id)
-  if (consumedCardKeys.has(cardKey) || readStorageFlag(ConsumedCardStoragePrefix, cardKey)) {
-    return true
-  }
+  if (consumedCardKeys.has(cardKey) || readStorageFlag(ConsumedCardStoragePrefix, cardKey)) return true
 
   const actions = card.actions ?? []
   for (let index = 0; index < actions.length; index += 1) {
@@ -81,9 +77,7 @@ export function isUserActionCardConsumed(
     if (!action || !shouldDisableAfterCompletion(card, action)) {
       continue
     }
-    if (isActionCompleted(buildActionCompletionKey(sessionId, card.id, action, index))) {
-      return true
-    }
+    if (isActionCompleted(buildActionCompletionKey(sessionId, card.id, action, index))) return true
   }
 
   return false

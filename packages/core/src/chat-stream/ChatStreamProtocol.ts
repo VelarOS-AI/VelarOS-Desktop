@@ -64,9 +64,7 @@ export class ChatStreamProtocol {
   }
 
   readTerminalKindFromAgent(event: AgentEvent): TerminalStreamRuntimeStateKind | null {
-    if (event.type !== 'runtime' || !this.isTerminalRuntimeKind(event.payload.kind)) {
-      return null
-    }
+    if (event.type !== 'runtime' || !this.isTerminalRuntimeKind(event.payload.kind)) return null
 
     return event.payload.kind
   }
@@ -208,9 +206,7 @@ export class ChatStreamProtocol {
   }
 
   private readAgentEventObservability(event: AgentEvent): StreamObservabilityEntry[] {
-    if (event.type !== 'runtime' || event.payload.kind !== 'aborted') {
-      return []
-    }
+    if (event.type !== 'runtime' || event.payload.kind !== 'aborted') return []
 
     return [
       {
@@ -226,9 +222,7 @@ export class ChatStreamProtocol {
   }
 
   private readStreamEventObservability(event: ChatStreamEvent): StreamObservabilityEntry[] {
-    if (event.type !== 'error') {
-      return []
-    }
+    if (event.type !== 'error') return []
 
     return [
       {

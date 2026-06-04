@@ -31,9 +31,7 @@ function trimUrlPunctuation(value: string): string {
 
 function normalizeUrl(value: string): Nullable<string> {
   const candidate = trimUrlPunctuation(value.trim())
-  if (!candidate) {
-    return null
-  }
+  if (!candidate) return null
 
   try {
     return new URL(candidate).toString()
@@ -55,27 +53,19 @@ function normalizeUrl(value: string): Nullable<string> {
 
 function extractTargetUrl(text: string): Nullable<string> {
   const explicitUrl = text.match(EXPLICIT_URL_PATTERN)?.[0]
-  if (explicitUrl) {
-    return normalizeUrl(explicitUrl)
-  }
+  if (explicitUrl) return normalizeUrl(explicitUrl)
 
   const localhost = text.match(LOCALHOST_PATTERN)?.[0]
-  if (localhost) {
-    return normalizeUrl(localhost)
-  }
+  if (localhost) return normalizeUrl(localhost)
 
   const domain = text.match(DOMAIN_PATTERN)?.[0]
-  if (!domain) {
-    return null
-  }
+  if (!domain) return null
 
   return normalizeUrl(domain)
 }
 
 function getOrigin(value: LooseOptional<string>): Nullable<string> {
-  if (!value) {
-    return null
-  }
+  if (!value) return null
 
   try {
     return new URL(value).origin
@@ -96,25 +86,19 @@ function detectBrowserIntent(
     currentBrowserUrl?: LooseOptional<string>
   }
 ): Nullable<BrowserIntentHint> {
-  if (!options.browserToolsAvailable && !options.browserToolsRequestable) {
-    return null
-  }
+  if (!options.browserToolsAvailable && !options.browserToolsRequestable) return null
 
   const latestUserText = extractLatestUserText(messages)
-  if (!latestUserText) {
-    return null
-  }
+  if (!latestUserText) return null
 
   const targetUrl = extractTargetUrl(latestUserText)
   if (targetUrl) {
     if (!options.browserToolsAvailable) {
-      if (options.browserToolsRequestable) {
-        return {
+      if (options.browserToolsRequestable) return {
           action: 'request-browser-plugin',
           targetUrl,
           reason: '最近用户消息包含 URL 或域名，但 Browser Use 插件尚未加载。',
         }
-      }
 
       return null
     }
@@ -123,13 +107,11 @@ function detectBrowserIntent(
       options.browserModeActive &&
       isPresent(getOrigin(targetUrl)) &&
       getOrigin(targetUrl) === getOrigin(options.currentBrowserUrl)
-    ) {
-      return {
+    ) return {
         action: 'use-current-site',
         targetUrl,
         reason: '最近用户消息包含 URL 或域名，且当前 browser 已在同一网站。',
       }
-    }
 
     return {
       action: 'enter-site',
@@ -138,21 +120,17 @@ function detectBrowserIntent(
     }
   }
 
-  if (options.browserModeActive && CURRENT_PAGE_ACTION_PATTERN.test(latestUserText)) {
-    return {
+  if (options.browserModeActive && CURRENT_PAGE_ACTION_PATTERN.test(latestUserText)) return {
       action: 'use-current-site',
       targetUrl: null,
       reason: '当前已在 browser mode，且用户消息像是在指挥当前网页。',
     }
-  }
 
-  if (EXPLICIT_WEBSITE_TASK_PATTERN.test(latestUserText)) {
-    return {
+  if (EXPLICIT_WEBSITE_TASK_PATTERN.test(latestUserText)) return {
       action: 'ask-for-target',
       targetUrl: null,
       reason: '最近用户消息明确提到网站或网页，但未包含可打开的 URL。',
     }
-  }
 
   return null
 }

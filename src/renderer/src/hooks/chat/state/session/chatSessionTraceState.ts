@@ -52,8 +52,7 @@ export function appendAssistantRaw(
 ): ChatTurnContextSnapshot[] {
   const hasExisting = turnContexts.some((context) => context.turn === payload.turn)
 
-  if (!hasExisting) {
-    return [
+  if (!hasExisting) return [
       ...turnContexts,
       {
         id: genTraceId(),
@@ -82,7 +81,6 @@ export function appendAssistantRaw(
         assistantResponse: payload.content,
       },
     ].slice(-24)
-  }
 
   return turnContexts.map((context) =>
     context.turn === payload.turn
@@ -108,9 +106,7 @@ function getTraceFingerprint(event: ChatTraceEvent): string {
 export function appendTraceEvent(trace: ChatTraceEvent[], event: ChatTraceEvent): ChatTraceEvent[] {
   const lastEvent = trace.last
 
-  if (lastEvent && getTraceFingerprint(lastEvent) === getTraceFingerprint(event)) {
-    return trace
-  }
+  if (lastEvent && getTraceFingerprint(lastEvent) === getTraceFingerprint(event)) return trace
 
   return [...trace, event]
 }

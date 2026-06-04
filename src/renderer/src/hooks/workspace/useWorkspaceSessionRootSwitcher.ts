@@ -34,9 +34,7 @@ export function useWorkspaceSessionRootSwitcher({
         await leaveBrowserSiteLatest.current()
       }
 
-      if (!isActive(generation)) {
-        return
-      }
+      if (!isActive(generation)) return
 
       if (shouldSwitchRoot) {
         await setActiveRootLatest.current(path)

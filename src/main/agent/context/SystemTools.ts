@@ -29,8 +29,10 @@ class SystemToolContext {
       diagnoseDevRuntime: (options) => systemDomainService.diagnoseDevRuntime(sessionId, options),
       listProcesses: (options) => systemDomainService.listProcesses(options),
       listOpenPorts: (options) => systemDomainService.listOpenPorts(options),
-      listCommandRuns: (options) => systemDomainService.listCommandRuns(options),
-      listBackgroundTasks: (options) => systemDomainService.listBackgroundTasks(options),
+      listCommandRuns: (options) =>
+        systemDomainService.listCommandRuns({ ...options, sessionId }),
+      listBackgroundTasks: (options) =>
+        systemDomainService.listBackgroundTasks({ ...options, sessionId }),
       listWorkspaceRoots: () => systemDomainService.listWorkspaceRoots(sessionId),
       addWorkspaceRoot: (path: string) => systemDomainService.addWorkspaceRoot(sessionId, path),
       removeWorkspaceRoot: (path: string) =>
@@ -46,7 +48,7 @@ class SystemToolContext {
       openApplication: (application, options) =>
         systemDomainService.openApplication(application, options),
       runCommand: (command: string, options, allowDangerous) =>
-        systemDomainService.runCommand(command, options, allowDangerous),
+        systemDomainService.runCommand(command, { ...options, sessionId }, allowDangerous),
       canRefreshShellEnvironment: () => true,
       canStartBackgroundCommands: () => true,
     }

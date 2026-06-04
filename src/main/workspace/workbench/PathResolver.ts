@@ -113,9 +113,7 @@ class PathResolver {
 
   public toProjectRelativePath(projectRoot: string, absolutePath: string): string {
     const relativePath = getRelativePathInsideRoot(projectRoot, absolutePath)
-    if (!relativePath || relativePath === '.') {
-      return '.'
-    }
+    if (!relativePath || relativePath === '.') return '.'
 
     return toPortableRelativePath(relativePath)
   }

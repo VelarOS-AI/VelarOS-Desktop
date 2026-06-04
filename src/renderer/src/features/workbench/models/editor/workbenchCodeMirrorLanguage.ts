@@ -74,24 +74,16 @@ function createBuiltinLanguageExtension(token: string): Nullable<Extension> {
     JsxTokens.has(token) ||
     token === 'javascript' ||
     token === 'jsx'
-  ) {
-    return javascript({
+  ) return javascript({
       jsx: JsxTokens.has(token),
       typescript: TypeScriptTokens.has(token),
     })
-  }
 
-  if (CssTokens.has(token)) {
-    return css()
-  }
+  if (CssTokens.has(token)) return css()
 
-  if (HtmlTokens.has(token)) {
-    return html()
-  }
+  if (HtmlTokens.has(token)) return html()
 
-  if (PythonTokens.has(token)) {
-    return python()
-  }
+  if (PythonTokens.has(token)) return python()
 
   return null
 }
@@ -126,14 +118,12 @@ export function resolveWorkbenchCodeMirrorLanguage(
     default: {
       const builtinService = resolveBuiltinWorkbenchLanguageService(token)
       const builtinExtension = builtinService ? createBuiltinLanguageExtension(token) : null
-      if (builtinService && builtinExtension) {
-        return {
+      if (builtinService && builtinExtension) return {
           extension: builtinExtension,
           languageId: (token || builtinService.languages[0]) ?? 'text',
           mode: 'builtin',
           plugin: null,
         }
-      }
 
       const plugin = resolveDownloadableWorkbenchLanguagePlugin(token)
       const downloadedExtension =
@@ -141,14 +131,12 @@ export function resolveWorkbenchCodeMirrorLanguage(
           ? createDownloadedLanguagePluginExtension(plugin, token)
           : null
 
-      if (plugin && downloadedExtension) {
-        return {
+      if (plugin && downloadedExtension) return {
           extension: downloadedExtension,
           languageId: token || 'text',
           mode: 'plugin-installed',
           plugin,
         }
-      }
 
       return {
         extension: [],

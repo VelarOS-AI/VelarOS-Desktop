@@ -24,8 +24,7 @@ class GitParser {
       .map((line) => line.trimEnd())
       .filter(Boolean)
 
-    if (lines.isEmpty) {
-      return {
+    if (lines.isEmpty) return {
         branch: null,
         upstream: null,
         ahead: 0,
@@ -37,7 +36,6 @@ class GitParser {
         untrackedFiles: 0,
         entries: [],
       }
-    }
 
     const { branch, upstream, ahead, behind } = this.parseBranchHeader(lines[0])
     const entries = lines.slice(1).map((line) => this.parseStatusEntry(line))
@@ -164,9 +162,7 @@ class GitParser {
   /** 根据当前变更生成一个简短默认提交信息。 */
   public createCommitMessage(status: WorkspaceGitStatusResult): string {
     const entries = status.entries
-    if (entries.isEmpty) {
-      return 'Update workspace changes'
-    }
+    if (entries.isEmpty) return 'Update workspace changes'
 
     if (entries.length === 1) {
       const [entry] = entries
@@ -210,14 +206,12 @@ class GitParser {
       status[0] === 'R' || status[0] === 'C' || status[1] === 'R' || status[1] === 'C'
     const renamePath = isRenameLike ? this.parseRenamePath(rawPath) : null
 
-    if (renamePath) {
-      return {
+    if (renamePath) return {
         indexStatus: status[0] ?? ' ',
         workTreeStatus: status[1] ?? ' ',
         path: renamePath.path,
         originalPath: renamePath.originalPath,
       }
-    }
 
     return {
       indexStatus: status[0] ?? ' ',
@@ -230,15 +224,11 @@ class GitParser {
   private parseRenamePath(rawPath: string): Nullable<{ originalPath: string; path: string }> {
     const renameSeparator = ' -> '
     const renameIndex = rawPath.lastIndexOf(renameSeparator)
-    if (renameIndex < 0) {
-      return null
-    }
+    if (renameIndex < 0) return null
 
     const originalPath = rawPath.slice(0, renameIndex).trim()
     const path = rawPath.slice(renameIndex + renameSeparator.length).trim()
-    if (!originalPath || !path) {
-      return null
-    }
+    if (!originalPath || !path) return null
 
     return { originalPath, path }
   }
@@ -261,17 +251,11 @@ class GitParser {
   /** 多文件提交时，根据所有文件状态选择聚合动词。 */
   private getAggregateCommitVerb(entries: WorkspaceGitFileStatusEntry[]): string {
     const statuses = entries.map((entry) => entry.indexStatus)
-    if (statuses.every((status) => status === 'A' || status === '?')) {
-      return 'Add'
-    }
+    if (statuses.every((status) => status === 'A' || status === '?')) return 'Add'
 
-    if (statuses.every((status) => status === 'D')) {
-      return 'Remove'
-    }
+    if (statuses.every((status) => status === 'D')) return 'Remove'
 
-    if (statuses.every((status) => status === 'R')) {
-      return 'Rename'
-    }
+    if (statuses.every((status) => status === 'R')) return 'Rename'
 
     return 'Update'
   }
@@ -292,9 +276,7 @@ class GitParser {
   /** 单文件提交标题里的路径描述，过长时尽量保留文件名。 */
   private createCommitPathLabel(path: string): string {
     const targetPath = this.getCommitTargetPath(path)
-    if (targetPath.length <= 48) {
-      return targetPath
-    }
+    if (targetPath.length <= 48) return targetPath
 
     const segments = targetPath.split('/')
     const fileName = segments[segments.length - 1] ?? targetPath

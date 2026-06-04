@@ -46,9 +46,7 @@ export function useWorkbenchProjectGitSettings(
   }, [projectRoot])
 
   function updateSettings(patch: Partial<WorkbenchProjectGitSettings>): void {
-    if (!projectRoot) {
-      return
-    }
+    if (!projectRoot) return
 
     const nextSettings = {
       ...settings,

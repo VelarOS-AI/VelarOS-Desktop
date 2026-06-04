@@ -74,9 +74,7 @@ function createThinkingDepthProviderOptions(
   model: string,
   depth?: LooseOptional<ThinkingDepth>
 ): Nullable<Record<string, unknown>> {
-  if (!depth) {
-    return null
-  }
+  if (!depth) return null
 
   switch (provider) {
     case 'openai':
@@ -117,9 +115,7 @@ function applyThinkingDepthProviderOptions(
   depth?: LooseOptional<ThinkingDepth>
 ): LanguageModel {
   const providerOptions = createThinkingDepthProviderOptions(provider, modelId, depth)
-  if (!providerOptions || isString(model) || model.specificationVersion !== 'v3') {
-    return model
-  }
+  if (!providerOptions || isString(model) || model.specificationVersion !== 'v3') return model
 
   return new ThinkingDepthLanguageModel(model, providerOptions as ProviderOptions)
 }
@@ -182,8 +178,7 @@ function mergeProviderOptions(
 }
 
 function createAnthropicThinkingOptions(model: string, depth: ThinkingDepth): Record<string, unknown> {
-  if (matchesAdaptiveClaudeThinkingModel(model)) {
-    return {
+  if (matchesAdaptiveClaudeThinkingModel(model)) return {
       sendReasoning: true,
       thinking: {
         type: 'adaptive',
@@ -191,7 +186,6 @@ function createAnthropicThinkingOptions(model: string, depth: ThinkingDepth): Re
       },
       effort: resolveThinkingDepthEffort(depth),
     }
-  }
 
   return {
     sendReasoning: true,

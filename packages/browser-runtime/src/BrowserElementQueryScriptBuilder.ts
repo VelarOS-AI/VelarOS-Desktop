@@ -176,9 +176,7 @@ class BrowserElementQueryScriptBuilder {
     max: number,
     fallback: number
   ): number {
-    if (!Number.isFinite(value)) {
-      return fallback
-    }
+    if (!Number.isFinite(value)) return fallback
 
     return Math.min(Math.max(Math.round(value as number), min), max)
   }

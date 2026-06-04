@@ -18,17 +18,11 @@ export interface WorkbenchUnifiedDiffRow {
 const DefaultMaxDiffLines = 220
 
 function getDiffLineKind(line: string): WorkbenchGitDiffLineKind {
-  if (line.startsWith('@@')) {
-    return 'hunk'
-  }
+  if (line.startsWith('@@')) return 'hunk'
 
-  if (line.startsWith('+') && !line.startsWith('+++')) {
-    return 'addition'
-  }
+  if (line.startsWith('+') && !line.startsWith('+++')) return 'addition'
 
-  if (line.startsWith('-') && !line.startsWith('---')) {
-    return 'deletion'
-  }
+  if (line.startsWith('-') && !line.startsWith('---')) return 'deletion'
 
   if (
     line.startsWith('diff --git') ||
@@ -40,9 +34,7 @@ function getDiffLineKind(line: string): WorkbenchGitDiffLineKind {
     line.startsWith('similarity index') ||
     line.startsWith('rename from') ||
     line.startsWith('rename to')
-  ) {
-    return 'meta'
-  }
+  ) return 'meta'
 
   return 'context'
 }
@@ -134,9 +126,7 @@ export function buildWorkbenchUnifiedDiffRows(
 }
 
 export function buildWorkbenchUntrackedPreviewDiff(content: string): string {
-  if (!content) {
-    return '+'
-  }
+  if (!content) return '+'
 
   return content
     .split(/\r?\n/)

@@ -520,8 +520,7 @@ export function buildTemplatePresentationSlide(input: {
     .filter(Boolean)
     .slice(0, 8)
 
-  if (input.isTitleSlide) {
-    return {
+  if (input.isTitleSlide) return {
       background: { color: palette.primary },
       elements: [
         {
@@ -604,7 +603,6 @@ export function buildTemplatePresentationSlide(input: {
         },
       ],
     }
-  }
 
   const elements: PptElement[] = [
     {

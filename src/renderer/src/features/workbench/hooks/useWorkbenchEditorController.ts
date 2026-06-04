@@ -133,9 +133,7 @@ export function useWorkbenchEditorController({
     event: SystemWorkspaceFilesChangedEvent
   ): boolean {
     const tabs = [...openTabsByPathLatest.current.values()]
-    if (tabs.isEmpty || event.paths.isEmpty) {
-      return false
-    }
+    if (tabs.isEmpty || event.paths.isEmpty) return false
 
     return tabs.some((tab) =>
       event.paths.some(
@@ -156,9 +154,7 @@ export function useWorkbenchEditorController({
 
   function warnExternalFileChanged(tab: WorkbenchOpenEditorTab): void {
     const change = tab.externalChange
-    if (!change) {
-      return
-    }
+    if (!change) return
 
     messageLatest.current.warning({
       title:
@@ -178,9 +174,7 @@ export function useWorkbenchEditorController({
     change: WorkbenchOpenEditorExternalChange
   ): void {
     const key = buildExternalChangeNoticeKey(path, change)
-    if (externalChangeNoticeKeysRef.current.has(key)) {
-      return
-    }
+    if (externalChangeNoticeKeysRef.current.has(key)) return
 
     externalChangeNoticeKeysRef.current.add(key)
     messageLatest.current.warning({
@@ -197,9 +191,7 @@ export function useWorkbenchEditorController({
   }
 
   const ensureNoUnsavedChanges = useMemoizedFn((): boolean => {
-    if (!hasUnsavedOpenTabs) {
-      return true
-    }
+    if (!hasUnsavedOpenTabs) return true
 
     warnUnsavedChanges()
     return false
@@ -209,9 +201,7 @@ export function useWorkbenchEditorController({
     const hasAffectedDirtyTab = [...openTabsByPath.values()].some(
       (tab) => isDirtyTab(tab) && isSameOrChildPath(tab.path, path)
     )
-    if (!hasAffectedDirtyTab) {
-      return true
-    }
+    if (!hasAffectedDirtyTab) return true
 
     warnUnsavedChanges()
     return false
@@ -228,22 +218,16 @@ export function useWorkbenchEditorController({
   })
 
   const revertSelectedFile = useMemoizedFn((): void => {
-    if (!selectedFile) {
-      return
-    }
+    if (!selectedFile) return
 
     setEditorContent(selectedFile.content)
     rememberOpenFile(selectedFile, selectedFile.content)
   })
 
   const selectFile = useMemoizedFn(async (path: string): Promise<void> => {
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
-    if (path === selectedFilePath) {
-      return
-    }
+    if (path === selectedFilePath) return
 
     const existingTab = openTabsByPath.get(path)
     if (existingTab) {
@@ -268,18 +252,14 @@ export function useWorkbenchEditorController({
           maxChars: 300_000,
         })
       )
-      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
       setSelectedFile(result)
       setEditorContent(result.content)
       rememberOpenFile(result, result.content)
     } catch (error) {
       const appError = AppError.from(error)
-      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
       setSelectedFile(null)
       setEditorContent('')
@@ -294,9 +274,7 @@ export function useWorkbenchEditorController({
 
   const moveOpenEntryPath = useMemoizedFn(
     (previousPath: string, nextPath: string, modifiedAt?: LooseOptional<number>): void => {
-      if (!previousPath || previousPath === nextPath) {
-        return
-      }
+      if (!previousPath || previousPath === nextPath) return
 
       setOpenTabsByPath((current) => {
         const next = new Map<string, WorkbenchOpenEditorTab>()
@@ -346,15 +324,11 @@ export function useWorkbenchEditorController({
   const closeOpenEntryPath = useMemoizedFn((path: string): void => {
     const currentTabs = [...openTabsByPath.values()]
     const remainingTabs = currentTabs.filter((tab) => !isSameOrChildPath(tab.path, path))
-    if (remainingTabs.length === currentTabs.length) {
-      return
-    }
+    if (remainingTabs.length === currentTabs.length) return
 
     setOpenTabsByPath(new Map(remainingTabs.map((tab) => [tab.path, tab])))
 
-    if (!selectedFilePath || !isSameOrChildPath(selectedFilePath, path)) {
-      return
-    }
+    if (!selectedFilePath || !isSameOrChildPath(selectedFilePath, path)) return
 
     const nextSelectedTab = (toNullable(remainingTabs[0]))
     if (!nextSelectedTab) {
@@ -372,9 +346,7 @@ export function useWorkbenchEditorController({
 
   const closeOpenFile = useMemoizedFn((path: string): void => {
     const closingTab = openTabsByPath.get(path)
-    if (!closingTab) {
-      return
-    }
+    if (!closingTab) return
 
     if (isDirtyTab(closingTab)) {
       warnUnsavedChanges()
@@ -390,9 +362,7 @@ export function useWorkbenchEditorController({
       return next
     })
 
-    if (path !== selectedFilePath) {
-      return
-    }
+    if (path !== selectedFilePath) return
 
     const nextSelectedTab = toNullable(remainingTabs[Math.max(0, closingIndex - 1)] ?? remainingTabs[0])
     if (!nextSelectedTab) {
@@ -422,15 +392,11 @@ export function useWorkbenchEditorController({
 
   const closeUnmodifiedOpenFiles = useMemoizedFn((): void => {
     const dirtyTabs = [...openTabsByPath.values()].filter(isDirtyTab)
-    if (dirtyTabs.length === openTabsByPath.size) {
-      return
-    }
+    if (dirtyTabs.length === openTabsByPath.size) return
 
     setOpenTabsByPath(new Map(dirtyTabs.map((tab) => [tab.path, tab])))
 
-    if (selectedFilePath && dirtyTabs.some((tab) => tab.path === selectedFilePath)) {
-      return
-    }
+    if (selectedFilePath && dirtyTabs.some((tab) => tab.path === selectedFilePath)) return
 
     const nextSelectedTab = (toNullable(dirtyTabs[0]))
     if (!nextSelectedTab) {
@@ -448,9 +414,7 @@ export function useWorkbenchEditorController({
 
   const closeOtherOpenFiles = useMemoizedFn((path: string): void => {
     const targetTab = openTabsByPath.get(path)
-    if (!targetTab) {
-      return
-    }
+    if (!targetTab) return
 
     const dirtyOtherTab = [...openTabsByPath.values()].find(
       (tab) => tab.path !== path && isDirtyTab(tab)
@@ -485,9 +449,7 @@ export function useWorkbenchEditorController({
   function applySavedFile(saved: WorkbenchReadFileResult, savedContent: string): void {
     setOpenTabsByPath((current) => {
       const currentTab = current.get(saved.path)
-      if (!currentTab) {
-        return current
-      }
+      if (!currentTab) return current
 
       const next = new Map(current)
       next.set(saved.path, {
@@ -513,9 +475,7 @@ export function useWorkbenchEditorController({
   const refreshOpenFilesFromDisk = useMemoizedFn(async (): Promise<void> => {
     const project = activeProjectRef.current
     const tabs = [...openTabsByPathLatest.current.values()]
-    if (!project || tabs.isEmpty) {
-      return
-    }
+    if (!project || tabs.isEmpty) return
 
     const owningProjectId = project.id
     const outcomes = await Promise.all(
@@ -549,9 +509,7 @@ export function useWorkbenchEditorController({
       })
     )
 
-    if (activeProjectRef.current?.id !== owningProjectId) {
-      return
-    }
+    if (activeProjectRef.current?.id !== owningProjectId) return
 
     let changed = false
     let externalDetected = false
@@ -629,9 +587,7 @@ export function useWorkbenchEditorController({
       externalDetected = true
     }
 
-    if (!changed) {
-      return
-    }
+    if (!changed) return
 
     setOpenTabsByPath(nextTabs)
     const selectedPath = selectedFilePathRef.current
@@ -649,9 +605,7 @@ export function useWorkbenchEditorController({
 
   const reloadOpenFileFromDisk = useMemoizedFn(async (path: string): Promise<void> => {
     const project = activeProjectRef.current
-    if (!project) {
-      return
-    }
+    if (!project) return
 
     const owningProjectId = project.id
     try {
@@ -662,14 +616,10 @@ export function useWorkbenchEditorController({
           maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
         })
       )
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       setOpenTabsByPath((current) => {
-        if (!current.has(path)) {
-          return current
-        }
+        if (!current.has(path)) return current
 
         const next = new Map(current)
         next.set(path, {
@@ -687,9 +637,7 @@ export function useWorkbenchEditorController({
       onExternalFilesChangedLatest.current()
       setSaveRevision((revision) => revision + 1)
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       const appError = AppError.from(error)
       messageLatest.current.error({
@@ -701,9 +649,7 @@ export function useWorkbenchEditorController({
 
   const reloadSelectedFileFromDisk = useMemoizedFn(async (): Promise<void> => {
     const path = selectedFilePathRef.current
-    if (!path) {
-      return
-    }
+    if (!path) return
 
     await reloadOpenFileFromDisk(path)
   })
@@ -711,15 +657,11 @@ export function useWorkbenchEditorController({
   const keepLocalVersionForExternalConflict = useMemoizedFn((path: string): void => {
     const tab = openTabsByPathLatest.current.get(path)
     const diskFile = tab?.externalChange?.diskFile
-    if (!tab || !diskFile) {
-      return
-    }
+    if (!tab || !diskFile) return
 
     setOpenTabsByPath((current) => {
       const currentTab = current.get(path)
-      if (!currentTab) {
-        return current
-      }
+      if (!currentTab) return current
 
       const next = new Map(current)
       next.set(path, {
@@ -741,9 +683,7 @@ export function useWorkbenchEditorController({
   const resolveSelectedExternalFileConflict = useMemoizedFn(
     async (resolution: 'external' | 'local'): Promise<void> => {
       const path = selectedFilePathRef.current
-      if (!path) {
-        return
-      }
+      if (!path) return
 
       if (resolution === 'external') {
         await reloadOpenFileFromDisk(path)
@@ -755,14 +695,10 @@ export function useWorkbenchEditorController({
   )
 
   useEffect(() => {
-    if (!activeProject) {
-      return undefined
-    }
+    if (!activeProject) return undefined
 
     const refreshIfVisible = (): void => {
-      if (document.visibilityState === 'hidden') {
-        return
-      }
+      if (document.visibilityState === 'hidden') return
 
       void refreshOpenFilesFromDisk()
     }
@@ -789,9 +725,7 @@ export function useWorkbenchEditorController({
       if (
         document.visibilityState === 'hidden' ||
         !shouldRefreshOpenFilesForWorkspaceEvent(event)
-      ) {
-        return
-      }
+      ) return
 
       externalFileRefreshInFlightRef.current = true
       try {
@@ -809,9 +743,7 @@ export function useWorkbenchEditorController({
         tab.file.truncated ||
         tab.content === tab.file.content ||
         isSavingFile
-      ) {
-        return
-      }
+      ) return
 
       const latestTab = openTabsByPathLatest.current.get(tab.path)
       const externalChange = latestTab?.externalChange ?? tab.externalChange
@@ -829,9 +761,7 @@ export function useWorkbenchEditorController({
       try {
         setIsSavingFile(true)
         const saved = await saveTab(owningProject, tab)
-        if (activeProjectRef.current?.id !== owningProjectId) {
-          return
-        }
+        if (activeProjectRef.current?.id !== owningProjectId) return
 
         applySavedFile(saved, tab.content)
         if (options.notify) {
@@ -840,9 +770,7 @@ export function useWorkbenchEditorController({
           })
         }
       } catch (error) {
-        if (activeProjectRef.current?.id !== owningProjectId) {
-          return
-        }
+        if (activeProjectRef.current?.id !== owningProjectId) return
 
         const appError = AppError.from(error)
         messageLatest.current.error({
@@ -863,9 +791,7 @@ export function useWorkbenchEditorController({
   })
 
   const saveSelectedFile = useMemoizedFn(async (): Promise<void> => {
-    if (!selectedFile || !hasUnsavedChanges) {
-      return
-    }
+    if (!selectedFile || !hasUnsavedChanges) return
 
     await saveEditorTab(
       {
@@ -879,16 +805,12 @@ export function useWorkbenchEditorController({
   })
 
   const saveAllOpenFiles = useMemoizedFn(async (): Promise<void> => {
-    if (!activeProject || isSavingFile) {
-      return
-    }
+    if (!activeProject || isSavingFile) return
 
     const owningProject = activeProject
     const owningProjectId = owningProject.id
     const dirtyTabs = [...openTabsByPath.values()].filter((tab) => tab.content !== tab.file.content)
-    if (dirtyTabs.isEmpty) {
-      return
-    }
+    if (dirtyTabs.isEmpty) return
 
     const conflictedTab = dirtyTabs.find(hasExternalChange)
     if (conflictedTab) {
@@ -905,9 +827,7 @@ export function useWorkbenchEditorController({
         savedFiles.push(saved)
       }
 
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       setOpenTabsByPath((current) => {
         const next = new Map(current)
@@ -933,9 +853,7 @@ export function useWorkbenchEditorController({
         title: tLatest.current('workbench.saveAllSucceeded', { count: savedFiles.length }),
       })
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       const appError = AppError.from(error)
       messageLatest.current.error({

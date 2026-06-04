@@ -119,9 +119,7 @@ function renderRetrievalDiagnostics(
   retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>,
   locale: AppLocale
 ): ReactNode {
-  if (!retrievalIndexDiagnostics) {
-    return null
-  }
+  if (!retrievalIndexDiagnostics) return null
 
   const recentQueries = [...retrievalIndexDiagnostics.recentQueries].slice(-6).reverse()
 
@@ -187,13 +185,11 @@ function renderRetrievalDiagnostics(
 }
 
 function renderEvidenceCards(contextView: ChatSessionContextView, locale: AppLocale): ReactNode {
-  if (contextView.evidenceLedger.isEmpty) {
-    return (
+  if (contextView.evidenceLedger.isEmpty) return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   return (
     <div className={styles.contextRecordList}>
@@ -257,13 +253,11 @@ function renderContextViewVersions(
   locale: AppLocale,
   restoreControls: ContextViewRestoreControls = {}
 ): ReactNode {
-  if (contextViews.isEmpty) {
-    return (
+  if (contextViews.isEmpty) return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   const activeViewId = restoreControls.activeViewId ?? contextView.id
   const versions = [...contextViews].sort((left, right) => right.createdAt - left.createdAt)
@@ -337,13 +331,11 @@ function renderGovernanceSuggestions(
   locale: AppLocale
 ): ReactNode {
   const report = controls.report
-  if (!report) {
-    return (
+  if (!report) return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   const pendingIds = new Set(controls.pendingSuggestionIds ?? [])
   const actionableSuggestions = report.suggestions.filter(
@@ -469,13 +461,11 @@ function buildContextViewDiff(
       .filter((view) => view.id !== contextView.id && view.createdAt < contextView.createdAt)
       .sort((left, right) => right.createdAt - left.createdAt)[0])
 
-  if (!previousView) {
-    return {
+  if (!previousView) return {
       currentViewId: contextView.id,
       previousViewId: null,
       status: 'no-previous-view',
     }
-  }
 
   const currentEvidence = new Set(contextView.evidenceLedger.map((record) => record.id))
   const previousEvidence = new Set(previousView.evidenceLedger.map((record) => record.id))

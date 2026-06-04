@@ -59,9 +59,7 @@ function SettingsPage({
     const nextTab =
       requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
 
-    if (!nextTab || !isSettingsTabVisible(nextTab, debugFeaturesEnabled)) {
-      return
-    }
+    if (!nextTab || !isSettingsTabVisible(nextTab, debugFeaturesEnabled)) return
 
     setActiveTab(nextTab)
 

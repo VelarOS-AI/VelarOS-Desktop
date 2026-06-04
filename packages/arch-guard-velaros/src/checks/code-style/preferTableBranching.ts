@@ -114,24 +114,16 @@ function readEqualityComparison(
   const kind = expr.operatorToken.kind
   // 只识别 `===`。`==` / `!=` 是有意保留的 null/undefined 合并写法（`x == null` 同时匹配两者），
   // switch 走严格相等没法等价表达；强行让 case 区分这两种 absence 反而是退步——直接放行。
-  if (kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) {
-    return undefined
-  }
-  if (isLiteralCase(expr.left) && !isLiteralCase(expr.right)) {
-    return { caseText: expr.left.getText(sourceFile), discriminantText: expr.right.getText(sourceFile) }
-  }
-  if (isLiteralCase(expr.right) && !isLiteralCase(expr.left)) {
-    return { caseText: expr.right.getText(sourceFile), discriminantText: expr.left.getText(sourceFile) }
-  }
+  if (kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return undefined
+  if (isLiteralCase(expr.left) && !isLiteralCase(expr.right)) return { caseText: expr.left.getText(sourceFile), discriminantText: expr.right.getText(sourceFile) }
+  if (isLiteralCase(expr.right) && !isLiteralCase(expr.left)) return { caseText: expr.right.getText(sourceFile), discriminantText: expr.left.getText(sourceFile) }
   return undefined
 }
 
 function isSimpleExit(statement: ts.Statement | undefined): boolean {
   if (!statement) return false
   if (ts.isReturnStatement(statement) || ts.isThrowStatement(statement)) return true
-  if (ts.isBlock(statement) && statement.statements.length === 1) {
-    return isSimpleExit(statement.statements[0])
-  }
+  if (ts.isBlock(statement) && statement.statements.length === 1) return isSimpleExit(statement.statements[0])
   return false
 }
 

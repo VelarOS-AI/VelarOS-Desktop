@@ -47,9 +47,7 @@ export function CodeGraphDialog({
   const hasCenterFile = !!currentFilePath
 
   const loadGraph = useCallback(async (): Promise<void> => {
-    if (!open) {
-      return
-    }
+    if (!open) return
     setIsLoading(true)
     setError(null)
     try {
@@ -77,9 +75,7 @@ export function CodeGraphDialog({
   }, [loadGraph])
 
   const centerId = useMemo<Nullable<string>>(() => {
-    if (mode !== 'local' || !graph) {
-      return null
-    }
+    if (mode !== 'local' || !graph) return null
     const match = graph.nodes.find(
       (node) => node.path === currentFilePath || node.path.endsWith(currentFilePath ?? '\u0000')
     )

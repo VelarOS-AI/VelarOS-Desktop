@@ -38,9 +38,7 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
   const providerSelection = useMemo((): EmbeddingProviderTarget => {
     const normalizedProvider =
       memoryEmbedding.provider === 'chat-config' ? 'auto' : memoryEmbedding.provider
-    if (optionValueSet.has(normalizedProvider)) {
-      return normalizedProvider
-    }
+    if (optionValueSet.has(normalizedProvider)) return normalizedProvider
 
     return 'auto'
   }, [memoryEmbedding.provider, optionValueSet])
@@ -54,9 +52,7 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
 
   const commitModelDraft = useCallback(() => {
     const next = modelDraft.trim()
-    if (next === memoryEmbedding.model) {
-      return
-    }
+    if (next === memoryEmbedding.model) return
 
     void setMemoryEmbeddingConfig({ model: next })
   }, [memoryEmbedding.model, modelDraft, setMemoryEmbeddingConfig])

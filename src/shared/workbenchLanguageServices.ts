@@ -129,9 +129,7 @@ export function getPluginWorkbenchLanguageServices(): readonly WorkbenchLanguage
 export function resolveBuiltinWorkbenchLanguageService(
   token: string
 ): Nullable<WorkbenchLanguageServiceDescriptor> {
-  if (!token) {
-    return null
-  }
+  if (!token) return null
 
   return toNullable(BuiltinLanguageServices.find((service) => matchesLanguageService(service, token)))
 }
@@ -139,9 +137,7 @@ export function resolveBuiltinWorkbenchLanguageService(
 export function resolvePluginWorkbenchLanguageService(
   token: string
 ): Nullable<WorkbenchLanguageServiceDescriptor> {
-  if (!token) {
-    return null
-  }
+  if (!token) return null
 
   return toNullable(PluginLanguageServices.find((service) => matchesLanguageService(service, token)))
 }

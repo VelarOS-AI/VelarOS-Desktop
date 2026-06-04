@@ -475,9 +475,7 @@ class KnowledgeRepo {
 
   /** 更新知识文档访问时间。 */
   public touchKnowledge(ids: string[], timestamp: number): void {
-    if (ids.isEmpty) {
-      return
-    }
+    if (ids.isEmpty) return
 
     const placeholders = ids.map(() => '?').join(', ')
     this.db

@@ -414,9 +414,7 @@ class CodingContextCoordinator {
         ? structuralPaths
         : taskPathHints
 
-    if (!changedPaths.length) {
-      return null
-    }
+    if (!changedPaths.length) return null
 
     try {
       return await this.workspaceDomainService.suggestVerification({

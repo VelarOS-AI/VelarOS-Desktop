@@ -45,9 +45,7 @@ export function buildChatContextUsageSnapshot({
   systemPromptAppend,
   includeEmpty = false,
 }: BuildChatContextUsageArgs): Nullable<ChatContextUsageSnapshot> {
-  if (!messages.length && !includeEmpty) {
-    return null
-  }
+  if (!messages.length && !includeEmpty) return null
 
   const latestTurnContext = turnContexts.last
   const shouldUseRuntimeEstimate =
@@ -119,25 +117,17 @@ function mapRuntimeContextUsageEstimate(
 }
 
 function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {
-  if (percent >= ContextUsageCompactionPercent) {
-    return 'danger'
-  }
+  if (percent >= ContextUsageCompactionPercent) return 'danger'
 
-  if (percent >= ContextUsageHighWatermarkPercent) {
-    return 'warning'
-  }
+  if (percent >= ContextUsageHighWatermarkPercent) return 'warning'
 
   return 'safe'
 }
 
 export function formatChatContextUsagePercent(percent: number): string {
-  if (percent >= 100) {
-    return `${Math.round(percent)}%`
-  }
+  if (percent >= 100) return `${Math.round(percent)}%`
 
-  if (percent >= 10) {
-    return `${Math.round(percent)}%`
-  }
+  if (percent >= 10) return `${Math.round(percent)}%`
 
   return `${percent.toFixed(1)}%`
 }

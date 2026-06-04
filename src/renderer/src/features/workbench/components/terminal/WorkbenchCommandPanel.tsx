@@ -88,9 +88,7 @@ export function WorkbenchCommandPanel({
   })
 
   useEffect(() => {
-    if (activeTool !== 'run') {
-      return
-    }
+    if (activeTool !== 'run') return
 
     timers.nextFrame(
       () => {
@@ -104,9 +102,7 @@ export function WorkbenchCommandPanel({
   }, [runOutputLines.length, activeTool, timers])
 
   useEffect(() => {
-    if (activeTool !== 'terminal') {
-      return
-    }
+    if (activeTool !== 'terminal') return
 
     timers.nextFrame(
       () => {

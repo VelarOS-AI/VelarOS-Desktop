@@ -67,9 +67,7 @@ export function useWorkbenchProjectIndexController({
         })
       )
 
-      if (activeProjectRef.current?.id !== owningProject.id) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProject.id) return
 
       setProjectAiIndexStatus(result)
     } catch (error) {
@@ -107,17 +105,13 @@ export function useWorkbenchProjectIndexController({
         })
       )
 
-      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
       setProjectIndexResult(result)
       void refreshProjectAiIndexStatus()
     } catch (error) {
       const appError = AppError.from(error)
-      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
       setProjectIndexResult(null)
       messageLatest.current.warning({
@@ -139,9 +133,7 @@ export function useWorkbenchProjectIndexController({
   const startProjectAiIndex = useCallback(
     async (force = true, forceCodeGraph = false): Promise<void> => {
       const owningProject = activeProjectRef.current
-      if (!owningProject) {
-        return
-      }
+      if (!owningProject) return
 
       setIsStartingProjectAiIndex(true)
       setProjectAiIndexStatus((current) =>
@@ -170,17 +162,13 @@ export function useWorkbenchProjectIndexController({
           })
         )
 
-        if (activeProjectRef.current?.id !== owningProject.id) {
-          return
-        }
+        if (activeProjectRef.current?.id !== owningProject.id) return
 
         setProjectIndexResult(result.projectIndex)
         setProjectAiIndexStatus(result.status)
       } catch (error) {
         const appError = AppError.from(error)
-        if (activeProjectRef.current?.id !== owningProject.id) {
-          return
-        }
+        if (activeProjectRef.current?.id !== owningProject.id) return
 
         messageLatest.current.error({
           title: tLatest.current('workbench.aiIndexStartFailed'),
@@ -213,9 +201,7 @@ export function useWorkbenchProjectIndexController({
           !currentProject ||
           normalizeProjectRoot(currentProject.rootPath) !==
             normalizeProjectRoot(event.status.projectRoot)
-        ) {
-          return
-        }
+        ) return
 
         setProjectAiIndexStatus(event.status)
       }),

@@ -120,8 +120,7 @@ class ChatContextRetrievalService {
     this.retrievalCounts.set(countKey, retrievalCount)
     const repeated = retrievalCount > 1
 
-    if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) {
-      return this.payloadReader.retrieveToolPayload({
+    if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) return this.payloadReader.retrieveToolPayload({
         sessionId,
         handleId,
         retrievalScopeId,
@@ -129,10 +128,8 @@ class ChatContextRetrievalService {
         repeated,
         retrievalCount,
       })
-    }
 
-    if (handleId.startsWith('message:')) {
-      return this.payloadReader.retrieveMessagePayload({
+    if (handleId.startsWith('message:')) return this.payloadReader.retrieveMessagePayload({
         sessionId,
         handleId,
         retrievalScopeId,
@@ -140,7 +137,6 @@ class ChatContextRetrievalService {
         repeated,
         retrievalCount,
       })
-    }
 
     return {
       handleId,
@@ -194,9 +190,7 @@ class ChatContextRetrievalService {
           index: message.messageIndex,
           total: totalMessages,
         })
-        if (ranking.semanticScore <= 0 && !terms.isEmpty) {
-          return null
-        }
+        if (ranking.semanticScore <= 0 && !terms.isEmpty) return null
 
         return {
           handleId: message.handleId,
@@ -223,9 +217,7 @@ class ChatContextRetrievalService {
       })
       .filter((item): item is ChatContextSearchConversationHistoryItem => Boolean(item))
       .sort((left, right) => {
-        if (right.score !== left.score) {
-          return right.score - left.score
-        }
+        if (right.score !== left.score) return right.score - left.score
 
         return right.messageIndex - left.messageIndex
       })
@@ -278,8 +270,7 @@ class ChatContextRetrievalService {
     const index = await this.loadRetrievalIndex(sessionId)
     const evidence = index.evidence.find((record) => record.id === evidenceId)
 
-    if (!evidence) {
-      return {
+    if (!evidence) return {
         sessionId,
         evidenceId,
         found: false,
@@ -289,7 +280,6 @@ class ChatContextRetrievalService {
         retrievalCount,
         warning: '未在活跃 Context OS 视图或运行时账本中找到该证据。',
       }
-    }
 
     const stale = evidence.lifecycle === 'stale' || evidence.lifecycle === 'reread-required'
     const payloadHandleId = this.payloadReader.resolveEvidencePayloadHandle(evidence)
@@ -404,9 +394,7 @@ class ChatContextRetrievalService {
       }
     }
     const sortedItems = items.sort((left, right) => {
-      if (right.score !== left.score) {
-        return right.score - left.score
-      }
+      if (right.score !== left.score) return right.score - left.score
 
       return left.logPath.localeCompare(right.logPath)
     })
@@ -448,9 +436,7 @@ class ChatContextRetrievalService {
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
     const normalizedSessionId = sessionId.trim()
     let diagnostics = await (this.indexStore.getDiagnostics?.(normalizedSessionId))
-    if (!diagnostics) {
-      return null
-    }
+    if (!diagnostics) return null
 
     if (!diagnostics.fresh) {
       await this.loadRetrievalIndex(normalizedSessionId)

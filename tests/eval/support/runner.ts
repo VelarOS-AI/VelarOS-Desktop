@@ -88,14 +88,10 @@ export async function runEval(options: RunEvalOptions): Promise<EvalRunReport> {
     })
   }
 
-  if (mode === 'dry-run') {
-    return finish({ status: 'dry-run', consumedTokens: 0, outcomes: [] })
-  }
+  if (mode === 'dry-run') return finish({ status: 'dry-run', consumedTokens: 0, outcomes: [] })
 
   const approval = evaluateApproval({ mode, providerCost: provider.cost, env, argv })
-  if (!approval.approved) {
-    return finish({ status: 'skipped', skippedReason: approval.reason, consumedTokens: 0, outcomes: [] })
-  }
+  if (!approval.approved) return finish({ status: 'skipped', skippedReason: approval.reason, consumedTokens: 0, outcomes: [] })
 
   const outcomes: EvalCaseOutcome[] = []
   const recorded: EvalCassette = {}
@@ -124,14 +120,12 @@ export async function runEval(options: RunEvalOptions): Promise<EvalRunReport> {
       outcomes.push(scoreCase(evalCase, result))
     }
   } catch (error) {
-    if (error instanceof EvalInfraError) {
-      return finish({
+    if (error instanceof EvalInfraError) return finish({
         status: 'infra-error',
         skippedReason: error.message,
         consumedTokens: ledger.consumedTokens(),
         outcomes,
       })
-    }
     throw error
   }
 

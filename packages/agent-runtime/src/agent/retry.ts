@@ -163,25 +163,17 @@ class RetryPolicy {
       hasToolUse?: () => boolean
     }
   ): boolean {
-    if (options.abortSignal.aborted) {
-      return false
-    }
+    if (options.abortSignal.aborted) return false
 
     const appError = AppError.from(error)
-    if (this.isAbortError(appError)) {
-      return false
-    }
+    if (this.isAbortError(appError)) return false
 
-    if (attempt > MaxConnectionRetryAttempts) {
-      return false
-    }
+    if (attempt > MaxConnectionRetryAttempts) return false
 
     // 工具参数结构失败可能来自被截断的流，因此旧启发式允许已有可见输出后继续重试。
     // 但工具调用一旦已经写入模型历史，重放流就会复制工具调用条目并破坏对话。
     // 所以不论是否存在校验失败，`hasToolUse` 检查都优先。
-    if (options.hasToolUse?.()) {
-      return false
-    }
+    if (options.hasToolUse?.()) return false
 
     const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
 
@@ -189,16 +181,12 @@ class RetryPolicy {
       !isArgsValidationFailure &&
       !options.allowRetryAfterVisibleOutput &&
       !!options.hasVisibleOutput?.()
-    ) {
-      return false
-    }
+    ) return false
 
     if (
       this.hasExplicitNonConnectionApiFailure(error) ||
       this.hasExplicitNonConnectionApiFailure(appError)
-    ) {
-      return false
-    }
+    ) return false
 
     return this.isTransientConnectionError(appError)
   }
@@ -210,46 +198,32 @@ class RetryPolicy {
    * 必须先做应急压缩腾出空间再重试。调用方据此决定是否进入缺页兜底闭环。
    */
   public isContextOverflowError(error: unknown, depth = 0): boolean {
-    if (depth > 5 || !isPresent(error)) {
-      return false
-    }
+    if (depth > 5 || !isPresent(error)) return false
 
     const fingerprint = this.buildErrorFingerprint(error).toLowerCase()
-    if (ContextOverflowMessageMatchers.some((pattern) => pattern.test(fingerprint))) {
-      return true
-    }
+    if (ContextOverflowMessageMatchers.some((pattern) => pattern.test(fingerprint))) return true
 
     const appError = AppError.from(error)
-    if (isString(appError.code) && ContextOverflowErrorCodes.has(appError.code.toLowerCase())) {
-      return true
-    }
+    if (isString(appError.code) && ContextOverflowErrorCodes.has(appError.code.toLowerCase())) return true
 
     if (isObject(error)) {
       const record = error as Record<string, unknown>
       const code = isString(record.code) ? record.code.toLowerCase() : null
       const type = isString(record.type) ? record.type.toLowerCase() : null
       if ((code && ContextOverflowErrorCodes.has(code)) ||
-        (type && ContextOverflowErrorCodes.has(type))) {
-        return true
-      }
+        (type && ContextOverflowErrorCodes.has(type))) return true
     }
 
     return false
   }
 
   public isTransientConnectionError(error: AppError): boolean {
-    if (this.hasExplicitNonConnectionApiFailure(error)) {
-      return false
-    }
+    if (this.hasExplicitNonConnectionApiFailure(error)) return false
 
-    if (error.code === 'NETWORK' || error.code === 'TIMEOUT') {
-      return true
-    }
+    if (error.code === 'NETWORK' || error.code === 'TIMEOUT') return true
 
     const fingerprint = this.buildErrorFingerprint(error).toLowerCase()
-    if (!fingerprint) {
-      return false
-    }
+    if (!fingerprint) return false
 
     return [
       'network error',
@@ -283,17 +257,11 @@ class RetryPolicy {
   }
 
   public buildErrorFingerprint(error: unknown, depth = 0): string {
-    if (depth > 4 || !isPresent(error)) {
-      return ''
-    }
+    if (depth > 4 || !isPresent(error)) return ''
 
-    if (isString(error)) {
-      return error
-    }
+    if (isString(error)) return error
 
-    if (isNumber(error) || isBoolean(error)) {
-      return String(error)
-    }
+    if (isNumber(error) || isBoolean(error)) return String(error)
 
     if (error instanceof Error) {
       const withCause = error as Error & {
@@ -358,21 +326,13 @@ class RetryPolicy {
   }
 
   private hasExplicitNonConnectionApiFailure(error: unknown, depth = 0): boolean {
-    if (depth > 5 || !isPresent(error)) {
-      return false
-    }
+    if (depth > 5 || !isPresent(error)) return false
 
-    if (isString(error)) {
-      return this.isNonConnectionApiMessage(error)
-    }
+    if (isString(error)) return this.isNonConnectionApiMessage(error)
 
-    if (!isObject(error)) {
-      return false
-    }
+    if (!isObject(error)) return false
 
-    if (isArray(error)) {
-      return error.some((item) => this.hasExplicitNonConnectionApiFailure(item, depth + 1))
-    }
+    if (isArray(error)) return error.some((item) => this.hasExplicitNonConnectionApiFailure(item, depth + 1))
 
     if (error instanceof Error) {
       const withDetails = error as Error & {
@@ -419,30 +379,20 @@ class RetryPolicy {
 
   // 5xx / 408 / 425 是网关或瞬时超时，应交给连接层重试；429 / 4xx 其它视为终止以避免对鉴权或配额错误硬撞。
   private isNonConnectionApiStatus(status: unknown): boolean {
-    if (!isNumber(status)) {
-      return false
-    }
-    if (status >= 500 && status <= 599) {
-      return false
-    }
-    if (status === 408 || status === 425) {
-      return false
-    }
+    if (!isNumber(status)) return false
+    if (status >= 500 && status <= 599) return false
+    if (status === 408 || status === 425) return false
     return status >= 400 && status <= 499
   }
 
   private isNonConnectionApiMessage(message: unknown): boolean {
-    if (!isString(message)) {
-      return false
-    }
+    if (!isString(message)) return false
 
     return NonConnectionApiErrorMessageMatchers.some(({ pattern }) => pattern.test(message))
   }
 
   private isAbortError(error: AppError): boolean {
-    if (error.code === 'EXECUTION_ABORTED') {
-      return true
-    }
+    if (error.code === 'EXECUTION_ABORTED') return true
 
     const normalized = error.message.toLowerCase()
     return normalized.includes('abort') || normalized.includes('cancelled')

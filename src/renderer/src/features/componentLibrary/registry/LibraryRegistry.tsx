@@ -32,12 +32,10 @@ function toRegisteredSections(module: ComponentLibrarySectionModule): Array<{
   section: ComponentLibrarySection
 }> {
   const sections = (module as { sections?: ComponentLibrarySection[] }).sections
-  if (sections) {
-    return sections.map((section, index) => ({
+  if (sections) return sections.map((section, index) => ({
       order: (module.order ?? 0) + index / 100,
       section,
     }))
-  }
 
   const single = module as { order?: number; section: ComponentLibrarySection }
   return [{ order: single.order ?? 0, section: single.section }]

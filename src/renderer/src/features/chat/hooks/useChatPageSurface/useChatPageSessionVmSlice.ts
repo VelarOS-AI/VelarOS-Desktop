@@ -111,9 +111,7 @@ export function useChatPageSessionVmSlice({
   }, [composerPromptFeatures, isBrowserLayoutActive, setComposerPromptFeatures])
 
   useEffect(() => {
-    if (isBrowserLayoutActive) {
-      return
-    }
+    if (isBrowserLayoutActive) return
 
     clearBrowserElementSelections()
   }, [clearBrowserElementSelections, isBrowserLayoutActive])

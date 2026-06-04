@@ -66,9 +66,7 @@ class WorkspaceAgentSignalsCoordinator {
     activeWorkspaceRoot: Nullable<string>,
     executionChatSessionId: string,
   ): WorkspaceAgentTurnHints {
-    if (!activeWorkspaceRoot) {
-      return { workspaceFilesystemTouchHint: null, workspaceActiveEditorHint: null }
-    }
+    if (!activeWorkspaceRoot) return { workspaceFilesystemTouchHint: null, workspaceActiveEditorHint: null }
 
     const drained = this.store.drainTouches(executionChatSessionId, activeWorkspaceRoot)
     codingSession.notifyExternalFilesystemTouches(drained)

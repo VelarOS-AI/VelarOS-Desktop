@@ -49,8 +49,7 @@ export const ToolCallBlock = memo(
     formatPathForDisplay,
   }: ToolCallBlockProps): React.ReactElement => {
     const CustomRender = ToolRenderRegistry.get(block.toolName)
-    if (CustomRender && CustomRender !== DefaultToolRender) {
-      return (
+    if (CustomRender && CustomRender !== DefaultToolRender) return (
         <Suspense
           fallback={
             <DefaultToolRender
@@ -70,7 +69,6 @@ export const ToolCallBlock = memo(
           />
         </Suspense>
       )
-    }
     return (
       <DefaultToolRender
         block={block}

@@ -155,25 +155,19 @@ export function useMemorySettings({
   const { runBatchReindex, batchDeleteOpen, setBatchDeleteOpen, openBatchDeleteDialog, confirmBatchDelete } = objectAssemblySource172
 
   useEffect(() => {
-    if (selectedId && visibleMemories.some((memory) => memory.id === selectedId)) {
-      return
-    }
+    if (selectedId && visibleMemories.some((memory) => memory.id === selectedId)) return
 
     setSelectedId((toNullable(visibleMemories[0]?.id)))
   }, [selectedId, setSelectedId, visibleMemories])
 
   useEffect(() => {
-    if (!isPresent(filterResetKey)) {
-      return
-    }
+    if (!isPresent(filterResetKey)) return
 
     clearRowSelection()
   }, [clearRowSelection, filterResetKey])
 
   useEffect(() => {
-    if (!hideKindFilter) {
-      return
-    }
+    if (!hideKindFilter) return
     setKindFilter('all')
   }, [hideKindFilter, filterResetKey, setKindFilter])
 

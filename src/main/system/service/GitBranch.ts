@@ -156,15 +156,11 @@ class GitBranchService {
   ): Promise<Nullable<WorkspaceGitRestoreResult>> {
     const snapshotKey = this.getGitAutoSwitchSnapshotKey(rootPath, branch)
     const snapshot = this.gitAutoSwitchSnapshots.get(snapshotKey)
-    if (!snapshot) {
-      return null
-    }
+    if (!snapshot) return null
 
     const restored = await this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       const status = await this.workspaceDomainService.getGitStatus()
-      if (status.branch !== branch || !status.isClean) {
-        return null
-      }
+      if (status.branch !== branch || !status.isClean) return null
 
       return this.workspaceDomainService.restoreGitCommitToWorkingTree(snapshot.commitSha)
     })

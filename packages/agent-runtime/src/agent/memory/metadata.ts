@@ -34,14 +34,10 @@ class MemoryMetadata {
   }
 
   public readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
-    if (!memory?.metadata || !isObject(memory.metadata)) {
-      return []
-    }
+    if (!memory?.metadata || !isObject(memory.metadata)) return []
 
     const value = (memory.metadata as Record<string, unknown>)[key]
-    if (!isArray(value)) {
-      return []
-    }
+    if (!isArray(value)) return []
 
     return value.filter((entry): entry is string => isString(entry))
   }
@@ -87,9 +83,7 @@ class MemoryMetadata {
         normalizedStructuralPaths,
         symbolHints
       )
-      if (rightScore !== leftScore) {
-        return rightScore - leftScore
-      }
+      if (rightScore !== leftScore) return rightScore - leftScore
 
       return right.updatedAt - left.updatedAt
     })
@@ -181,9 +175,7 @@ class MemoryMetadata {
   }
 
   private countPathOverlap(memoryPaths: string[], targetPaths: string[]): number {
-    if (memoryPaths.isEmpty || targetPaths.isEmpty) {
-      return 0
-    }
+    if (memoryPaths.isEmpty || targetPaths.isEmpty) return 0
 
     let score = 0
     for (const memoryPath of memoryPaths) {
@@ -218,9 +210,7 @@ class MemoryMetadata {
   }
 
   private countSymbolMentions(memory: MemoryRecord, symbolHints: string[]): number {
-    if (symbolHints.isEmpty) {
-      return 0
-    }
+    if (symbolHints.isEmpty) return 0
 
     const haystack = `${memory.title}\n${memory.summary}\n${memory.content}`.toLowerCase()
     let score = 0

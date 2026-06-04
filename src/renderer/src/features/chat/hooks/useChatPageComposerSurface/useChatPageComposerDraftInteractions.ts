@@ -104,9 +104,7 @@ export function useChatPageComposerDraftInteractions({
       const files = nextDraft?.files ?? draft.files
       const browserElementSelections = draft.browserElementSelections
 
-      if (input.isBlank && files.length === 0 && browserElementSelections.isEmpty) {
-        return
-      }
+      if (input.isBlank && files.length === 0 && browserElementSelections.isEmpty) return
 
       if (canQueueComposerDraft) {
         queuedComposerDrafts.enqueueDraft({
@@ -145,9 +143,7 @@ export function useChatPageComposerDraftInteractions({
         developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
       })
 
-      if (!sent) {
-        return
-      }
+      if (!sent) return
 
       workbenchActionBridge.setPendingActionRunId(null)
       workbenchActionBridge.setPendingAgentSurfaceId(null)
@@ -157,9 +153,7 @@ export function useChatPageComposerDraftInteractions({
 
   const returnQueuedComposerDraftToInput = useMemoizedFn((id: string): void => {
     const item = queuedComposerDrafts.takeDraftToInput(id)
-    if (!item) {
-      return
-    }
+    if (!item) return
 
     const resolvedItem = {
       ...item,
@@ -177,9 +171,7 @@ export function useChatPageComposerDraftInteractions({
 
   const guideQueuedComposerDraft = useMemoizedFn(async (id: string): Promise<void> => {
     const item = queuedComposerDrafts.takeDraftToInput(id)
-    if (!item) {
-      return
-    }
+    if (!item) return
 
     const sent = await submitComposerDraft({
       input: item.value,
@@ -196,9 +188,7 @@ export function useChatPageComposerDraftInteractions({
       developerContext: item.developerContext,
     })
 
-    if (sent) {
-      return
-    }
+    if (sent) return
 
     queuedComposerDrafts.enqueueDraft({
       value: item.value,

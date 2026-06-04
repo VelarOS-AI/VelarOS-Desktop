@@ -67,9 +67,7 @@ function buildLightTabFromChangePreview(
   projectRoot: string
 ): Nullable<WorkbenchLightEditorTab> {
   const preview = getLatestFileChangePreview(entry)
-  if (!preview) {
-    return null
-  }
+  if (!preview) return null
 
   const content = preview.rolledBack ? preview.beforeContent : preview.afterContent
   return {
@@ -119,9 +117,7 @@ function findFileChangeReviewEntry({
 }
 
 function getFileChangeOpenPath(entry: FileChangeSummaryListEntry): string {
-  if (!entry.rootPath || platformCompatibility.isAbsolutePathText(entry.path)) {
-    return entry.path
-  }
+  if (!entry.rootPath || platformCompatibility.isAbsolutePathText(entry.path)) return entry.path
 
   return platformCompatibility.joinPathText(entry.rootPath, entry.path)
 }
@@ -224,9 +220,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
       workbench.projectAiIndexStatus.status !== 'not-indexed' ||
       projectAiIndexSkipped ||
       workbench.isStartingProjectAiIndex
-    ) {
-      return
-    }
+    ) return
 
     setAiIndexPromptOpen(true)
   }, [
@@ -309,9 +303,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     entry: FileChangeSummaryListEntry
   ): Promise<void> {
     const activeProject = workbench.activeProject
-    if (!activeProject) {
-      return
-    }
+    if (!activeProject) return
 
     const entryRoot = normalizeWorkspaceRoot(entry.rootPath)
     const activeRoot = normalizeWorkspaceRoot(activeProject.rootPath)
@@ -321,9 +313,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
       return
     }
 
-    if (!entry.rootPath) {
-      return
-    }
+    if (!entry.rootPath) return
 
     const previewTab = buildLightTabFromChangePreview(entry, entry.rootPath)
     if (previewTab) {
@@ -353,18 +343,14 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     entries: FileChangeSummaryListEntry[]
   ): Promise<void> {
     const activeProject = workbench.activeProject
-    if (!activeProject || entries.isEmpty) {
-      return
-    }
+    if (!activeProject || entries.isEmpty) return
 
     const entry = findFileChangeReviewEntry({
       activeProjectRoot: activeProject.rootPath,
       entries,
     })
 
-    if (!entry) {
-      return
-    }
+    if (!entry) return
 
     if (defaultEditor !== SystemDefaultEditorLightId) {
       try {
@@ -437,9 +423,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
 
   function openProjectMemory(): void {
     const project = workbench.activeProject
-    if (!project) {
-      return
-    }
+    if (!project) return
 
     setAiIndexDetailsOpen(false)
 
@@ -456,9 +440,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
 
   async function createProjectAiRulesFile(): Promise<void> {
     const project = workbench.activeProject
-    if (!project) {
-      return
-    }
+    if (!project) return
 
     try {
       Result.unwrap(

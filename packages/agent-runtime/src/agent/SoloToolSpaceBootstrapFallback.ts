@@ -55,9 +55,7 @@ function runSoloToolSpaceBootstrapFallback<
     !fallbackReminder ||
     !input.ignoredToolChoice.enabled ||
     (input.getBootstrapState().forcedDiscoveryCount ?? 0) > input.ignoredToolChoice.maxRetries
-  ) {
-    return { status: 'idle' }
-  }
+  ) return { status: 'idle' }
 
   input.history.push(
     createInternalFollowUpMessage(

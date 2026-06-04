@@ -169,9 +169,7 @@ export class KnowledgeRows {
   public sanitizeFtsQuery(query: string): string {
     const normalized = query.replace(/[^\p{L}\p{N}\s/_-]/gu, ' ').trim()
 
-    if (normalized.isBlank) {
-      return ''
-    }
+    if (normalized.isBlank) return ''
 
     return (
       normalized
@@ -185,9 +183,7 @@ export class KnowledgeRows {
 
   /** 安全解析 JSON，坏数据时返回 fallback。 */
   private parseJson<T>(raw: string, fallback: T): T {
-    if (raw.isBlank) {
-      return fallback
-    }
+    if (raw.isBlank) return fallback
 
     try {
       return JSON.parse(raw) as T

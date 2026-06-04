@@ -55,9 +55,7 @@ export function ChatBranchNameDialog({
 
   const handleSubmit = async (event?: FormEvent): Promise<void> => {
     event?.preventDefault()
-    if (submitting || normalized.isBlank) {
-      return
-    }
+    if (submitting || normalized.isBlank) return
 
     try {
       setSubmitting(true)

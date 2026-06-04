@@ -41,9 +41,7 @@ export interface ToolCatalogPanelProps {
 }
 
 function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProps): ReactElement {
-  if (stateMessage || !categories.length) {
-    return <p className={styles.stateText}>{stateMessage}</p>
-  }
+  if (stateMessage || !categories.length) return <p className={styles.stateText}>{stateMessage}</p>
 
   return (
     <Stack data-business-tool-catalog-panel gap="md">

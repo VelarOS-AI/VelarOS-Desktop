@@ -13,9 +13,7 @@ const BrowserMultiPartPublicSuffixes = new Set([
 
 /** 给浏览器地址补齐可解析的默认协议。 */
 export function getBrowserUrlCandidate(value: string): string {
-  if (BrowserExplicitSchemePattern.test(value)) {
-    return value
-  }
+  if (BrowserExplicitSchemePattern.test(value)) return value
 
   return `${BrowserLocalAddressPattern.test(value) ? 'http' : 'https'}://${value}`
 }
@@ -33,18 +31,12 @@ export function isLocalBrowserUrl(url: URL): boolean {
 /** 从 hostname 中提取站点级 host，尽量处理常见二级公共后缀。 */
 export function getBrowserSiteHost(hostname: string): Nullable<string> {
   const host = hostname.toLowerCase().replace(/^www\./, '')
-  if (!host) {
-    return null
-  }
+  if (!host) return null
 
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
-    return host
-  }
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) return host
 
   const labels = host.split('.').filter(Boolean)
-  if (labels.length <= 2) {
-    return host
-  }
+  if (labels.length <= 2) return host
 
   const suffix = labels.slice(-2).join('.')
   return BrowserMultiPartPublicSuffixes.has(suffix) ? labels.slice(-3).join('.') : suffix

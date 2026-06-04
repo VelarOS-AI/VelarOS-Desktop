@@ -202,9 +202,7 @@ test('WorkbenchService project index respects depth and file limits', async () =
 })
 
 test('WorkbenchService project index skips symlink escapes', async () => {
-  if (process.platform === 'win32') {
-    return
-  }
+  if (process.platform === 'win32') return
 
   await withTempProject(async (rootPath) => {
     const outsidePath = await mkdtemp(join(tmpdir(), 'vela-workbench-index-outside-'))
@@ -360,9 +358,7 @@ test('WorkbenchService searches visible file paths with limits and depth', async
 })
 
 test('WorkbenchService search skips symlink escapes', async () => {
-  if (process.platform === 'win32') {
-    return
-  }
+  if (process.platform === 'win32') return
 
   await withTempProject(async (rootPath) => {
     const outsidePath = await mkdtemp(join(tmpdir(), 'vela-workbench-search-outside-'))

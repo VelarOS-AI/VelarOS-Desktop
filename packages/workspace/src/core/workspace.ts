@@ -543,8 +543,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           projectRoot: this.root,
           path: snap.path,
         });
-        if (graphSymbols.length > 0) {
-          return graphSymbols.map((symbol) => ({
+        if (graphSymbols.length > 0) return graphSymbols.map((symbol) => ({
             name: symbol.name,
             kind: symbol.kind,
             line: symbol.line,
@@ -557,7 +556,6 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
             adapterId: "code-intelligence",
             path: snap.path,
           }));
-        }
       } catch {
         // arch-guard:silent-catch-ok 代码智能不可用时回退本地 adapter 符号解析。
       }
@@ -1090,8 +1088,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     if (!tx) throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
     await this.decide("amend_edit", tx.changedFiles, input, tx.risk);
     const originalOverlay = await this.buildTransactionContentOverlay(input.transactionId);
-    if (!originalOverlay.diagnostics.isEmpty) {
-      return {
+    if (!originalOverlay.diagnostics.isEmpty) return {
         ok: false,
         changed: false,
         transactionId: input.transactionId,
@@ -1099,7 +1096,6 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         fixes: [],
         diagnostics: originalOverlay.diagnostics,
       };
-    }
 
     const mutableContent = new Map(originalOverlay.contentByPath);
     // fixer 在事务暂存态上工作，最后只把真实变化转成 amendment。
@@ -1481,12 +1477,8 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       intentReason?: EditIntent["reason"];
     } | undefined;
     const operation = metadata?.intentOperation;
-    if (!operation || !QueueRebaseFriendlyOperations.has(operation.type)) {
-      return null;
-    }
-    if (!currentSnapshot.exists || currentSnapshot.isDirectory || currentSnapshot.isBinary) {
-      return null;
-    }
+    if (!operation || !QueueRebaseFriendlyOperations.has(operation.type)) return null;
+    if (!currentSnapshot.exists || currentSnapshot.isDirectory || currentSnapshot.isBinary) return null;
 
     const intent: EditIntent = {
       operation,
@@ -1506,9 +1498,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         snapshot: currentSnapshot,
         policy: this.policy,
       });
-      if (prepared.length !== 1 || prepared[0].path !== patchValue.path) {
-        return null;
-      }
+      if (prepared.length !== 1 || prepared[0].path !== patchValue.path) return null;
       return {
         ...prepared[0],
         patchId: patchValue.patchId,

@@ -39,9 +39,7 @@ class ExecutionAgentEventFacade {
       'failed',
       'aborted',
     ])
-    if (!execution) {
-      return null
-    }
+    if (!execution) return null
 
     const turnContext = this.latestTurnContextByExecutionId.get(execution.id)
     return turnContext ? { execution, turnContext } : null
@@ -57,9 +55,7 @@ class ExecutionAgentEventFacade {
     }
 
     const terminalKind = chatStreamProtocol.readTerminalKindFromAgent(event)
-    if (!terminalKind || event.type !== 'runtime') {
-      return
-    }
+    if (!terminalKind || event.type !== 'runtime') return
 
     switch (chatStreamProtocol.resolveExecutionAction(terminalKind)) {
       case 'complete': {

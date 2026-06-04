@@ -38,9 +38,7 @@ class ContextRunPlanner {
 
   private buildContextLedger(input: PlanContextRunInput): ContextMemoryBudgetLedgerEntry[] {
     const toolSchemaChars = this.sumPositive(Object.values(input.toolSchemaChars ?? {}))
-    if (toolSchemaChars <= 0) {
-      return []
-    }
+    if (toolSchemaChars <= 0) return []
 
     return [
       {
@@ -63,17 +61,13 @@ class ContextRunPlanner {
   private resolvePlanPressure(
     allocation: ContextRunPlan['zoneAllocation']
   ): ProviderRequestPressureKind {
-    if (allocation.totalOverBudgetTokens <= 0) {
-      return 'none'
-    }
+    if (allocation.totalOverBudgetTokens <= 0) return 'none'
 
     const toolSchemaOverBudget = allocation.zones['tool-schemas'].overBudgetTokens > 0
     if (
       toolSchemaOverBudget &&
       allocation.totalOverBudgetTokens > allocation.zones['tool-schemas'].overBudgetTokens
-    ) {
-      return 'mixed'
-    }
+    ) return 'mixed'
 
     return toolSchemaOverBudget ? 'tool-schema' : 'tokens'
   }

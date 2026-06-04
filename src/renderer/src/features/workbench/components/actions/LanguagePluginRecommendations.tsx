@@ -31,9 +31,7 @@ export function LanguagePluginRecommendations({
       downloadingPluginId === recommendation.plugin.id
   )
 
-  if (visibleRecommendations.isEmpty) {
-    return null
-  }
+  if (visibleRecommendations.isEmpty) return null
 
   return (
     <section className={styles.languagePluginSection}>

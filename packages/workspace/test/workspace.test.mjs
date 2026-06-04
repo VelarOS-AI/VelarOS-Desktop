@@ -95,16 +95,12 @@ function hasJsonReadBoundRequirement(value) {
       requiredFields.has('maxBytes') &&
       requiredFields.has('maxChars') &&
       requiredFields.has('allowUnbounded')
-    ) {
-      return true
-    }
+    ) return true
   }
   for (const nested of Object.values(value)) {
     if (Array.isArray(nested)) {
       if (nested.some((item) => hasJsonReadBoundRequirement(item))) return true
-    } else if (hasJsonReadBoundRequirement(nested)) {
-      return true
-    }
+    } else if (hasJsonReadBoundRequirement(nested)) return true
   }
   return false
 }
@@ -1522,9 +1518,7 @@ test('workspace permission chain gates normalized visibility before provider pol
           order: 1,
           run(input) {
             events.push(`pipeline:read:${input.path}`)
-            if (input.path === 'alias-hidden.txt') {
-              return { ...input, path: 'hidden/secret.txt' }
-            }
+            if (input.path === 'alias-hidden.txt') return { ...input, path: 'hidden/secret.txt' }
             return input
           },
         })
@@ -1589,12 +1583,8 @@ test('workspace providers enforce visibility, approval, redaction, and context s
       secretRedaction: createSecretRedactionProvider(),
       policy: {
         decide(input) {
-          if (input.paths?.includes('blocked.txt')) {
-            return { allow: false, reason: 'blocked by provider policy' }
-          }
-          if (input.action === 'read' && input.paths?.includes('needs-approval.txt')) {
-            return { allow: true, requireApproval: true, reason: 'human approval required' }
-          }
+          if (input.paths?.includes('blocked.txt')) return { allow: false, reason: 'blocked by provider policy' }
+          if (input.action === 'read' && input.paths?.includes('needs-approval.txt')) return { allow: true, requireApproval: true, reason: 'human approval required' }
           return { allow: true }
         },
       },

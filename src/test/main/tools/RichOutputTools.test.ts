@@ -94,8 +94,7 @@ test('web_search returns source ids that web_read can read progressively', async
   process.env.VELAROS_WEB_SEARCH_PROVIDER = 'airjelly'
   airJellyGatewayClient.fetch = (async (_gatewayUrl, input, init) => {
     const url = String(input)
-    if (url.endsWith('/api/tavily/search')) {
-      return new Response(
+    if (url.endsWith('/api/tavily/search')) return new Response(
         JSON.stringify({
           query: 'example search',
           answer: 'Example answer',
@@ -113,7 +112,6 @@ test('web_search returns source ids that web_read can read progressively', async
           headers: { 'content-type': 'application/json' },
         }
       )
-    }
 
     if (url.endsWith('/api/tavily/extract')) {
       const body = JSON.parse(String(init?.body || '{}')) as { urls?: string[] }
@@ -182,9 +180,7 @@ test('web_search retries with advanced Tavily depth when basic returns no result
   process.env.VELAROS_WEB_SEARCH_PROVIDER = 'airjelly'
   airJellyGatewayClient.fetch = (async (_gatewayUrl, input, init) => {
     const url = String(input)
-    if (!url.endsWith('/api/tavily/search')) {
-      return new Response('not found', { status: 404 })
-    }
+    if (!url.endsWith('/api/tavily/search')) return new Response('not found', { status: 404 })
 
     const body = JSON.parse(String(init?.body || '{}')) as { search_depth?: string }
     searchDepths.push(body.search_depth || '')

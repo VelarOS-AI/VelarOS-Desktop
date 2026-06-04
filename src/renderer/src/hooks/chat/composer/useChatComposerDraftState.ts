@@ -116,9 +116,7 @@ function normalizeComposerDraftSelection(
   selection: Nullable<ChatInputSelectionRange>,
   inputLength: number
 ): Nullable<ChatInputSelectionRange> {
-  if (!selection) {
-    return null
-  }
+  if (!selection) return null
 
   return {
     start: Math.min(Math.max(selection.start, 0), inputLength),
@@ -345,17 +343,13 @@ export function useChatComposerDraftState({
   }, [draft.selectedSkillIds, enabledSkillIds, setDraft])
 
   useEffect(() => {
-    if (canUseOrchestrator || draft.orchestratorMode === 'off') {
-      return
-    }
+    if (canUseOrchestrator || draft.orchestratorMode === 'off') return
 
     setDraft({ orchestratorMode: 'off' })
   }, [canUseOrchestrator, draft.orchestratorMode, setDraft])
 
   useEffect(() => {
-    if (!isAwaitingInput || draft.files.isEmpty) {
-      return
-    }
+    if (!isAwaitingInput || draft.files.isEmpty) return
 
     setDraft({ files: [] })
   }, [draft.files.length, isAwaitingInput, setDraft])

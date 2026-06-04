@@ -87,9 +87,7 @@ class TurnRunner {
   public getAllowedSubAgentTools(tools?: string[]): string[] {
     const allowed = tools ? [...tools] : [...this.toolRegistry.names]
     return allowed.filter((toolName) => {
-      if (toolName === 'dispatch_agent') {
-        return false
-      }
+      if (toolName === 'dispatch_agent') return false
       const role = this.toolRegistry.getDescriptor(toolName)?.role
       return role !== 'control' || ResidentControlToolNameSet.has(toolName)
     })

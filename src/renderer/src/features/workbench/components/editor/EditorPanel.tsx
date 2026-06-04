@@ -215,9 +215,7 @@ export function EditorPanel({
     [openTabs, selectedFilePath]
   )
   const selectedExternalConflictKey = useMemo(() => {
-    if (!selectedExternalChange) {
-      return null
-    }
+    if (!selectedExternalChange) return null
 
     return [
       selectedFilePath ?? '',
@@ -233,9 +231,7 @@ export function EditorPanel({
   const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
 
   function selectFindMatch(index: number): void {
-    if (!findMatches.length) {
-      return
-    }
+    if (!findMatches.length) return
 
     const nextIndex = (index + findMatches.length) % findMatches.length
     const match = findMatches[nextIndex]
@@ -246,9 +242,7 @@ export function EditorPanel({
   }
 
   function openFindBar(): void {
-    if (!selectedFile) {
-      return
-    }
+    if (!selectedFile) return
 
     setIsGoToLineOpen(false)
     setIsFindOpen(true)
@@ -271,9 +265,7 @@ export function EditorPanel({
   }
 
   function openGoToLineBar(): void {
-    if (!selectedFile) {
-      return
-    }
+    if (!selectedFile) return
 
     setIsFindOpen(false)
     setIsGoToLineOpen(true)
@@ -287,9 +279,7 @@ export function EditorPanel({
   }
 
   function submitGoToLine(): void {
-    if (!goToLineTarget) {
-      return
-    }
+    if (!goToLineTarget) return
 
     const target = goToLineTarget
     closeGoToLineBar()
@@ -328,9 +318,7 @@ export function EditorPanel({
   }, [activeFindIndex, findMatches.length])
 
   useEffect(() => {
-    if (!navigationRequest || !selectedFile) {
-      return
-    }
+    if (!navigationRequest || !selectedFile) return
 
     timers.nextFrame(
       () => {
@@ -345,9 +333,7 @@ export function EditorPanel({
       !shouldShowExternalConflictDialog ||
       !selectedExternalConflictKey ||
       selectedExternalConflictKey === dismissedExternalConflictKey
-    ) {
-      return
-    }
+    ) return
 
     setExternalConflictDialogOpen(true)
   }, [dismissedExternalConflictKey, selectedExternalConflictKey, shouldShowExternalConflictDialog])
@@ -360,9 +346,7 @@ export function EditorPanel({
   }
 
   function resolveExternalFileConflict(resolution: 'external' | 'local'): void {
-    if (resolution === 'local' && !canKeepLocalExternalConflict) {
-      return
-    }
+    if (resolution === 'local' && !canKeepLocalExternalConflict) return
 
     if (selectedExternalConflictKey) {
       setDismissedExternalConflictKey(selectedExternalConflictKey)

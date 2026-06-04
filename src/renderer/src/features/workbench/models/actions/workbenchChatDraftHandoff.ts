@@ -19,9 +19,7 @@ function createHandoffId(): string {
 }
 
 function normalizeHandoff(value: unknown): Nullable<WorkbenchChatDraftHandoff> {
-  if (!value || !isObject(value)) {
-    return null
-  }
+  if (!value || !isObject(value)) return null
 
   const parsed = value as Partial<WorkbenchChatDraftHandoff>
   if (
@@ -31,9 +29,7 @@ function normalizeHandoff(value: unknown): Nullable<WorkbenchChatDraftHandoff> {
     (isPresent(parsed.agentSurfaceId) && parsed.agentSurfaceId !== WorkbenchActionAgentSurfaceId) ||
     isPresent(parsed.developerContext) ||
     !isNumber(parsed.createdAt)
-  ) {
-    return null
-  }
+  ) return null
 
   return {
     id: parsed.id,
@@ -60,9 +56,7 @@ export function writeWorkbenchChatDraftHandoff(
   storage?: StorageLike
 ): Nullable<WorkbenchChatDraftHandoff> {
   const normalizedPrompt = prompt.trim()
-  if (!normalizedPrompt) {
-    return null
-  }
+  if (!normalizedPrompt) return null
 
   const handoff = {
     id: createHandoffId(),
@@ -84,9 +78,7 @@ export function takeWorkbenchChatDraftHandoff(
   const handoff = workbenchChatDraftHandoffStore.read(storage)
   workbenchChatDraftHandoffStore.remove(storage)
 
-  if (!handoff || now - handoff.createdAt > maxAgeMs) {
-    return null
-  }
+  if (!handoff || now - handoff.createdAt > maxAgeMs) return null
 
   return handoff
 }

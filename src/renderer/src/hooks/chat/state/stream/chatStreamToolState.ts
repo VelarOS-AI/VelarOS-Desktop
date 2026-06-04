@@ -68,9 +68,7 @@ function appendAndCapEvidenceLedger(
   incoming: readonly ChatContextEvidenceRecord[]
 ): ChatContextEvidenceRecord[] {
   const merged = [...(existing ?? []), ...incoming]
-  if (merged.length <= EvidenceLedgerRetentionLimit) {
-    return merged
-  }
+  if (merged.length <= EvidenceLedgerRetentionLimit) return merged
   // 用 (优先级, 插入序) 复合排序找出留下的 N 条——优先级数越小越先保留，
   // 同档按入场顺序保留最新的；然后回到原始 index 序输出，保留时间语义，
   // 避免下游的"最近 K 条"语义被打乱。
@@ -189,9 +187,7 @@ export function applyToolCallToSession(
     startedAt,
   }
 
-  if (hasToolCallBlockInCurrentTurn(session, payload.toolCallId)) {
-    return session
-  }
+  if (hasToolCallBlockInCurrentTurn(session, payload.toolCallId)) return session
 
   const nextSession = clearConnectionRetryState(appendAssistantBlock(session, toolBlock))
   const phasedSession = {
@@ -236,9 +232,7 @@ export function markRunningToolCallsFinishedOnInterrupt(
       ...message,
       blocks: dedupeToolCallBlocks(
         message.blocks.map((block): ContentBlock => {
-          if (block.type !== 'tool-call' || !block.isRunning) {
-            return block
-          }
+          if (block.type !== 'tool-call' || !block.isRunning) return block
 
           return {
             ...block,
@@ -296,8 +290,7 @@ export function applyToolResultToSession(
       ...message,
       blocks: dedupeToolCallBlocks(
         message.blocks.map((block): ContentBlock => {
-          if (block.type === 'tool-call' && block.toolCallId === payload.toolCallId) {
-            return {
+          if (block.type === 'tool-call' && block.toolCallId === payload.toolCallId) return {
               ...block,
               result: payload.result,
               serializedResult: serializeToolResultForModel(
@@ -309,7 +302,6 @@ export function applyToolResultToSession(
               finishedAt,
               effects,
             }
-          }
 
           return block
         })
@@ -340,25 +332,17 @@ export function applyNoticeToSession(
 ): ChatSession {
   switch (event.kind) {
     case 'capability-auto-approval': {
-      if (isNoticeGloballySuppressed()) {
-        return session
-      }
+      if (isNoticeGloballySuppressed()) return session
       const notice = event.payload as CapabilityAutoApprovalNotice
-      if (!notice?.id || hasShownCapabilityAutoApprovalNotice(session)) {
-        return session
-      }
+      if (!notice?.id || hasShownCapabilityAutoApprovalNotice(session)) return session
       markNoticeGloballyShown()
       return appendAssistantBlock(session, { type: 'capability-auto-approval', notice })
     }
 
     case 'workspace-auto-approval': {
       const notice = event.payload as WorkspaceAutoApprovalNotice
-      if (!notice?.id) {
-        return session
-      }
-      if (session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval')) {
-        return session
-      }
+      if (!notice?.id) return session
+      if (session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval')) return session
       return {
         ...session,
         updatedAt: Date.now(),
@@ -379,22 +363,16 @@ export function applyNoticeToSession(
 
     case 'workspace-switch': {
       const suggestion = event.payload as WorkspaceSwitchSuggestion
-      if (!suggestion?.id || hasShownWorkspaceSwitchSuggestion(session, suggestion)) {
-        return session
-      }
+      if (!suggestion?.id || hasShownWorkspaceSwitchSuggestion(session, suggestion)) return session
       return appendAssistantBlock(session, { type: 'workspace-switch-suggestion', suggestion })
     }
 
     case 'user-action-card': {
       const card = event.payload as UserActionCard
-      if (!card?.id) {
-        return session
-      }
+      if (!card?.id) return session
       if (!card.blocking) {
         const dockId = `user-action-card:${card.id}`
-        if (session.runtime.stickyDockItems.some((item) => item.id === dockId)) {
-          return session
-        }
+        if (session.runtime.stickyDockItems.some((item) => item.id === dockId)) return session
 
         return {
           ...session,
@@ -414,9 +392,7 @@ export function applyNoticeToSession(
         }
       }
 
-      if (hasShownUserActionCard(session, card)) {
-        return session
-      }
+      if (hasShownUserActionCard(session, card)) return session
       return appendAssistantBlock(session, {
         type: 'user-action-card',
         card,
@@ -425,9 +401,7 @@ export function applyNoticeToSession(
 
     case 'system-tool-install': {
       const suggestion = event.payload as SystemToolInstallSuggestion
-      if (!suggestion?.id || hasShownSystemToolSuggestion(session, suggestion)) {
-        return session
-      }
+      if (!suggestion?.id || hasShownSystemToolSuggestion(session, suggestion)) return session
       return appendAssistantBlock(session, {
         type: 'system-tool-install-suggestion',
         suggestion,

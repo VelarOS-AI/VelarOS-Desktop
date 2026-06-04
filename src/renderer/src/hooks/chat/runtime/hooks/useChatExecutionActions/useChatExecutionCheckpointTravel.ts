@@ -144,9 +144,7 @@ export function useChatExecutionCheckpointTravel({
   const travelStepBack = useMemoizedFn(async (options?: CheckpointTravelOptions): Promise<void> => {
     const session = getActiveSession(stateRef.current)
     const result = stepBack(session.checkpoints)
-    if (!isPresent(result)) {
-      return
-    }
+    if (!isPresent(result)) return
     await applyTravel(result.target, resolveRestoreFiles(options))
   })
 
@@ -154,18 +152,14 @@ export function useChatExecutionCheckpointTravel({
     async (options?: CheckpointTravelOptions): Promise<void> => {
       const session = getActiveSession(stateRef.current)
       const result = stepForward(session.checkpoints)
-      if (!isPresent(result)) {
-        return
-      }
+      if (!isPresent(result)) return
       await applyTravel(result.target, resolveRestoreFiles(options))
     }
   )
 
   const travelToHead = useMemoizedFn(async (options?: CheckpointTravelOptions): Promise<void> => {
     const session = getActiveSession(stateRef.current)
-    if (!isPresent(session.headSnapshot)) {
-      return
-    }
+    if (!isPresent(session.headSnapshot)) return
     await applyTravel(null, resolveRestoreFiles(options))
   })
 

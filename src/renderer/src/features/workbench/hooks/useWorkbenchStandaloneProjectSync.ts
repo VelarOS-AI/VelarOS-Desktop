@@ -29,9 +29,7 @@ export function useWorkbenchStandaloneProjectSync({
     }
 
     const lockedProject = projects.find((project) => project.id === lockedProjectId)
-    if (!lockedProject || lockedProjectOpenAttemptRef.current === lockedProjectId) {
-      return
-    }
+    if (!lockedProject || lockedProjectOpenAttemptRef.current === lockedProjectId) return
 
     lockedProjectOpenAttemptRef.current = lockedProjectId
     const generation = start()
@@ -54,9 +52,7 @@ export function useWorkbenchStandaloneProjectSync({
   ])
 
   useEffect(() => {
-    if (!standalone || !activeProject) {
-      return
-    }
+    if (!standalone || !activeProject) return
 
     document.title = activeProject.name
   }, [activeProject, standalone])

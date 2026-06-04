@@ -28,34 +28,22 @@ function isSubsequence(needle: string, haystack: string): boolean {
       cursor += 1
     }
 
-    if (cursor === needle.length) {
-      return true
-    }
+    if (cursor === needle.length) return true
   }
 
   return needle.isEmpty
 }
 
 function scoreToken(token: string, name: string, path: string): number {
-  if (name === token) {
-    return 120
-  }
+  if (name === token) return 120
 
-  if (name.startsWith(token)) {
-    return 90
-  }
+  if (name.startsWith(token)) return 90
 
-  if (name.includes(token)) {
-    return 70
-  }
+  if (name.includes(token)) return 70
 
-  if (path.includes(token)) {
-    return 40
-  }
+  if (path.includes(token)) return 40
 
-  if (isSubsequence(token, path)) {
-    return 12
-  }
+  if (isSubsequence(token, path)) return 12
 
   return -1
 }
@@ -91,9 +79,7 @@ export function buildQuickOpenItems({
     const normalizedName = file.name.toLowerCase()
     const normalizedPath = file.path.toLowerCase()
     const tokenScore = tokens.reduce((total, token) => {
-      if (total < 0) {
-        return total
-      }
+      if (total < 0) return total
 
       const score = scoreToken(token, normalizedName, normalizedPath)
       return score < 0 ? -1 : total + score

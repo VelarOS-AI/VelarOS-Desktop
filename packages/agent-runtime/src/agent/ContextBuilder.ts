@@ -89,15 +89,9 @@ function wrapCdata(text: string): string {
 }
 
 function getPromptPriorityTier(priority: number): 'P0' | 'P1' | 'P2' | 'P3' {
-  if (priority < 100) {
-    return 'P0'
-  }
-  if (priority < 1_000) {
-    return 'P1'
-  }
-  if (priority < 3_000) {
-    return 'P2'
-  }
+  if (priority < 100) return 'P0'
+  if (priority < 1_000) return 'P1'
+  if (priority < 3_000) return 'P2'
   return 'P3'
 }
 
@@ -109,9 +103,7 @@ type StructuredPromptPart = PromptContribution & {
 type StructuredPromptFormat = 'standard' | 'minimal'
 
 function canMergeStructuredPromptPart(part: PromptContribution): boolean {
-  if (part.source === 'user' || part.source === 'inline') {
-    return false
-  }
+  if (part.source === 'user' || part.source === 'inline') return false
 
   return part.priority >= 1_000
 }
@@ -155,9 +147,7 @@ function formatPromptSegment(
   part: StructuredPromptPart,
   format: StructuredPromptFormat
 ): string {
-  if (format === 'minimal') {
-    return [`  <seg>`, wrapCdata(part.text), '  </seg>'].join('\n')
-  }
+  if (format === 'minimal') return [`  <seg>`, wrapCdata(part.text), '  </seg>'].join('\n')
 
   const priorityRange = part.priorityEnd
     ? `${part.priority}-${part.priorityEnd}`
@@ -245,9 +235,7 @@ function buildStructuredSystemPrompt(args: {
 }
 
 function canTrimPromptPart(part: PromptContribution): boolean {
-  if (part.source === 'user') {
-    return false
-  }
+  if (part.source === 'user') return false
 
   return part.priority >= 1_000
 }
@@ -264,14 +252,12 @@ function applyPromptBudget(args: {
   skipped: BuiltContext['skippedSegments']
   budgetTrace: BuiltContext['promptBudget']
 } {
-  if (!args.budget || args.budget.maxChars <= 0) {
-    return {
+  if (!args.budget || args.budget.maxChars <= 0) return {
       stableParts: args.stableParts,
       dynamicParts: args.dynamicParts,
       skipped: args.skipped,
       budgetTrace: null,
     }
-  }
 
   const stableParts = [...args.stableParts]
   const dynamicParts = [...args.dynamicParts]
@@ -295,9 +281,7 @@ function applyPromptBudget(args: {
     const candidates = [...stableParts, ...dynamicParts]
       .filter(canTrimPromptPart)
       .sort((left, right) => {
-        if (left.priority !== right.priority) {
-          return right.priority - left.priority
-        }
+        if (left.priority !== right.priority) return right.priority - left.priority
 
         return right.text.length - left.text.length
       })

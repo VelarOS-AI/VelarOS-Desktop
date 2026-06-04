@@ -71,9 +71,7 @@ export function isPageVisible(
   definition: Pick<PageDefinition, 'devGate'>,
   context: PageGateContext
 ): boolean {
-  if (!definition.devGate) {
-    return true
-  }
+  if (!definition.devGate) return true
 
   return isDevRuntime() && context.debugFeaturesEnabled
 }

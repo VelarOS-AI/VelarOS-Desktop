@@ -83,16 +83,12 @@ function hasJsonReadBoundRequirement(value: unknown): boolean {
       requiredFields.has('maxBytes') &&
       requiredFields.has('maxChars') &&
       requiredFields.has('allowUnbounded')
-    ) {
-      return true
-    }
+    ) return true
   }
   for (const nested of Object.values(schema)) {
     if (Array.isArray(nested)) {
       if (nested.some((item) => hasJsonReadBoundRequirement(item))) return true
-    } else if (hasJsonReadBoundRequirement(nested)) {
-      return true
-    }
+    } else if (hasJsonReadBoundRequirement(nested)) return true
   }
   return false
 }
@@ -124,9 +120,7 @@ function getObjectMemberName(member: ts.ObjectLiteralElementLike): string | null
       ts.isMethodDeclaration(member) ||
       ts.isShorthandPropertyAssignment(member)) &&
     (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))
-  ) {
-    return member.name.text
-  }
+  ) return member.name.text
 
   return null
 }

@@ -111,21 +111,13 @@ class TurnPayload {
   }
 
   private summarizeBinaryValue(value: any): any {
-    if (isString(value)) {
-      return `[base64 ${Math.ceil((value.length * 3) / 4)} bytes]`
-    }
+    if (isString(value)) return `[base64 ${Math.ceil((value.length * 3) / 4)} bytes]`
 
-    if (value instanceof URL) {
-      return value.toString()
-    }
+    if (value instanceof URL) return value.toString()
 
-    if (value instanceof ArrayBuffer) {
-      return `[binary ${value.byteLength} bytes]`
-    }
+    if (value instanceof ArrayBuffer) return `[binary ${value.byteLength} bytes]`
 
-    if (ArrayBuffer.isView(value)) {
-      return `[binary ${value.byteLength} bytes]`
-    }
+    if (ArrayBuffer.isView(value)) return `[binary ${value.byteLength} bytes]`
 
     return value
   }
@@ -144,40 +136,30 @@ class TurnPayload {
         options.repeatedTurn &&
         options.isHistoricalMessage &&
         content.length > RepeatedDebugUserPromptElideChars
-      ) {
-        return [
+      ) return [
           `[较早的用户消息已从重复调试载荷中省略；原文字符数=${content.length}]`,
           content.slice(0, RepeatedDebugUserPromptPreviewChars),
         ].join('\n')
-      }
 
       return content
     }
 
-    if (!isArray(content)) {
-      return content
-    }
+    if (!isArray(content)) return content
 
     // 多模态 part：图片/文件只保留体积摘要，避免 base64 撑爆调试流。
     return content.map((part) => {
-      if (!isPresent(part) || !isObject(part)) {
-        return part
-      }
+      if (!isPresent(part) || !isObject(part)) return part
 
       const record = part as { type?: unknown; image?: unknown; data?: unknown }
-      if (record.type === 'image' && isPresent(record.image)) {
-        return {
+      if (record.type === 'image' && isPresent(record.image)) return {
           ...record,
           image: this.summarizeBinaryValue(record.image),
         }
-      }
 
-      if (record.type === 'file' && isPresent(record.data)) {
-        return {
+      if (record.type === 'file' && isPresent(record.data)) return {
           ...record,
           data: this.summarizeBinaryValue(record.data),
         }
-      }
 
       return JSON.parse(JSON.stringify(part))
     })

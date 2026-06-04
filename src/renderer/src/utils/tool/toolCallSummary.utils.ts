@@ -33,9 +33,7 @@ function wrapFormatterWithCwd(
     !isPresent(cwd) ||
     !cwd.trim() ||
     !platformCompatibility.isAbsolutePathText(cwd.trim())
-  ) {
-    return formatter
-  }
+  ) return formatter
 
   const normalizedCwd = cwd.trim()
 
@@ -57,9 +55,7 @@ function wrapFormatterWithCwd(
 
 function truncateInline(text: string, maxLength = 64): string {
   const normalized = text.replaceAll(/\s+/g, ' ').trim()
-  if (normalized.length <= maxLength) {
-    return normalized
-  }
+  if (normalized.length <= maxLength) return normalized
 
   return `${normalized.slice(0, maxLength - 1)}…`
 }
@@ -73,13 +69,9 @@ function compactPath(path: string, maxSegments = 2): string {
   const normalized = platformCompatibility.normalizePathTextForComparison(path)
   const segments = normalized.split('/').filter((value) => !!value)
 
-  if (segments.isEmpty) {
-    return path
-  }
+  if (segments.isEmpty) return path
 
-  if (segments.length <= maxSegments) {
-    return segments.join('/')
-  }
+  if (segments.length <= maxSegments) return segments.join('/')
 
   return `…/${segments.slice(-maxSegments).join('/')}`
 }
@@ -97,9 +89,7 @@ function formatCategory(categoryId: string, locale?: AppLocale): string {
 }
 
 function formatCategories(categories: string[], locale?: AppLocale): Nullable<string> {
-  if (categories.isEmpty) {
-    return null
-  }
+  if (categories.isEmpty) return null
 
   const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
   return categories.map((category) => formatCategory(category, locale)).join(separator)
@@ -107,22 +97,16 @@ function formatCategories(categories: string[], locale?: AppLocale): Nullable<st
 
 function formatToolSpaceTarget(target: string, locale?: AppLocale): string {
   const match = /^(capability|category|tool|plugin):(.+)$/.exec(target)
-  if (!match) {
-    return target
-  }
+  if (!match) return target
 
   const [, kind, id] = match
-  if (kind === 'capability' || kind === 'category') {
-    return formatCategory(id, locale)
-  }
+  if (kind === 'capability' || kind === 'category') return formatCategory(id, locale)
 
   return id
 }
 
 function formatToolSpaceTargets(targets: string[], locale?: AppLocale): Nullable<string> {
-  if (targets.isEmpty) {
-    return null
-  }
+  if (targets.isEmpty) return null
 
   const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
   return targets.map((target) => formatToolSpaceTarget(target, locale)).join(separator)
@@ -143,9 +127,7 @@ function getPrimaryArgPreview(
     .filter((value): value is string => !!value && !value.isBlank)
     .map((value) => formatPath(value, pathFormatter))[0]
 
-  if (pathPreview) {
-    return pathPreview
-  }
+  if (pathPreview) return pathPreview
 
   const commandPreview = readString(args, 'command')
   const textPreview = [
@@ -157,27 +139,19 @@ function getPrimaryArgPreview(
     readString(args, 'title'),
   ].find((value): value is string => !!value && !value.isBlank)
 
-  if (textPreview) {
-    return normalizeInline(textPreview)
-  }
+  if (textPreview) return normalizeInline(textPreview)
 
   const paths = readStringArray(args, 'paths')
-  if (paths.length) {
-    return formatPath(paths[0], pathFormatter)
-  }
+  if (paths.length) return formatPath(paths[0], pathFormatter)
 
   const categoriesPreview = formatCategories(readStringArray(args, 'categories'), locale)
-  if (categoriesPreview) {
-    return categoriesPreview
-  }
+  if (categoriesPreview) return categoriesPreview
 
   const toolSpaceTargetsPreview = formatToolSpaceTargets(
     [...readStringArray(args, 'pageIn'), ...readStringArray(args, 'pageOut')],
     locale
   )
-  if (toolSpaceTargetsPreview) {
-    return toolSpaceTargetsPreview
-  }
+  if (toolSpaceTargetsPreview) return toolSpaceTargetsPreview
 
   return null
 }
@@ -208,9 +182,7 @@ export function getToolDetailItems(
     readString(args, 'title'),
   ]
   const pushDetail = (detail: Nullable<string>): void => {
-    if (!detail || detail.isBlank || details.includes(detail)) {
-      return
-    }
+    if (!detail || detail.isBlank || details.includes(detail)) return
 
     details.push(detail)
   }
@@ -224,9 +196,7 @@ export function getToolDetailItems(
     pushDetail(formatToolSpaceTarget(target, locale))
   )
 
-  if (!details.isEmpty) {
-    return details
-  }
+  if (!details.isEmpty) return details
 
   textValues.forEach((text) => pushDetail(text ? normalizeInline(text) : null))
 
@@ -237,16 +207,12 @@ function buildResultSummary(
   result: Nullable<Record<string, any>>,
   locale: AppLocale
 ): Nullable<string> {
-  if (!result) {
-    return null
-  }
+  if (!result) return null
 
   const count = readNumber(result, 'count')
-  if (isPresent(count)) {
-    return count === 0
+  if (isPresent(count)) return count === 0
       ? translateMessage(locale, 'toolSummary.noResults')
       : translateMessage(locale, 'toolSummary.resultCount', { count })
-  }
 
   return isFalse(result?.found) ? translateMessage(locale, 'toolSummary.noResults') : null
 }
@@ -263,9 +229,7 @@ function isFiniteTimestamp(value: any): value is number {
 export function getToolDurationMs(
   block: Pick<ToolCallBlock, 'startedAt' | 'finishedAt' | 'result'>
 ): Nullable<number> {
-  if (isFiniteTimestamp(block.startedAt) && isFiniteTimestamp(block.finishedAt)) {
-    return Math.max(0, block.finishedAt - block.startedAt)
-  }
+  if (isFiniteTimestamp(block.startedAt) && isFiniteTimestamp(block.finishedAt)) return Math.max(0, block.finishedAt - block.startedAt)
 
   return readDurationFromResult(block.result)
 }
@@ -277,23 +241,17 @@ function shouldShowToolDurationMs(durationMs: Nullable<number>): durationMs is n
 export function formatToolDurationMs(durationMs: number, locale: AppLocale): string {
   const safeDurationMs = Math.max(0, Math.round(durationMs))
 
-  if (safeDurationMs < 1000) {
-    return `${safeDurationMs}ms`
-  }
+  if (safeDurationMs < 1000) return `${safeDurationMs}ms`
 
   const totalSeconds = Math.max(1, Math.round(safeDurationMs / 1000))
-  if (totalSeconds < 60) {
-    return translateMessage(locale, 'status.elapsedSeconds', { seconds: totalSeconds })
-  }
+  if (totalSeconds < 60) return translateMessage(locale, 'status.elapsedSeconds', { seconds: totalSeconds })
 
   const totalMinutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
-  if (totalMinutes < 60) {
-    return translateMessage(locale, 'status.elapsedMinutesSeconds', {
+  if (totalMinutes < 60) return translateMessage(locale, 'status.elapsedMinutesSeconds', {
       minutes: totalMinutes,
       seconds,
     })
-  }
 
   return translateMessage(locale, 'status.elapsedHoursMinutes', {
     hours: Math.floor(totalMinutes / 60),
@@ -305,9 +263,7 @@ export function getToolStatusLabel(
   block: Pick<ToolCallBlock, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>,
   locale: AppLocale
 ): Nullable<string> {
-  if (block.isRunning) {
-    return translateMessage(locale, 'toolSummary.running')
-  }
+  if (block.isRunning) return translateMessage(locale, 'toolSummary.running')
 
   const durationMs = getToolDurationMs(block)
   return shouldShowToolDurationMs(durationMs) ? formatToolDurationMs(durationMs, locale) : null
@@ -317,9 +273,7 @@ export function getToolGroupStatusLabel(
   blocks: Array<Pick<ToolCallBlock, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
   locale: AppLocale
 ): Nullable<string> {
-  if (blocks.some((block) => block.isRunning)) {
-    return translateMessage(locale, 'toolSummary.running')
-  }
+  if (blocks.some((block) => block.isRunning)) return translateMessage(locale, 'toolSummary.running')
 
   const durations = blocks
     .map((block) => getToolDurationMs(block))
@@ -337,9 +291,7 @@ export function getMergedToolGroupStatusLabel(
   locale: AppLocale
 ): Nullable<string> {
   const statusLabel = getToolGroupStatusLabel(blocks, locale)
-  if (blocks.length <= 1) {
-    return statusLabel
-  }
+  if (blocks.length <= 1) return statusLabel
 
   const countLabel = `×${blocks.length}`
   return statusLabel ? `${statusLabel} · ${countLabel}` : countLabel
@@ -392,18 +344,12 @@ export function getToolDescription(
     return description.isBlank ? compactError : description
   }
 
-  if (block.isRunning) {
-    return detail ?? staticDescription ?? translateMessage(locale, 'toolSummary.running')
-  }
+  if (block.isRunning) return detail ?? staticDescription ?? translateMessage(locale, 'toolSummary.running')
 
   const resultSummary = getToolResultSummary(block, locale)
   const description = [detail, resultSummary].filter((value) => !!value).join(' · ')
-  if (!description.isBlank) {
-    return description
-  }
-  if (!isPresent(staticDescription)) {
-    return undefined
-  }
+  if (!description.isBlank) return description
+  if (!isPresent(staticDescription)) return undefined
   return staticDescription
 }
 
@@ -417,9 +363,7 @@ export function getToolGroupPreview(
     .filter((value): value is string => isNonBlankString(value))
     .filter((value, index, items) => items.indexOf(value) === index)
 
-  if (previews.isEmpty) {
-    return undefined
-  }
+  if (previews.isEmpty) return undefined
 
   const primary = previews[0]
   return blocks.length > 1

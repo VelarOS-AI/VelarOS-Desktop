@@ -354,9 +354,7 @@ export async function getFileStats(
   try {
     return await stat(path)
   } catch (error) {
-    if (isObject(error) && (error as { code?: unknown }).code === 'ENOENT') {
-      return null
-    }
+    if (isObject(error) && (error as { code?: unknown }).code === 'ENOENT') return null
     throw error
   }
 }
@@ -411,9 +409,7 @@ export async function findAvailableCommand(
   // 保持传入 commands 的优先级顺序，例如优先 libreoffice 再 soffice。
   for (const commandName of commands) {
     const command = byName.get(commandName)
-    if (command?.available) {
-      return command
-    }
+    if (command?.available) return command
   }
 
   return null
@@ -490,9 +486,7 @@ export async function findGeneratedOfficeFile(
   const normalizedExtension = extension.startsWith('.') ? extension.toLowerCase() : `.${extension}`
   const expectedPath = join(tempDir, expectedName)
   const expectedStats = await getFileStats(expectedPath)
-  if (expectedStats?.isFile()) {
-    return expectedPath
-  }
+  if (expectedStats?.isFile()) return expectedPath
 
   // 有些外部工具会改变输出文件名，兜底找目录里的第一个同类产物。
   const entries = await readdir(tempDir).catch(() => [])
@@ -540,8 +534,7 @@ export async function normalizeWordInputToDocx(input: {
   timeoutMs?: number
 }): Promise<NormalizeWordInputResult> {
   const sourceExtension = extname(input.inputPath).toLowerCase()
-  if (sourceExtension === '.docx') {
-    return {
+  if (sourceExtension === '.docx') return {
       success: true,
       input: {
         path: input.inputPath,
@@ -551,7 +544,6 @@ export async function normalizeWordInputToDocx(input: {
         tempDir: null,
       },
     }
-  }
 
   if (sourceExtension !== '.doc') {
     throw new AppError('VALIDATION', 'Word 输入文件扩展名必须是 .docx 或 .doc。')
@@ -573,14 +565,12 @@ export async function normalizeWordInputToDocx(input: {
     dirname(input.inputPath),
     input.timeoutMs ?? 180_000
   )
-  if (!commandResult.success) {
-    return {
+  if (!commandResult.success) return {
       success: false,
       originalPath: input.inputPath,
       tempDir,
       commandResult,
     }
-  }
 
   const generatedDocx = await findGeneratedOfficeFile(
     tempDir,

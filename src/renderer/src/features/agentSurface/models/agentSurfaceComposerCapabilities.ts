@@ -32,9 +32,7 @@ const AgentSurfaceComposerCapabilityOverrides: Partial<
 export function resolveAgentSurfaceComposerCapabilities(
   agentSurfaceId: LooseOptional<AgentSurfaceId>
 ): ChatComposerCapabilities {
-  if (!agentSurfaceId) {
-    return FullChatComposerCapabilities
-  }
+  if (!agentSurfaceId) return FullChatComposerCapabilities
 
   return AgentSurfaceComposerCapabilityOverrides[agentSurfaceId] ?? FullChatComposerCapabilities
 }

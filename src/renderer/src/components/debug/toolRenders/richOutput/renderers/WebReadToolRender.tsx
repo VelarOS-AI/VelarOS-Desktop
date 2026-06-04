@@ -53,11 +53,9 @@ export const WebReadToolRender = memo(function WebReadToolRender({
     badge = sourceId
   }
 
-  if (block.error) {
-    return (
+  if (block.error) return (
       <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richWebReadTitle')} />
     )
-  }
 
   return (
     <RichToolOutputCard

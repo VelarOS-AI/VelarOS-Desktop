@@ -285,22 +285,16 @@ export interface DetectTopicShiftOptions {
 export function detectTopicShift(options: DetectTopicShiftOptions): TopicShiftDetectionResult {
   const { draftText, recentMessages, skip = false } = options
 
-  if (skip) {
-    return buildResult(false, 'context-too-thin', 1, 0, 0, null)
-  }
+  if (skip) return buildResult(false, 'context-too-thin', 1, 0, 0, null)
 
-  if (!draftText || draftText.trim().isBlank) {
-    return buildResult(false, 'draft-too-thin', 1, 0, 0, null)
-  }
+  if (!draftText || draftText.trim().isBlank) return buildResult(false, 'draft-too-thin', 1, 0, 0, null)
 
   const draftTokens = tokenizeSignificantTokens(draftText)
   if (draftTokens.length < MIN_DRAFT_SIGNIFICANT_TOKENS) {
     // 太短的草稿（"再来一个"/"继续" 等）不足以判定话题，避免误报。
     // 但显式短语仍然可以触发（例如 "switch topic" 本身就是 explicit）。
     const matchedPhrase = findExplicitTopicSwitchPhrase(draftText)
-    if (matchedPhrase) {
-      return buildResult(true, 'explicit-phrase', 0, draftTokens.length, 0, matchedPhrase)
-    }
+    if (matchedPhrase) return buildResult(true, 'explicit-phrase', 0, draftTokens.length, 0, matchedPhrase)
     return buildResult(false, 'draft-too-thin', 1, draftTokens.length, 0, null)
   }
 
@@ -342,8 +336,7 @@ export function detectTopicShift(options: DetectTopicShiftOptions): TopicShiftDe
     )
   }
 
-  if (overlapScore < SHIFT_CONTAINMENT_THRESHOLD) {
-    return buildResult(
+  if (overlapScore < SHIFT_CONTAINMENT_THRESHOLD) return buildResult(
       true,
       'low-overlap',
       overlapScore,
@@ -351,7 +344,6 @@ export function detectTopicShift(options: DetectTopicShiftOptions): TopicShiftDe
       contextSet.size,
       matchedPhrase
     )
-  }
 
   return buildResult(
     false,

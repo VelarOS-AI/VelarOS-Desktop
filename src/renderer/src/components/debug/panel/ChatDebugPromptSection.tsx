@@ -17,13 +17,11 @@ interface ChatDebugPromptSectionProps {
 export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps): ReactElement {
   const { t, locale } = useI18n()
 
-  if (!snapshot?.systemPrompt) {
-    return (
+  if (!snapshot?.systemPrompt) return (
       <Paragraph spacing="none" className={styles.empty}>
         {t('debug.noPromptPreview')}
       </Paragraph>
     )
-  }
 
   return (
     <section className={styles.systemPromptSection}>

@@ -23,13 +23,11 @@ export function createMockProvider(cassette: EvalCassette): EvalProvider {
     cost: 'free',
     generate: (request: EvalGenerateRequest): Promise<EvalGenerateResult> => {
       const recorded = cassette[request.caseId]
-      if (!recorded) {
-        return Promise.reject(
+      if (!recorded) return Promise.reject(
           new EvalInfraError(
             `cassette 缺少用例 "${request.caseId}" 的录制；先用 eval:real 录制，再用于 mock 回放。`
           )
         )
-      }
       return Promise.resolve(recorded)
     },
   }
@@ -61,8 +59,7 @@ export function resolveRealProvider(env: NodeJS.ProcessEnv): EvalProvider {
  */
 function createAirJellyProvider(env: NodeJS.ProcessEnv): EvalProvider {
   const refreshToken = env.VELAROS_EVAL_AIRJELLY_REFRESH_TOKEN?.trim()
-  if (!refreshToken) {
-    return {
+  if (!refreshToken) return {
       id: 'airjelly',
       cost: 'paid',
       generate: (): Promise<EvalGenerateResult> =>
@@ -72,7 +69,6 @@ function createAirJellyProvider(env: NodeJS.ProcessEnv): EvalProvider {
           )
         ),
     }
-  }
 
   airJellyGatewayClient.configureHeadlessSession(refreshToken)
 

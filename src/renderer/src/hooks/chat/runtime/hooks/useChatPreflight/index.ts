@@ -32,15 +32,11 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
   })
 
   const validateBeforeSend = useCallback(async (): Promise<boolean> => {
-    if (runtimeStatus === 'awaiting-input' || runtimeStatus === 'awaiting-confirmation') {
-      return true
-    }
+    if (runtimeStatus === 'awaiting-input' || runtimeStatus === 'awaiting-confirmation') return true
 
     const result = await validateProviderPreflight()
 
-    if (!result.notice) {
-      return true
-    }
+    if (!result.notice) return true
 
     setPreflightNotice(result.notice)
     setPreflightFocus(result.focus)

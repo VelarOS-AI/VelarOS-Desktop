@@ -2,16 +2,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, resolve, sep } from 'node:path'
 
 function findProjectRoot(startDir) {
-  if (process.env.ARCH_GUARD_ROOT) {
-    return process.env.ARCH_GUARD_ROOT
-  }
+  if (process.env.ARCH_GUARD_ROOT) return process.env.ARCH_GUARD_ROOT
 
   let currentDir = startDir
 
   while (true) {
-    if (existsSync(resolve(currentDir, 'bun.lock')) && existsSync(resolve(currentDir, 'src'))) {
-      return currentDir
-    }
+    if (existsSync(resolve(currentDir, 'bun.lock')) && existsSync(resolve(currentDir, 'src'))) return currentDir
 
     const parentDir = dirname(currentDir)
     if (parentDir === currentDir) {
@@ -97,9 +93,7 @@ function hasNamedExport(source, exportName) {
 }
 
 function collectUiTokenNamesFromCssFile(filePath) {
-  if (!existsSync(filePath)) {
-    return []
-  }
+  if (!existsSync(filePath)) return []
 
   return [...readFileSync(filePath, 'utf-8').matchAll(/(--ui-[\w-]+)\s*:/g)].map(
     (match) => match[1]

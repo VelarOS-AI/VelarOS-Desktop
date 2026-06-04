@@ -20,9 +20,7 @@ export function useChatExecutionFailureHandler({
   discardSessionStreamState,
 }: UseChatExecutionFailureHandlerParams): (sessionId: string, error: any) => void {
   return useMemoizedFn((sessionId: string, error: any): void => {
-    if (!isSessionStreaming(sessionId)) {
-      return
-    }
+    if (!isSessionStreaming(sessionId)) return
 
     const appError = AppError.from(error, 'IPC')
     const message = formatChatErrorMessage(appError, locale)

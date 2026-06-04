@@ -117,9 +117,7 @@ const runVerificationPlan = defineWorkspaceVelaTool<{
         cwd,
         operation: '执行项目验证计划',
       })
-      if (authorization) {
-        return buildWorkspaceMutationSkippedResult(authorization)
-      }
+      if (authorization) return buildWorkspaceMutationSkippedResult(authorization)
     }
 
     // 未传 changedPaths 时从 session/Git 推断，保持验证范围贴近当前改动。
@@ -278,9 +276,7 @@ const runCommand = defineWorkspaceVelaTool<{
         cwd,
         operation: `运行可能修改文件的命令：${command}`,
       })
-      if (authorization) {
-        return buildWorkspaceMutationSkippedResult(authorization)
-      }
+      if (authorization) return buildWorkspaceMutationSkippedResult(authorization)
     }
 
     const run = () =>
@@ -291,9 +287,7 @@ const runCommand = defineWorkspaceVelaTool<{
       )
     // allowDangerous 参数来自策略分析，workspace 层据此决定是否放行危险命令。
     const result = cwd ? await runWithDirectory(ctx, cwd, run) : await run()
-    if (!result.backgroundProcess) {
-      return result
-    }
+    if (!result.backgroundProcess) return result
 
     // 后台命令补充端口、原因和是否自动转后台，便于 UI 后续展示/停止。
     return {

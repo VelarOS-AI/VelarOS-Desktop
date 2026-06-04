@@ -58,21 +58,13 @@ class RecoveryRunPlanner {
   private resolveMissingCapabilityAction(
     pageFaults: readonly ToolPageFault[] = []
   ): RecoveryRunPlan['missingCapability']['action'] {
-    if (pageFaults.some((fault) => fault.recoveryHint === 'stop')) {
-      return 'stop'
-    }
+    if (pageFaults.some((fault) => fault.recoveryHint === 'stop')) return 'stop'
 
-    if (pageFaults.some((fault) => fault.recoveryHint === 'request-user-action')) {
-      return 'request-user-action'
-    }
+    if (pageFaults.some((fault) => fault.recoveryHint === 'request-user-action')) return 'request-user-action'
 
-    if (pageFaults.some((fault) => fault.recoveryHint === 'request-approval')) {
-      return 'request-user-action'
-    }
+    if (pageFaults.some((fault) => fault.recoveryHint === 'request-approval')) return 'request-user-action'
 
-    if (pageFaults.some((fault) => fault.recoveryHint === 'page-out-other-tools')) {
-      return 'discover'
-    }
+    if (pageFaults.some((fault) => fault.recoveryHint === 'page-out-other-tools')) return 'discover'
 
     return 'discover'
   }
@@ -81,9 +73,7 @@ class RecoveryRunPlanner {
     requiresWorkspaceEvidence?: boolean
     workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
   }): RecoveryRunPlan['staleEvidence']['action'] {
-    if (!input.requiresWorkspaceEvidence || !input.workspaceEvidenceSnapshot?.hasWorkspaceInspection) {
-      return 'none'
-    }
+    if (!input.requiresWorkspaceEvidence || !input.workspaceEvidenceSnapshot?.hasWorkspaceInspection) return 'none'
 
     return input.workspaceEvidenceSnapshot.needsChangeInspection ? 'reread-workspace' : 'none'
   }

@@ -92,9 +92,7 @@ class TeamRouter {
       'providerRuntimeConfigs' | 'thinkingDepth' | 'teamModelMatrix' | 'openRouter'
     >
   ): TeamModelRouteResult {
-    if (!isOpenRouterCompatibleProvider(chatConfig.provider)) {
-      return this.resolveSharedChatModelRoute(workerType, category, chatConfig, systemConfig)
-    }
+    if (!isOpenRouterCompatibleProvider(chatConfig.provider)) return this.resolveSharedChatModelRoute(workerType, category, chatConfig, systemConfig)
 
     const workerConfig = this.createOpenRouterWorkerConfig(
       systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
@@ -240,9 +238,7 @@ class TeamRouter {
       !isOpenRouterCompatibleProvider(route.runtimeOverride.provider) ||
       route.runtimeOverride.model !== OpenRouterAutoModelId ||
       !allowedModels.length
-    ) {
-      return null
-    }
+    ) return null
 
     return {
       runtimeOverride: {
@@ -381,9 +377,7 @@ class TeamRouter {
       (provider): provider is ChatProviderId => provider !== chatProvider
     )
 
-    if (isOpenRouterCompatibleProvider(chatProvider)) {
-      return [chatProvider]
-    }
+    if (isOpenRouterCompatibleProvider(chatProvider)) return [chatProvider]
 
     if (workerConfig.provider === 'chat-config') {
       // 跟随聊天配置时，当前 chat provider 排第一。
@@ -426,35 +420,23 @@ class TeamRouter {
       const primaryHealthy = args.healthy.find(
         (candidate) => candidate.runtimeConfig.provider === args.primaryProvider
       )
-      if (primaryHealthy) {
-        return primaryHealthy
-      }
+      if (primaryHealthy) return primaryHealthy
 
-      if (!args.healthy.isEmpty) {
-        return this.pickHighestScoredCandidate(args.healthy)
-      }
+      if (!args.healthy.isEmpty) return this.pickHighestScoredCandidate(args.healthy)
 
       const primaryAvailable = args.available.find(
         (candidate) => candidate.runtimeConfig.provider === args.primaryProvider
       )
-      if (primaryAvailable) {
-        return primaryAvailable
-      }
+      if (primaryAvailable) return primaryAvailable
 
-      if (!args.available.isEmpty) {
-        return this.pickHighestScoredCandidate(args.available)
-      }
+      if (!args.available.isEmpty) return this.pickHighestScoredCandidate(args.available)
 
       return this.pickHighestScoredCandidate(args.fallback)
     }
 
-    if (!args.healthy.isEmpty) {
-      return this.pickHighestScoredCandidate(args.healthy)
-    }
+    if (!args.healthy.isEmpty) return this.pickHighestScoredCandidate(args.healthy)
 
-    if (!args.available.isEmpty) {
-      return this.pickHighestScoredCandidate(args.available)
-    }
+    if (!args.available.isEmpty) return this.pickHighestScoredCandidate(args.available)
 
     return this.pickHighestScoredCandidate(args.fallback)
   }
@@ -484,18 +466,12 @@ class TeamRouter {
 
   /** 判断 provider 是否启用且有可用 API key。 */
   private isProviderConfigured(candidate: AgentProviderRuntimeConfig): boolean {
-    if (!candidate.enabled) {
-      return false
-    }
+    if (!candidate.enabled) return false
 
     const preset = getModelProviderManifest(candidate.provider)
-    if (preset.apiKeyOptional) {
-      return true
-    }
+    if (preset.apiKeyOptional) return true
 
-    if (!candidate.apiKey.isBlank) {
-      return true
-    }
+    if (!candidate.apiKey.isBlank) return true
 
     const envName = getChatProviderApiKeyEnv(candidate.provider)
     return !!envName && !String(process.env[envName] ?? '').isBlank
@@ -516,15 +492,11 @@ class TeamRouter {
     orderIndex: number
     providerCount: number
   }): number {
-    if (args.providerCount <= 1) {
-      return 0
-    }
+    if (args.providerCount <= 1) return 0
 
     const normalizedOrder = 1 - args.orderIndex / Math.max(args.providerCount - 1, 1)
 
-    if (args.workerConfig.provider !== 'auto') {
-      return normalizedOrder * 0.08
-    }
+    if (args.workerConfig.provider !== 'auto') return normalizedOrder * 0.08
 
     const baseBonus = args.strategy === 'fast' ? 0.12 : args.strategy === 'balanced' ? 0.08 : 0.05
     let bonus = normalizedOrder * baseBonus

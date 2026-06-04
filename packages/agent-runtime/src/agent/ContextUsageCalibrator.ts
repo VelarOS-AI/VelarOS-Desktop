@@ -31,9 +31,7 @@ class ContextUsageCalibrator {
 
   /** 返回某模型当前的校准系数；未学习过时为 1。 */
   public getFactor(model: string): number {
-    if (!model) {
-      return DefaultCalibrationFactor
-    }
+    if (!model) return DefaultCalibrationFactor
 
     return this.factorByModel.get(model) ?? DefaultCalibrationFactor
   }
@@ -51,9 +49,7 @@ class ContextUsageCalibrator {
       !isFiniteNumber(actualInputTokens) ||
       predictedInputTokens <= 0 ||
       actualInputTokens <= 0
-    ) {
-      return
-    }
+    ) return
 
     const residual = (actualInputTokens / predictedInputTokens).clamp(MinResidual, MaxResidual)
     const current = this.getFactor(model)

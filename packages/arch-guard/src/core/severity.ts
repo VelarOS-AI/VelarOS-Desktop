@@ -25,9 +25,7 @@ function maxSeverity(a: SeverityLevel, b: SeverityLevel): SeverityLevel {
 
 /** 把任意字符串收窄到合法 SeverityLevel，无法识别时返回 fallback。 */
 function coerceSeverity(value: unknown, fallback: SeverityLevel = 'error'): SeverityLevel {
-  if (value === 'error' || value === 'warning' || value === 'info' || value === 'off') {
-    return value
-  }
+  if (value === 'error' || value === 'warning' || value === 'info' || value === 'off') return value
   return fallback
 }
 

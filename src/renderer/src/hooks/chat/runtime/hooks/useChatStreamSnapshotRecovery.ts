@@ -35,9 +35,7 @@ export function useChatStreamSnapshotRecovery({
         }))
         const snapshots = await rendererIpc.chat.getChatStreamSnapshots({ cursors })
 
-        if (!isActive(generation)) {
-          return
-        }
+        if (!isActive(generation)) return
 
         for (const snapshot of snapshots) {
           applyStreamSnapshot(snapshot)

@@ -46,9 +46,7 @@ export function useWorkbenchChatActionBridge({
 
   const consumeDraftHandoff = useCallback((): void => {
     const handoff = takeWorkbenchChatDraftHandoff()
-    if (!handoff) {
-      return
-    }
+    if (!handoff) return
 
     onDraftHandoffLatest.current(handoff.prompt)
     setPendingActionRunId(handoff.actionRunId)
@@ -69,13 +67,9 @@ export function useWorkbenchChatActionBridge({
   useEventListener('storage', handleWorkbenchChatDraftStorage)
 
   useEffect(() => {
-    if (!activeActionRunId || !runtime.lastRunFinishedAt) {
-      return
-    }
+    if (!activeActionRunId || !runtime.lastRunFinishedAt) return
 
-    if (!['completed', 'failed', 'aborted'].includes(runtime.status)) {
-      return
-    }
+    if (!['completed', 'failed', 'aborted'].includes(runtime.status)) return
 
     const latestAssistantMessage = [...messages]
       .reverse()

@@ -61,29 +61,17 @@ class ProcessStore {
       .map((line) => this.parseProcessLine(line))
       .filter((row): row is ParsedProcessRow => isPresent(row))
       .filter((row) => {
-        if (pidSet && !pidSet.has(row.pid)) {
-          return false
-        }
+        if (pidSet && !pidSet.has(row.pid)) return false
 
-        if (expectedUser && row.user !== expectedUser) {
-          return false
-        }
+        if (expectedUser && row.user !== expectedUser) return false
 
-        if (normalizedName && !row.name.toLowerCase().includes(normalizedName)) {
-          return false
-        }
+        if (normalizedName && !row.name.toLowerCase().includes(normalizedName)) return false
 
-        if (normalizedCommand && !row.command.toLowerCase().includes(normalizedCommand)) {
-          return false
-        }
+        if (normalizedCommand && !row.command.toLowerCase().includes(normalizedCommand)) return false
 
-        if (row.cpuPercent < minCpuPercent) {
-          return false
-        }
+        if (row.cpuPercent < minCpuPercent) return false
 
-        if (row.memoryBytes < minMemoryBytes) {
-          return false
-        }
+        if (row.memoryBytes < minMemoryBytes) return false
 
         return true
       })
@@ -131,9 +119,7 @@ class ProcessStore {
       )
 
       for (const line of stdout.split(/\r?\n/)) {
-        if (line.startsWith('n')) {
-          return line.slice(1).trim() || null
-        }
+        if (line.startsWith('n')) return line.slice(1).trim() || null
       }
 
       return null
@@ -146,18 +132,14 @@ class ProcessStore {
   /** 解析平台进程命令的一行输出，不符合预期的行直接忽略。 */
   private parseProcessLine(line: string): Nullable<ParsedProcessRow> {
     const trimmedLine = line.trimEnd()
-    if (!trimmedLine) {
-      return null
-    }
+    if (!trimmedLine) return null
 
     const match =
       /^\s*(\d+)\s+(\d+)\s+(\S+)\s+([A-Za-z]{3}\s+[A-Za-z]{3}\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(\S+)\s+([0-9.]+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(
         trimmedLine
       )
 
-    if (!match) {
-      return null
-    }
+    if (!match) return null
 
     return {
       pid: Number(match[1]),
@@ -183,13 +165,9 @@ class ProcessStore {
 
   /** 解析用户过滤条件；onlyCurrentUser 会回退到当前系统用户。 */
   private resolveExpectedUser(options: SystemProcessQueryOptions): Nullable<string> {
-    if (options.user?.trim()) {
-      return options.user.trim()
-    }
+    if (options.user?.trim()) return options.user.trim()
 
-    if (!options.onlyCurrentUser) {
-      return null
-    }
+    if (!options.onlyCurrentUser) return null
 
     try {
       return userInfo().username

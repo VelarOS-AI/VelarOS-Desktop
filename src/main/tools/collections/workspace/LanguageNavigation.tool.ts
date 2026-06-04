@@ -355,9 +355,7 @@ const findImporters = defineWorkspaceVelaTool<FindImportersInput & {
     ),
   }),
   execute: async (input, ctx) => {
-    if (!input.targetPath && !input.specifier) {
-      return { error: 'targetPath 和 specifier 至少需要提供一个。' }
-    }
+    if (!input.targetPath && !input.specifier) return { error: 'targetPath 和 specifier 至少需要提供一个。' }
     return runWithDirectory(ctx, input.cwd, async () => {
       const services = selectLanguageServices(input)
       const results = await Promise.all(

@@ -89,16 +89,12 @@ export function createTextAdapter(): FileAdapter {
     },
     resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
       const content = input.snapshot.content ?? "";
-      if (input.baseRevision && input.baseRevision !== input.snapshot.revision) {
-        return { status: "not_found", reason: `baseRevision 不匹配：${input.baseRevision} != ${input.snapshot.revision}` };
-      }
+      if (input.baseRevision && input.baseRevision !== input.snapshot.revision) return { status: "not_found", reason: `baseRevision 不匹配：${input.baseRevision} != ${input.snapshot.revision}` };
       const exact = input.target?.exactSnippet;
       if (exact) {
         const found = uniqueIndexOf(content, exact);
         const expected = input.expectedMatches ?? 1;
-        if (found.count === expected) {
-          return { status: "resolved", target: makeTarget(input.snapshot, { startOffset: found.index, endOffset: found.index + exact.length }, input, 0.99) };
-        }
+        if (found.count === expected) return { status: "resolved", target: makeTarget(input.snapshot, { startOffset: found.index, endOffset: found.index + exact.length }, input, 0.99) };
         if (found.count > expected) {
           const candidates: ResolvedTarget[] = [];
           let from = 0;

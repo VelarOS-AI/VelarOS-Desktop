@@ -10,19 +10,13 @@ export function appendChatDraftText(currentValue: string, text: string): string 
 }
 
 export function claimInsertChatDraftText(event: Event): Nullable<string> {
-  if (!(event instanceof CustomEvent)) {
-    return null
-  }
+  if (!(event instanceof CustomEvent)) return null
 
   const detail = event.detail as Nullable<InsertChatDraftEventDetail>
-  if (!detail || detail.handled) {
-    return null
-  }
+  if (!detail || detail.handled) return null
 
   const text = isString(detail.text) ? detail.text : ''
-  if (text.isBlank) {
-    return null
-  }
+  if (text.isBlank) return null
 
   detail.handled = true
   return text

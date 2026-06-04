@@ -124,9 +124,7 @@ export class MemoryMutation {
    */
   public async setMemoryArchived(memoryId: string, archived: boolean): Promise<MemoryRecord> {
     const existing = this.getMemoryOrThrow(memoryId)
-    if (existing.archived === archived) {
-      return existing
-    }
+    if (existing.archived === archived) return existing
 
     const now = Date.now()
     this.repository.setMemoryArchived(memoryId, archived, now)

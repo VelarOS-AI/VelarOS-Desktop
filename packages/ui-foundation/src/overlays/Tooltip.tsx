@@ -69,9 +69,7 @@ export const TooltipContent = forwardRef<
 TooltipContent.displayName = TooltipPrimitive.Content.displayName
 
 function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
-  if (!ref) {
-    return
-  }
+  if (!ref) return
 
   if (isFunction(ref)) {
     ref(value)
@@ -122,9 +120,7 @@ export function BubbleTooltip({
 }: BubbleTooltipProps): ReactElement {
   const [portalContainer, setPortalContainer] = useState<Nullable<HTMLElement>>(null)
   const handleTriggerRef = useCallback((node: Nullable<HTMLElement>): void => {
-    if (!node) {
-      return
-    }
+    if (!node) return
 
     const nextContainer = node.ownerDocument.body
     setPortalContainer((currentContainer) =>

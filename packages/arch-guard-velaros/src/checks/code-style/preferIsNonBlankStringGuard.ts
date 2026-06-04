@@ -123,9 +123,7 @@ function formatNonBlankOperand(expression: ts.Expression, sourceFile: ts.SourceF
     ts.isPropertyAccessExpression(expression) ||
     ts.isElementAccessExpression(expression) ||
     ts.isMetaProperty(expression)
-  ) {
-    return text
-  }
+  ) return text
   return `(${text})`
 }
 

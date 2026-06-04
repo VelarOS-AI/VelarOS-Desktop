@@ -50,6 +50,7 @@ class SystemCommands {
     const shellPath = shellEnvService.getShellPath(shellEnv)
     const startedAt = Date.now()
     const runId = randomUUID()
+    const sessionId = toNullable(options.sessionId?.trim())
 
     // 命令流水是诊断辅助，写库失败不能阻断真实命令执行。
     this.safeRecordCommandStart(
@@ -57,7 +58,8 @@ class SystemCommands {
       normalizedCommand,
       cwdPath,
       startedAt,
-      !!options.background
+      !!options.background,
+      sessionId
     )
 
     log.info('system command start', {
@@ -68,17 +70,16 @@ class SystemCommands {
     })
 
     // 后台命令只负责启动和登记，不在请求里等待业务进程退出。
-    if (options.background) {
-      return this.runBackgroundCommand(
+    if (options.background) return this.runBackgroundCommand(
         runId,
         normalizedCommand,
         cwdPath,
         shellEnv,
         shellPath,
         startedAt,
-        options.maxOutputChars
+        options.maxOutputChars,
+        sessionId
       )
-    }
 
     const shellSpec = this.commandHelper.getShellSpec(normalizedCommand, shellPath)
     const stdoutBuffer = this.commandHelper.createOutputBuffer(options.maxOutputChars)
@@ -203,7 +204,8 @@ class SystemCommands {
     shellEnv: NodeJS.ProcessEnv,
     shellPath: string,
     startedAt: number,
-    maxOutputChars?: number
+    maxOutputChars?: number,
+    sessionId: Nullable<string> = null
   ): Promise<SystemCommandResult> {
     const logPath = join(
       tmpdir(),
@@ -279,6 +281,8 @@ class SystemCommands {
           truncated,
           success,
           backgroundProcess: {
+            taskId: runId,
+            sessionId,
             pid,
             logPath,
             ports: [],
@@ -377,7 +381,8 @@ class SystemCommands {
     command: string,
     cwd: string,
     startedAt: number,
-    background: boolean
+    background: boolean,
+    sessionId: Nullable<string>
   ): void {
     try {
       systemCommandJournalStore.recordCommandStart({
@@ -387,6 +392,7 @@ class SystemCommands {
         cwd,
         startedAt,
         background,
+        sessionId: sessionId ?? undefined,
       })
     } catch (error) {
       log.warn('failed to record system command start', error)
@@ -408,9 +414,7 @@ class SystemCommands {
     result: SystemCommandResult,
     startedAt: number
   ): void {
-    if (!result.backgroundProcess?.pid) {
-      return
-    }
+    if (!result.backgroundProcess?.pid) return
 
     try {
       systemBackgroundTaskStore.recordBackgroundTask({

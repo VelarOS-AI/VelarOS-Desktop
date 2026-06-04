@@ -10,9 +10,7 @@ let browserAddressLog: Nullable<ReturnType<typeof Log.tag>> = null
 
 function getBrowserAddressLog(): Nullable<ReturnType<typeof Log.tag>> {
   // @arch-guard:suspend velaros/code-style/forbid-redundant-strict-literal-comparison 理由：该纯工具可在未加载全局日志器的测试环境中执行。
-  if (typeof Log === 'undefined') {
-    return null
-  }
+  if (typeof Log === 'undefined') return null
 
   browserAddressLog ??= Log.tag('browser-address-utils')
   return browserAddressLog
@@ -21,17 +19,13 @@ function getBrowserAddressLog(): Nullable<ReturnType<typeof Log.tag>> {
 /** 规范化缺失或不支持的浏览器地址；渲染层用 undefined 表示缺失。 */
 export function normalizeBrowserDisplayUrl(url?: LooseOptional<string>): LooseOptional<string> {
   const value = url?.trim()
-  if (!value || BrowserInvalidUrlLiterals.has(value.toLowerCase())) {
-    return undefined
-  }
+  if (!value || BrowserInvalidUrlLiterals.has(value.toLowerCase())) return undefined
 
   const normalizedValue = value.toLowerCase()
   if (
     BrowserPlaceholderUrls.has(normalizedValue) ||
     normalizedValue.startsWith('chrome-error://')
-  ) {
-    return undefined
-  }
+  ) return undefined
 
   return value
 }
@@ -47,9 +41,7 @@ export function resolveBrowserNavigationInput(
   input?: LooseOptional<string>
 ): LooseOptional<string> {
   const value = normalizeBrowserDisplayUrl(input)
-  if (!value) {
-    return undefined
-  }
+  if (!value) return undefined
 
   const candidate = getBrowserUrlCandidate(value)
 
@@ -70,17 +62,13 @@ export function resolveBrowserNavigationInput(
 
 export function getBrowserSiteKey(url?: LooseOptional<string>): LooseOptional<string> {
   const displayUrl = normalizeBrowserDisplayUrl(url)
-  if (!displayUrl) {
-    return undefined
-  }
+  if (!displayUrl) return undefined
 
   const candidate = getBrowserUrlCandidate(displayUrl)
 
   try {
     const parsedUrl = new URL(candidate)
-    if (isLocalBrowserUrl(parsedUrl)) {
-      return `local://${parsedUrl.host.toLowerCase()}`
-    }
+    if (isLocalBrowserUrl(parsedUrl)) return `local://${parsedUrl.host.toLowerCase()}`
 
     const siteHost = getBrowserSiteHost(parsedUrl.hostname)
     return siteHost
@@ -125,21 +113,13 @@ export function areBrowserSiteUrlsEquivalent(
 
 export function formatBrowserAddressLabel(url: LooseOptional<string>, fallback: string): string {
   const displayUrl = normalizeBrowserDisplayUrl(url)
-  if (!displayUrl) {
-    return fallback
-  }
+  if (!displayUrl) return fallback
 
   try {
     const parsedUrl = new URL(displayUrl)
-    if (parsedUrl.protocol === 'file:') {
-      return formatFileAddressPath(parsedUrl) || parsedUrl.href || fallback
-    }
-    if (parsedUrl.host) {
-      return parsedUrl.host
-    }
-    if (parsedUrl.origin && parsedUrl.origin !== 'null') {
-      return parsedUrl.origin
-    }
+    if (parsedUrl.protocol === 'file:') return formatFileAddressPath(parsedUrl) || parsedUrl.href || fallback
+    if (parsedUrl.host) return parsedUrl.host
+    if (parsedUrl.origin && parsedUrl.origin !== 'null') return parsedUrl.origin
 
     return parsedUrl.href || fallback
   } catch (error) {
@@ -152,9 +132,7 @@ export function formatBrowserAddressLabel(url: LooseOptional<string>, fallback: 
 function formatFileAddressPath(url: URL): string | undefined {
   try {
     const pathname = decodeURIComponent(url.pathname)
-    if (!pathname) {
-      return undefined
-    }
+    if (!pathname) return undefined
 
     return /^\/[a-z]:\//i.test(pathname) ? pathname.slice(1) : pathname
   } catch (error) {

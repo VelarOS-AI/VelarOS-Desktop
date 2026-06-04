@@ -39,9 +39,7 @@ class WorkspaceSnapshotService {
   /** 某根是否支持文件级快照（是否 git 工作树；结果按根目录缓存）。 */
   public async isSupported(root: string): Promise<boolean> {
     const cached = this.availability.get(root)
-    if (isPresent(cached)) {
-      return cached
-    }
+    if (isPresent(cached)) return cached
     const available = await this.gitEngine.isAvailable(root)
     this.availability.set(root, available)
     return available

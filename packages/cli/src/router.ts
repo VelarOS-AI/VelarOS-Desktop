@@ -55,8 +55,7 @@ export async function runVelarosCli(
 
   try {
     await ensureVelarosCliRuntime()
-    if (namespace === 'help' || namespace === '--help' || namespace === '-h') {
-      return formatVelarosCliSuccess({
+    if (namespace === 'help' || namespace === '--help' || namespace === '-h') return formatVelarosCliSuccess({
         namespace: 'root',
         command: 'help',
         cwd,
@@ -67,7 +66,6 @@ export async function runVelarosCli(
         json,
         text: NamespaceHelp,
       })
-    }
 
     const childArgv = argv.slice(1)
     const runNamespace = NamespaceRunners[namespace]

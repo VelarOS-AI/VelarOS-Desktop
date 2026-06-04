@@ -142,9 +142,7 @@ class ChatPayloadStore {
    */
   public async loadSessionPayloads(sessionId: string): Promise<ChatSessionWorkspacePayloadSnapshot> {
     const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) {
-      return this.emptySnapshot(normalizedSessionId)
-    }
+    if (!normalizedSessionId) return this.emptySnapshot(normalizedSessionId)
 
     return {
       sessionId: normalizedSessionId,
@@ -163,9 +161,7 @@ class ChatPayloadStore {
   /** 同步加载 payload snapshot，供 beforeunload 与 normalizeSnapshotForSaveSync 使用。 */
   private loadSessionPayloadsSync(sessionId: string): ChatSessionWorkspacePayloadSnapshot {
     const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) {
-      return this.emptySnapshot(normalizedSessionId)
-    }
+    if (!normalizedSessionId) return this.emptySnapshot(normalizedSessionId)
 
     return {
       sessionId: normalizedSessionId,
@@ -266,9 +262,7 @@ class ChatPayloadStore {
     dir: string,
     expectedRole: SerializedMessage['role']
   ): Record<string, SerializedMessage> {
-    if (!existsSync(dir)) {
-      return {}
-    }
+    if (!existsSync(dir)) return {}
     return Object.fromEntries(
       readdirSyncSafe(dir)
         .map((file) =>
@@ -296,9 +290,7 @@ class ChatPayloadStore {
 
   /** {@link loadToolBlobs} 同步版。 */
   private loadToolBlobsSync(dir: string): Record<string, ChatSessionWorkspaceToolResultPayload> {
-    if (!existsSync(dir)) {
-      return {}
-    }
+    if (!existsSync(dir)) return {}
     return Object.fromEntries(
       readdirSyncSafe(dir)
         .map((file) => this.normalizeToolBlob(readFileSync(join(dir, file), 'utf-8')))
@@ -318,9 +310,7 @@ class ChatPayloadStore {
         !isString(parsed.key) ||
         !parsed.message ||
         !isObject(parsed.message)
-      ) {
-        return null
-      }
+      ) return null
       const normalized = this.normalizeSerializedMessages({ [parsed.key]: parsed.message }, expectedRole)
       const message = normalized[parsed.key]
       return message ? [parsed.key, message] : null
@@ -338,9 +328,7 @@ class ChatPayloadStore {
         !isString(parsed.key) ||
         !parsed.payload ||
         !isObject(parsed.payload)
-      ) {
-        return null
-      }
+      ) return null
       const payload = this.normalizeToolResultPayload(parsed.payload)
       return payload ? [parsed.key, payload] : null
     } catch {
@@ -361,9 +349,7 @@ class ChatPayloadStore {
 
   /** {@link deleteUnreferencedBlobs} 同步版。 */
   private deleteUnreferencedBlobsSync(dir: string, keys: Set<string>): void {
-    if (!existsSync(dir)) {
-      return
-    }
+    if (!existsSync(dir)) return
     const referenced = new Set(Array.from(keys, (key) => `${this.hashKey(key)}.json`))
     for (const file of readdirSyncSafe(dir)) {
       if (!referenced.has(file)) {
@@ -381,18 +367,14 @@ class ChatPayloadStore {
   private async writeJsonBlobIfChanged<T>(path: string, payload: T): Promise<void> {
     const content = JSON.stringify(payload)
     const existing = await readFile(path, 'utf-8').catch(() => null)
-    if (existing === content) {
-      return
-    }
+    if (existing === content) return
     await writeJsonFileAtomically(path, payload)
   }
 
   /** {@link writeJsonBlobIfChanged} 同步版。 */
   private writeJsonBlobIfChangedSync<T>(path: string, payload: T): void {
     const content = JSON.stringify(payload)
-    if (existsSync(path) && readFileSync(path, 'utf-8') === content) {
-      return
-    }
+    if (existsSync(path) && readFileSync(path, 'utf-8') === content) return
     writeJsonFileAtomicallySync(path, payload)
   }
 
@@ -463,9 +445,7 @@ class ChatPayloadStore {
     options: SaveSessionPayloadOptions
   ): Promise<ChatSessionWorkspacePayloadSnapshot> {
     const normalized = this.normalizeSnapshot(snapshot)
-    if (!options.preserveContentAddressedToolResults) {
-      return normalized
-    }
+    if (!options.preserveContentAddressedToolResults) return normalized
 
     const existing = await this.loadSessionPayloads(normalized.sessionId)
     return this.mergeContentAddressedToolResults(existing, normalized)
@@ -477,9 +457,7 @@ class ChatPayloadStore {
     options: SaveSessionPayloadOptions
   ): ChatSessionWorkspacePayloadSnapshot {
     const normalized = this.normalizeSnapshot(snapshot)
-    if (!options.preserveContentAddressedToolResults) {
-      return normalized
-    }
+    if (!options.preserveContentAddressedToolResults) return normalized
 
     const existing = this.loadSessionPayloadsSync(normalized.sessionId)
     return this.mergeContentAddressedToolResults(existing, normalized)
@@ -534,9 +512,7 @@ class ChatPayloadStore {
     messages: Record<string, SerializedMessage> | undefined,
     expectedRole: SerializedMessage['role']
   ): Record<string, SerializedMessage> {
-    if (!messages || !isObject(messages)) {
-      return {}
-    }
+    if (!messages || !isObject(messages)) return {}
 
     return Object.fromEntries(
       Object.entries(messages).filter(
@@ -555,15 +531,11 @@ class ChatPayloadStore {
   private normalizeToolResults(
     toolResults: Record<string, any> | undefined
   ): Record<string, ChatSessionWorkspaceToolResultPayload> {
-    if (!toolResults || !isObject(toolResults)) {
-      return {}
-    }
+    if (!toolResults || !isObject(toolResults)) return {}
 
     return Object.fromEntries(
       Object.entries(toolResults).flatMap(([toolCallId, payload]) => {
-        if (!toolCallId.trim()) {
-          return []
-        }
+        if (!toolCallId.trim()) return []
 
         const normalizedPayload = this.normalizeToolResultPayload(payload)
         return normalizedPayload ? [[toolCallId, normalizedPayload] as const] : []
@@ -575,9 +547,7 @@ class ChatPayloadStore {
   private normalizeToolResultPayload(
     payload: any
   ): Nullable<ChatSessionWorkspaceToolResultPayload> {
-    if (!isPlainObject(payload)) {
-      return null
-    }
+    if (!isPlainObject(payload)) return null
 
     const serializedResult = payload.serializedResult
     const displayResult = payload.displayResult
@@ -585,9 +555,7 @@ class ChatPayloadStore {
       !isString(serializedResult) ||
       serializedResult.isBlank ||
       Object.is(displayResult, undefined)
-    ) {
-      return null
-    }
+    ) return null
 
     const normalized: ChatSessionWorkspaceToolResultPayload = {
       serializedResult,

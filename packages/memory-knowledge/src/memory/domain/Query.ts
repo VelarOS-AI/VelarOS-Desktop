@@ -104,9 +104,7 @@ export class MemoryQuery {
         MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT
       )
 
-      if (candidateMemoryIds.isEmpty) {
-        return this.buildResults(limit, textScores, vectorScores, now)
-      }
+      if (candidateMemoryIds.isEmpty) return this.buildResults(limit, textScores, vectorScores, now)
 
       // 先用 SQLite 找出当前 embedding runtime 下可搜索的记忆 id，再去 LanceDB 做向量召回。
       const queryVector = await this.embeddingService.embedText(query)
@@ -173,9 +171,7 @@ export class MemoryQuery {
     }
 
     const mergedCandidates = [...merged.values()]
-    if (mergedCandidates.isEmpty) {
-      return []
-    }
+    if (mergedCandidates.isEmpty) return []
 
     const memoryIds = mergedCandidates.map((candidate) => candidate.memoryId)
     const memories = this.repository.findMemoriesByIds(memoryIds)
@@ -197,9 +193,7 @@ export class MemoryQuery {
       .sort((left, right) => right.score - left.score)
       .slice(0, limit)
 
-    if (rankedCandidates.isEmpty) {
-      return []
-    }
+    if (rankedCandidates.isEmpty) return []
 
     this.repository.touchMemories(
       rankedCandidates.map((candidate) => candidate.memoryId),

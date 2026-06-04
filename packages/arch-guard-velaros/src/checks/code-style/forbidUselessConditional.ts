@@ -147,9 +147,7 @@ function readIfReturnsBooleanPair(
     if (
       !parentBlock ||
       (!ts.isBlock(parentBlock) && !ts.isSourceFile(parentBlock))
-    ) {
-      return undefined
-    }
+    ) return undefined
     const statements = parentBlock.statements
     const idx = statements.indexOf(node)
     if (idx === -1) return undefined
@@ -202,14 +200,10 @@ function isAlreadyBooleanExpression(expression: ts.Expression): boolean {
   if (
     expression.kind === ts.SyntaxKind.TrueKeyword ||
     expression.kind === ts.SyntaxKind.FalseKeyword
-  ) {
-    return true
-  }
+  ) return true
   const isNegated =
     ts.isPrefixUnaryExpression(expression) && expression.operator === ts.SyntaxKind.ExclamationToken
-  if (isNegated) {
-    return true
-  }
+  if (isNegated) return true
   if (!ts.isBinaryExpression(expression)) return false
   if (
     expression.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
@@ -222,9 +216,7 @@ function isAlreadyBooleanExpression(expression: ts.Expression): boolean {
     expression.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken ||
     expression.operatorToken.kind === ts.SyntaxKind.InKeyword ||
     expression.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword
-  ) {
-    return true
-  }
+  ) return true
   return false
 }
 

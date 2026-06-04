@@ -27,9 +27,7 @@ const forbiddenImports = defineCheck({
   run({ context, report }) {
     const entries = readOption(context, 'entries', {}, isStringRecord)
     const prefixes = readOption(context, 'prefixes', {}, isStringRecord)
-    if (Object.keys(entries).length === 0 && Object.keys(prefixes).length === 0) {
-      return
-    }
+    if (Object.keys(entries).length === 0 && Object.keys(prefixes).length === 0) return
 
     const files = collectSourceFilesForCheck(context, {
       include: context.options.include as readonly string[] | undefined,

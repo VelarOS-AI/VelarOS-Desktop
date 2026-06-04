@@ -58,26 +58,20 @@ function describeCoercionViolation(
   sourceFile: ts.SourceFile,
   isFrontend: boolean
 ): CoercionViolation | undefined {
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.PlusToken && !isFrontend) {
-    return {
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.PlusToken && !isFrontend) return {
       ruleId: 'backend-symbolic-number',
       text: `"${snippetOf(sourceFile, node)}" uses symbolic numeric coercion outside frontend/UI code. Use Number(value).`,
     }
-  }
 
   if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-    if (isFrontend && node.expression.text === 'Boolean') {
-      return {
+    if (isFrontend && node.expression.text === 'Boolean') return {
         ruleId: 'frontend-Boolean-call',
         text: `"${snippetOf(sourceFile, node)}" uses Boolean(...) in frontend/UI code. Use !!value.`,
       }
-    }
-    if (isFrontend && node.expression.text === 'Number') {
-      return {
+    if (isFrontend && node.expression.text === 'Number') return {
         ruleId: 'frontend-Number-call',
         text: `"${snippetOf(sourceFile, node)}" uses Number(...) in frontend/UI code. Use +value.`,
       }
-    }
   }
 
   if (isFrontend && ts.isIdentifier(node) && node.text === 'Boolean') {
@@ -95,12 +89,10 @@ function describeCoercionViolation(
     ts.isNewExpression(node) &&
     ts.isIdentifier(node.expression) &&
     ['Boolean', 'Number', 'String'].includes(node.expression.text)
-  ) {
-    return {
+  ) return {
       ruleId: 'frontend-primitive-wrapper',
       text: `"${snippetOf(sourceFile, node)}" constructs a primitive wrapper in frontend/UI code. Use a primitive conversion function or a typed value.`,
     }
-  }
 
   return undefined
 }

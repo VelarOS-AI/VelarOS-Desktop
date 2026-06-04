@@ -39,9 +39,7 @@ function collectFixableViolations(
 }
 
 function fixSortKey(violation: Violation): number {
-  if (violation.fixStartOffset !== undefined) {
-    return violation.fixStartOffset
-  }
+  if (violation.fixStartOffset !== undefined) return violation.fixStartOffset
   const line = violation.line ?? 0
   const column = violation.column ?? 0
   return line * 1_000_000 + column

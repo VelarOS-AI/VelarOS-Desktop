@@ -40,9 +40,7 @@ function readChangeDescriptor(
   const path = source?.path
   const created = source?.created
 
-  if (!isString(changeId) || !isString(path) || !isBoolean(created)) {
-    return null
-  }
+  if (!isString(changeId) || !isString(path) || !isBoolean(created)) return null
 
   return {
     changeId,
@@ -54,9 +52,7 @@ function readChangeDescriptor(
 
 function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescriptor[] {
   const result = asRecord(block.result)
-  if (!result) {
-    return []
-  }
+  if (!result) return []
 
   const descriptors: MessageFileChangeDescriptor[] = []
 
@@ -78,9 +74,7 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
         })
       }
     })
-    if (!descriptors.isEmpty) {
-      return descriptors
-    }
+    if (!descriptors.isEmpty) return descriptors
   }
 
   // 优先读规范字段 fileChanges（后端所有写文件工具统一暴露）
@@ -91,9 +85,7 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
         descriptors.push(descriptor)
       }
     })
-    if (!descriptors.isEmpty) {
-      return descriptors
-    }
+    if (!descriptors.isEmpty) return descriptors
   }
 
   // 兼容旧格式：顶层 change 或 files[].change
@@ -120,9 +112,7 @@ export function extractMessageFileChangeDescriptors(
   const descriptors = new Map<string, MessageFileChangeDescriptor>()
 
   message.blocks.forEach((block) => {
-    if (block.type !== 'tool-call') {
-      return
-    }
+    if (block.type !== 'tool-call') return
 
     readFileChangeDescriptors(block).forEach((descriptor) => {
       // 使用变更标识和路径作为键，确保同一个工作区内核事务里的多个文件都被保留。
@@ -145,9 +135,7 @@ export function buildMessageFileChangeSummaryModel(
   previews.forEach((preview) => {
     const diffSummary = buildFileDiffSummary(preview.beforeContent, preview.afterContent)
 
-    if (diffSummary.added === 0 && diffSummary.removed === 0) {
-      return
-    }
+    if (diffSummary.added === 0 && diffSummary.removed === 0) return
 
     const canToggleChange = !isFalse(preview.revertAvailable)
     if (canToggleChange) {

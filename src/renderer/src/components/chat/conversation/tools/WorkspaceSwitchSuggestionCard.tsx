@@ -22,9 +22,7 @@ export function WorkspaceSwitchSuggestionCard({
   const displayPath = formatPathForDisplay?.(suggestion.path) ?? suggestion.path
   const detail = `${t('workspaceSwitchSuggestion.compactDescription')} ${displayPath}`
 
-  if (switchAction.status === 'done' || switchAction.status === 'rejected') {
-    return null
-  }
+  if (switchAction.status === 'done' || switchAction.status === 'rejected') return null
 
   return (
     <ActionCard

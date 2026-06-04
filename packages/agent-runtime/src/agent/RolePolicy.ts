@@ -18,9 +18,7 @@ class AgentRolePolicy {
 
   /** 判断角色是否满足当前工作区条件。 */
   public matchesWorkspacePolicy(role: AgentRoleDefinition, hasWorkspaceRoot: boolean): boolean {
-    if (role.workspacePolicy === 'require') {
-      return hasWorkspaceRoot
-    }
+    if (role.workspacePolicy === 'require') return hasWorkspaceRoot
 
     return true
   }
@@ -39,9 +37,7 @@ class AgentRolePolicy {
 
     return rawToolNames.filter((toolName) => {
       // 角色定义里可能引用了未注册/插件缺失的工具，直接过滤掉。
-      if (!knownTools.has(toolName)) {
-        return false
-      }
+      if (!knownTools.has(toolName)) return false
 
       try {
         // 工具分类可根据角色、browser mode、workspace root 动态隐藏。

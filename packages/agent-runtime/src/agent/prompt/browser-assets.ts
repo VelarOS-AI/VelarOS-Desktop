@@ -43,13 +43,9 @@ interface BrowserWorkspaceAssetSummary {
 
 function toRelativeBrowserPath(entry: WorkspaceFileEntry, context: BrowserSiteContext): string {
   const rootPrefix = context.workspaceRoot.replace(/\/+$/g, '')
-  if (entry.path === rootPrefix) {
-    return '.'
-  }
+  if (entry.path === rootPrefix) return '.'
 
-  if (entry.path.startsWith(`${rootPrefix}/`)) {
-    return entry.path.slice(rootPrefix.length + 1)
-  }
+  if (entry.path.startsWith(`${rootPrefix}/`)) return entry.path.slice(rootPrefix.length + 1)
 
   return entry.path.replace(/^\/+/, '')
 }
@@ -73,9 +69,7 @@ async function listBrowserArtifactGroup(
       .filter((path) => path.startsWith(`${group.directory}/`))
       .slice(0, limitPerGroup)
 
-    if (filePaths.isEmpty) {
-      return null
-    }
+    if (filePaths.isEmpty) return null
 
     return {
       kind: group.kind,
@@ -110,9 +104,7 @@ async function summarizeBrowserAssets(
     )
   ).filter((group): group is BrowserWorkspaceAssetGroup => !!group)
 
-  if (groups.isEmpty) {
-    return null
-  }
+  if (groups.isEmpty) return null
 
   return {
     siteUrl: context.url,

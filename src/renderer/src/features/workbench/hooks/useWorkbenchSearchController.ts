@@ -48,16 +48,12 @@ export function useWorkbenchSearchController({
           })
         )
 
-        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
-          return
-        }
+        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
         setSearchResult(result)
       } catch (error) {
         const appError = AppError.from(error)
-        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
-          return
-        }
+        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
         setSearchResult(null)
         messageLatest.current.error({

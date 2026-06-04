@@ -164,9 +164,7 @@ export function WorkspaceSessionFlyout({
   const renderSessionRootItem = (
     menu: BusinessCascadingMenuRenderProps
   ): Nullable<ReactElement> => {
-    if (!activeSessionRoot) {
-      return null
-    }
+    if (!activeSessionRoot) return null
 
     const label = t('workspace.sessionRoot')
 
@@ -197,9 +195,7 @@ export function WorkspaceSessionFlyout({
               menu.openSubmenu(null)
             }}
             onClick={() => {
-              if (activeSessionRootSelected) {
-                return
-              }
+              if (activeSessionRootSelected) return
 
               menu.close()
               onSelectRoot(activeSessionRoot.path)
@@ -253,9 +249,7 @@ export function WorkspaceSessionFlyout({
                 disabled={isMutating}
                 title={root.path}
                 onClick={() => {
-                  if (selected) {
-                    return
-                  }
+                  if (selected) return
 
                   menu.close()
                   onSelectRoot(root.path)
@@ -308,9 +302,7 @@ export function WorkspaceSessionFlyout({
                 disabled={isMutating}
                 title={url}
                 onClick={() => {
-                  if (active) {
-                    return
-                  }
+                  if (active) return
 
                   menu.close()
                   onSelectBrowserSite(url)
@@ -333,12 +325,9 @@ export function WorkspaceSessionFlyout({
     </>
   )
 
-  if (readOnly) {
-    return <TopBarControlMain className={cx('flyout')}>{trigger()}</TopBarControlMain>
-  }
+  if (readOnly) return <TopBarControlMain className={cx('flyout')}>{trigger()}</TopBarControlMain>
 
-  if (!shouldUseGroupedLayout) {
-    return (
+  if (!shouldUseGroupedLayout) return (
       <BusinessCascadingMenu
         open={open}
         onOpenChange={setFlyoutOpen}
@@ -370,7 +359,6 @@ export function WorkspaceSessionFlyout({
         )}
       </BusinessCascadingMenu>
     )
-  }
 
   return (
     <BusinessCascadingMenu
@@ -475,9 +463,7 @@ export function WorkspaceSessionFlyout({
                                 aria-disabled={active}
                                 disabled={isMutating}
                                 onClick={() => {
-                                  if (active) {
-                                    return
-                                  }
+                                  if (active) return
 
                                   menu.close()
                                   onSelectBrowserSite(url)
@@ -520,9 +506,7 @@ export function WorkspaceSessionFlyout({
                                 aria-disabled={selected}
                                 disabled={isMutating}
                                 onClick={() => {
-                                  if (selected) {
-                                    return
-                                  }
+                                  if (selected) return
 
                                   menu.close()
                                   onSelectRoot(root.path)

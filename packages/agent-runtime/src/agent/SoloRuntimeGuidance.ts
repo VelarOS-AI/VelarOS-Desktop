@@ -20,9 +20,7 @@ async function consumeSoloRuntimeGuidance(
   input: ConsumeSoloRuntimeGuidanceInput
 ): Promise<SoloRuntimeGuidanceResult> {
   const message = await input.consumeGuidance?.()
-  if (!message) {
-    return { consumed: false, reason: 'none' }
-  }
+  if (!message) return { consumed: false, reason: 'none' }
 
   if (message.role !== 'user') {
     input.log.warn('ignored non-user runtime guidance message', {

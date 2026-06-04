@@ -101,9 +101,7 @@ export function useDefaultEditorSettings(): UseDefaultEditorSettingsReturn {
     void rendererIpc.settings
       .listDefaultEditors()
       .then((result) => {
-        if (!isDefaultEditorsRequestActive(generation)) {
-          return
-        }
+        if (!isDefaultEditorsRequestActive(generation)) return
 
         try {
           setDetectedDefaultEditors(Result.unwrap(result))
@@ -246,14 +244,10 @@ export function useSystemSettings(): UseSystemSettingsReturn {
 
     try {
       const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
-      if (!pickedPath) {
-        return
-      }
+      if (!pickedPath) return
 
       const discovery = projectDiscoveryLatest.current
-      if (discovery.scanRoots.includes(pickedPath)) {
-        return
-      }
+      if (discovery.scanRoots.includes(pickedPath)) return
 
       await persistProjectDiscoveryConfig({
         scanRoots: [...discovery.scanRoots, pickedPath],

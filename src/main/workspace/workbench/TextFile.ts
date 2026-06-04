@@ -1,12 +1,8 @@
 function isLikelyTextFile(buffer: Buffer): boolean {
-  if (buffer.length === 0) {
-    return true
-  }
+  if (buffer.length === 0) return true
 
   const sample = buffer.subarray(0, Math.min(buffer.length, 4096))
-  if (sample.includes(0)) {
-    return false
-  }
+  if (sample.includes(0)) return false
 
   let suspicious = 0
   for (const byte of sample) {

@@ -43,9 +43,7 @@ export function extractIdentifierAtPosition(
   while ((match = pattern.exec(row)) !== null) {
     const start = match.index
     const end = start + match[0].length
-    if (col >= start && col <= end) {
-      return match[0]
-    }
+    if (col >= start && col <= end) return match[0]
     if (col >= start) {
       lastBefore = match[0]
     }

@@ -313,8 +313,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       }
     )
 
-    if (!compaction.compacted) {
-      return {
+    if (!compaction.compacted) return {
         recovered: false,
         estimatedTokensBefore: compaction.estimatedBefore.estimatedTokens,
         estimatedTokensAfter: compaction.estimatedAfter.estimatedTokens,
@@ -322,7 +321,6 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         percentAfter: compaction.estimatedAfter.percent,
         removedMessages: 0,
       }
-    }
 
     args.history.splice(0, args.history.length, ...compaction.history)
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
@@ -371,9 +369,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
   ): DropHistoryToFallbackResult {
     const before = args.history.length
     const fallback = this.historyHelper.buildFallbackHistory(args.history)
-    if (fallback.length >= before) {
-      return { dropped: false, removedMessages: 0 }
-    }
+    if (fallback.length >= before) return { dropped: false, removedMessages: 0 }
 
     args.history.splice(0, args.history.length, ...fallback)
     this.log.warn('context overflow dropped history to fallback', {
@@ -395,15 +391,11 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
    * 增长出足够新的可折叠内容时,直接跳过,避免在 70-90% 带每轮空烧摘要模型。
    */
   public shouldAttemptSemanticCompaction(currentPercent: number, historyLength: number): boolean {
-    if (!isNumber(currentPercent) || currentPercent < SemanticCompactionTriggerPercent) {
-      return false
-    }
+    if (!isNumber(currentPercent) || currentPercent < SemanticCompactionTriggerPercent) return false
 
     if (isNumber(this.semanticStallAtHistoryLength)) {
       // 历史相比"上次无进展时"增长不足,说明没有新的较老内容可折叠,继续冷却。
-      if (historyLength <= this.semanticStallAtHistoryLength + SemanticStallReleaseMessageDelta) {
-        return false
-      }
+      if (historyLength <= this.semanticStallAtHistoryLength + SemanticStallReleaseMessageDelta) return false
     }
 
     return true
@@ -510,9 +502,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     predictedInputTokens: number,
     actualInputTokens: Nullable<number>
   ): void {
-    if (!isNumber(actualInputTokens)) {
-      return
-    }
+    if (!isNumber(actualInputTokens)) return
 
     this.calibrator.record(model, predictedInputTokens, actualInputTokens)
   }
@@ -559,17 +549,11 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
    */
   private resolvePredictiveCompactionTrigger(): Nullable<number> {
     const last = this.lastUsagePercent
-    if (!isNumber(last) || this.usageGrowthEma <= 0) {
-      return null
-    }
+    if (!isNumber(last) || this.usageGrowthEma <= 0) return null
 
-    if (last < ContextUsageCompactionPercent - PredictiveLookaheadMarginPercent) {
-      return null
-    }
+    if (last < ContextUsageCompactionPercent - PredictiveLookaheadMarginPercent) return null
 
-    if (last + this.usageGrowthEma < ContextUsageCompactionPercent) {
-      return null
-    }
+    if (last + this.usageGrowthEma < ContextUsageCompactionPercent) return null
 
     // 把触发阈值前移一个增速身位，让本轮就压，而不是等下轮撞阈值。
     return Math.max(
@@ -580,9 +564,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
 
   /** 用本轮压缩前用量更新逐轮增速 EMA（只累计正增长）。 */
   private updateUsageGrowthTracker(currentPercent: number): void {
-    if (!isNumber(currentPercent)) {
-      return
-    }
+    if (!isNumber(currentPercent)) return
 
     if (isNumber(this.lastUsagePercent)) {
       const delta = Math.max(0, currentPercent - this.lastUsagePercent)
@@ -600,9 +582,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       args.mode !== 'solo' ||
       args.turn < SoloLongTaskAnchorCompactionTurn ||
       args.history.length < SoloLongTaskAnchorMinMessages
-    ) {
-      return false
-    }
+    ) return false
 
     const firstUser = args.history.find((message) => message.role === 'user')
     return (
@@ -617,9 +597,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     mode: 'query' | 'solo',
     turn: number
   ): void {
-    if (!history.isEmpty) {
-      return
-    }
+    if (!history.isEmpty) return
 
     const fallbackHistory = this.historyHelper.buildFallbackHistory(originalHistory)
     history.splice(0, history.length, ...fallbackHistory)

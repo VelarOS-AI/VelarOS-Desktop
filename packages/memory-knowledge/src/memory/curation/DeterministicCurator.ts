@@ -187,9 +187,7 @@ function buildDeterministicMemoryDrafts(
     metadata: input.metadata,
   }
 
-  if (allowSplit && input.content.length > CurationSplitThresholdChars) {
-    return splitLongDraft(draft)
-  }
+  if (allowSplit && input.content.length > CurationSplitThresholdChars) return splitLongDraft(draft)
 
   return [
     {

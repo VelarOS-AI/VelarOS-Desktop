@@ -25,9 +25,7 @@ type SessionStorageShape =
   | ChatSession
 
 function sanitizeSerializedMessageToolInputs(message: SerializedMessage): SerializedMessage {
-  if (message.toolCalls.isEmpty) {
-    return message
-  }
+  if (message.toolCalls.isEmpty) return message
 
   return {
     ...message,
@@ -46,9 +44,7 @@ function sanitizeToolCallBlockInput(block: ToolCallBlock): ToolCallBlock {
 }
 
 function sanitizeTraceEventToolInput(event: ChatTraceEvent): ChatTraceEvent {
-  if (event.kind !== 'tool-start' || !event.args) {
-    return event
-  }
+  if (event.kind !== 'tool-start' || !event.args) return event
 
   return {
     ...event,
@@ -66,27 +62,17 @@ function getMessageText(message: ChatMessage): string {
 }
 
 function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
-  if (message.serializedStoredInWorkspace) {
-    return true
-  }
+  if (message.serializedStoredInWorkspace) return true
 
-  if (!message.serialized) {
-    return false
-  }
+  if (!message.serialized) return false
 
   // assistant 消息的 serialized 总是卸载到 workspace 文件，避免会话状态 JSON 膨胀。
-  if (message.role === 'assistant') {
-    return true
-  }
+  if (message.role === 'assistant') return true
 
   // user 消息：有附件或 serialized 与明文不同时才卸载。
-  if ((message.attachments?.length ?? 0) > 0) {
-    return true
-  }
+  if ((message.attachments?.length ?? 0) > 0) return true
 
-  if ((message.serialized.imageAttachments?.length ?? 0) > 0) {
-    return true
-  }
+  if ((message.serialized.imageAttachments?.length ?? 0) > 0) return true
 
   const serializedText = message.serialized.textBlocks
     .map((text) => text.trim())
@@ -100,17 +86,13 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
 function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
   const sanitizedBlock = sanitizeToolCallBlockInput(block)
 
-  if (block.isRunning) {
-    return sanitizedBlock
-  }
+  if (block.isRunning) return sanitizedBlock
 
   if (
     !isPresent(block.result) &&
     !isPresent(block.serializedResult) &&
     !block.resultStoredInWorkspace
-  ) {
-    return sanitizedBlock
-  }
+  ) return sanitizedBlock
 
   return {
     ...sanitizedBlock,
@@ -124,24 +106,18 @@ function hydrateToolResultBlock(
   block: ToolCallBlock,
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
 ): ToolCallBlock {
-  if (!block.resultStoredInWorkspace) {
-    return block
-  }
+  if (!block.resultStoredInWorkspace) return block
 
-  if (isPresent(block.result) || isPresent(block.serializedResult)) {
-    return {
+  if (isPresent(block.result) || isPresent(block.serializedResult)) return {
       ...block,
       resultStoredInWorkspace: undefined,
     }
-  }
 
   const storedResult = toolResults[block.toolCallId]
-  if (!storedResult) {
-    return {
+  if (!storedResult) return {
       ...block,
       resultStoredInWorkspace: undefined,
     }
-  }
 
   return {
     ...block,
@@ -152,13 +128,9 @@ function hydrateToolResultBlock(
 }
 
 function stripToolResultEvent(event: ChatTraceEvent): ChatTraceEvent {
-  if (event.kind !== 'tool-finish') {
-    return event
-  }
+  if (event.kind !== 'tool-finish') return event
 
-  if (!isPresent(event.result) && !event.resultStoredInWorkspace) {
-    return event
-  }
+  if (!isPresent(event.result) && !event.resultStoredInWorkspace) return event
 
   return {
     ...event,
@@ -171,24 +143,18 @@ function hydrateToolResultEvent(
   event: ChatTraceEvent,
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
 ): ChatTraceEvent {
-  if (event.kind !== 'tool-finish' || !event.resultStoredInWorkspace || !event.toolCallId) {
-    return event
-  }
+  if (event.kind !== 'tool-finish' || !event.resultStoredInWorkspace || !event.toolCallId) return event
 
-  if (isPresent(event.result)) {
-    return {
+  if (isPresent(event.result)) return {
       ...event,
       resultStoredInWorkspace: undefined,
     }
-  }
 
   const storedResult = toolResults[event.toolCallId]
-  if (!storedResult) {
-    return {
+  if (!storedResult) return {
       ...event,
       resultStoredInWorkspace: undefined,
     }
-  }
 
   return {
     ...event,
@@ -242,9 +208,7 @@ function collectToolResults(
 
   session.messages.forEach((message) => {
     message.blocks.forEach((block) => {
-      if (block.type !== 'tool-call' || !isPresent(block.result)) {
-        return
-      }
+      if (block.type !== 'tool-call' || !isPresent(block.result)) return
 
       toolResults[block.toolCallId] = buildStoredToolResult(
         block.result,
@@ -255,9 +219,7 @@ function collectToolResults(
   })
 
   session.trace.forEach((event) => {
-    if (event.kind !== 'tool-finish' || !isPresent(event.result) || !event.toolCallId) {
-      return
-    }
+    if (event.kind !== 'tool-finish' || !isPresent(event.result) || !event.toolCallId) return
 
     if (!toolResults[event.toolCallId]) {
       toolResults[event.toolCallId] = buildStoredToolResult(event.result)
@@ -337,14 +299,12 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     )
     const serialized = optionalWhenLazy(message.serialized, () => sanitizeSerializedMessageToolInputs(message.serialized!))
 
-    if (shouldStoreSerializedInWorkspace({ ...message, serialized })) {
-      return {
+    if (shouldStoreSerializedInWorkspace({ ...message, serialized })) return {
         ...message,
         blocks,
         serialized: undefined,
         serializedStoredInWorkspace: true,
       }
-    }
 
     return {
       ...message,
@@ -404,9 +364,7 @@ export function applyWorkspacePayloadSnapshotToSession(
 
     let didChangeBlocks = false
     const nextBlocks = nextMessage.blocks.map((block): ContentBlock => {
-      if (block.type !== 'tool-call') {
-        return block
-      }
+      if (block.type !== 'tool-call') return block
 
       const hydrated = hydrateToolResultBlock(block, snapshot.toolResults)
       if (hydrated !== block) {
@@ -416,9 +374,7 @@ export function applyWorkspacePayloadSnapshotToSession(
       return hydrated
     })
 
-    if (!didChangeBlocks) {
-      return nextMessage
-    }
+    if (!didChangeBlocks) return nextMessage
 
     return {
       ...nextMessage,

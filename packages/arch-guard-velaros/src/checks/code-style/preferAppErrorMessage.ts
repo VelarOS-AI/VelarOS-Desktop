@@ -72,9 +72,7 @@ function readInstanceofErrorExpression(expression: ts.Expression): ts.Expression
   if (
     !ts.isBinaryExpression(unwrapped) ||
     unwrapped.operatorToken.kind !== ts.SyntaxKind.InstanceOfKeyword
-  ) {
-    return undefined
-  }
+  ) return undefined
   const right = unwrapParens(unwrapped.right)
   return ts.isIdentifier(right) && right.text === 'Error' ? unwrapped.left : undefined
 }
@@ -98,20 +96,14 @@ function readStringCallArgumentText(
   sourceFile: ts.SourceFile
 ): string | undefined {
   const unwrapped = unwrapParens(expression)
-  if (!ts.isCallExpression(unwrapped) || unwrapped.arguments.length !== 1) {
-    return undefined
-  }
+  if (!ts.isCallExpression(unwrapped) || unwrapped.arguments.length !== 1) return undefined
   const callee = unwrapParens(unwrapped.expression)
-  if (!ts.isIdentifier(callee) || callee.text !== 'String') {
-    return undefined
-  }
+  if (!ts.isIdentifier(callee) || callee.text !== 'String') return undefined
 
   const arg = unwrapped.arguments[0]
   if (!arg) return undefined
   if (arg.getText(sourceFile) === errorExpressionText) return errorExpressionText
-  if (isEmptyStringNullishFallback(arg, errorExpressionText, sourceFile)) {
-    return arg.getText(sourceFile)
-  }
+  if (isEmptyStringNullishFallback(arg, errorExpressionText, sourceFile)) return arg.getText(sourceFile)
   return undefined
 }
 
@@ -124,12 +116,8 @@ function isEmptyStringNullishFallback(
   if (
     !ts.isBinaryExpression(unwrapped) ||
     unwrapped.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken
-  ) {
-    return false
-  }
-  if (unwrapped.left.getText(sourceFile) !== errorExpressionText) {
-    return false
-  }
+  ) return false
+  if (unwrapped.left.getText(sourceFile) !== errorExpressionText) return false
   const right = unwrapParens(unwrapped.right)
   return ts.isStringLiteralLike(right) && right.text === ''
 }

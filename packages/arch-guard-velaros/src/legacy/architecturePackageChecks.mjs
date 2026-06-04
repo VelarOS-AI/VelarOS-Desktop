@@ -37,9 +37,7 @@ import {
 } from './architecturePolicies.mjs'
 
 function collectPackageJsonFiles() {
-  if (!existsSync(PACKAGES_DIR)) {
-    return []
-  }
+  if (!existsSync(PACKAGES_DIR)) return []
 
   return readdirSync(PACKAGES_DIR)
     .map((entry) => resolve(PACKAGES_DIR, entry, 'package.json'))
@@ -47,9 +45,7 @@ function collectPackageJsonFiles() {
 }
 
 function collectPackageSourceFiles() {
-  if (!existsSync(PACKAGES_DIR)) {
-    return []
-  }
+  if (!existsSync(PACKAGES_DIR)) return []
 
   return readdirSync(PACKAGES_DIR).flatMap((entry) =>
     collectFilesIfExists(resolve(PACKAGES_DIR, entry, 'src'), SOURCE_EXTENSIONS)
@@ -57,9 +53,7 @@ function collectPackageSourceFiles() {
 }
 
 function collectPackageDistributionFiles() {
-  if (!existsSync(PACKAGES_DIR)) {
-    return []
-  }
+  if (!existsSync(PACKAGES_DIR)) return []
 
   return readdirSync(PACKAGES_DIR)
     .flatMap((entry) =>

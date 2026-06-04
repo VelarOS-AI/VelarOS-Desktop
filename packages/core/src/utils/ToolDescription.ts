@@ -109,24 +109,18 @@ function renderParameterDescription(spec: StructuredParameterDescriptionSpec): s
 
 function isStructuredListSection(block: string): boolean {
   const lines = block.split('\n')
-  if (lines.length < 2) {
-    return false
-  }
+  if (lines.length < 2) return false
 
   return lines.slice(1).every((line) => line.startsWith('- ') && !line.slice(2).trim().isBlank)
 }
 
 function isStructuredToolDescription(description: string): boolean {
   const trimmed = description.trim()
-  if (!trimmed.startsWith('描述：')) {
-    return false
-  }
+  if (!trimmed.startsWith('描述：')) return false
 
   const blocks = trimmed.split(/\n{2,}/)
   const descriptionText = blocks[0]?.slice('描述：'.length).trim() ?? ''
-  if (descriptionText.length === 0) {
-    return false
-  }
+  if (descriptionText.length === 0) return false
 
   const seenSections = new Set<string>(['描述'])
   let previousOrder = StructuredToolDescriptionSectionOrder.get('描述') ?? 0
@@ -141,18 +135,14 @@ function isStructuredToolDescription(description: string): boolean {
       seenSections.has(section) ||
       sectionOrder < previousOrder ||
       !isStructuredListSection(block)
-    ) {
-      return false
-    }
+    ) return false
 
     seenSections.add(section)
     previousOrder = sectionOrder
   }
 
   for (const section of StructuredToolDescriptionSections) {
-    if (!OptionalToolListSections.has(section) && !seenSections.has(section)) {
-      return false
-    }
+    if (!OptionalToolListSections.has(section) && !seenSections.has(section)) return false
   }
 
   return true
@@ -160,15 +150,11 @@ function isStructuredToolDescription(description: string): boolean {
 
 function isStructuredParameterDescription(description: string): boolean {
   const trimmed = description.trim()
-  if (!trimmed.startsWith('描述：')) {
-    return false
-  }
+  if (!trimmed.startsWith('描述：')) return false
 
   const blocks = trimmed.split(/\n{2,}/)
   const descriptionText = blocks[0]?.slice('描述：'.length).trim() ?? ''
-  if (descriptionText.length === 0) {
-    return false
-  }
+  if (descriptionText.length === 0) return false
 
   const seenSections = new Set<string>(['描述'])
   let previousOrder = StructuredParameterDescriptionSectionOrder.get('描述') ?? 0
@@ -183,9 +169,7 @@ function isStructuredParameterDescription(description: string): boolean {
       seenSections.has(section) ||
       sectionOrder < previousOrder ||
       !isStructuredListSection(block)
-    ) {
-      return false
-    }
+    ) return false
 
     seenSections.add(section)
     previousOrder = sectionOrder
@@ -206,9 +190,7 @@ function parseStructuredToolDescription(
   description: string
 ): StructuredToolDescriptionParts | null {
   const trimmed = description.trim()
-  if (!isStructuredToolDescription(trimmed)) {
-    return null
-  }
+  if (!isStructuredToolDescription(trimmed)) return null
 
   const parts: StructuredToolDescriptionParts = {
     description: '',
@@ -256,9 +238,7 @@ function structureToolDescriptionForModel(
   input: StructuredToolDescriptionSpec & { categoryId: ToolCategoryId }
 ): string {
   const trimmed = input.description.trim()
-  if (isStructuredToolDescription(trimmed)) {
-    return trimmed
-  }
+  if (isStructuredToolDescription(trimmed)) return trimmed
 
   return renderToolDescription({
     description: trimmed,
@@ -289,21 +269,15 @@ type ToolDescriptionDetail = 'full' | 'compact'
  */
 function compactStructuredToolDescription(description: string): string {
   const trimmed = description.trim()
-  if (!isStructuredToolDescription(trimmed)) {
-    return trimmed
-  }
+  if (!isStructuredToolDescription(trimmed)) return trimmed
 
   const blocks = trimmed.split(/\n{2,}/)
   return blocks
     .map((block, index) => {
-      if (index === 0) {
-        return block
-      }
+      if (index === 0) return block
       const lines = block.split('\n')
       const title = lines[0] ?? ''
-      if (title === '强制流程：') {
-        return block
-      }
+      if (title === '强制流程：') return block
       const firstBullet = lines.slice(1).find((line) => line.startsWith('- '))
       return isString(firstBullet) ? `${title}\n${firstBullet}` : block
     })
@@ -321,21 +295,15 @@ function compactStructuredToolDescription(description: string): string {
  */
 function compactStructuredParameterDescription(description: string): string {
   const trimmed = description.trim()
-  if (!isStructuredParameterDescription(trimmed)) {
-    return trimmed
-  }
+  if (!isStructuredParameterDescription(trimmed)) return trimmed
 
   const blocks = trimmed.split(/\n{2,}/)
   return blocks
     .map((block, index) => {
-      if (index === 0) {
-        return block
-      }
+      if (index === 0) return block
       const lines = block.split('\n')
       const title = lines[0] ?? ''
-      if (title === '取值：') {
-        return block
-      }
+      if (title === '取值：') return block
       const firstBullet = lines.slice(1).find((line) => line.startsWith('- '))
       return isString(firstBullet) ? `${title}\n${firstBullet}` : block
     })

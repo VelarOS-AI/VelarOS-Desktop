@@ -112,9 +112,7 @@ function readOptionalWhenFallbackReplacement(
   if (call.arguments.length !== 2) return undefined
 
   const guard = unwrapParensExpression(call.arguments[0]!)
-  if (!ts.isIdentifier(guard) || !NonNullishGuardFallbackNames.has(guard.text)) {
-    return undefined
-  }
+  if (!ts.isIdentifier(guard) || !NonNullishGuardFallbackNames.has(guard.text)) return undefined
 
   const value = call.arguments[1]!.getText(sourceFile)
   const fallback = node.right.getText(sourceFile)
@@ -239,13 +237,9 @@ function getNullishKind(node: ts.Node): 'null' | 'undefined' | undefined {
 
 function readConditionalUndefinedShape(node: ts.ConditionalExpression): ConditionalUndefinedShape | undefined {
   const whenFalse = unwrapParensExpression(node.whenFalse)
-  if (getNullishKind(whenFalse) === 'undefined') {
-    return { condition: node.condition, value: node.whenTrue, invert: false }
-  }
+  if (getNullishKind(whenFalse) === 'undefined') return { condition: node.condition, value: node.whenTrue, invert: false }
   const whenTrue = unwrapParensExpression(node.whenTrue)
-  if (getNullishKind(whenTrue) === 'undefined') {
-    return { condition: node.condition, value: node.whenFalse, invert: true }
-  }
+  if (getNullishKind(whenTrue) === 'undefined') return { condition: node.condition, value: node.whenFalse, invert: true }
   return undefined
 }
 
@@ -316,9 +310,7 @@ function readNonNullishGuardUndefinedSelfFromShape(
   const condition = unwrapParensExpression(shape.condition)
   if (!ts.isCallExpression(condition)) return undefined
   const callee = unwrapParensExpression(condition.expression)
-  if (!ts.isIdentifier(callee) || !NonNullishGuardFallbackNames.has(callee.text)) {
-    return undefined
-  }
+  if (!ts.isIdentifier(callee) || !NonNullishGuardFallbackNames.has(callee.text)) return undefined
   if (condition.arguments.length !== 1) return undefined
   const guardArg = condition.arguments[0]
   if (!guardArg) return undefined
@@ -385,9 +377,7 @@ function formatNegatedCondition(expression: ts.Expression, sourceFile: ts.Source
     ts.isPropertyAccessExpression(expression) ||
     ts.isElementAccessExpression(expression) ||
     ts.isNonNullExpression(expression)
-  ) {
-    return `!${text}`
-  }
+  ) return `!${text}`
   return `!(${text})`
 }
 
@@ -401,9 +391,7 @@ function formatOperand(expression: ts.Expression, sourceFile: ts.SourceFile): st
     ts.isPropertyAccessExpression(expression) ||
     ts.isElementAccessExpression(expression) ||
     ts.isMetaProperty(expression)
-  ) {
-    return text
-  }
+  ) return text
   return `(${text})`
 }
 

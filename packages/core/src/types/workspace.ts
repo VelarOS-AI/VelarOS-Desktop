@@ -303,9 +303,12 @@ export interface WorkspaceRunCommandOptions {
   timeoutMs?: number
   background?: boolean
   maxOutputChars?: number
+  sessionId?: string
 }
 
 export interface WorkspaceBackgroundProcessInfo {
+  taskId: Nullable<string>
+  sessionId: Nullable<string>
   pid: Nullable<number>
   logPath: Nullable<string>
   ports: number[]

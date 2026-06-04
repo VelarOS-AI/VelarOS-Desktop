@@ -32,9 +32,7 @@ type PlanStepPreview = PlanToolStepPreview
 const cx = StyleUtils.bindCx(styles)
 
 function getToolTone(block: ToolCallBlock, steps: readonly PlanToolStepPreview[]): PlanToolTone {
-  if (block.error) {
-    return 'error'
-  }
+  if (block.error) return 'error'
 
   return arePlanToolStepsCompleted(steps) ? 'success' : 'running'
 }
@@ -104,9 +102,7 @@ function isDuplicateStepObjective(step: PlanStepPreview): boolean {
 function isWorkspaceTargetObjective(objective: Nullable<string>): boolean {
   const normalized = objective ? normalizeInline(objective).toLowerCase() : ''
 
-  if (!normalized) {
-    return false
-  }
+  if (!normalized) return false
 
   return (
     /^(写入|保存|输出|生成到).*(session|会话).*(工区|工作区)$/.test(normalized) ||
@@ -115,9 +111,7 @@ function isWorkspaceTargetObjective(objective: Nullable<string>): boolean {
 }
 
 function getVisibleStepObjective(step: PlanStepPreview): Nullable<string> {
-  if (isDuplicateStepObjective(step) || isWorkspaceTargetObjective(step.objective)) {
-    return null
-  }
+  if (isDuplicateStepObjective(step) || isWorkspaceTargetObjective(step.objective)) return null
 
   return step.objective
 }
@@ -142,13 +136,11 @@ function PlanToolSubtitle({
 }): Nullable<React.ReactElement> {
   const visibleExplanation = getVisiblePlanDetail(explanation)
 
-  if (!currentStep) {
-    return visibleExplanation ? (
+  if (!currentStep) return visibleExplanation ? (
       <Paragraph spacing="none" className={styles.currentDetail} title={visibleExplanation}>
         {visibleExplanation}
       </Paragraph>
     ) : null
-  }
 
   const detail = getVisibleStepObjective(currentStep) ?? visibleExplanation
 
@@ -165,9 +157,7 @@ function getPlanInlineDetail(
 ): Nullable<string> {
   const visibleExplanation = getVisiblePlanDetail(explanation)
 
-  if (!currentStep) {
-    return visibleExplanation
-  }
+  if (!currentStep) return visibleExplanation
 
   return getVisibleStepObjective(currentStep) ?? visibleExplanation
 }
@@ -181,13 +171,11 @@ function PlanStepsPreview({
 }): Nullable<React.ReactElement> {
   const { t } = useI18n()
 
-  if (steps.isEmpty) {
-    return (
+  if (steps.isEmpty) return (
       <Paragraph spacing="none" className={styles.empty}>
         {t('toolSummary.planNoSteps')}
       </Paragraph>
     )
-  }
 
   return (
     <ol className={cx('planList', compact && 'planListCompact')}>
@@ -244,8 +232,7 @@ const PlanToolRender = memo(
     const currentStep = hasError ? null : getCurrentPlanStep(steps)
     const inlineDetail = hasError ? null : getPlanInlineDetail(currentStep, explanation)
 
-    if (variant === 'plain') {
-      return (
+    if (variant === 'plain') return (
         <section
           className={cx('plainRoot', tone, compact && 'plainRootCompact')}
           aria-label={displayName}
@@ -282,7 +269,6 @@ const PlanToolRender = memo(
           )}
         </section>
       )
-    }
 
     return (
       <ToolDisclosureCard

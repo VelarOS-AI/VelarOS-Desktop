@@ -58,9 +58,7 @@ export function useWorkspaceGitSummaries(
     try {
       const overview = await ensureSessionWorkspaceHydratedWithIpc(sessionId)
       const activeProjectRootPath = getActiveProjectWorkspaceRootPath(overview)
-      if (!isActive(generation)) {
-        return
-      }
+      if (!isActive(generation)) return
 
       setActiveRootPath(activeProjectRootPath)
       if (!activeProjectRootPath) {
@@ -73,9 +71,7 @@ export function useWorkspaceGitSummaries(
       const result = Result.unwrap<SystemWorkspaceGitSummariesResult>(
         await rendererIpc.workspace.getWorkspaceGitSummaries(sessionId),
       )
-      if (!isActive(generation)) {
-        return
-      }
+      if (!isActive(generation)) return
 
       const nextActiveSummary = toNullable(
         result.summaries.find((summary) => summary.rootPath === activeProjectRootPath),
@@ -84,9 +80,7 @@ export function useWorkspaceGitSummaries(
       setActiveSummary(nextActiveSummary)
       setError(null)
     } catch (err) {
-      if (!isActive(generation)) {
-        return
-      }
+      if (!isActive(generation)) return
 
       setSummaries([])
       setActiveSummary(null)

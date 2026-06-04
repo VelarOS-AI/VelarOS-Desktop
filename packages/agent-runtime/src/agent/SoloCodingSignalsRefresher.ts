@@ -30,9 +30,7 @@ async function refreshSoloCodingSignalsForTurn<TSignals = CodingContextSignals>(
     !input.refreshCodingSignals ||
     input.turn <= 1 ||
     (input.turn - 1) % SoloCodingSignalsRefreshIntervalTurns !== 0
-  ) {
-    return input.currentSignals
-  }
+  ) return input.currentSignals
 
   try {
     const refreshStartedAt = Date.now()

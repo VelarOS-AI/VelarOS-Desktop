@@ -45,11 +45,9 @@ function createPlanAwareToolActivityExclusionPredicate(
   latestPlanUpdateToolCallId?: LooseOptional<string>
 ): ToolActivitySummaryExclusionPredicate {
   return (block) => {
-    if (block.toolName === 'update_plan') {
-      return latestPlanUpdateToolCallId
+    if (block.toolName === 'update_plan') return latestPlanUpdateToolCallId
         ? block.toolCallId === latestPlanUpdateToolCallId
         : isToolActivitySummaryExcludedToolCall(block)
-    }
 
     return isToolActivitySummaryExcludedToolCall(block)
   }
@@ -188,9 +186,7 @@ export function AssistantMessageBubble({
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
 
-  if (!hasRenderableContent && !hasActionItems && !showInlineNotice) {
-    return null
-  }
+  if (!hasRenderableContent && !hasActionItems && !showInlineNotice) return null
 
   return (
     <div

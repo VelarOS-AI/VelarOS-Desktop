@@ -57,9 +57,7 @@ export function useWorkbenchEditorNavigationState({
   }
 
   useEffect(() => {
-    if (!diffItem) {
-      return
-    }
+    if (!diffItem) return
 
     const next = gitChangeItems.find((item) => item.path === diffItem.path)
     if (!next) {

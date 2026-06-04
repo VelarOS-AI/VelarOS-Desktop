@@ -241,9 +241,7 @@ function getProjectAiIndexActionLabel({
   running: boolean
   t: ReturnType<typeof useI18n>['t']
 }): string {
-  if (running) {
-    return t(projectAiIndexPhaseKey(status?.phase ?? 'scanning-project'))
-  }
+  if (running) return t(projectAiIndexPhaseKey(status?.phase ?? 'scanning-project'))
 
   switch (status?.status) {
     case 'ready': {
@@ -267,22 +265,16 @@ function getProjectAiIndexActionTitle({
   skipped: boolean
   t: ReturnType<typeof useI18n>['t']
 }): string {
-  if (status?.status === 'ready' && status.indexedAt) {
-    return t('workbench.aiIndexReadyTitle', {
+  if (status?.status === 'ready' && status.indexedAt) return t('workbench.aiIndexReadyTitle', {
       time: new Intl.DateTimeFormat(undefined, {
         dateStyle: 'short',
         timeStyle: 'short',
       }).format(status.indexedAt),
     })
-  }
 
-  if (status?.status === 'failed' && status.error) {
-    return t('workbench.aiIndexFailedWithReason', { reason: status.error })
-  }
+  if (status?.status === 'failed' && status.error) return t('workbench.aiIndexFailedWithReason', { reason: status.error })
 
-  if (skipped) {
-    return t('workbench.aiIndexSkippedTitle')
-  }
+  if (skipped) return t('workbench.aiIndexSkippedTitle')
 
   return t('workbench.aiIndexWarmTitle')
 }

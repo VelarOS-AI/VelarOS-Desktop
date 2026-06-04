@@ -52,7 +52,11 @@ class WorkspaceToolContext {
       listChangedFiles: () => args.workspaceDomainService.listChangedFiles(),
       getGitDiff: (options) => args.workspaceDomainService.getGitDiff(options),
       runCommand: (command, options, allowDangerous) =>
-        args.workspaceDomainService.runCommand(command, options, allowDangerous),
+        args.workspaceDomainService.runCommand(
+          command,
+          { ...options, sessionId: args.sessionId },
+          allowDangerous
+        ),
     }
   }
 }

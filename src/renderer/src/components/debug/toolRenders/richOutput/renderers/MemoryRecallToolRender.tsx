@@ -49,9 +49,7 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
   const memories = useMemo(() => readMemoryItems(result), [result])
   const profile = readString(result?.profile)
 
-  if (block.error) {
-    return <RichOutputToolErrorCard block={block} compact={compact} title={headerTitle} />
-  }
+  if (block.error) return <RichOutputToolErrorCard block={block} compact={compact} title={headerTitle} />
 
   return (
     <RichToolOutputCard

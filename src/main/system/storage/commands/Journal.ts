@@ -21,6 +21,7 @@ type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 /** SQLite 中 command_runs 表的一行。 */
 interface CommandRunRow {
   id: string
+  session_id: Nullable<string>
   scope: SystemCommandScope
   command: string
   cwd: string
@@ -66,17 +67,18 @@ class CommandJournal extends Singleton {
     cwd: string
     startedAt: number
     background: boolean
+    sessionId?: string
   }): void {
     this.db
       .prepare(
         `
       INSERT INTO command_runs (
-        id, scope, command, cwd, started_at, finished_at, duration_ms,
+        id, session_id, scope, command, cwd, started_at, finished_at, duration_ms,
         exit_code, signal, timed_out, success, background, pid, log_path,
         stdout_preview, stderr_preview, truncated,
         verification_kind, verification_status, verification_issues_json
       ) VALUES (
-        ?, ?, ?, ?, ?, NULL, NULL,
+        ?, ?, ?, ?, ?, ?, NULL, NULL,
         NULL, NULL, 0, 0, ?, NULL, NULL,
         '', '', 0,
         'unknown', 'unknown', '[]'
@@ -85,6 +87,7 @@ class CommandJournal extends Singleton {
       )
       .run(
         input.id,
+        toNullable(input.sessionId?.trim()),
         input.scope,
         input.command,
         input.cwd,
@@ -150,6 +153,11 @@ class CommandJournal extends Singleton {
       params.push(options.scope)
     }
 
+    if (options.sessionId) {
+      whereParts.push('session_id = ?')
+      params.push(options.sessionId)
+    }
+
     if (options.onlyFailed) {
       whereParts.push('(success = 0 OR timed_out = 1)')
     }
@@ -180,6 +188,7 @@ class CommandJournal extends Singleton {
   private mapCommandRunRow(row: CommandRunRow): SystemCommandRunRecord {
     return {
       id: row.id,
+      sessionId: row.session_id,
       scope: row.scope,
       command: row.command,
       cwd: row.cwd,
@@ -207,13 +216,9 @@ class CommandJournal extends Singleton {
 
   /** 根据 finished/timedOut/success 推导命令状态。 */
   private resolveStatus(row: CommandRunRow): SystemCommandRunStatus {
-    if (!isPresent(row.finished_at)) {
-      return 'running'
-    }
+    if (!isPresent(row.finished_at)) return 'running'
 
-    if (row.timed_out === 1) {
-      return 'timed-out'
-    }
+    if (row.timed_out === 1) return 'timed-out'
 
     return row.success === 1 ? 'passed' : 'failed'
   }
@@ -235,9 +240,7 @@ class CommandJournal extends Singleton {
 
   /** 输出预览只保留前 4000 字符，完整输出依赖 logPath。 */
   private truncatePreview(value: string): string {
-    if (value.length <= MAX_OUTPUT_PREVIEW_CHARS) {
-      return value
-    }
+    if (value.length <= MAX_OUTPUT_PREVIEW_CHARS) return value
 
     return value.slice(0, MAX_OUTPUT_PREVIEW_CHARS)
   }

@@ -282,8 +282,6 @@ function schemaToJson(schema: unknown): unknown {
 }
 
 function formatSchemaError(error: unknown): unknown {
-  if (isObject(error) && 'message' in error) {
-    return String((error as { message: unknown }).message)
-  }
+  if (isObject(error) && 'message' in error) return String((error as { message: unknown }).message)
   return String(error)
 }

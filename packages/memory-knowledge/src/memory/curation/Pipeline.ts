@@ -206,9 +206,7 @@ class MemoryCurationPipeline {
     allowSplit: boolean,
     options: MemoryCurationWriteOptions
   ): Promise<CuratedMemoryDraft[]> {
-    if (isFalse(options.useModelCuration) || !this.options.modelAdapter) {
-      return buildDeterministicMemoryDrafts(input, allowSplit)
-    }
+    if (isFalse(options.useModelCuration) || !this.options.modelAdapter) return buildDeterministicMemoryDrafts(input, allowSplit)
 
     try {
       const abortController = new AbortController()
@@ -369,9 +367,7 @@ class MemoryCurationPipeline {
     excludeMemoryIds: Set<string>
   ): Promise<MemoryUpsertInput> {
     const query = buildMemorySearchQuery(input)
-    if (query.isBlank) {
-      return input
-    }
+    if (query.isBlank) return input
 
     const scope = extractMemoryScope(input)
     const candidates = (

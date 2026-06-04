@@ -113,32 +113,26 @@ export function analyzeAutoMemoryValue(question: string, answer: string): AutoMe
   const normalizedAnswer = normalizeText(answer)
   const combinedText = `${normalizedQuestion}\n${normalizedAnswer}`.trim()
 
-  if (!combinedText) {
-    return {
+  if (!combinedText) return {
       shouldAttempt: false,
       score: 0,
       reasons: [],
       skipReason: 'low-value',
     }
-  }
 
-  if (matchesAny(ExplicitNoMemoryPatterns, normalizedQuestion)) {
-    return {
+  if (matchesAny(ExplicitNoMemoryPatterns, normalizedQuestion)) return {
       shouldAttempt: false,
       score: 0,
       reasons: [],
       skipReason: 'explicit-no-memory',
     }
-  }
 
-  if (matchesAny(SensitiveCredentialPatterns, combinedText)) {
-    return {
+  if (matchesAny(SensitiveCredentialPatterns, combinedText)) return {
       shouldAttempt: false,
       score: 0,
       reasons: [],
       skipReason: 'sensitive-secret',
     }
-  }
 
   let score = 0
   const reasons: AutoMemoryValueReason[] = []
@@ -157,14 +151,12 @@ export function analyzeAutoMemoryValue(question: string, answer: string): AutoMe
 
   addValueSignals(QuestionValuePatterns, normalizedQuestion)
 
-  if (matchesAny(GreetingQuestionPatterns, normalizedQuestion) && reasons.isEmpty) {
-    return {
+  if (matchesAny(GreetingQuestionPatterns, normalizedQuestion) && reasons.isEmpty) return {
       shouldAttempt: false,
       score: 0,
       reasons: [],
       skipReason: 'low-value',
     }
-  }
 
   addValueSignals(CombinedValuePatterns, combinedText)
 
@@ -193,22 +185,14 @@ export function shouldTriggerAutoMemoryExtraction(
   analysis: AutoMemoryValueAnalysis,
   conversationTurnCount?: number
 ): boolean {
-  if (!analysis.shouldAttempt) {
-    return false
-  }
+  if (!analysis.shouldAttempt) return false
 
-  if (analysis.reasons.some((reason) => ImmediateExtractionReasons.has(reason))) {
-    return true
-  }
+  if (analysis.reasons.some((reason) => ImmediateExtractionReasons.has(reason))) return true
 
-  if (!Number.isFinite(conversationTurnCount)) {
-    return true
-  }
+  if (!Number.isFinite(conversationTurnCount)) return true
 
   const completedTurns = Math.max(0, Math.floor(conversationTurnCount ?? 0))
-  if (completedTurns < AutoMemoryExtractionMinimumTurnCount) {
-    return false
-  }
+  if (completedTurns < AutoMemoryExtractionMinimumTurnCount) return false
 
   return (
     analysis.score >= AutoMemoryExtractionScoreThreshold &&

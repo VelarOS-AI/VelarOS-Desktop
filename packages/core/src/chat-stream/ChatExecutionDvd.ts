@@ -74,9 +74,7 @@ function createDvdId(now: number): string {
 }
 
 function isDvdEntry(value: unknown): value is ChatExecutionDvdEntry {
-  if (!isRecord(value) || !Number.isInteger(value.sequence) || !isFiniteNumber(value.timestamp)) {
-    return false
-  }
+  if (!isRecord(value) || !Number.isInteger(value.sequence) || !isFiniteNumber(value.timestamp)) return false
 
   switch (value.kind) {
     case 'delta':
@@ -91,9 +89,7 @@ function isDvdEntry(value: unknown): value is ChatExecutionDvdEntry {
 }
 
 function isChatExecutionDvdRecording(value: unknown): value is ChatExecutionDvdRecording {
-  if (!isRecord(value)) {
-    return false
-  }
+  if (!isRecord(value)) return false
 
   return (
     value.schemaVersion === ChatExecutionDvdSchemaVersion &&

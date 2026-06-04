@@ -46,9 +46,7 @@ function decodeXmlEntities(value: string): string {
 
 function readAttribute(node: HtmlNode, name: string): Nullable<string> {
   const raw = node.attributes?.[name]
-  if (!isPresent(raw)) {
-    return null
-  }
+  if (!isPresent(raw)) return null
 
   const unquoted = raw.replace(/^["']|["']$/g, '')
   const decoded = decodeXmlEntities(unquoted).trim()
@@ -57,9 +55,7 @@ function readAttribute(node: HtmlNode, name: string): Nullable<string> {
 
 function readBooleanAttribute(node: HtmlNode, name: string, defaultValue = false): boolean {
   const raw = readAttribute(node, name)
-  if (!raw) {
-    return defaultValue
-  }
+  if (!raw) return defaultValue
 
   return ['true', '1', 'yes', 'required'].includes(raw.toLowerCase())
 }
@@ -71,9 +67,7 @@ function readNumberAttribute(
   context: string
 ): Nullable<number> {
   const raw = readAttribute(node, name)
-  if (!raw) {
-    return null
-  }
+  if (!raw) return null
 
   const parsed = Number(raw)
   if (!Number.isFinite(parsed)) {
@@ -144,9 +138,7 @@ function readDefaultValue(
   context: string
 ): UserActionFormValue | undefined {
   const raw = readAttribute(fieldNode, 'default')
-  if (!raw) {
-    return undefined
-  }
+  if (!raw) return undefined
 
   switch (fieldType) {
     case 'checkbox': {
@@ -198,9 +190,7 @@ function readField(
     details.push(`${context}.label 必填。`)
   }
 
-  if (!id || !type || !FormFieldTypes.has(type) || !label) {
-    return null
-  }
+  if (!id || !type || !FormFieldTypes.has(type) || !label) return null
 
   const options = readOptions(node, details, id)
   if (OptionFieldTypes.has(type) && options.isEmpty) {
@@ -246,27 +236,21 @@ export function parseUserActionFormXml(xml: string): ParseUserActionFormXmlResul
   const trimmed = xml.trim()
   const details: string[] = []
 
-  if (trimmed.isBlank) {
-    return { ok: false, reason: 'formXml 不能为空。', details: [] }
-  }
-  if (trimmed.length > MaxFormXmlLength) {
-    return {
+  if (trimmed.isBlank) return { ok: false, reason: 'formXml 不能为空。', details: [] }
+  if (trimmed.length > MaxFormXmlLength) return {
       ok: false,
       reason: `formXml 过长，最多 ${MaxFormXmlLength} 个字符。`,
       details: [],
     }
-  }
 
   const document = TextDocument.create('velaros://user-action-form.xml', 'html', 0, trimmed)
   const html = getLanguageService().parseHTMLDocument(document)
   const roots = html.roots.filter((node) => !!node.tag)
-  if (roots.length !== 1 || roots[0]?.tag !== 'form') {
-    return {
+  if (roots.length !== 1 || roots[0]?.tag !== 'form') return {
       ok: false,
       reason: 'formXml 必须只有一个 <form> 根节点。',
       details: roots.map((node) => `发现根节点：<${node.tag}>`),
     }
-  }
 
   const root = roots[0]
   if (!nodeIsClosed(root)) {
@@ -295,13 +279,11 @@ export function parseUserActionFormXml(xml: string): ParseUserActionFormXmlResul
     details.push(`<form> 最多包含 ${MaxFields} 个 <field>。`)
   }
 
-  if (!details.isEmpty) {
-    return {
+  if (!details.isEmpty) return {
       ok: false,
       reason: '表单 XML 不符合规则。',
       details,
     }
-  }
 
   const layout = readAttribute(root, 'layout')
   return {

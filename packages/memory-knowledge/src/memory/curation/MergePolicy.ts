@@ -128,9 +128,7 @@ function extractMemoryTokens(value: string): Set<string> {
 function calculateOverlapScore(left: string, right: string): number {
   const leftTokens = extractMemoryTokens(left)
   const rightTokens = extractMemoryTokens(right)
-  if (!leftTokens.size || !rightTokens.size) {
-    return 0
-  }
+  if (!leftTokens.size || !rightTokens.size) return 0
 
   let intersection = 0
   for (const token of leftTokens) {
@@ -145,9 +143,7 @@ function calculateOverlapScore(left: string, right: string): number {
 function calculateTagOverlapScore(leftTags: string[] = [], rightTags: string[] = []): number {
   const left = new Set(leftTags.map((tag) => normalizeMemoryMatchText(tag)).filter(Boolean))
   const right = new Set(rightTags.map((tag) => normalizeMemoryMatchText(tag)).filter(Boolean))
-  if (!left.size || !right.size) {
-    return 0
-  }
+  if (!left.size || !right.size) return 0
 
   let intersection = 0
   for (const tag of left) {
@@ -162,9 +158,7 @@ function calculateTagOverlapScore(leftTags: string[] = [], rightTags: string[] =
 function containsComparableText(left: string, right: string): boolean {
   const normalizedLeft = normalizeMemoryKeyText(left)
   const normalizedRight = normalizeMemoryKeyText(right)
-  if (normalizedLeft.length < 16 || normalizedRight.length < 16) {
-    return false
-  }
+  if (normalizedLeft.length < 16 || normalizedRight.length < 16) return false
 
   return normalizedLeft.includes(normalizedRight) || normalizedRight.includes(normalizedLeft)
 }
@@ -176,9 +170,7 @@ function scoreMemoryMergeCandidate(
   const inputTitle = normalizeMemoryMatchText(input.title)
   const candidateTitle = normalizeMemoryMatchText(candidate.title)
 
-  if (inputTitle && candidateTitle && inputTitle === candidateTitle) {
-    return { confidence: 1, reason: 'title-exact' }
-  }
+  if (inputTitle && candidateTitle && inputTitle === candidateTitle) return { confidence: 1, reason: 'title-exact' }
 
   const titleOverlap = calculateOverlapScore(input.title, candidate.title)
   const topicOverlap = calculateOverlapScore(
@@ -191,13 +183,9 @@ function scoreMemoryMergeCandidate(
   )
   const tagOverlap = calculateTagOverlapScore(input.tags, candidate.tags)
 
-  if (containsComparableText(input.content, candidate.content)) {
-    return { confidence: 0.9, reason: 'content-contained' }
-  }
+  if (containsComparableText(input.content, candidate.content)) return { confidence: 0.9, reason: 'content-contained' }
 
-  if (titleOverlap >= 0.82 && candidate.score >= 0.45) {
-    return { confidence: 0.92, reason: 'title-overlap' }
-  }
+  if (titleOverlap >= 0.82 && candidate.score >= 0.45) return { confidence: 0.92, reason: 'title-overlap' }
 
   const lexicalOverlap = Math.max(titleOverlap, topicOverlap, bodyOverlap * 0.75)
   return {
@@ -222,9 +210,7 @@ function findAutoMergeCandidate(
     .sort((left, right) => right.confidence - left.confidence)
 
   const best = scored[0]
-  if (!best || best.confidence < AutoMergeConfidenceThreshold) {
-    return null
-  }
+  if (!best || best.confidence < AutoMergeConfidenceThreshold) return null
 
   return {
     existing: best.candidate,
@@ -236,21 +222,13 @@ function findAutoMergeCandidate(
 function mergeMemorySummary(existingSummary: string, incomingSummary = ''): string {
   const existing = existingSummary.trim()
   const incoming = incomingSummary.trim()
-  if (!existing) {
-    return incoming
-  }
-  if (!incoming) {
-    return existing
-  }
+  if (!existing) return incoming
+  if (!incoming) return existing
 
   const existingKey = normalizeMemoryKeyText(existing)
   const incomingKey = normalizeMemoryKeyText(incoming)
-  if (existingKey.includes(incomingKey)) {
-    return existing
-  }
-  if (incomingKey.includes(existingKey)) {
-    return incoming
-  }
+  if (existingKey.includes(incomingKey)) return existing
+  if (incomingKey.includes(existingKey)) return incoming
 
   return incoming
 }
@@ -258,21 +236,13 @@ function mergeMemorySummary(existingSummary: string, incomingSummary = ''): stri
 function mergeMemoryContent(existingContent: string, incomingContent: string): string {
   const existing = existingContent.trim()
   const incoming = incomingContent.trim()
-  if (!existing) {
-    return incoming
-  }
-  if (!incoming) {
-    return existing
-  }
+  if (!existing) return incoming
+  if (!incoming) return existing
 
   const existingKey = normalizeMemoryKeyText(existing)
   const incomingKey = normalizeMemoryKeyText(incoming)
-  if (existingKey.includes(incomingKey)) {
-    return existing
-  }
-  if (incomingKey.includes(existingKey)) {
-    return incoming
-  }
+  if (existingKey.includes(incomingKey)) return existing
+  if (incomingKey.includes(existingKey)) return incoming
 
   const existingLineKeys = new Set(
     existing

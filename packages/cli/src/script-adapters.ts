@@ -100,8 +100,7 @@ async function runScriptNamespaceCli(input: RunScriptNamespaceInput): Promise<Ve
   const commandName = request.command
 
   try {
-    if (isHelpCommand(commandName)) {
-      return formatVelarosCliSuccess({
+    if (isHelpCommand(commandName)) return formatVelarosCliSuccess({
         namespace: input.namespace,
         command: 'help',
         cwd,
@@ -115,7 +114,6 @@ async function runScriptNamespaceCli(input: RunScriptNamespaceInput): Promise<Ve
         json,
         text: input.helpText,
       })
-    }
 
     const command = input.commands[commandName]
     if (!command) {
@@ -139,8 +137,7 @@ async function runScriptNamespaceCli(input: RunScriptNamespaceInput): Promise<Ve
     })
     const durationMs = Date.now() - startedAt
 
-    if (result.exitCode !== 0) {
-      return formatScriptFailure({
+    if (result.exitCode !== 0) return formatScriptFailure({
         namespace: input.namespace,
         command: commandName,
         json,
@@ -149,7 +146,6 @@ async function runScriptNamespaceCli(input: RunScriptNamespaceInput): Promise<Ve
         stderr: result.stderr,
         signal: result.signal,
       })
-    }
 
     return formatVelarosCliSuccess({
       namespace: input.namespace,
@@ -171,12 +167,10 @@ async function runScriptNamespaceCli(input: RunScriptNamespaceInput): Promise<Ve
 
 function parseScriptNamespaceArgs(argv: string[]): { command: string; scriptArgs: string[] } {
   const commandIndex = argv.findIndex((arg) => !arg.startsWith('-'))
-  if (commandIndex === -1) {
-    return {
+  if (commandIndex === -1) return {
       command: 'help',
       scriptArgs: argv,
     }
-  }
 
   return {
     command: argv[commandIndex],
@@ -195,9 +189,7 @@ function findProjectRoot(startDir: string): string {
     if (
       existsSync(resolve(currentDir, 'package.json')) &&
       existsSync(resolve(currentDir, 'scripts', 'quality'))
-    ) {
-      return currentDir
-    }
+    ) return currentDir
 
     const parentDir = dirname(currentDir)
     if (parentDir === currentDir) {

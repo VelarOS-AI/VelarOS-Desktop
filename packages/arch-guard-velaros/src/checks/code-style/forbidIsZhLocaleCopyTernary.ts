@@ -37,25 +37,15 @@ function reportIsZhTernaryIfNeeded(
   sourceFile: ts.SourceFile,
   node: ts.Node
 ): void {
-  if (!ts.isConditionalExpression(node)) {
-    return
-  }
-  if (!ts.isIdentifier(node.condition) || node.condition.escapedText !== 'isZh') {
-    return
-  }
+  if (!ts.isConditionalExpression(node)) return
+  if (!ts.isIdentifier(node.condition) || node.condition.escapedText !== 'isZh') return
   const whenTrue = unwrapExpression(node.whenTrue)
   const whenFalse = unwrapExpression(node.whenFalse)
-  if (!isPlainStringLike(whenTrue) || !isPlainStringLike(whenFalse)) {
-    return
-  }
+  if (!isPlainStringLike(whenTrue) || !isPlainStringLike(whenFalse)) return
   const a = stringBody(whenTrue)
   const b = stringBody(whenFalse)
-  if (!a || !b) {
-    return
-  }
-  if (isLocaleTagText(a) && isLocaleTagText(b)) {
-    return
-  }
+  if (!a || !b) return
+  if (isLocaleTagText(a) && isLocaleTagText(b)) return
   const line = lineOf(sourceFile, node)
   section.add({
     ruleId: 'iszh-locale-copy-ternary',
@@ -80,12 +70,8 @@ function isPlainStringLike(expression: ts.Expression): boolean {
 }
 
 function stringBody(expression: ts.Expression): string | undefined {
-  if (ts.isStringLiteral(expression)) {
-    return expression.text
-  }
-  if (ts.isNoSubstitutionTemplateLiteral(expression)) {
-    return expression.text
-  }
+  if (ts.isStringLiteral(expression)) return expression.text
+  if (ts.isNoSubstitutionTemplateLiteral(expression)) return expression.text
   return undefined
 }
 

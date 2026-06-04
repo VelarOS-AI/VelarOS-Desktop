@@ -172,9 +172,7 @@ class ExecutionEventBus {
             },
           })
 
-          if (!event.effects?.workspaceRefresh) {
-            return
-          }
+          if (!event.effects?.workspaceRefresh) return
 
           this.emitAgent({
             type: 'tool-done',

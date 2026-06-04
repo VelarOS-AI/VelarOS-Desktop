@@ -106,9 +106,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
       closedLoopActionStopPending={closedLoopActionStopPending}
       canRunClosedLoopAction={canRunDevWorkbenchAction}
       onClosedLoopPrimaryClick={async () => {
-        if (closedLoopActionPending) {
-          return
-        }
+        if (closedLoopActionPending) return
 
         if (isStreaming) {
           setClosedLoopActionPending('stop')
@@ -171,9 +169,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
   }
   const exportExecutionDvd = () => {
     const recording = dvdReplay.replayState?.recording
-    if (!recording) {
-      return
-    }
+    if (!recording) return
     downloadTextFile(
       `${recording.triggerMessageId}.velaros-dvd.json`,
       `${JSON.stringifyPretty(recording)}\n`
@@ -189,9 +185,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]
           event.currentTarget.value = ''
-          if (!file) {
-            return
-          }
+          if (!file) return
 
           void file.text().then((text) => {
             void dvdReplay.openImportedText(text)

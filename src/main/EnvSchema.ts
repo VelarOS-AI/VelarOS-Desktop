@@ -47,9 +47,7 @@ function readStringEnv(value: string | undefined): string {
 export const env = {
   get NODE_ENV(): NodeEnvValue {
     const raw = process.env.NODE_ENV
-    if (raw === 'development' || raw === 'test') {
-      return raw
-    }
+    if (raw === 'development' || raw === 'test') return raw
     return 'production'
   },
   get TAVILY_API_KEY(): string {

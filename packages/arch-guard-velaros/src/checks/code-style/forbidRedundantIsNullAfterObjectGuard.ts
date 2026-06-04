@@ -34,9 +34,7 @@ const forbidRedundantIsNullAfterObjectGuard = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
 
       walk(sourceFile, (node) => {
-        if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.BarBarToken) {
-          return
-        }
+        if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.BarBarToken) return
         if (!isTopOfOrChain(node)) return
 
         const parts = flattenOrOperands(node)
@@ -109,9 +107,7 @@ function isTopOfOrChain(node: ts.BinaryExpression): boolean {
 
 function flattenOrOperands(expr: ts.Expression): ts.Expression[] {
   const u = unwrapParens(expr)
-  if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-    return [...flattenOrOperands(u.left), ...flattenOrOperands(u.right)]
-  }
+  if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.BarBarToken) return [...flattenOrOperands(u.left), ...flattenOrOperands(u.right)]
   return [u]
 }
 
@@ -122,21 +118,13 @@ function impliesNotNullWhenPriorOrOperandIsFalsy(
 ): boolean {
   const p = unwrapParens(part)
 
-  if (ts.isPrefixUnaryExpression(p) && p.operator === ts.SyntaxKind.ExclamationToken) {
-    return p.operand.getText(sourceFile).trim() === target
-  }
+  if (ts.isPrefixUnaryExpression(p) && p.operator === ts.SyntaxKind.ExclamationToken) return p.operand.getText(sourceFile).trim() === target
 
   if (ts.isBinaryExpression(p)) {
     const op = p.operatorToken.kind
-    if (op !== ts.SyntaxKind.EqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsEqualsToken) {
-      return false
-    }
-    if (p.right.kind === ts.SyntaxKind.NullKeyword) {
-      return p.left.getText(sourceFile).trim() === target
-    }
-    if (p.left.kind === ts.SyntaxKind.NullKeyword) {
-      return p.right.getText(sourceFile).trim() === target
-    }
+    if (op !== ts.SyntaxKind.EqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsEqualsToken) return false
+    if (p.right.kind === ts.SyntaxKind.NullKeyword) return p.left.getText(sourceFile).trim() === target
+    if (p.left.kind === ts.SyntaxKind.NullKeyword) return p.right.getText(sourceFile).trim() === target
     return false
   }
 
@@ -144,9 +132,7 @@ function impliesNotNullWhenPriorOrOperandIsFalsy(
       const arg0 = p.arguments[0]
       if (!arg0) return false
       const callee = p.expression
-      if (ts.isIdentifier(callee) && callee.text === 'isNull') {
-        return arg0.getText(sourceFile).trim() === target
-      }
+      if (ts.isIdentifier(callee) && callee.text === 'isNull') return arg0.getText(sourceFile).trim() === target
     }
 
   return false
@@ -163,19 +149,13 @@ function readNotIsObjectAndNotIsNull(
     }
   | undefined {
   const b = unwrapParens(expr)
-  if (!ts.isBinaryExpression(b) || b.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) {
-    return undefined
-  }
+  if (!ts.isBinaryExpression(b) || b.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) return undefined
   const leftN = readNotGlobalCallArg(unwrapParens(b.left), 'isObject', sourceFile)
   const rightN = readNotGlobalCallArg(unwrapParens(b.right), 'isNull', sourceFile)
-  if (leftN && rightN && leftN === rightN) {
-    return { targetExprText: leftN, andExpr: b, isNullOn: 'right' }
-  }
+  if (leftN && rightN && leftN === rightN) return { targetExprText: leftN, andExpr: b, isNullOn: 'right' }
   const leftM = readNotGlobalCallArg(unwrapParens(b.left), 'isNull', sourceFile)
   const rightM = readNotGlobalCallArg(unwrapParens(b.right), 'isObject', sourceFile)
-  if (leftM && rightM && leftM === rightM) {
-    return { targetExprText: leftM, andExpr: b, isNullOn: 'left' }
-  }
+  if (leftM && rightM && leftM === rightM) return { targetExprText: leftM, andExpr: b, isNullOn: 'left' }
   return undefined
 }
 
@@ -185,19 +165,13 @@ function readNotGlobalCallArg(
   sourceFile: ts.SourceFile
 ): string | undefined {
   const u = unwrapParens(expr)
-  if (!ts.isPrefixUnaryExpression(u) || u.operator !== ts.SyntaxKind.ExclamationToken) {
-    return undefined
-  }
+  if (!ts.isPrefixUnaryExpression(u) || u.operator !== ts.SyntaxKind.ExclamationToken) return undefined
   const inner = unwrapParens(u.operand)
-  if (!ts.isCallExpression(inner) || inner.arguments.length !== 1) {
-    return undefined
-  }
+  if (!ts.isCallExpression(inner) || inner.arguments.length !== 1) return undefined
   const arg0 = inner.arguments[0]
   if (!arg0) return undefined
   const callee = inner.expression
-  if (!ts.isIdentifier(callee) || callee.text !== fn) {
-    return undefined
-  }
+  if (!ts.isIdentifier(callee) || callee.text !== fn) return undefined
   return arg0.getText(sourceFile).trim()
 }
 

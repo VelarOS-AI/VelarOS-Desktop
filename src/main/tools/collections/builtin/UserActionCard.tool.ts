@@ -99,8 +99,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const buildResult = buildUserActionCards(input)
-    if (!buildResult.ok) {
-      return {
+    if (!buildResult.ok) return {
         shown: false,
         blocking: false,
         error: buildResult.error,
@@ -109,7 +108,6 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
         message:
           '表单配置解析失败；请修正 formPreset 或 formXml 后重新调用 show_user_action_cards。',
       }
-    }
 
     const userActionCards = buildResult.cards
     const blockingCards = userActionCards.filter((card) => card.blocking)
@@ -127,15 +125,13 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       )
       const userActionCardResults = readActionCardResults(decision.message)
 
-      if (!decision.approved) {
-        return {
+      if (!decision.approved) return {
           shown: true,
           blocking: true,
           approved: false,
           userActionCardResults,
           message: '用户动作卡片组未全部批准；当前执行继续处理拒绝/超时结果。',
         }
-      }
       const enabledPromptFeatures = enablePromptFeatureActions(
         userActionCards,
         userActionCardResults,

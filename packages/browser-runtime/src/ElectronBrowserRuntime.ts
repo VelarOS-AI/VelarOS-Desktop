@@ -217,8 +217,7 @@ class ElectronBrowserRuntime {
     return this.actionQueue.run(sessionId, async () => {
       const session = this.sessionManager.getSession(sessionId)
 
-      if (!session || session.webContents.isDestroyed()) {
-        return {
+      if (!session || session.webContents.isDestroyed()) return {
           active: false,
           visible: false,
           url: null,
@@ -226,7 +225,6 @@ class ElectronBrowserRuntime {
           canGoBack: false,
           canGoForward: false,
         }
-      }
 
       session.visible = false
       return this.buildWindowState(session)
@@ -798,12 +796,8 @@ class ElectronBrowserRuntime {
   private resolveScreenshotElementLabelOptions(
     options: BrowserCaptureScreenshotOptions['annotateElements']
   ): Nullable<BrowserScreenshotElementLabelOptions> {
-    if (!options) {
-      return null
-    }
-    if (isObject(options) && isFalse(options.enabled)) {
-      return null
-    }
+    if (!options) return null
+    if (isObject(options) && isFalse(options.enabled)) return null
 
     const rawMaxElements = optionalWhenLazy(isObject(options), () => (options as BrowserScreenshotElementLabelOptions).maxElements)
     return {
@@ -815,9 +809,7 @@ class ElectronBrowserRuntime {
   private resolveDomStabilityOptions(
     options: BrowserCaptureScreenshotOptions['waitForDomStable']
   ): Nullable<BrowserDomStabilityOptions> {
-    if (!options) {
-      return null
-    }
+    if (!options) return null
 
     const rawOptions = isObject(options) ? options : {}
     return {
@@ -830,12 +822,8 @@ class ElectronBrowserRuntime {
   private resolveScreenshotFullPageOptions(
     options: BrowserCaptureScreenshotOptions['fullPage']
   ): Nullable<{ maxWidth: number; maxHeight: number }> {
-    if (!options) {
-      return null
-    }
-    if (isObject(options) && isFalse(options.enabled)) {
-      return null
-    }
+    if (!options) return null
+    if (isObject(options) && isFalse(options.enabled)) return null
 
     const rawOptions = isObject(options) ? options : {}
     return {
@@ -857,9 +845,7 @@ class ElectronBrowserRuntime {
   private resolveScreenshotModelImageOptions(
     options: BrowserCaptureScreenshotOptions['includeModelImage']
   ): Nullable<Required<BrowserScreenshotModelImageOptions>> {
-    if (!options) {
-      return null
-    }
+    if (!options) return null
 
     const rawOptions = isObject(options) ? options : {}
     return {
@@ -892,9 +878,7 @@ class ElectronBrowserRuntime {
         metadata,
         fullPageOptions
       )
-      if (fullPageCapture) {
-        return fullPageCapture
-      }
+      if (fullPageCapture) return fullPageCapture
     }
 
     const image = await session.webContents.capturePage()
@@ -935,9 +919,7 @@ class ElectronBrowserRuntime {
     options: { maxWidth: number; maxHeight: number }
   ): Promise<Nullable<BrowserScreenshotImageCapture>> {
     const webContents = session.webContents
-    if (webContents.isDestroyed()) {
-      return null
-    }
+    if (webContents.isDestroyed()) return null
 
     const wasAttached = webContents.debugger.isAttached()
     try {
@@ -976,14 +958,10 @@ class ElectronBrowserRuntime {
           scale: 1,
         },
       })) as { data?: string }
-      if (!isString(captured.data) || captured.data.isBlank) {
-        return null
-      }
+      if (!isString(captured.data) || captured.data.isBlank) return null
 
       const image = electron.nativeImage.createFromBuffer(Buffer.from(captured.data, 'base64'))
-      if (image.isEmpty()) {
-        return null
-      }
+      if (image.isEmpty()) return null
 
       return {
         image,
@@ -1027,9 +1005,7 @@ class ElectronBrowserRuntime {
     capture: BrowserScreenshotCaptureRegion
   ): Promise<Nullable<BrowserScreenshotModelImage>> {
     const modelOptions = this.resolveScreenshotModelImageOptions(options)
-    if (!modelOptions) {
-      return null
-    }
+    if (!modelOptions) return null
 
     const sourceSize = image.getSize()
     const sourceWidth = Math.max(1, sourceSize.width)
@@ -1174,9 +1150,7 @@ class ElectronBrowserRuntime {
       viewport.height >= height - 2 &&
       viewport.x <= 1 &&
       viewport.y <= 1
-    ) {
-      return image
-    }
+    ) return image
 
     const imageDataUrl = image.toDataURL()
     const viewportStyle = [
@@ -1361,9 +1335,7 @@ class ElectronBrowserRuntime {
     session: BrowserSession,
     options: BrowserScreenshotElementLabelOptions
   ): Promise<BrowserScreenshotElementLabel[]> {
-    if (session.webContents.isDestroyed()) {
-      return []
-    }
+    if (session.webContents.isDestroyed()) return []
 
     try {
       const labels = await session.webContents.executeJavaScript(
@@ -1382,9 +1354,7 @@ class ElectronBrowserRuntime {
   }
 
   private async clearScreenshotElementLabels(session: BrowserSession): Promise<void> {
-    if (session.webContents.isDestroyed()) {
-      return
-    }
+    if (session.webContents.isDestroyed()) return
 
     try {
       await session.webContents.executeJavaScript(
@@ -1475,15 +1445,11 @@ class ElectronBrowserRuntime {
   }
 
   private normalizeScreenshotElementLabels(value: unknown): BrowserScreenshotElementLabel[] {
-    if (!isArray(value)) {
-      return []
-    }
+    if (!isArray(value)) return []
 
     return value
       .map((item): Nullable<BrowserScreenshotElementLabel> => {
-        if (!isPlainObject(item)) {
-          return null
-        }
+        if (!isPlainObject(item)) return null
 
         const index = this.clampInteger(this.readFiniteNumber(item.index), 1, 10_000, 1)
         const x = Math.round(this.readFiniteNumber(item.x) ?? 0)
@@ -1507,16 +1473,12 @@ class ElectronBrowserRuntime {
   }
 
   private normalizeScreenshotCursor(value: unknown): BrowserScreenshotMetadata['cursor'] {
-    if (!isPlainObject(value)) {
-      return null
-    }
+    if (!isPlainObject(value)) return null
 
     const x = this.readFiniteNumber(value.x)
     const y = this.readFiniteNumber(value.y)
 
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      return null
-    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
 
     return {
       x: Math.round(x as number),
@@ -1526,9 +1488,7 @@ class ElectronBrowserRuntime {
   }
 
   private normalizeLoginDetection(value: unknown): BrowserLoginDetection {
-    if (!isPlainObject(value)) {
-      return this.createEmptyLoginDetection()
-    }
+    if (!isPlainObject(value)) return this.createEmptyLoginDetection()
 
     const confidence = this.clampNumber(this.readFiniteNumber(value.confidence), 0, 1, 0)
     const signals = isArray(value.signals) ? value.signals.filter(isString).slice(0, 12) : []
@@ -1565,9 +1525,7 @@ class ElectronBrowserRuntime {
   }
 
   private readBoundedString(value: unknown, maxLength: number): Nullable<string> {
-    if (!isString(value)) {
-      return null
-    }
+    if (!isString(value)) return null
 
     const normalized = value.replace(/\s+/g, ' ').trim()
     return normalized ? normalized.slice(0, maxLength) : null
@@ -1579,9 +1537,7 @@ class ElectronBrowserRuntime {
     max: number,
     fallback: number
   ): number {
-    if (!Number.isFinite(value)) {
-      return fallback
-    }
+    if (!Number.isFinite(value)) return fallback
 
     return Math.min(Math.max(value as number, min), max)
   }
@@ -1913,8 +1869,7 @@ class ElectronBrowserRuntime {
 
   /** 根据会话构建窗口状态。 */
   private buildWindowState(session: BrowserSession): BrowserPageWindowState {
-    if (session.webContents.isDestroyed()) {
-      return {
+    if (session.webContents.isDestroyed()) return {
         active: false,
         visible: false,
         url: null,
@@ -1922,7 +1877,6 @@ class ElectronBrowserRuntime {
         canGoBack: false,
         canGoForward: false,
       }
-    }
 
     return {
       active: true,
@@ -1946,9 +1900,7 @@ class ElectronBrowserRuntime {
       navigationHistory.entries.isEmpty ||
       webContents.isDestroyed() ||
       !this.isPlaceholderUrl(webContents.getURL())
-    ) {
-      return
-    }
+    ) return
 
     const entries = navigationHistory.entries
       .map((entry): Nullable<Electron.NavigationEntry> => {
@@ -1968,9 +1920,7 @@ class ElectronBrowserRuntime {
       })
       .filter((entry): entry is Electron.NavigationEntry => !!entry)
 
-    if (entries.length < 2) {
-      return
-    }
+    if (entries.length < 2) return
 
     const index = this.clampInteger(
       navigationHistory.index,
@@ -2014,9 +1964,7 @@ class ElectronBrowserRuntime {
     session: BrowserSession,
     fallback: { width: number; height: number }
   ): Promise<{ width: number; height: number }> {
-    if (session.webContents.isDestroyed()) {
-      return fallback
-    }
+    if (session.webContents.isDestroyed()) return fallback
 
     try {
       const size = (await session.webContents.executeJavaScript(
@@ -2062,9 +2010,7 @@ class ElectronBrowserRuntime {
 
   /** 限制页面缩放比例。 */
   private clampZoomFactor(value: number | undefined, fallback: number): number {
-    if (!Number.isFinite(value)) {
-      return fallback
-    }
+    if (!Number.isFinite(value)) return fallback
 
     const normalized = Math.round((value as number) * 100) / 100
     return Math.min(Math.max(normalized, 0.25), 3)
@@ -2072,9 +2018,7 @@ class ElectronBrowserRuntime {
 
   /** 限制单次缩放步进。 */
   private clampZoomStep(value: number | undefined, fallback: number): number {
-    if (!Number.isFinite(value)) {
-      return fallback
-    }
+    if (!Number.isFinite(value)) return fallback
 
     const normalized = Math.round((value as number) * 100) / 100
     return Math.min(Math.max(normalized, 0.05), 0.5)
@@ -2082,9 +2026,7 @@ class ElectronBrowserRuntime {
 
   /** 页面内短暂显示缩放百分比，模拟浏览器触发缩放后的右上角提示。 */
   private async showPageZoomHud(session: BrowserSession, zoomFactor: number): Promise<void> {
-    if (session.webContents.isDestroyed()) {
-      return
-    }
+    if (session.webContents.isDestroyed()) return
 
     try {
       await session.webContents.executeJavaScript(this.buildPageZoomHudScript(zoomFactor), true)
@@ -2143,9 +2085,7 @@ class ElectronBrowserRuntime {
     const previous = this.pointerPositions.get(webContentsId)
     this.pointerPositions.set(webContentsId, { x, y })
 
-    if (!previous) {
-      return [{ x, y }]
-    }
+    if (!previous) return [{ x, y }]
 
     const distance = Math.hypot(x - previous.x, y - previous.y)
     const steps = this.clampInteger(Math.ceil(distance / 34), 6, 36, 12)
@@ -2216,9 +2156,7 @@ class ElectronBrowserRuntime {
     path: BrowserPointerPoint[],
     pressed: boolean
   ): Promise<void> {
-    if (session.webContents.isDestroyed() || path.isEmpty) {
-      return
-    }
+    if (session.webContents.isDestroyed() || path.isEmpty) return
 
     try {
       await session.webContents.executeJavaScript(
@@ -2240,9 +2178,7 @@ class ElectronBrowserRuntime {
     y: number,
     pressed: boolean
   ): Promise<void> {
-    if (session.webContents.isDestroyed()) {
-      return
-    }
+    if (session.webContents.isDestroyed()) return
 
     try {
       await session.webContents.executeJavaScript(
@@ -2422,9 +2358,7 @@ class ElectronBrowserRuntime {
   /** 获取当前已加载页面 URL，排除 about:blank 等占位页。 */
   private getLoadedPageUrl(session: BrowserSession): Nullable<string> {
     const currentUrl = session.webContents.getURL()
-    if (!currentUrl || this.isPlaceholderUrl(currentUrl)) {
-      return null
-    }
+    if (!currentUrl || this.isPlaceholderUrl(currentUrl)) return null
 
     try {
       return this.normalizeUrl(currentUrl)
@@ -2439,9 +2373,7 @@ class ElectronBrowserRuntime {
 
   /** 获取会话记录的已知 URL。 */
   private getKnownSessionUrl(session: BrowserSession): Nullable<string> {
-    if (!session.url || this.isPlaceholderUrl(session.url)) {
-      return null
-    }
+    if (!session.url || this.isPlaceholderUrl(session.url)) return null
 
     try {
       return this.normalizeUrl(session.url)
@@ -2460,9 +2392,7 @@ class ElectronBrowserRuntime {
     direction: -1 | 1
   ): Nullable<number> {
     try {
-      if (session.webContents.isDestroyed()) {
-        return null
-      }
+      if (session.webContents.isDestroyed()) return null
 
       const history = session.webContents.navigationHistory
       const entries = history.getAllEntries()
@@ -2474,9 +2404,7 @@ class ElectronBrowserRuntime {
         index += direction
       ) {
         const entry = entries[index]
-        if (entry?.url && !this.isPlaceholderUrl(entry.url)) {
-          return index
-        }
+        if (entry?.url && !this.isPlaceholderUrl(entry.url)) return index
       }
     } catch (error) {
       this.log.debug('读取浏览器可导航历史失败', {
@@ -2497,9 +2425,7 @@ class ElectronBrowserRuntime {
     abortSignal?: AbortSignal
   ): Promise<boolean> {
     const targetIndex = this.resolveRenderableHistoryIndex(session, direction)
-    if (!isPresent(targetIndex)) {
-      return false
-    }
+    if (!isPresent(targetIndex)) return false
 
     session.webContents.navigationHistory.goToIndex(targetIndex)
     await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
@@ -2571,9 +2497,7 @@ class ElectronBrowserRuntime {
     max: number,
     fallback: number
   ): number {
-    if (!Number.isFinite(value)) {
-      return fallback
-    }
+    if (!Number.isFinite(value)) return fallback
 
     return Math.min(Math.max(Math.round(value as number), min), max)
   }

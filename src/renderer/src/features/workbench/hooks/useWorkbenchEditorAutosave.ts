@@ -30,9 +30,7 @@ export function useWorkbenchEditorAutosave({
 
   const flushAutoSave = useMemoizedFn((): void => {
     const tab = autoSaveTargetRef.current
-    if (!tab) {
-      return
-    }
+    if (!tab) return
 
     void saveEditorTabLatest.current(tab)
   })
@@ -45,9 +43,7 @@ export function useWorkbenchEditorAutosave({
     cancelAutoSave()
 
     const project = activeProjectLatest.current
-    if (!project) {
-      return
-    }
+    if (!project) return
 
     for (const tab of openTabsByPathLatest.current.values()) {
       if (tab.file.truncated || tab.externalChange || tab.content === tab.file.content) {
@@ -81,16 +77,12 @@ export function useWorkbenchEditorAutosave({
   useEffect(() => {
     cancelAutoSave()
 
-    if (!activeProject || isSavingFile) {
-      return undefined
-    }
+    if (!activeProject || isSavingFile) return undefined
 
     const dirtyTab = [...openTabsByPath.values()].find(
       (tab) => !tab.file.truncated && !tab.externalChange && tab.content !== tab.file.content
     )
-    if (!dirtyTab) {
-      return undefined
-    }
+    if (!dirtyTab) return undefined
 
     autoSaveTargetRef.current = dirtyTab
     scheduleAutoSave()

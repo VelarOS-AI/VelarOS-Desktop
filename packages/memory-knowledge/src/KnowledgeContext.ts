@@ -2,9 +2,7 @@ import type { KnowledgeSearchResult } from '@velaros/core/types'
 
 class KnowledgeContext {
   public buildKnowledgeRecallContext(results: KnowledgeSearchResult[]): Nullable<string> {
-    if (results.isEmpty) {
-      return null
-    }
+    if (results.isEmpty) return null
 
     const sections = results
       .slice(0, 4)
@@ -22,9 +20,7 @@ class KnowledgeContext {
   }
 
   public buildCodeRecallContext(results: KnowledgeSearchResult[]): Nullable<string> {
-    if (results.isEmpty) {
-      return null
-    }
+    if (results.isEmpty) return null
 
     const sections = results
       .slice(0, 4)

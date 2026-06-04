@@ -198,9 +198,7 @@ class MemoryRepo {
     cutoffTimestamp: number
   ): MemoryRecord[] {
     const normalizedSessionId = sessionId.trim()
-    if (normalizedSessionId.isBlank || !Number.isFinite(cutoffTimestamp)) {
-      return []
-    }
+    if (normalizedSessionId.isBlank || !Number.isFinite(cutoffTimestamp)) return []
 
     // 历史数据可能使用 chat: 或 session: 前缀，也可能只把 sessionId 放在 metadata 中。
     const chatSource = `chat:${normalizedSessionId}`

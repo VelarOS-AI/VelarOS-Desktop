@@ -31,9 +31,7 @@ class AirJellyGatewaySessionStore {
   /** 删除 VelarOS 自己缓存的匹配 session；不会删除外部 AirJelly Desktop auth 文件。 */
   public forgetSession(config: AirJellyGatewayRuntimeConfig, session: AirJellySession): void {
     const cachedSession = this.readSessionFile(config.sessionCachePath)
-    if (!cachedSession || !this.isSameSession(cachedSession, session)) {
-      return
-    }
+    if (!cachedSession || !this.isSameSession(cachedSession, session)) return
 
     try {
       unlinkSync(config.sessionCachePath)
@@ -93,23 +91,17 @@ class AirJellyGatewaySessionStore {
 
   /** 读取单个 session 文件，支持直接 session 或嵌套 session 对象。 */
   private readSessionFile(path: string): Nullable<AirJellySession> {
-    if (!path || !existsSync(path)) {
-      return null
-    }
+    if (!path || !existsSync(path)) return null
 
     try {
       const raw = JSON.parse(readFileSync(path, 'utf8'))
       const direct = this.normalizeSession(raw)
-      if (direct) {
-        return direct
-      }
+      if (direct) return direct
 
       if (raw && isObject(raw)) {
         for (const value of Object.values(raw)) {
           const nested = this.normalizeSession(value)
-          if (nested) {
-            return nested
-          }
+          if (nested) return nested
         }
       }
     } catch (error) {
@@ -122,9 +114,7 @@ class AirJellyGatewaySessionStore {
 
   /** 将 Supabase session 的多种可能形态归一化。 */
   private normalizeSession(value: unknown): Nullable<AirJellySession> {
-    if (!value) {
-      return null
-    }
+    if (!value) return null
 
     if (isString(value)) {
       try {
@@ -135,9 +125,7 @@ class AirJellyGatewaySessionStore {
       }
     }
 
-    if (!isObject(value)) {
-      return null
-    }
+    if (!isObject(value)) return null
 
     const record = value as Record<string, unknown>
     const candidate = record.currentSession || record.session || record
@@ -146,9 +134,7 @@ class AirJellyGatewaySessionStore {
     const accessToken = this.unwrapBearer(candidateRecord.access_token)
     const refreshToken = String(candidateRecord.refresh_token || '').trim()
 
-    if (!accessToken && !refreshToken) {
-      return null
-    }
+    if (!accessToken && !refreshToken) return null
 
     return {
       access_token: accessToken,

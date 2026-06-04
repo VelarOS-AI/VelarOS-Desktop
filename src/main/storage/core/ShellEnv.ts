@@ -30,9 +30,7 @@ class ShellEnvService extends Singleton {
 
   /** 获取登录 shell 环境。 */
   public async getShellEnv(): Promise<NodeJS.ProcessEnv> {
-    if (this.cachedEnv) {
-      return { ...this.cachedEnv }
-    }
+    if (this.cachedEnv) return { ...this.cachedEnv }
 
     if (!this.inflight) {
       this.inflight = this.loadShellEnv()
@@ -65,9 +63,7 @@ class ShellEnvService extends Singleton {
   /** 依次尝试候选登录 shell，全部失败时回退 process.env。 */
   private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
     const shells = platformCompatibility.getLoginShellCandidates(process.env)
-    if (shells.isEmpty) {
-      return { ...process.env }
-    }
+    if (shells.isEmpty) return { ...process.env }
 
     for (const shell of shells) {
       try {

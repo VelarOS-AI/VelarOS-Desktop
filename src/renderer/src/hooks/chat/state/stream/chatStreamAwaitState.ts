@@ -19,9 +19,7 @@ function appendAwaitingUserActionCardMessages(
   payload: StreamAwaitingConfirmationPayload
 ): ChatSession['messages'] {
   const cards = payload.userActionCards ?? []
-  if (cards.isEmpty) {
-    return session.messages
-  }
+  if (cards.isEmpty) return session.messages
 
   const existingCardIds = new Set(
     session.messages.flatMap((message) =>
@@ -31,9 +29,7 @@ function appendAwaitingUserActionCardMessages(
     )
   )
   const newCards = cards.filter((card) => card.id && !existingCardIds.has(card.id))
-  if (newCards.isEmpty) {
-    return session.messages
-  }
+  if (newCards.isEmpty) return session.messages
 
   const newCardBlocks = newCards.map((card) => ({
     type: 'user-action-card' as const,
@@ -42,8 +38,7 @@ function appendAwaitingUserActionCardMessages(
   const lastAssistantMessageIndex = session.messages.findLastIndex(
     (message) => message.role === 'assistant'
   )
-  if (lastAssistantMessageIndex < 0) {
-    return [
+  if (lastAssistantMessageIndex < 0) return [
       ...session.messages,
       {
         id: genId(),
@@ -52,7 +47,6 @@ function appendAwaitingUserActionCardMessages(
         timestamp: Date.now(),
       },
     ]
-  }
 
   return session.messages.map((message, index) =>
     index === lastAssistantMessageIndex

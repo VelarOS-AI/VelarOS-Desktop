@@ -43,9 +43,7 @@ class ContextRetrievalReferenceReader {
     references: ReferencedLogPath[],
     totalBudgetChars: number
   ): Promise<LogReadSnippet[]> {
-    if (references.isEmpty) {
-      return []
-    }
+    if (references.isEmpty) return []
 
     const perLogBudget = Math.max(
       800,
@@ -135,47 +133,39 @@ class ContextRetrievalReferenceReader {
     reference: ReferencedLogPath,
     maxChars: number
   ): Promise<LogReadSnippet> {
-    if (!contextRetrievalReferences.isInternalCommandLogPath(reference.path)) {
-      return {
+    if (!contextRetrievalReferences.isInternalCommandLogPath(reference.path)) return {
         ...reference,
         content: null,
         size: null,
         truncated: false,
         warning: '已跳过非内部日志路径。',
       }
-    }
 
     const stats = await lstat(reference.path).catch(() => null)
-    if (!stats) {
-      return {
+    if (!stats) return {
         ...reference,
         content: null,
         size: null,
         truncated: false,
         warning: '引用的日志文件已不存在。',
       }
-    }
 
-    if (!stats.isFile() || stats.isSymbolicLink()) {
-      return {
+    if (!stats.isFile() || stats.isSymbolicLink()) return {
         ...reference,
         content: null,
         size: stats.size,
         truncated: false,
         warning: '引用的日志不是普通文件。',
       }
-    }
 
     const handle = await open(reference.path, 'r').catch(() => null)
-    if (!handle) {
-      return {
+    if (!handle) return {
         ...reference,
         content: null,
         size: stats.size,
         truncated: false,
         warning: '无法打开引用的日志。',
       }
-    }
 
     try {
       const maxBytes = Math.max(maxChars * 4, 1)
@@ -184,15 +174,13 @@ class ContextRetrievalReferenceReader {
         ? await this.readHeadAndTail(handle, stats.size, maxBytes)
         : await this.readBytes(handle, stats.size, 0)
 
-      if (this.isBinaryBuffer(buffer)) {
-        return {
+      if (this.isBinaryBuffer(buffer)) return {
           ...reference,
           content: null,
           size: stats.size,
           truncated,
           warning: '引用的日志疑似二进制文件。',
         }
-      }
 
       return {
         ...reference,
@@ -216,8 +204,7 @@ class ContextRetrievalReferenceReader {
     const filename = basename(reference.path)
     const type = contextRetrievalReferences.inferArtifactType(reference.path)
 
-    if (!contextRetrievalReferences.isInternalArtifactPath(reference.path)) {
-      return {
+    if (!contextRetrievalReferences.isInternalArtifactPath(reference.path)) return {
         ...reference,
         filename,
         type,
@@ -225,11 +212,9 @@ class ContextRetrievalReferenceReader {
         preview: null,
         warning: '已跳过非内部 artifact 路径。',
       }
-    }
 
     const stats = await lstat(reference.path).catch(() => null)
-    if (!stats) {
-      return {
+    if (!stats) return {
         ...reference,
         filename,
         type,
@@ -237,10 +222,8 @@ class ContextRetrievalReferenceReader {
         preview: null,
         warning: '引用的 artifact 已不存在。',
       }
-    }
 
-    if (!stats.isFile() || stats.isSymbolicLink()) {
-      return {
+    if (!stats.isFile() || stats.isSymbolicLink()) return {
         ...reference,
         filename,
         type,
@@ -248,10 +231,8 @@ class ContextRetrievalReferenceReader {
         preview: null,
         warning: '引用的 artifact 不是普通文件。',
       }
-    }
 
-    if (!contextRetrievalReferences.isTextArtifactPath(reference.path)) {
-      return {
+    if (!contextRetrievalReferences.isTextArtifactPath(reference.path)) return {
         ...reference,
         filename,
         type,
@@ -259,11 +240,9 @@ class ContextRetrievalReferenceReader {
         preview: null,
         warning: null,
       }
-    }
 
     const handle = await open(reference.path, 'r').catch(() => null)
-    if (!handle) {
-      return {
+    if (!handle) return {
         ...reference,
         filename,
         type,
@@ -271,7 +250,6 @@ class ContextRetrievalReferenceReader {
         preview: null,
         warning: '无法打开引用的 artifact。',
       }
-    }
 
     try {
       const buffer = await this.readBytes(
@@ -280,8 +258,7 @@ class ContextRetrievalReferenceReader {
         0
       )
 
-      if (this.isBinaryBuffer(buffer)) {
-        return {
+      if (this.isBinaryBuffer(buffer)) return {
           ...reference,
           filename,
           type,
@@ -289,7 +266,6 @@ class ContextRetrievalReferenceReader {
           preview: null,
           warning: '引用的 artifact 疑似二进制文件。',
         }
-      }
 
       return {
         ...reference,
@@ -333,9 +309,7 @@ class ContextRetrievalReferenceReader {
   private isBinaryBuffer(buffer: Buffer): boolean {
     const checkLength = Math.min(buffer.length, 8192)
     for (let index = 0; index < checkLength; index += 1) {
-      if (buffer[index] === 0) {
-        return true
-      }
+      if (buffer[index] === 0) return true
     }
     return false
   }
@@ -352,9 +326,7 @@ class ContextRetrievalReferenceReader {
     bytesToRead: number,
     position: number
   ): Promise<Buffer> {
-    if (bytesToRead <= 0) {
-      return Buffer.alloc(0)
-    }
+    if (bytesToRead <= 0) return Buffer.alloc(0)
 
     const buffer = Buffer.alloc(bytesToRead)
     const { bytesRead } = await handle.read(buffer, 0, bytesToRead, position)

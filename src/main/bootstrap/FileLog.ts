@@ -69,30 +69,18 @@ class MainFileLog {
   }
 
   private serializeDynamic(value: any): any {
-    if (value instanceof Error) {
-      return this.serializeError(value)
-    }
+    if (value instanceof Error) return this.serializeError(value)
     return value
   }
 
   private createReplacer(seen: WeakSet<object>) {
     return (_key: string, value: any): any => {
-      if (value instanceof Error) {
-        return this.serializeError(value)
-      }
-      if (isBigInt(value)) {
-        return value.toString()
-      }
-      if (isFunction(value)) {
-        return `[Function ${value.name || 'anonymous'}]`
-      }
-      if (isSymbol(value)) {
-        return value.toString()
-      }
+      if (value instanceof Error) return this.serializeError(value)
+      if (isBigInt(value)) return value.toString()
+      if (isFunction(value)) return `[Function ${value.name || 'anonymous'}]`
+      if (isSymbol(value)) return value.toString()
       if (isObject(value) && isNotNull(value)) {
-        if (seen.has(value)) {
-          return '[Circular]'
-        }
+        if (seen.has(value)) return '[Circular]'
         seen.add(value)
       }
       return value
@@ -122,14 +110,10 @@ class BackendLogNotificationTransport {
       minLevel: 'warn',
       accepts: (record) => record.kind === 'message',
       write: (record) => {
-        if (record.kind !== 'message' || !this.visibleLevels.has(record.level)) {
-          return
-        }
+        if (record.kind !== 'message' || !this.visibleLevels.has(record.level)) return
 
         const event = this.createEvent(record)
-        if (!event) {
-          return
-        }
+        if (!event) return
 
         for (const window of BrowserWindow.getAllWindows()) {
           if (window.isDestroyed() || window.webContents.isDestroyed()) {
@@ -152,9 +136,7 @@ class BackendLogNotificationTransport {
 
   private createEvent(record: LogRecord & { kind: 'message' }): Nullable<BackendLogNotificationEvent> {
     const title = this.normalizeTitle(record.message)
-    if (!title) {
-      return null
-    }
+    if (!title) return null
 
     const level = record.level === 'warn' ? 'warn' : record.level === 'fatal' ? 'fatal' : 'error'
 
@@ -170,9 +152,7 @@ class BackendLogNotificationTransport {
 
   private normalizeTitle(message: string): string {
     const normalized = message.trim().replace(/\s+/g, ' ')
-    if (normalized.length <= this.maxTitleLength) {
-      return normalized
-    }
+    if (normalized.length <= this.maxTitleLength) return normalized
 
     return `${normalized.slice(0, this.maxTitleLength - 3).trimEnd()}...`
   }

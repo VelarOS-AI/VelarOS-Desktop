@@ -59,21 +59,15 @@ function assertSameBrowserOrigin(recipeUrl: string, contextUrl: string): void {
 
 /** 从 recipe skeleton 中解析用户输入定义，格式不完整的 input 会被忽略。 */
 function parseRecipeInputs(value: any): BrowserRecipeSkeletonStepInput[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value
     .map((input): Nullable<BrowserRecipeSkeletonStepInput> => {
-      if (!input || !isObject(input)) {
-        return null
-      }
+      if (!input || !isObject(input)) return null
 
       const record = input as Partial<BrowserRecipeSkeletonStepInput>
       if (!isString(record.name) ||!isString(record.label) ||!isString(record.type) ||!isBoolean(record.required)
-      ) {
-        return null
-      }
+      ) return null
 
       return {
         name: record.name,

@@ -343,12 +343,10 @@ export class FileStore {
     size: number,
     contentHash: string
   ): { revision: string; sha256: string } {
-    if (this.policy.revisionStrategy === "metadata") {
-      return {
+    if (this.policy.revisionStrategy === "metadata") return {
         revision: metadataRevisionFor(rel, mtimeToken, size),
         sha256: metadataFingerprint(rel, mtimeToken, size),
       };
-    }
     return { revision: revisionFor(rel, contentHash, mtimeMs, size), sha256: contentHash };
   }
 
@@ -595,9 +593,7 @@ export class FileStore {
 
     const gitCheckIgnoredPaths = async (paths: string[]): Promise<Nullable<Set<string>>> => {
       const candidates = [...new Set(paths.map((item) => normalizeRel(item)).filter(Boolean))];
-      if (!excludeGitignored || gitCheckIgnoreUnavailable || candidates.isEmpty) {
-        return null;
-      }
+      if (!excludeGitignored || gitCheckIgnoreUnavailable || candidates.isEmpty) return null;
 
       try {
         // 优先使用 git 自己的 ignore 引擎，它比本地解析更能覆盖边界情况。
@@ -644,9 +640,7 @@ export class FileStore {
     if (
       startRel !== "." &&
       (await ignoredPaths([startRel], rootGitignoreRules)).has(startRel)
-    ) {
-      return out;
-    }
+    ) return out;
 
     const visit = async (
       dirAbs: string,

@@ -196,15 +196,11 @@ function buildEvidenceCapsule(
 
 function collectEvidenceItems(output: unknown): unknown[] {
   const record = asRecord(output)
-  if (!record) {
-    return [output]
-  }
+  if (!record) return [output]
 
   for (const key of ['files', 'matches', 'results', 'items', 'entries']) {
     const value = record[key]
-    if (isArray(value) && value.length) {
-      return value
-    }
+    if (isArray(value) && value.length) return value
   }
 
   return [output]
@@ -239,9 +235,7 @@ function readRange(record: Record<string, unknown>): Nullable<EvidenceCapsuleRan
 
 function readSnippet(item: unknown): string {
   const record = asRecord(item)
-  if (!record) {
-    return isString(item) ? item : stableStringify(item)
-  }
+  if (!record) return isString(item) ? item : stableStringify(item)
 
   return (
     readFirstString(record.content, record.text, record.snippet, record.excerpt, record.summary) ??
@@ -255,13 +249,9 @@ function resolveExpectedFactStatus(
   truncated: boolean
 ): ExpectedFactStatus | undefined {
   const normalizedFact = expectedFact?.trim().toLowerCase()
-  if (!normalizedFact) {
-    return undefined
-  }
+  if (!normalizedFact) return undefined
 
-  if (snippet.toLowerCase().includes(normalizedFact)) {
-    return 'satisfied'
-  }
+  if (snippet.toLowerCase().includes(normalizedFact)) return 'satisfied'
 
   return truncated ? 'truncated' : 'uncertain'
 }
@@ -277,14 +267,10 @@ function buildFactSummary(
 ): string {
   const target = path ? ` for ${path}` : ''
   const purpose = operation.purpose?.trim()
-  if (purpose) {
-    return expectedFactStatus ? `${purpose} (${expectedFactStatus})` : purpose
-  }
+  if (purpose) return expectedFactStatus ? `${purpose} (${expectedFactStatus})` : purpose
 
   const expectedFact = operation.expectedFact?.trim()
-  if (expectedFact) {
-    return `Replay evidence${target}: ${expectedFact} (${expectedFactStatus ?? 'uncertain'})`
-  }
+  if (expectedFact) return `Replay evidence${target}: ${expectedFact} (${expectedFactStatus ?? 'uncertain'})`
 
   return `Replay evidence${target} from ${operation.tool}`
 }
@@ -306,9 +292,7 @@ function addNumber(
 
 function truncate(text: string, maxChars: number): { text: string; truncated: boolean } {
   const limit = Math.max(1, maxChars)
-  if (text.length <= limit) {
-    return { text, truncated: false }
-  }
+  if (text.length <= limit) return { text, truncated: false }
 
   return {
     text: `${text.slice(0, limit).trimEnd()}\n[truncated]`,
@@ -326,9 +310,7 @@ function hashText(text: string): string {
 }
 
 function stableStringify(value: unknown): string {
-  if (isString(value)) {
-    return value
-  }
+  if (isString(value)) return value
 
   try {
     return JSON.stringifyPretty(sortJsonValue(value))
@@ -339,14 +321,10 @@ function stableStringify(value: unknown): string {
 }
 
 function sortJsonValue(value: unknown): unknown {
-  if (isArray(value)) {
-    return value.map(sortJsonValue)
-  }
+  if (isArray(value)) return value.map(sortJsonValue)
 
   const record = asRecord(value)
-  if (!record) {
-    return value
-  }
+  if (!record) return value
 
   return Object.keys(record)
     .sort()

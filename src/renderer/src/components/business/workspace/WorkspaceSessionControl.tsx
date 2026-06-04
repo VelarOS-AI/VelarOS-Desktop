@@ -150,8 +150,7 @@ export function WorkspaceSessionControl({
     !browserSiteContext &&
     browserSiteUrls.length === 0
 
-  if (shouldRenderAddOnly) {
-    return (
+  if (shouldRenderAddOnly) return (
       <div className={styles.root}>
         <WorkspaceSessionAddButton
           disabled={isLoading || isMutating}
@@ -162,7 +161,6 @@ export function WorkspaceSessionControl({
         />
       </div>
     )
-  }
 
   return (
     <div className={styles.root}>
@@ -172,16 +170,12 @@ export function WorkspaceSessionControl({
           variant={variant}
           workspace={flyoutWorkspace}
           onSelectRoot={(path) => {
-            if (readOnly) {
-              return
-            }
+            if (readOnly) return
 
             void selectWorkspaceRootAndLeaveBrowserSite(path).catch(() => undefined)
           }}
           onSelectBrowserSite={(url) => {
-            if (readOnly) {
-              return
-            }
+            if (readOnly) return
             void enterBrowserSite(url)
           }}
         />

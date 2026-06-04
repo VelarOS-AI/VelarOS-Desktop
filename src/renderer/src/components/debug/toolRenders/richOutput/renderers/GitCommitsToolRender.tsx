@@ -33,11 +33,9 @@ export const GitCommitsToolRender = memo(function GitCommitsToolRender({
   const count = readNumber(result?.count)
   const commits = useMemo(() => readGitCommits(result), [result])
 
-  if (block.error) {
-    return (
+  if (block.error) return (
       <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richGitTitle')} />
     )
-  }
 
   return (
     <RichToolOutputCard

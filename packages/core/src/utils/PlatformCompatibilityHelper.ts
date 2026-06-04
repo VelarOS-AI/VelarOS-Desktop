@@ -80,13 +80,9 @@ export class PlatformCompatibility {
 
   public trimTrailingPathTextSeparators(path: string): string {
     const trimmed = path.trim()
-    if (!trimmed) {
-      return ''
-    }
+    if (!trimmed) return ''
 
-    if (/^[\\/]+$/.test(trimmed)) {
-      return trimmed[0] === '\\' ? '\\' : '/'
-    }
+    if (/^[\\/]+$/.test(trimmed)) return trimmed[0] === '\\' ? '\\' : '/'
 
     return trimmed.replace(/[\\/]+$/g, '')
   }
@@ -135,17 +131,11 @@ export class PlatformCompatibility {
     const normalizedPath = inputPath.replace(UnicodeSpacesPattern, ' ').replace(/^@/, '')
     const normalizedHome = homeDir?.trim()
 
-    if (!normalizedHome) {
-      return normalizedPath
-    }
+    if (!normalizedHome) return normalizedPath
 
-    if (normalizedPath === '~') {
-      return normalizedHome
-    }
+    if (normalizedPath === '~') return normalizedHome
 
-    if (/^~[\\/]/.test(normalizedPath)) {
-      return this.joinPathText(normalizedHome, normalizedPath.slice(2))
-    }
+    if (/^~[\\/]/.test(normalizedPath)) return this.joinPathText(normalizedHome, normalizedPath.slice(2))
 
     return normalizedPath
   }
@@ -166,12 +156,10 @@ export class PlatformCompatibility {
   }
 
   public getShellCommandSpec(command: string, options: ShellCommandSpecOptions = {}): CommandSpec {
-    if (this.isWindows()) {
-      return {
+    if (this.isWindows()) return {
         file: this.getWindowsCommandShell(options.env),
         args: ['/d', '/s', '/c', command],
       }
-    }
 
     return {
       file: options.shellPath || this.getPreferredPosixShellPath(options.env),
@@ -180,9 +168,7 @@ export class PlatformCompatibility {
   }
 
   public getLoginShellCandidates(env: NodeJS.ProcessEnv = this.env): string[] {
-    if (this.isWindows()) {
-      return []
-    }
+    if (this.isWindows()) return []
 
     return [env.SHELL, '/bin/zsh', '/bin/bash'].filter(
       (value, index, values): value is string => !!value && values.indexOf(value) === index
@@ -210,19 +196,15 @@ export class PlatformCompatibility {
   }
 
   public getOpenExternalFallbackSpec(url: string, env: NodeJS.ProcessEnv = this.env): CommandSpec {
-    if (this.isMacOS()) {
-      return {
+    if (this.isMacOS()) return {
         file: 'open',
         args: [url],
       }
-    }
 
-    if (this.isWindows()) {
-      return {
+    if (this.isWindows()) return {
         file: this.getWindowsCommandShell(env),
         args: ['/c', 'start', '', url],
       }
-    }
 
     return {
       file: 'xdg-open',
@@ -236,8 +218,7 @@ export class PlatformCompatibility {
     targetPath?: string,
     env: NodeJS.ProcessEnv = this.env
   ): CommandSpec {
-    if (this.isMacOS()) {
-      return {
+    if (this.isMacOS()) return {
         file: 'open',
         args: [
           '-a',
@@ -246,14 +227,11 @@ export class PlatformCompatibility {
           ...(!args.isEmpty ? ['--args', ...args] : []),
         ],
       }
-    }
 
-    if (this.isWindows()) {
-      return {
+    if (this.isWindows()) return {
         file: this.getWindowsCommandShell(env),
         args: ['/c', 'start', '', application, ...(targetPath ? [targetPath] : []), ...args],
       }
-    }
 
     return {
       file: application,
@@ -265,19 +243,15 @@ export class PlatformCompatibility {
     path: string,
     editor: EditorCommandDefinition
   ): Nullable<CommandSpec> {
-    if (this.isMacOS() && editor.darwinApplication) {
-      return {
+    if (this.isMacOS() && editor.darwinApplication) return {
         file: 'open',
         args: ['-a', editor.darwinApplication, path],
       }
-    }
 
-    if (editor.command) {
-      return {
+    if (editor.command) return {
         file: editor.command,
         args: [path],
       }
-    }
 
     return null
   }
@@ -296,20 +270,16 @@ export class PlatformCompatibility {
       return root ? this.joinPathText(root, appName) : appName
     }
 
-    if (this.isMacOS()) {
-      return homeDir
+    if (this.isMacOS()) return homeDir
         ? this.joinPathText(homeDir, 'Library', 'Application Support', appName)
         : appName
-    }
 
     const root = env.XDG_CONFIG_HOME?.trim() || (homeDir ? this.joinPathText(homeDir, '.config') : '')
     return root ? this.joinPathText(root, appName) : appName
   }
 
   public quoteShellArg(value: string): string {
-    if (this.isWindows()) {
-      return `"${value.replace(/"/g, '""')}"`
-    }
+    if (this.isWindows()) return `"${value.replace(/"/g, '""')}"`
 
     return `'${value.replace(/'/g, "'\\''")}'`
   }
@@ -327,9 +297,7 @@ export class PlatformCompatibility {
   }
 
   public getDarwinApplicationSearchPaths(applicationName: string, homeDir: string): string[] {
-    if (!this.isMacOS()) {
-      return []
-    }
+    if (!this.isMacOS()) return []
 
     const bundleName = `${applicationName}.app`
     return [
@@ -347,9 +315,7 @@ export class PlatformCompatibility {
   }
 
   public getBackgroundShellLaunchCommand(options: BackgroundShellLaunchOptions): Nullable<string> {
-    if (this.isWindows()) {
-      return null
-    }
+    if (this.isWindows()) return null
 
     const quotedShell = this.quotePosixSingle(options.shellPath)
     const quotedLogPath = this.quotePosixSingle(options.logPath)
@@ -359,22 +325,16 @@ export class PlatformCompatibility {
   }
 
   public getTerminateCommand(pid: number, force = false): Nullable<string> {
-    if (this.isWindows()) {
-      return null
-    }
+    if (this.isWindows()) return null
 
     return force ? `kill -KILL ${pid}` : `kill -TERM ${pid}`
   }
 
   public getFallbackTerminateCommand(command: string): Nullable<string> {
-    if (this.isWindows()) {
-      return null
-    }
+    if (this.isWindows()) return null
 
     const normalized = command.replace(/\s+/g, ' ').trim().slice(0, 120)
-    if (!normalized) {
-      return null
-    }
+    if (!normalized) return null
 
     return `pkill -f ${this.quotePosixSingle(normalized)}`
   }
@@ -439,9 +399,7 @@ export class PlatformCompatibility {
     const pathExts = this.getWindowsPathExts(pathExtValue)
     const loweredCommand = commandName.toLowerCase()
 
-    if (pathExts.some((ext) => loweredCommand.endsWith(ext.toLowerCase()))) {
-      return [commandName]
-    }
+    if (pathExts.some((ext) => loweredCommand.endsWith(ext.toLowerCase()))) return [commandName]
 
     return Array.from(new Set([commandName, ...pathExts.map((ext) => `${commandName}${ext}`)]))
   }

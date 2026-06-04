@@ -7,9 +7,7 @@ function tokenizeShellCommand(command: string): string[] {
   let escaping = false
 
   const pushCurrent = (): void => {
-    if (!current) {
-      return
-    }
+    if (!current) return
 
     tokens.push(current)
     current = ''
@@ -101,9 +99,7 @@ function tokenizeShellCommand(command: string): string[] {
 }
 
 function containsTokenSequence(tokens: string[], sequence: string[]): boolean {
-  if (sequence.isEmpty || sequence.length > tokens.length) {
-    return false
-  }
+  if (sequence.isEmpty || sequence.length > tokens.length) return false
 
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
   const normalizedSequence = sequence.map((token) => token.toLowerCase())
@@ -118,9 +114,7 @@ function containsTokenSequence(tokens: string[], sequence: string[]): boolean {
       }
     }
 
-    if (matched) {
-      return true
-    }
+    if (matched) return true
   }
 
   return false
@@ -132,45 +126,31 @@ function hasStandaloneBackgroundOperator(tokens: string[]): boolean {
   const effectiveTokens = heredocIndex >= 0 ? tokens.slice(0, heredocIndex) : tokens
 
   return effectiveTokens.some((token, index) => {
-    if (token !== '&') {
-      return false
-    }
+    if (token !== '&') return false
 
     const previousToken = effectiveTokens[index - 1]
     const nextToken = effectiveTokens[index + 1]
-    if (previousToken === '>' || previousToken === '<') {
-      return false
-    }
-    if (nextToken === '>' || nextToken === '>>') {
-      return false
-    }
-    if (previousToken === '&' || nextToken === '&') {
-      return false
-    }
+    if (previousToken === '>' || previousToken === '<') return false
+    if (nextToken === '>' || nextToken === '>>') return false
+    if (previousToken === '&' || nextToken === '&') return false
 
     return true
   })
 }
 
 function isDigits(value: string): boolean {
-  if (!value) {
-    return false
-  }
+  if (!value) return false
 
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index)
-    if (code < 48 || code > 57) {
-      return false
-    }
+    if (code < 48 || code > 57) return false
   }
 
   return true
 }
 
 function parsePortValue(value: string): Nullable<number> {
-  if (!isDigits(value)) {
-    return null
-  }
+  if (!isDigits(value)) return null
 
   const parsed = Number(value)
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : null
@@ -178,9 +158,7 @@ function parsePortValue(value: string): Nullable<number> {
 
 function parsePortMappingToken(token: string): number[] {
   const separatorIndex = token.indexOf(':')
-  if (separatorIndex <= 0 || separatorIndex >= token.length - 1) {
-    return []
-  }
+  if (separatorIndex <= 0 || separatorIndex >= token.length - 1) return []
 
   const left = parsePortValue(token.slice(0, separatorIndex))
   const right = parsePortValue(token.slice(separatorIndex + 1))

@@ -128,9 +128,7 @@ const findUnusedExports = defineWorkspaceVelaTool<{
         }
       }
 
-      if (allExports.isEmpty) {
-        return { unusedCount: 0, unused: [], scannedExports: 0, message: '未找到任何导出符号' }
-      }
+      if (allExports.isEmpty) return { unusedCount: 0, unused: [], scannedExports: 0, message: '未找到任何导出符号' }
 
       // 2. For each exported symbol, check if it's referenced anywhere outside its own file
       const unused: ExportedSymbol[] = []
@@ -251,11 +249,9 @@ const readSymbol = defineWorkspaceVelaTool<{
           path: input.path,
           target: { symbol: { name: input.symbol } },
         })
-        if (resolved.status !== 'resolved') {
-          return {
+        if (resolved.status !== 'resolved') return {
             error: `在 "${input.path}" 中未找到符号 "${input.symbol}"。可先列出该文件的符号索引再核对名称。`,
           }
-        }
         const startLine = resolved.target.range?.startLine ?? 1
         const endLine = resolved.target.range?.endLine ?? startLine
         const ctx2 = input.context ?? 0

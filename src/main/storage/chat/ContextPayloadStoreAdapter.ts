@@ -68,9 +68,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     const snapshot = await this.payloadStore.loadSessionPayloads(record.sessionId)
     const existing = this.findStoredPayloadByHash(snapshot, record.hash)
 
-    if (existing) {
-      return this.toContextPayloadRecord(snapshot.sessionId, existing)
-    }
+    if (existing) return this.toContextPayloadRecord(snapshot.sessionId, existing)
 
     const payloadRef = record.payloadRef || createContextPayloadRef(record.sessionId, record.hash)
     const nextSnapshot: ChatSessionWorkspacePayloadSnapshot = {
@@ -119,14 +117,10 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     const payloadRef = createContextPayloadRef(snapshot.sessionId, hash)
     const direct = snapshot.toolResults[payloadRef]
 
-    if (direct) {
-      return { key: payloadRef, payload: direct }
-    }
+    if (direct) return { key: payloadRef, payload: direct }
 
     for (const [key, payload] of Object.entries(snapshot.toolResults)) {
-      if (payload.hash === hash || payload.payloadRef === payloadRef) {
-        return { key, payload }
-      }
+      if (payload.hash === hash || payload.payloadRef === payloadRef) return { key, payload }
     }
 
     return null

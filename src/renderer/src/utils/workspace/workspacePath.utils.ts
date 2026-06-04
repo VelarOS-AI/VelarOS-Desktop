@@ -23,9 +23,7 @@ function readCompactPathSuffix(path: string): Nullable<string> {
       ? Math.min(asciiIndex, unicodeIndex)
       : Math.max(asciiIndex, unicodeIndex)
 
-  if (compactIndex < 0) {
-    return null
-  }
+  if (compactIndex < 0) return null
 
   const markerLength = normalizedPath.startsWith('...', compactIndex) ? 3 : 1
   const suffix = normalizedPath.slice(compactIndex + markerLength).replace(/^\/+/, '')
@@ -41,9 +39,7 @@ function findCandidateByCompactSuffix(
   const normalizedPath = normalizePathForMatch(path)
   const hasPathSeparator = /[\\/]/.test(path)
 
-  if (!suffix && (hasPathSeparator || normalizedPath.isBlank)) {
-    return null
-  }
+  if (!suffix && (hasPathSeparator || normalizedPath.isBlank)) return null
 
   const normalizedSuffix = suffix ? normalizePathForMatch(suffix) : normalizedPath
   const matchingCandidate = candidatePaths.find((candidate) => {
@@ -62,9 +58,7 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
   const suffix = readCompactPathSuffix(path)
   const normalizedRoot = workspaceRoot?.trim()
 
-  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) {
-    return null
-  }
+  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) return null
 
   const rootSegments = normalizePathForMatch(normalizedRoot).split('/').filter((value) => !!value)
   const suffixSegments = normalizePathForMatch(suffix).split('/').filter((value) => !!value)
@@ -96,13 +90,9 @@ export function resolveWorkspacePath(
   const candidatePath = findCandidateByCompactSuffix(normalizedPath, candidatePaths)
   const compactWorkspacePath = resolveCompactPathFromRoot(normalizedPath, normalizedRoot)
 
-  if (candidatePath) {
-    return candidatePath
-  }
+  if (candidatePath) return candidatePath
 
-  if (compactWorkspacePath) {
-    return compactWorkspacePath
-  }
+  if (compactWorkspacePath) return compactWorkspacePath
 
   if (
     !normalizedPath ||
@@ -110,9 +100,7 @@ export function resolveWorkspacePath(
     /^~[\\/]/.test(normalizedPath) ||
     looksLikeShellCommandText(normalizedPath) ||
     !normalizedRoot
-  ) {
-    return normalizedPath
-  }
+  ) return normalizedPath
 
   return platformCompatibility.joinPathText(
     normalizedRoot,
@@ -144,9 +132,7 @@ function getRelativePath(path: string, root: string): string {
   const normalizedPath = normalizePathForMatch(path)
   const normalizedRoot = normalizePathForMatch(root)
 
-  if (normalizedPath === normalizedRoot) {
-    return '.'
-  }
+  if (normalizedPath === normalizedRoot) return '.'
 
   return normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, '')
 }
@@ -238,25 +224,19 @@ export function formatWorkspacePathForDisplay(
     !normalizedPath ||
     looksLikeShellCommandText(normalizedPath) ||
     !platformCompatibility.isAbsolutePathText(normalizedPath)
-  ) {
-    return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
-  }
+  ) return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
 
   const sessionRoot = getSortedWorkspaceRoots(workspaceRoots, 'session').find((root) =>
     isPathInsideRoot(normalizedPath, root.path)
   )
 
-  if (sessionRoot) {
-    return formatWorkspacePath(normalizedPath, sessionRoot)
-  }
+  if (sessionRoot) return formatWorkspacePath(normalizedPath, sessionRoot)
 
   const projectRoot = getSortedWorkspaceRoots(workspaceRoots, 'user').find((root) =>
     isPathInsideRoot(normalizedPath, root.path)
   )
 
-  if (projectRoot) {
-    return formatWorkspacePath(normalizedPath, projectRoot)
-  }
+  if (projectRoot) return formatWorkspacePath(normalizedPath, projectRoot)
 
   return normalizedPath
 }

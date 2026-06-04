@@ -79,9 +79,7 @@ export class Logger implements ScopedLog {
   }
 
   public ensure<T>(value: T, message: string, options: LogErrorOptions = {}): NonNullable<T> {
-    if (isPresent(value)) {
-      return value
-    }
+    if (isPresent(value)) return value
 
     throw this.runtime.createAssertionError(
       this.scope,

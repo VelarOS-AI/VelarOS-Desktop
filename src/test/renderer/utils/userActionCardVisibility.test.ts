@@ -47,9 +47,7 @@ test('shouldRenderUserActionCard keeps non-blocking cards visible', () => {
 })
 
 test('shouldRenderUserActionCard hides consumed cards when display mode is hide', () => {
-  if (consumedUserActionCardDisplayMode !== 'hide') {
-    return
-  }
+  if (consumedUserActionCardDisplayMode !== 'hide') return
 
   const card = createCard()
   markUserActionCardConsumed('session-consumed', card.id)

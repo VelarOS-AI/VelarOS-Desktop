@@ -40,9 +40,7 @@ const DownloadableLanguagePlugins: WorkbenchLanguagePluginDescriptor[] =
 export function resolveDownloadableWorkbenchLanguagePlugin(
   token: string
 ): Nullable<WorkbenchLanguagePluginDescriptor> {
-  if (!token) {
-    return null
-  }
+  if (!token) return null
 
   return (
     toNullable(DownloadableLanguagePlugins.find(

@@ -79,9 +79,7 @@ function keyFromBaselineEntry(entry: BaselineEntry): string {
 
 /** 从磁盘加载 baseline 文件。文件不存在时返回空 baseline。 */
 function loadBaselineFile(filePath: string): Baseline {
-  if (!existsSync(filePath)) {
-    return new Baseline([])
-  }
+  if (!existsSync(filePath)) return new Baseline([])
   const text = readFileSync(filePath, 'utf-8')
   const parsed = JSON.parse(text) as Partial<BaselineFile>
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entries)) {

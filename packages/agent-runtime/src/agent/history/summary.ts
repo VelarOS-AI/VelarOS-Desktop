@@ -60,9 +60,7 @@ class HistorySummary {
 
     history.forEach((message) => {
       const summary = this.sectionHelper.extractCompactionSummaryText(message)
-      if (!summary) {
-        return
-      }
+      if (!summary) return
 
       this.sectionHelper.mergeSummarySections(
         sections,

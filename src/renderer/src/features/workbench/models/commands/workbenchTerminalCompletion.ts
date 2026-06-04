@@ -12,9 +12,7 @@ export interface WorkbenchTerminalCompletionSuggestion {
 function getCurrentToken(input: string): { token: string; start: number } {
   const beforeCursor = input
   const match = beforeCursor.match(/(?:^|\s)(["']?)([^\s"'`]*)$/)
-  if (!match) {
-    return { token: beforeCursor, start: 0 }
-  }
+  if (!match) return { token: beforeCursor, start: 0 }
 
   const token = match[2] ?? ''
   return {

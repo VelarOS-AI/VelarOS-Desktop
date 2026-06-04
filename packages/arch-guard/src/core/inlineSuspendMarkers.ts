@@ -31,27 +31,21 @@ interface ParsedSuspend {
 
 function splitReasonPayload(rest: string): { scopesPart: string; reason: string } | null {
   const idxCn = rest.indexOf('理由：')
-  if (idxCn >= 0) {
-    return {
+  if (idxCn >= 0) return {
       scopesPart: rest.slice(0, idxCn).trim(),
       reason: rest.slice(idxCn + '理由：'.length).trim(),
     }
-  }
   const idxAscii = rest.indexOf('理由:')
-  if (idxAscii >= 0) {
-    return {
+  if (idxAscii >= 0) return {
       scopesPart: rest.slice(0, idxAscii).trim(),
       reason: rest.slice(idxAscii + '理由:'.length).trim(),
     }
-  }
   return null
 }
 
 function reasonLenOk(reason: string, scopes: readonly string[]): boolean {
   const n = [...reason].length
-  if (scopes.includes(ARCH_GUARD_SUSPEND_ALL)) {
-    return n >= WILDCARD_REASON_MIN
-  }
+  if (scopes.includes(ARCH_GUARD_SUSPEND_ALL)) return n >= WILDCARD_REASON_MIN
   return n >= LINE_SUSPEND_REASON_MIN
 }
 

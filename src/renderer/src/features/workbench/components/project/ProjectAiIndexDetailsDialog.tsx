@@ -203,9 +203,7 @@ function formatProjectAiIndexTimestamp(
   locale: string,
   timestamp: LooseOptional<number>
 ): Nullable<string> {
-  if (!timestamp) {
-    return null
-  }
+  if (!timestamp) return null
 
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
@@ -218,13 +216,9 @@ function getProjectAiIndexDetailsStatusLabel(
   skipped: boolean,
   t: ReturnType<typeof useI18n>['t']
 ): string {
-  if (!status) {
-    return t('workbench.aiIndexPending')
-  }
+  if (!status) return t('workbench.aiIndexPending')
 
-  if (status.status === 'ready') {
-    return t('workbench.aiIndexReady')
-  }
+  if (status.status === 'ready') return t('workbench.aiIndexReady')
 
   const statusLabelByStatus: Partial<Record<WorkbenchProjectAiIndexStatus['status'], string>> = {
     failed: t('workbench.aiIndexFailed'),

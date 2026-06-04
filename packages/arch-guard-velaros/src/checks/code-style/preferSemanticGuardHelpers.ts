@@ -26,16 +26,12 @@ const preferSemanticGuardHelpers = defineCheck({
         if (
           !ts.isBinaryExpression(node) ||
           node.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken
-        ) {
-          return
-        }
+        ) return
 
         const replacement =
           readHasArrayItemsReplacement(node, sourceFile) ??
           readIsPositiveNumberReplacement(node, sourceFile)
-        if (!replacement) {
-          return
-        }
+        if (!replacement) return
 
         const replaceNode = expandParenthesizedExpression(node)
         const line = lineOf(sourceFile, node)
@@ -59,14 +55,10 @@ function readHasArrayItemsReplacement(
   sourceFile: ts.SourceFile
 ): string | undefined {
   const guardArg = readGlobalCallArg(node.left, 'isArray')
-  if (!guardArg) {
-    return undefined
-  }
+  if (!guardArg) return undefined
 
   const arraySubject = readNonEmptyArraySubject(node.right)
-  if (!arraySubject || !sameGuardSubject(guardArg, arraySubject, sourceFile)) {
-    return undefined
-  }
+  if (!arraySubject || !sameGuardSubject(guardArg, arraySubject, sourceFile)) return undefined
 
   return `hasArrayItems(${guardArg.getText(sourceFile)})`
 }
@@ -76,14 +68,10 @@ function readIsPositiveNumberReplacement(
   sourceFile: ts.SourceFile
 ): string | undefined {
   const guardArg = readGlobalCallArg(node.left, 'isNumber')
-  if (!guardArg) {
-    return undefined
-  }
+  if (!guardArg) return undefined
 
   const numberSubject = readGreaterThanZeroSubject(node.right)
-  if (!numberSubject || !sameGuardSubject(guardArg, numberSubject, sourceFile)) {
-    return undefined
-  }
+  if (!numberSubject || !sameGuardSubject(guardArg, numberSubject, sourceFile)) return undefined
 
   return `isPositiveNumber(${guardArg.getText(sourceFile)})`
 }
@@ -93,14 +81,10 @@ function readGlobalCallArg(
   functionName: string
 ): ts.Expression | undefined {
   const call = unwrapParens(expression)
-  if (!ts.isCallExpression(call)) {
-    return undefined
-  }
+  if (!ts.isCallExpression(call)) return undefined
 
   const callee = unwrapParens(call.expression)
-  if (!ts.isIdentifier(callee) || callee.text !== functionName) {
-    return undefined
-  }
+  if (!ts.isIdentifier(callee) || callee.text !== functionName) return undefined
 
   return call.arguments.length === 1 ? call.arguments[0] : undefined
 }
@@ -112,9 +96,7 @@ function readNonEmptyArraySubject(expression: ts.Expression): ts.Expression | un
     unwrapped.operator === ts.SyntaxKind.ExclamationToken
   ) {
     const operand = unwrapParens(unwrapped.operand)
-    if (ts.isPropertyAccessExpression(operand) && operand.name.text === 'isEmpty') {
-      return operand.expression
-    }
+    if (ts.isPropertyAccessExpression(operand) && operand.name.text === 'isEmpty') return operand.expression
   }
 
   return undefined
@@ -125,14 +107,10 @@ function readGreaterThanZeroSubject(expression: ts.Expression): ts.Expression | 
   if (
     !ts.isBinaryExpression(unwrapped) ||
     unwrapped.operatorToken.kind !== ts.SyntaxKind.GreaterThanToken
-  ) {
-    return undefined
-  }
+  ) return undefined
 
   const right = unwrapParens(unwrapped.right)
-  if (!ts.isNumericLiteral(right) || right.text !== '0') {
-    return undefined
-  }
+  if (!ts.isNumericLiteral(right) || right.text !== '0') return undefined
 
   return unwrapped.left
 }

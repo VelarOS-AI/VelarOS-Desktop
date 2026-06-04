@@ -6,9 +6,7 @@ export const WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT =
 const log = Log.tag('workbench-language-plugin-install-state')
 
 function readPluginIds(value: any): string[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value.filter((item): item is string => isNonBlankString(item))
 }

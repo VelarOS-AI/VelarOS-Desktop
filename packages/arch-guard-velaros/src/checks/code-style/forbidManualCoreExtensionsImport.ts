@@ -16,13 +16,9 @@ const AllowlistedCanonicalPath = new Set([
 ])
 
 function isAllowlisted(relativePath: string): boolean {
-  if (AllowlistedCanonicalPath.has(relativePath)) {
-    return true
-  }
+  if (AllowlistedCanonicalPath.has(relativePath)) return true
 
-  if (relativePath.startsWith('src/test/')) {
-    return true
-  }
+  if (relativePath.startsWith('src/test/')) return true
 
   return false
 }
@@ -57,19 +53,13 @@ const forbidManualCoreExtensionsImport = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
 
       walk(sourceFile, (node) => {
-        if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) {
-          return
-        }
+        if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return
 
         const mod = node.moduleSpecifier
-        if (!mod || !ts.isStringLiteral(mod)) {
-          return
-        }
+        if (!mod || !ts.isStringLiteral(mod)) return
 
         const spec = mod.text
-        if (!Specifiers.has(spec)) {
-          return
-        }
+        if (!Specifiers.has(spec)) return
 
         const line = lineOf(sourceFile, mod)
         const isSideEffectOnly =

@@ -39,9 +39,7 @@ interface StoredTransactionPreviewCache {
 }
 
 function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> {
-  if (!isPlainObject(value)) {
-    return null
-  }
+  if (!isPlainObject(value)) return null
 
   const changeId = value['changeId']
   const rootPath = value['rootPath']
@@ -58,9 +56,7 @@ function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> 
     !isBoolean(rolledBack) ||
     !isString(beforeContent) ||
     !isString(afterContent)
-  ) {
-    return null
-  }
+  ) return null
 
   return {
     changeId,
@@ -75,18 +71,14 @@ function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> 
 }
 
 function readStoredEntry(value: any): Nullable<StoredTransactionPreviewEntry> {
-  if (!isPlainObject(value)) {
-    return null
-  }
+  if (!isPlainObject(value)) return null
 
   const transactionId = value['transactionId']
   const rootPath = value['rootPath']
   const sessionId = value['sessionId']
   const preview = readStoredPreview(value['preview'])
 
-  if (!isString(transactionId) || !isString(rootPath) || !preview) {
-    return null
-  }
+  if (!isString(transactionId) || !isString(rootPath) || !preview) return null
 
   return {
     transactionId,
@@ -124,13 +116,9 @@ class WorkspaceTransactionPreviewCache {
     sessionId: Nullable<string> = null
   ): void {
     const firstPatch = tx.patches[0]
-    if (!firstPatch) {
-      return
-    }
+    if (!firstPatch) return
 
-    if (this.cache.has(tx.transactionId)) {
-      return
-    }
+    if (this.cache.has(tx.transactionId)) return
 
     this.evictOldestIfNeeded()
     this.cache.set(tx.transactionId, {
@@ -154,18 +142,14 @@ class WorkspaceTransactionPreviewCache {
   /** Apply 不改变 diff，只是把 rolledBack 重置为 false（应用了 ⇒ 未回退）。 */
   public markApplied(transactionId: string): void {
     const entry = this.cache.get(transactionId)
-    if (!entry) {
-      return
-    }
+    if (!entry) return
     entry.preview = { ...entry.preview, rolledBack: false }
     this.persist()
   }
 
   public markRolledBack(transactionId: string): void {
     const entry = this.cache.get(transactionId)
-    if (!entry) {
-      return
-    }
+    if (!entry) return
     entry.preview = { ...entry.preview, rolledBack: true }
     this.persist()
   }
@@ -177,25 +161,19 @@ class WorkspaceTransactionPreviewCache {
   private evictOldestIfNeeded(): void {
     while (this.cache.size >= WorkspaceTransactionPreviewCache.LIMIT) {
       const firstKey = this.cache.keys().next().value
-      if (!isPresent(firstKey)) {
-        return
-      }
+      if (!isPresent(firstKey)) return
       this.cache.delete(firstKey)
     }
   }
 
   private loadPersistedEntries(): void {
-    if (!this.persistencePath || !existsSync(this.persistencePath)) {
-      return
-    }
+    if (!this.persistencePath || !existsSync(this.persistencePath)) return
 
     try {
       const parsed = JSON.parse(
         readFileSync(this.persistencePath, 'utf-8')
       ) as Partial<StoredTransactionPreviewCache>
-      if (parsed.version !== 1 || !isArray(parsed.entries)) {
-        return
-      }
+      if (parsed.version !== 1 || !isArray(parsed.entries)) return
 
       const entries = parsed.entries.map(readStoredEntry).filter(isPresent)
       const retainedEntries = entries.slice(-WorkspaceTransactionPreviewCache.LIMIT)
@@ -209,9 +187,7 @@ class WorkspaceTransactionPreviewCache {
   }
 
   private persist(): void {
-    if (!this.persistencePath) {
-      return
-    }
+    if (!this.persistencePath) return
 
     try {
       writeJsonFileAtomicallySync(this.persistencePath, {

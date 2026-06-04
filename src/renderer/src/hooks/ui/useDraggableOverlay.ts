@@ -31,9 +31,7 @@ function getOverlayBoundary(
   element: HTMLElement,
   boundaryRef: LooseOptional<RefObject<Nullable<HTMLElement>>>
 ): Nullable<HTMLElement> {
-  if (boundaryRef?.current) {
-    return boundaryRef.current
-  }
+  if (boundaryRef?.current) return boundaryRef.current
 
   return element.offsetParent instanceof HTMLElement ? element.offsetParent : null
 }
@@ -79,9 +77,7 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
     (nextPosition: DraggableOverlayPosition): DraggableOverlayPosition => {
       const element = elementRef.current
       const boundary = element ? getOverlayBoundary(element, boundaryRef) : null
-      if (!element || !boundary) {
-        return nextPosition
-      }
+      if (!element || !boundary) return nextPosition
 
       const bounds = boundary.getBoundingClientRect()
       const rect = element.getBoundingClientRect()
@@ -93,15 +89,11 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>): void => {
-      if (disabled || event.button !== 0) {
-        return
-      }
+      if (disabled || event.button !== 0) return
 
       const element = elementRef.current
       const boundary = element ? getOverlayBoundary(element, boundaryRef) : null
-      if (!element || !boundary) {
-        return
-      }
+      if (!element || !boundary) return
 
       const rect = element.getBoundingClientRect()
       const bounds = boundary.getBoundingClientRect()
@@ -137,9 +129,7 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLElement>): void => {
       const dragState = dragStateRef.current
-      if (!dragState || dragState.pointerId !== event.pointerId) {
-        return
-      }
+      if (!dragState || dragState.pointerId !== event.pointerId) return
 
       const nextPosition = clampPosition(
         {
@@ -162,9 +152,7 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
 
   const handlePointerEnd = useCallback((event: ReactPointerEvent<HTMLElement>): void => {
     const dragState = dragStateRef.current
-    if (!dragState || dragState.pointerId !== event.pointerId) {
-      return
-    }
+    if (!dragState || dragState.pointerId !== event.pointerId) return
 
     dragStateRef.current = null
     setPosition(dragState.position)
@@ -186,9 +174,7 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
   )
 
   const style = useMemo<CSSProperties | undefined>(() => {
-    if (!position) {
-      return undefined
-    }
+    if (!position) return undefined
 
     return {
       left: position.x,

@@ -67,9 +67,7 @@ function sameFolderConfig(
 }
 
 function isEditableKeyboardTarget(target: Nullable<EventTarget>): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
+  if (!(target instanceof HTMLElement)) return false
 
   return !!target.closest('input, textarea, [contenteditable="true"]')
 }
@@ -220,9 +218,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const focusAdjacentKeyboardItem = useCallback(
     (currentItemId: Nullable<string>, direction: 1 | -1): void => {
-      if (keyboardItems.isEmpty) {
-        return
-      }
+      if (keyboardItems.isEmpty) return
 
       const currentIndex = currentItemId
         ? keyboardItems.findIndex((item) => item.id === currentItemId)
@@ -280,9 +276,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       return
     }
 
-    if (keyboardNavigationWasActiveRef.current) {
-      return
-    }
+    if (keyboardNavigationWasActiveRef.current) return
 
     keyboardNavigationWasActiveRef.current = true
     const frame = timers.nextFrame(focusActiveKeyboardItem, {
@@ -294,18 +288,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [focusActiveKeyboardItem, keyboardNavigationActive, timers])
 
   useEffect(() => {
-    if (!openFolderMenuId) {
-      return
-    }
+    if (!openFolderMenuId) return
 
     const handlePointerDown = (event: PointerEvent): void => {
       const target = event.target
       if (
         target instanceof Element &&
         target.closest(`[${SidebarSessionFolderMenuRootAttribute}="${openFolderMenuId}"]`)
-      ) {
-        return
-      }
+      ) return
 
       setOpenFolderMenuId(null)
     }
@@ -318,14 +308,10 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   useEffect(() => {
     const activeFolderId = folderConfig.sessionFolderMap[activeSessionId]
-    if (!activeFolderId) {
-      return
-    }
+    if (!activeFolderId) return
 
     setCollapsedFolderIds((current) => {
-      if (!current.has(activeFolderId)) {
-        return current
-      }
+      if (!current.has(activeFolderId)) return current
 
       const next = new Set(current)
       next.delete(activeFolderId)
@@ -445,26 +431,18 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const handleSessionListKeyDown = useCallback(
     (event: KeyboardEvent<HTMLUListElement>): void => {
-      if (!keyboardNavigationActive || isEditableKeyboardTarget(event.target)) {
-        return
-      }
+      if (!keyboardNavigationActive || isEditableKeyboardTarget(event.target)) return
 
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-        return
-      }
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
 
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-        return
-      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
 
       const targetElement = event.target instanceof HTMLElement ? event.target : null
       const currentItemElement = toNullable(
         targetElement?.closest<HTMLElement>(`[${SidebarSessionKeyboardItemAttribute}]`)
       )
 
-      if (!currentItemElement && event.target !== event.currentTarget) {
-        return
-      }
+      if (!currentItemElement && event.target !== event.currentTarget) return
 
       event.preventDefault()
       actions.onCloseMenu()
@@ -479,18 +457,12 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   )
 
   useEffect(() => {
-    if (collapsed) {
-      return
-    }
+    if (collapsed) return
 
     const handleWindowKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-        return
-      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
 
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
-        return
-      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
 
       if (
         searchOpen ||
@@ -498,9 +470,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         isPresent(state.openMenuSessionId) ||
         isPresent(openFolderMenuId) ||
         isEditableKeyboardTarget(event.target)
-      ) {
-        return
-      }
+      ) return
 
       const targetElement = event.target instanceof HTMLElement ? event.target : null
       const currentItemElement = toNullable(

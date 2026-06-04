@@ -10,9 +10,7 @@ export async function shouldPrepareCommandWorkspaceMutation(
   command: string,
   cwd?: string
 ): Promise<boolean> {
-  if (!cwd?.trim() || isLikelyReadOnlyCommand(command)) {
-    return false
-  }
+  if (!cwd?.trim() || isLikelyReadOnlyCommand(command)) return false
 
   return shouldPrepareExternalProjectMutation(ctx, cwd)
 }
@@ -21,15 +19,11 @@ export async function shouldPrepareExternalProjectMutation(
   ctx: Parameters<typeof prepareWorkspaceMutation>[0],
   cwd?: string
 ): Promise<boolean> {
-  if (!cwd?.trim()) {
-    return false
-  }
+  if (!cwd?.trim()) return false
 
   const targetPath = resolveCommandCwd(ctx, cwd)
   const currentRoot = resolve(ctx.workspace.getRootPath())
-  if (isSameOrChild(currentRoot, targetPath)) {
-    return false
-  }
+  if (isSameOrChild(currentRoot, targetPath)) return false
 
   return (
     isKnownUserWorkspacePath(ctx, targetPath) || (await isLikelyProjectDirectory(ctx, targetPath))
@@ -53,9 +47,7 @@ export async function isLikelyProjectDirectory(
   ctx: Parameters<typeof prepareWorkspaceMutation>[0],
   path: string
 ): Promise<boolean> {
-  if (!ctx.system.discoverProjects) {
-    return false
-  }
+  if (!ctx.system.discoverProjects) return false
 
   let currentPath = resolve(path)
   const rootPaths: string[] = []
@@ -91,15 +83,9 @@ export function isLikelyReadOnlyCommand(command: string): boolean {
   if (
     !normalized ||
     /(?:^|[\s;&|])(?:rm|mv|cp|touch|mkdir|rmdir|chmod|chown|truncate)\b/.test(normalized)
-  ) {
-    return false
-  }
-  if (/(?:^|[\s;&|])(?:sed|perl)\b[^;&|]*\s-i(?:\s|$)/.test(normalized)) {
-    return false
-  }
-  if (/[<>]/.test(normalized)) {
-    return false
-  }
+  ) return false
+  if (/(?:^|[\s;&|])(?:sed|perl)\b[^;&|]*\s-i(?:\s|$)/.test(normalized)) return false
+  if (/[<>]/.test(normalized)) return false
 
   const segments = normalized.split(/\s*(?:\|\||&&|;|\|)\s*/).map((segment) => segment.trim())
   return segments.every(isLikelyReadOnlyCommandSegment)
@@ -107,22 +93,14 @@ export function isLikelyReadOnlyCommand(command: string): boolean {
 
 export function isLikelyReadOnlyCommandSegment(segment: string): boolean {
   const tokens = segment.split(/\s+/).filter(Boolean)
-  if (tokens.isEmpty) {
-    return false
-  }
+  if (tokens.isEmpty) return false
 
   const commandName = tokens[0]
-  if (commandName === 'find' && tokens.some((token) => token === '-delete' || token === '-exec')) {
-    return false
-  }
+  if (commandName === 'find' && tokens.some((token) => token === '-delete' || token === '-exec')) return false
 
-  if (commandName === 'git') {
-    return GitReadOnlySubcommands.has(tokens[1] ?? '')
-  }
+  if (commandName === 'git') return GitReadOnlySubcommands.has(tokens[1] ?? '')
 
-  if (commandName === 'command' && tokens[1] === '-v') {
-    return true
-  }
+  if (commandName === 'command' && tokens[1] === '-v') return true
 
   return ReadOnlyShellCommands.has(commandName)
 }

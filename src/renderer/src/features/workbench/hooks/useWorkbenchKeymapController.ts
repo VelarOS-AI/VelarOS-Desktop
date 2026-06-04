@@ -30,9 +30,7 @@ function buildKeymapConflicts(keymap: WorkbenchKeyboardShortcutMap): WorkbenchKe
   WORKBENCH_KEYBOARD_SHORTCUT_DEFINITIONS.forEach((definition) => {
     const shortcut = keymap[definition.action]
     const normalized = shortcut.trim().toLowerCase()
-    if (!normalized) {
-      return
-    }
+    if (!normalized) return
 
     actionsByShortcut.set(normalized, [
       ...(actionsByShortcut.get(normalized) ?? []),

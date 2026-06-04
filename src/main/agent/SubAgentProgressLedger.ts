@@ -94,22 +94,18 @@ class SubAgentProgressLedger {
     const identicalCount = entries.filter(
       (entry) => entry.promptFingerprint === signature.promptFingerprint
     ).length
-    if (identicalCount + 1 >= SubAgentMaxIdenticalDispatches) {
-      return {
+    if (identicalCount + 1 >= SubAgentMaxIdenticalDispatches) return {
         kind: 'hard-stop',
         note: `已就几乎相同的子任务（类型 ${signature.type}）派发 ${identicalCount} 次，未见新进展。请不要再重复派发，改为综合现有信息自行完成，或换一个明显不同的拆分角度。`,
       }
-    }
 
     const targetEntries = entries.filter((entry) => entry.targetKey === signature.targetKey)
     const typesOnTarget = new Set<SubAgentTypeId>(targetEntries.map((entry) => entry.type))
     typesOnTarget.add(signature.type)
-    if (targetEntries.length + 1 >= SubAgentMaxRoundsPerTarget && typesOnTarget.size >= 2) {
-      return {
+    if (targetEntries.length + 1 >= SubAgentMaxRoundsPerTarget && typesOnTarget.size >= 2) return {
         kind: 'soft-nudge',
         note: `提示：该目标已在多个子智能体之间往返 ${targetEntries.length + 1} 次（含 ${[...typesOnTarget].join('/')}）。若仍未收敛，请停止继续派发、综合已有发现自行收口，避免反复横跳空耗。`,
       }
-    }
 
     return { kind: 'run', note: null }
   }
@@ -134,9 +130,7 @@ class SubAgentProgressLedger {
     finding: { type: SubAgentTypeId; title: string; summary: string }
   ): void {
     const summary = finding.summary.trim()
-    if (summary.isBlank) {
-      return
-    }
+    if (summary.isBlank) return
     const records = this.findings.get(executionKey) ?? []
     records.push({
       type: finding.type,
@@ -152,9 +146,7 @@ class SubAgentProgressLedger {
   /** 构造注入子智能体指令的「已知发现」前缀；无可用发现时返回 null。 */
   public buildPriorFindingsBriefing(executionKey: string): Nullable<string> {
     const records = this.findings.get(executionKey) ?? []
-    if (records.isEmpty) {
-      return null
-    }
+    if (records.isEmpty) return null
     const lines = records.map(
       (record) => `- [${record.type}] ${record.title}：${record.summary}`
     )

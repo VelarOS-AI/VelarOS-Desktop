@@ -21,9 +21,7 @@ export interface ChatActionItem {
 }
 
 function normalizePathCandidate(value: any): Nullable<string> {
-  if (!isString(value)) {
-    return null
-  }
+  if (!isString(value)) return null
 
   const normalized = value.trim()
   return normalized.isBlank ? null : normalized
@@ -72,13 +70,9 @@ function shouldPreferIncomingActionItem(
   existing: ChatActionItem,
   incoming: ChatActionItem
 ): boolean {
-  if (existing.action === 'file' && incoming.action === 'opened') {
-    return false
-  }
+  if (existing.action === 'file' && incoming.action === 'opened') return false
 
-  if (existing.action === 'opened' && incoming.action === 'file') {
-    return true
-  }
+  if (existing.action === 'opened' && incoming.action === 'file') return true
 
   return false
 }
@@ -107,9 +101,7 @@ function mergeActionItemsForSamePath(
 }
 
 function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
-  if (!isPlainObject(block.result)) {
-    return []
-  }
+  if (!isPlainObject(block.result)) return []
 
   const result = block.result
 
@@ -120,13 +112,9 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
     return toPath ? [buildFileActionItem(`move:${toPath}`, 'moved', toPath, toPath)] : []
   }
 
-  if (isFileChangeToolName(block.toolName)) {
-    return []
-  }
+  if (isFileChangeToolName(block.toolName)) return []
 
-  if (isCommandToolName(block.toolName)) {
-    return []
-  }
+  if (isCommandToolName(block.toolName)) return []
 
   switch (block.toolName) {
     case 'delete_file': {
@@ -153,19 +141,13 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
       const opened = readObjectValue(result, 'opened')
       const deleted = readObjectValue(result, 'deleted')
 
-      if (!genericPath || ![created, opened, deleted].some((value) => isBoolean(value))) {
-        return []
-      }
+      if (!genericPath || ![created, opened, deleted].some((value) => isBoolean(value))) return []
 
-      if (isTrue(deleted)) {
-        return [buildFileActionItem(`generic-delete:${genericPath}`, 'deleted', genericPath)]
-      }
+      if (isTrue(deleted)) return [buildFileActionItem(`generic-delete:${genericPath}`, 'deleted', genericPath)]
 
-      if (isTrue(opened)) {
-        return [
+      if (isTrue(opened)) return [
           buildFileActionItem(`generic-open:${genericPath}`, 'opened', genericPath, genericPath),
         ]
-      }
 
       return [buildFileActionItem(`generic-file:${genericPath}`, 'file', genericPath, genericPath)]
     }

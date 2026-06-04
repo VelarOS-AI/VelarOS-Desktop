@@ -74,9 +74,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function readStringArray(record: Record<string, unknown>, key: keyof ParsedCompressionJson): string[] {
   const value = record[key]
 
-  if (!Array.isArray(value)) {
-    return []
-  }
+  if (!Array.isArray(value)) return []
 
   return value.filter((entry): entry is string => typeof entry === 'string')
 }
@@ -90,9 +88,7 @@ function parseCompressionJson(text: string): ParsedCompressionJson | null {
     return null
   }
 
-  if (!isPlainRecord(parsed) || typeof parsed.summary !== 'string') {
-    return null
-  }
+  if (!isPlainRecord(parsed) || typeof parsed.summary !== 'string') return null
 
   return {
     summary: parsed.summary.trim(),
@@ -141,13 +137,9 @@ export class SemanticContextCompressor {
     const text = await this.options.summarize({ prompt, signal: input.signal })
     const parsed = parseCompressionJson(text)
 
-    if (!parsed || parsed.summary.length === 0) {
-      return fallbackSummary(input, 'model compression returned invalid JSON')
-    }
+    if (!parsed || parsed.summary.length === 0) return fallbackSummary(input, 'model compression returned invalid JSON')
 
-    if (parsed.summary.length > targetChars) {
-      return fallbackSummary(input, 'model compression exceeded target size')
-    }
+    if (parsed.summary.length > targetChars) return fallbackSummary(input, 'model compression exceeded target size')
 
     return {
       ok: true,

@@ -67,9 +67,7 @@ export function useMemorySettingsData({
       setMemories(nextMemories)
       setSelectedId((current) => {
         const nextSelectedId = preferredSelectedId ?? current
-        if (nextSelectedId && nextMemories.some((memory) => memory.id === nextSelectedId)) {
-          return nextSelectedId
-        }
+        if (nextSelectedId && nextMemories.some((memory) => memory.id === nextSelectedId)) return nextSelectedId
 
         return (toNullable(nextMemories[0]?.id))
       })
@@ -89,9 +87,7 @@ export function useMemorySettingsData({
           ? await rendererIpc.settings.searchMemories(query.trim(), filters)
           : await rendererIpc.settings.listMemories(filters)
 
-        if (!mono.isActive(generation)) {
-          return
-        }
+        if (!mono.isActive(generation)) return
 
         if (!memoriesResult.ok) {
           onErrorLatest.current(memoriesResult.error.message)
@@ -103,9 +99,7 @@ export function useMemorySettingsData({
           preferredSelectedId
         )
       } catch (loadError: any) {
-        if (!mono.isActive(generation)) {
-          return
-        }
+        if (!mono.isActive(generation)) return
 
         onErrorLatest.current(AppError.from(loadError, 'IPC').message)
       } finally {

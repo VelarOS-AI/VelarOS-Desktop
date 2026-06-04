@@ -61,9 +61,7 @@ function readTimerCallName(
   sourceFile: ts.SourceFile,
   expression: ts.Expression
 ): string | undefined {
-  if (ts.isIdentifier(expression)) {
-    return TimerNames.has(expression.text) ? expression.text : undefined
-  }
+  if (ts.isIdentifier(expression)) return TimerNames.has(expression.text) ? expression.text : undefined
   if (!ts.isPropertyAccessExpression(expression)) return undefined
   if (!TimerNames.has(expression.name.text)) return undefined
   const ownerText = expression.expression.getText(sourceFile)

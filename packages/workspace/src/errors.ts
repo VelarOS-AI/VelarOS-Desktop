@@ -44,30 +44,22 @@ export class WorkspaceError extends Error {
 
 /** 将任意 thrown value 归一化成 JSON 安全的错误对象。 */
 export function toErrorObject(error: any): Record<string, any> {
-  if (error instanceof WorkspaceError) {
-    return {
+  if (error instanceof WorkspaceError) return {
       name: error.name,
       reason: error.reason,
       message: error.message,
       details: error.details,
       suggestedNextAction: error.suggestedNextAction,
     }
-  }
-  if (error instanceof Error) {
-    return { name: error.name, message: error.message }
-  }
-  if (isNull(error)) {
-    return {
+  if (error instanceof Error) return { name: error.name, message: error.message }
+  if (isNull(error)) return {
       name: 'NullError',
       message: '预期错误对象，但收到或抛出了 null。',
     }
-  }
-  if (isUndefined(error)) {
-    return {
+  if (isUndefined(error)) return {
       name: 'UndefinedError',
       message: '预期错误对象，但收到或抛出了 undefined。',
     }
-  }
   return { message: String(error) }
 }
 

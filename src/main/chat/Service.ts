@@ -342,9 +342,7 @@ class ChatService {
   /** 异步保存单会话完整状态 snapshot/data。 */
   public async handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
     const input = payload.snapshot ?? payload.data
-    if (!input) {
-      return
-    }
+    if (!input) return
     await this.sessionStateStore.saveSession(payload.sessionId, input)
   }
 
@@ -352,9 +350,7 @@ class ChatService {
   public handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
     try {
       const input = payload.snapshot ?? payload.data
-      if (!input) {
-        return
-      }
+      if (!input) return
       this.sessionStateStore.saveSessionSync(payload.sessionId, input)
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })

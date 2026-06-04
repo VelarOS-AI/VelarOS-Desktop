@@ -10,9 +10,7 @@ export interface WorkbenchPathBreadcrumbItem {
 }
 
 function splitWorkbenchPath(path: Nullable<string>): string[] {
-  if (!path || path === ROOT_PATH) {
-    return []
-  }
+  if (!path || path === ROOT_PATH) return []
 
   return path.split('/').filter((value) => !!value)
 }

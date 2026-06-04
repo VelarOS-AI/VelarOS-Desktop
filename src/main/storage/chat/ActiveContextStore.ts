@@ -141,9 +141,7 @@ class ActiveContextStore {
     const now = Date.now()
     const archived: ActiveContextArtifact[] = []
     const nextArtifacts = artifacts.map((artifact) => {
-      if (artifact.status !== 'active' || !this.matchesArchiveFilter(artifact, filter)) {
-        return artifact
-      }
+      if (artifact.status !== 'active' || !this.matchesArchiveFilter(artifact, filter)) return artifact
 
       const nextArtifact = {
         ...artifact,
@@ -197,9 +195,7 @@ class ActiveContextStore {
         return artifact ? !this.isGovernanceSuggestionSuppressed(artifact, suggestion, now) : true
       })
       .sort((left, right) => {
-        if (right.score !== left.score) {
-          return right.score - left.score
-        }
+        if (right.score !== left.score) return right.score - left.score
         return right.ageMs - left.ageMs
       })
 
@@ -228,12 +224,10 @@ class ActiveContextStore {
     const action = this.normalizeGovernanceAction(input.action)
     const decision = this.normalizeGovernanceDecision(input.decision)
 
-    if (index < 0 || !action || !decision) {
-      return {
+    if (index < 0 || !action || !decision) return {
         artifact: null,
         report: await this.assessGovernance(normalizedSessionId, options),
       }
-    }
 
     const artifact = artifacts[index]
     const decisionRecord: ActiveContextGovernanceDecisionRecord = {
@@ -266,21 +260,15 @@ class ActiveContextStore {
   /** 从磁盘读取并 normalize 全部 artifact；文件缺失或损坏返回 []。 */
   private async loadArtifacts(sessionId: string): Promise<ActiveContextArtifact[]> {
     const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) {
-      return []
-    }
+    if (!normalizedSessionId) return []
 
     const filePath = this.getFilePath(normalizedSessionId)
-    if (!existsSync(filePath)) {
-      return []
-    }
+    if (!existsSync(filePath)) return []
 
     try {
       const raw = await readFile(filePath, 'utf-8')
       const parsed = JSON.parse(raw) as Partial<StoredActiveContextFile>
-      if (parsed.version !== activeContextStoreFile.schemaVersion || !isArray(parsed.artifacts)) {
-        return []
-      }
+      if (parsed.version !== activeContextStoreFile.schemaVersion || !isArray(parsed.artifacts)) return []
 
       return parsed.artifacts
         .map((artifact) => this.normalizeArtifact(artifact, normalizedSessionId))
@@ -337,9 +325,7 @@ class ActiveContextStore {
     artifact: LooseOptional<Partial<ActiveContextArtifact>>,
     sessionId: string
   ): Nullable<ActiveContextArtifact> {
-    if (!artifact || !isObject(artifact)) {
-      return null
-    }
+    if (!artifact || !isObject(artifact)) return null
 
     const id = trimmedStringOrEmpty(artifact.id)
     const kind = this.normalizeKind(artifact.kind)
@@ -348,9 +334,7 @@ class ActiveContextStore {
     const title = trimmedStringOrEmpty(artifact.title)
     const content = trimmedStringOrEmpty(artifact.content)
 
-    if (!id || !kind || !scope || !status || !title || !content) {
-      return null
-    }
+    if (!id || !kind || !scope || !status || !title || !content) return null
 
     return {
       id,
@@ -385,9 +369,7 @@ class ActiveContextStore {
       .filter((artifact) => status === 'all' || artifact.status === status)
       .filter((artifact) => !kinds.size || kinds.has(artifact.kind))
       .filter((artifact) => {
-        if (!workspaceRoot || artifact.scope !== 'workspace') {
-          return true
-        }
+        if (!workspaceRoot || artifact.scope !== 'workspace') return true
         return artifact.workspaceRoot === workspaceRoot
       })
       .sort((left, right) => left.createdAt - right.createdAt)
@@ -402,15 +384,9 @@ class ActiveContextStore {
     const kinds = new Set(filter.kinds ?? [])
     const workspaceRoot = filter.workspaceRoot?.trim() || null
 
-    if (ids.size && !ids.has(artifact.id)) {
-      return false
-    }
-    if (kinds.size && !kinds.has(artifact.kind)) {
-      return false
-    }
-    if (workspaceRoot && artifact.workspaceRoot !== workspaceRoot) {
-      return false
-    }
+    if (ids.size && !ids.has(artifact.id)) return false
+    if (kinds.size && !kinds.has(artifact.kind)) return false
+    if (workspaceRoot && artifact.workspaceRoot !== workspaceRoot) return false
 
     return ids.size > 0 || kinds.size > 0 || !!workspaceRoot
   }
@@ -455,22 +431,16 @@ class ActiveContextStore {
     }
 
     return [...groups.values()].flatMap((group) => {
-      if (group.length <= 1) {
-        return []
-      }
+      if (group.length <= 1) return []
 
       const [latest, ...older] = group
         .map((artifact, index) => ({ artifact, index }))
         .sort((left, right) => {
           const updatedDelta = right.artifact.updatedAt - left.artifact.updatedAt
-          if (updatedDelta !== 0) {
-            return updatedDelta
-          }
+          if (updatedDelta !== 0) return updatedDelta
 
           const createdDelta = right.artifact.createdAt - left.artifact.createdAt
-          if (createdDelta !== 0) {
-            return createdDelta
-          }
+          if (createdDelta !== 0) return createdDelta
 
           return right.index - left.index
         })
@@ -679,17 +649,11 @@ class ActiveContextStore {
     now: number
   ): boolean {
     return this.getGovernanceDecisionRecords(artifact).some((record) => {
-      if (record.suggestionId !== suggestion.id || record.action !== suggestion.action) {
-        return false
-      }
+      if (record.suggestionId !== suggestion.id || record.action !== suggestion.action) return false
 
-      if (record.decision === 'reject') {
-        return true
-      }
+      if (record.decision === 'reject') return true
 
-      if (record.decision === 'ignore' || record.decision === 'accept') {
-        return now - record.decidedAt < activeContextGovernanceDefaults.ignoreTtlMs
-      }
+      if (record.decision === 'ignore' || record.decision === 'accept') return now - record.decidedAt < activeContextGovernanceDefaults.ignoreTtlMs
 
       return false
     })
@@ -700,9 +664,7 @@ class ActiveContextStore {
     artifact: ActiveContextArtifact
   ): ActiveContextGovernanceDecisionRecord[] {
     const raw = artifact.metadata?.contextGovernanceDecisions
-    if (!isArray(raw)) {
-      return []
-    }
+    if (!isArray(raw)) return []
 
     const records: ActiveContextGovernanceDecisionRecord[] = []
     for (const entry of raw) {
@@ -746,9 +708,7 @@ class ActiveContextStore {
       .map((line) => line.trim().toLowerCase())
       .filter(Boolean)
     const statusLines = lines.filter((line) => /^\d+\.\s*\[/.test(line) || line.includes(']'))
-    if (statusLines.isEmpty) {
-      return false
-    }
+    if (statusLines.isEmpty) return false
 
     const doneCount = statusLines.filter((line) =>
       /\[(completed|complete|done|verified|通过|完成|已完成)\]/i.test(line)
@@ -764,9 +724,7 @@ class ActiveContextStore {
     activeCount: number,
     suggestions: ActiveContextGovernanceSuggestion[]
   ): string {
-    if (suggestions.isEmpty) {
-      return activeCount ? '活动上下文条目仍在治理预算内。' : '没有活动上下文条目。'
-    }
+    if (suggestions.isEmpty) return activeCount ? '活动上下文条目仍在治理预算内。' : '没有活动上下文条目。'
 
     const archiveCount = suggestions.filter((item) => item.action === 'suggest-archive').length
     const completeCount = suggestions.filter((item) => item.action === 'suggest-complete').length
@@ -787,9 +745,7 @@ class ActiveContextStore {
    */
   private resolveArtifactId(input: ActiveContextUpsertInput, sessionId: string): string {
     const explicitId = input.id?.trim()
-    if (explicitId) {
-      return explicitId
-    }
+    if (explicitId) return explicitId
 
     const scope = input.scope ?? 'session'
     const workspaceKey = input.workspaceRoot?.trim() ? this.slugify(input.workspaceRoot) : 'session'

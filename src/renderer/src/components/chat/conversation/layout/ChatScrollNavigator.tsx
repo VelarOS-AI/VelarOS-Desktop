@@ -64,9 +64,7 @@ function measureNavigatorState(scrollEl: HTMLDivElement): ScrollNavigatorState {
   const isAtBottom =
     scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - SCROLL_EDGE_THRESHOLD
 
-  if (!canScroll) {
-    return EMPTY_NAVIGATOR_STATE
-  }
+  if (!canScroll) return EMPTY_NAVIGATOR_STATE
 
   const metrics = collectSectionMetrics(scrollEl)
   const anchorTop = getAnchorTop(scrollEl.scrollTop)
@@ -114,9 +112,7 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
 
   useEffect(() => {
     const scrollEl = scrollRef.current
-    if (!scrollEl) {
-      return
-    }
+    if (!scrollEl) return
 
     scheduleRefresh()
 
@@ -134,18 +130,14 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
 
   const scrollToTop = useCallback((): void => {
     const scrollEl = scrollRef.current
-    if (!scrollEl) {
-      return
-    }
+    if (!scrollEl) return
 
     scrollEl.scrollTo({ top: 0, behavior: 'smooth' })
   }, [scrollRef])
 
   const scrollToBottom = useCallback((): void => {
     const scrollEl = scrollRef.current
-    if (!scrollEl) {
-      return
-    }
+    if (!scrollEl) return
 
     scrollEl.scrollTo({
       top: scrollEl.scrollHeight - scrollEl.clientHeight,
@@ -156,14 +148,10 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
   const jumpSection = useCallback(
     (direction: 'previous' | 'next'): void => {
       const scrollEl = scrollRef.current
-      if (!scrollEl) {
-        return
-      }
+      if (!scrollEl) return
 
       const metrics = collectSectionMetrics(scrollEl)
-      if (metrics.isEmpty) {
-        return
-      }
+      if (metrics.isEmpty) return
 
       if (direction === 'next' && scrollEl.scrollTop <= SCROLL_EDGE_THRESHOLD) {
         const secondMetric = metrics.at(1) ?? metrics[0]
@@ -184,9 +172,7 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
               ?.top
           : metrics.find((metric) => metric.top > anchorTop + SECTION_SNAP_THRESHOLD)?.top
 
-      if (!isNumber(targetTop)) {
-        return
-      }
+      if (!isNumber(targetTop)) return
 
       const maxScrollTop = Math.max(scrollEl.scrollHeight - scrollEl.clientHeight, 0)
       scrollEl.scrollTo({
@@ -197,9 +183,7 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
     [scrollRef]
   )
 
-  if (!navState.visible) {
-    return null
-  }
+  if (!navState.visible) return null
 
   return (
     <div className={styles.root}>

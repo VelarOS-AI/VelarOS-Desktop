@@ -134,9 +134,7 @@ class CodeGraphCli {
 
   private parseJson(stdout: string): unknown {
     const trimmed = stdout.trim()
-    if (!trimmed) {
-      return null
-    }
+    if (!trimmed) return null
     try {
       return JSON.parse(trimmed) as unknown
     } catch (error) {

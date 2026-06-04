@@ -14,31 +14,23 @@ class EditResults {
   }
 
   public isSkippedOrUnchangedResult(result: unknown): boolean {
-    if (!result || !isObject(result)) {
-      return false
-    }
+    if (!result || !isObject(result)) return false
 
     const record = result as { skipped?: unknown; changed?: unknown }
     return isTrue(record.skipped) || isFalse(record.changed)
   }
 
   public isNonCodingArtifactEdit(toolName: string, result: unknown): boolean {
-    if (this.officeTools.has(toolName)) {
-      return true
-    }
+    if (this.officeTools.has(toolName)) return true
 
-    if (!this.editTools.has(toolName)) {
-      return false
-    }
+    if (!this.editTools.has(toolName)) return false
 
     const modifiedPaths = this.extractModifiedPaths(result)
     return !modifiedPaths.isEmpty && !hasRelevantVerificationPaths(modifiedPaths)
   }
 
   public extractModifiedPaths(result: unknown): string[] {
-    if (!result || !isObject(result)) {
-      return []
-    }
+    if (!result || !isObject(result)) return []
 
     const paths: string[] = []
     const record = result as Record<string, unknown>
@@ -62,9 +54,7 @@ class EditResults {
     const files = record.files
     if (isArray(files)) {
       files.forEach((file) => {
-        if (!file || !isObject(file)) {
-          return
-        }
+        if (!file || !isObject(file)) return
 
         for (const key of ['path', 'fromPath', 'toPath'] as const) {
           const value = (file as Record<string, unknown>)[key]

@@ -62,9 +62,7 @@ class DevEnvPrompt {
     const cacheKey = `${toolContext.sessionId}::${roleResolution.id}::${activeWorkspaceRoot ?? 'none'}`
     const cached = this.devEnvironmentPromptStateCache.get(cacheKey)
 
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.state
-    }
+    if (cached && cached.expiresAt > Date.now()) return cached.state
 
     try {
       const summary = await toolContext.system.summarizeCurrentDevEnvironment({
@@ -198,9 +196,7 @@ class DevEnvPrompt {
     const projectContext = summary.projectContext
     const project = projectContext?.project ?? summary.activeProject.project
 
-    if (!project) {
-      return null
-    }
+    if (!project) return null
 
     const verificationScripts = this.selectVerificationScripts(project.scripts)
     const lines: string[] = ['当前项目执行流程：', `- 项目：${project.name}（${project.path}）`]

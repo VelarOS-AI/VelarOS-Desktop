@@ -32,9 +32,7 @@ export function MemoryBatchActionDock({
     background: 'var(--settings-card-divider-color, rgba(15, 15, 15, 0.08))',
   } as const
 
-  if (!visible || count === 0) {
-    return null
-  }
+  if (!visible || count === 0) return null
 
   return (
     <aside className={styles.root} aria-label={t('memory.batchDockAriaLabel')}>

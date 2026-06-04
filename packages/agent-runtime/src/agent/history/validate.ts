@@ -58,9 +58,7 @@ export function validateModelHistory(
   const seenToolResultIds = new Set<string>()
 
   const closePendingBefore = (messageIndex: number, role: string): void => {
-    if (!pendingToolCalls.size) {
-      return
-    }
+    if (!pendingToolCalls.size) return
 
     for (const [toolCallId, reference] of pendingToolCalls) {
       addIssue(
@@ -82,15 +80,11 @@ export function validateModelHistory(
     }
 
     if (role === 'assistant') {
-      if (!isArray(message.content)) {
-        return
-      }
+      if (!isArray(message.content)) return
 
       const content: unknown[] = message.content
       content.forEach((part) => {
-        if (!isRecord(part) || part.type !== 'tool-call') {
-          return
-        }
+        if (!isRecord(part) || part.type !== 'tool-call') return
 
         const toolCallId = coerceTrimmedString(part.toolCallId)
         const toolName = coerceTrimmedString(part.toolName)
@@ -114,9 +108,7 @@ export function validateModelHistory(
       return
     }
 
-    if (role !== 'tool') {
-      return
-    }
+    if (role !== 'tool') return
 
     if (!isArray(message.content)) {
       addIssue(issues, messageIndex, role, 'tool 消息 content 必须是 tool-result 数组')
@@ -211,9 +203,7 @@ export function assertValidModelHistory(
     validation.valid = false
   }
 
-  if (validation.valid) {
-    return
-  }
+  if (validation.valid) return
 
   const issueSummary = validation.issues.slice(0, 5).map(formatIssue).join('；')
   const hiddenCount = Math.max(validation.issues.length - 5, 0)

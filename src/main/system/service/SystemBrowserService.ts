@@ -131,15 +131,11 @@ class SystemBrowserService {
     const artifacts = entries
       .map((entry): Nullable<BrowserWorkspaceArtifactListItem> => {
         const rawRelativePath = getRelativePathInsideRoot(browserContext.workspaceRoot, entry.path)
-        if (!rawRelativePath) {
-          return null
-        }
+        if (!rawRelativePath) return null
         const relativePath = toPortableRelativePath(rawRelativePath)
         const directory = relativePath.split('/')[0] ?? ''
         const artifactKind = BrowserArtifactKindByDirectory[directory]
-        if (!artifactKind) {
-          return null
-        }
+        if (!artifactKind) return null
 
         return {
           kind: artifactKind,

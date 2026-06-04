@@ -256,9 +256,7 @@ class BrowserWorkspaceArtifactManager {
       if (
         parsed.version === BrowserWorkspaceManifestVersion && isString(parsed.siteUrl) && isString(parsed.workspaceRoot) && isNumber(parsed.createdAt) && isNumber(parsed.lastActivatedAt) &&
         parsed.directories && isObject(parsed.directories)
-      ) {
-        return parsed as BrowserWorkspaceManifest
-      }
+      ) return parsed as BrowserWorkspaceManifest
     } catch (error) {
       log.debug('读取浏览器工作区清单失败', { error })
       // Ignore invalid or missing manifest and let ensureManifest regenerate it.
@@ -322,9 +320,7 @@ function slugifyArtifactName(value: string | undefined, fallbackPrefix: string):
       .replace(/^-+|-+$/g, '')
       .slice(0, 80) ?? ''
 
-  if (normalized) {
-    return normalized
-  }
+  if (normalized) return normalized
 
   const timePart = new Date().toISOString().replace(/[:.]/g, '-')
   return `${fallbackPrefix}-${timePart}`

@@ -72,9 +72,7 @@ const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 function resolveRuntimeContextUsagePressureKind(
   estimate: ChatSessionContextView['estimatedAfter']
 ): StreamContextUsagePressureKind {
-  if (estimate.tokenPercent < ContextUsageCompactionPercent) {
-    return 'none'
-  }
+  if (estimate.tokenPercent < ContextUsageCompactionPercent) return 'none'
 
   return 'tokens'
 }
@@ -83,25 +81,17 @@ function getContextViewRestoreBlocker(
   session: ChatSession,
   view: ChatSessionContextView
 ): Nullable<string> {
-  if (view.sourceMessageCount > session.messages.length) {
-    return '视图覆盖的消息数量超过当前可见会话。'
-  }
+  if (view.sourceMessageCount > session.messages.length) return '视图覆盖的消息数量超过当前可见会话。'
 
-  if (view.sourceMessageCount <= 0) {
-    return null
-  }
+  if (view.sourceMessageCount <= 0) return null
 
   const boundaryMessage = toNullable(session.messages[view.sourceMessageCount - 1])
-  if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId) {
-    return '视图源消息边界已经变化。'
-  }
+  if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId) return '视图源消息边界已经变化。'
 
   if (
     isNumber(view.sourceLastMessageTimestamp) &&
     boundaryMessage?.timestamp !== view.sourceLastMessageTimestamp
-  ) {
-    return '视图源消息时间戳已经变化。'
-  }
+  ) return '视图源消息时间戳已经变化。'
 
   return null
 }
@@ -124,9 +114,7 @@ function ensureGatewayTaskMessage(
   event: ChatDevSessionUpsertEvent
 ): ChatMessage[] {
   const messageId = `msg-gateway-task:${event.sessionId}`
-  if (messages.some((message) => message.id === messageId)) {
-    return messages
-  }
+  if (messages.some((message) => message.id === messageId)) return messages
 
   return [createGatewayTaskMessage(event), ...messages]
 }
@@ -141,9 +129,7 @@ function updateThinkingBlockInSession(
     ...session,
     updatedAt: Date.now(),
     messages: session.messages.map((item) => {
-      if (item.id !== messageId || item.role !== 'assistant') {
-        return item
-      }
+      if (item.id !== messageId || item.role !== 'assistant') return item
 
       return {
         ...item,
@@ -210,9 +196,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       setState((prev) => {
         let didUpdate = false
         const sessions = prev.sessions.map((session) => {
-          if (session.id !== sessionId) {
-            return session
-          }
+          if (session.id !== sessionId) return session
 
           didUpdate = true
           return updater(session)
@@ -241,9 +225,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const compactSessionContext = useMemoizedFn(
     async (sessionId: string, trigger: ChatContextCompactionTrigger = 'manual'): Promise<void> => {
-      if (compactingSessionIdsRef.current.has(sessionId)) {
-        return
-      }
+      if (compactingSessionIdsRef.current.has(sessionId)) return
 
       compactingSessionIdsRef.current.add(sessionId)
       const now = Date.now()
@@ -382,9 +364,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const requestContextCompaction = useMemoizedFn((): void => {
     const session = getActiveSession(stateRef.current)
     const status = session.runtime.contextCompaction.status
-    if (status === 'pending-after-run' || status === 'compacting' || status === 'auto-armed') {
-      return
-    }
+    if (status === 'pending-after-run' || status === 'compacting' || status === 'auto-armed') return
 
     if (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
       updateSession(session.id, (current) => ({
@@ -409,15 +389,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const restoreContextView = useMemoizedFn((viewId: string): void => {
     const targetViewId = viewId.trim()
-    if (!targetViewId) {
-      return
-    }
+    if (!targetViewId) return
 
     const session = getActiveSession(stateRef.current)
     const view = session.contextViewStore.views.find((item) => item.id === targetViewId)
-    if (!view || session.contextView?.id === view.id) {
-      return
-    }
+    if (!view || session.contextView?.id === view.id) return
 
     const blocker = getContextViewRestoreBlocker(session, view)
     if (blocker) {
@@ -455,25 +431,19 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const appendMemorySaveCard = useMemoizedFn((event: MemoryBackgroundJobFinishedEvent): void => {
     const block = buildMemorySaveCardBlock(event)
-    if (!block) {
-      return
-    }
+    if (!block) return
 
     updateSession(event.input.sessionId, (session) => {
       let didAppend = false
       const messages = session.messages.map((message) => {
-        if (message.id !== event.input.assistantMessageId || message.role !== 'assistant') {
-          return message
-        }
+        if (message.id !== event.input.assistantMessageId || message.role !== 'assistant') return message
 
         const hasSameCard = message.blocks.some(
           (item) =>
             item.type === 'memory-save-card' &&
             (item.jobId === event.jobId || item.memory.id === block.memory.id)
         )
-        if (hasSameCard) {
-          return message
-        }
+        if (hasSameCard) return message
 
         didAppend = true
         return {
@@ -495,9 +465,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   useMemoryBackgroundJobSubscription(appendMemorySaveCard)
 
   useEffect(() => {
-    if (!isDiskSessionHydrated) {
-      return
-    }
+    if (!isDiskSessionHydrated) return
 
     if (!autoMemoryHydratedRef.current) {
       for (const session of state.sessions) {
@@ -538,9 +506,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const clearQueuedSubmissionsForSession = useMemoizedFn((sessionId: string): void => {
     setQueuedSubmissionsBySession((prev) => {
       const pending = prev[sessionId]
-      if (!pending || pending.isEmpty) {
-        return prev
-      }
+      if (!pending || pending.isEmpty) return prev
 
       const next = { ...prev }
       delete next[sessionId]
@@ -638,9 +604,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }
 
       const clickResolution = resolveThinkingTranslationClick(block, locale)
-      if (clickResolution.kind === 'noop') {
-        return
-      }
+      if (clickResolution.kind === 'noop') return
 
       if (clickResolution.kind === 'show-original' || clickResolution.kind === 'show-cached') {
         let nextSessionForDisk: Nullable<ChatSession> = null
@@ -778,9 +742,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
 
   useEffect(() => {
-    if (!isDiskSessionHydrated) {
-      return
-    }
+    if (!isDiskSessionHydrated) return
 
     return rendererIpc.chat.onDevSessionUpsert(upsertGatewayDevSession)
   }, [isDiskSessionHydrated, upsertGatewayDevSession])

@@ -299,9 +299,7 @@ class FileOperations {
   }
 
   private normalizeReadMaxChars(value: number | undefined): number {
-    if (!value || !Number.isFinite(value)) {
-      return DEFAULT_READ_MAX_CHARS
-    }
+    if (!value || !Number.isFinite(value)) return DEFAULT_READ_MAX_CHARS
 
     return Math.min(MAX_READ_CHARS, Math.max(1, Math.round(value)))
   }
@@ -383,9 +381,7 @@ class FileOperations {
     const expectedModifiedAt = request.expectedModifiedAt
     const expectedSize = request.expectedSize
 
-    if (!isPresent(expectedModifiedAt) && !isPresent(expectedSize)) {
-      return
-    }
+    if (!isPresent(expectedModifiedAt) && !isPresent(expectedSize)) return
 
     const modifiedAtChanged =
       isPresent(expectedModifiedAt) &&

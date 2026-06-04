@@ -104,9 +104,7 @@ export function useChatMessageMemoryActionViewModel({
   }, [])
 
   const toggleMemory = useLockFn(async (): Promise<void> => {
-    if (!isVisible) {
-      return
-    }
+    if (!isVisible) return
 
     const actionVersion = memoryActionVersionRef.current
     const isCurrentAction = (): boolean => actionVersion === memoryActionVersionRef.current
@@ -118,9 +116,7 @@ export function useChatMessageMemoryActionViewModel({
       try {
         Result.unwrap(await rendererIpc.settings.deleteMemory(savedMemory.id))
 
-        if (!isCurrentAction()) {
-          return
-        }
+        if (!isCurrentAction()) return
 
         setStatus('idle')
         setSavedMemory(null)
@@ -134,9 +130,7 @@ export function useChatMessageMemoryActionViewModel({
       } catch (error) {
         const appError = AppError.from(error)
 
-        if (!isCurrentAction()) {
-          return
-        }
+        if (!isCurrentAction()) return
 
         if (appError.code === 'NOT_FOUND') {
           setStatus('idle')
@@ -162,9 +156,7 @@ export function useChatMessageMemoryActionViewModel({
       return
     }
 
-    if (status !== 'idle') {
-      return
-    }
+    if (status !== 'idle') return
 
     setStatus('saving')
 
@@ -180,9 +172,7 @@ export function useChatMessageMemoryActionViewModel({
         })
       )
 
-      if (!isCurrentAction()) {
-        return
-      }
+      if (!isCurrentAction()) return
 
       subscribePendingJob(result.jobId)
       messageLatest.current.success({
@@ -191,9 +181,7 @@ export function useChatMessageMemoryActionViewModel({
         duration: 2200,
       })
     } catch (error) {
-      if (!isCurrentAction()) {
-        return
-      }
+      if (!isCurrentAction()) return
 
       setStatus('idle')
       setSavedMemory(null)

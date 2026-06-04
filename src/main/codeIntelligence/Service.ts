@@ -45,9 +45,7 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     effectiveLines: number
     scanComplete: boolean
   }): boolean {
-    if (!metrics.scanComplete) {
-      return true
-    }
+    if (!metrics.scanComplete) return true
     return metrics.effectiveLines >= this.config.minLinesForIndex
   }
 

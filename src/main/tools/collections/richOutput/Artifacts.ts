@@ -50,7 +50,7 @@ export type ProduceArtifactInput = {
 /** 清理文件名中的路径和非法字符，限制长度。 */
 export function sanitizeFilename(input: string, fallback: string): string {
   const cleaned = basename(input)
-    // eslint-disable-next-line no-control-regex -- 文件名必须拒绝 ASCII 控制字符。
+     
     .replaceAll(/[<>:"/\\|?*\x00-\x1f]/g, '-')
     .replaceAll(/\s+/g, ' ')
     .trim()
@@ -63,9 +63,7 @@ export function normalizeArtifactType(
   input?: string,
   filename?: string
 ): z.infer<typeof artifactTypeSchema> {
-  if (input && artifactTypeSchema.safeParse(input).success) {
-    return input as z.infer<typeof artifactTypeSchema>
-  }
+  if (input && artifactTypeSchema.safeParse(input).success) return input as z.infer<typeof artifactTypeSchema>
 
   const ext = filename ? extname(filename).toLowerCase() : ''
   if (ext === '.html' || ext === '.htm') return 'html'

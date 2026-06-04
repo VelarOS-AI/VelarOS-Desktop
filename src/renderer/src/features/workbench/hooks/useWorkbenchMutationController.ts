@@ -61,25 +61,17 @@ export function useWorkbenchMutationController({
   }
 
   function getTreeActionBasePath(): string {
-    if (selectedEntry?.type === 'directory') {
-      return selectedEntry.path
-    }
+    if (selectedEntry?.type === 'directory') return selectedEntry.path
 
-    if (selectedEntryPath) {
-      return getParentPath(selectedEntryPath)
-    }
+    if (selectedEntryPath) return getParentPath(selectedEntryPath)
 
     return ROOT_PATH
   }
 
   function getTreeActionBasePathForEntry(entry: Nullable<WorkbenchDirectoryEntry>): string {
-    if (entry?.type === 'directory') {
-      return entry.path
-    }
+    if (entry?.type === 'directory') return entry.path
 
-    if (entry) {
-      return getParentPath(entry.path)
-    }
+    if (entry) return getParentPath(entry.path)
 
     return getTreeActionBasePath()
   }
@@ -96,9 +88,7 @@ export function useWorkbenchMutationController({
   }
 
   function beginRenameEntry(entry: Nullable<WorkbenchDirectoryEntry> = selectedEntry): void {
-    if (!entry) {
-      return
-    }
+    if (!entry) return
 
     setPendingTreeAction({
       kind: 'rename',
@@ -114,9 +104,7 @@ export function useWorkbenchMutationController({
     parentEntry: Nullable<WorkbenchDirectoryEntry>,
     name: string
   ): Promise<Nullable<WorkbenchDirectoryEntry>> {
-    if (!activeProject || isMutatingTree) {
-      return null
-    }
+    if (!activeProject || isMutatingTree) return null
 
     const owningProject = activeProject
     const owningProjectId = owningProject.id
@@ -140,9 +128,7 @@ export function useWorkbenchMutationController({
         })
       )
 
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return null
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return null
 
       onTreeChangedLatest.current()
       await refreshMutationParentLatest.current(result.parentPath)
@@ -154,9 +140,7 @@ export function useWorkbenchMutationController({
       })
       return result.entry
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return null
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return null
 
       const appError = AppError.from(error)
       messageLatest.current.error({
@@ -173,9 +157,7 @@ export function useWorkbenchMutationController({
     entry: WorkbenchDirectoryEntry,
     name: string
   ): Promise<Nullable<WorkbenchDirectoryEntry>> {
-    if (!activeProject || isMutatingTree || entry.path === ROOT_PATH) {
-      return null
-    }
+    if (!activeProject || isMutatingTree || entry.path === ROOT_PATH) return null
 
     const owningProject = activeProject
     const owningProjectId = owningProject.id
@@ -188,13 +170,9 @@ export function useWorkbenchMutationController({
       return null
     }
 
-    if (normalizedName === entry.name) {
-      return entry
-    }
+    if (normalizedName === entry.name) return entry
 
-    if (!ensureNoUnsavedFilesInPath(entry.path)) {
-      return null
-    }
+    if (!ensureNoUnsavedFilesInPath(entry.path)) return null
 
     try {
       setIsMutatingTree(true)
@@ -206,9 +184,7 @@ export function useWorkbenchMutationController({
         })
       )
 
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return null
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return null
 
       onTreeChangedLatest.current()
       await refreshMutationParentLatest.current(result.parentPath)
@@ -226,9 +202,7 @@ export function useWorkbenchMutationController({
       })
       return result.entry
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return null
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return null
 
       const appError = AppError.from(error)
       messageLatest.current.error({
@@ -245,9 +219,7 @@ export function useWorkbenchMutationController({
     entries: WorkbenchDirectoryEntry[],
     parentEntry: Nullable<WorkbenchDirectoryEntry>
   ): Promise<void> {
-    if (!activeProject || isMutatingTree) {
-      return
-    }
+    if (!activeProject || isMutatingTree) return
 
     const owningProject = activeProject
     const owningProjectId = owningProject.id
@@ -261,14 +233,10 @@ export function useWorkbenchMutationController({
               candidate.path !== entry.path && isSameOrChildPath(entry.path, candidate.path)
           )
       )
-    if (movableEntries.isEmpty) {
-      return
-    }
+    if (movableEntries.isEmpty) return
 
     for (const entry of movableEntries) {
-      if (!ensureNoUnsavedFilesInPath(entry.path)) {
-        return
-      }
+      if (!ensureNoUnsavedFilesInPath(entry.path)) return
     }
 
     try {
@@ -289,9 +257,7 @@ export function useWorkbenchMutationController({
         movedResults.push({ source: entry, result })
       }
 
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       onTreeChangedLatest.current()
       const parentsToRefresh = new Set<string>()
@@ -315,9 +281,7 @@ export function useWorkbenchMutationController({
         title: tLatest.current('workbench.moveSucceeded'),
       })
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       const appError = AppError.from(error)
       messageLatest.current.error({
@@ -330,22 +294,16 @@ export function useWorkbenchMutationController({
   }
 
   async function deleteTreeEntries(entries: WorkbenchDirectoryEntry[]): Promise<void> {
-    if (!activeProject || isMutatingTree) {
-      return
-    }
+    if (!activeProject || isMutatingTree) return
 
     const owningProject = activeProject
     const owningProjectId = owningProject.id
 
     const deletableEntries = entries.filter((entry) => entry.path !== ROOT_PATH)
-    if (deletableEntries.isEmpty) {
-      return
-    }
+    if (deletableEntries.isEmpty) return
 
     for (const entry of deletableEntries) {
-      if (!ensureNoUnsavedFilesInPath(entry.path)) {
-        return
-      }
+      if (!ensureNoUnsavedFilesInPath(entry.path)) return
     }
 
     const confirmed = window.confirm(
@@ -353,9 +311,7 @@ export function useWorkbenchMutationController({
         ? tLatest.current('workbench.deleteConfirm', { name: deletableEntries[0]?.name ?? '' })
         : tLatest.current('workbench.deleteManyConfirm', { count: deletableEntries.length })
     )
-    if (!confirmed) {
-      return
-    }
+    if (!confirmed) return
 
     try {
       setIsMutatingTree(true)
@@ -370,9 +326,7 @@ export function useWorkbenchMutationController({
         deletedResults.push(result)
       }
 
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       onTreeChangedLatest.current()
       const parentsToRefresh = new Set<string>()
@@ -392,9 +346,7 @@ export function useWorkbenchMutationController({
         title: tLatest.current('workbench.deleteSucceeded'),
       })
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       const appError = AppError.from(error)
       messageLatest.current.error({
@@ -407,9 +359,7 @@ export function useWorkbenchMutationController({
   }
 
   async function submitTreeAction(): Promise<void> {
-    if (!activeProject || !pendingTreeAction || isMutatingTree) {
-      return
-    }
+    if (!activeProject || !pendingTreeAction || isMutatingTree) return
 
     const name = treeActionName.trim()
     if (!name) {
@@ -423,9 +373,7 @@ export function useWorkbenchMutationController({
       pendingTreeAction.kind === 'rename' &&
       pendingTreeAction.entryPath &&
       !ensureNoUnsavedFilesInPath(pendingTreeAction.entryPath)
-    ) {
-      return
-    }
+    ) return
 
     const owningProject = activeProject
     const owningProjectId = owningProject.id
@@ -451,9 +399,7 @@ export function useWorkbenchMutationController({
               })
             )
 
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       onTreeChangedLatest.current()
       await refreshMutationParentLatest.current(result.parentPath)
@@ -481,9 +427,7 @@ export function useWorkbenchMutationController({
             : tLatest.current('workbench.createSucceeded'),
       })
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       const appError = AppError.from(error)
       messageLatest.current.error({
@@ -498,17 +442,11 @@ export function useWorkbenchMutationController({
   async function deleteSelectedEntry(
     entry: Nullable<WorkbenchDirectoryEntry> = selectedEntry
   ): Promise<void> {
-    if (!activeProject || !entry || isMutatingTree) {
-      return
-    }
+    if (!activeProject || !entry || isMutatingTree) return
 
-    if (!ensureNoUnsavedFilesInPath(entry.path)) {
-      return
-    }
+    if (!ensureNoUnsavedFilesInPath(entry.path)) return
 
-    if (!window.confirm(tLatest.current('workbench.deleteConfirm', { name: entry.name }))) {
-      return
-    }
+    if (!window.confirm(tLatest.current('workbench.deleteConfirm', { name: entry.name }))) return
 
     const owningProject = activeProject
     const owningProjectId = owningProject.id
@@ -522,9 +460,7 @@ export function useWorkbenchMutationController({
         })
       )
 
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       onTreeChangedLatest.current()
       pruneTreeCacheLatest.current(result.deletedPath)
@@ -539,9 +475,7 @@ export function useWorkbenchMutationController({
         title: tLatest.current('workbench.deleteSucceeded'),
       })
     } catch (error) {
-      if (activeProjectRef.current?.id !== owningProjectId) {
-        return
-      }
+      if (activeProjectRef.current?.id !== owningProjectId) return
 
       const appError = AppError.from(error)
       messageLatest.current.error({

@@ -51,9 +51,7 @@ export function useWorkbenchCommandPackageSuggestions({
           })
         )
 
-        if (activeProjectRef.current?.id !== owningProjectId) {
-          return
-        }
+        if (activeProjectRef.current?.id !== owningProjectId) return
 
         const suggestions = buildPackageScriptCommandSuggestions(
           packageJson.content,
@@ -68,9 +66,7 @@ export function useWorkbenchCommandPackageSuggestions({
           rootPath: activeProject.rootPath,
           error: String(error),
         })
-        if (activeProjectRef.current?.id !== owningProjectId) {
-          return
-        }
+        if (activeProjectRef.current?.id !== owningProjectId) return
 
         setCommandSuggestions([])
       }

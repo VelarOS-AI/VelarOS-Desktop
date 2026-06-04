@@ -113,9 +113,7 @@ export function FileTree({
 
   useEffect(() => {
     const tree = treeRef.current
-    if (!tree) {
-      return
-    }
+    if (!tree) return
 
     syncingOpenStateRef.current = true
     try {
@@ -132,9 +130,7 @@ export function FileTree({
 
   useEffect(() => {
     const tree = treeRef.current
-    if (!tree) {
-      return
-    }
+    if (!tree) return
 
     if (selectionOriginRef.current === 'tree') {
       selectionOriginRef.current = null
@@ -180,9 +176,7 @@ export function FileTree({
         disableEdit={(data) => isMutatingTree || data.entry.path === ROOT_PATH}
         disableDrag={(data) => isMutatingTree || data.entry.path === ROOT_PATH}
         disableDrop={({ parentNode, dragNodes }) => {
-          if (isMutatingTree || !parentNode || parentNode.data.entry.type !== 'directory') {
-            return true
-          }
+          if (isMutatingTree || !parentNode || parentNode.data.entry.type !== 'directory') return true
 
           return dragNodes.some(
             (dragNode) =>
@@ -192,9 +186,7 @@ export function FileTree({
         searchTerm={searchTerm}
         searchMatch={(node, term) => {
           const normalizedTerm = term.trim().toLowerCase()
-          if (!normalizedTerm) {
-            return true
-          }
+          if (!normalizedTerm) return true
 
           return (
             node.data.name.toLowerCase().includes(normalizedTerm) ||
@@ -231,22 +223,16 @@ export function createTreeEntry(
 
 export function renameSelectedTreeEntry(tree: Nullable<FileTreeApi>): void {
   const node = tree?.mostRecentNode
-  if (!node || node.data.entry.path === ROOT_PATH) {
-    return
-  }
+  if (!node || node.data.entry.path === ROOT_PATH) return
 
   void tree?.edit(node)
 }
 
 export function deleteSelectedTreeEntries(tree: Nullable<FileTreeApi>): void {
-  if (!tree) {
-    return
-  }
+  if (!tree) return
 
   const selectedIds = [...tree.selectedIds].filter((id) => id !== ROOT_PATH)
-  if (selectedIds.isEmpty) {
-    return
-  }
+  if (selectedIds.isEmpty) return
 
   void tree.delete(selectedIds)
 }
@@ -255,9 +241,7 @@ export function openAllTreeEntries(
   tree: Nullable<FileTreeApi>,
   onSetDirectoryOpen: (path: string, open: boolean) => void
 ): void {
-  if (!tree) {
-    return
-  }
+  if (!tree) return
 
   tree.openAll()
   tree.visibleNodes

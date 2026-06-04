@@ -73,9 +73,7 @@ function formatOperand(expression: ts.Expression, sourceFile: ts.SourceFile): st
     ts.isPropertyAccessExpression(expression) ||
     ts.isElementAccessExpression(expression) ||
     ts.isMetaProperty(expression)
-  ) {
-    return text
-  }
+  ) return text
   return `(${text})`
 }
 

@@ -44,15 +44,13 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
     const inspection = await ctx.system.inspectEnvironment([command])
     const available = inspection.commands.find((entry) => entry.available)
 
-    if (available) {
-      return {
+    if (available) return {
         suggested: false,
         available: true,
         command: available.name,
         path: available.path,
         message: `${available.name} 已经可用，无需安装建议。`,
       }
-    }
 
     // 根据当前是否有工作区决定安装建议范围。
     const suggestion = ctx.system.createSystemToolInstallSuggestion({
@@ -61,25 +59,21 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
       scope: ctx.hasWorkspaceRoot() ? 'workspace' : 'system',
     })
 
-    if (!suggestion) {
-      return {
+    if (!suggestion) return {
         suggested: false,
         available: false,
         command,
         message: `当前还没有 ${command} 的自动安装建议定义；请改用 show_user_action_cards 向用户收集替代方案。`,
       }
-    }
 
     // 有建议但当前平台没有自动安装命令时，引导模型改走用户动作卡。
-    if (!suggestion.installCommand) {
-      return {
+    if (!suggestion.installCommand) return {
         suggested: false,
         available: false,
         command,
         label: suggestion.label,
         message: `当前平台暂没有 ${suggestion.label} 的自动安装命令；请改用 show_user_action_cards 向用户收集替代方案。`,
       }
-    }
 
     // 真正安装前必须让用户看到命令并确认。
     const decision = await execution.awaitConfirmationDecision(
@@ -94,8 +88,7 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
     )
 
     // 用户拒绝时返回结构化结果，让模型判断是否还有替代方案。
-    if (!decision.approved) {
-      return {
+    if (!decision.approved) return {
         suggested: true,
         available: false,
         approved: false,
@@ -108,7 +101,6 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
           ? `用户拒绝安装该系统工具，并说明：${decision.message.trim()}`
           : '用户拒绝安装该系统工具。请判断是否可以用其他方式完成当前任务；如果不能，请向用户说明原因并结束本次对话。',
       }
-    }
 
     // 用户同意后执行安装，并把安装命令结果一并返回。
     try {

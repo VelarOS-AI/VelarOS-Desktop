@@ -32,9 +32,7 @@ function dedupe(values: string[]): string[] {
 
   values.forEach((value) => {
     const trimmed = value.trim()
-    if (!trimmed || seen.has(trimmed)) {
-      return
-    }
+    if (!trimmed || seen.has(trimmed)) return
 
     seen.add(trimmed)
     normalized.push(trimmed)

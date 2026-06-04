@@ -110,23 +110,19 @@ class ContextRetrievalPlanner {
     handles: ChatContextRetrievalHandle[]
   ): ModelMessage[] {
     const text = this.buildRetrievalIndexText(handles)
-    if (!text) {
-      return history
-    }
+    if (!text) return history
 
     const firstMessage = history[0]
     if (
       firstMessage?.role === 'assistant' && isString(firstMessage.content) &&
       isContextOSGeneratedAssistantMessage(firstMessage)
-    ) {
-      return [
+    ) return [
         {
           ...firstMessage,
           content: `${firstMessage.content}\n\n${text}`,
         },
         ...history.slice(1),
       ]
-    }
 
     return [
       {
@@ -144,9 +140,7 @@ class ContextRetrievalPlanner {
       .sort((left, right) => {
         const kindPriority =
           (left.kind === 'tool-result' ? 0 : 1) - (right.kind === 'tool-result' ? 0 : 1)
-        if (kindPriority !== 0) {
-          return kindPriority
-        }
+        if (kindPriority !== 0) return kindPriority
 
         return right.priority - left.priority
       })
@@ -155,9 +149,7 @@ class ContextRetrievalPlanner {
   }
 
   private buildRetrievalIndexText(handles: ChatContextRetrievalHandle[]): LooseOptional<string> {
-    if (handles.isEmpty) {
-      return null
-    }
+    if (handles.isEmpty) return null
 
     const lines = [
       DynamicHandlesMarker,

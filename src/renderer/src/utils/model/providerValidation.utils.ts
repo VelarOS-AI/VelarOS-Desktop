@@ -45,9 +45,7 @@ export async function validateProviderRuntimeConfig(
   }
 
   const preset = getModelProviderManifest(runtimeConfig.provider)
-  if (!runtimeConfig.enabled || (runtimeConfig.apiKey.isBlank && !preset.apiKeyOptional)) {
-    return { ok: false, message: null }
-  }
+  if (!runtimeConfig.enabled || (runtimeConfig.apiKey.isBlank && !preset.apiKeyOptional)) return { ok: false, message: null }
 
   const { rendererIpc } = await import('@/ipc')
   const result = await rendererIpc.settings.validateProviderRuntime({
@@ -57,12 +55,10 @@ export async function validateProviderRuntimeConfig(
     defaultModel: runtimeConfig.defaultModel,
   })
 
-  if (!result.ok) {
-    return {
+  if (!result.ok) return {
       ok: false,
       message: result.error.message,
     }
-  }
 
   return result.data
 }

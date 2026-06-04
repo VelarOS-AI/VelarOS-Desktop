@@ -221,14 +221,10 @@ class ToolEnvironment extends Singleton {
     input: MissingToolDetectionInput
   ): Nullable<SystemToolInstallSuggestion> {
     const commandName = this.detectMissingCommand(input)
-    if (!commandName) {
-      return null
-    }
+    if (!commandName) return null
 
     const definition = this.findDefinitionByCommand(commandName)
-    if (!definition) {
-      return null
-    }
+    if (!definition) return null
 
     this.recordAvailability(definition.id, commandName, false, null)
     return this.createSuggestion(definition, commandName, input.scope, input.command)
@@ -242,9 +238,7 @@ class ToolEnvironment extends Singleton {
   }): Nullable<SystemToolInstallSuggestion> {
     const commandName = input.command.trim()
     const definition = this.findDefinitionByCommand(commandName)
-    if (!definition) {
-      return null
-    }
+    if (!definition) return null
 
     this.recordAvailability(definition.id, commandName, false, null)
     const suggestion = this.createSuggestion(definition, commandName, input.scope, input.reason)
@@ -259,9 +253,7 @@ class ToolEnvironment extends Singleton {
     const definition = SystemToolDefinitions.find(
       (candidate) => this.getSuggestionId(candidate.id) === suggestionId
     )
-    if (!definition) {
-      return null
-    }
+    if (!definition) return null
 
     return this.createSuggestion(definition, definition.commands[0], 'system', '')
   }
@@ -306,9 +298,7 @@ class ToolEnvironment extends Singleton {
   /** 根据命令名查找工具定义。 */
   public findDefinitionByCommand(commandName: string): Nullable<SystemToolDefinition> {
     const normalized = commandName.trim()
-    if (!normalized) {
-      return null
-    }
+    if (!normalized) return null
 
     return (
       toNullable(SystemToolDefinitions.find((definition) => definition.commands.includes(normalized)))
@@ -322,21 +312,15 @@ class ToolEnvironment extends Singleton {
 
   /** 判断命令失败是否由某个已知工具缺失导致。 */
   private detectMissingCommand(input: MissingToolDetectionInput): Nullable<string> {
-    if (input.exitCode !== 127 && !this.stderrMentionsMissingCommand(input.stderr)) {
-      return null
-    }
+    if (input.exitCode !== 127 && !this.stderrMentionsMissingCommand(input.stderr)) return null
 
     // stderr 里明确写出的命令最可信。
     const stderrCommand = this.extractCommandFromStderr(input.stderr)
-    if (stderrCommand && this.findDefinitionByCommand(stderrCommand)) {
-      return stderrCommand
-    }
+    if (stderrCommand && this.findDefinitionByCommand(stderrCommand)) return stderrCommand
 
     // 如果 stderr 没提命令，再从原始命令的可执行 token 中猜测。
     for (const candidate of this.extractCommandCandidates(input.command)) {
-      if (this.findDefinitionByCommand(candidate)) {
-        return candidate
-      }
+      if (this.findDefinitionByCommand(candidate)) return candidate
     }
 
     return null
@@ -359,9 +343,7 @@ class ToolEnvironment extends Singleton {
     for (const pattern of patterns) {
       const match = stderr.match(pattern)
       const command = match?.[1]?.trim()
-      if (command) {
-        return command
-      }
+      if (command) return command
     }
 
     return null

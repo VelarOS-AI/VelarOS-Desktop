@@ -54,9 +54,7 @@ export function useChatStreamingTypingFlush({
 
   const applyTextDeltaToSession = useMemoizedFn(
     (sessionId: string, pending: PendingStreamSessionState, text: string): void => {
-      if (!text) {
-        return
-      }
+      if (!text) return
 
       pending.emittedTextTail = appendStreamingMarkdownTextTail(pending.emittedTextTail, text)
       updateSession(sessionId, (session) => applyDeltaToSession(session, text))
@@ -65,18 +63,14 @@ export function useChatStreamingTypingFlush({
 
   const finalizePendingStop = useMemoizedFn((sessionId: string): void => {
     const pending = s.streamSessions.get(sessionId)
-    if (!pending) {
-      return
-    }
+    if (!pending) return
 
     if (pending.pendingMarkdownBlock && (pending.pendingDonePayload || pending.pendingStreamEnd)) {
       applyTextDeltaToSession(sessionId, pending, pending.pendingMarkdownBlock.text)
       pending.pendingMarkdownBlock = null
     }
 
-    if (pending.pendingTextDelta || pending.pendingMarkdownBlock) {
-      return
-    }
+    if (pending.pendingTextDelta || pending.pendingMarkdownBlock) return
 
     const donePayload = pending.pendingDonePayload
     if (donePayload) {
@@ -112,9 +106,7 @@ export function useChatStreamingTypingFlush({
       pending.textFlushFrame = null
     }
 
-    if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) {
-      return
-    }
+    if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) return
 
     if (immediate) {
       const result = takeNextStreamingMarkdownFlush({
@@ -165,9 +157,7 @@ export function useChatStreamingTypingFlush({
 
   const schedulePendingTextFlush = useMemoizedFn((sessionId: string): void => {
     const pending = getPendingStreamState(sessionId)
-    if (isPresent(pending.textFlushFrame)) {
-      return
-    }
+    if (isPresent(pending.textFlushFrame)) return
 
     scheduleTextFlushFrame(sessionId, pending, () => {
       pending.textFlushFrame = null

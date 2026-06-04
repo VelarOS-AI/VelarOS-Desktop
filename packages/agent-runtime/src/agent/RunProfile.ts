@@ -102,21 +102,13 @@ function shouldDirectlyExposeTool(input: {
   exposure: ResolvedToolExposure
   protected: boolean
 }): boolean {
-  if (input.protected) {
-    return true
-  }
+  if (input.protected) return true
 
-  if (input.exposure.alwaysResident) {
-    return true
-  }
+  if (input.exposure.alwaysResident) return true
 
-  if (isFalse(input.exposure.profileExpose) || input.exposure.profileExpose === 'discoverable') {
-    return false
-  }
+  if (isFalse(input.exposure.profileExpose) || input.exposure.profileExpose === 'discoverable') return false
 
-  if (isTrue(input.exposure.profileExpose)) {
-    return true
-  }
+  if (isTrue(input.exposure.profileExpose)) return true
 
   return false
 }
@@ -130,9 +122,7 @@ function getSchemaSizePenalty(
   toolSchemaChars?: Readonly<Record<string, number>>
 ): number {
   const chars = toolSchemaChars?.[toolName]
-  if (!isNumber(chars) || chars <= 0) {
-    return 0
-  }
+  if (!isNumber(chars) || chars <= 0) return 0
 
   return Math.ceil(chars / 1_000)
 }
@@ -150,9 +140,7 @@ function getToolHotnessBoost(
   toolUsageScores?: Readonly<Record<string, number>>
 ): number {
   const uses = toolUsageScores?.[toolName]
-  if (!isNumber(uses) || uses <= 0) {
-    return 0
-  }
+  if (!isNumber(uses) || uses <= 0) return 0
 
   return Math.min(MaxToolHotnessBoost, uses * ToolHotnessUnit)
 }
@@ -178,13 +166,9 @@ function sortToolsByBudgetPriority(
       getSchemaSizePenalty(right, toolSchemaChars) -
       getToolHotnessBoost(right, toolUsageScores) -
       getToolResidentBoost(right, protectedToolSet)
-    if (leftScore !== rightScore) {
-      return leftScore - rightScore
-    }
+    if (leftScore !== rightScore) return leftScore - rightScore
 
-    if (leftExposure.categoryRank !== rightExposure.categoryRank) {
-      return leftExposure.categoryRank - rightExposure.categoryRank
-    }
+    if (leftExposure.categoryRank !== rightExposure.categoryRank) return leftExposure.categoryRank - rightExposure.categoryRank
 
     return left.localeCompare(right)
   })
@@ -200,9 +184,7 @@ const ToolCountSoftOverageRatio = 0.15
 const ToolCountSoftOverageMin = 2
 
 function getSoftToolCountLimit(maxToolCount: Nullable<number>): Nullable<number> {
-  if (!isNumber(maxToolCount)) {
-    return null
-  }
+  if (!isNumber(maxToolCount)) return null
 
   return (
     maxToolCount +
@@ -216,9 +198,7 @@ function applyToolCountBudget(
   options: { soft: boolean }
 ): string[] {
   const limit = options.soft ? getSoftToolCountLimit(maxToolCount) : maxToolCount
-  if (!isNumber(limit)) {
-    return tools
-  }
+  if (!isNumber(limit)) return tools
 
   return tools.slice(0, limit)
 }
@@ -235,17 +215,11 @@ function resolveEffectiveMaxToolSchemaChars(input: {
   profileMaxToolSchemaChars: Nullable<number>
   dynamicMaxToolSchemaChars?: LooseOptional<number>
 }): Nullable<number> {
-  if (input.profile === 'expanded') {
-    return null
-  }
+  if (input.profile === 'expanded') return null
 
-  if (isNumber(input.profileMaxToolSchemaChars) && isNumber(input.dynamicMaxToolSchemaChars)) {
-    return Math.min(input.profileMaxToolSchemaChars, input.dynamicMaxToolSchemaChars)
-  }
+  if (isNumber(input.profileMaxToolSchemaChars) && isNumber(input.dynamicMaxToolSchemaChars)) return Math.min(input.profileMaxToolSchemaChars, input.dynamicMaxToolSchemaChars)
 
-  if (isNumber(input.profileMaxToolSchemaChars)) {
-    return input.profileMaxToolSchemaChars
-  }
+  if (isNumber(input.profileMaxToolSchemaChars)) return input.profileMaxToolSchemaChars
 
   return isNumber(input.dynamicMaxToolSchemaChars) ? input.dynamicMaxToolSchemaChars : null
 }

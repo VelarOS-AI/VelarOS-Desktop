@@ -28,12 +28,8 @@ function buildCheckFilter(input?: CheckFilterInput): CheckFilter {
 
 /** 判定一个 check 是否应被执行。 */
 function passesFilter(check: Check, filter: CheckFilter): boolean {
-  if (filter.only && filter.only.size > 0 && !filter.only.has(check.id)) {
-    return false
-  }
-  if (filter.skip && filter.skip.has(check.id)) {
-    return false
-  }
+  if (filter.only && filter.only.size > 0 && !filter.only.has(check.id)) return false
+  if (filter.skip && filter.skip.has(check.id)) return false
   if (filter.tags && filter.tags.size > 0) {
     const checkTags = check.tags ?? []
     const hasTag = checkTags.some((tag) => filter.tags!.has(tag))

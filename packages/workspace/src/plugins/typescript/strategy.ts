@@ -29,9 +29,7 @@ function patch(path: string, baseRevision: string | undefined, oldContent: strin
 function findSymbolRange(input: PatchStrategyInput): { start: number; end: number } {
   const content = input.snapshot?.content ?? "";
   const op: any = input.intent.operation;
-  if (isPresent(input.target?.range?.startOffset) && isPresent(input.target.range.endOffset)) {
-    return { start: input.target.range.startOffset, end: input.target.range.endOffset };
-  }
+  if (isPresent(input.target?.range?.startOffset) && isPresent(input.target.range.endOffset)) return { start: input.target.range.startOffset, end: input.target.range.endOffset };
   const symbolRef = op.symbol;
   if (!symbolRef || !input.snapshot) throw new WorkspaceError("TARGET_NOT_FOUND", "replace_symbol 需要 targetId，或 operation.symbol 加 snapshot");
   const parsed = parseTs(input.snapshot.path, content);
@@ -137,9 +135,7 @@ function addImport(input: PatchStrategyInput): PreparedPatch[] {
   const parsed = parseTs(input.snapshot.path, content);
   const imports = parsed.symbols.filter((s) => s.kind === "import");
   const existing = imports.find((symbol) => symbol.name === op.module);
-  if (existing && op.sideEffectOnly) {
-    return [patch(input.snapshot.path, input.snapshot.revision, content, content, { op: "add_import", noop: true })];
-  }
+  if (existing && op.sideEffectOnly) return [patch(input.snapshot.path, input.snapshot.revision, content, content, { op: "add_import", noop: true })];
   // 保守合并：同模块 import 已存在且包含 named imports 时，只把缺失名字追加到花括号内。
   if (existing && op.named && !op.named.isEmpty) {
     const oldStmt = content.slice(existing.range.startOffset ?? 0, existing.range.endOffset ?? 0);

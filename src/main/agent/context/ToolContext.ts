@@ -168,9 +168,7 @@ class ToolContextBuilder {
     mode: SessionPermissionApprovalMode,
     options?: ToolConfirmationDecisionOptions
   ): boolean {
-    if (options?.requireManualApproval) {
-      return false
-    }
+    if (options?.requireManualApproval) return false
 
     return mode === 'full-access' || this.resolveApprovalRisk(options) === 'low'
   }
@@ -179,17 +177,13 @@ class ToolContextBuilder {
     execution: LooseOptional<ToolExecutionApi>,
     mode: SessionPermissionApprovalMode
   ): Nullable<ToolExecutionApi> {
-    if (!execution) {
-      return null
-    }
+    if (!execution) return null
 
     // 完全访问模式或低风险操作自动放行；高风险仍走真实确认通道。
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(mode, options)) {
-          return
-        }
+        if (this.shouldAutoApproveConfirmation(mode, options)) return
 
         await execution.awaitConfirmation(message, abortSignal, options)
       },
@@ -493,9 +487,7 @@ class ToolContextBuilder {
 
   /** 判断编码上下文信号是否足够强；足够时才注入预检/策略提醒。 */
   public hasStrongCodingSignals(signals: Nullable<CodingContextSignals>): boolean {
-    if (!signals) {
-      return false
-    }
+    if (!signals) return false
 
     return [
       signals.currentPaths,

@@ -101,9 +101,7 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
             });
         },
         resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
-          if (input.baseRevision && input.baseRevision !== input.snapshot.revision) {
-            return { status: "not_found", reason: `baseRevision 不匹配：${input.baseRevision} != ${input.snapshot.revision}` };
-          }
+          if (input.baseRevision && input.baseRevision !== input.snapshot.revision) return { status: "not_found", reason: `baseRevision 不匹配：${input.baseRevision} != ${input.snapshot.revision}` };
           const requested = input.target?.symbol;
           if (!requested) return { status: "not_found", reason: "TypeScript AST resolver 需要 symbol target" };
           const parsed = parseTs(input.snapshot.path, input.snapshot.content ?? "");

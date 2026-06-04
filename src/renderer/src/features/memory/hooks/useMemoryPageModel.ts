@@ -47,9 +47,7 @@ export function useMemoryPageModel() {
   )
   const memoryWorkspaceFilter = useCallback(
     (memory: MemoryRecord): boolean => {
-      if (!normalizedSelectedWorkspaceRoot) {
-        return true
-      }
+      if (!normalizedSelectedWorkspaceRoot) return true
 
       return (
         normalizeWorkspaceRootPath(getMemoryWorkspaceRoot(memory)) ===

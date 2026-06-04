@@ -259,14 +259,12 @@ class ContextPipelineFactory {
       profile,
       stages: definition.stages.map((stage) => {
         const skippedReason = skippedStages[stage.id]
-        if (skippedReason) {
-          return {
+        if (skippedReason) return {
             id: stage.id,
             required: stage.required,
             status: 'skipped',
             reason: skippedReason,
           }
-        }
 
         return {
           id: stage.id,

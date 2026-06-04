@@ -33,9 +33,7 @@ export function useWorkbenchKeyboardShortcuts({
 }: UseWorkbenchKeyboardShortcutsOptions): void {
   const handleKeydown = useMemoizedFn((event: KeyboardEvent): void => {
     const action = getWorkbenchKeyboardShortcut(event, keymap)
-    if (!action) {
-      return
-    }
+    if (!action) return
 
     event.preventDefault()
 

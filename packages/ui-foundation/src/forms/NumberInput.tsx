@@ -116,14 +116,10 @@ export const NumberInput = memo(
             const nextDraft = event.target.value
             setDraft(nextDraft)
 
-            if (nextDraft.trim().isBlank) {
-              return
-            }
+            if (nextDraft.trim().isBlank) return
 
             const parsed = +nextDraft
-            if (!Number.isFinite(parsed)) {
-              return
-            }
+            if (!Number.isFinite(parsed)) return
 
             const normalized = clampValue(parsed, min, max, integer)
             if (normalized !== value) {

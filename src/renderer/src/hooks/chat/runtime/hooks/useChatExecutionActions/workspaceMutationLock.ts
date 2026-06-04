@@ -46,11 +46,9 @@ export function useWorkspaceMutationLock(locale: AppLocale): WorkspaceMutationLo
   })
 
   const runExclusive = useMemoizedFn((action: () => Promise<unknown>): Promise<unknown> => {
-    if (pendingRef.current > 0) {
-      return Promise.reject(
+    if (pendingRef.current > 0) return Promise.reject(
         new AppError('VALIDATION', readMessage(locale, 'chat.workspaceMutationInFlight'))
       )
-    }
     return enqueue(action)
   })
 

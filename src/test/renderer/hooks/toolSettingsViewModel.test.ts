@@ -57,9 +57,7 @@ test('buildToolCatalogCategories folds workspace tool categories into one worksp
     overview,
     locale: 'zh-CN',
     t: ((key: string, params?: Record<string, unknown>) => {
-      if (key === 'tools.categoryEnabledCount') {
-        return `已启用 ${params?.enabled}/${params?.total}`
-      }
+      if (key === 'tools.categoryEnabledCount') return `已启用 ${params?.enabled}/${params?.total}`
       return key
     }) as any,
     isToolEnabled: (name) => name === 'velaros_workspace_read',

@@ -117,9 +117,7 @@ export function useMessageFileChangeSummaryViewModel({
         (preview): preview is SystemFileChangePreviewResult => !!preview
       )
 
-      if (!isActive(generation)) {
-        return
-      }
+      if (!isActive(generation)) return
 
       setPreviews(nextPreviews)
       setLoadFailed(nextPreviews.length < descriptors.length)
@@ -147,9 +145,7 @@ export function useMessageFileChangeSummaryViewModel({
       isTogglingChanges ||
       !restoreFileChange ||
       !rollbackFileChange
-    ) {
-      return
-    }
+    ) return
 
     setIsTogglingChanges(true)
 
@@ -191,9 +187,7 @@ export function useMessageFileChangeSummaryViewModel({
     async (entry: MessageFileChangeOpenTarget): Promise<void> => {
       const openWorkspacePath = capabilities.openWorkspacePath
 
-      if (!openWorkspacePath) {
-        return
-      }
+      if (!openWorkspacePath) return
 
       try {
         Result.unwrap(await openWorkspacePath(sessionId, entry.path))
@@ -221,9 +215,7 @@ export function useMessageFileChangeSummaryViewModel({
         isTogglingChanges ||
         !restoreFileChange ||
         !rollbackFileChange
-      ) {
-        return
-      }
+      ) return
 
       setTogglingEntryKey(entry.key)
 

@@ -152,9 +152,7 @@ export function useWorkbenchChangesPanel(
       return
     }
 
-    if (selectedLogBranch && branches.some((entry) => entry.name === selectedLogBranch)) {
-      return
-    }
+    if (selectedLogBranch && branches.some((entry) => entry.name === selectedLogBranch)) return
 
     setSelectedLogBranch(toNullable(status?.branch ?? branches[0]?.name))
   }, [branchNamesKey, branches, selectedLogBranch, status?.branch])
@@ -182,15 +180,11 @@ export function useWorkbenchChangesPanel(
           })
         )
 
-        if (!isWorkspaceGitLogGenerationActive(generation)) {
-          return
-        }
+        if (!isWorkspaceGitLogGenerationActive(generation)) return
 
         setGitLog(result)
       } catch (error) {
-        if (!isWorkspaceGitLogGenerationActive(generation)) {
-          return
-        }
+        if (!isWorkspaceGitLogGenerationActive(generation)) return
 
         setGitLog(null)
         setGitLogError(AppError.getMessage(error))
@@ -251,9 +245,7 @@ export function useWorkbenchChangesPanel(
             })
           )
 
-          if (!isWorkbenchFileDiffGenerationActive(generation)) {
-            return
-          }
+          if (!isWorkbenchFileDiffGenerationActive(generation)) return
 
           setDiffPreview({
             path: item.path,
@@ -273,9 +265,7 @@ export function useWorkbenchChangesPanel(
           })
         )
 
-        if (!isWorkbenchFileDiffGenerationActive(generation)) {
-          return
-        }
+        if (!isWorkbenchFileDiffGenerationActive(generation)) return
 
         setDiffPreview({
           path: item.path,
@@ -284,9 +274,7 @@ export function useWorkbenchChangesPanel(
           truncated: result.truncated,
         })
       } catch (error) {
-        if (!isWorkbenchFileDiffGenerationActive(generation)) {
-          return
-        }
+        if (!isWorkbenchFileDiffGenerationActive(generation)) return
 
         setDiffPreview(null)
         setDiffError(AppError.getMessage(error))
@@ -333,9 +321,7 @@ export function useWorkbenchChangesPanel(
           })
         )
 
-        if (!isWorkbenchCommitDiffGenerationActive(generation)) {
-          return
-        }
+        if (!isWorkbenchCommitDiffGenerationActive(generation)) return
 
         setCommitDiffPreview({
           commitSha: commit.sha,
@@ -343,9 +329,7 @@ export function useWorkbenchChangesPanel(
           truncated: result.truncated,
         })
       } catch (error) {
-        if (!isWorkbenchCommitDiffGenerationActive(generation)) {
-          return
-        }
+        if (!isWorkbenchCommitDiffGenerationActive(generation)) return
 
         setCommitDiffPreview(null)
         setCommitDiffError(AppError.getMessage(error))

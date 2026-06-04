@@ -167,8 +167,7 @@ class MemoryVectors {
     await this.ensureInitialized()
 
     const table = await this.getTable()
-    if (!table) {
-      return {
+    if (!table) return {
         path: this.storagePathProvider.getLanceDatabasePath(),
         tableName: MEMORY_VECTOR_TABLE_NAME,
         rowCount: 0,
@@ -176,7 +175,6 @@ class MemoryVectors {
         pendingOptimizeWrites: this.mutationsSinceOptimize,
         indices: [],
       }
-    }
 
     const [rowCount, dimensions, indices] = await Promise.all([
       table.countRows(),
@@ -202,15 +200,13 @@ class MemoryVectors {
   public async optimize(cleanupOlderThan?: Date): Promise<MemoryOptimizeResult> {
     await this.ensureInitialized()
     const table = await this.getTable()
-    if (!table) {
-      return {
+    if (!table) return {
         optimized: false,
         fragmentsRemoved: 0,
         fragmentsAdded: 0,
         oldVersionsRemoved: 0,
         bytesRemoved: 0,
       }
-    }
 
     if (this.optimizeLock) {
       // 已有 optimize 在跑时等待它结束，然后报告本次没有重复执行。

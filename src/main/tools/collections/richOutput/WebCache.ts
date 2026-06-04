@@ -53,9 +53,7 @@ export function pruneSourceCache(now = Date.now()): void {
     }
   }
 
-  if (sourceCache.size <= SourceCacheMaxItems) {
-    return
-  }
+  if (sourceCache.size <= SourceCacheMaxItems) return
 
   // 超量时移除最久未更新的条目。
   const entries = [...sourceCache.entries()].sort((a, b) => a[1].updatedAt - b[1].updatedAt)
@@ -78,9 +76,7 @@ export function saveCachedSource(cached: CachedSource): void {
 /** 按归一化 URL 查找已有 source，避免同一链接产生多个 source_id。 */
 function findCachedSourceByUrl(normalizedUrl: string): Nullable<CachedSource> {
   for (const cached of sourceCache.values()) {
-    if (cached.normalizedUrl === normalizedUrl) {
-      return cached
-    }
+    if (cached.normalizedUrl === normalizedUrl) return cached
   }
   return null
 }

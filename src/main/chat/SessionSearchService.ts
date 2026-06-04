@@ -101,9 +101,7 @@ class SessionSearchService {
     const limit = this.normalizeLimit(request.limit)
     const allowedKinds = request.kinds?.length ? new Set(request.kinds) : null
 
-    if (normalizeSessionSearchText(query).isBlank) {
-      return { query, groups: [] }
-    }
+    if (normalizeSessionSearchText(query).isBlank) return { query, groups: [] }
 
     const sessions = await this.loadSessions()
     const filteredSessions = allowedKinds
@@ -126,9 +124,7 @@ class SessionSearchService {
    * 非法/缺失 → default；过大 → max。
    */
   private normalizeLimit(value: LooseOptional<number>): number {
-    if (!isFiniteNumber(value) || value <= 0) {
-      return this.defaultSessionSearchLimit
-    }
+    if (!isFiniteNumber(value) || value <= 0) return this.defaultSessionSearchLimit
 
     return Math.min(Math.floor(value), this.maxSessionSearchLimit)
   }
@@ -142,9 +138,7 @@ class SessionSearchService {
     if (
       this.sessionListCache &&
       now - this.sessionListCache.loadedAt < this.sessionListCacheTtlMs
-    ) {
-      return this.sessionListCache.sessions
-    }
+    ) return this.sessionListCache.sessions
 
     const entries = await this.stateStore.loadAllSessions()
     const sessions = entries
@@ -240,9 +234,7 @@ class SessionSearchService {
       .sort((left, right) => {
         const leftScore = left.keywordScore + left.titleBoost
         const rightScore = right.keywordScore + right.titleBoost
-        if (rightScore !== leftScore) {
-          return rightScore - leftScore
-        }
+        if (rightScore !== leftScore) return rightScore - leftScore
 
         return right.session.updatedAt - left.session.updatedAt
       })
@@ -264,9 +256,7 @@ class SessionSearchService {
         snippet: this.buildSnippet(candidate, terms),
       }))
       .sort((left, right) => {
-        if (right.finalScore !== left.finalScore) {
-          return right.finalScore - left.finalScore
-        }
+        if (right.finalScore !== left.finalScore) return right.finalScore - left.finalScore
 
         return right.session.updatedAt - left.session.updatedAt
       })
@@ -332,9 +322,7 @@ class SessionSearchService {
 
     return [...grouped.values()]
       .sort((left, right) => {
-        if (right.topScore !== left.topScore) {
-          return right.topScore - left.topScore
-        }
+        if (right.topScore !== left.topScore) return right.topScore - left.topScore
 
         return right.updatedAt - left.updatedAt
       })

@@ -45,9 +45,7 @@ export interface DisclosureProps
 }
 
 function toCssSize(value: number | string | undefined): string | undefined {
-  if (!isPresent(value)) {
-    return undefined
-  }
+  if (!isPresent(value)) return undefined
 
   return isNumber(value) ? `${value}px` : value
 }
@@ -86,14 +84,10 @@ export const Disclosure = memo(
     const shouldRenderContent = isMounted && (!lazyContent || isIntersecting)
 
     useEffect(() => {
-      if (!lazyContent || !shouldRenderContent) {
-        return undefined
-      }
+      if (!lazyContent || !shouldRenderContent) return undefined
 
       const content = contentInnerRef.current
-      if (!content) {
-        return undefined
-      }
+      if (!content) return undefined
 
       const updateContentHeight = (): void => {
         setContentHeight(content.offsetHeight)
@@ -102,9 +96,7 @@ export const Disclosure = memo(
       updateContentHeight()
 
       const win = globalThis.window
-      if (!win?.ResizeObserver) {
-        return undefined
-      }
+      if (!win?.ResizeObserver) return undefined
 
       const observer = new win.ResizeObserver(updateContentHeight)
       observer.observe(content)
@@ -113,9 +105,7 @@ export const Disclosure = memo(
     }, [lazyContent, shouldRenderContent, children])
 
     const handleToggle = (): void => {
-      if (disabled) {
-        return
-      }
+      if (disabled) return
 
       const nextOpen = !expanded
       if (!isControlled) {
@@ -149,9 +139,7 @@ className={cn(disclosureVariants({ tone, surface }), className)}
           tabIndex={optionalWhenLazy(disabled, () => -1)}
           onClick={(event) => {
             event.preventDefault()
-            if (disabled) {
-              return
-            }
+            if (disabled) return
             handleToggle()
           }}
         >

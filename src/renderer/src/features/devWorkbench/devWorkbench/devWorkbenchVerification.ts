@@ -50,9 +50,7 @@ function readVerificationStatus(value: any): WorkspaceVerificationStatus {
 }
 
 function readIssues(value: any): string[] {
-  if (!isArray(value)) {
-    return []
-  }
+  if (!isArray(value)) return []
 
   return value
     .filter((item): item is string => isNonBlankString(item))
@@ -61,9 +59,7 @@ function readIssues(value: any): string[] {
 
 function tail(value: any, maxLength = 3_000): Nullable<string> {
   const text = readString(value)
-  if (!text) {
-    return null
-  }
+  if (!text) return null
 
   return text.length > maxLength ? text.slice(-maxLength) : text
 }
@@ -93,9 +89,7 @@ function readCommandResultEvidence(
   const command = readString(result?.command) ?? readString(startArgs?.command)
   const isVerification = !!verification || looksLikeVerificationCommand(command)
 
-  if (!isVerification && !event.error) {
-    return null
-  }
+  if (!isVerification && !event.error) return null
 
   const status = readVerificationStatus(verification?.status)
   const success = readBoolean(result?.success) ?? (!event.error && status === 'passed')
@@ -142,9 +136,7 @@ export function getLatestVerificationEvidence(
 export function isFailedVerificationEvidence(
   evidence: Nullable<DevWorkbenchVerificationEvidence>
 ): boolean {
-  if (!evidence) {
-    return false
-  }
+  if (!evidence) return false
 
   return (
     !evidence.success ||
@@ -157,9 +149,7 @@ export function isFailedVerificationEvidence(
 export function summarizeVerificationEvidence(
   evidence: Nullable<DevWorkbenchVerificationEvidence>
 ): string {
-  if (!evidence) {
-    return '尚未捕获验证运行。'
-  }
+  if (!evidence) return '尚未捕获验证运行。'
 
   const status = evidence.success ? '已通过' : evidence.verificationStatus
   const command = evidence.command ?? evidence.toolName ?? '未知命令'
@@ -171,9 +161,7 @@ export function summarizeVerificationEvidence(
 export function formatVerificationEvidenceForPrompt(
   evidence: Nullable<DevWorkbenchVerificationEvidence>
 ): string {
-  if (!evidence) {
-    return '验证证据：不可用'
-  }
+  if (!evidence) return '验证证据：不可用'
 
   const issues = !evidence.issues.isEmpty
     ? evidence.issues.map((issue) => `- ${issue}`).join('\n')

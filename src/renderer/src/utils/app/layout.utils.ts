@@ -4,14 +4,10 @@
 import { type PageId,PagePathById, Pages } from '@/config/pages.config'
 
 function normalizePathname(pathname: string): string {
-  if (!pathname) {
-    return '/'
-  }
+  if (!pathname) return '/'
 
   const normalizedPathname = pathname.startsWith('/') ? pathname : `/${pathname}`
-  if (normalizedPathname.length === 1) {
-    return normalizedPathname
-  }
+  if (normalizedPathname.length === 1) return normalizedPathname
 
   return normalizedPathname.replace(/\/+$/, '')
 }

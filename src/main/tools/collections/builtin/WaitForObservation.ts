@@ -343,14 +343,12 @@ export async function observeBackgroundTask(
   )
   const expected = target.expected ?? (target.textIncludes ? 'output_includes' : 'exited')
 
-  if (!task) {
-    return {
+  if (!task) return {
       kind: 'background_task',
       matched: false,
       summary: `Background task ${target.taskId} was not found.`,
       evidence: null,
     }
-  }
 
   const matched =
     expected === 'output_includes'
@@ -372,9 +370,7 @@ export function buildBackgroundTaskMissSummary(
   task: SystemBackgroundTaskRecord,
   expected: 'running' | 'exited' | 'output_includes'
 ): string {
-  if (expected === 'output_includes') {
-    return `Background task ${target.taskId} output does not include "${target.textIncludes ?? ''}" yet.`
-  }
+  if (expected === 'output_includes') return `Background task ${target.taskId} output does not include "${target.textIncludes ?? ''}" yet.`
 
   return `Background task ${target.taskId} is ${task.status}; waiting for ${expected}.`
 }
@@ -403,14 +399,12 @@ export async function observeCommandRun(
   const run = runs.find((candidate) => candidate.id === target.runId)
   const expected = target.expected ?? 'finished'
 
-  if (!run) {
-    return {
+  if (!run) return {
       kind: 'command_run',
       matched: false,
       summary: `Command run ${target.runId} was not found.`,
       evidence: null,
     }
-  }
 
   const matched =
     expected === 'finished'
@@ -549,13 +543,9 @@ export function buildHttpMissSummary(
   statusMatched: boolean,
   textMatched: boolean
 ): string {
-  if (!statusMatched) {
-    return `HTTP ${target.url} returned ${status}; waiting for ${target.expectedStatus ?? '2xx'}.`
-  }
+  if (!statusMatched) return `HTTP ${target.url} returned ${status}; waiting for ${target.expectedStatus ?? '2xx'}.`
 
-  if (!textMatched) {
-    return `HTTP ${target.url} response does not include "${target.textIncludes ?? ''}" yet.`
-  }
+  if (!textMatched) return `HTTP ${target.url} response does not include "${target.textIncludes ?? ''}" yet.`
 
   return `HTTP ${target.url} did not match yet.`
 }
@@ -689,9 +679,7 @@ export function resolveWorkspaceFilePath(rootPath: string, inputPath: string): s
 
 export function buildTextExcerpt(text: string, needle: string): string {
   const index = text.indexOf(needle)
-  if (index < 0) {
-    return text.slice(0, TEXT_EXCERPT_CHARS)
-  }
+  if (index < 0) return text.slice(0, TEXT_EXCERPT_CHARS)
 
   const start = Math.max(0, index - Math.floor(TEXT_EXCERPT_CHARS / 2))
   return text.slice(start, start + TEXT_EXCERPT_CHARS)

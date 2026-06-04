@@ -69,9 +69,7 @@ class CodingMemoryContext {
       ].join('\n'))
     }
 
-    if (sections.isEmpty) {
-      return null
-    }
+    if (sections.isEmpty) return null
 
     const header = userTask
       ? `为当前任务召回的编码上下文：${this.textHelper.truncate(userTask, this.maxSummaryLength)}`
@@ -86,9 +84,7 @@ class CodingMemoryContext {
 
   public buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const snapshot = this.createCodingStrategySnapshot(options)
-    if (!snapshot) {
-      return null
-    }
+    if (!snapshot) return null
     const concreteMoves = this.toolFlowHelper.buildConcreteToolMoves(snapshot)
 
     const lines = [
@@ -113,9 +109,7 @@ class CodingMemoryContext {
       ...concreteMoves.map((move) => `- 具体起手动作：${move}`),
     ].filter((line): line is string => !!line)
 
-    if (lines.isEmpty) {
-      return null
-    }
+    if (lines.isEmpty) return null
 
     return [
       '建议的初始编码策略',
@@ -125,9 +119,7 @@ class CodingMemoryContext {
 
   public buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const strategy = this.buildCodingStrategyContext(options)
-    if (!strategy) {
-      return null
-    }
+    if (!strategy) return null
 
     return [
       '在下结论之前，先检查当前工作区上下文。',
@@ -138,9 +130,7 @@ class CodingMemoryContext {
 
   public buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const strategy = this.buildCodingStrategyContext(options)
-    if (!strategy) {
-      return null
-    }
+    if (!strategy) return null
 
     return [
       '对于这次编码任务，请先检查工作区，再下结论或开始修改。',
@@ -151,9 +141,7 @@ class CodingMemoryContext {
 
   public buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const snapshot = this.createCodingStrategySnapshot(options)
-    if (!snapshot) {
-      return null
-    }
+    if (!snapshot) return null
 
     const concreteMoves = this.toolFlowHelper.buildConcreteToolMoves(snapshot)
     return [
@@ -170,14 +158,10 @@ class CodingMemoryContext {
 
   public buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const snapshot = this.createCodingStrategySnapshot(options)
-    if (!snapshot) {
-      return null
-    }
+    if (!snapshot) return null
 
     const concreteMoves = this.toolFlowHelper.buildConcreteToolMoves(snapshot)
-    if (!concreteMoves.length) {
-      return null
-    }
+    if (!concreteMoves.length) return null
 
     return [
       '你仍然没有检查工作区。现在请执行以下任一具体下一步来恢复流程：',
@@ -252,9 +236,7 @@ class CodingMemoryContext {
       && suggestedToolFlow.isEmpty
       && validationCommands.isEmpty
       && !verificationNote
-    ) {
-      return null
-    }
+    ) return null
 
     return {
       focusPaths,

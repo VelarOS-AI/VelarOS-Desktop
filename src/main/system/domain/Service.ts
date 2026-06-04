@@ -2,6 +2,8 @@ import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCommandResult,
   SystemCommandRunQueryOptions,
   SystemCommandRunRecord,
@@ -35,6 +37,8 @@ import type {
   SystemRecentProjectEntry,
   SystemRevealPathResult,
   SystemRunCommandOptions,
+  SystemSessionBackgroundTasksTerminateRequest,
+  SystemSessionBackgroundTasksTerminateResult,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
   SystemToolInstallResult,
@@ -322,6 +326,20 @@ class SystemDomainService {
     options?: SystemBackgroundTaskQueryOptions
   ): Promise<SystemBackgroundTaskRecord[]> {
     return this.runtimeResources.listBackgroundTasks(options)
+  }
+
+  /** 终止单个受管后台任务。 */
+  public terminateBackgroundTask(
+    request: SystemBackgroundTaskTerminateRequest
+  ): SystemBackgroundTaskTerminateResult {
+    return this.runtimeResources.terminateBackgroundTask(request)
+  }
+
+  /** 终止某个会话下所有仍在运行的受管后台任务。 */
+  public terminateSessionBackgroundTasks(
+    request: SystemSessionBackgroundTasksTerminateRequest
+  ): Promise<SystemSessionBackgroundTasksTerminateResult> {
+    return this.runtimeResources.terminateSessionBackgroundTasks(request)
   }
 
   /** 在指定 session 可访问的根目录内做全局搜索。 */

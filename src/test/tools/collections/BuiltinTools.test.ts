@@ -3736,9 +3736,7 @@ test('show_user_action_cards documents explicit semantic card icons in guided mo
   })
 
   assert.equal(parsed?.success, true)
-  if (!parsed?.success) {
-    return
-  }
+  if (!parsed?.success) return
 
   assert.equal(parsed.data.cards[0]?.icon, 'success')
   assert.equal(parsed.data.cards[0]?.actions[0]?.kind, 'acknowledge')

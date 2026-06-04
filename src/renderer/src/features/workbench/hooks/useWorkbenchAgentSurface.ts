@@ -28,9 +28,7 @@ function useWorkbenchAgentSurfaceWorkspaceSync({
     const normalizedProjectRoot = projectRoot.trim()
     const overview = workspace.overview
 
-    if (!normalizedProjectRoot || !overview || workspace.isMutating) {
-      return undefined
-    }
+    if (!normalizedProjectRoot || !overview || workspace.isMutating) return undefined
 
     const hasProjectRoot = overview.workspaceRoots.some(
       (root) => root.path === normalizedProjectRoot
@@ -49,9 +47,7 @@ function useWorkbenchAgentSurfaceWorkspaceSync({
       overview.activeWorkspaceRoot ?? '',
     ].join(':')
 
-    if (syncInFlightRef.current === syncKey) {
-      return undefined
-    }
+    if (syncInFlightRef.current === syncKey) return undefined
 
     let disposed = false
     syncInFlightRef.current = syncKey

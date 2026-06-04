@@ -51,9 +51,7 @@ function topOfOrChain(node: ts.BinaryExpression): ts.BinaryExpression {
 function enclosingTopOrChain(node: ts.Node): ts.BinaryExpression | undefined {
   let cur: ts.Node | undefined = node
   while (cur) {
-    if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-      return topOfOrChain(cur)
-    }
+    if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.BarBarToken) return topOfOrChain(cur)
     cur = cur.parent
   }
   return undefined
@@ -61,9 +59,7 @@ function enclosingTopOrChain(node: ts.Node): ts.BinaryExpression | undefined {
 
 function flattenOrChainOperands(expr: ts.Expression): ts.Expression[] {
   const u = unwrapParens(expr)
-  if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-    return [...flattenOrChainOperands(u.left), ...flattenOrChainOperands(u.right)]
-  }
+  if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.BarBarToken) return [...flattenOrChainOperands(u.left), ...flattenOrChainOperands(u.right)]
   return [u]
 }
 
@@ -71,9 +67,7 @@ function flattenOrChainOperands(expr: ts.Expression): ts.Expression[] {
 function enclosingTopAndChain(node: ts.Node): ts.BinaryExpression | undefined {
   let cur: ts.Node | undefined = node
   while (cur) {
-    if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
-      return topOfAndChain(cur)
-    }
+    if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return topOfAndChain(cur)
     cur = cur.parent
   }
   return undefined
@@ -81,9 +75,7 @@ function enclosingTopAndChain(node: ts.Node): ts.BinaryExpression | undefined {
 
 function flattenAndOperands(expr: ts.Expression): ts.Expression[] {
   const u = unwrapParens(expr)
-  if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
-    return [...flattenAndOperands(u.left), u.right]
-  }
+  if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return [...flattenAndOperands(u.left), u.right]
   return [u]
 }
 
@@ -91,12 +83,8 @@ function tryParseTypeofEqualsObjectOperand(node: ts.Node): ts.Expression | undef
   if (!ts.isBinaryExpression(node)) return undefined
   const op = node.operatorToken.kind
   if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken) return undefined
-  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'object') {
-    return node.left.expression
-  }
-  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'object') {
-    return node.right.expression
-  }
+  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'object') return node.left.expression
+  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'object') return node.right.expression
   return undefined
 }
 
@@ -104,12 +92,8 @@ function tryParseTypeofInequalityObjectOperand(node: ts.Node): ts.Expression | u
   if (!ts.isBinaryExpression(node)) return undefined
   const op = node.operatorToken.kind
   if (op !== ts.SyntaxKind.ExclamationEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsToken) return undefined
-  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'object') {
-    return node.left.expression
-  }
-  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'object') {
-    return node.right.expression
-  }
+  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'object') return node.left.expression
+  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'object') return node.right.expression
   return undefined
 }
 
@@ -118,24 +102,16 @@ function tryParseTypeofEqualityUndefinedOperand(node: ts.Node): ts.Expression | 
   if (!ts.isBinaryExpression(node)) return undefined
   const op = node.operatorToken.kind
   if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken) return undefined
-  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'undefined') {
-    return node.left.expression
-  }
-  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'undefined') {
-    return node.right.expression
-  }
+  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === 'undefined') return node.left.expression
+  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === 'undefined') return node.right.expression
   return undefined
 }
 
 function tryParseStrictInequalityNullOperand(node: ts.Node): ts.Expression | undefined {
   if (!ts.isBinaryExpression(node)) return undefined
   if (node.operatorToken.kind !== ts.SyntaxKind.ExclamationEqualsEqualsToken) return undefined
-  if (node.left.kind === ts.SyntaxKind.NullKeyword) {
-    return node.right
-  }
-  if (node.right.kind === ts.SyntaxKind.NullKeyword) {
-    return node.left
-  }
+  if (node.left.kind === ts.SyntaxKind.NullKeyword) return node.right
+  if (node.right.kind === ts.SyntaxKind.NullKeyword) return node.left
   return undefined
 }
 
@@ -190,12 +166,8 @@ function extractEqNullOrUndefinedSubject(expr: ts.Expression): ts.Expression | u
   if (!ts.isBinaryExpression(u)) return undefined
   const op = u.operatorToken.kind
   if (op !== ts.SyntaxKind.EqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsEqualsToken) return undefined
-  if (u.left.kind === ts.SyntaxKind.NullKeyword || u.left.kind === ts.SyntaxKind.UndefinedKeyword) {
-    return unwrapParens(u.right)
-  }
-  if (u.right.kind === ts.SyntaxKind.NullKeyword || u.right.kind === ts.SyntaxKind.UndefinedKeyword) {
-    return unwrapParens(u.left)
-  }
+  if (u.left.kind === ts.SyntaxKind.NullKeyword || u.left.kind === ts.SyntaxKind.UndefinedKeyword) return unwrapParens(u.right)
+  if (u.right.kind === ts.SyntaxKind.NullKeyword || u.right.kind === ts.SyntaxKind.UndefinedKeyword) return unwrapParens(u.left)
   return undefined
 }
 
@@ -326,9 +298,7 @@ function matchRejectPlainObjectOrTriple(parts: ts.Expression[], sourceFile: ts.S
     if (!ok || subjects.length !== 3) continue
     const [s0, s1, s2] = subjects
     if (!s0 || !s1 || !s2) continue
-    if (expressionsTextEqual(s0, s1, sourceFile) && expressionsTextEqual(s0, s2, sourceFile)) {
-      return s0
-    }
+    if (expressionsTextEqual(s0, s1, sourceFile) && expressionsTextEqual(s0, s2, sourceFile)) return s0
   }
   return undefined
 }
@@ -354,17 +324,11 @@ function classifyRawAndPart(expr: ts.Expression): { kind: RawAndPartKind; subj: 
   const u = unwrapParens(expr)
 
   const typeofSubj = tryParseTypeofEqualsObjectOperand(u)
-  if (typeofSubj) {
-    return { kind: 'typeof-object', subj: typeofSubj }
-  }
+  if (typeofSubj) return { kind: 'typeof-object', subj: typeofSubj }
   const notNullSubj = tryParseStrictInequalityNullOperand(u)
-  if (notNullSubj) {
-    return { kind: 'not-null', subj: notNullSubj }
-  }
+  if (notNullSubj) return { kind: 'not-null', subj: notNullSubj }
   const arrSubj = readNegatedArrayOperand(u)
-  if (arrSubj) {
-    return { kind: 'not-array', subj: arrSubj }
-  }
+  if (arrSubj) return { kind: 'not-array', subj: arrSubj }
   return undefined
 }
 
@@ -380,9 +344,7 @@ function matchPlainObjectPositiveRawTriple(parts: ts.Expression[], sourceFile: t
     kinds.add(c.kind)
     if (!subj) {
       subj = c.subj
-    } else if (!expressionsTextEqual(subj, c.subj, sourceFile)) {
-      return undefined
-    }
+    } else if (!expressionsTextEqual(subj, c.subj, sourceFile)) return undefined
   }
 
   if (kinds.size !== 3 || !subj) return undefined
@@ -392,14 +354,10 @@ function matchPlainObjectPositiveRawTriple(parts: ts.Expression[], sourceFile: t
 function readTypeofObjectStrictNotNullMerge(node: ts.BinaryExpression, sourceFile: ts.SourceFile): { expr: ts.Expression } | undefined {
   const left = tryParseTypeofEqualsObjectOperand(unwrapParens(node.left))
   const rightNull = tryParseStrictInequalityNullOperand(unwrapParens(node.right))
-  if (left && rightNull && expressionsTextEqual(left, rightNull, sourceFile)) {
-    return { expr: left }
-  }
+  if (left && rightNull && expressionsTextEqual(left, rightNull, sourceFile)) return { expr: left }
   const leftNull = tryParseStrictInequalityNullOperand(unwrapParens(node.left))
   const rightObj = tryParseTypeofEqualsObjectOperand(unwrapParens(node.right))
-  if (leftNull && rightObj && expressionsTextEqual(leftNull, rightObj, sourceFile)) {
-    return { expr: leftNull }
-  }
+  if (leftNull && rightObj && expressionsTextEqual(leftNull, rightObj, sourceFile)) return { expr: leftNull }
   return undefined
 }
 
@@ -415,9 +373,7 @@ function shouldSkipMergeTypeofObjectNotNull(mergeNode: ts.BinaryExpression, sour
     if (
       mergeNode.getStart(sourceFile) === a.getStart(sourceFile) &&
       mergeNode.getEnd() === b.getEnd()
-    ) {
-      return true
-    }
+    ) return true
   }
   return false
 }
@@ -431,9 +387,7 @@ function shouldSkipBareArrayIsArrayInPositivePlainTriple(call: ts.CallExpression
   for (let i = 0; i <= parts.length - 3; i += 1) {
     if (!matchPlainObjectPositiveRawTriple(parts.slice(i, i + 3), sourceFile)) continue
     const third = parts[i + 2]!
-    if (call.getStart(sourceFile) >= third.getStart(sourceFile) && call.getEnd() <= third.getEnd()) {
-      return true
-    }
+    if (call.getStart(sourceFile) >= third.getStart(sourceFile) && call.getEnd() <= third.getEnd()) return true
   }
   return false
 }
@@ -469,9 +423,7 @@ function windowContainsArrayCall(
   for (const part of slice) {
     const arrArg = readPositiveArrayArg(part)
     if (!arrArg || !expressionsTextEqual(arrArg, subj, sourceFile)) continue
-    if (call.getStart(sourceFile) >= part.getStart(sourceFile) && call.getEnd() <= part.getEnd()) {
-      return true
-    }
+    if (call.getStart(sourceFile) >= part.getStart(sourceFile) && call.getEnd() <= part.getEnd()) return true
   }
   return false
 }

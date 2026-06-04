@@ -55,9 +55,7 @@ const waitForObservation = defineVelaTool<WaitForObservationInput>({
         attempts += 1
         lastObservation = await observe()
 
-        if (lastObservation.matched) {
-          return buildResult('observed', input, startedAt, attempts, lastObservation)
-        }
+        if (lastObservation.matched) return buildResult('observed', input, startedAt, attempts, lastObservation)
 
         const remainingMs = deadline - Date.now()
         if (remainingMs <= 0) {
@@ -73,12 +71,10 @@ const waitForObservation = defineVelaTool<WaitForObservationInput>({
 
       return buildResult('timeout', input, startedAt, attempts, lastObservation)
     } catch (error) {
-      if (isAbortError(error)) {
-        return buildResult('aborted', input, startedAt, attempts, {
+      if (isAbortError(error)) return buildResult('aborted', input, startedAt, attempts, {
           ...lastObservation,
           summary: 'Wait was aborted before the observation condition matched.',
         })
-      }
 
       throw error
     } finally {

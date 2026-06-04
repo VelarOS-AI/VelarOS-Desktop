@@ -8,9 +8,7 @@ export const BrowserLoadingMinimumMs = 280
 export const BrowserLoadingRevealDelayMs = 140
 
 export function getRemainingLoadingDelay(startedAt: number): number {
-  if (startedAt <= 0) {
-    return 0
-  }
+  if (startedAt <= 0) return 0
 
   return Math.max(0, BrowserLoadingMinimumMs - (Date.now() - startedAt))
 }
@@ -38,36 +36,28 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
   const [isWebviewLoading, setIsWebviewLoading] = useState(false)
 
   const clearPagePresentingTimer = useCallback((): void => {
-    if (!isPresent(pagePresentingClearTimerRef.current)) {
-      return
-    }
+    if (!isPresent(pagePresentingClearTimerRef.current)) return
 
     pagePresentingClearTimerRef.current.cancel()
     pagePresentingClearTimerRef.current = null
   }, [])
 
   const clearPagePresentingRevealTimer = useCallback((): void => {
-    if (!isPresent(pagePresentingRevealTimerRef.current)) {
-      return
-    }
+    if (!isPresent(pagePresentingRevealTimerRef.current)) return
 
     pagePresentingRevealTimerRef.current.cancel()
     pagePresentingRevealTimerRef.current = null
   }, [])
 
   const clearWebviewLoadingTimer = useCallback((): void => {
-    if (!isPresent(webviewLoadingClearTimerRef.current)) {
-      return
-    }
+    if (!isPresent(webviewLoadingClearTimerRef.current)) return
 
     webviewLoadingClearTimerRef.current.cancel()
     webviewLoadingClearTimerRef.current = null
   }, [])
 
   const clearWebviewLoadingRevealTimer = useCallback((): void => {
-    if (!isPresent(webviewLoadingRevealTimerRef.current)) {
-      return
-    }
+    if (!isPresent(webviewLoadingRevealTimerRef.current)) return
 
     webviewLoadingRevealTimerRef.current.cancel()
     webviewLoadingRevealTimerRef.current = null
@@ -83,9 +73,7 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
   const beginPagePresenting = useCallback((): void => {
     clearPagePresentingTimer()
     clearPagePresentingRevealTimer()
-    if (pagePresentingStartedAtRef.current > 0) {
-      return
-    }
+    if (pagePresentingStartedAtRef.current > 0) return
 
     pagePresentingRevealTimerRef.current = timers.after(
       BrowserLoadingRevealDelayMs,
@@ -123,9 +111,7 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
   const beginWebviewLoading = useCallback((): void => {
     clearWebviewLoadingTimer()
     clearWebviewLoadingRevealTimer()
-    if (webviewLoadingStartedAtRef.current > 0) {
-      return
-    }
+    if (webviewLoadingStartedAtRef.current > 0) return
 
     webviewLoadingRevealTimerRef.current = timers.after(
       BrowserLoadingRevealDelayMs,

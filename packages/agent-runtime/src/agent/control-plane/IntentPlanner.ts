@@ -19,9 +19,7 @@ class AgentIntentPlanner {
     const latestUserText = normalizeIntentText(
       extractLatestUserTextFromMessages(input.messages) ?? ''
     )
-    if (isLowSignalIntentText(latestUserText)) {
-      return this.createLowSignalIntent(latestUserText)
-    }
+    if (isLowSignalIntentText(latestUserText)) return this.createLowSignalIntent(latestUserText)
 
     const signals = detectAgentIntentSignals(latestUserText)
     const domains: AgentIntentDomain[] = signals.domains.map((domain) => domain.id)
@@ -74,9 +72,7 @@ class AgentIntentPlanner {
   }
 
   private resolveComplexity(domains: readonly AgentIntentDomain[]): AgentIntentPlan['complexity'] {
-    if (domains.length === 0) {
-      return 'low'
-    }
+    if (domains.length === 0) return 'low'
     return domains.length === 1 ? 'single-domain' : 'multi-domain'
   }
 }

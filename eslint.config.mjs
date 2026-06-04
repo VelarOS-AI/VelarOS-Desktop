@@ -40,9 +40,7 @@ const localStylePlugin = {
               node.kind !== 'method' ||
               node.accessibility ||
               node.key?.type === 'PrivateIdentifier'
-            ) {
-              return
-            }
+            ) return
 
             context.report({
               node,
@@ -62,6 +60,37 @@ const localStylePlugin = {
         }
       },
     },
+    'no-braced-return-guard': {
+      meta: {
+        type: 'layout',
+        fixable: 'code',
+        messages: {
+          unneededBraces: '单语句 return guard 不要包裹大括号。',
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode
+
+        return {
+          IfStatement(node) {
+            const block = node.consequent
+            if (node.alternate || block?.type !== 'BlockStatement') return
+            const statement = block.body[0]
+            if (block.body.length !== 1 || statement?.type !== 'ReturnStatement') return
+            if (sourceCode.getCommentsInside(block).length > 0) return
+
+            context.report({
+              node: block,
+              messageId: 'unneededBraces',
+              fix(fixer) {
+                return fixer.replaceText(block, sourceCode.getText(statement))
+              },
+            })
+          },
+        }
+      },
+    },
   },
 }
 
@@ -70,6 +99,7 @@ const commonPlugins = {
   'simple-import-sort': simpleImportSort,
   unicorn,
   'unused-imports': unusedImports,
+  'velaros-style': localStylePlugin,
 }
 
 const commonRules = {
@@ -147,6 +177,7 @@ const commonRules = {
   'unicorn/prefer-query-selector': 'off',
   'unicorn/prefer-string-replace-all': 'off',
   'unused-imports/no-unused-imports': 'error',
+  'velaros-style/no-braced-return-guard': 'error',
 }
 
 export default [
@@ -196,7 +227,6 @@ export default [
     plugins: {
       ...commonPlugins,
       '@typescript-eslint': tsPlugin,
-      'velaros-style': localStylePlugin,
       'react-hooks': reactHooks,
     },
     rules: {

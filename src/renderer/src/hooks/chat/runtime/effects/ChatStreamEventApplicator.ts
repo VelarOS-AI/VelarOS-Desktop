@@ -54,9 +54,7 @@ export class ChatStreamEventApplicator {
   }
 
   public applyLive(sessionId: string, event: ChatStreamEvent): void {
-    if (!this.context.isSessionStreaming(sessionId)) {
-      return
-    }
+    if (!this.context.isSessionStreaming(sessionId)) return
 
     this.applyEvent(sessionId, event, 'live')
   }
@@ -153,9 +151,7 @@ export class ChatStreamEventApplicator {
     payload: StreamStatePayload,
     flushFirst: boolean
   ): void {
-    if (flushFirst && !this.context.isSessionStreaming(sessionId)) {
-      return
-    }
+    if (flushFirst && !this.context.isSessionStreaming(sessionId)) return
 
     if (chatStreamProtocol.isDonePayload(payload)) {
       this.context.flushPendingTextDelta(sessionId, true)

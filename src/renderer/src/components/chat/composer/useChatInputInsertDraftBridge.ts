@@ -20,9 +20,7 @@ export function useChatInputInsertDraftBridge(
   const handleInsertChatDraft = useMemoizedFn((event: Event): void => {
     const text = claimInsertChatDraftText(event)
 
-    if (!text) {
-      return
-    }
+    if (!text) return
 
     const nextValue = appendChatDraftText(valueRef.current, text)
     valueRef.current = nextValue

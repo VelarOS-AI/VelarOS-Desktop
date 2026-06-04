@@ -11,9 +11,7 @@ export function useChatWorkspaceSessionSyncEffect(params: {
   const { enabled, sessionId, workspaceVersion, ensureSessionWorkspacePayloadsHydrated } = params
 
   useEffect(() => {
-    if (!enabled) {
-      return
-    }
+    if (!enabled) return
 
     void syncWorkspaceForActiveChatSession(sessionId, {
       ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,

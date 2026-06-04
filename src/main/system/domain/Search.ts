@@ -33,9 +33,7 @@ class GlobalSearchAnalyzer {
   /** 解析搜索根目录。 */
   private resolveGlobalSearchRoot(sessionId: string, rootPath?: string): string {
     if (rootPath?.trim()) {
-      if (isAbsolute(rootPath)) {
-        return resolve(rootPath)
-      }
+      if (isAbsolute(rootPath)) return resolve(rootPath)
 
       const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
       const baseRoot = activeRoot ?? homedir()

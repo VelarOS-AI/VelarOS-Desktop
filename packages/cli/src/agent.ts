@@ -43,8 +43,7 @@ export async function runAgentCli(
   const request = parseAgentArgs(argv)
 
   try {
-    if (isHelpCommand(request.command)) {
-      return formatVelarosCliSuccess({
+    if (isHelpCommand(request.command)) return formatVelarosCliSuccess({
         namespace: 'agent',
         command: 'help',
         cwd,
@@ -58,10 +57,8 @@ export async function runAgentCli(
         json,
         text: AgentHelp,
       })
-    }
 
-    if (request.command === 'manifest') {
-      return formatVelarosCliSuccess({
+    if (request.command === 'manifest') return formatVelarosCliSuccess({
         namespace: 'agent',
         command: 'manifest',
         cwd,
@@ -76,7 +73,6 @@ export async function runAgentCli(
         json,
         text: AgentHelp,
       })
-    }
 
     if (request.command === 'status') {
       const result = readAgentTaskStatus(request.args, cwd)
@@ -116,12 +112,10 @@ export async function runAgentCli(
 
 function parseAgentArgs(argv: string[]): { command: string; args: string[] } {
   const commandIndex = argv.findIndex((arg) => !arg.startsWith('-'))
-  if (commandIndex === -1) {
-    return {
+  if (commandIndex === -1) return {
       command: 'help',
       args: argv,
     }
-  }
 
   return {
     command: argv[commandIndex],
@@ -215,13 +209,9 @@ function executeAgentQualityRun(
 function findProjectRoot(startDir: string): string {
   let currentDir = resolve(startDir)
   while (true) {
-    if (existsSync(resolve(currentDir, 'package.json'))) {
-      return currentDir
-    }
+    if (existsSync(resolve(currentDir, 'package.json'))) return currentDir
     const parentDir = dirname(currentDir)
-    if (parentDir === currentDir) {
-      return startDir
-    }
+    if (parentDir === currentDir) return startDir
     currentDir = parentDir
   }
 }
@@ -254,9 +244,7 @@ function resolveTaskJsonPath(workspaceRoot: string, taskId: Nullable<string>): s
   const latestPath = resolve(workspaceRoot, TaskArtifactRoot, 'latest-task.json')
   const latest = readJsonRecord(latestPath)
   const taskJsonPath = readString(latest, 'taskJsonPath')
-  if (taskJsonPath) {
-    return resolve(workspaceRoot, taskJsonPath)
-  }
+  if (taskJsonPath) return resolve(workspaceRoot, taskJsonPath)
 
   const latestTaskId = readString(latest, 'taskId')
   if (!latestTaskId) {

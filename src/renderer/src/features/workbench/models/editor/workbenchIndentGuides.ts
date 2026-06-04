@@ -32,9 +32,7 @@ function countLeadingIndentColumns(lineText: string, tabSize: number): number {
 function firstNonWhitespaceIndex(lineText: string): number {
   for (let index = 0; index < lineText.length; index += 1) {
     const char = lineText[index]
-    if (char !== ' ' && char !== '\t') {
-      return index
-    }
+    if (char !== ' ' && char !== '\t') return index
   }
 
   return lineText.length
@@ -112,9 +110,7 @@ function hasGuideBodyLine(
   endLine: number
 ): boolean {
   for (let lineIndex = startLine; lineIndex < endLine; lineIndex += 1) {
-    if (Math.abs(lineIndents[lineIndex]) !== indentLevel) {
-      return true
-    }
+    if (Math.abs(lineIndents[lineIndex]) !== indentLevel) return true
   }
 
   return false
@@ -142,9 +138,7 @@ export function buildWorkbenchIdeaIndentGuideDescriptors(
   doc: Text,
   tabSize: number
 ): WorkbenchIndentGuideDescriptor[] {
-  if (doc.length === 0) {
-    return []
-  }
+  if (doc.length === 0) return []
 
   const lineIndents = calculateIdeaLineIndents(doc, tabSize)
   const lines: number[] = [0]

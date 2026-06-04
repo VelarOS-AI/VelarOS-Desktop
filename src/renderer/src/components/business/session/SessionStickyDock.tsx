@@ -95,9 +95,7 @@ export function SessionStickyDock({
       return
     }
 
-    if (autoRevealKey === prevAutoRevealKeyRef.current) {
-      return
-    }
+    if (autoRevealKey === prevAutoRevealKeyRef.current) return
 
     prevAutoRevealKeyRef.current = autoRevealKey
     setCollapsed(false)
@@ -123,9 +121,7 @@ export function SessionStickyDock({
     }
   }, [autoRevealDurationMs, autoRevealKey, spotlightIdSet, timers])
 
-  if (items.length === 0) {
-    return null
-  }
+  if (items.length === 0) return null
 
   const handleTriggerClick = (): void => {
     if (peekTimerRef.current) {

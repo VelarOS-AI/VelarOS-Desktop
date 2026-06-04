@@ -71,9 +71,7 @@ class ConfigStore {
   private backupCurrentSettings(originalError: any): void {
     try {
       const currentPath = join(this.configDir, 'settings.json')
-      if (!existsSync(currentPath)) {
-        return
-      }
+      if (!existsSync(currentPath)) return
       const backupPath = join(this.configDir, `settings.bak.${Date.now()}.json`)
       copyFileSync(currentPath, backupPath)
       this.log.info('config backup created before reset', { backupPath })

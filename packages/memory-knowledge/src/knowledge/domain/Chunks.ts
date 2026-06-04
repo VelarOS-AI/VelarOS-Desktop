@@ -120,18 +120,12 @@ class KnowledgeChunks {
     tags: string[]
   ): Nullable<{ startLine: number; endLine: number; label: string }> {
     const lineTag = tags.find((tag) => tag.startsWith('lines:'))
-    if (!lineTag) {
-      return null
-    }
+    if (!lineTag) return null
     const match = /^lines:(\d+)-(\d+)$/.exec(lineTag)
-    if (!match) {
-      return null
-    }
+    if (!match) return null
     const startLine = Number(match[1])
     const endLine = Number(match[2])
-    if (!Number.isFinite(startLine) || !Number.isFinite(endLine)) {
-      return null
-    }
+    if (!Number.isFinite(startLine) || !Number.isFinite(endLine)) return null
     const nodeTag = tags.find((tag) => tag.startsWith('codegraph-node:'))
     const symbolTag = tags.find((tag) => tag.startsWith('symbol:'))
     return {
@@ -156,9 +150,7 @@ class KnowledgeChunks {
 
   /** 根据代码符号构建代码区块。 */
   private buildCodeSections(lines: string[], symbols: WorkspaceCodeSymbol[]): CodeChunkSection[] {
-    if (lines.isEmpty) {
-      return []
-    }
+    if (lines.isEmpty) return []
 
     const sections: CodeChunkSection[] = []
     const uniqueSymbols = symbols
@@ -238,9 +230,7 @@ class KnowledgeChunks {
   /** 普通文档先按自然区块切分，过长区块再切片。 */
   private splitSections(content: string, maxBodyLength: number): string[] {
     const rawSections = this.extractRawSections(content)
-    if (rawSections.isEmpty) {
-      return this.sliceLongText(content, maxBodyLength)
-    }
+    if (rawSections.isEmpty) return this.sliceLongText(content, maxBodyLength)
 
     const chunks: string[] = []
     for (const section of rawSections) {
@@ -301,9 +291,7 @@ class KnowledgeChunks {
 
   /** 长文本切片兜底，优先在换行或空格处断开，并保留 overlap。 */
   private sliceLongText(value: string, maxLength: number): string[] {
-    if (value.length <= maxLength) {
-      return [value]
-    }
+    if (value.length <= maxLength) return [value]
 
     const chunks: string[] = []
     let start = 0

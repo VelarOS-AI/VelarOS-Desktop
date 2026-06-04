@@ -65,12 +65,8 @@ function readSinglePropertyConditionalSpread(
 
   const whenTrue = readObjectLiteralShape(expression.whenTrue)
   const whenFalse = readObjectLiteralShape(expression.whenFalse)
-  if (whenTrue?.kind === 'single' && whenFalse?.kind === 'empty') {
-    return buildReplacement(sourceFile, expression.condition, whenTrue.property, false)
-  }
-  if (whenFalse?.kind === 'single' && whenTrue?.kind === 'empty') {
-    return buildReplacement(sourceFile, expression.condition, whenFalse.property, true)
-  }
+  if (whenTrue?.kind === 'single' && whenFalse?.kind === 'empty') return buildReplacement(sourceFile, expression.condition, whenTrue.property, false)
+  if (whenFalse?.kind === 'single' && whenTrue?.kind === 'empty') return buildReplacement(sourceFile, expression.condition, whenFalse.property, true)
   return undefined
 }
 
@@ -83,12 +79,10 @@ function buildReplacement(
   const propertyName = readPropertyName(property, sourceFile)
   const value = readPropertyValue(property, sourceFile)
   const conditionText = condition.getText(sourceFile)
-  if (!invertCondition && conditionText === value) {
-    return {
+  if (!invertCondition && conditionText === value) return {
       propertyName,
       replacement: `${propertyName}: toOptional(${value})`,
     }
-  }
   const optionalExpression = invertCondition
     ? `optionalWhen(!(${conditionText}), ${value})`
     : `optionalWhen(${conditionText}, ${value})`
@@ -109,9 +103,7 @@ function readObjectLiteralShape(
 
   const property = unwrapped.properties[0]
   if (!property) return undefined
-  if (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) {
-    return { kind: 'single', property }
-  }
+  if (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) return { kind: 'single', property }
   return undefined
 }
 

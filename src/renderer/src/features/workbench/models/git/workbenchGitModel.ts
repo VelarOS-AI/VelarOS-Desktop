@@ -65,13 +65,9 @@ function readStatusCode(entry: WorkspaceGitFileStatusEntry): string {
 }
 
 function getChangeGroup(entry: WorkspaceGitFileStatusEntry): WorkbenchGitChangeGroupId {
-  if (entry.indexStatus === '?' || entry.workTreeStatus === '?') {
-    return 'untracked'
-  }
+  if (entry.indexStatus === '?' || entry.workTreeStatus === '?') return 'untracked'
 
-  if (entry.indexStatus.trim()) {
-    return 'staged'
-  }
+  if (entry.indexStatus.trim()) return 'staged'
 
   return 'unstaged'
 }
@@ -95,13 +91,9 @@ function mergeGroup(
 }
 
 export function getWorkbenchGitChangeItemTone(item: WorkbenchGitChangeItem): WorkbenchGitDecorationTone {
-  if (item.group === 'untracked') {
-    return 'untracked'
-  }
+  if (item.group === 'untracked') return 'untracked'
 
-  if (item.indexStatus === 'A' || item.workTreeStatus === 'A') {
-    return 'added'
-  }
+  if (item.indexStatus === 'A' || item.workTreeStatus === 'A') return 'added'
 
   return 'modified'
 }
@@ -139,26 +131,18 @@ export function buildWorkbenchGitCommitDraft(
   locale: AppLocale
 ): string {
   const isChinese = locale.startsWith('zh')
-  if (items.isEmpty) {
-    return ''
-  }
+  if (items.isEmpty) return ''
 
   if (items.length === 1) {
     const [item] = items
-    if (item.group === 'untracked') {
-      return isChinese ? `添加 ${item.fileName}` : `Add ${item.fileName}`
-    }
+    if (item.group === 'untracked') return isChinese ? `添加 ${item.fileName}` : `Add ${item.fileName}`
 
-    if (item.indexStatus === 'D' || item.workTreeStatus === 'D') {
-      return isChinese ? `删除 ${item.fileName}` : `Remove ${item.fileName}`
-    }
+    if (item.indexStatus === 'D' || item.workTreeStatus === 'D') return isChinese ? `删除 ${item.fileName}` : `Remove ${item.fileName}`
 
     return isChinese ? `更新 ${item.fileName}` : `Update ${item.fileName}`
   }
 
-  if (hasOnlyGroup(items, 'untracked')) {
-    return isChinese ? `添加 ${items.length} 个文件` : `Add ${items.length} files`
-  }
+  if (hasOnlyGroup(items, 'untracked')) return isChinese ? `添加 ${items.length} 个文件` : `Add ${items.length} files`
 
   const firstDirectory = items[0]?.path.split('/')[0] ?? ''
   const sharedDirectory =
@@ -166,9 +150,7 @@ export function buildWorkbenchGitCommitDraft(
       ? firstDirectory
       : null
 
-  if (sharedDirectory) {
-    return isChinese ? `更新 ${sharedDirectory} 相关改动` : `Update ${sharedDirectory} changes`
-  }
+  if (sharedDirectory) return isChinese ? `更新 ${sharedDirectory} 相关改动` : `Update ${sharedDirectory} changes`
 
   return isChinese ? `更新 ${items.length} 个文件` : `Update ${items.length} files`
 }

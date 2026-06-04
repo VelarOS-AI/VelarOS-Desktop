@@ -63,17 +63,11 @@ function discoverPackages(context: CheckRunContext, packagesDir: string): Discov
 /** 把 exports 字段中的 sub-path key 提取出来（如 ".", "./utils", "./checks/*"）。 */
 function getPackageExportKeys(manifest: PackageManifest): string[] {
   const exportsValue = manifest.exports
-  if (!exportsValue) {
-    return manifest.main ? ['.'] : []
-  }
-  if (typeof exportsValue === 'string' || Array.isArray(exportsValue)) {
-    return ['.']
-  }
+  if (!exportsValue) return manifest.main ? ['.'] : []
+  if (typeof exportsValue === 'string' || Array.isArray(exportsValue)) return ['.']
   if (typeof exportsValue !== 'object') return []
   const keys = Object.keys(exportsValue)
-  if (keys.some((key) => key.startsWith('.'))) {
-    return keys
-  }
+  if (keys.some((key) => key.startsWith('.'))) return keys
   return ['.']
 }
 
@@ -114,17 +108,11 @@ function collectAllDependencyNames(manifest: PackageManifest): Set<string> {
 
 /** 判定 exports value 是否引用了源码目录（如 ./src/xxx），用于禁止发布前未编译。 */
 function exportsReferenceSourceFiles(exportsValue: unknown): boolean {
-  if (typeof exportsValue === 'string') {
-    return exportsValue.startsWith('./src') || exportsValue.includes('/src/')
-  }
-  if (Array.isArray(exportsValue)) {
-    return exportsValue.some((item) => exportsReferenceSourceFiles(item))
-  }
-  if (exportsValue && typeof exportsValue === 'object') {
-    return Object.values(exportsValue as Record<string, unknown>).some((value) =>
+  if (typeof exportsValue === 'string') return exportsValue.startsWith('./src') || exportsValue.includes('/src/')
+  if (Array.isArray(exportsValue)) return exportsValue.some((item) => exportsReferenceSourceFiles(item))
+  if (exportsValue && typeof exportsValue === 'object') return Object.values(exportsValue as Record<string, unknown>).some((value) =>
       exportsReferenceSourceFiles(value)
     )
-  }
   return false
 }
 
@@ -136,9 +124,7 @@ function findOwningPackageName(
   const normalized = filePath.split('\\').join('/')
   for (const pkg of packages) {
     const root = pkg.packageDir.split('\\').join('/')
-    if (normalized === root || normalized.startsWith(`${root}/`)) {
-      return pkg.packageName
-    }
+    if (normalized === root || normalized.startsWith(`${root}/`)) return pkg.packageName
   }
   return null
 }
@@ -155,16 +141,12 @@ function getPackageNameOfSpecifier(specifier: string): string | null {
 /** 该 specifier 是否被 manifest.exports（或 main）所暴露。 */
 function manifestSupportsSpecifier(manifest: PackageManifest, specifier: string): boolean {
   if (!manifest.name) return false
-  if (specifier === manifest.name) {
-    return getPackageExportKeys(manifest).includes('.') || Boolean(manifest.main)
-  }
+  if (specifier === manifest.name) return getPackageExportKeys(manifest).includes('.') || Boolean(manifest.main)
   if (!manifest.name) return false
   if (getPackageNameOfSpecifier(specifier) !== manifest.name) return false
 
   const exportsValue = manifest.exports
-  if (!exportsValue || typeof exportsValue !== 'object' || Array.isArray(exportsValue)) {
-    return false
-  }
+  if (!exportsValue || typeof exportsValue !== 'object' || Array.isArray(exportsValue)) return false
   const subPath = `.${specifier.slice(manifest.name.length)}`
   return getPackageExportKeys(manifest).some((exportKey) => matchesExportKey(exportKey, subPath))
 }

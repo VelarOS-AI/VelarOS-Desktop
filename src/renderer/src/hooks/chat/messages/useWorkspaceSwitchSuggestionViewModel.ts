@@ -38,9 +38,7 @@ export function useWorkspaceSwitchSuggestionViewModel({
   }, [sessionId, suggestion.path])
 
   const approve = useLockFn(async (): Promise<void> => {
-    if (status !== 'idle') {
-      return
-    }
+    if (status !== 'idle') return
 
     const owningSessionId = sessionId
     const targetPath = suggestion.path

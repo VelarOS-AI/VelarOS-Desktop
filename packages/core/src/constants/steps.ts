@@ -8,9 +8,7 @@ export function normalizeExecutionStepCount(
   value: LooseOptional<number>,
   fallback: number
 ): number {
-  if (!isFiniteNumber(value)) {
-    return clampExecutionStepCount(fallback)
-  }
+  if (!isFiniteNumber(value)) return clampExecutionStepCount(fallback)
 
   return clampExecutionStepCount(value)
 }
@@ -23,9 +21,7 @@ export function normalizeTeamStepCount(
   value: LooseOptional<number>,
   fallback: number
 ): number {
-  if (!isFiniteNumber(value)) {
-    return clampTeamStepCount(fallback)
-  }
+  if (!isFiniteNumber(value)) return clampTeamStepCount(fallback)
 
   return clampTeamStepCount(value)
 }

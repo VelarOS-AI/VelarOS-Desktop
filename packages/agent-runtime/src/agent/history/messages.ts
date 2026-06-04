@@ -6,9 +6,7 @@ const log = logRuntime.tag('AgentHistoryMessages')
 
 class HistoryMessages {
   public extractAssistantToolCallIds(message: ModelMessage): string[] {
-    if (message.role !== 'assistant' || !isArray(message.content)) {
-      return []
-    }
+    if (message.role !== 'assistant' || !isArray(message.content)) return []
 
     return message.content
       .filter((part): part is ToolCallPart => this.isToolCallPart(part))
@@ -16,9 +14,7 @@ class HistoryMessages {
   }
 
   public extractToolResultIds(message: ModelMessage): string[] {
-    if (message.role !== 'tool' || !isArray(message.content)) {
-      return []
-    }
+    if (message.role !== 'tool' || !isArray(message.content)) return []
 
     return message.content
       .filter((part): part is ToolResultPart => this.isToolResultPart(part))
@@ -26,19 +22,13 @@ class HistoryMessages {
   }
 
   public extractTextContent(message: ModelMessage): string {
-    if (isString(message.content)) {
-      return message.content
-    }
+    if (isString(message.content)) return message.content
 
-    if (!isArray(message.content)) {
-      return ''
-    }
+    if (!isArray(message.content)) return ''
 
     return message.content
       .filter((part): part is { type: 'text'; text: string } => {
-        if (!isObject(part) || !isPresent(part)) {
-          return false
-        }
+        if (!isObject(part) || !isPresent(part)) return false
         const record = part as { type?: unknown; text?: unknown }
         return record.type === 'text' && isString(record.text)
       })
@@ -47,9 +37,7 @@ class HistoryMessages {
   }
 
   public isToolCallPart(part: unknown): part is ToolCallPart {
-    if (!isObject(part) || !isPresent(part)) {
-      return false
-    }
+    if (!isObject(part) || !isPresent(part)) return false
     const record = part as {
       type?: unknown
       toolCallId?: unknown
@@ -65,9 +53,7 @@ class HistoryMessages {
   }
 
   public isToolResultPart(part: unknown): part is ToolResultPart {
-    if (!isObject(part) || !isPresent(part)) {
-      return false
-    }
+    if (!isObject(part) || !isPresent(part)) return false
     const record = part as {
       type?: unknown
       toolCallId?: unknown
@@ -83,23 +69,15 @@ class HistoryMessages {
   }
 
   public previewDynamicValue(value: unknown, maxLength: number): Nullable<string> {
-    if (isString(value)) {
-      return this.previewText(value, maxLength)
-    }
+    if (isString(value)) return this.previewText(value, maxLength)
 
-    if (isNumber(value) || isBoolean(value)) {
-      return this.previewText(String(value), maxLength)
-    }
+    if (isNumber(value) || isBoolean(value)) return this.previewText(String(value), maxLength)
 
-    if (!isPresent(value)) {
-      return null
-    }
+    if (!isPresent(value)) return null
 
     try {
       const serialized = JSON.stringify(value)
-      if (!serialized || serialized === '{}' || serialized === '[]' || serialized === 'null') {
-        return null
-      }
+      if (!serialized || serialized === '{}' || serialized === '[]' || serialized === 'null') return null
 
       return this.previewText(serialized, maxLength)
     } catch (error) {
@@ -112,9 +90,7 @@ class HistoryMessages {
 
   public previewText(text: string, maxLength: number): Nullable<string> {
     const normalized = text.trim().replace(/\s+/g, ' ')
-    if (!normalized) {
-      return null
-    }
+    if (!normalized) return null
 
     return normalized.length > maxLength
       ? `${normalized.slice(0, maxLength)}…`

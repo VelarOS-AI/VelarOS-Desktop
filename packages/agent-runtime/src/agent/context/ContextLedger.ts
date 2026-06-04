@@ -35,9 +35,7 @@ export interface ContextLedgerEntry {
 }
 
 export function estimateBlockChars(value: unknown): number {
-  if (isString(value)) {
-    return value.length
-  }
+  if (isString(value)) return value.length
 
   try {
     return JSON.stringify(value)?.length ?? String(value).length

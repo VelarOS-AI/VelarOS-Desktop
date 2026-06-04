@@ -252,13 +252,9 @@ export function ActionPanel({
   }
 
   function actionTitle(action: WorkbenchActionPrompt): string {
-    if (action.disabled && action.id === 'fix-problems') {
-      return t('workbench.actionNeedsProblems')
-    }
+    if (action.disabled && action.id === 'fix-problems') return t('workbench.actionNeedsProblems')
 
-    if (action.disabled && action.id === 'selected-file') {
-      return t('workbench.actionNeedsFile')
-    }
+    if (action.disabled && action.id === 'selected-file') return t('workbench.actionNeedsFile')
 
     return actionLabel(action.id)
   }
@@ -316,9 +312,7 @@ export function ActionPanel({
   }
 
   async function sendActionPromptToChat(): Promise<void> {
-    if (!selectedAction || !actionPrompt.trim() || isSendingAction) {
-      return
-    }
+    if (!selectedAction || !actionPrompt.trim() || isSendingAction) return
 
     const owningProjectId = project.id
 
@@ -333,9 +327,7 @@ export function ActionPanel({
         prompt: actionPrompt,
       })
       const handoff = writeWorkbenchChatDraftHandoff(actionPrompt, run.id, 'workbench-ai')
-      if (!handoff) {
-        return
-      }
+      if (!handoff) return
 
       setActionRuns(readWorkbenchActionRuns(owningProjectId))
       await rendererIpc.app.openChatWindow()
@@ -345,9 +337,7 @@ export function ActionPanel({
         actionId: selectedAction.id,
         error: String(error),
       })
-      if (activeWorkbenchProjectRef.current !== owningProjectId) {
-        return
-      }
+      if (activeWorkbenchProjectRef.current !== owningProjectId) return
 
       void navigate(getPagePath('chat'))
     } finally {
@@ -356,9 +346,7 @@ export function ActionPanel({
   }
 
   async function downloadLanguagePlugin(plugin: WorkbenchLanguagePluginDescriptor): Promise<void> {
-    if (downloadingLanguagePluginId || downloadedLanguagePluginIds.has(plugin.id)) {
-      return
-    }
+    if (downloadingLanguagePluginId || downloadedLanguagePluginIds.has(plugin.id)) return
 
     setDownloadingLanguagePluginId(plugin.id)
     try {

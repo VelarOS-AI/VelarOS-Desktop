@@ -227,9 +227,7 @@ class EnvironmentAnalyzer {
     pathExtValue?: string
   ): Nullable<string> {
     for (const commandName of commandNames) {
-      if (isAbsolute(commandName) && existsSync(commandName)) {
-        return commandName
-      }
+      if (isAbsolute(commandName) && existsSync(commandName)) return commandName
 
       const candidates = platformCompatibility.buildExecutableCandidates(commandName, {
         PATHEXT: pathExtValue,
@@ -238,9 +236,7 @@ class EnvironmentAnalyzer {
       for (const entry of pathEntries) {
         for (const candidate of candidates) {
           const fullPath = join(entry, candidate)
-          if (existsSync(fullPath)) {
-            return fullPath
-          }
+          if (existsSync(fullPath)) return fullPath
         }
       }
     }
@@ -254,9 +250,7 @@ class EnvironmentAnalyzer {
       .map((commandName) => commandName.trim())
       .filter(Boolean)
 
-    if (!normalizedCommands.isEmpty) {
-      return [...new Set(normalizedCommands)]
-    }
+    if (!normalizedCommands.isEmpty) return [...new Set(normalizedCommands)]
 
     return platformCompatibility.getDefaultInspectableCommands()
   }

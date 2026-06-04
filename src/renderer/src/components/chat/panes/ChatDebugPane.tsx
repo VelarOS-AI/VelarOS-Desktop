@@ -45,9 +45,7 @@ export function ChatDebugPane({ debug }: ChatDebugPaneProps): Nullable<ReactElem
     onApplyGovernanceDecision,
     onRestoreContextView,
   } = debug
-  if (!open) {
-    return null
-  }
+  if (!open) return null
 
   return (
     <ChatDebugPanel

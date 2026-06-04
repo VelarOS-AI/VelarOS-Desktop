@@ -16,14 +16,10 @@ function renderCategoryReference(args: {
   maxSamples?: number
 }): string {
   const { capabilityToolNames, category, label, maxSamples = 2 } = args
-  if (maxSamples <= 0) {
-    return label
-  }
+  if (maxSamples <= 0) return label
 
   const tools = capabilityToolNames(category)
-  if (!tools.length) {
-    return label
-  }
+  if (!tools.length) return label
 
   const samples = tools.slice(0, maxSamples).map((name) => `\`${name}\``)
   return `${label}（例如 ${samples.join('、')}）`
@@ -31,9 +27,7 @@ function renderCategoryReference(args: {
 
 /** 收尾"已变更文件 N 个"行。 */
 function formatChangedPathsLine(paths: readonly string[], maxItems = 5): LooseOptional<string> {
-  if (!paths.length) {
-    return null
-  }
+  if (!paths.length) return null
 
   const preview = paths.slice(0, maxItems)
   return `已变更文件：${preview.join(', ')}`
@@ -115,9 +109,7 @@ export function renderFailedVerificationReminder(args: {
 }): string {
   const { snapshot, capabilityToolNames } = args
   const failure = snapshot.activeVerificationFailure
-  if (!failure) {
-    return renderVerificationReminder(args)
-  }
+  if (!failure) return renderVerificationReminder(args)
 
   const inspectReference = renderCategoryReference({
     capabilityToolNames,

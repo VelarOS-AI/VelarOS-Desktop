@@ -84,9 +84,7 @@ export function CodeGraphCanvas({
   const draw = useCallback((): void => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) {
-      return
-    }
+    if (!canvas || !ctx) return
     const { width, height, dpr } = sizeRef.current
     const { scale, offsetX, offsetY } = viewRef.current
     const sim = simNodesRef.current
@@ -151,9 +149,7 @@ export function CodeGraphCanvas({
     const sim = simNodesRef.current
     const ids = [...sim.keys()]
     const count = ids.length
-    if (count === 0) {
-      return
-    }
+    if (count === 0) return
 
     const repulsion = 9000
     const springLength = 70
@@ -281,9 +277,7 @@ export function CodeGraphCanvas({
   useEffect(() => {
     const canvas = canvasRef.current
     const container = containerRef.current
-    if (!canvas || !container) {
-      return
-    }
+    if (!canvas || !container) return
 
     const resize = (): void => {
       const rect = container.getBoundingClientRect()
@@ -304,9 +298,7 @@ export function CodeGraphCanvas({
 
   const toWorld = useCallback((clientX: number, clientY: number): { x: number; y: number } => {
     const canvas = canvasRef.current
-    if (!canvas) {
-      return { x: 0, y: 0 }
-    }
+    if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
     const { width, height } = sizeRef.current
     const { scale, offsetX, offsetY } = viewRef.current

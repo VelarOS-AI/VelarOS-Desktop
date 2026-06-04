@@ -34,8 +34,6 @@ export function resolveTokenizerEngine(): TokenizerEngine {
  * 避免单次错误把整个 compaction 流程拖垮。
  */
 export function countTokensTiktoken(text: string): number {
-  if (!text) {
-    return 0
-  }
+  if (!text) return 0
   return o200kCountTokens(text)
 }

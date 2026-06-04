@@ -41,17 +41,13 @@ export function useChatInputFileAttachments({
   }, [files, filesRef])
 
   function appendFiles(nextFiles: Iterable<File>): void {
-    if (!onFilesChange) {
-      return
-    }
+    if (!onFilesChange) return
 
     const normalizedFiles = Array.from(nextFiles).map((file, index) =>
       normalizeIncomingFile(file, index)
     )
 
-    if (normalizedFiles.isEmpty) {
-      return
-    }
+    if (normalizedFiles.isEmpty) return
 
     const mergedFiles = mergeChatInputFiles(files, normalizedFiles)
     const violation = getImageAttachmentLimitViolation(mergedFiles)

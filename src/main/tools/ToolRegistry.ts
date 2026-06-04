@@ -183,9 +183,7 @@ class ToolRegistry {
   /** 获取单个工具的展示描述。 */
   public getDescriptor(name: string): Nullable<ToolDescriptor> {
     const entry = this.registry.get(name)
-    if (!entry) {
-      return null
-    }
+    if (!entry) return null
 
     return {
       name,
@@ -253,16 +251,10 @@ class ToolRegistry {
     allowList?: string[]
   ): void {
     const lastToolName = orderedToolNames.at(-1)
-    if (!isPresent(lastToolName)) {
-      return
-    }
-    if (this.estimateToolsSerializedChars(ctx, allowList) < PromptCacheMinToolSchemaChars) {
-      return
-    }
+    if (!isPresent(lastToolName)) return
+    if (this.estimateToolsSerializedChars(ctx, allowList) < PromptCacheMinToolSchemaChars) return
     const lastTool = tools[lastToolName]
-    if (!lastTool) {
-      return
-    }
+    if (!lastTool) return
     tools[lastToolName] = {
       ...lastTool,
       providerOptions: {
@@ -336,9 +328,7 @@ class ToolRegistry {
     toolName: string
   ): Nullable<{ profileId: ToolSurfaceProfileId | 'base'; description: string; schema: unknown }> {
     const entry = this.registry.get(toolName)
-    if (!entry) {
-      return null
-    }
+    if (!entry) return null
 
     return this.surfaceCatalog.describeForContext(toolName, entry.tool, ctx)
   }
@@ -470,9 +460,7 @@ class ToolRegistry {
   /** 从旧 provider 反向索引里移除工具名。 */
   private removeToolFromProviderIndex(name: string): void {
     const current = this.registry.get(name)
-    if (!current?.providerId) {
-      return
-    }
+    if (!current?.providerId) return
 
     const names = this.providerToolNames.get(current.providerId)
     names?.delete(name)
@@ -508,9 +496,7 @@ class ToolRegistry {
 
   private restoreLatestOverriddenTool(name: string): void {
     const entries = this.overriddenRegistry.get(name)
-    if (!entries?.length) {
-      return
-    }
+    if (!entries?.length) return
 
     const restored = entries.pop()!
 
@@ -559,9 +545,7 @@ class ToolRegistry {
   /** 重新计算 provider 的工具数量。 */
   private updateProviderToolCount(providerId: string): void {
     const descriptor = this.providers.get(providerId)
-    if (!descriptor) {
-      return
-    }
+    if (!descriptor) return
 
     this.providers.set(providerId, {
       ...descriptor,

@@ -1,36 +1,24 @@
 
 class RawStreamText {
   public extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
-    if (!rawValue || !isObject(rawValue)) {
-      return ''
-    }
+    if (!rawValue || !isObject(rawValue)) return ''
 
     const record = rawValue as Record<string, unknown>
     const anthropicReasoningText = this.extractAnthropicReasoningText(record)
-    if (anthropicReasoningText) {
-      return anthropicReasoningText
-    }
+    if (anthropicReasoningText) return anthropicReasoningText
 
     const responseReasoningText = this.extractResponsesReasoningText(record)
-    if (responseReasoningText) {
-      return responseReasoningText
-    }
+    if (responseReasoningText) return responseReasoningText
 
     const choices = record.choices
-    if (!isArray(choices)) {
-      return ''
-    }
+    if (!isArray(choices)) return ''
 
     return choices
       .map((choice) => {
-        if (!choice || !isObject(choice)) {
-          return ''
-        }
+        if (!choice || !isObject(choice)) return ''
 
         const delta = (choice as { delta?: unknown }).delta
-        if (!delta || !isObject(delta)) {
-          return ''
-        }
+        if (!delta || !isObject(delta)) return ''
 
         const record = delta as Record<string, unknown>
         return (
@@ -48,31 +36,21 @@ class RawStreamText {
   }
 
   public extractVisibleTextFromRawChunk(rawValue: unknown): string {
-    if (!rawValue || !isObject(rawValue)) {
-      return ''
-    }
+    if (!rawValue || !isObject(rawValue)) return ''
 
     const record = rawValue as Record<string, unknown>
     const anthropicText = this.extractAnthropicVisibleText(record)
-    if (anthropicText) {
-      return anthropicText
-    }
+    if (anthropicText) return anthropicText
 
     const responseText = this.extractResponsesVisibleText(record)
-    if (responseText) {
-      return responseText
-    }
+    if (responseText) return responseText
 
     const choices = record.choices
-    if (!isArray(choices)) {
-      return ''
-    }
+    if (!isArray(choices)) return ''
 
     return choices
       .map((choice) => {
-        if (!choice || !isObject(choice)) {
-          return ''
-        }
+        if (!choice || !isObject(choice)) return ''
 
         const choiceRecord = choice as Record<string, unknown>
         return [
@@ -113,32 +91,24 @@ class RawStreamText {
     const deltaType = isString(delta?.type) ? delta.type : null
     const contentBlockType = isString(contentBlock?.type) ? contentBlock.type : null
 
-    if (deltaType === 'thinking_delta') {
-      return (
+    if (deltaType === 'thinking_delta') return (
         this.readReasoningText(delta?.thinking) ||
         this.readReasoningText(delta?.thought) ||
         this.readReasoningText(delta?.text)
       )
-    }
 
-    if (contentBlockType === 'thinking' || contentBlockType === 'redacted_thinking') {
-      return (
+    if (contentBlockType === 'thinking' || contentBlockType === 'redacted_thinking') return (
         this.readReasoningText(contentBlock?.thinking) || this.readReasoningText(contentBlock?.text)
       )
-    }
 
     return ''
   }
 
   private extractResponseReasoningItemText(item: unknown): string {
-    if (!item || !isObject(item)) {
-      return ''
-    }
+    if (!item || !isObject(item)) return ''
 
     const record = item as Record<string, unknown>
-    if (record.type !== 'reasoning') {
-      return ''
-    }
+    if (record.type !== 'reasoning') return ''
 
     return this.readReasoningText(record.summary)
   }
@@ -194,56 +164,38 @@ class RawStreamText {
   }
 
   private extractResponseOutputItemText(item: unknown): string {
-    if (!item || !isObject(item)) {
-      return ''
-    }
+    if (!item || !isObject(item)) return ''
 
     const record = item as Record<string, unknown>
-    if (record.type !== 'message') {
-      return ''
-    }
+    if (record.type !== 'message') return ''
 
     return this.readVisibleText(record.content)
   }
 
   private extractChoiceVisibleText(value: unknown): string {
-    if (!value || !isObject(value)) {
-      return ''
-    }
+    if (!value || !isObject(value)) return ''
 
     const record = value as Record<string, unknown>
     return [this.readVisibleText(record.refusal), this.readVisibleText(record.content)].join('')
   }
 
   private readVisibleText(value: unknown): string {
-    if (isString(value)) {
-      return value
-    }
+    if (isString(value)) return value
 
-    if (isArray(value)) {
-      return value.map((item) => this.readVisibleText(item)).join('')
-    }
+    if (isArray(value)) return value.map((item) => this.readVisibleText(item)).join('')
 
-    if (!value || !isObject(value)) {
-      return ''
-    }
+    if (!value || !isObject(value)) return ''
 
     const record = value as Record<string, unknown>
     return this.readVisibleText(record.text) || this.readVisibleText(record.content)
   }
 
   private readReasoningText(value: unknown): string {
-    if (isString(value)) {
-      return value
-    }
+    if (isString(value)) return value
 
-    if (isArray(value)) {
-      return value.map((item) => this.readReasoningText(item)).join('')
-    }
+    if (isArray(value)) return value.map((item) => this.readReasoningText(item)).join('')
 
-    if (!value || !isObject(value)) {
-      return ''
-    }
+    if (!value || !isObject(value)) return ''
 
     const record = value as Record<string, unknown>
     return (

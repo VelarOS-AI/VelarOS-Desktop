@@ -130,9 +130,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
   }
 
   private ensureLaunch(): CodeGraphLaunchSpec {
-    if (this.launch) {
-      return this.launch
-    }
+    if (this.launch) return this.launch
     const resolved = codeGraphBinaryResolver.resolve()
     if (!resolved) {
       throw codeIntelligenceError(
@@ -235,9 +233,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const path = normalizePortablePath(root, input.path)
     const fileCache = this.nodesInFileCache.get(root)
     const cached = fileCache?.get(path)
-    if (cached) {
-      return cached
-    }
+    if (cached) return cached
 
     const nodes = await this.loadNodesInFile(root, launch, path)
     let cacheForRoot = this.nodesInFileCache.get(root)
@@ -256,14 +252,10 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
     const resolved = await this.resolveNodeById(root, launch, input.nodeId)
-    if (resolved) {
-      return resolved
-    }
+    if (resolved) return resolved
 
     const symbol = input.nodeId.includes(':') ? input.nodeId.split(':').slice(2).join(':') : input.nodeId
-    if (!symbol.trim()) {
-      return null
-    }
+    if (!symbol.trim()) return null
 
     const result = await codeGraphMcpSessionRegistry.callTool(root, launch, 'codegraph_node', {
       symbol,
@@ -271,12 +263,9 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     })
     const fromSearch = await this.cli.query(root, launch, symbol, { limit: 5 })
     const hit = fromSearch.find((entry) => entry.node.id === input.nodeId) ?? fromSearch[0]
-    if (hit) {
-      return hit.node
-    }
+    if (hit) return hit.node
 
-    if (result.text.trim()) {
-      return parseCodeGraphNode(root, {
+    if (result.text.trim()) return parseCodeGraphNode(root, {
         id: input.nodeId,
         kind: 'other',
         name: symbol,
@@ -287,7 +276,6 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
         startColumn: 1,
         endColumn: 1,
       })
-    }
 
     return null
   }
@@ -325,9 +313,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
     const node = await this.getNode(input)
-    if (!node) {
-      return []
-    }
+    if (!node) return []
     return this.cli.callers(root, launch, node.name)
   }
 
@@ -335,9 +321,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
     const node = await this.getNode(input)
-    if (!node) {
-      return []
-    }
+    if (!node) return []
     return this.cli.callees(root, launch, node.name)
   }
 
@@ -345,9 +329,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
     const node = await this.getNode(input)
-    if (!node) {
-      return { nodes: [], edges: [] }
-    }
+    if (!node) return { nodes: [], edges: [] }
     const affected = await this.cli.impact(root, launch, node.name, input.depth ?? 2)
     return {
       nodes: [node, ...affected.filter((entry) => entry.id !== node.id)],
@@ -360,9 +342,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
     const node = await this.getNode(input)
-    if (!node) {
-      return { nodes: [], edges: [] }
-    }
+    if (!node) return { nodes: [], edges: [] }
 
     const related = await this.cli.query(root, launch, node.name, {
       kind: node.kind === 'interface' ? 'interface' : 'class',
@@ -434,9 +414,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     indexedPaths: Set<string>
   ): Promise<string[]> {
     const content = await readProjectSourceUtf8(projectRoot, path)
-    if (!content) {
-      return []
-    }
+    if (!content) return []
 
     const dependencies = new Set<string>()
     for (const specifier of extractImportSpecifiers(content)) {
@@ -524,9 +502,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     maxNodes: number
   ): GraphPathSelection {
     const center = input.centerPath ? normalizePortablePath(projectRoot, input.centerPath) : ''
-    if (!center || !adjacency.forward.has(center)) {
-      return { paths: [], included: new Set(), truncated: false }
-    }
+    if (!center || !adjacency.forward.has(center)) return { paths: [], included: new Set(), truncated: false }
 
     const depth = Math.max(1, Math.min(input.depth ?? DEFAULT_GRAPH_LOCAL_DEPTH, GRAPH_LOCAL_DEPTH_CAP))
     const included = new Set<string>([center])
@@ -600,9 +576,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
         }
         return
       }
-      if (visited.has(node)) {
-        return
-      }
+      if (visited.has(node)) return
 
       visiting.add(node)
       stack.push(node)
@@ -733,9 +707,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
       kind: 'route',
       limit: 40,
     })
-    if (routes.isEmpty) {
-      return null
-    }
+    if (routes.isEmpty) return null
 
     const tracked = await this.cli.files(root, launch)
     const frameworks = inferFrameworkLabels([
@@ -760,17 +732,13 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     nodeId: string
   ): Promise<Nullable<CodeNode>> {
     const cached = this.nodeByIdCache.get(projectRoot)?.get(nodeId)
-    if (cached) {
-      return cached
-    }
+    if (cached) return cached
 
     const tracked = await this.cli.files(projectRoot, launch)
     for (const file of tracked.slice(0, 150)) {
       const nodes = await this.getNodesInFile({ projectRoot, path: file.path })
       for (const node of nodes) {
-        if (node.id === nodeId) {
-          return node
-        }
+        if (node.id === nodeId) return node
       }
     }
     return null
@@ -783,9 +751,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
   ): Promise<CodeNode[]> {
     const content = await readProjectSourceUtf8(projectRoot, path)
     const names = extractDeclaredSymbolNames(content ?? '')
-    if (names.isEmpty) {
-      return []
-    }
+    if (names.isEmpty) return []
 
     const nodes: CodeNode[] = []
     const seen = new Set<string>()
@@ -815,15 +781,11 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     input: CodeDefinitionRequest
   ): Promise<string> {
     const explicit = input.symbol?.trim() ?? ''
-    if (explicit) {
-      return explicit
-    }
+    if (explicit) return explicit
 
     const path = normalizePortablePath(projectRoot, input.path)
     const content = await readProjectSourceUtf8(projectRoot, path)
-    if (!content) {
-      return ''
-    }
+    if (!content) return ''
 
     return extractIdentifierAtPosition(content, input.line, input.column)
   }
@@ -891,20 +853,14 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     stats: CodeIndexStatus['stats']
   ): Promise<string[]> {
     const fromStats = stats?.frameworks ?? []
-    if (!fromStats.isEmpty) {
-      return fromStats
-    }
+    if (!fromStats.isEmpty) return fromStats
 
     const tracked = await this.cli.files(projectRoot, launch).catch(() => [])
     const fromPaths = inferFrameworkLabels(tracked.map((file) => file.path))
-    if (!fromPaths.isEmpty) {
-      return fromPaths
-    }
+    if (!fromPaths.isEmpty) return fromPaths
 
     const routeCount = stats?.nodesByKind?.route ?? 0
-    if (routeCount > 0) {
-      return ['routing']
-    }
+    if (routeCount > 0) return ['routing']
 
     return []
   }

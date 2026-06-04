@@ -139,9 +139,7 @@ export function shouldAutoRunVerification(
   mode: AutoVerificationMode,
   snapshot: CodingSessionSnapshot
 ): boolean {
-  if (mode === 'off' || mode === 'remind') {
-    return false
-  }
+  if (mode === 'off' || mode === 'remind') return false
 
   return (
     snapshot.hasWorkspaceEdits &&
@@ -191,18 +189,12 @@ export async function runAutomaticVerification(args: {
     mode: AutoVerificationMode
   ): Nullable<AutoVerificationGateResult> => {
     const input = buildInput(mode)
-    if (shouldSuppressRuntimeReminder(input)) {
-      return null
-    }
+    if (shouldSuppressRuntimeReminder(input)) return null
 
-    if (!sched) {
-      return null
-    }
+    if (!sched) return null
     const out = sched.consume('finishing', input)
     args.toolContext.codingSession.finalizeReminderConsumeResult(out)
-    if (!out) {
-      return null
-    }
+    if (!out) return null
     return {
       followupMessage: out.text,
       result: null,
@@ -211,21 +203,17 @@ export async function runAutomaticVerification(args: {
 
   if (shouldBlockOnVerificationState(args.mode, snapshot)) {
     const fromScheduler = finishWithScheduler(args.mode)
-    if (fromScheduler) {
-      return {
+    if (fromScheduler) return {
         followupMessage: await augmentReminderWithDevEnvironment(
           fromScheduler.followupMessage ?? '',
           args.toolContext
         ),
         result: null,
       }
-    }
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
-      return {
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
         followupMessage: null,
         result: null,
       }
-    }
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
         renderFailedVerificationReminder({ snapshot, capabilityToolNames }),
@@ -237,21 +225,17 @@ export async function runAutomaticVerification(args: {
 
   if (shouldRequestVerificationReminder(args.mode, snapshot)) {
     const fromScheduler = finishWithScheduler(args.mode)
-    if (fromScheduler) {
-      return {
+    if (fromScheduler) return {
         followupMessage: await augmentReminderWithDevEnvironment(
           fromScheduler.followupMessage ?? '',
           args.toolContext
         ),
         result: null,
       }
-    }
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
-      return {
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
         followupMessage: null,
         result: null,
       }
-    }
     args.toolContext.codingSession.recordVerificationReminderIssued()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
@@ -262,27 +246,21 @@ export async function runAutomaticVerification(args: {
     }
   }
 
-  if (!shouldAutoRunVerification(args.mode, snapshot)) {
-    return {
+  if (!shouldAutoRunVerification(args.mode, snapshot)) return {
       followupMessage: null,
       result: null,
     }
-  }
 
   if (!args.toolContext.codingSession.hasToolCategoryAccess('workspace-execute')) {
-    if (snapshot.verificationReminderIssuedForCurrentEdits) {
-      return {
+    if (snapshot.verificationReminderIssuedForCurrentEdits) return {
         followupMessage: null,
         result: null,
       }
-    }
 
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
-      return {
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
         followupMessage: null,
         result: null,
       }
-    }
     args.toolContext.codingSession.recordVerificationReminderIssued()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
@@ -294,21 +272,17 @@ export async function runAutomaticVerification(args: {
   }
 
   const goal = resolveAutoVerificationGoal(args.mode)
-  if (!goal) {
-    return {
+  if (!goal) return {
       followupMessage: null,
       result: null,
     }
-  }
 
   // 入口 abort 短路：用户在本轮模型停下来后立刻取消时，跳过整个 verification plan，
   // 避免触发新的 shell 命令。已经在跑的工具调用由 ToolExecutor 的 abort 流程处理。
-  if (args.toolContext.abortSignal.aborted) {
-    return {
+  if (args.toolContext.abortSignal.aborted) return {
       followupMessage: null,
       result: null,
     }
-  }
 
   const toolCallId = `auto-verify-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   args.events?.emitToolStart({
@@ -337,21 +311,17 @@ export async function runAutomaticVerification(args: {
     const nextSnapshot = args.toolContext.codingSession.getSnapshot()
     if (nextSnapshot.activeVerificationFailure) {
       const fromSched = finishWithScheduler(args.mode)
-      if (fromSched?.followupMessage) {
-        return {
+      if (fromSched?.followupMessage) return {
           followupMessage: await augmentReminderWithDevEnvironment(
             fromSched.followupMessage,
             args.toolContext
           ),
           result,
         }
-      }
-      if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
-        return {
+      if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
           followupMessage: null,
           result,
         }
-      }
       return {
         followupMessage: await augmentReminderWithDevEnvironment(
           renderFailedVerificationReminder({
@@ -379,12 +349,10 @@ export async function runAutomaticVerification(args: {
       error: appError.message,
     })
 
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
-      return {
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
         followupMessage: null,
         result: null,
       }
-    }
 
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
@@ -423,16 +391,12 @@ async function pickLoopReminder(
     options.autoVerificationMode,
     capabilityToolNames
   )
-  if (shouldSuppressRuntimeReminder(input)) {
-    return null
-  }
+  if (shouldSuppressRuntimeReminder(input)) return null
 
   const sched = toolContext.codingSession.getReminderScheduler()
   const out = sched.consume(trigger, input)
   toolContext.codingSession.finalizeReminderConsumeResult(out)
-  if (!out) {
-    return null
-  }
+  if (!out) return null
 
   return augmentReminderWithDevEnvironment(out.text, toolContext)
 }

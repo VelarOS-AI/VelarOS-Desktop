@@ -17,8 +17,7 @@ export const Divider = memo(
     'aria-orientation': ariaOrientation,
     ...props
   }: DividerProps): React.ReactElement => {
-    if (orientation === 'vertical') {
-      return (
+    if (orientation === 'vertical') return (
         <div
           data-slot="divider"
           role={role}
@@ -30,10 +29,8 @@ export const Divider = memo(
           {...props}
         />
       )
-    }
 
-    if (!isPresent(children)) {
-      return (
+    if (!isPresent(children)) return (
         <div
           data-slot="divider"
           role={role}
@@ -47,7 +44,6 @@ export const Divider = memo(
           {...props}
         />
       )
-    }
 
     return (
       <div

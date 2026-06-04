@@ -4,9 +4,7 @@ import ts from 'typescript'
 function getScriptKindFromFile(filePath: string): ts.ScriptKind {
   if (filePath.endsWith('.tsx')) return ts.ScriptKind.TSX
   if (filePath.endsWith('.jsx')) return ts.ScriptKind.JSX
-  if (filePath.endsWith('.js') || filePath.endsWith('.mjs') || filePath.endsWith('.cjs')) {
-    return ts.ScriptKind.JS
-  }
+  if (filePath.endsWith('.js') || filePath.endsWith('.mjs') || filePath.endsWith('.cjs')) return ts.ScriptKind.JS
   return ts.ScriptKind.TS
 }
 
@@ -36,9 +34,7 @@ function unwrapExpression(expression: ts.Expression): ts.Expression {
 
 /** 取 PropertyName 的字面文本（Identifier / 字符串 / 数字字面量）。 */
 function getPropertyNameText(name: ts.PropertyName): string | null {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
-    return name.text
-  }
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
   return null
 }
 

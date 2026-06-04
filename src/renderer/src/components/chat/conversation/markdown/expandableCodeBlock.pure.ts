@@ -17,9 +17,7 @@ export function getEffectiveCodeBlockTotalLines({
 export function countCodeBlockLines(code: string): number {
   const normalized = code.replace(/\r\n|\r/gu, '\n').replace(/\n+$/u, '')
 
-  if (!normalized) {
-    return 1
-  }
+  if (!normalized) return 1
 
   return normalized.split('\n').length
 }

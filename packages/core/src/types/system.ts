@@ -1234,6 +1234,7 @@ export interface SystemRunCommandOptions {
   timeoutMs?: number
   background?: boolean
   maxOutputChars?: number
+  sessionId?: string
 }
 
 export type SystemCommandResult = WorkspaceCommandResult
@@ -1470,6 +1471,7 @@ export interface SystemDevRuntimeDiagnosis {
 
 export interface SystemCommandRunRecord {
   id: string
+  sessionId: Nullable<string>
   scope: SystemCommandScope
   command: string
   cwd: string
@@ -1492,6 +1494,7 @@ export interface SystemCommandRunRecord {
 
 export interface SystemCommandRunQueryOptions {
   limit?: number
+  sessionId?: string
   scope?: SystemCommandScope
   onlyFailed?: boolean
   background?: boolean
@@ -1500,6 +1503,7 @@ export interface SystemCommandRunQueryOptions {
 export interface SystemBackgroundTaskRecord {
   id: string
   runId: string
+  sessionId: Nullable<string>
   scope: SystemCommandScope
   command: string
   cwd: string
@@ -1520,7 +1524,37 @@ export interface SystemBackgroundTaskRecord {
 
 export interface SystemBackgroundTaskQueryOptions {
   limit?: number
+  sessionId?: string
   onlyRunning?: boolean
+}
+
+export interface SystemBackgroundTaskTerminateRequest {
+  taskId: string
+  sessionId?: string
+  force?: boolean
+}
+
+export interface SystemBackgroundTaskTerminateResult {
+  taskId: string
+  sessionId: Nullable<string>
+  pid: number
+  signal: 'SIGTERM' | 'SIGKILL'
+  statusBefore: SystemBackgroundTaskStatus
+  statusAfter: SystemBackgroundTaskStatus
+  terminated: boolean
+  message: string
+}
+
+export interface SystemSessionBackgroundTasksTerminateRequest {
+  sessionId: string
+  force?: boolean
+}
+
+export interface SystemSessionBackgroundTasksTerminateResult {
+  sessionId: string
+  requestedCount: number
+  terminatedCount: number
+  results: SystemBackgroundTaskTerminateResult[]
 }
 
 export interface SystemShellEnvironmentRefreshResult {

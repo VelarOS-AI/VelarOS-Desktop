@@ -289,9 +289,7 @@ function filterViolationsAgainstBaseline(report: CheckReport, baseline: Baseline
 }
 
 function resolveBaselinePath(rootDir: string, override?: string): string {
-  if (override) {
-    return resolve(rootDir, override)
-  }
+  if (override) return resolve(rootDir, override)
   return resolve(rootDir, '.arch-guard/baseline.json')
 }
 
