@@ -86,7 +86,6 @@ function reasonsForToolPage(input: {
   categoryAccessAllowed: boolean
   categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
   systemEnabled: boolean
-  missingPermissions: string[]
   runtimeAvailable: boolean
   visible: boolean
   categoryEnabled: boolean
@@ -107,14 +106,6 @@ function reasonsForToolPage(input: {
 
   if (!input.systemEnabled) {
     reasons.push(reason('system', 'system-disabled', '该工具已被系统设置禁用。'))
-  }
-
-  if (!input.missingPermissions.isEmpty) {
-    reasons.push(
-      reason('permission', 'missing-permission', '当前会话缺少该工具要求的权限。', {
-        permissions: input.missingPermissions,
-      })
-    )
   }
 
   if (!input.runtimeAvailable) {
@@ -201,9 +192,6 @@ class ToolCapabilityRegistry {
       const categoryEnabled = ctx.codingSession.hasToolCategoryAccess(entry.categoryId)
       const activeCategory = ctx.codingSession.hasActiveToolCategoryAccess(entry.categoryId)
       const runtimeAvailable = entry.tool.isAvailable ? entry.tool.isAvailable(ctx) : true
-      const missingPermissions = entry.tool.permissions.filter(
-        (permission) => !ctx.grantedPermissions.has(permission)
-      )
       const visible = visibleNames.has(name)
       const pluginBacked = isPluginBackedToolCategory(entry.categoryId)
       const availabilityInput: ToolDiscoveryToolAvailabilityInput = {
@@ -219,7 +207,6 @@ class ToolCapabilityRegistry {
         systemEnabled,
         visible,
         runtimeAvailable,
-        hasMissingPermissions: !missingPermissions.isEmpty,
       }
       const availability = resolveToolDiscoveryAvailability(availabilityInput)
 
@@ -242,7 +229,6 @@ class ToolCapabilityRegistry {
           categoryAccessAllowed: categoryAccess.allowed,
           categoryUnavailableReason: categoryAccess.reason,
           systemEnabled,
-          missingPermissions,
           runtimeAvailable,
           visible,
           categoryEnabled,

@@ -2,7 +2,10 @@
 
 ## Status
 
-Proposed and approved for implementation direction on 2026-06-04.
+Implemented on `main` on 2026-06-04. The first pass added category groups,
+batch/group imports, a shared access decision shape, removed coarse Office
+session approval, removed widget from plugin activation, and downgraded raw
+`ToolPermission` from an availability gate to a risk/audit label.
 
 ## Goal
 
@@ -86,7 +89,7 @@ interface ToolAccessDecision {
     catalog: 'ready' | 'role_blocked' | 'system_disabled'
     capability: 'enabled' | 'default_open' | 'loadable' | 'requires_approval'
     runtime: 'ready' | 'missing_workspace' | 'browser_isolated' | 'tool_unavailable'
-    security: 'granted' | 'missing_raw_permission'
+    security: 'granted'
     approval: 'not_required' | 'auto_approved' | 'manual_required' | 'rejected'
     residency: 'visible' | 'loadable' | 'not_resident'
     plugin: 'not_required' | 'enabled' | 'requires_user_action'
@@ -209,7 +212,7 @@ Owns stable category definitions and taxonomy metadata:
 
 Owns the shared decision kernel:
 
-- accepts catalog entry, runtime state, coding session state, prompt feature policy, granted permissions, plugin state, and visible tool names;
+- accepts catalog entry, runtime state, coding session state, prompt feature policy, plugin state, and visible tool names;
 - returns `ToolAccessDecision`;
 - contains no UI rendering and no mutation.
 

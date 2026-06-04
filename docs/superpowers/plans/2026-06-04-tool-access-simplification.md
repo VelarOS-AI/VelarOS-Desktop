@@ -18,7 +18,7 @@
 - Modify: `packages/agent-runtime/src/tools/index.ts`
 - Test: `src/test/tools/ToolCollections.test.ts`
 
-- [ ] **Step 1: Write failing taxonomy tests**
+- [x] **Step 1: Write failing taxonomy tests**
 
 Add assertions to `src/test/tools/ToolCollections.test.ts`:
 
@@ -47,7 +47,7 @@ test('default-open tool categories are explicit low-risk capability defaults', (
 })
 ```
 
-- [ ] **Step 2: Run taxonomy tests and verify RED**
+- [x] **Step 2: Run taxonomy tests and verify RED**
 
 Run:
 
@@ -57,11 +57,11 @@ bun test src/test/tools/ToolCollections.test.ts
 
 Expected: FAIL because `ToolCategoryGroupDefinitions`, `expandToolCategoryGroups`, and `DefaultOpenToolCategories` do not exist yet.
 
-- [ ] **Step 3: Implement taxonomy constants**
+- [x] **Step 3: Implement taxonomy constants**
 
 Add `ToolCategoryGroupId` to `packages/core/src/types/tool.ts`, add group definitions and helpers to `packages/core/src/constants/toolCategories.ts`, and export them from `packages/agent-runtime/src/tools/index.ts`.
 
-- [ ] **Step 4: Run taxonomy tests and verify GREEN**
+- [x] **Step 4: Run taxonomy tests and verify GREEN**
 
 Run:
 
@@ -78,7 +78,7 @@ Expected: PASS.
 - Modify: `src/main/tools/collections/builtin/Categories.tool.ts`
 - Test: `src/test/tools/collections/BuiltinTools.test.ts`
 
-- [ ] **Step 1: Write failing ToolOS group tests**
+- [x] **Step 1: Write failing ToolOS group tests**
 
 Add tests to `src/test/tools/collections/BuiltinTools.test.ts`:
 
@@ -119,7 +119,7 @@ test('tool_map exposes category group filters without changing category ids', as
 })
 ```
 
-- [ ] **Step 2: Run ToolOS group tests and verify RED**
+- [x] **Step 2: Run ToolOS group tests and verify RED**
 
 Run:
 
@@ -129,11 +129,11 @@ bun test src/test/tools/collections/BuiltinTools.test.ts
 
 Expected: FAIL because schemas reject `categoryGroupIds`.
 
-- [ ] **Step 3: Implement schema and filter expansion**
+- [x] **Step 3: Implement schema and filter expansion**
 
 Add `categoryGroupIds` to `tool_find`, `tool_page`, `tool_map`, and `tool_batch` schemas. Resolve filters by expanding groups to category ids and then applying the existing workspace bundle expansion. Include `categoryGroupIds` and `expandedCategoryIds` in result filters.
 
-- [ ] **Step 4: Run ToolOS group tests and verify GREEN**
+- [x] **Step 4: Run ToolOS group tests and verify GREEN**
 
 Run:
 
@@ -151,7 +151,7 @@ Expected: PASS.
 - Modify: `packages/agent-runtime/src/tools/tool-space-resolver.ts`
 - Test: `src/test/tools/collections/BuiltinTools.test.ts`
 
-- [ ] **Step 1: Write failing decision-shape test**
+- [x] **Step 1: Write failing decision-shape test**
 
 Add one assertion to an existing ToolOS page test:
 
@@ -160,7 +160,7 @@ assert.equal(result.pages[0]?.access?.gates?.security, 'granted')
 assert.equal(result.pages[0]?.access?.gates?.capability, 'loadable')
 ```
 
-- [ ] **Step 2: Run ToolOS test and verify RED**
+- [x] **Step 2: Run ToolOS test and verify RED**
 
 Run:
 
@@ -170,11 +170,11 @@ bun test src/test/tools/collections/BuiltinTools.test.ts
 
 Expected: FAIL because page summaries do not expose `access.gates`.
 
-- [ ] **Step 3: Implement access-decision helper**
+- [x] **Step 3: Implement access-decision helper**
 
 Create `access-decision.ts` with typed gates and map the current resolver inputs into behavior-preserving final states. Attach the compact `access` object to `ToolSpacePage`.
 
-- [ ] **Step 4: Run ToolOS tests and verify GREEN**
+- [x] **Step 4: Run ToolOS tests and verify GREEN**
 
 Run:
 
@@ -190,7 +190,7 @@ Expected: PASS.
 - Modify: `packages/agent-runtime/src/tools/ExecutionPolicy.ts`
 - Test: `src/test/main/agent/ToolExecutionPolicy.test.ts`
 
-- [ ] **Step 1: Update Office approval tests to RED**
+- [x] **Step 1: Update Office approval tests to RED**
 
 Replace the two Office session approval tests with:
 
@@ -231,7 +231,7 @@ test('ToolExecutionPolicy executes office tools without redundant session catego
 })
 ```
 
-- [ ] **Step 2: Run execution policy test and verify RED**
+- [x] **Step 2: Run execution policy test and verify RED**
 
 Run:
 
@@ -241,11 +241,11 @@ bun test src/test/main/agent/ToolExecutionPolicy.test.ts
 
 Expected: FAIL because Office still triggers session approval.
 
-- [ ] **Step 3: Remove Office category from session approval list**
+- [x] **Step 3: Remove Office category from session approval list**
 
 Change `sessionApprovalToolCategories` to an empty set so high-risk confirmation is controlled by tool execution options, not a coarse Office category prompt.
 
-- [ ] **Step 4: Run execution policy test and verify GREEN**
+- [x] **Step 4: Run execution policy test and verify GREEN**
 
 Run:
 
@@ -260,7 +260,7 @@ Expected: PASS.
 **Files:**
 - Verify only.
 
-- [ ] **Step 1: Run focused tests**
+- [x] **Step 1: Run focused tests**
 
 Run:
 
@@ -270,7 +270,7 @@ bun test src/test/tools/ToolCollections.test.ts src/test/tools/collections/Built
 
 Expected: PASS.
 
-- [ ] **Step 2: Run typecheck if available through package scripts**
+- [x] **Step 2: Run typecheck if available through package scripts**
 
 Run:
 
@@ -280,7 +280,7 @@ bun run scripts:run typecheck
 
 Expected: PASS, or report pre-existing unrelated failures with exact output.
 
-- [ ] **Step 3: Commit implementation**
+- [x] **Step 3: Commit implementation**
 
 Run:
 

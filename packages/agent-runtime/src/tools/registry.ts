@@ -49,7 +49,10 @@ class ToolRegistry {
    * 列出当前上下文可用的 Registry entry。
    *
    * 过滤顺序从便宜到昂贵：allowList -> 类别运行时状态 -> 系统开关 ->
-   * 工具自定义可见性 -> session 类别授权/prompt feature -> permission。
+   * 工具自定义可见性 -> session 类别授权/prompt feature。
+   *
+   * ToolPermission 是工具的底层能力/风险 metadata，不作为默认可见性门槛；真正的硬阻断
+   * 由角色、运行态、系统禁用、能力启用和高风险审批承担。
    */
   public listAvailableEntries<
     TContext extends ToolRegistryContext,
@@ -102,14 +105,6 @@ class ToolRegistry {
         if (!this.hasRequiredPromptFeature(ctx, name, entry.categoryId)) {
           continue
         }
-      }
-
-      // 权限是最后一道边界；缺少任意声明权限时工具不会暴露给模型。
-      const missing = entry.tool.permissions.filter(
-        (permission) => !ctx.grantedPermissions.has(permission)
-      )
-      if (!missing.isEmpty) {
-        continue
       }
 
       entries.push([name, entry])

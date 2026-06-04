@@ -41,7 +41,7 @@ const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
     },
   ],
   notes: [
-    '批量导入不绕过权限、插件、workspace root 或审批；requiresUserActionDetails 会返回阻塞项。',
+    '批量导入不绕过插件、workspace root、运行态或高风险审批；requiresUserActionDetails 会返回阻塞项。',
     '连续使用工具时优先 tool_batch；只查一个工具时可继续用 tool_find/tool_read。',
   ],
   schema: toolBatchMethodSchema,
@@ -139,9 +139,9 @@ const toolSpaceRead = defineVelaTool<z.input<typeof toolSpaceReadMethodSchema>>(
   summary: '读取指定工具页详情；具体工具页可返回权威 inputSchema 调用契约。',
   suitable: [
     '准备 tool_reflect 一次性调用前读取 schema_preview。',
-    '确认某个工具页的风险、权限、reasons 和激活路径。',
+    '确认某个工具页的风险标签、底层能力、reasons 和激活路径。',
   ],
-  forbidden: ['不要在没有 inputSchema 时猜参数；执行权限和能力状态仍以工具页 availability 为准。'],
+  forbidden: ['不要在没有 inputSchema 时猜参数；能力状态和运行前置仍以工具页 availability 为准。'],
   protocol: ['detail="schema_preview" 时，具体工具页会尽量返回 inputSchema；说明较长时再读 full。'],
   usage: ['传 ids；id 来自 tool_map/tool_find/tool_page。'],
   examples: [{ ids: ['tool:velaros_workspace_read'], detail: 'schema_preview' }],

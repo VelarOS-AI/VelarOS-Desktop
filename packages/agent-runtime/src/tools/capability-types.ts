@@ -28,7 +28,6 @@ interface ToolCapabilityReason {
     | 'runtime'
     | 'workspace'
     | 'browser_mode'
-    | 'permission'
     | 'capability'
     | 'resident'
     | 'plugin'

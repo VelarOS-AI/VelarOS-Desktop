@@ -103,7 +103,6 @@ type ToolDependencyKind =
   | 'browser_mode'
   | 'capability'
   | 'plugin'
-  | 'permission'
   | 'runtime'
   | 'residency'
 
@@ -442,7 +441,7 @@ const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；执行仍受权限、能力、插件和 workspace root 状态约束。',
+          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；执行仍受 availability、能力、插件、workspace root 和审批状态约束。',
       })
     ),
   surface: z
@@ -964,21 +963,6 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       reasonKeys: ['plugin.user_action_required'],
       activationHint:
         '先 tool_find/tool_read 定位 plugin 页；再换入 show_user_action_cards，构造 blocking=true 的用户动作卡等待用户开启。',
-    })
-  }
-
-  if (hasReason(card, 'permission', 'missing')) {
-    dependencies.push({
-      id: 'permission_grant',
-      kind: 'permission',
-      state: 'blocked',
-      required: true,
-      summary: '当前会话缺少工具权限，不能通过反射或 page-in 绕过。',
-      pageId: null,
-      pageIn: [],
-      nextTool: null,
-      reasonKeys: card.reasons.filter((reason) => reason.layer === 'permission').map(reasonKey),
-      activationHint: '改用低权限替代工具，或向用户说明缺少权限。',
     })
   }
 
@@ -2044,7 +2028,7 @@ function buildSchemaPreview(
     surface: resolvedSchema?.profileId ?? requestedSurface ?? null,
     hasAuthoritativeSchema: isPresent(resolvedSchema),
     note: isPresent(resolvedSchema)
-      ? 'inputSchema 为真实参数结构；执行仍受权限、能力、插件和 workspace root 状态约束。'
+      ? 'inputSchema 为真实参数结构；执行仍受 availability、能力、插件、workspace root 和审批状态约束。'
       : card.kind === 'tool'
         ? '当前注册表未返回 inputSchema；不要猜参数，先确认工具注册或换入后使用真实工具 schema。'
         : '非工具页没有 inputSchema；请读取其关联 tool 页。',
@@ -2064,7 +2048,7 @@ function buildFullToolReadDetails(
     forbidden: card.forbidden,
     schemaDescription: resolvedSchema?.description ?? null,
     readGuidance: [
-      'inputSchema 是参数契约；执行仍以 availability、permissions、activation.dependencies 为准。',
+      'inputSchema 是参数契约；执行仍以 availability 和 activation.dependencies 为准，permissions 仅表示底层能力/风险标签。',
       oneShotGuidance,
       '需要连续调用时，用 tool_replace page-in 后下一轮直接调用真实工具。',
     ],
@@ -2105,7 +2089,7 @@ export function describeToolDiscoveryCards(
       continue
     }
 
-    // 具体工具页的 input schema 是调用契约，不隐藏；权限、插件、workspace root 和能力开关
+    // 具体工具页的 input schema 是调用契约，不隐藏；插件、workspace root 和能力开关
     // 仍由执行策略控制，schema 只帮助模型正确构造后续 tool_reflect 或真实工具参数。
     const resolvedSchema =
       input.detail === 'schema_preview' || input.detail === 'full'

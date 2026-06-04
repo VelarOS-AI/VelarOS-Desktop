@@ -37,7 +37,6 @@ interface ToolDiscoveryToolAvailabilityInput extends ToolDiscoveryCategoryAvaila
   systemEnabled: boolean
   visible: boolean
   runtimeAvailable: boolean
-  hasMissingPermissions: boolean
 }
 
 function blockedCategoryAvailability(
@@ -77,7 +76,7 @@ function resolveCapabilityDiscoveryAvailability(
 function resolveToolDiscoveryAvailability(
   input: ToolDiscoveryToolAvailabilityInput
 ): ToolDiscoveryAvailability {
-  if (!input.categoryAllowed || !input.systemEnabled || input.hasMissingPermissions) {
+  if (!input.categoryAllowed || !input.systemEnabled) {
     return 'unavailable'
   }
   if (!input.categoryAccessAllowed) {

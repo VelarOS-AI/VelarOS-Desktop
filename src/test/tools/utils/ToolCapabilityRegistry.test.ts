@@ -110,6 +110,31 @@ test('ToolCapabilityRegistry mirrors ToolRegistryHelper enabled tool filtering',
   )
 })
 
+test('ToolCapabilityRegistry treats raw permissions as metadata only', () => {
+  const registry = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
+  const entries = new Map([
+    ['read_file', { categoryId: 'workspace-inspect' as const, tool: readableTool }],
+  ])
+  const ctx = createContext({
+    permissions: [],
+    activeCategories: ['workspace-inspect'],
+  })
+
+  assert.deepEqual(
+    registry.listTools(entries, ctx).map((tool) => tool.name),
+    ['read_file']
+  )
+
+  const [page] = registry.listCapabilityPages(entries, ctx)
+
+  assert.equal(page?.availability, 'visible')
+  assert.deepEqual(page?.permissions, ['fs:read'])
+  assert.deepEqual(
+    page?.reasons.map((reason) => reason.layer),
+    ['resident']
+  )
+})
+
 test('ToolCapabilityRegistry returns loadable reasons for non-resident tools', () => {
   const registry = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
   const entries = new Map([

@@ -16,7 +16,6 @@ import type {
   ToolCategoryId,
   ToolCategoryOverview,
   ToolDescriptor,
-  ToolPermission,
 } from '@velaros/core/types'
 import {
   parseStructuredToolDescription,
@@ -56,7 +55,6 @@ interface ToolSpaceReason {
     | 'runtime'
     | 'workspace'
     | 'browser_mode'
-    | 'permission'
     | 'capability'
     | 'resident'
     | 'plugin'
@@ -97,7 +95,6 @@ interface ToolSpaceResolverCodingSession {
 
 interface ToolSpaceResolverContext {
   role?: { id?: AgentRoleId }
-  grantedPermissions?: ReadonlySet<ToolPermission>
   codingSession: ToolSpaceResolverCodingSession
   hasWorkspaceRoot?: () => boolean
   isBrowserModeActive?: () => boolean
@@ -308,8 +305,6 @@ function reasonsForTool(input: {
   toolName?: string
   categoryAllowed: boolean
   systemEnabled: boolean
-  hasMissingPermissions: boolean
-  missingPermissions: string[]
   categoryAccessAllowed: boolean
   categoryUnavailableReason: Nullable<ToolCategoryUnavailableReason>
   visible: boolean
@@ -327,13 +322,6 @@ function reasonsForTool(input: {
   if (!input.systemEnabled) {
     reasons.push(reason('system', 'disabled', '该工具已被系统设置禁用。'))
   }
-  if (input.hasMissingPermissions) {
-    reasons.push(
-      reason('permission', 'missing', '当前会话缺少该工具要求的权限。', {
-        permissions: input.missingPermissions,
-      })
-    )
-  }
   const categoryAccessReason = reasonForCategoryAccess(input.categoryUnavailableReason)
   if (!input.categoryAccessAllowed && categoryAccessReason) {
     reasons.push(categoryAccessReason)
@@ -341,7 +329,6 @@ function reasonsForTool(input: {
   if (
     input.categoryAllowed &&
     input.systemEnabled &&
-    !input.hasMissingPermissions &&
     input.categoryAccessAllowed &&
     !input.runtimeAvailable
   ) {
@@ -426,16 +413,11 @@ function createToolPage(input: {
   requiresApproval: boolean
   runtimeAvailable: boolean
   visibleToolNames: ReadonlySet<string>
-  grantedPermissions?: ReadonlySet<ToolPermission>
 }): ToolSpacePage {
   const descriptionParts = parseStructuredToolDescription(input.tool.description)
   const permissions = input.tool.permissions ?? []
-  const missingPermissions = input.grantedPermissions
-    ? permissions.filter((permission) => !input.grantedPermissions!.has(permission))
-    : []
   const visible = input.visibleToolNames.has(input.tool.name)
   const systemEnabled = input.tool.systemEnabled !== false
-  const hasMissingPermissions = !missingPermissions.isEmpty
   const pluginBacked = isPluginBackedToolCategory(input.categoryId)
   const reflectionBlocked = isReflectionBlockedTool(input.tool)
   const availability = resolveToolDiscoveryAvailability({
@@ -451,15 +433,12 @@ function createToolPage(input: {
     systemEnabled,
     visible,
     runtimeAvailable: input.runtimeAvailable,
-    hasMissingPermissions,
   })
   const nextAction = nextActionForDiscoveryAvailability(availability)
   const reasons = reasonsForTool({
     toolName: input.tool.name,
     categoryAllowed: input.categoryAllowed,
     systemEnabled,
-    hasMissingPermissions,
-    missingPermissions,
     categoryAccessAllowed: input.categoryAccessAllowed,
     categoryUnavailableReason: input.categoryUnavailableReason,
     visible,
@@ -504,7 +483,6 @@ function createToolPage(input: {
       nextAction,
       categoryAllowed: input.categoryAllowed,
       systemEnabled,
-      hasMissingPermissions,
       categoryAccessAllowed: input.categoryAccessAllowed,
       categoryUnavailableReason: input.categoryUnavailableReason,
       visible,
@@ -598,7 +576,6 @@ function createCapabilityPage(input: {
       pluginBacked,
       visible: input.enabled,
       runtimeAvailable: input.hasRuntimeAvailableTool || input.categoryId === 'workspace',
-      hasMissingPermissions: false,
       requiresApproval: input.requiresApproval,
       reasons,
     }),
@@ -685,7 +662,6 @@ function createPluginPage(plugin: PluginEntry): ToolSpacePage {
       pluginBacked: true,
       visible: plugin.enabled,
       runtimeAvailable: true,
-      hasMissingPermissions: false,
       requiresApproval: false,
       reasons,
     }),
@@ -739,10 +715,6 @@ function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolS
     const descriptionParts = parseStructuredToolDescription(descriptor.description)
     const runtimeAvailable = page.availability !== 'unavailable'
     const categoryEnabled = page.resident || page.availability === 'loadable'
-    const hasMissingPermissions = page.reasons.some(
-      (entry) => entry.layer === 'permission' && entry.code.includes('missing')
-    )
-
     return {
       id: page.id,
       kind: 'tool',
@@ -780,7 +752,6 @@ function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolS
         pluginBacked: false,
         visible: page.resident,
         runtimeAvailable,
-        hasMissingPermissions,
         requiresApproval: page.availability === 'requires_approval',
         reasons: page.reasons,
       }),
@@ -837,7 +808,6 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
           requiresApproval,
           runtimeAvailable: runtimeAvailableTools.has(tool.name),
           visibleToolNames,
-          grantedPermissions: ctx.grantedPermissions,
         })
       )
     }

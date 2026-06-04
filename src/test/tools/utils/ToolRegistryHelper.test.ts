@@ -129,6 +129,23 @@ test('ToolRegistryHelper preserves tool role in available descriptors and catego
   assert.equal(categoryTool?.role, 'control')
 })
 
+test('ToolRegistryHelper treats raw permissions as metadata when exposing enabled tools', () => {
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
+  const registry = new Map([
+    ['read_file', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
+  ])
+  const context = createContext('user')
+  context.grantedPermissions = new Set()
+
+  const availableTools = helper.listAvailable(registry, context)
+
+  assert.deepEqual(
+    availableTools.map((tool) => tool.name),
+    ['read_file']
+  )
+  assert.deepEqual(availableTools[0]?.permissions, ['fs:read'])
+})
+
 test('ToolRegistryHelper hides session-scoped git tools without affecting file tools', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([

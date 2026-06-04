@@ -13,7 +13,6 @@ type ToolAccessLayer =
   | 'workspace'
   | 'browser_mode'
   | 'security'
-  | 'permission'
   | 'approval'
   | 'residency'
   | 'resident'
@@ -33,7 +32,7 @@ interface ToolAccessGates {
   catalog: 'ready' | 'role_blocked' | 'system_disabled'
   capability: 'enabled' | 'default_open' | 'loadable' | 'requires_approval'
   runtime: 'ready' | 'missing_workspace' | 'browser_isolated' | 'tool_unavailable'
-  security: 'granted' | 'missing_raw_permission'
+  security: 'granted'
   approval: 'not_required' | 'auto_approved' | 'manual_required' | 'rejected'
   residency: 'visible' | 'loadable' | 'not_resident'
   plugin: 'not_required' | 'enabled' | 'requires_user_action'
@@ -65,7 +64,6 @@ interface BuildToolAccessDecisionInput {
   pluginBacked: boolean
   visible: boolean
   runtimeAvailable: boolean
-  hasMissingPermissions: boolean
   requiresApproval: boolean
   reasons: readonly ToolAccessReason[]
 }
@@ -103,8 +101,8 @@ function runtimeGate(input: BuildToolAccessDecisionInput): ToolAccessGates['runt
   return input.runtimeAvailable ? 'ready' : 'tool_unavailable'
 }
 
-function securityGate(input: BuildToolAccessDecisionInput): ToolAccessGates['security'] {
-  return input.hasMissingPermissions ? 'missing_raw_permission' : 'granted'
+function securityGate(): ToolAccessGates['security'] {
+  return 'granted'
 }
 
 function approvalGate(input: BuildToolAccessDecisionInput): ToolAccessGates['approval'] {
@@ -137,7 +135,7 @@ function buildToolAccessDecision(input: BuildToolAccessDecisionInput): ToolAcces
       catalog: catalogGate(input),
       capability: capabilityGate(input),
       runtime: runtimeGate(input),
-      security: securityGate(input),
+      security: securityGate(),
       approval: approvalGate(input),
       residency: residencyGate(input),
       plugin: pluginGate(input),

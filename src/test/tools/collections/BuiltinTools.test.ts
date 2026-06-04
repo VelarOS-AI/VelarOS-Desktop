@@ -1958,7 +1958,7 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
   assert.equal(residentTools.has('suggest_system_tool_install'), true)
 })
 
-test('tool_map marks permission-filtered catalog tools unavailable', async () => {
+test('tool_map treats raw permissions as audit metadata instead of availability blockers', async () => {
   const result = (await builtinTools.tool_find.execute(
     {
       query: 'workspace read project',
@@ -1981,7 +1981,14 @@ test('tool_map marks permission-filtered catalog tools unavailable', async () =>
       hasWorkspaceRoot: () => true,
       isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_map'],
-      listTools: () => [],
+      listTools: () => [
+        {
+          name: 'velaros_workspace_read',
+          description: '读取工作区项目文件内容。',
+          permissions: ['fs:read'],
+          categoryId: 'workspace-inspect',
+        },
+      ],
       listToolCategories: () => [
         {
           category: { id: 'workspace-inspect', label: '工作区检查' },
@@ -2008,15 +2015,14 @@ test('tool_map marks permission-filtered catalog tools unavailable', async () =>
   }
 
   assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
-  assert.equal(result.pages[0]?.availability, 'unavailable')
-  assert.equal(result.pages[0]?.nextAction, 'none')
+  assert.equal(result.pages[0]?.availability, 'loadable')
+  assert.equal(result.pages[0]?.nextAction, 'replace_page')
   assert.equal(result.pages[0]?.schemaState, 'visible')
   assert.equal(result.pages[0]?.schemaPolicy, 'preview')
   assert.deepEqual(
     result.pages[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`),
-    ['permission.missing']
+    ['resident.loadable']
   )
-  assert.match(result.pages[0]?.reasons[0]?.message ?? '', /缺少.*权限/)
 })
 
 test('tool_page keeps runtime unavailable reason messages actionable', async () => {

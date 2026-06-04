@@ -346,7 +346,7 @@ test('ToolExecutionPolicy executes office tools without redundant session catego
   assert.deepEqual(messages, [])
 })
 
-test('ToolExecutionPolicy denies missing or unavailable tools before execution', () => {
+test('ToolExecutionPolicy denies missing or system-disabled tools before execution', () => {
   const registry = new ToolRegistry()
   registry.register(
     'read_only',
@@ -371,13 +371,24 @@ test('ToolExecutionPolicy denies missing or unavailable tools before execution',
     }
   )
 
+  const rawPermissionDecision = policy.prepareExecution({
+    toolCallId: 'tool-2',
+    toolName: 'read_only',
+    args: {},
+    baseContext: createContext({
+      permissions: new Set(),
+    }),
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(rawPermissionDecision.allowed, true)
+
   assert.deepEqual(
     policy.prepareExecution({
-      toolCallId: 'tool-2',
+      toolCallId: 'tool-3',
       toolName: 'read_only',
       args: {},
       baseContext: createContext({
-        permissions: new Set(),
+        enabled: false,
       }),
       abortSignal: new AbortController().signal,
     }),
