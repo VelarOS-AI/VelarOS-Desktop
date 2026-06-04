@@ -222,8 +222,14 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
   assert.equal(discoverParse.success, true)
   assert.equal(importParse.success, true)
   assert.match(builtinTools.tool_batch.description, /批量|batch/i)
+  assert.match(builtinTools.tool_batch.description, /domainIds\/toolOsStates/)
   assert.match(builtinTools.tool_batch.description, /tool_replace/)
   assert.match(builtinTools.tool_batch.description, /next turn|下一轮/i)
+  assert.doesNotMatch(builtinTools.tool_batch.description, /categoryGroupIds|availability:"all"/)
+  assert.match(builtinTools.tool_map.description, /domainIds\/toolOsStates/)
+  assert.doesNotMatch(builtinTools.tool_map.description, /categoryGroupIds|availability:"all"/)
+  assert.match(builtinTools.tool_page.description, /domainIds\/toolOsStates/)
+  assert.doesNotMatch(builtinTools.tool_page.description, /传 kind、availability、limit/)
 })
 
 test('tool_find query accepts only Chinese or English search text', () => {

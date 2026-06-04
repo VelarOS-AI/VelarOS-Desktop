@@ -189,7 +189,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；需要一类能力或多个相关工具时优先 tool_batch(action:"discover"|"plan"|"import")，大范围按 ToolOS v2 的 domainIds/toolOsStates 批量定位，只查一个窄工具时再用 tool_map/tool_find/tool_page 查索引、toolOsState、activation 和 read 指针。复杂说明与参数 schema 用 tool_read 读取。查隐藏、loadable 或不确定工具时默认 availability:"all"；判断下一步优先看 toolOsState：resident 可直接调用，loadable 走 activation.method，needs_setup 先处理 activation.dependencies，unavailable 改查替代工具。'
+      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；需要一类能力或多个相关工具时优先 tool_batch(action:"discover"|"plan"|"import")，大范围按 ToolOS v2 的 domainIds/toolOsStates 批量定位，只查一个窄工具时再用 tool_map/tool_find/tool_page 查索引、toolOsState、activation 和 read 指针。复杂说明与参数 schema 用 tool_read 读取。查隐藏、loadable、needs_setup 或不确定工具时优先用 toolOsStates 过滤或省略状态过滤；判断下一步优先看 toolOsState：resident 可直接调用，loadable 走 activation.method，needs_setup 先处理 activation.dependencies，unavailable 改查替代工具。'
     )
   }
 

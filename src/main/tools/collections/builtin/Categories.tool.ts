@@ -31,17 +31,15 @@ const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
     'action="import"/"replace"/"remove" 复用 tool_replace 的 next-turn 工具驻留规则。',
   ],
   usage: [
-    '传 action、reason，并用 domainIds/toolOsStates、categoryIds/categoryGroupIds、queries 或 pageIds 指定批量目标。',
+    '传 action、reason，并用 domainIds/toolOsStates、queries 或 pageIds 指定批量目标。',
   ],
   examples: [
-    { action: 'import', categoryIds: ['workspace'], reason: '需要完整工作区能力' },
     {
       action: 'discover',
       domainIds: ['workspace'],
       toolOsStates: ['loadable'],
       reason: '批量查看可换入的工作区工具',
     },
-    { action: 'import', categoryGroupIds: ['workspace-code'], reason: '需要完整编码工具组' },
     {
       action: 'plan',
       queries: ['workspace read', 'run commands'],
@@ -75,13 +73,11 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
     '每个 tool 页包含 toolOsState 与 activation：resident 可直接调用，loadable 按 activation.method 换入/反射，needs_setup 先处理 dependencies。',
   ],
   usage: [
-    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、domainIds/toolOsStates、categoryIds/categoryGroupIds 缩小范围；判断下一步优先读 toolOsState。',
+    '默认展开工具地图第一页；可用 cursor 续页，也可用 domainIds/toolOsStates、kind 缩小范围；判断下一步优先读 toolOsState。',
   ],
   examples: [
-    { kind: 'all', availability: 'all' },
-    { kind: 'tool', availability: 'loadable', categoryIds: ['workspace'] },
     { kind: 'all', domainIds: ['workspace'], toolOsStates: ['loadable'] },
-    { kind: 'all', availability: 'all', categoryGroupIds: ['workspace-read'] },
+    { kind: 'tool', domainIds: ['research'], toolOsStates: ['loadable'] },
   ],
   notes: [
     '这是首选入口：先看结构化状态清单、依赖关系和一类激活路径，再决定 read/replace/reflect。',
@@ -108,13 +104,13 @@ const toolSpaceFind = defineVelaTool<z.input<typeof toolSpaceFindMethodSchema>>(
     'page.nextCursor 非空时继续调用 tool_find(cursor: nextCursor)。',
   ],
   usage: [
-    '传 query；需要包含隐藏/未启用工具时 availability="all"；可用 domainIds/toolOsStates 缩小 ToolOS v2 范围；结果多时用 cursor 续页；判断下一步优先读 toolOsState。',
+    '传 query；需要包含隐藏/未启用工具时省略状态过滤或用 toolOsStates 指定 resident/loadable/needs_setup/unavailable；可用 domainIds 缩小 ToolOS v2 范围；结果多时用 cursor 续页；判断下一步优先读 toolOsState。',
   ],
   examples: [
-    { query: 'workspace read', availability: 'all' },
     { query: 'read files', domainIds: ['workspace'], toolOsStates: ['loadable'] },
+    { query: 'browser screenshot', domainIds: ['browser'], toolOsStates: ['needs_setup'] },
   ],
-  notes: ['找不到工具或被拦截时优先查 availability="all"，不要重复调用失败工具。'],
+  notes: ['找不到工具或被拦截时优先放宽 toolOsStates 或切换 domainIds，不要重复调用失败工具。'],
   schema: toolSpaceFindMethodSchema,
   permissions: [],
   isConcurrencySafe: () => true,
@@ -133,8 +129,8 @@ const toolSpacePage = defineVelaTool<z.input<typeof toolSpacePageMethodSchema>>(
   suitable: ['需要平铺分页扫描工具页。'],
   forbidden: ['需要按分类看全局状态时优先用 tool_map。'],
   protocol: ['用 cursor 继续下一页；每页返回 activation 和 statusSummary。'],
-  usage: ['传 kind、availability、limit；第一页省略 cursor。'],
-  examples: [{ kind: 'tool', availability: 'all', limit: 40 }],
+  usage: ['传 domainIds/toolOsStates、kind、limit；第一页省略 cursor。'],
+  examples: [{ kind: 'tool', domainIds: ['workspace'], toolOsStates: ['loadable'], limit: 40 }],
   notes: ['适合低成本扫描；需要按能力理解依赖时优先 tool_map。'],
   schema: toolSpacePageMethodSchema,
   permissions: [],

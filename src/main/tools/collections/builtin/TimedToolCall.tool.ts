@@ -89,7 +89,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
     '需要连续使用某工具时，优先 tool_replace 换入，让下一轮 AI SDK 暴露真实 schema。',
   ],
   protocol: [
-    '先用 tool_map/tool_find/tool_page 以 availability:"all" 查目标工具状态；目标通常应是 loadable 且 reflectEligible。',
+    '先用 tool_map/tool_find/tool_page 通过 domainIds/toolOsStates 或省略状态过滤查目标工具状态；目标通常应是 toolOsState=loadable 且 reflectEligible。',
     '再用 tool_read(ids:["tool:<name>"], detail:"schema_preview") 读取权威 inputSchema，并删除 inputSchema.properties 未声明的字段。',
     '目标工具仍走同一个 ToolExecutor、ExecutionPolicy、权限校验、确认流和审计事件。',
     'UI 会显示嵌套的真实目标工具调用；本工具只是反射入口。',

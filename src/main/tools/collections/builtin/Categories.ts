@@ -256,7 +256,7 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
     .default('all')
     .describe(
       parameterDescription({
-        description: '按 ContextOS 工具页状态过滤。',
+        description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。',
       })
     ),
   categoryIds: z
@@ -276,7 +276,7 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '只搜索这些外层工具分类组；分类组只用于发现/批量导入，会展开为现有 categoryIds，不引入新的权限边界。',
+          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
       })
     ),
   domainIds: z
@@ -338,7 +338,7 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
     .default('all')
     .describe(
       parameterDescription({
-        description: '按工具页状态过滤。',
+        description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。',
       })
     ),
   categoryIds: z
@@ -358,7 +358,7 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '只读取这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds。',
+          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
       })
     ),
   domainIds: z
@@ -418,7 +418,7 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
     .default('all')
     .describe(
       parameterDescription({
-        description: '按工具页状态过滤。',
+        description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。',
       })
     ),
   categoryIds: z
@@ -438,7 +438,7 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '只展开这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds，不改变底层能力标签语义。',
+          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
       })
     ),
   domainIds: z
@@ -513,7 +513,7 @@ const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；执行仍受 availability、能力、插件、workspace root 和审批状态约束。',
+          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；执行仍受 toolOsState、activation.dependencies、插件、workspace root 和审批状态约束。',
       })
     ),
   surface: z
@@ -604,7 +604,7 @@ const toolBatchSchema = z.object({
     .describe(
       parameterDescription({
         description:
-          '要批量发现、导入或移除的外层工具分类组；分类组会展开为现有工具分类。',
+          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
       })
     ),
   domainIds: z
@@ -650,7 +650,7 @@ const toolBatchSchema = z.object({
   availability: z
     .enum([...ToolDiscoveryAvailabilityValues, 'all'])
     .default('all')
-    .describe(parameterDescription({ description: '批量匹配的页状态过滤。' })),
+    .describe(parameterDescription({ description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。' })),
   detail: z
     .enum(['brief', 'schema_preview', 'full'])
     .default('brief')
@@ -1214,7 +1214,7 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
           capabilityId: activationCapabilityIdForCard(card),
           nextTool: 'tool_replace',
           notes: [
-            '能力页本身不是可执行工具；启用后重新查看目标工具页，按目标工具的 availability 和 schema 执行。',
+            '能力页本身不是可执行工具；启用后重新查看目标工具页，按目标工具的 toolOsState、activation 和 schema 执行。',
             'tool_read 可查看能力状态和依赖；需要执行任务时读取具体工具页的 inputSchema。',
           ],
         })
@@ -2215,7 +2215,7 @@ function buildSchemaPreview(
     surface: resolvedSchema?.profileId ?? requestedSurface ?? null,
     hasAuthoritativeSchema: isPresent(resolvedSchema),
     note: isPresent(resolvedSchema)
-      ? 'inputSchema 为真实参数结构；执行仍受 availability、能力、插件、workspace root 和审批状态约束。'
+      ? 'inputSchema 为真实参数结构；执行仍受 toolOsState、activation.dependencies、插件、workspace root 和审批状态约束。'
       : card.kind === 'tool'
         ? '当前注册表未返回 inputSchema；不要猜参数，先确认工具注册或换入后使用真实工具 schema。'
         : '非工具页没有 inputSchema；请读取其关联 tool 页。',
@@ -2235,7 +2235,7 @@ function buildFullToolReadDetails(
     forbidden: card.forbidden,
     schemaDescription: resolvedSchema?.description ?? null,
     readGuidance: [
-      'inputSchema 是参数契约；执行仍以 availability 和 activation.dependencies 为准，permissions 仅表示底层能力/风险标签。',
+      'inputSchema 是参数契约；执行仍以 toolOsState 和 activation.dependencies 为准，permissions 仅表示底层能力/风险标签。',
       oneShotGuidance,
       '需要连续调用时，用 tool_replace page-in 后下一轮直接调用真实工具。',
     ],
