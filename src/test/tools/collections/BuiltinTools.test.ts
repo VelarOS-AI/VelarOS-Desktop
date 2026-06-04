@@ -707,6 +707,290 @@ test('tool_batch plan returns replacement impact without mutating tool state', a
   assert.deepEqual(loadedToolNames, [])
 })
 
+test('tool_batch import expands workspace bundle to child capabilities', async () => {
+  const enabledCategories = new Set<ToolCategoryId>(['general'])
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'import',
+      categoryIds: ['workspace'],
+      reason: 'Need the complete workspace tool bundle',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => [...enabledCategories],
+        getBudgetOverrideToolNames: () => [],
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.add(category))
+          return [...enabledCategories]
+        },
+        enableToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_batch'],
+      listToolCategories: () => [
+        { category: { id: 'workspace', label: '工作区（全部）' }, enabled: false, tools: [] },
+        {
+          category: { id: 'workspace-inspect', label: '工作区检索' },
+          enabled: false,
+          tools: [
+            { name: 'velaros_workspace_read', description: 'Read files.', permissions: ['fs:read'] },
+          ],
+        },
+        {
+          category: { id: 'workspace-edit', label: '工作区修改' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_prepare_edit',
+              description: 'Prepare edits.',
+              permissions: ['fs:write'],
+            },
+          ],
+        },
+        {
+          category: { id: 'workspace-execute', label: '验证与执行' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_run_command',
+              description: 'Run workspace command.',
+              permissions: ['process:exec'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    resolvedPageIn: string[]
+    replaceResult: { enabledCapabilities: ToolCategoryId[] }
+  }
+
+  assert.deepEqual(result.resolvedPageIn, ['capability:workspace'])
+  assert.deepEqual(result.replaceResult.enabledCapabilities, [
+    'workspace-inspect',
+    'workspace-edit',
+    'workspace-execute',
+  ])
+  assert.equal(enabledCategories.has('workspace-inspect'), true)
+  assert.equal(enabledCategories.has('workspace-edit'), true)
+  assert.equal(enabledCategories.has('workspace-execute'), true)
+})
+
+test('tool_batch replace supports simultaneous page-in and page-out', async () => {
+  const loadedToolNames: string[] = ['old_tool']
+  const enabledCategories = new Set<ToolCategoryId>(['general', 'system-control'])
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'replace',
+      pageIn: ['tool:reveal_path'],
+      pageOut: ['tool:old_tool'],
+      reason: 'Swap system tools for the next turn',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => [...enabledCategories],
+        getBudgetOverrideToolNames: () => loadedToolNames,
+        enableToolCategories: () => [...enabledCategories],
+        enableToolNames: (toolNames: string[]) => {
+          loadedToolNames.push(...toolNames)
+          return loadedToolNames
+        },
+        disableToolNames: (toolNames: string[]) => {
+          for (const toolName of toolNames) {
+            const index = loadedToolNames.indexOf(toolName)
+            if (index >= 0) {
+              loadedToolNames.splice(index, 1)
+            }
+          }
+          return loadedToolNames
+        },
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_batch'],
+      listToolCategories: () => [
+        {
+          category: { id: 'system-control', label: '系统控制' },
+          enabled: true,
+          tools: [
+            { name: 'reveal_path', description: 'Reveal a path.', permissions: ['system:open'] },
+            { name: 'old_tool', description: 'Old system helper.', permissions: ['system:open'] },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    replaceResult: { preparedTools: string[]; pageOutTools: string[] }
+  }
+
+  assert.deepEqual(result.replaceResult.preparedTools, ['reveal_path'])
+  assert.deepEqual(result.replaceResult.pageOutTools, ['old_tool'])
+  assert.equal(loadedToolNames.includes('reveal_path'), true)
+  assert.equal(loadedToolNames.includes('old_tool'), false)
+})
+
+test('tool_batch remove disables non-protected categories and skips protected defaults', async () => {
+  const enabledCategories = new Set<ToolCategoryId>(['general', 'system-control'])
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'remove',
+      categoryIds: ['general', 'system-control'],
+      reason: 'Unload optional system tools',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => [...enabledCategories],
+        getBudgetOverrideToolNames: () => [],
+        disableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.delete(category))
+          return [...enabledCategories]
+        },
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_batch'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [{ name: 'tool_batch', description: 'Batch manager.', permissions: [] }],
+        },
+        {
+          category: {
+            id: 'system-control',
+            label: '系统控制',
+            description: '系统控制。',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: true,
+          tools: [
+            { name: 'reveal_path', description: 'Reveal a path.', permissions: ['system:open'] },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    replaceResult: {
+      disabledCapabilities: ToolCategoryId[]
+      skippedPages: string[]
+    }
+  }
+
+  assert.deepEqual(result.replaceResult.disabledCapabilities, ['system-control'])
+  assert.ok(result.replaceResult.skippedPages.includes('capability:general'))
+  assert.equal(enabledCategories.has('general'), true)
+  assert.equal(enabledCategories.has('system-control'), false)
+})
+
+test('tool_batch import reports plugin user action without enabling plugin-backed categories', async () => {
+  const enabledCategories = new Set<ToolCategoryId>(['general'])
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'import',
+      categoryIds: ['browser'],
+      reason: 'Need browser tools',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => [...enabledCategories],
+        getBudgetOverrideToolNames: () => [],
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.add(category))
+          return [...enabledCategories]
+        },
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_batch'],
+      listToolCategories: () => [
+        {
+          category: { id: 'browser', label: '浏览器' },
+          enabled: false,
+          tools: [
+            {
+              name: 'browser_click',
+              description: 'Click browser page.',
+              permissions: ['input:control'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    replaceResult: { requiresUserAction: string[]; enabledCapabilities: ToolCategoryId[] }
+  }
+
+  assert.ok(result.replaceResult.requiresUserAction.includes('capability:browser'))
+  assert.deepEqual(result.replaceResult.enabledCapabilities, [])
+  assert.equal(enabledCategories.has('browser'), false)
+})
+
+test('tool_batch import preserves workspace root recommendation for blocked workspace tools', async () => {
+  const result = (await builtinTools.tool_batch.execute(
+    {
+      action: 'import',
+      pageIds: ['tool:velaros_workspace_read'],
+      reason: 'Need to read workspace files',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_batch', 'workspace_roots'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            { name: 'workspace_roots', description: 'Manage workspace roots.', permissions: [] },
+          ],
+        },
+        {
+          category: { id: 'workspace-inspect', label: '工作区检索' },
+          enabled: false,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: 'Read workspace project files.',
+              permissions: ['fs:read'],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    replaceResult: { recommendedTools: string[]; blockedBy: string[]; nextTurnHint: string }
+  }
+
+  assert.deepEqual(result.replaceResult.recommendedTools, ['workspace_roots'])
+  assert.ok(result.replaceResult.blockedBy.includes('workspace.missing_root'))
+  assert.match(result.replaceResult.nextTurnHint, /workspace_roots/)
+})
+
 test('tool_replace page-in directly enableable tools enables their category and tool', async () => {
   const loadedToolNames: string[] = []
   const enabledCategories: ToolCategoryId[] = []

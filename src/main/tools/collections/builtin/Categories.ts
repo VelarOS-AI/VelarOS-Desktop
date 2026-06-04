@@ -1374,20 +1374,23 @@ function resolveToolBatchTargets(
       pages: result.pages,
     }
   })
+  const queryPageIds = queryResults.flatMap((entry) => entry.pages.map((page) => page.id))
+  const explicitPageIn = uniqueToolSpaceIds([...input.pageIds, ...input.pageIn])
+  const explicitPageOut = uniqueToolSpaceIds(input.pageOut)
 
   return {
     matchedCards: [...matchedCardsById.values()],
     explicitPageIds,
     missingPageIds: explicitPageIds.filter((id) => !cardsById.has(id)),
     queryResults,
-    resolvedPageIn: uniqueToolSpaceIds([
-      ...categoryCapabilityPageIds,
-      ...categoryPageIds,
-      ...input.pageIds,
-      ...input.pageIn,
-      ...queryResults.flatMap((entry) => entry.pages.map((page) => page.id)),
-    ]),
-    resolvedPageOut: uniqueToolSpaceIds(input.pageOut),
+    resolvedPageIn:
+      input.action === 'remove'
+        ? []
+        : uniqueToolSpaceIds([...categoryCapabilityPageIds, ...explicitPageIn, ...queryPageIds]),
+    resolvedPageOut:
+      input.action === 'remove'
+        ? uniqueToolSpaceIds([...categoryCapabilityPageIds, ...input.pageIds, ...input.pageOut])
+        : explicitPageOut,
   }
 }
 
