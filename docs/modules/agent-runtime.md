@@ -12,6 +12,7 @@
 
 - 执行 solo/query loop、stream turn、tool turn、history 写回和 compaction。
 - 构建 prompt/runtime state/reminder/coding memory context。
+- 构建 `AgentRunPlan` control-plane，统一记录工具暴露、ContextOS 预算、prompt reminder、recovery 和验证策略。
 - 执行工具队列、工具策略和 orchestrator policy。
 - 管理角色路由、skills、coding session 状态和自动验证。
 - 在 main 层把 workspace/system/browser/execution/memory/knowledge 能力装进 `ToolContext`。
@@ -31,6 +32,8 @@
 - `src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
 - `src/main/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt。
 - `packages/agent-runtime/src/agent/SoloLoop.ts`：solo stream loop。
+- `packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts`：把 `AgentRunPlan` 应用到 solo turn，集中处理工具暴露、bootstrap state 和 before-model reminders。
+- `packages/agent-runtime/src/agent/control-plane/**`：`AgentRunPlan`、intent/context/capability/recovery/prompt/verification planner 和 backend-only ledger。
 - `packages/agent-runtime/src/agent/QueryLoop.ts`：子 agent query loop。
 - `packages/agent-runtime/src/agent/TurnRunner.ts`、`StreamTurn.ts`、`QueryTurn.ts`：turn 执行。
 - `packages/agent-runtime/src/tools/Executor.ts`、`ExecutionPolicy.ts`：工具队列与执行策略。
@@ -44,6 +47,7 @@ ExecutionService / SubAgentDispatcher
   -> RunContext
   -> ToolContextBuilder.buildToolContext()
   -> SoloStreamLoop / QueryLoop                       packages/agent-runtime
+  -> SoloRunPlanPreparer / AgentRunPlan control-plane packages/agent-runtime
   -> TurnRunner / StreamTurn / QueryTurn              packages/agent-runtime
   -> ToolExecutor.enqueue()                           packages/agent-runtime
   -> ToolExecutionPolicy.prepareExecution()           packages/agent-runtime
@@ -157,6 +161,8 @@ ExecutionService / SubAgentDispatcher
 ## 测试锚点
 
 - `src/test/main/agent/ToolExecutor.test.ts`
+- `src/test/main/agent/control-plane/**`：`AgentRunPlan` 组成、ledger、intent/context/capability/recovery/prompt/verification planner。
+- `src/test/main/agent/SoloRunPlanPreparer.test.ts`：plan side effect application。
 - `src/test/main/agent/utils/AgentContextHelper.test.ts`（历史测试名，目标实现为 `ToolContextBuilder`）
 - `src/test/main/agent/utils/AgentHistoryHelper.test.ts`：history sanitize / compaction，含 `keptRecentTurns` 断言。
 - `src/test/main/agent/utils/AgentTurnHelper.test.ts`：连接重试、stream onError、retry 退避范围断言。

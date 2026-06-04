@@ -48,7 +48,7 @@
 - Modify: `packages/agent-runtime/src/agent/index.ts`
 - Test: `src/test/main/agent/control-plane/AgentRunPlanLedger.test.ts`
 
-- [ ] **Step 1: Write the failing ledger test**
+- [x] **Step 1: Write the failing ledger test**
 
 Create `src/test/main/agent/control-plane/AgentRunPlanLedger.test.ts`:
 
@@ -81,7 +81,7 @@ test('createAgentRunPlanLedgerEntry builds stable entries', () => {
 })
 ```
 
-- [ ] **Step 2: Run the test and verify it fails**
+- [x] **Step 2: Run the test and verify it fails**
 
 Run:
 
@@ -91,7 +91,7 @@ bun test src/test/main/agent/control-plane/AgentRunPlanLedger.test.ts
 
 Expected: FAIL because `createAgentRunPlanLedgerEntry` is not exported.
 
-- [ ] **Step 3: Add `AgentRunPlan.ts`**
+- [x] **Step 3: Add `AgentRunPlan.ts`**
 
 Create `packages/agent-runtime/src/agent/control-plane/AgentRunPlan.ts`:
 
@@ -247,7 +247,7 @@ export interface AgentRunPlannerInput<TToolContext = unknown> {
 }
 ```
 
-- [ ] **Step 4: Add `AgentRunPlanLedger.ts`**
+- [x] **Step 4: Add `AgentRunPlanLedger.ts`**
 
 Create `packages/agent-runtime/src/agent/control-plane/AgentRunPlanLedger.ts`:
 
@@ -273,7 +273,7 @@ export function createAgentRunPlanLedgerEntry(input: {
 }
 ```
 
-- [ ] **Step 5: Export the control-plane API**
+- [x] **Step 5: Export the control-plane API**
 
 Create `packages/agent-runtime/src/agent/control-plane/index.ts`:
 
@@ -304,7 +304,7 @@ export * from './control-plane'
 
 Place this near the other `export *` module exports.
 
-- [ ] **Step 6: Run the ledger test**
+- [x] **Step 6: Run the ledger test**
 
 Run:
 
@@ -314,7 +314,7 @@ bun test src/test/main/agent/control-plane/AgentRunPlanLedger.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 7: Run node typecheck**
+- [x] **Step 7: Run node typecheck**
 
 Run:
 
@@ -324,7 +324,7 @@ PATH="$PWD/node_modules/.bin:$PATH" bun run scripts:run typecheck:node
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/agent-runtime/src/agent/control-plane/AgentRunPlan.ts \
@@ -344,7 +344,7 @@ git commit -m "refactor: add agent run plan types"
 - Modify: `packages/agent-runtime/src/agent/control-plane/index.ts`
 - Test: `src/test/main/agent/control-plane/IntentPlanner.test.ts`
 
-- [ ] **Step 1: Write the failing intent tests**
+- [x] **Step 1: Write the failing intent tests**
 
 Create `src/test/main/agent/control-plane/IntentPlanner.test.ts`:
 
@@ -404,7 +404,7 @@ test('planAgentIntent marks browser and office request as multi-domain', () => {
 })
 ```
 
-- [ ] **Step 2: Run the tests and verify they fail**
+- [x] **Step 2: Run the tests and verify they fail**
 
 Run:
 
@@ -414,7 +414,7 @@ bun test src/test/main/agent/control-plane/IntentPlanner.test.ts
 
 Expected: FAIL because `planAgentIntent` does not exist.
 
-- [ ] **Step 3: Implement `IntentPlanner.ts`**
+- [x] **Step 3: Implement `IntentPlanner.ts`**
 
 Create `packages/agent-runtime/src/agent/control-plane/IntentPlanner.ts`:
 
@@ -548,7 +548,7 @@ export function buildIntentLedger(intent: AgentIntentPlan) {
 }
 ```
 
-- [ ] **Step 4: Export intent planner**
+- [x] **Step 4: Export intent planner**
 
 Modify `packages/agent-runtime/src/agent/control-plane/index.ts`:
 
@@ -557,7 +557,7 @@ export type { PlanAgentIntentInput } from './IntentPlanner'
 export { buildIntentLedger, planAgentIntent } from './IntentPlanner'
 ```
 
-- [ ] **Step 5: Run intent tests**
+- [x] **Step 5: Run intent tests**
 
 Run:
 
@@ -567,7 +567,7 @@ bun test src/test/main/agent/control-plane/IntentPlanner.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 6: Run bootstrap regression tests**
+- [x] **Step 6: Run bootstrap regression tests**
 
 Run:
 
@@ -577,7 +577,7 @@ bun test src/test/main/agent/ToolSpaceBootstrapPlanner.test.ts
 
 Expected: PASS. This confirms the new intent planner has not changed the current bootstrap behavior yet.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add packages/agent-runtime/src/agent/control-plane/IntentPlanner.ts \
@@ -596,7 +596,7 @@ git commit -m "refactor: add agent intent planner"
 - Modify: `packages/agent-runtime/src/agent/control-plane/index.ts`
 - Test: `src/test/main/agent/control-plane/ContextRecoveryPlanner.test.ts`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `src/test/main/agent/control-plane/ContextRecoveryPlanner.test.ts`:
 
@@ -646,7 +646,7 @@ test('planRecoveryRun disables ignored-tool retry without a forced tool', () => 
 })
 ```
 
-- [ ] **Step 2: Run the tests and verify they fail**
+- [x] **Step 2: Run the tests and verify they fail**
 
 Run:
 
@@ -656,7 +656,7 @@ bun test src/test/main/agent/control-plane/ContextRecoveryPlanner.test.ts
 
 Expected: FAIL because `planContextRun` and `planRecoveryRun` do not exist.
 
-- [ ] **Step 3: Implement `ContextRunPlanner.ts`**
+- [x] **Step 3: Implement `ContextRunPlanner.ts`**
 
 Create `packages/agent-runtime/src/agent/control-plane/ContextRunPlanner.ts`:
 
@@ -693,7 +693,7 @@ export function planContextRun(input: PlanContextRunInput): ContextRunPlan {
 }
 ```
 
-- [ ] **Step 4: Implement `RecoveryRunPlanner.ts`**
+- [x] **Step 4: Implement `RecoveryRunPlanner.ts`**
 
 Create `packages/agent-runtime/src/agent/control-plane/RecoveryRunPlanner.ts`:
 
@@ -731,7 +731,7 @@ export function planRecoveryRun(input: PlanRecoveryRunInput): RecoveryRunPlan {
 }
 ```
 
-- [ ] **Step 5: Export the planners**
+- [x] **Step 5: Export the planners**
 
 Modify `packages/agent-runtime/src/agent/control-plane/index.ts`:
 
@@ -742,7 +742,7 @@ export type { PlanRecoveryRunInput } from './RecoveryRunPlanner'
 export { planRecoveryRun } from './RecoveryRunPlanner'
 ```
 
-- [ ] **Step 6: Run tests**
+- [x] **Step 6: Run tests**
 
 Run:
 
@@ -752,7 +752,7 @@ bun test src/test/main/agent/control-plane/ContextRecoveryPlanner.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 7: Run typecheck**
+- [x] **Step 7: Run typecheck**
 
 Run:
 
@@ -762,7 +762,7 @@ PATH="$PWD/node_modules/.bin:$PATH" bun run scripts:run typecheck:node
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/agent-runtime/src/agent/control-plane/ContextRunPlanner.ts \
@@ -781,7 +781,7 @@ git commit -m "refactor: add context and recovery planners"
 - Modify: `packages/agent-runtime/src/agent/control-plane/index.ts`
 - Test: `src/test/main/agent/control-plane/CapabilityRunPlanner.test.ts`
 
-- [ ] **Step 1: Write the failing capability tests**
+- [x] **Step 1: Write the failing capability tests**
 
 Create `src/test/main/agent/control-plane/CapabilityRunPlanner.test.ts`:
 
@@ -893,7 +893,7 @@ test('planCapabilityRun does not pass illegal forced toolChoice when discovery t
 })
 ```
 
-- [ ] **Step 2: Run the tests and verify they fail**
+- [x] **Step 2: Run the tests and verify they fail**
 
 Run:
 
@@ -903,7 +903,7 @@ bun test src/test/main/agent/control-plane/CapabilityRunPlanner.test.ts
 
 Expected: FAIL because `planCapabilityRun` does not exist.
 
-- [ ] **Step 3: Implement `CapabilityRunPlanner.ts`**
+- [x] **Step 3: Implement `CapabilityRunPlanner.ts`**
 
 Create `packages/agent-runtime/src/agent/control-plane/CapabilityRunPlanner.ts`:
 
@@ -1109,7 +1109,7 @@ export function planCapabilityRun(input: PlanCapabilityRunInput): CapabilityRunP
 export { resolveProtectedTools, resolveToolCategoriesForExposure }
 ```
 
-- [ ] **Step 4: Export capability planner**
+- [x] **Step 4: Export capability planner**
 
 Modify `packages/agent-runtime/src/agent/control-plane/index.ts`:
 
@@ -1122,7 +1122,7 @@ export {
 } from './CapabilityRunPlanner'
 ```
 
-- [ ] **Step 5: Run capability tests**
+- [x] **Step 5: Run capability tests**
 
 Run:
 
@@ -1132,7 +1132,7 @@ bun test src/test/main/agent/control-plane/CapabilityRunPlanner.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 6: Run existing bootstrap and run-profile tests**
+- [x] **Step 6: Run existing bootstrap and run-profile tests**
 
 Run:
 
@@ -1142,7 +1142,7 @@ bun test src/test/main/agent/ToolSpaceBootstrapPlanner.test.ts src/test/main/age
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add packages/agent-runtime/src/agent/control-plane/CapabilityRunPlanner.ts \
@@ -1160,7 +1160,7 @@ git commit -m "refactor: add capability run planner"
 - Modify: `packages/agent-runtime/src/agent/control-plane/index.ts`
 - Test: `src/test/main/agent/control-plane/AgentRunPlanner.test.ts`
 
-- [ ] **Step 1: Write the failing composed planner test**
+- [x] **Step 1: Write the failing composed planner test**
 
 Create `src/test/main/agent/control-plane/AgentRunPlanner.test.ts`:
 
@@ -1230,7 +1230,7 @@ test('buildAgentRunPlan composes a workspace discovery run plan', () => {
 })
 ```
 
-- [ ] **Step 2: Run the test and verify it fails**
+- [x] **Step 2: Run the test and verify it fails**
 
 Run:
 
@@ -1240,7 +1240,7 @@ bun test src/test/main/agent/control-plane/AgentRunPlanner.test.ts
 
 Expected: FAIL because `buildAgentRunPlan` does not exist.
 
-- [ ] **Step 3: Implement `AgentRunPlanner.ts`**
+- [x] **Step 3: Implement `AgentRunPlanner.ts`**
 
 Create `packages/agent-runtime/src/agent/control-plane/AgentRunPlanner.ts`:
 
@@ -1358,7 +1358,7 @@ export function buildAgentRunPlan(input: BuildAgentRunPlanInput): AgentRunPlan {
 }
 ```
 
-- [ ] **Step 4: Export composed planner**
+- [x] **Step 4: Export composed planner**
 
 Modify `packages/agent-runtime/src/agent/control-plane/index.ts`:
 
@@ -1367,7 +1367,7 @@ export type { BuildAgentRunPlanInput } from './AgentRunPlanner'
 export { buildAgentRunPlan } from './AgentRunPlanner'
 ```
 
-- [ ] **Step 5: Run composed planner test**
+- [x] **Step 5: Run composed planner test**
 
 Run:
 
@@ -1377,7 +1377,7 @@ bun test src/test/main/agent/control-plane/AgentRunPlanner.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 6: Run all control-plane tests**
+- [x] **Step 6: Run all control-plane tests**
 
 Run:
 
@@ -1387,7 +1387,7 @@ bun test src/test/main/agent/control-plane
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add packages/agent-runtime/src/agent/control-plane/AgentRunPlanner.ts \
@@ -1405,7 +1405,7 @@ git commit -m "refactor: compose agent run planner"
 - Modify: `src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts`
 - Test: existing SoloLoop bootstrap test
 
-- [ ] **Step 1: Extend the existing SoloLoop test to assert plan-shaped telemetry**
+- [x] **Step 1: Extend the existing SoloLoop test to assert plan-shaped telemetry**
 
 Modify `createRunContextHelper().buildTurnContextPayload` in `src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts` only if `SoloLoop` includes plan ledger in turn context. For the first backend-only pass, keep the existing test and add one assertion that still matters:
 
@@ -1416,7 +1416,7 @@ assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
 
 These assertions already exist. Do not add renderer telemetry expectations in this task.
 
-- [ ] **Step 2: Import the composed planner in `SoloLoop.ts`**
+- [x] **Step 2: Import the composed planner in `SoloLoop.ts`**
 
 Modify `packages/agent-runtime/src/agent/SoloLoop.ts` imports:
 
@@ -1426,7 +1426,7 @@ import { buildAgentRunPlan, type ToolSpaceBootstrapState } from './control-plane
 
 Keep `markToolSpaceBootstrapDiscoverySatisfied` imported from `ToolSpaceBootstrapPlanner` for this phase, because successful tool-use state mutation still happens after stream execution.
 
-- [ ] **Step 3: Replace inline planning block with `buildAgentRunPlan`**
+- [x] **Step 3: Replace inline planning block with `buildAgentRunPlan`**
 
 In `SoloLoop.execute`, after `runProfile` is resolved and automatic categories are enabled, replace the inline `bootstrapPlan`, `zoneAllocation`, `toolExposure`, `bootstrapToolChoice`, and `promptBudget` calculation with:
 
@@ -1511,7 +1511,7 @@ const toolExposure = {
 }
 ```
 
-- [ ] **Step 4: Update ignored forced-discovery fallback to use `runPlan.recovery`**
+- [x] **Step 4: Update ignored forced-discovery fallback to use `runPlan.recovery`**
 
 Replace:
 
@@ -1536,7 +1536,7 @@ const bootstrapReminder = runPlan.prompt.internalReminders.find(
 )?.text
 ```
 
-- [ ] **Step 5: Run SoloLoop bootstrap test**
+- [x] **Step 5: Run SoloLoop bootstrap test**
 
 Run:
 
@@ -1546,7 +1546,7 @@ bun test src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts
 
 Expected: PASS. The model still receives `tool_find` first, workspace-inspect is still preloaded, and ignored tool choice retries once.
 
-- [ ] **Step 6: Run wider regression tests**
+- [x] **Step 6: Run wider regression tests**
 
 Run:
 
@@ -1556,7 +1556,7 @@ bun test src/test/main/agent/control-plane src/test/main/agent/ToolSpaceBootstra
 
 Expected: PASS.
 
-- [ ] **Step 7: Run node typecheck**
+- [x] **Step 7: Run node typecheck**
 
 Run:
 
@@ -1566,7 +1566,7 @@ PATH="$PWD/node_modules/.bin:$PATH" bun run scripts:run typecheck:node
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/agent-runtime/src/agent/SoloLoop.ts \
@@ -1583,7 +1583,7 @@ git commit -m "refactor: route solo loop through agent run plan"
 - Modify: `packages/core/src/types/index.ts` only if turn context payload needs a typed optional field
 - Test: `src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts`
 
-- [ ] **Step 1: Add a backend-only assertion to the SoloLoop test**
+- [x] **Step 1: Add a backend-only assertion to the SoloLoop test**
 
 Modify `createEvents` in `src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts` to capture turn contexts:
 
@@ -1621,7 +1621,7 @@ assert.ok(
 )
 ```
 
-- [ ] **Step 2: Run test and verify it fails**
+- [x] **Step 2: Run test and verify it fails**
 
 Run:
 
@@ -1631,7 +1631,7 @@ bun test src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts
 
 Expected: FAIL because `controlPlaneLedger` is not included.
 
-- [ ] **Step 3: Add ledger to turn context payload**
+- [x] **Step 3: Add ledger to turn context payload**
 
 When calling `buildTurnContextPayload` in `SoloLoop.ts`, pass an extra optional field if the helper accepts passthrough args. If it does not, append after building:
 
@@ -1647,7 +1647,7 @@ args.events.emitTurnContext({
 
 Do not add renderer UI rendering in this task.
 
-- [ ] **Step 4: Run test**
+- [x] **Step 4: Run test**
 
 Run:
 
@@ -1657,7 +1657,7 @@ bun test src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts
 
 Expected: PASS.
 
-- [ ] **Step 5: Run targeted verification**
+- [x] **Step 5: Run targeted verification**
 
 Run:
 
@@ -1668,7 +1668,7 @@ PATH="$PWD/node_modules/.bin:$PATH" bun run scripts:run typecheck:node
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/agent-runtime/src/agent/SoloLoop.ts \
@@ -1684,7 +1684,7 @@ git commit -m "refactor: emit agent run plan ledger"
 - Modify: `docs/superpowers/specs/2026-06-03-agent-runtime-control-plane-design.md` only if implementation decisions differ from the spec
 - Modify: `docs/architecture-map.md` only if it already tracks agent runtime package responsibilities
 
-- [ ] **Step 1: Run full targeted regression**
+- [x] **Step 1: Run full targeted regression**
 
 Run:
 
@@ -1698,7 +1698,7 @@ bun test src/test/main/agent/control-plane \
 
 Expected: PASS.
 
-- [ ] **Step 2: Run node typecheck**
+- [x] **Step 2: Run node typecheck**
 
 Run:
 
@@ -1708,7 +1708,7 @@ PATH="$PWD/node_modules/.bin:$PATH" bun run scripts:run typecheck:node
 
 Expected: PASS.
 
-- [ ] **Step 3: Inspect git status**
+- [x] **Step 3: Inspect git status**
 
 Run:
 
@@ -1718,7 +1718,7 @@ git status --short
 
 Expected: Only files touched by these tasks plus pre-existing unrelated workspace changes. Do not stage unrelated files.
 
-- [ ] **Step 4: Commit docs if changed**
+- [x] **Step 4: Commit docs if changed**
 
 If implementation required doc updates:
 
@@ -1729,7 +1729,7 @@ git commit -m "docs: update agent runtime control plane notes"
 
 If docs did not change, skip this step.
 
-- [ ] **Step 5: Final summary**
+- [x] **Step 5: Final summary**
 
 Report:
 
@@ -1737,3 +1737,13 @@ Report:
 - tests run,
 - behavior intentionally unchanged,
 - remaining follow-ups: fold `ToolSpaceBootstrapPlanner` into `IntentPlanner`, add empty high-input output recovery, and expose ledger in renderer debug UI.
+
+## Completion Evidence
+
+Completed on `main`.
+
+- Control-plane implementation exists under `packages/agent-runtime/src/agent/control-plane/**`.
+- `SoloStreamLoop` uses `prepareSoloRunPlanForTurn` and emits backend-only `controlPlaneLedger`.
+- Targeted regression passed:
+  `bun test src/test/main/agent/control-plane src/test/main/agent/ToolSpaceBootstrapPlanner.test.ts src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts src/test/main/agent/RunProfile.test.ts src/test/tools/collections/BuiltinTools.test.ts`.
+- Typecheck passed: `bun run scripts:run typecheck:node`.

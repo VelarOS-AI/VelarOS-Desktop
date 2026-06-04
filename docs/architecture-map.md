@@ -87,6 +87,7 @@ AgentRunner.streamSoloWorker()
   -> ToolContextBuilder.buildToolContext()
   -> SoloProfile.resolve()
   -> SoloStreamLoop.execute()                         packages/agent-runtime
+  -> SoloRunPlanPreparer / AgentRunPlan control-plane packages/agent-runtime
   -> TurnRunner / StreamTurn / StreamConsumer          packages/agent-runtime
   -> ToolExecutor.enqueue()                            packages/agent-runtime
   -> ToolExecutionPolicy.prepareExecution()            packages/agent-runtime
@@ -95,6 +96,11 @@ AgentRunner.streamSoloWorker()
 ```
 
 `src/main/agent` 现在主要是宿主装配层：把 Electron/main 的 workspace、system、browser、execution、memory、knowledge 注入给包里的通用 loop。
+
+Solo turn 的工具暴露、ContextOS 预算、prompt reminder、forced-discovery recovery 和 backend-only ledger 由
+`packages/agent-runtime/src/agent/control-plane/**` 产出 `AgentRunPlan`，再通过
+`SoloRunPlanPreparer` 应用到 `SoloStreamLoop`。这条 control-plane 是包内策略层，不直接依赖 Electron/main
+service，也不直接渲染 UI。
 
 ## 子 Agent 派发
 

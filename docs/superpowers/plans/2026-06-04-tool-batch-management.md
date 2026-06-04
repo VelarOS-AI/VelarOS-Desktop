@@ -55,7 +55,7 @@
 - Modify: `packages/core/src/constants/toolMetadataCatalog.ts`
 - Modify: `src/main/tools/collections/builtin/Categories.tool.ts`
 
-- [ ] **Step 1: Write the failing registration test**
+- [x] **Step 1: Write the failing registration test**
 
 Add this test after `test('tool space protocol replaces retired discovery tools', ...)` in `src/test/tools/collections/BuiltinTools.test.ts`:
 
@@ -83,7 +83,7 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
 })
 ```
 
-- [ ] **Step 2: Write the failing metadata tests**
+- [x] **Step 2: Write the failing metadata tests**
 
 In `src/test/tools/ToolCollections.test.ts`, update the existing resident/render assertions:
 
@@ -131,7 +131,7 @@ test('tool space methods use semantic render kinds with generic wrench fallback'
 })
 ```
 
-- [ ] **Step 3: Update exact resident fixtures to expect `tool_batch`**
+- [x] **Step 3: Update exact resident fixtures to expect `tool_batch`**
 
 In `src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts`, change the local fixture:
 
@@ -159,7 +159,7 @@ to:
 ['tool_reflect', 'tool_batch', 'tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace']
 ```
 
-- [ ] **Step 4: Run registration tests and verify they fail**
+- [x] **Step 4: Run registration tests and verify they fail**
 
 Run:
 
@@ -170,7 +170,7 @@ bun test src/test/tools/ToolCollections.test.ts -t 'resident tool constants|tool
 
 Expected: fail because `builtinTools.tool_batch` is undefined and `ToolSpaceKernelToolNames` does not include `tool_batch`.
 
-- [ ] **Step 5: Add resident constants and metadata**
+- [x] **Step 5: Add resident constants and metadata**
 
 In `packages/core/src/constants/residentTools.ts`, update `ToolSpaceKernelToolNames`:
 
@@ -198,7 +198,7 @@ In `packages/core/src/constants/toolMetadataCatalog.ts`, replace the current Too
   metadataEntry('tool_replace', toolSpaceMethodMetadata(7, 'tool-replace')),
 ```
 
-- [ ] **Step 6: Add a temporary schema export and tool registration**
+- [x] **Step 6: Add a temporary schema export and tool registration**
 
 In `src/main/tools/collections/builtin/Categories.ts`, add this schema near the other ToolOS method schemas:
 
@@ -364,7 +364,7 @@ const categoriesTools = {
 }
 ```
 
-- [ ] **Step 7: Run registration tests and verify they pass**
+- [x] **Step 7: Run registration tests and verify they pass**
 
 Run:
 
@@ -375,7 +375,7 @@ bun test src/test/tools/ToolCollections.test.ts -t 'resident tool constants|tool
 
 Expected: pass.
 
-- [ ] **Step 8: Commit Task 1**
+- [x] **Step 8: Commit Task 1**
 
 ```bash
 git add \
@@ -398,7 +398,7 @@ git commit -m "feat: register tool batch manager"
 - Modify: `src/test/tools/collections/BuiltinTools.test.ts`
 - Modify: `src/main/tools/collections/builtin/Categories.ts`
 
-- [ ] **Step 1: Write failing tests for `discover` and `read`**
+- [x] **Step 1: Write failing tests for `discover` and `read`**
 
 Add these tests near the existing `tool_find` and `tool_read` tests in `src/test/tools/collections/BuiltinTools.test.ts`:
 
@@ -525,7 +525,7 @@ test('tool_batch read returns schema previews for multiple tool pages', async ()
 })
 ```
 
-- [ ] **Step 2: Run tests and verify they fail**
+- [x] **Step 2: Run tests and verify they fail**
 
 Run:
 
@@ -535,7 +535,7 @@ bun test src/test/tools/collections/BuiltinTools.test.ts -t 'tool_batch discover
 
 Expected: fail because `runToolBatch` returns empty arrays and no `queryResults` or `readResult`.
 
-- [ ] **Step 3: Add batch summary and grouping helpers**
+- [x] **Step 3: Add batch summary and grouping helpers**
 
 In `src/main/tools/collections/builtin/Categories.ts`, add these helpers after `summarizeToolSpacePageRef`:
 
@@ -582,7 +582,7 @@ function pageIdsForCategories(categoryIds: readonly ToolCategoryId[]): string[] 
 }
 ```
 
-- [ ] **Step 4: Add target resolution for non-mutating actions**
+- [x] **Step 4: Add target resolution for non-mutating actions**
 
 Add this helper below the grouping helpers:
 
@@ -670,7 +670,7 @@ function resolveToolBatchTargets(
 }
 ```
 
-- [ ] **Step 5: Implement `discover` and `read` in `runToolBatch`**
+- [x] **Step 5: Implement `discover` and `read` in `runToolBatch`**
 
 Replace the temporary `runToolBatch` body with:
 
@@ -743,7 +743,7 @@ export async function runToolBatch(
 }
 ```
 
-- [ ] **Step 6: Run focused tests**
+- [x] **Step 6: Run focused tests**
 
 Run:
 
@@ -753,7 +753,7 @@ bun test src/test/tools/collections/BuiltinTools.test.ts -t 'tool_batch discover
 
 Expected: pass.
 
-- [ ] **Step 7: Commit Task 2**
+- [x] **Step 7: Commit Task 2**
 
 ```bash
 git add src/main/tools/collections/builtin/Categories.ts src/test/tools/collections/BuiltinTools.test.ts
@@ -768,7 +768,7 @@ git commit -m "feat: add tool batch discovery"
 - Modify: `src/test/tools/collections/BuiltinTools.test.ts`
 - Modify: `src/main/tools/collections/builtin/Categories.ts`
 
-- [ ] **Step 1: Write the failing dry-run test**
+- [x] **Step 1: Write the failing dry-run test**
 
 Add this test near the `tool_replace page-in directly enableable tools...` test:
 
@@ -842,7 +842,7 @@ test('tool_batch plan returns replacement impact without mutating tool state', a
 })
 ```
 
-- [ ] **Step 2: Run the dry-run test and verify it fails**
+- [x] **Step 2: Run the dry-run test and verify it fails**
 
 Run:
 
@@ -852,7 +852,7 @@ bun test src/test/tools/collections/BuiltinTools.test.ts -t 'tool_batch plan ret
 
 Expected: fail because `runToolBatch` has no `replaceResult`.
 
-- [ ] **Step 3: Refactor replacement into a dry-run capable helper**
+- [x] **Step 3: Refactor replacement into a dry-run capable helper**
 
 In `src/main/tools/collections/builtin/Categories.ts`, replace the start of `replaceToolSpacePages` with a new internal helper:
 
@@ -943,7 +943,7 @@ async function previewToolSpacePagesReplacement(
 }
 ```
 
-- [ ] **Step 4: Wire `plan` and dry-run mutating actions**
+- [x] **Step 4: Wire `plan` and dry-run mutating actions**
 
 In `runToolBatch`, before the final return, add:
 
@@ -985,7 +985,7 @@ In `runToolBatch`, before the final return, add:
   }
 ```
 
-- [ ] **Step 5: Run dry-run and existing replace tests**
+- [x] **Step 5: Run dry-run and existing replace tests**
 
 Run:
 
@@ -995,7 +995,7 @@ bun test src/test/tools/collections/BuiltinTools.test.ts -t 'tool_batch plan ret
 
 Expected: pass. The existing `tool_replace` behavior must remain unchanged.
 
-- [ ] **Step 6: Commit Task 3**
+- [x] **Step 6: Commit Task 3**
 
 ```bash
 git add src/main/tools/collections/builtin/Categories.ts src/test/tools/collections/BuiltinTools.test.ts
@@ -1010,7 +1010,7 @@ git commit -m "feat: add tool batch dry run"
 - Modify: `src/test/tools/collections/BuiltinTools.test.ts`
 - Modify: `src/main/tools/collections/builtin/Categories.ts`
 
-- [ ] **Step 1: Write import test for workspace bundle expansion**
+- [x] **Step 1: Write import test for workspace bundle expansion**
 
 Add this test near the dry-run test:
 
@@ -1077,7 +1077,7 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
 })
 ```
 
-- [ ] **Step 2: Write replace and remove tests**
+- [x] **Step 2: Write replace and remove tests**
 
 Add:
 
@@ -1192,7 +1192,7 @@ test('tool_batch remove disables non-protected categories and skips protected de
 })
 ```
 
-- [ ] **Step 3: Write plugin and missing workspace root tests**
+- [x] **Step 3: Write plugin and missing workspace root tests**
 
 Add:
 
@@ -1288,7 +1288,7 @@ test('tool_batch import preserves workspace root recommendation for blocked work
 })
 ```
 
-- [ ] **Step 4: Run new mutating-action tests and verify they fail if behavior is incomplete**
+- [x] **Step 4: Run new mutating-action tests and verify they fail if behavior is incomplete**
 
 Run:
 
@@ -1298,7 +1298,7 @@ bun test src/test/tools/collections/BuiltinTools.test.ts -t 'tool_batch import|t
 
 Expected before implementation completion: failures in workspace capability resolution, plugin handling, or removal resolution if the previous helper only handled explicit page ids.
 
-- [ ] **Step 5: Adjust `resolveToolBatchTargets` for action-specific page-in/page-out**
+- [x] **Step 5: Adjust `resolveToolBatchTargets` for action-specific page-in/page-out**
 
 In `resolveToolBatchTargets`, replace the `pageIn` / `pageOut` construction with:
 
@@ -1326,7 +1326,7 @@ In `resolveToolBatchTargets`, replace the `pageIn` / `pageOut` construction with
 
 Keep `workspace` unexpanded at the page-id level as `capability:workspace`; `replaceToolSpacePages` already expands it into child categories.
 
-- [ ] **Step 6: Run all focused built-in ToolOS tests**
+- [x] **Step 6: Run all focused built-in ToolOS tests**
 
 Run:
 
@@ -1336,7 +1336,7 @@ bun test src/test/tools/collections/BuiltinTools.test.ts -t 'tool_batch|tool_rep
 
 Expected: pass.
 
-- [ ] **Step 7: Commit Task 4**
+- [x] **Step 7: Commit Task 4**
 
 ```bash
 git add src/main/tools/collections/builtin/Categories.ts src/test/tools/collections/BuiltinTools.test.ts
@@ -1359,7 +1359,7 @@ git commit -m "feat: implement tool batch mutations"
 - Modify: `src/test/main/agent/SoloModeAgentProfile.test.ts`
 - Modify: `src/test/tools/ToolCollections.test.ts`
 
-- [ ] **Step 1: Write prompt and localization tests**
+- [x] **Step 1: Write prompt and localization tests**
 
 In `src/test/main/agent/prompts/PromptSegmentCatalog.test.ts`, add or update assertions where capability hints currently assert `tool_map`:
 
@@ -1386,7 +1386,7 @@ In `src/test/tools/ToolCollections.test.ts`, extend renderer metadata expectatio
 assert.equal(inferToolRenderKind('tool_batch'), 'tool-catalog')
 ```
 
-- [ ] **Step 2: Run prompt tests and verify they fail**
+- [x] **Step 2: Run prompt tests and verify they fail**
 
 Run:
 
@@ -1398,7 +1398,7 @@ bun test src/test/main/agent/SoloModeAgentProfile.test.ts -t 'tool'
 
 Expected: fail because prompt text does not mention `tool_batch`.
 
-- [ ] **Step 3: Update runtime prompt guidance**
+- [x] **Step 3: Update runtime prompt guidance**
 
 In `packages/agent-runtime/src/prompts/catalog.ts`, update the ToolOS guidance string to this shape:
 
@@ -1424,7 +1424,7 @@ In `src/main/agent/SubAgentDispatcher.ts`, update the sub-agent guidance string 
 缺一类工具或多个相关工具时先用 tool_batch；只缺单个窄工具时再用 tool_map/tool_find/tool_page 查状态和 read 指针
 ```
 
-- [ ] **Step 4: Add renderer localization**
+- [x] **Step 4: Add renderer localization**
 
 In `src/renderer/src/i18n/messages/en-US.ts`, add beside the other ToolOS labels:
 
@@ -1451,7 +1451,7 @@ Add:
       tool_batch: '批量发现、读取、导入、替换或移除 ContextOS 工具页，并保留 ToolOS 授权和下一轮生效规则。',
 ```
 
-- [ ] **Step 5: Run focused prompt/localization tests**
+- [x] **Step 5: Run focused prompt/localization tests**
 
 Run:
 
@@ -1464,7 +1464,7 @@ bun test src/test/tools/ToolCollections.test.ts -t 'tool space methods|resident 
 
 Expected: pass.
 
-- [ ] **Step 6: Run full focused verification for this feature**
+- [x] **Step 6: Run full focused verification for this feature**
 
 Run:
 
@@ -1481,7 +1481,7 @@ bun run scripts:run typecheck:node
 
 Expected: all pass.
 
-- [ ] **Step 7: Commit Task 5**
+- [x] **Step 7: Commit Task 5**
 
 ```bash
 git add \
@@ -1518,3 +1518,12 @@ git commit -m "docs: guide agents to tool batch"
 - Verification:
   - Focused Bun tests run after each task.
   - `bun run scripts:run typecheck:node` runs after final prompt/localization changes.
+
+## Completion Evidence
+
+Completed on `main`.
+
+- Resident `tool_batch` is registered as the ToolOS batch manager.
+- Batch discover/read/plan/import/replace/remove behavior is implemented with the existing ToolOS replacement rules.
+- Prompt guidance and renderer localization prefer `tool_batch` for category or multi-tool workflows.
+- Focused regression and `typecheck:node` / `typecheck:web` passed after merge.

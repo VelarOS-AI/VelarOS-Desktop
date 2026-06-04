@@ -390,14 +390,20 @@ Renderer changes can wait until backend tests prove the ledger is useful.
 - `packages/agent-runtime/src/agent/control-plane/AgentRunPlan.ts`
 - `packages/agent-runtime/src/agent/control-plane/AgentRunPlanner.ts`
 - `packages/agent-runtime/src/agent/control-plane/AgentRunPlanLedger.ts`
+- `packages/agent-runtime/src/agent/control-plane/AgentRunPlanLedgerPlanner.ts`
 - `packages/agent-runtime/src/agent/control-plane/IntentPlanner.ts`
 - `packages/agent-runtime/src/agent/control-plane/CapabilityRunPlanner.ts`
 - `packages/agent-runtime/src/agent/control-plane/ContextRunPlanner.ts`
+- `packages/agent-runtime/src/agent/control-plane/PromptRunPlanner.ts`
 - `packages/agent-runtime/src/agent/control-plane/RecoveryRunPlanner.ts`
-- `packages/agent-runtime/src/agent/control-plane/VerificationRunPlanner.ts`
+- Verification planning is implemented as `AgentRunPlanComposer.buildVerification()` rather than a separate file.
+- `packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts`
 - `src/test/main/agent/control-plane/AgentRunPlanner.test.ts`
 - `src/test/main/agent/control-plane/CapabilityRunPlanner.test.ts`
 - `src/test/main/agent/control-plane/RecoveryRunPlanner.test.ts`
+- `src/test/main/agent/control-plane/PromptRunPlanner.test.ts`
+- `src/test/main/agent/control-plane/VerificationRunPlanner.test.ts`
+- `src/test/main/agent/SoloRunPlanPreparer.test.ts`
 
 ## Files To Modify
 
@@ -459,6 +465,15 @@ Renderer changes can wait until backend tests prove the ledger is useful.
   - `bun test src/test/main/agent/SoloLoopToolSpaceBootstrap.test.ts src/test/main/agent/RunProfile.test.ts src/test/tools/collections/BuiltinTools.test.ts`
 - Node typecheck passes:
   - `PATH="$PWD/node_modules/.bin:$PATH" bun run scripts:run typecheck:node`
+
+## Implementation Status
+
+Completed on `main` as a behavior-preserving migration:
+
+- `SoloStreamLoop` now obtains turn policy through `prepareSoloRunPlanForTurn`, which builds an `AgentRunPlan` and applies capability requests, resident tools, bootstrap state, prompt budget, and before-model reminders in one path.
+- `control-plane/**` owns intent, context budget, capability exposure/page-faults, prompt reminders, recovery rules, verification gates, and typed ledger composition.
+- The first ledger is backend-only: `SoloLoop` emits `controlPlaneLedger` on the turn context payload, with no renderer UI rendering change.
+- `ToolSpaceBootstrapPlanner` remains as a compatibility helper behind capability planning. Folding it fully into `IntentPlanner`, adding empty high-input output recovery, and rendering the ledger in debug UI remain explicit follow-ups.
 
 ## Open Questions
 
