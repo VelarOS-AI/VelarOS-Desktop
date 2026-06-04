@@ -1,0 +1,102 @@
+import { electronApp, is } from '@electron-toolkit/utils'
+import { app, session, shell } from 'electron'
+
+import { IpcChannel } from '@velaros/ipc'
+import { airJellyGatewayClient } from '@velaros/model-runtime'
+
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
+import { typedIpc } from '../ipc/TypedIpc'
+import { storagePathService } from '../storage/core/PathService'
+
+import { backendLogNotificationTransport, mainFileLog } from './FileLog'
+
+interface MainProcessEnvironmentOptions {
+  appDisplayName: string
+}
+
+interface PrepareAfterReadyOptions {
+  applyDockIcon?: () => void
+}
+
+/**
+ * Electron 主进程运行环境配置。
+ *
+ * 负责 app 路径、日志、平台元数据、model-runtime 宿主注入和 renderer 权限策略；
+ * 不创建窗口、不装配业务服务、不处理退出信号。
+ */
+class MainProcessEnvironment {
+  private readonly log = Log.tag('MainEnv')
+
+  constructor(private readonly options: MainProcessEnvironmentOptions) {}
+
+  /** app ready 之前：固定 userData 与应用显示名。 */
+  public prepareBeforeReady(): void {
+    app.setName(this.options.appDisplayName)
+    app.setPath('userData', storagePathService.getElectronUserDataDir())
+  }
+
+  /** app ready 之后：日志、元数据、运行时宿主与 renderer 权限。 */
+  public prepareAfterReady({ applyDockIcon }: PrepareAfterReadyOptions = {}): void {
+    this.configureLogging()
+    this.configureApplicationMetadata(applyDockIcon)
+    this.configureModelRuntimeHost()
+    this.configureRendererPermissions()
+    this.registerAppIpcHandlers()
+  }
+
+  private configureLogging(): void {
+    const logLevel = mainFileLog.resolveMainLogLevel(is.dev)
+    Log.configure({
+      appName: this.options.appDisplayName,
+      serviceName: 'main',
+      environment: is.dev ? 'development' : 'production',
+      platform: 'electron-main',
+      level: logLevel,
+    })
+    const logsDir = storagePathService.getLogsDir()
+    app.setAppLogsPath(logsDir)
+    const mainLogPath = storagePathService.getMainLogPath()
+    Log.tryAddTransport(
+      mainFileLog.createTransport({
+        filePath: mainLogPath,
+        minLevel: logLevel,
+        accepts: (record) => record.kind === 'message',
+      })
+    )
+    if (is.dev) {
+      Log.tryAddTransport(backendLogNotificationTransport.createTransport())
+    }
+    this.log.info('file logging enabled', { path: mainLogPath, level: logLevel })
+  }
+
+  private configureApplicationMetadata(applyDockIcon?: () => void): void {
+    electronApp.setAppUserModelId('com.velaros.desktop')
+    applyDockIcon?.()
+    this.log.info('app ready', {
+      version: app.getVersion(),
+      platform: platformCompatibility.getPlatform(),
+    })
+  }
+
+  private configureModelRuntimeHost(): void {
+    airJellyGatewayClient.configureHost({
+      openExternal: (url) => shell.openExternal(url),
+      getUserDataPath: () => app.getPath('userData'),
+      getAppVersion: () => app.getVersion(),
+    })
+  }
+
+  private configureRendererPermissions(): void {
+    session.defaultSession.setPermissionCheckHandler(() => true)
+    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+      callback(true)
+    })
+  }
+
+  private registerAppIpcHandlers(): void {
+    typedIpc.main.handle(IpcChannel.App_GetVersion, () => app.getVersion())
+  }
+}
+
+export { MainProcessEnvironment }

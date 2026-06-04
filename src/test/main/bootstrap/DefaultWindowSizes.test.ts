@@ -13,7 +13,7 @@ import { test } from 'bun:test'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const RootDir = resolve(TestDir, '../../../..')
-const BootstrapPath = resolve(RootDir, 'src/main/bootstrap/Bootstrap.ts')
+const WindowManagerPath = resolve(RootDir, 'src/main/bootstrap/WindowManager.ts')
 const DesignTokensPath = resolve(RootDir, 'packages/ui-foundation/src/styles/design-tokens.css')
 
 function readSource(path: string): string {
@@ -21,7 +21,7 @@ function readSource(path: string): string {
 }
 
 test('main window starts from default size and only constrains the minimum width', () => {
-  const bootstrap = readSource(BootstrapPath)
+  const windowManager = readSource(WindowManagerPath)
   const designTokens = readSource(DesignTokensPath)
   const sidebarWidthMatch = designTokens.match(
     /--shell-sidebar-expanded-width\s*:\s*(?<width>\d+)px\s*;/u
@@ -29,22 +29,22 @@ test('main window starts from default size and only constrains the minimum width
 
   assert.ok(sidebarWidthMatch?.groups?.width, 'expected sidebar width token to exist')
   assert.match(
-    bootstrap,
+    windowManager,
     /DEFAULT_VELAROS_WINDOW_SIZE\s*=\s*\{\s*width:\s*1280,\s*height:\s*820\s*\}/u
   )
   assert.match(
-    bootstrap,
+    windowManager,
     new RegExp(
       `DEFAULT_MAIN_WINDOW_MIN_SIZE\\s*=\\s*\\{\\s*minWidth:\\s*${sidebarWidthMatch.groups.width}\\b`,
       'u'
     )
   )
   assert.doesNotMatch(
-    bootstrap,
+    windowManager,
     /DEFAULT_MAIN_WINDOW_MIN_SIZE\s*=\s*\{[^}]*\b(?:width|height)\s*:/u
   )
   assert.match(
-    bootstrap,
+    windowManager,
     /\.\.\.(?:this\.)?DEFAULT_VELAROS_WINDOW_SIZE[\s\S]*\.\.\.(?:this\.)?DEFAULT_MAIN_WINDOW_MIN_SIZE/u
   )
 })
