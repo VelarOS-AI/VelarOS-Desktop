@@ -12,7 +12,7 @@ import {
   DefaultMaxConcurrentSubAgents,
   DefaultMaxSubAgentsPerExecution,
   DefaultSubAgentSoftDeadlineMs,
-  normalizeSubAgentTypeId,
+  resolveSubAgentTypeId,
   SubAgentBlockedToolCategories,
 } from '@velaros/core/constants/subAgent'
 import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
@@ -20,6 +20,7 @@ import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/too
 import { AppError } from '@shared/error'
 import type {
   ExecutionTaskStatus,
+  SystemConfig,
   TeamExecutionPhase,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
@@ -27,7 +28,6 @@ import type {
 
 import type { ConfigService } from '../config/Service'
 import type { ExecutionEventBus } from '../execution/Events'
-import { resolveTeamRuntimeSystemConfig } from '../execution/team/TeamRuntimeConfig'
 import type {
   AgentConfig,
   SubAgentDispatchInput,
@@ -181,7 +181,7 @@ class SubAgentDispatcher {
   public async dispatch(request: SubAgentDispatchRequest): Promise<string> {
     const executionKey = request.config.execution?.executionId ?? request.parentCtx.sessionId
     const typeConfig = resolveSubAgentTypeConfig(
-      normalizeSubAgentTypeId(request.input.subagentType, 'general')
+      resolveSubAgentTypeId(request.input.subagentType, 'general', 'dispatch_agent.subagentType')
     )
     const title =
       request.input.description?.trim() ||
@@ -343,7 +343,7 @@ class SubAgentDispatcher {
     toolCategories: ToolCategoryId[],
     priorFindingsBriefing: Nullable<string>
   ): Promise<string> {
-    const systemConfig = resolveTeamRuntimeSystemConfig(
+    const systemConfig = this.resolveTeamRuntimeSystemConfig(
       this.configService.systemConfig,
       request.config
     )
@@ -665,6 +665,22 @@ class SubAgentDispatcher {
 
   private formatErrorResult(message: string): string {
     return `子 Agent 执行失败：${message}\n请根据错误调整策略，或自行完成剩余步骤。`
+  }
+
+  private resolveTeamRuntimeSystemConfig(
+    systemConfig: SystemConfig,
+    override: Pick<AgentConfig, 'teamModelMatrix'>
+  ): SystemConfig {
+    const teamModelMatrix = override.teamModelMatrix ?? systemConfig.teamModelMatrix
+
+    if (teamModelMatrix === systemConfig.teamModelMatrix) {
+      return systemConfig
+    }
+
+    return {
+      ...systemConfig,
+      teamModelMatrix,
+    }
   }
 }
 

@@ -7,34 +7,54 @@ import type { AgentRunner } from '../agent/AgentRunner'
 import type { ExecutionService } from './domain/ExecutionService'
 import type { ExecutionEventBus } from './Events'
 
+/**
+ * {@link SoloExecutionService.run} 入参。
+ */
 interface RunSoloExecutionParams {
-  /** renderer 会话 id，用来串联 stream、执行记录和工作区上下文。 */
+  /** renderer 会话 id；串联 stream、ExecutionRecord、workspace 上下文。 */
   sourceSessionId: string
-  /** 已转换好的模型消息历史。 */
+  /** 已由 {@link ChatExecutionCoordinator} 转换的历史。 */
   messages: ModelMessage[]
-  /** 本次执行的模型、权限、技能、abortController 等配置。 */
+  /** 模型、权限、skills、surface、abortController（由 ManagedRunner 注入）等。 */
   config: AgentConfig
-  /** 对 renderer 输出 agent/state/debug 事件的总线。 */
+  /** 事件出口；Coordinator 绑到 {@link ChatStreamBridge}。 */
   events: ExecutionEventBus
 }
 
-/** Solo 模式执行服务：只负责把 ExecutionService 的生命周期包装到 AgentRunner 上。 */
+/**
+ * **Solo 模式**执行入口的薄包装。
+ *
+ * ## 在链路中的位置
+ * ```
+ * ChatExecutionCoordinator.run
+ *   → SoloExecutionService.run
+ *   → ExecutionService.runManagedExecution（互斥、记录、abort、tool API）
+ *   → AgentRunner.streamSoloWorker（@velaros/agent-runtime loop）
+ * ```
+ *
+ * 复杂任务通过主 Agent 的 `dispatch_agent` 工具派发子 Agent，不在此类分支 team 路径。
+ * legacy team IPC 仍路由到此服务（见 Coordinator 注释）。
+ */
 class SoloExecutionService {
   constructor(
-    /** 统一创建/完成/失败/中断执行记录。 */
+    /** 执行生命周期托管：create record、session 互斥、complete/fail/abort。 */
     private readonly executionService: ExecutionService,
-    /** main 侧 AgentRunner 引用；轮次推理在 @velaros/agent-runtime 的 loop 中执行。 */
+    /** 主进程 AgentRunner；实际 multi-turn 在 agent-runtime SoloStreamLoop。 */
     private readonly agentRunner: AgentRunner
   ) {}
 
+  /**
+   * 启动一轮 solo 聊天执行并返回最终 {@link ExecutionRecord}。
+   *
+   * run 回调内补齐 AgentConfig.sessionId / abortController / execution API，
+   * 再委托 `streamSoloWorker`；`consumeGuidance` 消费用户中途注入的 guidance 消息。
+   */
   public async run(params: RunSoloExecutionParams): Promise<ExecutionRecord> {
-    // TODO[主链路-18]: solo 执行先进入 ExecutionService 的托管模板，确保每次模型执行都有记录、互斥、abortController 和工具执行 API。
     return this.executionService.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
       events: params.events,
       run: async ({ execution, abortController, executionApi, events, consumeGuidance }) => {
-        // AgentConfig 在进入 AgentRunner 前补齐 sessionId、abort 和工具执行 API。
         const soloWorkerConfig: AgentConfig = {
           ...params.config,
           sessionId: execution.sourceSessionId,
@@ -42,7 +62,6 @@ class SoloExecutionService {
           execution: executionApi,
         }
 
-        // TODO[主链路-19]: 生命周期准备好后进入 AgentRunner.streamSoloWorker，由 agent-runtime 推进各轮推理，并通过 events 回传文本/工具事件。
         await this.agentRunner.streamSoloWorker(params.messages, soloWorkerConfig, events, {
           consumeGuidance,
         })

@@ -1,0 +1,706 @@
+import type { ModelMessage } from 'ai'
+
+import {
+  AgentHistoryHelper,
+  type ChatMessageHelper,
+  contextEvidenceLedger,
+  contextPipelineFactory,
+  type ContextPipelineProfileId,
+  type ContextPipelineStageId,
+  contextRetrievalPlanner,
+  resolveSummarizerLanguageModel,
+  type SemanticSummaryRequest,
+  type SemanticSummaryResult,
+  summarizeOlderHistoryWithTitle,
+} from '@velaros/agent-runtime'
+import {
+  ContextUsageManualCompactionPercent,
+  type EstimateContextUsageOptions,
+} from '@velaros/core/utils/contextUsage'
+import { AgentModelResolver } from '@velaros/model-runtime'
+
+import type {
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
+  ChatContextDebugTraceEntry,
+  ChatContextDroppedRange,
+  ChatContextOSSourceGraphSnapshot,
+  ChatSessionContextView,
+  DebugModelMessage,
+} from '@shared/types'
+
+import type { ConfigService } from '../config/Service'
+
+type ChatContextViewIdentityFields = Pick<
+  ChatSessionContextView,
+  'id' | 'parentViewId' | 'sessionId' | 'trigger' | 'createdAt' | 'model'
+>
+
+type ChatContextViewSourceFields = Pick<
+  ChatSessionContextView,
+  | 'sourceGraph'
+  | 'sourceMessageCount'
+  | 'sourceLastMessageId'
+  | 'sourceLastMessageTimestamp'
+  | 'coveredMessageCount'
+  | 'messages'
+>
+
+type ChatContextViewCompactionFields = Pick<
+  ChatSessionContextView,
+  | 'estimatedBefore'
+  | 'estimatedAfter'
+  | 'removedMessages'
+  | 'passes'
+  | 'keptRecentTurns'
+  | 'targetPercent'
+  | 'usageSource'
+  | 'tokenStats'
+>
+
+type ChatContextViewGovernanceFields = Pick<
+  ChatSessionContextView,
+  'pipeline' | 'protectedEvidenceIds' | 'droppedRanges' | 'rollbackMeta'
+>
+
+type ChatContextViewArtifactFields = Pick<
+  ChatSessionContextView,
+  'evidenceLedger' | 'retrievalHandles' | 'debugTrace' | 'generatedTitle'
+>
+
+type ContextViewSemanticSummary = string | SemanticSummaryResult
+
+/** 可注入的语义摘要函数（测试或定制 summarizer 时使用）。 */
+interface ContextViewSemanticSummarizeFn {
+  (input: Omit<SemanticSummaryRequest, 'model'>): Promise<Nullable<ContextViewSemanticSummary>>
+}
+
+interface ContextViewCompactionResult {
+  compacted: boolean
+  history: ModelMessage[]
+  estimatedBefore: ChatCompactContextResponse['estimatedBefore']
+  estimatedAfter: ChatCompactContextResponse['estimatedBefore']
+  removedMessages: number
+  passes: number
+  keptRecentTurns: number
+  targetPercent: number
+  semanticSummaryApplied: boolean
+  generatedTitle: Nullable<string>
+}
+
+const completedPipelineStages = [
+  'usage-telemetry',
+  'task-boundary',
+  'intent-snapshot',
+  'active-anchor',
+  'work-route-evidence',
+  'pinned-evidence',
+  'sanitizer',
+  'intent-relevance-rank',
+  'retention-planner',
+  'dynamic-discovery',
+  'summary-assembler',
+  'persist-view',
+] as const satisfies readonly ContextPipelineStageId[]
+
+const semanticSummaryTargetChars = 3_200
+
+const droppedRangeReason =
+  '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。'
+
+/**
+ * Context view **压缩** 链路：估算用量 → 历史 compact → evidence/handle 注入 → 组装 view。
+ *
+ * ```
+ * ChatService.handleCompactContext
+ *   → ContextViewCompactionService.compact(request)
+ *       → estimateContextUsage → 阈值检查
+ *       → compactHistory（语义摘要优先，失败则本地规则）
+ *       → evidenceLedger.reconcile + selectCompactionEvidence
+ *       → contextRetrievalPlanner.buildHandles + injectRetrievalIndex
+ *       → 组装 ChatSessionContextView
+ * ```
+ */
+class ContextViewCompactionService {
+  private readonly log = Log.tag('ContextViewCompactionService')
+  private readonly historyHelper = new AgentHistoryHelper()
+  private readonly modelResolver = new AgentModelResolver()
+
+  constructor(
+    private readonly messageHelper: ChatMessageHelper,
+    private readonly configService: ConfigService,
+    private readonly contextSemanticSummarizer?: ContextViewSemanticSummarizeFn
+  ) {}
+
+  /**
+   * 构建并返回可持久化的 Context View（手动/自动压缩入口）。
+   *
+   * ### 跳过压缩的情况（skippedReason）
+   * - `empty-history`：无消息
+   * - `below-threshold`：manual 且用量 ≤ minPercent
+   * - `no-reduction`：compact 后 token 未下降
+   */
+  async compact(request: ChatCompactContextRequest): Promise<ChatCompactContextResponse> {
+    const chatConfig = this.configService.chatConfig
+    const model = request.model?.trim() || chatConfig.model
+    const systemPrompt = request.systemPromptAppend ?? chatConfig.systemPromptAppend
+    const contextUsageOptions = !isPresent(request.contextWindow)
+      ? {}
+      : { contextWindow: request.contextWindow }
+    const history = this.messageHelper.toModelMessages(request.messages)
+    const estimatedBefore = this.historyHelper.estimateContextUsage(
+      model,
+      systemPrompt,
+      history,
+      contextUsageOptions
+    )
+    const minPercent = request.minPercent ?? ContextUsageManualCompactionPercent
+    if (history.isEmpty) {
+      return {
+        compacted: false,
+        view: null,
+        estimatedBefore,
+        skippedReason: 'empty-history',
+      }
+    }
+
+    if (request.trigger === 'manual' && estimatedBefore.percent <= minPercent) {
+      return {
+        compacted: false,
+        view: null,
+        estimatedBefore,
+        skippedReason: 'below-threshold',
+      }
+    }
+
+    const compaction = await this.compactHistory({
+      model,
+      systemPrompt,
+      history,
+      contextUsageOptions,
+      triggerPercent: minPercent,
+    })
+    if (!compaction.compacted) {
+      return {
+        compacted: false,
+        view: null,
+        estimatedBefore: compaction.estimatedBefore,
+        skippedReason: 'no-reduction',
+      }
+    }
+
+    return this.assembleCompactedView(request, {
+      model,
+      systemPrompt,
+      contextUsageOptions,
+      compaction,
+    })
+  }
+
+  private async assembleCompactedView(
+    request: ChatCompactContextRequest,
+    input: {
+      model: string
+      systemPrompt: string
+      contextUsageOptions: EstimateContextUsageOptions
+      compaction: ContextViewCompactionResult
+    }
+  ): Promise<ChatCompactContextResponse> {
+    const createdAt = Date.now()
+    const profile: ContextPipelineProfileId =
+      request.trigger === 'manual' ? 'manual-aggressive' : 'auto-conservative'
+    const reconciledEvidenceLedger = contextEvidenceLedger.reconcileEvidenceFreshness(
+      request.evidenceLedger ?? [],
+      request.workspaceTruth
+    )
+    const evidenceLedger = contextEvidenceLedger.selectCompactionEvidence(reconciledEvidenceLedger)
+    const retrievalHandles = contextRetrievalPlanner.buildHandles({
+      sessionId: request.sessionId,
+      messages: request.messages,
+    })
+    const evidenceHistory = contextEvidenceLedger.injectPinnedEvidenceMessage(
+      input.compaction.history,
+      evidenceLedger
+    )
+    const compactedHistory = contextRetrievalPlanner.injectRetrievalIndex(
+      evidenceHistory,
+      retrievalHandles
+    )
+    const estimatedAfter = this.historyHelper.estimateContextUsage(
+      input.model,
+      input.systemPrompt,
+      compactedHistory,
+      input.contextUsageOptions
+    )
+    const debugTrace = this.buildDebugTrace({
+      request,
+      estimatedBefore: input.compaction.estimatedBefore,
+      estimatedAfter,
+      removedMessages: input.compaction.removedMessages,
+      passes: input.compaction.passes,
+      keptRecentTurns: input.compaction.keptRecentTurns,
+      evidenceCount: evidenceLedger.length,
+      retrievalHandleCount: retrievalHandles.length,
+    })
+    const pipeline = contextPipelineFactory.createRun(profile, {
+      completedStages: [...completedPipelineStages],
+      notes: this.buildPipelineNotes({
+        semanticSummaryApplied: input.compaction.semanticSummaryApplied,
+        evidenceCount: evidenceLedger.length,
+        retrievalHandleCount: retrievalHandles.length,
+      }),
+    })
+    const viewId = `ctx-view-${createdAt}-${Math.random().toString(36).slice(2, 8)}`
+    const parentViewId = toNullable(request.parentViewId)
+    const sourceGraph = this.buildSourceGraph({
+      request,
+      capturedAt: createdAt,
+      evidenceCount: evidenceLedger.length,
+      retrievalHandleCount: retrievalHandles.length,
+    })
+    const droppedRanges = this.buildDroppedRanges({
+      removedMessages: input.compaction.removedMessages,
+      retrievalHandles,
+    })
+    const protectedEvidenceIds = evidenceLedger
+      .filter((record) => record.importance === 'pinned' || record.lifecycle === 'pinned')
+      .map((record) => record.id)
+
+    const identityFields = {
+      id: viewId,
+      parentViewId,
+      sessionId: request.sessionId,
+      trigger: request.trigger,
+      createdAt,
+      model: input.model,
+    } satisfies ChatContextViewIdentityFields
+    const sourceFields = {
+      sourceGraph,
+      sourceMessageCount: request.sourceMessageCount,
+      sourceLastMessageId: toNullable(request.sourceLastMessageId),
+      sourceLastMessageTimestamp: toNullable(request.sourceLastMessageTimestamp),
+      coveredMessageCount: request.sourceMessageCount,
+      messages: this.toDebugModelMessages(compactedHistory),
+    } satisfies ChatContextViewSourceFields
+    const compactionFields = {
+      estimatedBefore: input.compaction.estimatedBefore,
+      estimatedAfter,
+      removedMessages: input.compaction.removedMessages,
+      passes: input.compaction.passes,
+      keptRecentTurns: input.compaction.keptRecentTurns,
+      targetPercent: input.compaction.targetPercent,
+      usageSource: 'local-estimate',
+      tokenStats: {
+        before: input.compaction.estimatedBefore,
+        after: estimatedAfter,
+        source: 'local-estimate',
+        confidence: 'low',
+      },
+    } satisfies ChatContextViewCompactionFields
+    const governanceFields = {
+      pipeline,
+      protectedEvidenceIds,
+      droppedRanges,
+      rollbackMeta: {
+        parentViewId,
+        sourceMessageCount: request.sourceMessageCount,
+        sourceLastMessageId: toNullable(request.sourceLastMessageId),
+        sourceLastMessageTimestamp: toNullable(request.sourceLastMessageTimestamp),
+        canRollback: isPresent(parentViewId),
+        invalidationReasons: [],
+      },
+    } satisfies ChatContextViewGovernanceFields
+    const artifactFields = {
+      evidenceLedger,
+      retrievalHandles,
+      debugTrace,
+      generatedTitle: input.compaction.generatedTitle,
+    } satisfies ChatContextViewArtifactFields
+
+    return {
+      compacted: true,
+      view: {
+        ...identityFields,
+        ...sourceFields,
+        ...compactionFields,
+        ...governanceFields,
+        ...artifactFields,
+      } satisfies ChatSessionContextView,
+      estimatedBefore: input.compaction.estimatedBefore,
+    }
+  }
+
+  /** 压缩历史：优先语义摘要，失败则本地 compactHistory。 */
+  private async compactHistory(input: {
+    model: string
+    systemPrompt: string
+    history: ModelMessage[]
+    contextUsageOptions: EstimateContextUsageOptions
+    triggerPercent: number
+  }): Promise<ContextViewCompactionResult> {
+    const semantic = await this.trySemanticCompact(input)
+    if (semantic?.compacted) {
+      return semantic
+    }
+
+    const local = this.historyHelper.compactHistory(
+      input.model,
+      input.systemPrompt,
+      input.history,
+      input.contextUsageOptions,
+      {
+        triggerPercent: input.triggerPercent,
+      }
+    )
+
+    return {
+      ...local,
+      semanticSummaryApplied: false,
+      generatedTitle: null,
+    }
+  }
+
+  /**
+   * 尝试用 summarizer 模型摘要 olderMessages，仅当 estimatedAfter 严格小于 plan 前 token 时采纳。
+   */
+  private async trySemanticCompact(input: {
+    model: string
+    systemPrompt: string
+    history: ModelMessage[]
+    contextUsageOptions: EstimateContextUsageOptions
+    triggerPercent: number
+  }): Promise<Nullable<ContextViewCompactionResult>> {
+    const estimatedBefore = this.historyHelper.estimateContextUsage(
+      input.model,
+      input.systemPrompt,
+      input.history,
+      input.contextUsageOptions
+    )
+    if (estimatedBefore.percent < input.triggerPercent) {
+      return null
+    }
+
+    const plan = this.historyHelper.buildSemanticCompactionPlan(
+      input.model,
+      input.systemPrompt,
+      input.history,
+      input.contextUsageOptions
+    )
+    if (!plan) {
+      return null
+    }
+
+    const semanticSummary = await this.resolveSemanticSummary({
+      olderMessages: plan.olderMessages,
+      ruleSummary: plan.ruleSummary,
+    })
+    const summaryBody = semanticSummary?.summary
+    if (!isPresent(summaryBody) || summaryBody.isBlank) {
+      return null
+    }
+
+    const semanticHistory = this.historyHelper.assembleSemanticHistory(
+      this.historyHelper.wrapSemanticSummary(summaryBody),
+      plan.recentMessages
+    )
+    const estimatedAfter = this.historyHelper.estimateContextUsage(
+      input.model,
+      input.systemPrompt,
+      semanticHistory,
+      input.contextUsageOptions
+    )
+    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) {
+      return null
+    }
+
+    return {
+      compacted: true,
+      history: semanticHistory,
+      estimatedBefore: plan.estimatedBefore,
+      estimatedAfter,
+      removedMessages: Math.max(input.history.length - semanticHistory.length, 0),
+      passes: 1,
+      keptRecentTurns: plan.keptRecentTurns,
+      targetPercent: estimatedAfter.percent,
+      semanticSummaryApplied: true,
+      generatedTitle: semanticSummary?.title ?? null,
+    }
+  }
+
+  /** 解析语义摘要：可注入 summarizer，否则走 OpenRouter/contextSummarizer 配置。 */
+  private async resolveSemanticSummary(input: {
+    olderMessages: ModelMessage[]
+    ruleSummary: Nullable<string>
+  }): Promise<Nullable<SemanticSummaryResult>> {
+    if (this.contextSemanticSummarizer) {
+      return this.normalizeSemanticSummary(
+        await this.contextSemanticSummarizer({
+          olderMessages: input.olderMessages,
+          ruleSummary: input.ruleSummary,
+          targetChars: semanticSummaryTargetChars,
+        })
+      )
+    }
+
+    const chatConfig = this.configService.chatConfig
+    const systemConfig = this.configService.systemConfig
+    if (
+      !isArray(systemConfig.providerRuntimeConfigs) ||
+      !systemConfig.openRouter ||
+      !systemConfig.contextSummarizer
+    ) {
+      return null
+    }
+
+    try {
+      const runtime = await this.modelResolver.resolve(
+        {
+          ...chatConfig,
+          thinkingDepth: systemConfig.thinkingDepth,
+        },
+        systemConfig
+      )
+      const model = await resolveSummarizerLanguageModel({
+        mainModel: () => runtime.provider(runtime.model, runtime.modelRequestOptions),
+        summarizer: systemConfig.contextSummarizer,
+        providerRuntimeConfigs: systemConfig.providerRuntimeConfigs,
+        resolveConfigured: async (target) => {
+          const resolved = await this.modelResolver.resolve(
+            {
+              provider: target.provider,
+              model: target.model,
+              apiKey: target.apiKey,
+              baseURL: target.baseURL,
+              thinkingDepth: systemConfig.thinkingDepth,
+            },
+            systemConfig
+          )
+          return {
+            provider: resolved.provider,
+            model: resolved.model,
+            modelRequestOptions: resolved.modelRequestOptions,
+            resolutionSource: resolved.resolutionSource,
+          }
+        },
+        log: this.log,
+      })
+
+      return await summarizeOlderHistoryWithTitle({
+        model,
+        olderMessages: input.olderMessages,
+        ruleSummary: input.ruleSummary,
+        targetChars: semanticSummaryTargetChars,
+      })
+    } catch (error) {
+      this.log.warn('context view semantic summary failed; fallback to local compaction', {
+        error: String(error),
+      })
+      return null
+    }
+  }
+
+  private normalizeSemanticSummary(
+    result: Nullable<ContextViewSemanticSummary>
+  ): Nullable<SemanticSummaryResult> {
+    if (!isPresent(result)) {
+      return null
+    }
+
+    if (isString(result)) {
+      const summary = result.trim()
+      return summary.isBlank ? null : { summary, title: null }
+    }
+
+    const summary = result.summary.trim()
+    if (summary.isBlank) {
+      return null
+    }
+
+    const title = isString(result.title) ? result.title.replace(/\s+/g, ' ').trim() : ''
+    return {
+      summary,
+      title: title.isBlank ? null : title.truncate(40),
+    }
+  }
+
+  private buildPipelineNotes(input: {
+    semanticSummaryApplied: boolean
+    evidenceCount: number
+    retrievalHandleCount: number
+  }): string[] {
+    return [
+      '上下文系统会构建派生模型视图；可见聊天记录仍是源数据。',
+      '优先保留最近轮次，较旧轮次可能会被主动摘要或丢弃。',
+      input.semanticSummaryApplied
+        ? '本次压缩使用模型辅助语义摘要保留旧轮次关键事实。'
+        : '本次压缩使用本地规则摘要；模型语义摘要不可用或未产生更小视图。',
+      '当前运行需要的固定证据和活动锚点必须保持在内联上下文里。',
+      `已为压缩上下文保留 ${input.evidenceCount} 条证据记录。`,
+      `已开放 ${input.retrievalHandleCount} 个检索句柄，用于按需发现上下文。`,
+    ]
+  }
+
+  private buildDebugTrace(input: {
+    request: ChatCompactContextRequest
+    estimatedBefore: ChatCompactContextResponse['estimatedBefore']
+    estimatedAfter: ChatCompactContextResponse['estimatedBefore']
+    removedMessages: number
+    passes: number
+    keptRecentTurns: number
+    evidenceCount: number
+    retrievalHandleCount: number
+  }): ChatContextDebugTraceEntry[] {
+    const requestedTurns = input.request.messages.length
+    const sourceMessageCount = input.request.sourceMessageCount
+    const compactedMessages = Math.max(0, input.removedMessages)
+    const recentTurnScore =
+      sourceMessageCount > 0 ? Math.min(1, input.keptRecentTurns / sourceMessageCount) : null
+
+    return [
+      {
+        stage: 'usage-telemetry',
+        action: 'estimate',
+        target: input.request.sessionId,
+        reason: '上下文压缩使用当前模型窗口，并采用本次会话快照中最可靠的用量估算。',
+        score: input.estimatedBefore.percent,
+        metadata: {
+          beforePercent: input.estimatedBefore.percent,
+          afterPercent: input.estimatedAfter.percent,
+          beforeTokens: input.estimatedBefore.estimatedTokens,
+          afterTokens: input.estimatedAfter.estimatedTokens,
+        },
+      },
+      {
+        stage: 'retention-planner',
+        action: 'summarize',
+        target: `${compactedMessages} 条消息`,
+        reason: '旧轮次在保留近期任务边界和当前运行证据后被摘要或丢弃。',
+        score: recentTurnScore,
+        metadata: {
+          requestedTurns,
+          sourceMessageCount,
+          keptRecentTurns: input.keptRecentTurns,
+          removedMessages: input.removedMessages,
+          passes: input.passes,
+        },
+      },
+      {
+        stage: 'pinned-evidence',
+        action: input.evidenceCount > 0 ? 'inline' : 'skip',
+        target: `${input.evidenceCount} 条证据记录`,
+        reason: '当前运行中的文件读取、编辑、命令结果和校验信号，在避免只剩路径线索时会保持内联。',
+        score: input.evidenceCount > 0 ? 1 : 0,
+      },
+      {
+        stage: 'dynamic-discovery',
+        action: input.retrievalHandleCount > 0 ? 'handle' : 'skip',
+        target: `${input.retrievalHandleCount} 个检索句柄`,
+        reason: '压缩后的历史消息和工具载荷会暴露为有界检索句柄，让下一轮只在摘要不足时读取细节。',
+        score: input.retrievalHandleCount > 0 ? 0.8 : 0,
+      },
+      {
+        stage: 'persist-view',
+        action: 'retain',
+        target: input.request.sourceLastMessageId ?? input.request.sessionId,
+        reason: '压缩后的会话视图会在模型任务结束后持久化，手动压缩不会打断当前运行。',
+        metadata: {
+          trigger: input.request.trigger,
+          sourceLastMessageTimestamp: toNullable(input.request.sourceLastMessageTimestamp),
+        },
+      },
+    ]
+  }
+
+  private buildSourceGraph(input: {
+    request: ChatCompactContextRequest
+    capturedAt: number
+    evidenceCount: number
+    retrievalHandleCount: number
+  }): ChatContextOSSourceGraphSnapshot {
+    const estimatedTranscriptChars = input.request.messages.reduce(
+      (total, message) => total + JSON.stringify(message).length,
+      0
+    )
+    const evidenceLedger = input.request.evidenceLedger ?? []
+    const terminalLogCount = evidenceLedger.filter((record) =>
+      isString(record.metadata?.logPath)
+    ).length
+    const workspaceRevisionCount = evidenceLedger.filter((record) => !!record.revision).length
+
+    return {
+      sessionId: input.request.sessionId,
+      capturedAt: input.capturedAt,
+      sources: [
+        {
+          kind: 'visible-transcript',
+          count: input.request.messages.length,
+          label: '可见聊天记录',
+          estimatedChars: estimatedTranscriptChars,
+        },
+        {
+          kind: 'evidence-ledger',
+          count: input.evidenceCount,
+          label: '当前运行证据账本',
+        },
+        {
+          kind: 'workspace-payload',
+          count: input.retrievalHandleCount,
+          label: '已保存的消息和工具载荷句柄',
+        },
+        {
+          kind: 'terminal-log',
+          count: terminalLogCount,
+          label: '已引用终端日志',
+        },
+        {
+          kind: 'workspace-revision',
+          count: workspaceRevisionCount,
+          label: '工作区版本锚点',
+        },
+        {
+          kind: 'active-context',
+          count: 0,
+          label: '活动上下文锚点',
+          metadata: {
+            status: '预留给活动上下文存储',
+          },
+        },
+      ],
+    }
+  }
+
+  private buildDroppedRanges(input: {
+    removedMessages: number
+    retrievalHandles: ChatSessionContextView['retrievalHandles']
+  }): ChatContextDroppedRange[] {
+    if (input.removedMessages <= 0) {
+      return []
+    }
+
+    const endMessageIndex = Math.max(0, input.removedMessages - 1)
+    return [
+      {
+        startMessageIndex: 0,
+        endMessageIndex,
+        action: 'summarize',
+        reason: droppedRangeReason,
+        retrievalHandleIds: input.retrievalHandles
+          .filter(
+            (handle) =>
+              isPresent(handle.sourceMessageIndex) && handle.sourceMessageIndex <= endMessageIndex
+          )
+          .map((handle) => handle.id),
+      },
+    ]
+  }
+
+  private toDebugModelMessages(messages: ModelMessage[]): DebugModelMessage[] {
+    return messages.map((message) => ({
+      role: message.role,
+      content: message.content,
+    }))
+  }
+}
+
+export { ContextViewCompactionService }
+export type { ContextViewSemanticSummarizeFn }

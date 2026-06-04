@@ -249,6 +249,7 @@ class ExecutionService {
     return this.interactionFacade.provideInputForSourceSession(request)
   }
 
+  /** renderer 只知道 sessionId 时，向当前活跃 execution  enqueue 一条 user guidance。 */
   public provideGuidanceForSourceSession(request: {
     sessionId: string
     message: ModelMessage

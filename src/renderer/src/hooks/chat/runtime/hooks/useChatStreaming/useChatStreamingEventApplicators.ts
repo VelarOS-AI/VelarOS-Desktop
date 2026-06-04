@@ -1,18 +1,18 @@
-import type {
-  ChatStreamEvent,
-  ChatStreamSnapshot,
-} from '@shared/types'
+import { useMemo } from 'react'
+
+import type { ChatStreamSnapshot } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
-import {
-  applyCachedChatStreamEvent,
-  applyLiveChatStreamEvent,
-} from '@hooks/chat/runtime/effects/chatStreamingEventEffects'
 import {
   shouldRecoverStreamSnapshot,
   shouldReleaseLocalInterruptForStreamEvent,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  chatStreamingStore,
+  getChatStreamConsumer,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+
+import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
 import type { ChatStreamingSessionRegistry, UseChatStreamingOptions } from './types'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
@@ -27,13 +27,6 @@ interface UseChatStreamingEventApplicatorsParams
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }
 
-export interface ChatStreamingEventApplicatorsApi {
-  applyCachedEvent: (sessionId: string, event: ChatStreamEvent) => void
-  flushSessionCache: (sessionId: string) => void
-  applyStreamSnapshot: (snapshot: ChatStreamSnapshot) => void
-  handleStreamEvent: (sessionId: string, event: ChatStreamEvent) => void
-}
-
 export function useChatStreamingEventApplicators({
   locale,
   onRuntimeModelFallback,
@@ -41,44 +34,49 @@ export function useChatStreamingEventApplicators({
   registry,
   typing,
   updateSession,
-}: UseChatStreamingEventApplicatorsParams): ChatStreamingEventApplicatorsApi {
+}: UseChatStreamingEventApplicatorsParams) {
   const s = chatStreamingStore
 
-  const applyCachedEvent = useMemoizedFn((sessionId: string, event: ChatStreamEvent): void => {
-    applyCachedChatStreamEvent(sessionId, event, {
-      clearPendingStreamState: registry.clearPendingStreamState,
-      finalizePendingStop: typing.finalizePendingStop,
-      flushPendingTextDelta: typing.flushPendingTextDelta,
-      getPendingClientRequest: registry.getPendingClientRequest,
-      getPendingStreamState: registry.getPendingStreamState,
-      isSessionStreaming: registry.isSessionStreaming,
+  const applicator = useMemo(
+    () =>
+      new ChatStreamEventApplicator({
+        clearPendingStreamState: registry.clearPendingStreamState,
+        finalizePendingStop: typing.finalizePendingStop,
+        flushPendingTextDelta: typing.flushPendingTextDelta,
+        getPendingClientRequest: registry.getPendingClientRequest,
+        getPendingStreamState: registry.getPendingStreamState,
+        isSessionStreaming: registry.isSessionStreaming,
+        locale,
+        markSessionStreaming: registry.markSessionStreaming,
+        onPromptFeaturesEnabled,
+        onRuntimeModelFallback,
+        setPendingClientRequest: registry.setPendingClientRequest,
+        updateSession,
+      }),
+    [
       locale,
-      markSessionStreaming: registry.markSessionStreaming,
       onPromptFeaturesEnabled,
       onRuntimeModelFallback,
-      setPendingClientRequest: registry.setPendingClientRequest,
+      registry.clearPendingStreamState,
+      registry.getPendingClientRequest,
+      registry.getPendingStreamState,
+      registry.isSessionStreaming,
+      registry.markSessionStreaming,
+      registry.setPendingClientRequest,
+      typing.finalizePendingStop,
+      typing.flushPendingTextDelta,
       updateSession,
-    })
-  })
+    ]
+  )
 
-  const flushSessionCache = useMemoizedFn((sessionId: string): void => {
-    const cached = s.sessionEventCache.get(sessionId)
-    if (!cached || cached.length === 0) {
-      return
-    }
-
-    s.sessionEventCache.delete(sessionId)
-
-    for (const item of cached) {
-      if (item.kind === 'delta') {
-        registry.getPendingStreamState(sessionId).pendingTextDelta += item.text
+  const replayPendingLog = useMemoizedFn((sessionId: string): void => {
+    const consumer = getChatStreamConsumer(sessionId)
+    for (const entry of consumer.drainPending()) {
+      if (!registry.acceptStreamSequence(sessionId, entry.sequence)) {
         continue
       }
-
-      typing.flushPendingTextDelta(sessionId, true)
-      applyCachedEvent(sessionId, item.event)
+      applicator.replayLogEntry(sessionId, entry)
     }
-
     typing.flushPendingTextDelta(sessionId, true)
     typing.finalizePendingStop(sessionId)
   })
@@ -89,7 +87,7 @@ export function useChatStreamingEventApplicators({
 
     if (isLocallyInterrupted) {
       for (const item of snapshot.items) {
-        registry.acceptStreamSequence(sessionId, item.sequence)
+        getChatStreamConsumer(sessionId).acceptAppliedSequence(item.sequence)
         if (item.kind === 'event' && shouldReleaseLocalInterruptForStreamEvent(item.event)) {
           s.locallyInterruptedSessionIds.delete(sessionId)
         }
@@ -105,41 +103,17 @@ export function useChatStreamingEventApplicators({
       if (!registry.acceptStreamSequence(sessionId, item.sequence)) {
         continue
       }
-
-      if (item.kind === 'delta') {
-        registry.getPendingStreamState(sessionId).pendingTextDelta += item.text
-        continue
-      }
-
-      typing.flushPendingTextDelta(sessionId, true)
-      applyCachedEvent(sessionId, item.event)
+      applicator.replayLogEntry(sessionId, item)
     }
 
     typing.flushPendingTextDelta(sessionId, true)
     typing.finalizePendingStop(sessionId)
   })
 
-  const handleStreamEvent = useMemoizedFn((sessionId: string, event: ChatStreamEvent): void => {
-    applyLiveChatStreamEvent(sessionId, event, {
-      clearPendingStreamState: registry.clearPendingStreamState,
-      finalizePendingStop: typing.finalizePendingStop,
-      flushPendingTextDelta: typing.flushPendingTextDelta,
-      getPendingClientRequest: registry.getPendingClientRequest,
-      getPendingStreamState: registry.getPendingStreamState,
-      isSessionStreaming: registry.isSessionStreaming,
-      locale,
-      markSessionStreaming: registry.markSessionStreaming,
-      onPromptFeaturesEnabled,
-      onRuntimeModelFallback,
-      setPendingClientRequest: registry.setPendingClientRequest,
-      updateSession,
-    })
-  })
-
   return {
-    applyCachedEvent,
-    flushSessionCache,
+    applicator,
+    flushSessionCache: replayPendingLog,
     applyStreamSnapshot,
-    handleStreamEvent,
+    handleStreamEvent: applicator.applyLive.bind(applicator),
   }
 }

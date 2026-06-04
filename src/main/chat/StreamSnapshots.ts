@@ -1,3 +1,4 @@
+import { ChatStreamSessionLog } from '@shared/chat-stream'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type {
@@ -6,102 +7,89 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotCursor,
-  ChatStreamSnapshotItem,
 } from '@shared/types'
 
-interface BufferedStreamSession {
-  /** chat session id（renderer 侧 sourceSessionId）。 */
-  sourceSessionId: string
-  /** 是否仍在 stream 中；end/error 后置为 false 并启动 TTL 清理。 */
-  isStreaming: boolean
-  /** 单调递增的 sequence；snapshot 查询用 afterSequence 过滤已消费项。 */
-  latestSequence: number
-  /** 缓冲的 delta/event，按 sequence 升序。 */
-  items: ChatStreamSnapshotItem[]
-  /** end/error 触发的延迟清理 timer。 */
+/** 流进入 terminal 状态后，内存 snapshot 保留时长（供重连拉取），之后 delete session。 */
+const TerminalSnapshotTtlMs = 2 * 60 * 1000
+
+/**
+ * 单个 session 在 store 中的托管结构。
+ */
+interface ManagedSnapshotSession {
+  /** 追加 delta/event、生成 snapshot 的有序日志。 */
+  log: ChatStreamSessionLog
+  /** terminal 后延迟清理的 timer；新 delta/event 会 cancel。 */
   cleanupTimer: Nullable<TimerLease>
 }
 
-/** stream 终止后保留 buffer 的时间，让 renderer 重连仍可获取末尾内容。 */
-const TerminalSnapshotTtlMs = 2 * 60 * 1000
-/** 单 session buffer 上限；超量时按时间顺序滚动丢弃最旧条目。 */
-const MaxBufferedItems = 10_000
-const TerminalStreamStateKinds = new Set(['done', 'aborted', 'error'])
-
-function isTerminalChatStreamEvent(event: ChatStreamEvent): boolean {
-  return (
-    event.type === 'end' ||
-    event.type === 'error' ||
-    (event.type === 'state' && TerminalStreamStateKinds.has(event.payload.kind))
-  )
-}
-
 /**
- * Chat stream snapshot 缓存。
+ * 主进程 **Stream Snapshot** 存储：支持 renderer 断线重连按 cursor 补发。
  *
- * 维护 sourceSessionId -> 序列化 stream items 的主进程缓存。renderer
- * 重连或新挂载组件时通过 `getSnapshots(cursors)` 补齐缺失的增量，
- * 实现“断线不丢消息 / 新窗口能看到正在进行的回复”。
+ * ## 为何需要
+ * Chat_StreamDelta/Event 是 fire-and-forget IPC；若 renderer 刷新或 HMR，
+ * 可通过 Chat_GetStreamSnapshots + afterSequence 拉取遗漏项。
  *
- * 注意：本 store 是进程内单例，重启主进程会丢失所有缓存的快照。
+ * ## 生命周期
+ * ```
+ * start(sessionId)     — 新 run 开始，log.restart()
+ * recordDelta/Event    — 每次 IPC 前写入 log
+ * terminal event       — scheduleCleanup(TerminalSnapshotTtlMs)
+ * TTL 到期且 log 已关闭 — sessions.delete(sessionId)
+ * ```
+ *
+ * 导出单例 {@link chatStreamSnapshotStore}。
  */
 class ChatStreamSnapshotStore {
-  private readonly sessions = new Map<string, BufferedStreamSession>()
+  /** sessionId → 托管 log + cleanup timer。 */
+  private readonly sessions = new Map<string, ManagedSnapshotSession>()
+
   private readonly timers = new TimerScope({ name: 'ChatStreamSnapshotStore' })
 
+  /**
+   * 新一轮执行开始：取消 pending cleanup，log.restart()。
+   * 若 session 不存在则新建 ChatStreamSessionLog。
+   */
   public start(sourceSessionId: string): void {
     const existing = this.sessions.get(sourceSessionId)
     if (existing?.cleanupTimer) {
       existing.cleanupTimer.cancel()
     }
 
+    const log = existing?.log ?? new ChatStreamSessionLog(sourceSessionId)
+    log.restart()
+
     this.sessions.set(sourceSessionId, {
-      sourceSessionId,
-      isStreaming: true,
-      latestSequence: existing?.latestSequence ?? 0,
-      items: [],
+      log,
       cleanupTimer: null,
     })
   }
 
+  /**
+   * 追加文本 delta，返回带 sequence 的 envelope（同时作为 IPC payload）。
+   */
   public recordDelta(sourceSessionId: string, text: string): ChatStreamDeltaEnvelope {
-    const session = this.getOrCreateSession(sourceSessionId)
-    const sequence = this.nextSequence(session)
-    session.items.push({
-      kind: 'delta',
-      sequence,
-      text,
-    })
-    this.trimSession(session)
-
-    return {
-      sourceSessionId,
-      text,
-      sequence,
-    }
+    return this.getOrCreate(sourceSessionId).log.appendDelta(text)
   }
 
+  /**
+   * 追加结构化 stream event。
+   * 若 appendEvent 报告 reachedTerminal，启动 TerminalSnapshotTtlMs 后清理。
+   */
   public recordEvent(sourceSessionId: string, event: ChatStreamEvent): ChatStreamEventEnvelope {
-    const session = this.getOrCreateSession(sourceSessionId)
-    const sequence = this.nextSequence(session)
-    session.items.push({
-      kind: 'event',
-      sequence,
-      event,
-    })
-    this.trimSession(session)
-
-    if (isTerminalChatStreamEvent(event)) {
-      this.markTerminal(session)
+    const managed = this.getOrCreate(sourceSessionId)
+    const result = managed.log.appendEvent(event)
+    if (result.reachedTerminal) {
+      this.scheduleCleanup(managed)
     }
-
-    return {
-      sourceSessionId,
-      event,
-      sequence,
-    }
+    return result.envelope
   }
 
+  /**
+   * 按 cursor 批量返回 snapshot。
+   *
+   * @param cursors 指定 sessionId + afterSequence；省略则返回全部非空 session
+   * @returns 仅包含 isStreaming 或 items 非空的 snapshot（过滤已清空的无用项）
+   */
   public getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
     const cursorMap = new Map<string, number>()
     for (const cursor of cursors ?? []) {
@@ -111,23 +99,18 @@ class ChatStreamSnapshotStore {
     const sessions = !!cursors && !cursors.isEmpty
       ? cursors
           .map((cursor) => this.sessions.get(cursor.sessionId))
-          .filter((session): session is BufferedStreamSession => !!session)
+          .filter((session): session is ManagedSnapshotSession => !!session)
       : [...this.sessions.values()]
 
     return sessions
-      .map((session) => {
-        const afterSequence = cursorMap.get(session.sourceSessionId) ?? 0
-        return {
-          sourceSessionId: session.sourceSessionId,
-          isStreaming: session.isStreaming,
-          latestSequence: session.latestSequence,
-          items: session.items.filter((item) => item.sequence > afterSequence),
-        } satisfies ChatStreamSnapshot
-      })
+      .map((managed) => managed.log.snapshot(cursorMap.get(managed.log.sessionId) ?? 0))
       .filter((snapshot) => snapshot.isStreaming || !snapshot.items.isEmpty)
   }
 
-  private getOrCreateSession(sourceSessionId: string): BufferedStreamSession {
+  /**
+   * 获取或懒创建 session；任何写入都会 cancel 已有 cleanupTimer（流仍在进行）。
+   */
+  private getOrCreate(sourceSessionId: string): ManagedSnapshotSession {
     const existing = this.sessions.get(sourceSessionId)
     if (existing) {
       if (existing.cleanupTimer) {
@@ -137,47 +120,33 @@ class ChatStreamSnapshotStore {
       return existing
     }
 
-    const session: BufferedStreamSession = {
-      sourceSessionId,
-      isStreaming: true,
-      latestSequence: 0,
-      items: [],
+    const managed: ManagedSnapshotSession = {
+      log: new ChatStreamSessionLog(sourceSessionId),
       cleanupTimer: null,
     }
-    this.sessions.set(sourceSessionId, session)
-    return session
+    this.sessions.set(sourceSessionId, managed)
+    return managed
   }
 
-  private nextSequence(session: BufferedStreamSession): number {
-    session.latestSequence += 1
-    return session.latestSequence
-  }
-
-  private trimSession(session: BufferedStreamSession): void {
-    if (session.items.length <= MaxBufferedItems) {
-      return
+  /**
+   * terminal 后 TerminalSnapshotTtlMs 删除 session（若期间无新 run 且 log 仍 closed）。
+   */
+  private scheduleCleanup(managed: ManagedSnapshotSession): void {
+    if (managed.cleanupTimer) {
+      managed.cleanupTimer.cancel()
     }
 
-    session.items.splice(0, session.items.length - MaxBufferedItems)
-  }
-
-  private markTerminal(session: BufferedStreamSession): void {
-    session.isStreaming = false
-
-    if (session.cleanupTimer) {
-      session.cleanupTimer.cancel()
-    }
-
-    session.cleanupTimer = this.timers.after(TerminalSnapshotTtlMs, () => {
-      const current = this.sessions.get(session.sourceSessionId)
-      if (current !== session || current.isStreaming) {
+    managed.cleanupTimer = this.timers.after(TerminalSnapshotTtlMs, () => {
+      const current = this.sessions.get(managed.log.sessionId)
+      if (!current || current !== managed || current.log.isOpen) {
         return
       }
-      this.sessions.delete(session.sourceSessionId)
+      this.sessions.delete(managed.log.sessionId)
     })
   }
 }
 
+/** 全进程唯一的 stream snapshot 存储。 */
 const chatStreamSnapshotStore = new ChatStreamSnapshotStore()
 
 export { ChatStreamSnapshotStore, chatStreamSnapshotStore }

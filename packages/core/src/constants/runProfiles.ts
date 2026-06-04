@@ -1,3 +1,8 @@
+import {
+  assertRunProfileId,
+  parseOptionalRunProfileSelectionId,
+  resolveRunProfileSelectionId,
+} from './typedFieldAsserts'
 import type {
   ExperimentalRunFeatureDefinition,
   ExperimentalRunFeatureId,
@@ -152,29 +157,17 @@ function isRunProfileExperimentalFeatureAllowed(
   return profile === ExperimentalRunFeatureDefinitions[feature].requiredRunProfile
 }
 
-function isRunProfileId(value: unknown): value is RunProfileId {
-  return isString(value) && RunProfileIds.includes(value as RunProfileId)
-}
-
-function normalizeRunProfileId(value: unknown): RunProfileId {
-  return isRunProfileId(value) ? value : DefaultRunProfileId
-}
-
-function isRunProfileSelectionId(value: unknown): value is RunProfileSelectionId {
-  return isString(value) && RunProfileSelectionIds.includes(value as RunProfileSelectionId)
-}
-
-function normalizeRunProfileSelectionId(value: unknown): RunProfileSelectionId {
-  return isRunProfileSelectionId(value) ? value : DefaultRunProfileSelectionId
-}
-
 function resolveRunProfileForRuntime(input: {
   requested?: LooseOptional<unknown>
   contextWindow?: LooseOptional<number>
 }): { profile: RunProfileId; reason: string } {
-  if (isRunProfileId(input.requested)) {
+  const explicitSelection = parseOptionalRunProfileSelectionId(
+    input.requested,
+    'runProfile.requested'
+  )
+  if (explicitSelection !== undefined && explicitSelection !== AutoRunProfileSelectionId) {
     return {
-      profile: input.requested,
+      profile: assertRunProfileId(explicitSelection, 'runProfile.requested'),
       reason: 'explicit',
     }
   }
@@ -224,12 +217,15 @@ export {
   getRunProfileDefaults,
   getRunProfileDefinition,
   isRunProfileExperimentalFeatureAllowed,
-  isRunProfileId,
-  isRunProfileSelectionId,
-  normalizeRunProfileId,
-  normalizeRunProfileSelectionId,
   resolveRunProfileForRuntime,
   RunProfileDefinitions,
   RunProfileIds,
   RunProfileSelectionIds,
 }
+
+export {
+  assertRunProfileSelectionId,
+  isRunProfileId,
+  isRunProfileSelectionId,
+  resolveRunProfileSelectionId,
+} from './typedFieldAsserts'

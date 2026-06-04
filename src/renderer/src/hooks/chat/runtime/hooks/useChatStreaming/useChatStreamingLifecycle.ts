@@ -1,6 +1,9 @@
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  chatStreamingStore,
+  getChatStreamConsumer,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatMessageRunMarker, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
@@ -96,15 +99,14 @@ export function useChatStreamingLifecycle({
   const discardSessionStreamState = useMemoizedFn((sessionId: string): void => {
     clearPendingStreamState(sessionId)
     setPendingClientRequest(sessionId, null)
-    s.sessionEventCache.delete(sessionId)
+    getChatStreamConsumer(sessionId).resetToIdle()
     s.locallyInterruptedSessionIds.delete(sessionId)
     markSessionStreaming(sessionId, false)
   })
 
   const prepareSessionStreamStart = useMemoizedFn((sessionId: string): void => {
     clearPendingStreamState(sessionId)
-    s.sessionEventCache.delete(sessionId)
-    s.lastStreamSequences.delete(sessionId)
+    getChatStreamConsumer(sessionId).prepareForStreamStart()
     s.locallyInterruptedSessionIds.delete(sessionId)
   })
 

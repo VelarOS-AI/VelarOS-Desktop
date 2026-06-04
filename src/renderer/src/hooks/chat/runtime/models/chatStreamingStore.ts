@@ -1,68 +1,36 @@
 /**
  * 模块级单例，存放跨热重载仍需保持的流式状态。
- *
- * React useRef 在组件重新挂载时会重新初始化；
- * 而 Vite 热更新会触发组件重新挂载，导致流式引用被清零。
- * 将这些可变引用存到模块级对象，并通过 import.meta.hot.data
- * 在模块自身热替换时复用旧对象，因此状态可以跨热更新存活。
  */
 
+import { ChatStreamConsumer } from '@shared/chat-stream'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import type { ChatStreamEvent, SerializedMessage, StreamDonePayload } from '@shared/types'
+import type { SerializedMessage, StreamDonePayload } from '@shared/types'
 import type { StreamingMarkdownBlockBuffer } from '@utils/markdown/streamingMarkdownFlush.utils'
 
-/** 缓存在后台（非活跃）会话里的流式事件 */
-export type PendingSessionEvent =
-  | { kind: 'delta'; text: string }
-  | { kind: 'event'; event: ChatStreamEvent }
-
 interface ChatStreamingStore {
-  /**
-   * 是否有任何 session 正在流式接收。
-   * 派生字段：等价于 `activeStreamingSessionIds.size > 0`，
-   * 由 markSessionStreaming() 同步更新，保留供外部代码读取。
-   */
-  streaming: boolean
-  /** 当前仍在流式接收的 session */
-  activeStreamingSessionIds: Set<string>
-  /** 待发送给主进程的客户端请求消息，key = sourceSessionId */
   pendingClientRequests: Map<string, SerializedMessage[]>
-  /** 后台 session 的事件缓存，key = sourceSessionId */
-  sessionEventCache: Map<string, PendingSessionEvent[]>
-  /** 每个 session 的待刷流式状态，key = sourceSessionId */
+  /** 每个 session 的 IPC 消费侧状态（lifecycle + pending + applied sequence）。 */
+  streamConsumers: Map<string, ChatStreamConsumer>
   streamSessions: Map<string, PendingStreamSessionState>
-  /** 已应用的主进程序列号，避免 HMR 恢复快照时重复应用事件。 */
-  lastStreamSequences: Map<string, number>
-  /** 用户本地已经点过停止的 session，后续迟到事件只推进游标不再更新 UI。 */
   locallyInterruptedSessionIds: Set<string>
-  /** 流式打字机使用模块级作用域；HMR 期间随 store 一起复用。 */
   timers: TimerScope
 }
 
 export interface PendingStreamSessionState {
-  /** 待刷新的文本 delta（打字机缓冲） */
   pendingTextDelta: string
-  /** 正在等待闭合后一次性刷新的 Markdown 块 */
   pendingMarkdownBlock: Nullable<StreamingMarkdownBlockBuffer>
-  /** 已经刷到 UI 的文本尾部，用于判断当前流是否位于行首 */
   emittedTextTail: string
-  /** 待处理的 done payload */
   pendingDonePayload: Nullable<StreamDonePayload>
-  /** 是否有待处理的 stream end */
   pendingStreamEnd: boolean
-  /** 打字机刷新任务 */
   textFlushFrame: Nullable<TimerLease>
 }
 
 function createChatStreamingStore(): ChatStreamingStore {
   return {
-    streaming: false,
-    activeStreamingSessionIds: new Set(),
     pendingClientRequests: new Map(),
-    sessionEventCache: new Map(),
+    streamConsumers: new Map(),
     streamSessions: new Map(),
-    lastStreamSequences: new Map(),
     locallyInterruptedSessionIds: new Set(),
     timers: new TimerScope({ name: 'chatStreamingStore' }),
   }
@@ -73,19 +41,15 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
     return createChatStreamingStore()
   }
 
+  const legacyConsumers =
+    (candidate as { sessionKernels?: Map<string, ChatStreamConsumer> }).sessionKernels ??
+    candidate.streamConsumers
+
   return {
-    streaming:!!candidate.streaming,
-    activeStreamingSessionIds:
-      candidate.activeStreamingSessionIds instanceof Set
-        ? candidate.activeStreamingSessionIds
-        : new Set(),
     pendingClientRequests:
       candidate.pendingClientRequests instanceof Map ? candidate.pendingClientRequests : new Map(),
-    sessionEventCache:
-      candidate.sessionEventCache instanceof Map ? candidate.sessionEventCache : new Map(),
+    streamConsumers: legacyConsumers instanceof Map ? legacyConsumers : new Map(),
     streamSessions: candidate.streamSessions instanceof Map ? candidate.streamSessions : new Map(),
-    lastStreamSequences:
-      candidate.lastStreamSequences instanceof Map ? candidate.lastStreamSequences : new Map(),
     locallyInterruptedSessionIds:
       candidate.locallyInterruptedSessionIds instanceof Set
         ? candidate.locallyInterruptedSessionIds
@@ -100,11 +64,27 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
 const hotData = import.meta.hot?.data as
   LooseOptional<{ chatStreamingStore?: Partial<ChatStreamingStore> }>
 
-// 单例，模块加载时创建一次；HMR 重新执行该模块时从 hot.data 复用旧对象
 const store = normalizeChatStreamingStore(hotData?.chatStreamingStore)
 
 if (import.meta.hot) {
   import.meta.hot.data.chatStreamingStore = store
+}
+
+export function getChatStreamConsumer(sessionId: string): ChatStreamConsumer {
+  let consumer = store.streamConsumers.get(sessionId)
+  if (!consumer) {
+    consumer = new ChatStreamConsumer(sessionId, { initialPhase: 'idle' })
+    store.streamConsumers.set(sessionId, consumer)
+  }
+  return consumer
+}
+
+/** consumer lifecycle 为 SSOT：该 session IPC 流是否仍在进行。 */
+export function isChatStreamActive(sessionId: string): boolean {
+  return (
+    !store.locallyInterruptedSessionIds.has(sessionId) &&
+    getChatStreamConsumer(sessionId).isActive
+  )
 }
 
 export { store as chatStreamingStore }

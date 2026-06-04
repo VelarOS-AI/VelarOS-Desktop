@@ -6,7 +6,11 @@ import {
   STREAM_TEXT_TAIL_SEED_LENGTH,
 } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  chatStreamingStore,
+  getChatStreamConsumer,
+  isChatStreamActive,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 import type { ChatStreamingSessionRegistry } from './types'
@@ -56,9 +60,7 @@ export function useChatStreamingSessionRegistry({
   })
 
   const isSessionStreaming = useMemoizedFn(
-    (sessionId: string): boolean =>
-      s.activeStreamingSessionIds.has(sessionId) ||
-      stateRef.current.sessions.some((session) => session.id === sessionId && session.isStreaming)
+    (sessionId: string): boolean => isChatStreamActive(sessionId)
   )
 
   const isSessionAwaitingInteraction = useMemoizedFn((sessionId: string): boolean =>
@@ -69,13 +71,15 @@ export function useChatStreamingSessionRegistry({
   )
 
   const markSessionStreaming = useMemoizedFn((sessionId: string, streaming: boolean): void => {
+    const consumer = getChatStreamConsumer(sessionId)
+
     if (streaming) {
       s.locallyInterruptedSessionIds.delete(sessionId)
-      s.activeStreamingSessionIds.add(sessionId)
-    } else {
-      s.activeStreamingSessionIds.delete(sessionId)
+      consumer.activate()
+      return
     }
-    s.streaming = s.activeStreamingSessionIds.size > 0
+
+    consumer.markTerminal()
   })
 
   const markSessionRecoveredStreaming = useMemoizedFn((sessionId: string): void => {
@@ -106,13 +110,7 @@ export function useChatStreamingSessionRegistry({
       return true
     }
 
-    const latestSequence = s.lastStreamSequences.get(sessionId) ?? 0
-    if (sequence <= latestSequence) {
-      return false
-    }
-
-    s.lastStreamSequences.set(sessionId, sequence)
-    return true
+    return getChatStreamConsumer(sessionId).acceptAppliedSequence(sequence)
   })
 
   const cancelPendingTextFlush = useMemoizedFn((sessionId: string): void => {

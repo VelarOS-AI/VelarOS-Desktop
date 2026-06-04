@@ -1,4 +1,4 @@
-export { shouldSuppressRuntimeReminder } from './policy'
+export { shouldSuppressRuntimeReminder } from './producers'
 export {
   BUILT_IN_CODING_REMINDER_PRODUCER_IDS,
   createBuiltInCodingReminderProducers,

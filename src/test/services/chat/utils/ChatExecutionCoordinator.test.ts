@@ -547,7 +547,6 @@ test('ChatExecutionCoordinator routes legacy team mode requests into SoloExecuti
     runProfile: 'expanded',
     orchestratorMode: 'on',
     agentExperienceMode: 'team',
-    thinkingDepth: 'not-a-depth' as ChatSendRequest['thinkingDepth'],
   })
 
   assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
@@ -581,6 +580,46 @@ test('ChatExecutionCoordinator keeps request thinking depth on solo path', async
 
   assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
   assert.equal(captured.soloParams?.config.provider, 'openrouter')
+})
+
+test('ChatExecutionCoordinator rejects invalid thinkingDepth with VALIDATION', async () => {
+  setTestLogger()
+  const sent: Array<{ channel: string; payload: unknown }> = []
+  let soloCalled = false
+  const coordinator = createCoordinator({
+    soloRun: async () => {
+      soloCalled = true
+      return {} as any
+    },
+  })
+
+  await coordinator.run(createWindow(19, sent), {
+    sessionId: 'session-invalid-depth',
+    messages: [createUserMessage('hello')],
+    thinkingDepth: 'not-a-depth' as ChatSendRequest['thinkingDepth'],
+  })
+
+  assert.equal(soloCalled, false)
+
+  const streamEvents = sent
+    .filter((entry) => entry.channel === IpcChannel.Chat_StreamEvent)
+    .map(
+      (entry) =>
+        (
+          entry.payload as {
+            event: { type: string; payload?: { message?: string; code?: string } }
+          }
+        ).event
+    )
+
+  assert.ok(
+    streamEvents.some(
+      (event) =>
+        event.type === 'error' &&
+        event.payload?.code === 'VALIDATION' &&
+        event.payload?.message?.includes('ChatSendRequest.thinkingDepth')
+    )
+  )
 })
 
 test('ChatExecutionCoordinator routes legacy team requests on non-OpenRouter providers through solo', async () => {

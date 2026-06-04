@@ -22,13 +22,14 @@ interface ExecutionTaskCreateInput {
   parentTaskId?: LooseOptional<string>
 }
 
-/** 围绕执行记录聚合任务、计划与委派辅助能力。 */
+/** 围绕 execution 聚合任务、计划更新与 role 委派校验。 */
 class ExecutionTaskFacade {
   constructor(
     private readonly records: ExecutionRecords,
     private readonly routingCoordinator: ExecutionRoutingCoordinator
   ) {}
 
+  /** 创建 delegated 子任务并写入 execution.tasks。 */
   public createTask(
     executionId: string,
     input: ExecutionTaskCreateInput
@@ -76,6 +77,7 @@ class ExecutionTaskFacade {
     return this.routingCoordinator.resolveExecutionAdvice(this.getCurrentTask(executionId))
   }
 
+  /** 校验 targetRoleId 是否允许从 currentRoleId 委派，返回 plan step 绑定信息。 */
   public validateDelegation(
     executionId: string,
     targetRoleId: AgentRoleId,

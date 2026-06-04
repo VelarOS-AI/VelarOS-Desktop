@@ -3,6 +3,10 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
+import {
+  extractSessionSearchTerms,
+  normalizeSessionSearchText,
+} from '@shared/utils/sessionSearchText'
 import { Button } from '@velaros/ui-foundation/buttons/Button'
 import { Text } from '@velaros/ui-foundation/display/Text'
 import { Input } from '@velaros/ui-foundation/forms/Input'
@@ -49,20 +53,6 @@ interface SidebarSessionSearchGroupView {
   title: string
 }
 
-function normalizeSessionSearchText(value: string): string {
-  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
-}
-
-function extractHighlightTerms(query: string): string[] {
-  return query
-    .trim()
-    .toLocaleLowerCase()
-    .split(/\s+/)
-    .map((term) => term.trim())
-    .filter((term) => term.length >= 2)
-    .unique()
-}
-
 function formatSessionSearchTime(locale: string, timestamp: number): string {
   return new Intl.DateTimeFormat(locale, {
     month: 'short',
@@ -73,7 +63,7 @@ function formatSessionSearchTime(locale: string, timestamp: number): string {
 }
 
 function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
-  const terms = extractHighlightTerms(query)
+  const terms = extractSessionSearchTerms(query)
   if (terms.isEmpty || snippet.isBlank) {
     return snippet
   }
@@ -112,7 +102,6 @@ export function SidebarSessionSearchDialog({
   const timers = useTimerScope('SidebarSessionSearchDialog')
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
-  const [searchWarning, setSearchWarning] = useState<Nullable<string>>(null)
   const [remoteGroups, setRemoteGroups] = useState<ChatSessionSearchResultGroup[]>([])
   const chatFallbackTitle = t('sidebar.newChat')
   const devFallbackTitle = t('sidebar.newDevSession')
@@ -171,7 +160,6 @@ export function SidebarSessionSearchDialog({
     if (!open) {
       setQuery('')
       setSearching(false)
-      setSearchWarning(null)
       setRemoteGroups([])
     }
   }, [open])
@@ -179,7 +167,6 @@ export function SidebarSessionSearchDialog({
   useEffect(() => {
     if (!open || !hasContentQuery) {
       setSearching(false)
-      setSearchWarning(null)
       setRemoteGroups([])
       return
     }
@@ -201,12 +188,10 @@ export function SidebarSessionSearchDialog({
 
           if (!result.ok) {
             setRemoteGroups([])
-            setSearchWarning(null)
             return
           }
 
           setRemoteGroups(result.data.groups)
-          setSearchWarning(toNullable(result.data.warning))
         })
         .finally(() => {
           if (!cancelled) {
@@ -260,7 +245,6 @@ export function SidebarSessionSearchDialog({
       : 'results'
   const showGroupedResults = mode === 'results'
   const showLocalResults = mode === 'browse'
-  const showWarning = mode === 'results' && isPresent(searchWarning)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -281,12 +265,6 @@ export function SidebarSessionSearchDialog({
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-
-        {showWarning ? (
-          <div className={styles.sessionSearchStatus}>
-            <Text>{t('sidebar.sessionSearchVectorFallback')}</Text>
-          </div>
-        ) : null}
 
         <ScrollArea className={styles.sessionSearchResults}>
           {mode === 'searching' ? (

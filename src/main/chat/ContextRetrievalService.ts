@@ -25,32 +25,63 @@ import type { ChatStateStore } from '../storage/chat/StateStore'
 import { ContextRetrievalIndexBuilder } from './contextRetrieval/IndexBuilder'
 import { ContextRetrievalPayloadReader } from './contextRetrieval/PayloadReader'
 import { ContextRetrievalQueryTraceStore } from './contextRetrieval/QueryTraceStore'
-import {
-  buildSearchSnippet,
-  normalizeSearchTerms,
-  rankContextText,
-} from './contextRetrieval/Ranking'
+import { chatSearchRanking } from './search/Ranking'
 import { ContextRetrievalReferenceReader } from './contextRetrieval/ReferenceReader'
-import { clampMaxChars, clampMaxResults, truncate } from './contextRetrieval/Text'
+import { chatSearchText } from './search/Text'
 
+/**
+ * 单次 loadRetrievalIndex 的构建遥测，合并进 diagnostics。
+ */
 interface RetrievalIndexBuildTelemetry {
+  /** 本次命中 fresh 磁盘索引还是内存 rebuild。 */
   lastLoadSource: ChatContextRetrievalIndexLoadSource
+  /** rebuild 耗时 ms；loadFresh 命中时为 null。 */
   lastBuildDurationMs: LooseOptional<number>
+  /** 索引 snapshot.builtAt。 */
   lastBuiltAt: LooseOptional<number>
 }
 
 /**
- * Context retrieval 的主进程门面。
+ * Context retrieval 的**主进程门面**（IPC 层直接调用）。
  *
- * 这里只保留对外 API、重复读取计数和索引缓存编排；搜索排序、索引构建以及
- * payload/reference 文件读取都在 contextRetrieval 子模块中实现。
+ * ## 模块分层
+ * ```
+ * ChatContextRetrievalService（本类：API + 重复计数 + 索引 load 编排）
+ *   ├─ ContextRetrievalIndexBuilder + ChatContextRetrievalIndexStore
+ *   ├─ chatSearchRanking + chatSearchText
+ *   ├─ ContextRetrievalPayloadReader + ContextRetrievalReferenceReader
+ *   └─ ContextRetrievalQueryTraceStore
+ * ```
+ *
+ * ## 两类「重复」防护
+ * | 机制 | 键 | 触发 warning |
+ * |------|-----|--------------|
+ * | retrievalCounts | session:scope:handle 或 evidence:id | 第 2+ 次 retrieve/read |
+ * | queryTraceStore | session:scope:kind:normalizedQuery | 第 2+ 次同类 search |
+ *
+ * ## 与 SessionSearchService 的区别
+ * 本服务仅操作**单个 sessionId** 的索引与 workspace；SessionSearchService 跨会话扫磁盘。
  */
 class ChatContextRetrievalService {
+  /**
+   * handle / evidence 重复读取计数。
+   * 键：`{sessionId}:{retrievalScopeId}:{handleId}` 或 `…:evidence:{evidenceId}`。
+   */
   private readonly retrievalCounts = new Map<string, number>()
+
+  /** 搜索 query  trace 与重复 search 检测。 */
   private readonly queryTraceStore = new ContextRetrievalQueryTraceStore()
+
+  /** 日志/artifact 读盘。 */
   private readonly referenceReader = new ContextRetrievalReferenceReader()
+
+  /** 索引构建（messages + toolPayloads + evidence）。 */
   private readonly indexBuilder: ContextRetrievalIndexBuilder
+
+  /** handle → 正文展开。 */
   private readonly payloadReader: ContextRetrievalPayloadReader
+
+  /** sessionId → 最近一次索引 load/rebuild 遥测。 */
   private readonly indexBuildTelemetryBySession = new Map<string, RetrievalIndexBuildTelemetry>()
 
   constructor(
@@ -67,13 +98,23 @@ class ChatContextRetrievalService {
     )
   }
 
+  /**
+   * 按动态上下文 **handle** 拉取完整 payload 正文。
+   *
+   * Handle 分发：
+   * - `tool:*` / `ctx-payload:*` → PayloadReader.retrieveToolPayload
+   * - `message:*` → PayloadReader.retrieveMessagePayload
+   * - 其它 → found=false, kind=unknown
+   *
+   * retrievalScopeId 默认 sessionId；同一 scope 内重复请求同一 handle 会 warning。
+   */
   public async retrieveContextPayload(
     request: ChatContextRetrievePayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
     const sessionId = request.sessionId.trim()
     const handleId = request.handleId.trim()
     const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
-    const maxChars = clampMaxChars(request.maxChars)
+    const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:${handleId}`
     const retrievalCount = (this.retrievalCounts.get(countKey) ?? 0) + 1
     this.retrievalCounts.set(countKey, retrievalCount)
@@ -110,19 +151,30 @@ class ChatContextRetrievalService {
       repeated,
       retrievalCount,
       warning:
-        'Unknown dynamic context handle. Use one of the handles shown in the compacted context.',
+        '未知的动态上下文 handle；请使用压缩上下文中列出的 handle。',
     }
   }
 
+  /**
+   * 在当前会话**已索引消息**中关键词搜索（无向量）。
+   *
+   * 流程：
+   * 1. queryTraceStore.register
+   * 2. loadRetrievalIndex → index.messages
+   * 3. 每条 message.searchableText 上 rankContextText（带 recency）
+   * 4. semanticScore≤0 且 terms 非空 → 丢弃
+   * 5. 按 score 降序、messageIndex 降序排序，取 maxResults
+   * 6. queryTraceStore.record → 返回 items + trace
+   */
   public async searchConversationHistory(
     request: ChatContextSearchConversationHistoryRequest
   ): Promise<ChatContextSearchConversationHistoryResult> {
     const sessionId = request.sessionId.trim()
     const query = request.query.trim()
     const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
-    const maxResults = clampMaxResults(request.maxResults)
-    const maxChars = clampMaxChars(request.maxChars)
-    const terms = normalizeSearchTerms(query)
+    const maxResults = chatSearchText.clampMaxResults(request.maxResults)
+    const maxChars = chatSearchText.clampMaxChars(request.maxChars)
+    const terms = chatSearchRanking.normalizeSearchTerms(query)
     const queryRegistration = this.queryTraceStore.register({
       sessionId,
       retrievalScopeId,
@@ -135,7 +187,7 @@ class ChatContextRetrievalService {
 
     const matchedItems = index.messages
       .map((message): LooseOptional<ChatContextSearchConversationHistoryItem> => {
-        const ranking = rankContextText({
+        const ranking = chatSearchRanking.rankContextText({
           query,
           terms,
           text: message.searchableText,
@@ -158,9 +210,9 @@ class ChatContextRetrievalService {
           symbolHints: ranking.symbolHints,
           recencyScore: ranking.recencyScore,
           errorFingerprint: toNullable(ranking.errorFingerprint),
-          summary: truncate(message.summary, Math.min(240, maxChars)),
+          summary: chatSearchText.truncate(message.summary, Math.min(240, maxChars)),
           matchedText: toNullable(
-            buildSearchSnippet(
+            chatSearchRanking.buildSearchSnippet(
               message.text || message.searchableText,
               terms,
               Math.min(900, maxChars)
@@ -204,13 +256,21 @@ class ChatContextRetrievalService {
     }
   }
 
+  /**
+   * 读取 Context OS **evidence** 记录（不自动展开 payload 全文）。
+   *
+   * 从 index.evidence 按 id 查找；命中则 truncate excerpt，并通过
+   * resolveEvidencePayloadHandle 给出可选的 payloadHandleId 供后续 retrieve。
+   *
+   * lifecycle 为 stale / reread-required 时附加过期 warning。
+   */
   public async readEvidence(
     request: ChatContextReadEvidenceRequest
   ): Promise<ChatContextReadEvidenceResult> {
     const sessionId = request.sessionId.trim()
     const evidenceId = request.evidenceId.trim()
     const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
-    const maxChars = clampMaxChars(request.maxChars)
+    const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:evidence:${evidenceId}`
     const retrievalCount = (this.retrievalCounts.get(countKey) ?? 0) + 1
     this.retrievalCounts.set(countKey, retrievalCount)
@@ -227,18 +287,18 @@ class ChatContextRetrievalService {
         payloadHandleId: null,
         repeated,
         retrievalCount,
-        warning: 'Evidence was not found in the active Context OS view or runtime ledger.',
+        warning: '未在活跃 Context OS 视图或运行时账本中找到该证据。',
       }
     }
 
     const stale = evidence.lifecycle === 'stale' || evidence.lifecycle === 'reread-required'
     const payloadHandleId = this.payloadReader.resolveEvidencePayloadHandle(evidence)
     const repeatedWarning = repeated
-      ? 'This evidence has already been read in the current execution scope; use the returned record or read its payload handle instead of rereading it.'
+      ? '当前执行范围内已读过该证据；请使用已返回记录或其 payload handle，勿重复读取。'
       : null
     const warning = [
       stale
-        ? 'This evidence is stale or reread-required. Re-read the workspace file before relying on its old excerpt.'
+        ? '该证据已过期或需要重读；在依赖旧摘录前请重新读取工作区文件。'
         : null,
       repeatedWarning,
     ]
@@ -251,7 +311,7 @@ class ChatContextRetrievalService {
       found: true,
       evidence: {
         ...evidence,
-        excerpt: evidence.excerpt ? truncate(evidence.excerpt, maxChars) : evidence.excerpt,
+        excerpt: evidence.excerpt ? chatSearchText.truncate(evidence.excerpt, maxChars) : evidence.excerpt,
       },
       payloadHandleId: toNullable(payloadHandleId),
       repeated,
@@ -260,6 +320,10 @@ class ChatContextRetrievalService {
     }
   }
 
+  /**
+   * 便捷 API：用 payloadRef 或 toolCallId 构造 handle 并调用 retrieveContextPayload。
+   * payloadRef 优先于 toolCallId。
+   */
   public async readToolPayload(
     request: ChatContextReadToolPayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
@@ -270,18 +334,29 @@ class ChatContextRetrievalService {
       sessionId: request.sessionId,
       handleId: payloadRef || `tool:${toolCallId ?? ''}`,
       retrievalScopeId: request.retrievalScopeId,
-      reason: request.reason ?? 'Read specific saved tool payload',
+      reason: request.reason ?? '读取指定已保存工具 payload',
       maxChars: request.maxChars,
     })
   }
 
+  /**
+   * 在工具结果引用的**内部命令日志**中搜索。
+   *
+   * 与 searchConversationHistory 不同：需要**读盘**每条 logReference。
+   *
+   * 对 index.toolPayloads 双重循环：
+   * - 外层：每个工具 payload
+   * - 内层：readReferencedLogs → 对 haystack = searchableText + path + content 打分
+   *
+   * 命中项带 logPath、truncated、warning（读盘层问题）。
+   */
   public async searchTerminalOutput(
     request: ChatContextSearchTerminalOutputRequest
   ): Promise<ChatContextSearchTerminalOutputResult> {
     const sessionId = request.sessionId.trim()
     const query = request.query.trim()
     const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
-    const terms = normalizeSearchTerms(query)
+    const terms = chatSearchRanking.normalizeSearchTerms(query)
     const queryRegistration = this.queryTraceStore.register({
       sessionId,
       retrievalScopeId,
@@ -289,8 +364,8 @@ class ChatContextRetrievalService {
       query,
       terms,
     })
-    const maxResults = clampMaxResults(request.maxResults)
-    const maxChars = clampMaxChars(request.maxChars)
+    const maxResults = chatSearchText.clampMaxResults(request.maxResults)
+    const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const index = await this.loadRetrievalIndex(sessionId)
     const items: ChatContextSearchTerminalOutputItem[] = []
 
@@ -306,7 +381,7 @@ class ChatContextRetrievalService {
           snippet.source,
           snippet.content ?? '',
         ].join('\n')
-        const ranking = rankContextText({
+        const ranking = chatSearchRanking.rankContextText({
           query,
           terms,
           text: haystack,
@@ -322,7 +397,7 @@ class ChatContextRetrievalService {
           source: snippet.source,
           score: ranking.score,
           matchReasons: ranking.matchReasons,
-          snippet: buildSearchSnippet(snippet.content ?? snippet.path, terms, Math.min(1_500, maxChars)) ?? '',
+          snippet: chatSearchRanking.buildSearchSnippet(snippet.content ?? snippet.path, terms, Math.min(1_500, maxChars)) ?? '',
           truncated: snippet.truncated,
           warning: snippet.warning,
         })
@@ -364,6 +439,10 @@ class ChatContextRetrievalService {
     }
   }
 
+  /**
+   * 返回索引诊断：新鲜度、构建来源/耗时、recentQueries。
+   * 若 indexStore 报告 !fresh，会先 loadRetrievalIndex 触发 rebuild 再读 diagnostics。
+   */
   public async getRetrievalIndexDiagnostics(
     sessionId: string
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
@@ -389,6 +468,13 @@ class ChatContextRetrievalService {
     }
   }
 
+  /**
+   * 加载会话检索索引的核心路径。
+   *
+   * 1. indexStore.loadFresh(sessionId) — 磁盘有且未过期则直接返回
+   * 2. 否则 indexBuilder.build → indexStore.save（save 失败仍返回内存 snapshot）
+   * 3. 写入 indexBuildTelemetryBySession 供 diagnostics
+   */
   private async loadRetrievalIndex(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot> {
     const normalizedSessionId = sessionId.trim()
     const freshIndex = await this.indexStore

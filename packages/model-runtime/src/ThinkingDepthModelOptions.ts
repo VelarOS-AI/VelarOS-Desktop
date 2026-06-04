@@ -7,20 +7,19 @@ import type {
 import type { LanguageModel } from 'ai'
 
 import type { ChatProviderId, ThinkingDepth } from '@velaros/core/types'
+import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 
 type ReasoningEffort = 'low' | 'medium' | 'high'
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
 
 const DefaultThinkingDepth: ThinkingDepth = 'balanced'
 
-function normalizeThinkingDepth(depth?: LooseOptional<ThinkingDepth>): ThinkingDepth {
-  return depth === 'fast' || depth === 'balanced' || depth === 'deep'
-    ? depth
-    : DefaultThinkingDepth
+function requireThinkingDepth(depth?: LooseOptional<ThinkingDepth>): ThinkingDepth {
+  return resolveThinkingDepth(depth, DefaultThinkingDepth, 'thinkingDepth')
 }
 
 function resolveThinkingDepthEffort(depth?: LooseOptional<ThinkingDepth>): ReasoningEffort {
-  switch (normalizeThinkingDepth(depth)) {
+  switch (requireThinkingDepth(depth)) {
     case 'fast':
       return 'low'
     case 'deep':
@@ -34,7 +33,7 @@ function resolveThinkingBudget(
   maxOutputTokens?: number,
   depth?: LooseOptional<ThinkingDepth>
 ): number {
-  const normalizedDepth = normalizeThinkingDepth(depth)
+  const normalizedDepth = requireThinkingDepth(depth)
 
   if (!maxOutputTokens || !Number.isFinite(maxOutputTokens)) {
     switch (normalizedDepth) {
@@ -230,7 +229,7 @@ export {
   applyThinkingDepthProviderOptions,
   createThinkingDepthProviderOptions,
   mergeOpenRouterReasoning,
-  normalizeThinkingDepth,
+  requireThinkingDepth,
   resolveThinkingBudget,
   resolveThinkingDepthEffort,
 }

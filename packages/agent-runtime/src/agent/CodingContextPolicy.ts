@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { parseOptionalThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import type { AgentDeveloperContext, ThinkingDepth } from '@velaros/core/types'
 
 import { extractTextFromMessageContent } from './IntentSignals'
@@ -114,13 +115,12 @@ function resolveCodingContextCollectionPolicy(
 function resolveThinkingDepthPolicy(
   thinkingDepth?: LooseOptional<ThinkingDepth>
 ): 'normal' | 'off' | 'deep' {
-  switch (thinkingDepth) {
+  switch (parseOptionalThinkingDepth(thinkingDepth, 'options.thinkingDepth') ?? 'balanced') {
     case 'fast':
       return 'off'
     case 'deep':
       return 'deep'
     case 'balanced':
-    default:
       return 'normal'
   }
 }

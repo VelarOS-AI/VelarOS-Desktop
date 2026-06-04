@@ -30,14 +30,20 @@ import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import { storagePathService } from '../core/PathService'
 
 const activeContextStoreFile = AppRuntimeConfig.activeContext.storage
+/** 治理默认阈值：maxActiveArtifacts、staleAfterMs 等，来自 AppRuntimeConfig。 */
 const activeContextGovernanceDefaults = AppRuntimeConfig.activeContext.governance
 
+/** 磁盘文件根结构：`{sessionWorkspace}/{fileName}`。 */
 interface StoredActiveContextFile {
   version: typeof activeContextStoreFile.schemaVersion
   savedAt: number
   artifacts: ActiveContextArtifact[]
 }
 
+/**
+ * 写入 artifact.metadata.contextGovernanceDecisions 的单条用户决策。
+ * 用于 suppress 重复 suggest、记录 accept/reject/ignore。
+ */
 interface ActiveContextGovernanceDecisionRecord {
   suggestionId: string
   action: ActiveContextGovernanceAction
@@ -47,10 +53,29 @@ interface ActiveContextGovernanceDecisionRecord {
 }
 
 /**
- * 活动上下文持久化存储。
+ * **活动上下文**持久化：跨 Context View 压缩仍须保留的运行时 artifact。
  *
- * 聊天记录仍然是可见对话源；这里负责保存需要跨上下文压缩保留的运行时状态，
- * 包括仍需注入后续轮次的计划、决策和需求，直到它们被完成或归档。
+ * ## 与聊天记录的关系
+ * - 可见 transcript 在 {@link ChatStateStore}
+ * - plan/decision/requirement 等「仍需注入后续轮次」的 structured 状态在本 Store
+ * - Context 压缩不会自动删 active artifact；由 governance 建议 + 用户确认归档
+ *
+ * ## Artifact 种类（kind）
+ * - `plan`：任务计划/checklist
+ * - `decision`：已做架构/产品决策
+ * - `requirement`：持续有效需求约束
+ *
+ * ## scope
+ * - `session`：绑定 chat session
+ * - `workspace`：绑定 workspaceRoot，换 session 仍可能 relevant
+ *
+ * ## 治理流程
+ * ```
+ * assessGovernance → suggestions（archive/complete/review）
+ * applyGovernanceDecision → 更新 status 或 metadata 决策记录
+ * ```
+ *
+ * IPC：{@link ChatService.handleListActiveContext} 等。
  */
 class ActiveContextStore {
   private readonly log = Log.tag('ActiveContextStore')
@@ -228,7 +253,7 @@ class ActiveContextStore {
     }
   }
 
-  /** 删除指定会话的活动上下文持久化文件。 */
+  /** 删除 session 时清理活动上下文文件。 */
   public async deleteSession(sessionId: string): Promise<void> {
     await rm(this.getFilePath(sessionId), { force: true })
   }
@@ -238,6 +263,7 @@ class ActiveContextStore {
     rmSync(this.getFilePath(sessionId), { force: true })
   }
 
+  /** 从磁盘读取并 normalize 全部 artifact；文件缺失或损坏返回 []。 */
   private async loadArtifacts(sessionId: string): Promise<ActiveContextArtifact[]> {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) {
@@ -265,6 +291,7 @@ class ActiveContextStore {
     }
   }
 
+  /** 原子写 artifact 列表；空列表时删除文件。 */
   private async saveArtifacts(
     sessionId: string,
     artifacts: ActiveContextArtifact[]
@@ -305,6 +332,7 @@ class ActiveContextStore {
     } satisfies StoredActiveContextFile)
   }
 
+  /** 校验并构造 ActiveContextArtifact；缺必填字段返回 null。 */
   private normalizeArtifact(
     artifact: LooseOptional<Partial<ActiveContextArtifact>>,
     sessionId: string
@@ -344,6 +372,7 @@ class ActiveContextStore {
     }
   }
 
+  /** 按 status/kinds/workspaceRoot 过滤 list 结果，按 createdAt 排序。 */
   private filterArtifacts(
     artifacts: ActiveContextArtifact[],
     options: ActiveContextListOptions
@@ -364,6 +393,7 @@ class ActiveContextStore {
       .sort((left, right) => left.createdAt - right.createdAt)
   }
 
+  /** archive 批量操作时的 id/kind/workspaceRoot 匹配逻辑。 */
   private matchesArchiveFilter(
     artifact: ActiveContextArtifact,
     filter: ActiveContextArchiveFilter
@@ -385,6 +415,7 @@ class ActiveContextStore {
     return ids.size > 0 || kinds.size > 0 || !!workspaceRoot
   }
 
+  /** 对 completed 状态 artifact 超过宽限期后建议归档。 */
   private suggestCompletedArchive(
     artifacts: ActiveContextArtifact[],
     now: number,
@@ -407,6 +438,7 @@ class ActiveContextStore {
       )
   }
 
+  /** 按 kind+scope+workspace+title 分组，对较旧重复项建议归档。 */
   private suggestDuplicateCleanup(
     artifacts: ActiveContextArtifact[],
     now: number
@@ -458,6 +490,10 @@ class ActiveContextStore {
     })
   }
 
+  /**
+   * 对 active artifact 生成治理建议：计划完成检测、跨 workspace 复核、
+   * 数量溢出、长期未更新 stale 等。
+   */
   private suggestActiveCleanup(
     artifacts: ActiveContextArtifact[],
     options: {
@@ -552,6 +588,7 @@ class ActiveContextStore {
     return suggestions
   }
 
+  /** 构造单条 governance suggestion，填充 ageMs/inactiveMs 等派生字段。 */
   private createGovernanceSuggestion(input: {
     artifact: ActiveContextArtifact
     now: number
@@ -578,6 +615,7 @@ class ActiveContextStore {
     }
   }
 
+  /** suggestion 稳定 id：`artifactId:action`。 */
   private createGovernanceSuggestionId(
     artifactId: string,
     action: ActiveContextGovernanceAction
@@ -585,6 +623,7 @@ class ActiveContextStore {
     return `${artifactId}:${action}`
   }
 
+  /** 根据 accept/reject/ignore 决策更新 artifact status 或 metadata 决策链。 */
   private applyGovernanceDecisionToArtifact(
     artifact: ActiveContextArtifact,
     decision: ActiveContextGovernanceDecisionRecord,
@@ -623,6 +662,7 @@ class ActiveContextStore {
     }
   }
 
+  /** 追加决策记录并截断至 maxDecisionRecords，防止 metadata 无限膨胀。 */
   private appendGovernanceDecision(
     artifact: ActiveContextArtifact,
     decision: ActiveContextGovernanceDecisionRecord
@@ -632,6 +672,7 @@ class ActiveContextStore {
       .slice(-activeContextGovernanceDefaults.maxDecisionRecords)
   }
 
+  /** reject 永久 suppress；ignore/accept 在 ignoreTtlMs 内不再重复弹出同 suggestion。 */
   private isGovernanceSuggestionSuppressed(
     artifact: ActiveContextArtifact,
     suggestion: ActiveContextGovernanceSuggestion,
@@ -654,6 +695,7 @@ class ActiveContextStore {
     })
   }
 
+  /** 从 artifact.metadata.contextGovernanceDecisions 解析历史决策记录。 */
   private getGovernanceDecisionRecords(
     artifact: ActiveContextArtifact
   ): ActiveContextGovernanceDecisionRecord[] {
@@ -697,6 +739,7 @@ class ActiveContextStore {
     return records
   }
 
+  /** 启发式：plan checklist 全部 marked done 且无 pending 项时视为已完成。 */
   private looksLikeCompletedPlan(content: string): boolean {
     const lines = content
       .split('\n')
@@ -716,6 +759,7 @@ class ActiveContextStore {
     return doneCount > 0 && activeCount === 0 && doneCount === statusLines.length
   }
 
+  /** 生成 assessGovernance 返回的人类可读 summary 一行文案。 */
   private buildGovernanceSummary(
     activeCount: number,
     suggestions: ActiveContextGovernanceSuggestion[]
@@ -737,6 +781,10 @@ class ActiveContextStore {
       .join(' ')
   }
 
+  /**
+   * 按 kind+scope+session/workspace 生成稳定 id（无 explicit id 时）。
+   * 同职责条目 upsert 覆盖而非重复插入。
+   */
   private resolveArtifactId(input: ActiveContextUpsertInput, sessionId: string): string {
     const explicitId = input.id?.trim()
     if (explicitId) {
@@ -748,6 +796,7 @@ class ActiveContextStore {
     return `${input.kind}:${scope}:${scope === 'workspace' ? workspaceKey : sessionId}`
   }
 
+  /** session workspace 下 active-context 文件绝对路径。 */
   private getFilePath(sessionId: string): string {
     return join(
       storagePathService.getSessionWorkspaceDir(sessionId.trim()),
@@ -755,18 +804,22 @@ class ActiveContextStore {
     )
   }
 
+  /** kind 枚举白名单校验。 */
   private normalizeKind(kind: any): Nullable<ActiveContextArtifactKind> {
     return kind === 'plan' || kind === 'decision' || kind === 'requirement' ? kind : null
   }
 
+  /** scope 枚举白名单校验。 */
   private normalizeScope(scope: any): Nullable<ActiveContextArtifactScope> {
     return scope === 'session' || scope === 'workspace' ? scope : null
   }
 
+  /** status 枚举白名单校验。 */
   private normalizeStatus(status: any): Nullable<ActiveContextArtifactStatus> {
     return status === 'active' || status === 'completed' || status === 'archived' ? status : null
   }
 
+  /** governance action 枚举白名单校验。 */
   private normalizeGovernanceAction(value: any): Nullable<ActiveContextGovernanceAction> {
     return value === 'keep' ||
       value === 'suggest-complete' ||
@@ -776,14 +829,17 @@ class ActiveContextStore {
       : null
   }
 
+  /** governance decision 枚举白名单校验。 */
   private normalizeGovernanceDecision(value: any): Nullable<ActiveContextGovernanceDecision> {
     return value === 'accept' || value === 'reject' || value === 'ignore' ? value : null
   }
 
+  /** 非法 timestamp 回退为 Date.now()。 */
   private normalizeTimestamp(value: any): number {
     return isFiniteNumber(value) && value > 0 ? value : Date.now()
   }
 
+  /** workspaceRoot 转稳定 slug，用于 implicit artifact id。 */
   private slugify(value: string): string {
     return value
       .trim()

@@ -12,22 +12,15 @@
  */
 
 import {
-  DefaultSessionAutoMemoryEnabled,
-  DefaultSessionPermissionApprovalMode,
   DefaultSystemConfig,
 } from '@shared/constants/config'
-import { normalizeRunProfileSelectionId } from '@shared/constants/runProfiles'
-import { normalizeToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
+import type { AgentExperienceMode } from '@shared/types'
+import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
 import type {
-  AgentExperienceMode,
   ChatMessage,
   ChatProviderId,
   ChatSessionStateSaveSnapshot,
   ChatSessionStateTimelineSnapshot,
-  RunProfileSelectionId,
-  SessionPermissionApprovalMode,
-  ThinkingDepth,
-  ToolSurfaceProfileId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
@@ -83,10 +76,6 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
   return [...sessions].sort((left, right) => right.updatedAt - left.updatedAt)
 }
 
-function normalizeSessionKind(value: unknown): ChatSessionKind {
-  return value === 'dev' ? 'dev' : 'chat'
-}
-
 /** 启动时同步返回空初始状态；真正的数据由 loadAllSessionsFromDisk 异步填充。 */
 export function createInitialState(
   defaultThinkingDepth = DefaultSystemConfig.thinkingDepth,
@@ -99,34 +88,8 @@ export function createInitialState(
   return { sessions: [initialSession], activeSessionId: initialSession.id }
 }
 
-function normalizeStoredAgentExperienceMode(value: unknown): AgentExperienceMode {
-  return value === 'team' ? 'team' : 'solo'
-}
-
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
   return isString(value) && !value.isBlank ? (value as ChatProviderId) : null
-}
-
-function normalizeStoredThinkingDepth(value: unknown): ThinkingDepth {
-  return value === 'fast' || value === 'deep' || value === 'balanced'
-    ? value
-    : DefaultSystemConfig.thinkingDepth
-}
-
-function normalizeStoredAutoMemoryEnabled(value: unknown): boolean {
-  return isBoolean(value) ? value : DefaultSessionAutoMemoryEnabled
-}
-
-function normalizeStoredPermissionApprovalMode(value: unknown): SessionPermissionApprovalMode {
-  return value === 'full-access' ? 'full-access' : DefaultSessionPermissionApprovalMode
-}
-
-function normalizeStoredToolSurfaceProfile(value: unknown): ToolSurfaceProfileId {
-  return normalizeToolSurfaceProfileId(value)
-}
-
-function normalizeStoredRunProfile(value: unknown): RunProfileSelectionId {
-  return normalizeRunProfileSelectionId(value)
 }
 
 type LegacyRuntimeSource = {
@@ -917,15 +880,17 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   return liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
       ...stored,
-      kind: normalizeSessionKind(stored.kind),
+      ...resolveStoredChatSessionFields({
+        kind: stored.kind,
+        agentExperienceMode: stored.agentExperienceMode,
+        thinkingDepth: stored.thinkingDepth,
+        autoMemoryEnabled: stored.autoMemoryEnabled,
+        toolSurfaceProfile: stored.toolSurfaceProfile,
+        runProfile: stored.runProfile,
+        permissionApprovalMode: stored.permissionApprovalMode,
+      }),
       title: storedTitle || derivedTitle,
       titleManuallyEdited,
-      agentExperienceMode: normalizeStoredAgentExperienceMode(stored.agentExperienceMode),
-      thinkingDepth: normalizeStoredThinkingDepth(stored.thinkingDepth),
-      autoMemoryEnabled: normalizeStoredAutoMemoryEnabled(stored.autoMemoryEnabled),
-      toolSurfaceProfile: normalizeStoredToolSurfaceProfile(stored.toolSurfaceProfile),
-      runProfile: normalizeStoredRunProfile(stored.runProfile),
-      permissionApprovalMode: normalizeStoredPermissionApprovalMode(stored.permissionApprovalMode),
       selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
       selectedModel: (stored.selectedModel ?? '').trim(),
       turnContexts: stored.turnContexts ?? [],

@@ -7,23 +7,25 @@ import {
   shouldRecoverStoppedSessionForStreamEvent,
   shouldReleaseLocalInterruptForStreamEvent,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
-import type { PendingSessionEvent } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  chatStreamingStore,
+  getChatStreamConsumer,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 
 import type { ChatStreamingSessionRegistry } from './types'
-import type { ChatStreamingEventApplicatorsApi } from './useChatStreamingEventApplicators'
+import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 
 interface UseChatStreamingListenOptions {
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
-  applicators: ChatStreamingEventApplicatorsApi
+  applicator: ChatStreamEventApplicator
 }
 
 export function useChatStreamingListen({
   registry,
   typing,
-  applicators,
+  applicator,
 }: UseChatStreamingListenOptions): void {
   const s = chatStreamingStore
   const {
@@ -36,19 +38,17 @@ export function useChatStreamingListen({
   } = registry
 
   const { flushPendingTextDelta, schedulePendingTextFlush } = typing
-  const { applyCachedEvent, handleStreamEvent } = applicators
 
   useStreamListener({
     onDelta: ({ sourceSessionId, text, sequence }: ChatStreamDeltaEnvelope) => {
+      const consumer = getChatStreamConsumer(sourceSessionId)
       const activeSessionId = getActiveSessionId()
+
       if (sourceSessionId !== activeSessionId) {
-        if (!acceptStreamSequence(sourceSessionId, sequence)) {
+        if (!consumer.acceptAppliedSequence(sequence)) {
           return
         }
-
-        const cache = s.sessionEventCache
-        if (!cache.has(sourceSessionId)) cache.set(sourceSessionId, [])
-        cache.get(sourceSessionId)!.push({ kind: 'delta', text } satisfies PendingSessionEvent)
+        consumer.enqueuePendingDelta(sequence ?? 0, text)
         return
       }
 
@@ -56,13 +56,13 @@ export function useChatStreamingListen({
         s.locallyInterruptedSessionIds.has(sourceSessionId) &&
         !isSessionStreaming(sourceSessionId)
       ) {
-        acceptStreamSequence(sourceSessionId, sequence)
+        consumer.acceptAppliedSequence(sequence)
         return
       }
 
       if (!isSessionStreaming(sourceSessionId)) {
         if (isSessionAwaitingInteraction(sourceSessionId)) {
-          if (!acceptStreamSequence(sourceSessionId, sequence)) {
+          if (!consumer.acceptAppliedSequence(sequence)) {
             return
           }
 
@@ -74,7 +74,7 @@ export function useChatStreamingListen({
         markSessionRecoveredStreaming(sourceSessionId)
       }
 
-      if (!acceptStreamSequence(sourceSessionId, sequence)) {
+      if (!consumer.acceptAppliedSequence(sequence)) {
         return
       }
 
@@ -82,15 +82,14 @@ export function useChatStreamingListen({
       schedulePendingTextFlush(sourceSessionId)
     },
     onEvent: ({ sourceSessionId, event, sequence }: ChatStreamEventEnvelope) => {
+      const consumer = getChatStreamConsumer(sourceSessionId)
       const activeSessionId = getActiveSessionId()
+
       if (sourceSessionId !== activeSessionId) {
-        if (!acceptStreamSequence(sourceSessionId, sequence)) {
+        if (!consumer.acceptAppliedSequence(sequence)) {
           return
         }
-
-        const cache = s.sessionEventCache
-        if (!cache.has(sourceSessionId)) cache.set(sourceSessionId, [])
-        cache.get(sourceSessionId)!.push({ kind: 'event', event } satisfies PendingSessionEvent)
+        consumer.enqueuePendingEvent(sequence ?? 0, event)
         return
       }
 
@@ -99,7 +98,7 @@ export function useChatStreamingListen({
         !isSessionStreaming(sourceSessionId)
       ) {
         if (
-          acceptStreamSequence(sourceSessionId, sequence) &&
+          consumer.acceptAppliedSequence(sequence) &&
           shouldReleaseLocalInterruptForStreamEvent(event)
         ) {
           s.locallyInterruptedSessionIds.delete(sourceSessionId)
@@ -109,31 +108,31 @@ export function useChatStreamingListen({
 
       if (!isSessionStreaming(sourceSessionId)) {
         if (isSessionAwaitingInteraction(sourceSessionId)) {
-          if (!acceptStreamSequence(sourceSessionId, sequence)) {
+          if (!consumer.acceptAppliedSequence(sequence)) {
             return
           }
 
-          applyCachedEvent(sourceSessionId, event)
+          applicator.applyCached(sourceSessionId, event)
           return
         }
 
         if (!shouldRecoverStoppedSessionForStreamEvent(event)) {
-          if (!acceptStreamSequence(sourceSessionId, sequence)) {
+          if (!consumer.acceptAppliedSequence(sequence)) {
             return
           }
 
-          applyCachedEvent(sourceSessionId, event)
+          applicator.applyCached(sourceSessionId, event)
           return
         }
 
         markSessionRecoveredStreaming(sourceSessionId)
       }
 
-      if (!acceptStreamSequence(sourceSessionId, sequence)) {
+      if (!consumer.acceptAppliedSequence(sequence)) {
         return
       }
 
-      handleStreamEvent(sourceSessionId, event)
+      applicator.applyLive(sourceSessionId, event)
     },
   })
 }

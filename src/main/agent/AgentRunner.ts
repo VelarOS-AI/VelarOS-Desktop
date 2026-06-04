@@ -4,13 +4,15 @@ import type { ModelMessage } from 'ai'
 
 import {
   type CodingContextCoordinator,
-  IntentTextExtractor,
+  extractLatestUserTextFromMessages,
   type QueryLoop,
   type SoloProfile,
   type SoloStreamLoop,
 } from '@velaros/agent-runtime'
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import { DefaultExecutionWallClockDeadlineMs } from '@velaros/core/constants/subAgent'
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import type { ToolCategoryId } from '@shared/types'
@@ -45,8 +47,9 @@ import type {
   AgentRunnerInfrastructure,
 } from './AgentRunnerTypes'
 import { CodingSessionTracker } from './CodingSessionTracker'
-import { resolveRuntimePromptFeatures } from './RuntimePromptFeatures'
 import { type SubAgentDispatcher } from './SubAgentDispatcher'
+
+const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
 
 interface StreamSoloWorkerOptions {
   consumeGuidance?: () => Nullable<ModelMessage>
@@ -74,7 +77,6 @@ class AgentRunner {
    */
   private readonly sessionApprovalRegistry = new Map<string, Set<ToolCategoryId>>()
   private readonly log = Log.tag('AgentRunner')
-  private readonly intentTextExtractor = new IntentTextExtractor()
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
   /** 处理 maxSteps、模型配置等运行时参数。 */
@@ -186,7 +188,7 @@ class AgentRunner {
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       const browserModeActive = this.workspaceRootService.isBrowserModeActive(sessionId)
       // promptFeatures 会打开额外工具类别；运行态事实（如 browser mode）在这里统一补齐。
-      const requestedPromptFeatures = resolveRuntimePromptFeatures({
+      const requestedPromptFeatures = this.resolveRuntimePromptFeatures({
         promptFeatures: config.promptFeatures,
         browserModeActive,
       })
@@ -215,7 +217,7 @@ class AgentRunner {
       const initialActiveToolCategories = activateToolCategoriesForTurnIntent({
         activeCategories: surfaceRunPolicy.initialActiveToolCategories,
         enabledCategories: surfaceRunPolicy.initialToolCategories,
-        userText: this.intentTextExtractor.extractLatestUserText(messages),
+        userText: extractLatestUserTextFromMessages(messages) ?? '',
       })
       const codingSession = new CodingSessionTracker(
         surfaceRunPolicy.initialToolCategories,
@@ -357,6 +359,17 @@ class AgentRunner {
         this.subAgentDispatcher.clearExecution(config.execution?.executionId ?? sessionId)
       }
     })
+  }
+
+  private resolveRuntimePromptFeatures(args: {
+    promptFeatures?: readonly ChatPromptFeatureId[]
+    browserModeActive: boolean
+  }): ChatPromptFeatureId[] {
+    const runtimePromptFeatures: ChatPromptFeatureId[] = args.browserModeActive
+      ? [BrowserPromptFeatureId]
+      : []
+
+    return normalizePromptFeatures([...(args.promptFeatures ?? []), ...runtimePromptFeatures])
   }
 
   // ─── 子 Agent：query 模式（ctx.query 调用） ─────────────────────────────────

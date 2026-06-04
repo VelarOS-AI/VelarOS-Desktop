@@ -41,10 +41,20 @@ import type {
 /**
  * 主进程依赖组装器。
  *
- * 这里集中描述“谁依赖谁”，避免每个 Service 自己 new 一串底层对象：
- * - Store/Helper 负责 I/O、解析和平台细节。
- * - DomainService 组合领域能力。
- * - Service 暴露给 IPC 层使用。
+ * ## Chat 相关 wiring（createServiceBundle 内）
+ * ```
+ * ChatStateStore / ChatPayloadStore / ActiveContextStore
+ *   → ContextRetrievalService(session)
+ *   → SessionSearchService(stateStore)
+ *
+ * createExecutionRuntime(…, activeContextStore, chatPayloadStore, contextRetrievalService)
+ *   → ExecutionService + SoloExecutionService + AgentRunner
+ *
+ * ChatExecutionCoordinator(solo, ChatMessageHelper, AgentPermissionPolicy, config)
+ * ChatService(execution, coordinator, stores…, contextRetrieval, sessionSearch)
+ * ```
+ *
+ * IPC 层在 MainServices 注册 {@link ChatIpc}，不经过 Composition。
  */
 class MainComposition {
   constructor(private readonly desktopActions: SystemRuntimeDesktopActions = {}) {}
@@ -69,10 +79,7 @@ class MainComposition {
       chatPayloadStore,
       chatStateStore
     )
-    const sessionSearchService = new SessionSearchService(
-      chatStateStore,
-      memoryRuntime.embeddingService
-    )
+    const sessionSearchService = new SessionSearchService(chatStateStore)
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,

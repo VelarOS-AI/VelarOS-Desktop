@@ -18,7 +18,7 @@ import {
   repairOrphanStreamingClaim,
   shouldStartPreparedChatExecution,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { chatStreamingStore, isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatComposerSubmission,
   ChatSession,
@@ -170,7 +170,7 @@ export function useChatExecutionSendMessage({
     const orphanStreamClaim =
       currentSession.isStreaming &&
       ACTIVE_CHAT_RUN_STATUSES.has(currentSession.runtime.status) &&
-      !chatStreamingStore.activeStreamingSessionIds.has(sessionId) &&
+      !isChatStreamActive(sessionId) &&
       !chatStreamingStore.streamSessions.has(sessionId)
 
     const sessionForStreamingChecks = orphanStreamClaim

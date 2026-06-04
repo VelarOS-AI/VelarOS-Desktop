@@ -13,7 +13,6 @@ import type {
 } from '@shared/types'
 
 import type { DevWorkbenchDomainService } from './Domain'
-import { buildDevWorkbenchRunEventTail } from './ServiceEventStreams'
 
 /**
  * 开发工作台应用服务。
@@ -34,7 +33,7 @@ class DevWorkbenchService {
 
   /** 获取 run 事件尾部。 */
   public getRunEventTail(request: DevWorkbenchRunEventTailRequest): DevWorkbenchRunEventTail {
-    return buildDevWorkbenchRunEventTail(request, this.getSnapshot(request))
+    return this.buildRunEventTail(request, this.getSnapshot(request))
   }
 
   /** 安全中止 run。 */
@@ -76,6 +75,38 @@ class DevWorkbenchService {
 
   /** 释放开发工作台服务占用的资源。 */
   public dispose(): void {}
+
+  private buildRunEventTail(
+    request: DevWorkbenchRunEventTailRequest,
+    snapshot: DevWorkbenchSnapshot
+  ): DevWorkbenchRunEventTail {
+    const afterEventCreatedAt = request.afterEventCreatedAt
+    const events = isNumber(afterEventCreatedAt)
+      ? snapshot.events.filter((event) => event.createdAt > afterEventCreatedAt)
+      : snapshot.events
+    const latestEventCreatedAt = snapshot.events.reduce<Nullable<number>>(
+      (latest, event) => (isNull(latest) || event.createdAt > latest ? event.createdAt : latest),
+      null
+    )
+    const nextPollRequest: DevWorkbenchRunEventTailRequest = {
+      ...request,
+      afterEventCreatedAt: toOptional(latestEventCreatedAt ?? afterEventCreatedAt),
+    }
+
+    return {
+      schemaVersion: 1,
+      kind: 'velaros.devWorkbenchRunEventTail',
+      generatedAt: new Date().toISOString(),
+      request,
+      activeRun: snapshot.activeRun,
+      recentRuns: snapshot.recentRuns,
+      events,
+      eventCount: events.length,
+      latestEventCreatedAt,
+      resumeBrief: snapshot.resumeBrief,
+      nextPollRequest,
+    }
+  }
 }
 
 export { DevWorkbenchService }

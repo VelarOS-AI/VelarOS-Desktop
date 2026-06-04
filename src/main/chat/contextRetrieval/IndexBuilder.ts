@@ -7,36 +7,60 @@ import {
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
 
-import {
-  IndexedToolDisplayChars,
-  IndexedToolResultChars,
-} from './Limits'
-import {
-  getMessageText,
-  getMessageToolBlocks,
-} from './Messages'
-import {
-  collectReferencedArtifactPaths,
-  collectReferencedLogPaths,
-} from './References'
-import {
-  stringifyPayload,
-  truncate,
-} from './Text'
+import { chatSearchMessages } from '../search/Messages'
+import { chatSearchText } from '../search/Text'
 
+import { contextRetrievalReferences } from './References'
+
+/**
+ * loadSessionContextSnapshot 的精简形状，仅索引构建需要 evidenceLedger。
+ */
 interface SessionContextSnapshotForIndex {
+  /** Context OS 压缩视图；evidenceLedger 可能与 runtime ledger 重叠。 */
   contextView: LooseOptional<{
     evidenceLedger?: ChatContextEvidenceRecord[]
   }>
+  /** 运行时 evidence 账本。 */
   evidenceLedger: ChatContextEvidenceRecord[]
 }
 
+/**
+ * 构建单会话 **检索索引快照** {@link ChatContextRetrievalIndexSnapshot}。
+ *
+ * ## 为何需要索引
+ * history / terminal 搜索若每次全量读 messages + payloads + 扫 JSON，延迟高。
+ * 索引预计算 searchableText、log/artifactReferences、evidence 列表，落盘后可 loadFresh。
+ *
+ * ## Handle 约定（与 PayloadReader 一致）
+ * | 类型 | handleId 格式 | 解析方式 |
+ * |------|---------------|----------|
+ * | 消息 | `message:{index}` | messages[index] |
+ * | 工具 | `tool:{toolCallId}` | toolResults[toolCallId] |
+ * | 内容寻址 | `ctx-payload:{hash}` | toolResults 键或 payloadRef 匹配 |
+ *
+ * 每 {@link ChatContextRetrievalService} 实例一个 Builder。
+ */
 class ContextRetrievalIndexBuilder {
+  /** 索引内 serializedResult 截断上限（仅影响 searchableText，非 retrieve 全文）。 */
+  private readonly indexedToolResultChars = 12_000
+  /** 索引内 displayResult stringify 上限。 */
+  private readonly indexedToolDisplayChars = 4_000
+
   constructor(
     private readonly payloadStore: ChatPayloadStore,
     private readonly stateStore: ChatStateStore
   ) {}
 
+  /**
+   * 构建并返回完整索引快照（caller 负责 indexStore.save）。
+   *
+   * 并行加载：
+   * - stateStore.loadSessionMessages
+   * - payloadStore.loadSessionPayloads
+   * - loadSessionContextSnapshotForIndex（可选 API）
+   *
+   * evidence = contextView.evidenceLedger ∪ runtime evidenceLedger，按 id 去重。
+   */
   public async build(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot> {
     const [messages, payloads, contextSnapshot] = await Promise.all([
       this.stateStore.loadSessionMessages(sessionId),
@@ -58,16 +82,7 @@ class ContextRetrievalIndexBuilder {
         payloadFingerprint: null,
       },
       messages: messages.map((message, index) => {
-        const text = getMessageText(message)
-        const toolBlocks = getMessageToolBlocks(message)
-        const toolNames = [...new Set(toolBlocks.map((block) => block.toolName))]
-        const searchableText = [
-          text,
-          message.role,
-          message.id,
-          ...toolNames,
-          ...toolBlocks.map((block) => stringifyPayload(block.args, 1_000)),
-        ].join('\n')
+        const { text, searchableText, toolNames } = chatSearchMessages.buildMessageSearchIndex(message)
 
         return {
           handleId: `message:${index}`,
@@ -77,7 +92,7 @@ class ContextRetrievalIndexBuilder {
           timestamp: message.timestamp,
           text,
           searchableText,
-          summary: truncate(text || `${message.role} message`, 240),
+          summary: chatSearchText.truncate(text || `${message.role} message`, 240),
           toolNames,
         }
       }),
@@ -94,11 +109,20 @@ class ContextRetrievalIndexBuilder {
             toolCallId,
             payloadRef,
             payload.toolName,
-            truncate(payload.serializedResult, IndexedToolResultChars),
-            stringifyPayload(payload.displayResult, IndexedToolDisplayChars),
+            chatSearchText.truncate(
+              payload.serializedResult,
+              this.indexedToolResultChars
+            ),
+            chatSearchText.stringifyPayload(
+              payload.displayResult,
+              this.indexedToolDisplayChars
+            ),
           ].filter((item): item is string => Boolean(item)).join('\n'),
-          logReferences: collectReferencedLogPaths(payload.serializedResult, payload.displayResult),
-          artifactReferences: collectReferencedArtifactPaths(
+          logReferences: contextRetrievalReferences.collectReferencedLogPaths(
+            payload.serializedResult,
+            payload.displayResult
+          ),
+          artifactReferences: contextRetrievalReferences.collectReferencedArtifactPaths(
             payload.serializedResult,
             payload.displayResult
           ),
@@ -108,6 +132,10 @@ class ContextRetrievalIndexBuilder {
     }
   }
 
+  /**
+   * 加载 Context OS snapshot；StateStore 未实现 loadSessionContextSnapshot 时返回空 ledger。
+   * 使用 duck typing，避免强依赖具体 Store 实现。
+   */
   private async loadSessionContextSnapshotForIndex(
     sessionId: string
   ): Promise<SessionContextSnapshotForIndex> {
@@ -124,10 +152,13 @@ class ContextRetrievalIndexBuilder {
     const snapshot = await maybeStateStore.loadSessionContextSnapshot(sessionId)
     return {
       contextView: snapshot.contextView,
-      evidenceLedger:isArray(snapshot.evidenceLedger) ? snapshot.evidenceLedger : [],
+      evidenceLedger: isArray(snapshot.evidenceLedger) ? snapshot.evidenceLedger : [],
     }
   }
 
+  /**
+   * 按 evidence.id 去重，保留首次出现顺序；无 id 的条目跳过。
+   */
   private dedupeEvidence(
     records: ChatContextEvidenceRecord[]
   ): ChatContextEvidenceRecord[] {

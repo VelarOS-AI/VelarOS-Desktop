@@ -1,9 +1,9 @@
 export {
   containsTokenSequence,
-  hasBackgroundOperator,
   hasStandaloneBackgroundOperator,
+  hasStandaloneBackgroundOperator as hasBackgroundOperator,
   parsePortMappingToken,
   parsePortValue,
   tokenizeShellCommand,
-} from './shell'
+} from '@velaros/core/utils/CommandParsingHelper'
 export type * from './types'

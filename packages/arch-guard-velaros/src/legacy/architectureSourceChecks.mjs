@@ -666,7 +666,7 @@ function checkRendererChatBoundaries(file, source, imports, report) {
     )
   ) {
     runtimeSection.add(
-      `${file}: stream event reducer bridge must stay in chatStreamingEventEffects.`
+      `${file}: stream event reducer bridge must stay in ChatStreamEventApplicator.`
     )
   }
 

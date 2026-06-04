@@ -21,37 +21,60 @@ import { asRecord, readStringScalar } from '@velaros/core/utils/unknownJsonRecor
 
 import { storagePathService } from '../core/PathService'
 
+/** v3 会话状态 manifest 文件名（位于 session workspace 根目录）。 */
 const ChatSessionStateFileName = 'manifest-v3.json'
+/** manifest  schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
 const SessionStateSchemaVersion = 3
-const MessageChunkSchemaVersion = 1
+/** 单 chunk 最多消息条数；影响随机读放大与 manifest.chunks 数量。 */
 const MessageChunkSize = 64
+/** message chunk 文件目录名（相对 session workspace）。 */
 const MessageChunkDirectoryName = 'messages'
+/** 单个 message chunk 文件 schema 版本。 */
+const MessageChunkSchemaVersion = 1
 
+/**
+ * manifest 中对一个 chunk 文件的索引条目。
+ * hash 为 chunk 内容 SHA256，用于 skip 未变化 chunk 的重复写入。
+ */
 interface MessageChunkRef {
+  /** 文件名 stem，如 `00000000`（start 的 8 位 padding）。 */
   id: string
+  /** 该 chunk 在 timeline 中的起始 message 下标（含）。 */
   start: number
+  /** 结束下标（不含）。 */
   end: number
+  /** 本 chunk 实际消息条数。 */
   count: number
   hash: string
 }
 
+/**
+ * 一条消息时间线（分支或 head snapshot）在 manifest 中的引用。
+ * key 形如 `branch:{branchId}` 或 `branch:{id}:head`。
+ */
 interface MessageTimelineRef {
   key: string
   messageCount: number
   chunks: MessageChunkRef[]
 }
 
+/**
+ * 磁盘 manifest 根结构（manifest-v3.json）。
+ * session 字段不含 messages 数组——消息只在 chunks 里。
+ */
 interface SessionManifestV3 {
   version: typeof SessionStateSchemaVersion
   savedAt: number
   sessionId: string
+  /** 当前活跃分支对应的 timeline key。 */
   activeTimelineKey: string
   chunkSize: typeof MessageChunkSize
   timelines: MessageTimelineRef[]
-  /** StoredChatSession without the message array. */
+  /** StoredChatSession 元数据（title、contextView、branches 等），messages 已 strip。 */
   session: Record<string, any>
 }
 
+/** 单个 chunk 文件 on-disk 格式。 */
 interface StoredMessageChunk {
   version: typeof MessageChunkSchemaVersion
   sessionId: string
@@ -62,29 +85,39 @@ interface StoredMessageChunk {
   messages: ChatMessage[]
 }
 
+/**
+ * {@link loadSessionContextSnapshot} 返回值。
+ * 供 {@link ContextRetrievalIndexBuilder} 合并 evidenceLedger。
+ */
 interface StoredSessionContextSnapshot {
   contextView: Nullable<ChatSessionContextView>
   evidenceLedger: ChatContextEvidenceRecord[]
 }
 
+/** save 路径上的中间计划：manifest + 各 timeline 完整 messages。 */
 interface SessionSavePlan {
   manifest: SessionManifestV3
   timelines: Map<string, ChatMessage[]>
 }
 
+/** renderer 传入的单条 timeline 窗口（支持 partial + messagePaging 合并）。 */
 interface TimelineSaveInput {
   key: string
   messages: ChatMessage[]
+  /** partial 模式下已加载窗口的起始 index。 */
   loadedStart: number
   totalCount: Nullable<number>
+  /** true 表示只更新了窗口片段，需与磁盘已有 timeline merge。 */
   partial: boolean
 }
 
+/** load 时 rehydrate 给 renderer 的 messages + 可选 paging。 */
 interface TimelineWindow {
   messages: ChatMessage[]
   messagePaging: Nullable<{ loadedFromIndex: number; totalCount: number }>
 }
 
+/** parseSessionSaveInput 输出：session 元数据 + 可选显式 timelines。 */
 interface ParsedSessionSaveInput {
   session: Record<string, any>
   timelines: Nullable<TimelineSaveInput[]>
@@ -95,14 +128,39 @@ interface EvidenceLedgerCandidate {
 }
 
 /**
- * Session 状态 v3：manifest + message chunks。
+ * 会话**完整状态**磁盘存储（schema v3）。
  *
- * 旧的 chat-state-v1.json 被视为废弃格式，不再读取。manifest 只保存轻量 session
- * 元数据；活动分支、归档分支和 headSnapshot 都按固定大小 chunk 存在
- * messages/<timeline-hash>/*.json。renderer 通过 saveSessionState 传入已拆分的
- * metadata + timeline windows；旧的完整 StoredChatSession 字符串仅作为兜底入口。
+ * ## 布局（每个 session workspace）
+ * ```
+ * manifest-v3.json          ← 轻量元数据 + timeline/chunk 索引
+ * messages/{hash(timelineKey)}/
+ *   00000000.json             ← 最多 64 条 ChatMessage
+ *   00000064.json
+ * payloads/                   ← 见 ChatPayloadStore
+ * ```
+ *
+ * ## 设计要点
+ * - **消息与元数据分离**：manifest.session 不含 messages，避免大 JSON 全量重写
+ * - **Chunk 增量写**：hash 不变则 skip chunk 文件
+ * - **多 timeline**：活跃分支、归档分支、headSnapshot 各一条 timeline
+ * - **partial save**：virtual scroll 只传窗口时 merge 到已有 timeline
+ * - **防误删**：已有消息时 ignore 空 snapshot save
+ *
+ * ## 主要调用方
+ * - {@link ChatService} save/load session、loadOlderMessages
+ * - {@link SessionSearchService.loadAllSessions}
+ * - {@link ContextRetrievalIndexBuilder} / {@link ChatContextRetrievalService}
+ *
+ * v1 `chat-state-v1.json` 已废弃，不再读取。
  */
 class ChatStateStore {
+  /**
+   * 异步保存会话状态。
+   *
+   * @param input v3 {@link ChatSessionStateSaveSnapshot} 或 legacy 整包 JSON 字符串
+   *
+   * 无内容变化（manifest fingerprint 相同）时 early return，不写盘。
+   */
   public async saveSession(
     sessionId: string,
     input: string | ChatSessionStateSaveSnapshot
@@ -138,6 +196,7 @@ class ChatStateStore {
     await writeJsonFileAtomically(this.getManifestPath(sessionId), next.manifest)
   }
 
+  /** beforeunload 同步保存；逻辑同 {@link saveSession}，使用 sync IO。 */
   public saveSessionSync(sessionId: string, input: string | ChatSessionStateSaveSnapshot): void {
     const parsed = this.parseSessionSaveInput(sessionId, input)
     if (!parsed) {
@@ -169,6 +228,10 @@ class ChatStateStore {
     writeJsonFileAtomicallySync(this.getManifestPath(sessionId), next.manifest)
   }
 
+  /**
+   * 启动/搜索用：扫描所有 session workspace，rehydrate 为 StoredChatSession JSON 字符串。
+   * 每条 entry：最近窗口 messages（≤80 条全量，否则尾部 60 条 + messagePaging）。
+   */
   public async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
     const sessionsBaseDir = this.getSessionsBaseDir()
     if (!existsSync(sessionsBaseDir)) return []
@@ -209,10 +272,15 @@ class ChatStateStore {
     return results
   }
 
+  /** 删除整个 session workspace 目录。 */
   public async deleteSession(sessionId: string): Promise<void> {
     await rm(storagePathService.getSessionWorkspaceDir(sessionId), { recursive: true, force: true })
   }
 
+  /**
+   * 虚拟滚动向上翻页：加载 `[loadedFromIndex, beforeIndex)` 区间的更早消息。
+   * 对齐到 user 消息边界，避免截断 assistant/tool 轮次中间。
+   */
   public async loadOlderMessages(
     sessionId: string,
     beforeIndex: number,
@@ -248,6 +316,7 @@ class ChatStateStore {
     }
   }
 
+  /** 加载活跃 timeline 的全部消息（索引构建、payload retrieve 用）。 */
   public async loadSessionMessages(sessionId: string): Promise<ChatMessage[]> {
     const manifest = await this.loadManifest(sessionId)
     const timeline = manifest ? this.resolveTimelineRef(manifest) : null
@@ -256,6 +325,10 @@ class ChatStateStore {
       : []
   }
 
+  /**
+   * 从 manifest.session 提取 Context OS 视图与 runtime evidenceLedger。
+   * 供检索索引 build 与 evidence read 合并账本。
+   */
   public async loadSessionContextSnapshot(sessionId: string): Promise<StoredSessionContextSnapshot> {
     const manifest = await this.loadManifest(sessionId)
     const runtime = manifest?.session.runtime && isObject(manifest.session.runtime)
@@ -276,6 +349,7 @@ class ChatStateStore {
     }
   }
 
+  /** 解析 save 输入：v3 snapshot 或 legacy JSON 字符串；失败返回 null 并打日志。 */
   private parseSessionSaveInput(
     sessionId: string,
     input: string | ChatSessionStateSaveSnapshot
@@ -308,6 +382,7 @@ class ChatStateStore {
     }
   }
 
+  /** 强制 session.id 与 IPC 传入的 sessionId 对齐。 */
   private withSessionId(session: Record<string, any>, sessionId: string): Record<string, any> {
     return {
       ...session,
@@ -315,6 +390,7 @@ class ChatStateStore {
     }
   }
 
+  /** 将 renderer 单条 timeline snapshot 转为内部 TimelineSaveInput（含 partial 标记）。 */
   private normalizeTimelineSaveInput(value: ChatSessionStateTimelineSnapshot): TimelineSaveInput[] {
     if (!value || !isString(value.key) || value.key.isBlank) {
       return []
@@ -329,6 +405,10 @@ class ChatStateStore {
     }]
   }
 
+  /**
+   * 异步构建 save 计划：merge partial timeline → 新 manifest + 全量 messages Map。
+   * 若磁盘已有 manifest，会先 load 各 timeline 完整消息用于 partial merge。
+   */
   private async buildNextSavePlan(args: {
     dir: string
     existing: Nullable<SessionManifestV3>
@@ -349,6 +429,7 @@ class ChatStateStore {
     }
   }
 
+  /** {@link buildNextSavePlan} 的同步版本，供 beforeunload 路径使用。 */
   private buildNextSavePlanSync(args: {
     dir: string
     existing: Nullable<SessionManifestV3>
@@ -369,6 +450,7 @@ class ChatStateStore {
     }
   }
 
+  /** 从 session 元数据 + 各 timeline 消息条数生成 manifest-v3 根结构。 */
   private buildManifest(
     session: Record<string, any>,
     timelines: Map<string, ChatMessage[]>
@@ -391,6 +473,7 @@ class ChatStateStore {
     }
   }
 
+  /** 按 MessageChunkSize 切分 timeline，为每段计算 chunk id 与内容 hash。 */
   private createChunkRefs(
     sessionId: string,
     timelineKey: string,
@@ -411,6 +494,7 @@ class ChatStateStore {
     return refs
   }
 
+  /** partial save：把 loaded 窗口按 loadedStart 索引 merge 进已有 timeline 数组。 */
   private mergeLoadedMessages(
     existing: ChatMessage[],
     loaded: ChatMessage[],
@@ -423,6 +507,10 @@ class ChatStateStore {
     return next.filter((message): message is ChatMessage => !!message)
   }
 
+  /**
+   * 合并所有 timeline save 输入。
+   * partial 模式保留磁盘已有消息并 patch 窗口；全量模式直接替换。
+   */
   private buildNextTimelineMessages(
     inputs: TimelineSaveInput[],
     existing: Map<string, ChatMessage[]>,
@@ -446,6 +534,10 @@ class ChatStateStore {
     return timelines
   }
 
+  /**
+   * 防误删：磁盘已有消息但本次 save 所有 timeline 均为空时拒绝写入。
+   * 常见于 renderer 尚未 hydrate 就触发 save 的竞态。
+   */
   private shouldIgnoreDestructiveEmptySave(
     inputs: TimelineSaveInput[],
     existing: Nullable<SessionManifestV3>
@@ -459,6 +551,10 @@ class ChatStateStore {
     return !inputs.some((input) => input.messages.length > 0)
   }
 
+  /**
+   * legacy 整包 save（无显式 timelines 数组）时，从 session 结构收集所有 timeline：
+   * 活跃分支、各 branch.state、对应 headSnapshot timeline。
+   */
   private collectTimelineSaveInputs(session: Record<string, any>): TimelineSaveInput[] {
     const activeBranchId = this.resolveActiveBranchId(session)
     const activeTimelineKey = this.branchTimelineKey(activeBranchId)
@@ -496,6 +592,7 @@ class ChatStateStore {
     return Array.from(inputs.values())
   }
 
+  /** 若 headSnapshot 含 messages，为其注册独立 timeline key（parent:head）。 */
   private addHeadSnapshotTimelineInput(
     inputs: Map<string, TimelineSaveInput>,
     key: string,
@@ -507,6 +604,7 @@ class ChatStateStore {
     inputs.set(key, this.createTimelineSaveInput(key, headSnapshot.messages, headSnapshot.messagePaging))
   }
 
+  /** 构造单条 TimelineSaveInput；有 messagePaging 则标记 partial。 */
   private createTimelineSaveInput(
     key: string,
     messagesValue: unknown,
@@ -523,6 +621,10 @@ class ChatStateStore {
     }
   }
 
+  /**
+   * 写入 manifest 前 strip 内联 messages/messagePaging/executionGraph，
+   * 这些字段只存在于 chunk 文件与 rehydrate 后的 renderer 视图。
+   */
   private stripMessagesFromSession(session: Record<string, any>): Record<string, any> {
     const {
       messages: _messages,
@@ -542,6 +644,7 @@ class ChatStateStore {
     }
   }
 
+  /** 递归 strip branches[].state 与 headSnapshot 中的内联 messages。 */
   private stripMessagesFromBranches(value: unknown): unknown {
     if (!isArray(value)) {
       return value
@@ -564,6 +667,7 @@ class ChatStateStore {
     })
   }
 
+  /** strip 单个 headSnapshot 对象中的 messages/messagePaging。 */
   private stripMessagesFromHeadSnapshot(value: unknown): unknown {
     const record = asRecord(value)
     if (!record) {
@@ -576,6 +680,7 @@ class ChatStateStore {
     }
   }
 
+  /** 校验并归一化 virtual scroll 的 messagePaging；非法则视为全量 timeline。 */
   private normalizeMessagePaging(
     value: unknown
   ): Nullable<{ loadedFromIndex: number; totalCount: number }> {
@@ -595,10 +700,12 @@ class ChatStateStore {
       : null
   }
 
+  /** 过滤掉非对象的 message 条目，保留 ChatMessage 形状。 */
   private normalizeMessages(value: unknown): ChatMessage[] {
     return isArray(value) ? (value.filter((item) => !!item && isObject(item)) as ChatMessage[]) : []
   }
 
+  /** 增量写 chunk：内容 hash 与磁盘相同则 skip；写完清理 orphan chunk 文件。 */
   private async writeChangedChunks(dir: string, plan: SessionSavePlan): Promise<void> {
     for (const timeline of plan.manifest.timelines) {
       const messagesForTimeline = plan.timelines.get(timeline.key) ?? []
@@ -623,6 +730,7 @@ class ChatStateStore {
     }
   }
 
+  /** {@link writeChangedChunks} 同步版。 */
   private writeChangedChunksSync(dir: string, plan: SessionSavePlan): void {
     for (const timeline of plan.manifest.timelines) {
       const messagesForTimeline = plan.timelines.get(timeline.key) ?? []
@@ -647,6 +755,10 @@ class ChatStateStore {
     }
   }
 
+  /**
+   * 为 renderer 加载 timeline 尾部窗口：≤80 条全量，否则尾部 60 条 + messagePaging。
+   * loadAllSessions / rehydrate 共用此策略。
+   */
   private async loadLatestTimelineWindow(
     manifest: SessionManifestV3,
     timeline: Nullable<MessageTimelineRef>
@@ -666,6 +778,7 @@ class ChatStateStore {
     }
   }
 
+  /** 按全局 message index 区间 [start, end) 跨 chunk 拼接消息。 */
   private async loadMessageRange(
     manifest: SessionManifestV3,
     timeline: MessageTimelineRef,
@@ -686,6 +799,7 @@ class ChatStateStore {
       .map((entry) => entry.message)
   }
 
+  /** 加载 manifest 下全部 timeline 的完整消息，供 partial save merge。 */
   private async loadTimelineMessagesForManifest(
     manifest: SessionManifestV3
   ): Promise<Map<string, ChatMessage[]>> {
@@ -698,6 +812,7 @@ class ChatStateStore {
     return new Map(entries)
   }
 
+  /** {@link loadTimelineMessagesForManifest} 同步版。 */
   private loadTimelineMessagesForManifestSync(manifest: SessionManifestV3): Map<string, ChatMessage[]> {
     return new Map(
       manifest.timelines.map((timeline) => [
@@ -715,6 +830,7 @@ class ChatStateStore {
     )
   }
 
+  /** 将 manifest 还原为 renderer 可用的 StoredChatSession 形状（含活跃 timeline 窗口）。 */
   private async rehydrateSessionForRenderer(manifest: SessionManifestV3): Promise<Record<string, any>> {
     const activeWindow = await this.loadLatestTimelineWindow(
       manifest,
@@ -729,6 +845,7 @@ class ChatStateStore {
     }
   }
 
+  /** 为 session.branches 与各 headSnapshot 附加对应 timeline 窗口。 */
   private async rehydrateNestedTimelineWindows(
     manifest: SessionManifestV3,
     session: Record<string, any>
@@ -746,6 +863,7 @@ class ChatStateStore {
     }
   }
 
+  /** 为每个 branch.state 填充 messages/messagePaging 与 headSnapshot 窗口。 */
   private async rehydrateBranches(
     manifest: SessionManifestV3,
     branchesValue: unknown
@@ -780,6 +898,7 @@ class ChatStateStore {
     )
   }
 
+  /** 为单个 headSnapshot 填充其独立 timeline 的消息窗口。 */
   private async rehydrateHeadSnapshot(
     manifest: SessionManifestV3,
     headSnapshotValue: unknown,
@@ -800,19 +919,23 @@ class ChatStateStore {
     }
   }
 
+  /** 按 sessionId 异步读取 manifest-v3.json。 */
   private async loadManifest(sessionId: string): Promise<Nullable<SessionManifestV3>> {
     return this.loadManifestFromPath(this.getManifestPath(sessionId))
   }
 
+  /** 从 session workspace 目录读取 manifest（loadAllSessions 扫描用）。 */
   private async loadManifestFromDir(sessionDir: string): Promise<Nullable<SessionManifestV3>> {
     return this.loadManifestFromPath(join(sessionDir, ChatSessionStateFileName))
   }
 
+  /** 读文件并 normalize；文件不存在或解析失败返回 null。 */
   private async loadManifestFromPath(path: string): Promise<Nullable<SessionManifestV3>> {
     const raw = await readFile(path, 'utf-8').catch(() => null)
     return raw ? this.normalizeManifest(raw) : null
   }
 
+  /** {@link loadManifest} 同步版。 */
   private loadManifestSync(sessionId: string): Nullable<SessionManifestV3> {
     const path = this.getManifestPath(sessionId)
     if (!existsSync(path)) {
@@ -821,6 +944,7 @@ class ChatStateStore {
     return this.normalizeManifest(readFileSync(path, 'utf-8'))
   }
 
+  /** 校验 manifest schema version 与必填字段，归一化 timelines 数组。 */
   private normalizeManifest(raw: string): Nullable<SessionManifestV3> {
     try {
       const parsed = JSON.parse(raw) as Partial<SessionManifestV3>
@@ -849,6 +973,7 @@ class ChatStateStore {
     }
   }
 
+  /** 单条 timeline ref 字段校验。 */
   private normalizeTimelineRef(value: any): MessageTimelineRef[] {
     const record = asRecord(value)
     if (
@@ -866,6 +991,7 @@ class ChatStateStore {
     }]
   }
 
+  /** 单条 chunk ref 字段校验。 */
   private normalizeChunkRef(value: any): MessageChunkRef[] {
     const record = asRecord(value)
     if (
@@ -887,6 +1013,7 @@ class ChatStateStore {
     }]
   }
 
+  /** 异步读取单个 chunk 文件。 */
   private async loadChunk(
     sessionId: string,
     timelineKey: string,
@@ -900,6 +1027,7 @@ class ChatStateStore {
     return this.readChunkFile(chunkPath)
   }
 
+  /** 同步读取单个 chunk；缺失时返回空 messages 占位。 */
   private loadChunkSync(
     sessionId: string,
     timelineKey: string,
@@ -922,6 +1050,7 @@ class ChatStateStore {
     }
   }
 
+  /** 解析 chunk JSON 并 normalize messages。 */
   private async readChunkFile(path: string): Promise<StoredMessageChunk> {
     const raw = await readFile(path, 'utf-8')
     const parsed = JSON.parse(raw) as StoredMessageChunk
@@ -936,6 +1065,7 @@ class ChatStateStore {
     }
   }
 
+  /** {@link readChunkFile} 同步版；失败返回 null。 */
   private readChunkFileSync(path: string): Nullable<StoredMessageChunk> {
     try {
       const parsed = JSON.parse(readFileSync(path, 'utf-8')) as StoredMessageChunk
@@ -953,6 +1083,7 @@ class ChatStateStore {
     }
   }
 
+  /** 删除 timeline 目录下 manifest 未引用的 orphan chunk 文件。 */
   private async deleteUnreferencedChunks(
     sessionDir: string,
     timeline: MessageTimelineRef
@@ -967,6 +1098,7 @@ class ChatStateStore {
     )
   }
 
+  /** {@link deleteUnreferencedChunks} 同步版。 */
   private deleteUnreferencedChunksSync(sessionDir: string, timeline: MessageTimelineRef): void {
     const chunkDir = this.getTimelineChunkDir(sessionDir, timeline.key)
     const referenced = new Set(timeline.chunks.map((ref) => `${ref.id}.json`))
@@ -981,6 +1113,7 @@ class ChatStateStore {
     }
   }
 
+  /** 删除 messages/ 下 manifest 未引用的 orphan timeline 子目录。 */
   private async deleteUnreferencedTimelines(
     sessionDir: string,
     timelines: MessageTimelineRef[]
@@ -995,6 +1128,7 @@ class ChatStateStore {
     )
   }
 
+  /** {@link deleteUnreferencedTimelines} 同步版。 */
   private deleteUnreferencedTimelinesSync(sessionDir: string, timelines: MessageTimelineRef[]): void {
     const root = this.getMessageChunkDir(sessionDir)
     if (!existsSync(root)) {
@@ -1008,6 +1142,7 @@ class ChatStateStore {
     }
   }
 
+  /** save 短路：manifest 内容 fingerprint 未变则跳过写盘。 */
   private manifestContentFingerprint(manifest: Nullable<SessionManifestV3>): string {
     if (!manifest) {
       return ''
@@ -1020,14 +1155,17 @@ class ChatStateStore {
     })
   }
 
+  /** 稳定 JSON stringify + SHA256，用于 chunk/manifest/timeline key 指纹。 */
   private hashJson(value: unknown): string {
     return createHash('sha256').update(JSON.stringify(value)).digest('hex')
   }
 
+  /** chunk 文件名 stem：start index 左补零至 8 位。 */
   private createChunkId(start: number): string {
     return String(start).padStart(8, '0')
   }
 
+  /** 从 session.activeBranchId 或首个 branch 推断活跃分支 id，默认 `active`。 */
   private resolveActiveBranchId(session: Record<string, any>): string {
     const activeBranchId = readStringScalar(session.activeBranchId)
     if (activeBranchId) {
@@ -1043,6 +1181,7 @@ class ChatStateStore {
     return 'active'
   }
 
+  /** 解析活跃或指定 branch 的 timeline ref。 */
   private resolveTimelineRef(
     manifest: SessionManifestV3,
     branchId?: LooseOptional<string>
@@ -1055,6 +1194,7 @@ class ChatStateStore {
       ?? null
   }
 
+  /** 按 timeline key 查找 manifest.timelines 条目。 */
   private resolveTimelineRefByKey(
     manifest: SessionManifestV3,
     key: string
@@ -1062,34 +1202,42 @@ class ChatStateStore {
     return manifest.timelines.find((timeline) => timeline.key === key) ?? null
   }
 
+  /** 分支 timeline 命名：`branch:` + branchId。 */
   private branchTimelineKey(branchId: string): string {
     return `branch:${branchId}`
   }
 
+  /** headSnapshot 独立 timeline：`parentTimelineKey:head`。 */
   private headTimelineKey(parentTimelineKey: string): string {
     return `${parentTimelineKey}:head`
   }
 
+  /** timeline key 哈希后作为 messages/ 下子目录名，避免非法字符。 */
   private timelineDirectoryName(timelineKey: string): string {
     return this.hashJson(timelineKey)
   }
 
+  /** manifest-v3.json 绝对路径。 */
   private getManifestPath(sessionId: string): string {
     return join(storagePathService.getSessionWorkspaceDir(sessionId), ChatSessionStateFileName)
   }
 
+  /** session workspace 下 messages/ chunk 根目录。 */
   private getMessageChunkDir(sessionDir: string): string {
     return join(sessionDir, MessageChunkDirectoryName)
   }
 
+  /** 单个 timeline 的 chunk 子目录（timeline key 哈希名）。 */
   private getTimelineChunkDir(sessionDir: string, timelineKey: string): string {
     return join(this.getMessageChunkDir(sessionDir), this.timelineDirectoryName(timelineKey))
   }
 
+  /** 单个 chunk 文件路径：timelineDir + chunkId.json。 */
   private getChunkPath(sessionDir: string, timelineKey: string, chunkId: string): string {
     return join(this.getTimelineChunkDir(sessionDir, timelineKey), `${chunkId}.json`)
   }
 
+  /** 所有 session workspace 的父目录（loadAllSessions 扫描用）。 */
   private getSessionsBaseDir(): string {
     return join(storagePathService.getRootDir(), StoragePaths.SESSION_WORKSPACE_DIR)
   }

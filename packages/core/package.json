@@ -57,6 +57,10 @@
     "./utils/*": {
       "types": "./dist/utils/*.d.ts",
       "import": "./dist/utils/*.js"
+    },
+    "./chat-stream": {
+      "types": "./dist/chat-stream/index.d.ts",
+      "import": "./dist/chat-stream/index.js"
     }
   },
   "files": [

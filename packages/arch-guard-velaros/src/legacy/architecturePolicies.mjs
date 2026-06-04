@@ -30,10 +30,8 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 ])
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
-  'packages/agent-runtime/src/shared/shell.ts',
   'packages/agent-runtime/src/tools/command-policy.ts',
   'packages/agent-runtime/src/tools/input-bounds.ts',
-  'packages/agent-runtime/src/tools/prompt-features.ts',
   'packages/memory-knowledge/src/knowledge/domain/Types.ts',
   'packages/memory-knowledge/src/memory/domain/Helper.ts',
   'src/main/Ipc.ts',

@@ -1,5 +1,6 @@
 import { AirJellyAutoModelId } from '@shared/constants/modelCatalog'
 import { PluginPromptFeatures } from '@shared/constants/promptFeatures'
+import { chatStreamProtocol } from '@shared/chat-stream'
 import type {
   ChatPromptFeatureId,
   ChatStreamEvent,
@@ -38,22 +39,15 @@ export function shouldSyncRuntimeModelToSession(
 }
 
 export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {
-  return (
-    event.type === 'end' ||
-    event.type === 'error' ||
-    (event.type === 'state' &&
-      (event.payload.kind === 'done' ||
-        event.payload.kind === 'aborted' ||
-        event.payload.kind === 'error'))
-  )
-}
-
-export function shouldRecoverStoppedSessionForStreamEvent(event: ChatStreamEvent): boolean {
-  return !isTerminalStreamEvent(event)
+  return chatStreamProtocol.isTerminalEvent(event)
 }
 
 export function shouldReleaseLocalInterruptForStreamEvent(event: ChatStreamEvent): boolean {
-  return event.type === 'end'
+  return chatStreamProtocol.isCloseMarkerEvent(event)
+}
+
+export function shouldRecoverStoppedSessionForStreamEvent(event: ChatStreamEvent): boolean {
+  return !chatStreamProtocol.isTerminalEvent(event)
 }
 
 export function shouldRecoverStreamSnapshot(
@@ -65,6 +59,6 @@ export function shouldRecoverStreamSnapshot(
   }
 
   return !snapshot.items.some(
-    (item) => item.kind === 'event' && isTerminalStreamEvent(item.event)
+    (item) => item.kind === 'event' && chatStreamProtocol.isTerminalEvent(item.event)
   )
 }

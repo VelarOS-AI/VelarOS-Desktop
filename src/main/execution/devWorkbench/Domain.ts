@@ -16,7 +16,7 @@ import type {
 import { env } from '../../env/schema'
 
 import type { DevWorkbenchRunStore } from './RunStore'
-import type { TargetWorkspaceStore } from './TargetWorkspace'
+import type { TargetWorkspaceStore } from './RuntimeWorkspace'
 
 /**
  * 开发工作台领域服务。

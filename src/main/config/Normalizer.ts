@@ -16,6 +16,11 @@ import {
 } from '@shared/constants/chat'
 import { type ConfigKey, DefaultSystemConfig } from '@shared/constants/config'
 import {
+  assertAutoVerificationMode,
+  assertAgentExperienceMode,
+  assertThinkingDepth,
+} from '@shared/constants/typedFieldAsserts'
+import {
   isSystemDefaultEditorId,
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
@@ -30,7 +35,6 @@ import {
   ThinkingDepthOrder,
 } from '@shared/constants/team'
 import type {
-  AgentExperienceMode,
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   AgentRoleId,
@@ -172,9 +176,21 @@ class ConfigNormalizer {
     chatConfig: ChatConfig
   ): SystemConfig {
     return {
-      agentExperienceMode: this.normalizeAgentExperienceMode(input?.agentExperienceMode),
-      thinkingDepth: input?.thinkingDepth ?? DefaultSystemConfig.thinkingDepth,
-      autoVerificationMode: input?.autoVerificationMode ?? DefaultSystemConfig.autoVerificationMode,
+      agentExperienceMode:
+        input?.agentExperienceMode !== undefined
+          ? assertAgentExperienceMode(input.agentExperienceMode, 'system.agentExperienceMode')
+          : DefaultSystemConfig.agentExperienceMode,
+      thinkingDepth:
+        input?.thinkingDepth !== undefined
+          ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
+          : DefaultSystemConfig.thinkingDepth,
+      autoVerificationMode:
+        input?.autoVerificationMode !== undefined
+          ? assertAutoVerificationMode(
+              input.autoVerificationMode,
+              'system.autoVerificationMode'
+            )
+          : DefaultSystemConfig.autoVerificationMode,
       defaultEditor:
         isSystemDefaultEditorId(input?.defaultEditor) &&
         input.defaultEditor !== SystemDefaultEditorSystemId
@@ -193,18 +209,6 @@ class ConfigNormalizer {
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
-    }
-  }
-
-  /** 归一化单人/团队模式。 */
-  private normalizeAgentExperienceMode(mode: string | undefined): AgentExperienceMode {
-    switch (mode) {
-      case 'team':
-        return 'team'
-      case 'solo':
-        return 'solo'
-      default:
-        return DefaultSystemConfig.agentExperienceMode
     }
   }
 

@@ -7,143 +7,125 @@ import type {
   AgentEvent,
   ChatStreamEvent,
   StreamDebugPayload,
-  StreamReasoningPayload,
   StreamStatePayload,
-  StreamToolCallPayload,
-  StreamToolResultPayload,
 } from '@shared/types'
+import { chatStreamProtocol } from '@shared/chat-stream'
 
 import { typedIpc } from '../ipc/TypedIpc'
 
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
+/**
+ * {@link ChatStreamBridge} 构造参数。
+ */
 interface ChatStreamBridgeOptions {
-  /** 发起 stream 的窗口 id，用于日志和定向 IPC。 */
-  windowId: number
-  /** 目标 renderer 窗口；窗口被销毁后不再发 IPC。 */
+  /** stream 事件推送目标窗口（发起 chat:send 的窗口）。 */
   window: BrowserWindow
-  /** renderer 端 chat session id；snapshot store 按 session 维度缓存。 */
+  /** 逻辑会话 id，与 snapshot store 键一致。 */
   sourceSessionId: string
 }
 
 /**
- * 桌面聊天流桥接。
+ * Agent 运行时事件 → renderer **聊天流** 的桥接器。
  *
- * 把智能体运行时产生的智能体事件、执行状态和调试事件转成渲染进程可消费的聊天流事件，
- * 并同步写入流快照，让断线或重连的界面能拿到尚未消费的增量和事件。
+ * ## 数据流
+ * ```
+ * SoloExecutionService / AgentEvent
+ *   → ExecutionEventBus
+ *   → ChatStreamBridge.handleEvent | handleExecutionState | handleExecutionDebug
+ *   → chatStreamProtocol（map / bridge）
+ *   → chatStreamSnapshotStore.recordDelta | recordEvent（可重放）
+ *   → typedIpc Chat_StreamDelta | Chat_StreamEvent → renderer
+ * ```
+ *
+ * 每个 {@link ChatExecutionCoordinator.run} 创建独立 Bridge 实例；
+ * 构造时调用 snapshotStore.start(sessionId) 重置/复用该 session 的 log。
  */
 class ChatStreamBridge {
   private readonly log = Log.tag('ChatRuntime')
+
+  /** 将 protocol 层错误 payload 转为 renderer 可序列化的 SerializedError。 */
+  private readonly serializeError = (payload: { message: string; code?: string }): SerializedError => ({
+    code: payload.code ?? 'UNKNOWN',
+    message: payload.message,
+  })
 
   constructor(private readonly options: ChatStreamBridgeOptions) {
     chatStreamSnapshotStore.start(options.sourceSessionId)
   }
 
+  /**
+   * 处理 Agent 层事件（token delta、tool、message 完成、error 等）。
+   *
+   * - observability 条目写主进程 log
+   * - delta → sendDelta（增量文本）
+   * - 其它 → sendEvent（结构化 ChatStreamEvent）
+   */
   public handleEvent(event: AgentEvent): void {
-    switch (event.type) {
-      case 'runtime':
-        // TODO[主链路-54]: done/error/aborted 等运行态事件会在这里转成 Chat_StreamEvent，并可能结束本次 renderer stream。
-        this.handleRuntimeEvent(event.payload)
-        break
-      case 'turn-context':
-      case 'assistant-raw':
-        this.sendStreamEvent({ type: 'debug', payload: event.payload })
-        break
-      case 'worker-thread':
-        this.sendStreamEvent({ type: 'worker-thread', payload: event.payload })
-        break
-      case 'text-delta':
-        // TODO[主链路-55]: 模型文本增量最终通过 Chat_StreamDelta 发回窗口，同时写入 snapshot 支持断线恢复。
-        this.sendToWindow(
-          IpcChannel.Chat_StreamDelta,
-          chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, event.text)
-        )
-        break
-      case 'reasoning-delta': {
-        const payload: StreamReasoningPayload = {
-          id: event.id,
-          text: event.text,
-        }
-        this.sendStreamEvent({ type: 'reasoning', payload })
-        break
+    const bridged = chatStreamProtocol.bridgeAgentEvent(event, {
+      toSerializedError: this.serializeError,
+    })
+
+    for (const entry of bridged.observability) {
+      this.log[entry.level](entry.message, {
+        windowId: this.options.window.id,
+        ...entry.context,
+      })
+    }
+
+    for (const output of bridged.outputs) {
+      if (output.kind === 'delta') {
+        this.sendDelta(output.text)
+        continue
       }
-      case 'tool-start': {
-        // TODO[主链路-56]: 工具开始/结束事件也在这里桥接给 renderer，和文本流共享同一 sourceSessionId 快照。
-        const payload: StreamToolCallPayload = {
-          toolCallId: event.toolCallId,
-          toolName: event.toolName,
-          args: event.args,
-          categoryId: event.categoryId,
-        }
-        this.sendStreamEvent({ type: 'tool-call', payload })
-        break
-      }
-      case 'tool-done': {
-        const payload: StreamToolResultPayload = {
-          toolCallId: event.toolCallId,
-          result: event.result,
-          error: event.error,
-          effects: event.effects,
-          evidence: event.evidence,
-        }
-        this.sendStreamEvent({ type: 'tool-result', payload })
-        break
-      }
-      case 'notice': {
-        this.sendStreamEvent({ type: 'notice', kind: event.kind, payload: event.payload })
-        break
+
+      for (const streamEvent of output.events) {
+        this.sendEvent(streamEvent)
       }
     }
   }
 
+  /**
+   * 执行状态变更（如 running → waiting-input）→ ChatStreamEvent。
+   */
   public handleExecutionState(payload: StreamStatePayload): void {
-    this.sendStreamEvent({ type: 'state', payload })
+    for (const streamEvent of chatStreamProtocol.mapExecutionState(payload)) {
+      this.sendEvent(streamEvent)
+    }
   }
 
+  /**
+   * Debug 通道（开发/诊断）→ ChatStreamEvent。
+   */
   public handleExecutionDebug(payload: StreamDebugPayload): void {
-    this.sendStreamEvent({ type: 'debug', payload })
+    for (const streamEvent of chatStreamProtocol.mapExecutionDebug(payload)) {
+      this.sendEvent(streamEvent)
+    }
   }
 
-  private sendStreamEvent(event: ChatStreamEvent): void {
+  /**
+   * 发送文本增量：写入 snapshot 后 IPC Chat_StreamDelta。
+   * envelope 含 sequence，供 renderer cursor 重连。
+   */
+  private sendDelta(text: string): void {
+    this.sendToWindow(
+      IpcChannel.Chat_StreamDelta,
+      chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, text)
+    )
+  }
+
+  /**
+   * 发送结构化流事件：写入 snapshot 后 IPC Chat_StreamEvent。
+   * terminal 事件会触发 snapshot store 清理计时。
+   */
+  private sendEvent(event: ChatStreamEvent): void {
     this.sendToWindow(
       IpcChannel.Chat_StreamEvent,
       chatStreamSnapshotStore.recordEvent(this.options.sourceSessionId, event)
     )
   }
 
-  private handleRuntimeEvent(payload: StreamStatePayload): void {
-    switch (payload.kind) {
-      case 'done':
-        this.sendStreamEvent({ type: 'state', payload })
-        this.sendStreamEvent({ type: 'end' })
-        return
-      case 'aborted':
-        this.log.info('stream aborted', {
-          windowId: this.options.windowId,
-          code: payload.code,
-          message: payload.message,
-          executionId: payload.executionId,
-        })
-        this.sendStreamEvent({ type: 'state', payload })
-        this.sendStreamEvent({ type: 'end' })
-        return
-      case 'error': {
-        const serializedError: SerializedError = {
-          code: payload.code ?? 'UNKNOWN',
-          message: payload.message,
-        }
-        this.log.error('stream failed', serializedError)
-        // 终止错误事件已经会更新渲染进程失败状态；
-        // 如果前面再发一次错误状态，会把同一失败渲染两遍。
-        this.sendStreamEvent({ type: 'error', payload: serializedError })
-        this.sendStreamEvent({ type: 'end' })
-        return
-      }
-      default:
-        this.sendStreamEvent({ type: 'state', payload })
-    }
-  }
-
+  /** 窗口未 destroy 时才 send；避免关窗后 IPC 抛错。 */
   private sendToWindow<C extends IpcEventChannel>(channel: C, payload: IpcEventPayload<C>): void {
     if (!this.options.window.isDestroyed()) {
       typedIpc.renderer.send(this.options.window.webContents, channel, payload)

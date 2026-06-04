@@ -157,8 +157,8 @@ export function useChatSessionActions({
       }
 
       // 切换 session：不 abort 后台 execution，直接切换 activeSessionId。
-      // 切走时该 session 的新事件会被缓存到 sessionEventCacheRef；
-      // 切回来时调用 flushSessionCache 把积压事件全部回放到 UI。
+      // 切走时该 session 的新事件会进入 ChatStreamConsumer pending；
+      // 切回来时 flushSessionCache 按 sequence 回放。
       setState((prev) =>
         prev.sessions.some((session) => session.id === sessionId)
           ? { ...prev, activeSessionId: sessionId }

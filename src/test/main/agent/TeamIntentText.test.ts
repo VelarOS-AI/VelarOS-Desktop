@@ -1,36 +1,36 @@
 /**
  * @test-meta
- * title: Team 意图文本提取
- * summary: 主进程 · 智能体：验证团队调度使用的用户意图文本提取行为。
+ * title: 团队意图文本提取
+ * summary: 主进程 · Agent：验证从消息历史提取最新用户文本的行为。
  * area: main
  */
 import assert from 'node:assert/strict'
 
-import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
+import type { ModelMessage } from 'ai'
 
-import { IntentTextExtractor } from '@velaros/agent-runtime'
+import { extractLatestUserTextFromMessages } from '@velaros/agent-runtime'
 
-test('IntentTextExtractor skips blank latest user turns', () => {
-  const messages: ModelMessage[] = [
-    { role: 'user', content: '请修复这个测试' },
-    { role: 'assistant', content: '我看看。' },
+test('extractLatestUserTextFromMessages skips blank latest user turns', () => {
+  const messages = [
     { role: 'user', content: '   ' },
-  ]
+    { role: 'assistant', content: 'ok' },
+    { role: 'user', content: '请修复这个测试' },
+  ] as ModelMessage[]
 
-  assert.equal(new IntentTextExtractor().extractLatestUserText(messages), '请修复这个测试')
+  assert.equal(extractLatestUserTextFromMessages(messages), '请修复这个测试')
 })
 
-test('IntentTextExtractor joins multi-part text content', () => {
-  const messages: ModelMessage[] = [
+test('extractLatestUserTextFromMessages joins multi-part text content', () => {
+  const messages = [
     {
       role: 'user',
       content: [
         { type: 'text', text: '打开 example.com' },
         { type: 'text', text: '然后截图' },
       ],
-    } as ModelMessage,
-  ]
+    },
+  ] as ModelMessage[]
 
-  assert.equal(new IntentTextExtractor().extractLatestUserText(messages), '打开 example.com\n然后截图')
+  assert.equal(extractLatestUserTextFromMessages(messages), '打开 example.com\n然后截图')
 })

@@ -4,6 +4,7 @@ import {
   type ExecutionStore,
 } from '@velaros/agent-runtime'
 
+import { chatStreamProtocol } from '@shared/chat-stream'
 import type { AgentEvent, ExecutionRecord, StreamTurnContextPayload } from '@shared/types'
 
 interface ExecutionAgentEventFacadeDependencies {
@@ -16,7 +17,6 @@ interface ExecutionAgentEventFacadeDependencies {
   failExecution: (executionId: string, error: string) => ExecutionRecord
 }
 
-/** 负责写入智能体事件账本，并处理轮次上下文副作用。 */
 class ExecutionAgentEventFacade {
   private readonly latestTurnContextByExecutionId = new Map<string, StreamTurnContextPayload>()
   private readonly agentEventLedger: ExecutionAgentEventLedger
@@ -52,32 +52,34 @@ class ExecutionAgentEventFacade {
 
     if (event.type === 'turn-context') {
       this.latestTurnContextByExecutionId.set(executionId, event.payload)
-      this.updateRole(executionId, event.payload)
+      this.dependencies.records.updateRole(executionId, event.payload)
       return
     }
 
-    if (event.type === 'runtime') {
-      if (event.payload.kind === 'done') {
+    const terminalKind = chatStreamProtocol.readTerminalKindFromAgent(event)
+    if (!terminalKind || event.type !== 'runtime') {
+      return
+    }
+
+    switch (chatStreamProtocol.resolveExecutionAction(terminalKind)) {
+      case 'complete': {
         const execution = this.dependencies.getExecution(executionId)
         if (execution.status === 'running') {
           this.dependencies.completeExecution(executionId)
         }
         return
       }
-
-      if (event.payload.kind === 'aborted') {
-        this.dependencies.abortExecution(executionId, event.payload.message)
+      case 'abort':
+        if (event.payload.kind === 'aborted') {
+          this.dependencies.abortExecution(executionId, event.payload.message)
+        }
         return
-      }
-
-      if (event.payload.kind === 'error') {
-        this.dependencies.failExecution(executionId, event.payload.message)
-      }
+      case 'fail':
+        if (event.payload.kind === 'error') {
+          this.dependencies.failExecution(executionId, event.payload.message)
+        }
+        return
     }
-  }
-
-  private updateRole(executionId: string, payload: StreamTurnContextPayload): void {
-    this.dependencies.records.updateRole(executionId, payload)
   }
 }
 

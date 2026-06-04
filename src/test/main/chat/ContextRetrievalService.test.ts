@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { collectReferencedLogPaths } from '../../../main/chat/contextRetrieval/References'
+import { contextRetrievalReferences } from '../../../main/chat/contextRetrieval/References'
 import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
 import type {
   ChatContextRetrievalIndexDiagnostics,
@@ -58,7 +58,7 @@ test('ChatContextRetrievalService retrieves tool payloads and flags repeated han
   assert.match(first.content ?? '', /large output/)
   assert.equal(second.repeated, true)
   assert.equal(second.retrievalCount, 2)
-  assert.match(second.warning ?? '', /already been retrieved/)
+  assert.match(second.warning ?? '', /已检索过/)
 })
 
 test('ChatContextRetrievalService retrieves content-addressed tool payload refs', async () => {
@@ -243,7 +243,7 @@ test('ContextRetrievalReferences scans truncated JSON previews without parse deb
   })
 
   try {
-    const references = collectReferencedLogPaths(truncatedPreview, null)
+    const references = contextRetrievalReferences.collectReferencedLogPaths(truncatedPreview, null)
 
     assert.deepEqual(references, [
       {
@@ -656,7 +656,7 @@ test('ChatContextRetrievalService warns on repeated scoped history searches and 
   assert.equal(first.trace.repeated, false)
   assert.equal(second.trace.repeated, true)
   assert.equal(second.trace.retrievalCount, 2)
-  assert.match(second.warning ?? '', /already searched/)
+  assert.match(second.warning ?? '', /已搜索过/)
   assert.equal(diagnostics?.recentQueries.length, 2)
   assert.equal(diagnostics?.recentQueries.at(-1)?.repeated, true)
   assert.equal(diagnostics?.lastLoadSource, 'rebuilt-index')
@@ -704,9 +704,9 @@ test('ChatContextRetrievalService ranks history by path, symbols, errors, and re
   })
 
   assert.equal(result.items[0]?.handleId, 'message:1')
-  assert.ok(result.items[0]?.matchReasons.includes('path-overlap'))
-  assert.ok(result.items[0]?.matchReasons.includes('symbol-overlap'))
-  assert.ok(result.items[0]?.matchReasons.includes('error-fingerprint'))
+  assert.ok(result.items[0]?.matchReasons.includes('路径重合'))
+  assert.ok(result.items[0]?.matchReasons.includes('符号重合'))
+  assert.ok(result.items[0]?.matchReasons.includes('错误指纹'))
   assert.equal(result.items[0]?.errorFingerprint?.includes('base_revision_mismatch'), true)
 })
 
@@ -754,7 +754,7 @@ test('ChatContextRetrievalService reads evidence from the Context OS snapshot', 
 
   assert.equal(result.found, true)
   assert.equal(result.payloadHandleId, 'tool:tool-read')
-  assert.match(result.warning ?? '', /Re-read/)
+  assert.match(result.warning ?? '', /重读/)
 })
 
 test('ChatContextRetrievalService searches referenced terminal output', async () => {
@@ -789,7 +789,7 @@ test('ChatContextRetrievalService searches referenced terminal output', async ()
 
     assert.equal(result.items.length, 1)
     assert.equal(result.items[0]?.handleId, 'tool:tool-terminal')
-    assert.ok(result.items[0]?.matchReasons.includes('error-fingerprint'))
+    assert.ok(result.items[0]?.matchReasons.includes('错误指纹'))
     assert.match(result.items[0]?.snippet ?? '', /fatal context os regression/)
   } finally {
     await rm(dir, { recursive: true, force: true })

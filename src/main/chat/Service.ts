@@ -2,6 +2,8 @@ import { streamText } from 'ai'
 import { type BrowserWindow } from 'electron'
 
 import { AgentModelResolver } from '@velaros/model-runtime'
+import { resolveChatSendRequestOptions } from '@velaros/core/utils/resolveChatSendRequest'
+import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 
 import { AppError } from '@shared/error'
 import type {
@@ -49,56 +51,85 @@ import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
+/** streamText 调用不重试，失败由上层 AppError 处理。 */
 const AiSdkMaxRetries = 0
+
+/** 思考过程翻译输入的最大字符数，防止超大 thinking block 打爆模型。 */
 const ThinkingTranslationMaxChars = 120_000
 
 /**
- * ChatService — 纯业务逻辑层（不依赖 Electron ipcMain）
+ * Chat 主进程**业务门面**（不注册 ipcMain，便于单测）。
  *
- * IPC 注册职责已迁移到 src/main/chat/Ipc.ts，
- * 本类只暴露可独立单测的 handle* 方法。
+ * ## 分层
+ * ```
+ * ChatIpc（协议 + 窗口绑定）
+ *   → ChatService（本类 handle*）
+ *       → ExecutionCoordinator / ExecutionService / *Store / ContextRetrieval / SessionSearch
+ * ```
+ *
+ * ## 职责分组
+ * | 分组 | 方法 | 委托 |
+ * |------|------|------|
+ * | 执行 | handleSend, handleAbort, handleProvide* | ExecutionCoordinator / ExecutionService |
+ * | 上下文 | handleCompactContext | ExecutionCoordinator.compactContextView |
+ * | 流 | handleGetStreamSnapshots | chatStreamSnapshotStore |
+ * | 持久化 | handleSave* / handlePersist* / flushPendingWrites | StateStore / PayloadStore |
+ * | 检索 | handleGetContextRetrieval*, handleSearchSessions | ContextRetrieval / SessionSearch |
+ * | Active Context | handleList/Assess/Apply/Archive* | ActiveContextStore |
+ * | 辅助 | handleTranslateThinking | 独立 streamText |
  */
 class ChatService {
   private readonly log = Log.tag('ChatService')
   private readonly modelResolver = new AgentModelResolver()
 
   constructor(
-    /** 执行记录和输入/确认/中断状态都由 ExecutionService 统一管理。 */
+    /** 执行生命周期：abort、provideInput、confirmation、pending 检测。 */
     private readonly executionService: ExecutionService,
-    /** 真正决定 solo/team 并启动执行的协调器。 */
+    /** 聊天 run + 上下文压缩。 */
     private readonly executionCoordinator: ChatExecutionCoordinator,
-    /** 会话绑定的 workspace payload 持久化存储，用于重启后恢复上下文。 */
+    /** 工具结果 / 大 payload 的会话级 workspace 存储。 */
     private readonly workspacePayloadStore: ChatPayloadStore,
-    /** 会话完整状态磁盘存储，权威消息内容来源。 */
+    /** 会话完整状态（messages、title、context view 等）磁盘权威源。 */
     private readonly sessionStateStore: ChatStateStore,
-    /** 不随历史压缩丢失的活跃上下文存储。 */
+    /** 不随历史压缩丢弃的 artifact / governance 存储。 */
     private readonly activeContextStore: ActiveContextStore,
-    /** Context OS 动态检索服务，提供索引状态和按需 payload 读取。 */
+    /** 单会话 Context OS 动态检索（索引、handle retrieve、history 搜索）。 */
     private readonly contextRetrievalService: ChatContextRetrievalService,
-    /** 跨会话搜索（关键词 + 向量重排）。 */
+    /** 跨会话关键词搜索。 */
     private readonly sessionSearchService: SessionSearchService,
-    /** 读取当前模型与 provider 配置，供轻量独立模型请求复用。 */
+    /** 模型与 provider 配置（translateThinking 等轻量调用）。 */
     private readonly configService: ConfigService
   ) {}
 
-  // ─── IPC 处理方法（由 ChatIpc 调用） ─────────────────────────────────────
-
+  /**
+   * 发起一轮 agent 聊天。
+   * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
+   */
   public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
-    // TODO[主链路-10]: ChatService 不直接碰模型；它把窗口、会话、消息交给协调器，由协调器生成 Agent 执行参数。
     await this.executionCoordinator.run(win, payload)
   }
 
+  /**
+   * 手动或自动触发上下文压缩，返回 {@link ChatSessionContextView} 或 skippedReason。
+   */
   public handleCompactContext(
     payload: ChatCompactContextRequest
   ): Promise<ChatCompactContextResponse> {
     return this.executionCoordinator.compactContextView(payload)
   }
 
+  /**
+   * 恢复「等待用户输入」的执行（表单/选项卡片提交）。
+   * 按 sessionId 定位当前活跃 execution。
+   */
   public handleProvideInput(payload: ExecutionProvideInputRequest): void {
-    // 用户对“等待输入”卡片的回复按 sessionId 找到当前执行后写回。
     this.executionService.provideInputForSourceSession(payload)
   }
 
+  /**
+   * 注入一条非阻塞用户引导消息，下一轮 agent loop 消费一次。
+   * 消息必须是 user role 的 ModelMessage。
+   */
   public handleProvideGuidance(payload: ExecutionProvideGuidanceRequest): void {
     const [message] = this.executionCoordinator.toModelMessages([payload.message])
     if (!message || message.role !== 'user') {
@@ -111,11 +142,16 @@ class ChatService {
     })
   }
 
+  /**
+   * 用户对 permission/confirmation 卡片的 approve/reject。
+   */
   public handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
-    // 用户对确认卡片的 approve/reject 会唤醒对应的 awaitConfirmation。
     this.executionService.resolveConfirmationForSourceSession(payload)
   }
 
+  /**
+   * 查询某 session 是否存在指定 kind 的 pending interaction（UI 禁用发送等）。
+   */
   public handleHasPendingInteraction(
     payload: ExecutionHasPendingInteractionRequest
   ): ExecutionHasPendingInteractionResult {
@@ -127,16 +163,22 @@ class ChatService {
     }
   }
 
+  /**
+   * 中止 session 级活跃执行；同 session 同时只允许一个 run。
+   * winId 仅用于日志，可为 null。
+   */
   public handleAbort(winId: Nullable<number>, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
-    // Abort 是 session 级别的：同一会话只允许一个活跃执行。
     this.executionService.abortSourceSession(payload.sessionId)
     if (isPresent(winId)) {
       this.log.info('stream abort requested', { winId, sessionId: payload.sessionId })
     }
   }
 
-  /** 将已完成的思考过程翻译成当前界面语言，供渲染端替换展示文本。 */
+  /**
+   * 将模型 thinking 原文翻译为界面语言（zh-CN → 简体中文，否则 English）。
+   * 使用与聊天相同的 provider/model 解析，独立 streamText 调用。
+   */
   public async handleTranslateThinking(
     payload: ChatTranslateThinkingRequest
   ): Promise<ChatTranslateThinkingResponse> {
@@ -155,7 +197,11 @@ class ChatService {
     const runtime = await this.modelResolver.resolve(
       {
         ...effectiveChatConfig,
-        thinkingDepth: payload.thinkingDepth ?? systemConfig.thinkingDepth,
+        thinkingDepth: resolveThinkingDepth(
+          payload.thinkingDepth,
+          systemConfig.thinkingDepth,
+          'ChatTranslateThinkingRequest.thinkingDepth'
+        ),
       },
       systemConfig
     )
@@ -174,6 +220,7 @@ class ChatService {
     }
   }
 
+  /** 内部：streamText 收集全文，system prompt 约束仅翻译、不改代码字面量。 */
   private async generateThinkingTranslationText(args: {
     model: Parameters<typeof streamText>[0]['model']
     sourceText: string
@@ -205,18 +252,23 @@ class ChatService {
     return text
   }
 
+  /**
+   * renderer 重连或 tab 恢复时，按 cursor 拉取未消费的 stream delta/event 快照。
+   */
   public handleGetStreamSnapshots(
     payload?: ChatStreamSnapshotRequest
   ): ReturnType<typeof chatStreamSnapshotStore.getSnapshots> {
-    // renderer 重连或恢复时通过 cursor 拉取尚未消费的 stream 快照。
     return chatStreamSnapshotStore.getSnapshots(payload?.cursors)
   }
 
+  /**
+   * 异步批量保存多会话 workspace payload（工具结果、serialized message 等）。
+   * 任一会话失败则整批 Promise reject。
+   */
   public async handlePersistSessionWorkspacePayloads(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<void> {
     const sessions = isArray(payload?.sessions) ? payload.sessions : []
-    // 多个会话 payload 独立保存，某个会话失败会让整体请求失败，便于 UI 感知。
     await Promise.all(
       sessions.map((session) =>
         this.workspacePayloadStore.saveSessionPayloads(session, {
@@ -227,8 +279,8 @@ class ChatService {
   }
 
   /**
-   * 同步持久化：在 beforeunload sendSync 通道中调用，确保关窗前数据真正落盘。
-   * 使用 writeFileSync，阻塞直到所有会话文件写入完成。
+   * beforeunload 同步通道：writeFileSync 阻塞直到落盘，防止关窗丢 payload。
+   * 单会话失败只 log，不抛（避免阻塞 renderer 退出）。
    */
   public handlePersistSessionWorkspacePayloadsSync(
     payload: ChatPersistSessionWorkspacePayloadsRequest
@@ -249,20 +301,17 @@ class ChatService {
   }
 
   /**
-   * 等待所有飞行中的 workspace payload 写入完成。
-   * shutdown 流程调用，防止关闭时文件写入丢失。
-   *
-   * 注意：正常关颗路径通过 beforeunload sendSync 已确保落盘，
-   * 此方法仅为异常退出场景提供额外保障。
+   * shutdown 时等待飞行中的异步 payload 写入。
+   * 正常关窗路径已走 sendSync；此方法为异常退出兜底（双次 setImmediate）。
    */
   public async flushPendingWrites(): Promise<void> {
-    // 等待两轮 event loop，让已中的异步 IPC 写入有机会完成。
     await new Promise<void>((resolve) => setImmediate(resolve))
     await new Promise<void>((resolve) => setImmediate(resolve))
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
 
+  /** 异步保存单会话完整状态 snapshot/data。 */
   public async handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
     const input = payload.snapshot ?? payload.data
     if (!input) {
@@ -271,6 +320,7 @@ class ChatService {
     await this.sessionStateStore.saveSession(payload.sessionId, input)
   }
 
+  /** 同步保存 session state（beforeunload sendSync）。 */
   public handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
     try {
       const input = payload.snapshot ?? payload.data
@@ -283,10 +333,15 @@ class ChatService {
     }
   }
 
+  /** 启动时加载全部会话磁盘条目（sessionId + raw data）。 */
   public async handleLoadAllSessionStates(): Promise<ChatSessionStateDiskEntry[]> {
     return this.sessionStateStore.loadAllSessions()
   }
 
+  /**
+   * 分页加载更早消息（虚拟滚动 / 分支）。
+   * beforeIndex、count、branchId 委托 StateStore。
+   */
   public async handleLoadOlderMessages(
     payload: ChatLoadOlderMessagesRequest
   ): Promise<ChatLoadOlderMessagesResponse> {
@@ -298,31 +353,35 @@ class ChatService {
     )
   }
 
+  /** 加载单会话 workspace payload 快照；空 sessionId 由 Store 返回空结构。 */
   public async handleLoadSessionWorkspacePayloads(
     payload: ChatLoadSessionWorkspacePayloadRequest
   ): Promise<ChatSessionWorkspacePayloadSnapshot> {
-    // 空 sessionId 交给 Store 返回空结果，避免 Service 层复制兜底结构。
     return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
   }
 
+  /** Context OS 检索索引诊断（新鲜度、构建耗时、recentQueries）。 */
   public async handleGetContextRetrievalIndexDiagnostics(
     payload: ChatContextRetrievalIndexDiagnosticsRequest
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
     return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
   }
 
+  /** 列出 session 下 status=active 的 Active Context artifact。 */
   public async handleListActiveContext(
     payload: ChatActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
     return this.activeContextStore.listActive(payload.sessionId, { status: 'active' })
   }
 
+  /** 评估 artifact 治理建议（归档重复、完成 plan 等）。 */
   public async handleAssessActiveContextGovernance(
     payload: ChatAssessActiveContextGovernanceRequest
   ): Promise<ActiveContextGovernanceReport> {
     return this.activeContextStore.assessGovernance(payload.sessionId, payload.options ?? {})
   }
 
+  /** 应用用户确认的治理决策。 */
   public async handleApplyActiveContextGovernance(
     payload: ChatApplyActiveContextGovernanceRequest
   ): Promise<ActiveContextGovernanceApplyResult> {
@@ -333,12 +392,14 @@ class ChatService {
     )
   }
 
+  /** 按 filter 归档 artifact。 */
   public async handleArchiveActiveContext(
     payload: ChatArchiveActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
     return this.activeContextStore.archive(payload.sessionId, payload.filter)
   }
 
+  /** 跨会话关键词搜索，委托 {@link SessionSearchService}。 */
   public async handleSearchSessions(
     payload: ChatSessionSearchRequest
   ): Promise<ChatSessionSearchResponse> {

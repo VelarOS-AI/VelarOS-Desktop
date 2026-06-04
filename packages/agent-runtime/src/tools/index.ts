@@ -79,7 +79,7 @@ export {
 export {
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,
-} from './prompt-features'
+} from './prompt-feature-policy'
 export { ToolRegistryHelper as ToolRegistry, ToolRegistryHelper } from './registry'
 export {
   isWorkspaceFileMutationTool,

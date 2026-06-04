@@ -1,7 +1,8 @@
 import type { ToolCategoryId } from '../types'
 
-const SubAgentTypeIds = ['explore', 'edit', 'verify', 'general', 'browser'] as const
+import { isSubAgentTypeId, resolveSubAgentTypeId, SubAgentTypeIdValues } from './typedFieldAsserts'
 
+const SubAgentTypeIds = SubAgentTypeIdValues
 type SubAgentTypeId = (typeof SubAgentTypeIds)[number]
 
 const DefaultMaxConcurrentSubAgents = 4
@@ -66,22 +67,12 @@ const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategory
   browser: ['browser', 'web', 'general'],
 }
 
-function isSubAgentTypeId(value: unknown): value is SubAgentTypeId {
-  return isString(value) && SubAgentTypeIds.includes(value as SubAgentTypeId)
-}
-
-function normalizeSubAgentTypeId(value: unknown, fallback: SubAgentTypeId = 'general'): SubAgentTypeId {
-  return isSubAgentTypeId(value) ? value : fallback
-}
-
 export {
   AgentTurnCapWindDownMargin,
   DefaultExecutionWallClockDeadlineMs,
   DefaultMaxConcurrentSubAgents,
   DefaultMaxSubAgentsPerExecution,
   DefaultSubAgentSoftDeadlineMs,
-  isSubAgentTypeId,
-  normalizeSubAgentTypeId,
   SoloLoopMaxTurnsHardCap,
   SubAgentBlockedToolCategories,
   SubAgentFindingsMaxCharsEach,
@@ -92,4 +83,6 @@ export {
   SubAgentToolCategoriesByType,
   SubAgentTypeIds,
 }
-export type { SubAgentTypeId }
+
+export { assertSubAgentTypeId, isSubAgentTypeId, resolveSubAgentTypeId } from './typedFieldAsserts'
+export type { SubAgentTypeId } from './typedFieldAsserts'

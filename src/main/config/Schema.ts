@@ -87,10 +87,10 @@ export const PersistedChatConfigSchema = z.object({
 /**
  * 系统配置持久化 schema。
  *
- * loose 允许旧版本/未来版本字段留在文件里，真正使用时由 ConfigNormalizer 过滤。
+ * looseObject 允许旧版本/未来版本字段留在文件里，真正使用时由 ConfigNormalizer 过滤。
  */
 export const PersistedSystemConfigSchema = z
-  .object({
+  .looseObject({
     agentExperienceMode: z.string().trim().optional(),
     thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
     autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
@@ -138,15 +138,13 @@ export const PersistedSystemConfigSchema = z
     memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
     contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
   })
-  .loose()
 
 /** 完整 settings 文件 schema。 */
 export const PersistedConfigStoreSchema = z
-  .object({
+  .looseObject({
     chat: PersistedChatConfigSchema.optional(),
     system: PersistedSystemConfigSchema.optional(),
   })
-  .loose()
 
 export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>
 export type PersistedRoleProfileInput = z.infer<typeof PersistedRoleProfileSchema>

@@ -3,6 +3,10 @@ import { WorkspaceToolCategories } from '@velaros/core/constants/toolCategories'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
+import {
+  resolveBrowserControlMode,
+  resolveSessionPermissionApprovalMode,
+} from '@shared/constants/typedFieldAsserts'
 import type {
   MemoryRecord,
   MemorySearchResult,
@@ -44,7 +48,6 @@ import type {
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 import { BrowserToolContext } from './BrowserTools'
-import { KnowledgeToolContext } from './KnowledgeTools'
 import { SystemToolContext } from './SystemTools'
 import { WorkspaceToolContext } from './WorkspaceTools'
 
@@ -155,16 +158,8 @@ class ToolContextBuilder {
     private readonly browserContextHelper = new BrowserToolContext(),
     /** 系统工具上下文构建辅助。 */
     private readonly systemContextHelper = new SystemToolContext(),
-    /** 知识工具上下文构建辅助。 */
-    private readonly knowledgeContextHelper = new KnowledgeToolContext(),
     private readonly contextPayloadStore = new ChatContextPayloadStoreAdapter(chatPayloadStore)
   ) {}
-
-  private normalizePermissionApprovalMode(
-    mode: LooseOptional<SessionPermissionApprovalMode>
-  ): SessionPermissionApprovalMode {
-    return mode === 'full-access' ? 'full-access' : DefaultSessionPermissionApprovalMode
-  }
 
   private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {
     return options?.approvalRisk === 'high' ? 'high' : 'low'
@@ -222,9 +217,15 @@ class ToolContextBuilder {
     const agentExperienceMode = args.config.agentExperienceMode ?? 'solo'
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
-    const browserControlMode = args.config.browserControlMode ?? 'code-first'
-    const permissionApprovalMode = this.normalizePermissionApprovalMode(
-      args.config.permissionApprovalMode
+    const browserControlMode = resolveBrowserControlMode(
+      args.config.browserControlMode,
+      'code-first',
+      'AgentConfig.browserControlMode'
+    )
+    const permissionApprovalMode = resolveSessionPermissionApprovalMode(
+      args.config.permissionApprovalMode,
+      DefaultSessionPermissionApprovalMode,
+      'AgentConfig.permissionApprovalMode'
     )
     let runtime: ToolContext['runtime'] | undefined
     if (args.config.provider) {
@@ -276,7 +277,14 @@ class ToolContextBuilder {
           guidance: null,
         })),
     } satisfies ToolContext['governance']
-    const knowledge = this.knowledgeContextHelper.buildKnowledge(args.knowledgeDomainService)
+    const knowledge = {
+      getDiagnostics: () => args.knowledgeDomainService.getDiagnostics(),
+      reindexKnowledge: (options) => args.knowledgeDomainService.reindexKnowledge(options),
+      ensureWorkspaceSynced: (workspaceRoot, options) =>
+        args.knowledgeDomainService.ensureWorkspaceSynced(workspaceRoot, options),
+      searchKnowledge: (query, options) =>
+        args.knowledgeDomainService.searchKnowledge(query, options),
+    } satisfies ToolContext['knowledge']
     const getConversationService = () =>
       args.contextRetrievalService ?? this.contextRetrievalService
     const activeContext = {

@@ -26,7 +26,7 @@ export enum IpcChannel {
   Chat_SaveSessionStateSync = 'chat:save-session-state-sync',
   /** 启动时批量加载所有 session 完整状态。 */
   Chat_LoadAllSessionStates = 'chat:load-all-session-states',
-  /** 跨会话搜索聊天内容与向量相关性。 */
+  /** 跨会话关键词搜索聊天内容。 */
   Chat_SearchSessions = 'chat:search-sessions',
   /** 启动后按需加载某个 session 的较老消息（向上翻页）。 */
   Chat_LoadOlderMessages = 'chat:load-older-messages',

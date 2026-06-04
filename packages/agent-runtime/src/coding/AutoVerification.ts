@@ -14,7 +14,7 @@ import type {
   RuntimeReminderConsumeResult,
   RuntimeReminderInput,
 } from '../reminders'
-import { shouldSuppressRuntimeReminder } from '../reminders/policy'
+import { shouldSuppressRuntimeReminder } from '../reminders/producers'
 import {
   renderAutomaticVerificationErrorReminder,
   renderFailedVerificationReminder,

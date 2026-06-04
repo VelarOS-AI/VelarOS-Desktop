@@ -1,6 +1,12 @@
 import type { ToolSurfaceProfileDefinition, ToolSurfaceProfileId } from '../types'
 
-const ToolSurfaceProfileIds = ['preset', 'guided', 'direct', 'expert'] as const satisfies readonly ToolSurfaceProfileId[]
+import {
+  isToolSurfaceProfileId,
+  resolveToolSurfaceProfileId,
+  ToolSurfaceProfileIdValues,
+} from './typedFieldAsserts'
+
+const ToolSurfaceProfileIds = ToolSurfaceProfileIdValues
 
 const DefaultToolSurfaceProfileId: ToolSurfaceProfileId = 'guided'
 
@@ -34,14 +40,6 @@ const ToolSurfaceFallbackChains: Record<ToolSurfaceProfileId, readonly ToolSurfa
   expert: ['expert', 'direct'],
 }
 
-function isToolSurfaceProfileId(value: unknown): value is ToolSurfaceProfileId {
-  return isString(value) && ToolSurfaceProfileIds.includes(value as ToolSurfaceProfileId)
-}
-
-function normalizeToolSurfaceProfileId(value: unknown): ToolSurfaceProfileId {
-  return isToolSurfaceProfileId(value) ? value : DefaultToolSurfaceProfileId
-}
-
 function getToolSurfaceFallbackChain(profile: ToolSurfaceProfileId): readonly ToolSurfaceProfileId[] {
   return ToolSurfaceFallbackChains[profile] ?? ToolSurfaceFallbackChains[DefaultToolSurfaceProfileId]
 }
@@ -49,9 +47,13 @@ function getToolSurfaceFallbackChain(profile: ToolSurfaceProfileId): readonly To
 export {
   DefaultToolSurfaceProfileId,
   getToolSurfaceFallbackChain,
-  isToolSurfaceProfileId,
-  normalizeToolSurfaceProfileId,
   ToolSurfaceFallbackChains,
   ToolSurfaceProfileDefinitions,
   ToolSurfaceProfileIds,
 }
+
+export {
+  assertToolSurfaceProfileId,
+  isToolSurfaceProfileId,
+  resolveToolSurfaceProfileId,
+} from './typedFieldAsserts'

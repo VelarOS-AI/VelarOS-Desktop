@@ -1,7 +1,3 @@
-export {
-  IntentTextExtractor,
-  IntentTextExtractor as TeamIntentMessageTextExtractor,
-} from './IntentText'
 export type {
   SubAgentRuntimeOverride,
   TeamModelRouteResult,

@@ -1,12 +1,15 @@
 import { hasRelevantVerificationPaths } from '../coding/paths'
 
-import { shouldSuppressRuntimeReminder } from './policy'
 import {
   renderFailedVerificationReminder,
   renderPostEditReminder,
   renderVerificationReminder,
 } from './renderers'
-import type { RuntimeReminderProducer } from './types'
+import type { RuntimeReminderInput, RuntimeReminderProducer } from './types'
+
+function shouldSuppressRuntimeReminder(input: RuntimeReminderInput): boolean {
+  return input.thinkingDepth === 'fast'
+}
 
 /** 内置 coding producer id，供调度消费后与 CodingSessionTracker 旁路状态对齐。 */
 export const BUILT_IN_CODING_REMINDER_PRODUCER_IDS = {
@@ -111,4 +114,5 @@ export function createCodingReminderProducers(): RuntimeReminderProducer[] {
 
   return [failedVerification, postEditFinishing, verificationRemindMode]
 }
-export { createCodingReminderProducers as createBuiltInCodingReminderProducers }
+
+export { createCodingReminderProducers as createBuiltInCodingReminderProducers, shouldSuppressRuntimeReminder }

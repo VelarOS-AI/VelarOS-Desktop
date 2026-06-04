@@ -789,10 +789,56 @@ export interface ChatLoadSessionWorkspacePayloadRequest {
 export interface ChatSessionStateTimelineSnapshot {
   key: string
   messages: ChatMessage[]
-  messagePaging?: LooseOptional<{
-    loadedFromIndex: number
-    totalCount: number
-  }>
+  messagePaging?: LooseOptional<ChatMessagePaging>
+}
+
+export interface ChatMessagePaging {
+  /** 当前 messages[] 在全量数组中的起始下标 */
+  loadedFromIndex: number
+  /** 全量消息数 */
+  totalCount: number
+}
+
+/**
+ * 会话磁盘快照的规范 JSON 形状。
+ *
+ * - 写出：`serializeSessionForDisk`（renderer，不含 executionGraph）
+ * - 重组：`ChatStateStore.loadAllSessions` → `entry.data`
+ * - 持久化 v3：manifest 中的 `session` 为去掉 messages 后的 metadata；完整快照由上述路径重组
+ *
+ * renderer `chatTypes.StoredChatSession` 与之同构。
+ */
+export interface StoredChatSession {
+  id: string
+  kind?: LooseOptional<'chat' | 'dev'>
+  title: string
+  titleManuallyEdited?: boolean
+  createdAt: number
+  updatedAt: number
+  agentExperienceMode?: AgentExperienceMode
+  thinkingDepth?: ThinkingDepth
+  autoMemoryEnabled?: boolean
+  toolSurfaceProfile?: ToolSurfaceProfileId
+  runProfile?: RunProfileSelectionId
+  permissionApprovalMode?: SessionPermissionApprovalMode
+  selectedProvider?: Nullable<string>
+  selectedModel?: string
+  workspaceVersion?: number
+  messages: ChatMessage[]
+  messageRunMarkers?: unknown[]
+  isStreaming?: boolean
+  runtime?: Record<string, unknown>
+  contextView?: Nullable<ChatSessionContextView>
+  contextViewStore?: ChatSessionContextViewStore
+  trace?: unknown[]
+  turnContexts?: unknown[]
+  workerThreads?: unknown[]
+  checkpoints?: unknown
+  headSnapshot?: Nullable<Record<string, unknown>>
+  branches?: unknown[]
+  activeBranchId?: string
+  workspaceSourceRoot?: Nullable<string>
+  messagePaging?: LooseOptional<ChatMessagePaging>
 }
 
 export interface ChatSessionStateSaveSnapshot {
@@ -817,7 +863,7 @@ export interface ChatSaveSessionStateRequest {
 /** 单个 session 磁盘文件记录。 */
 export interface ChatSessionStateDiskEntry {
   sessionId: string
-  /** JSON-serialized StoredChatSession */
+  /** JSON 序列化的 {@link StoredChatSession}。 */
   data: string
 }
 
@@ -854,7 +900,7 @@ export interface ChatLoadOlderMessagesResponse {
 
 // ─── Session Search ───────────────────────────────────────────────────────────
 
-export type ChatSessionSearchMatchType = 'keyword' | 'vector' | 'hybrid'
+export type ChatSessionSearchMatchType = 'keyword'
 
 export interface ChatSessionSearchRequest {
   query: string
@@ -885,8 +931,6 @@ export interface ChatSessionSearchResultGroup {
 export interface ChatSessionSearchResponse {
   query: string
   groups: ChatSessionSearchResultGroup[]
-  /** 向量搜索不可用时的降级说明 */
-  warning?: LooseOptional<string>
 }
 
 export interface ChatStreamSnapshotCursor {

@@ -13,7 +13,7 @@ import type {
   ToolConfirmationDecisionOptions,
 } from '@shared/types'
 
-/** 围绕执行交互聚合用户输入与确认流程辅助能力。 */
+/** 聚合用户确认、追问输入与 sourceSession 级 IPC 解析。 */
 class ExecutionInteractionFacade {
   constructor(
     private readonly interactions: ExecutionInteractions,
@@ -63,6 +63,7 @@ class ExecutionInteractionFacade {
     return this.interactions.provideInput(executionId, answer)
   }
 
+  /** renderer 按 sessionId 回答工具追问；要求存在 awaiting_input 的活跃 execution。 */
   public provideInputForSourceSession(request: ExecutionProvideInputRequest): ExecutionRecord {
     const execution = this.findExecutionForSourceSession(request.sessionId, ['awaiting_input'])
 
@@ -104,6 +105,7 @@ class ExecutionInteractionFacade {
     return this.resolveConfirmation(execution.id, request.approved, request.rejectionMessage)
   }
 
+  /** 按 sourceSessionId 查找处于指定 status 的 execution（优先 active guard）。 */
   private findExecutionForSourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>

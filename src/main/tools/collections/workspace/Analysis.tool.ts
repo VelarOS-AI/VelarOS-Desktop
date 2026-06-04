@@ -8,12 +8,15 @@ import { z } from 'zod'
 
 import { isTrue } from '@velaros/core/typeGuards'
 
+import { logRuntime } from '@velaros/core/logger'
+
 import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
 
-import { log } from './Analysis'
 import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
+
+const log = logRuntime.tag('WorkspaceAnalysisTools')
 
 // ---------------------------------------------------------------------------
 // find_unused_exports — 查找没有 importer 的导出（死代码预警）

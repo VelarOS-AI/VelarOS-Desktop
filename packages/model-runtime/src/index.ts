@@ -36,7 +36,7 @@ export {
   applyThinkingDepthProviderOptions,
   createThinkingDepthProviderOptions,
   mergeOpenRouterReasoning,
-  normalizeThinkingDepth,
+  requireThinkingDepth,
   resolveThinkingBudget,
   resolveThinkingDepthEffort,
 } from './ThinkingDepthModelOptions'

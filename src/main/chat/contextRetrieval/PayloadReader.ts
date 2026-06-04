@@ -11,48 +11,87 @@ import type {
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
 
-import {
-  getMessageText,
-  getMessageToolBlocks,
-} from './Messages'
+import { chatSearchMessages } from '../search/Messages'
 import { type ContextRetrievalReferenceReader } from './ReferenceReader'
-import {
-  collectReferencedArtifactPaths,
-  collectReferencedLogPaths,
-} from './References'
-import {
-  stringifyPayload,
-  truncate,
-} from './Text'
+import { contextRetrievalReferences } from './References'
+import { chatSearchText } from '../search/Text'
 
-const ToolPayloadHandlePrefix = 'tool:'
-const ContentAddressedPayloadRefPrefix = 'ctx-payload:'
-
+/**
+ * resolveToolPayload 成功后的内部结构。
+ */
 interface ResolvedToolPayload {
   payload: ChatSessionWorkspaceToolResultPayload
+  /** toolResults 对象中的键（可能是 toolCallId 或 ctx-payload:…）。 */
   storageKey: string
   toolCallId: Nullable<string>
   payloadRef: Nullable<string>
 }
 
+/**
+ * 按 **handle** 从会话工作区解析并展开 payload 正文。
+ *
+ * ## Handle 路由（{@link ChatContextRetrievalService.retrieveContextPayload}）
+ * | 前缀 | 方法 | 数据来源 |
+ * |------|------|----------|
+ * | `tool:` | retrieveToolPayload | payloadStore.toolResults |
+ * | `ctx-payload:` | retrieveToolPayload | 内容寻址键 / payloadRef |
+ * | `message:` | retrieveMessagePayload | stateStore.messages[index] |
+ *
+ * ## 工具 payload 展开顺序
+ * 1. resolveToolPayload 定位存储条目
+ * 2. 再次 collectReferenced*（与索引 build 一致，应对索引 stale）
+ * 3. ReferenceReader 读盘日志/artifact
+ * 4. 按是否有引用分配 maxChars 预算，拼接 content
+ *
+ * 每 Service 实例一个 PayloadReader。
+ */
 class ContextRetrievalPayloadReader {
+  /** handle 前缀：按 toolCallId 寻址，如 `tool:abc-123`。 */
+  private readonly toolPayloadHandlePrefix = 'tool:'
+  /** handle 前缀：按内容 hash 寻址，如 `ctx-payload:sha256:…`。 */
+  private readonly contentAddressedPayloadRefPrefix = 'ctx-payload:'
+
   constructor(
     private readonly payloadStore: ChatPayloadStore,
     private readonly stateStore: ChatStateStore,
     private readonly referenceReader: ContextRetrievalReferenceReader
   ) {}
 
+  /**
+   * 从 Context OS evidence 记录推断后续 retrieve 用的 handle。
+   *
+   * - fullPayloadRef 已是 `tool:` / `ctx-payload:` → 原样返回
+   * - 否则若有 toolCallId → `tool:{toolCallId}`
+   * - 否则 null（readEvidence 仍返回 excerpt，但无 payloadHandleId）
+   */
   public resolveEvidencePayloadHandle(evidence: ChatContextEvidenceRecord): LooseOptional<string> {
     if (
-      evidence.fullPayloadRef?.startsWith(ToolPayloadHandlePrefix) ||
-      evidence.fullPayloadRef?.startsWith(ContentAddressedPayloadRefPrefix)
+      evidence.fullPayloadRef?.startsWith(this.toolPayloadHandlePrefix) ||
+      evidence.fullPayloadRef?.startsWith(this.contentAddressedPayloadRefPrefix)
     ) {
       return evidence.fullPayloadRef
     }
 
-    return evidence.toolCallId ? `${ToolPayloadHandlePrefix}${evidence.toolCallId}` : null
+    return evidence.toolCallId ? `${this.toolPayloadHandlePrefix}${evidence.toolCallId}` : null
   }
 
+  /**
+   * 展开工具结果 payload 为 agent 可读的大段文本。
+   *
+   * @param input.sessionId 会话 id
+   * @param input.handleId `tool:*` 或 `ctx-payload:*`
+   * @param input.retrievalScopeId 写入 metadata，区分重复 retrieve 范围
+   * @param input.maxChars 总 content 字符预算（已 clamp）
+   * @param input.repeated 本 scope 内是否第 2+ 次 retrieve 同一 handle
+   * @param input.retrievalCount 累计 retrieve 次数
+   *
+   * ### maxChars 预算（存在 log/artifact 引用时）
+   * - serializedResult：42%
+   * - displayResult：16%
+   * - 读盘日志：35%（在 readReferencedLogs 传入）
+   * - artifact preview 在 readReferencedArtifactManifests 内单独限额
+   * 无引用时 serialized 占满，display 占一半。
+   */
   public async retrieveToolPayload(input: {
     sessionId: string
     handleId: string
@@ -73,18 +112,21 @@ class ContextRetrievalPayloadReader {
         content: null,
         repeated: input.repeated,
         retrievalCount: input.retrievalCount,
-        warning: 'Tool payload was not found in the session workspace payload store.',
+        warning: '未在会话工作区 payload 存储中找到工具 payload。',
         metadata: this.buildMissingToolPayloadMetadata(input.handleId),
       }
     }
     const { payload, toolCallId, payloadRef, storageKey } = resolved
 
-    const logReferences = collectReferencedLogPaths(payload.serializedResult, payload.displayResult)
+    const logReferences = contextRetrievalReferences.collectReferencedLogPaths(
+      payload.serializedResult,
+      payload.displayResult
+    )
     const logSnippets = await this.referenceReader.readReferencedLogs(
       logReferences,
       Math.max(1_000, Math.floor(input.maxChars * 0.35))
     )
-    const artifactReferences = collectReferencedArtifactPaths(
+    const artifactReferences = contextRetrievalReferences.collectReferencedArtifactPaths(
       payload.serializedResult,
       payload.displayResult
     )
@@ -102,9 +144,9 @@ class ContextRetrievalPayloadReader {
       payload.toolName ? `toolName: ${payload.toolName}` : null,
       payloadRef ? `payloadRef: ${payloadRef}` : null,
       'serializedResult:',
-      truncate(payload.serializedResult, serializedBudget),
+      chatSearchText.truncate(payload.serializedResult, serializedBudget),
       'displayResult:',
-      stringifyPayload(payload.displayResult, displayBudget),
+      chatSearchText.stringifyPayload(payload.displayResult, displayBudget),
       !logSnippets.isEmpty
         ? `referencedLogs:\n${this.referenceReader.formatLogSnippets(logSnippets)}`
         : null,
@@ -124,7 +166,7 @@ class ContextRetrievalPayloadReader {
       repeated: input.repeated,
       retrievalCount: input.retrievalCount,
       warning: input.repeated
-        ? 'This handle has already been retrieved in the current execution scope; use the returned content before retrieving it again.'
+        ? '当前执行范围内已检索过该 handle；请先使用已返回内容，避免重复检索。'
         : null,
       metadata: {
         toolCallId,
@@ -152,12 +194,19 @@ class ContextRetrievalPayloadReader {
     }
   }
 
+  /**
+   * 将 handle 解析为 toolResults 中的具体条目。
+   *
+   * 1. `tool:{id}` → snapshot.toolResults[id]
+   * 2. `ctx-payload:…` → 先直键 lookup，再遍历 payloadRef 匹配
+   * 3. 其它前缀 → null
+   */
   private resolveToolPayload(
     snapshot: ChatSessionWorkspacePayloadSnapshot,
     handleId: string
   ): Nullable<ResolvedToolPayload> {
-    if (handleId.startsWith(ToolPayloadHandlePrefix)) {
-      const toolCallId = handleId.slice(ToolPayloadHandlePrefix.length)
+    if (handleId.startsWith(this.toolPayloadHandlePrefix)) {
+      const toolCallId = handleId.slice(this.toolPayloadHandlePrefix.length)
       const payload = snapshot.toolResults[toolCallId]
 
       return payload
@@ -170,7 +219,7 @@ class ContextRetrievalPayloadReader {
         : null
     }
 
-    if (!handleId.startsWith(ContentAddressedPayloadRefPrefix)) {
+    if (!handleId.startsWith(this.contentAddressedPayloadRefPrefix)) {
       return null
     }
 
@@ -192,7 +241,7 @@ class ContextRetrievalPayloadReader {
       return {
         payload,
         storageKey,
-        toolCallId: payload.toolCallId ?? (storageKey.startsWith(ContentAddressedPayloadRefPrefix)
+        toolCallId: payload.toolCallId ?? (storageKey.startsWith(this.contentAddressedPayloadRefPrefix)
           ? null
           : storageKey),
         payloadRef: handleId,
@@ -202,18 +251,27 @@ class ContextRetrievalPayloadReader {
     return null
   }
 
+  /**
+   * found=false 时 metadata 里尽量留下可 debug 的 id 片段。
+   */
   private buildMissingToolPayloadMetadata(handleId: string): Record<string, unknown> {
-    if (handleId.startsWith(ToolPayloadHandlePrefix)) {
-      return { toolCallId: handleId.slice(ToolPayloadHandlePrefix.length) }
+    if (handleId.startsWith(this.toolPayloadHandlePrefix)) {
+      return { toolCallId: handleId.slice(this.toolPayloadHandlePrefix.length) }
     }
 
-    if (handleId.startsWith(ContentAddressedPayloadRefPrefix)) {
+    if (handleId.startsWith(this.contentAddressedPayloadRefPrefix)) {
       return { payloadRef: handleId }
     }
 
     return { handleId }
   }
 
+  /**
+   * 按 `message:{index}` 展开单条会话消息。
+   *
+   * content 段：messageIndex、role、timestamp、text、serialized（若有）、toolBlocks 摘要。
+   * 最终整体 truncate 到 maxChars。
+   */
   public async retrieveMessagePayload(input: {
     sessionId: string
     handleId: string
@@ -232,7 +290,7 @@ class ContextRetrievalPayloadReader {
         content: null,
         repeated: input.repeated,
         retrievalCount: input.retrievalCount,
-        warning: 'Invalid message handle index.',
+        warning: '消息 handle 索引无效。',
       }
     }
 
@@ -247,22 +305,22 @@ class ContextRetrievalPayloadReader {
         content: null,
         repeated: input.repeated,
         retrievalCount: input.retrievalCount,
-        warning: 'Message was not found in the saved session state.',
+        warning: '未在已保存的会话状态中找到该消息。',
         metadata: { index },
       }
     }
 
     const serialized = await this.loadSerializedMessage(input.sessionId, message)
-    const text = getMessageText(message)
-    const toolBlocks = getMessageToolBlocks(message)
+    const text = chatSearchMessages.getMessageText(message)
+    const toolBlocks = chatSearchMessages.getMessageToolBlocks(message)
     const content = [
       `messageIndex: ${index}`,
       `role: ${message.role}`,
       `timestamp: ${message.timestamp}`,
       text ? `text:\n${text}` : null,
-      serialized ? `serialized:\n${stringifyPayload(serialized, input.maxChars)}` : null,
+      serialized ? `serialized:\n${chatSearchText.stringifyPayload(serialized, input.maxChars)}` : null,
       !toolBlocks.isEmpty
-        ? `toolBlocks:\n${stringifyPayload(
+        ? `toolBlocks:\n${chatSearchText.stringifyPayload(
             toolBlocks.map((block) => ({
               toolCallId: block.toolCallId,
               toolName: block.toolName,
@@ -281,11 +339,11 @@ class ContextRetrievalPayloadReader {
       sessionId: input.sessionId,
       found: true,
       kind: 'message',
-      content: truncate(content, input.maxChars),
+      content: chatSearchText.truncate(content, input.maxChars),
       repeated: input.repeated,
       retrievalCount: input.retrievalCount,
       warning: input.repeated
-        ? 'This handle has already been retrieved in the current execution scope; avoid repeated retrieval loops.'
+        ? '当前执行范围内已检索过该 handle；请避免重复检索循环。'
         : null,
       metadata: {
         index,
@@ -295,6 +353,11 @@ class ContextRetrievalPayloadReader {
     }
   }
 
+  /**
+   * 获取消息的 provider serialized 形态。
+   * 1. message.serialized 内联
+   * 2. serializedStoredInWorkspace → 从 payload 快照 assistantMessages/userMessages 取
+   */
   private async loadSerializedMessage(
     sessionId: string,
     message: ChatMessage

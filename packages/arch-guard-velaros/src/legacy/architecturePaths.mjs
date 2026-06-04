@@ -31,7 +31,7 @@ const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
 const AGENT_RUNTIME_SOURCE_DIR = resolve(ROOT_DIR, 'packages/agent-runtime/src')
 const AGENT_RUNTIME_PROMPT_FEATURES_FILE = resolve(
   AGENT_RUNTIME_SOURCE_DIR,
-  'tools/prompt-features/index.ts'
+  'tools/prompt-feature-policy.ts'
 )
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
   '@velaros/browser-tools',

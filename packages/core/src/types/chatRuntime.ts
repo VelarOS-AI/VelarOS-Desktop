@@ -194,6 +194,45 @@ export type ChatRuntimeEvent =
 export type StreamStateKind = ChatRuntimeEvent['kind']
 export type StreamStatePayload = ChatRuntimeEvent
 
+/**
+ * Stream 终态 runtime kind 注册表。
+ * 新增/修改 ChatRuntimeEvent 时须同步：
+ * - `packages/core/src/chat-stream/ChatStreamProtocol.ts`
+ * - `src/test/shared/chatStream.test.ts` 契约测试
+ */
+export const TERMINAL_STREAM_RUNTIME_STATE_KINDS = [
+  'done',
+  'aborted',
+  'error',
+] as const satisfies readonly StreamStateKind[]
+
+export type TerminalStreamRuntimeStateKind = (typeof TERMINAL_STREAM_RUNTIME_STATE_KINDS)[number]
+
+/** 表示执行失败/中止、用于抑制重复 error 广播的 runtime kind。 */
+export const STREAM_FAILURE_RUNTIME_STATE_KINDS = [
+  'error',
+  'aborted',
+] as const satisfies readonly StreamStateKind[]
+
+export type StreamFailureRuntimeStateKind = (typeof STREAM_FAILURE_RUNTIME_STATE_KINDS)[number]
+
+/** 契约测试与 bridge exhaustive switch 用的完整 kind 列表。 */
+export const ALL_STREAM_RUNTIME_STATE_KINDS = [
+  'phase',
+  'context-compaction',
+  'usage-telemetry',
+  'context-usage-estimate',
+  'turn-start',
+  'turn-end',
+  'reconnecting',
+  'retrying-turn',
+  'done',
+  'aborted',
+  'error',
+  'awaiting-confirmation',
+  'awaiting-input',
+] as const satisfies readonly StreamStateKind[]
+
 export const ChatRuntimeEvents = {
   phase(teamPhase: TeamExecutionPhase): StreamPhasePayload {
     return {

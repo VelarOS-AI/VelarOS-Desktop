@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import type { ChatStreamSnapshot } from '@shared/types'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
@@ -31,7 +31,7 @@ export function useChatStreamSnapshotRecovery({
       try {
         const cursors = stateRef.current.sessions.map((session) => ({
           sessionId: session.id,
-          afterSequence: chatStreamingStore.lastStreamSequences.get(session.id) ?? 0,
+          afterSequence: getChatStreamConsumer(session.id).latestAppliedSequence,
         }))
         const snapshots = await rendererIpc.chat.getChatStreamSnapshots({ cursors })
 

@@ -18,26 +18,38 @@ import { storagePathService } from '../core/PathService'
 import { PayloadRootDirectoryName } from './PayloadStore'
 import { ChatSessionStateFileName } from './StateStore'
 
+/** 索引 snapshot schema 版本；与 Builder 产出一致。 */
 const ChatContextRetrievalIndexVersion = 1
 const log = Log.tag('ChatContextRetrievalIndexStore')
 
+/**
+ * 索引中一条可搜索消息的扁平条目（由 IndexBuilder 预计算 searchableText）。
+ */
 interface ChatContextRetrievalIndexMessageEntry {
+  /** retrieve/search 用 handle，如 `message:3`。 */
   handleId: string
   messageId: string
   messageIndex: number
   role: SerializedMessage['role'] | ChatMessage['role']
   timestamp: number
+  /** 可见正文摘要。 */
   text: string
+  /** rankContextText 输入面。 */
   searchableText: string
+  /** UI 列表用短摘要。 */
   summary: string
   toolNames: string[]
 }
 
+/** 工具 payload 引用的磁盘路径（日志/artifact）。 */
 interface ChatContextRetrievalIndexReferencedPath {
   path: string
   source: string
 }
 
+/**
+ * 索引中一条工具 payload 的可搜索条目。
+ */
 interface ChatContextRetrievalIndexToolPayloadEntry {
   handleId: string
   toolCallId: string
@@ -46,16 +58,24 @@ interface ChatContextRetrievalIndexToolPayloadEntry {
   artifactReferences: ChatContextRetrievalIndexReferencedPath[]
 }
 
+/**
+ * 完整检索索引快照（落盘 JSON + 内存 rebuild 产物）。
+ * 由 {@link ContextRetrievalIndexBuilder.build} 生成。
+ */
 interface ChatContextRetrievalIndexSnapshot {
   version: typeof ChatContextRetrievalIndexVersion
   sessionId: string
   builtAt: number
+  /** 用于判断索引是否 stale；见 {@link ChatContextRetrievalIndexFileStore.readSourceFingerprint}。 */
   sourceFingerprint: ChatContextRetrievalIndexSourceFingerprint
   messages: ChatContextRetrievalIndexMessageEntry[]
   toolPayloads: ChatContextRetrievalIndexToolPayloadEntry[]
   evidence: ChatContextEvidenceRecord[]
 }
 
+/**
+ * 索引存储抽象；默认实现 {@link ChatContextRetrievalIndexFileStore}。
+ */
 interface ChatContextRetrievalIndexStore {
   loadFresh(sessionId: string): Promise<Nullable<ChatContextRetrievalIndexSnapshot>>
   save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void>
@@ -175,6 +195,10 @@ function normalizeFingerprint(value: any): Nullable<ChatContextRetrievalIndexSou
   return { stateMtimeMs, payloadMtimeMs, payloadFingerprint }
 }
 
+/**
+ * 比较索引内 fingerprint 与当前磁盘 fingerprint 是否一致。
+ * 双方任一侧全 null 视为不可比（返回 false，强制 rebuild）。
+ */
 function fingerprintsEqual(
   left: ChatContextRetrievalIndexSourceFingerprint,
   right: ChatContextRetrievalIndexSourceFingerprint
@@ -202,9 +226,18 @@ function fingerprintsEqual(
 }
 
 /**
- * 聊天上下文检索索引文件存储。
+ * 检索索引的**文件系统实现**。
  *
- * 负责把检索索引快照写入会话工作区，并通过会话状态文件和载荷文件指纹判断索引是否仍然新鲜。
+ * ## 文件位置
+ * `{sessionWorkspace}/{WorkspaceInternalEntryNames.CHAT_RETRIEVAL_INDEX}`
+ *
+ * ## 新鲜度（fresh）
+ * save/load 时写入 {@link sourceFingerprint}：
+ * - manifest-v3.json mtime
+ * - payloads/ 目录 mtime
+ * - payloads/ 下所有文件 `path:size:mtime` 排序后 SHA256
+ *
+ * 任一项变化 → loadFresh 返回 null → {@link ChatContextRetrievalService} rebuild。
  */
 class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexStore {
   /** 返回索引文件的存在性、有效性和相对当前会话载荷的新鲜度诊断。 */

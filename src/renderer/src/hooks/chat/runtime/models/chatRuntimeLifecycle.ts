@@ -40,7 +40,7 @@ export function clearInactiveStreamingFlag(session: ChatSession): ChatSession {
 }
 
 /**
- * 流式收尾路径丢失时，会话仍标记 streaming/running，但 chatStreamingStore 已无 pending。
+ * 流式收尾路径丢失时，会话仍标记 streaming/running，但 ChatStreamConsumer 已无活跃 lifecycle。
  * 发送队列会认为仍在运行而卡住；此处收敛 UI 状态以便继续发送。
  */
 export function repairOrphanStreamingClaim(session: ChatSession): ChatSession {

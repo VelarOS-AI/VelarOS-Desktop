@@ -41,7 +41,7 @@ export function useChatStreaming({
     applyStreamSnapshot: applicators.applyStreamSnapshot,
   })
 
-  useChatStreamingListen({ registry, typing, applicators })
+  useChatStreamingListen({ registry, typing, applicator: applicators.applicator })
 
   const {
     markSessionStreaming,

@@ -1,11 +1,15 @@
 import {
   DefaultRunProfileSelectionId,
-  normalizeRunProfileSelectionId,
 } from '@velaros/core/constants/runProfiles'
 import { DefaultEnabledToolCategories } from '@velaros/core/constants/toolCategories'
 import {
+  assertRunProfileSelectionId,
+  assertToolSurfaceProfileId,
+  resolveRunProfileSelectionId,
+  resolveToolSurfaceProfileId,
+} from '@velaros/core/constants/typedFieldAsserts'
+import {
   DefaultToolSurfaceProfileId,
-  normalizeToolSurfaceProfileId,
 } from '@velaros/core/constants/toolSurfaceProfiles'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
@@ -176,8 +180,16 @@ class CodingSessionTracker {
     this.toolCategoryToolNames = options.toolCategoryToolNames ?? {}
     this.thinkingDepth = options.thinkingDepth ?? 'balanced'
     this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
-    this.activeToolSurfaceProfile = normalizeToolSurfaceProfileId(options.toolSurfaceProfile)
-    this.activeRunProfile = normalizeRunProfileSelectionId(options.runProfile)
+    this.activeToolSurfaceProfile = resolveToolSurfaceProfileId(
+      options.toolSurfaceProfile,
+      DefaultToolSurfaceProfileId,
+      'CodingSessionTracker.toolSurfaceProfile'
+    )
+    this.activeRunProfile = resolveRunProfileSelectionId(
+      options.runProfile,
+      DefaultRunProfileSelectionId,
+      'CodingSessionTracker.runProfile'
+    )
     this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled
     this.allowedToolCategories = options.allowedToolCategories
       ? new Set(options.allowedToolCategories)
@@ -871,7 +883,10 @@ class CodingSessionTracker {
     profile: ToolSurfaceProfileId,
     _reason?: string
   ): ToolSurfaceProfileId {
-    this.activeToolSurfaceProfile = normalizeToolSurfaceProfileId(profile)
+    this.activeToolSurfaceProfile = assertToolSurfaceProfileId(
+      profile,
+      'CodingSessionTracker.toolSurfaceProfile'
+    )
     return this.activeToolSurfaceProfile
   }
 
@@ -903,7 +918,7 @@ class CodingSessionTracker {
   }
 
   public setRunProfile(profile: RunProfileSelectionId, _reason?: string): RunProfileSelectionId {
-    this.activeRunProfile = normalizeRunProfileSelectionId(profile)
+    this.activeRunProfile = assertRunProfileSelectionId(profile, 'CodingSessionTracker.runProfile')
     return this.activeRunProfile
   }
 
