@@ -1,5 +1,6 @@
 import {
   resolveRunProfileForRuntime,
+  resolveRunProfilePolicyForRuntime,
   RunProfileDefinitions,
 } from '@velaros/core/constants/runProfiles'
 import {
@@ -376,4 +377,9 @@ function applyToolSchemaCharBudget(
   return kept
 }
 
-export { applyRunProfileToolExposure, resolveRunProfileForRuntime, RunProfileDefinitions }
+export {
+  applyRunProfileToolExposure,
+  resolveRunProfileForRuntime,
+  resolveRunProfilePolicyForRuntime,
+  RunProfileDefinitions,
+}

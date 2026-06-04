@@ -1,9 +1,8 @@
 import { streamText } from 'ai'
 import { type BrowserWindow } from 'electron'
 
-import { AgentModelResolver } from '@velaros/model-runtime'
-import { resolveChatSendRequestOptions } from '@velaros/core/utils/resolveChatSendRequest'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
+import { AgentModelResolver } from '@velaros/model-runtime'
 
 import { AppError } from '@shared/error'
 import type {

@@ -16,6 +16,10 @@ import {
   OpenRouterFreeModelId,
   resolveAirJellyAutoContextWindow,
 } from '@velaros/core/constants/modelCatalog'
+import {
+  DefaultRunProfileSelectionId,
+  resolveRunProfilePolicyForRuntime,
+} from '@velaros/core/constants/runProfiles'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentProviderAdapterConfig,
@@ -24,6 +28,8 @@ import type {
   ChatProviderId,
   ModelRequestOptions,
   OpenRouterRoutingConfig,
+  RunProfileRuntimePolicy,
+  RunProfileSelectionId,
   SystemConfig,
   ThinkingDepth,
 } from '@velaros/core/types'
@@ -39,6 +45,7 @@ interface ResolvedAgentModelRuntime {
   model: string
   contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
+  runProfilePolicy?: RunProfileRuntimePolicy
   resolutionSource: 'provider-pool' | 'chat-config'
   resolutionTrace: Array<{
     provider: ChatProviderId
@@ -75,6 +82,7 @@ class AgentModelResolver {
   public async resolve(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
       thinkingDepth?: LooseOptional<ThinkingDepth>
+      runProfile?: LooseOptional<RunProfileSelectionId>
     },
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<ResolvedAgentModelRuntime> {
@@ -88,6 +96,7 @@ class AgentModelResolver {
   private async resolveSingleRuntime(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
       thinkingDepth?: LooseOptional<ThinkingDepth>
+      runProfile?: LooseOptional<RunProfileSelectionId>
     },
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
     openRouterConfig: OpenRouterRoutingConfig
@@ -106,7 +115,7 @@ class AgentModelResolver {
         chatModelResolution.model,
         chatConfig.apiKey,
         chatConfig.baseURL,
-        chatConfig.thinkingDepth,
+        chatConfig.runProfile,
         openRouterConfig,
         toNullable(chatRuntimeConfig?.adapter),
         'chat-config',
@@ -143,7 +152,7 @@ class AgentModelResolver {
         fallbackModel,
         fallback.apiKey,
         fallback.baseURL,
-        chatConfig.thinkingDepth,
+        chatConfig.runProfile,
         openRouterConfig,
         toNullable(fallback.adapter),
         'provider-pool',
@@ -169,7 +178,7 @@ class AgentModelResolver {
       chatModelResolution.model,
       chatConfig.apiKey,
       chatConfig.baseURL,
-      chatConfig.thinkingDepth,
+      chatConfig.runProfile,
       openRouterConfig,
       toNullable(chatRuntimeConfig?.adapter),
       'chat-config',
@@ -278,7 +287,7 @@ class AgentModelResolver {
     model: string,
     apiKey: string,
     baseURL: string,
-    thinkingDepth: LooseOptional<ThinkingDepth>,
+    runProfile: LooseOptional<RunProfileSelectionId>,
     openRouterConfig: OpenRouterRoutingConfig,
     adapter: LooseOptional<AgentProviderAdapterConfig>,
     resolutionSource: ResolvedAgentModelRuntime['resolutionSource'],
@@ -298,9 +307,16 @@ class AgentModelResolver {
       providerId === 'airjelly' && isAirJellyModelTierId(fallbackModel)
         ? fallbackModel
         : (airJellyMetadata?.model ?? fallbackModel)
+    const contextWindow = airJellyMetadata?.contextWindow ?? this.resolveContextWindow(providerId)
+    const runProfilePolicy = resolveRunProfilePolicyForRuntime({
+      requested: runProfile ?? DefaultRunProfileSelectionId,
+      contextWindow,
+      model: runtimeModel,
+    })
+    const effectiveThinkingDepth = runProfilePolicy.defaults.thinkingDepth
     const modelRequestOptions = this.mergeModelRequestOptions(
       resolvedModel.requestOptions,
-      createThinkingDepthProviderOptions(providerId, runtimeModel, thinkingDepth)
+      createThinkingDepthProviderOptions(providerId, runtimeModel, effectiveThinkingDepth)
     )
     const runtimeTrace = resolutionTrace.map((entry) =>
       entry.status === 'selected' && entry.provider === providerId
@@ -318,12 +334,13 @@ class AgentModelResolver {
         apiKey,
         baseURL,
         adapter,
-        thinkingDepth,
+        thinkingDepth: effectiveThinkingDepth,
       }),
       providerId,
       model: runtimeModel,
-      contextWindow: airJellyMetadata?.contextWindow ?? this.resolveContextWindow(providerId),
+      contextWindow,
       modelRequestOptions,
+      runProfilePolicy,
       resolutionSource,
       resolutionTrace: runtimeTrace,
       fallbackReason,

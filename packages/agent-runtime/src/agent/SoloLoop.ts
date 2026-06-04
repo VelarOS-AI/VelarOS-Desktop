@@ -9,6 +9,7 @@ import type {
   ModelRequestOptions,
   PromptSegmentTrace,
   RunProfileId,
+  RunProfileRuntimePolicy,
   SkippedPromptSegmentTrace,
   StreamTurnContextPayload,
   SystemConfig,
@@ -71,6 +72,7 @@ interface SoloLoopRoleRuntime {
   model: string
   contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
+  runProfilePolicy?: RunProfileRuntimePolicy
   resolutionSource: 'provider-pool' | 'chat-config'
   resolutionTrace: Array<{
     provider: ChatProviderId
@@ -110,7 +112,10 @@ type SoloLoopToolContext = StreamTurnToolContext &
 
 interface SoloLoopRuntime<TEvents extends SoloLoopEvents> extends AgentLoopRuntime<TEvents> {
   resolveRoleRuntime(
-    config: Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL' | 'thinkingDepth'>,
+    config: Pick<
+      AgentConfig,
+      'provider' | 'model' | 'apiKey' | 'baseURL' | 'thinkingDepth' | 'runProfile'
+    >,
     systemRuntimeConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<SoloLoopRoleRuntime>
   handleStreamError(
@@ -351,6 +356,7 @@ class SoloStreamLoop<
           model: roleRuntime.model,
           contextWindow: roleRuntime.contextWindow,
           modelRequestOptions: roleRuntime.modelRequestOptions,
+          runProfilePolicy: roleRuntime.runProfilePolicy,
         },
         toolContext: args.toolContext,
         toolRegistry: this.toolRegistry,
@@ -374,6 +380,8 @@ class SoloStreamLoop<
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
       let allowedTools = preparedRunPlan.allowedTools
       const activeThinkingDepth = runProfileDefinition.defaults.thinkingDepth
+      const activeContextWindow =
+        roleRuntime.contextWindow ?? resolvedRunProfile.contextWindow
 
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
       const promptStartedAt = Date.now()
@@ -410,7 +418,7 @@ class SoloStreamLoop<
         roleRuntime.model,
         args.toolContext,
         allowedTools,
-        roleRuntime.contextWindow
+        activeContextWindow
       )
 
       // 语义摘要器：默认复用主对话模型；设置页指定了可用的摘要模型时改用之，否则自动 fallback。
@@ -487,7 +495,7 @@ class SoloStreamLoop<
         runProfileTelemetry: buildSoloRunProfileTelemetry({
           profile: runProfile,
           reason: resolvedRunProfile.reason,
-          contextWindow: toNullable(roleRuntime.contextWindow),
+          contextWindow: toNullable(activeContextWindow),
           maxToolCount: toolExposure.maxToolCount,
           maxSystemPromptChars: runProfileDefinition.budget.maxSystemPromptChars,
           baseAllowedToolCount: baseAllowedTools.length,

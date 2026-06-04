@@ -5,6 +5,7 @@ import type {
   RunProfileDefaults,
   RunProfileDefinition,
   RunProfileId,
+  RunProfileRuntimePolicy,
   RunProfileSelectionId,
   ToolCategoryId,
 } from '../types'
@@ -191,44 +192,64 @@ function resolveRunProfileForRuntime(input: {
   contextWindow?: LooseOptional<number>
   model?: LooseOptional<string>
 }): { profile: RunProfileId; reason: string } {
+  const policy = resolveRunProfilePolicyForRuntime(input)
+
+  return {
+    profile: policy.profile,
+    reason: policy.reason,
+  }
+}
+
+function resolveRunProfilePolicyForRuntime(input: {
+  requested?: LooseOptional<unknown>
+  contextWindow?: LooseOptional<number>
+  model?: LooseOptional<string>
+}): RunProfileRuntimePolicy {
   const explicitSelection = parseOptionalRunProfileSelectionId(
     input.requested,
     'runProfile.requested'
   )
+  const requested = explicitSelection ?? DefaultRunProfileSelectionId
+  const resolvedContext = resolveRunProfileContextWindow(input)
+
   if (explicitSelection !== undefined && explicitSelection !== AutoRunProfileSelectionId) {
+    const profile = assertRunProfileId(explicitSelection, 'runProfile.requested')
+
     return {
-      profile: assertRunProfileId(explicitSelection, 'runProfile.requested'),
+      requested,
+      profile,
       reason: 'explicit',
+      contextWindow: resolvedContext.contextWindow,
+      defaults: getRunProfileDefaults(profile),
+      budget: getRunProfileBudget(profile),
     }
   }
 
-  const resolvedContext = resolveRunProfileContextWindow(input)
   const { contextWindow, reasonPrefix } = resolvedContext
+  let profile: RunProfileId
+  let reason: string
 
   if (contextWindow < TinyRunProfileContextWindowThreshold) {
-    return {
-      profile: 'tiny',
-      reason: `${reasonPrefix}<${TinyRunProfileContextWindowThreshold}`,
-    }
-  }
-
-  if (contextWindow < BalancedRunProfileContextWindowThreshold) {
-    return {
-      profile: 'compact',
-      reason: `${reasonPrefix}<${BalancedRunProfileContextWindowThreshold}`,
-    }
-  }
-
-  if (contextWindow >= ExpandedRunProfileContextWindowThreshold) {
-    return {
-      profile: 'expanded',
-      reason: `${reasonPrefix}>=${ExpandedRunProfileContextWindowThreshold}`,
-    }
+    profile = 'tiny'
+    reason = `${reasonPrefix}<${TinyRunProfileContextWindowThreshold}`
+  } else if (contextWindow < BalancedRunProfileContextWindowThreshold) {
+    profile = 'compact'
+    reason = `${reasonPrefix}<${BalancedRunProfileContextWindowThreshold}`
+  } else if (contextWindow >= ExpandedRunProfileContextWindowThreshold) {
+    profile = 'expanded'
+    reason = `${reasonPrefix}>=${ExpandedRunProfileContextWindowThreshold}`
+  } else {
+    profile = DefaultRunProfileId
+    reason = `${reasonPrefix}-default`
   }
 
   return {
-    profile: DefaultRunProfileId,
-    reason: `${reasonPrefix}-default`,
+    requested,
+    profile,
+    reason,
+    contextWindow,
+    defaults: getRunProfileDefaults(profile),
+    budget: getRunProfileBudget(profile),
   }
 }
 
@@ -244,6 +265,7 @@ export {
   getRunProfileSelectionDefaults,
   isRunProfileExperimentalFeatureAllowed,
   resolveRunProfileForRuntime,
+  resolveRunProfilePolicyForRuntime,
   RunProfileDefinitions,
   RunProfileIds,
   RunProfileSelectionIds,

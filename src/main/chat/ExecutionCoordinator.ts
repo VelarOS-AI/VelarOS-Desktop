@@ -3,8 +3,10 @@ import type { BrowserWindow } from 'electron'
 
 import type { ChatMessageHelper } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
+import { resolveRunProfilePolicyForRuntime } from '@velaros/core/constants/runProfiles'
 import { resolveChatSendRequestOptions } from '@velaros/core/utils/resolveChatSendRequest'
 
+import { chatStreamProtocol } from '@shared/chat-stream'
 import { AppError } from '@shared/error'
 import type {
   ChatCompactContextRequest,
@@ -15,8 +17,6 @@ import type {
   SerializedMessage,
 } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
-
-import { chatStreamProtocol } from '@shared/chat-stream'
 
 import { AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
 import type { ConfigService } from '../config/Service'
@@ -95,9 +95,18 @@ class ChatExecutionCoordinator {
         agentSurfaceId: request.agentSurfaceId,
         developerContext: request.developerContext,
       })
-      const resolved = resolveChatSendRequestOptions(request, systemConfig)
+      const resolved = resolveChatSendRequestOptions(request)
+      const runProfilePolicy = resolveRunProfilePolicyForRuntime({
+        requested: resolved.runProfile,
+        model: effectiveChatConfig.model,
+      })
+      const requestedOrchestratorMode: CodingOrchestratorMode =
+        resolved.requestedOrchestratorMode === 'on' ||
+        runProfilePolicy.defaults.orchestratorMode === 'on'
+          ? 'on'
+          : 'off'
       const orchestratorMode: CodingOrchestratorMode =
-        resolved.requestedOrchestratorMode === 'on' &&
+        requestedOrchestratorMode === 'on' &&
         surfaceProfile.modelPolicy.allowOrchestratorMode
           ? 'on'
           : 'off'
@@ -115,12 +124,12 @@ class ChatExecutionCoordinator {
           windowId: window.id,
           promptFeatures: resolved.promptFeatures,
           orchestratorMode,
-          thinkingDepth: resolved.thinkingDepth,
+          thinkingDepth: runProfilePolicy.defaults.thinkingDepth,
           autoMemoryEnabled: request.autoMemoryEnabled ?? true,
           permissionApprovalMode: resolved.permissionApprovalMode,
           selectedSkillIds: request.selectedSkillIds,
           browserControlMode: resolved.browserControlMode,
-          toolSurfaceProfile: resolved.toolSurfaceProfile,
+          toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
           runProfile: resolved.runProfile,
           agentSurfaceId: surfaceProfile.id,
           developerContext: toNullable(request.developerContext),

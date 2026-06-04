@@ -1,6 +1,6 @@
 # Run Profiles
 
-> 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`dispatch_agent`）在所有 profile 下默认可用；编排模式不再要求 `expanded`。
+> 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`dispatch_agent`）在所有 profile 下默认可用；实验编排由 `expanded` 默认开启，并只在实验档位作为内置默认行为。
 
 ## 背景
 
@@ -57,9 +57,13 @@
 ## Runtime 流程
 
 ```text
+ExecutionCoordinator
+  -> resolveRunProfilePolicyForRuntime(requested profile + selected model)
+  -> pass profile defaults as internal execution policy
 SoloStreamLoop turn start
-  -> resolveRoleRuntime() 得到模型和 contextWindow
-  -> resolveRunProfileForRuntime(auto or explicit run profile)
+  -> resolveRoleRuntime() 得到实际 provider/model/contextWindow
+  -> model resolver refreshes run profile policy before provider request options
+  -> prepareSoloRunPlanForTurn consumes the resolved policy
   -> apply profile defaults / auto-enabled non-plugin categories
   -> resolveSoloLoopTools()
   -> applyRunProfileToolExposure(schema memory budget + soft tool count)
@@ -105,7 +109,7 @@ SoloStreamLoop turn start
 - `ExperimentalRunFeatureDefinitions`：实验能力与所需运行模式。
 - `automaticToolCategories`：运行时自动启用的非插件工具类别。
 
-前端只通过纯函数把 `defaults` 应用到 composer draft；运行时只读取 `budget` 和 `automaticToolCategories`。新增维度时优先扩展这三层或新增同级分层，不把字段散落到 UI 和执行入口。
+前端只保留运行模式入口；执行入口和模型运行时通过 `resolveRunProfilePolicyForRuntime` 派生 `defaults`、`budget` 和 `automaticToolCategories`。新增维度时优先扩展这三层或新增同级分层，不把字段散落到 UI 和执行入口。
 
 ## Prompt 裁剪
 

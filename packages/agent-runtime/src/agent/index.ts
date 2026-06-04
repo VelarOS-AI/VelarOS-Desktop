@@ -76,6 +76,11 @@ export {
 } from './ContextUsageCalibrator'
 export * from './control-plane'
 export * from './history'
+export {
+  AgentToolResultHelper,
+  agentToolResultHelper,
+  AgentToolResultHelper as ToolResults,
+} from './history/turn'
 export type {
   AgentIntentDomainSignal,
   AgentIntentSignalDomain,
@@ -123,7 +128,6 @@ export {
 } from './LoopRuntime'
 export * from './memory'
 export * from './prompt'
-export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars } from './StreamTurn'
 export type {
   BuildRuntimePromptStateArgs,
   PromptStateBrowserApi,
@@ -186,6 +190,7 @@ export type {
 export {
   applyRunProfileToolExposure,
   resolveRunProfileForRuntime,
+  resolveRunProfilePolicyForRuntime,
   RunProfileDefinitions,
 } from './RunProfile'
 export type { AgentRuntimeContextCompactionPayload, AgentRuntimeEventBus } from './RuntimeEvents'
@@ -297,12 +302,8 @@ export type {
   StreamTurnToolContext,
   StreamTurnToolRegistry,
 } from './StreamTurn'
+export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars } from './StreamTurn'
 export { StreamTurn as AgentStreamTurnHelper, StreamTurn } from './StreamTurn'
-export {
-  AgentToolResultHelper,
-  agentToolResultHelper,
-  AgentToolResultHelper as ToolResults,
-} from './history/turn'
 export type {
   ToolSpaceBootstrapDecision,
   ToolSpaceBootstrapPlan,

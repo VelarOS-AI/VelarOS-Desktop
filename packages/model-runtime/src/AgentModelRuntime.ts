@@ -2,6 +2,7 @@ import type {
   AgentProviderAdapterConfig,
   ChatConfig,
   ChatProviderId,
+  RunProfileSelectionId,
   SystemConfig,
   ThinkingDepth,
 } from '@velaros/core/types'
@@ -40,6 +41,7 @@ class AgentModelRuntime {
   public async resolveRoleRuntime(
     config: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
       thinkingDepth?: LooseOptional<ThinkingDepth>
+      runProfile?: LooseOptional<RunProfileSelectionId>
     },
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ) {

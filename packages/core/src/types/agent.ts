@@ -118,6 +118,15 @@ export interface RunProfileDefinition {
   automaticToolCategories: readonly ToolCategoryId[]
 }
 
+export interface RunProfileRuntimePolicy {
+  requested: RunProfileSelectionId
+  profile: RunProfileId
+  reason: string
+  contextWindow: number
+  defaults: RunProfileDefaults
+  budget: RunProfileBudget
+}
+
 export interface ExperimentalRunFeatureDefinition {
   id: ExperimentalRunFeatureId
   label: string

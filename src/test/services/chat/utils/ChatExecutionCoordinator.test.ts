@@ -438,7 +438,8 @@ test('ChatExecutionCoordinator routes chat requests into SoloExecutionService', 
   assert.equal(soloParams.config.windowId, 42)
   assert.equal(soloParams.config.locale, 'en-US')
   assert.equal(soloParams.config.orchestratorMode, 'off')
-  assert.equal(soloParams.config.thinkingDepth, 'deep')
+  assert.equal(soloParams.config.thinkingDepth, 'fast')
+  assert.equal(soloParams.config.runProfile, 'auto')
   assert.equal(soloParams.config.developerContext, 'dev-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
   assert.equal(embeddingChatProviderContext.isAnswerEmbeddingAllowed(), false)
@@ -519,7 +520,7 @@ test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionSe
   })
 
   assert.equal(captured.soloParams?.sourceSessionId, 'session-solo-coordinator')
-  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'balanced')
   assert.equal(captured.soloParams?.config.autoMemoryEnabled, false)
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
@@ -571,7 +572,7 @@ test('ChatExecutionCoordinator uses unified execution with system run strategy',
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
-test('ChatExecutionCoordinator keeps request run strategy on unified path', async () => {
+test('ChatExecutionCoordinator lets run profile defaults outrank legacy request strategy', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({
@@ -595,11 +596,40 @@ test('ChatExecutionCoordinator keeps request run strategy on unified path', asyn
     thinkingDepth: 'fast',
   })
 
-  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
   assert.equal(captured.soloParams?.config.provider, 'openrouter')
 })
 
-test('ChatExecutionCoordinator rejects invalid thinkingDepth with VALIDATION', async () => {
+test('ChatExecutionCoordinator derives expanded defaults for auto profile on 1M models', async () => {
+  setTestLogger()
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+    chatConfig: {
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-6',
+      apiKey: 'key',
+      baseURL: '',
+      systemPromptAppend: '',
+    },
+  })
+
+  await coordinator.run(createWindow(18), {
+    sessionId: 'session-auto-expanded',
+    messages: [createUserMessage('use the largest stable context')],
+    runProfile: 'auto',
+  })
+
+  assert.equal(captured.soloParams?.config.runProfile, 'auto')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
+  assert.equal(captured.soloParams?.config.toolSurfaceProfile, 'expert')
+  assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
+})
+
+test('ChatExecutionCoordinator ignores invalid legacy thinkingDepth on send requests', async () => {
   setTestLogger()
   const sent: Array<{ channel: string; payload: unknown }> = []
   let soloCalled = false
@@ -616,7 +646,7 @@ test('ChatExecutionCoordinator rejects invalid thinkingDepth with VALIDATION', a
     thinkingDepth: 'not-a-depth' as ChatSendRequest['thinkingDepth'],
   })
 
-  assert.equal(soloCalled, false)
+  assert.equal(soloCalled, true)
 
   const streamEvents = sent
     .filter((entry) => entry.channel === IpcChannel.Chat_StreamEvent)
@@ -630,7 +660,7 @@ test('ChatExecutionCoordinator rejects invalid thinkingDepth with VALIDATION', a
     )
 
   assert.ok(
-    streamEvents.some(
+    !streamEvents.some(
       (event) =>
         event.type === 'error' &&
         event.payload?.code === 'VALIDATION' &&

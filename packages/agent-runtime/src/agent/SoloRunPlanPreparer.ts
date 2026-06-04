@@ -5,6 +5,7 @@ import type {
   ChatProviderId,
   ModelRequestOptions,
   RunProfileId,
+  RunProfileRuntimePolicy,
   RunProfileSelectionId,
   ThinkingDepth,
   ToolCategoryId,
@@ -19,7 +20,7 @@ import {
 } from './control-plane'
 import { createInternalFollowUpMessage } from './history'
 import { resolveSoloLoopTools } from './LoopRuntime'
-import { resolveRunProfileForRuntime, RunProfileDefinitions } from './RunProfile'
+import { resolveRunProfilePolicyForRuntime, RunProfileDefinitions } from './RunProfile'
 import type { ToolSpaceBootstrapState } from './ToolSpaceBootstrapPlanner'
 
 interface SoloRunPlanToolCategory<TTool extends { name: string } = ToolDescriptor> {
@@ -64,6 +65,7 @@ interface SoloRunPlanRoleRuntime {
   model: string
   contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
+  runProfilePolicy?: RunProfileRuntimePolicy
 }
 
 interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext> {
@@ -80,7 +82,7 @@ interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext
 }
 
 interface PrepareSoloRunPlanForTurnResult {
-  resolvedRunProfile: { profile: RunProfileId; reason: string }
+  resolvedRunProfile: RunProfileRuntimePolicy
   runProfile: RunProfileId
   runProfileDefinition: (typeof RunProfileDefinitions)[RunProfileId]
   runPlan: AgentRunPlan
@@ -102,13 +104,17 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
   input: PrepareSoloRunPlanForTurnInput<TContext>
 ): PrepareSoloRunPlanForTurnResult {
   const requestedRunProfile = input.toolContext.codingSession.getRunProfile()
-  const resolvedRunProfile = resolveRunProfileForRuntime({
-    requested: requestedRunProfile,
-    contextWindow: input.roleRuntime.contextWindow,
-    model: input.roleRuntime.model,
-  })
+  const resolvedRunProfile =
+    input.roleRuntime.runProfilePolicy ??
+    resolveRunProfilePolicyForRuntime({
+      requested: requestedRunProfile,
+      contextWindow: input.roleRuntime.contextWindow,
+      model: input.roleRuntime.model,
+    })
   const runProfile = resolvedRunProfile.profile
   const runProfileDefinition = RunProfileDefinitions[runProfile]
+  const effectiveContextWindow =
+    input.roleRuntime.contextWindow ?? resolvedRunProfile.contextWindow
   input.toolContext.codingSession.setThinkingDepth?.(runProfileDefinition.defaults.thinkingDepth)
   input.toolContext.codingSession.setToolSurfaceProfile?.(
     runProfileDefinition.defaults.toolSurfaceProfile,
@@ -138,7 +144,7 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
     roleRuntime: {
       providerId: input.roleRuntime.providerId,
       model: input.roleRuntime.model,
-      contextWindow: input.roleRuntime.contextWindow,
+      contextWindow: effectiveContextWindow,
       runProfile,
       runProfileReason: resolvedRunProfile.reason,
       modelRequestOptions: input.roleRuntime.modelRequestOptions,
