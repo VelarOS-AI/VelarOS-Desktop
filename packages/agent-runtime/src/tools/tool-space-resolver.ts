@@ -16,6 +16,7 @@ import type {
   ToolCategoryId,
   ToolCategoryOverview,
   ToolDescriptor,
+  ToolOsState,
 } from '@velaros/core/types'
 import {
   parseStructuredToolDescription,
@@ -34,6 +35,7 @@ import {
   type ToolDiscoveryAvailability,
   type ToolDiscoveryNextAction,
   type ToolDiscoverySchemaState,
+  toolOsStateForDiscoveryAvailability,
 } from './discovery-availability'
 
 const ToolSpacePageKindValues = ['tool', 'capability', 'plugin'] as const
@@ -77,6 +79,7 @@ interface ToolSpacePage {
   permissions: string[]
   risk: ToolSpacePageRisk
   availability: ToolDiscoveryAvailability
+  toolOsState: ToolOsState
   schemaState: ToolDiscoverySchemaState
   schemaPolicy: ToolSpaceSchemaPolicy
   nextAction: ToolDiscoveryNextAction
@@ -469,6 +472,7 @@ function createToolPage(input: {
     permissions: [...permissions],
     risk: riskForTool(input.tool),
     availability,
+    toolOsState: toolOsStateForDiscoveryAvailability(availability),
     schemaState: schemaStateForDiscoveryAvailability(availability),
     schemaPolicy: schemaPolicyForPage('tool', availability),
     nextAction,
@@ -557,6 +561,7 @@ function createCapabilityPage(input: {
     permissions: [],
     risk: 'none',
     availability,
+    toolOsState: toolOsStateForDiscoveryAvailability(availability),
     schemaState: 'not_applicable',
     schemaPolicy: 'none',
     nextAction,
@@ -642,6 +647,7 @@ function createPluginPage(plugin: PluginEntry): ToolSpacePage {
     permissions: [],
     risk: 'external',
     availability,
+    toolOsState: toolOsStateForDiscoveryAvailability(availability),
     schemaState: 'not_applicable',
     schemaPolicy: 'none',
     nextAction,
@@ -732,6 +738,7 @@ function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolS
       permissions: page.permissions,
       risk: riskForTool(descriptor),
       availability: page.availability,
+      toolOsState: toolOsStateForDiscoveryAvailability(page.availability),
       schemaState: page.schemaState,
       schemaPolicy: schemaPolicyFromCapabilityPage(page),
       nextAction: page.nextAction,

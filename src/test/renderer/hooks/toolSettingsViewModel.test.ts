@@ -31,6 +31,10 @@ const makeCategory = (
     id,
     label: id,
     description: `${id} description`,
+    toolOs: {
+      domain: 'workspace' as const,
+      defaultState: id === 'workspace-inspect' ? ('loadable' as const) : ('needs_setup' as const),
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },

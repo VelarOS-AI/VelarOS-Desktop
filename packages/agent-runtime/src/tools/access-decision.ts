@@ -1,8 +1,12 @@
 import { DefaultOpenToolCategories } from '@velaros/core/constants/toolCategories'
-import type { ToolCategoryId } from '@velaros/core/types'
+import type { ToolCategoryId, ToolOsState } from '@velaros/core/types'
 
 import type { ToolCategoryUnavailableReason } from './access-policy'
-import type { ToolDiscoveryAvailability, ToolDiscoveryNextAction } from './discovery-availability'
+import {
+  type ToolDiscoveryAvailability,
+  type ToolDiscoveryNextAction,
+  toolOsStateForDiscoveryAvailability,
+} from './discovery-availability'
 
 type ToolAccessLayer =
   | 'catalog'
@@ -44,6 +48,7 @@ interface ToolAccessDecision {
   toolName?: string
   categoryId: ToolCategoryId
   finalState: ToolAccessFinalState
+  toolOsState: ToolOsState
   nextAction: ToolDiscoveryNextAction
   gates: ToolAccessGates
   reasons: ToolAccessReason[]
@@ -130,6 +135,7 @@ function buildToolAccessDecision(input: BuildToolAccessDecisionInput): ToolAcces
     toolName: input.toolName,
     categoryId: input.categoryId,
     finalState: input.finalState,
+    toolOsState: toolOsStateForDiscoveryAvailability(input.finalState),
     nextAction: input.nextAction,
     gates: {
       catalog: catalogGate(input),

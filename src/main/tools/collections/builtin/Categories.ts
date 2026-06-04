@@ -27,11 +27,12 @@ import {
   isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
   ToolCategoryGroupDefinitions,
+  ToolOsStateValues,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 
-import type { ToolCategoryGroupId, ToolCategoryId } from '@shared/types'
+import type { ToolCategoryGroupId, ToolCategoryId, ToolOsState } from '@shared/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
@@ -61,6 +62,7 @@ export interface ToolSearchResultEntry {
   summary: string
   score: number
   availability: ToolAvailability
+  toolOsState: ToolOsState
   risk: ToolDiscoveryRisk
   schemaState: ToolSchemaState
   schemaPolicy: ToolSchemaPolicy
@@ -1247,6 +1249,7 @@ function buildToolActivationRef(card: ToolDiscoveryCard): ToolActivationRef {
 function summarizeToolAccessRef(card: ToolDiscoveryCard) {
   return {
     finalState: card.access.finalState,
+    toolOsState: card.access.toolOsState,
     nextAction: card.access.nextAction,
     gates: card.access.gates,
   }
@@ -1273,6 +1276,7 @@ function summarizeToolSpacePageRef(
     categoryId: card.categoryId,
     summary: card.summary,
     availability: card.availability,
+    toolOsState: card.toolOsState,
     risk: card.risk,
     schemaState: card.schemaState,
     schemaPolicy: card.schemaPolicy,
@@ -1477,6 +1481,12 @@ function buildToolSpaceStatusSummary(cards: readonly ToolDiscoveryCard[]) {
       ToolDiscoveryAvailabilityValues.map((availability) => [
         availability,
         cards.filter((card) => card.availability === availability).length,
+      ])
+    ),
+    byToolOsState: Object.fromEntries(
+      ToolOsStateValues.map((state) => [
+        state,
+        cards.filter((card) => card.toolOsState === state).length,
       ])
     ),
   }
@@ -1789,26 +1799,25 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
     fixedToolSpace: { kernelTools },
     stateLegend: [
       {
+        toolOsState: 'resident',
         availability: 'visible',
         meaning: '工具已驻留在本轮 AI SDK tools 中。',
         nextStep: 'call_tool',
       },
       {
+        toolOsState: 'loadable',
         availability: 'loadable',
-        meaning: '已授权但未驻留在动态工具空间。',
+        meaning: '已授权或可通过 tool_replace 申请/换入；不需要把它当作权限分类。',
         nextStep: 'follow page.activation.method',
       },
       {
-        availability: 'requires_approval',
-        meaning: '所属能力尚未启用，需要先申请能力页。',
-        nextStep: 'tool_replace(pageIn:["capability:*"])',
-      },
-      {
+        toolOsState: 'needs_setup',
         availability: 'requires_user_action',
-        meaning: '存在 workspace、插件或连接器等用户动作前置条件。',
-        nextStep: '先处理 dependencies 指向的前置入口',
+        meaning: '存在 workspace root、插件、连接器或浏览器站点等前置 setup。',
+        nextStep: 'follow page.activation.dependencies',
       },
       {
+        toolOsState: 'unavailable',
         availability: 'unavailable',
         meaning: '当前运行态不可用或被策略阻止，通常需要替代方案。',
         nextStep: '查看 reasons，改用替代工具',
@@ -1934,6 +1943,7 @@ export function mapToolDiscoveryCards(
       subCategoryIds,
       label: definition?.label ?? categoryId,
       summary: definition?.description ?? null,
+      toolOs: definition?.toolOs ?? null,
       statusSummary: buildToolSpaceStatusSummary(cards),
       childStatusSummary: subCategoryIds.isEmpty ? null : buildToolSpaceStatusSummary(childCards),
       capability: capability ? summarizeToolSpaceMapPage(capability) : null,
@@ -2069,6 +2079,7 @@ export function describeToolDiscoveryCards(
     permissions: string[]
     risk: ToolDiscoveryRisk
     availability: ToolAvailability
+    toolOsState: ToolOsState
     schemaState: ToolSchemaState
     schemaPolicy: ToolSchemaPolicy
     schemaPreview?: unknown
@@ -2106,6 +2117,7 @@ export function describeToolDiscoveryCards(
       permissions: card.permissions,
       risk: card.risk,
       availability: card.availability,
+      toolOsState: card.toolOsState,
       schemaState: card.schemaState,
       schemaPolicy: card.schemaPolicy,
       reflectEligible,
@@ -2146,6 +2158,7 @@ type ToolSpaceReplacePageDetail = Pick<
   | 'categoryId'
   | 'summary'
   | 'availability'
+  | 'toolOsState'
   | 'schemaState'
   | 'schemaPolicy'
   | 'nextAction'
@@ -2165,6 +2178,7 @@ function summarizeReplacePage(card: ToolDiscoveryCard): ToolSpaceReplacePageDeta
     categoryId: card.categoryId,
     summary: card.summary,
     availability: card.availability,
+    toolOsState: card.toolOsState,
     schemaState: card.schemaState,
     schemaPolicy: card.schemaPolicy,
     nextAction: card.nextAction,

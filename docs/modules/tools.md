@@ -99,6 +99,17 @@ ToolService.warmup()
 
 工具参数复杂度不再是独立外层模式，而是 Run Profile 的内部默认值：Run Profile 决定“暴露多少工具和提示词，以及默认运行策略、工具参数复杂度、Team/编排等策略”。预算层不启用插件、不授予权限、不跳过 `isAvailable`。Team 与编排属于实验能力，只能在“实验模式”中使用。
 
+### ToolOS v2 分类状态
+
+ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心分类事实来源仍是 `packages/core/src/constants/toolCategories.ts`，每个分类都有 `toolOs.domain` 和 `toolOs.defaultState`：
+
+- `resident`：默认驻留，可以直接调用。
+- `loadable`：可通过 `tool_replace` 或 `tool_batch` 换入/启用；旧 `requires_approval` 只作为内部 gate，不再是 AI 主分类状态。
+- `needs_setup`：缺 workspace root、浏览器站点、插件/连接器或其它用户动作前置。
+- `unavailable`：当前运行态不可用或被策略阻止。
+
+`tool_map/tool_find/tool_page/tool_read` 仍保留旧 `availability` 字段兼容筛选，但 AI 判断下一步时应优先读 `toolOsState`、`activation.method` 和 `activation.dependencies`。
+
 ### `ToolExecutionPolicy` 单实例化
 
 `ToolExecutionPolicy` 是无状态策略类，每轮 `new ToolExecutor(toolContext, events, this.executionPolicy)` 复用 loop 构造时初始化的同一份实例，避免 hot path 上无谓 GC。新增策略字段时如果引入了内部状态（如缓存、计数器），必须重新评估实例复用是否仍然安全。

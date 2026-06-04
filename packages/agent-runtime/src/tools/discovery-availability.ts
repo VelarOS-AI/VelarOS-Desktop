@@ -1,5 +1,5 @@
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
-import type { ToolCategoryId } from '@velaros/core/types'
+import type { ToolCategoryId, ToolOsState } from '@velaros/core/types'
 
 import type { ToolCategoryUnavailableReason } from './access-policy'
 
@@ -123,6 +123,22 @@ function nextActionForDiscoveryAvailability(
   }
 }
 
+function toolOsStateForDiscoveryAvailability(
+  availability: ToolDiscoveryAvailability
+): ToolOsState {
+  switch (availability) {
+    case 'visible':
+      return 'resident'
+    case 'loadable':
+    case 'requires_approval':
+      return 'loadable'
+    case 'requires_user_action':
+      return 'needs_setup'
+    case 'unavailable':
+      return 'unavailable'
+  }
+}
+
 function isReflectEligibleDiscoveryAvailability(
   availability: ToolDiscoveryAvailability
 ): boolean {
@@ -136,6 +152,7 @@ export {
   resolveToolDiscoveryAvailability,
   schemaStateForDiscoveryAvailability,
   ToolDiscoveryAvailabilityValues,
+  toolOsStateForDiscoveryAvailability,
 }
 export type {
   ToolDiscoveryAvailability,

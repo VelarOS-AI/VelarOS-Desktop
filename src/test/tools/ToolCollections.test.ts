@@ -22,10 +22,13 @@ import {
 } from '@velaros/core/constants/residentTools'
 import {
   DefaultEnabledToolCategories,
+  DefaultLoadableToolCategories,
   DefaultOpenToolCategories,
+  DefaultResidentToolCategories,
   expandToolCategoryGroups,
   ToolCategoryDefinitions,
   ToolCategoryGroupDefinitions,
+  ToolOsStateValues,
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
 import {
@@ -130,7 +133,18 @@ test('tool category groups expand to stable capability categories', () => {
 })
 
 test('default-open tool categories are explicit low-risk capability defaults', () => {
+  assert.deepEqual(ToolOsStateValues, ['resident', 'loadable', 'needs_setup', 'unavailable'])
+  assert.deepEqual(DefaultResidentToolCategories, ['general'])
+  assert.deepEqual(DefaultLoadableToolCategories, ['workspace-inspect', 'web'])
   assert.deepEqual(DefaultOpenToolCategories, ['general', 'workspace-inspect', 'web'])
+  assert.equal(ToolCategoryDefinitions.general.toolOs.domain, 'core')
+  assert.equal(ToolCategoryDefinitions.general.toolOs.defaultState, 'resident')
+  assert.equal(ToolCategoryDefinitions['workspace-inspect'].toolOs.domain, 'workspace')
+  assert.equal(ToolCategoryDefinitions['workspace-inspect'].toolOs.defaultState, 'loadable')
+  assert.equal(ToolCategoryDefinitions.web.toolOs.domain, 'research')
+  assert.equal(ToolCategoryDefinitions.web.toolOs.defaultState, 'loadable')
+  assert.equal(ToolCategoryDefinitions.browser.toolOs.domain, 'browser')
+  assert.equal(ToolCategoryDefinitions.browser.toolOs.defaultState, 'needs_setup')
 })
 
 test('tool metadata category overrides reference registered tools and core categories', () => {

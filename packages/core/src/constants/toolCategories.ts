@@ -3,7 +3,15 @@ import type {
   ToolCategoryGroupDefinition,
   ToolCategoryGroupId,
   ToolCategoryId,
+  ToolOsState,
 } from '../types/tool'
+
+const ToolOsStateValues = [
+  'resident',
+  'loadable',
+  'needs_setup',
+  'unavailable',
+] as const satisfies readonly ToolOsState[]
 
 /**
  * 工具类别目录。
@@ -16,6 +24,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'general',
     label: '通用能力',
     description: '工具发现、能力申请、用户交互、URL 打开和计划管理。',
+    toolOs: {
+      domain: 'core',
+      defaultState: 'resident',
+    },
     defaultEnabled: true,
     requiresExplicitEnable: false,
   },
@@ -23,6 +35,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'web',
     label: '网络搜索',
     description: '联网检索和网页正文读取。',
+    toolOs: {
+      domain: 'research',
+      defaultState: 'loadable',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -30,6 +46,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'browser',
     label: '浏览器工作区',
     description: '用于切换当前网站工作区，并通过受控 browser 工具读写该网站的私有产物。',
+    toolOs: {
+      domain: 'browser',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -37,6 +57,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'memory',
     label: '记忆能力',
     description: '用于检索和保存长期上下文、偏好与任务记录。',
+    toolOs: {
+      domain: 'memory',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -44,6 +68,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'knowledge',
     label: '知识能力',
     description: '用于检索工作区 knowledge、查看诊断、同步快照和触发重建。',
+    toolOs: {
+      domain: 'memory',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -52,6 +80,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     label: '办公文档',
     description:
       '用于在工作区内生成 Word、PowerPoint、Excel、LaTeX/PDF 文件产物，以及转换或编辑 PDF。',
+    toolOs: {
+      domain: 'artifacts',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -60,6 +92,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     label: '系统控制',
     description:
       '用于检查系统环境、统一管理工作区、刷新 shell 环境、打开路径或应用，以及执行系统级命令。',
+    toolOs: {
+      domain: 'system',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -71,6 +107,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'workspace',
     label: '工作区（全部）',
     description: '同时启用工作区检索、修改与验证/执行能力。',
+    toolOs: {
+      domain: 'workspace',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -78,6 +118,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'workspace-inspect',
     label: '工作区检索',
     description: '用于查看文件、搜索符号、检查 Git 状态和理解项目结构。',
+    toolOs: {
+      domain: 'workspace',
+      defaultState: 'loadable',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -85,6 +129,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'workspace-edit',
     label: '工作区修改',
     description: '用于写文件、删文件、移动文件和精确补丁修改。',
+    toolOs: {
+      domain: 'workspace',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -92,6 +140,10 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'workspace-execute',
     label: '验证与执行',
     description: '用于运行命令、执行验证计划和获取项目级检查结果。',
+    toolOs: {
+      domain: 'workspace',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -100,16 +152,25 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     label: '代码智能',
     description:
       '基于 CodeGraph 的符号检索、调用关系、影响面、依赖与死代码分析；仅在 Workbench 完成项目 AI 索引后可用。',
+    toolOs: {
+      domain: 'workspace',
+      defaultState: 'needs_setup',
+    },
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
 }
 
-const DefaultEnabledToolCategories = Object.values(ToolCategoryDefinitions)
-  .filter((category) => category.defaultEnabled)
+const DefaultResidentToolCategories = Object.values(ToolCategoryDefinitions)
+  .filter((category) => category.toolOs.defaultState === 'resident')
   .map((category) => category.id)
 
-const DefaultOpenToolCategories: ToolCategoryId[] = ['general', 'workspace-inspect', 'web']
+const DefaultLoadableToolCategories: ToolCategoryId[] = ['workspace-inspect', 'web']
+const DefaultEnabledToolCategories = [...DefaultResidentToolCategories]
+const DefaultOpenToolCategories: ToolCategoryId[] = [
+  ...DefaultResidentToolCategories,
+  ...DefaultLoadableToolCategories,
+]
 
 const ToolCategoryGroupDefinitions: Record<ToolCategoryGroupId, ToolCategoryGroupDefinition> = {
   'tool-os-core': {
@@ -328,7 +389,9 @@ export {
   BrowserRestrictedToolCategories,
   collapseWorkspaceBundleInCategoryList,
   DefaultEnabledToolCategories,
+  DefaultLoadableToolCategories,
   DefaultOpenToolCategories,
+  DefaultResidentToolCategories,
   expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isBrowserRestrictedCategory,
@@ -336,6 +399,7 @@ export {
   isWorkspaceCategory,
   ToolCategoryDefinitions,
   ToolCategoryGroupDefinitions,
+  ToolOsStateValues,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 }

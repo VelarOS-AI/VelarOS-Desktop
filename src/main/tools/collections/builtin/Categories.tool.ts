@@ -64,10 +64,10 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
   protocol: [
     '地图按分类分页；page.nextCursor 非空时继续调用 tool_map(cursor: nextCursor)。',
     '每个 category 头部包含 capability 页，可用 tool_replace 一类激活。',
-    '每个 tool 页包含 activation：direct_call、reflect_or_page_in、page_in_only、request_approval、request_user_action 或 inspect_reasons。',
+    '每个 tool 页包含 toolOsState 与 activation：resident 可直接调用，loadable 按 activation.method 换入/反射，needs_setup 先处理 dependencies。',
   ],
   usage: [
-    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、categoryIds/categoryGroupIds 缩小范围。',
+    '默认展开工具地图第一页；可用 cursor 续页，也可用 kind、availability、categoryIds/categoryGroupIds 缩小范围；判断下一步优先读 toolOsState。',
   ],
   examples: [
     { kind: 'all', availability: 'all' },
@@ -98,7 +98,7 @@ const toolSpaceFind = defineVelaTool<z.input<typeof toolSpaceFindMethodSchema>>(
     '返回页 id 后，用 tool_read 看 schema，或用 tool_replace 激活/换入。',
     'page.nextCursor 非空时继续调用 tool_find(cursor: nextCursor)。',
   ],
-  usage: ['传 query；需要包含隐藏/未启用工具时 availability="all"；结果多时用 cursor 续页。'],
+  usage: ['传 query；需要包含隐藏/未启用工具时 availability="all"；结果多时用 cursor 续页；判断下一步优先读 toolOsState。'],
   examples: [{ query: 'workspace read', availability: 'all' }],
   notes: ['找不到工具或被拦截时优先查 availability="all"，不要重复调用失败工具。'],
   schema: toolSpaceFindMethodSchema,
@@ -141,7 +141,7 @@ const toolSpaceRead = defineVelaTool<z.input<typeof toolSpaceReadMethodSchema>>(
     '准备 tool_reflect 一次性调用前读取 schema_preview。',
     '确认某个工具页的风险标签、底层能力、reasons 和激活路径。',
   ],
-  forbidden: ['不要在没有 inputSchema 时猜参数；能力状态和运行前置仍以工具页 availability 为准。'],
+  forbidden: ['不要在没有 inputSchema 时猜参数；能力状态和运行前置优先以工具页 toolOsState 和 activation 为准。'],
   protocol: ['detail="schema_preview" 时，具体工具页会尽量返回 inputSchema；说明较长时再读 full。'],
   usage: ['传 ids；id 来自 tool_map/tool_find/tool_page。'],
   examples: [{ ids: ['tool:velaros_workspace_read'], detail: 'schema_preview' }],

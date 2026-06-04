@@ -23,6 +23,24 @@ export interface ToolSurfaceProfileDefinition {
   description: string
 }
 
+export type ToolOsState = 'resident' | 'loadable' | 'needs_setup' | 'unavailable'
+
+export type ToolCategoryDomainId =
+  | 'core'
+  | 'workspace'
+  | 'research'
+  | 'memory'
+  | 'artifacts'
+  | 'browser'
+  | 'system'
+
+export interface ToolCategoryOsDefinition {
+  /** Product-domain grouping for ToolOS v2. This is not a permission boundary. */
+  domain: ToolCategoryDomainId
+  /** Coarse state AI should reason about before looking at per-page runtime gates. */
+  defaultState: ToolOsState
+}
+
 export type ToolCapabilityEffectKind =
   | 'read'
   | 'write'
@@ -185,7 +203,10 @@ export interface ToolCategoryDefinition {
   id: ToolCategoryId
   label: string
   description: string
+  toolOs: ToolCategoryOsDefinition
+  /** Compatibility flag. Prefer toolOs.defaultState for new ToolOS decisions. */
   defaultEnabled: boolean
+  /** Compatibility flag. Prefer ToolOS page state and activation dependencies. */
   requiresExplicitEnable: boolean
 }
 

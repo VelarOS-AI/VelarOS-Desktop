@@ -1846,7 +1846,12 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
       fixedToolSpace: {
         kernelTools: Array<{ name: string; visible: boolean }>
       }
-      stateLegend: Array<{ availability: string; meaning: string; nextStep: string }>
+      stateLegend: Array<{
+        toolOsState: string
+        availability: string
+        meaning: string
+        nextStep: string
+      }>
       dependencyRules: Array<{
         id: string
         status: string
@@ -1859,14 +1864,22 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
     }
     categories: Array<{
       categoryId: string
+      toolOs: {
+        domain: string
+        defaultState: string
+      }
       tools: Array<{
         id: string
+        toolOsState: string
         activation: {
           dependencies: Array<{ id: string; pageIn: string[]; nextTool: string | null }>
         }
         read: { tool: string; id: string; detail: string }
       }>
     }>
+    statusSummary: {
+      byToolOsState: Record<string, number>
+    }
   }
 
   assert.equal(
@@ -1877,10 +1890,26 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
     result.guide.stateLegend.find((state) => state.availability === 'loadable')?.meaning ?? '',
     /已授权/
   )
+  assert.deepEqual(
+    result.guide.stateLegend.map((state) => state.toolOsState),
+    ['resident', 'loadable', 'needs_setup', 'unavailable']
+  )
   assert.equal(
     result.guide.stateLegend.find((state) => state.availability === 'loadable')?.nextStep,
     'follow page.activation.method'
   )
+  assert.equal(
+    result.guide.stateLegend.find((state) => state.toolOsState === 'needs_setup')?.nextStep,
+    'follow page.activation.dependencies'
+  )
+  assert.ok((result.statusSummary.byToolOsState.needs_setup ?? 0) >= 1)
+
+  const workspaceCategory = result.categories.find(
+    (category) => category.categoryId === 'workspace-inspect'
+  )
+  assert.equal(workspaceCategory?.toolOs.domain, 'workspace')
+  assert.equal(workspaceCategory?.toolOs.defaultState, 'loadable')
+
   const workspaceRule = result.guide.dependencyRules.find(
     (rule) => rule.id === 'workspace-root-before-workspace-tools'
   )
@@ -1892,6 +1921,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
   const workspaceTool = result.categories
     .flatMap((category) => category.tools)
     .find((tool) => tool.id === 'tool:velaros_workspace_read')
+  assert.equal(workspaceTool?.toolOsState, 'needs_setup')
   assert.equal(workspaceTool?.activation.dependencies[0]?.id, 'workspace_root')
   assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, [
     'tool:workspace_roots',

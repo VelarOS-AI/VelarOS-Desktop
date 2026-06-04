@@ -42,6 +42,7 @@ export {
   resolveToolDiscoveryAvailability,
   schemaStateForDiscoveryAvailability,
   ToolDiscoveryAvailabilityValues,
+  toolOsStateForDiscoveryAvailability,
 } from './discovery-availability'
 export type {
   ToolArgsValidationResult,
