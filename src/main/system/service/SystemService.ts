@@ -146,7 +146,7 @@ class SystemService {
   public openPath(request: SystemPathActionRequest): Promise<SystemOpenPathResult> {
     // 路径类操作必须包在 session context 中，SystemDomain 才知道当前工作区边界。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, async () =>
-      this.systemDomainService.openPath(request.path)
+      this.systemDomainService.openPath(request.path, { editor: request.editor })
     )
   }
 

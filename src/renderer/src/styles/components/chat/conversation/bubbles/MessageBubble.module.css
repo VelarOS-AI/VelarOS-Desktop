@@ -1410,6 +1410,70 @@
   @apply min-w-0 overflow-hidden text-ellipsis text-[11px] leading-4 text-muted-foreground;
 }
 
+.markdownWebLinkGroup {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: baseline;
+  gap: 0.14rem;
+  vertical-align: baseline;
+}
+
+.markdownWebLink,
+.markdownFileLink {
+  color: var(--status-blue);
+  text-decoration-color: rgba(var(--status-blue-rgb), 0.28);
+  text-underline-offset: 0.2em;
+}
+
+.markdownFileLink {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  padding: 0.08rem 0.32rem;
+  border: 1px solid rgba(15, 15, 15, 0.06);
+  border-radius: var(--ui-radius-control-sm);
+  background: rgba(17, 17, 17, 0.045);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.92em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.markdownFileLink:hover,
+.markdownFileLink:focus-visible {
+  background: rgba(var(--status-blue-rgb), 0.1);
+  color: var(--status-blue-strong);
+}
+
+.markdownExternalOpenButton {
+  display: inline-flex;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-control-sm);
+  color: var(--status-blue);
+  vertical-align: text-bottom;
+  transform: translateY(2px);
+}
+
+.markdownExternalOpenButton:hover,
+.markdownExternalOpenButton:focus-visible {
+  background: rgba(var(--status-blue-rgb), 0.1);
+  color: var(--status-blue-strong);
+  transform: translateY(2px);
+}
+
+.markdownExternalOpenIcon {
+  width: 12px;
+  height: 12px;
+}
+
 .markdownThinkingContent {
   @apply pr-2 text-[12px] leading-relaxed text-muted-foreground prose-p:my-1 prose-headings:mt-2 prose-headings:mb-1 prose-headings:text-xs prose-pre:my-1.5 prose-ul:my-1 prose-ol:my-1;
 }

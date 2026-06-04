@@ -17,6 +17,7 @@ import type {
   SystemMetricsSnapshot,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
+  SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
@@ -198,8 +199,11 @@ class SystemDomainService {
   }
 
   /** 用系统默认方式打开路径。 */
-  public async openPath(path: string): Promise<SystemOpenPathResult> {
-    return this.desktopOperator.openPath(path)
+  public async openPath(
+    path: string,
+    options: SystemOpenPathOptions = {}
+  ): Promise<SystemOpenPathResult> {
+    return this.desktopOperator.openPath(path, options)
   }
 
   /** 在文件管理器中定位路径。 */

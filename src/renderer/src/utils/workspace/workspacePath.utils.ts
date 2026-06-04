@@ -38,11 +38,14 @@ function findCandidateByCompactSuffix(
   candidatePaths: readonly string[]
 ): Nullable<string> {
   const suffix = readCompactPathSuffix(path)
-  if (!suffix) {
+  const normalizedPath = normalizePathForMatch(path)
+  const hasPathSeparator = /[\\/]/.test(path)
+
+  if (!suffix && (hasPathSeparator || normalizedPath.isBlank)) {
     return null
   }
 
-  const normalizedSuffix = normalizePathForMatch(suffix)
+  const normalizedSuffix = suffix ? normalizePathForMatch(suffix) : normalizedPath
   const matchingCandidate = candidatePaths.find((candidate) => {
     const normalizedCandidate = normalizePathForMatch(candidate)
 

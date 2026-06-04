@@ -140,6 +140,7 @@ export function AssistantMessageBubble({
     actionRows,
     formatPathForDisplay: formatMessagePathForDisplay,
     hasActionItems,
+    openPathInLight,
   } = useChatMessageActionViewModel({
     activeWorkspaceRoot,
     message,
@@ -212,6 +213,7 @@ export function AssistantMessageBubble({
             getBlockIndex={(block) => blockIndexByRef.get(block)}
             formatPathForDisplay={formatMessagePathForDisplay}
             onOpenBrowserLink={onOpenBrowserLink}
+            onOpenWorkspacePath={openPathInLight}
             activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}

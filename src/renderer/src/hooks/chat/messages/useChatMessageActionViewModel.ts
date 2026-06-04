@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
+import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import { Result } from '@shared/result'
 import type { ChatMessage, WorkspaceRootEntry } from '@shared/types'
 import {
@@ -28,6 +29,7 @@ interface UseChatMessageActionViewModelReturn {
   actionRows: ChatMessageActionRowViewModel[]
   formatPathForDisplay: (path: string) => string
   hasActionItems: boolean
+  openPathInLight: (path: string) => Promise<void>
 }
 
 export function useChatMessageActionViewModel({
@@ -69,6 +71,16 @@ export function useChatMessageActionViewModel({
   const openMessagePath = useCallback(
     async (path: string): Promise<void> => {
       Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolveMessagePath(path)))
+    },
+    [resolveMessagePath, sessionId]
+  )
+  const openPathInLight = useCallback(
+    async (path: string): Promise<void> => {
+      Result.unwrap(
+        await rendererIpc.workspace.openPath(sessionId, resolveMessagePath(path), {
+          editor: SystemDefaultEditorLightId,
+        })
+      )
     },
     [resolveMessagePath, sessionId]
   )
@@ -114,5 +126,6 @@ export function useChatMessageActionViewModel({
     actionRows,
     formatPathForDisplay,
     hasActionItems: actionItems.length > 0,
+    openPathInLight,
   }
 }

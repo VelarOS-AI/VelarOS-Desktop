@@ -88,6 +88,7 @@ import type {
   SystemFileChangePreviewResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
+  SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemOverview,
   SystemProjectRescanResult,
@@ -412,7 +413,11 @@ export interface RendererIpcMethodTable {
     request: SystemLocalAttachmentFileRequest
   ) => Promise<Result<SystemLocalAttachmentFileResult>>
   deleteSession: (sessionId: string) => Promise<Result<void>>
-  openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
+  openPath: (
+    sessionId: string,
+    path: string,
+    options?: SystemOpenPathOptions
+  ) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   getFileChangePreview: (
     sessionId: string,

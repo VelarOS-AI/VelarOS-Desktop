@@ -13,8 +13,8 @@ import {
   hasStartedThinkingAfterSegment,
   hasStartedToolActivityAfterSegment,
   type MessageRenderSegment,
-  shouldCollapseActivityGroupSegment,
   shouldAutoCollapseThinkingSegment,
+  shouldCollapseActivityGroupSegment,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
   MergedToolCallRow,
@@ -40,6 +40,7 @@ export function AssistantMessageSegments({
   getBlockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
+  onOpenWorkspacePath,
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
@@ -57,6 +58,7 @@ export function AssistantMessageSegments({
   getBlockIndex?: (block: ContentBlock) => number | undefined
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -121,6 +123,7 @@ export function AssistantMessageSegments({
           blockIndex={getBlockIndex?.(segment.block)}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
+          onOpenWorkspacePath={onOpenWorkspacePath}
           activeUserActionCardIds={activeUserActionCardIds}
           onResolveUserActionCard={onResolveUserActionCard}
           onTranslateThinkingBlock={onTranslateThinkingBlock}

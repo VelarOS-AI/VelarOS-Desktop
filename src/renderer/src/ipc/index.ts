@@ -2,7 +2,7 @@ import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
 
 import { ConfigKey } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
-import type { ChatConfig, SystemConfig } from '@velaros/core/types'
+import type { ChatConfig, SystemConfig, SystemOpenPathOptions } from '@velaros/core/types'
 import {
   IpcChannel,
   type IpcEventChannel,
@@ -278,7 +278,12 @@ export const rendererIpc = {
         IpcChannel.System_RescanProjectDiscovery,
         optionalWhenLazy(sessionId, () => ({ sessionId: sessionId! }))
       ),
-    openPath: (sessionId, path) => invokeIpc(IpcChannel.System_OpenPath, { sessionId, path }),
+    openPath: (sessionId, path, options?: SystemOpenPathOptions) =>
+      invokeIpc(IpcChannel.System_OpenPath, {
+        sessionId,
+        path,
+        editor: options?.editor,
+      }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
     getFileChangePreview: (sessionId, changeId) =>
       invokeIpc(IpcChannel.System_GetFileChangePreview, { sessionId, changeId }),

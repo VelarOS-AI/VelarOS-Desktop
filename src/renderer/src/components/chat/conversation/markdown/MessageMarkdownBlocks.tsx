@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react'
 import {
+  ArrowSquareOutIcon,
   CaretDoubleDownIcon,
   CaretDoubleUpIcon,
   CaretRightIcon,
@@ -19,7 +20,7 @@ import {
 import { StyleUtils } from '@utils'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
-import { BubbleTooltip, Link } from '@velaros/ui-foundation'
+import { BubbleTooltip, IconButton, Link } from '@velaros/ui-foundation'
 
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@shared/types'
 import type { ChatMessageRunMarker } from '@hooks/chat'
@@ -28,6 +29,10 @@ import {
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
 } from '@utils/chat/thinkingTranslation.utils'
+import {
+  normalizeMessageMarkdownFileReference,
+  resolveMessageMarkdownHrefTarget,
+} from '@utils/markdown/messageMarkdownLinks.utils'
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
@@ -53,8 +58,6 @@ type MarkdownTailUiSlot = { consumed: boolean }
 
 /** 可承载尾部界面的块级标签，例如光标和运行标记。 */
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
-const WebLinkPattern = /^https?:\/\//i
-const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
 const MESSAGE_STREAMDOWN_ANIMATION = {
   duration: 120,
@@ -229,6 +232,37 @@ function readCodeText(children: unknown): string {
   return isString(children) ? children : ''
 }
 
+function openUrlInExternalBrowser(url: string): void {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+function isPrimaryPointerClick(event: React.MouseEvent<HTMLElement>): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+}
+
+function MarkdownExternalOpenButton({
+  label,
+  url,
+}: {
+  label: string
+  url: string
+}): ReactElement {
+  return (
+    <IconButton
+      label={label}
+      size={16}
+      className={styles.markdownExternalOpenButton}
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        openUrlInExternalBrowser(url)
+      }}
+    >
+      <ArrowSquareOutIcon className={styles.markdownExternalOpenIcon} aria-hidden />
+    </IconButton>
+  )
+}
+
 function readCssPixelValue(value: string): number {
   const parsed = Number.parseFloat(value)
 
@@ -364,13 +398,50 @@ function useTailAwareMarkdownComponents(
   sourceText: string,
   tailNode?: LooseOptional<ReactElement>,
   onOpenBrowserLink?: (url: string) => void | Promise<void>,
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>,
+  externalOpenLabel = 'Open in external browser',
   tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
 ): StreamdownComponents {
   return useMemo(() => {
     const baseMarkdownComponents: StreamdownComponents = {}
     baseMarkdownComponents.pre = MarkdownPreWithExpandableCode as StreamdownComponents['pre']
+    baseMarkdownComponents.code = (({
+      children,
+      className,
+      ...props
+    }: React.ComponentPropsWithoutRef<'code'>): ReactElement => {
+      const language = readCodeLanguage(className)
+      const filePath = !language
+        ? normalizeMessageMarkdownFileReference(readCodeText(children))
+        : null
 
-    if (onOpenBrowserLink) {
+      if (!filePath || !onOpenWorkspacePath) {
+        return (
+          <code className={className} {...props}>
+            {children}
+          </code>
+        )
+      }
+
+      return (
+        <Link
+          href={filePath}
+          className={styles.markdownFileLink}
+          onClick={(event) => {
+            if (!isPrimaryPointerClick(event)) {
+              return
+            }
+
+            event.preventDefault()
+            void onOpenWorkspacePath(filePath)
+          }}
+        >
+          {children}
+        </Link>
+      )
+    }) as StreamdownComponents['code']
+
+    if (onOpenBrowserLink || onOpenWorkspacePath) {
       baseMarkdownComponents.a = (({
         href,
         onClick,
@@ -379,23 +450,68 @@ function useTailAwareMarkdownComponents(
         ...props
       }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
         const link = isString(href) ? href : ''
-        const shouldOpenInBrowser = WebLinkPattern.test(link)
-        const shouldOpenExternally = ExternalNonWebLinkPattern.test(link)
+        const linkTarget = resolveMessageMarkdownHrefTarget(link)
+        const shouldOpenInBrowser = linkTarget.kind === 'web' && !!onOpenBrowserLink
+        const shouldOpenExternally = linkTarget.kind === 'external-protocol'
+
+        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath) {
+          return (
+            <Link
+              href={href}
+              className={styles.markdownFileLink}
+              {...props}
+              onClick={(event) => {
+                onClick?.(event)
+                if (event.defaultPrevented || !isPrimaryPointerClick(event)) {
+                  return
+                }
+
+                event.preventDefault()
+                void onOpenWorkspacePath(linkTarget.path)
+              }}
+            />
+          )
+        }
+
+        if (linkTarget.kind === 'web') {
+          return (
+            <span className={styles.markdownWebLinkGroup}>
+              <Link
+                href={href}
+                className={styles.markdownWebLink}
+                {...props}
+                rel={rel}
+                target={target}
+                onClick={(event) => {
+                  onClick?.(event)
+                  if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) {
+                    return
+                  }
+
+                  event.preventDefault()
+                  void onOpenBrowserLink?.(linkTarget.url)
+                }}
+              />
+              <MarkdownExternalOpenButton label={externalOpenLabel} url={linkTarget.url} />
+            </span>
+          )
+        }
 
         return (
           <Link
             href={href}
+            className={styles.markdownWebLink}
             external={shouldOpenExternally}
             {...props}
             {...(shouldOpenExternally ? {} : { rel, target })}
             onClick={(event) => {
               onClick?.(event)
-              if (event.defaultPrevented || !shouldOpenInBrowser || event.button !== 0) {
+              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) {
                 return
               }
 
               event.preventDefault()
-              void onOpenBrowserLink(link)
+              void onOpenBrowserLink?.(link)
             }}
           />
         )
@@ -440,7 +556,14 @@ function useTailAwareMarkdownComponents(
       ...baseMarkdownComponents,
       ...tailAwareEntries,
     }
-  }, [onOpenBrowserLink, sourceText, tailNode, tailUiSlotRef])
+  }, [
+    externalOpenLabel,
+    onOpenBrowserLink,
+    onOpenWorkspacePath,
+    sourceText,
+    tailNode,
+    tailUiSlotRef,
+  ])
 }
 
 function MessageStreamdown({
@@ -566,12 +689,15 @@ export function MessageMarkdownBlock({
   block,
   tailMarker,
   onOpenBrowserLink,
+  onOpenWorkspacePath,
 }: {
   block: TextBlock
   tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
 }): Nullable<ReactElement> {
+  const { t } = useI18n()
   const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
   if (tailMarker && !tailUiSlotRef.current) {
     tailUiSlotRef.current = { consumed: false }
@@ -589,6 +715,8 @@ export function MessageMarkdownBlock({
     streamdownText,
     tailMarkerNode,
     onOpenBrowserLink,
+    onOpenWorkspacePath,
+    t('browser.openExternal'),
     optionalWhen(tailMarker, tailUiSlotRef)
   )
 
@@ -607,14 +735,23 @@ export function StreamingTextBlock({
   block,
   showCaret,
   onOpenBrowserLink,
+  onOpenWorkspacePath,
 }: {
   block: TextBlock
   showCaret: boolean
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
 }): Nullable<ReactElement> {
+  const { t } = useI18n()
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
-  const components = useTailAwareMarkdownComponents(streamdownText, null, onOpenBrowserLink)
+  const components = useTailAwareMarkdownComponents(
+    streamdownText,
+    null,
+    onOpenBrowserLink,
+    onOpenWorkspacePath,
+    t('browser.openExternal')
+  )
 
   if (block.text.isBlank) {
     return null

@@ -103,3 +103,13 @@ test('chat markdown reserves horizontal shadow gutter without changing content w
     /\.markdownContent\s*\{[\s\S]*padding-inline\s*:\s*var\(--markdown-content-shadow-gutter\)/u
   )
 })
+
+test('chat markdown exposes file and web link affordance styles', () => {
+  const styles = readMessageBubbleStyles()
+
+  assert.match(styles, /\.markdownFileLink/u)
+  assert.match(styles, /\.markdownFileLink[\s\S]*color\s*:\s*var\(--status-blue\)/u)
+  assert.match(styles, /\.markdownWebLinkGroup/u)
+  assert.match(styles, /\.markdownExternalOpenButton/u)
+  assert.match(styles, /\.markdownExternalOpenIcon/u)
+})

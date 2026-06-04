@@ -27,6 +27,7 @@ type MessageContentBlockRenderContext = {
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -131,6 +132,7 @@ export function MessageContentBlock({
   blockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
+  onOpenWorkspacePath,
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
@@ -146,6 +148,7 @@ export function MessageContentBlock({
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -188,6 +191,7 @@ export function MessageContentBlock({
         showCaret={showStreamingCaret}
         formatPathForDisplay={formatPathForDisplay}
         onOpenBrowserLink={onOpenBrowserLink}
+        onOpenWorkspacePath={onOpenWorkspacePath}
       />
     )
   }
@@ -198,6 +202,7 @@ export function MessageContentBlock({
       tailMarker={runMarker}
       formatPathForDisplay={formatPathForDisplay}
       onOpenBrowserLink={onOpenBrowserLink}
+      onOpenWorkspacePath={onOpenWorkspacePath}
     />
   )
 }

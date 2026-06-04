@@ -49,14 +49,17 @@ class DesktopOperator {
   }
 
   /** 用默认编辑器或系统默认方式打开路径。 */
-  public async openPath(path: string): Promise<SystemOpenPathResult> {
+  public async openPath(
+    path: string,
+    openOptions: SystemOpenPathOptions = {}
+  ): Promise<SystemOpenPathResult> {
     const integration = this.integrations.getIntegrationFor('open-path')
     if (!integration?.openPath) {
       throw new AppError('PLATFORM', '当前没有可用的路径打开能力')
     }
 
     const options: SystemOpenPathOptions = {
-      editor: this.configStore.store.system.defaultEditor,
+      editor: openOptions.editor ?? this.configStore.store.system.defaultEditor,
     }
 
     return integration.openPath(path, options)

@@ -1067,6 +1067,7 @@ export interface SystemWorkspaceGitActionResult {
 
 export interface SystemPathActionRequest extends SystemSessionRequest {
   path: string
+  editor?: SystemDefaultEditorId
 }
 
 export interface SystemLocalAttachmentFileRequest extends SystemSessionRequest {
