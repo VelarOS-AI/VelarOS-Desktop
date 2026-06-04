@@ -50,7 +50,7 @@
 - `update_plan` / `get_plan`
 - `switch_run_profile`
 
-复杂任务需要项目、命令、浏览器或插件时，先用 `tool_space find/page/read` 找工具页；需要完整 schema 时用 `tool_space replace` page-in，下一轮 AI SDK tools 再真实暴露目标工具。偶发一次性隐藏调用可以走 `tool_reflect`，但仍受执行策略、权限确认和审计约束。
+复杂任务需要项目、命令、浏览器或插件时，先用 `tool_space find/page/read` 找工具页；需要完整 schema 时用 `tool_space replace` page-in，下一轮 AI SDK tools 再真实暴露目标工具。偶发一次性隐藏调用可以走 `tool_reflect`，但仍受执行策略、风险确认和审计约束。
 
 ## Runtime 流程
 

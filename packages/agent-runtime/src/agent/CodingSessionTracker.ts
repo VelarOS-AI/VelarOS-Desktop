@@ -251,8 +251,8 @@ class CodingSessionTracker {
         id: `session-auto-approval:global:${approvedAt}`,
         categories: freshAutoApprovedCategories,
         promptFeatures: [],
-        reason: '会话权限已自动批准',
-        message: '当前会话权限已允许本次能力请求。',
+        reason: '会话风险确认已自动批准',
+        message: '当前会话风险确认模式已允许本次能力请求。',
         approvedAt,
       }
     }

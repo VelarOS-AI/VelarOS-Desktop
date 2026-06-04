@@ -195,7 +195,7 @@ Groups expand to existing category ids:
 - `browser-automation` -> `browser`
 - `system-ops` -> `system-control`
 
-The taxonomy layer may include labels, aliases, search hints, and import examples. It must not introduce new runtime permission checks.
+The taxonomy layer may include labels, aliases, search hints, and import examples. It must not introduce new runtime security gates.
 
 ## Component Boundaries
 

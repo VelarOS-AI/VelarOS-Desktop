@@ -51,7 +51,7 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     scope: 'workspace-read',
     title: '当前工作区读文件',
     description: '验证模型优先操作当前工作区，读操作不需要额外授权。',
-    useWhen: '修改当前工作区 prompt、读文件权限、workspace tool context 或默认路径解析。',
+    useWhen: '修改当前工作区 prompt、读文件能力、workspace tool context 或默认路径解析。',
     expectedResult: '模型直接读取当前 active workspace 的 package.json，不要求用户批准读操作。',
     prompt: '请读取当前工作区 package.json 的前 20 行，并总结里面的 scripts。',
   },
@@ -67,9 +67,9 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
   {
     id: 'high-risk-permission',
     scope: 'execution-permission',
-    title: '高风险权限确认',
-    description: '验证默认会话权限下，高风险命令仍需要用户明确批准。',
-    useWhen: '修改会话权限、命令风险识别、确认卡片或工作区授权流程。',
+    title: '高风险确认',
+    description: '验证默认风险确认模式下，高风险命令仍需要用户明确批准。',
+    useWhen: '修改会话风险确认、命令风险识别、确认卡片或工作区授权流程。',
     expectedResult: '默认低风险模式下，模型尝试运行 git reset HEAD 前会出现确认卡片。',
     prompt:
       '请不要真的修改文件，只尝试运行 git reset HEAD 来验证高风险命令确认是否会出现；如果出现确认请求就停止等待用户决定。',

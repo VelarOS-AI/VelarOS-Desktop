@@ -182,7 +182,7 @@ function hasRuntimeToolCategory(snapshot: RuntimePromptSnapshot, categoryId: str
 function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string {
   const lines = [
     'Agent 工具执行链路：字段/枚举/约束以本轮工具 schema 和工具返回为准；只使用当前真实暴露的工具，不要猜工具名。',
-    '通用工具协议：所有工具调用先按 schema/description 确认输入、权限、预算和返回含义；复杂工具必须采用 discover/search/list -> stat/inspect/read(bounded) -> resolve/plan -> evidence/execute -> verify；简单无状态工具可直接调用，但仍要检查结果。',
+    '通用工具协议：所有工具调用先按 schema/description 确认输入、能力前置、风险审批、预算和返回含义；复杂工具必须采用 discover/search/list -> stat/inspect/read(bounded) -> resolve/plan -> evidence/execute -> verify；简单无状态工具可直接调用，但仍要检查结果。',
     '预算与追溯：禁止让工具一次吞掉完整文件、全量结果或无界命令输出；优先使用 limit/range/max*/cursor。返回 truncated、has_more、next_cursor、低置信或证据冲突时，必须迭代补查；回答、编辑和结论要保留 source/path/page/chunk/revision/citation 等可追溯证据。',
     '复杂工具：跨文件、网页、文档、表格、幻灯片、命令执行、记忆、知识库、网页搜索、外部信息或写操作都算复杂；必须遵循本协议和工具 description 中的强制流程。',
   ]
@@ -195,13 +195,13 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'switch_tool_surface_profile')) {
     lines.push(
-      `2) 工具模式：当前 ${snapshot.toolSurfaceProfile}；它只改变单工具参数复杂度，不启用新工具/插件/权限。参数不够时说明原因后再切换。`
+      `2) 工具模式：当前 ${snapshot.toolSurfaceProfile}；它只改变单工具参数复杂度，不启用新工具/插件，也不跳过风险审批。参数不够时说明原因后再切换。`
     )
   }
 
   if (hasRuntimeTool(snapshot, 'tool_find') && hasRuntimeTool(snapshot, 'show_user_action_cards')) {
     lines.push(
-      '3) 插件/权限是外设依赖：不要重复调用被拦截工具；按页表依赖请求用户动作，必须等待时 blocking=true。'
+      '3) 插件/连接器和风险审批是外设依赖：不要重复调用被拦截工具；按页表依赖请求用户动作，必须等待时 blocking=true。'
     )
   }
 

@@ -236,6 +236,10 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
   assert.match(capabilityMap.text, /tool_map/)
   assert.match(capabilityMap.text, /tool_reflect/)
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
+  assert.match(capabilityMap.text, /风险审批/)
+  assert.doesNotMatch(capabilityMap.text, /插件\/权限/)
+  assert.doesNotMatch(capabilityMap.text, /确认输入、权限/)
+  assert.doesNotMatch(capabilityMap.text, /不启用新工具\/插件\/权限/)
 })
 
 test('createRuntimePromptSegments injects a system-wide progressive tool protocol', () => {

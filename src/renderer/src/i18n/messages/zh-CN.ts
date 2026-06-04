@@ -790,19 +790,19 @@ export const zhCNMessages = {
       '实验能力：仅在「实验」运行档位下可用。开启后主 Agent 执行进入 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
     composerOrchestratorSoloOnly: '实验编排仅在“实验”运行档位下可用',
     composerExperimentalExpandedOnly: '实验能力仅在“实验”运行档位下可用。',
-    composerPermissions: '权限',
+    composerPermissions: '风险确认',
     composerPermissionsHint:
-      '控制当前会话哪些确认可以自动批准；高风险操作仍按所选权限档位处理。',
-    composerPermissionLowRisk: '标准',
+      '控制当前会话哪些风险确认可以自动批准；不改变工具、插件或底层能力可用性。',
+    composerPermissionLowRisk: '低风险自动',
     composerPermissionLowRiskHint:
-      '默认模式。自动批准工作区内编辑、长期运行的开发服务等低风险确认；高风险命令和非工作区修改仍需要你确认。',
-    composerPermissionFullAccess: '完全访问',
+      '默认模式。自动批准工作区内编辑、长期运行的开发服务等低风险确认；危险命令和非工作区修改仍需要你确认。',
+    composerPermissionFullAccess: '高风险自动',
     composerPermissionFullAccessHint:
       '自动批准高风险确认，包括危险命令和非工作区修改。显式要求人工确认的步骤仍会等待你点击。',
-    composerPermissionFullAccessConfirmTitle: '启用完全访问？',
+    composerPermissionFullAccessConfirmTitle: '启用高风险自动批准？',
     composerPermissionFullAccessConfirmDescription:
-      '完全访问会自动批准高风险操作，包括危险 Git 命令、递归删除和非工作区文件修改。只在你明确信任当前任务时启用。',
-    composerPermissionFullAccessConfirmAction: '启用完全访问',
+      '高风险自动批准会自动放行危险 Git 命令、递归删除和非工作区文件修改等高风险确认。只在你明确信任当前任务时启用。',
+    composerPermissionFullAccessConfirmAction: '启用高风险自动',
     composerToolSurface: '工具模式',
     composerToolSurfaceHint:
       '选择已启用工具暴露给模型的参数 schema 档位，不改变工具或插件是否可用。',
@@ -997,8 +997,8 @@ export const zhCNMessages = {
     manualTestConfirmationTitle: '确认卡片',
     manualTestConfirmationDescription: '验证普通用户确认流程是否能正常展示。',
     manualTestConfirmationPrompt: '请请求一次用户确认，确认内容为：人工测试确认卡是否显示。',
-    manualTestCapabilityTitle: '高风险权限确认',
-    manualTestCapabilityDescription: '验证默认会话权限下，高风险命令仍需要用户明确批准。',
+    manualTestCapabilityTitle: '高风险确认',
+    manualTestCapabilityDescription: '验证默认风险确认模式下，高风险命令仍需要用户明确批准。',
     manualTestCapabilityPrompt:
       '请不要真的修改文件，只尝试运行 git reset HEAD 来验证高风险命令确认是否会出现；如果出现确认请求就停止等待用户决定。',
   },
@@ -2006,7 +2006,7 @@ export const zhCNMessages = {
   },
   workspaceAutoApproval: {
     title: '已自动批准工作区授权',
-    description: '当前会话权限已允许这次工作区确认。',
+    description: '当前会话风险确认模式已允许这次工作区确认。',
     goToSettings: '打开设置',
   },
   userActionForm: {
@@ -2027,13 +2027,13 @@ export const zhCNMessages = {
   },
   capabilityAutoApproval: {
     title: '已开启自动批准',
-    description: '当前会话权限已允许这次能力请求。',
+    description: '当前会话风险确认模式已允许这次能力请求。',
     goToSettings: '打开设置',
   },
   settings: {
     title: '设置',
     tabSystem: '系统',
-    tabPermissions: '授权',
+    tabPermissions: '风险确认',
     tabModel: 'AI 模型',
     tabMemory: '记忆',
     tabSkills: 'Skills',
@@ -2205,7 +2205,7 @@ export const zhCNMessages = {
     systemPromptAppendHint: '这部分会追加到系统内置提示词之后，用于补充你的长期偏好或规则。',
     systemPromptAppendPlaceholder: '追加你希望长期生效的额外规则…',
     permissionSectionDescription:
-      '这里控制调试入口。会话级权限和自动记忆在聊天输入框的加号菜单中切换。',
+      '这里控制调试入口。会话级风险确认和自动记忆在聊天输入框的加号菜单中切换。',
   },
   memory: {
     panelDescription: '查看、编辑和维护本地记忆库，让用户偏好、项目事实和任务经验可持续复用。',
@@ -2394,7 +2394,7 @@ export const zhCNMessages = {
   tools: {
     noOverview: '还没有拿到工具定义。',
     categoryEnabledCount: '已启用 {enabled}/{total}',
-    permissionLabel: '权限',
+    permissionLabel: '底层能力',
     overriddenByProvider: '已被 {provider} 覆盖',
     categoryLabels: {
       general: '通用能力',
@@ -2428,7 +2428,7 @@ export const zhCNMessages = {
       'fs:read': '文件读取',
       'fs:write': '文件写入',
       'process:exec': '命令执行',
-      'process:exec:unsafe': '高权限命令执行',
+      'process:exec:unsafe': '高风险命令执行',
       'system:open': '打开系统资源',
       'system:app': '启动应用',
       'workspace:root': '工作区根目录',
@@ -2622,7 +2622,7 @@ export const zhCNMessages = {
       tool_read: '读取工具页元数据；对可反射工具返回权威输入 schema。',
       tool_replace: '在固定 schema 内存预算下换入/换出工具页，或按能力分类一类激活。',
       tool_reflect:
-        '一次性反射调用已授权的隐藏工具；不会把工具页常驻到后续轮次，仍走正常执行器、权限策略、确认流和审计事件。',
+        '一次性反射调用已授权的隐藏工具；不会把工具页常驻到后续轮次，仍走正常执行器、风险确认流和审计事件。',
       show_user_action_card:
         '展示一张用户动作卡片；可配置动作、阻塞行为、表单预设/XML 和可选超时。',
       show_user_action_cards:

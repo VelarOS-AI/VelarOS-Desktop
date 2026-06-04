@@ -288,7 +288,7 @@ export interface ToolExecutionPlanUpdate {
 }
 
 export interface ToolConfirmationDecisionOptions {
-  /** 需要用户亲自点击确认；不能被会话权限自动批准短路。 */
+  /** 需要用户亲自点击确认；不能被会话风险确认自动批准短路。 */
   requireManualApproval?: boolean
   /** 本次确认的风险等级；默认按低风险处理。 */
   approvalRisk?: ToolApprovalRiskLevel

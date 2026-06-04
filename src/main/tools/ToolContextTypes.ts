@@ -182,9 +182,9 @@ export interface WorkspaceAuthorizationDecision {
   deferred?: boolean
   /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
   workspaceSwitchSuggestion?: any
-  /** 会话权限自动批准触发时的可见 UI 记录。 */
+  /** 会话风险确认自动批准触发时的可见 UI 记录。 */
   workspaceAutoApprovalNotice?: any
-  /** 本次确认是否由会话权限策略完成。 */
+  /** 本次确认是否由会话风险确认策略完成。 */
   autoApproved?: boolean
   /** 授权范围。当前策略进入工作区后统一为 workspace。 */
   authorizationScope?: WorkspaceMutationAuthorizationScope

@@ -85,7 +85,7 @@ interface CodingSessionTracker {
 
 `ChatSendRequest` 后续应增加可选 `toolSurfaceProfile`。Renderer 在 `+` 菜单里选择后随发送请求传给 main，main 用它初始化 `CodingSessionTracker`。没有显式选择时使用 surface/model policy 的默认值。
 
-Renderer 同时把用户选择保存到 `ChatSession.toolSurfaceProfile`，与 thinking depth、permission mode 一样随会话持久化。旧会话没有该字段时恢复为默认 `guided`。
+Renderer 同时把用户选择保存到 `ChatSession.toolSurfaceProfile`，与 thinking depth、风险确认模式一样随会话持久化。旧会话没有该字段时恢复为默认 `guided`。
 
 ## Tool Contract
 

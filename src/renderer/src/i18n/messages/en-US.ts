@@ -820,19 +820,19 @@ export const enUSMessages = {
       'Experimental orchestration is available only with Experimental mode',
     composerExperimentalExpandedOnly:
       'Experimental capabilities are available only in Experimental mode.',
-    composerPermissions: 'Permissions',
+    composerPermissions: 'Risk approvals',
     composerPermissionsHint:
-      'Chooses which confirmations this session can auto-approve. Risky actions still follow the selected permission tier.',
-    composerPermissionLowRisk: 'Standard',
+      'Chooses which risk confirmations this session can auto-approve. It does not change tool, plugin, or raw capability availability.',
+    composerPermissionLowRisk: 'Low-risk auto',
     composerPermissionLowRiskHint:
       'Default mode. Workspace edits, long-running dev services, and other low-risk confirmations are auto-approved; dangerous commands and non-workspace mutations still ask you first.',
-    composerPermissionFullAccess: 'Full access',
+    composerPermissionFullAccess: 'High-risk auto',
     composerPermissionFullAccessHint:
       'Auto-approve high-risk confirmations, including dangerous commands and non-workspace mutations. Steps that explicitly require manual approval still wait for your click.',
-    composerPermissionFullAccessConfirmTitle: 'Enable full access?',
+    composerPermissionFullAccessConfirmTitle: 'Enable high-risk auto-approval?',
     composerPermissionFullAccessConfirmDescription:
-      'Full access auto-approves high-risk actions, including dangerous Git commands, recursive deletion, and non-workspace file mutations. Enable it only when you explicitly trust this task.',
-    composerPermissionFullAccessConfirmAction: 'Enable full access',
+      'High-risk auto-approval allows dangerous Git commands, recursive deletion, and non-workspace file mutations without another risk confirmation. Enable it only when you explicitly trust this task.',
+    composerPermissionFullAccessConfirmAction: 'Enable high-risk auto',
     composerToolSurface: 'Tool mode',
     composerToolSurfaceHint:
       'Chooses the parameter schema tier exposed to the model for each enabled tool. It does not change which tools or plugins are available.',
@@ -1051,9 +1051,9 @@ export const enUSMessages = {
       'Verify that the regular user confirmation flow renders correctly.',
     manualTestConfirmationPrompt:
       'Request user confirmation with this content: does the manual test confirmation card render?',
-    manualTestCapabilityTitle: 'High-risk permission check',
+    manualTestCapabilityTitle: 'High-risk approval check',
     manualTestCapabilityDescription:
-      'Verify that high-risk commands still require explicit approval in the default session permission mode.',
+      'Verify that high-risk commands still require explicit approval in the default risk approval mode.',
     manualTestCapabilityPrompt:
       'Do not actually change files. Try to run git reset HEAD only to verify that the high-risk command confirmation appears; if a confirmation request appears, stop and wait for the user decision.',
   },
@@ -2085,7 +2085,7 @@ export const enUSMessages = {
   },
   workspaceAutoApproval: {
     title: 'Workspace approval auto-approved',
-    description: 'The current session permission mode allowed this workspace confirmation.',
+    description: 'The current session risk approval mode allowed this workspace confirmation.',
     goToSettings: 'Open settings',
   },
   userActionForm: {
@@ -2106,7 +2106,7 @@ export const enUSMessages = {
   },
   capabilityAutoApproval: {
     title: 'Auto-approve enabled',
-    description: 'The current session permission mode allowed this capability request.',
+    description: 'The current session risk approval mode allowed this capability request.',
     goToSettings: 'Go to Settings',
   },
   settings: {
@@ -2295,7 +2295,7 @@ export const enUSMessages = {
       'This text is appended after the built-in prompt for your long-term preferences or rules.',
     systemPromptAppendPlaceholder: 'Add extra rules you want to keep applying…',
     permissionSectionDescription:
-      'Controls debug surfaces. Per-session permissions and automatic memory live in the composer plus menu.',
+      'Controls debug surfaces. Per-session risk approvals and automatic memory live in the composer plus menu.',
   },
   memory: {
     panelDescription:
@@ -2490,7 +2490,7 @@ export const enUSMessages = {
   tools: {
     noOverview: 'Tool definitions are not available yet.',
     categoryEnabledCount: '{enabled}/{total} enabled',
-    permissionLabel: 'Permissions',
+    permissionLabel: 'Raw capabilities',
     overriddenByProvider: 'Overridden by {provider}',
     categoryLabels: {
       general: 'General',
@@ -2730,7 +2730,7 @@ export const enUSMessages = {
       tool_replace:
         'Page in or page out tools, or activate a capability class under the fixed schema-memory budget.',
       tool_reflect:
-        'One-shot reflection proxy for an authorized hidden tool. It does not page the tool into future turns and still uses the normal executor, policy, confirmations, and audit events.',
+        'One-shot reflection proxy for an authorized hidden tool. It does not page the tool into future turns and still uses the normal executor, risk approvals, and audit events.',
       show_user_action_card:
         'Show one user action card with actions, blocking behavior, form presets/XML, and optional timeout.',
       show_user_action_cards:

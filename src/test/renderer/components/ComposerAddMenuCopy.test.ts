@@ -59,3 +59,28 @@ test('zh-CN run profile labels use short menu copy', () => {
   assert.equal(readMessage('zh-CN', 'chat.composerRunProfile_auto'), '自动')
   assert.equal(readMessage('zh-CN', 'chat.composerRunProfile_expanded'), '实验')
 })
+
+test('composer approval mode copy avoids permission wording', () => {
+  assert.equal(readMessage('zh-CN', 'chat.composerPermissions'), '风险确认')
+  assert.equal(readMessage('en-US', 'chat.composerPermissions'), 'Risk approvals')
+  assert.equal(readMessage('zh-CN', 'chat.composerPermissionLowRisk'), '低风险自动')
+  assert.equal(readMessage('zh-CN', 'chat.composerPermissionFullAccess'), '高风险自动')
+  assert.equal(readMessage('zh-CN', 'tools.permissionLabel'), '底层能力')
+  assert.equal(readMessage('en-US', 'tools.permissionLabel'), 'Raw capabilities')
+  assert.equal(readMessage('zh-CN', 'chat.manualTestCapabilityTitle'), '高风险确认')
+  assert.equal(readMessage('en-US', 'chat.manualTestCapabilityTitle'), 'High-risk approval check')
+
+  for (const key of [
+    'chat.composerPermissions',
+    'chat.composerPermissionsHint',
+    'chat.composerPermissionLowRiskHint',
+    'chat.composerPermissionFullAccessHint',
+    'workspaceAutoApproval.description',
+    'capabilityAutoApproval.description',
+    'chat.manualTestCapabilityDescription',
+    'settings.permissionSectionDescription',
+  ] as const satisfies MessageKey[]) {
+    assert.doesNotMatch(readMessage('zh-CN', key), /权限/u)
+    assert.doesNotMatch(readMessage('en-US', key), /permission/i)
+  }
+})

@@ -9,7 +9,7 @@ import {
  *
  * 后端 `memory-manager` profile 已把可用工具收敛到 `memory` 分类；这里同步收口前端「+」菜单，
  * 隐藏编排、工具面、运行档位、自动记忆、计划、插件、技能、测例与附件等聊天页能力。
- * 仅保留思考深度与权限审批两项通用的必要控制。
+ * 仅保留思考深度与风险确认两项通用的必要控制。
  */
 const MemoryManagerComposerCapabilities: ChatComposerCapabilities = {
   attachFiles: false,

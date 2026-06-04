@@ -385,7 +385,7 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '只展开这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds，不改变工具权限语义。',
+          '只展开这些外层工具分类组里的工具页；分类组会展开为现有 categoryIds，不改变底层能力标签语义。',
       })
     ),
   categoryLimit: z
