@@ -4,7 +4,7 @@ import { isAbsolute, resolve } from 'node:path'
 import type { SystemGlobalSearchOptions, SystemGlobalSearchResult } from '@shared/types'
 
 import type { WorkspaceRootService } from '../../workspace/domain'
-import type { SystemSearchStore } from '../storage/search/Store'
+import type { SystemSearchStore } from '../storage/SearchStore'
 
 /**
  * 系统全局搜索分析器。

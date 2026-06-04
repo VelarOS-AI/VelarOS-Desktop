@@ -18,14 +18,14 @@ export type {
   ToolCapabilityRegistryListOptions,
   ToolCapabilitySchemaPolicy,
 } from './capability-types'
-export type { CommandExecutionPlan } from './command-policy'
+export type { CommandExecutionPlan } from '@velaros/core/utils/CommandExecutionPolicy'
 export {
   analyzeCommandExecution,
-  buildBackgroundCommandConfirmationMessage,
+  buildBackgroundCommandNotice as buildBackgroundCommandConfirmationMessage,
   buildBackgroundCommandNotice,
-  isParallelCommandExecutionSafe,
+  isParallelCommandSafe as isParallelCommandExecutionSafe,
   isParallelCommandSafe,
-} from './command-policy'
+} from '@velaros/core/utils/CommandExecutionPolicy'
 export type {
   ToolDiscoveryAvailability,
   ToolDiscoveryCategoryAvailabilityInput,
@@ -52,11 +52,13 @@ export type {
   ToolFailureResult,
   ToolSchemaIssueDetail,
 } from './ExecutionPolicy'
+export { ToolExecutionPolicy } from './ExecutionPolicy'
 export {
   formatToolSchemaIssues,
-  ToolExecutionPolicy,
+  toolArgsSchemaValidator,
+  ToolArgsSchemaValidator,
   validateToolArgsWithNormalization,
-} from './ExecutionPolicy'
+} from './ToolArgsSchemaValidator'
 export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
 export {
   ReflectToolCallToolName,
@@ -75,7 +77,7 @@ export {
   requiredPositiveMaxDepth,
   requiredResultLimit,
   ToolInputBoundMessages,
-} from './input-bounds'
+} from '@velaros/core/utils/ToolInputBounds'
 export {
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,

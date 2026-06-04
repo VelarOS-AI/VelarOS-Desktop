@@ -42,9 +42,9 @@ import {
 
 import { AppError } from '@shared/error'
 
-import type { CodeGraphLaunchSpec } from '../../storage/codegraph/CodeGraphBinaryResolver'
-import { codeGraphBinaryResolver } from '../../storage/codegraph/CodeGraphBinaryResolver'
-import { readProjectSourceUtf8 } from '../../storage/codegraph/ProjectSourceReader'
+import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
+import { codeGraphBinaryResolver } from './CodeGraphBinaryResolver'
+import { readProjectSourceUtf8 } from './ProjectSourceReader'
 import { codeIntelligenceError } from '../errors'
 import type { CodeIntelligenceProvider } from '../Provider'
 

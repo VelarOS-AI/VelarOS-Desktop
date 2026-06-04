@@ -13,7 +13,7 @@ import type {
   DevWorkbenchUpdateRunRequest,
 } from '@shared/types'
 
-import { env } from '../../env/schema'
+import { env } from '../../EnvSchema'
 
 import type { DevWorkbenchRunStore } from './RunStore'
 import type { TargetWorkspaceStore } from './RuntimeWorkspace'

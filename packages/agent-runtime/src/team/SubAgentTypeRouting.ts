@@ -2,13 +2,51 @@ import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import { SubAgentToolCategoriesByType } from '@velaros/core/constants/subAgent'
 import type {
   AgentRoleId,
-  TeamExecutionPhase,
+  PlanTaskNode,
   TeamModelRouteCategory,
+  TeamExecutionPhase,
   TeamWorkerType,
   ToolCategoryId,
 } from '@velaros/core/types'
 
-import { mapTeamWorkerRole, mapTeamWorkerRouteCategory } from './WorkerRouting'
+function mapTeamWorkerRole(workerType: PlanTaskNode['workerType']): AgentRoleId {
+  switch (workerType) {
+    case 'planner':
+      return 'architect'
+    case 'browser':
+      return 'browser'
+    case 'coder':
+    case 'verifier':
+      return 'coder'
+    case 'executor':
+    case 'scout':
+      return 'operator'
+    default:
+      return 'chat'
+  }
+}
+
+function mapTeamWorkerRouteCategory(
+  workerType: PlanTaskNode['workerType']
+): TeamModelRouteCategory {
+  switch (workerType) {
+    case 'planner':
+      return 'planner'
+    case 'scout':
+      return 'scout'
+    case 'browser':
+      return 'browser'
+    case 'coder':
+    case 'executor':
+      return 'writer'
+    case 'verifier':
+      return 'verifier'
+    case 'intake':
+      return 'classifier'
+    default:
+      return 'synthesizer'
+  }
+}
 
 const SubAgentTypeToWorkerType: Record<SubAgentTypeId, TeamWorkerType> = {
   explore: 'scout',
@@ -58,5 +96,5 @@ function mapSubAgentWorkerPhase(subagentType: SubAgentTypeId): TeamExecutionPhas
   }
 }
 
-export { mapSubAgentWorkerPhase,resolveSubAgentTypeConfig, SubAgentTypeToWorkerType }
+export { mapSubAgentWorkerPhase, mapTeamWorkerRole, mapTeamWorkerRouteCategory, resolveSubAgentTypeConfig, SubAgentTypeToWorkerType }
 export type { ResolvedSubAgentTypeConfig }

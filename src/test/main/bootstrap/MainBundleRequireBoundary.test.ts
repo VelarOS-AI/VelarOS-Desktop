@@ -16,7 +16,7 @@ const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const MainBundledPackageSources = [
   'packages/office-tools/src/officeShared.ts',
   'packages/workspace/src/core/defaults.ts',
-  'src/main/storage/codegraph/CodeGraphBinaryResolver.ts',
+  'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
 ] as const
 
 test('main-bundled package sources do not createRequire from import.meta.url directly', () => {

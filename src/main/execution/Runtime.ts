@@ -22,7 +22,7 @@ import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
 import { RunContext } from '../agent/context/RunContext'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
-import { ModelRuntime } from '../agent/runtime/ModelRuntime'
+import { ModelRuntime } from '../agent/ModelRuntime'
 import { AgentSkillRepository, BuiltinRoleProvider, ConfigSkillProvider } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type {

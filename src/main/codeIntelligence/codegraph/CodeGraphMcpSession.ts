@@ -5,7 +5,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
-import type { CodeGraphLaunchSpec } from '../../storage/codegraph/CodeGraphBinaryResolver'
+import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
 import { codeIntelligenceError } from '../errors'
 
 interface CodeGraphMcpSessionEntry {

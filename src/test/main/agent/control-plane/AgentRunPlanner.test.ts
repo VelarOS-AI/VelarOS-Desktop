@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { buildAgentRunPlan } from '@velaros/agent-runtime'
+import { agentRunPlanComposer } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
@@ -36,7 +36,7 @@ test('buildAgentRunPlan composes a workspace discovery run plan', () => {
     'tool_read',
     'tool_replace',
   ]
-  const plan = buildAgentRunPlan({
+  const plan = agentRunPlanComposer.build({
     turn: 1,
     history: [user('去读代码，根据当前系统实现判断')],
     roleRuntime: {
@@ -87,7 +87,7 @@ test('buildAgentRunPlan composes a workspace discovery run plan', () => {
 })
 
 test('buildAgentRunPlan records capability page faults in the ledger', () => {
-  const plan = buildAgentRunPlan({
+  const plan = agentRunPlanComposer.build({
     turn: 1,
     history: [user('去读代码')],
     roleRuntime: {
@@ -149,7 +149,7 @@ test('buildAgentRunPlan routes stale workspace evidence recovery', () => {
     'tool_read',
     'tool_replace',
   ]
-  const plan = buildAgentRunPlan({
+  const plan = agentRunPlanComposer.build({
     turn: 1,
     history: [user('去读代码，根据当前系统实现判断')],
     roleRuntime: {

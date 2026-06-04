@@ -1,9 +1,6 @@
 import type { ToolCategoryId } from '@velaros/core/types'
 
-import {
-  resolveControlPlaneProtectedTools,
-  resolveControlPlaneToolCategoriesForExposure,
-} from './control-plane'
+import { capabilityRunPlanner } from './control-plane'
 
 interface SoloLoopToolCategory<TTool extends { name: string } = { name: string }> {
   category: { id: ToolCategoryId }
@@ -36,7 +33,7 @@ function resolveSoloLoopToolCategoriesForExposure<TTool extends { name: string }
       ? [...budgetOverrideToolCategories]
       : [...budgetOverrideToolCategories]
 
-  return resolveControlPlaneToolCategoriesForExposure({
+  return capabilityRunPlanner.resolveToolCategoriesForExposure({
     visibleEnabledToolCategories,
     runtimeToolCategories,
     enabledToolCategoryIds,
@@ -54,7 +51,7 @@ function resolveSoloLoopProtectedTools({
       ? [...budgetOverrideToolCategories]
       : [...budgetOverrideToolCategories]
 
-  return resolveControlPlaneProtectedTools({
+  return capabilityRunPlanner.resolveProtectedTools({
     enabledToolCategories,
     budgetOverrideToolCategoryIds,
     budgetOverrideToolNames,

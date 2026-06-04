@@ -1,0 +1,339 @@
+interface ToolSchemaIssue {
+  path: PropertyKey[]
+  message: string
+  expected?: unknown
+  code?: unknown
+}
+
+type ToolSchemaResult<TInput> =
+  | {
+      success: true
+      data: TInput
+    }
+  | {
+      success: false
+      error: {
+        issues: ToolSchemaIssue[]
+      }
+    }
+
+type ToolSchema<TInput> = {
+  safeParse(input: unknown): ToolSchemaResult<TInput>
+}
+
+interface ToolSchemaIssueDetail {
+  path: string
+  message: string
+}
+
+type ToolArgsValidationResult<TInput> =
+  | {
+      success: true
+      data: TInput
+      args: Record<string, unknown>
+      normalized: boolean
+    }
+  | {
+      success: false
+      error: { issues: ToolSchemaIssue[] }
+      issues: ToolSchemaIssueDetail[]
+    }
+
+/**
+ * 工具参数 schema 校验与轻量归一化。
+ *
+ * 负责把模型侧可能以字符串形式传入的 JSON/数字/boolean 按 schema issue 提示做有限次修正，
+ * 并在失败时生成面向模型的 hint 与 nextActions。
+ */
+class ToolArgsSchemaValidator {
+  private readonly maxNormalizationPasses = 5
+
+  public validateWithNormalization<TInput>(
+    schema: ToolSchema<TInput>,
+    args?: Record<string, unknown>
+  ): ToolArgsValidationResult<TInput> {
+    let current = args ?? {}
+    let normalized = !isPresent(args)
+    let lastResult = schema.safeParse(current)
+
+    for (
+      let pass = 0;
+      pass < this.maxNormalizationPasses && !lastResult.success;
+      pass += 1
+    ) {
+      const next = this.normalizeArgsFromSchemaIssues(current, lastResult.error.issues)
+      if (!next.changed) {
+        break
+      }
+      current = next.args
+      normalized = true
+      lastResult = schema.safeParse(current)
+    }
+
+    if (lastResult.success) {
+      return {
+        success: true,
+        data: lastResult.data,
+        args: current,
+        normalized,
+      }
+    }
+
+    return {
+      success: false,
+      error: lastResult.error,
+      issues: this.formatIssues(lastResult.error.issues),
+    }
+  }
+
+  public formatIssues(
+    issues: Array<{ path: PropertyKey[]; message: string }>
+  ): ToolSchemaIssueDetail[] {
+    return issues.slice(0, 3).map((issue) => ({
+      path: this.issuePathKey(issue.path),
+      message: issue.message,
+    }))
+  }
+
+  public describeValidationHint(toolName: string, issues: string): string {
+    if (toolName === 'velaros_workspace_list_files') {
+      return 'velaros_workspace_list_files requires an explicit result limit. Use maxDepth, not depth; query/glob/extensions filters must include maxDepth. '
+    }
+
+    if (toolName === 'velaros_workspace_read') {
+      const rangeHint = this.hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])
+        ? 'Line windows use range:{startLine,endLine}; ranges and top-level startLine/endLine are not schema fields. '
+        : ''
+      const depthHint = this.hasSchemaIssueText(issues, ['maxdepth', 'depth'])
+        ? 'velaros_workspace_read reads file contents and does not accept directory traversal fields like maxDepth; use velaros_workspace_list_files for directory discovery. '
+        : ''
+
+      return `Whole-file reads must be bounded: pass maxChars and/or maxBytes, or range:{startLine,endLine}. ${rangeHint}${depthHint}Rejections here are schema/policy, not transport truncation. If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. `
+    }
+
+    return (
+      'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
+      'otherwise correct parameters to satisfy the schema. '
+    )
+  }
+
+  public buildValidationNextActions(
+    toolName: string,
+    issueDetails: readonly ToolSchemaIssueDetail[] = []
+  ): string[] {
+    const pageId = `tool:${toolName}`
+    const issues = issueDetails.map((issue) => `${issue.path}: ${issue.message}`).join('; ')
+    const actions = [
+      `先调用 tool_read(ids:["${pageId}"], detail:"schema_preview") 获取权威 inputSchema；不要根据工具名或相似工具猜字段。`,
+      `删除 inputSchema.properties 未声明的字段，再按 required/properties 重建 args。`,
+      `重试时：visible 工具直接调用；loadable 工具偶发一次可用 tool_reflect，连续使用先 tool_replace(pageIn:["${pageId}"])。`,
+    ]
+
+    if (toolName === 'velaros_workspace_list_files') {
+      actions.unshift(
+        'velaros_workspace_list_files 的 limit 是必传返回上限，例如 limit:40。',
+        'velaros_workspace_list_files 的深度字段是 maxDepth，不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。'
+      )
+    }
+
+    if (toolName === 'velaros_workspace_read') {
+      actions.unshift(
+        'velaros_workspace_read 必须传 paths，并用 range:{startLine,endLine}、maxChars、maxBytes 或 allowUnbounded:true 限界；单文件也用 paths 数组。'
+      )
+      if (this.hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])) {
+        actions.unshift(
+          'velaros_workspace_read 的行窗口字段是 range:{startLine,endLine}；不支持 ranges 或顶层 startLine/endLine。多文件不同范围请分多次调用。'
+        )
+      }
+      if (this.hasSchemaIssueText(issues, ['maxdepth', 'depth'])) {
+        actions.unshift(
+          'velaros_workspace_read 不支持 maxDepth；要列目录或按深度发现路径，请改用 velaros_workspace_list_files。'
+        )
+      }
+    }
+
+    return actions
+  }
+
+  public replaceRecordContents(
+    target: Record<string, unknown>,
+    source: Record<string, unknown>
+  ): void {
+    for (const key of Object.keys(target)) {
+      delete target[key]
+    }
+    Object.assign(target, source)
+  }
+
+  private issuePathKey(path: readonly PropertyKey[]): string {
+    return path.map(String).join('.')
+  }
+
+  private readIssueExpected(issue: {
+    message: string
+    expected?: unknown
+    code?: unknown
+  }): Nullable<string> {
+    if (isString(issue.expected)) {
+      return issue.expected.toLowerCase()
+    }
+
+    const message = issue.message.toLowerCase()
+    if (message.includes('expected array')) return 'array'
+    if (message.includes('expected object')) return 'object'
+    if (message.includes('expected number')) return 'number'
+    if (message.includes('expected boolean')) return 'boolean'
+    return null
+  }
+
+  private readPathValue(root: unknown, path: readonly PropertyKey[]): unknown {
+    let current = root
+    for (const segment of path) {
+      if (!isObject(current) && !isArray(current)) {
+        return undefined
+      }
+      current = (current as Record<PropertyKey, unknown>)[segment]
+    }
+    return current
+  }
+
+  private writePathValue(root: unknown, path: readonly PropertyKey[], value: unknown): boolean {
+    if (path.isEmpty) return false
+
+    let current = root
+    for (const segment of path.slice(0, -1)) {
+      if (!isObject(current) && !isArray(current)) {
+        return false
+      }
+      current = (current as Record<PropertyKey, unknown>)[segment]
+    }
+
+    if (!isObject(current) && !isArray(current)) {
+      return false
+    }
+    const lastSegment = path[path.length - 1]
+    if (!isPresent(lastSegment)) {
+      return false
+    }
+    ;(current as Record<PropertyKey, unknown>)[lastSegment] = value
+    return true
+  }
+
+  private cloneJsonLikeValue(value: unknown): unknown {
+    if (isArray(value)) {
+      return value.map((item) => this.cloneJsonLikeValue(item))
+    }
+    if (isPlainObject(value)) {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, this.cloneJsonLikeValue(item)])
+      )
+    }
+    return value
+  }
+
+  private parseJsonString(value: string): { ok: true; value: unknown } | { ok: false } {
+    try {
+      return { ok: true, value: JSON.parse(value) }
+    } catch {
+      return { ok: false }
+    }
+  }
+
+  private normalizeStringForExpectedType(
+    value: string,
+    expected: Nullable<string>
+  ): { changed: boolean; value: unknown } {
+    const trimmed = value.trim()
+    if (trimmed.isEmpty) {
+      return { changed: false, value }
+    }
+
+    if (expected === 'array' || expected === 'object') {
+      const parsed = this.parseJsonString(trimmed)
+      if (!parsed.ok) return { changed: false, value }
+      if (expected === 'array' && isArray(parsed.value)) {
+        return { changed: true, value: parsed.value }
+      }
+      if (expected === 'object' && isPlainObject(parsed.value)) {
+        return { changed: true, value: parsed.value }
+      }
+      return { changed: false, value }
+    }
+
+    if (expected === 'number' && /^-?(?:\d+|\d*\.\d+)$/.test(trimmed)) {
+      const number = Number(trimmed)
+      return Number.isFinite(number) ? { changed: true, value: number } : { changed: false, value }
+    }
+
+    if (expected === 'boolean') {
+      switch (trimmed) {
+        case 'true': {
+          return { changed: true, value: true }
+        }
+        case 'false': {
+          return { changed: true, value: false }
+        }
+        default: {
+          return { changed: false, value }
+        }
+      }
+    }
+
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      const parsed = this.parseJsonString(trimmed)
+      if (parsed.ok && (isPlainObject(parsed.value) || isArray(parsed.value))) {
+        return { changed: true, value: parsed.value }
+      }
+    }
+
+    return { changed: false, value }
+  }
+
+  private normalizeArgsFromSchemaIssues(
+    args: Record<string, unknown>,
+    issues: ToolSchemaIssue[]
+  ): { args: Record<string, unknown>; changed: boolean } {
+    const next = this.cloneJsonLikeValue(args)
+    if (!isPlainObject(next)) {
+      return { args, changed: false }
+    }
+
+    let changed = false
+    const seen = new Set<string>()
+    for (const issue of issues) {
+      const key = this.issuePathKey(issue.path)
+      if (seen.has(key)) continue
+      seen.add(key)
+
+      const current = this.readPathValue(next, issue.path)
+      if (!isString(current)) continue
+
+      const normalized = this.normalizeStringForExpectedType(current, this.readIssueExpected(issue))
+      if (!normalized.changed) continue
+
+      changed = this.writePathValue(next, issue.path, normalized.value) || changed
+    }
+
+    return { args: next, changed }
+  }
+
+  private hasSchemaIssueText(issues: string, patterns: string[]): boolean {
+    const normalized = issues.toLowerCase()
+
+    return patterns.some((pattern) => normalized.includes(pattern.toLowerCase()))
+  }
+}
+
+const toolArgsSchemaValidator = new ToolArgsSchemaValidator()
+
+const validateToolArgsWithNormalization =
+  toolArgsSchemaValidator.validateWithNormalization.bind(toolArgsSchemaValidator)
+const formatToolSchemaIssues = toolArgsSchemaValidator.formatIssues.bind(toolArgsSchemaValidator)
+
+export {
+  formatToolSchemaIssues,
+  toolArgsSchemaValidator,
+  ToolArgsSchemaValidator,
+  validateToolArgsWithNormalization,
+}
+export type { ToolArgsValidationResult, ToolSchema, ToolSchemaIssueDetail }

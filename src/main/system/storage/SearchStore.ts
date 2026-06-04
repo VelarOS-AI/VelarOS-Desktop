@@ -12,8 +12,6 @@ import type {
 } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
-import { isLikelyTextFile, scorePathMatch } from './Helpers'
-
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60
 const DEFAULT_PATH_MAX_DEPTH = 6
@@ -268,7 +266,7 @@ class SystemSearch {
     const relativePath = platformCompatibility.toPortablePathText(
       relative(args.rootPath, entryPath)
     )
-    const rawScore = scorePathMatch(relativePath, [args.query])
+    const rawScore = this.scorePathMatch(relativePath, [args.query])
     const score = rawScore > 0 ? rawScore : null
     if (!isPresent(score)) {
       return
@@ -409,7 +407,7 @@ class SystemSearch {
     }
 
     const contentBuffer = await readFile(args.currentPath).catch(() => null)
-    if (!contentBuffer || !isLikelyTextFile(contentBuffer)) {
+    if (!contentBuffer || !this.isLikelyTextFile(contentBuffer)) {
       return
     }
 
@@ -510,6 +508,40 @@ class SystemSearch {
     matcher.lastIndex = 0
     const match = matcher.exec(line)
     return match?.index ?? -1
+  }
+
+  /** 样本不含空字节且看起来像可读文本时返回真。 */
+  private isLikelyTextFile(buffer: Buffer): boolean {
+    const sample = buffer.subarray(0, Math.min(512, buffer.length))
+    for (let index = 0; index < sample.length; index += 1) {
+      if (sample[index] === 0) {
+        return false
+      }
+    }
+    return true
+  }
+
+  private scorePathMatch(filePath: string, hints: string[]): number {
+    if (hints.isEmpty) return 0
+    const lower = filePath.toLowerCase()
+    let score = 0
+
+    for (const hint of hints) {
+      const normalizedHint = hint.toLowerCase()
+      if (lower === normalizedHint) {
+        score += 10
+        continue
+      }
+      if (lower.endsWith(normalizedHint) || lower.includes(normalizedHint)) {
+        score += 3
+        continue
+      }
+      if (lower.includes(normalizedHint.split('/').pop() ?? normalizedHint)) {
+        score += 1
+      }
+    }
+
+    return score
   }
 }
 

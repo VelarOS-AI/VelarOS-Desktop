@@ -17,7 +17,7 @@ import { CommandVerification } from './storage/commands/Verification'
 import { GitNewFileTracker } from './storage/git/NewFileTracker'
 import { GitParser } from './storage/git/Parser'
 import { GitStore } from './storage/git/Store'
-import { WorkspacePaths } from './storage/Paths'
+import { WorkspacePaths } from './Paths'
 import {
   WorkspaceAgentSignalsCoordinator,
   WorkspaceDomainService,

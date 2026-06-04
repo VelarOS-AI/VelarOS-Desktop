@@ -10,7 +10,7 @@ import type {
   SystemWindowScreenshotResult,
 } from '@shared/types'
 
-import { env } from '../env/schema'
+import { env } from '../EnvSchema'
 
 type SystemIpcSessionRequest = { sessionId?: string }
 type ResolvedSystemIpcRequest<TRequest extends SystemIpcSessionRequest> = Omit<

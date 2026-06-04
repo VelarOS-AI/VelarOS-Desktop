@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { applySoloContextDegradeAction, planContextRun } from '@velaros/agent-runtime'
+import { applySoloContextDegradeAction, contextRunPlanner } from '@velaros/agent-runtime'
 import type { ToolDescriptor } from '@velaros/core/types'
 
 function descriptor(name: string): ToolDescriptor {
@@ -36,7 +36,7 @@ test('applySoloContextDegradeAction narrows visible tools for solo context overf
   ]
   const visibleToolSnapshots: string[][] = []
   const narrowedSnapshots: string[][] = []
-  const contextPlan = planContextRun({
+  const contextPlan = contextRunPlanner.plan({
     model: 'gpt-test',
     contextWindow: 128_000,
     toolSchemaChars: Object.fromEntries(baseAllowedTools.map((toolName) => [toolName, 10_000])),

@@ -56,7 +56,7 @@ import type { ProcessMetrics } from '../storage/process/Metrics'
 import type { PortStore } from '../storage/process/Ports'
 import type { ProcessStore } from '../storage/process/Processes'
 import type { ProjectDiscovery } from '../storage/Projects'
-import type { SystemSearchStore } from '../storage/search/Store'
+import type { SystemSearchStore } from '../storage/SearchStore'
 
 import { DesktopOperator } from './Desktop'
 import type { DesktopPointerDriver } from './DesktopPointer'

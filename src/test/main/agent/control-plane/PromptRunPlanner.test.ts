@@ -8,10 +8,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildPromptRunPlan } from '@velaros/agent-runtime'
+import { promptRunPlanner } from '@velaros/agent-runtime'
 
 test('buildPromptRunPlan records bootstrap page fault and stale evidence reminders', () => {
-  const prompt = buildPromptRunPlan({
+  const prompt = promptRunPlanner.build({
     runProfile: 'balanced',
     bootstrapReminder: '[系统] bootstrap',
     pageFaults: [

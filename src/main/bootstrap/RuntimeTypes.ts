@@ -11,7 +11,7 @@ import type {
 
 import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
-import type { ModelRuntime } from '../agent/runtime/ModelRuntime'
+import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'

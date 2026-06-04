@@ -8,10 +8,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildAgentRunPlanLedger, createAgentRunPlanLedgerEntry } from '@velaros/agent-runtime'
+import { agentRunPlanLedgerComposer, agentRunPlanLedgerFactory } from '@velaros/agent-runtime'
 
 test('createAgentRunPlanLedgerEntry builds stable entries', () => {
-  const entry = createAgentRunPlanLedgerEntry({
+  const entry = agentRunPlanLedgerFactory.createEntry({
     source: 'capability',
     action: 'force-discovery',
     reason: 'workspace request requires page-table lookup',
@@ -26,7 +26,7 @@ test('createAgentRunPlanLedgerEntry builds stable entries', () => {
 })
 
 test('buildAgentRunPlanLedger records context capability and recovery decisions', () => {
-  const ledger = buildAgentRunPlanLedger({
+  const ledger = agentRunPlanLedgerComposer.build({
     intent: {
       latestUserText: '去读代码',
       domains: ['workspace'],

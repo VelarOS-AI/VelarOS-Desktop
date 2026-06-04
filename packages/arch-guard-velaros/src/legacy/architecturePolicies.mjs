@@ -30,10 +30,8 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 ])
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
-  'packages/agent-runtime/src/tools/command-policy.ts',
-  'packages/agent-runtime/src/tools/input-bounds.ts',
   'packages/memory-knowledge/src/knowledge/domain/Types.ts',
-  'packages/memory-knowledge/src/memory/domain/Helper.ts',
+  'packages/memory-knowledge/src/memory/domain/QueryHelper.ts',
   'src/main/Ipc.ts',
   'src/main/bootstrap/Runtime.ts',
   'src/renderer/src/components/debug/builders/ChatDebugBuilders.tsx',

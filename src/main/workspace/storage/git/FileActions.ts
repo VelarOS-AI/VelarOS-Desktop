@@ -6,7 +6,7 @@ import type {
   WorkspaceGitStatusResult,
 } from '@shared/types'
 
-import type { WorkspacePaths } from '../Paths'
+import type { WorkspacePaths } from '../../Paths'
 
 import { type GitCommandRunner } from './CommandRunner'
 

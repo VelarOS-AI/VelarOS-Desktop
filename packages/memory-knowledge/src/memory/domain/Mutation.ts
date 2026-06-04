@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 import { isMemoryKind, MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
@@ -17,9 +17,18 @@ import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'
 
 import { type MemoryChunk, MemoryChunkBuilder } from './Chunks'
-import { memoryMutationHelper } from './Helper'
 
 const log = logRuntime.tag('MemoryMutation')
+
+class MemoryMutationHelper {
+  public buildIndexTextHash(indexSource: string): string {
+    return createHash('sha1').update(indexSource).digest('hex')
+  }
+}
+
+const memoryMutationHelper = new MemoryMutationHelper()
+
+export { MemoryMutationHelper, memoryMutationHelper }
 
 /**
  * 记忆写入服务。

@@ -94,7 +94,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/bootstrap/FileLog.ts',
-  'src/main/browser/BrowserWorkspaceFileAccess.ts',
+  'src/main/BrowserWorkspaceFileAccess.ts',
   'src/main/chat/contextRetrieval/ReferenceReader.ts',
   'src/main/config/Store.ts',
   'src/main/system/service/SystemService.ts',

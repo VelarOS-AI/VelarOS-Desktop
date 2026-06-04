@@ -31,7 +31,7 @@ import type {
 } from '../workspace/domain'
 
 import type { ToolContextBuilder } from './context/ToolContext'
-import type { ModelRuntime } from './runtime/ModelRuntime'
+import type { ModelRuntime } from './ModelRuntime'
 import type { SubAgentDispatcher } from './SubAgentDispatcher'
 
 /** Agent 执行引擎内部组件 */

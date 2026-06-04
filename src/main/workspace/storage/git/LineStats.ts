@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 
 import type { WorkspaceGitLineStats } from '@shared/types'
 
-import type { WorkspacePaths } from '../Paths'
+import type { WorkspacePaths } from '../../Paths'
 
 import { type GitCommandRunner } from './CommandRunner'
 import type { GitParser } from './Parser'

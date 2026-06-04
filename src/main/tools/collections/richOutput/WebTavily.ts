@@ -2,7 +2,7 @@ import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import { AppError } from '@shared/error'
 
-import { env } from '../../../env/schema'
+import { env } from '../../../EnvSchema'
 
 import { normalizeSnippet, truncateText } from './Helpers'
 

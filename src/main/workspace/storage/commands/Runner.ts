@@ -17,7 +17,7 @@ import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'
 import { systemCommandJournalStore } from '../../../system/storage/commands/Journal'
 import { systemToolEnvironmentStore } from '../../../system/storage/commands/ToolEnv'
-import type { WorkspacePaths } from '../Paths'
+import type { WorkspacePaths } from '../../Paths'
 
 import type { CommandHelper } from './Helpers'
 import type { CommandVerification } from './Verification'

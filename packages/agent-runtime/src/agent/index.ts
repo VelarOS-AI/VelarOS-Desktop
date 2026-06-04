@@ -123,7 +123,7 @@ export {
 } from './LoopRuntime'
 export * from './memory'
 export * from './prompt'
-export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars } from './promptCache'
+export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars } from './StreamTurn'
 export type {
   BuildRuntimePromptStateArgs,
   PromptStateBrowserApi,
@@ -302,7 +302,7 @@ export {
   AgentToolResultHelper,
   agentToolResultHelper,
   AgentToolResultHelper as ToolResults,
-} from './tool-result'
+} from './history/turn'
 export type {
   ToolSpaceBootstrapDecision,
   ToolSpaceBootstrapPlan,

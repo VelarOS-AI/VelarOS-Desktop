@@ -15,7 +15,7 @@ import { WorkspaceInternalDirectoryNames } from '@shared/constants/workspaceVisi
 import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
 
-import { env } from '../../env/schema'
+import { env } from '../../EnvSchema'
 
 import { Singleton } from './Singleton'
 

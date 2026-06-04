@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveCapabilityPageFaults } from '@velaros/agent-runtime'
+import { capabilityRunPlanner } from '@velaros/agent-runtime'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
 function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
@@ -22,7 +22,7 @@ function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
 }
 
 test('resolveCapabilityPageFaults reports a forced discovery tool dropped by schema budget', () => {
-  const pageFaults = resolveCapabilityPageFaults({
+  const pageFaults = capabilityRunPlanner.resolvePageFaults({
     requestedForcedToolChoice: { type: 'tool', toolName: 'tool_find' },
     resolvedForcedToolChoice: null,
     enabledToolDescriptors: [descriptor('tool_find', 'general')],
@@ -43,7 +43,7 @@ test('resolveCapabilityPageFaults reports a forced discovery tool dropped by sch
 
 test('resolveCapabilityPageFaults reports newly evicted page-in tools', () => {
   const collectorInputs: string[][] = []
-  const pageFaults = resolveCapabilityPageFaults({
+  const pageFaults = capabilityRunPlanner.resolvePageFaults({
     requestedForcedToolChoice: null,
     resolvedForcedToolChoice: null,
     enabledToolDescriptors: [descriptor('large_tool', 'general')],

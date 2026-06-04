@@ -26,7 +26,6 @@ import {
   type AssistantContentPart,
 } from './history'
 import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
-import { buildSystemPromptDelivery } from './promptCache'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -39,6 +38,43 @@ import {
   type StreamConsumerToolExecutor,
   type StreamConsumerTurnState,
 } from './stream'
+
+const PromptCacheMinStableSystemChars = 2000
+
+interface SystemPromptDelivery {
+  system?: string
+  leadingMessages: ModelMessage[]
+}
+
+function buildSystemPromptDelivery(
+  systemPrompt: string,
+  stableCutoff: LooseOptional<number>
+): SystemPromptDelivery {
+  if (!isPositiveNumber(stableCutoff)) {
+    return { system: systemPrompt, leadingMessages: [] }
+  }
+
+  const cutoff = Math.min(Math.floor(stableCutoff), systemPrompt.length)
+  const stablePart = systemPrompt.slice(0, cutoff)
+  const dynamicPart = systemPrompt.slice(cutoff)
+
+  if (stablePart.length < PromptCacheMinStableSystemChars) {
+    return { system: systemPrompt, leadingMessages: [] }
+  }
+
+  const leadingMessages: ModelMessage[] = [
+    {
+      role: 'system',
+      content: stablePart,
+      providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+    },
+  ]
+  if (!dynamicPart.isEmpty) {
+    leadingMessages.push({ role: 'system', content: dynamicPart })
+  }
+
+  return { leadingMessages }
+}
 
 type StreamTurnProvider = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 
@@ -372,6 +408,6 @@ class StreamTurn {
   }
 }
 
-export { StreamTurn }
+export { StreamTurn, buildSystemPromptDelivery, PromptCacheMinStableSystemChars }
 export { StreamTurn as AgentStreamTurnHelper }
 export type { StreamTurnEvents, StreamTurnProvider, StreamTurnToolContext, StreamTurnToolRegistry }

@@ -11,13 +11,13 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { createFileLogTransport, resolveMainLogLevel } from '../../../main/bootstrap/FileLog'
+import { mainFileLog } from '../../../main/bootstrap/FileLog'
 import { LogRuntime } from '../../../shared/logger'
 
 test('main file log policy persists all message levels in development', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-file-log-'))
   const filePath = join(rootDir, 'main-dev.log')
-  const level = resolveMainLogLevel(true)
+  const level = mainFileLog.resolveMainLogLevel(true)
   const runtime = new LogRuntime({
     environment: 'development',
     platform: 'electron-main',
@@ -27,7 +27,7 @@ test('main file log policy persists all message levels in development', async ()
 
   try {
     runtime.addTransport(
-      createFileLogTransport({
+      mainFileLog.createTransport({
         filePath,
         minLevel: level,
         accepts: (record) => record.kind === 'message',
@@ -61,7 +61,7 @@ test('main file log policy persists all message levels in development', async ()
 test('main file log policy persists only warning and error messages in production', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-file-log-'))
   const filePath = join(rootDir, 'main-prod.log')
-  const level = resolveMainLogLevel(false)
+  const level = mainFileLog.resolveMainLogLevel(false)
   const runtime = new LogRuntime({
     environment: 'production',
     platform: 'electron-main',
@@ -71,7 +71,7 @@ test('main file log policy persists only warning and error messages in productio
 
   try {
     runtime.addTransport(
-      createFileLogTransport({
+      mainFileLog.createTransport({
         filePath,
         minLevel: level,
         accepts: (record) => record.kind === 'message',

@@ -14,19 +14,9 @@ import appIconPath from '../../renderer/public/velaros-icon.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
-import { createBackendLogNotificationTransport } from './BackendLogNotification'
 import { MainComposition } from './Composition'
-import {
-  DEFAULT_AUX_WINDOW_SIZE,
-  DEFAULT_MAIN_WINDOW_MIN_SIZE,
-  DEFAULT_VELAROS_WINDOW_SIZE,
-  DEFAULT_WORKSPACE_WINDOW_SIZE,
-} from './DefaultWindowSizes'
-import { createFileLogTransport, resolveMainLogLevel } from './FileLog'
+import { backendLogNotificationTransport, mainFileLog } from './FileLog'
 import { MainServices } from './Services'
-
-const log = Log.tag('Main')
-const AppDisplayName = 'VelarOS Desktop'
 
 type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
   allowEmbeddedWebviews?: boolean
@@ -51,6 +41,13 @@ type WindowDefaultsOptions = {
  * 4. 退出时反向释放服务、浏览器会话和日志传输。
  */
 class MainBootstrap {
+  private readonly APP_DISPLAY_NAME = 'VelarOS Desktop'
+  private readonly DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
+  private readonly DEFAULT_MAIN_WINDOW_MIN_SIZE = { minWidth: 288 } as const
+  private readonly DEFAULT_AUX_WINDOW_SIZE = { width: 1040, height: 720 } as const
+  private readonly DEFAULT_WORKSPACE_WINDOW_SIZE = this.DEFAULT_AUX_WINDOW_SIZE
+
+  private readonly log = Log.tag('Main')
   /** 主进程服务聚合器；ready 后创建，退出时统一 dispose。 */
   private mainProcessServices: Nullable<MainServices> = null
   /** 默认聊天/设置/Workbench 容器窗口。 */
@@ -93,7 +90,7 @@ class MainBootstrap {
       await this.initializeMainServices()
       await this.createMainWindow()
     } catch (error) {
-      log.caught('main bootstrap failed', error)
+      this.log.caught('main bootstrap failed', error)
       await this.shutdown(1)
     }
   }
@@ -109,15 +106,15 @@ class MainBootstrap {
 
   /** 固定应用显示名和 userData 目录，避免 Electron 默认写到不可控位置。 */
   private configureApplicationPaths(): void {
-    app.setName(AppDisplayName)
+    app.setName(this.APP_DISPLAY_NAME)
     app.setPath('userData', storagePathService.getElectronUserDataDir())
   }
 
   /** 初始化日志系统：开发模式全量落文件，生产模式只保留高风险日志。 */
   private configureMainLogging(): void {
-    const logLevel = resolveMainLogLevel(is.dev)
+    const logLevel = mainFileLog.resolveMainLogLevel(is.dev)
     Log.configure({
-      appName: AppDisplayName,
+      appName: this.APP_DISPLAY_NAME,
       serviceName: 'main',
       environment: is.dev ? 'development' : 'production',
       platform: 'electron-main',
@@ -127,23 +124,23 @@ class MainBootstrap {
     app.setAppLogsPath(logsDir)
     const mainLogPath = storagePathService.getMainLogPath()
     Log.tryAddTransport(
-      createFileLogTransport({
+      mainFileLog.createTransport({
         filePath: mainLogPath,
         minLevel: logLevel,
         accepts: (record) => record.kind === 'message',
       })
     )
     if (is.dev) {
-      Log.tryAddTransport(createBackendLogNotificationTransport())
+      Log.tryAddTransport(backendLogNotificationTransport.createTransport())
     }
-    log.info('file logging enabled', { path: mainLogPath, level: logLevel })
+    this.log.info('file logging enabled', { path: mainLogPath, level: logLevel })
   }
 
   /** 写入平台元信息，主要用于 Windows AppUserModelId 和启动日志。 */
   private configureApplicationMetadata(): void {
     electronApp.setAppUserModelId('com.velaros.desktop')
     app.dock?.setIcon(this.getApplicationIcon())
-    log.info('app ready', {
+    this.log.info('app ready', {
       version: app.getVersion(),
       platform: platformCompatibility.getPlatform(),
     })
@@ -194,8 +191,8 @@ class MainBootstrap {
   private async createMainWindow(): Promise<BrowserWindow> {
     return this.createManagedWindow(
       {
-        ...DEFAULT_VELAROS_WINDOW_SIZE,
-        ...DEFAULT_MAIN_WINDOW_MIN_SIZE,
+        ...this.DEFAULT_VELAROS_WINDOW_SIZE,
+        ...this.DEFAULT_MAIN_WINDOW_MIN_SIZE,
         webPreferences: {
           webviewTag: true,
         },
@@ -291,7 +288,7 @@ class MainBootstrap {
     window.setBackgroundColor('#00000000')
     window.setWindowButtonVisibility(true)
     window.setVibrancy('sidebar', { animationDuration: 0 })
-    log.info('macOS sidebar material enabled', {
+    this.log.info('macOS sidebar material enabled', {
       backgroundColor: '#00000000',
       transparent: true,
       vibrancy: 'sidebar',
@@ -308,7 +305,7 @@ class MainBootstrap {
     const rendererRoute = this.getWorkbenchRendererRoute(projectId)
 
     return this.createManagedWindow({
-      ...DEFAULT_WORKSPACE_WINDOW_SIZE,
+      ...this.DEFAULT_WORKSPACE_WINDOW_SIZE,
       minWidth: 1040,
       minHeight: 680,
       title: this.getWorkbenchWindowTitle(projectName),
@@ -325,7 +322,7 @@ class MainBootstrap {
   /** 创建独立 Light 文件窗口。 */
   private async createLightWindow(): Promise<BrowserWindow> {
     return this.createManagedWindow({
-      ...DEFAULT_AUX_WINDOW_SIZE,
+      ...this.DEFAULT_AUX_WINDOW_SIZE,
       minWidth: 720,
       minHeight: 480,
       title: 'VelarOS Light',
@@ -390,7 +387,7 @@ class MainBootstrap {
         true
       )
     } catch (error) {
-      log.caught('main window page navigation failed', error)
+      this.log.caught('main window page navigation failed', error)
     }
 
     if (window.isMinimized()) {
@@ -442,7 +439,7 @@ class MainBootstrap {
       const src = params.src
       if (src && src !== 'about:blank') {
         event.preventDefault()
-        log.warn('blocked unexpected embedded browser initial src', { src })
+        this.log.warn('blocked unexpected embedded browser initial src', { src })
         return
       }
 
@@ -520,7 +517,7 @@ class MainBootstrap {
     try {
       await (this.mainProcessServices?.disposeAsync() ?? Promise.resolve())
     } catch (error) {
-      log.caught('main services dispose failed', error)
+      this.log.caught('main services dispose failed', error)
     }
 
     try {
@@ -572,7 +569,7 @@ class MainBootstrap {
   private readonly handleAppActivate = (): void => {
     if (BrowserWindow.getAllWindows().isEmpty) {
       void this.createMainWindow().catch((error) => {
-        log.caught('main window recreate failed', error)
+        this.log.caught('main window recreate failed', error)
       })
     }
   }

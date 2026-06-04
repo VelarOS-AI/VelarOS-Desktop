@@ -7,7 +7,7 @@ import { AppError } from '@shared/error'
 import type { WorkspaceGitRemoteActionOptions } from '@shared/types'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
-import type { WorkspacePaths } from '../Paths'
+import type { WorkspacePaths } from '../../Paths'
 
 /**
  * 低层 Git 命令执行器。

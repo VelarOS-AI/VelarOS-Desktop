@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import type { CodeGraphLaunchSpec } from '../../storage/codegraph/CodeGraphBinaryResolver'
+import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
 import { codeIntelligenceError } from '../errors'
 
 import { AsyncSemaphore } from './concurrency'

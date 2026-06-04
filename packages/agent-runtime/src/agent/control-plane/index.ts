@@ -13,26 +13,19 @@ export type {
   ToolPageFault,
   VerificationRunPlan,
 } from './AgentRunPlan'
-export { createAgentRunPlanLedgerEntry } from './AgentRunPlanLedger'
+export { agentRunPlanLedgerFactory, AgentRunPlanLedgerFactory } from './AgentRunPlanLedger'
 export type { BuildAgentRunPlanLedgerInput } from './AgentRunPlanLedgerPlanner'
-export { buildAgentRunPlanLedger } from './AgentRunPlanLedgerPlanner'
-export type { BuildAgentRunPlanInput } from './AgentRunPlanner'
-export { buildAgentRunPlan } from './AgentRunPlanner'
-export type { ResolveCapabilityPageFaultsInput } from './CapabilityPageFaultPlanner'
-export { resolveCapabilityPageFaults } from './CapabilityPageFaultPlanner'
+export { agentRunPlanLedgerComposer, AgentRunPlanLedgerComposer } from './AgentRunPlanLedgerPlanner'
+export type { BuildAgentRunPlanInput, BuildVerificationRunPlanInput } from './AgentRunPlanner'
+export { agentRunPlanComposer, AgentRunPlanComposer } from './AgentRunPlanner'
+export type { ResolveCapabilityPageFaultsInput } from './CapabilityRunPlanner'
+export { capabilityRunPlanner, CapabilityRunPlanner } from './CapabilityRunPlanner'
 export type { PlanCapabilityRunInput } from './CapabilityRunPlanner'
-export {
-  planCapabilityRun,
-  resolveProtectedTools as resolveControlPlaneProtectedTools,
-  resolveToolCategoriesForExposure as resolveControlPlaneToolCategoriesForExposure,
-} from './CapabilityRunPlanner'
 export type { PlanContextRunInput } from './ContextRunPlanner'
-export { planContextRun } from './ContextRunPlanner'
+export { contextRunPlanner, ContextRunPlanner } from './ContextRunPlanner'
 export type { PlanAgentIntentInput } from './IntentPlanner'
-export { buildIntentLedger, planAgentIntent } from './IntentPlanner'
+export { agentIntentPlanner, AgentIntentPlanner } from './IntentPlanner'
 export type { BuildPromptRunPlanInput } from './PromptRunPlanner'
-export { buildPromptRunPlan } from './PromptRunPlanner'
+export { promptRunPlanner, PromptRunPlanner } from './PromptRunPlanner'
 export type { PlanRecoveryRunInput } from './RecoveryRunPlanner'
-export { planRecoveryRun, resolveRecoveryContextOverflowAction } from './RecoveryRunPlanner'
-export type { BuildVerificationRunPlanInput } from './VerificationRunPlanner'
-export { buildVerificationRunPlan } from './VerificationRunPlanner'
+export { recoveryRunPlanner, RecoveryRunPlanner } from './RecoveryRunPlanner'

@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { SystemSearchStore } from '../../../main/system/storage/search/Store'
+import { SystemSearchStore } from '../../../main/system/storage/SearchStore'
 
 function createStore(): SystemSearchStore {
   return new SystemSearchStore()

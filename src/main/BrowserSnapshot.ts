@@ -8,7 +8,7 @@ import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import { AppError } from '@shared/error'
 import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/types'
 
-import { createBrowserWorkspaceFileAccess } from './browser/BrowserWorkspaceFileAccess'
+import { createBrowserWorkspaceFileAccess } from './BrowserWorkspaceFileAccess'
 import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
 import type { WorkspaceRootService } from './workspace/domain'
 

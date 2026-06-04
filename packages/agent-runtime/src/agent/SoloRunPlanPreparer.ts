@@ -11,8 +11,8 @@ import type {
 } from '@velaros/core/types'
 
 import {
+  agentRunPlanComposer,
   type AgentRunPlan,
-  buildAgentRunPlan,
   type BuildAgentRunPlanInput,
 } from './control-plane'
 import { createInternalFollowUpMessage } from './history'
@@ -122,7 +122,7 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
       entry.tools.map((tool) => tool.name)
     ),
   })
-  const runPlan = buildAgentRunPlan({
+  const runPlan = agentRunPlanComposer.build({
     turn: input.turn,
     history: input.history,
     roleRuntime: {

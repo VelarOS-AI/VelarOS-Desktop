@@ -8,10 +8,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildVerificationRunPlan } from '@velaros/agent-runtime'
+import { agentRunPlanComposer } from '@velaros/agent-runtime'
 
 test('buildVerificationRunPlan maps read mutate and verification intent to minimum actions', () => {
-  const verification = buildVerificationRunPlan({
+  const verification = agentRunPlanComposer.buildVerification({
     requiresEvidence: true,
     requiresWorkspaceRead: true,
     requiresMutation: true,
@@ -28,7 +28,7 @@ test('buildVerificationRunPlan maps read mutate and verification intent to minim
 })
 
 test('buildVerificationRunPlan does not require a finishing gate without verification intent', () => {
-  const verification = buildVerificationRunPlan({
+  const verification = agentRunPlanComposer.buildVerification({
     requiresEvidence: false,
     requiresWorkspaceRead: false,
     requiresMutation: false,

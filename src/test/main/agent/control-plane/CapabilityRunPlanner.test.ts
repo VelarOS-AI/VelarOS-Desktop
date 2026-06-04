@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { planCapabilityRun } from '@velaros/agent-runtime'
+import { capabilityRunPlanner } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
@@ -52,7 +52,7 @@ test('planCapabilityRun preloads workspace inspection and forces tool_find', () 
     },
   ]
 
-  const plan = planCapabilityRun({
+  const plan = capabilityRunPlanner.plan({
     messages: [user('去读代码，根据当前系统实现判断')],
     runProfile: 'balanced',
     configuredTools: [
@@ -94,7 +94,7 @@ test('planCapabilityRun preloads workspace inspection and forces tool_find', () 
 })
 
 test('planCapabilityRun does not pass illegal forced toolChoice when discovery tool is dropped', () => {
-  const plan = planCapabilityRun({
+  const plan = capabilityRunPlanner.plan({
     messages: [user('去读代码')],
     runProfile: 'balanced',
     configuredTools: [],
@@ -126,7 +126,7 @@ test('planCapabilityRun does not pass illegal forced toolChoice when discovery t
 test('planCapabilityRun reports newly evicted page-in tools as schema budget page faults', () => {
   const largeToolNames = ['large_a', 'large_b']
   const collectorInputs: string[][] = []
-  const plan = planCapabilityRun({
+  const plan = capabilityRunPlanner.plan({
     messages: [user('你好')],
     runProfile: 'balanced',
     configuredTools: largeToolNames,
@@ -173,7 +173,7 @@ test('planCapabilityRun reports newly evicted page-in tools as schema budget pag
 test('planCapabilityRun clears page-in eviction reports when no page-in tools are dropped', () => {
   const largeToolNames = ['large_a', 'large_b']
   const collectorInputs: string[][] = []
-  const plan = planCapabilityRun({
+  const plan = capabilityRunPlanner.plan({
     messages: [user('你好')],
     runProfile: 'balanced',
     configuredTools: largeToolNames,

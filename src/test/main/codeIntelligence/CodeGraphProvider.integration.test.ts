@@ -15,7 +15,7 @@ const fixtureRoot = resolve(currentDir, '../../fixtures/codegraph-spike')
 
 test('CodeGraphProvider getNodesInFile returns function symbols', async () => {
   const { codeGraphBinaryResolver } = await import(
-    '../../../main/storage/codegraph/CodeGraphBinaryResolver'
+    '../../../main/codeIntelligence/codegraph/CodeGraphBinaryResolver'
   )
   if (!codeGraphBinaryResolver.resolve()) {
     return

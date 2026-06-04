@@ -9,14 +9,14 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { planAgentIntent } from '@velaros/agent-runtime'
+import { agentIntentPlanner } from '@velaros/agent-runtime'
 
 function user(content: string): ModelMessage {
   return { role: 'user', content }
 }
 
 test('planAgentIntent treats greetings as low complexity', () => {
-  const intent = planAgentIntent({ messages: [user('你好')] })
+  const intent = agentIntentPlanner.plan({ messages: [user('你好')] })
 
   assert.equal(intent.complexity, 'low')
   assert.equal(intent.confidence, 'low')
@@ -25,7 +25,7 @@ test('planAgentIntent treats greetings as low complexity', () => {
 })
 
 test('planAgentIntent requires workspace evidence for code reading', () => {
-  const intent = planAgentIntent({ messages: [user('去读代码，根据当前系统实现判断')] })
+  const intent = agentIntentPlanner.plan({ messages: [user('去读代码，根据当前系统实现判断')] })
 
   assert.deepEqual(intent.domains, ['workspace'])
   assert.equal(intent.complexity, 'single-domain')
@@ -35,7 +35,7 @@ test('planAgentIntent requires workspace evidence for code reading', () => {
 })
 
 test('planAgentIntent requires mutation and verification for fixes', () => {
-  const intent = planAgentIntent({ messages: [user('修一下这个 bug，然后跑测试验证')] })
+  const intent = agentIntentPlanner.plan({ messages: [user('修一下这个 bug，然后跑测试验证')] })
 
   assert.deepEqual(intent.domains, ['workspace'])
   assert.equal(intent.requiresMutation, true)
@@ -43,7 +43,7 @@ test('planAgentIntent requires mutation and verification for fixes', () => {
 })
 
 test('planAgentIntent requires discovery for uncertain capability requests', () => {
-  const intent = planAgentIntent({
+  const intent = agentIntentPlanner.plan({
     messages: [user('我不确定需要哪个工具，帮我处理这个复杂任务')],
   })
 
@@ -54,7 +54,7 @@ test('planAgentIntent requires discovery for uncertain capability requests', () 
 })
 
 test('planAgentIntent keeps concrete domains while marking uncertainty', () => {
-  const intent = planAgentIntent({
+  const intent = agentIntentPlanner.plan({
     messages: [user('我不确定怎么修这个复杂 bug，然后跑测试验证')],
   })
 
@@ -66,7 +66,7 @@ test('planAgentIntent keeps concrete domains while marking uncertainty', () => {
 })
 
 test('planAgentIntent marks browser and office request as multi-domain', () => {
-  const intent = planAgentIntent({
+  const intent = agentIntentPlanner.plan({
     messages: [user('打开 localhost:3000 检查页面，然后生成一个 PPT 保存到项目里')],
   })
 

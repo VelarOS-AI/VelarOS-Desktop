@@ -2,14 +2,20 @@ import type { ModelMessage } from 'ai'
 
 import type { RunProfileSelectionId } from '@velaros/core/types'
 
-import type { AgentRunPlan, AgentRuntimePlan } from './AgentRunPlan'
-import { buildAgentRunPlanLedger } from './AgentRunPlanLedgerPlanner'
-import { planCapabilityRun, type PlanCapabilityRunInput } from './CapabilityRunPlanner'
-import { planContextRun } from './ContextRunPlanner'
-import { planAgentIntent } from './IntentPlanner'
-import { buildPromptRunPlan } from './PromptRunPlanner'
-import { planRecoveryRun, type WorkspaceEvidenceSnapshot } from './RecoveryRunPlanner'
-import { buildVerificationRunPlan } from './VerificationRunPlanner'
+import type { AgentRunPlan, AgentRuntimePlan, VerificationRunPlan } from './AgentRunPlan'
+import { agentRunPlanLedgerComposer } from './AgentRunPlanLedgerPlanner'
+import { capabilityRunPlanner, type PlanCapabilityRunInput } from './CapabilityRunPlanner'
+import { contextRunPlanner } from './ContextRunPlanner'
+import { agentIntentPlanner } from './IntentPlanner'
+import { promptRunPlanner } from './PromptRunPlanner'
+import { recoveryRunPlanner, type WorkspaceEvidenceSnapshot } from './RecoveryRunPlanner'
+
+export interface BuildVerificationRunPlanInput {
+  requiresEvidence: boolean
+  requiresWorkspaceRead: boolean
+  requiresMutation: boolean
+  requiresVerification: boolean
+}
 
 export interface BuildAgentRunPlanInput
   extends Omit<PlanCapabilityRunInput, 'messages' | 'runProfile' | 'toolSchemaCharBudget'> {
@@ -19,52 +25,75 @@ export interface BuildAgentRunPlanInput
   workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
 }
 
-function buildAgentRunPlan(input: BuildAgentRunPlanInput): AgentRunPlan {
-  const intent = planAgentIntent({ messages: input.history })
-  const context = planContextRun({
-    model: input.roleRuntime.model,
-    contextWindow: input.roleRuntime.contextWindow,
-    toolSchemaChars: input.toolSchemaChars,
-  })
-  const capabilities = planCapabilityRun({
-    ...input,
-    messages: input.history,
-    runProfile: input.roleRuntime.runProfile,
-    toolSchemaCharBudget: context.toolSchemaCharBudget,
-  })
-  const recovery = planRecoveryRun({
-    forcedToolChoice: capabilities.forcedToolChoice,
-    pageFaults: capabilities.pageFaults,
-    requiresWorkspaceEvidence: intent.requiresWorkspaceRead,
-    workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
-  })
-  const prompt = buildPromptRunPlan({
-    runProfile: input.roleRuntime.runProfile,
-    bootstrapReminder: capabilities.bootstrapReminder,
-    pageFaults: capabilities.pageFaults,
-    recovery,
-  })
-  const verification = buildVerificationRunPlan(intent)
-  const ledger = buildAgentRunPlanLedger({
-    intent,
-    context,
-    capabilities,
-    recovery,
-    workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
-  })
+class AgentRunPlanComposer {
+  public buildVerification(input: BuildVerificationRunPlanInput): VerificationRunPlan {
+    const minimumActions: VerificationRunPlan['minimumActions'] = []
+    if (input.requiresWorkspaceRead) {
+      minimumActions.push('read-workspace')
+    }
+    if (input.requiresMutation) {
+      minimumActions.push('inspect-diff')
+    }
+    if (input.requiresVerification) {
+      minimumActions.push('run-targeted-tests')
+    }
 
-  return {
-    id: `agent-run-plan:${input.turn}`,
-    turn: input.turn,
-    intent,
-    runtime: input.roleRuntime,
-    capabilities,
-    context,
-    prompt,
-    recovery,
-    verification,
-    ledger,
+    return {
+      evidenceRequired: input.requiresEvidence,
+      minimumActions,
+      finishingGate: input.requiresVerification ? 'auto-verify' : 'none',
+    }
+  }
+
+  public build(input: BuildAgentRunPlanInput): AgentRunPlan {
+    const intent = agentIntentPlanner.plan({ messages: input.history })
+    const context = contextRunPlanner.plan({
+      model: input.roleRuntime.model,
+      contextWindow: input.roleRuntime.contextWindow,
+      toolSchemaChars: input.toolSchemaChars,
+    })
+    const capabilities = capabilityRunPlanner.plan({
+      ...input,
+      messages: input.history,
+      runProfile: input.roleRuntime.runProfile,
+      toolSchemaCharBudget: context.toolSchemaCharBudget,
+    })
+    const recovery = recoveryRunPlanner.plan({
+      forcedToolChoice: capabilities.forcedToolChoice,
+      pageFaults: capabilities.pageFaults,
+      requiresWorkspaceEvidence: intent.requiresWorkspaceRead,
+      workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
+    })
+    const prompt = promptRunPlanner.build({
+      runProfile: input.roleRuntime.runProfile,
+      bootstrapReminder: capabilities.bootstrapReminder,
+      pageFaults: capabilities.pageFaults,
+      recovery,
+    })
+    const verification = this.buildVerification(intent)
+    const ledger = agentRunPlanLedgerComposer.build({
+      intent,
+      context,
+      capabilities,
+      recovery,
+      workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
+    })
+
+    return {
+      id: `agent-run-plan:${input.turn}`,
+      turn: input.turn,
+      intent,
+      runtime: input.roleRuntime,
+      capabilities,
+      context,
+      prompt,
+      recovery,
+      verification,
+      ledger,
+    }
   }
 }
 
-export { buildAgentRunPlan }
+const agentRunPlanComposer = new AgentRunPlanComposer()
+
+export { agentRunPlanComposer, AgentRunPlanComposer }

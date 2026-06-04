@@ -13,7 +13,7 @@ import type { Embeddings } from '../storage'
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'
 
-import { memoryQueryHelper, type RankedMemoryCandidate } from './Helper'
+import { memoryQueryHelper, type RankedMemoryCandidate } from './QueryHelper'
 
 const log = logRuntime.tag('MemoryQuery')
 

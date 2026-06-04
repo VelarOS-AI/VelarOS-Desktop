@@ -2,7 +2,7 @@ import type { ScopedLog } from '@velaros/core/logger'
 
 import type { ContextDegradeAction } from './ContextDegradeLadder'
 import type { RecoveryRunPlan } from './control-plane'
-import { resolveRecoveryContextOverflowAction } from './control-plane'
+import { recoveryRunPlanner } from './control-plane'
 import { isContextOverflowError } from './retry'
 import type { StreamTurnResult } from './StreamTurn'
 
@@ -41,7 +41,7 @@ async function executeSoloStreamTurnWithContextRecovery<TExecutor>(
 
       let stateChanged = false
       while (!stateChanged) {
-        const action = resolveRecoveryContextOverflowAction(input.recovery, overflowAttempt)
+        const action = recoveryRunPlanner.resolveContextOverflowAction(input.recovery, overflowAttempt)
         overflowAttempt += 1
         if (action.kind === 'surrender') {
           input.log.error('solo loop exhausted context degrade ladder; surrendering', {

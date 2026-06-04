@@ -13,10 +13,11 @@ export {
 export type { ResolvedSubAgentTypeConfig } from './SubAgentTypeRouting'
 export {
   mapSubAgentWorkerPhase,
+  mapTeamWorkerRole,
+  mapTeamWorkerRouteCategory,
   resolveSubAgentTypeConfig,
   SubAgentTypeToWorkerType,
 } from './SubAgentTypeRouting'
-export { mapTeamWorkerRole, mapTeamWorkerRouteCategory } from './WorkerRouting'
 export {
   WriteLeaseCoordinator as TeamWriteLeaseCoordinator,
   WriteLeaseCoordinator,

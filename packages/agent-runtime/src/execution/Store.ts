@@ -1,20 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs'
 
 import { logRuntime } from '@velaros/core/logger'
+import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
 import type {
+  ExecutionPlanView,
   ExecutionEventRecord,
   ExecutionRecord,
+  ExecutionTaskExecutionAdvice,
+  ExecutionTaskPlanStepStatus,
   ExecutionTaskRecord,
   StreamExecutionGraphPayload,
   StreamStatePayload,
 } from '@velaros/core/types'
-import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
-
-import { ExecutionDebugPayloadBuilder } from './debug-payload'
-
-const PERSIST_THROTTLE_MS = 250
-const log = logRuntime.tag('ExecutionStore')
 
 type ExecutionStateListener = (payload: StreamStatePayload) => void
 type ExecutionDebugListener = (payload: StreamExecutionGraphPayload) => void
@@ -24,7 +23,163 @@ type AppendExecutionEventInput = Omit<ExecutionEventRecord, 'id' | 'executionId'
   timestamp?: number
 }
 
-let executionEventCounter = 0
+/**
+ * 调试图载荷构造器。
+ *
+ * 把 ExecutionRecord 转成调试面板需要的扁平化结构：
+ * - 计划视图选用「拥有执行计划的最具体祖先任务」作为视图，
+ *   保证子任务运行时仍能看到父任务的整体计划。
+ * - 活跃步骤标识优先采用绑定子任务的步骤，然后是推荐动作，最后才退化到运行或委派状态。
+ * - 事件只取最近 80 条，避免长执行的调试载荷过大。
+ */
+class ExecDebugPayload {
+  public build(execution: ExecutionRecord): StreamExecutionGraphPayload {
+    const currentTaskId = execution.currentTaskId
+    const currentTask = execution.tasks.find((task) => task.id === currentTaskId)!
+    const currentExecutionAdvice = this.buildExecutionAdvice(currentTask)
+
+    return {
+      kind: 'execution-graph',
+      executionId: execution.id,
+      sourceSessionId: execution.sourceSessionId,
+      status: execution.status,
+      currentTaskId,
+      currentRecommendedAction: (toNullable(currentTask.recommendedAction)),
+      currentExecutionAdvice,
+      planView: this.buildPlanView(execution, currentTask),
+      roleId: execution.roleId,
+      roleLabel: execution.roleLabel,
+      tasks: execution.tasks,
+      events: execution.events.slice(-80),
+    }
+  }
+
+  private buildPlanView(
+    execution: ExecutionRecord,
+    currentTask: ExecutionTaskRecord
+  ): Nullable<ExecutionPlanView> {
+    const taskById = new Map(execution.tasks.map((task) => [task.id, task]))
+    const planOwnerTask =
+      toNullable(this.resolvePlanOwnerTask(currentTask, taskById) ??
+      execution.tasks.find((task) => !task.executionPlan.isEmpty))
+
+    if (!planOwnerTask || planOwnerTask.executionPlan.isEmpty) {
+      return null
+    }
+
+    const statusById = new Map(planOwnerTask.executionPlan.map((step) => [step.id, step.status]))
+    const activeStepId = this.resolveActiveStepId(planOwnerTask, currentTask)
+    const steps = planOwnerTask.executionPlan.map((step) => {
+      const linkedTask = step.taskId ? taskById.get(step.taskId)! : null
+      const blockedBy = step.dependsOn.filter((dependencyId) => {
+        const dependencyStatus = statusById.get(dependencyId)!
+        return dependencyStatus !== 'completed' && dependencyStatus !== 'skipped'
+      })
+
+      return {
+        ...step,
+        active: step.id === activeStepId || (currentTask ? step.taskId === currentTask.id : false),
+        blockedBy,
+        linkedTaskTitle: (toNullable(linkedTask?.title)),
+        linkedTaskStatus: (toNullable(linkedTask?.status)),
+      }
+    })
+
+    return {
+      taskId: planOwnerTask.id,
+      taskTitle: planOwnerTask.title,
+      activeStepId,
+      steps,
+      summary: {
+        total: steps.length,
+        pending: this.countStepsByStatus(steps, 'pending'),
+        delegated: this.countStepsByStatus(steps, 'delegated'),
+        running: this.countStepsByStatus(steps, 'running'),
+        completed: this.countStepsByStatus(steps, 'completed'),
+        failed: this.countStepsByStatus(steps, 'failed'),
+        skipped: this.countStepsByStatus(steps, 'skipped'),
+      },
+      recommendedAction: planOwnerTask.recommendedAction,
+      executionAdvice: this.buildExecutionAdvice(planOwnerTask),
+    }
+  }
+
+  private resolvePlanOwnerTask(
+    currentTask: ExecutionTaskRecord,
+    taskById: Map<string, ExecutionTaskRecord>
+  ): Nullable<ExecutionTaskRecord> {
+    let cursor: Nullable<ExecutionTaskRecord> = currentTask
+    while (cursor) {
+      const isLinkedCurrentTask = currentTask.linkedPlanStepId && cursor.id === currentTask.id
+      if (!cursor.executionPlan.isEmpty && !isLinkedCurrentTask) {
+        return cursor
+      }
+
+      if (!cursor.parentTaskId) {
+        break
+      }
+      cursor = toNullable(taskById.get(cursor.parentTaskId))
+    }
+
+    return !currentTask.executionPlan.isEmpty ? currentTask : null
+  }
+
+  private resolveActiveStepId(
+    planOwnerTask: ExecutionTaskRecord,
+    currentTask: ExecutionTaskRecord
+  ): Nullable<string> {
+    const currentLinkedStep =
+      currentTask.parentTaskId === planOwnerTask.id ? currentTask.linkedPlanStepId : null
+
+    return (
+      toNullable(currentLinkedStep ??
+      planOwnerTask.recommendedAction?.planStepId ??
+      planOwnerTask.executionPlan.find((step) => step.status === 'running')?.id ??
+      planOwnerTask.executionPlan.find((step) => step.status === 'delegated')?.id)
+    )
+  }
+
+  private countStepsByStatus(
+    steps: Array<{ status: ExecutionTaskPlanStepStatus }>,
+    status: ExecutionTaskPlanStepStatus
+  ): number {
+    return steps.filter((step) => step.status === status).length
+  }
+
+  private buildExecutionAdvice(
+    task: Nullable<ExecutionTaskRecord>
+  ): Nullable<ExecutionTaskExecutionAdvice> {
+    if (!task?.recommendedAction) {
+      return null
+    }
+
+    const recommendedAction = task.recommendedAction
+
+    return {
+      mode:
+        recommendedAction.kind === 'self'
+          ? 'auto-continue'
+          : recommendedAction.kind === 'delegate'
+            ? 'prompt-delegation'
+            : recommendedAction.kind === 'wait'
+              ? 'wait'
+              : 'completed',
+      planStepId: recommendedAction.planStepId,
+      roleId: recommendedAction.roleId,
+      title: recommendedAction.title,
+      objective: recommendedAction.objective,
+      reason:
+        recommendedAction.kind === 'self'
+          ? '当前节点还有可由当前角色继续推进的步骤。'
+          : recommendedAction.kind === 'delegate'
+            ? '当前节点下一步应派发给下游角色处理。'
+            : recommendedAction.kind === 'wait'
+              ? '当前节点仍在等待前置步骤完成。'
+              : '当前节点的执行计划已经全部完成。',
+      blockingStepIds: recommendedAction.blockingStepIds,
+    }
+  }
+}
 
 interface ExecutionStoreOptions {
   /** 是否将执行记录写入磁盘。 */
@@ -50,6 +205,8 @@ interface PersistedExecutionStoreFile {
  * 它还保存 executionId 级别的 state/debug listener，让领域层不直接依赖 renderer。
  */
 class ExecutionStore {
+  private readonly persistThrottleMs = 250
+
   /** executionId -> record。 */
   private readonly executions = new Map<string, ExecutionRecord>()
   /** executionId -> state stream listener。 */
@@ -57,7 +214,7 @@ class ExecutionStore {
   /** executionId -> debug graph listener。 */
   private readonly executionDebugListeners = new Map<string, ExecutionDebugListener>()
   /** 把 ExecutionRecord 转成 renderer 调试图 payload。 */
-  private readonly debugPayloadBuilder = new ExecutionDebugPayloadBuilder()
+  private readonly debugPayloadBuilder = new ExecDebugPayload()
   /** persist=false 时为空。 */
   private readonly persistencePath: Nullable<string>
   /** 当前时间函数。 */
@@ -70,6 +227,8 @@ class ExecutionStore {
   private persistPromise: Nullable<Promise<void>> = null
   /** 标记是否已 dispose；dispose 之后拒绝再排新的 persist 任务。 */
   private disposed = false
+  private readonly log = logRuntime.tag('ExecutionStore')
+  private executionEventCounter = 0
 
   constructor(options: ExecutionStoreOptions = {}) {
     if (options.persist && !options.persistencePath) {
@@ -141,9 +300,9 @@ class ExecutionStore {
 
   /** 追加执行事件，并返回补齐 id/timestamp 后的事件记录。 */
   public appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord {
-    executionEventCounter += 1
+    this.executionEventCounter += 1
     const event: ExecutionEventRecord = {
-      id: `execution-event-${this.now()}-${executionEventCounter}`,
+      id: `execution-event-${this.now()}-${this.executionEventCounter}`,
       executionId,
       timestamp: input.timestamp ?? this.now(),
       kind: input.kind,
@@ -233,7 +392,7 @@ class ExecutionStore {
           this.executions.set(execution.id, execution)
         })
     } catch (error) {
-      log.warn('读取已持久化执行记录失败，清空内存记录', { error })
+      this.log.warn('读取已持久化执行记录失败，清空内存记录', { error })
       this.executions.clear()
     }
   }
@@ -296,9 +455,9 @@ class ExecutionStore {
     message: string,
     timestamp: number
   ): ExecutionEventRecord {
-    executionEventCounter += 1
+    this.executionEventCounter += 1
     return {
-      id: `execution-event-${timestamp}-${executionEventCounter}`,
+      id: `execution-event-${timestamp}-${this.executionEventCounter}`,
       executionId: execution.id,
       timestamp,
       kind: 'execution-status-changed',
@@ -316,7 +475,7 @@ class ExecutionStore {
   }
 
   /**
-   * 节流持久化：合并 PERSIST_THROTTLE_MS 内的多次变更只写一次磁盘。
+   * 节流持久化：合并 persistThrottleMs 内的多次变更只写一次磁盘。
    *
    * 高频路径（appendEvent / updateTask）每次都触发同步写入会成为热点；
    * 这里改为合并写入并通过共享原子写 helper 保护磁盘内容完整性。
@@ -331,11 +490,11 @@ class ExecutionStore {
       return
     }
 
-    this.pendingPersistTimer = this.timers.after(PERSIST_THROTTLE_MS, () => {
+    this.pendingPersistTimer = this.timers.after(this.persistThrottleMs, () => {
       this.pendingPersistTimer = null
       this.persistPromise = this.persistExecutions().catch((error) => {
         // 持久化失败不应阻塞进程，但要让运维通过日志感知。
-        logRuntime.tag('ExecutionStore').warn('failed to persist executions', { error })
+        this.log.warn('failed to persist executions', { error })
       })
     }, { unref: true })
   }
@@ -352,7 +511,7 @@ class ExecutionStore {
       this.pendingPersistTimer = null
       // 节流期间已积累变更，需要在退出前立即写一次。
       this.persistPromise = this.persistExecutions().catch((error) => {
-        logRuntime.tag('ExecutionStore').warn('failed to flush executions on dispose', { error })
+        this.log.warn('failed to flush executions on dispose', { error })
       })
     }
 
@@ -404,5 +563,9 @@ class ExecutionStore {
   }
 }
 
-export { ExecutionStore }
+export {
+  ExecDebugPayload,
+  ExecDebugPayload as ExecutionDebugPayloadBuilder,
+  ExecutionStore,
+}
 export type { AppendExecutionEventInput, ExecutionStoreOptions }

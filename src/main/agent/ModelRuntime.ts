@@ -6,7 +6,7 @@ import {
   type ResolvedAgentModelRuntime,
 } from '@velaros/model-runtime'
 
-import type { ExecutionEventBus } from '../../execution/Events'
+import type { ExecutionEventBus } from '../execution/Events'
 
 /**
  * 主进程智能体运行时桥接。

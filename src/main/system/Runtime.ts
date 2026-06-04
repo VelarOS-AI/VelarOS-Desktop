@@ -18,7 +18,7 @@ import { ProcessMetrics } from './storage/process/Metrics'
 import { PortStore } from './storage/process/Ports'
 import { ProcessStore } from './storage/process/Processes'
 import { ProjectDiscovery } from './storage/Projects'
-import { SystemSearchStore } from './storage/search/Store'
+import { SystemSearchStore } from './storage/SearchStore'
 
 interface SystemRuntimeDesktopActions {
   openLightPath?: (path: string) => Promise<void>

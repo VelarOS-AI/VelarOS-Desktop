@@ -1,8 +1,10 @@
 import type { ModelMessage } from 'ai'
 
-import { compactToolInputForModel } from '@velaros/core/utils/toolResultSerialization'
-
-import { agentToolResultHelper } from '../tool-result'
+import {
+  compactToolInputForModel,
+  extractSerializationHintsFromToolInput,
+  serializeToolResultForModel,
+} from '@velaros/core/utils/toolResultSerialization'
 
 interface AgentTurnToolResult {
   toolCallId: string
@@ -38,6 +40,17 @@ type AssistantRawContentPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
+
+class ToolResults {
+  public serializeForModel(result: unknown, toolInput?: unknown): string {
+    return serializeToolResultForModel(
+      result,
+      extractSerializationHintsFromToolInput(toolInput) || undefined
+    )
+  }
+}
+
+const agentToolResultHelper = new ToolResults()
 
 /**
  * 轮次历史：把单轮产物落到模型消息历史。
@@ -174,6 +187,6 @@ class TurnHistory {
   }
 }
 
-export { TurnHistory }
+export { TurnHistory, agentToolResultHelper, ToolResults }
 export type { AgentTurnToolExecutor, AgentTurnToolResult }
-export { TurnHistory as AgentTurnHistoryHelper }
+export { TurnHistory as AgentTurnHistoryHelper, ToolResults as AgentToolResultHelper }

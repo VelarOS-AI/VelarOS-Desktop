@@ -26,7 +26,7 @@ import {
   toPortableRelativePath,
 } from '@shared/utils/PathContainmentHelper'
 
-import { createBrowserWorkspaceFileAccess } from '../../browser/BrowserWorkspaceFileAccess'
+import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
 import { type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
 

@@ -5,7 +5,7 @@ import type {
   WorkspaceRootEntry,
 } from '@shared/types'
 
-import { env } from '../../env/schema'
+import { env } from '../../EnvSchema'
 import type { WorkspaceRootService } from '../../workspace/domain'
 
 /**

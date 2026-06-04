@@ -1,21 +1,23 @@
 import { AppError } from '@velaros/core/error'
+import type { BrowserRecipeSkeleton } from '@velaros/core/types'
+import type { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
 
-import { isSameBrowserOrigin } from './RecipePaths'
+import { createArtifactManager, getActiveBrowserContext } from './Context'
 import {
   type BrowserRecipeRunStepResult,
   buildRecipeExecutionPlan,
 } from './RecipePlan'
-import { readCurrentBrowserRecipeSkeleton } from './RecipeReader'
+import { browserRecipeReader } from './RecipeReader'
+import { isSameBrowserOrigin } from './RecipePaths'
 import {
   buildBrowserRecipeRunRecord,
   writeBrowserRecipeRunRecord,
 } from './RecipeRecords'
-import { saveBrowserRecipeRunSnapshot } from './RecipeSnapshots'
 import { executeBrowserRecipeSteps } from './RecipeSteps'
 import type { ToolContext } from './Types'
 
 /** 执行 recipe skeleton 的入参。 */
-interface RunBrowserRecipeSkeletonInput {
+export interface RunBrowserRecipeSkeletonInput {
   /** recipes/xxx.json 路径。 */
   path: string
   /** recipe input.name -> 输入值。 */
@@ -34,125 +36,181 @@ interface RunBrowserRecipeSkeletonInput {
   runName?: string
 }
 
+type BrowserRecipeRunSnapshot = Awaited<
+  ReturnType<BrowserWorkspaceArtifactManager['savePageSnapshot']>
+>
+
 /** 读取、预检并执行 browser recipe skeleton。 */
-export async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ctx: ToolContext) {
-  ctx.abortSignal.throwIfAborted()
+class BrowserRecipeRunner {
+  private readonly inspectMaxTextChars = 20_000
 
-  const { path, inputs, maxSteps, dryRun, stopOnMiss, saveRun, saveSnapshots, runName } = input
-  const startedAt = Date.now()
-  // 读取 recipe 时会校验路径在 recipes/ 下，并确认 recipe 属于当前站点 origin。
-  const { path: recipePath, recipe } = await readCurrentBrowserRecipeSkeleton(path, ctx)
-  const providedInputs = inputs ?? {}
-  // 真实执行和 dryRun 都先构建计划，统一处理输入缺失、条件和 maxSteps。
-  const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
-  if (!executionPlan.missingInputs.isEmpty && !dryRun) {
-    throw new AppError(
-      'VALIDATION',
-      `recipe 输入缺失：${executionPlan.missingInputs.map((missingInput) => missingInput.name).join(', ')}`
-    )
-  }
-  let beforeSnapshot = null
-  let afterSnapshot = null
-  let snapshotSaveSkippedReason: Nullable<string> = null
-  const shouldSaveSnapshots = !dryRun && (saveSnapshots ?? true)
+  public async runSkeleton(input: RunBrowserRecipeSkeletonInput, ctx: ToolContext) {
+    ctx.abortSignal.throwIfAborted()
 
-  // 真实执行前保存 before snapshot，方便比较自动化前后页面。
-  if (shouldSaveSnapshots) {
-    const result = await saveBrowserRecipeRunSnapshot({
+    const { path, inputs, maxSteps, dryRun, stopOnMiss, saveRun, saveSnapshots, runName } = input
+    const startedAt = Date.now()
+    const { path: recipePath, recipe } = await browserRecipeReader.readRecipeSkeleton(path, ctx)
+    const providedInputs = inputs ?? {}
+    const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
+    if (!executionPlan.missingInputs.isEmpty && !dryRun) {
+      throw new AppError(
+        'VALIDATION',
+        `recipe 输入缺失：${executionPlan.missingInputs.map((missingInput) => missingInput.name).join(', ')}`
+      )
+    }
+    let beforeSnapshot = null
+    let afterSnapshot = null
+    let snapshotSaveSkippedReason: Nullable<string> = null
+    const shouldSaveSnapshots = !dryRun && (saveSnapshots ?? true)
+
+    if (shouldSaveSnapshots) {
+      const result = await this.saveRunSnapshot({
+        ctx,
+        recipe,
+        runName,
+        startedAt,
+        suffix: 'before',
+        originMismatchMessage: '执行前页面已不在 recipe 同源网站，未保存 before snapshot。',
+      })
+      beforeSnapshot = result.snapshot
+      snapshotSaveSkippedReason = result.skippedReason
+    }
+
+    const stepResults: BrowserRecipeRunStepResult[] =
+      dryRun
+        ? [...executionPlan.previewStepResults]
+        : await executeBrowserRecipeSteps(
+            {
+              stepPlan: executionPlan.stepPlan,
+              stopOnMiss,
+            },
+            ctx
+          )
+
+    const finishedAt = Date.now()
+    const currentContext = ctx.browser.getContext()
+
+    if (
+      shouldSaveSnapshots &&
+      currentContext &&
+      isSameBrowserOrigin(currentContext.url, recipe.url)
+    ) {
+      const result = await this.saveRunSnapshot({
+        ctx,
+        recipe,
+        runName,
+        startedAt,
+        suffix: 'after',
+        originMismatchMessage: '执行后页面已切换到不同网站，未保存 after snapshot。',
+      })
+      afterSnapshot = result.snapshot
+      snapshotSaveSkippedReason = snapshotSaveSkippedReason || result.skippedReason
+    } else if (shouldSaveSnapshots && currentContext) {
+      snapshotSaveSkippedReason =
+        snapshotSaveSkippedReason || '执行后页面已切换到不同网站，未保存 after snapshot。'
+    }
+
+    const snapshotArtifacts = {
+      before: (toNullable(beforeSnapshot?.artifact)),
+      after: (toNullable(afterSnapshot?.artifact)),
+    }
+    const runRecord = buildBrowserRecipeRunRecord({
+      recipePath,
+      recipe,
+      dryRun: !!dryRun,
+      startedAt,
+      finishedAt,
+      activeBrowserContext: currentContext,
+      executionPlan,
+      stepResults,
+      snapshotArtifacts,
+      snapshotSaveSkippedReason,
+    })
+    const { runArtifact, runSaveSkippedReason } = await writeBrowserRecipeRunRecord({
       ctx,
       recipe,
+      runRecord,
+      currentContext,
+      dryRun: !!dryRun,
+      saveRun,
       runName,
-      startedAt,
-      suffix: 'before',
-      originMismatchMessage: '执行前页面已不在 recipe 同源网站，未保存 before snapshot。',
     })
-    beforeSnapshot = result.snapshot
-    snapshotSaveSkippedReason = result.skippedReason
+
+    return {
+      path: recipePath,
+      url: recipe.url,
+      title: recipe.title,
+      executableStepCount: runRecord.executableStepCount,
+      executedStepCount: runRecord.executedStepCount,
+      readyStepCount: runRecord.readyStepCount,
+      missingInputCount: runRecord.missingInputCount,
+      skippedStepCount: runRecord.skippedStepCount,
+      requiredInputNames: runRecord.requiredInputNames,
+      optionalInputNames: runRecord.optionalInputNames,
+      unusedInputNames: runRecord.unusedInputNames,
+      missingInputs: runRecord.missingInputs,
+      dryRun: !!dryRun,
+      snapshotArtifacts: runRecord.snapshotArtifacts,
+      snapshotSaveSkippedReason,
+      runArtifact,
+      runSaveSkippedReason,
+      stepResults,
+    }
   }
 
-  // dryRun 只返回预览；真实执行才会逐步调用 browser.performTargetAction。
-  const stepResults: BrowserRecipeRunStepResult[] =
-    dryRun
-      ? [...executionPlan.previewStepResults]
-      : await executeBrowserRecipeSteps(
-          {
-            stepPlan: executionPlan.stepPlan,
-            stopOnMiss,
-          },
-          ctx
-        )
-
-  const finishedAt = Date.now()
-  const currentContext = ctx.browser.getContext()
-
-  // 执行后仍在同源站点时保存 after snapshot；跨站跳转时不写入新站点工区。
-  if (
-    shouldSaveSnapshots &&
-    currentContext &&
-    isSameBrowserOrigin(currentContext.url, recipe.url)
-  ) {
-    const result = await saveBrowserRecipeRunSnapshot({
-      ctx,
-      recipe,
-      runName,
-      startedAt,
-      suffix: 'after',
-      originMismatchMessage: '执行后页面已切换到不同网站，未保存 after snapshot。',
-    })
-    afterSnapshot = result.snapshot
-    snapshotSaveSkippedReason = snapshotSaveSkippedReason || result.skippedReason
-  } else if (shouldSaveSnapshots && currentContext) {
-    snapshotSaveSkippedReason =
-      snapshotSaveSkippedReason || '执行后页面已切换到不同网站，未保存 after snapshot。'
+  private buildRunArtifactName(
+    recipe: BrowserRecipeSkeleton,
+    runName: string | undefined,
+    startedAt: number,
+    suffix: string
+  ): string {
+    const baseName = runName || `${recipe.title || 'recipe'}-${new Date(startedAt).toISOString()}`
+    return `${baseName}-${suffix}`
   }
 
-  const snapshotArtifacts = {
-    before: (toNullable(beforeSnapshot?.artifact)),
-    after: (toNullable(afterSnapshot?.artifact)),
-  }
-  // 汇总执行计划、步骤结果和 snapshot 元数据，作为 runs/ 的持久化内容。
-  const runRecord = buildBrowserRecipeRunRecord({
-    recipePath,
-    recipe,
-    dryRun: !!dryRun,
-    startedAt,
-    finishedAt,
-    activeBrowserContext: currentContext,
-    executionPlan,
-    stepResults,
-    snapshotArtifacts,
-    snapshotSaveSkippedReason,
-  })
-  // dryRun/saveRun=false/跨 origin 都可能跳过写 run record，并返回原因。
-  const { runArtifact, runSaveSkippedReason } = await writeBrowserRecipeRunRecord({
-    ctx,
-    recipe,
-    runRecord,
-    currentContext,
-    dryRun: !!dryRun,
-    saveRun,
-    runName,
-  })
+  private async saveRunSnapshot(input: {
+    ctx: ToolContext
+    recipe: BrowserRecipeSkeleton
+    runName?: string
+    startedAt: number
+    suffix: 'before' | 'after'
+    originMismatchMessage: string
+  }): Promise<{
+    snapshot: Nullable<BrowserRecipeRunSnapshot>
+    skippedReason: Nullable<string>
+  }> {
+    try {
+      const inspection = await input.ctx.browser.inspectPage({
+        maxTextChars: this.inspectMaxTextChars,
+      })
+      const context = getActiveBrowserContext(input.ctx)
+      if (!isSameBrowserOrigin(context.url, input.recipe.url)) {
+        return {
+          snapshot: null,
+          skippedReason: input.originMismatchMessage,
+        }
+      }
 
-  return {
-    path: recipePath,
-    url: recipe.url,
-    title: recipe.title,
-    executableStepCount: runRecord.executableStepCount,
-    executedStepCount: runRecord.executedStepCount,
-    readyStepCount: runRecord.readyStepCount,
-    missingInputCount: runRecord.missingInputCount,
-    skippedStepCount: runRecord.skippedStepCount,
-    requiredInputNames: runRecord.requiredInputNames,
-    optionalInputNames: runRecord.optionalInputNames,
-    unusedInputNames: runRecord.unusedInputNames,
-    missingInputs: runRecord.missingInputs,
-    dryRun: !!dryRun,
-    snapshotArtifacts: runRecord.snapshotArtifacts,
-    snapshotSaveSkippedReason,
-    runArtifact,
-    runSaveSkippedReason,
-    stepResults,
+      const snapshot = await createArtifactManager(input.ctx).savePageSnapshot({
+        context,
+        inspection,
+        name: this.buildRunArtifactName(input.recipe, input.runName, input.startedAt, input.suffix),
+        overwrite: true,
+      })
+
+      return {
+        snapshot,
+        skippedReason: null,
+      }
+    } catch (error) {
+      return {
+        snapshot: null,
+        skippedReason: `保存 ${input.suffix} snapshot 失败：${AppError.getMessage(error)}`,
+      }
+    }
   }
 }
 
+const browserRecipeRunner = new BrowserRecipeRunner()
+
+export { browserRecipeRunner, BrowserRecipeRunner }

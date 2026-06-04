@@ -9,13 +9,12 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  planContextRun,
-  planRecoveryRun,
-  resolveRecoveryContextOverflowAction,
+  contextRunPlanner,
+  recoveryRunPlanner,
 } from '@velaros/agent-runtime'
 
 test('planContextRun exposes tool-schemas char budget from ContextOS allocation', () => {
-  const context = planContextRun({
+  const context = contextRunPlanner.plan({
     model: 'gpt-test',
     contextWindow: 200_000,
     toolSchemaChars: {},
@@ -29,7 +28,7 @@ test('planContextRun exposes tool-schemas char budget from ContextOS allocation'
 })
 
 test('planContextRun accounts tool schema chars as ContextOS pressure', () => {
-  const context = planContextRun({
+  const context = contextRunPlanner.plan({
     model: 'gpt-test',
     contextWindow: 10_000,
     toolSchemaChars: {
@@ -43,7 +42,7 @@ test('planContextRun accounts tool schema chars as ContextOS pressure', () => {
 })
 
 test('planRecoveryRun gives solo context overflow a deterministic ladder', () => {
-  const recovery = planRecoveryRun({ forcedToolChoice: { type: 'tool', toolName: 'tool_find' } })
+  const recovery = recoveryRunPlanner.plan({ forcedToolChoice: { type: 'tool', toolName: 'tool_find' } })
 
   assert.equal(recovery.ignoredToolChoice.enabled, true)
   assert.equal(recovery.ignoredToolChoice.maxRetries, 1)
@@ -54,14 +53,14 @@ test('planRecoveryRun gives solo context overflow a deterministic ladder', () =>
 })
 
 test('planRecoveryRun disables ignored-tool retry without a forced tool', () => {
-  const recovery = planRecoveryRun({ forcedToolChoice: undefined })
+  const recovery = recoveryRunPlanner.plan({ forcedToolChoice: undefined })
 
   assert.equal(recovery.ignoredToolChoice.enabled, false)
   assert.equal(recovery.ignoredToolChoice.maxRetries, 0)
 })
 
 test('planRecoveryRun stops when a missing capability is blocked by role boundary', () => {
-  const recovery = planRecoveryRun({
+  const recovery = recoveryRunPlanner.plan({
     forcedToolChoice: undefined,
     pageFaults: [
       {
@@ -76,7 +75,7 @@ test('planRecoveryRun stops when a missing capability is blocked by role boundar
 })
 
 test('planRecoveryRun rereads workspace when required evidence is stale', () => {
-  const recovery = planRecoveryRun({
+  const recovery = recoveryRunPlanner.plan({
     forcedToolChoice: undefined,
     requiresWorkspaceEvidence: true,
     workspaceEvidenceSnapshot: {
@@ -89,14 +88,14 @@ test('planRecoveryRun rereads workspace when required evidence is stale', () => 
 })
 
 test('resolveRecoveryContextOverflowAction reads the action from the run plan ladder', () => {
-  const recovery = planRecoveryRun({ forcedToolChoice: undefined })
+  const recovery = recoveryRunPlanner.plan({ forcedToolChoice: undefined })
   recovery.contextOverflow.ladder = [{ kind: 'surrender', level: 99 }]
 
-  assert.deepEqual(resolveRecoveryContextOverflowAction(recovery, 0), {
+  assert.deepEqual(recoveryRunPlanner.resolveContextOverflowAction(recovery, 0), {
     kind: 'surrender',
     level: 99,
   })
-  assert.deepEqual(resolveRecoveryContextOverflowAction(recovery, 99), {
+  assert.deepEqual(recoveryRunPlanner.resolveContextOverflowAction(recovery, 99), {
     kind: 'surrender',
     level: 99,
   })

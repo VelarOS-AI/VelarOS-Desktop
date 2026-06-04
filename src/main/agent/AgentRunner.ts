@@ -36,11 +36,11 @@ import type {
 } from '../workspace/domain'
 
 import { type ToolContextBuilder } from './context/ToolContext'
-import { type ModelRuntime } from './runtime/ModelRuntime'
+import { type ModelRuntime } from './ModelRuntime'
 import {
   activateToolCategoriesForTurnIntent,
   AgentSurfaceRegistry,
-} from './surfaces/AgentSurfaceProfile'
+} from './AgentSurfaceProfile'
 import type {
   AgentRunnerComponents,
   AgentRunnerDomainServices,

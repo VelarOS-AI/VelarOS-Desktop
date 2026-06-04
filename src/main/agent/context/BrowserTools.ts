@@ -1,6 +1,6 @@
 import { AppError } from '@shared/error'
 
-import { createBrowserWorkspaceFileAccess } from '../../browser/BrowserWorkspaceFileAccess'
+import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
 import type { ToolBrowserApi, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
 

@@ -10,7 +10,7 @@ import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from 
 import type { ModelAdapter } from './ModelAdapter'
 import { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
-import { Singleton } from './Singleton'
+import { Singleton } from '@velaros/core/utils/Singleton'
 import { UserJsModelAdapter } from './UserJsModelAdapter'
 
 /**

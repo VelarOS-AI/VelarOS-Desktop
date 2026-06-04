@@ -11,14 +11,14 @@ import { test } from 'bun:test'
 import type { ContextDegradeAction } from '@velaros/agent-runtime'
 import {
   executeSoloStreamTurnWithContextRecovery,
-  planRecoveryRun,
+  recoveryRunPlanner,
 } from '@velaros/agent-runtime'
 
 test('executeSoloStreamTurnWithContextRecovery retries with a fresh executor after context recovery', async () => {
   const executors = [{ id: 'initial' }, { id: 'retry' }]
   const attemptedExecutors: string[] = []
   const appliedActions: Array<ContextDegradeAction['kind']> = []
-  const recovery = planRecoveryRun({ forcedToolChoice: undefined })
+  const recovery = recoveryRunPlanner.plan({ forcedToolChoice: undefined })
   recovery.contextOverflow.ladder = [
     { kind: 'semantic-compact', level: 1 },
     { kind: 'compact-soft', level: 2, targetPercent: 60 },

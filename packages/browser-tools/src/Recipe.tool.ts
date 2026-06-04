@@ -7,14 +7,8 @@ import {
   BrowserArtifactWriteCapability,
   BrowserControlCapability,
 } from './Capabilities'
-import {
-  generateBrowserRecipeSkeleton,
-  generateBrowserRecipeSkeletonFromSnapshot,
-  readBrowserRecipeRun,
-  readBrowserRecipeSkeleton,
-  rerunBrowserRecipeFromRun,
-} from './RecipeArtifacts'
-import { runBrowserRecipeSkeleton } from './RecipeRun'
+import { browserRecipeArtifacts } from './RecipeArtifacts'
+import { browserRecipeRunner } from './RecipeRun'
 import { defineBrowserTool } from './Types'
 
 /** 基于当前页面生成 recipe skeleton 的工具。 */
@@ -115,7 +109,7 @@ const browserGenerateRecipeSkeleton = defineBrowserTool<{
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // 具体流程放在 ArtifactHelper：inspect 页面 -> 可选保存 snapshot -> 保存 recipe。
-  execute: generateBrowserRecipeSkeleton,
+  execute: browserRecipeArtifacts.generateSkeleton.bind(browserRecipeArtifacts),
 })
 
 /** 基于已保存页面快照生成 recipe skeleton 的工具。 */
@@ -172,7 +166,7 @@ const browserGenerateRecipeSkeletonFromSnapshot = defineBrowserTool<{
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // helper 会校验 snapshot 路径和当前站点同源。
-  execute: generateBrowserRecipeSkeletonFromSnapshot,
+  execute: browserRecipeArtifacts.generateSkeletonFromSnapshot.bind(browserRecipeArtifacts),
 })
 
 /** 读取并预览 recipe skeleton，不执行页面动作。 */
@@ -219,7 +213,7 @@ const browserReadRecipeSkeleton = defineBrowserTool<{
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   // 只读预览可并发；不会修改页面或写 artifact。
-  execute: readBrowserRecipeSkeleton,
+  execute: browserRecipeArtifacts.readSkeleton.bind(browserRecipeArtifacts),
 })
 
 /** 执行或 dryRun 预检 recipe skeleton。 */
@@ -309,7 +303,7 @@ const browserRunRecipeSkeleton = defineBrowserTool<{
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // run helper 负责输入校验、顺序执行、snapshot 和 run record。
-  execute: runBrowserRecipeSkeleton,
+  execute: browserRecipeRunner.runSkeleton.bind(browserRecipeRunner),
 })
 
 /** 读取历史 recipe 运行记录。 */
@@ -337,7 +331,7 @@ const browserReadRecipeRun = defineBrowserTool<{
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   // 只读当前站点 runs/ 下的记录。
-  execute: readBrowserRecipeRun,
+  execute: browserRecipeArtifacts.readRun.bind(browserRecipeArtifacts),
 })
 
 /** 从历史 run record 中解析 recipePath 并重跑。 */
@@ -414,7 +408,7 @@ const browserRerunRecipeFromRun = defineBrowserTool<{
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // 重跑不复用历史输入，调用方必须重新传 inputs。
-  execute: rerunBrowserRecipeFromRun,
+  execute: browserRecipeArtifacts.rerunFromRun.bind(browserRecipeArtifacts),
 })
 
 /** recipe 自动化工具出口。 */

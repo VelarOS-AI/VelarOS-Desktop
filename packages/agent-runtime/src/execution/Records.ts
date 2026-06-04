@@ -15,12 +15,13 @@ import type {
 } from '@velaros/core/types'
 
 import { ExecutionPlanLedgerHelper } from './plan-ledger'
-import { ExecutionRecordSeverityHelper } from './record-severity'
-import { ExecutionRecordSummaryHelper } from './record-summary'
 import { type ExecutionRoutingCoordinator } from './routing'
 import { type ExecutionStateMachine } from './state-machine'
 import { type ExecutionStore } from './Store'
-import { ExecutionTaskLedgerHelper } from './task-ledger'
+import {
+  ExecutionRecordSeverityHelper,
+  ExecutionTaskLedgerHelper,
+} from './task-ledger'
 
 interface ExecutionWorkspaceRootProvider {
   getActiveRootPath: (sessionId: string) => Nullable<string>
@@ -35,6 +36,45 @@ interface CreateExecutionArgs {
 
 let executionCounter = 0
 let executionTaskCounter = 0
+
+/** 从模型消息序列提取最近一条用户消息作为 execution summary。 */
+class ExecutionRecordSummaryHelper {
+  public buildExecutionSummary(messages: ModelMessage[]): string {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index]
+      if (message.role !== 'user') {
+        continue
+      }
+
+      if (isString(message.content)) {
+        return message.content.trim().truncate(80) || '执行任务'
+      }
+
+      if (!isArray(message.content)) {
+        continue
+      }
+
+      const text = message.content
+        .filter((part): part is { type: 'text'; text: string } => {
+          if (!isObject(part) || !isPresent(part)) {
+            return false
+          }
+          const record = part as { type?: unknown; text?: unknown }
+          return record.type === 'text' && isString(record.text)
+        })
+        .map((part) => part.text.trim())
+        .filter(Boolean)
+        .join('\n')
+        .trim()
+
+      if (!text.isBlank) {
+        return text.truncate(80)
+      }
+    }
+
+    return '执行任务'
+  }
+}
 
 /**
  * 执行记录管理器。
@@ -585,5 +625,6 @@ class ExecutionRecords {
   }
 }
 
-export { ExecutionRecords }
+export { ExecutionRecords, ExecutionRecordSummaryHelper }
 export type { ExecutionWorkspaceRootProvider }
+export { ExecutionRecordSummaryHelper as ExecRecordSummary }

@@ -53,7 +53,7 @@ test('CodeGraph normalization parses query results', () => {
 
 test('CodeGraphBinaryResolver resolve returns launch spec when platform package is installed', async () => {
     const { codeGraphBinaryResolver } = await import(
-      '../../../main/storage/codegraph/CodeGraphBinaryResolver'
+      '../../../main/codeIntelligence/codegraph/CodeGraphBinaryResolver'
     )
     const spec = codeGraphBinaryResolver.resolve()
   if (spec) {

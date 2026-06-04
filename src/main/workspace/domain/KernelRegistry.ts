@@ -23,7 +23,7 @@ import type { Logger } from '@shared/logger'
 
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { CommandRunner } from '../storage/commands/Runner'
-import type { WorkspacePaths } from '../storage/Paths'
+import type { WorkspacePaths } from '../Paths'
 
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 

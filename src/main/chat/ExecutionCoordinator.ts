@@ -18,7 +18,7 @@ import { ChatRuntimeEvents } from '@shared/types'
 
 import { chatStreamProtocol } from '@shared/chat-stream'
 
-import { AgentSurfaceRegistry } from '../agent/surfaces/AgentSurfaceProfile'
+import { AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'

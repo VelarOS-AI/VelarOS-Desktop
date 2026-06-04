@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 import {
   activateToolCategoriesForTurnIntent,
   AgentSurfaceRegistry,
-} from '../../../main/agent/surfaces/AgentSurfaceProfile'
+} from '../../../main/agent/AgentSurfaceProfile'
 
 test('agent surface registry maps legacy developer contexts', () => {
   assert.equal(

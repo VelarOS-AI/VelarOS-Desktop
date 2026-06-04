@@ -15,7 +15,7 @@ import {
 } from '@shared/utils/PathContainmentHelper'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
-import type { WorkspaceRootService } from '../domain'
+import type { WorkspaceRootService } from './domain'
 
 /**
  * 工作区路径辅助器。
