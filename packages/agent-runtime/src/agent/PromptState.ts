@@ -240,7 +240,9 @@ class PromptStateBuilder {
         ...entry,
         tools: entry.tools.filter((tool) => !enabledToolNames.has(tool.name)),
       }))
-      .filter((entry) => entry.category.requiresExplicitEnable && !entry.tools.isEmpty)
+      .filter(
+        (entry) => entry.category.toolOs.defaultState !== 'resident' && !entry.tools.isEmpty
+      )
     const autoPromptFeatures: ChatPromptFeatureId[] = []
     const hasInternalImplementationAccess =
       toolContext.developerContext === 'dev-workbench'
@@ -379,7 +381,7 @@ class PromptStateBuilder {
       label: entry.category.label,
       description: entry.category.description,
       enabled: entry.enabled,
-      requiresExplicitEnable: entry.category.requiresExplicitEnable,
+      toolOsDefaultState: entry.category.toolOs.defaultState,
       tools: entry.tools.map((tool) => this.summarizeTool(tool)),
       hiddenToolCount: 0,
     }))

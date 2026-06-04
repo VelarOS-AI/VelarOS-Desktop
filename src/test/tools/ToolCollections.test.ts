@@ -5,6 +5,8 @@
  * area: tools
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
@@ -21,7 +23,6 @@ import {
   ToolSpaceKernelToolNames,
 } from '@velaros/core/constants/residentTools'
 import {
-  DefaultEnabledToolCategories,
   DefaultLoadableToolCategories,
   DefaultOpenToolCategories,
   DefaultResidentToolCategories,
@@ -120,7 +121,7 @@ test('tool category definitions are centralized in the core category catalog', (
     'workspace-edit',
     'workspace-execute',
   ])
-  assert.deepEqual(DefaultEnabledToolCategories, ['general'])
+  assert.deepEqual(DefaultResidentToolCategories, ['general'])
 })
 
 test('tool category groups expand to stable capability categories', () => {
@@ -155,6 +156,39 @@ test('default-open tool categories are explicit low-risk capability defaults', (
   assert.equal(ToolCategoryDefinitions.web.toolOs.defaultState, 'loadable')
   assert.equal(ToolCategoryDefinitions.browser.toolOs.domain, 'browser')
   assert.equal(ToolCategoryDefinitions.browser.toolOs.defaultState, 'needs_setup')
+})
+
+test('ToolOS runtime code derives category defaults from toolOs metadata', () => {
+  const sourceFiles = [
+    'packages/core/src/constants/toolCategories.ts',
+    'packages/core/src/types/tool.ts',
+    'packages/agent-runtime/src/tools/discovery-availability.ts',
+    'packages/agent-runtime/src/tools/index.ts',
+    'packages/agent-runtime/src/tools/registry.ts',
+    'packages/agent-runtime/src/agent/CodingSessionTracker.ts',
+    'packages/agent-runtime/src/agent/PromptState.ts',
+    'packages/agent-runtime/src/prompts/segments.ts',
+    'src/main/agent/AgentSurfaceProfile.ts',
+    'src/main/tools/collections/builtin/Categories.ts',
+  ]
+  const legacyPattern = new RegExp(
+    [
+      ['Default', 'Enabled', 'Tool', 'Categories'],
+      ['\\.', 'default', 'Enabled'],
+      ['\\.', 'requires', 'Explicit', 'Enable'],
+    ]
+      .map((parts) => parts.join(''))
+      .join('|')
+  )
+
+  for (const relativePath of sourceFiles) {
+    const source = readFileSync(join(process.cwd(), relativePath), 'utf8')
+    assert.doesNotMatch(
+      source,
+      legacyPattern,
+      `${relativePath} should use ToolOS metadata instead of legacy category flags`
+    )
+  }
 })
 
 test('tool metadata category overrides reference registered tools and core categories', () => {

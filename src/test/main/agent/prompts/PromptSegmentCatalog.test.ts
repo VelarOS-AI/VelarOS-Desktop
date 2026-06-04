@@ -31,7 +31,7 @@ function createToolCategorySummary(
     label,
     description: `${label} tools.`,
     enabled: true,
-    requiresExplicitEnable: id !== 'general',
+    toolOsDefaultState: id === 'general' ? 'resident' : 'loadable',
     tools: tools.map(createToolSummary),
     hiddenToolCount: 0,
   }
@@ -91,7 +91,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
         label: '办公文档',
         description: '生成和编辑非代码产物。',
         enabled: false,
-        requiresExplicitEnable: true,
+        toolOsDefaultState: 'loadable',
         tools: [
           {
             name: 'dynamic_document_writer',
@@ -538,7 +538,7 @@ test('createRuntimePromptSegments uses runtime map for granular capability tools
             label: '办公文档',
             description: '生成和编辑非代码产物。',
             enabled: false,
-            requiresExplicitEnable: true,
+            toolOsDefaultState: 'loadable',
             tools: [
               {
                 name: 'dynamic_pdf_tool',

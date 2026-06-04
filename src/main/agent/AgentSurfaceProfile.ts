@@ -1,6 +1,6 @@
 import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
-  DefaultEnabledToolCategories,
+  DefaultResidentToolCategories,
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
@@ -105,7 +105,7 @@ interface ActivateToolCategoriesForTurnIntentInput {
 }
 
 const ChatLikeToolPolicy: AgentSurfaceToolPolicy = {
-  baseCategories: [...DefaultEnabledToolCategories, 'system-control'],
+  baseCategories: [...DefaultResidentToolCategories, 'system-control'],
   includeWorkspaceBundleWhenActive: true,
   includeMemoryWhenAutoEnabled: true,
   includePromptFeatureCategories: true,

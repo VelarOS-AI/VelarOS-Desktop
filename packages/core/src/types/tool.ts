@@ -204,10 +204,6 @@ export interface ToolCategoryDefinition {
   label: string
   description: string
   toolOs: ToolCategoryOsDefinition
-  /** Compatibility flag. Prefer toolOs.defaultState for new ToolOS decisions. */
-  defaultEnabled: boolean
-  /** Compatibility flag. Prefer ToolOS page state and activation dependencies. */
-  requiresExplicitEnable: boolean
 }
 
 export interface ToolCategoryGroupDefinition {

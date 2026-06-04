@@ -21,7 +21,7 @@ import {
 } from '@velaros/agent-runtime'
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
-  DefaultEnabledToolCategories,
+  DefaultResidentToolCategories,
   expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isWorkspaceBundleMemberCategory,
@@ -2323,7 +2323,7 @@ export function describeToolDiscoveryCards(
 }
 
 function protectedCategoryIds(categoryIds: readonly ToolCategoryId[]): ToolCategoryId[] {
-  const protectedSet = new Set(DefaultEnabledToolCategories)
+  const protectedSet = new Set(DefaultResidentToolCategories)
   return [...new Set(categoryIds.filter((id) => protectedSet.has(id)))]
 }
 

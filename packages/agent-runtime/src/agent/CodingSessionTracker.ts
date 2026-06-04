@@ -2,7 +2,7 @@ import { DefaultEnabledPromptFeatures } from '@velaros/core/constants/promptFeat
 import {
   DefaultRunProfileSelectionId,
 } from '@velaros/core/constants/runProfiles'
-import { DefaultEnabledToolCategories } from '@velaros/core/constants/toolCategories'
+import { DefaultResidentToolCategories } from '@velaros/core/constants/toolCategories'
 import {
   DefaultToolSurfaceProfileId,
 } from '@velaros/core/constants/toolSurfaceProfiles'
@@ -167,7 +167,7 @@ class CodingSessionTracker {
   private boundToolContext: LooseOptional<CodingSessionToolContext> = null
 
   constructor(
-    initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories,
+    initialCategories: ToolCategoryId[] = DefaultResidentToolCategories,
     initialPromptFeatures: ChatPromptFeatureId[] = [...DefaultEnabledPromptFeatures],
     /** 跨 turn 恢复的已批准工具类别，避免每次发消息都重新询问授权。 */
     initialApprovedCategories: ToolCategoryId[] = [],
@@ -773,7 +773,7 @@ class CodingSessionTracker {
   }
 
   public disableToolCategories(categories: ToolCategoryId[], _reason?: string): ToolCategoryId[] {
-    const protectedIds = new Set(DefaultEnabledToolCategories)
+    const protectedIds = new Set(DefaultResidentToolCategories)
     for (const categoryId of categories) {
       if (protectedIds.has(categoryId)) {
         continue

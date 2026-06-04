@@ -8,6 +8,7 @@ import type {
   RunProfileId,
   SystemToolPromptHint,
   ThinkingDepth,
+  ToolOsState,
   ToolSurfaceProfileId,
   WorkflowType,
 } from '@velaros/core/types'
@@ -116,7 +117,7 @@ interface RuntimePromptToolCategorySummary {
   label: string
   description: string
   enabled: boolean
-  requiresExplicitEnable: boolean
+  toolOsDefaultState: ToolOsState
   tools: RuntimePromptToolSummary[]
   hiddenToolCount: number
 }

@@ -110,6 +110,8 @@ ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心�
 
 `availability` 和 `categoryGroupIds` 暂时只作为迁移兼容字段保留，不再是 AI 推荐入口。批量入口 `tool_batch` 以及索引入口 `tool_map/tool_find/tool_page` 支持 `domainIds` 和 `toolOsStates` 过滤，大范围找工具时优先按 ToolOS v2 domain/state 批量定位，再按页的 `toolOsState`、`activation.method` 和 `activation.dependencies` 决定是否直接调用、换入或处理前置依赖。等 v2 链路覆盖完成后，兼容字段可以直接删除。
 
+运行态默认驻留、保护卸载和可换入判断从 `toolOs.defaultState` 推导；旧的默认启用/显式开启兼容字段已从 core 类型和目录数据中删除，避免后续链路继续分叉。
+
 ### `ToolExecutionPolicy` 单实例化
 
 `ToolExecutionPolicy` 是无状态策略类，每轮 `new ToolExecutor(toolContext, events, this.executionPolicy)` 复用 loop 构造时初始化的同一份实例，避免 hot path 上无谓 GC。新增策略字段时如果引入了内部状态（如缓存、计数器），必须重新评估实例复用是否仍然安全。

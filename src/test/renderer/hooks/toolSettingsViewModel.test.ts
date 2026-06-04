@@ -35,8 +35,6 @@ const makeCategory = (
       domain: 'workspace' as const,
       defaultState: id === 'workspace-inspect' ? ('loadable' as const) : ('needs_setup' as const),
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   enabled: false,
   tools: tools.map((tool) => ({ ...tool, categoryId: id })),

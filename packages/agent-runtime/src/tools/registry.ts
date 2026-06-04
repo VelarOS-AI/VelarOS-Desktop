@@ -267,7 +267,7 @@ class ToolRegistry {
       })
       return {
         category,
-        enabled: category.defaultEnabled && tools.some((tool) => tool.systemEnabled),
+        enabled: category.toolOs.defaultState === 'resident' && tools.some((tool) => tool.systemEnabled),
         tools,
       }
     })

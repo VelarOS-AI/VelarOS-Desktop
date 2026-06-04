@@ -27,8 +27,8 @@ const ToolOsStateValues = [
 /**
  * 工具类别目录。
  *
- * 这里描述“能力开关”的产品层含义：哪些类别默认启用、哪些必须由用户显式打开。
- * 具体工具归属仍由桌面端 ToolCollections 装配；运行时、UI 和设置页都从这里读取类别语义。
+ * 这里描述“能力域”和 ToolOS 默认驻留状态。具体工具归属仍由桌面端
+ * ToolCollections 装配；运行时、UI 和设置页都从这里读取类别语义。
  */
 const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = {
   general: {
@@ -39,8 +39,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'core',
       defaultState: 'resident',
     },
-    defaultEnabled: true,
-    requiresExplicitEnable: false,
   },
   web: {
     id: 'web',
@@ -50,8 +48,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'research',
       defaultState: 'loadable',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   browser: {
     id: 'browser',
@@ -61,8 +57,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'browser',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   memory: {
     id: 'memory',
@@ -72,8 +66,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'memory',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   knowledge: {
     id: 'knowledge',
@@ -83,8 +75,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'memory',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   office: {
     id: 'office',
@@ -95,8 +85,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'artifacts',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   'system-control': {
     id: 'system-control',
@@ -107,8 +95,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'system',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   /**
    * 工作区一键总开关：不挂载具体工具，仅用于 tool_replace 一次展开为
@@ -122,8 +108,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'workspace',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   'workspace-inspect': {
     id: 'workspace-inspect',
@@ -133,8 +117,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'workspace',
       defaultState: 'loadable',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   'workspace-edit': {
     id: 'workspace-edit',
@@ -144,8 +126,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'workspace',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   'workspace-execute': {
     id: 'workspace-execute',
@@ -155,8 +135,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'workspace',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
   'code-intelligence': {
     id: 'code-intelligence',
@@ -167,8 +145,6 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       domain: 'workspace',
       defaultState: 'needs_setup',
     },
-    defaultEnabled: false,
-    requiresExplicitEnable: true,
   },
 }
 
@@ -177,7 +153,6 @@ const DefaultResidentToolCategories = Object.values(ToolCategoryDefinitions)
   .map((category) => category.id)
 
 const DefaultLoadableToolCategories: ToolCategoryId[] = ['workspace-inspect', 'web']
-const DefaultEnabledToolCategories = [...DefaultResidentToolCategories]
 const DefaultOpenToolCategories: ToolCategoryId[] = [
   ...DefaultResidentToolCategories,
   ...DefaultLoadableToolCategories,
@@ -399,7 +374,6 @@ export {
   AllToolCategories,
   BrowserRestrictedToolCategories,
   collapseWorkspaceBundleInCategoryList,
-  DefaultEnabledToolCategories,
   DefaultLoadableToolCategories,
   DefaultOpenToolCategories,
   DefaultResidentToolCategories,

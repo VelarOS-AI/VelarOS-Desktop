@@ -45,8 +45,8 @@ function blockedCategoryAvailability(
   return reason === 'missing-workspace' ? 'requires_user_action' : 'unavailable'
 }
 
-function categoryRequiresApproval(categoryId: ToolCategoryId): boolean {
-  return ToolCategoryDefinitions[categoryId]?.requiresExplicitEnable ?? false
+function categoryIsLoadable(categoryId: ToolCategoryId): boolean {
+  return ToolCategoryDefinitions[categoryId]?.toolOs.defaultState !== 'resident'
 }
 
 function resolveCapabilityDiscoveryAvailability(
@@ -67,7 +67,7 @@ function resolveCapabilityDiscoveryAvailability(
   if (!input.hasRuntimeAvailableTool && input.categoryId !== 'workspace') {
     return 'unavailable'
   }
-  if (categoryRequiresApproval(input.categoryId)) {
+  if (categoryIsLoadable(input.categoryId)) {
     return input.requiresApproval ? 'requires_approval' : 'loadable'
   }
   return 'unavailable'
@@ -91,7 +91,7 @@ function resolveToolDiscoveryAvailability(
   if (input.pluginBacked) {
     return 'requires_user_action'
   }
-  if (categoryRequiresApproval(input.categoryId) && input.runtimeAvailable) {
+  if (categoryIsLoadable(input.categoryId) && input.runtimeAvailable) {
     return input.requiresApproval ? 'requires_approval' : 'loadable'
   }
   return 'unavailable'

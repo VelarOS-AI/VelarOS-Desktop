@@ -111,8 +111,8 @@ export type {
 export {
   AllToolCategories,
   BrowserRestrictedToolCategories,
-  DefaultEnabledToolCategories,
   DefaultOpenToolCategories,
+  DefaultResidentToolCategories,
   expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isBrowserRestrictedCategory,

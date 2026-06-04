@@ -408,7 +408,7 @@ surfaceScope: {
 {
   id: 'chat',
   toolPolicy: {
-    initialCategories: DefaultEnabledToolCategories,
+    initialCategories: DefaultResidentToolCategories,
     requestableCategories: 'all-user-enabled',
     restoreApprovedCategories: true,
     allowPromptFeatures: true,
