@@ -11,7 +11,11 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { applyReasoningDeltaToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamTextState'
+import { applyToolCallToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
+import {
+  applyDeltaToSession,
+  applyReasoningDeltaToSession,
+} from '../../../renderer/src/hooks/chat/state/stream/chatStreamTextState'
 import type { ThinkingBlock } from '../../../shared/types'
 
 function getThinkingBlocks(session: ReturnType<typeof createSession>): ThinkingBlock[] {
@@ -95,4 +99,66 @@ test('adjacent reasoning deltas with different stream ids merge into one thinkin
   assert.equal(thinkingBlocks.length, 1)
   assert.equal(thinkingBlocks[0]?.text, 'First stream.Second stream.')
   assert.equal(thinkingBlocks[0]?.streamId, 'reasoning-1')
+})
+
+test('reasoning deltas continue the current thinking block across tool calls before text starts', () => {
+  const session = createSession('session-reasoning-tool-interleave', 1)
+  const firstThinking = applyReasoningDeltaToSession(session, {
+    id: 'reasoning-1',
+    text: 'Plan. ',
+  })
+  const firstTool = applyToolCallToSession(firstThinking, {
+    toolCallId: 'tool-1',
+    toolName: 'read_file',
+    args: { path: 'src/app.ts' },
+  })
+  const secondThinking = applyReasoningDeltaToSession(firstTool, {
+    id: 'reasoning-2',
+    text: 'Review result.',
+  })
+  const secondTool = applyToolCallToSession(secondThinking, {
+    toolCallId: 'tool-2',
+    toolName: 'run_command',
+    args: { cmd: 'bun test' },
+  })
+
+  const blocks = secondTool.messages.last?.blocks ?? []
+  const thinkingBlocks = getThinkingBlocks(secondTool)
+  const toolCallIds = blocks
+    .filter((block) => block.type === 'tool-call')
+    .map((block) => block.toolCallId)
+
+  assert.deepEqual(
+    blocks.map((block) => block.type),
+    ['thinking', 'tool-call', 'tool-call']
+  )
+  assert.equal(thinkingBlocks.length, 1)
+  assert.equal(thinkingBlocks[0]?.text, 'Plan. Review result.')
+  assert.deepEqual(toolCallIds, ['tool-1', 'tool-2'])
+})
+
+test('reasoning deltas after visible text starts preserve transcript order', () => {
+  const session = createSession('session-reasoning-after-text', 1)
+  const firstThinking = applyReasoningDeltaToSession(session, {
+    id: 'reasoning-1',
+    text: 'Plan. ',
+  })
+  const firstTool = applyToolCallToSession(firstThinking, {
+    toolCallId: 'tool-1',
+    toolName: 'read_file',
+    args: { path: 'src/app.ts' },
+  })
+  const visibleText = applyDeltaToSession(firstTool, 'Partial answer.')
+  const secondThinking = applyReasoningDeltaToSession(visibleText, {
+    id: 'reasoning-2',
+    text: 'Follow-up reasoning.',
+  })
+  const blocks = secondThinking.messages.last?.blocks ?? []
+  const thinkingBlocks = getThinkingBlocks(secondThinking)
+
+  assert.deepEqual(
+    blocks.map((block) => block.type),
+    ['thinking', 'tool-call', 'text', 'thinking']
+  )
+  assert.equal(thinkingBlocks.length, 2)
 })

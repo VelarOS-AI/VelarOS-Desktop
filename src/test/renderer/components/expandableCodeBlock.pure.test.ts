@@ -11,8 +11,8 @@ import { test } from 'bun:test'
 import {
   countCodeBlockLines,
   getNextVisibleCodeBlockLines,
-  shouldShowCodeBlockCollapseButton,
   shouldCollapseCodeBlock,
+  shouldShowCodeBlockCollapseButton,
 } from '../../../renderer/src/components/chat/conversation/markdown/expandableCodeBlock.pure'
 
 test('code block line counting ignores trailing fence newline', () => {
@@ -25,13 +25,27 @@ test('short code blocks stay fully visible', () => {
   assert.equal(shouldCollapseCodeBlock({ totalLines: 13, visibleLines: 12 }), true)
 })
 
-test('long code blocks expand in visible line increments until complete', () => {
-  assert.equal(getNextVisibleCodeBlockLines({ totalLines: 48, visibleLines: 12 }), 30)
-  assert.equal(getNextVisibleCodeBlockLines({ totalLines: 48, visibleLines: 30 }), 48)
+test('long code blocks expand exponentially until complete', () => {
+  assert.equal(getNextVisibleCodeBlockLines({ totalLines: 96, visibleLines: 12 }), 24)
+  assert.equal(getNextVisibleCodeBlockLines({ totalLines: 96, visibleLines: 24 }), 48)
+  assert.equal(getNextVisibleCodeBlockLines({ totalLines: 96, visibleLines: 48 }), 96)
+  assert.equal(getNextVisibleCodeBlockLines({ totalLines: 70, visibleLines: 48 }), 70)
 })
 
 test('collapse button appears only after an originally long code block is fully expanded', () => {
   assert.equal(shouldShowCodeBlockCollapseButton({ totalLines: 12, visibleLines: 12 }), false)
   assert.equal(shouldShowCodeBlockCollapseButton({ totalLines: 48, visibleLines: 30 }), false)
   assert.equal(shouldShowCodeBlockCollapseButton({ totalLines: 48, visibleLines: 48 }), true)
+})
+
+test('measured rendered lines keep undercounted code blocks expandable', () => {
+  const undercountedBlock = {
+    measuredTotalLines: 70,
+    totalLines: 34,
+    visibleLines: 34,
+  }
+
+  assert.equal(shouldCollapseCodeBlock(undercountedBlock), true)
+  assert.equal(getNextVisibleCodeBlockLines(undercountedBlock), 68)
+  assert.equal(shouldShowCodeBlockCollapseButton(undercountedBlock), false)
 })

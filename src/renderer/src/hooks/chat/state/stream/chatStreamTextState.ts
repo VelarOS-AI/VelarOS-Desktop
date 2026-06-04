@@ -1,7 +1,7 @@
-import type { StreamReasoningPayload, TextBlock, ThinkingBlock } from '@shared/types'
+import type { ContentBlock, StreamReasoningPayload, TextBlock, ThinkingBlock } from '@shared/types'
 import type { ChatSession } from '@hooks/chat'
 
-import { makeTextBlock,makeThinkingBlock } from '../session/chatSessionState'
+import { makeTextBlock, makeThinkingBlock } from '../session/chatSessionState'
 
 import {
   appendAssistantBlock,
@@ -73,6 +73,25 @@ function updateLastThinkingBlock(
   }
 }
 
+function findCurrentActivityThinkingBlockIndex(blocks: readonly ContentBlock[]): number {
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    const block = blocks[index]
+    if (!block) {
+      continue
+    }
+
+    if (block.type === 'thinking') {
+      return index
+    }
+
+    if (block.type !== 'tool-call') {
+      return -1
+    }
+  }
+
+  return -1
+}
+
 export function applyDeltaToSession(session: ChatSession, chunk: string): ChatSession {
   const lastMessage = session.messages.last
 
@@ -111,13 +130,17 @@ export function applyReasoningDeltaToSession(
     )
   }
 
-  const lastBlock = lastMessage.blocks.last
+  const thinkingBlockIndex = findCurrentActivityThinkingBlockIndex(lastMessage.blocks)
 
-  if (lastBlock?.type === 'thinking') {
+  if (thinkingBlockIndex >= 0) {
     return clearConnectionRetryState(
       replaceLastAssistantMessage(session, {
         ...lastMessage,
-        blocks: [...lastMessage.blocks.slice(0, -1), updateLastThinkingBlock(lastBlock, payload)],
+        blocks: lastMessage.blocks.map((block, index) =>
+          index === thinkingBlockIndex
+            ? updateLastThinkingBlock(block as ThinkingBlock, payload)
+            : block
+        ),
       })
     )
   }

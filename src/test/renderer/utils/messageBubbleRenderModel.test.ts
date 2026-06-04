@@ -19,6 +19,7 @@ import {
   hasVisibleSegmentContent,
   hasVisibleTextSegment,
   messageSegmentHasSupersededPlanUpdate,
+  shouldCollapseActivityGroupSegment,
   shouldAutoCollapseThinkingSegment,
 } from '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -152,6 +153,35 @@ test('tool activity can collapse once later thinking has started', () => {
   const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
 
   assert.equal(hasStartedThinkingAfterSegment(messageSegments, 0), true)
+})
+
+test('multi-tool activity collapses into one disclosure while streaming', () => {
+  const blocks: ContentBlock[] = [
+    {
+      type: 'thinking',
+      text: 'Collecting context.',
+    },
+    createToolBlock('read_file', 'read-1'),
+    createToolBlock('run_command', 'run-1'),
+  ]
+  const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
+
+  assert.equal(messageSegments[1]?.kind, 'activity-group')
+  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, true), true)
+})
+
+test('single current tool activity stays inline while streaming', () => {
+  const blocks: ContentBlock[] = [
+    {
+      type: 'thinking',
+      text: 'Collecting context.',
+    },
+    createToolBlock('read_file', 'read-1'),
+  ]
+  const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
+
+  assert.equal(messageSegments[1]?.kind, 'activity-group')
+  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, true), false)
 })
 
 test('processed activity disclosure label uses completed tool duration when available', () => {

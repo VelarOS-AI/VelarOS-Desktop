@@ -1,5 +1,18 @@
 export const EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES = 12
-export const EXPANDABLE_CODE_BLOCK_LINE_INCREMENT = 18
+export const EXPANDABLE_CODE_BLOCK_LINE_GROWTH_FACTOR = 2
+
+export function getEffectiveCodeBlockTotalLines({
+  measuredTotalLines,
+  totalLines,
+}: {
+  measuredTotalLines?: LooseOptional<number>
+  totalLines: number
+}): number {
+  const normalizedMeasuredLines =
+    Number.isFinite(measuredTotalLines) && measuredTotalLines ? Math.ceil(measuredTotalLines) : 0
+
+  return Math.max(totalLines, normalizedMeasuredLines)
+}
 
 export function countCodeBlockLines(code: string): number {
   const normalized = code.replace(/\r\n|\r/gu, '\n').replace(/\n+$/u, '')
@@ -12,33 +25,49 @@ export function countCodeBlockLines(code: string): number {
 }
 
 export function shouldCollapseCodeBlock({
+  measuredTotalLines,
   totalLines,
   visibleLines,
 }: {
+  measuredTotalLines?: LooseOptional<number>
   totalLines: number
   visibleLines: number
 }): boolean {
-  return totalLines > visibleLines
+  return getEffectiveCodeBlockTotalLines({ measuredTotalLines, totalLines }) > visibleLines
 }
 
 export function shouldShowCodeBlockCollapseButton({
+  measuredTotalLines,
   totalLines,
   visibleLines,
 }: {
+  measuredTotalLines?: LooseOptional<number>
   totalLines: number
   visibleLines: number
 }): boolean {
-  return totalLines > EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES && visibleLines >= totalLines
+  const effectiveTotalLines = getEffectiveCodeBlockTotalLines({ measuredTotalLines, totalLines })
+
+  return (
+    effectiveTotalLines > EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES &&
+    visibleLines >= effectiveTotalLines
+  )
 }
 
 export function getNextVisibleCodeBlockLines({
+  measuredTotalLines,
   totalLines,
   visibleLines,
-  increment = EXPANDABLE_CODE_BLOCK_LINE_INCREMENT,
 }: {
+  measuredTotalLines?: LooseOptional<number>
   totalLines: number
   visibleLines: number
-  increment?: number
 }): number {
-  return Math.min(totalLines, Math.max(visibleLines, 0) + Math.max(increment, 1))
+  const effectiveTotalLines = getEffectiveCodeBlockTotalLines({ measuredTotalLines, totalLines })
+  const normalizedVisibleLines = Math.max(visibleLines, 0)
+  const exponentialVisibleLines = Math.max(
+    normalizedVisibleLines + 1,
+    normalizedVisibleLines * EXPANDABLE_CODE_BLOCK_LINE_GROWTH_FACTOR
+  )
+
+  return Math.min(effectiveTotalLines, exponentialVisibleLines)
 }

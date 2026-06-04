@@ -1,4 +1,11 @@
-import React, { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  type ReactElement,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   CaretDoubleDownIcon,
   CaretDoubleUpIcon,
@@ -9,7 +16,7 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
+import { StyleUtils } from '@utils'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import { BubbleTooltip, Link } from '@velaros/ui-foundation'
@@ -30,7 +37,6 @@ import {
 import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdownSource.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 import {
   countCodeBlockLines,
   EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
@@ -38,6 +44,8 @@ import {
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
 } from './expandableCodeBlock.pure'
+
+import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 /** 预留槽位，确保光标和运行标记只挂到一个语法节点上。 */
@@ -210,7 +218,7 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
 }
 
 function readCodeLanguage(className: unknown): string {
-  if (typeof className !== 'string') {
+  if (!isString(className)) {
     return ''
   }
 
@@ -218,7 +226,30 @@ function readCodeLanguage(className: unknown): string {
 }
 
 function readCodeText(children: unknown): string {
-  return typeof children === 'string' ? children : ''
+  return isString(children) ? children : ''
+}
+
+function readCssPixelValue(value: string): number {
+  const parsed = Number.parseFloat(value)
+
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function measureRenderedCodeBlockLines(container: Nullable<HTMLDivElement>): Nullable<number> {
+  const body = container?.querySelector<HTMLElement>('[data-streamdown="code-block-body"]')
+  if (!body || body.scrollHeight <= 0) {
+    return null
+  }
+
+  const computedStyle = window.getComputedStyle(body)
+  const lineHeight = readCssPixelValue(computedStyle.lineHeight)
+  const fontSize = readCssPixelValue(computedStyle.fontSize)
+  const effectiveLineHeight = lineHeight > 0 ? lineHeight : Math.max(fontSize * 1.62, 1)
+  const verticalPadding =
+    readCssPixelValue(computedStyle.paddingTop) + readCssPixelValue(computedStyle.paddingBottom)
+  const contentHeight = Math.max(0, body.scrollHeight - verticalPadding)
+
+  return Math.max(1, Math.ceil(contentHeight / effectiveLineHeight))
 }
 
 function ExpandableCodeBlockFrame({
@@ -229,22 +260,45 @@ function ExpandableCodeBlockFrame({
   code: string
 }): ReactElement {
   const { t } = useI18n()
+  const codeBlockRef = useRef<HTMLDivElement>(null)
   const [visibleLines, setVisibleLines] = useState(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)
+  const [measuredTotalLines, setMeasuredTotalLines] = useState<Nullable<number>>(null)
   const totalLines = useMemo(() => countCodeBlockLines(code), [code])
 
   useEffect(() => {
     setVisibleLines(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)
+    setMeasuredTotalLines(null)
   }, [code])
 
-  const collapsed = shouldCollapseCodeBlock({ totalLines, visibleLines })
-  const showCollapseButton = shouldShowCodeBlockCollapseButton({ totalLines, visibleLines })
-  const nextVisibleLines = getNextVisibleCodeBlockLines({ totalLines, visibleLines })
+  useLayoutEffect(() => {
+    const nextMeasuredTotalLines = measureRenderedCodeBlockLines(codeBlockRef.current)
+    setMeasuredTotalLines((current) =>
+      current === nextMeasuredTotalLines ? current : nextMeasuredTotalLines
+    )
+  }, [code, visibleLines])
+
+  const collapsed = shouldCollapseCodeBlock({ measuredTotalLines, totalLines, visibleLines })
+  const showCollapseButton = shouldShowCodeBlockCollapseButton({
+    measuredTotalLines,
+    totalLines,
+    visibleLines,
+  })
+  const nextVisibleLines = getNextVisibleCodeBlockLines({
+    measuredTotalLines,
+    totalLines,
+    visibleLines,
+  })
   const style = {
     '--chat-code-block-visible-height': `${visibleLines * 1.62 + 1.4}em`,
   } as React.CSSProperties & Record<'--chat-code-block-visible-height', string>
 
   return (
-    <div className={styles.expandableCodeBlock} data-collapsed={collapsed} style={style}>
+    <div
+      ref={codeBlockRef}
+      className={styles.expandableCodeBlock}
+      data-collapsed={collapsed}
+      style={style}
+    >
       {children}
       {collapsed ? (
         <button
@@ -406,7 +460,7 @@ function MessageStreamdown({
       plugins={STREAMDOWN_MARKDOWN_PLUGINS}
       linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
       controls={STREAMDOWN_MARKDOWN_CONTROLS}
-      caret={isStreaming ? 'block' : undefined}
+      caret={optionalWhen(isStreaming, 'block')}
       className={MESSAGE_STREAMDOWN_CLASS_NAME}
       components={components}
     >

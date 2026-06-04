@@ -13,7 +13,7 @@ import {
   hasStartedThinkingAfterSegment,
   hasStartedToolActivityAfterSegment,
   type MessageRenderSegment,
-  messageSegmentHasSupersededPlanUpdate,
+  shouldCollapseActivityGroupSegment,
   shouldAutoCollapseThinkingSegment,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -158,11 +158,12 @@ export function AssistantMessageSegments({
       })
     }
 
-    const shouldCollapseActivityGroup =
-      !isStreaming ||
-      hasStartedTextAfterSegment(messageRenderSegments, index) ||
-      hasStartedThinkingAfterSegment(messageRenderSegments, index) ||
-      messageSegmentHasSupersededPlanUpdate(segment, latestPlanUpdateToolCallId)
+    const shouldCollapseActivityGroup = shouldCollapseActivityGroupSegment(
+      messageRenderSegments,
+      index,
+      isStreaming,
+      latestPlanUpdateToolCallId
+    )
     const children = segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
     return shouldCollapseActivityGroup ? (
