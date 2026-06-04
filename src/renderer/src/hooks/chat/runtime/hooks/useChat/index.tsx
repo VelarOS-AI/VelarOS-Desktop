@@ -3,6 +3,7 @@
  */
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 
+import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
 import type {
   ChatContextCompactionTrigger,
   ChatDevSessionUpsertEvent,
@@ -11,6 +12,7 @@ import type {
   MemoryBackgroundJobFinishedEvent,
   StreamContextUsagePressureKind,
   ThinkingBlock,
+  ThinkingDepth,
 } from '@shared/types'
 import { ContextUsageCompactionPercent } from '@shared/utils/contextUsage'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -150,16 +152,21 @@ function updateThinkingBlockInSession(
   }
 }
 
+function deriveSessionRunStrategy(
+  session: ChatSession,
+  defaultRunStrategy: ThinkingDepth
+): ThinkingDepth {
+  return getRunProfileSelectionDefaults(session.runProfile)?.thinkingDepth ?? defaultRunStrategy
+}
+
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
   const { execution } = useSystemConfig()
-  const defaultThinkingDepth = execution.thinkingDepth
+  const defaultRunStrategy = execution.defaultRunStrategy
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
-  const [state, setState] = useState<ChatState>(() =>
-    createInitialState(defaultThinkingDepth)
-  )
+  const [state, setState] = useState<ChatState>(() => createInitialState(defaultRunStrategy))
 
-  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultThinkingDepth, setState)
+  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy, setState)
 
   const [conversationVersion, setConversationVersion] = useState(0)
   const [queueDrainVersion, setQueueDrainVersion] = useState(0)
@@ -642,7 +649,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         blockIndex,
         text: clickResolution.sourceText,
         locale,
-        thinkingDepth: session.thinkingDepth,
+        thinkingDepth: deriveSessionRunStrategy(session, defaultRunStrategy),
       }
       if (session.selectedProvider) {
         translationRequest.provider = session.selectedProvider
@@ -689,7 +696,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     locale,
     setState,
     stateRef,
-    defaultThinkingDepth,
     flushSessionCache,
     bumpConversationVersion,
   })
@@ -714,7 +720,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           id: event.sessionId,
           createdAt: event.createdAt || timestamp,
           kind: 'dev',
-          thinkingDepth: defaultThinkingDepth,
         })
       const isStreaming = event.isStreaming ?? baseSession.isStreaming
       const nextSession: ChatSession = {

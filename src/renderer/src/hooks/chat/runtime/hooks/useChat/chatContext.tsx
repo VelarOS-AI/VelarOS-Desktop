@@ -10,7 +10,6 @@ import type {
   ChatProviderId,
   MemoryBackgroundJobFinishedEvent,
   StreamExecutionGraphPayload,
-  ToolSurfaceProfileId,
   UserActionCardResult,
 } from '@shared/types'
 import type {
@@ -60,10 +59,8 @@ export interface UseChatReturn {
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string) => void
-  setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSession['autoMemoryEnabled']) => void
   setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
-  setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
   setSessionRunProfile: (profile: ChatSession['runProfile']) => void
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionModelSelection: (
@@ -122,10 +119,8 @@ type ChatContextSessionSlice = Pick<
   | 'startNewDevSession'
   | 'ensureSessionKind'
   | 'selectSession'
-  | 'setSessionThinkingDepth'
   | 'setSessionAutoMemoryEnabled'
   | 'setSessionPermissionApprovalMode'
-  | 'setSessionToolSurfaceProfile'
   | 'setSessionRunProfile'
   | 'setSessionModel'
   | 'setSessionModelSelection'

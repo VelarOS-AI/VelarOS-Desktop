@@ -26,10 +26,10 @@ export interface RendererPreferencesContextValue {
 }
 
 export interface SystemConfigExecutionContextValue {
-  thinkingDepth: ThinkingDepth
+  defaultRunStrategy: ThinkingDepth
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
-  setThinkingDepth: (strategy: ThinkingDepth) => Promise<Result<void>>
+  setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
 }

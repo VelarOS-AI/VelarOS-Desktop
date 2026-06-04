@@ -9,7 +9,6 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
-  ThinkingDepth,
   ToolCategoryId,
 } from '@shared/types'
 
@@ -87,7 +86,6 @@ interface DeriveSurfaceRunPolicyInput {
   promptFeatures: readonly ChatPromptFeatureId[]
   previousApprovedCategories: readonly ToolCategoryId[]
   autoMemoryEnabled: boolean
-  thinkingDepth: ThinkingDepth
 }
 
 interface DerivedAgentSurfaceRunPolicy {

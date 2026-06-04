@@ -22,7 +22,6 @@ function createComposerWiring(): any {
       runProfile: 'balanced' as const,
       selection: null,
       selectedSkillIds: [],
-      toolSurfaceProfile: 'expert' as const,
     },
     setInput: () => undefined,
     setSelection: () => undefined,
@@ -32,7 +31,6 @@ function createComposerWiring(): any {
     setPromptFeatures: () => undefined,
     setRunProfile: () => undefined,
     setSelectedSkillIds: () => undefined,
-    setToolSurfaceProfile: () => undefined,
     removeBrowserElementSelection: () => undefined,
   }
 
@@ -43,13 +41,10 @@ function createComposerWiring(): any {
       availableSkillOptions: [],
       enabledSkillIds: [],
       execution: {
-        thinkingDepth: 'deep' as const,
-        thinkingDepthOptions: [{ value: 'deep' as const, label: 'Deep' }],
         autoMemoryEnabled: true,
         permissionApprovalMode: 'low-risk' as const,
         onPermissionApprovalModeChange: () => undefined,
         onAutoMemoryEnabledChange: () => undefined,
-        onThinkingDepthChange: () => undefined,
       },
     },
     handleSend: async () => undefined,
@@ -82,6 +77,6 @@ test('default chat composer exposes run profile but not independent thinking or 
 
   assert.ok(control.input.runProfile)
   assert.equal(control.input.runProfile.runProfile, 'balanced')
-  assert.equal(control.input.toolSurface, undefined)
-  assert.equal(control.input.execution?.onThinkingDepthChange, undefined)
+  assert.equal('toolSurface' in control.input, false)
+  assert.equal('onThinkingDepthChange' in (control.input.execution ?? {}), false)
 })

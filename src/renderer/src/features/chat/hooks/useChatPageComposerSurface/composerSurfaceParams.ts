@@ -50,9 +50,7 @@ export interface UseChatPageComposerSurfaceParams {
     }
   ) => void
   setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
-  setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSession['autoMemoryEnabled']) => void
-  setSessionToolSurfaceProfile: (profile: ChatSession['toolSurfaceProfile']) => void
   setSessionRunProfile: (profile: ChatSession['runProfile']) => void
   skills: AgentSkillConfig[]
   stopStreaming: () => void

@@ -35,7 +35,6 @@ test('memory manager surface exposes only memory tools and skips coding context'
     promptFeatures: ['browser', 'office'],
     previousApprovedCategories: ['workspace-edit', 'browser', 'memory'],
     autoMemoryEnabled: true,
-    thinkingDepth: 'fast',
   })
 
   assert.deepEqual(runPolicy.initialToolCategories, ['memory'])
@@ -54,7 +53,6 @@ test('chat surface preserves aggregate default behavior', () => {
     promptFeatures: ['browser'],
     previousApprovedCategories: ['office'],
     autoMemoryEnabled: true,
-    thinkingDepth: 'balanced',
   })
 
   assert.ok(runPolicy.initialToolCategories.includes('general'))
@@ -85,14 +83,12 @@ test('chat and dev workbench surfaces derive identical initial tool policy', () 
       promptFeatures: [],
       previousApprovedCategories: [],
       autoMemoryEnabled: false,
-      thinkingDepth: 'balanced',
     },
     {
       hasProjectWorkspace: true,
       promptFeatures: ['browser'],
       previousApprovedCategories: ['office'],
       autoMemoryEnabled: true,
-      thinkingDepth: 'balanced',
     },
   ] as const
 
@@ -124,7 +120,6 @@ test('fast run strategy keeps memory autonomy when session auto memory is enable
     promptFeatures: [],
     previousApprovedCategories: [],
     autoMemoryEnabled: true,
-    thinkingDepth: 'fast',
   })
 
   assert.ok(runPolicy.initialToolCategories.includes('memory'))

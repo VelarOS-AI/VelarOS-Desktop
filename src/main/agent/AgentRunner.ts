@@ -10,8 +10,8 @@ import {
   type SoloStreamLoop,
 } from '@velaros/agent-runtime'
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
-import { DefaultExecutionWallClockDeadlineMs } from '@velaros/core/constants/subAgent'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import { DefaultExecutionWallClockDeadlineMs } from '@velaros/core/constants/subAgent'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
@@ -36,17 +36,17 @@ import type {
 } from '../workspace/domain'
 
 import { type ToolContextBuilder } from './context/ToolContext'
-import { type ModelRuntime } from './ModelRuntime'
-import {
-  activateToolCategoriesForTurnIntent,
-  AgentSurfaceRegistry,
-} from './AgentSurfaceProfile'
 import type {
   AgentRunnerComponents,
   AgentRunnerDomainServices,
   AgentRunnerInfrastructure,
 } from './AgentRunnerTypes'
+import {
+  activateToolCategoriesForTurnIntent,
+  AgentSurfaceRegistry,
+} from './AgentSurfaceProfile'
 import { CodingSessionTracker } from './CodingSessionTracker'
+import { type ModelRuntime } from './ModelRuntime'
 import { type SubAgentDispatcher } from './SubAgentDispatcher'
 
 const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
@@ -213,7 +213,6 @@ class AgentRunner {
           ? [...previousApprovedCategories]
           : [],
         autoMemoryEnabled: config.autoMemoryEnabled ?? true,
-        thinkingDepth,
       })
       const initialActiveToolCategories = activateToolCategoriesForTurnIntent({
         activeCategories: surfaceRunPolicy.initialActiveToolCategories,

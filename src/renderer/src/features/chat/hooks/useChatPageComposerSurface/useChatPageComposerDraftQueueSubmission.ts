@@ -73,8 +73,6 @@ export function useChatPageComposerDraftQueueSubmission({
   setSessionAutoMemoryEnabled,
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
-  setSessionThinkingDepth,
-  setSessionToolSurfaceProfile,
   setSessionRunProfile,
   skills,
   validateBeforeSend,
@@ -108,20 +106,17 @@ export function useChatPageComposerDraftQueueSubmission({
     onModelSelectionChange: handleComposerModelSelectionChange,
     onPermissionApprovalModeChange: setSessionPermissionApprovalMode,
     onAutoMemoryEnabledChange: setSessionAutoMemoryEnabled,
-    onThinkingDepthChange: setSessionThinkingDepth,
     providerRuntimeConfigs,
     selectedProvider: currentSession.selectedProvider,
     selectedModel: currentSession.selectedModel,
     skills,
     permissionApprovalMode: currentSession.permissionApprovalMode,
-    thinkingDepth: currentSession.thinkingDepth,
     autoMemoryEnabled: currentSession.autoMemoryEnabled,
   })
 
   const composerDraft = useChatComposerDraftState({
     canUseOrchestrator,
     defaultRunProfile: currentSession.runProfile,
-    defaultToolSurfaceProfile: currentSession.toolSurfaceProfile,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
     sessionId: currentSession.id,
@@ -133,10 +128,6 @@ export function useChatPageComposerDraftQueueSubmission({
       mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
   )
 
-  const setComposerToolSurfaceProfile = useMemoizedFn((profile: typeof draft.toolSurfaceProfile) => {
-    setSessionToolSurfaceProfile(profile)
-    composerDraft.setToolSurfaceProfile(profile)
-  })
   const setComposerRunProfile = useMemoizedFn(
     (profile: typeof draft.runProfile) => {
       setSessionRunProfile(profile)
@@ -197,7 +188,6 @@ export function useChatPageComposerDraftQueueSubmission({
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         runProfile: item.runProfile,
         selectedSkillIds: item.selectedSkillIds,
-        toolSurfaceProfile: item.toolSurfaceProfile,
         workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
         developerContext: item.developerContext,
@@ -240,7 +230,6 @@ export function useChatPageComposerDraftQueueSubmission({
     canUseOrchestrator,
     composerDraft: {
       ...composerDraft,
-      setToolSurfaceProfile: setComposerToolSurfaceProfile,
       setRunProfile: setComposerRunProfile,
     },
     composerOptions,

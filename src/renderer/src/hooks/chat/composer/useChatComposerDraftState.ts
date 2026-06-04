@@ -2,16 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
   DefaultRunProfileSelectionId,
-  getRunProfileSelectionDefaults,
 } from '@shared/constants/runProfiles'
-import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
   BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-  ToolSurfaceProfileId,
 } from '@shared/types'
 import type { ChatInputSelectionRange } from '@components/chat/composer/chatInputTypes'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
@@ -26,7 +23,6 @@ interface ComposerDraftState {
   runProfile: RunProfileSelectionId
   selection: Nullable<ChatInputSelectionRange>
   selectedSkillIds: string[]
-  toolSurfaceProfile: ToolSurfaceProfileId
 }
 
 interface ComposerQueuedDraftLike {
@@ -37,14 +33,12 @@ interface ComposerQueuedDraftLike {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   selectedSkillIds: string[]
-  toolSurfaceProfile: ToolSurfaceProfileId
   value: string
 }
 
 interface UseChatComposerDraftStateOptions {
   canUseOrchestrator: boolean
   defaultRunProfile: RunProfileSelectionId
-  defaultToolSurfaceProfile: ToolSurfaceProfileId
   enabledSkillIds: string[]
   isAwaitingInput: boolean
   sessionId: string
@@ -68,7 +62,6 @@ interface UseChatComposerDraftStateReturn {
   setRunProfile: (profile: RunProfileSelectionId) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setSelectedSkillIds: (selectedSkillIds: string[]) => void
-  setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
 }
 
 let composerDraftsBySessionCache: Record<string, ComposerDraftState> = {}
@@ -104,7 +97,6 @@ function normalizeBrowserElementSelections(
 }
 
 function createEmptyComposerDraftState(input: {
-  toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
 } = {}): ComposerDraftState {
   return {
@@ -117,7 +109,6 @@ function createEmptyComposerDraftState(input: {
     runProfile: input.runProfile ?? DefaultRunProfileSelectionId,
     selection: null,
     selectedSkillIds: [],
-    toolSurfaceProfile: input.toolSurfaceProfile ?? DefaultToolSurfaceProfileId,
   }
 }
 
@@ -149,7 +140,6 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
 export function useChatComposerDraftState({
   canUseOrchestrator,
   defaultRunProfile,
-  defaultToolSurfaceProfile,
   enabledSkillIds,
   isAwaitingInput,
   sessionId,
@@ -161,10 +151,9 @@ export function useChatComposerDraftState({
     () =>
       draftsBySession[sessionId] ??
       createEmptyComposerDraftState({
-        toolSurfaceProfile: defaultToolSurfaceProfile,
         runProfile: defaultRunProfile,
       }),
-    [defaultRunProfile, defaultToolSurfaceProfile, draftsBySession, sessionId]
+    [defaultRunProfile, draftsBySession, sessionId]
   )
 
   const setDraft = useCallback(
@@ -177,7 +166,6 @@ export function useChatComposerDraftState({
         const previousDraft =
           composerDraftsBySessionCache[sessionId] ??
           createEmptyComposerDraftState({
-            toolSurfaceProfile: defaultToolSurfaceProfile,
             runProfile: defaultRunProfile,
           })
         const nextPatch = isFunction(updater) ? updater(previousDraft) : updater
@@ -194,7 +182,7 @@ export function useChatComposerDraftState({
         return nextDraftsBySession
       })
     },
-    [defaultRunProfile, defaultToolSurfaceProfile, sessionId]
+    [defaultRunProfile, sessionId]
   )
 
   const appendPrompt = useCallback(
@@ -294,7 +282,6 @@ export function useChatComposerDraftState({
             end: input.length,
           },
           selectedSkillIds: uniqueValues([...previous.selectedSkillIds, ...item.selectedSkillIds]),
-          toolSurfaceProfile: item.toolSurfaceProfile,
         }
       })
     },
@@ -332,13 +319,9 @@ export function useChatComposerDraftState({
   )
   const setRunProfile = useCallback(
     (runProfile: RunProfileSelectionId): void => {
-      const defaults = getRunProfileSelectionDefaults(runProfile)
-      setDraft({
-        runProfile,
-        toolSurfaceProfile: defaults?.toolSurfaceProfile ?? defaultToolSurfaceProfile,
-      })
+      setDraft({ runProfile })
     },
-    [defaultToolSurfaceProfile, setDraft]
+    [setDraft]
   )
   const setSelection = useCallback(
     (selection: ChatInputSelectionRange): void => {
@@ -352,13 +335,6 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
-  const setToolSurfaceProfile = useCallback(
-    (toolSurfaceProfile: ToolSurfaceProfileId): void => {
-      setDraft({ toolSurfaceProfile })
-    },
-    [setDraft]
-  )
-
   useEffect(() => {
     const enabledIds = new Set(enabledSkillIds)
     const nextSelectedSkillIds = draft.selectedSkillIds.filter((id) => enabledIds.has(id))
@@ -402,6 +378,5 @@ export function useChatComposerDraftState({
     setRunProfile,
     setSelection,
     setSelectedSkillIds,
-    setToolSurfaceProfile,
   }
 }

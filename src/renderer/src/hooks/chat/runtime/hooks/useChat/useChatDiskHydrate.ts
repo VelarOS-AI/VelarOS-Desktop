@@ -9,7 +9,7 @@ import { loadAllSessionsFromDisk } from '../../../state/session/chatSessionDiskI
 import { sortSessions } from '../../../state/session/chatSessionPersistence'
 
 export function useChatDiskHydrateEffect(
-  defaultThinkingDepth: ThinkingDepth,
+  defaultRunStrategy: ThinkingDepth,
   setState: Dispatch<SetStateAction<ChatState>>
 ): boolean {
   const [isHydrated, setIsHydrated] = useState(false)
@@ -23,7 +23,7 @@ export function useChatDiskHydrateEffect(
   useEffect(() => {
     const generation = startDiskSessionHydrate()
 
-    void loadAllSessionsFromDisk(defaultThinkingDepth)
+    void loadAllSessionsFromDisk(defaultRunStrategy)
       .then((diskState) => {
         if (!isDiskSessionHydrateGenerationActive(generation)) {
           return

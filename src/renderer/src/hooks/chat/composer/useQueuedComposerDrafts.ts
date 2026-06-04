@@ -8,7 +8,6 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-  ToolSurfaceProfileId,
 } from '@shared/types'
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { useLatest } from '@hooks/generic'
@@ -21,7 +20,6 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   selectedSkillIds: string[]
-  toolSurfaceProfile: ToolSurfaceProfileId
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
@@ -37,7 +35,6 @@ interface EnqueueQueuedComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   selectedSkillIds: readonly string[]
-  toolSurfaceProfile: ToolSurfaceProfileId
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>

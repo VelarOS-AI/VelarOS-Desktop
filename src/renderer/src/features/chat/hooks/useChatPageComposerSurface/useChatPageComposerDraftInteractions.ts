@@ -6,7 +6,6 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-  ToolSurfaceProfileId,
 } from '@shared/types'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
@@ -20,7 +19,6 @@ interface ComposerDraftSlice {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   selectedSkillIds: readonly string[]
-  toolSurfaceProfile: ToolSurfaceProfileId
 }
 
 interface WorkbenchBridgeLike {
@@ -42,7 +40,6 @@ interface QueuedComposerDraftsLike {
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
     selectedSkillIds: readonly string[]
-    toolSurfaceProfile: ToolSurfaceProfileId
     workbenchActionRunId: Nullable<string>
     agentSurfaceId: Nullable<AgentSurfaceId>
     developerContext: Nullable<AgentDeveloperContext>
@@ -66,7 +63,6 @@ interface SubmitComposerDraftFn {
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
     selectedSkillIds: readonly string[]
-    toolSurfaceProfile: ToolSurfaceProfileId
     workbenchActionRunId: Nullable<string>
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
     developerContext?: LooseOptional<AgentDeveloperContext>
@@ -122,7 +118,6 @@ export function useChatPageComposerDraftInteractions({
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           runProfile: draft.runProfile,
           selectedSkillIds: draft.selectedSkillIds,
-          toolSurfaceProfile: draft.toolSurfaceProfile,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
           agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
           developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
@@ -145,7 +140,6 @@ export function useChatPageComposerDraftInteractions({
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         runProfile: draft.runProfile,
         selectedSkillIds: draft.selectedSkillIds,
-        toolSurfaceProfile: draft.toolSurfaceProfile,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
         agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
         developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
@@ -197,7 +191,6 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       selectedSkillIds: item.selectedSkillIds,
-      toolSurfaceProfile: item.toolSurfaceProfile,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
       developerContext: item.developerContext,
@@ -216,7 +209,6 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       selectedSkillIds: item.selectedSkillIds,
-      toolSurfaceProfile: item.toolSurfaceProfile,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
       developerContext: item.developerContext,

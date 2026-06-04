@@ -234,7 +234,7 @@ interface AgentSurfaceMemoryPolicy {
   allowAutoWrite: boolean
   allowArchive: boolean
   allowHardDelete: false
-  thinkingDepthBehavior: 'ignore' | 'standard'
+  runStrategyBehavior: 'ignore' | 'standard'
 }
 ```
 
@@ -429,7 +429,7 @@ surfaceScope: {
     allowAutoWrite: true,
     allowArchive: false,
     allowHardDelete: false,
-    thinkingDepthBehavior: 'standard',
+    runStrategyBehavior: 'standard',
   },
 }
 ```
@@ -464,7 +464,7 @@ surfaceScope: {
     allowAutoWrite: false,
     allowArchive: true,
     allowHardDelete: false,
-    thinkingDepthBehavior: 'ignore',
+    runStrategyBehavior: 'ignore',
   },
 }
 ```

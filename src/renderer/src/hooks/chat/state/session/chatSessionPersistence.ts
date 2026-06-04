@@ -11,8 +11,9 @@
  *  不再使用 localStorage / sessionStorage / warmup 缓存。
  */
 
-import { DefaultSystemConfig } from '@shared/constants/config'
 import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
+
+import { DefaultSystemConfig } from '@shared/constants/config'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -75,11 +76,9 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
 
 /** 启动时同步返回空初始状态；真正的数据由 loadAllSessionsFromDisk 异步填充。 */
 export function createInitialState(
-  defaultThinkingDepth = DefaultSystemConfig.thinkingDepth
+  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): ChatState {
-  const initialSession = createFreshSession({
-    thinkingDepth: defaultThinkingDepth,
-  })
+  const initialSession = createFreshSession()
   return { sessions: [initialSession], activeSessionId: initialSession.id }
 }
 
@@ -871,15 +870,18 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       !storedTitle.isBlank &&
       !derivedTitle.isBlank &&
       storedTitle !== derivedTitle)
+  const {
+    thinkingDepth: _legacyThinkingDepth,
+    toolSurfaceProfile: _legacyToolSurfaceProfile,
+    ...storedSessionFields
+  } = stored
 
   return liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
-      ...stored,
+      ...storedSessionFields,
       ...resolveStoredChatSessionFields({
         kind: stored.kind,
-        thinkingDepth: stored.thinkingDepth,
         autoMemoryEnabled: stored.autoMemoryEnabled,
-        toolSurfaceProfile: stored.toolSurfaceProfile,
         runProfile: stored.runProfile,
         permissionApprovalMode: stored.permissionApprovalMode,
       }),
@@ -916,7 +918,12 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
 // ─── 磁盘序列化 ───────────────────────────────────────────────────────────────
 
 export function serializeSessionForDisk(session: ChatSession): string {
-  const { executionGraph: _executionGraph, ...stored } = session
+  const {
+    executionGraph: _executionGraph,
+    thinkingDepth: _thinkingDepth,
+    toolSurfaceProfile: _toolSurfaceProfile,
+    ...stored
+  } = session as ChatSession & { thinkingDepth?: unknown; toolSurfaceProfile?: unknown }
   return JSON.stringify(stored)
 }
 

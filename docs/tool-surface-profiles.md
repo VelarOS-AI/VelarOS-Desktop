@@ -79,9 +79,9 @@ interface CodingSessionTracker {
 }
 ```
 
-`ChatSendRequest.toolSurfaceProfile` 保留为兼容字段，但聊天页不再单独发送用户选择。Renderer 发送前按 Run Profile defaults 派生；runtime 在解析 `auto` 后再次按实际 Run Profile 写入 `CodingSessionTracker`。
+`ChatSendRequest.toolSurfaceProfile` 保留为底层兼容字段，但聊天页不再单独发送用户选择。Renderer 发送前只按 Run Profile 派生该字段；未命中具体默认值时不会再从会话或草稿读取独立值。runtime 在解析 `auto` 后按实际 Run Profile 写入 `CodingSessionTracker`。
 
-旧会话中的 `ChatSession.toolSurfaceProfile` 保留用于兼容和调试，不作为新的外层控制来源。
+当前 `ChatSession` 不再持有 `thinkingDepth` 或 `toolSurfaceProfile`。旧磁盘快照中的同名字段只作为 legacy 输入被忽略，不会恢复进当前会话状态。
 
 ## Tool Contract
 

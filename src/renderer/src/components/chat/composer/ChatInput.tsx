@@ -13,8 +13,6 @@ import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
-  ThinkingDepth,
-  ToolSurfaceProfileId,
 } from '@shared/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import { resolveComposerRunProfileDefaults } from '@hooks/chat/composer/runProfileComposerDefaults'
@@ -100,12 +98,9 @@ export interface ChatInputOrchestratorControl {
 }
 
 export interface ChatInputExecutionControl {
-  thinkingDepth?: ThinkingDepth
-  thinkingDepthOptions?: Array<{ value: ThinkingDepth; label: string }>
   autoMemoryEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
-  onThinkingDepthChange?: (strategy: ThinkingDepth) => void
   onAutoMemoryEnabledChange?: (enabled: boolean) => void
 }
 
@@ -122,11 +117,6 @@ export interface ChatInputFeaturesControl {
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   quickPrompts?: ChatInputManualTestPromptOption[]
-}
-
-export interface ChatInputToolSurfaceControl {
-  toolSurfaceProfile: ToolSurfaceProfileId
-  onToolSurfaceProfileChange: (profile: ToolSurfaceProfileId) => void
 }
 
 export interface ChatInputRunProfileControl {
@@ -153,7 +143,6 @@ export interface ChatInputControl {
   queue?: ChatInputQueueControl
   execution?: ChatInputExecutionControl
   orchestrator?: ChatInputOrchestratorControl
-  toolSurface?: ChatInputToolSurfaceControl
   runProfile?: ChatInputRunProfileControl
   features?: ChatInputFeaturesControl
   chrome?: ChatInputChromeControl
@@ -238,10 +227,8 @@ export function ChatInput({
     autoMemoryEnabled = true,
     permissionApprovalMode = 'low-risk',
     onPermissionApprovalModeChange,
-    onThinkingDepthChange,
     onAutoMemoryEnabledChange,
   } = control.execution ?? {}
-  const { onToolSurfaceProfileChange } = control.toolSurface ?? {}
   const {
     runProfile = 'auto',
     onRunProfileChange,
@@ -475,7 +462,6 @@ export function ChatInput({
     !!onPromptFeaturesChange ||
     hasOrchestratorControl ||
     !!onPermissionApprovalModeChange ||
-    !!onThinkingDepthChange ||
     !!onAutoMemoryEnabledChange ||
     !!onRunProfileChange ||
     !!onBrowserControlModeChange ||
@@ -633,8 +619,6 @@ export function ChatInput({
         return
       }
 
-      onThinkingDepthChange?.(runProfileDefaults.thinkingDepth)
-      onToolSurfaceProfileChange?.(runProfileDefaults.toolSurfaceProfile)
       onOrchestratorModeChange?.(runProfileDefaults.orchestratorMode)
     },
   }

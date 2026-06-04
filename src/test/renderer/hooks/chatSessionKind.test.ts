@@ -53,13 +53,12 @@ test('fresh sessions reset chip-producing configuration to defaults', () => {
     id: 'fresh-1',
     createdAt: 100,
     kind: 'chat',
-    thinkingDepth: 'balanced',
   })
 
-  assert.equal(session.thinkingDepth, 'balanced')
+  assert.equal('thinkingDepth' in session, false)
   assert.equal(session.autoMemoryEnabled, true)
   assert.equal(session.permissionApprovalMode, 'low-risk')
-  assert.equal(session.toolSurfaceProfile, 'guided')
+  assert.equal('toolSurfaceProfile' in session, false)
   assert.equal(session.runProfile, 'auto')
   assert.equal(session.selectedProvider, null)
   assert.equal(session.selectedModel, '')
@@ -70,7 +69,6 @@ test('auto memory setting is session-scoped and survives disk serialization', ()
     id: 'auto-memory-1',
     createdAt: 100,
     kind: 'chat',
-    thinkingDepth: 'fast',
     autoMemoryEnabled: false,
   })
 
@@ -150,14 +148,12 @@ test('disk persistence skips fresh placeholder sessions', () => {
     id: 'placeholder-1',
     createdAt: 100,
     kind: 'chat',
-    thinkingDepth: 'balanced',
   })
   const activeSession = {
     ...createFreshSession({
       id: 'active-1',
       createdAt: 200,
       kind: 'chat',
-      thinkingDepth: 'balanced',
     }),
     messages: [
       {
@@ -173,7 +169,6 @@ test('disk persistence skips fresh placeholder sessions', () => {
       id: 'paged-1',
       createdAt: 300,
       kind: 'chat',
-      thinkingDepth: 'balanced',
     }),
     messagePaging: { loadedFromIndex: 60, totalCount: 120 },
   } satisfies ChatSession
@@ -333,26 +328,36 @@ test('disk restore drops incomplete runtime context usage estimates', () => {
   assert.equal(restored.runtime.lastContextUsageEstimate, null)
 })
 
-test('tool surface profile survives disk serialization with legacy default', () => {
+test('run profile is the only persisted run-control session field', () => {
   const session = createSession(
-    'surface-1',
+    'run-control-1',
     100,
     'balanced',
     '',
     'chat',
     null,
     'low-risk',
-    'expert'
+    'expert',
+    'expanded'
   )
-  const restored = restoreSessionFromDisk(
-    JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
-  )
-  assert.equal(restored.toolSurfaceProfile, 'expert')
+  const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
 
-  const legacy = JSON.parse(serializeSessionForDisk(session)) as Partial<StoredChatSession>
-  delete legacy.toolSurfaceProfile
-  const restoredLegacy = restoreSessionFromDisk(legacy as StoredChatSession)
-  assert.equal(restoredLegacy.toolSurfaceProfile, 'guided')
+  assert.equal('thinkingDepth' in stored, false)
+  assert.equal('toolSurfaceProfile' in stored, false)
+  assert.equal(stored.runProfile, 'expanded')
+
+  const restored = restoreSessionFromDisk(
+    {
+      ...stored,
+      thinkingDepth: 'deep',
+      toolSurfaceProfile: 'expert',
+    } as StoredChatSession
+  )
+  const restoredRecord = restored as unknown as Record<string, unknown>
+
+  assert.equal('thinkingDepth' in restoredRecord, false)
+  assert.equal('toolSurfaceProfile' in restoredRecord, false)
+  assert.equal(restored.runProfile, 'expanded')
 })
 
 test('run profile survives disk serialization and defaults to auto when missing', () => {

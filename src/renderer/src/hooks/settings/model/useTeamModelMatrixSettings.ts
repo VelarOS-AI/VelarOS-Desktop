@@ -119,11 +119,11 @@ function resolveWorkerDescription(
 function resolveStrategyLabel(strategy: ThinkingDepth, t: ReturnType<typeof useI18n>['t']): string {
   switch (strategy) {
     case 'fast':
-      return t('settings.thinkingDepthFast')
+      return t('settings.runStrategyFast')
     case 'deep':
-      return t('settings.thinkingDepthDeep')
+      return t('settings.runStrategyDeep')
     default:
-      return t('settings.thinkingDepthBalanced')
+      return t('settings.runStrategyBalanced')
   }
 }
 

@@ -20,11 +20,9 @@ export interface ChatComposerCapabilities {
   promptFeatures: boolean
   skills: boolean
   manualTests: boolean
-  toolSurface: boolean
   runProfile: boolean
   orchestrator: boolean
   permissions: boolean
-  thinkingDepth: boolean
   autoMemory: boolean
 }
 
@@ -34,11 +32,9 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   promptFeatures: true,
   skills: true,
   manualTests: true,
-  toolSurface: false,
   runProfile: true,
   orchestrator: true,
   permissions: true,
-  thinkingDepth: false,
   autoMemory: true,
 }
 
@@ -118,10 +114,6 @@ export function buildChatPageComposerControl({
       },
       execution: {
         ...composerOptions.execution,
-        onThinkingDepthChange: optionalWhen(
-          capabilities.thinkingDepth,
-          composerOptions.execution.onThinkingDepthChange
-        ),
         onAutoMemoryEnabledChange: optionalWhen(
           capabilities.autoMemory,
           composerOptions.execution.onAutoMemoryEnabledChange
@@ -139,10 +131,6 @@ export function buildChatPageComposerControl({
           composerDraft.setOrchestratorMode
         ),
       },
-      toolSurface: optionalWhen(capabilities.toolSurface, {
-        toolSurfaceProfile: draft.toolSurfaceProfile,
-        onToolSurfaceProfileChange: composerDraft.setToolSurfaceProfile,
-      }),
       runProfile: optionalWhen(capabilities.runProfile, {
         runProfile: draft.runProfile,
         onRunProfileChange: composerDraft.setRunProfile,

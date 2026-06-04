@@ -1,19 +1,15 @@
-import { AppError } from '../error'
 import {
   DefaultSessionAutoMemoryEnabled,
   DefaultSessionPermissionApprovalMode,
-  DefaultSystemConfig,
 } from '../constants/config'
 import { DefaultRunProfileSelectionId } from '../constants/runProfiles'
-import { DefaultToolSurfaceProfileId } from '../constants/toolSurfaceProfiles'
-import type { StoredChatSession } from '../types'
 import {
   resolveRunProfileSelectionId,
   resolveSessionPermissionApprovalMode,
   resolveStoredChatSessionKind,
-  resolveThinkingDepth,
-  resolveToolSurfaceProfileId,
 } from '../constants/typedFieldAsserts'
+import { AppError } from '../error'
+import type { StoredChatSession } from '../types'
 
 function resolveStoredAutoMemoryEnabled(value: unknown): boolean {
   if (value === undefined || value === null) {
@@ -31,17 +27,7 @@ function resolveStoredAutoMemoryEnabled(value: unknown): boolean {
 function resolveStoredChatSessionFields(stored: Partial<StoredChatSession>) {
   return {
     kind: resolveStoredChatSessionKind(stored.kind, 'chat', 'StoredChatSession.kind'),
-    thinkingDepth: resolveThinkingDepth(
-      stored.thinkingDepth,
-      DefaultSystemConfig.thinkingDepth,
-      'StoredChatSession.thinkingDepth'
-    ),
     autoMemoryEnabled: resolveStoredAutoMemoryEnabled(stored.autoMemoryEnabled),
-    toolSurfaceProfile: resolveToolSurfaceProfileId(
-      stored.toolSurfaceProfile,
-      DefaultToolSurfaceProfileId,
-      'StoredChatSession.toolSurfaceProfile'
-    ),
     runProfile: resolveRunProfileSelectionId(
       stored.runProfile,
       DefaultRunProfileSelectionId,

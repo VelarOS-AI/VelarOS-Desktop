@@ -6,7 +6,6 @@ import type {
   ChatConfig,
   ChatProviderId,
   SessionPermissionApprovalMode,
-  ThinkingDepth,
 } from '@shared/types'
 import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputExecutionControl } from '@components/chat/composer/ChatInput'
@@ -25,13 +24,11 @@ interface UseChatComposerOptionsInput {
   onModelSelectionChange: (provider: ChatProviderId, model: string) => void
   onPermissionApprovalModeChange: (mode: SessionPermissionApprovalMode) => void
   onAutoMemoryEnabledChange: (enabled: boolean) => void
-  onThinkingDepthChange: (strategy: ThinkingDepth) => void
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   skills: AgentSkillConfig[]
   permissionApprovalMode: SessionPermissionApprovalMode
-  thinkingDepth: ThinkingDepth
   autoMemoryEnabled: boolean
 }
 
@@ -50,13 +47,11 @@ export function useChatComposerOptions({
   onModelSelectionChange,
   onPermissionApprovalModeChange,
   onAutoMemoryEnabledChange,
-  onThinkingDepthChange,
   providerRuntimeConfigs,
   selectedProvider,
   selectedModel,
   skills,
   permissionApprovalMode,
-  thinkingDepth,
   autoMemoryEnabled,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
@@ -70,15 +65,6 @@ export function useChatComposerOptions({
         description: skill.description,
       })),
     [enabledSkills]
-  )
-  const thinkingDepthOptions = useMemo(
-    () =>
-      [
-        { value: 'fast' as const, label: t('settings.thinkingDepthFast') },
-        { value: 'balanced' as const, label: t('settings.thinkingDepthBalanced') },
-        { value: 'deep' as const, label: t('settings.thinkingDepthDeep') },
-      ] satisfies Array<{ value: ThinkingDepth; label: string }>,
-    [t]
   )
   const providerModelOptions = useMemo(
     () =>
@@ -103,22 +89,16 @@ export function useChatComposerOptions({
   )
   const execution = useMemo(
     (): ChatInputExecutionControl => ({
-      thinkingDepth,
-      thinkingDepthOptions,
       autoMemoryEnabled,
       permissionApprovalMode,
       onPermissionApprovalModeChange,
       onAutoMemoryEnabledChange,
-      onThinkingDepthChange,
     }),
     [
       onAutoMemoryEnabledChange,
       onPermissionApprovalModeChange,
-      onThinkingDepthChange,
       autoMemoryEnabled,
       permissionApprovalMode,
-      thinkingDepth,
-      thinkingDepthOptions,
     ]
   )
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {

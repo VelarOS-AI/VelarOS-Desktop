@@ -141,12 +141,12 @@ export const createRuntimeState = (): ChatRuntimeState => ({
 export function createSession(
   id = genSessionId(),
   createdAt = Date.now(),
-  thinkingDepth: ThinkingDepth = DefaultSystemConfig.thinkingDepth,
+  _thinkingDepth: ThinkingDepth = DefaultSystemConfig.thinkingDepth,
   selectedModel = '',
   kind: ChatSessionKind = 'chat',
   selectedProvider: Nullable<ChatProviderId> = null,
   permissionApprovalMode: SessionPermissionApprovalMode = DefaultSessionPermissionApprovalMode,
-  toolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId,
+  _toolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId,
   runProfile: RunProfileSelectionId = DefaultRunProfileSelectionId,
   autoMemoryEnabled: boolean = DefaultSessionAutoMemoryEnabled
 ): ChatSession {
@@ -159,9 +159,7 @@ export function createSession(
     updatedAt: createdAt,
   }
   const sessionConfiguration = {
-    thinkingDepth,
     autoMemoryEnabled,
-    toolSurfaceProfile,
     runProfile,
     permissionApprovalMode,
     selectedProvider,
@@ -212,6 +210,7 @@ export interface CreateFreshSessionOptions {
   id?: string
   createdAt?: number
   kind?: ChatSessionKind
+  /** @deprecated current sessions derive runtime strategy from runProfile. */
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean
 }
@@ -220,13 +219,13 @@ export function createFreshSession({
   id,
   createdAt,
   kind = 'chat',
-  thinkingDepth = DefaultSystemConfig.thinkingDepth,
+  thinkingDepth: _thinkingDepth = DefaultSystemConfig.thinkingDepth,
   autoMemoryEnabled = DefaultSessionAutoMemoryEnabled,
 }: CreateFreshSessionOptions = {}): ChatSession {
   return createSession(
     id,
     createdAt,
-    thinkingDepth,
+    _thinkingDepth,
     '',
     kind,
     null,

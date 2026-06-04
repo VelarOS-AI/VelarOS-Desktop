@@ -2119,15 +2119,15 @@ export const enUSMessages = {
     tabTools: 'Tools',
     languageLabel: 'Interface language',
     languageHint: 'Switch the desktop interface language.',
-    thinkingDepthLabel: 'Run strategy',
-    thinkingDepthHint:
+    runStrategyLabel: 'Run strategy',
+    runStrategyHint:
       'Built into the selected run mode. Controls reasoning effort and verification intensity.',
-    thinkingDepthFast: 'Low',
-    thinkingDepthFastShort: 'Low',
-    thinkingDepthBalanced: 'Default',
-    thinkingDepthBalancedShort: 'Default',
-    thinkingDepthDeep: 'High',
-    thinkingDepthDeepShort: 'High',
+    runStrategyFast: 'Low',
+    runStrategyFastShort: 'Low',
+    runStrategyBalanced: 'Default',
+    runStrategyBalancedShort: 'Default',
+    runStrategyDeep: 'High',
+    runStrategyDeepShort: 'High',
     teamMatrixTitle: 'Team Agent role matrix',
     teamMatrixHint:
       'Configure provider, auto-selected model behavior, and maximum steps per role for each run strategy.',

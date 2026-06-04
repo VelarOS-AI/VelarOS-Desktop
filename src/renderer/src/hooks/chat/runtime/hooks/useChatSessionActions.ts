@@ -1,13 +1,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
-import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
-import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import { AppError } from '@shared/error'
-import type {
-  AppLocale,
-  ChatProviderId,
-  ToolSurfaceProfileId,
-} from '@shared/types'
+import type { AppLocale, ChatProviderId } from '@shared/types'
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
@@ -27,7 +21,6 @@ import {
   sortSessions,
 } from '../../state/session/chatSessionState'
 
-type ChatSessionThinkingDepth = ChatSession['thinkingDepth']
 type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 type ChatSessionRunProfile = ChatSession['runProfile']
@@ -36,7 +29,6 @@ interface UseChatSessionActionsOptions {
   locale: AppLocale
   setState: Dispatch<SetStateAction<ChatState>>
   stateRef: { current: ChatState }
-  defaultThinkingDepth: ChatSessionThinkingDepth
   /**
    * 将某个 session 积压的后台事件全部 flush 到 UI。
    * 在 selectSession 切回时调用，重放切换期间缓存的 delta/event。
@@ -50,10 +42,8 @@ interface UseChatSessionActionsReturn {
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
-  setSessionThinkingDepth: (thinkingDepth: ChatSessionThinkingDepth) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSessionAutoMemoryEnabled) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
-  setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
   setSessionRunProfile: (profile: ChatSessionRunProfile) => void
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionModelSelection: (
@@ -70,7 +60,6 @@ export function useChatSessionActions({
   locale,
   setState,
   stateRef,
-  defaultThinkingDepth,
   flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
@@ -81,7 +70,6 @@ export function useChatSessionActions({
       // 显式新建 session 应始终创建新工作上下文；原 session 的执行继续在后台跑。
       const nextSession = createFreshSession({
         kind,
-        thinkingDepth: defaultThinkingDepth,
       })
 
       setState((prev) => ({
@@ -91,7 +79,7 @@ export function useChatSessionActions({
       bumpConversationVersion()
       return nextSession.id
     },
-    [bumpConversationVersion, defaultThinkingDepth, setState]
+    [bumpConversationVersion, setState]
   )
 
   const startNewChat = useCallback((): string => startNewSession('chat'), [startNewSession])
@@ -114,7 +102,6 @@ export function useChatSessionActions({
         existingSession ??
         createFreshSession({
           kind,
-          thinkingDepth: defaultThinkingDepth,
         })
       const nextSessionId = nextSession.id
 
@@ -137,7 +124,6 @@ export function useChatSessionActions({
     },
     [
       bumpConversationVersion,
-      defaultThinkingDepth,
       flushSessionCache,
       setState,
       stateRef,
@@ -164,24 +150,6 @@ export function useChatSessionActions({
       flushSessionCache(sessionId)
     },
     [bumpConversationVersion, flushSessionCache, setState, stateRef]
-  )
-
-  const setSessionThinkingDepth = useCallback(
-    (thinkingDepth: ChatSessionThinkingDepth): void => {
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.thinkingDepth !== thinkingDepth
-            ? {
-                ...session,
-                thinkingDepth,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
-      }))
-    },
-    [setState]
   )
 
   const setSessionAutoMemoryEnabled = useCallback(
@@ -221,15 +189,15 @@ export function useChatSessionActions({
     [setState]
   )
 
-  const setSessionToolSurfaceProfile = useCallback(
-    (toolSurfaceProfile: ToolSurfaceProfileId): void => {
+  const setSessionRunProfile = useCallback(
+    (runProfile: ChatSessionRunProfile): void => {
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.toolSurfaceProfile !== toolSurfaceProfile
+          session.id === prev.activeSessionId && session.runProfile !== runProfile
             ? {
                 ...session,
-                toolSurfaceProfile,
+                runProfile,
                 updatedAt: Date.now(),
               }
             : session
@@ -237,33 +205,6 @@ export function useChatSessionActions({
       }))
     },
     [setState]
-  )
-
-  const setSessionRunProfile = useCallback(
-    (runProfile: ChatSessionRunProfile): void => {
-      const defaults = getRunProfileSelectionDefaults(runProfile)
-      const thinkingDepth = defaults?.thinkingDepth ?? defaultThinkingDepth
-      const toolSurfaceProfile = defaults?.toolSurfaceProfile ?? DefaultToolSurfaceProfileId
-
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId &&
-          (session.runProfile !== runProfile ||
-            session.thinkingDepth !== thinkingDepth ||
-            session.toolSurfaceProfile !== toolSurfaceProfile)
-            ? {
-                ...session,
-                runProfile,
-                thinkingDepth,
-                toolSurfaceProfile,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
-      }))
-    },
-    [defaultThinkingDepth, setState]
   )
 
   const setSessionModel = useCallback(
@@ -411,7 +352,6 @@ export function useChatSessionActions({
           if (shouldCreateSessionAfterDelete(targetSession.kind, remainingSessions)) {
             const nextSession = createFreshSession({
               kind: targetSession.kind,
-              thinkingDepth: defaultThinkingDepth,
             })
             return {
               sessions: sortSessions([nextSession, ...remainingSessions]),
@@ -441,7 +381,6 @@ export function useChatSessionActions({
     [
       bumpConversationVersion,
       deletingSessionId,
-      defaultThinkingDepth,
       locale,
       setState,
       stateRef,
@@ -453,10 +392,8 @@ export function useChatSessionActions({
     startNewDevSession,
     ensureSessionKind,
     selectSession,
-    setSessionThinkingDepth,
     setSessionAutoMemoryEnabled,
     setSessionPermissionApprovalMode,
-    setSessionToolSurfaceProfile,
     setSessionRunProfile,
     setSessionModel,
     setSessionModelSelection,

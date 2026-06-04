@@ -68,9 +68,7 @@ export function useDevWorkbenchPageModel({
   const {
     setSessionModelSelection,
     setSessionPermissionApprovalMode,
-    setSessionThinkingDepth,
     setSessionAutoMemoryEnabled,
-    setSessionToolSurfaceProfile,
     setSessionRunProfile,
   } = chatRuntime
   const { clearPreflightNotice, validateBeforeSend } = useAgentSurfacePreflight({
@@ -144,9 +142,7 @@ export function useDevWorkbenchPageModel({
     developerContext: 'dev-workbench',
     setSessionModelSelection,
     setSessionPermissionApprovalMode,
-    setSessionThinkingDepth,
     setSessionAutoMemoryEnabled,
-    setSessionToolSurfaceProfile,
     setSessionRunProfile,
     skills: skills.config.entries,
     stopStreaming,

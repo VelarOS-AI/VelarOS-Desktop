@@ -316,9 +316,7 @@ export interface ChatSession {
   titleManuallyEdited: boolean
   createdAt: number
   updatedAt: number
-  thinkingDepth: ThinkingDepth
   autoMemoryEnabled: boolean
-  toolSurfaceProfile: ToolSurfaceProfileId
   runProfile: RunProfileSelectionId
   permissionApprovalMode: SessionPermissionApprovalMode
   selectedProvider: Nullable<ChatProviderId>
@@ -371,7 +369,6 @@ export interface ChatComposerSubmission {
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
-  toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -397,11 +394,13 @@ export type StoredChatSession = Omit<
   | 'turnContexts'
   | 'executionGraph'
   | 'workerThreads'
-  | 'toolSurfaceProfile'
   | 'runProfile'
 > & {
   kind?: ChatSessionKind
   titleManuallyEdited?: boolean
+  /** @deprecated legacy persisted run-strategy field; current sessions derive this from runProfile. */
+  thinkingDepth?: ThinkingDepth
+  /** @deprecated legacy persisted tool-parameter field; current sessions derive this from runProfile. */
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   turnContexts?: ChatTurnContextSnapshot[]

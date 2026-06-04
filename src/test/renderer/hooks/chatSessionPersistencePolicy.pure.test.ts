@@ -46,7 +46,6 @@ test('immediate persistence baselines restored sessions without rewriting them',
       id: 'session-restored',
       createdAt: 100,
       kind: 'chat',
-      thinkingDepth: 'balanced',
     }),
     'already on disk'
   )
@@ -62,7 +61,6 @@ test('immediate persistence writes when an existing placeholder receives a user 
     id: 'session-1',
     createdAt: 100,
     kind: 'chat',
-    thinkingDepth: 'balanced',
   })
   const baseline = planImmediateChatSessionPersistence([placeholder], {}, { baselineOnly: true })
   const pendingRun = withMessage(placeholder, 'keep this after hot reload')
@@ -78,7 +76,6 @@ test('immediate persistence ignores token-only updates for the same last message
       id: 'session-1',
       createdAt: 100,
       kind: 'chat',
-      thinkingDepth: 'balanced',
     }),
     'hello'
   )

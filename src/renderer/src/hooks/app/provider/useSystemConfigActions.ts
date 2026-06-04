@@ -32,7 +32,7 @@ interface UseSystemConfigActionsOptions {
 }
 
 interface UseSystemConfigActionsReturn {
-  setThinkingDepth: (strategy: ThinkingDepth) => Promise<Result<void>>
+  setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
@@ -59,11 +59,11 @@ export function useSystemConfigActions({
   runtimeConfig,
   persistConfig,
 }: UseSystemConfigActionsOptions): UseSystemConfigActionsReturn {
-  const setThinkingDepth = useCallback(
-    async (thinkingDepth: ThinkingDepth): Promise<Result<void>> =>
+  const setDefaultRunStrategy = useCallback(
+    async (defaultRunStrategy: ThinkingDepth): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
-        thinkingDepth,
+        thinkingDepth: defaultRunStrategy,
       })),
     [persistConfig]
   )
@@ -262,7 +262,7 @@ export function useSystemConfigActions({
   )
 
   return {
-    setThinkingDepth,
+    setDefaultRunStrategy,
     setAutoVerificationMode,
     setDefaultEditor,
     setGitConfig,

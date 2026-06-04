@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 
-import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -11,7 +10,6 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-  ToolSurfaceProfileId,
 } from '@shared/types'
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -34,7 +32,6 @@ interface SubmitComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   selectedSkillIds: readonly string[]
-  toolSurfaceProfile: ToolSurfaceProfileId
   workbenchActionRunId: Nullable<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -166,7 +163,6 @@ export function useChatComposerSubmission({
       promptFeatures,
       runProfile,
       selectedSkillIds,
-      toolSurfaceProfile,
       workbenchActionRunId,
       agentSurfaceId,
       developerContext,
@@ -186,7 +182,6 @@ export function useChatComposerSubmission({
 
       const baseSubmission = await buildComposerMessage(input, [...files], locale)
       const browserElementContext = formatBrowserElementSelectionsForPrompt(browserElementSelections)
-      const runProfileDefaults = getRunProfileSelectionDefaults(runProfile)
       const submission = {
         ...baseSubmission,
         displayText: baseSubmission.displayText,
@@ -204,7 +199,6 @@ export function useChatComposerSubmission({
         promptFeatures,
         runProfile,
         selectedSkillIds: [...selectedSkillIds],
-        toolSurfaceProfile: runProfileDefaults?.toolSurfaceProfile ?? toolSurfaceProfile,
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),
         isGuidance,
