@@ -72,6 +72,7 @@ export class OrchestratorReplayAudit {
   public async executeTool(
     input: OrchestratorReplayToolInput
   ): Promise<OrchestratorReplayToolResult> {
+    // 1) 工具存在性与当前上下文可见性（不走 ToolExecutor，避免污染会话历史）。
     const tool = this.toolRegistry.get(input.toolName)
     if (!tool) {
       const error = `没有找到可回放工具：${input.toolName}`
@@ -97,6 +98,7 @@ export class OrchestratorReplayAudit {
       }
     }
 
+    // 2) 参数 schema 校验：回放同样拦截截断 JSON，避免脏证据进入编排器账本。
     const parseResult = validateToolArgsWithNormalization(tool.schema, input.args)
     if (!parseResult.success) {
       const issues = parseResult.issues.map((issue) => `${issue.path}: ${issue.message}`).join('; ')
@@ -112,6 +114,7 @@ export class OrchestratorReplayAudit {
 
     const args = parseResult.args
     const descriptor = this.toolRegistry.getDescriptor(input.toolName)
+    // 3) 编排器写策略：发现/回放阶段禁止 mutating 工具偷偷落盘。
     const evaluation = evaluateAndRecordOrchestratorToolPolicy({
       toolCallId: input.toolCallId,
       toolName: input.toolName,
@@ -135,6 +138,7 @@ export class OrchestratorReplayAudit {
     }
 
     try {
+      // 4) 直接 execute：不经过 ToolExecutionPolicy.prepare，但共享同一套 schema/策略核心。
       const output = await tool.execute(parseResult.data, {
         ...input.toolContext,
         abortSignal: input.abortSignal ?? input.toolContext.abortSignal,
@@ -176,6 +180,7 @@ export class OrchestratorReplayAudit {
     }
 
     const snapshot = cloneOrchestratorSnapshot(liveSnapshot)
+    // 回放专用阶段：下游策略会把读取视为证据刷新而非 apply。
     if (snapshot.mode === 'on') {
       return {
         ...snapshot,

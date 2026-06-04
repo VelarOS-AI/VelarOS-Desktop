@@ -6,7 +6,6 @@ import {
 import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
-  AgentExperienceMode,
   ChatMessage,
   ChatProviderId,
   RunProfileSelectionId,
@@ -145,7 +144,6 @@ export function createSession(
   thinkingDepth: ThinkingDepth = DefaultSystemConfig.thinkingDepth,
   selectedModel = '',
   kind: ChatSessionKind = 'chat',
-  agentExperienceMode: AgentExperienceMode = DefaultSystemConfig.agentExperienceMode,
   selectedProvider: Nullable<ChatProviderId> = null,
   permissionApprovalMode: SessionPermissionApprovalMode = DefaultSessionPermissionApprovalMode,
   toolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId,
@@ -161,7 +159,6 @@ export function createSession(
     updatedAt: createdAt,
   }
   const sessionConfiguration = {
-    agentExperienceMode,
     thinkingDepth,
     autoMemoryEnabled,
     toolSurfaceProfile,
@@ -216,7 +213,6 @@ export interface CreateFreshSessionOptions {
   createdAt?: number
   kind?: ChatSessionKind
   thinkingDepth?: ThinkingDepth
-  agentExperienceMode?: AgentExperienceMode
   autoMemoryEnabled?: boolean
 }
 
@@ -225,7 +221,6 @@ export function createFreshSession({
   createdAt,
   kind = 'chat',
   thinkingDepth = DefaultSystemConfig.thinkingDepth,
-  agentExperienceMode = DefaultSystemConfig.agentExperienceMode,
   autoMemoryEnabled = DefaultSessionAutoMemoryEnabled,
 }: CreateFreshSessionOptions = {}): ChatSession {
   return createSession(
@@ -234,7 +229,6 @@ export function createFreshSession({
     thinkingDepth,
     '',
     kind,
-    agentExperienceMode,
     null,
     DefaultSessionPermissionApprovalMode,
     DefaultToolSurfaceProfileId,

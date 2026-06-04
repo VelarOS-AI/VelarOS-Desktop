@@ -154,10 +154,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { locale } = useI18n()
   const { execution } = useSystemConfig()
   const defaultThinkingDepth = execution.thinkingDepth
-  const defaultAgentExperienceMode = execution.agentExperienceMode
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
   const [state, setState] = useState<ChatState>(() =>
-    createInitialState(defaultThinkingDepth, defaultAgentExperienceMode)
+    createInitialState(defaultThinkingDepth)
   )
 
   const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultThinkingDepth, setState)
@@ -691,7 +690,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     setState,
     stateRef,
     defaultThinkingDepth,
-    defaultAgentExperienceMode,
     flushSessionCache,
     bumpConversationVersion,
   })
@@ -717,7 +715,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           createdAt: event.createdAt || timestamp,
           kind: 'dev',
           thinkingDepth: defaultThinkingDepth,
-          agentExperienceMode: defaultAgentExperienceMode,
         })
       const isStreaming = event.isStreaming ?? baseSession.isStreaming
       const nextSession: ChatSession = {

@@ -28,7 +28,6 @@ function createSession(
     titleManuallyEdited: false,
     createdAt: 1,
     updatedAt: 1,
-    agentExperienceMode: 'solo',
     thinkingDepth: 'balanced',
     autoMemoryEnabled: true,
     toolSurfaceProfile: 'guided',

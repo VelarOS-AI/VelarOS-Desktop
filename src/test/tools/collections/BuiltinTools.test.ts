@@ -88,6 +88,42 @@ test('update_plan is available only when plan prompt feature is enabled', () => 
   assert.equal(builtinTools.update_plan.isAvailable?.(createContext(['plan'])), true)
 })
 
+test('dispatch_agent is available when the runtime can dispatch sub-agents', async () => {
+  const calls: unknown[] = []
+  const context = {
+    dispatchSubAgent: async (input: unknown) => {
+      calls.push(input)
+      return 'sub-agent completed'
+    },
+  } as any
+
+  assert.equal(builtinTools.dispatch_agent.isAvailable?.(context), true)
+
+  const result = await builtinTools.dispatch_agent.execute(
+    {
+      agent_name: 'Scout',
+      subagent_type: 'explore',
+      tool_scope: 'type_default',
+      tool_categories: [],
+      description: 'Read auth flow',
+      prompt: 'Inspect auth files and summarize the flow.',
+    },
+    context
+  )
+
+  assert.equal(result, 'sub-agent completed')
+  assert.deepEqual(calls, [
+    {
+      agentName: 'Scout',
+      subagentType: 'explore',
+      toolScope: 'type_default',
+      toolCategories: [],
+      prompt: 'Inspect auth files and summarize the flow.',
+      description: 'Read auth flow',
+    },
+  ])
+})
+
 test('call_tool_with_timeout is registered as a builtin control tool', () => {
   assert.ok(builtinTools.call_tool_with_timeout)
 

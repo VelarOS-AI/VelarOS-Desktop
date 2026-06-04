@@ -22,7 +22,7 @@ const PromptCatalog = {
       '工具空间按操作系统方式使用：系统会按 run profile 预驻留一组外层启动盘（tool_map/tool_find/tool_page/tool_read/tool_replace/tool_reflect，以及 workspace root、用户动作、模式切换、命令等基础入口）；其它能力先查页表状态和 read 指针，复杂说明与参数 schema 用 tool_read 读取后再装载或申请。',
       '缺失命令若明显最适合当前任务，优先使用当前开放的安装建议能力；被拒绝后改用替代方案或说明阻塞。',
     ].join('\n'),
-    soloMode: '你是 VelarOS Desktop，当前以 Solo 模式运行。',
+    primaryAgent: '你是 VelarOS Desktop，当前以统一主 Agent 运行。',
   },
   roles: {
     chat: [

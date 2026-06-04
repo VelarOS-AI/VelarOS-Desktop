@@ -36,7 +36,7 @@ import type {
   SessionPermissionApprovalMode,
 } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
-import type { AgentExperienceMode, ThinkingDepth } from './team'
+import type { ThinkingDepth } from './team'
 import type {
   CapabilityAutoApprovalNoticeBlock,
   ToolCategoryId,
@@ -189,7 +189,6 @@ export interface ChatSendRequest {
   messages: SerializedMessage[]
   modelContextView?: LooseOptional<ChatSendContextView>
   locale?: AppLocale
-  agentExperienceMode?: AgentExperienceMode
   provider?: ChatProviderId
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean
@@ -815,7 +814,6 @@ export interface StoredChatSession {
   titleManuallyEdited?: boolean
   createdAt: number
   updatedAt: number
-  agentExperienceMode?: AgentExperienceMode
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId

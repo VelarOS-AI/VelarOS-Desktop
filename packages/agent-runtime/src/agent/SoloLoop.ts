@@ -137,7 +137,7 @@ interface SoloLoopTurnRunner<TContext extends SoloLoopToolContext, TEvents exten
 }
 
 interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
-  buildSoloModeSystemPrompt(args: {
+  buildPrimaryAgentSystemPrompt(args: {
     chatConfig: ChatConfig
     systemConfig: SystemConfig
     messages: ModelMessage[]
@@ -237,7 +237,7 @@ interface ExecuteSoloModeStreamLoopArgs<
 type SoloModeStreamLoopResult = { status: 'completed' } | { status: 'aborted' | 'error' }
 
 /**
- * Solo 模式流式智能体循环。
+ * 主 Agent 流式智能体循环。
  *
  * 每一轮执行顺序：
  * 1. 检查 abort。
@@ -390,7 +390,7 @@ class SoloStreamLoop<
         promptSegments,
         skippedPromptSegments,
         recalledMemories,
-      } = await this.runContextHelper.buildSoloModeSystemPrompt({
+      } = await this.runContextHelper.buildPrimaryAgentSystemPrompt({
         chatConfig: args.chatConfig,
         systemConfig: args.systemConfig,
         messages: args.history,

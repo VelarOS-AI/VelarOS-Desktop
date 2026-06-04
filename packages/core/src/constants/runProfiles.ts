@@ -34,11 +34,6 @@ const ExperimentalRunFeatureDefinitions: Record<
   ExperimentalRunFeatureId,
   ExperimentalRunFeatureDefinition
 > = {
-  team: {
-    id: 'team',
-    label: 'Team',
-    requiredRunProfile: 'expanded',
-  },
   orchestrator: {
     id: 'orchestrator',
     label: 'Orchestrator',
@@ -63,7 +58,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'fast',
       toolSurfaceProfile: 'preset',
-      agentExperienceMode: 'solo',
       orchestratorMode: 'off',
     },
     automaticToolCategories: [],
@@ -81,7 +75,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'fast',
       toolSurfaceProfile: 'guided',
-      agentExperienceMode: 'solo',
       orchestratorMode: 'off',
     },
     automaticToolCategories: [],
@@ -100,7 +93,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'balanced',
       toolSurfaceProfile: 'direct',
-      agentExperienceMode: 'solo',
       orchestratorMode: 'off',
     },
     automaticToolCategories: [],
@@ -119,7 +111,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'deep',
       toolSurfaceProfile: 'expert',
-      agentExperienceMode: 'solo',
       orchestratorMode: 'on',
     },
     automaticToolCategories: ['web', 'knowledge'],

@@ -88,7 +88,7 @@ function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<st
  *    auto-approval notice 一次性消费机制。
  * 4. 把所有信号汇总成 CodingSessionSnapshot，供 prompt 上下文和自动验证 gate 使用。
  *
- * 该实例与一次 streamSoloMode 调用同生命周期；跨 turn 的工具类别授权由
+ * 该实例与一次主 Agent 执行同生命周期；跨 turn 的工具类别授权由
  * AgentRunner.sessionApprovalRegistry 在外层负责恢复/保存。
  */
 class CodingSessionTracker {
@@ -412,7 +412,7 @@ class CodingSessionTracker {
    * 从上一轮 turn 结束时 push 到 WorkspaceTruthRegistry 的真值快照，把
    * revision map / external touch 集合灌进新 tracker。
    *
-   * 用途：每次 streamSoloMode 都 new 一个 tracker，导致 turn-2 头部第一次
+   * 用途：每次主 Agent 执行都会 new 一个 tracker，导致 turn-2 头部第一次
    * sanitize 时拿不到 turn-1 已经把文件推进的事实——history 里 turn-1 的 read
    * 结果（rev-1）原样进入 model context，模型可能误以为是最新，直接拿 rev-1
    * 当 baseRevision 调 prepare_edit → 在 kernel 那儿撞 BASE_REVISION_MISMATCH

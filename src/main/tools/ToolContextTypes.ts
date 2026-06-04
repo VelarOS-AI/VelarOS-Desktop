@@ -6,7 +6,6 @@ import type { Logger } from '@shared/logger'
 import type {
   AgentDelegationContract,
   AgentDeveloperContext,
-  AgentExperienceMode,
   AgentProviderAdapterConfig,
   AgentRoleId,
   AgentSurfaceId,
@@ -216,8 +215,6 @@ export interface ToolContext {
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   /** 浏览器操作优先级：默认结构化代码驱动，或屏幕视觉驱动。 */
   browserControlMode: BrowserControlMode
-  /** 当前 Agent 体验模式；dispatch_agent 只在 team 模式暴露。 */
-  agentExperienceMode?: AgentExperienceMode
   /** 本次执行的模型运行时；后台测试上下文可能不注入。 */
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */

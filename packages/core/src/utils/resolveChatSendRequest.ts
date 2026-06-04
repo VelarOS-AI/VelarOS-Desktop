@@ -5,7 +5,6 @@ import { DefaultRunProfileSelectionId } from '../constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '../constants/toolSurfaceProfiles'
 import {
   assertChatPromptFeatureIds,
-  resolveAgentExperienceMode,
   resolveBrowserControlMode,
   resolveCodingOrchestratorMode,
   resolveRunProfileSelectionId,
@@ -19,7 +18,6 @@ import type { SystemConfig } from '../types/system'
 interface ResolvedChatSendRequestOptions {
   thinkingDepth: SystemConfig['thinkingDepth']
   permissionApprovalMode: NonNullable<ChatSendRequest['permissionApprovalMode']>
-  agentExperienceMode: SystemConfig['agentExperienceMode']
   browserControlMode: NonNullable<ChatSendRequest['browserControlMode']>
   toolSurfaceProfile: NonNullable<ChatSendRequest['toolSurfaceProfile']>
   runProfile: NonNullable<ChatSendRequest['runProfile']>
@@ -30,7 +28,7 @@ interface ResolvedChatSendRequestOptions {
 /** 解析 chat:send 可选强类型字段：缺省走默认，存在但非法则抛 VALIDATION。 */
 function resolveChatSendRequestOptions(
   request: ChatSendRequest,
-  systemConfig: Pick<SystemConfig, 'thinkingDepth' | 'agentExperienceMode'>
+  systemConfig: Pick<SystemConfig, 'thinkingDepth'>
 ): ResolvedChatSendRequestOptions {
   return {
     thinkingDepth: resolveThinkingDepth(
@@ -42,11 +40,6 @@ function resolveChatSendRequestOptions(
       request.permissionApprovalMode,
       DefaultSessionPermissionApprovalMode,
       'ChatSendRequest.permissionApprovalMode'
-    ),
-    agentExperienceMode: resolveAgentExperienceMode(
-      request.agentExperienceMode,
-      systemConfig.agentExperienceMode,
-      'ChatSendRequest.agentExperienceMode'
     ),
     browserControlMode: resolveBrowserControlMode(
       request.browserControlMode,

@@ -54,10 +54,8 @@ test('fresh sessions reset chip-producing configuration to defaults', () => {
     createdAt: 100,
     kind: 'chat',
     thinkingDepth: 'balanced',
-    agentExperienceMode: 'solo',
   })
 
-  assert.equal(session.agentExperienceMode, 'solo')
   assert.equal(session.thinkingDepth, 'balanced')
   assert.equal(session.autoMemoryEnabled, true)
   assert.equal(session.permissionApprovalMode, 'low-risk')
@@ -73,7 +71,6 @@ test('auto memory setting is session-scoped and survives disk serialization', ()
     createdAt: 100,
     kind: 'chat',
     thinkingDepth: 'fast',
-    agentExperienceMode: 'solo',
     autoMemoryEnabled: false,
   })
 
@@ -154,7 +151,6 @@ test('disk persistence skips fresh placeholder sessions', () => {
     createdAt: 100,
     kind: 'chat',
     thinkingDepth: 'balanced',
-    agentExperienceMode: 'solo',
   })
   const activeSession = {
     ...createFreshSession({
@@ -162,7 +158,6 @@ test('disk persistence skips fresh placeholder sessions', () => {
       createdAt: 200,
       kind: 'chat',
       thinkingDepth: 'balanced',
-      agentExperienceMode: 'solo',
     }),
     messages: [
       {
@@ -179,7 +174,6 @@ test('disk persistence skips fresh placeholder sessions', () => {
       createdAt: 300,
       kind: 'chat',
       thinkingDepth: 'balanced',
-      agentExperienceMode: 'solo',
     }),
     messagePaging: { loadedFromIndex: 60, totalCount: 120 },
   } satisfies ChatSession
@@ -346,7 +340,6 @@ test('tool surface profile survives disk serialization with legacy default', () 
     'balanced',
     '',
     'chat',
-    'solo',
     null,
     'low-risk',
     'expert'
@@ -369,7 +362,6 @@ test('run profile survives disk serialization and defaults to auto when missing'
     'balanced',
     '',
     'chat',
-    'solo',
     null,
     'low-risk',
     'guided',

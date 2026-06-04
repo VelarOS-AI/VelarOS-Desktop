@@ -91,6 +91,6 @@ test('TurnPayload elides old long user prompts on repeated debug payloads', () =
   })
 
   assert.equal(payload.messages[0]?.role, 'user')
-  assert.match(String(payload.messages[0]?.content), /omitted from repeated debug payload/)
+  assert.match(String(payload.messages[0]?.content), /已从重复调试载荷中省略/)
   assert.doesNotMatch(String(payload.messages[0]?.content), /x{200}/)
 })

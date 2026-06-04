@@ -31,6 +31,12 @@ interface BuildTurnContextPayloadArgs {
   runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
 }
 
+/**
+ * 单轮 turn 的调试上下文载荷构造器。
+ *
+ * 供执行协调器 / 渲染进程调试面板展示：本轮角色、系统提示词片段、
+ * 可见工具、消息快照等；不参与模型推理本身。
+ */
 class TurnPayload {
   public build({
     turn,
@@ -52,6 +58,7 @@ class TurnPayload {
     const visibleTools = allowedTools
       ? availableTools.filter((toolName) => allowedTools.includes(toolName))
       : availableTools
+    // active 类别反映编码会话追踪器当前轮次的动态开关（含意图激活）。
     const visibleCategorySource = toolContext.codingSession.getActiveToolCategories()
     const visibleCategories = visibleCategorySource.filter((categoryId) =>
       isToolCategoryAvailable(categoryId, {
@@ -97,6 +104,7 @@ class TurnPayload {
       content: this.serializeDebugContent(message.content, {
         role: message.role,
         repeatedTurn: turn > 1,
+        // 历史轮用户消息在重复调试导出时截断，避免载荷体积过大。
         isHistoricalMessage: index < visibleHistory.length - 1,
       }),
     }))
@@ -138,7 +146,7 @@ class TurnPayload {
         content.length > RepeatedDebugUserPromptElideChars
       ) {
         return [
-          `[earlier user message omitted from repeated debug payload; originalChars=${content.length}]`,
+          `[较早的用户消息已从重复调试载荷中省略；原文字符数=${content.length}]`,
           content.slice(0, RepeatedDebugUserPromptPreviewChars),
         ].join('\n')
       }
@@ -150,6 +158,7 @@ class TurnPayload {
       return content
     }
 
+    // 多模态 part：图片/文件只保留体积摘要，避免 base64 撑爆调试流。
     return content.map((part) => {
       if (!isPresent(part) || !isObject(part)) {
         return part

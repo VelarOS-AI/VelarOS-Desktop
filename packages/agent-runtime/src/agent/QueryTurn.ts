@@ -62,7 +62,7 @@ interface QueryTurnEvents {
   emitTextDelta?(text: string): void
   /**
    * 可选：推理模型的增量内容转发入口。
-   * 子智能体默认不向界面投影推理内容，但团队模式或调试面板可以注册监听器，
+   * 子智能体默认不向界面投影推理内容，但调试面板可以注册监听器，
    * 否则推理 token 会"只付费、看不见"。
    */
   emitReasoningDelta?(payload: StreamReasoningPayload): void

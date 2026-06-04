@@ -57,7 +57,6 @@ export function useChatPageSessionVmSlice({
   })
 
   const composer = useChatPageComposerSurface({
-    agentExperienceMode: chat.chatRuntime.currentSession.agentExperienceMode,
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,
@@ -75,7 +74,6 @@ export function useChatPageSessionVmSlice({
     agentSurfaceId,
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
-    setSessionAgentExperienceMode: chat.chatRuntime.setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
     setSessionThinkingDepth: chat.chatRuntime.setSessionThinkingDepth,
     setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,

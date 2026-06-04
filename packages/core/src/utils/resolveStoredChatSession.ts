@@ -8,7 +8,6 @@ import { DefaultRunProfileSelectionId } from '../constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '../constants/toolSurfaceProfiles'
 import type { StoredChatSession } from '../types'
 import {
-  resolveAgentExperienceMode,
   resolveRunProfileSelectionId,
   resolveSessionPermissionApprovalMode,
   resolveStoredChatSessionKind,
@@ -32,11 +31,6 @@ function resolveStoredAutoMemoryEnabled(value: unknown): boolean {
 function resolveStoredChatSessionFields(stored: Partial<StoredChatSession>) {
   return {
     kind: resolveStoredChatSessionKind(stored.kind, 'chat', 'StoredChatSession.kind'),
-    agentExperienceMode: resolveAgentExperienceMode(
-      stored.agentExperienceMode,
-      DefaultSystemConfig.agentExperienceMode,
-      'StoredChatSession.agentExperienceMode'
-    ),
     thinkingDepth: resolveThinkingDepth(
       stored.thinkingDepth,
       DefaultSystemConfig.thinkingDepth,

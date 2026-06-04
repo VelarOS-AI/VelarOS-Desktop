@@ -1,6 +1,5 @@
 import type { Result } from '@shared/result'
 import type {
-  AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AppLocale,
   AutoVerificationMode,
@@ -27,11 +26,9 @@ export interface RendererPreferencesContextValue {
 }
 
 export interface SystemConfigExecutionContextValue {
-  agentExperienceMode: AgentExperienceMode
   thinkingDepth: ThinkingDepth
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
-  setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
   setThinkingDepth: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>

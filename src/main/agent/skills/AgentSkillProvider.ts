@@ -11,13 +11,13 @@ interface AgentSkillDefinition extends AgentSkillDescriptor {
 }
 
 /**
- * AgentSkillProvider — 技能提供方接口。
+ * 智能体技能提供方接口。
  *
  * 实现方负责按当前运行状态生成可用的技能列表；上层 AgentSkillRepository
  * 会按角色聚合并按 priority + id 稳定排序，多个 provider 同 id 时后者覆盖。
  *
  * `listSkills` 收敛为 `readonly AgentSkillDefinition[]`：
- *  - 上层会做缓存（基于 `getVersion()` invalidate），iterator 会破坏缓存语义；
+ *  - 上层会做缓存（基于 `getVersion()` 失效），迭代器会破坏缓存语义；
  *  - 实现方原本返回 Array 也兼容，纯遍历调用方无需改动。
  */
 interface AgentSkillProvider {

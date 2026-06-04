@@ -69,16 +69,25 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
   ].join('\n'),
 }
 
+const BuiltinRoleLabels: Record<AgentRoleId, string> = {
+  chat: '聊天',
+  operator: '操作者',
+  architect: '架构师',
+  browser: '浏览器',
+  coder: '编码者',
+  'solo-agent': '主 Agent',
+}
+
 class BuiltinRoleProvider implements AgentSkillProvider {
   readonly id = 'builtin-role-skills'
   readonly kind: AgentSkillProvider['kind'] = 'builtin'
-  readonly label = 'Built-in role skills'
+  readonly label = '内置角色技能'
 
   public listSkills(): AgentSkillDefinition[] {
     return Object.entries(BuiltinRoleSkillMarkdown).map(([roleId, markdown]) =>
       createSkillDefinition({
         id: `builtin-role:${roleId}`,
-        label: `${roleId} role skill`,
+        label: `${BuiltinRoleLabels[roleId as AgentRoleId]}角色技能`,
         provider: this,
         roleIds: [roleId as AgentRoleId],
         priority: 0,

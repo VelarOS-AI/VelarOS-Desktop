@@ -56,7 +56,6 @@ function mergeLockedPromptFeatures(
 }
 
 export function useChatPageComposerDraftQueueSubmission({
-  agentExperienceMode,
   clearPreflightNotice,
   config,
   currentSession,
@@ -71,7 +70,6 @@ export function useChatPageComposerDraftQueueSubmission({
   sendMessage,
   agentSurfaceId = null,
   developerContext = null,
-  setSessionAgentExperienceMode,
   setSessionAutoMemoryEnabled,
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
@@ -91,7 +89,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const hasActiveRun = isStreaming || runtime.status === 'running'
   const hasDeferredQueuedMessages = queuedMessages.length > 0
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
-  const canUseOrchestrator = agentExperienceMode === 'solo'
+  const canUseOrchestrator = true
 
   const handleComposerModelSelectionChange = useMemoizedFn(
     (provider: ChatProviderId, model: string): void => {
@@ -103,12 +101,10 @@ export function useChatPageComposerDraftQueueSubmission({
   )
 
   const composerOptions = useChatComposerOptions({
-    agentExperienceMode,
     config,
     isAwaitingInteraction,
     isModelSaving,
     isStreaming,
-    onAgentExperienceModeChange: setSessionAgentExperienceMode,
     onModelSelectionChange: handleComposerModelSelectionChange,
     onPermissionApprovalModeChange: setSessionPermissionApprovalMode,
     onAutoMemoryEnabledChange: setSessionAutoMemoryEnabled,

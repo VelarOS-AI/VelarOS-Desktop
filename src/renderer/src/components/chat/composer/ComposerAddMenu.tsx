@@ -28,7 +28,6 @@ import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
 import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
 import { ToolSurfaceProfileIds } from '@shared/constants/toolSurfaceProfiles'
 import type {
-  AgentExperienceMode,
   BrowserControlMode,
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -142,18 +141,13 @@ export interface ComposerAddMenuOrchestratorProps {
 }
 
 export interface ComposerAddMenuExecutionProps {
-  showExecutionModeControl: boolean
   showThinkingDepthControl: boolean
   showAutoMemoryControl: boolean
   showPermissionControl: boolean
-  agentExperienceMode: AgentExperienceMode
-  teamModeAvailable: boolean
-  teamModeUnavailableReason?: string
   thinkingDepth: ThinkingDepth
   thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
   autoMemoryEnabled: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
-  updateAgentExperienceMode: (mode: AgentExperienceMode) => void
   updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => void
   updateAutoMemoryEnabled: (enabled: boolean) => void
   updateThinkingDepth: (strategy: ThinkingDepth) => void

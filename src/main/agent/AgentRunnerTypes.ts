@@ -34,14 +34,14 @@ import type { ToolContextBuilder } from './context/ToolContext'
 import type { ModelRuntime } from './ModelRuntime'
 import type { SubAgentDispatcher } from './SubAgentDispatcher'
 
-/** Agent 执行引擎内部组件 */
+/** 智能体执行引擎内部组件 */
 export interface AgentRunnerComponents {
   runtimeHelper: ModelRuntime
   contextHelper: ToolContextBuilder
   codingContextCoordinator: CodingContextCoordinator
-  soloModeStreamLoop: SoloStreamLoop<ToolContext, ExecutionEventBus>
+  primaryAgentStreamLoop: SoloStreamLoop<ToolContext, ExecutionEventBus>
   queryLoop: QueryLoop<ToolContext, ExecutionEventBus>
-  soloModeProfile: SoloProfile
+  primaryAgentProfile: SoloProfile
   subAgentDispatcher: SubAgentDispatcher
 }
 

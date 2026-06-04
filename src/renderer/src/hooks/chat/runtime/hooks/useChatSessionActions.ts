@@ -2,7 +2,6 @@ import { type Dispatch, type SetStateAction, useCallback, useState } from 'react
 
 import { AppError } from '@shared/error'
 import type {
-  AgentExperienceMode,
   AppLocale,
   ChatProviderId,
   ToolSurfaceProfileId,
@@ -28,7 +27,6 @@ import {
 
 type ChatSessionThinkingDepth = ChatSession['thinkingDepth']
 type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
-type ChatSessionAgentExperienceMode = ChatSession['agentExperienceMode']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 type ChatSessionRunProfile = ChatSession['runProfile']
 
@@ -37,7 +35,6 @@ interface UseChatSessionActionsOptions {
   setState: Dispatch<SetStateAction<ChatState>>
   stateRef: { current: ChatState }
   defaultThinkingDepth: ChatSessionThinkingDepth
-  defaultAgentExperienceMode: ChatSessionAgentExperienceMode
   /**
    * 将某个 session 积压的后台事件全部 flush 到 UI。
    * 在 selectSession 切回时调用，重放切换期间缓存的 delta/event。
@@ -53,7 +50,6 @@ interface UseChatSessionActionsReturn {
   selectSession: (sessionId: string) => void
   setSessionThinkingDepth: (thinkingDepth: ChatSessionThinkingDepth) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSessionAutoMemoryEnabled) => void
-  setSessionAgentExperienceMode: (mode: ChatSessionAgentExperienceMode) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
   setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
   setSessionRunProfile: (profile: ChatSessionRunProfile) => void
@@ -73,7 +69,6 @@ export function useChatSessionActions({
   setState,
   stateRef,
   defaultThinkingDepth,
-  defaultAgentExperienceMode,
   flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
@@ -85,7 +80,6 @@ export function useChatSessionActions({
       const nextSession = createFreshSession({
         kind,
         thinkingDepth: defaultThinkingDepth,
-        agentExperienceMode: defaultAgentExperienceMode,
       })
 
       setState((prev) => ({
@@ -95,7 +89,7 @@ export function useChatSessionActions({
       bumpConversationVersion()
       return nextSession.id
     },
-    [bumpConversationVersion, defaultAgentExperienceMode, defaultThinkingDepth, setState]
+    [bumpConversationVersion, defaultThinkingDepth, setState]
   )
 
   const startNewChat = useCallback((): string => startNewSession('chat'), [startNewSession])
@@ -119,7 +113,6 @@ export function useChatSessionActions({
         createFreshSession({
           kind,
           thinkingDepth: defaultThinkingDepth,
-          agentExperienceMode: defaultAgentExperienceMode,
         })
       const nextSessionId = nextSession.id
 
@@ -142,7 +135,6 @@ export function useChatSessionActions({
     },
     [
       bumpConversationVersion,
-      defaultAgentExperienceMode,
       defaultThinkingDepth,
       flushSessionCache,
       setState,
@@ -199,24 +191,6 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 autoMemoryEnabled,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
-      }))
-    },
-    [setState]
-  )
-
-  const setSessionAgentExperienceMode = useCallback(
-    (agentExperienceMode: AgentExperienceMode): void => {
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.agentExperienceMode !== agentExperienceMode
-            ? {
-                ...session,
-                agentExperienceMode,
                 updatedAt: Date.now(),
               }
             : session
@@ -427,7 +401,6 @@ export function useChatSessionActions({
             const nextSession = createFreshSession({
               kind: targetSession.kind,
               thinkingDepth: defaultThinkingDepth,
-              agentExperienceMode: defaultAgentExperienceMode,
             })
             return {
               sessions: sortSessions([nextSession, ...remainingSessions]),
@@ -457,7 +430,6 @@ export function useChatSessionActions({
     [
       bumpConversationVersion,
       deletingSessionId,
-      defaultAgentExperienceMode,
       defaultThinkingDepth,
       locale,
       setState,
@@ -472,7 +444,6 @@ export function useChatSessionActions({
     selectSession,
     setSessionThinkingDepth,
     setSessionAutoMemoryEnabled,
-    setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode,
     setSessionToolSurfaceProfile,
     setSessionRunProfile,

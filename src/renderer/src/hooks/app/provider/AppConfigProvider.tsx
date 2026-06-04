@@ -60,11 +60,9 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   }
   const systemConfigValue: SystemConfigContextValue = {
     execution: {
-      agentExperienceMode: runtimeConfig.agentExperienceMode,
       thinkingDepth: runtimeConfig.thinkingDepth,
       autoVerificationMode: runtimeConfig.autoVerificationMode,
       defaultEditor: runtimeConfig.defaultEditor,
-      setAgentExperienceMode: systemConfigActions.setAgentExperienceMode,
       setThinkingDepth: systemConfigActions.setThinkingDepth,
       setAutoVerificationMode: systemConfigActions.setAutoVerificationMode,
       setDefaultEditor: systemConfigActions.setDefaultEditor,

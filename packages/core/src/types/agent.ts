@@ -17,7 +17,6 @@ import type {
   WorkflowType,
 } from './system'
 import type {
-  AgentExperienceMode,
   PlanTaskDagContract,
   TeamExecutionPhase,
   TeamModelMatrix,
@@ -89,7 +88,7 @@ export interface RecalledMemoryTrace {
 
 export type RunProfileId = 'tiny' | 'compact' | 'balanced' | 'expanded'
 export type RunProfileSelectionId = 'auto' | RunProfileId
-export type ExperimentalRunFeatureId = 'team' | 'orchestrator'
+export type ExperimentalRunFeatureId = 'orchestrator'
 
 export interface RunProfileBudget {
   maxToolCount: Nullable<number>
@@ -107,7 +106,6 @@ export interface RunProfileBudget {
 export interface RunProfileDefaults {
   thinkingDepth: ThinkingDepth
   toolSurfaceProfile: ToolSurfaceProfileId
-  agentExperienceMode: AgentExperienceMode
   orchestratorMode: CodingOrchestratorMode
 }
 
@@ -354,7 +352,6 @@ export interface AgentConfig {
   locale?: AppLocale
   sessionId?: string
   tools?: string[]
-  agentExperienceMode?: AgentExperienceMode
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean

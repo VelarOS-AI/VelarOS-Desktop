@@ -17,7 +17,6 @@ import {
 import { type ConfigKey, DefaultSystemConfig } from '@shared/constants/config'
 import {
   assertAutoVerificationMode,
-  assertAgentExperienceMode,
   assertThinkingDepth,
 } from '@shared/constants/typedFieldAsserts'
 import {
@@ -176,10 +175,6 @@ class ConfigNormalizer {
     chatConfig: ChatConfig
   ): SystemConfig {
     return {
-      agentExperienceMode:
-        input?.agentExperienceMode !== undefined
-          ? assertAgentExperienceMode(input.agentExperienceMode, 'system.agentExperienceMode')
-          : DefaultSystemConfig.agentExperienceMode,
       thinkingDepth:
         input?.thinkingDepth !== undefined
           ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
@@ -212,7 +207,7 @@ class ConfigNormalizer {
     }
   }
 
-  /** 归一化团队模式的策略/角色模型矩阵。 */
+  /** 归一化子 Agent 策略/角色模型矩阵。 */
   private normalizeTeamModelMatrix(input?: PersistedTeamModelMatrixInput): TeamModelMatrix {
     const defaults = createDefaultTeamModelMatrix()
     const matrix = {} as TeamModelMatrix

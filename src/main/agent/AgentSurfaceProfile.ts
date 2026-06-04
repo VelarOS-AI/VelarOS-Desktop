@@ -3,6 +3,7 @@ import {
   DefaultEnabledToolCategories,
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
+import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import type {
   AgentDeveloperContext,
@@ -12,6 +13,13 @@ import type {
   ToolCategoryId,
 } from '@shared/types'
 
+/**
+ * 智能体场景（Surface）配置与运行期策略。
+ *
+ * 场景配置把「聊天 / 记忆管理 / 工作台 / 开发控制台 / 浏览器控制」等入口
+ * 的差异收敛成显式配置：工具白名单、上下文采集、记忆自治、模型模式等。
+ * 智能体宿主在每次流式执行开始时解析场景并派生运行策略，再交给编码会话追踪器。
+ */
 type AgentPromptProfileId =
   | 'chat-default'
   | 'memory-management'
@@ -49,7 +57,6 @@ interface AgentSurfaceMemoryPolicy {
 }
 
 interface AgentSurfaceModelPolicy {
-  allowTeamMode: boolean
   allowOrchestratorMode: boolean
 }
 
@@ -121,7 +128,6 @@ const ChatLikeMemoryPolicy: AgentSurfaceMemoryPolicy = {
 }
 
 const ChatLikeModelPolicy: AgentSurfaceModelPolicy = {
-  allowTeamMode: true,
   allowOrchestratorMode: true,
 }
 
@@ -132,7 +138,7 @@ function filterActiveWorkspaceCategories(categoryId: ToolCategoryId): boolean {
 const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
   chat: {
     id: 'chat',
-    label: 'Chat',
+    label: '聊天',
     sessionNamespace: 'chat',
     defaultPromptProfile: 'chat-default',
     toolPolicy: ChatLikeToolPolicy,
@@ -145,7 +151,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
   },
   'memory-manager': {
     id: 'memory-manager',
-    label: 'Memory Manager',
+    label: '记忆管理',
     sessionNamespace: 'memory-manager',
     defaultPromptProfile: 'memory-management',
     toolPolicy: {
@@ -168,7 +174,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       allowArchive: true,
     },
     modelPolicy: {
-      allowTeamMode: false,
       allowOrchestratorMode: false,
     },
     unsupportedBehavior: {
@@ -177,7 +182,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
   },
   'workbench-ai': {
     id: 'workbench-ai',
-    label: 'Workbench AI',
+    label: '工作台 AI',
     sessionNamespace: 'workbench-ai',
     defaultPromptProfile: 'workbench-coding',
     toolPolicy: {
@@ -202,7 +207,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
     },
     memoryPolicy: ChatLikeMemoryPolicy,
     modelPolicy: {
-      allowTeamMode: false,
       allowOrchestratorMode: true,
     },
     unsupportedBehavior: {
@@ -211,7 +215,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
   },
   'dev-workbench': {
     id: 'dev-workbench',
-    label: 'Dev Console',
+    label: '开发控制台',
     sessionNamespace: 'dev-workbench',
     defaultPromptProfile: 'dev-workbench-supervision',
     toolPolicy: ChatLikeToolPolicy,
@@ -229,7 +233,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
   },
   'browser-control': {
     id: 'browser-control',
-    label: 'Browser Control',
+    label: '浏览器控制',
     sessionNamespace: 'browser-control',
     defaultPromptProfile: 'browser-control',
     toolPolicy: {
@@ -252,7 +256,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       allowArchive: false,
     },
     modelPolicy: {
-      allowTeamMode: false,
       allowOrchestratorMode: false,
     },
     unsupportedBehavior: {
@@ -262,6 +265,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
 }
 
 function resolveAgentSurfaceId(input: ResolveAgentSurfaceInput): AgentSurfaceId {
+  // 新入口优先读 agentSurfaceId；developerContext 仅作迁移期回退。
   if (input.agentSurfaceId) {
     return input.agentSurfaceId
   }
@@ -314,6 +318,8 @@ function activateToolCategoriesForTurnIntent({
   )
   const normalizedText = userText.trim()
 
+  // 默认只开 inspect；用户话术命中编辑/执行意图时再临时激活对应工作区类别，
+  // 避免纯聊天轮次把 edit/execute 工具暴露给模型。
   if (WorkspaceEditIntentPattern.test(normalizedText)) {
     addActiveCategoryIfEnabled(categories, enabledSet, 'workspace-edit')
   }
@@ -337,6 +343,7 @@ function deriveAgentSurfaceRunPolicy({
   const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
     ? [...promptFeatures]
     : []
+  // 跨轮次恢复用户已批准的工具类别（例如 office），但仍在场景白名单内。
   const restoredApprovedCategories = profile.toolPolicy.restoreApprovedCategories
     ? previousApprovedCategories.filter(
         (categoryId) =>
@@ -358,6 +365,7 @@ function deriveAgentSurfaceRunPolicy({
       ...restoredApprovedCategories,
     ].filter((categoryId) => isCategoryAllowed(categoryId, allowedCategories))
   )
+  // active 是「本轮默认可见」子集：不含 edit/execute，除非轮次意图或后续动态开启。
   const initialActiveToolCategories = uniqueToolCategories(
     [
       ...profile.toolPolicy.baseCategories.filter(filterActiveWorkspaceCategories),
@@ -393,14 +401,14 @@ function deriveAgentSurfaceRunPolicy({
   }
 }
 
-/** 统一解析各个 AI 场景的 profile，并派生运行期策略。 */
+/** 统一解析各个 AI 场景的配置，并派生运行期策略。 */
 class AgentSurfaceRegistry {
-  /** 根据显式 surface id 或迁移期 developerContext 解析场景 profile。 */
+  /** 根据显式场景 id 或迁移期 developerContext 解析场景配置。 */
   public static resolve(input: ResolveAgentSurfaceInput): AgentSurfaceProfile {
     return AgentSurfaceProfiles[resolveAgentSurfaceId(input)]
   }
 
-  /** 将场景 profile、项目状态和会话状态合成为单次运行策略。 */
+  /** 将场景配置、项目状态和会话状态合成为单次运行策略。 */
   public static deriveRunPolicy(input: DeriveSurfaceRunPolicyInput): DerivedAgentSurfaceRunPolicy {
     return deriveAgentSurfaceRunPolicy(input)
   }

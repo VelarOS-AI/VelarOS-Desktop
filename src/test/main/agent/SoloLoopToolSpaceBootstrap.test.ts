@@ -131,7 +131,7 @@ function createRuntimeHelper() {
 
 function createRunContextHelper() {
   return {
-    buildSoloModeSystemPrompt: async () => ({
+    buildPrimaryAgentSystemPrompt: async () => ({
       systemPrompt: 'system',
       devEnvironmentContext: null,
       stableCutoff: 0,

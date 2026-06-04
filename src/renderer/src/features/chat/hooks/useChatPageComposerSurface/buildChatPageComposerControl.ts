@@ -22,7 +22,6 @@ export interface ChatComposerCapabilities {
   manualTests: boolean
   toolSurface: boolean
   runProfile: boolean
-  teamMode: boolean
   orchestrator: boolean
   permissions: boolean
   thinkingDepth: boolean
@@ -37,7 +36,6 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   manualTests: true,
   toolSurface: true,
   runProfile: true,
-  teamMode: true,
   orchestrator: true,
   permissions: true,
   thinkingDepth: true,
@@ -120,10 +118,6 @@ export function buildChatPageComposerControl({
       },
       execution: {
         ...composerOptions.execution,
-        onAgentExperienceModeChange: optionalWhen(
-          capabilities.teamMode,
-          composerOptions.execution.onAgentExperienceModeChange
-        ),
         onThinkingDepthChange: optionalWhen(
           capabilities.thinkingDepth,
           composerOptions.execution.onThinkingDepthChange

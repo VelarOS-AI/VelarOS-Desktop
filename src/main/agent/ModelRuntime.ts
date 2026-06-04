@@ -15,8 +15,10 @@ import type { ExecutionEventBus } from '../execution/Events'
  * 本类只为主进程接线组合这些能力。
  */
 class ModelRuntime extends AgentModelRuntime {
+  /** 把 agent-runtime 的循环事件映射到主进程执行事件总线。 */
   private readonly runtimeEvents = new AgentRuntimeEvents()
 
+  /** 流式轮次出错时：区分可恢复/终止错误并推送到 UI 事件总线。 */
   public handleStreamError(
     error: any,
     turn: number,
@@ -27,10 +29,12 @@ class ModelRuntime extends AgentModelRuntime {
     this.runtimeEvents.handleStreamError(error, turn, abortSignal, events, log)
   }
 
+  /** 整次执行正常结束时的完成信号。 */
   public emitDone(events: ExecutionEventBus): void {
     this.runtimeEvents.emitDone(events)
   }
 
+  /** 上下文压缩完成后推送 token 估算变化，供调试面板展示。 */
   public emitContextCompaction(
     input: {
       turn: number
@@ -47,6 +51,7 @@ class ModelRuntime extends AgentModelRuntime {
     this.runtimeEvents.emitContextCompaction(input, events)
   }
 
+  /** 用户停止或墙钟超时触发中止时的统一出口。 */
   public emitAbort(events: ExecutionEventBus, message = '运行被终止'): void {
     this.runtimeEvents.emitAbort(events, message)
   }

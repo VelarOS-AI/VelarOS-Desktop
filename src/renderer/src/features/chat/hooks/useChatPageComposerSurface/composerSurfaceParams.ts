@@ -5,7 +5,6 @@
  */
 import type {
   AgentDeveloperContext,
-  AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AgentSkillConfig,
   AgentSurfaceId,
@@ -25,7 +24,6 @@ import type {
 import type { ChatComposerCapabilities } from './buildChatPageComposerControl'
 
 export interface UseChatPageComposerSurfaceParams {
-  agentExperienceMode: AgentExperienceMode
   composerCapabilities?: ChatComposerCapabilities
   clearPreflightNotice: () => void
   config: ChatConfig
@@ -51,7 +49,6 @@ export interface UseChatPageComposerSurfaceParams {
       model: string
     }
   ) => void
-  setSessionAgentExperienceMode: (mode: ChatSession['agentExperienceMode']) => void
   setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
   setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSession['autoMemoryEnabled']) => void

@@ -77,9 +77,9 @@ interface CodingContextSignals {
 }
 
 interface BuildToolContextArgs {
-  /** 本次执行的 abort controller。 */
+  /** 本次执行的中止控制器。 */
   abortController: AbortController
-  /** Agent 配置中与工具上下文相关的字段。 */
+  /** 智能体配置中与工具上下文相关的字段。 */
   config: Pick<
     AgentConfig,
     | 'grantedPermissions'
@@ -87,7 +87,6 @@ interface BuildToolContextArgs {
     | 'sessionId'
     | 'locale'
     | 'permissionApprovalMode'
-    | 'agentExperienceMode'
     | 'selectedSkillIds'
     | 'developerContext'
     | 'agentSurfaceId'
@@ -118,39 +117,39 @@ interface BuildToolContextArgs {
   workspaceRootService: WorkspaceRootService
   /** 工作区领域服务。 */
   workspaceDomainService: WorkspaceDomainService
-  /** @velaros/workspace kernel 实例注册表。 */
+  /** 工作区内核实例注册表。 */
   workspaceKernelRegistry: WorkspaceKernelRegistry
-  /** 浏览器 runtime；没有时浏览器工具会不可用或报错。 */
+  /** 浏览器运行时；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
   /** 执行 API，用于确认/输入/计划/任务。 */
   execution?: LooseOptional<ToolExecutionApi>
-  /** Solo workflow orchestrator；MVP 默认不注入，开启时由调用方提供。 */
+  /** 单人工作流编排器；MVP 默认不注入，开启时由调用方提供。 */
   orchestrator?: ToolOrchestratorApi
   /** 委派治理检查器。 */
   inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
-  /** 子 Agent 查询入口。 */
+  /** 子智能体查询入口。 */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
-  /** 主 Agent 按需派发子 Agent。 */
+  /** 主智能体按需派发子智能体。 */
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
   /** 已压缩会话上下文的按需检索服务。 */
   contextRetrievalService?: ChatContextRetrievalService
 }
 
 /**
- * Agent 工具上下文构建器。
+ * 智能体工具上下文构建器。
  *
- * 它把 domain service、权限配置、session/root 状态、角色状态包装成 ToolContext，
+ * 把领域服务、权限配置、会话/根目录状态、角色状态包装成 ToolContext，
  * 让工具只依赖一个上下文对象，不直接碰主进程全局服务。
  */
 class ToolContextBuilder {
   constructor(
-    /** 工具注册表，用于 listTools/listToolCategories。 */
+    /** 工具注册表，用于列出工具与工具分类。 */
     private readonly toolRegistry: ToolRegistry,
-    /** 活跃上下文存储，用于跨 turn 保留计划/决策/约束。 */
+    /** 活跃上下文存储，用于跨轮次保留计划/决策/约束。 */
     private readonly activeContextStore: ActiveContextStore,
-    /** 会话 workspace payload store，用于 ContextOS 内容寻址 payload page-out。 */
+    /** 会话工作区载荷存储，用于上下文内容寻址与换出。 */
     chatPayloadStore: ChatPayloadStore,
-    /** 历史会话/工具 payload 的按需检索服务。 */
+    /** 历史会话/工具载荷的按需检索服务。 */
     private readonly contextRetrievalService: ChatContextRetrievalService,
     /** 工作区工具上下文构建辅助。 */
     private readonly workspaceContextHelper = new WorkspaceToolContext(),
@@ -184,6 +183,7 @@ class ToolContextBuilder {
       return null
     }
 
+    // 完全访问模式或低风险操作自动放行；高风险仍走真实确认通道。
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) => {
@@ -204,17 +204,16 @@ class ToolContextBuilder {
     }
   }
 
-  /** 构建完整 ToolContext。 */
+  /** 构建完整工具上下文。 */
   public buildToolContext(args: BuildToolContextArgs): ToolContext {
     // Set 化权限和禁用工具，后续过滤时 O(1) 查询。
     const grantedPermissions = new Set<ToolPermission>(args.config.grantedPermissions ?? [])
     const disabledToolNames = new Set(args.disabledToolNames)
-    // sessionId 是工作区、浏览器、stream 和执行记录的共同关联 key。
+    // sessionId 是工作区、浏览器、流式执行与执行记录的共同关联键。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
-    const agentExperienceMode = args.config.agentExperienceMode ?? 'solo'
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
     const browserControlMode = resolveBrowserControlMode(
@@ -243,7 +242,7 @@ class ToolContextBuilder {
     const hasWorkspaceRoot = (): boolean =>
       args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
     const execution = this.buildSessionExecutionApi(args.execution, permissionApprovalMode)
-    // workspace/browser API 分别由专门 helper 负责，减少本类继续膨胀。
+    // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
       execution,
@@ -340,6 +339,7 @@ class ToolContextBuilder {
     } satisfies NonNullable<ToolContext['conversation']>
     let currentVisibleToolNames: string[] = []
     let currentVisibleToolSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
+    // 单人循环每轮会刷新这两组快照，供工具执行策略做工具表面 schema 选择。
     const getCurrentVisibleToolNames = () => [...currentVisibleToolNames]
     const setCurrentVisibleToolNames = (toolNames: string[]) => {
       currentVisibleToolNames = [...toolNames]
@@ -361,8 +361,8 @@ class ToolContextBuilder {
         }))
         .filter((entry) => !entry.tools.isEmpty)
 
-    // listTools/listCategories 需要一个 ToolContext 来跑可见性判断；
-    // 这里构造一个不递归调用 listTools 的 lookup context。
+    // 列出工具/分类需要工具上下文做可见性判断；
+    // 这里构造一个不递归调用 listTools 的查找用上下文。
     const createLookupContext = (): ToolContext => ({
       abortSignal: args.abortController.signal,
       log: Log.tag('Agent'),
@@ -373,7 +373,6 @@ class ToolContextBuilder {
       developerContext,
       agentSurfaceId,
       browserControlMode,
-      agentExperienceMode,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -428,7 +427,6 @@ class ToolContextBuilder {
       developerContext,
       agentSurfaceId,
       browserControlMode,
-      agentExperienceMode,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -493,7 +491,7 @@ class ToolContextBuilder {
     }
   }
 
-  /** 判断代码上下文信号是否足够强，足够时才注入 preflight/strategy 提醒。 */
+  /** 判断编码上下文信号是否足够强；足够时才注入预检/策略提醒。 */
   public hasStrongCodingSignals(signals: Nullable<CodingContextSignals>): boolean {
     if (!signals) {
       return false
@@ -512,7 +510,7 @@ class ToolContextBuilder {
     return getToolNamesForCategories(enabledCategories)
   }
 
-  /** 当前 coding session 是否拥有任一工作区类工具能力。 */
+  /** 当前编码会话是否拥有任一工作区类工具能力。 */
   public hasWorkspaceCategoryAccess(codingSession: ToolCodingSessionApi): boolean {
     return WorkspaceToolCategories.some((categoryId) =>
       codingSession.hasToolCategoryAccess(categoryId)

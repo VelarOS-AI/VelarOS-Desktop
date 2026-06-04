@@ -509,21 +509,18 @@ test('run profiles act as full run profile presets', () => {
     {
       thinkingDepth: RunProfileDefinitions.balanced.defaults.thinkingDepth,
       toolSurface: RunProfileDefinitions.balanced.defaults.toolSurfaceProfile,
-      agentMode: RunProfileDefinitions.balanced.defaults.agentExperienceMode,
       orchestrator: RunProfileDefinitions.balanced.defaults.orchestratorMode,
       autoCategories: RunProfileDefinitions.balanced.automaticToolCategories,
     },
     {
       thinkingDepth: 'balanced',
       toolSurface: 'direct',
-      agentMode: 'solo',
       orchestrator: 'off',
       autoCategories: [],
     }
   )
   assert.equal(RunProfileDefinitions.expanded.defaults.thinkingDepth, 'deep')
   assert.equal(RunProfileDefinitions.expanded.defaults.toolSurfaceProfile, 'expert')
-  assert.equal(RunProfileDefinitions.expanded.defaults.agentExperienceMode, 'solo')
   assert.equal(RunProfileDefinitions.expanded.defaults.orchestratorMode, 'on')
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, 128)
   assert.equal(RunProfileDefinitions.expanded.budget.maxSystemPromptChars, null)
@@ -531,8 +528,6 @@ test('run profiles act as full run profile presets', () => {
 })
 
 test('experimental run features require expanded profile', () => {
-  assert.equal(isRunProfileExperimentalFeatureAllowed('expanded', 'team'), true)
   assert.equal(isRunProfileExperimentalFeatureAllowed('expanded', 'orchestrator'), true)
-  assert.equal(isRunProfileExperimentalFeatureAllowed('balanced', 'team'), false)
   assert.equal(isRunProfileExperimentalFeatureAllowed('auto', 'orchestrator'), false)
 })

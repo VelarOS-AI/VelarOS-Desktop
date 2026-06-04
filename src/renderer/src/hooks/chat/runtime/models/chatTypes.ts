@@ -1,6 +1,5 @@
 import type {
   AgentDeveloperContext,
-  AgentExperienceMode,
   AgentSurfaceId,
   BrowserControlMode,
   BrowserElementSelection,
@@ -317,7 +316,6 @@ export interface ChatSession {
   titleManuallyEdited: boolean
   createdAt: number
   updatedAt: number
-  agentExperienceMode: AgentExperienceMode
   thinkingDepth: ThinkingDepth
   autoMemoryEnabled: boolean
   toolSurfaceProfile: ToolSurfaceProfileId

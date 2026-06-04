@@ -815,15 +815,11 @@ export const enUSMessages = {
       'Lets the model maintain a visible plan during execution so steps, progress, and completion stay explicit.',
     composerOrchestratorMode: 'Experimental orchestration',
     composerOrchestratorModeHint:
-      'Experimental: available only in Experimental run mode and Solo. When on, Solo runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
+      'Experimental: available only in Experimental run mode. When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
     composerOrchestratorSoloOnly:
-      'Experimental orchestration is available only in Solo with Experimental mode',
-    composerTeamProviderRequired: 'Team mode requires a configured and validated model provider.',
-    composerTeamOpenRouterOnly: 'Team mode requires a configured and validated model provider.',
+      'Experimental orchestration is available only with Experimental mode',
     composerExperimentalExpandedOnly:
       'Experimental capabilities are available only in Experimental mode.',
-    composerSubAgentViaDispatch:
-      'Sub-agents are dispatched on demand via the dispatch_agent tool in parallel.',
     composerPermissions: 'Permissions',
     composerPermissionsHint:
       'Chooses which confirmations this session can auto-approve. Risky actions still follow the selected permission tier.',
@@ -2123,10 +2119,6 @@ export const enUSMessages = {
     tabTools: 'Tools',
     languageLabel: 'Interface language',
     languageHint: 'Switch the desktop interface language.',
-    agentExperienceLabel: 'Execution mode',
-    agentExperienceHint: 'Switch between Team mode and Solo mode.',
-    agentExperienceTeam: 'Team mode',
-    agentExperienceSolo: 'Solo mode',
     thinkingDepthLabel: 'Thinking depth',
     thinkingDepthHint:
       'Adjusts reasoning effort and thinking-token budget for each send.',
@@ -2176,7 +2168,7 @@ export const enUSMessages = {
     teamWorkerSynthesizerDescription: 'Combines outputs into the final response.',
     autoVerificationLabel: 'Auto verification',
     autoVerificationHint:
-      'Controls whether verification is automatically run before code-editing tasks conclude. Solo mode and Team mode verifier roles follow this policy.',
+      'Controls whether verification is automatically run before code-editing tasks conclude. Primary-agent and sub-agent verification flows follow this policy.',
     autoVerificationOff: 'Off',
     autoVerificationRemind: 'Remind only',
     autoVerificationQuick: 'Quick',
@@ -2255,7 +2247,7 @@ export const enUSMessages = {
     skillRoleArchitect: 'Architect',
     skillRoleBrowser: 'Browser',
     skillRoleCoder: 'Coder',
-    skillRoleSingle: 'Solo mode',
+    skillRoleSingle: 'Primary agent',
     providerLabel: 'Provider keys',
     providerHint:
       'Choose which model provider credentials to configure. Chat only shows providers that are configured and validated.',

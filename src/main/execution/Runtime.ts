@@ -109,7 +109,7 @@ function createExecutionRuntime(
     new ConfigSkillProvider(configService),
   ])
   const roleEngine = new AgentRoleEngine(skillRepository)
-  const soloModeProfile = new SoloProfile(skillRepository, { getToolCategoryId })
+  const primaryAgentProfile = new SoloProfile(skillRepository, { getToolCategoryId })
   const browserRuntime = new ElectronBrowserRuntime()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
@@ -155,7 +155,7 @@ function createExecutionRuntime(
       runtimeHelper,
       contextHelper,
       codingContextCoordinator,
-      soloModeStreamLoop: new SoloStreamLoop<ToolContext, ExecutionEventBus>(
+      primaryAgentStreamLoop: new SoloStreamLoop<ToolContext, ExecutionEventBus>(
         runtimeHelper,
         turnHelper,
         historyHelper,
@@ -171,7 +171,7 @@ function createExecutionRuntime(
         toolRegistry,
         getToolNamesForCategories
       ),
-      soloModeProfile,
+      primaryAgentProfile,
       subAgentDispatcher,
     },
     {
@@ -207,7 +207,7 @@ function createExecutionRuntime(
     runContextHelper,
     codingContextCoordinator,
     runtimeHelper,
-    soloModeProfile,
+    primaryAgentProfile,
     browserRuntime,
     dispose: () => {
       workspaceRuntime.workspaceAgentSignals.dispose()

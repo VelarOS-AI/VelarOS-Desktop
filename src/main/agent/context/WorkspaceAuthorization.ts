@@ -45,6 +45,7 @@ class WorkspaceAuthorization {
     )
     const approvalRisk = this.resolveWorkspaceApprovalRisk(args, rootPath)
 
+    // 已是当前激活根：短路成功，不再弹授权卡。
     if (wasActive) {
       return this.buildWorkspaceAuthorizationDecision({
         approved: true,
@@ -55,6 +56,7 @@ class WorkspaceAuthorization {
       })
     }
 
+    // 本会话曾批准过该根：直接切换，不再打扰用户。
     if (isRegistered && hasSwitchAuthorization) {
       args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
       return this.buildWorkspaceAuthorizationDecision({
@@ -118,6 +120,7 @@ class WorkspaceAuthorization {
     )
     const wasActive = args.workspaceRootService.getActiveRootPath(args.sessionId) === rootPath
 
+    // 变更类操作要求目标根已激活；否则引导先切换/加入。
     if (wasActive) {
       return this.buildWorkspaceAuthorizationDecision({
         approved: true,
@@ -144,6 +147,7 @@ class WorkspaceAuthorization {
       args.sessionId,
       rootPath
     )
+    // 未注册或未授权：走父智能体确认通道（加入或切换）。
     const switchDecision = await this.prepareWorkspaceSwitch(
       args,
       rootPath,

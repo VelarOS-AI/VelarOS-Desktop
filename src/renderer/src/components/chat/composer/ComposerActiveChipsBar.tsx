@@ -21,7 +21,6 @@ import {
 import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
-  AgentExperienceMode,
   BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
@@ -65,9 +64,6 @@ export interface ComposerActiveChipsBarProps {
   canTogglePlanFeature: boolean
   planModeActive: boolean
   onClearPlanMode: () => void
-  hasExecutionModeControl: boolean
-  agentExperienceMode: AgentExperienceMode
-  onClearTeamMode: () => void
   isOrchestratorModeActive: boolean
   showThinkingDepthChip: boolean
   thinkingDepth: ThinkingDepth

@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: 单人模式智能体配置档
- * summary: 主进程 · 智能体：验证单人模式智能体配置档的核心行为与回归场景。
+ * title: 主 Agent 配置档
+ * summary: 主进程 · 智能体：验证主 Agent 配置档的核心行为与回归场景。
  * area: main
  */
 import assert from 'node:assert/strict'

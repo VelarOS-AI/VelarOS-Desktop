@@ -48,6 +48,7 @@ class AgentRoleRegistry {
     /** 用户本次选择的技能 id。 */
     private readonly selectedSkillIds: string[] = []
   ) {
+    // 内置五角色 + 各角色默认工具集；技能 Markdown 在构造时按 selectedSkillIds 解析。
     this.builtInRoles = new Map<AgentRoleId, AgentRoleDefinition>([
       [
         'chat',
@@ -162,10 +163,8 @@ class AgentRoleRegistry {
           builtIn: true,
           toolNames: buildRoleToolNames({
             categories: [
-              'browser',
               'memory',
               'knowledge',
-              'office',
               'workspace-inspect',
               'workspace-edit',
               'workspace-execute',
@@ -197,7 +196,7 @@ class AgentRoleRegistry {
     return new Map(this.builtInRoles)
   }
 
-  /** 读取指定角色在当前技能选择下的 skill markdown。 */
+  /** 读取指定角色在当前技能选择下的技能 Markdown。 */
   private getRoleSkillMarkdown(roleId: AgentRoleId): string {
     return this.skillRepository.getSkillMarkdownForRole(roleId, this.selectedSkillIds)
   }

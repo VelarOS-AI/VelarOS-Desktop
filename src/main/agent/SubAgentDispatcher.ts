@@ -51,6 +51,7 @@ class Semaphore {
 
   constructor(private readonly limit: number) {}
 
+  /** 未达并发上限则立即占用；否则进入先进先出等待队列。 */
   public async acquire(): Promise<void> {
     if (this.active < this.limit) {
       this.active += 1
@@ -65,6 +66,7 @@ class Semaphore {
     })
   }
 
+  /** 释放一个槽位并唤醒队首等待者（若有）。 */
   public release(): void {
     this.active = Math.max(this.active - 1, 0)
     const next = this.queue.shift()
@@ -74,7 +76,7 @@ class Semaphore {
 
 interface ExecuteWithRouteArgs {
   request: SubAgentDispatchRequest
-  /** 已通过父线程授权、运行期自动放行确认的 ToolContext。 */
+  /** 已通过父线程授权、运行期自动放行确认的工具上下文。 */
   parentCtx: ToolContext
   typeConfig: ResolvedSubAgentTypeConfig
   workerEvents: ExecutionEventBus
@@ -84,7 +86,7 @@ interface ExecuteWithRouteArgs {
   toolCategories: ToolCategoryId[]
   workspaceRoot: Nullable<string>
   route: TeamModelRouteResult
-  /** 子 Agent 软上限时间戳（epoch ms）；到点收尾返回而非硬杀。 */
+  /** 子智能体软上限时间戳（毫秒）；到点收尾返回而非硬杀。 */
   softDeadlineAt: number
 }
 
@@ -101,7 +103,7 @@ interface WorkerStatusArgs {
   error?: string
 }
 
-/** 子 Agent 工具类别 → 面向用户的能力说明，用于授权卡片的人类可读摘要。 */
+/** 子智能体工具类别 → 面向用户的能力说明，用于授权卡片的人类可读摘要。 */
 const SubAgentCapabilityLabels: Partial<Record<ToolCategoryId, string>> = {
   general: '通用工具',
   web: '联网检索',
@@ -137,10 +139,10 @@ const FallbackSubAgentCodenames = [
 ]
 
 /**
- * 按需子 Agent 派发器。
+ * 按需子智能体派发器。
  *
- * 主 Agent 通过 dispatch_agent 工具触发；负责并发上界（按执行隔离）、类型路由、
- * 模型路由健康度反馈、写租约、worker 事件投影，以及失败/中断的回灌处理。
+ * 主智能体通过 dispatch_agent 工具触发；负责并发上界（按执行隔离）、类型路由、
+ * 模型路由健康度反馈、写租约、工作线程事件投影，以及失败/中断的回灌处理。
  */
 class SubAgentDispatcher {
   /** 每个顶层执行独立的并发信号量，避免跨会话/窗口互相阻塞排队。 */
@@ -188,8 +190,8 @@ class SubAgentDispatcher {
       request.input.prompt.trim().truncate(80) ||
       `${typeConfig.subagentType} sub-agent`
 
-    // A 无进展熔断：先判定这次派发是不是"纯冗余重复 / 反复横跳"。硬拦截不真正运行子 Agent，
-    // 因此也不消耗派发名额——只退回一条引导，让父 Agent 停止空转、综合现有信息自行收口。
+    // A 无进展熔断：先判定这次派发是不是「纯冗余重复 / 反复横跳」。硬拦截不真正运行子智能体，
+    // 因此也不消耗派发名额——只退回一条引导，让父智能体停止空转、综合现有信息自行收口。
     const signature = this.progressLedger.buildSignature(
       typeConfig.subagentType,
       request.input.prompt,
@@ -203,11 +205,11 @@ class SubAgentDispatcher {
     const used = this.dispatchCountByExecution.get(executionKey) ?? 0
     if (used >= DefaultMaxSubAgentsPerExecution) {
       return this.formatErrorResult(
-        `本次执行已达到子 Agent 派发上限（${DefaultMaxSubAgentsPerExecution}）。请直接完成剩余工作或合并任务。`
+        `本次执行已达到子智能体派发上限（${DefaultMaxSubAgentsPerExecution}）。请直接完成剩余工作或合并任务。`
       )
     }
 
-    // 同步预占名额：dispatch_agent 是并发安全工具，父 Agent 一轮可并行扇出多个，
+    // 同步预占名额：dispatch_agent 是并发安全工具，父智能体一轮可并行扇出多个，
     // 同步自增可避免并发派发都读到旧值越过上限。未真正运行的（拒绝/授权出错）稍后退还。
     this.dispatchCountByExecution.set(executionKey, used + 1)
     const threadId = `subagent:${randomUUID()}`
@@ -236,7 +238,7 @@ class SubAgentDispatcher {
 
     // 走到这里说明本次派发将真正运行：登记进账本，供后续"无进展"判定与发现复用参考。
     this.progressLedger.recordDispatch(executionKey, signature)
-    // B 发现复用：把先前子任务的产出摘要注入本次子 Agent 指令（不含本次自身，按完成顺序累积）。
+    // B 发现复用：把先前子任务的产出摘要注入本次子智能体指令（不含本次自身，按完成顺序累积）。
     const priorFindingsBriefing = this.progressLedger.buildPriorFindingsBriefing(executionKey)
 
     const semaphore = this.getSemaphore(executionKey)
@@ -260,7 +262,7 @@ class SubAgentDispatcher {
         title,
         summary: result,
       })
-      // A 软提醒：达到横跳阈值时仍放行本次，但在结果里追加一条收口提示给父 Agent。
+      // A 软提醒：达到横跳阈值时仍放行本次，但在结果里追加一条收口提示给父智能体。
       const decorated = progress.kind === 'soft-nudge' ? `${result}\n\n${progress.note}` : result
       this.emitWorkerStatus({
         ...statusBase,
@@ -272,7 +274,7 @@ class SubAgentDispatcher {
       const appError = AppError.from(error)
       // 中断属终止类错误：向上抛出让整个执行收尾，而不是当成普通工具结果继续推进。
       if (this.isAbortError(appError, request.parentCtx)) {
-        this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子 Agent 已中断。' })
+        this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子智能体已中断。' })
         throw appError
       }
 
@@ -290,10 +292,10 @@ class SubAgentDispatcher {
   }
 
   /**
-   * 统一发送 worker-thread 状态事件。
+   * 统一发送 worker 线程状态事件。
    *
    * 状态事件必须走父总线（request.events）：worker 子总线只透传
-   * text-delta/reconnecting/tool-done，worker-thread 状态会被其 agent handler 丢弃
+   * 文本增量/重连/工具完成，worker 线程状态会被其智能体 handler 丢弃
    * （详见 ExecutionEventBus.forWorkerExecution）。
    */
   private emitWorkerStatus(args: WorkerStatusArgs): void {
@@ -371,9 +373,9 @@ class SubAgentDispatcher {
       systemConfig
     )
 
-    // 子 Agent 软上限：到点后不硬杀，而是由 QueryLoop 注入收尾提醒让子 Agent 带进展
-    // 返回父 Agent，父 Agent 看一眼再决定是否续派或接手（中断权交父线程）。
-    // 父中断仍沿 parentCtx.abortSignal 直接传播，停止父线程会级联结束子 Agent。
+    // 子智能体软上限：到点后不硬杀，而是由 QueryLoop 注入收尾提醒让子智能体带进展
+    // 返回父智能体，父智能体看一眼再决定是否续派或接手（中断权交父线程）。
+    // 父中断仍沿 parentCtx.abortSignal 直接传播，停止父线程会级联结束子智能体。
     const softDeadlineAt = Date.now() + DefaultSubAgentSoftDeadlineMs
 
     const rawText = await this.executeWithRoute({
@@ -389,11 +391,11 @@ class SubAgentDispatcher {
       route,
       softDeadlineAt,
     })
-    return rawText.trim() || '子 Agent 已完成，但没有返回文本。'
+    return rawText.trim() || '子智能体已完成，但没有返回文本。'
   }
 
   /**
-   * 用指定 route 执行一次子 Agent；成功/失败时更新 provider 健康度。
+   * 用指定路由执行一次子智能体；成功/失败时更新 provider 健康度。
    * OpenRouter allowed_models 失败时放宽一次再试，复刻旧 WorkerQueryRunner 的弹性。
    */
   private async executeWithRoute(args: ExecuteWithRouteArgs): Promise<string> {
@@ -507,8 +509,8 @@ class SubAgentDispatcher {
         enabledCategories: enabledBefore,
         skippedCategories: expandedRequest,
         message: blockedCategories.isEmpty
-          ? '没有可为子 Agent 开放的工具分类。'
-          : `子 Agent 不开放这些工具分类：${blockedCategories.join(', ')}。请父 Agent 自行使用，或改派不依赖这些能力的子任务。`,
+          ? '没有可为子智能体开放的工具分类。'
+          : `子智能体不开放这些工具分类：${blockedCategories.join(', ')}。请主智能体自行使用，或改派不依赖这些能力的子任务。`,
       }
     }
 
@@ -527,7 +529,7 @@ class SubAgentDispatcher {
           requestedCategories: expandedRequest,
           enabledCategories: enabledBefore,
           skippedCategories: expandedRequest,
-          message: '父 Agent 当前没有用户确认通道，无法为子 Agent 扩展工具分类。',
+          message: '主智能体当前没有用户确认通道，无法为子智能体扩展工具分类。',
         }
       }
 
@@ -545,7 +547,7 @@ class SubAgentDispatcher {
           requestedCategories: expandedRequest,
           enabledCategories: request.parentCtx.codingSession.getEnabledToolCategories(),
           skippedCategories: expandedRequest,
-          message: decision.message || '父 Agent 未批准子 Agent 的工具分类扩展请求。',
+          message: decision.message || '主智能体未批准子智能体的工具分类扩展请求。',
         }
       }
 
@@ -570,10 +572,10 @@ class SubAgentDispatcher {
       enabledCategories: enabledAfter,
       skippedCategories,
       message: skippedCategories.isEmpty
-        ? '父 Agent 已批准并开放这些工具分类；请在下一轮使用对应工具。'
+        ? '主智能体已批准并开放这些工具分类；请在下一轮使用对应工具。'
         : blockedCategories.length > 0
-          ? `父 Agent 已处理请求，但子 Agent 永不开放这些工具分类：${blockedCategories.join(', ')}。其他未开放分类：${skippedCategories.filter((categoryId) => !blockedCategories.includes(categoryId)).join(', ') || '无'}。`
-          : `父 Agent 只开放了部分工具分类，未开放：${skippedCategories.join(', ')}。`,
+          ? `主智能体已处理请求，但子智能体永不开放这些工具分类：${blockedCategories.join(', ')}。其他未开放分类：${skippedCategories.filter((categoryId) => !blockedCategories.includes(categoryId)).join(', ') || '无'}。`
+          : `主智能体只开放了部分工具分类，未开放：${skippedCategories.join(', ')}。`,
     }
   }
 
@@ -590,7 +592,7 @@ class SubAgentDispatcher {
     reason: string
   ): string {
     return [
-      '子 Agent 请求扩展工具分类。',
+      '子智能体请求扩展工具分类。',
       `请求分类：${categories.join(', ')}`,
       `理由：${reason}`,
       `能力摘要：\n${this.summarizeCapabilities(categories)}`,
@@ -611,7 +613,7 @@ class SubAgentDispatcher {
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
-      '缺工具时按操作系统页表流程：系统按 run profile 预驻留外层启动盘；tool_map/tool_find/tool_page 查状态和 read 指针，复杂说明与参数 schema 用 tool_read 读取；需要常驻时用 tool_replace 向父 Agent 申请换入。',
+      '缺工具时按操作系统页表流程：系统按运行配置预驻留外层启动盘；tool_map/tool_find/tool_page 查状态和 read 指针，复杂说明与参数 schema 用 tool_read 读取；需要常驻时用 tool_replace 向主智能体申请换入。',
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)
@@ -623,8 +625,8 @@ class SubAgentDispatcher {
   }
 
   /**
-   * 构造子 Agent 运行用的 ToolContext：授权已在父线程裁决，运行期不再逐项弹卡，
-   * 因此确认 API 一律自动放行（codingSession 的隔离仍由 AgentRunner.query fork 负责）。
+   * 构造子智能体运行用的工具上下文：授权已在父线程裁决，运行期不再逐项弹卡，
+   * 因此确认 API 一律自动放行（编码会话的隔离仍由 AgentRunner.query 派生负责）。
    */
   private buildAutonomousParentCtx(parentCtx: ToolContext): ToolContext {
     const execution = parentCtx.execution
@@ -638,8 +640,8 @@ class SubAgentDispatcher {
     execution: NonNullable<ToolContext['execution']>
   ): NonNullable<ToolContext['execution']> {
     // 派发时已对常规能力一次性预批，运行期不再逐项确认；但**高危操作**（approvalRisk:
-    // 'high'，如危险命令、系统级控制）仍冒泡给父线程的真实确认——人类只控父，破坏性动作
-    // 不被子 Agent 静默放行（避免子 Agent 成为绕过危险确认的提权路径）。
+    // 'high'，如危险命令、系统级控制）仍冒泡给父线程的真实确认——人类只控主线程，破坏性动作
+    // 不被子智能体静默放行（避免子智能体成为绕过危险确认的提权路径）。
     const isHighRisk = (options?: ToolConfirmationDecisionOptions): boolean =>
       options?.approvalRisk === 'high'
     return {
@@ -658,13 +660,13 @@ class SubAgentDispatcher {
     }
   }
 
-  /** 无进展熔断（硬拦截）的回灌文案：子 Agent 未运行，引导父 Agent 自行收口。 */
+  /** 无进展熔断（硬拦截）的回灌文案：子智能体未运行，引导父智能体自行收口。 */
   private formatStuckResult(message: string): string {
-    return `已跳过本次子 Agent 派发：${message}`
+    return `已跳过本次子智能体派发：${message}`
   }
 
   private formatErrorResult(message: string): string {
-    return `子 Agent 执行失败：${message}\n请根据错误调整策略，或自行完成剩余步骤。`
+    return `子智能体执行失败：${message}\n请根据错误调整策略，或自行完成剩余步骤。`
   }
 
   private resolveTeamRuntimeSystemConfig(

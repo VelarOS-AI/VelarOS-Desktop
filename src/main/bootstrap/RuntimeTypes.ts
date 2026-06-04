@@ -100,7 +100,7 @@ interface ExecutionRuntime {
   runContextHelper: RunContext
   codingContextCoordinator: CodingContextCoordinator
   runtimeHelper: ModelRuntime
-  soloModeProfile: SoloProfile
+  primaryAgentProfile: SoloProfile
   browserRuntime: ElectronBrowserRuntime
   dispose: () => void
 }

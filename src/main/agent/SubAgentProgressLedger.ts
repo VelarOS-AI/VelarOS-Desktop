@@ -9,9 +9,9 @@ import {
 /** 一次派发的归一化指纹，用于"无进展"判定与目标分组。 */
 interface DispatchSignature {
   type: SubAgentTypeId
-  /** 归一化 prompt 指纹（type:hash），用于硬拦截"完全冗余的重复派发"。 */
+  /** 归一化提示词指纹（type:hash），用于硬拦截「完全冗余的重复派发」。 */
   promptFingerprint: string
-  /** 目标归一化键（description 优先，否则归一化 prompt），用于探测同目标反复横跳。 */
+  /** 目标归一化键（description 优先，否则归一化提示词），用于探测同目标反复横跳。 */
   targetKey: string
 }
 
@@ -36,12 +36,12 @@ interface FindingRecord {
 /** 账本条目上限（远大于派发硬上限 16，仅作内存安全兜底）。 */
 const MaxLedgerEntries = 32
 
-/** 归一化文本：小写 + 折叠空白 + 去首尾，使"语义相同、排版不同"的 prompt 命中同一指纹。 */
+/** 归一化文本：小写 + 折叠空白 + 去首尾，使「语义相同、排版不同」的提示词命中同一指纹。 */
 function normalizeText(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ').trim()
 }
 
-/** djb2 字符串散列，仅用于把长 prompt 压成紧凑、稳定的指纹键（非加密用途）。 */
+/** djb2 字符串散列，仅用于把长提示词压成紧凑、稳定的指纹键（非加密用途）。 */
 function hashText(value: string): string {
   let hash = 5381
   for (let index = 0; index < value.length; index += 1) {
@@ -51,12 +51,12 @@ function hashText(value: string): string {
 }
 
 /**
- * 子 Agent 派发进展账本（按执行隔离）。
+ * 子智能体派发进展账本（按执行隔离）。
  *
  * 同时承载两件事：
- * - A 无进展熔断：记录每次派发的 (类型 + prompt 指纹 + 目标键)，据此判定本次该放行、
- *   软提醒还是硬拦截，遏制"改→不够→查→反复横跳"的编排级活锁。
- * - B 发现复用：留存每个子 Agent 的产出摘要，下一次派发时注入指令前缀，避免被重新
+ * - A 无进展熔断：记录每次派发的 (类型 + 提示词指纹 + 目标键)，据此判定本次该放行、
+ *   软提醒还是硬拦截，遏制「改→不够→查→反复横跳」的编排级活锁。
+ * - B 发现复用：留存每个子智能体的产出摘要，下一次派发时注入指令前缀，避免被重新
  *   派发的 explore/edit 从零重探（弥补移除黑板后的跨派发信息断层）。
  *
  * 纯内存、无副作用、可独立单测；生命周期与 dispatchCountByExecution 对齐，由 clear() 回收。
@@ -107,7 +107,7 @@ class SubAgentProgressLedger {
     if (targetEntries.length + 1 >= SubAgentMaxRoundsPerTarget && typesOnTarget.size >= 2) {
       return {
         kind: 'soft-nudge',
-        note: `提示：该目标已在多个子 Agent 之间往返 ${targetEntries.length + 1} 次（含 ${[...typesOnTarget].join('/')}）。若仍未收敛，请停止继续派发、综合已有发现自行收口，避免反复横跳空耗。`,
+        note: `提示：该目标已在多个子智能体之间往返 ${targetEntries.length + 1} 次（含 ${[...typesOnTarget].join('/')}）。若仍未收敛，请停止继续派发、综合已有发现自行收口，避免反复横跳空耗。`,
       }
     }
 
@@ -128,7 +128,7 @@ class SubAgentProgressLedger {
     this.dispatches.set(executionKey, entries)
   }
 
-  /** 子 Agent 完成后留存一条发现摘要（截断 + 仅保留最近若干条）。 */
+  /** 子智能体完成后留存一条发现摘要（截断 + 仅保留最近若干条）。 */
   public recordFinding(
     executionKey: string,
     finding: { type: SubAgentTypeId; title: string; summary: string }
@@ -149,7 +149,7 @@ class SubAgentProgressLedger {
     this.findings.set(executionKey, records)
   }
 
-  /** 构造注入子 Agent 指令的"已知发现"前缀；无可用发现时返回 null。 */
+  /** 构造注入子智能体指令的「已知发现」前缀；无可用发现时返回 null。 */
   public buildPriorFindingsBriefing(executionKey: string): Nullable<string> {
     const records = this.findings.get(executionKey) ?? []
     if (records.isEmpty) {
@@ -161,7 +161,7 @@ class SubAgentProgressLedger {
     return [
       '【已知上下文（来自本次执行先前子任务，避免重复探索）】',
       ...lines,
-      '（以上为先前子 Agent 的产出摘要；请在此基础上推进，不要从零重复已完成的探索/改动。）',
+      '（以上为先前子智能体的产出摘要；请在此基础上推进，不要从零重复已完成的探索/改动。）',
     ].join('\n')
   }
 

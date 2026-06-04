@@ -1,5 +1,4 @@
 import type {
-  AgentExperienceMode,
   BrowserControlMode,
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -26,13 +25,9 @@ export interface ChatInputComposerAddMenuBridgeInput {
   setComposerOfficeDetailOpen: (open: boolean) => void
   onSelectFilesClick: () => void
   hasOrchestratorControl: boolean
-  hasExecutionModeControl: boolean
   hasThinkingDepthControl: boolean
   hasAutoMemoryControl: boolean
   hasPermissionControl: boolean
-  agentExperienceMode: AgentExperienceMode
-  teamModeAvailable: boolean
-  teamModeUnavailableReason?: string
   thinkingDepth: ThinkingDepth
   thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
   autoMemoryEnabled: boolean
@@ -54,7 +49,6 @@ export interface ChatInputComposerAddMenuBridgeInput {
   availableSkills: ChatInputSkillOption[]
   selectedSkillIdSet: ReadonlySet<string>
   updateOrchestratorMode: ComposerAddMenuProps['orchestrator']['updateOrchestratorMode']
-  updateAgentExperienceMode: ComposerAddMenuProps['execution']['updateAgentExperienceMode']
   updatePermissionApprovalMode: ComposerAddMenuProps['execution']['updatePermissionApprovalMode']
   updateToolSurfaceProfile: ComposerAddMenuProps['toolSurface']['updateToolSurfaceProfile']
   updateRunProfile: ComposerAddMenuProps['runProfile']['updateRunProfile']
@@ -96,7 +90,6 @@ export function buildChatInputComposerAddMenuProps(
     },
     execution: {
       ...input,
-      showExecutionModeControl: input.hasExecutionModeControl,
       showThinkingDepthControl: input.hasThinkingDepthControl,
       showAutoMemoryControl: input.hasAutoMemoryControl,
       showPermissionControl: input.hasPermissionControl,

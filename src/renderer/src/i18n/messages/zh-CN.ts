@@ -787,12 +787,9 @@ export const zhCNMessages = {
       '开启后模型会维护可见计划，用于拆分步骤、同步进度和标记完成状态。',
     composerOrchestratorMode: '实验编排',
     composerOrchestratorModeHint:
-      '实验能力：仅在「实验」运行档位且 Solo 下可用。开启后 Solo 执行进入 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
-    composerOrchestratorSoloOnly: '实验编排仅在 Solo 且“实验”运行档位下可用',
-    composerTeamProviderRequired: 'Team 模式需要至少一个已配置并验证可用的模型供应商。',
-    composerTeamOpenRouterOnly: 'Team 模式需要至少一个已配置并验证可用的模型供应商。',
+      '实验能力：仅在「实验」运行档位下可用。开启后主 Agent 执行进入 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
+    composerOrchestratorSoloOnly: '实验编排仅在“实验”运行档位下可用',
     composerExperimentalExpandedOnly: '实验能力仅在“实验”运行档位下可用。',
-    composerSubAgentViaDispatch: '子 Agent 已改为通过 dispatch_agent 工具按需并行派发。',
     composerPermissions: '权限',
     composerPermissionsHint:
       '控制当前会话哪些确认可以自动批准；高风险操作仍按所选权限档位处理。',
@@ -2043,10 +2040,6 @@ export const zhCNMessages = {
     tabTools: '工具',
     languageLabel: '界面语言',
     languageHint: '切换桌面端界面显示语言。',
-    agentExperienceLabel: '执行模式',
-    agentExperienceHint: '在 Team 模式与 Solo 模式之间切换。',
-    agentExperienceTeam: 'Team 模式',
-    agentExperienceSolo: 'Solo 模式',
     thinkingDepthLabel: '思考深度',
     thinkingDepthHint:
       '调整每次发送时模型的 reasoning 强度与思考 token 预算。',
@@ -2069,7 +2062,7 @@ export const zhCNMessages = {
     teamMatrixAllowedModelsPlaceholder: '每行一个 OpenRouter 模型或通配符；留空表示不限制候选池。',
     teamConfigImportTitle: 'OpenRouter 团队配置',
     teamConfigImportHint:
-      '按角色配置不同模型的矩阵目前仅适用于 OpenRouter；其他供应商在 Team 模式下会让所有角色复用当前对话模型。',
+      '按子 Agent 角色配置不同模型的矩阵目前仅适用于 OpenRouter；其他供应商会让所有子 Agent 复用当前对话模型。',
     teamConfigUseBuiltin: '重置',
     teamConfigDownloadTemplate: '下载模板',
     teamConfigUpload: '上传配置',
@@ -2094,7 +2087,7 @@ export const zhCNMessages = {
     teamWorkerSynthesizerDescription: '整合产出并组织最终回复。',
     autoVerificationLabel: '自动验证',
     autoVerificationHint:
-      '代码改动完成前，控制是否自动补跑验证；Solo 模式和 Team 模式的验证角色都会遵循这项策略。',
+      '代码改动完成前，控制是否自动补跑验证；主 Agent 与子 Agent 的验证流程都会遵循这项策略。',
     autoVerificationOff: '关闭',
     autoVerificationRemind: '只提醒',
     autoVerificationQuick: '快速验证',
@@ -2169,7 +2162,7 @@ export const zhCNMessages = {
     skillRoleArchitect: '架构师',
     skillRoleBrowser: '浏览器',
     skillRoleCoder: '编码者',
-    skillRoleSingle: 'Solo 模式',
+    skillRoleSingle: '主 Agent',
     providerLabel: '配置厂商',
     providerHint: '选择要配置凭证的模型厂商；聊天页会按已验证可用的厂商展示模型。',
     apiKeyLabel: 'API Key',

@@ -69,7 +69,7 @@ interface EvaluatedRouteCandidate {
 }
 
 /**
- * Team 模型路由器。
+ * 子 Agent 模型路由器。
  *
  * 每个 worker 可以按思考深度、worker 类型和路由类别选择不同 provider/model。
  * 这里会综合用户配置、provider 健康状态、OpenRouter 限制和模型评分，输出 runtimeOverride。
@@ -169,7 +169,7 @@ class TeamRouter {
     }
   }
 
-  /** 非 OpenRouter Team 模式固定复用当前聊天模型，所有 worker 只共享一个模型。 */
+  /** 非 OpenRouter 子 Agent 路由固定复用当前聊天模型，所有 worker 只共享一个模型。 */
   private resolveSharedChatModelRoute(
     workerType: TeamWorkerType,
     category: TeamModelRouteCategory,

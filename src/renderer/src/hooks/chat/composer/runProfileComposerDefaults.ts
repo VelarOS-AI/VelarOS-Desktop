@@ -1,6 +1,5 @@
 import { RunProfileDefinitions } from '@shared/constants/runProfiles'
 import type {
-  AgentExperienceMode,
   CodingOrchestratorMode,
   RunProfileSelectionId,
   ThinkingDepth,
@@ -9,14 +8,12 @@ import type {
 
 interface ResolveComposerRunProfileDefaultsInput {
   profile: RunProfileSelectionId
-  teamModeAvailable: boolean
   canUseOrchestrator: boolean
 }
 
 interface ComposerRunProfileDefaults {
   thinkingDepth: ThinkingDepth
   toolSurfaceProfile: ToolSurfaceProfileId
-  agentExperienceMode: AgentExperienceMode
   orchestratorMode: CodingOrchestratorMode
 }
 
@@ -31,10 +28,6 @@ function resolveComposerRunProfileDefaults(
   return {
     thinkingDepth: defaults.thinkingDepth,
     toolSurfaceProfile: defaults.toolSurfaceProfile,
-    agentExperienceMode:
-      defaults.agentExperienceMode === 'team' && !input.teamModeAvailable
-        ? 'solo'
-        : defaults.agentExperienceMode,
     orchestratorMode:
       defaults.orchestratorMode === 'on' && input.canUseOrchestrator ? 'on' : 'off',
   }

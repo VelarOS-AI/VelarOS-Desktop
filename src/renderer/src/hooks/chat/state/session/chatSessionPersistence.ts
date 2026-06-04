@@ -11,10 +11,7 @@
  *  不再使用 localStorage / sessionStorage / warmup 缓存。
  */
 
-import {
-  DefaultSystemConfig,
-} from '@shared/constants/config'
-import type { AgentExperienceMode } from '@shared/types'
+import { DefaultSystemConfig } from '@shared/constants/config'
 import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
 import type {
   ChatMessage,
@@ -78,12 +75,10 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
 
 /** 启动时同步返回空初始状态；真正的数据由 loadAllSessionsFromDisk 异步填充。 */
 export function createInitialState(
-  defaultThinkingDepth = DefaultSystemConfig.thinkingDepth,
-  defaultAgentExperienceMode: AgentExperienceMode = DefaultSystemConfig.agentExperienceMode
+  defaultThinkingDepth = DefaultSystemConfig.thinkingDepth
 ): ChatState {
   const initialSession = createFreshSession({
     thinkingDepth: defaultThinkingDepth,
-    agentExperienceMode: defaultAgentExperienceMode,
   })
   return { sessions: [initialSession], activeSessionId: initialSession.id }
 }
@@ -882,7 +877,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       ...stored,
       ...resolveStoredChatSessionFields({
         kind: stored.kind,
-        agentExperienceMode: stored.agentExperienceMode,
         thinkingDepth: stored.thinkingDepth,
         autoMemoryEnabled: stored.autoMemoryEnabled,
         toolSurfaceProfile: stored.toolSurfaceProfile,

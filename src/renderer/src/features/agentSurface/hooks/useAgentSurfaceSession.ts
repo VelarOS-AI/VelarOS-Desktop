@@ -56,7 +56,6 @@ export function useAgentSurfaceSessionFromRuntimeContext({
   conversationWorkspace,
 }: UseAgentSurfaceSessionFromRuntimeContextParams): UseAgentSurfaceSessionResult {
   const composer = useAgentSurfaceComposer({
-    agentExperienceMode: chat.chatRuntime.currentSession.agentExperienceMode,
     composerCapabilities: resolveAgentSurfaceComposerCapabilities(agentSurfaceId),
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
@@ -73,7 +72,6 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     agentSurfaceId,
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
-    setSessionAgentExperienceMode: chat.chatRuntime.setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
     setSessionThinkingDepth: chat.chatRuntime.setSessionThinkingDepth,
     setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,

@@ -372,7 +372,6 @@ export function useChatExecutionSendMessage({
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       locale,
-      agentExperienceMode: currentSession.agentExperienceMode,
       provider: toOptionalProvider(currentSession.selectedProvider),
       thinkingDepth: currentSession.thinkingDepth,
       autoMemoryEnabled: currentSession.autoMemoryEnabled,

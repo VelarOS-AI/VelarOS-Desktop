@@ -61,7 +61,7 @@ function createCoordinator(input: {
         )
       },
       get systemConfig() {
-        return input.systemConfig ?? createSystemConfig('solo')
+        return input.systemConfig ?? createSystemConfig()
       },
     } as any
   )
@@ -101,12 +101,8 @@ function createUserMessage(text: string): SerializedMessage {
   }
 }
 
-function createSystemConfig(
-  agentExperienceMode: 'solo' | 'team' = 'solo',
-  thinkingDepth: 'fast' | 'balanced' | 'deep' = 'balanced'
-) {
+function createSystemConfig(thinkingDepth: 'fast' | 'balanced' | 'deep' = 'balanced') {
   return {
-    agentExperienceMode,
     thinkingDepth,
   }
 }
@@ -146,7 +142,7 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
         }
       },
       get systemConfig() {
-        return createSystemConfig('solo')
+        return createSystemConfig()
       },
     } as any
   )
@@ -223,7 +219,7 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
         }
       },
       get systemConfig() {
-        return createSystemConfig('solo')
+        return createSystemConfig()
       },
     } as any
   )
@@ -297,7 +293,7 @@ test('ChatExecutionCoordinator uses semantic summarizer for persisted context vi
         }
       },
       get systemConfig() {
-        return createSystemConfig('solo')
+        return createSystemConfig()
       },
     } as any,
     async (input) => {
@@ -351,7 +347,7 @@ test('ChatExecutionCoordinator stores generated context title separately from se
         }
       },
       get systemConfig() {
-        return createSystemConfig('solo')
+        return createSystemConfig()
       },
     } as any,
     async () => ({
@@ -389,7 +385,7 @@ test('ChatExecutionCoordinator stores generated context title separately from se
   )
 })
 
-test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionService', async () => {
+test('ChatExecutionCoordinator routes chat requests into SoloExecutionService', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = new ChatExecutionCoordinator(
@@ -417,7 +413,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
         }
       },
       get systemConfig() {
-        return createSystemConfig('solo')
+        return createSystemConfig()
       },
     } as any
   )
@@ -471,7 +467,7 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
         }
       },
       get systemConfig() {
-        return createSystemConfig('solo')
+        return createSystemConfig()
       },
     } as any
   )
@@ -528,7 +524,30 @@ test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionSe
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
-test('ChatExecutionCoordinator routes legacy team mode requests into SoloExecutionService', async () => {
+test('ChatExecutionCoordinator does not forward legacy agent experience mode', async () => {
+  setTestLogger()
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+  })
+
+  await coordinator.run(createWindow(80), {
+    sessionId: 'session-unified-agent-mode',
+    messages: [createUserMessage('run with unified mode')],
+    agentExperienceMode: 'team',
+  } as ChatSendRequest)
+
+  assert.equal(captured.soloParams?.sourceSessionId, 'session-unified-agent-mode')
+  assert.equal(
+    'agentExperienceMode' in (captured.soloParams?.config as unknown as Record<string, unknown>),
+    false
+  )
+})
+
+test('ChatExecutionCoordinator uses unified execution with system thinking depth', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({
@@ -537,23 +556,22 @@ test('ChatExecutionCoordinator routes legacy team mode requests into SoloExecuti
       return {} as any
     },
     systemConfig: {
-      ...createSystemConfig('team', 'deep'),
+      ...createSystemConfig('deep'),
     },
   })
 
   await coordinator.run(createWindow(7), {
-    sessionId: 'session-team',
+    sessionId: 'session-unified-system-depth',
     messages: [createUserMessage('build a plan')],
     runProfile: 'expanded',
     orchestratorMode: 'on',
-    agentExperienceMode: 'team',
   })
 
   assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
-test('ChatExecutionCoordinator keeps request thinking depth on solo path', async () => {
+test('ChatExecutionCoordinator keeps request thinking depth on unified path', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({
@@ -571,10 +589,9 @@ test('ChatExecutionCoordinator keeps request thinking depth on solo path', async
   })
 
   await coordinator.run(createWindow(17), {
-    sessionId: 'session-request-team',
-    messages: [createUserMessage('run this as team')],
+    sessionId: 'session-request-depth',
+    messages: [createUserMessage('run this')],
     runProfile: 'expanded',
-    agentExperienceMode: 'team',
     thinkingDepth: 'fast',
   })
 
@@ -622,7 +639,7 @@ test('ChatExecutionCoordinator rejects invalid thinkingDepth with VALIDATION', a
   )
 })
 
-test('ChatExecutionCoordinator routes legacy team requests on non-OpenRouter providers through solo', async () => {
+test('ChatExecutionCoordinator routes non-OpenRouter providers through unified execution', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({
@@ -640,10 +657,9 @@ test('ChatExecutionCoordinator routes legacy team requests on non-OpenRouter pro
   })
 
   await coordinator.run(createWindow(18), {
-    sessionId: 'session-request-team-openai',
-    messages: [createUserMessage('run this as team')],
+    sessionId: 'session-request-openai',
+    messages: [createUserMessage('run this')],
     runProfile: 'expanded',
-    agentExperienceMode: 'team',
   })
 
   assert.equal(captured.soloParams?.config.provider, 'openai')
@@ -672,7 +688,7 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
         }
       },
       get systemConfig() {
-        return createSystemConfig('solo')
+        return createSystemConfig()
       },
     } as any
   )

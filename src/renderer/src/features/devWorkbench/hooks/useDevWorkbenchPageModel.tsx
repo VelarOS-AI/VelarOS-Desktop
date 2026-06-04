@@ -66,7 +66,6 @@ export function useDevWorkbenchPageModel({
   const { dismissStickyDockItem, restoreContextView, rewindToMessage } = chatRuntime
   const { translateThinkingBlock } = chatRuntime
   const {
-    setSessionAgentExperienceMode,
     setSessionModelSelection,
     setSessionPermissionApprovalMode,
     setSessionThinkingDepth,
@@ -74,7 +73,6 @@ export function useDevWorkbenchPageModel({
     setSessionToolSurfaceProfile,
     setSessionRunProfile,
   } = chatRuntime
-  const agentExperienceMode = currentSession.agentExperienceMode
   const { clearPreflightNotice, validateBeforeSend } = useAgentSurfacePreflight({
     runtimeStatus: runtime.status,
     onOpenSettingsLocation,
@@ -128,7 +126,6 @@ export function useDevWorkbenchPageModel({
     [debugFeaturesEnabled, t]
   )
   const composerSurface = useAgentSurfaceComposer({
-    agentExperienceMode,
     clearPreflightNotice,
     config,
     currentSession,
@@ -146,7 +143,6 @@ export function useDevWorkbenchPageModel({
     agentSurfaceId: 'dev-workbench',
     developerContext: 'dev-workbench',
     setSessionModelSelection,
-    setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode,
     setSessionThinkingDepth,
     setSessionAutoMemoryEnabled,

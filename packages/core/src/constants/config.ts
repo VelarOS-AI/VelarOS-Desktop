@@ -12,7 +12,6 @@ export const DefaultSessionPermissionApprovalMode: SessionPermissionApprovalMode
 export const DefaultSessionAutoMemoryEnabled = true
 
 export const DefaultSystemConfig: SystemConfig = {
-  agentExperienceMode: 'solo',
   thinkingDepth: 'balanced',
   autoVerificationMode: 'quick',
   defaultEditor: 'velaros-light',

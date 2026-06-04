@@ -68,7 +68,7 @@ export const PersistedAgentSkillConfigSchema = z.object({
   updatedAt: z.number().int().nonnegative().optional(),
 })
 
-/** 团队模式单个 worker 的模型配置。 */
+/** 子 Agent worker 的模型配置。 */
 export const PersistedTeamWorkerModelConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
@@ -91,7 +91,6 @@ export const PersistedChatConfigSchema = z.object({
  */
 export const PersistedSystemConfigSchema = z
   .looseObject({
-    agentExperienceMode: z.string().trim().optional(),
     thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
     autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
     defaultEditor: z

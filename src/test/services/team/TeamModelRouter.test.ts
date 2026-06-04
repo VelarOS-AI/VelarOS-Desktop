@@ -145,7 +145,7 @@ test('TeamModelRouter routes OpenRouter workers to the free router when selected
   assert.equal(router.createRelaxedOpenRouterRoute(route, 'rate limit'), null)
 })
 
-test('TeamModelRouter reuses one chat model for non-OpenRouter providers in Team mode', () => {
+test('TeamModelRouter reuses one chat model for non-OpenRouter sub-agent routing', () => {
   const router = new TeamModelRouter()
   const route = router.resolve(
     'planner',

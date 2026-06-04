@@ -20,7 +20,7 @@ interface BuildBrowserToolContextArgs {
  * 实际底层由浏览器运行时接口处理会话、截图和页面交互。
  *
  * 设计要点：
- *  - 所有需要打开浏览器的方法都经过 `runWithActiveBrowserRuntime` 校验：
+ *  - 所有需要打开浏览器的方法都经过 runWithActiveBrowserRuntime 校验：
  *    必须存在浏览器运行时且已进入站点，否则抛浏览器未激活错误，避免空指针。
  *  - 浏览器制品文件直接限制在浏览器站点工作区根下，不走工作区编辑内核。
  *  - 离开站点会先关闭会话再清理工作区上下文，顺序不能反，否则会出现会话已关但上下文仍引用的问题。
@@ -207,9 +207,14 @@ class BrowserToolContext {
       throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
     }
 
+    // 浏览器站点私有工区：读写限制在站点 workspaceRoot 内，不走项目内核。
     return createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
   }
 
+  /**
+   * 页面类操作的前置守卫：要求已有 site context，并确保底层 page 已 open。
+   * 文件类 API（list/read/write）走 getBrowserFileAccess，不强制 openPage。
+   */
   private async runWithActiveBrowserRuntime<T>(
     args: BuildBrowserToolContextArgs,
     action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>

@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 
 import type {
-  AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AgentSkillConfig,
   ChatConfig,
@@ -19,12 +18,10 @@ import {
 import { useI18n } from '@/i18n'
 
 interface UseChatComposerOptionsInput {
-  agentExperienceMode: AgentExperienceMode
   config: ChatConfig
   isAwaitingInteraction: boolean
   isModelSaving: boolean
   isStreaming: boolean
-  onAgentExperienceModeChange: (mode: AgentExperienceMode) => void
   onModelSelectionChange: (provider: ChatProviderId, model: string) => void
   onPermissionApprovalModeChange: (mode: SessionPermissionApprovalMode) => void
   onAutoMemoryEnabledChange: (enabled: boolean) => void
@@ -46,12 +43,10 @@ interface UseChatComposerOptionsReturn {
 }
 
 export function useChatComposerOptions({
-  agentExperienceMode,
   config,
   isAwaitingInteraction,
   isModelSaving,
   isStreaming,
-  onAgentExperienceModeChange,
   onModelSelectionChange,
   onPermissionApprovalModeChange,
   onAutoMemoryEnabledChange,
@@ -106,31 +101,22 @@ export function useChatComposerOptions({
       }),
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
-  const teamModeAvailable = !providerModelOptions.isEmpty
   const execution = useMemo(
     (): ChatInputExecutionControl => ({
-      agentExperienceMode,
-      teamModeAvailable,
-      teamModeUnavailableReason: t('chat.composerTeamProviderRequired'),
       thinkingDepth,
       thinkingDepthOptions,
       autoMemoryEnabled,
       permissionApprovalMode,
-      onAgentExperienceModeChange,
       onPermissionApprovalModeChange,
       onAutoMemoryEnabledChange,
       onThinkingDepthChange,
     }),
     [
-      agentExperienceMode,
-      onAgentExperienceModeChange,
       onAutoMemoryEnabledChange,
       onPermissionApprovalModeChange,
       onThinkingDepthChange,
       autoMemoryEnabled,
       permissionApprovalMode,
-      t,
-      teamModeAvailable,
       thinkingDepth,
       thinkingDepthOptions,
     ]

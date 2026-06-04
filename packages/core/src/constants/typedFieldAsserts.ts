@@ -7,7 +7,7 @@ import type {
 } from '../types/agent'
 import type { RunProfileId, RunProfileSelectionId, ToolSurfaceProfileId } from '../types'
 import type { SessionPermissionApprovalMode } from '../types/system'
-import type { AgentExperienceMode, AutoVerificationMode, ThinkingDepth } from '../types/team'
+import type { AutoVerificationMode, ThinkingDepth } from '../types/team'
 
 /** 磁盘 session kind：`chat` 普通会话，`dev` 开发工作台会话。 */
 export type StoredChatSessionKind = 'chat' | 'dev'
@@ -60,12 +60,6 @@ const SessionPermissionApprovalModeValues = ['low-risk', 'full-access'] as const
 const permissionApprovalModeField = createTypedEnumAsserts(
   SessionPermissionApprovalModeValues,
   'permissionApprovalMode'
-)
-
-const AgentExperienceModeValues = ['solo', 'team'] as const satisfies readonly AgentExperienceMode[]
-const agentExperienceModeField = createTypedEnumAsserts(
-  AgentExperienceModeValues,
-  'agentExperienceMode'
 )
 
 const AutoVerificationModeValues = ['off', 'remind', 'quick', 'standard'] as const satisfies readonly AutoVerificationMode[]
@@ -127,13 +121,6 @@ const {
   parseOptional: parseOptionalSessionPermissionApprovalMode,
   resolve: resolveSessionPermissionApprovalMode,
 } = permissionApprovalModeField
-
-const {
-  is: isAgentExperienceMode,
-  assert: assertAgentExperienceMode,
-  parseOptional: parseOptionalAgentExperienceMode,
-  resolve: resolveAgentExperienceMode,
-} = agentExperienceModeField
 
 const {
   is: isAutoVerificationMode,
@@ -214,8 +201,6 @@ function assertChatPromptFeatureIds(
 }
 
 export {
-  AgentExperienceModeValues,
-  assertAgentExperienceMode,
   assertAutoVerificationMode,
   assertBrowserControlMode,
   assertChatPromptFeatureIds,
@@ -231,7 +216,6 @@ export {
   BrowserControlModeValues,
   CodingOrchestratorModeValues,
   createTypedEnumAsserts,
-  isAgentExperienceMode,
   isAutoVerificationMode,
   isBrowserControlMode,
   isCodingOrchestratorMode,
@@ -242,7 +226,6 @@ export {
   isSubAgentTypeId,
   isThinkingDepth,
   isToolSurfaceProfileId,
-  parseOptionalAgentExperienceMode,
   parseOptionalAutoVerificationMode,
   parseOptionalBrowserControlMode,
   parseOptionalCodingOrchestratorMode,
@@ -253,7 +236,6 @@ export {
   parseOptionalSubAgentTypeId,
   parseOptionalThinkingDepth,
   parseOptionalToolSurfaceProfileId,
-  resolveAgentExperienceMode,
   resolveAutoVerificationMode,
   resolveBrowserControlMode,
   resolveCodingOrchestratorMode,

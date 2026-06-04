@@ -22,7 +22,7 @@ interface RunSoloExecutionParams {
 }
 
 /**
- * **Solo 模式**执行入口的薄包装。
+ * 统一主 Agent 执行入口的薄包装。
  *
  * ## 在链路中的位置
  * ```
@@ -32,8 +32,7 @@ interface RunSoloExecutionParams {
  *   → AgentRunner.streamSoloWorker（@velaros/agent-runtime loop）
  * ```
  *
- * 复杂任务通过主 Agent 的 `dispatch_agent` 工具派发子 Agent，不在此类分支 team 路径。
- * legacy team IPC 仍路由到此服务（见 Coordinator 注释）。
+ * 复杂任务通过主 Agent 的 `dispatch_agent` 工具按需派发子 Agent。
  */
 class SoloExecutionService {
   constructor(
@@ -44,7 +43,7 @@ class SoloExecutionService {
   ) {}
 
   /**
-   * 启动一轮 solo 聊天执行并返回最终 {@link ExecutionRecord}。
+   * 启动一轮主 Agent 聊天执行并返回最终 {@link ExecutionRecord}。
    *
    * run 回调内补齐 AgentConfig.sessionId / abortController / execution API，
    * 再委托 `streamSoloWorker`；`consumeGuidance` 消费用户中途注入的 guidance 消息。

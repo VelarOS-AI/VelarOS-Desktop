@@ -25,7 +25,7 @@ interface DesktopCodingSessionTrackerOptions {
   activeToolCategories?: ToolCategoryId[]
 }
 
-/** 桌面端编码会话追踪器，负责注入工具分类和提示特性策略。 */
+/** 桌面端编码会话追踪器：在 agent-runtime 基类之上注入桌面策略与工具分类映射。 */
 class CodingSessionTracker extends RuntimeCodingSessionTracker {
   constructor(
     initialCategories?: ToolCategoryId[],
@@ -40,6 +40,7 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
       initialApprovedCategories,
       freshAutoApprovedCategories,
       {
+        // 桌面特有：提示词特性 ↔ 工具分类映射、内核外部触达冷却、路径归一化。
         promptFeaturePolicy: DesktopPromptFeaturePolicy,
         toolCategoryToolNames: ToolCategoryToolNames,
         memoryAutonomyEnabled: options.memoryAutonomyEnabled,

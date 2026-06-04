@@ -50,11 +50,11 @@ interface BuildSystemPromptArgs {
   roleResolution: AgentRoleResolution
   /** 工具上下文。 */
   toolContext: ToolContext
-  /** 可选身份覆盖，常用于子 Agent。 */
+  /** 可选身份覆盖，常用于子智能体。 */
   identity?: string
   /** 代码上下文信号。 */
   codingSignals: Nullable<CodingContextSignals>
-  /** 用户选择的 prompt feature。 */
+  /** 用户选择的提示词特性。 */
   promptFeatures?: ChatPromptFeatureId[]
   /** 本次请求选择的思考深度。 */
   thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
@@ -66,19 +66,19 @@ interface BuildSystemPromptArgs {
 }
 
 /**
- * Agent 运行上下文构建器。
+ * 智能体运行上下文构建器。
  *
- * 它负责把角色、技能、运行时状态、记忆、知识和代码上下文拼成最终 system prompt，
- * 同时生成 turn context payload 给执行图/调试面板使用。
+ * 负责把角色、技能、运行时状态、记忆、知识和代码上下文拼成最终系统提示词，
+ * 同时生成轮次上下文调试载荷，供执行图/调试面板使用。
  */
 class RunContext {
-  /** 构建 turn context debug payload。 */
+  /** 构建轮次上下文调试载荷。 */
   private readonly turnContextPayloadBuilder = new TurnPayload()
-  /** 收集运行时 prompt 片段，例如工具提示、系统状态、开发环境上下文。 */
+  /** 收集运行时提示词片段，例如工具提示、系统状态、开发环境上下文。 */
   private readonly runtimePromptStateBuilder: PromptStateBuilder
 
   constructor(
-    /** 分段 system prompt 构建器。 */
+    /** 分段系统提示词构建器。 */
     private readonly contextBuilder: ContextBuilder,
     /** 工具上下文辅助，用于判断强代码信号等。 */
     private readonly contextHelper: ToolContextBuilder,
@@ -94,7 +94,7 @@ class RunContext {
     )
   }
 
-  /** 构建常规/子 Agent system prompt。 */
+  /** 构建常规/子智能体系统提示词。 */
   public async buildSystemPrompt({
     chatConfig,
     systemConfig,
@@ -120,7 +120,7 @@ class RunContext {
       execution: toolContext.execution!,
       canDispatchSubAgents: !!toolContext.dispatchSubAgent,
     }
-    // runtimeState 包含运行时事实、动态 prompt 片段和开发环境摘要。
+    // runtimeState 包含运行时事实、动态提示词片段和开发环境摘要。
     const runtimeState = await this.runtimePromptStateBuilder.build({
       toolContext: promptToolContext,
       roleResolution,
@@ -130,7 +130,7 @@ class RunContext {
       runProfile,
     })
     const isTinyRunProfile = runProfile === 'tiny'
-    // identity 可覆盖默认身份；role/skill 段随后注册。
+    // 精简模式压缩系统提示词：只保留最小身份与运行时事实，跳过角色/技能/深度段。
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
     if (!isTinyRunProfile) {
       builder = builder.registerPromptSegment(
@@ -152,7 +152,7 @@ class RunContext {
       builder = this.applyTinyPromptSuppressions(builder)
     }
 
-    // 有 coding signals 时，额外注入记忆和知识检索上下文。
+    // 有编码信号时，按记忆/知识辅助器分段注入召回、策略与护栏。
     const effectiveCodingSignals = isTinyRunProfile ? null : codingSignals
     const codingContext = effectiveCodingSignals
       ? this.createCodingContext(messages, effectiveCodingSignals)
@@ -203,7 +203,7 @@ class RunContext {
       )
     }
 
-    // build 会应用用户的 prompt.segmentOverrides，并返回 trace。
+    // build 会应用用户的 segmentOverrides，并返回追踪信息。
     const built = builder.build(
       chatConfig,
       {
@@ -225,8 +225,8 @@ class RunContext {
     }
   }
 
-  /** 构建 solo mode system prompt，使用 solo 专属 identity。 */
-  public async buildSoloModeSystemPrompt({
+  /** 构建统一主 Agent 系统提示词。 */
+  public async buildPrimaryAgentSystemPrompt({
     chatConfig,
     systemConfig,
     messages,
@@ -274,11 +274,11 @@ class RunContext {
     })
     const isTinyRunProfile = runProfile === 'tiny'
     let builder = this.contextBuilder.withIdentity(
-      isTinyRunProfile ? '你是 VelarOS Desktop。' : BuiltInPromptCatalog.identities.soloMode
+      isTinyRunProfile ? '你是 VelarOS Desktop。' : BuiltInPromptCatalog.identities.primaryAgent
     )
     if (!isTinyRunProfile) {
       builder = builder.registerPromptSegment(
-        createRolePromptSegment('solo-mode', roleResolution.systemPrompt)
+        createRolePromptSegment('primary-agent', roleResolution.systemPrompt)
       )
       builder = builder.registerPromptSegment(
         createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
@@ -367,7 +367,7 @@ class RunContext {
     }
   }
 
-  /** 构建本轮 turn context payload。 */
+  /** 构建本轮轮次上下文载荷。 */
   public buildTurnContextPayload(args: BuildTurnContextPayloadArgs) {
     return this.turnContextPayloadBuilder.build(args)
   }
@@ -404,7 +404,7 @@ class RunContext {
       'runtime.datetime',
     ].reduce(
       (current, segmentId) =>
-        current.withoutPromptSegment(segmentId, 'suppressed by tiny run profile'),
+        current.withoutPromptSegment(segmentId, '精简运行配置已抑制该片段'),
       builder
     )
   }
@@ -443,7 +443,7 @@ class RunContext {
     )
   }
 
-  /** 如果 Agent 卡住且还没做工作区检查，生成恢复提醒。 */
+  /** 若智能体卡住且尚未做工作区检查，生成恢复提醒。 */
   public buildStalledRecoveryReminder(
     codingSignals: Nullable<CodingContextSignals>,
     codingSession: CodingSessionTracker,
@@ -481,7 +481,7 @@ class RunContext {
     })
   }
 
-  /** 把初始消息和代码信号合并成 memory helper 需要的上下文结构。 */
+  /** 把初始消息和编码信号合并成记忆辅助器需要的上下文结构。 */
   private createCodingContext(
     initialMessages: ModelMessage[],
     signals: CodingContextSignals

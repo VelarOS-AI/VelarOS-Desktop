@@ -1,10 +1,5 @@
 import type { SystemSkillsConfig } from './skill'
-import type {
-  AgentExperienceMode,
-  AutoVerificationMode,
-  TeamModelMatrix,
-  ThinkingDepth,
-} from './team'
+import type { AutoVerificationMode, TeamModelMatrix, ThinkingDepth } from './team'
 import type { ToolCategoryId } from './tool'
 import type {
   WorkspaceCommandResult,
@@ -200,7 +195,6 @@ export interface SystemGitConfig {
 }
 
 export interface SystemConfig {
-  agentExperienceMode: AgentExperienceMode
   thinkingDepth: ThinkingDepth
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId

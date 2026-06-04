@@ -2,7 +2,6 @@ import type { AgentRoleId, ChatProviderId, WorkflowType } from './system'
 import type { ToolCategoryId } from './tool'
 import type { WorkspaceVerificationStatus } from './workspace'
 
-export type AgentExperienceMode = 'solo' | 'team'
 export type ThinkingDepth = 'fast' | 'balanced' | 'deep'
 export type AutoVerificationMode = 'off' | 'remind' | 'quick' | 'standard'
 export type TeamExecutionPhase =

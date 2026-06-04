@@ -27,8 +27,8 @@ class SoloProfile {
   }): AgentRoleResolution {
     const contract: AgentRoleDefinition = {
       id: 'solo-agent',
-      label: 'Solo worker',
-      description: 'Solo 模式下的统一全能力 worker。',
+      label: 'Primary worker',
+      description: '统一主 Agent worker。',
       systemPrompt: '',
       skillMarkdown: this.skillRepository.getSkillMarkdownForRole(
         'solo-agent',
@@ -39,7 +39,7 @@ class SoloProfile {
       allowedNextRoles: [],
       workflowTypes: ['system-task'],
       responsibilities: [
-        '直接使用当前系统已开放的全部工具能力完成任务，不区分 team 角色边界。',
+        '直接使用当前系统已开放的工具能力完成任务；复杂独立子任务可通过 dispatch_agent 按需派发。',
         '进入 browser mode 后只保留 browser 与安全的 system 能力；项目工作区读写执行需要退出 browser mode 或交给项目线程。',
         '在无法执行时明确说明真实限制，并给出最直接的下一步方案。',
       ],
@@ -69,7 +69,7 @@ class SoloProfile {
       allowedTools,
       usesCodingContext: false,
       nextAllowedRoles: [],
-      routeNote: 'Solo 模式：统一全能力 worker',
+      routeNote: '统一主 Agent worker',
       contract,
     }
   }

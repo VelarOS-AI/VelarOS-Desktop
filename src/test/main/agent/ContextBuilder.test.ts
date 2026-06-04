@@ -203,7 +203,7 @@ test('ContextBuilder uses minimal XML envelope for tiny run profile', () => {
 
 test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment only', () => {
   const context = new ContextBuilder()
-    .withIdentity(BuiltInPromptCatalog.identities.soloMode)
+    .withIdentity(BuiltInPromptCatalog.identities.primaryAgent)
     // solo-agent 不再有角色 prompt，直接用 skill 承载规则
     .registerPromptSegment(
       createSkillPromptSegment('solo-agent', BuiltinRoleSkillMarkdown['solo-agent'])

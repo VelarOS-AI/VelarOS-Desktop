@@ -8,7 +8,6 @@ import { Stack } from '@velaros/ui-foundation/layout/Stack'
 import { ImagePreviewDialog } from '@velaros/ui-foundation/overlays/ImagePreviewDialog'
 
 import type {
-  AgentExperienceMode,
   BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
@@ -101,14 +100,10 @@ export interface ChatInputOrchestratorControl {
 }
 
 export interface ChatInputExecutionControl {
-  agentExperienceMode?: AgentExperienceMode
-  teamModeAvailable?: boolean
-  teamModeUnavailableReason?: string
   thinkingDepth?: ThinkingDepth
   thinkingDepthOptions?: Array<{ value: ThinkingDepth; label: string }>
   autoMemoryEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
-  onAgentExperienceModeChange?: (mode: AgentExperienceMode) => void
   onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
   onThinkingDepthChange?: (strategy: ThinkingDepth) => void
   onAutoMemoryEnabledChange?: (enabled: boolean) => void
@@ -240,13 +235,10 @@ export function ChatInput({
     onOrchestratorModeChange,
   } = control.orchestrator ?? {}
   const {
-    agentExperienceMode = 'solo',
-    teamModeAvailable = false,
     thinkingDepth = 'balanced',
     thinkingDepthOptions = [],
     autoMemoryEnabled = true,
     permissionApprovalMode = 'low-risk',
-    onAgentExperienceModeChange,
     onPermissionApprovalModeChange,
     onThinkingDepthChange,
     onAutoMemoryEnabledChange,
@@ -259,8 +251,6 @@ export function ChatInput({
     runProfile = 'auto',
     onRunProfileChange,
   } = control.runProfile ?? {}
-  const effectiveTeamModeAvailable = false
-  const effectiveTeamModeUnavailableReason = t('chat.composerSubAgentViaDispatch')
   const effectiveCanUseOrchestrator = canUseOrchestrator
   // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
@@ -489,7 +479,6 @@ export function ChatInput({
     !!onFilesChange ||
     !!onPromptFeaturesChange ||
     hasOrchestratorControl ||
-    !!onAgentExperienceModeChange ||
     !!onPermissionApprovalModeChange ||
     !!onThinkingDepthChange ||
     !!onAutoMemoryEnabledChange ||
@@ -624,20 +613,13 @@ export function ChatInput({
     canAttachFiles: !!onFilesChange,
   }
   const composerAddMenuExecutionInput = {
-    hasExecutionModeControl: !!onAgentExperienceModeChange,
     hasThinkingDepthControl: !!onThinkingDepthChange,
     hasAutoMemoryControl: !!onAutoMemoryEnabledChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
-    agentExperienceMode,
-    teamModeAvailable: effectiveTeamModeAvailable,
-    teamModeUnavailableReason: effectiveTeamModeUnavailableReason,
     thinkingDepth,
     thinkingDepthOptions,
     autoMemoryEnabled,
     permissionApprovalMode,
-    updateAgentExperienceMode: (mode: AgentExperienceMode) => {
-      onAgentExperienceModeChange?.(mode)
-    },
     updateThinkingDepth: (strategy: ThinkingDepth) => {
       onThinkingDepthChange?.(strategy)
     },
@@ -662,7 +644,6 @@ export function ChatInput({
       onRunProfileChange?.(profile)
       const runProfileDefaults = resolveComposerRunProfileDefaults({
         profile,
-        teamModeAvailable,
         canUseOrchestrator,
       })
       if (!runProfileDefaults) {
@@ -671,7 +652,6 @@ export function ChatInput({
 
       onThinkingDepthChange?.(runProfileDefaults.thinkingDepth)
       onToolSurfaceProfileChange?.(runProfileDefaults.toolSurfaceProfile)
-      onAgentExperienceModeChange?.(runProfileDefaults.agentExperienceMode)
       onOrchestratorModeChange?.(runProfileDefaults.orchestratorMode)
     },
   }
@@ -794,9 +774,6 @@ export function ChatInput({
           canTogglePlanFeature={!!onPromptFeaturesChange}
           planModeActive={selectedPromptFeatures.has('plan')}
           onClearPlanMode={() => updatePromptFeature('plan', false)}
-          hasExecutionModeControl={!!onAgentExperienceModeChange}
-          agentExperienceMode={agentExperienceMode}
-          onClearTeamMode={() => onAgentExperienceModeChange?.('solo')}
           isOrchestratorModeActive={isOrchestratorModeActive}
           showThinkingDepthChip={!!onThinkingDepthChange}
           thinkingDepth={thinkingDepth}

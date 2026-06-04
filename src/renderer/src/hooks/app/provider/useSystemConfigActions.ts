@@ -8,7 +8,6 @@ import {
 } from '@shared/constants/skills'
 import type { Result } from '@shared/result'
 import type {
-  AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AgentRoleId,
   AutoVerificationMode,
@@ -33,7 +32,6 @@ interface UseSystemConfigActionsOptions {
 }
 
 interface UseSystemConfigActionsReturn {
-  setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
   setThinkingDepth: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
@@ -61,15 +59,6 @@ export function useSystemConfigActions({
   runtimeConfig,
   persistConfig,
 }: UseSystemConfigActionsOptions): UseSystemConfigActionsReturn {
-  const setAgentExperienceMode = useCallback(
-    async (agentExperienceMode: AgentExperienceMode): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        agentExperienceMode,
-      })),
-    [persistConfig]
-  )
-
   const setThinkingDepth = useCallback(
     async (thinkingDepth: ThinkingDepth): Promise<Result<void>> =>
       persistConfig((current) => ({
@@ -273,7 +262,6 @@ export function useSystemConfigActions({
   )
 
   return {
-    setAgentExperienceMode,
     setThinkingDepth,
     setAutoVerificationMode,
     setDefaultEditor,

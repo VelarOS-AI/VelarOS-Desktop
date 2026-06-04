@@ -43,7 +43,7 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   ],
   schema: dispatchAgentSchema,
   permissions: [],
-  isAvailable: (ctx) => ctx.agentExperienceMode === 'team',
+  isAvailable: (ctx) => !!ctx.dispatchSubAgent,
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     if (!ctx.dispatchSubAgent) {
