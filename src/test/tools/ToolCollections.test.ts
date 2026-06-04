@@ -26,10 +26,8 @@ import {
   DefaultLoadableToolCategories,
   DefaultOpenToolCategories,
   DefaultResidentToolCategories,
-  expandToolCategoryGroups,
   ToolCategoryDefinitions,
   ToolCategoryDomainValues,
-  ToolCategoryGroupDefinitions,
   ToolOsStateValues,
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
@@ -124,14 +122,12 @@ test('tool category definitions are centralized in the core category catalog', (
   assert.deepEqual(DefaultResidentToolCategories, ['general'])
 })
 
-test('tool category groups expand to stable capability categories', () => {
-  assert.deepEqual(expandToolCategoryGroups(['workspace-code']), ['workspace'])
-  assert.deepEqual(expandToolCategoryGroups(['workspace-read']), [
-    'workspace-inspect',
-    'code-intelligence',
-  ])
-  assert.deepEqual(expandToolCategoryGroups(['tool-os-core', 'web-research']), ['general', 'web'])
-  assert.equal(ToolCategoryGroupDefinitions['workspace-code'].permissionBoundary, false)
+test('tool categories expose ToolOS domain and state metadata directly', () => {
+  assert.equal(ToolCategoryDefinitions.general.toolOs.domain, 'core')
+  assert.equal(ToolCategoryDefinitions.workspace.toolOs.domain, 'workspace')
+  assert.equal(ToolCategoryDefinitions['workspace-inspect'].toolOs.defaultState, 'loadable')
+  assert.equal(ToolCategoryDefinitions['workspace-edit'].toolOs.defaultState, 'needs_setup')
+  assert.equal(ToolCategoryDefinitions.web.toolOs.domain, 'research')
 })
 
 test('default-open tool categories are explicit low-risk capability defaults', () => {

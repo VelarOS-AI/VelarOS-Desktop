@@ -230,6 +230,56 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
   assert.doesNotMatch(builtinTools.tool_map.description, /categoryGroupIds|availability:"all"/)
   assert.match(builtinTools.tool_page.description, /domainIds\/toolOsStates/)
   assert.doesNotMatch(builtinTools.tool_page.description, /传 kind、availability、limit/)
+
+  const removedFilterInputs = [
+    {
+      name: 'tool_find availability',
+      schema: builtinTools.tool_find.schema,
+      input: { query: 'workspace', availability: 'all' },
+    },
+    {
+      name: 'tool_find categoryGroupIds',
+      schema: builtinTools.tool_find.schema,
+      input: { query: 'workspace', categoryGroupIds: ['workspace-read'] },
+    },
+    {
+      name: 'tool_page availability',
+      schema: builtinTools.tool_page.schema,
+      input: { availability: 'all' },
+    },
+    {
+      name: 'tool_map categoryGroupIds',
+      schema: builtinTools.tool_map.schema,
+      input: { categoryGroupIds: ['workspace-read'] },
+    },
+    {
+      name: 'tool_batch availability',
+      schema: builtinTools.tool_batch.schema,
+      input: {
+        action: 'discover',
+        queries: ['workspace'],
+        availability: 'all',
+        reason: 'Legacy filter should be rejected',
+      },
+    },
+    {
+      name: 'tool_batch categoryGroupIds',
+      schema: builtinTools.tool_batch.schema,
+      input: {
+        action: 'discover',
+        categoryGroupIds: ['workspace-code'],
+        reason: 'Legacy filter should be rejected',
+      },
+    },
+  ]
+
+  for (const entry of removedFilterInputs) {
+    assert.equal(
+      entry.schema.safeParse(entry.input).success,
+      false,
+      `${entry.name} should be rejected`
+    )
+  }
 })
 
 test('tool_find query accepts only Chinese or English search text', () => {
@@ -363,7 +413,6 @@ test('tool_find status summary separates search domain from matched candidates',
     {
       query: 'alpha',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 5,
     },
@@ -556,7 +605,6 @@ test('tool_map exposes workspace as an explicit bundle category', async () => {
   const result = (await builtinTools.tool_map.execute(
     {
       kind: 'all',
-      availability: 'all',
       categoryIds: ['workspace'],
       maxToolsPerCategory: 10,
     },
@@ -626,12 +674,11 @@ test('tool_map exposes workspace as an explicit bundle category', async () => {
   assert.equal(inspect?.parentCategoryId, 'workspace')
 })
 
-test('tool_map exposes category group filters without changing category ids', async () => {
+test('tool_map filters explicit ToolOS categories without group indirection', async () => {
   const result = (await builtinTools.tool_map.execute(
     {
       kind: 'all',
-      availability: 'all',
-      categoryGroupIds: ['workspace-read'],
+      categoryIds: ['workspace-inspect', 'code-intelligence'],
       maxToolsPerCategory: 10,
     } as any,
     {
@@ -683,11 +730,11 @@ test('tool_map exposes category group filters without changing category ids', as
       ],
     } as any
   )) as {
-    filters: { categoryGroupIds: string[]; expandedCategoryIds: string[] }
+    filters: { categoryIds: string[]; expandedCategoryIds: string[] }
     categories: Array<{ categoryId: string }>
   }
 
-  assert.deepEqual(result.filters.categoryGroupIds, ['workspace-read'])
+  assert.deepEqual(result.filters.categoryIds, ['workspace-inspect', 'code-intelligence'])
   assert.deepEqual(result.filters.expandedCategoryIds, ['workspace-inspect', 'code-intelligence'])
   assert.ok(result.categories.some((category) => category.categoryId === 'workspace-inspect'))
   assert.ok(result.categories.some((category) => category.categoryId === 'code-intelligence'))
@@ -698,7 +745,6 @@ test('tool_page marks directly enableable categories as loadable without an appr
   const result = (await builtinTools.tool_page.execute(
     {
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['system-control'],
       limit: 5,
     },
@@ -1008,13 +1054,13 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
   assert.equal(enabledCategories.has('workspace-execute'), true)
 })
 
-test('tool_batch imports category groups through existing capability pages', async () => {
+test('tool_batch imports explicit workspace bundle through existing capability pages', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general'])
   const result = (await builtinTools.tool_batch.execute(
     {
       action: 'import',
-      categoryGroupIds: ['workspace-code'],
-      reason: 'Need grouped workspace coding tools',
+      categoryIds: ['workspace'],
+      reason: 'Need workspace coding tools',
     } as any,
     {
       abortSignal: new AbortController().signal,
@@ -1349,7 +1395,7 @@ test('tool_replace page-in directly enableable tools enables their category and 
 
 test('tool_map find returns visible and loadable pages by intent', async () => {
   const result = (await builtinTools.tool_find.execute(
-    { query: 'workspace read', availability: 'all' },
+    { query: 'workspace read' },
     {
       codingSession: {
         getEnabledPromptFeatures: () => [],
@@ -1406,7 +1452,6 @@ test('tool_find matches user action cards by Chinese plugin activation intent', 
     {
       query: '显示用户操作卡片 插件开启',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 5,
     },
@@ -1451,7 +1496,6 @@ test('tool_find indexes structured description sections for every tool', async (
     {
       query: '端口稳定',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 5,
     },
@@ -1512,7 +1556,6 @@ test('tool_find normalizes English plurals when matching tool names', async () =
     {
       query: 'commands',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 5,
     },
@@ -1557,7 +1600,6 @@ test('tool_find indexes authoritative schema field descriptions', async () => {
     {
       query: 'milliseconds',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 5,
     },
@@ -1618,7 +1660,6 @@ test('tool_find follows activation graph for English plugin activation intent', 
     {
       query: 'turn on extension approval prompt',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general', 'browser'],
       limit: 5,
     },
@@ -1670,7 +1711,6 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
     {
       query: 'workspace read project',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['workspace'],
       limit: 12,
     },
@@ -1795,7 +1835,6 @@ test('tool_find returns a cursor when more matched pages exist', async () => {
     {
       query: 'memory',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 2,
     },
@@ -1827,7 +1866,6 @@ test('tool_find returns a cursor when more matched pages exist', async () => {
     {
       query: 'memory',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 2,
       cursor: first.nextCursor,
@@ -1860,7 +1898,6 @@ test('tool_find prunes low-confidence tail matches instead of paginating noise',
     {
       query: 'memory',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 2,
     },
@@ -1935,7 +1972,7 @@ test('tool_find prunes low-confidence tail matches instead of paginating noise',
 
 test('tool_map returns structured dependency guide for workspace prerequisites', async () => {
   const result = (await builtinTools.tool_map.execute(
-    { kind: 'all', availability: 'all', categoryIds: ['workspace'], maxToolsPerCategory: 10 },
+    { kind: 'all', categoryIds: ['workspace'], maxToolsPerCategory: 10 },
     {
       codingSession: {
         getEnabledPromptFeatures: () => [],
@@ -2078,7 +2115,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
 
 test('tool_map guide lists resident bootstrap tools in the fixed tool space', async () => {
   const result = (await builtinTools.tool_map.execute(
-    { kind: 'all', availability: 'all', categoryIds: ['general'], maxToolsPerCategory: 10 },
+    { kind: 'all', categoryIds: ['general'], maxToolsPerCategory: 10 },
     {
       codingSession: {
         getEnabledPromptFeatures: () => [],
@@ -2134,7 +2171,6 @@ test('tool_map treats raw permissions as audit metadata instead of availability 
     {
       query: 'workspace read project',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['workspace'],
       limit: 12,
     },
@@ -2200,7 +2236,7 @@ test('tool_page keeps runtime unavailable reason messages actionable', async () 
   const result = (await builtinTools.tool_page.execute(
     {
       kind: 'tool',
-      availability: 'unavailable',
+      toolOsStates: ['unavailable'],
       limit: 10,
     },
     {
@@ -2268,7 +2304,6 @@ test('browser operation tools explain that runtime availability needs an active 
     {
       query: 'browser click coordinates',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['browser'],
       limit: 10,
     },
@@ -2366,7 +2401,6 @@ test('tool_map paginates categories with a cursor', async () => {
   const first = (await builtinTools.tool_map.execute(
     {
       kind: 'all',
-      availability: 'all',
       categoryIds: ['general', 'web', 'memory'],
       categoryLimit: 2,
       maxToolsPerCategory: 1,
@@ -2385,7 +2419,6 @@ test('tool_map paginates categories with a cursor', async () => {
   const second = (await builtinTools.tool_map.execute(
     {
       kind: 'all',
-      availability: 'all',
       categoryIds: ['general', 'web', 'memory'],
       categoryLimit: 2,
       cursor: first.page.nextCursor,
@@ -2428,7 +2461,7 @@ test('tool_map default category page stays within model serialization budget', a
     'web',
     'workspace',
   ]
-  const result = (await builtinTools.tool_map.execute({ kind: 'all', availability: 'all' }, {
+  const result = (await builtinTools.tool_map.execute({ kind: 'all' }, {
     codingSession: {
       getEnabledPromptFeatures: () => [],
       getEnabledToolCategories: () => categoryIds,
@@ -2488,7 +2521,6 @@ test('tool_map large continuation page stays serializable and points to per-cate
   const result = (await builtinTools.tool_map.execute(
     {
       kind: 'all',
-      availability: 'all',
       cursor: '4',
       categoryLimit: 8,
       maxToolsPerCategory: 8,
@@ -2542,7 +2574,7 @@ test('tool_map large continuation page stays serializable and points to per-cate
       totalToolCount: number
       toolsReturnedCount: number
       hasMoreTools: boolean
-      toolPage: { tool: string; categoryIds: string[]; kind: string; availability: string }
+      toolPage: { tool: string; categoryIds: string[]; kind: string }
     }>
   }
 
@@ -2568,7 +2600,6 @@ test('tool_map large continuation page stays serializable and points to per-cate
     tool: 'tool_page',
     categoryIds: [categoryWithMoreTools?.categoryId],
     kind: 'tool',
-    availability: 'all',
   })
 })
 
@@ -2599,7 +2630,7 @@ test('tool_map status summaries expose stable kind counts', async () => {
     }) as any
 
   const allPages = (await builtinTools.tool_map.execute(
-    { kind: 'all', availability: 'all', categoryIds: ['general'] },
+    { kind: 'all', categoryIds: ['general'] },
     createContext()
   )) as {
     statusSummary: {
@@ -2611,7 +2642,7 @@ test('tool_map status summaries expose stable kind counts', async () => {
     }
   }
   const toolPages = (await builtinTools.tool_map.execute(
-    { kind: 'tool', availability: 'all', categoryIds: ['general'] },
+    { kind: 'tool', categoryIds: ['general'] },
     createContext()
   )) as {
     statusSummary: {
@@ -2638,7 +2669,6 @@ test('tool_map category filter includes the workspace bundle capability page', a
   const result = (await builtinTools.tool_page.execute(
     {
       kind: 'capability',
-      availability: 'all',
       categoryIds: ['workspace'],
       limit: 12,
     },
@@ -2683,7 +2713,7 @@ test('tool_map category filter includes the workspace bundle capability page', a
 
 test('tool_map page returns a cursor-paged tool table', async () => {
   const result = (await builtinTools.tool_page.execute(
-    { kind: 'tool', availability: 'all', limit: 1 },
+    { kind: 'tool', limit: 1 },
     {
       codingSession: {
         getEnabledPromptFeatures: () => [],

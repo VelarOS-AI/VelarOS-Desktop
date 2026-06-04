@@ -113,12 +113,10 @@ export {
   BrowserRestrictedToolCategories,
   DefaultOpenToolCategories,
   DefaultResidentToolCategories,
-  expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isBrowserRestrictedCategory,
   isWorkspaceCategory,
   ToolCategoryDefinitions,
-  ToolCategoryGroupDefinitions,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'

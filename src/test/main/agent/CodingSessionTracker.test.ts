@@ -207,7 +207,6 @@ test('CodingSessionTracker does not block distinct tool_find searches', () => {
     {
       query: 'workspace read project',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['workspace'],
       limit: 12,
     },
@@ -218,7 +217,6 @@ test('CodingSessionTracker does not block distinct tool_find searches', () => {
     tracker.getRedundantToolCallMessage?.('tool_find', {
       query: 'project roots',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['general'],
       limit: 12,
     }),
@@ -228,7 +226,6 @@ test('CodingSessionTracker does not block distinct tool_find searches', () => {
     tracker.getRedundantToolCallMessage?.('tool_find', {
       query: 'workspace read project',
       kind: 'tool',
-      availability: 'all',
       categoryIds: ['workspace'],
       limit: 12,
     }) ?? '',

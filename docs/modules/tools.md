@@ -108,7 +108,7 @@ ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心�
 - `needs_setup`：缺 workspace root、浏览器站点、插件/连接器或其它用户动作前置。
 - `unavailable`：当前运行态不可用或被策略阻止。
 
-`availability` 和 `categoryGroupIds` 暂时只作为迁移兼容字段保留，不再是 AI 推荐入口。批量入口 `tool_batch` 以及索引入口 `tool_map/tool_find/tool_page` 支持 `domainIds` 和 `toolOsStates` 过滤，大范围找工具时优先按 ToolOS v2 domain/state 批量定位，再按页的 `toolOsState`、`activation.method` 和 `activation.dependencies` 决定是否直接调用、换入或处理前置依赖。等 v2 链路覆盖完成后，兼容字段可以直接删除。
+批量入口 `tool_batch` 以及索引入口 `tool_map/tool_find/tool_page` 只暴露 `domainIds`、`toolOsStates` 和 `categoryIds` 作为工具页过滤入口；旧的 availability/category group 输入兼容层已删除。大范围找工具时优先按 ToolOS v2 domain/state 批量定位，再按页的 `toolOsState`、`activation.method` 和 `activation.dependencies` 决定是否直接调用、换入或处理前置依赖。
 
 运行态默认驻留、保护卸载和可换入判断从 `toolOs.defaultState` 推导；旧的默认启用/显式开启兼容字段已从 core 类型和目录数据中删除，避免后续链路继续分叉。
 

@@ -22,12 +22,10 @@ import {
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
   DefaultResidentToolCategories,
-  expandToolCategoryGroups,
   expandWorkspaceBundleInCategoryList,
   isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
   ToolCategoryDomainValues,
-  ToolCategoryGroupDefinitions,
   ToolOsStateValues,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
@@ -35,7 +33,6 @@ import {
 
 import type {
   ToolCategoryDomainId,
-  ToolCategoryGroupId,
   ToolCategoryId,
   ToolOsState,
 } from '@shared/types'
@@ -171,12 +168,6 @@ interface ToolReadRef {
 const toolDiscoveryCategorySchema = z.enum(
   Object.keys(ToolCategoryDefinitions).sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
-const toolDiscoveryCategoryGroupSchema = z.enum(
-  Object.keys(ToolCategoryGroupDefinitions).sort() as [
-    ToolCategoryGroupId,
-    ...ToolCategoryGroupId[],
-  ]
-)
 const toolDiscoveryDomainSchema = z.enum(ToolCategoryDomainValues)
 const toolDiscoveryToolOsStateSchema = z.enum(ToolOsStateValues)
 
@@ -185,7 +176,6 @@ export const toolDiscoveryKindSchema = z.enum(ToolDiscoveryKindValues)
 
 function expandToolCategoryFilterInput(input: {
   categoryIds: readonly ToolCategoryId[]
-  categoryGroupIds?: readonly ToolCategoryGroupId[]
   domainIds?: readonly ToolCategoryDomainId[]
 }): ToolCategoryId[] {
   const result: ToolCategoryId[] = []
@@ -194,7 +184,6 @@ function expandToolCategoryFilterInput(input: {
 
   for (const categoryId of [
     ...input.categoryIds,
-    ...expandToolCategoryGroups(input.categoryGroupIds ?? []),
     ...Object.values(ToolCategoryDefinitions)
       .filter((category) => domainFilter.has(category.toolOs.domain))
       .map((category) => category.id),
@@ -251,14 +240,6 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
         description: '搜索目标类型。',
       })
     ),
-  availability: z
-    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
-    .default('all')
-    .describe(
-      parameterDescription({
-        description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。',
-      })
-    ),
   categoryIds: z
     .array(toolDiscoveryCategorySchema)
     .max(8)
@@ -267,16 +248,6 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
       parameterDescription({
         description:
           '只搜索这些工具分类或能力分类；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
-      })
-    ),
-  categoryGroupIds: z
-    .array(toolDiscoveryCategoryGroupSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
       })
     ),
   domainIds: z
@@ -320,8 +291,8 @@ const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
         description: '搜索结果游标；第一页省略，后续使用上一次返回的 nextCursor。',
       })
     ),
-})
-export const toolSpaceFindMethodSchema = toolSpaceFindSchema.omit({ op: true })
+}).strict()
+export const toolSpaceFindMethodSchema = toolSpaceFindSchema.omit({ op: true }).strict()
 
 const toolSpacePageSchema = toolSpaceBaseSchema.extend({
   op: z.literal('page'),
@@ -333,14 +304,6 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
         description: '分页读取的页类型。',
       })
     ),
-  availability: z
-    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
-    .default('all')
-    .describe(
-      parameterDescription({
-        description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。',
-      })
-    ),
   categoryIds: z
     .array(toolDiscoveryCategorySchema)
     .max(8)
@@ -349,16 +312,6 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
       parameterDescription({
         description:
           '只读取这些分类里的工具页；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
-      })
-    ),
-  categoryGroupIds: z
-    .array(toolDiscoveryCategoryGroupSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
       })
     ),
   domainIds: z
@@ -400,8 +353,8 @@ const toolSpacePageSchema = toolSpaceBaseSchema.extend({
         description: '上一页返回的 nextCursor；第一页省略。',
       })
     ),
-})
-export const toolSpacePageMethodSchema = toolSpacePageSchema.omit({ op: true })
+}).strict()
+export const toolSpacePageMethodSchema = toolSpacePageSchema.omit({ op: true }).strict()
 
 const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
   op: z.literal('map'),
@@ -413,14 +366,6 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
         description: '地图中包含的页类型。',
       })
     ),
-  availability: z
-    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
-    .default('all')
-    .describe(
-      parameterDescription({
-        description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。',
-      })
-    ),
   categoryIds: z
     .array(toolDiscoveryCategorySchema)
     .max(8)
@@ -429,16 +374,6 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
       parameterDescription({
         description:
           '只展开这些分类里的工具页；空数组表示系统工具地图。workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
-      })
-    ),
-  categoryGroupIds: z
-    .array(toolDiscoveryCategoryGroupSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
       })
     ),
   domainIds: z
@@ -492,8 +427,8 @@ const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
         description: '每个分类最多展开多少个工具页，避免一次返回过大。',
       })
     ),
-})
-export const toolSpaceMapMethodSchema = toolSpaceMapSchema.omit({ op: true })
+}).strict()
+export const toolSpaceMapMethodSchema = toolSpaceMapSchema.omit({ op: true }).strict()
 
 const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
   op: z.literal('read'),
@@ -524,8 +459,8 @@ const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
         description: '期望查看的工具表面；当前实现只用于返回说明，不改变会话状态。',
       })
     ),
-})
-export const toolSpaceReadMethodSchema = toolSpaceReadSchema.omit({ op: true })
+}).strict()
+export const toolSpaceReadMethodSchema = toolSpaceReadSchema.omit({ op: true }).strict()
 
 const toolSpaceReplaceSchema = toolSpaceBaseSchema.extend({
   op: z.literal('replace'),
@@ -558,9 +493,10 @@ const toolSpaceReplaceSchema = toolSpaceBaseSchema.extend({
         description: '为什么需要这次工具页替换。',
       })
     ),
-})
+}).strict()
 export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
   .omit({ op: true })
+  .strict()
   .superRefine((value, issueCtx) => {
     if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) {
       return
@@ -597,16 +533,6 @@ const toolBatchSchema = z.object({
     .max(8)
     .default([])
     .describe(parameterDescription({ description: '要批量发现、导入或移除的工具分类。' })),
-  categoryGroupIds: z
-    .array(toolDiscoveryCategoryGroupSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '旧兼容分类组过滤；新调用优先使用 domainIds/toolOsStates。',
-      })
-    ),
   domainIds: z
     .array(toolDiscoveryDomainSchema)
     .max(8)
@@ -647,10 +573,6 @@ const toolBatchSchema = z.object({
     .max(3)
     .default(['tool', 'capability', 'plugin'])
     .describe(parameterDescription({ description: '批量匹配的页类型。' })),
-  availability: z
-    .enum([...ToolDiscoveryAvailabilityValues, 'all'])
-    .default('all')
-    .describe(parameterDescription({ description: '旧兼容页状态过滤；新调用优先使用 toolOsStates。' })),
   detail: z
     .enum(['brief', 'schema_preview', 'full'])
     .default('brief')
@@ -679,13 +601,12 @@ const toolBatchSchema = z.object({
     .min(1)
     .max(240)
     .describe(parameterDescription({ description: '为什么需要这次批量工具管理。' })),
-})
+}).strict()
 
 export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCtx) => {
   const targetCount =
     value.queries.length +
     value.categoryIds.length +
-    value.categoryGroupIds.length +
     value.domainIds.length +
     value.toolOsStates.length +
     value.pageIds.length +
@@ -696,7 +617,8 @@ export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCt
   }
   issueCtx.addIssue({
     code: 'custom',
-    message: 'tool_batch 至少需要 queries、categoryIds、pageIds、pageIn 或 pageOut 一个目标。',
+    message:
+      'tool_batch 至少需要 queries、categoryIds、domainIds、toolOsStates、pageIds、pageIn 或 pageOut 一个目标。',
     path: ['queries'],
   })
 })
@@ -1561,9 +1483,7 @@ function resolveToolBatchTargets(
         op: 'find',
         query,
         kind: input.kinds.length === 1 ? input.kinds[0] : 'all',
-        availability: input.availability,
         categoryIds: [],
-        categoryGroupIds: [],
         domainIds: input.domainIds,
         toolOsStates: input.toolOsStates,
         limit: input.maxMatchesPerQuery,
@@ -1617,9 +1537,7 @@ function summarizeToolBatchFilters(
 ) {
   return {
     kinds: input.kinds,
-    availability: input.availability,
     categoryIds: input.categoryIds,
-    categoryGroupIds: input.categoryGroupIds,
     domainIds: input.domainIds,
     toolOsStates: input.toolOsStates,
     expandedCategoryIds: resolved.expandedCategoryIds,
@@ -1775,13 +1693,11 @@ export function searchToolDiscoveryCards(
   const expandedCategoryIds = expandToolCategoryFilterInput(input)
   const categoryFilter = buildToolSpaceCategoryFilter(expandedCategoryIds)
   const kindFilter = input.kind === 'all' ? null : input.kind
-  const availabilityFilter = input.availability === 'all' ? null : input.availability
   const toolOsStateFilter = input.toolOsStates.isEmpty ? null : new Set(input.toolOsStates)
   const cards = buildToolDiscoveryCards(ctx)
   const scoreContext = buildToolSearchScoreContext(ctx, cards)
   const domainCards = cards
     .filter((card) => !kindFilter || card.kind === kindFilter)
-    .filter((card) => !availabilityFilter || card.availability === availabilityFilter)
     .filter((card) => !toolOsStateFilter || toolOsStateFilter.has(card.toolOsState))
     .filter((card) => !categoryFilter || categoryFilter.has(card.categoryId))
   const scored = domainCards
@@ -1818,9 +1734,7 @@ export function searchToolDiscoveryCards(
     query: input.query,
     filters: {
       kind: input.kind,
-      availability: input.availability,
       categoryIds: input.categoryIds,
-      categoryGroupIds: input.categoryGroupIds,
       domainIds: input.domainIds,
       toolOsStates: input.toolOsStates,
       expandedCategoryIds,
@@ -1863,16 +1777,13 @@ function filterToolSpaceCards(
   cards: ToolDiscoveryCard[],
   input: {
     kind: 'tool' | 'capability' | 'plugin' | 'all'
-    availability: ToolAvailability | 'all'
     categoryIds: ToolCategoryId[]
-    categoryGroupIds?: ToolCategoryGroupId[]
     domainIds?: ToolCategoryDomainId[]
     toolOsStates?: ToolOsState[]
   }
 ): ToolDiscoveryCard[] {
   const categoryFilter = buildToolSpaceCategoryFilter(expandToolCategoryFilterInput(input))
   const kindFilter = input.kind === 'all' ? null : input.kind
-  const availabilityFilter = input.availability === 'all' ? null : input.availability
   const toolOsStateFilter =
     !input.toolOsStates || input.toolOsStates.isEmpty
       ? null
@@ -1880,7 +1791,6 @@ function filterToolSpaceCards(
 
   return cards
     .filter((card) => !kindFilter || card.kind === kindFilter)
-    .filter((card) => !availabilityFilter || card.availability === availabilityFilter)
     .filter((card) => !toolOsStateFilter || toolOsStateFilter.has(card.toolOsState))
     .filter((card) => !categoryFilter || categoryFilter.has(card.categoryId))
     .sort((left, right) => {
@@ -1908,9 +1818,7 @@ export function pageToolDiscoveryCards(
     op: 'page' as const,
     filters: {
       kind: input.kind,
-      availability: input.availability,
       categoryIds: input.categoryIds,
-      categoryGroupIds: input.categoryGroupIds,
       domainIds: input.domainIds,
       toolOsStates: input.toolOsStates,
       expandedCategoryIds,
@@ -2144,7 +2052,6 @@ export function mapToolDiscoveryCards(
               tool: 'tool_page' as const,
               categoryIds: [categoryId],
               kind: 'tool' as const,
-              availability: input.availability,
             }
           : null,
     }
@@ -2157,9 +2064,7 @@ export function mapToolDiscoveryCards(
     op: 'map' as const,
     filters: {
       kind: input.kind,
-      availability: input.availability,
       categoryIds: input.categoryIds,
-      categoryGroupIds: input.categoryGroupIds,
       domainIds: input.domainIds,
       toolOsStates: input.toolOsStates,
       expandedCategoryIds,

@@ -2724,7 +2724,7 @@ export const enUSMessages = {
       tool_map:
         'Show the ContextOS tool map with tool states, dependencies, summaries, and activation paths.',
       tool_find: 'Search ContextOS tool pages by task intent, tool name, capability, or plugin.',
-      tool_page: 'Read a paginated ContextOS tool table by kind, availability, and category.',
+      tool_page: 'Read a paginated ContextOS tool table by kind, ToolOS state, and category.',
       tool_read:
         'Read tool page metadata; for reflect-eligible tools, returns the authoritative input schema.',
       tool_replace:
