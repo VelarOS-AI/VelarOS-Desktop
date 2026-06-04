@@ -49,11 +49,11 @@ const RunProfileDefinitions: Record<
     id: 'tiny',
     label: 'Tiny',
     description:
-      'For local or very small context models. Keeps only global basics and trims prompt aggressively.',
+      'For models below 120k context. Keeps the bootstrap set compact while preserving common routing guidance.',
     budget: {
-      maxToolCount: 6,
-      maxSystemPromptChars: 4_000,
-      maxToolSchemaChars: 32_000,
+      maxToolCount: 12,
+      maxSystemPromptChars: 12_000,
+      maxToolSchemaChars: 64_000,
     },
     defaults: {
       thinkingDepth: 'fast',
@@ -66,11 +66,11 @@ const RunProfileDefinitions: Record<
     id: 'compact',
     label: 'Compact',
     description:
-      'For cost-sensitive or mid-size models. Keeps common capabilities and trims low-priority prompt.',
+      'For 120k-240k context models. Keeps common capabilities with moderate prompt and schema budgets.',
     budget: {
-      maxToolCount: 18,
-      maxSystemPromptChars: 16_000,
-      maxToolSchemaChars: 80_000,
+      maxToolCount: 36,
+      maxSystemPromptChars: 40_000,
+      maxToolSchemaChars: 140_000,
     },
     defaults: {
       thinkingDepth: 'fast',
@@ -82,13 +82,14 @@ const RunProfileDefinitions: Record<
   balanced: {
     id: 'balanced',
     label: 'Balanced',
-    description: 'Stable default for general chat and coding work.',
+    description:
+      'Highest stable automatic profile for general chat and coding work. Preserves most context without enabling experimental behavior.',
     budget: {
-      maxToolCount: 64,
-      maxSystemPromptChars: 60_000,
+      maxToolCount: 96,
+      maxSystemPromptChars: 140_000,
       // 以工具 schema 字节空间为主约束，数量上限只是软护栏：
       // 这样无论启用多少插件/工具，单轮工具暴露占用的上下文都有硬上限。
-      maxToolSchemaChars: 120_000,
+      maxToolSchemaChars: 240_000,
     },
     defaults: {
       thinkingDepth: 'balanced',
@@ -101,12 +102,11 @@ const RunProfileDefinitions: Record<
     id: 'expanded',
     label: 'Experimental',
     description:
-      'For large-context models and experimental workflows. Maximizes non-safety controls and allows experimental run features.',
+      'Explicit experimental mode. Removes run-profile budget limits and allows less certain experimental run features.',
     budget: {
-      maxToolCount: 128,
+      maxToolCount: null,
       maxSystemPromptChars: null,
-      // 大窗口实验档放宽工具 schema 预算，但仍保留硬上限以防无界增长。
-      maxToolSchemaChars: 320_000,
+      maxToolSchemaChars: null,
     },
     defaults: {
       thinkingDepth: 'deep',
@@ -181,24 +181,17 @@ function resolveRunProfileForRuntime(input: {
     }
   }
 
-  if (contextWindow <= 32_768) {
+  if (contextWindow < 120_000) {
     return {
       profile: 'tiny',
-      reason: 'context-window<=32768',
+      reason: 'context-window<120000',
     }
   }
 
-  if (contextWindow <= 128_000) {
+  if (contextWindow < 240_000) {
     return {
       profile: 'compact',
-      reason: 'context-window<=128000',
-    }
-  }
-
-  if (contextWindow > 400_000) {
-    return {
-      profile: 'expanded',
-      reason: 'context-window>400000',
+      reason: 'context-window<240000',
     }
   }
 

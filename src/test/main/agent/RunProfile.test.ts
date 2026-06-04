@@ -49,18 +49,19 @@ function directlyExposedToolDescriptor(
   })
 }
 
-test('resolveRunProfileForRuntime selects compact profiles from model context window', () => {
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 32_768 }).profile, 'tiny')
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 128_000 }).profile, 'compact')
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 200_000 }).profile, 'balanced')
-  assert.equal(resolveRunProfileForRuntime({ contextWindow: 500_000 }).profile, 'expanded')
+test('resolveRunProfileForRuntime caps auto selection at stable balanced profile', () => {
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 119_999 }).profile, 'tiny')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 120_000 }).profile, 'compact')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 239_999 }).profile, 'compact')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 240_000 }).profile, 'balanced')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 500_000 }).profile, 'balanced')
   assert.deepEqual(resolveRunProfileForRuntime({ requested: 'expanded' }), {
     profile: 'expanded',
     reason: 'explicit',
   })
-  assert.deepEqual(resolveRunProfileForRuntime({ requested: 'auto', contextWindow: 32_768 }), {
+  assert.deepEqual(resolveRunProfileForRuntime({ requested: 'auto', contextWindow: 119_999 }), {
     profile: 'tiny',
-    reason: 'context-window<=32768',
+    reason: 'context-window<120000',
   })
 })
 
@@ -228,7 +229,7 @@ test('applyRunProfileToolExposure uses maxToolCount as a soft guard when schema 
 })
 
 test('applyRunProfileToolExposure applies strict count to pageable tools when schema sizes are missing', () => {
-  const protectedTools = Array.from({ length: 8 }, (_value, index) => `browser_tool_${index}`)
+  const protectedTools = Array.from({ length: 16 }, (_value, index) => `browser_tool_${index}`)
   const result = applyRunProfileToolExposure(
     [
       'tool_batch',
@@ -377,7 +378,7 @@ test('applyRunProfileToolExposure penalizes large schemas when compact mode must
   const result = applyRunProfileToolExposure(candidateTools, 'compact', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
     toolSchemaChars: {
-      aaa_big_schema_tool: 100_000,
+      aaa_big_schema_tool: 150_000,
       zzz_small_schema_tool: 100,
     },
   })
@@ -388,9 +389,9 @@ test('applyRunProfileToolExposure penalizes large schemas when compact mode must
 })
 
 test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced profile', () => {
-  // balanced 不限制工具数量，但限制 schema 字节总量（120_000）。
-  // 构造 4 个各 50_000 字节的工具：累计 200_000 超出预算，应淘汰最“冷”的若干个。
-  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
+  // balanced 是自动最高稳定档，放宽到 240_000 schema 字节预算但仍有硬上限。
+  // 构造 6 个各 50_000 字节的工具：累计 300_000 超出预算，应淘汰最“冷”的若干个。
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
     toolSchemaChars: {
@@ -398,11 +399,13 @@ test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced
       tool_b: 50_000,
       tool_c: 50_000,
       tool_d: 50_000,
+      tool_e: 50_000,
+      tool_f: 50_000,
     },
   })
 
-  // 120_000 预算下最多容纳 2 个 50_000 的工具。
-  assert.equal(result.allowedTools.length, 2)
+  // 240_000 预算下最多容纳 4 个 50_000 的工具。
+  assert.equal(result.allowedTools.length, 4)
   assert.equal(result.droppedTools.length, 2)
 })
 
@@ -442,7 +445,7 @@ test('applyRunProfileToolExposure honors a dynamic schema byte budget override',
 
 test('applyRunProfileToolExposure keeps hot (recently used) tools when paging out under budget', () => {
   // 同 tier/同体积下，本会话用过的“热”工具应在字节预算淘汰中优先存活。
-  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d']
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
     toolSchemaChars: {
@@ -450,13 +453,15 @@ test('applyRunProfileToolExposure keeps hot (recently used) tools when paging ou
       tool_b: 50_000,
       tool_c: 50_000,
       tool_d: 50_000,
+      tool_e: 50_000,
+      tool_f: 50_000,
     },
-    // 120_000 预算只容得下 2 个；tool_d 是热工具，应挤掉一个冷工具留下来。
-    toolUsageScores: { tool_d: 9 },
+    // 240_000 预算只容得下 4 个；tool_f 是热工具，应挤掉一个冷工具留下来。
+    toolUsageScores: { tool_f: 9 },
   })
 
-  assert.equal(result.allowedTools.length, 2)
-  assert.ok(result.allowedTools.includes('tool_d'))
+  assert.equal(result.allowedTools.length, 4)
+  assert.ok(result.allowedTools.includes('tool_f'))
 })
 
 test('applyRunProfileToolExposure leaves balanced exposure unchanged without schema measurements', () => {
@@ -531,8 +536,14 @@ test('run profiles act as full run profile presets', () => {
   assert.equal(RunProfileDefinitions.expanded.defaults.thinkingDepth, 'deep')
   assert.equal(RunProfileDefinitions.expanded.defaults.toolSurfaceProfile, 'expert')
   assert.equal(RunProfileDefinitions.expanded.defaults.orchestratorMode, 'on')
-  assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, 128)
+  assert.equal(RunProfileDefinitions.tiny.budget.maxToolCount, 12)
+  assert.equal(RunProfileDefinitions.compact.budget.maxToolCount, 36)
+  assert.equal(RunProfileDefinitions.balanced.budget.maxToolCount, 96)
+  assert.equal(RunProfileDefinitions.balanced.budget.maxSystemPromptChars, 140_000)
+  assert.equal(RunProfileDefinitions.balanced.budget.maxToolSchemaChars, 240_000)
+  assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxSystemPromptChars, null)
+  assert.equal(RunProfileDefinitions.expanded.budget.maxToolSchemaChars, null)
   assert.ok(RunProfileDefinitions.expanded.automaticToolCategories.includes('web'))
 })
 

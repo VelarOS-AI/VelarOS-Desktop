@@ -95,7 +95,7 @@ ToolService.warmup()
 
 ### Run Profile
 
-`Run Profile` 在每轮模型调用前控制本轮总提示词、工具暴露规模和默认运行策略，详见 `docs/run-profiles.md`。用户默认选择是 `auto`，运行时会根据模型 `contextWindow` 自动选择 `tiny/compact/balanced/expanded`；其中 `expanded` 在用户侧显示为“实验模式”。小模型默认只看到少量全局工具，并裁剪低优先级 prompt 段。用户显式开启的插件和能力分类优先于 Profile 的默认裁剪。
+`Run Profile` 在每轮模型调用前控制本轮总提示词、工具暴露规模和默认运行策略，详见 `docs/run-profiles.md`。用户默认选择是 `auto`，运行时会根据模型 `contextWindow` 自动选择 `tiny/compact/balanced`，且最高只到稳定的 `balanced`；`expanded` 在用户侧显示为“实验模式”，只会在显式选择时进入。小模型默认只看到较小的工具工作集，并裁剪低优先级 prompt 段。用户显式开启的插件和能力分类优先于 Profile 的默认裁剪。
 
 工具参数复杂度不再是独立外层模式，而是 Run Profile 的内部默认值：Run Profile 决定“暴露多少工具和提示词，以及默认运行策略、工具参数复杂度、Team/编排等策略”。预算层不启用插件、不授予权限、不跳过 `isAvailable`。Team 与编排属于实验能力，只能在“实验模式”中使用。
 

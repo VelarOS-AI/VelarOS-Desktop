@@ -853,18 +853,19 @@ export const enUSMessages = {
       'Presets tool count, system-prompt budget, run strategy, tool parameter complexity, and orchestration. Team and experimental orchestration unlock only in Experimental mode.',
     composerRunProfile_auto: 'Smart',
     composerRunProfile_auto_hint:
-      'Choose automatically from the current model context. Good as the default.',
+      'Choose automatically from the current model context, capped at Balanced.',
     composerRunProfile_tiny: 'Minimal',
     composerRunProfile_tiny_hint:
-      'For small local models: very few tools, the shortest prompt, and lighter responses.',
+      'For models below 120k context: keeps the bootstrap set and a shorter prompt.',
     composerRunProfile_compact: 'Light',
     composerRunProfile_compact_hint:
-      'Save context and cost while keeping common capabilities available.',
+      'For 120k-240k context: keeps common capabilities with moderate compression.',
     composerRunProfile_balanced: 'Balanced',
-    composerRunProfile_balanced_hint: 'Everyday default. Balances stability, capability, and cost.',
+    composerRunProfile_balanced_hint:
+      'Highest stable automatic mode. Preserves most context and capabilities.',
     composerRunProfile_expanded: 'Experimental',
     composerRunProfile_expanded_hint:
-      'For large-context strong models: no tool or prompt caps, experimental orchestration on by default, and Team available manually.',
+      'Explicit experimental mode: no tool or prompt caps, experimental orchestration on by default, and higher uncertainty allowed.',
     composerPlugins: 'Plugins',
     composerPluginsHint:
       'Enables plugin capabilities such as Office, Browser Use, and Widget so their tool entrances can appear to the model.',

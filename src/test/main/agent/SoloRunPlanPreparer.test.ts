@@ -158,13 +158,13 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
     },
   })
 
-  assert.equal(result.runProfile, 'expanded')
-  assert.equal(thinkingDepths.at(-1), 'deep')
-  assert.equal(toolSurfaceProfiles.at(-1), 'expert')
-  assert.deepEqual(enableCalls[0], {
-    categories: ['web', 'knowledge'],
-    reason: 'run profile expanded',
-  })
+  assert.equal(result.runProfile, 'balanced')
+  assert.equal(thinkingDepths.at(-1), 'balanced')
+  assert.equal(toolSurfaceProfiles.at(-1), 'direct')
+  assert.equal(
+    enableCalls.some((entry) => entry.reason === 'run profile expanded'),
+    false
+  )
   assert.ok(
     enableCalls.some(
       (entry) =>
@@ -183,7 +183,7 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   assert.ok(toolSchemaCandidates.includes(WorkspaceKernelToolNames.read))
   assert.deepEqual(
     result.enabledToolDescriptors.map((tool) => tool.name),
-    ['tool_map', 'tool_find', WorkspaceKernelToolNames.read, 'web_search', 'knowledge_search']
+    ['tool_map', 'tool_find', WorkspaceKernelToolNames.read]
   )
   assert.ok(bootstrapState && typeof bootstrapState === 'object')
   assert.equal(logged.at(-1)?.message, 'tool-space bootstrap forced discovery')
