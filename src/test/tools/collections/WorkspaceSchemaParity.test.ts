@@ -40,6 +40,10 @@ const expectedDesktopSchemas = {
   [wsTool.commitEdit]: WorkspaceCommitEditSchema,
 } as const
 
+const DesktopWorkspaceDescriptionOverrides = new Set<string>([
+  wsTool.listFiles,
+])
+
 for (const toolName of Object.values(wsTool)) {
   test(`workspace schema parity: ${toolName} uses declared desktop schema (identity)`, () => {
     const tool = workspaceKernelTools[toolName as keyof typeof workspaceKernelTools]
@@ -63,6 +67,14 @@ test('desktop workspace tool descriptions come from @velaros/workspace agent spe
     const packageTool = packageToolsByName.get(toolName)
     assert.ok(tool, `missing registered tool: ${toolName}`)
     assert.ok(packageTool, `missing package agent spec for: ${toolName}`)
+    if (DesktopWorkspaceDescriptionOverrides.has(toolName)) {
+      assert.notEqual(
+        tool.description,
+        packageTool.description,
+        `${toolName} should keep its desktop-specific description override`
+      )
+      continue
+    }
     assert.equal(tool.description, packageTool.description, `${toolName} description drifted`)
   }
 })
@@ -94,10 +106,14 @@ test('desktop workspace adapter defaults to package description while preserving
 
 test('desktop workspace adapter allows narrow desktop-only description patches', () => {
   const packageSpec = getWorkspaceAgentToolSpec(wsTool.read)
-  const overlaySchema = z.strictObject({ paths: z.array(z.string()) })
+  const overlaySchema = z.strictObject({
+    paths: z.array(z.string()),
+    maxChars: z.number().int().positive(),
+  })
 
   const tool = defineDesktopWorkspaceTool(wsTool.read, {
     descriptionPatch: (spec) => ({
+      examples: [{ paths: ['src/app.ts'], maxChars: 1000 }],
       notes: [...spec.descriptionSpec.notes, '桌面补充：会根据 cwd 进入当前项目。'],
     }),
     schema: overlaySchema,

@@ -119,6 +119,10 @@ interface BuildToolContextArgs {
   workspaceDomainService: WorkspaceDomainService
   /** 工作区内核实例注册表。 */
   workspaceKernelRegistry: WorkspaceKernelRegistry
+  /** 当前任务级 workspace sandbox scope；仅宿主内部使用。 */
+  workspaceSandbox?: ToolContext['workspaceSandbox']
+  /** 当前任务级 host execution sandbox scope；仅宿主内部使用。 */
+  hostSandbox?: ToolContext['hostSandbox']
   /** 浏览器运行时；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
   /** 执行 API，用于确认/输入/计划/任务。 */
@@ -256,6 +260,7 @@ class ToolContextBuilder {
     const system = this.systemContextHelper.buildSystem({
       sessionId,
       systemDomainService: args.systemDomainService,
+      hostSandbox: args.hostSandbox,
     })
     // 没有治理检查器时默认放行，便于 solo/测试环境运行。
     const governance = {
@@ -376,6 +381,8 @@ class ToolContextBuilder {
       memory: args.memoryDomainService,
       knowledge,
       workspace,
+      workspaceSandbox: args.workspaceSandbox,
+      hostSandbox: args.hostSandbox,
       browser,
       system,
       governance,
@@ -430,6 +437,8 @@ class ToolContextBuilder {
       memory: args.memoryDomainService,
       knowledge,
       workspace,
+      workspaceSandbox: args.workspaceSandbox,
+      hostSandbox: args.hostSandbox,
       browser,
       system,
       governance,
@@ -472,6 +481,7 @@ class ToolContextBuilder {
                 scope === 'all' ? undefined : args.roleState.getAllowedToolNames(),
                 scope
               ),
+      listCapabilityPages: () => this.toolRegistry.listCapabilityPages(createLookupContext()),
       describeToolInputSchema: (toolName: string) =>
         this.toolRegistry.describeToolInputSchema(createLookupContext(), toolName),
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),

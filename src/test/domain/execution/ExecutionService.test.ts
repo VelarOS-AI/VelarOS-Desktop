@@ -14,6 +14,8 @@ import { join } from 'node:path'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
+import { ExecutionStore } from '@velaros/agent-runtime'
+
 import type { AgentRunner } from '../../../main/agent/AgentRunner'
 import { ExecutionService } from '../../../main/execution/domain/ExecutionService'
 import { ExecutionEventBus } from '../../../main/execution/Events'
@@ -152,6 +154,82 @@ test('ExecutionService mirrors structured agent events into the execution ledger
       true
     )
   } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getExecutionRecordsPath = originalGetExecutionRecordsPath
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ExecutionService uses an injected execution store for managed execution event retention', async () => {
+  setTestLogger()
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-service-store-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetExecutionRecordsPath =
+    storagePathService.getExecutionRecordsPath.bind(storagePathService)
+  const store = new ExecutionStore({ persist: false, eventRetentionLimit: 2 })
+  let service: Nullable<ExecutionService> = null
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getExecutionRecordsPath = () => join(rootDir, 'execution-records.json')
+
+    const workspaceRootService = new WorkspaceRootService()
+    const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+      workspaceRootService,
+      async () => undefined,
+      () => undefined
+    )
+    service = new ExecutionService(
+      {} as AgentRunner,
+      workspaceRootService,
+      workspaceAgentSignals,
+      { store }
+    )
+    const forwardedEvents: AgentEvent[] = []
+
+    const execution = await service.runManagedExecution({
+      sourceSessionId: 'session-injected-store',
+      messages: [{ role: 'user', content: '检查注入存储的事件保留策略' }] as ModelMessage[],
+      events: new ExecutionEventBus({
+        agent: (event) => forwardedEvents.push(event),
+      }),
+      run: async ({ events }) => {
+        events.emitToolStart({
+          toolCallId: 'tool-retention',
+          toolName: 'velaros_workspace_read',
+          args: { paths: ['src/main/index.ts'] },
+        })
+        events.emitToolDone({
+          toolCallId: 'tool-retention',
+          result: { ok: true },
+        })
+        events.emitAssistantRaw({
+          kind: 'assistant-raw',
+          turn: 1,
+          content: [{ type: 'text', text: 'done' }],
+        })
+      },
+    })
+
+    assert.equal(execution.status, 'completed')
+    assert.deepEqual(
+      forwardedEvents.map((event) => event.type),
+      ['tool-start', 'tool-done', 'assistant-raw']
+    )
+    assert.equal(execution.events.length, 2)
+    assert.deepEqual(
+      execution.events.map((event) => event.kind),
+      ['execution-status-changed', 'task-status-changed']
+    )
+    assert.equal(store.get(execution.id)?.events.length, 2)
+  } finally {
+    await service?.disposeAsync()
+    await store.disposeAsync()
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getExecutionRecordsPath = originalGetExecutionRecordsPath

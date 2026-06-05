@@ -12,6 +12,7 @@ import { resolveSubAgentTypeConfig } from '@velaros/agent-runtime'
 
 import { AppError } from '@shared/error'
 
+import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import { SubAgentDispatcher } from '../../../main/agent/SubAgentDispatcher'
 
 function installLogStub(): void {
@@ -68,6 +69,17 @@ function createParentCtx(aborted = false): any {
     abortSignal: controller.signal,
     hasWorkspaceRoot: () => false,
     workspace: { getRootPath: () => '/tmp/project' },
+  }
+}
+
+function createPassedCommandResult(command = 'bun test'): any {
+  return {
+    command,
+    verification: {
+      kind: 'test',
+      status: 'passed',
+      issues: [],
+    },
   }
 }
 
@@ -227,7 +239,7 @@ test('SubAgentDispatcher returns error summary when execution dispatch limit exc
     )
   )
 
-  const limited = results.filter((result) => result.includes('子 Agent 派发上限'))
+  const limited = results.filter((result) => result.includes('派发上限'))
   assert.ok(limited.length > 0)
   assert.equal(queryCount, 16)
 })
@@ -302,7 +314,7 @@ test('SubAgentDispatcher reports provider health on success and failure', async 
     events: createStubEvents(),
     config: baseConfig as any,
   })
-  assert.ok(failResult.includes('子 Agent 执行失败'))
+  assert.ok(failResult.includes('子智能体执行失败'))
   assert.deepEqual(failed.successes, [])
   assert.deepEqual(failed.failures, ['openrouter'])
 })
@@ -457,7 +469,7 @@ test('SubAgentDispatcher hard-stops repeated identical dispatches without burnin
   assert.equal(runCount, 2)
   assert.ok(!first.includes('已跳过'))
   assert.ok(!second.includes('已跳过'))
-  assert.ok(third.includes('已跳过本次子 Agent 派发'))
+  assert.ok(third.includes('已跳过本次子智能体派发'))
 })
 
 test('SubAgentDispatcher injects prior findings into the next sub-agent instruction', async () => {
@@ -484,7 +496,7 @@ test('SubAgentDispatcher injects prior findings into the next sub-agent instruct
     input: { subagentType: 'edit', prompt: 'apply the fix', description: 'auth area' },
     parentCtx: createParentCtx(),
     events: createStubEvents(),
-    config: baseConfig as any,
+    config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
   })
 
   assert.equal(instructions.length, 2)
@@ -493,4 +505,176 @@ test('SubAgentDispatcher injects prior findings into the next sub-agent instruct
   // 第二个子任务应带上第一个子任务的产出摘要，避免从零重探。
   assert.ok(instructions[1].includes('已知上下文'))
   assert.ok(instructions[1].includes('JWT'))
+})
+
+test('SubAgentDispatcher shares the parent sandbox with read-only sub-agents', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const parentSandbox = { id: 'sandbox-parent', root: '/tmp/sandbox-parent' }
+  let capturedCtx: any = null
+  let createdChildren = 0
+  dispatcher.bindAgentRunner({
+    query: async (_instruction: string, ctx: any) => {
+      capturedCtx = ctx
+      return 'done'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'inspect files' },
+    parentCtx: {
+      ...createParentCtx(),
+      hasWorkspaceRoot: () => true,
+      workspaceSandbox: {
+        mode: 'primary',
+        current: parentSandbox,
+        createChildSandbox: async () => {
+          createdChildren += 1
+          return { id: 'unexpected-child' }
+        },
+        writeBackSandbox: async () => ({ status: 'noop', changedPaths: [], conflicts: [] }),
+        cleanupSandbox: async () => undefined,
+      },
+    },
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(result, 'done')
+  assert.equal(capturedCtx.workspaceSandbox.current.id, 'sandbox-parent')
+  assert.equal(capturedCtx.workspaceSandbox.mode, 'shared-child')
+  assert.equal(createdChildren, 0)
+})
+
+test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and writes it back', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const parentSandbox = { id: 'sandbox-parent', root: '/tmp/sandbox-parent' }
+  const childSandbox = { id: 'sandbox-child', root: '/tmp/sandbox-child' }
+  const createdInputs: any[] = []
+  const writtenBack: any[] = []
+  const verificationResults: any[] = []
+  const cleaned: any[] = []
+  let capturedCtx: any = null
+  dispatcher.bindAgentRunner({
+    query: async (_instruction: string, ctx: any) => {
+      capturedCtx = ctx
+      ctx.codingSession.recordToolResult('velaros_workspace_apply_edit', {
+        status: 'applied',
+        changedFiles: ['src/a.ts'],
+        oldRevisions: {},
+        newRevisions: {},
+      })
+      ctx.codingSession.recordToolResult('run_command', createPassedCommandResult('bun test'))
+      return 'done'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'edit files' },
+    parentCtx: {
+      ...createParentCtx(),
+      hasWorkspaceRoot: () => true,
+      codingSession: new CodingSessionTracker(['workspace-edit', 'workspace-execute']),
+      workspaceSandbox: {
+        mode: 'primary',
+        current: parentSandbox,
+        createChildSandbox: async (input: any) => {
+          createdInputs.push(input)
+          return childSandbox
+        },
+        writeBackSandbox: async (sandbox: any, verify: any) => {
+          const verification = await verify({
+            sourceRoot: '/tmp/project',
+            sandbox,
+            changedPaths: ['src/a.ts'],
+          })
+          verificationResults.push(verification)
+          writtenBack.push(sandbox)
+          return verification.passed
+            ? { status: 'applied', changedPaths: ['src/a.ts'], conflicts: [], verification }
+            : {
+                status: 'verification_failed',
+                changedPaths: ['src/a.ts'],
+                conflicts: [],
+                verification,
+              }
+        },
+        cleanupSandbox: async (sandbox: any) => {
+          cleaned.push(sandbox)
+        },
+      },
+    },
+    events: createStubEvents(),
+    config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
+  })
+
+  assert.equal(verificationResults[0]?.passed, true, verificationResults[0]?.summary)
+  assert.equal(result, 'done')
+  assert.equal(capturedCtx.workspaceSandbox.current.id, 'sandbox-child')
+  assert.equal(capturedCtx.workspaceSandbox.mode, 'isolated-child')
+  assert.equal(createdInputs[0]?.sourceRoot, '/tmp/sandbox-parent')
+  assert.equal(writtenBack[0]?.id, 'sandbox-child')
+  assert.equal(cleaned[0]?.id, 'sandbox-child')
+})
+
+test('SubAgentDispatcher blocks isolated sandbox writeback when child edits are not verified', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const parentSandbox = { id: 'sandbox-parent', root: '/tmp/sandbox-parent' }
+  const childSandbox = { id: 'sandbox-child', root: '/tmp/sandbox-child' }
+  const verificationResults: any[] = []
+  const cleaned: any[] = []
+  dispatcher.bindAgentRunner({
+    query: async (_instruction: string, ctx: any) => {
+      ctx.codingSession.recordToolResult('velaros_workspace_apply_edit', {
+        status: 'applied',
+        changedFiles: ['src/a.ts'],
+        oldRevisions: {},
+        newRevisions: {},
+      })
+      return 'done'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'edit files' },
+    parentCtx: {
+      ...createParentCtx(),
+      hasWorkspaceRoot: () => true,
+      codingSession: new CodingSessionTracker(['workspace-edit', 'workspace-execute']),
+      workspaceSandbox: {
+        mode: 'primary',
+        current: parentSandbox,
+        createChildSandbox: async () => childSandbox,
+        writeBackSandbox: async (sandbox: any, verify: any) => {
+          const verification = await verify({
+            sourceRoot: '/tmp/project',
+            sandbox,
+            changedPaths: ['src/a.ts'],
+          })
+          verificationResults.push(verification)
+          return {
+            status: verification.passed ? 'applied' : 'verification_failed',
+            changedPaths: ['src/a.ts'],
+            conflicts: [],
+            verification,
+          }
+        },
+        cleanupSandbox: async (sandbox: any) => {
+          cleaned.push(sandbox)
+        },
+      },
+    },
+    events: createStubEvents(),
+    config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
+  })
+
+  assert.ok(result.includes('子智能体执行失败'))
+  assert.ok(result.includes('verification_failed'))
+  assert.equal(verificationResults[0]?.passed, false)
+  assert.equal(cleaned[0]?.id, 'sandbox-child')
 })

@@ -182,6 +182,8 @@ function createExecutionRuntime(
       workspaceRootService: workspaceRuntime.workspaceRootService,
       workspaceDomainService: workspaceRuntime.workspaceDomainService,
       workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
+      workspaceSandboxService: workspaceRuntime.workspaceSandboxService,
+      workspaceWritebackCoordinator: workspaceRuntime.workspaceWritebackCoordinator,
     },
     {
       browserRuntime,

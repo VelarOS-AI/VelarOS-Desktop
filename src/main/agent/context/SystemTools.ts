@@ -4,6 +4,7 @@ import type { ToolContext } from '../../tools/ToolTypes'
 interface BuildSystemToolContextArgs {
   sessionId: string
   systemDomainService: SystemDomainService
+  hostSandbox?: ToolContext['hostSandbox']
 }
 
 /** 将系统领域服务适配为工具上下文可调用的系统能力。 */
@@ -48,7 +49,11 @@ class SystemToolContext {
       openApplication: (application, options) =>
         systemDomainService.openApplication(application, options),
       runCommand: (command: string, options, allowDangerous) =>
-        systemDomainService.runCommand(command, { ...options, sessionId }, allowDangerous),
+        systemDomainService.runCommand(
+          command,
+          { ...options, cwd: options?.cwd ?? args.hostSandbox?.current.root, sessionId },
+          allowDangerous
+        ),
       canRefreshShellEnvironment: () => true,
       canStartBackgroundCommands: () => true,
     }

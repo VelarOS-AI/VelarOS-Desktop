@@ -11,57 +11,25 @@ import {
 } from '@components/settings'
 import type { MessageKey, TranslateParams } from '@/i18n'
 
+import {
+  type SettingsFocusTarget,
+  SettingsFocusTargetDefinitions,
+  type SettingsTab,
+  SettingsTabRouteDefinitions,
+} from './settingsRouteContract'
+
 type SettingsTranslate = (key: MessageKey, params?: TranslateParams) => string
 type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
 type ModelSettingsProviderCardRef = Parameters<typeof ModelSettingsSection>[0]['providerCardRef']
 
-interface SettingsTabRouteDefinitionBase {
-  value: string
-  labelKey: MessageKey
-  debugOnly?: boolean
-}
-
-export const SettingsTabRouteDefinitions = [
-  {
-    value: 'system',
-    labelKey: 'settings.tabSystem',
-  },
-  {
-    value: 'permissions',
-    labelKey: 'settings.tabPermissions',
-  },
-  {
-    value: 'model',
-    labelKey: 'settings.tabModel',
-  },
-  {
-    value: 'skills',
-    labelKey: 'settings.tabSkills',
-  },
-  {
-    value: 'tools',
-    labelKey: 'settings.tabTools',
-    debugOnly: true,
-  },
-] as const satisfies readonly SettingsTabRouteDefinitionBase[]
-
-export type SettingsTab = (typeof SettingsTabRouteDefinitions)[number]['value']
-
-export const DefaultSettingsTab = 'system' satisfies SettingsTab
-
-interface SettingsFocusTargetDefinitionBase {
-  value: string
-  tab: SettingsTab
-}
-
-export const SettingsFocusTargetDefinitions = [
-  {
-    value: 'provider',
-    tab: 'model',
-  },
-] as const satisfies readonly SettingsFocusTargetDefinitionBase[]
-
-export type SettingsFocusTarget = (typeof SettingsFocusTargetDefinitions)[number]['value']
+export {
+  DefaultSettingsTab,
+  getSettingsTabForFocusTarget,
+  type SettingsFocusTarget,
+  SettingsFocusTargetDefinitions,
+  type SettingsTab,
+  SettingsTabRouteDefinitions,
+} from './settingsRouteContract'
 
 export interface SettingsTabRenderContext {
   providerCardRef: ProviderCardRef
@@ -112,7 +80,7 @@ export function getVisibleSettingsTabDefinitions(
 export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {
   return (
     isString(value) &&
-    SettingsTabDefinitions.some((definition) => definition.value === value)
+    SettingsTabRouteDefinitions.some((definition) => definition.value === value)
   )
 }
 
@@ -128,13 +96,6 @@ export function isSettingsFocusTarget(
   return (
     isString(value) &&
     SettingsFocusTargetDefinitions.some((definition) => definition.value === value)
-  )
-}
-
-export function getSettingsTabForFocusTarget(focus: SettingsFocusTarget): SettingsTab {
-  return (
-    SettingsFocusTargetDefinitions.find((definition) => definition.value === focus)?.tab ??
-    DefaultSettingsTab
   )
 }
 

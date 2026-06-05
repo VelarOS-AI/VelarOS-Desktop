@@ -48,6 +48,10 @@ interface RunExecutionParams {
   events: ExecutionEventBus
 }
 
+interface ExecutionServiceOptions {
+  store?: ExecutionStore
+}
+
 /**
  * 执行领域服务。
  *
@@ -64,10 +68,7 @@ class ExecutionService {
   /** session 级互斥和 abort 管理。 */
   private readonly sourceSessionGuard = new SourceSessionGuard()
   /** 执行记录存储，开启 persist 后会写入本地文件。 */
-  private readonly store = new ExecutionStore({
-    persist: true,
-    persistencePath: storagePathService.getExecutionRecordsPath(),
-  })
+  private readonly store: ExecutionStore
   /** 根据当前任务和角色计算下一步路由/委派建议。 */
   private readonly routingCoordinator = new ExecutionRoutingCoordinator()
   /** 对 ExecutionStore 的高层封装，集中处理 record/task/plan 更新。 */
@@ -91,8 +92,16 @@ class ExecutionService {
     /** 默认 chat execution 仍可直接使用 AgentRunner。 */
     private readonly agentRunner: AgentRunner,
     workspaceRootService: WorkspaceRootService,
-    private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
+    private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
+    options: ExecutionServiceOptions = {}
   ) {
+    this.store =
+      options.store ??
+      new ExecutionStore({
+        persist: true,
+        persistencePath: storagePathService.getExecutionRecordsPath(),
+      })
+
     // records 是最底层状态写入口，其他协作者通过它读写执行记录。
     this.records = new ExecutionRecords(
       this.store,

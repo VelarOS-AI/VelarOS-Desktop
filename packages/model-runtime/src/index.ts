@@ -5,6 +5,7 @@ export { AgentModelRuntime } from './AgentModelRuntime'
 export type {
   AirJellyAgentModelConfig,
   AirJellyGatewayClient,
+  AirJellyGatewayClientOptions,
   AirJellyGatewayHostBridge,
   AirJellyModelTierList,
   AirJellyModelTierOption,

@@ -26,6 +26,30 @@ export function createDefaultMemoryPromotionMeta(): MemoryPromotionMeta {
   }
 }
 
+function createMemoryPromotionMeta(
+  state: MemoryPromotionMeta['state'],
+  knowledgeDocumentIds: string[],
+  optionalFields: Pick<MemoryPromotionMeta, 'workspaceRoot' | 'updatedAt' | 'note'> = {}
+): MemoryPromotionMeta {
+  const meta: MemoryPromotionMeta = {
+    schemaVersion: MEMORY_PROMOTION_META_SCHEMA_VERSION,
+    state,
+    knowledgeDocumentIds,
+  }
+
+  if (isPresent(optionalFields.workspaceRoot)) {
+    meta.workspaceRoot = optionalFields.workspaceRoot
+  }
+  if (isPresent(optionalFields.updatedAt)) {
+    meta.updatedAt = optionalFields.updatedAt
+  }
+  if (isPresent(optionalFields.note)) {
+    meta.note = optionalFields.note
+  }
+
+  return meta
+}
+
 function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
   if (!isArray(value)) return null
 
@@ -98,14 +122,11 @@ export function parseMemoryPromotionMeta(
     note = n || undefined
   }
 
-  return {
-    schemaVersion: MEMORY_PROMOTION_META_SCHEMA_VERSION,
-    state: obj.state,
-    knowledgeDocumentIds,
-    workspaceRoot: toOptional(workspaceRoot),
-    updatedAt: toOptional(updatedAt),
-    note: toOptional(note),
-  }
+  return createMemoryPromotionMeta(obj.state, knowledgeDocumentIds, {
+    workspaceRoot,
+    updatedAt,
+    note,
+  })
 }
 
 /**
@@ -170,14 +191,11 @@ export function normalizeMemoryPromotionMetaForWrite(
     updatedAt = input.updatedAt
   }
 
-  return {
-    schemaVersion: MEMORY_PROMOTION_META_SCHEMA_VERSION,
-    state: input.state,
-    knowledgeDocumentIds,
-    workspaceRoot: toOptional(workspaceRoot),
-    updatedAt: toOptional(updatedAt),
-    note: toOptional(note),
-  }
+  return createMemoryPromotionMeta(input.state, knowledgeDocumentIds, {
+    workspaceRoot,
+    updatedAt,
+    note,
+  })
 }
 
 /** 将归一化后的沉淀契约合并进 metadata（浅合并顶层键）。 */

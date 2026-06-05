@@ -34,6 +34,7 @@ import type {
   SubAgentToolCategoryRequestResult,
   ToolContext,
 } from '../tools/ToolTypes'
+import type { WorkspaceSandbox, WorkspaceWritebackInput } from '../workspace/sandbox'
 
 import type { AgentRunner } from './AgentRunner'
 import { SubAgentProgressLedger } from './SubAgentProgressLedger'
@@ -101,6 +102,11 @@ interface WorkerStatusArgs {
   status: ExecutionTaskStatus
   summary?: string
   error?: string
+}
+
+interface SubAgentSandboxScope {
+  parentCtx: ToolContext
+  isolatedSandbox: Nullable<WorkspaceSandbox>
 }
 
 /** 子智能体工具类别 → 面向用户的能力说明，用于授权卡片的人类可读摘要。 */
@@ -230,6 +236,27 @@ class SubAgentDispatcher {
     const initialToolCategories = this.resolveInitialToolCategories(request, typeConfig)
     const autonomousParentCtx = this.buildAutonomousParentCtx(request.parentCtx)
 
+    try {
+      const authorizationError = await this.authorizeSubAgentDispatch(
+        request,
+        typeConfig,
+        title,
+        initialToolCategories
+      )
+      if (authorizationError) {
+        this.refundDispatchSlot(executionKey)
+        return this.formatErrorResult(authorizationError)
+      }
+    } catch (error) {
+      const appError = AppError.from(error)
+      this.refundDispatchSlot(executionKey)
+      if (this.isAbortError(appError, request.parentCtx)) {
+        this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子智能体已中断。' })
+        throw appError
+      }
+      return this.formatErrorResult(appError.message)
+    }
+
     // 走到这里说明本次派发将真正运行：登记进账本，供后续"无进展"判定与发现复用参考。
     this.progressLedger.recordDispatch(executionKey, signature)
     // B 发现复用：把先前子任务的产出摘要注入本次子智能体指令（不含本次自身，按完成顺序累积）。
@@ -327,6 +354,53 @@ class SubAgentDispatcher {
     this.progressLedger.clear(executionKey)
   }
 
+  private refundDispatchSlot(executionKey: string): void {
+    const used = this.dispatchCountByExecution.get(executionKey) ?? 0
+    if (used <= 1) {
+      this.dispatchCountByExecution.delete(executionKey)
+      return
+    }
+    this.dispatchCountByExecution.set(executionKey, used - 1)
+  }
+
+  private async authorizeSubAgentDispatch(
+    request: SubAgentDispatchRequest,
+    typeConfig: ResolvedSubAgentTypeConfig,
+    title: string,
+    toolCategories: readonly ToolCategoryId[]
+  ): Promise<Nullable<string>> {
+    if (!typeConfig.writeScope) return null
+    if (request.config.permissionApprovalMode === 'full-access') return null
+
+    const execution = request.parentCtx.execution
+    if (!execution) return '未获授权：主智能体当前没有用户确认通道，无法派发可写子智能体。'
+
+    const decision = await execution.awaitConfirmationDecision(
+      this.buildDispatchAuthorizationMessage(request, typeConfig, title, toolCategories),
+      request.parentCtx.abortSignal,
+      { approvalRisk: 'low', requireManualApproval: true }
+    )
+
+    if (decision.approved) return null
+    return `未获授权：${decision.message || '用户未批准子智能体执行。'}`
+  }
+
+  private buildDispatchAuthorizationMessage(
+    request: SubAgentDispatchRequest,
+    typeConfig: ResolvedSubAgentTypeConfig,
+    title: string,
+    toolCategories: readonly ToolCategoryId[]
+  ): string {
+    return [
+      '子智能体需要执行可能修改工作区的任务。',
+      `子任务：${title}`,
+      `类型：${typeConfig.subagentType}`,
+      `初始工具分类：${toolCategories.join(', ')}`,
+      `能力摘要：\n${this.summarizeCapabilities(toolCategories)}`,
+      `任务：\n${request.input.prompt.trim()}`,
+    ].join('\n\n')
+  }
+
   private async runWithOptionalWriteLease(
     request: SubAgentDispatchRequest,
     parentCtx: ToolContext,
@@ -370,20 +444,144 @@ class SubAgentDispatcher {
     // 父中断仍沿 parentCtx.abortSignal 直接传播，停止父线程会级联结束子智能体。
     const softDeadlineAt = Date.now() + DefaultSubAgentSoftDeadlineMs
 
-    const rawText = await this.executeWithRoute({
+    const sandboxScope = await this.createSubAgentSandboxScope(
       request,
       parentCtx,
       typeConfig,
-      workerEvents,
-      title,
       threadId,
-      instruction,
-      toolCategories,
-      workspaceRoot,
-      route,
-      softDeadlineAt,
+      title
+    )
+    try {
+      const rawText = await this.executeWithRoute({
+        request,
+        parentCtx: sandboxScope.parentCtx,
+        typeConfig,
+        workerEvents,
+        title,
+        threadId,
+        instruction,
+        toolCategories,
+        workspaceRoot,
+        route,
+        softDeadlineAt,
+      })
+      if (sandboxScope.isolatedSandbox) {
+        await this.writeBackIsolatedSandbox(sandboxScope.parentCtx, sandboxScope.isolatedSandbox)
+      }
+      return rawText.trim() || '子智能体已完成，但没有返回文本。'
+    } finally {
+      if (sandboxScope.isolatedSandbox) {
+        await sandboxScope.parentCtx.workspaceSandbox?.cleanupSandbox(sandboxScope.isolatedSandbox)
+      }
+    }
+  }
+
+  private async createSubAgentSandboxScope(
+    request: SubAgentDispatchRequest,
+    parentCtx: ToolContext,
+    typeConfig: ResolvedSubAgentTypeConfig,
+    threadId: string,
+    title: string
+  ): Promise<SubAgentSandboxScope> {
+    const parentSandbox = parentCtx.workspaceSandbox
+    if (!parentSandbox) return { parentCtx, isolatedSandbox: null }
+
+    if (!typeConfig.writeScope) return {
+        parentCtx: {
+          ...parentCtx,
+          workspaceSandbox: {
+            ...parentSandbox,
+            mode: 'shared-child',
+          },
+        },
+        isolatedSandbox: null,
+      }
+
+    const isolatedSandbox = await parentSandbox.createChildSandbox({
+      sourceRoot: parentSandbox.current.root,
+      sessionId: parentCtx.sessionId,
+      ownerExecutionId: request.config.execution?.executionId ?? parentCtx.sessionId,
+      ownerAgentId: threadId,
+      ownerTaskId: title,
+      parentSandboxId: parentSandbox.current.id,
     })
-    return rawText.trim() || '子智能体已完成，但没有返回文本。'
+
+    return {
+      parentCtx: {
+        ...parentCtx,
+        workspaceSandbox: {
+          ...parentSandbox,
+          mode: 'isolated-child',
+          current: isolatedSandbox,
+        },
+      },
+      isolatedSandbox,
+    }
+  }
+
+  private async writeBackIsolatedSandbox(
+    parentCtx: ToolContext,
+    sandbox: WorkspaceSandbox
+  ): Promise<void> {
+    const result = await parentCtx.workspaceSandbox?.writeBackSandbox(
+      sandbox,
+      this.createWorkspaceSandboxWritebackVerifier(parentCtx, 'sub-agent')
+    )
+    if (!result || result.status === 'applied' || result.status === 'noop') return
+
+    throw new AppError(
+      'VALIDATION',
+      `子智能体 sandbox 写回失败：${result.status}`,
+      undefined,
+      {
+        sandboxId: sandbox.id,
+        changedPaths: result.changedPaths,
+        conflicts: result.conflicts,
+        verification: result.verification,
+        errorMessage: result.errorMessage,
+      }
+    )
+  }
+
+  private createWorkspaceSandboxWritebackVerifier(
+    parentCtx: ToolContext,
+    owner: string
+  ): NonNullable<WorkspaceWritebackInput['verify']> {
+    return async ({ changedPaths }) => {
+      const snapshot = parentCtx.codingSession.getSnapshot()
+      const changedPathSummary = changedPaths.slice(0, 12).join(', ')
+      const logs = changedPathSummary ? [`changed paths: ${changedPathSummary}`] : []
+
+      if (!snapshot.hasWorkspaceEdits) return {
+          passed: false,
+          summary: `${owner} sandbox changed files but no workspace edit was recorded`,
+          logs,
+        }
+
+      if (snapshot.needsVerificationCommand) return {
+          passed: false,
+          summary: `${owner} workspace edits have not been verified after the latest changes`,
+          logs,
+        }
+
+      if (snapshot.activeVerificationFailure) return {
+          passed: false,
+          summary: `${owner} latest verification failed: ${snapshot.activeVerificationFailure.command}`,
+          logs: [...logs, ...snapshot.activeVerificationFailure.issues.slice(0, 5)],
+        }
+
+      if (snapshot.latestVerificationStatus !== 'passed') return {
+          passed: false,
+          summary: `${owner} latest verification status is ${snapshot.latestVerificationStatus ?? 'missing'}`,
+          logs,
+        }
+
+      return {
+        passed: true,
+        summary: `${owner} verified current workspace edits before sandbox writeback`,
+        logs,
+      }
+    }
   }
 
   /**

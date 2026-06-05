@@ -1,4 +1,8 @@
-import type { ContextPayloadStore, ToolOrchestratorApi } from '@velaros/agent-runtime'
+import type {
+  ContextPayloadStore,
+  ToolCapabilityPage,
+  ToolOrchestratorApi,
+} from '@velaros/agent-runtime'
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
@@ -39,6 +43,12 @@ import type {
 } from '@shared/types'
 
 import type { ExecutionEventBus } from '../execution/Events'
+import type { HostExecutionSandbox } from '../execution/sandbox'
+import type {
+  WorkspaceSandbox,
+  WorkspaceWritebackInput,
+  WorkspaceWritebackResult,
+} from '../workspace/sandbox'
 
 import type { ToolActiveContextApi } from './context/ActiveContextTypes'
 import type { ToolCodingSessionApi } from './context/CodingSessionTypes'
@@ -144,6 +154,44 @@ export interface ToolWorkspaceApi {
   ) => Promise<WorkspaceCommandResult>
 }
 
+export type ToolWorkspaceSandboxMode = 'primary' | 'shared-child' | 'isolated-child'
+
+export interface WorkspaceSandboxChildInput {
+  sourceRoot?: string
+  sessionId?: string
+  ownerExecutionId: string
+  ownerAgentId?: Nullable<string>
+  ownerTaskId?: Nullable<string>
+  parentSandboxId?: Nullable<string>
+}
+
+/** Host-side sandbox scope. This is not exposed as a model-callable tool. */
+export interface ToolWorkspaceSandboxApi {
+  mode: ToolWorkspaceSandboxMode
+  current: WorkspaceSandbox
+  createChildSandbox: (input: WorkspaceSandboxChildInput) => Promise<WorkspaceSandbox>
+  writeBackSandbox: (
+    sandbox: WorkspaceSandbox,
+    verify?: WorkspaceWritebackInput['verify']
+  ) => Promise<WorkspaceWritebackResult>
+  cleanupSandbox: (sandbox: WorkspaceSandbox) => Promise<void>
+}
+
+export interface HostSandboxChildInput {
+  sessionId?: string
+  ownerExecutionId: string
+  ownerAgentId?: Nullable<string>
+  ownerTaskId?: Nullable<string>
+  parentSandboxId?: Nullable<string>
+}
+
+/** Host/system command sandbox scope. This is not exposed as a model-callable tool. */
+export interface ToolHostSandboxApi {
+  current: HostExecutionSandbox
+  createChildSandbox: (input: HostSandboxChildInput) => Promise<HostExecutionSandbox>
+  cleanupSandbox: (sandbox: HostExecutionSandbox) => Promise<void>
+}
+
 /** 工作区写操作授权请求。 */
 export interface WorkspaceMutationAuthorizationInput {
   /** 可选当前工作目录。 */
@@ -233,6 +281,10 @@ export interface ToolContext {
   knowledge: ToolKnowledgeApi
   /** 工作区 API。 */
   workspace: ToolWorkspaceApi
+  /** 当前任务级 workspace sandbox scope；仅宿主和子 Agent 派发器使用。 */
+  workspaceSandbox?: ToolWorkspaceSandboxApi
+  /** 当前任务级 host execution sandbox scope；系统命令未指定 cwd 时使用。 */
+  hostSandbox?: ToolHostSandboxApi
   /** 浏览器 API。 */
   browser: ToolBrowserApi
   /** 系统 API。 */
@@ -255,6 +307,8 @@ export interface ToolContext {
   listTools: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
   /** 列出工具类别：enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */
   listToolCategories: (scope?: ToolAvailabilityScope) => ToolCategoryOverview[]
+  /** 列出运行时工具页表；优先来自能力注册表，供 ToolSpace 避免重建工具页。 */
+  listCapabilityPages?: () => ToolCapabilityPage[]
   /**
    * 返回某个已注册工具的真实 JSON input schema（按当前 surface）。
    * 供 ContextOS `tool_read` 暴露调用契约；不改变会话状态，也不绕过执行权限。

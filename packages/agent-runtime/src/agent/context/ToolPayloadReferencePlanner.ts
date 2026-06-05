@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 import type { ModelMessage } from 'ai'
 
 import type { ContextPayloadStore } from './ContextPayloadStore'
@@ -13,10 +11,6 @@ export interface BuildToolPayloadRefsForProviderMessagesInput {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-function sha256(text: string): string {
-  return createHash('sha256').update(text).digest('hex')
 }
 
 function readTextToolResult(part: unknown): Nullable<{
@@ -47,7 +41,12 @@ export async function buildToolPayloadRefsForProviderMessages(
 
   const canonicalizer = new ToolResultCanonicalizer(input.store)
   const refs: Record<string, string> = {}
-  const payloadRefByHash = new Map<string, string>()
+  const toolResults: Array<{
+    sessionId: string
+    toolCallId: string
+    toolName: string
+    serializedResult: string
+  }> = []
 
   for (const message of input.messages) {
     if (message.role !== 'tool' || !Array.isArray(message.content)) {
@@ -60,22 +59,19 @@ export async function buildToolPayloadRefsForProviderMessages(
         continue
       }
 
-      const hash = sha256(result.serializedResult)
-      const cachedPayloadRef = payloadRefByHash.get(hash)
-      if (cachedPayloadRef) {
-        refs[result.toolCallId] = cachedPayloadRef
-        continue
-      }
-
-      const canonical = await canonicalizer.canonicalize({
+      toolResults.push({
         sessionId,
         toolCallId: result.toolCallId,
         toolName: result.toolName,
         serializedResult: result.serializedResult,
       })
-      payloadRefByHash.set(canonical.hash, canonical.payloadRef)
-      refs[result.toolCallId] = canonical.payloadRef
     }
+  }
+
+  const canonicalResults = await canonicalizer.canonicalizeMany(toolResults)
+
+  for (const canonical of canonicalResults) {
+    refs[canonical.visible.toolCallId] = canonical.payloadRef
   }
 
   return refs

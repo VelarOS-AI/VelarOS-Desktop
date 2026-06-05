@@ -31,6 +31,10 @@ import type {
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
+import type {
+  WorkspaceSandboxService,
+  WorkspaceWritebackCoordinator,
+} from '../workspace/sandbox'
 import type { WorkbenchService } from '../workspace/workbench/Service'
 
 /** IPC 层最终会使用的应用服务集合。 */
@@ -65,6 +69,8 @@ interface WorkspaceRuntime {
   workspaceDomainService: WorkspaceDomainService
   workspaceKernelRegistry: WorkspaceKernelRegistry
   workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
+  workspaceSandboxService: WorkspaceSandboxService
+  workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
 }
 
 /** 系统 runtime：聚合 OS 进程、端口、日志、路径、项目发现等能力。 */

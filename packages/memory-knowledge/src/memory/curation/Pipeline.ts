@@ -26,6 +26,7 @@ import {
 } from './MergePolicy'
 import type {
   CuratedMemoryDraft,
+  MemoryCurationModelOutput,
   MemoryCurationPipelineOptions,
   MemoryCurationWriteOptions,
   MemoryCurationWriteResult,
@@ -260,12 +261,16 @@ class MemoryCurationPipeline {
   }
 
   private parseModelDrafts(
-    rawText: string,
+    output: MemoryCurationModelOutput,
     input: NormalizedMemoryCurationInput
   ): CuratedMemoryDraft[] {
-    const parsed = JSON.parse(extractJsonObjectText(rawText))
+    const parsed = isString(output) ? JSON.parse(extractJsonObjectText(output)) : output
     const parsedObject = normalizeJsonObject(parsed)
-    const rawMemories = isArray(parsedObject.memories) ? parsedObject.memories : [parsedObject]
+    const rawMemories = isArray(parsedObject.memories)
+      ? parsedObject.memories
+      : isArray(parsedObject.drafts)
+        ? parsedObject.drafts
+        : [parsedObject]
     const drafts: CuratedMemoryDraft[] = []
 
     for (const rawMemory of rawMemories) {

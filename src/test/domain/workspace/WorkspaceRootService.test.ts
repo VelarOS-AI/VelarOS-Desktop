@@ -4,6 +4,8 @@
  * summary: 领域 · 工作区：验证工作区根服务的核心行为与回归场景。
  * area: domain
  */
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
@@ -429,6 +431,256 @@ test('WorkspaceRootService authorizes user-selected workspace roots for the sess
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectChild), true)
     assert.equal(service.isWorkspaceRootRegistered('session-1', projectRoot), true)
     assert.equal(service.isWorkspaceRootRegistered('session-1', projectChild), false)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService resolves session roots as active and execution fallbacks', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const sessionRoot = join(rootDir, 'session-1')
+
+    assert.deepEqual(service.resolveWorkspaceRootState('session-1'), {
+      activeRoot: {
+        path: sessionRoot,
+        kind: 'session',
+        source: 'session-root',
+        reason: 'session-root-fallback',
+      },
+      executionRoot: {
+        path: sessionRoot,
+        kind: 'session',
+        source: 'session-root',
+        reason: 'session-root-fallback',
+      },
+    })
+    assert.equal(service.getActiveRootPath('session-1'), sessionRoot)
+    assert.equal(service.getActiveRootKind('session-1'), 'session')
+    assert.equal(service.getExecutionRootPath('session-1'), sessionRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService resolves user project roots as active and execution roots', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    service.addRoot('session-1', projectRoot)
+
+    assert.deepEqual(service.resolveWorkspaceRootState('session-1'), {
+      activeRoot: {
+        path: projectRoot,
+        kind: 'project',
+        source: 'active-root',
+        reason: 'active-root-selected',
+      },
+      executionRoot: {
+        path: projectRoot,
+        kind: 'project',
+        source: 'active-root',
+        reason: 'active-root-selected',
+      },
+    })
+    assert.equal(service.getActiveRootPath('session-1'), projectRoot)
+    assert.equal(service.getActiveRootKind('session-1'), 'project')
+    assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService resolves browser workspace overrides only for execution roots', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    const url = 'https://docs.openai.com/api-reference'
+    const browserRoot = storagePathService.getSessionBrowserSiteWorkspacePath('session-1', url)
+    service.addRoot('session-1', projectRoot)
+
+    const resolution = service.runWithBrowserWorkspace('session-1', url, () =>
+      service.resolveWorkspaceRootState('session-1')
+    )
+
+    assert.deepEqual(resolution, {
+      activeRoot: {
+        path: projectRoot,
+        kind: 'project',
+        source: 'active-root',
+        reason: 'active-root-selected',
+      },
+      executionRoot: {
+        path: browserRoot,
+        kind: 'browser',
+        source: 'browser-workspace',
+        reason: 'browser-workspace-override',
+      },
+    })
+    assert.equal(service.getActiveRootPath('session-1'), projectRoot)
+    assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService resolves branch-managed roots ahead of user project roots', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    const branchRoot = join(rootDir, 'project-worktree-feature')
+    service.addRoot('session-1', projectRoot)
+    service.setBranchManagedActiveRoot('session-1', branchRoot)
+
+    assert.deepEqual(service.resolveWorkspaceRootState('session-1'), {
+      activeRoot: {
+        path: branchRoot,
+        kind: 'project',
+        source: 'branch-managed-root',
+        reason: 'branch-managed-root-selected',
+      },
+      executionRoot: {
+        path: branchRoot,
+        kind: 'project',
+        source: 'branch-managed-root',
+        reason: 'branch-managed-root-selected',
+      },
+    })
+    assert.equal(service.getActiveRootPath('session-1'), branchRoot)
+    assert.equal(service.getActiveRootKind('session-1'), 'project')
+    assert.equal(service.getExecutionRootPath('session-1'), branchRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService can route execution through a sandbox root without changing active project root', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    const sandboxRoot = join(rootDir, 'project-sandbox')
+    service.addRoot('session-1', projectRoot)
+
+    const routed = service.runWithSandboxRoot('session-1', sandboxRoot, () => ({
+      activeRoot: service.getActiveRootPath('session-1'),
+      executionRoot: service.getExecutionRootPath('session-1'),
+      resolution: service.resolveWorkspaceRootState('session-1'),
+    }))
+
+    assert.equal(routed.activeRoot, projectRoot)
+    assert.equal(routed.executionRoot, sandboxRoot)
+    assert.deepEqual(routed.resolution, {
+      activeRoot: {
+        path: projectRoot,
+        kind: 'project',
+        source: 'active-root',
+        reason: 'active-root-selected',
+      },
+      executionRoot: {
+        path: sandboxRoot,
+        kind: 'sandbox',
+        source: 'sandbox-root',
+        reason: 'sandbox-root-override',
+      },
+    })
+    assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService forks worker sessions with shared or isolated sandbox roots', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    const parentSandboxRoot = join(rootDir, 'project-sandbox-parent')
+    const isolatedSandboxRoot = join(rootDir, 'project-sandbox-child')
+    service.addRoot('session-1', projectRoot)
+
+    service.runWithSandboxRoot('session-1', parentSandboxRoot, () => {
+      service.forkSessionContext('session-1', 'session-1::worker::shared', {
+        inheritSandboxRoot: true,
+      })
+      service.forkSessionContext('session-1', 'session-1::worker::isolated', {
+        sandboxRootOverride: isolatedSandboxRoot,
+      })
+    })
+
+    assert.equal(
+      service.getExecutionRootPath('session-1::worker::shared'),
+      parentSandboxRoot
+    )
+    assert.equal(
+      service.getExecutionRootPath('session-1::worker::isolated'),
+      isolatedSandboxRoot
+    )
+    assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir

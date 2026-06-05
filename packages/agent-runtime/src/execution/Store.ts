@@ -1,12 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 
 import { logRuntime } from '@velaros/core/logger'
-import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
-
 import type {
-  ExecutionPlanView,
   ExecutionEventRecord,
+  ExecutionPlanView,
   ExecutionRecord,
   ExecutionTaskExecutionAdvice,
   ExecutionTaskPlanStepStatus,
@@ -14,6 +11,8 @@ import type {
   StreamExecutionGraphPayload,
   StreamStatePayload,
 } from '@velaros/core/types'
+import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 type ExecutionStateListener = (payload: StreamStatePayload) => void
 type ExecutionDebugListener = (payload: StreamExecutionGraphPayload) => void
@@ -22,6 +21,33 @@ type AppendExecutionEventInput = Omit<ExecutionEventRecord, 'id' | 'executionId'
   /** 允许调用方传入事件时间；不传则使用 store.now()。 */
   timestamp?: number
 }
+
+const DEFAULT_EXECUTION_EVENT_RETENTION_LIMIT = 500
+const PERSISTED_EXECUTION_STORE_VERSION = 1
+const ExecutionStatuses = new Set<ExecutionRecord['status']>([
+  'pending',
+  'awaiting_confirmation',
+  'running',
+  'awaiting_input',
+  'aborted',
+  'completed',
+  'failed',
+])
+const ExecutionTaskStatuses = new Set<ExecutionTaskRecord['status']>([
+  'pending',
+  'running',
+  'awaiting_confirmation',
+  'awaiting_input',
+  'aborted',
+  'completed',
+  'failed',
+])
+const ExecutionEventSeverities = new Set<ExecutionEventRecord['severity']>([
+  'info',
+  'success',
+  'warning',
+  'error',
+])
 
 /**
  * 调试图载荷构造器。
@@ -184,6 +210,8 @@ interface ExecutionStoreOptions {
   recoverInterruptedExecutions?: boolean
   /** 可注入时间函数，方便测试稳定 id/timestamp。 */
   now?: () => number
+  /** 每个 execution 最多保留的事件数；超出后保留最新事件。 */
+  eventRetentionLimit?: number
 }
 
 interface PersistedExecutionStoreFile {
@@ -213,6 +241,8 @@ class ExecutionStore {
   private readonly persistencePath: Nullable<string>
   /** 当前时间函数。 */
   private readonly now: () => number
+  /** 每个 execution 内存与持久化事件保留上限。 */
+  private readonly eventRetentionLimit: number
   /** 节流写盘的定时器；存在表示有挂起的 persist 任务。 */
   private pendingPersistTimer: Nullable<TimerLease> = null
   /** 存储级 timer 作用域，用于托管节流持久化任务。 */
@@ -230,6 +260,7 @@ class ExecutionStore {
     }
     this.persistencePath = options.persist ? options.persistencePath! : null
     this.now = options.now ?? Date.now
+    this.eventRetentionLimit = this.resolveEventRetentionLimit(options.eventRetentionLimit)
 
     if (this.persistencePath) {
       // 先加载历史记录，再把未完成记录统一恢复成 aborted。
@@ -242,7 +273,7 @@ class ExecutionStore {
 
   /** 保存完整执行记录。 */
   public save(execution: ExecutionRecord): void {
-    this.executions.set(execution.id, execution)
+    this.executions.set(execution.id, this.trimExecutionEvents(execution))
     this.schedulePersist()
   }
 
@@ -321,7 +352,7 @@ class ExecutionStore {
     executionId: string,
     updater: (execution: ExecutionRecord) => ExecutionRecord
   ): ExecutionRecord {
-    const nextExecution = updater(this.require(executionId))
+    const nextExecution = this.trimExecutionEvents(updater(this.require(executionId)))
     this.executions.set(executionId, nextExecution)
     this.schedulePersist()
     return nextExecution
@@ -371,14 +402,24 @@ class ExecutionStore {
       const raw = readFileSync(this.persistencePath, 'utf-8').trim()
       if (!raw) return
 
-      const parsed = JSON.parse(raw) as Partial<PersistedExecutionStoreFile>
-      if (!isArray(parsed.executions)) return
+      const parsed = JSON.parse(raw) as unknown
+      if (!this.isPersistedExecutionStoreFile(parsed)) return
+
+      let changed = false
 
       parsed.executions
         .filter((execution): execution is ExecutionRecord => this.isExecutionRecord(execution))
         .forEach((execution) => {
-          this.executions.set(execution.id, execution)
+          const trimmedExecution = this.trimExecutionEvents(execution)
+          if (trimmedExecution.events.length !== execution.events.length) {
+            changed = true
+          }
+          this.executions.set(execution.id, trimmedExecution)
         })
+
+      if (changed) {
+        this.schedulePersist()
+      }
     } catch (error) {
       this.log.warn('读取已持久化执行记录失败，清空内存记录', { error })
       this.executions.clear()
@@ -406,7 +447,7 @@ class ExecutionStore {
   private markExecutionInterrupted(execution: ExecutionRecord): ExecutionRecord {
     const now = this.now()
     const message = '应用重启后，上一轮未结束的执行已标记为中断。'
-    return {
+    return this.trimExecutionEvents({
       ...execution,
       status: 'aborted',
       awaitingConfirmation: null,
@@ -434,7 +475,7 @@ class ExecutionStore {
           : task
       ),
       events: [...execution.events, this.createRecoveryEvent(execution, message, now)],
-    }
+    })
   }
 
   /** 为恢复中断执行创建一条 warning 事件。 */
@@ -513,23 +554,132 @@ class ExecutionStore {
     const payload: PersistedExecutionStoreFile = {
       version: 1,
       savedAt: this.now(),
-      executions: [...this.executions.values()],
+      executions: [...this.executions.values()].map((execution) =>
+        this.trimExecutionEvents(execution)
+      ),
     }
     await writeJsonFileAtomically(this.persistencePath, payload, { space: 2, trailingNewline: true })
   }
 
-  /** 粗略校验持久化对象是否像 ExecutionRecord。 */
-  private isExecutionRecord(value: unknown): value is ExecutionRecord {
+  private trimExecutionEvents(execution: ExecutionRecord): ExecutionRecord {
+    const events = this.trimEvents(execution.events)
+    if (events === execution.events) return execution
+
+    return {
+      ...execution,
+      events,
+    }
+  }
+
+  private trimEvents(events: ExecutionEventRecord[]): ExecutionEventRecord[] {
+    if (events.length <= this.eventRetentionLimit) return events
+
+    return events.slice(-this.eventRetentionLimit)
+  }
+
+  private resolveEventRetentionLimit(limit: number | undefined): number {
+    if (limit == null) return DEFAULT_EXECUTION_EVENT_RETENTION_LIMIT
+    if (!Number.isFinite(limit) || limit < 1) {
+      throw new Error('ExecutionStore eventRetentionLimit must be a positive number.')
+    }
+
+    return Math.floor(limit)
+  }
+
+  private isPersistedExecutionStoreFile(value: unknown): value is PersistedExecutionStoreFile {
     if (!isObject(value)) return false
     const record = value as Record<string, unknown>
     return (
-      isString(record.id) &&
-      isString(record.sourceSessionId) &&
-      isString(record.status) &&
-      isString(record.currentTaskId) &&
-      isArray(record.tasks) &&
-      isArray(record.events)
+      record.version === PERSISTED_EXECUTION_STORE_VERSION &&
+      this.isFiniteNumber(record.savedAt) &&
+      isArray(record.executions)
     )
+  }
+
+  /** 校验持久化对象是否能安全进入恢复和调试图投影。 */
+  private isExecutionRecord(value: unknown): value is ExecutionRecord {
+    if (!isObject(value)) return false
+    const record = value as Record<string, unknown>
+    const executionId = record.id
+    const currentTaskId = record.currentTaskId
+    if (
+      !isString(executionId) ||
+      !isString(record.sourceSessionId) ||
+      !this.isExecutionStatus(record.status) ||
+      !isString(record.summary) ||
+      !this.isNullableString(record.workspaceRoot) ||
+      !this.isFiniteNumber(record.createdAt) ||
+      !this.isFiniteNumber(record.updatedAt) ||
+      !isString(currentTaskId) ||
+      !isArray(record.tasks) ||
+      record.tasks.isEmpty ||
+      !isArray(record.events)
+    ) return false
+
+    const tasks = record.tasks
+    if (!tasks.every((task) => this.isExecutionTaskRecord(task))) return false
+    if (!tasks.some((task) => task.id === currentTaskId)) return false
+
+    return record.events.every((event) => this.isExecutionEventRecord(event, executionId))
+  }
+
+  private isExecutionTaskRecord(value: unknown): value is ExecutionTaskRecord {
+    if (!isObject(value)) return false
+    const task = value as Record<string, unknown>
+    return (
+      isString(task.id) &&
+      (task.kind === 'root' || task.kind === 'delegated') &&
+      isString(task.title) &&
+      isString(task.instruction) &&
+      isArray(task.executionPlan) &&
+      this.isExecutionTaskStatus(task.status) &&
+      this.isFiniteNumber(task.createdAt) &&
+      this.isFiniteNumber(task.updatedAt) &&
+      (task.startedAt === null || this.isFiniteNumber(task.startedAt)) &&
+      (task.completedAt === null || this.isFiniteNumber(task.completedAt)) &&
+      this.isNullableString(task.result) &&
+      this.isNullableString(task.error)
+    )
+  }
+
+  private isExecutionEventRecord(
+    value: unknown,
+    executionId: string
+  ): value is ExecutionEventRecord {
+    if (!isObject(value)) return false
+    const event = value as Record<string, unknown>
+    return (
+      isString(event.id) &&
+      event.executionId === executionId &&
+      isString(event.kind) &&
+      this.isExecutionEventSeverity(event.severity) &&
+      isString(event.title) &&
+      isString(event.message) &&
+      this.isFiniteNumber(event.timestamp) &&
+      this.isNullableString(event.taskId) &&
+      this.isNullableString(event.planStepId) &&
+      isObject(event.payload)
+    )
+  }
+
+  private isExecutionStatus(value: unknown): value is ExecutionRecord['status'] {
+    return isString(value) && ExecutionStatuses.has(value as ExecutionRecord['status'])
+  }
+
+  private isExecutionTaskStatus(value: unknown): value is ExecutionTaskRecord['status'] {
+    return isString(value) && ExecutionTaskStatuses.has(value as ExecutionTaskRecord['status'])
+  }
+
+  private isExecutionEventSeverity(value: unknown): value is ExecutionEventRecord['severity'] {
+    return isString(value) && ExecutionEventSeverities.has(value as ExecutionEventRecord['severity'])
+  }
+
+  private isNullableString(value: unknown): value is Nullable<string> {
+    return value === null || isString(value)
+  }
+
+  private isFiniteNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value)
   }
 
   /** execution 终态判断。 */

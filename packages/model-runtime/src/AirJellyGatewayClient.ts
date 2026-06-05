@@ -56,10 +56,17 @@ export interface AirJellyGatewayHostBridge {
   getAppVersion(): string
 }
 
+export interface AirJellyGatewayClientOptions {
+  configCacheTtlMs?: number
+  now?: () => number
+  airJellyAuthStoragePath?: string
+}
+
 const DefaultGatewayURL = 'https://airjelly-server-production.up.railway.app'
 const DefaultSupabaseURL = 'https://cmxoaabrzxxchikydykw.supabase.co'
 const DefaultSupabaseAnonKey = 'sb_publishable_i5GnvmS6bGltpHPmShIwbw_4OWoRLPb'
 const DefaultLoginPort = 19877
+const DefaultGatewayConfigCacheTtlMs = 5 * 60 * 1000
 const DefaultAirJellyUserData = platformCompatibility.getDefaultAppDataPath('AirJelly', {
   homeDir: homedir(),
 })
@@ -106,19 +113,31 @@ class AirJellyGatewayClient {
   private refreshPromise: Nullable<Promise<string>> = null
   private agentModelPromise: Nullable<Promise<AirJellyAgentModelConfig>> = null
   private agentModelCacheKey = ''
+  private agentModelCacheExpiresAt = 0
   private modelTiersPromise: Nullable<Promise<AirJellyModelTierList>> = null
   private modelTiersGatewayUrl = ''
+  private modelTiersCacheExpiresAt = 0
   private embeddingInfoPromise: Nullable<Promise<AirJellyEmbeddingInfo>> = null
   private embeddingInfoGatewayUrl = ''
+  private embeddingInfoCacheExpiresAt = 0
   private readonly rejectedSessionFingerprints = new Set<string>()
   private readonly signer = new AirJellyGatewaySigner()
   private readonly sessionStore = new AirJellyGatewaySessionStore()
   private readonly log = logRuntime.tag('AirJellyGatewayClient')
+  private readonly configCacheTtlMs: number
+  private readonly now: () => number
+  private readonly airJellyAuthStoragePath: Nullable<string>
   /** headless eval 模式：不写桌面 session cache，且禁止回落到交互式 OAuth。 */
   private persistSession = true
   private interactiveLoginAllowed = true
 
-  constructor(hostBridge: Partial<AirJellyGatewayHostBridge> = {}) {
+  constructor(
+    hostBridge: Partial<AirJellyGatewayHostBridge> = {},
+    options: AirJellyGatewayClientOptions = {}
+  ) {
+    this.configCacheTtlMs = Math.max(0, options.configCacheTtlMs ?? DefaultGatewayConfigCacheTtlMs)
+    this.now = options.now ?? (() => Date.now())
+    this.airJellyAuthStoragePath = options.airJellyAuthStoragePath ?? null
     this.configureHost(hostBridge)
   }
 
@@ -138,9 +157,7 @@ class AirJellyGatewayClient {
       throw new Error('AirJelly headless session 的 refresh token 不能为空')
     }
 
-    this.refreshToken = normalized
-    this.accessToken = ''
-    this.expiresAt = 0
+    this.setSessionFields('', normalized, 0)
     this.persistSession = false
     this.interactiveLoginAllowed = false
   }
@@ -232,12 +249,18 @@ class AirJellyGatewayClient {
     const gatewayTier = resolveGatewayTier(tier)
     const cacheKey = `${normalizedGatewayUrl}:${gatewayTier ?? 'auto'}`
 
-    if (!this.agentModelPromise || this.agentModelCacheKey !== cacheKey) {
+    if (
+      !this.agentModelPromise ||
+      this.agentModelCacheKey !== cacheKey ||
+      !this.isRuntimeConfigCacheFresh(this.agentModelCacheExpiresAt)
+    ) {
       this.agentModelCacheKey = cacheKey
+      this.agentModelCacheExpiresAt = this.nextRuntimeConfigCacheExpiresAt()
       this.agentModelPromise = this.fetchAgentModelConfig(normalizedGatewayUrl, gatewayTier).catch(
         async (error) => {
           this.agentModelPromise = null
           this.agentModelCacheKey = ''
+          this.agentModelCacheExpiresAt = 0
           if (!gatewayTier) {
             throw error
           }
@@ -267,11 +290,17 @@ class AirJellyGatewayClient {
   /** 读取并缓存 Gateway 可用模型 tier。 */
   public async getModelTiers(gatewayUrl: string): Promise<AirJellyModelTierList> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
-    if (!this.modelTiersPromise || this.modelTiersGatewayUrl !== normalizedGatewayUrl) {
+    if (
+      !this.modelTiersPromise ||
+      this.modelTiersGatewayUrl !== normalizedGatewayUrl ||
+      !this.isRuntimeConfigCacheFresh(this.modelTiersCacheExpiresAt)
+    ) {
       this.modelTiersGatewayUrl = normalizedGatewayUrl
+      this.modelTiersCacheExpiresAt = this.nextRuntimeConfigCacheExpiresAt()
       this.modelTiersPromise = this.fetchModelTiers(normalizedGatewayUrl).catch((error) => {
         this.modelTiersPromise = null
         this.modelTiersGatewayUrl = ''
+        this.modelTiersCacheExpiresAt = 0
         throw error
       })
     }
@@ -282,16 +311,42 @@ class AirJellyGatewayClient {
   /** 读取并缓存 Gateway embedding 模型信息。 */
   public async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
-    if (!this.embeddingInfoPromise || this.embeddingInfoGatewayUrl !== normalizedGatewayUrl) {
+    if (
+      !this.embeddingInfoPromise ||
+      this.embeddingInfoGatewayUrl !== normalizedGatewayUrl ||
+      !this.isRuntimeConfigCacheFresh(this.embeddingInfoCacheExpiresAt)
+    ) {
       this.embeddingInfoGatewayUrl = normalizedGatewayUrl
+      this.embeddingInfoCacheExpiresAt = this.nextRuntimeConfigCacheExpiresAt()
       this.embeddingInfoPromise = this.fetchEmbeddingInfo(normalizedGatewayUrl).catch((error) => {
         this.embeddingInfoPromise = null
         this.embeddingInfoGatewayUrl = ''
+        this.embeddingInfoCacheExpiresAt = 0
         throw error
       })
     }
 
     return this.embeddingInfoPromise
+  }
+
+  public clearRuntimeConfigCache(): void {
+    this.agentModelPromise = null
+    this.agentModelCacheKey = ''
+    this.agentModelCacheExpiresAt = 0
+    this.modelTiersPromise = null
+    this.modelTiersGatewayUrl = ''
+    this.modelTiersCacheExpiresAt = 0
+    this.embeddingInfoPromise = null
+    this.embeddingInfoGatewayUrl = ''
+    this.embeddingInfoCacheExpiresAt = 0
+  }
+
+  private isRuntimeConfigCacheFresh(expiresAt: number): boolean {
+    return expiresAt > this.now()
+  }
+
+  private nextRuntimeConfigCacheExpiresAt(): number {
+    return this.now() + this.configCacheTtlMs
   }
 
   /** 请求 Gateway agent-model 接口并校验必需字段。 */
@@ -444,7 +499,8 @@ class AirJellyGatewayClient {
       supabaseAnonKey: DefaultSupabaseAnonKey,
       loginPort: DefaultLoginPort,
       sessionCachePath: join(userDataPath, 'airjelly-session.json'),
-      airJellyAuthStoragePath: join(DefaultAirJellyUserData, 'supabase-auth.json'),
+      airJellyAuthStoragePath:
+        this.airJellyAuthStoragePath ?? join(DefaultAirJellyUserData, 'supabase-auth.json'),
       clientVersion: this.getAppVersion(),
     }
   }
@@ -518,9 +574,7 @@ class AirJellyGatewayClient {
 
     if (!response.ok) {
       // refresh 失败说明缓存不可用，清空后进入完整登录流程。
-      this.accessToken = ''
-      this.refreshToken = ''
-      this.expiresAt = 0
+      this.setSessionFields('', '', 0)
       return ''
     }
 
@@ -581,9 +635,27 @@ class AirJellyGatewayClient {
 
   /** 把 session 写入进程内 token 字段。 */
   private applySession(session: AirJellySession): void {
-    this.accessToken = session.access_token
-    this.refreshToken = session.refresh_token
-    this.expiresAt = session.expires_at
+    this.setSessionFields(session.access_token, session.refresh_token, session.expires_at)
+  }
+
+  private setSessionFields(
+    accessToken: string,
+    refreshToken: string,
+    expiresAt: number,
+    options: { forceRuntimeConfigCacheClear?: boolean } = {}
+  ): void {
+    const sessionChanged =
+      this.accessToken !== accessToken ||
+      this.refreshToken !== refreshToken ||
+      this.expiresAt !== expiresAt
+
+    this.accessToken = accessToken
+    this.refreshToken = refreshToken
+    this.expiresAt = expiresAt
+
+    if (sessionChanged || options.forceRuntimeConfigCacheClear) {
+      this.clearRuntimeConfigCache()
+    }
   }
 
   private getCurrentSession(): Nullable<AirJellySession> {
@@ -604,9 +676,7 @@ class AirJellyGatewayClient {
 
     this.rejectedSessionFingerprints.add(this.getSessionFingerprint(session))
     this.sessionStore.forgetSession(config, session)
-    this.accessToken = ''
-    this.refreshToken = ''
-    this.expiresAt = 0
+    this.setSessionFields('', '', 0, { forceRuntimeConfigCacheClear: true })
   }
 
   private isRejectedSession(session: AirJellySession): boolean {

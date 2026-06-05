@@ -3,6 +3,7 @@ import { tool } from 'ai'
 
 import {
   type RegisteredTool,
+  type ToolCapabilityPage,
   ToolCapabilityRegistry,
   ToolRegistryHelper,
 } from '@velaros/agent-runtime'
@@ -384,6 +385,16 @@ class ToolRegistry {
       ...entry,
       tools: entry.tools.map((descriptor) => this.structureDescriptorDescription(descriptor)),
     }))
+  }
+
+  /** 列出能力注册表产出的 Tool Space 工具页，作为运行时页表的工具源。 */
+  public listCapabilityPages(ctx: ToolContext, allowList?: string[]): ToolCapabilityPage[] {
+    return this.capabilities
+      .listCapabilityPages(this.registry, ctx, { allowList })
+      .map((page) => ({
+        ...page,
+        descriptor: this.structureDescriptorDescription(page.descriptor),
+      }))
   }
 
   /** 不带上下文的全量概览，默认认为没有工具被系统禁用。 */

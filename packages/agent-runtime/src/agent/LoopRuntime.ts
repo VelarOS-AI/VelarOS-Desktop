@@ -62,6 +62,7 @@ interface SubAgentContextBase {
   listTools(scope?: ToolAvailabilityScope): ToolDescriptor[]
   /** enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */
   listToolCategories(scope?: ToolAvailabilityScope): ToolCategoryOverview[]
+  listCapabilityPages?: () => unknown[]
   getEnabledToolCategories(): ToolCategoryId[]
   getCurrentVisibleToolNames(): string[]
   setCurrentVisibleToolNames(toolNames: string[]): void
@@ -323,6 +324,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
     },
     getEnabledToolCategories: () => [...allowedCategorySet],
     getCurrentVisibleToolNames: () => [...allowedToolSet],
+    listCapabilityPages: undefined,
     setCurrentVisibleToolNames: () => {
       // 子 Agent 的工具边界由 delegation scope 固定，不能在子上下文内扩大。
     },

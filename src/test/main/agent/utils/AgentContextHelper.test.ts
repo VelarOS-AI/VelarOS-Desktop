@@ -166,6 +166,83 @@ test('session full access auto-approves high-risk confirmations', async () => {
   assert.equal(context.system.canStartBackgroundCommands(), true)
 })
 
+test('system runCommand defaults to the host execution sandbox cwd', async () => {
+  const helper = createToolContextBuilder()
+  const calls: Array<{ command: string; options: any; allowDangerous?: boolean }> = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as any,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {
+      runCommand: async (command: string, options: any, allowDangerous?: boolean) => {
+        calls.push({ command, options, allowDangerous })
+        return { command, cwd: options.cwd, success: true }
+      },
+    } as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => false,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    hostSandbox: {
+      current: {
+        id: 'host-sandbox-1',
+        root: '/tmp/host-sandbox-1',
+        sessionId: 'session-1',
+        ownerExecutionId: 'execution-1',
+        ownerAgentId: null,
+        ownerTaskId: null,
+        parentSandboxId: null,
+        createdAt: 1,
+      },
+      createChildSandbox: async () => {
+        throw new Error('unexpected child sandbox')
+      },
+      cleanupSandbox: async () => undefined,
+    },
+    query: async () => '',
+  })
+
+  await context.system.runCommand('pwd', { timeoutMs: 1000 }, true)
+  await context.system.runCommand('pwd', { cwd: '/tmp/explicit', timeoutMs: 1000 }, false)
+
+  assert.equal(calls[0]?.options.cwd, '/tmp/host-sandbox-1')
+  assert.equal(calls[0]?.options.sessionId, 'session-1')
+  assert.equal(calls[0]?.allowDangerous, true)
+  assert.equal(calls[1]?.options.cwd, '/tmp/explicit')
+})
+
 test('ToolContext catalog-scope category listing exposes the full tool catalog', () => {
   const calls: Array<{ method: string; allowList?: string[] }> = []
   const helper = new ToolContextBuilder(
@@ -582,6 +659,84 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
   assert.equal(decision.switched, true)
   assert.deepEqual(calls, ['set-active'])
   assert.match(decision.message, /已进入目标工作区/)
+})
+
+test('sandbox execution root is treated as the active mutation workspace', async () => {
+  const helper = createToolContextBuilder()
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as any,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+      resolveWorkspaceAuthorizationRootPath: () => '/repo-sandbox',
+      resolveWorkspaceRootPath: () => '/repo-sandbox',
+      getActiveRootPath: () => '/repo',
+      getExecutionRootPath: () => '/repo-sandbox',
+      isWorkspaceRootRegistered: () => false,
+      hasWorkspaceSwitchAuthorization: () => false,
+      isPathInSessionWorkspace: () => false,
+      setActiveRoot: () => calls.push('set-active'),
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async () => {
+        throw new Error('sandbox mutation should not request confirmation')
+      },
+      awaitConfirmationDecision: async () => {
+        throw new Error('sandbox mutation should not switch workspace')
+      },
+      awaitUserInput: async () => {
+        throw new Error('sandbox mutation should not request input')
+      },
+    } as any,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareMutationWorkspace({
+    cwd: '/repo-sandbox',
+    operation: '编辑文件',
+  })
+
+  assert.equal(decision.approved, true)
+  assert.equal(decision.rootPath, '/repo-sandbox')
+  assert.equal(decision.switched, false)
+  assert.deepEqual(calls, [])
 })
 
 test('workspace switch to an authorized existing root switches directly', async () => {

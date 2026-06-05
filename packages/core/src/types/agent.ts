@@ -40,6 +40,7 @@ export type ChatPromptFeatureId =
   | 'office-pdf-edit'
   | 'office-latex-pdf'
   | 'browser'
+  | 'workspace-sandbox'
   | 'widget'
 
 export type BrowserControlMode = 'code-first' | 'screen-first'

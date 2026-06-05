@@ -33,6 +33,7 @@ interface PendingConfirmationResolver {
 
 type PendingInputResolvers = Map<string, PendingInputResolver>
 type PendingConfirmationResolvers = Map<string, PendingConfirmationResolver>
+type PendingInteractionKind = 'confirmation' | 'input'
 
 /**
  * 执行交互协调器。
@@ -90,6 +91,7 @@ class ExecutionInteractions {
     abortSignal?: AbortSignal,
     options: ToolConfirmationDecisionOptions & { rejectTerminatesExecution?: boolean } = {}
   ): Promise<ConfirmationDecision> {
+    this.assertNoPendingInteraction(executionId, 'confirmation')
     // 切换 execution/task 状态，并把等待确认事件发给 UI。
     const execution = this.records.transition(executionId, 'awaiting_confirmation')
     this.records.setTaskStatus(execution.id, execution.currentTaskId, 'awaiting_confirmation')
@@ -141,6 +143,7 @@ class ExecutionInteractions {
     question: string,
     abortSignal?: AbortSignal
   ): Promise<string> {
+    this.assertNoPendingInteraction(executionId, 'input')
     // 切换 execution/task 状态，并把等待输入事件发给 UI。
     const execution = this.records.transition(executionId, 'awaiting_input')
     this.records.setTaskStatus(execution.id, execution.currentTaskId, 'awaiting_input')
@@ -254,6 +257,31 @@ class ExecutionInteractions {
     const updatedExecution = this.records.clearAwaitingInput(executionId)
     this.emitExecutionDebug(executionId)
     return updatedExecution
+  }
+
+  private assertNoPendingInteraction(
+    executionId: string,
+    nextKind: PendingInteractionKind
+  ): void {
+    const currentKind = this.getPendingInteractionKind(executionId)
+    if (!currentKind) return
+
+    throw new AppError(
+      'EXECUTION_INTERACTION_PENDING',
+      `当前执行已有等待中的用户${currentKind === 'confirmation' ? '确认' : '输入'}，不能同时发起新的用户${nextKind === 'confirmation' ? '确认' : '输入'}。`,
+      undefined,
+      {
+        executionId,
+        currentKind,
+        nextKind,
+      }
+    )
+  }
+
+  private getPendingInteractionKind(executionId: string): Nullable<PendingInteractionKind> {
+    if (this.pendingConfirmationResolvers.has(executionId)) return 'confirmation'
+    if (this.pendingInputResolvers.has(executionId)) return 'input'
+    return null
   }
 }
 

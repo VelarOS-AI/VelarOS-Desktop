@@ -96,6 +96,8 @@ export interface ToolCodingSessionApi {
   ) => void
   /** 获取当前代码会话状态快照。 */
   getSnapshot: () => CodingSessionSnapshot
+  /** 合并子 Agent 完成后的代码会话状态快照。 */
+  mergeSnapshot?: (snapshot: CodingSessionSnapshot) => void
   /** 启用一组工具类别，并返回实际新增的类别。 */
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 标记具体工具名在后续轮次需要注入 schema，并覆盖运行模式预算裁剪。 */

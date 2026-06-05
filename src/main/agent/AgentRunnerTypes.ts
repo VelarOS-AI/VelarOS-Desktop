@@ -29,6 +29,10 @@ import type {
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
+import type {
+  WorkspaceSandboxService,
+  WorkspaceWritebackCoordinator,
+} from '../workspace/sandbox'
 
 import type { ToolContextBuilder } from './context/ToolContext'
 import type { ModelRuntime } from './ModelRuntime'
@@ -54,6 +58,8 @@ export interface AgentRunnerDomainServices {
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
   workspaceKernelRegistry: WorkspaceKernelRegistry
+  workspaceSandboxService: WorkspaceSandboxService
+  workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
 }
 
 /** 基础设施层 */

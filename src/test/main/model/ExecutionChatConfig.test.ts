@@ -35,6 +35,13 @@ const systemRuntimeConfig = {
       baseURL: 'https://openrouter.ai/api/v1',
       defaultModel: 'openai/gpt-5',
     },
+    {
+      provider: 'anthropic',
+      enabled: false,
+      apiKey: 'disabled-anthropic-key',
+      baseURL: 'https://api.anthropic.com/v1',
+      defaultModel: 'claude-sonnet-4-6',
+    },
   ],
 } satisfies Pick<SystemConfig, 'providerRuntimeConfigs'>
 
@@ -58,6 +65,18 @@ test('resolveExecutionChatConfig keeps chat runtime when provider is unchanged',
 
   assert.equal(result.provider, 'openrouter')
   assert.equal(result.model, 'anthropic/claude-sonnet-4.5')
+  assert.equal(result.apiKey, 'openrouter-key')
+  assert.equal(result.baseURL, 'https://openrouter.ai/api/v1')
+})
+
+test('resolveExecutionChatConfig does not switch to a disabled provider', () => {
+  const result = resolveExecutionChatConfig(openRouterChatConfig, systemRuntimeConfig, {
+    provider: 'anthropic',
+    model: 'claude-sonnet-4-6',
+  })
+
+  assert.equal(result.provider, 'openrouter')
+  assert.equal(result.model, 'openai/gpt-5')
   assert.equal(result.apiKey, 'openrouter-key')
   assert.equal(result.baseURL, 'https://openrouter.ai/api/v1')
 })

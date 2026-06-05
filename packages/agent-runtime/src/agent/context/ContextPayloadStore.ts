@@ -11,7 +11,12 @@ export interface ContextPayloadRecord {
 
 export interface ContextPayloadStore {
   findByHash(sessionId: string, hash: string): Promise<ContextPayloadRecord | null>
+  findManyByHash?(
+    sessionId: string,
+    hashes: readonly string[]
+  ): Promise<Map<string, ContextPayloadRecord>>
   put(record: ContextPayloadRecord): Promise<ContextPayloadRecord>
+  putMany?(records: readonly ContextPayloadRecord[]): Promise<ContextPayloadRecord[]>
   listForSession(sessionId: string): Promise<ContextPayloadRecord[]>
 }
 
@@ -30,6 +35,20 @@ export class InMemoryContextPayloadStore implements ContextPayloadStore {
     return this.recordsByKey.get(createStoreKey(sessionId, hash)) ?? null
   }
 
+  public async findManyByHash(
+    sessionId: string,
+    hashes: readonly string[]
+  ): Promise<Map<string, ContextPayloadRecord>> {
+    const records = new Map<string, ContextPayloadRecord>()
+
+    for (const hash of new Set(hashes)) {
+      const record = await this.findByHash(sessionId, hash)
+      if (record) records.set(hash, record)
+    }
+
+    return records
+  }
+
   public async put(record: ContextPayloadRecord): Promise<ContextPayloadRecord> {
     const key = createStoreKey(record.sessionId, record.hash)
     const existing = this.recordsByKey.get(key)
@@ -38,6 +57,16 @@ export class InMemoryContextPayloadStore implements ContextPayloadStore {
 
     this.recordsByKey.set(key, record)
     return record
+  }
+
+  public async putMany(records: readonly ContextPayloadRecord[]): Promise<ContextPayloadRecord[]> {
+    const stored: ContextPayloadRecord[] = []
+
+    for (const record of records) {
+      stored.push(await this.put(record))
+    }
+
+    return stored
   }
 
   public async listForSession(sessionId: string): Promise<ContextPayloadRecord[]> {

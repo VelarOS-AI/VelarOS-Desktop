@@ -4,6 +4,7 @@ import {
   createContextPayloadRef,
 } from '@velaros/agent-runtime'
 
+import { AppError } from '@shared/error'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
@@ -59,40 +60,114 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     return resolved ? this.toContextPayloadRecord(snapshot.sessionId, resolved) : null
   }
 
+  /** 批量按 hash 查找；同一 session 只读取一次 payload 快照。 */
+  public async findManyByHash(
+    sessionId: string,
+    hashes: readonly string[]
+  ): Promise<Map<string, ContextPayloadRecord>> {
+    const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
+    const records = new Map<string, ContextPayloadRecord>()
+
+    for (const hash of new Set(hashes)) {
+      const resolved = this.findStoredPayloadByHash(snapshot, hash)
+      if (resolved) records.set(hash, this.toContextPayloadRecord(snapshot.sessionId, resolved))
+    }
+
+    return records
+  }
+
   /**
    * 写入新的 content-addressed payload；若 hash 已存在则直接返回已有记录（幂等）。
    *
    * 新条目写入 toolResults[payloadRef]，payloadRef 默认为 `ctx-payload:sessionId:hash`。
    */
   public async put(record: ContextPayloadRecord): Promise<ContextPayloadRecord> {
-    const snapshot = await this.payloadStore.loadSessionPayloads(record.sessionId)
-    const existing = this.findStoredPayloadByHash(snapshot, record.hash)
+    const [stored] = await this.putMany([record])
 
-    if (existing) return this.toContextPayloadRecord(snapshot.sessionId, existing)
+    if (!stored) {
+      throw new AppError('INVARIANT', 'ChatContextPayloadStoreAdapter.put expected one record')
+    }
 
-    const payloadRef = record.payloadRef || createContextPayloadRef(record.sessionId, record.hash)
-    const nextSnapshot: ChatSessionWorkspacePayloadSnapshot = {
-      ...snapshot,
-      sessionId: record.sessionId,
-      toolResults: {
-        ...snapshot.toolResults,
-        [payloadRef]: {
+    return stored
+  }
+
+  /** 批量写入 content-addressed payload；同一 session 最多 load 一次、save 一次。 */
+  public async putMany(
+    records: readonly ContextPayloadRecord[]
+  ): Promise<ContextPayloadRecord[]> {
+    const results: Array<ContextPayloadRecord | null> = Array.from(
+      { length: records.length },
+      () => null
+    )
+    const indicesBySessionId = new Map<string, number[]>()
+
+    records.forEach((record, index) => {
+      const indices = indicesBySessionId.get(record.sessionId) ?? []
+      indices.push(index)
+      indicesBySessionId.set(record.sessionId, indices)
+    })
+
+    for (const [sessionId, indices] of indicesBySessionId) {
+      const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
+      let toolResults = snapshot.toolResults
+      let hasChanges = false
+
+      for (const index of indices) {
+        const record = records[index]
+        if (!record) continue
+
+        const workingSnapshot: ChatSessionWorkspacePayloadSnapshot = {
+          ...snapshot,
+          sessionId,
+          toolResults,
+        }
+        const existing = this.findStoredPayloadByHash(workingSnapshot, record.hash)
+
+        if (existing) {
+          results[index] = this.toContextPayloadRecord(workingSnapshot.sessionId, existing)
+          continue
+        }
+
+        const payloadRef =
+          record.payloadRef || createContextPayloadRef(record.sessionId, record.hash)
+
+        if (!hasChanges) {
+          toolResults = { ...snapshot.toolResults }
+          hasChanges = true
+        }
+
+        toolResults[payloadRef] = {
           serializedResult: record.serializedResult,
           displayResult: record.serializedResult,
           toolCallId: record.toolCallId,
           toolName: record.toolName,
           payloadRef,
           hash: record.hash,
-        },
-      },
+        }
+        results[index] = {
+          ...record,
+          payloadRef,
+        }
+      }
+
+      if (hasChanges) {
+        await this.payloadStore.saveSessionPayloads({
+          ...snapshot,
+          sessionId,
+          toolResults,
+        })
+      }
     }
 
-    await this.payloadStore.saveSessionPayloads(nextSnapshot)
-
-    return {
-      ...record,
-      payloadRef,
-    }
+    return results.map((record) => {
+      if (!record) {
+        throw new AppError(
+          'INVARIANT',
+          'ChatContextPayloadStoreAdapter.putMany missed a record'
+        )
+      }
+      return record
+    })
   }
 
   /**

@@ -78,19 +78,6 @@ const workspaceStatus = defineDesktopWorkspaceTool(wsTool.status, {
 const workspaceRead = defineDesktopWorkspaceTool(
   wsTool.read,
   {
-    descriptionPatch: {
-      usage: [
-        '文件正文读取必须有上界：range:{startLine,endLine}、maxBytes、maxChars 或 allowUnbounded:true；不支持 ranges，也不支持顶层 startLine/endLine。',
-        '单文件读取也使用 paths: ["..."]；不支持 ranges，也不支持顶层 startLine/endLine。多文件需要不同范围时请分多次调用。',
-      ],
-      examples: [
-        { paths: ['src/app.ts'], range: { startLine: 1, endLine: 120 }, maxChars: 40000 },
-      ],
-      notes: [
-        '结果统一返回 { count, files }，files 内每项是单文件 read 结果。',
-        '编辑前保留 snapshot.revision；读结果 stale:true 时必须重读。',
-      ],
-    },
     schema: desktopReadSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,

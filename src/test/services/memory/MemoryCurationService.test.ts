@@ -8,8 +8,8 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 
-import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
-import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
+import type { LanguageModelV3GenerateResult } from '@ai-sdk/provider'
+import { MockLanguageModelV3 } from 'ai/test'
 import { test } from 'bun:test'
 
 import { MemoryKinds } from '@shared/constants/storage'
@@ -39,6 +39,30 @@ function createMemoryRecord(input: MemoryUpsertInput, id = input.id ?? 'memory-i
     createdAt: now,
     updatedAt: now,
     lastAccessedAt: now,
+  }
+}
+
+function createMockGenerateResult(text: string): LanguageModelV3GenerateResult {
+  return {
+    content: [{ type: 'text', text }],
+    finishReason: {
+      unified: 'stop',
+      raw: 'stop',
+    },
+    usage: {
+      inputTokens: {
+        total: 1,
+        noCache: 1,
+        cacheRead: 0,
+        cacheWrite: 0,
+      },
+      outputTokens: {
+        total: 1,
+        text: 1,
+        reasoning: 0,
+      },
+    },
+    warnings: [],
   }
 }
 
@@ -194,31 +218,11 @@ test('upsertCuratedMemory persists model template metadata', async () => {
       },
     ],
   })
-  const streamChunks: LanguageModelV3StreamPart[] = [
-    { type: 'stream-start', warnings: [] },
-    { type: 'text-start', id: 'text-1' },
-    { type: 'text-delta', id: 'text-1', delta: curatedJson },
-    { type: 'text-end', id: 'text-1' },
-    {
-      type: 'finish',
-      finishReason: { unified: 'stop', raw: 'stop' },
-      usage: {
-        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-        outputTokens: { total: 1, text: 1, reasoning: 0 },
-      },
-    },
-  ]
   const model = new MockLanguageModelV3({
-    doGenerate: async () => {
-      throw new Error('non-streaming generation should not be used')
+    doGenerate: async () => createMockGenerateResult(curatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
     },
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: streamChunks,
-        initialDelayInMs: null,
-        chunkDelayInMs: null,
-      }),
-    }),
   })
   const savedInputs: MemoryUpsertInput[] = []
   const memoryDomainService = {
@@ -271,6 +275,14 @@ test('upsertCuratedMemory persists model template metadata', async () => {
     { useModelCuration: true, curationSource: 'test' }
   )
 
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.equal(model.doStreamCalls.length, 0)
+  assert.equal(model.doGenerateCalls[0]?.responseFormat?.type, 'json')
+  assert.ok(
+    model.doGenerateCalls[0]?.responseFormat &&
+      'schema' in model.doGenerateCalls[0].responseFormat &&
+      model.doGenerateCalls[0].responseFormat.schema
+  )
   assert.equal(savedInputs.length, 1)
   assert.equal(savedInputs[0]?.metadata?.['memoryTemplateVersion'], 1)
   assert.equal(savedInputs[0]?.metadata?.['memoryCategory'], 'procedural')
@@ -299,31 +311,11 @@ test('upsertCuratedMemory ignores invalid model kind values and falls back to in
       },
     ],
   })
-  const streamChunks: LanguageModelV3StreamPart[] = [
-    { type: 'stream-start', warnings: [] },
-    { type: 'text-start', id: 'text-1' },
-    { type: 'text-delta', id: 'text-1', delta: curatedJson },
-    { type: 'text-end', id: 'text-1' },
-    {
-      type: 'finish',
-      finishReason: { unified: 'stop', raw: 'stop' },
-      usage: {
-        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-        outputTokens: { total: 1, text: 1, reasoning: 0 },
-      },
-    },
-  ]
   const model = new MockLanguageModelV3({
-    doGenerate: async () => {
-      throw new Error('non-streaming generation should not be used')
+    doGenerate: async () => createMockGenerateResult(curatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
     },
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: streamChunks,
-        initialDelayInMs: null,
-        chunkDelayInMs: null,
-      }),
-    }),
   })
 
   const savedInputs: MemoryUpsertInput[] = []

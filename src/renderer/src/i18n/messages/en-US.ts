@@ -911,6 +911,7 @@ export const enUSMessages = {
     'composerBrowserControlMode_screen-first': 'Screen first',
     'composerBrowserControlMode_screen-first_hint':
       'After each browser operation, wait for the page to settle and automatically send a screenshot to the next model step.',
+    composerPluginWorkspaceSandbox: 'Workspace Sandbox (Experimental)',
     composerPluginWidget: 'Widget',
     composerQueueTitle: 'Guidance queue',
     composerQueueCount: '{count} queued',
@@ -2566,6 +2567,9 @@ export const enUSMessages = {
       'memory:write': 'Memory write',
     },
     toolNames: {
+      dispatch_agent: 'Dispatch agent',
+      tool_request: 'Request tools',
+      tool_list_names: 'List tool names',
       tool_batch: 'Batch tools',
       tool_map: 'Tool map',
       tool_find: 'Find tools',
@@ -2740,6 +2744,9 @@ export const enUSMessages = {
       switch_run_profile: 'Switch run mode',
     },
     toolDescriptions: {
+      dispatch_agent: 'Dispatch independent sub-agents in parallel and return their summaries.',
+      tool_request: 'Ask the session tool allocator for capabilities needed on the next turn.',
+      tool_list_names: 'List tool names and category scopes without schemas or long descriptions.',
       tool_batch:
         'Batch discover, read, import, replace, or remove ContextOS tool pages while preserving ToolOS approval and next-turn rules.',
       tool_map:

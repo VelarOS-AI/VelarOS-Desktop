@@ -1,10 +1,10 @@
 import {
   asRecord,
   readBoolean,
-  readFirstString,
   readNumber,
   readRecordsArray,
   readString,
+  readStringPreserveOuterWhitespace,
 } from '@utils'
 
 import { type SystemFileChangePreviewResult, type ToolCallBlock } from '@shared/types'
@@ -174,8 +174,12 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
 }
 
 export function getErrorMessage(error: unknown, fallback: string): string {
-  const message = isObject(error) ? (error as Record<string, unknown>).message : null
-  return readFirstString(error, message) ?? fallback
+  const messageRecord = isObject(error) ? (error as Record<string, unknown>) : null
+  return (
+    (isString(error) && !error.trim().isBlank ? error : null) ??
+    readStringPreserveOuterWhitespace(messageRecord, 'message') ??
+    fallback
+  )
 }
 
 export function buildPreviewSummaryMap(

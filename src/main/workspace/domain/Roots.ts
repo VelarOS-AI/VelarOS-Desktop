@@ -31,6 +31,8 @@ interface WorkspaceSessionState {
   branchManagedRoot: Nullable<string>
   /** 单次执行临时覆盖的根目录，例如 browser workspace 或显式 root override。 */
   executionRootOverride: Nullable<string>
+  /** 单次执行任务的 sandbox 根目录；只覆盖 execution root，不改变 active root。 */
+  sandboxRootOverride: Nullable<string>
   /** 当前会话绑定的浏览器站点上下文。 */
   browserSiteContext: Nullable<BrowserSiteContext>
   /** 允许切换到的额外根目录。 */
@@ -44,9 +46,41 @@ interface ForkWorkspaceSessionContextOptions {
   activeRootOverride?: LooseOptional<string>
   /** 是否继承父会话浏览器站点上下文。 */
   inheritBrowserContext?: boolean
+  /** 是否继承父执行任务的 sandbox root。 */
+  inheritSandboxRoot?: boolean
+  /** 子会话可指定独立 sandbox root。 */
+  sandboxRootOverride?: LooseOptional<string>
 }
 
-type WorkspaceRootKind = 'project' | 'session' | 'browser' | 'detached'
+type WorkspaceRootKind = 'project' | 'session' | 'browser' | 'sandbox' | 'detached'
+type WorkspaceRootResolutionSource =
+  | 'active-root'
+  | 'branch-managed-root'
+  | 'browser-workspace'
+  | 'execution-root-override'
+  | 'none'
+  | 'sandbox-root'
+  | 'session-root'
+type WorkspaceRootResolutionReason =
+  | 'active-root-selected'
+  | 'branch-managed-root-selected'
+  | 'browser-workspace-override'
+  | 'execution-root-override'
+  | 'root-unavailable'
+  | 'sandbox-root-override'
+  | 'session-root-fallback'
+
+interface WorkspaceResolvedRoot {
+  path: Nullable<string>
+  kind: WorkspaceRootKind
+  source: WorkspaceRootResolutionSource
+  reason: WorkspaceRootResolutionReason
+}
+
+interface WorkspaceRootResolution {
+  activeRoot: WorkspaceResolvedRoot
+  executionRoot: WorkspaceResolvedRoot
+}
 
 /**
  * 工作区根上下文服务。
@@ -113,7 +147,10 @@ class WorkspaceRootService {
     targetSessionId: string,
     options: ForkWorkspaceSessionContextOptions = {}
   ): void {
-    const sourceState = this.ensureSessionState(sourceSessionId)
+    const contextState = this.contextStorage.getStore()
+    const sourceState = contextState?.sessionId === sourceSessionId
+      ? contextState
+      : this.ensureSessionState(sourceSessionId)
     const targetState = this.ensureSessionState(targetSessionId)
 
     if (sourceSessionId !== targetSessionId) {
@@ -130,6 +167,11 @@ class WorkspaceRootService {
     // 继承父会话的分支 worktree 受管根：子 Agent 应在同一 worktree 内执行，且保持 project 分类。
     targetState.branchManagedRoot = sourceState.branchManagedRoot
     targetState.executionRootOverride = null
+    targetState.sandboxRootOverride = options.sandboxRootOverride?.trim()
+      ? resolve(options.sandboxRootOverride)
+      : options.inheritSandboxRoot
+        ? sourceState.sandboxRootOverride
+        : null
     targetState.browserSiteContext = options.inheritBrowserContext
       ? sourceState.browserSiteContext
       : null
@@ -157,6 +199,19 @@ class WorkspaceRootService {
       roots: this.mergeRoots(state.roots, resolvedPath),
       activeRoot: resolvedPath,
       executionRootOverride: resolvedPath,
+    }
+
+    return this.contextStorage.run(overrideState, callback)
+  }
+
+  /** 临时把某个 sandbox 当作执行根运行回调，不改写 session 持久 active root。 */
+  public runWithSandboxRoot<T>(sessionId: string, path: string, callback: () => T): T {
+    const state = this.getCurrentState(sessionId)
+    const resolvedPath = this.resolveRootOverridePath(state, path)
+    const overrideState: WorkspaceSessionState = {
+      ...state,
+      sandboxRootOverride: resolvedPath,
+      executionRootOverride: null,
     }
 
     return this.contextStorage.run(overrideState, callback)
@@ -199,16 +254,19 @@ class WorkspaceRootService {
     return !!this.getBrowserSiteContext(sessionId)
   }
 
+  /** 结构化解析 active/execution root，供调用方明确区分语义来源。 */
+  public resolveWorkspaceRootState(sessionId?: string): WorkspaceRootResolution {
+    return this.resolveWorkspaceRootStateFromState(this.getCurrentState(sessionId))
+  }
+
   /** 读取 active root；没有 active root 时回退到 session 临时根。 */
   public getActiveRootPath(sessionId?: string): Nullable<string> {
-    const state = this.getCurrentState(sessionId)
-    return state.branchManagedRoot ?? state.activeRoot ?? state.sessionRoot
+    return this.resolveWorkspaceRootState(sessionId).activeRoot.path
   }
 
   /** 读取 active root 的类型；只有 project root 才能暴露工作区工具。 */
   public getActiveRootKind(sessionId?: string): WorkspaceRootKind {
-    const state = this.getCurrentState(sessionId)
-    return this.classifyRootKind(state, state.activeRoot ?? state.sessionRoot)
+    return this.resolveWorkspaceRootState(sessionId).activeRoot.kind
   }
 
   /** 当前 active root 是否是用户项目 root（不含 session/browser 临时工作区）。 */
@@ -241,17 +299,12 @@ class WorkspaceRootService {
 
   /** 读取实际执行根；没有可用根时抛出用户可理解的错误。 */
   public getExecutionRootPath(sessionId?: string): string {
-    const state = this.getCurrentState(sessionId)
-    const activeRoot =
-      state.executionRootOverride ??
-      state.branchManagedRoot ??
-      state.activeRoot ??
-      state.sessionRoot
-    if (!activeRoot) {
+    const executionRoot = this.resolveWorkspaceRootState(sessionId).executionRoot.path
+    if (!executionRoot) {
       throw new AppError('VALIDATION', '当前没有激活的工作区。请先添加并选择工作区。')
     }
 
-    return activeRoot
+    return executionRoot
   }
 
   /** 读取 session 自带的临时工作区根目录。 */
@@ -524,6 +577,7 @@ class WorkspaceRootService {
       activeRoot: null,
       branchManagedRoot: null,
       executionRootOverride: null,
+      sandboxRootOverride: null,
       browserSiteContext: null,
       switchAuthorizedRoots: [],
       mutationAuthorizedRoots: [],
@@ -542,6 +596,7 @@ class WorkspaceRootService {
       activeRoot: null,
       branchManagedRoot: null,
       executionRootOverride: null,
+      sandboxRootOverride: null,
       browserSiteContext: null,
       switchAuthorizedRoots: [],
       mutationAuthorizedRoots: [],
@@ -614,6 +669,11 @@ class WorkspaceRootService {
       this.isSameOrChild(state.browserSiteContext.workspaceRoot, resolvedPath)
     ) return 'browser'
 
+    if (
+      state.sandboxRootOverride &&
+      this.isSameOrChild(state.sandboxRootOverride, resolvedPath)
+    ) return 'sandbox'
+
     if (state.roots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))) return 'project'
 
     if (
@@ -624,6 +684,88 @@ class WorkspaceRootService {
     if (state.sessionRoot && this.isSameOrChild(state.sessionRoot, resolvedPath)) return 'session'
 
     return 'detached'
+  }
+
+  private resolveWorkspaceRootStateFromState(
+    state: WorkspaceSessionState
+  ): WorkspaceRootResolution {
+    return {
+      activeRoot: this.resolveActiveWorkspaceRoot(state),
+      executionRoot: this.resolveExecutionWorkspaceRoot(state),
+    }
+  }
+
+  private resolveActiveWorkspaceRoot(state: WorkspaceSessionState): WorkspaceResolvedRoot {
+    if (state.branchManagedRoot) return this.createResolvedRoot(
+        state,
+        state.branchManagedRoot,
+        'branch-managed-root',
+        'branch-managed-root-selected'
+      )
+
+    if (state.activeRoot) return this.createResolvedRoot(
+        state,
+        state.activeRoot,
+        'active-root',
+        'active-root-selected'
+      )
+
+    if (state.sessionRoot) return this.createResolvedRoot(
+        state,
+        state.sessionRoot,
+        'session-root',
+        'session-root-fallback'
+      )
+
+    return this.createResolvedRoot(state, null, 'none', 'root-unavailable')
+  }
+
+  private resolveExecutionWorkspaceRoot(state: WorkspaceSessionState): WorkspaceResolvedRoot {
+    if (state.sandboxRootOverride) return this.createResolvedRoot(
+        state,
+        state.sandboxRootOverride,
+        'sandbox-root',
+        'sandbox-root-override'
+      )
+
+    if (state.executionRootOverride) {
+      if (this.isBrowserWorkspaceRoot(state, state.executionRootOverride)) return this.createResolvedRoot(
+          state,
+          state.executionRootOverride,
+          'browser-workspace',
+          'browser-workspace-override'
+        )
+
+      return this.createResolvedRoot(
+        state,
+        state.executionRootOverride,
+        'execution-root-override',
+        'execution-root-override'
+      )
+    }
+
+    return this.resolveActiveWorkspaceRoot(state)
+  }
+
+  private createResolvedRoot(
+    state: WorkspaceSessionState,
+    path: Nullable<string>,
+    source: WorkspaceRootResolutionSource,
+    reason: WorkspaceRootResolutionReason
+  ): WorkspaceResolvedRoot {
+    return {
+      path,
+      kind: this.classifyRootKind(state, path),
+      source,
+      reason,
+    }
+  }
+
+  private isBrowserWorkspaceRoot(state: WorkspaceSessionState, path: string): boolean {
+    return (
+      !!state.browserSiteContext &&
+      this.isSameOrChild(state.browserSiteContext.workspaceRoot, resolve(path))
+    )
   }
 
   /** 将 root 写入切换和修改授权列表。 */
@@ -645,10 +787,16 @@ class WorkspaceRootService {
   private resolveRootOverridePath(state: WorkspaceSessionState, path: string): string {
     if (isAbsolute(path)) return resolve(path)
 
-    const baseRoot = state.executionRootOverride ?? state.activeRoot ?? state.sessionRoot
+    const baseRoot = this.resolveExecutionWorkspaceRoot(state).path
     return baseRoot ? resolve(baseRoot, path) : resolve(path)
   }
 }
 
 export { WorkspaceRootService }
-export type { WorkspaceRootKind }
+export type {
+  WorkspaceResolvedRoot,
+  WorkspaceRootKind,
+  WorkspaceRootResolution,
+  WorkspaceRootResolutionReason,
+  WorkspaceRootResolutionSource,
+}

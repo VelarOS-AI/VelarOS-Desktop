@@ -19,7 +19,9 @@ import {
 class CountingContextPayloadStore implements ContextPayloadStore {
   public readonly inner = new InMemoryContextPayloadStore()
   public findByHashCalls = 0
+  public findManyByHashCalls = 0
   public putCalls = 0
+  public putManyCalls = 0
 
   public async findByHash(
     sessionId: string,
@@ -29,9 +31,37 @@ class CountingContextPayloadStore implements ContextPayloadStore {
     return this.inner.findByHash(sessionId, hash)
   }
 
+  public async findManyByHash(
+    sessionId: string,
+    hashes: readonly string[]
+  ): Promise<Map<string, ContextPayloadRecord>> {
+    this.findManyByHashCalls += 1
+    const found = new Map<string, ContextPayloadRecord>()
+
+    for (const hash of hashes) {
+      const record = await this.inner.findByHash(sessionId, hash)
+      if (record) found.set(hash, record)
+    }
+
+    return found
+  }
+
   public async put(record: ContextPayloadRecord): Promise<ContextPayloadRecord> {
     this.putCalls += 1
     return this.inner.put(record)
+  }
+
+  public async putMany(
+    records: readonly ContextPayloadRecord[]
+  ): Promise<ContextPayloadRecord[]> {
+    this.putManyCalls += 1
+    const stored: ContextPayloadRecord[] = []
+
+    for (const record of records) {
+      stored.push(await this.inner.put(record))
+    }
+
+    return stored
   }
 
   public listForSession(sessionId: string): Promise<ContextPayloadRecord[]> {
@@ -100,7 +130,57 @@ test('buildToolPayloadRefsForProviderMessages canonicalizes identical payload co
   })
 
   assert.equal(refs.call_1, refs.call_2)
-  assert.equal(store.findByHashCalls, 1)
-  assert.equal(store.putCalls, 1)
+  assert.equal(store.findManyByHashCalls, 1)
+  assert.equal(store.findByHashCalls, 0)
+  assert.equal(store.putManyCalls, 1)
+  assert.equal(store.putCalls, 0)
   assert.equal((await store.listForSession('session-1')).length, 1)
+})
+
+test('buildToolPayloadRefsForProviderMessages batches store access for multiple tool results', async () => {
+  const store = new CountingContextPayloadStore()
+  const messages: ModelMessage[] = [
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call_1',
+          toolName: 'tool_find',
+          output: { type: 'text', value: '{"op":"find","pages":["one"]}' },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'call_2',
+          toolName: 'tool_read',
+          output: { type: 'text', value: '{"op":"read","pages":["two"]}' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call_3',
+          toolName: 'tool_search',
+          output: { type: 'error-text', value: '{"op":"search","error":"large"}' },
+        },
+      ],
+    },
+  ]
+
+  const refs = await buildToolPayloadRefsForProviderMessages({
+    sessionId: 'session-1',
+    messages,
+    store,
+  })
+
+  assert.equal(Object.keys(refs).length, 3)
+  assert.equal(new Set(Object.values(refs)).size, 3)
+  assert.equal(store.findManyByHashCalls, 1)
+  assert.equal(store.findByHashCalls, 0)
+  assert.equal(store.putManyCalls, 1)
+  assert.equal(store.putCalls, 0)
+  assert.equal((await store.listForSession('session-1')).length, 3)
 })

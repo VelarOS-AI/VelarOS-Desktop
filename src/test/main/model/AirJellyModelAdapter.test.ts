@@ -264,6 +264,118 @@ test('AirJelly Gateway agent-model URL only receives explicit tier selections', 
   )
 })
 
+test('AirJelly Gateway agent-model cache expires by TTL and can be cleared explicitly', async () => {
+  const originalFetch = globalThis.fetch
+  let now = 1_000
+  let gatewayCalls = 0
+
+  globalThis.fetch = (async (input) => {
+    const url = String(input)
+    if (!url.includes('/api/ai/agent-model')) return new Response('unexpected request', { status: 500 })
+
+    gatewayCalls += 1
+    return new Response(
+      JSON.stringify({
+        provider: 'openrouter',
+        model: `gateway-model-${gatewayCalls}`,
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    )
+  }) as typeof fetch
+
+  try {
+    const client = new AirJellyGatewayClient(
+      {
+        getUserDataPath: () => tmpdir(),
+        getAppVersion: () => 'test',
+      },
+      {
+        configCacheTtlMs: 10,
+        now: () => now,
+      }
+    )
+    ;(client as any).accessToken = 'test-access'
+
+    const first = await client.getAgentModelConfig('https://gateway.example.test', 'pro')
+    const second = await client.getAgentModelConfig('https://gateway.example.test', 'pro')
+    assert.equal(first.model, 'gateway-model-1')
+    assert.equal(second.model, 'gateway-model-1')
+    assert.equal(gatewayCalls, 1)
+
+    now += 11
+    const afterTtl = await client.getAgentModelConfig('https://gateway.example.test', 'pro')
+    assert.equal(afterTtl.model, 'gateway-model-2')
+    assert.equal(gatewayCalls, 2)
+
+    client.clearRuntimeConfigCache()
+    const afterClear = await client.getAgentModelConfig('https://gateway.example.test', 'pro')
+    assert.equal(afterClear.model, 'gateway-model-3')
+    assert.equal(gatewayCalls, 3)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('AirJelly Gateway clears cached agent-model config when headless session changes', async () => {
+  const originalFetch = globalThis.fetch
+  const gatewayAuthHeaders: string[] = []
+  let gatewayCalls = 0
+  let refreshCalls = 0
+
+  globalThis.fetch = (async (input, init) => {
+    const url = String(input)
+    if (url.includes('/auth/v1/token?grant_type=refresh_token')) {
+      refreshCalls += 1
+      assert.equal(JSON.parse(String(init?.body)).refresh_token, 'second-refresh')
+      return new Response(
+        JSON.stringify({
+          access_token: 'second-access',
+          refresh_token: 'second-refresh',
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!url.includes('/api/ai/agent-model')) return new Response('unexpected request', { status: 500 })
+
+    gatewayCalls += 1
+    gatewayAuthHeaders.push(new Headers(init?.headers).get('Authorization') ?? '')
+    return new Response(
+      JSON.stringify({
+        provider: 'openrouter',
+        model: `gateway-model-${gatewayCalls}`,
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    )
+  }) as typeof fetch
+
+  try {
+    const client = new AirJellyGatewayClient({
+      getUserDataPath: () => tmpdir(),
+      getAppVersion: () => 'test',
+    })
+    ;(client as any).accessToken = 'first-access'
+    ;(client as any).refreshToken = 'first-refresh'
+
+    const first = await client.getAgentModelConfig('https://gateway.example.test', 'pro')
+    assert.equal(first.model, 'gateway-model-1')
+
+    client.configureHeadlessSession('second-refresh')
+    const afterSessionChange = await client.getAgentModelConfig(
+      'https://gateway.example.test',
+      'pro'
+    )
+    assert.equal(afterSessionChange.model, 'gateway-model-2')
+
+    assert.equal(gatewayCalls, 2)
+    assert.equal(refreshCalls, 1)
+    assert.deepEqual(gatewayAuthHeaders, ['Bearer first-access', 'Bearer second-access'])
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('AirJelly Gateway stops reusing cached invalid issuer sessions after refresh fails', async () => {
   const userDataPath = await mkdtemp(join(tmpdir(), 'velaros-airjelly-session-'))
   const originalFetch = globalThis.fetch
@@ -295,6 +407,8 @@ test('AirJelly Gateway stops reusing cached invalid issuer sessions after refres
       getUserDataPath: () => userDataPath,
       getAppVersion: () => 'test',
       openExternal: async () => undefined,
+    }, {
+      airJellyAuthStoragePath: join(userDataPath, 'isolated-airjelly-auth.json'),
     })
     ;(client as any).interactiveLoginAllowed = false
 

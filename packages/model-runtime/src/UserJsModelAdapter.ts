@@ -1,6 +1,9 @@
+import { type Context,createContext, Script } from 'node:vm'
+
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
+import type { LanguageModel } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import type { ChatProviderId } from '@velaros/core/types'
@@ -25,14 +28,168 @@ interface UserAdapterExports {
 }
 
 interface UserAdapterHelpers {
-  createOpenAI: typeof createOpenAI
-  createAnthropic: typeof createAnthropic
-  createGoogleGenerativeAI: typeof createGoogleGenerativeAI
-  fetch: typeof globalThis.fetch
-  Headers: typeof globalThis.Headers
-  Request: typeof globalThis.Request
-  Response: typeof globalThis.Response
+  createOpenAI: UserAdapterProviderFactory
+  createAnthropic: UserAdapterProviderFactory
+  createGoogleGenerativeAI: UserAdapterProviderFactory
 }
+
+type UserAdapterConsole = Pick<typeof console, 'debug' | 'error' | 'info' | 'log' | 'warn'>
+type UserAdapterProviderKind = 'openai' | 'anthropic' | 'google'
+type UserAdapterProviderFactory = (settings?: UserAdapterProviderSettings) => UserAdapterProvider
+
+interface UserAdapterProviderSettings {
+  apiKey?: string
+  baseURL?: string
+  name?: string
+}
+
+interface UserAdapterProvider {
+  (modelId: string): UserAdapterLanguageModelDescriptor
+  chat(modelId: string): UserAdapterLanguageModelDescriptor
+}
+
+interface UserAdapterLanguageModelDescriptor {
+  __velarosCustomAdapterDescriptor: 'language-model'
+  providerKind: UserAdapterProviderKind
+  modelId: string
+  settings?: UserAdapterProviderSettings
+}
+
+interface EvaluatedUserAdapter {
+  context: UserAdapterVmContext
+  exports: UserAdapterExports
+  helpers: UserAdapterHelpers
+}
+
+type UserAdapterVmCallable = (...args: never[]) => unknown
+
+interface UserAdapterVmCall {
+  fn: UserAdapterVmCallable
+  arg0?: unknown
+  arg1?: unknown
+  result?: unknown
+}
+
+type UserAdapterVmContext = Context & {
+  module: { exports: UserAdapterExports }
+  exports: UserAdapterExports
+  helpers: UserAdapterHelpers
+  console: UserAdapterConsole
+  __velarosUserAdapterCall__?: UserAdapterVmCall
+  __velarosUserAdapterJson__?: string
+  __velarosUserAdapterValue__?: unknown
+}
+
+const UserAdapterExecutionTimeoutMs = 1000
+const UserAdapterFilename = 'velaros-custom-model-adapter.js'
+const UserAdapterContextSetupScript = new Script(
+  `
+"use strict";
+(() => {
+  const adapterModule = Object.create(null)
+  adapterModule.exports = Object.create(null)
+  globalThis.module = adapterModule
+  globalThis.exports = adapterModule.exports
+  const descriptorKey = "__velarosCustomAdapterDescriptor"
+  const hardenFunction = (fn) => {
+    Object.defineProperty(fn, "constructor", {
+      configurable: false,
+      enumerable: false,
+      value: undefined,
+      writable: false,
+    })
+    Object.setPrototypeOf(fn, null)
+    return Object.freeze(fn)
+  }
+  const normalizeSettings = (settings) => {
+    const output = Object.create(null)
+    if (settings && typeof settings === "object") {
+      for (const key of ["apiKey", "baseURL", "name"]) {
+        const value = settings[key]
+        if (typeof value === "string") output[key] = value
+      }
+    }
+    return Object.freeze(output)
+  }
+  const createProvider = (providerKind, settings) => {
+    const normalizedSettings = normalizeSettings(settings)
+    const makeDescriptor = hardenFunction((modelId) =>
+      Object.freeze(Object.assign(Object.create(null), {
+        [descriptorKey]: "language-model",
+        providerKind,
+        modelId: String(modelId ?? ""),
+        settings: normalizedSettings,
+      }))
+    )
+    const provider = (modelId) => makeDescriptor(modelId)
+    Object.defineProperty(provider, "chat", {
+      configurable: false,
+      enumerable: true,
+      value: makeDescriptor,
+      writable: false,
+    })
+    return hardenFunction(provider)
+  }
+  const createOpenAIProvider = hardenFunction((settings) => createProvider("openai", settings))
+  const createAnthropicProvider = hardenFunction((settings) => createProvider("anthropic", settings))
+  const createGoogleProvider = hardenFunction((settings) => createProvider("google", settings))
+  globalThis.helpers = Object.freeze(Object.assign(Object.create(null), {
+    createOpenAI: createOpenAIProvider,
+    createAnthropic: createAnthropicProvider,
+    createGoogleGenerativeAI: createGoogleProvider,
+  }))
+})()
+`,
+  {
+    filename: UserAdapterFilename,
+  }
+)
+const UserAdapterCallScripts = [
+  new Script(
+    `
+"use strict";
+(() => {
+  const call = globalThis.__velarosUserAdapterCall__
+  call.result = call.fn()
+})()
+`,
+    { filename: UserAdapterFilename }
+  ),
+  new Script(
+    `
+"use strict";
+(() => {
+  const call = globalThis.__velarosUserAdapterCall__
+  call.result = call.fn(call.arg0)
+})()
+`,
+    { filename: UserAdapterFilename }
+  ),
+  new Script(
+    `
+"use strict";
+(() => {
+  const call = globalThis.__velarosUserAdapterCall__
+  call.result = call.fn(call.arg0, call.arg1)
+})()
+`,
+    { filename: UserAdapterFilename }
+  ),
+]
+const UserAdapterJsonCloneScript = new Script(
+  `
+"use strict";
+JSON.parse(globalThis.__velarosUserAdapterJson__)
+`,
+  { filename: UserAdapterFilename }
+)
+const UserAdapterJsonStringifyScript = new Script(
+  `
+"use strict";
+JSON.stringify(globalThis.__velarosUserAdapterValue__)
+`,
+  { filename: UserAdapterFilename }
+)
 
 /** 用户上传 JS adapter，用于接入未内置的模型供应商。 */
 class UserJsModelAdapter extends ModelAdapter {
@@ -43,7 +200,8 @@ class UserJsModelAdapter extends ModelAdapter {
   public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const adapter = this.evaluateAdapter(config)
     const createFactory =
-      adapter.createLanguageModelFactory ?? adapter.default?.createLanguageModelFactory
+      adapter.exports.createLanguageModelFactory ??
+      adapter.exports.default?.createLanguageModelFactory
 
     if (!isFunction(createFactory)) {
       throw new AppError(
@@ -52,10 +210,12 @@ class UserJsModelAdapter extends ModelAdapter {
       )
     }
 
-    const factory = createFactory({
-      config,
-      helpers: this.createHelpers(),
-    })
+    const factory = this.runAdapterFunction<LanguageModelFactory>(
+      adapter,
+      createFactory,
+      [this.createFactoryInput(adapter, config, 'Custom adapter 初始化失败')],
+      'Custom adapter 初始化失败'
+    )
 
     if (!isFunction(factory)) {
       throw new AppError(
@@ -64,7 +224,29 @@ class UserJsModelAdapter extends ModelAdapter {
       )
     }
 
-    return factory
+    return (modelId, options) => {
+      const safeOptions = this.cloneValueForVm(
+        adapter,
+        options,
+        'Custom adapter model factory 执行失败'
+      )
+      const descriptor = this.cloneValueFromVm<UserAdapterLanguageModelDescriptor>(
+        adapter,
+        this.runAdapterFunction(
+          adapter,
+          factory,
+          [modelId, safeOptions],
+          'Custom adapter model factory 执行失败'
+        ),
+        'Custom adapter model factory 执行失败'
+      )
+      return this.createLanguageModelFromDescriptor(
+        adapter,
+        config,
+        descriptor,
+        'Custom adapter model factory 执行失败'
+      )
+    }
   }
 
   public createEmbeddingRequest(
@@ -74,58 +256,291 @@ class UserJsModelAdapter extends ModelAdapter {
   ): EmbeddingRequest {
     const adapter = this.evaluateAdapter(config)
     const createEmbeddingRequest =
-      adapter.createEmbeddingRequest ?? adapter.default?.createEmbeddingRequest
+      adapter.exports.createEmbeddingRequest ?? adapter.exports.default?.createEmbeddingRequest
 
     if (!isFunction(createEmbeddingRequest)) return super.createEmbeddingRequest(config, model, texts)
 
-    return createEmbeddingRequest({
+    const input = this.createFactoryInput(
+      adapter,
       config,
-      helpers: this.createHelpers(),
-      model,
-      texts,
-    })
+      'Custom adapter embedding 初始化失败'
+    ) as UserAdapterFactoryInput & {
+      model: string
+      texts: string[]
+    }
+    input.model = model
+    input.texts = this.cloneValueForVm(adapter, texts, 'Custom adapter embedding 初始化失败')
+
+    const request = this.cloneValueFromVm<unknown>(
+      adapter,
+      this.runAdapterFunction(
+        adapter,
+        createEmbeddingRequest,
+        [input],
+        'Custom adapter embedding 初始化失败'
+      ),
+      'Custom adapter embedding 初始化失败'
+    )
+
+    return this.normalizeEmbeddingRequest(request, 'Custom adapter embedding 初始化失败')
   }
 
-  private evaluateAdapter(config: ModelAdapterConfig): UserAdapterExports {
+  private evaluateAdapter(config: ModelAdapterConfig): EvaluatedUserAdapter {
     const source = config.adapter?.source?.trim() ?? ''
 
     if (source.isBlank) {
       throw new AppError('VALIDATION', '请先上传 Custom Adapter JS 文件。')
     }
 
-    const module = { exports: {} as UserAdapterExports }
-    const exports = module.exports
+    const context = createUserAdapterVmContext()
 
     try {
-      const execute = new Function(
-        'module',
-        'exports',
-        'helpers',
-        `"use strict";\n${source}\n;return module.exports;`
-      ) as (
-        module: { exports: UserAdapterExports },
-        exports: UserAdapterExports,
-        helpers: UserAdapterHelpers
-      ) => UserAdapterExports
+      const script = new Script(`"use strict";\n${source}`, {
+        filename: config.adapter?.filename || UserAdapterFilename,
+      })
+      script.runInContext(context, {
+        displayErrors: true,
+        timeout: UserAdapterExecutionTimeoutMs,
+      })
 
-      const result = execute(module, exports, this.createHelpers())
-      return result && isObject(result) ? result : module.exports
+      const result = context.module.exports
+      return {
+        context,
+        exports: result && isObject(result) ? result : context.module.exports,
+        helpers: context.helpers,
+      }
     } catch (error) {
       throw new AppError('VALIDATION', `Custom adapter 加载失败：${AppError.getMessage(error)}`)
     }
   }
 
-  private createHelpers(): UserAdapterHelpers {
-    return {
-      createOpenAI,
-      createAnthropic,
-      createGoogleGenerativeAI,
-      fetch: globalThis.fetch.bind(globalThis),
-      Headers: globalThis.Headers,
-      Request: globalThis.Request,
-      Response: globalThis.Response,
+  private createFactoryInput(
+    adapter: EvaluatedUserAdapter,
+    config: ModelAdapterConfig,
+    errorPrefix: string
+  ): UserAdapterFactoryInput {
+    const input = Object.create(null) as UserAdapterFactoryInput
+    input.config = this.cloneValueForVm(adapter, config, errorPrefix)
+    input.helpers = adapter.helpers
+    return input
+  }
+
+  private cloneValueForVm<T>(adapter: EvaluatedUserAdapter, value: T, errorPrefix: string): T {
+    if (value === undefined) return value
+
+    try {
+      const serialized = JSON.stringify(value)
+      if (serialized === undefined) return undefined as T
+
+      adapter.context.__velarosUserAdapterJson__ = serialized
+      return UserAdapterJsonCloneScript.runInContext(adapter.context, {
+        displayErrors: true,
+        timeout: UserAdapterExecutionTimeoutMs,
+      }) as T
+    } catch (error) {
+      throw new AppError('VALIDATION', `${errorPrefix}：${AppError.getMessage(error)}`)
+    } finally {
+      delete adapter.context.__velarosUserAdapterJson__
     }
   }
+
+  private cloneValueFromVm<T>(adapter: EvaluatedUserAdapter, value: unknown, errorPrefix: string): T {
+    if (value === undefined) return value as T
+
+    adapter.context.__velarosUserAdapterValue__ = value
+
+    try {
+      const serialized = UserAdapterJsonStringifyScript.runInContext(adapter.context, {
+        displayErrors: true,
+        timeout: UserAdapterExecutionTimeoutMs,
+      }) as string | undefined
+      if (serialized === undefined) return undefined as T
+
+      return JSON.parse(serialized) as T
+    } catch (error) {
+      throw new AppError('VALIDATION', `${errorPrefix}：${AppError.getMessage(error)}`)
+    } finally {
+      delete adapter.context.__velarosUserAdapterValue__
+    }
+  }
+
+  private runAdapterFunction<TResult>(
+    adapter: EvaluatedUserAdapter,
+    fn: UserAdapterVmCallable,
+    args: unknown[],
+    errorPrefix: string
+  ): TResult {
+    const script = UserAdapterCallScripts[args.length]
+    if (!script) {
+      throw new AppError('VALIDATION', `${errorPrefix}：Custom adapter 调用参数过多。`)
+    }
+
+    const call = Object.create(null) as UserAdapterVmCall
+    call.fn = fn
+    call.arg0 = args[0]
+    call.arg1 = args[1]
+    adapter.context.__velarosUserAdapterCall__ = call
+
+    try {
+      script.runInContext(adapter.context, {
+        displayErrors: true,
+        timeout: UserAdapterExecutionTimeoutMs,
+      })
+      return call.result as TResult
+    } catch (error) {
+      throw new AppError('VALIDATION', `${errorPrefix}：${AppError.getMessage(error)}`)
+    } finally {
+      delete adapter.context.__velarosUserAdapterCall__
+    }
+  }
+
+  private createLanguageModelFromDescriptor(
+    adapter: EvaluatedUserAdapter,
+    config: ModelAdapterConfig,
+    descriptor: unknown,
+    errorPrefix: string
+  ): LanguageModel {
+    void adapter
+    const normalized = normalizeLanguageModelDescriptor(descriptor, errorPrefix)
+    const settings = normalizeProviderSettings(config, normalized.settings)
+
+    switch (normalized.providerKind) {
+      case 'openai': {
+        const provider = createOpenAI(settings)
+        return provider.chat(normalized.modelId)
+      }
+      case 'anthropic': {
+        const provider = createAnthropic(settings)
+        return provider(normalized.modelId)
+      }
+      case 'google': {
+        const provider = createGoogleGenerativeAI(settings)
+        return provider(normalized.modelId)
+      }
+    }
+  }
+
+  private normalizeEmbeddingRequest(value: unknown, errorPrefix: string): EmbeddingRequest {
+    if (!isObject(value)) {
+      throw new AppError(
+        'VALIDATION',
+        `${errorPrefix}：Custom adapter createEmbeddingRequest must return a JSON-safe { url, headers, body } request.`
+      )
+    }
+
+    const request = value as Record<string, unknown>
+    if (!isString(request.url)) {
+      throw new AppError(
+        'VALIDATION',
+        `${errorPrefix}：Custom adapter createEmbeddingRequest must return a JSON-safe { url, headers, body } request.`
+      )
+    }
+
+    return {
+      url: request.url,
+      headers: normalizeStringRecord(request.headers, `${errorPrefix}：Embedding headers`),
+      body: request.body,
+    }
+  }
+}
+
+function createUserAdapterVmContext(): UserAdapterVmContext {
+  const context = createContext(Object.create(null)) as UserAdapterVmContext
+  context.console = createSafeConsole()
+  UserAdapterContextSetupScript.runInContext(context, {
+    displayErrors: true,
+    timeout: UserAdapterExecutionTimeoutMs,
+  })
+  return context
+}
+
+function createSafeConsole(): UserAdapterConsole {
+  const safeConsole = Object.create(null) as UserAdapterConsole
+  safeConsole.debug = createSafeCallable(console.info.bind(console))
+  safeConsole.error = createSafeCallable(console.error.bind(console))
+  safeConsole.info = createSafeCallable(console.info.bind(console))
+  safeConsole.log = createSafeCallable(console.info.bind(console))
+  safeConsole.warn = createSafeCallable(console.warn.bind(console))
+  return Object.freeze(safeConsole)
+}
+
+function createSafeCallable<T>(fn: T): T {
+  const safeFn = ((...args: unknown[]) =>
+    (fn as (...args: unknown[]) => unknown)(...args)) as T
+  hardenExposedFunction(safeFn)
+  return safeFn
+}
+
+function hardenExposedFunction(value: unknown): void {
+  if (!isFunction(value)) return
+
+  Object.defineProperty(value, 'constructor', {
+    configurable: false,
+    enumerable: false,
+    value: undefined,
+    writable: false,
+  })
+  Object.setPrototypeOf(value, null)
+  Object.freeze(value)
+}
+
+function normalizeLanguageModelDescriptor(
+  value: unknown,
+  errorPrefix: string
+): UserAdapterLanguageModelDescriptor {
+  const descriptor = isObject(value) ? (value as Record<string, unknown>) : null
+  if (
+    !descriptor ||
+    descriptor.__velarosCustomAdapterDescriptor !== 'language-model' ||
+    !isUserAdapterProviderKind(descriptor.providerKind) ||
+    !isString(descriptor.modelId) ||
+    descriptor.modelId.isBlank
+  ) {
+    throw new AppError(
+      'VALIDATION',
+      `${errorPrefix}：Custom adapter model factory must return helpers.createOpenAI(...).chat(modelId), helpers.createAnthropic(...)(modelId), or helpers.createGoogleGenerativeAI(...)(modelId).`
+    )
+  }
+
+  return {
+    __velarosCustomAdapterDescriptor: 'language-model',
+    providerKind: descriptor.providerKind,
+    modelId: descriptor.modelId,
+    settings: isObject(descriptor.settings)
+      ? normalizeStringRecord(descriptor.settings, errorPrefix)
+      : {},
+  }
+}
+
+function normalizeProviderSettings(
+  config: ModelAdapterConfig,
+  settings: UserAdapterProviderSettings | undefined
+): UserAdapterProviderSettings {
+  return {
+    apiKey: settings?.apiKey ?? config.apiKey,
+    baseURL: settings?.baseURL ?? config.baseURL,
+    name: settings?.name ?? config.adapter?.providerId ?? config.provider,
+  }
+}
+
+function normalizeStringRecord(value: unknown, errorPrefix: string): Record<string, string> {
+  if (value === undefined || value === null) return {}
+  if (!isObject(value)) {
+    throw new AppError('VALIDATION', `${errorPrefix} must be an object with string values.`)
+  }
+
+  const output: Record<string, string> = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (!isString(item)) {
+      throw new AppError('VALIDATION', `${errorPrefix} contains a non-string value for ${key}.`)
+    }
+    output[key] = item
+  }
+  return output
+}
+
+function isUserAdapterProviderKind(value: unknown): value is UserAdapterProviderKind {
+  return value === 'openai' || value === 'anthropic' || value === 'google'
 }
 
 export { UserJsModelAdapter }

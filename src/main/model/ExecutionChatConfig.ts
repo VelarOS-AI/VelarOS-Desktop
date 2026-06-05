@@ -30,6 +30,8 @@ export function resolveExecutionChatConfig(
     providerRuntimeConfigs.find((item) => item.provider === requestProvider) ??
     getDefaultProviderRuntimeConfig(requestProvider)
 
+  if (!runtimeConfig.enabled) return chatConfig
+
   return {
     ...chatConfig,
     provider: requestProvider,

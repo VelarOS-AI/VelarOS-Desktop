@@ -75,6 +75,39 @@ test('ProviderRequestCompiler annotates ledger entries with dynamic zone budgets
   assert.equal(expandedToolSchemas.zoneOverBudgetTokens, 0)
 })
 
+test('ProviderRequestCompiler reports over-budget zone diagnostics sorted by pressure', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [{ role: 'user', content: 'x'.repeat(6_000) }],
+    toolSchemaChars: { tool_find: 20_000 },
+    contextWindow: 1_000,
+    reservedOutputTokens: 0,
+    safetyMarginPercent: 0,
+  })
+
+  assert.equal(result.decision.okToSend, false)
+  assert.deepEqual(
+    result.decision.zoneDiagnostics.map((diagnostic) => diagnostic.zone),
+    ['tool-schemas', 'recent-turns']
+  )
+
+  const [toolSchemas, recentTurns] = result.decision.zoneDiagnostics
+  assert.deepEqual(toolSchemas, {
+    zone: 'tool-schemas',
+    usedTokens: 5_000,
+    effectiveLimitTokens: 1_000,
+    overBudgetTokens: 4_000,
+    reclaimOrder: ['page-out'],
+  })
+  assert.equal(recentTurns.zone, 'recent-turns')
+  assert.ok(recentTurns.usedTokens > recentTurns.effectiveLimitTokens)
+  assert.ok(recentTurns.overBudgetTokens > 0)
+  assert.deepEqual(recentTurns.reclaimOrder, ['reference', 'summarize'])
+})
+
 test('ProviderRequestCompiler blocks provider send when final payload exceeds the gate', () => {
   const compiler = new ProviderRequestCompiler()
 

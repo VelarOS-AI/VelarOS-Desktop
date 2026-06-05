@@ -48,7 +48,7 @@ function categoryAccessReason(
 ): Nullable<ToolCapabilityReason> {
   switch (unavailableReason) {
     case 'missing-workspace':
-      return reason('workspace', 'missing-root', '当前没有可用工作区 root。')
+      return reason('workspace', 'missing_root', '当前没有可用工作区 root。')
     case 'browser-mode-isolation':
       return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
     default:
@@ -94,7 +94,7 @@ function reasonsForToolPage(input: {
   const reasons: ToolCapabilityReason[] = []
 
   if (!input.categoryAllowed) {
-    reasons.push(reason('role', 'category-not-allowed', '当前角色或运行配置不允许该工具类别。'))
+    reasons.push(reason('role', 'category_not_allowed', '当前角色或运行配置不允许该工具类别。'))
   }
 
   const accessReason = categoryAccessReason(input.categoryUnavailableReason)
@@ -103,12 +103,12 @@ function reasonsForToolPage(input: {
   }
 
   if (!input.systemEnabled) {
-    reasons.push(reason('system', 'system-disabled', '该工具已被系统设置禁用。'))
+    reasons.push(reason('system', 'disabled', '该工具已被系统设置禁用。'))
   }
 
   if (!input.runtimeAvailable) {
     reasons.push(
-      reason('runtime', 'runtime-unavailable', '工具注册存在，但当前运行态不可用。')
+      reason('runtime', 'unavailable', '工具注册存在，但当前运行态不可用。')
     )
   }
 
@@ -125,7 +125,7 @@ function reasonsForToolPage(input: {
   } else if (input.availability === 'requires_approval') {
     reasons.push(reason('approval', 'required', '该工具类别需要先申请启用。'))
   } else if (input.pluginBacked) {
-    reasons.push(reason('plugin', 'user-action-required', '该工具类别依赖用户手动开启插件。'))
+    reasons.push(reason('plugin', 'user_action_required', '该工具类别依赖用户手动开启插件。'))
   }
 
   return reasons
@@ -167,12 +167,7 @@ class ToolCapabilityRegistry {
     ctx: TContext,
     options: Pick<ToolCapabilityRegistryListOptions, 'allowList'> = {}
   ): ToolCapabilityPage[] {
-    const visibleNames = new Set(
-      this.listTools(registry, ctx, {
-        allowList: options.allowList,
-        scope: 'enabled',
-      }).map((tool) => tool.name)
-    )
+    const visibleNames = new Set(ctx.getCurrentVisibleToolNames())
     const pages: ToolCapabilityPage[] = []
 
     for (const [name, entry] of registry) {

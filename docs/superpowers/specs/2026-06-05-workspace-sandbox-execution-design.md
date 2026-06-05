@@ -2,9 +2,9 @@
 
 ## Goal
 
-Add an automatic workspace sandbox execution layer so agents and sub-agents can modify, test, and converge on changes in isolated Git worktrees before writing verified diffs back to the real workspace.
+Add an opt-in workspace sandbox execution layer so agents and sub-agents can modify, test, and converge on changes in isolated Git worktrees before writing verified diffs back to the real workspace.
 
-The user should not need to operate the sandbox. Creation, execution-root routing, verification, writeback, conflict recovery, rollback, and cleanup are runtime responsibilities.
+The user should only need to enable the experimental `Workspace Sandbox` prompt feature from the composer `+` menu. Creation, execution-root routing, verification, writeback, conflict recovery, rollback, and cleanup are runtime responsibilities after that feature is enabled.
 
 ## Current State
 
@@ -17,7 +17,7 @@ The desktop runtime already has useful command and workspace boundaries:
 - `@velaros/workspace` exposes a `SandboxProvider` type, but the desktop bridge does not inject or call a concrete sandbox provider.
 - Sub-agents inherit workspace context today, but they do not have isolated write roots or transactional writeback.
 
-The missing layer is an execution environment that makes agent-side trial-and-error safe by default.
+The missing layer is an execution environment that can make agent-side trial-and-error isolated when the experimental feature is explicitly enabled.
 
 ## Non-Goals
 
@@ -32,7 +32,7 @@ The missing layer is an execution environment that makes agent-side trial-and-er
 
 Use Git worktrees as the primary sandbox implementation.
 
-For Git project roots, the runtime creates a temporary worktree from the current project state. The model reads, edits, and runs verification in that worktree. When the sandbox passes verification, the runtime extracts a diff and applies it back to the real workspace through a serialized writeback coordinator.
+For Git project roots, the runtime creates a temporary worktree from the current project state after the `workspace-sandbox` prompt feature is selected. The model reads, edits, and runs verification in that worktree. When the sandbox passes verification, the runtime extracts a diff and applies it back to the real workspace through a serialized writeback coordinator.
 
 The public model leaves room for a future session-copy implementation, but the first implementation is Git-only. Non-Git roots return a clear unsupported result rather than silently using a lower-fidelity copy strategy.
 
@@ -89,7 +89,7 @@ Workspace inspect, edit, and execute tools should run against the sandbox root w
 
 Routing rules:
 
-- Parent agent tasks get a sandbox when the request requires workspace mutation or verification.
+- Parent agent tasks get a sandbox only when the `workspace-sandbox` prompt feature is selected.
 - Read-only tasks may keep using the real workspace unless the parent already created a sandbox for the task.
 - Write tools always target the active sandbox when one exists.
 - `workspace-execute` commands run in the sandbox by default.
@@ -114,7 +114,7 @@ type SandboxScope =
 
 Default behavior:
 
-- A parent coding task creates a sandbox for its own mutation loop.
+- A parent coding task creates a sandbox for its own mutation loop when the experimental prompt feature is enabled.
 - A sub-agent with read-only or research responsibility inherits the parent sandbox as `shared`.
 - A sub-agent with edit responsibility gets an `isolated` sandbox branched from the parent sandbox when possible.
 - A verifier sub-agent runs against the candidate sandbox without creating a separate one when it does not mutate files.
@@ -231,12 +231,14 @@ Automatic writeback is allowed when all conditions are true:
 
 - the sandbox completed successfully;
 - required verification passed in the sandbox;
+- the host writeback call provides a verification callback backed by the current `CodingSessionTracker` state;
+- the latest tracked workspace edit version no longer needs verification and its latest verification status is `passed`;
 - the diff only touches model-visible workspace paths;
 - no high-risk conflict exists;
 - the writeback coordinator can apply or auto-merge the diff;
-- real-workspace smoke verification passes after apply.
+- real-workspace smoke verification passes after apply when a post-apply verifier is configured.
 
-Automatic writeback is blocked when any condition fails. Blocked candidates do not prompt the user by default; they are returned to the owning agent loop as evidence so the model can fix or report the blocker.
+Automatic writeback is blocked when any condition fails. A missing verification callback is a `verification_failed` result, not an implicit pass. Blocked candidates do not prompt the user by default; they are returned to the owning agent loop as evidence so the model can fix or report the blocker.
 
 ## Rollback
 
@@ -327,13 +329,14 @@ Add tests in small layers:
 5. Add `WorkspaceWritebackCoordinator` with apply lock and no-conflict writeback.
 6. Add conflict detection and structured model rebase feedback.
 7. Add real-workspace smoke verification and rollback.
-8. Enable the feature for coding tasks that require mutation or verification.
+8. Expose the feature as an experimental composer `+` menu prompt feature, default disabled.
 
 ## Open Policy Defaults
 
 Use these defaults for the first implementation:
 
 - Git worktree sandbox only; non-Git roots return unsupported.
+- Composer `+` menu opt-in only; default prompt features do not include `workspace-sandbox`.
 - Automatic writeback enabled after sandbox verification.
 - Real-workspace writeback lock is repo-level.
 - Maximum writeback conflict retries per sandbox: two.

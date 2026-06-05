@@ -37,8 +37,17 @@ export interface ToolResultCanonicalizerOptions {
 
 const DefaultInlineBudgetChars = 8_000
 
+interface HashedToolResultInput {
+  input: CanonicalizeToolResultInput
+  hash: string
+}
+
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex')
+}
+
+function createBatchKey(sessionId: string, hash: string): string {
+  return `${sessionId}\u0000${hash}`
 }
 
 export class ToolResultCanonicalizer {
@@ -52,24 +61,119 @@ export class ToolResultCanonicalizer {
   }
 
   public async canonicalize(input: CanonicalizeToolResultInput): Promise<CanonicalToolResult> {
-    const hash = sha256(input.serializedResult)
-    const existing = await this.store.findByHash(input.sessionId, hash)
+    const [result] = await this.canonicalizeMany([input])
 
-    if (existing) return this.toResult(input, existing, 'dedupe-reference', existing.toolCallId)
+    if (!result) throw new Error('ToolResultCanonicalizer.canonicalize expected one result')
 
-    const record = await this.store.put({
-      sessionId: input.sessionId,
-      hash,
-      payloadRef: createContextPayloadRef(input.sessionId, hash),
-      toolCallId: input.toolCallId,
-      toolName: input.toolName,
-      serializedResult: input.serializedResult,
-      chars: input.serializedResult.length,
-      createdAt: Date.now(),
+    return result
+  }
+
+  public async canonicalizeMany(
+    inputs: readonly CanonicalizeToolResultInput[]
+  ): Promise<CanonicalToolResult[]> {
+    if (inputs.length === 0) return []
+
+    const hashedInputs = inputs.map((input) => ({
+      input,
+      hash: sha256(input.serializedResult),
+    }))
+    const firstInputByKey = new Map<string, HashedToolResultInput>()
+    const hashesBySessionId = new Map<string, Set<string>>()
+
+    for (const hashed of hashedInputs) {
+      const key = createBatchKey(hashed.input.sessionId, hashed.hash)
+      if (firstInputByKey.has(key)) continue
+
+      firstInputByKey.set(key, hashed)
+
+      const hashes = hashesBySessionId.get(hashed.input.sessionId) ?? new Set<string>()
+      hashes.add(hashed.hash)
+      hashesBySessionId.set(hashed.input.sessionId, hashes)
+    }
+
+    const recordsByKey = await this.findExistingRecords(hashesBySessionId)
+    const existingKeys = new Set(recordsByKey.keys())
+    const recordsToPut: ContextPayloadRecord[] = []
+
+    for (const [key, hashed] of firstInputByKey) {
+      if (recordsByKey.has(key)) continue
+
+      recordsToPut.push({
+        sessionId: hashed.input.sessionId,
+        hash: hashed.hash,
+        payloadRef: createContextPayloadRef(hashed.input.sessionId, hashed.hash),
+        toolCallId: hashed.input.toolCallId,
+        toolName: hashed.input.toolName,
+        serializedResult: hashed.input.serializedResult,
+        chars: hashed.input.serializedResult.length,
+        createdAt: Date.now(),
+      })
+    }
+
+    for (const record of await this.putRecords(recordsToPut)) {
+      recordsByKey.set(createBatchKey(record.sessionId, record.hash), record)
+    }
+
+    return hashedInputs.map((hashed) => {
+      const key = createBatchKey(hashed.input.sessionId, hashed.hash)
+      const record = recordsByKey.get(key)
+      if (!record) throw new Error(`Missing context payload record for hash ${hashed.hash}`)
+
+      const firstInput = firstInputByKey.get(key)?.input
+      const isExisting = existingKeys.has(key)
+      const isDuplicateInBatch = firstInput?.toolCallId !== hashed.input.toolCallId
+
+      if (isExisting || isDuplicateInBatch)
+        return this.toResult(hashed.input, record, 'dedupe-reference', record.toolCallId)
+
+      const action =
+        hashed.input.serializedResult.length > this.inlineBudgetChars ? 'reference' : 'inline'
+
+      return this.toResult(hashed.input, record, action)
     })
-    const action = input.serializedResult.length > this.inlineBudgetChars ? 'reference' : 'inline'
+  }
 
-    return this.toResult(input, record, action)
+  private async findExistingRecords(
+    hashesBySessionId: Map<string, Set<string>>
+  ): Promise<Map<string, ContextPayloadRecord>> {
+    const recordsByKey = new Map<string, ContextPayloadRecord>()
+
+    for (const [sessionId, hashes] of hashesBySessionId) {
+      const uniqueHashes = Array.from(hashes)
+
+      if (this.store.findManyByHash) {
+        const records = await this.store.findManyByHash(sessionId, uniqueHashes)
+
+        for (const [hash, record] of records) {
+          recordsByKey.set(createBatchKey(sessionId, hash), record)
+        }
+
+        continue
+      }
+
+      for (const hash of uniqueHashes) {
+        const record = await this.store.findByHash(sessionId, hash)
+        if (record) recordsByKey.set(createBatchKey(sessionId, hash), record)
+      }
+    }
+
+    return recordsByKey
+  }
+
+  private async putRecords(
+    records: readonly ContextPayloadRecord[]
+  ): Promise<ContextPayloadRecord[]> {
+    if (records.length === 0) return []
+
+    if (this.store.putMany) return this.store.putMany(records)
+
+    const stored: ContextPayloadRecord[] = []
+
+    for (const record of records) {
+      stored.push(await this.store.put(record))
+    }
+
+    return stored
   }
 
   private toResult(

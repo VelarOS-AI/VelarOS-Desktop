@@ -778,6 +778,151 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
   assert.match(sessionInput?.content ?? '', /确认状态\napproved/)
 })
 
+test('approveMemoryCandidate deduplicates approved coding shared metadata consistently for project and task scopes', async () => {
+  const task = '收敛 approved coding shared fields'
+  const latestOutcome = '共享字段统一去重，并以本次确认为最新记录。'
+  const candidate = createMemoryRecord({
+    id: 'candidate:memory-dedupe',
+    kind: MemoryKinds.SESSION,
+    title: `待确认：${task}`,
+    summary: '待确认的编码沉淀涉及 MemoryService 共享字段合并',
+    content: [
+      '候选状态',
+      'needs_review',
+      '',
+      '任务',
+      task,
+      '',
+      '变更路径',
+      'src/main/memory/Service.ts',
+      'src/test/services/memory/MemoryService.test.ts',
+      '',
+      '结果',
+      latestOutcome,
+      '',
+      '处理建议',
+      '确认准确后再提升为正式项目/任务/会话记忆；如果不准确，可以删除该候选。',
+    ].join('\n'),
+    source: 'agent:coding-memory-candidate',
+    tags: ['coding', 'memory-candidate', 'needs-review'],
+    metadata: {
+      workspaceRoot: '/work/velaros',
+      taskKey: 'shared-approval-fields',
+      task,
+      changedPaths: [
+        'src/main/memory/Service.ts',
+        'src/test/services/memory/MemoryService.test.ts',
+      ],
+      structuralPaths: ['src/main/memory', 'src/test/services/memory'],
+      verificationNotes: [
+        'passed bun test src/test/services/memory/MemoryService.test.ts',
+        'passed bun run scripts:run typecheck:node',
+        'passed bun test src/test/services/memory/MemoryService.test.ts',
+      ],
+      symbolHints: [
+        'buildApprovedProjectMemory',
+        'buildApprovedTaskMemory',
+        'buildApprovedProjectMemory',
+      ],
+      suggestedToolFlow: ['rg', 'apply_patch', 'bun test', 'rg'],
+      promoteTargets: ['session', 'project', 'task'],
+      reviewState: 'needs_review',
+    },
+  })
+  const sharedDuplicateMetadata = {
+    recentSessions: [
+      '旧任务 | 文件：old.ts | 已验证',
+      '旧任务 | 文件：old.ts | 已验证',
+      '更旧任务 | 文件：older.ts | 已验证',
+    ],
+    focusPaths: ['src/main/memory/Service.ts', 'src/main/memory/Service.ts', 'old.ts'],
+    structuralPaths: ['src/main/memory', 'src/main/memory', 'old-structure'],
+    verificationCommands: [
+      'bun run scripts:run typecheck:node',
+      'bun run scripts:run typecheck:node',
+      'bun run lint',
+    ],
+    preferredToolFlow: ['rg', 'rg', 'sed'],
+    symbolHints: ['buildApprovedProjectMemory', 'buildApprovedProjectMemory', 'oldSymbol'],
+    outcomeHighlights: [latestOutcome, '旧结果', '旧结果'],
+    approvedSessionIds: [candidate.id, candidate.id, 'candidate:older'],
+  }
+  const upserts: MemoryUpsertInput[] = []
+  const memoryDomainService = {
+    getMemory: async (id: string) => {
+      if (id === candidate.id) return candidate
+      if (id.startsWith('project:')) return createMemoryRecord({
+          id,
+          kind: MemoryKinds.PROJECT,
+          title: '项目：velaros',
+          summary: '已有项目记忆',
+          content: '已有项目索引',
+          source: 'agent:project-memory',
+          tags: ['coding', 'project-memory', 'velaros'],
+          metadata: {
+            workspaceRoot: '/work/velaros',
+            projectName: 'velaros',
+            ...sharedDuplicateMetadata,
+          },
+        })
+      if (id.startsWith('task:')) return createMemoryRecord({
+          id,
+          kind: MemoryKinds.TASK,
+          title: `任务：${task}`,
+          summary: '已有任务记忆',
+          content: '已有任务索引',
+          source: 'agent:task-memory',
+          tags: ['coding', 'task-memory'],
+          metadata: {
+            workspaceRoot: '/work/velaros',
+            taskKey: 'shared-approval-fields',
+            task,
+            ...sharedDuplicateMetadata,
+          },
+        })
+      throw new AppError('NOT_FOUND', 'memory not found')
+    },
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upserts.push(input)
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryService(memoryDomainService as any, {} as any, {} as any)
+
+  await service.approveMemoryCandidate(candidate.id)
+
+  const [projectInput, taskInput] = upserts
+  const expectedSharedMetadata = {
+    recentSessions: [
+      `${task} | 文件：src/main/memory/Service.ts, src/test/services/memory/MemoryService.test.ts | passed bun test src/test/services/memory/MemoryService.test.ts`,
+      '旧任务 | 文件：old.ts | 已验证',
+      '更旧任务 | 文件：older.ts | 已验证',
+    ],
+    focusPaths: [
+      'src/main/memory/Service.ts',
+      'src/test/services/memory/MemoryService.test.ts',
+      'src/main/memory',
+      'src/test/services/memory',
+      'old.ts',
+    ],
+    structuralPaths: ['src/main/memory', 'src/test/services/memory', 'old-structure'],
+    verificationCommands: [
+      'bun test src/test/services/memory/MemoryService.test.ts',
+      'bun run scripts:run typecheck:node',
+      'bun run lint',
+    ],
+    preferredToolFlow: ['rg', 'apply_patch', 'bun test', 'sed'],
+    symbolHints: ['buildApprovedProjectMemory', 'buildApprovedTaskMemory', 'oldSymbol'],
+    outcomeHighlights: [latestOutcome, '旧结果'],
+    approvedSessionIds: [candidate.id, 'candidate:older'],
+  }
+  for (const [key, expectedValue] of Object.entries(expectedSharedMetadata)) {
+    assert.deepEqual(projectInput?.metadata?.[key], expectedValue, `project ${key}`)
+    assert.deepEqual(taskInput?.metadata?.[key], expectedValue, `task ${key}`)
+  }
+})
+
 test('approveMemoryCandidate rejects non-review memories', async () => {
   const memory = createMemoryRecord({
     id: 'session:1',

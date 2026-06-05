@@ -61,6 +61,8 @@ interface AirJellyRuntimeMetadata {
   contextWindow: number
 }
 
+type ResolutionTraceEntry = ResolvedAgentModelRuntime['resolutionTrace'][number]
+
 /**
  * 把聊天配置和系统配置解析成一个具体的可调用语言模型。
  *
@@ -106,9 +108,27 @@ class AgentModelResolver {
       providerRuntimeConfigs,
       chatConfig.provider
     )
+    const chatResolutionTrace = this.buildChatModelResolutionTrace(
+      chatConfig.provider,
+      chatConfig.model,
+      chatModelResolution.model,
+      chatModelResolution.didFallback
+    )
+    const chatModelFallbackReason = optionalWhenLazy(
+      chatModelResolution.didFallback,
+      () =>
+        `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`
+    )
+
+    const chatProviderEnabled = chatRuntimeConfig?.enabled ?? true
 
     if (
-      this.isProviderAvailable(chatConfig.provider, chatConfig.apiKey, true, providerRuntimeConfigs)
+      this.isProviderAvailable(
+        chatConfig.provider,
+        chatConfig.apiKey,
+        chatProviderEnabled,
+        providerRuntimeConfigs
+      )
     ) return this.createRuntime(
         chatConfig.provider,
         chatModelResolution.model,
@@ -118,33 +138,14 @@ class AgentModelResolver {
         openRouterConfig,
         toNullable(chatRuntimeConfig?.adapter),
         'chat-config',
-        chatModelResolution.didFallback
-          ? [
-              {
-                provider: chatConfig.provider,
-                model: chatConfig.model,
-                status: 'skipped',
-                reason: '当前聊天模型已不在可用列表中',
-              },
-              {
-                provider: chatConfig.provider,
-                model: chatModelResolution.model,
-                status: 'selected',
-              },
-            ]
-          : [
-              {
-                provider: chatConfig.provider,
-                model: chatModelResolution.model,
-                status: 'selected',
-              },
-            ],
-        optionalWhenLazy(chatModelResolution.didFallback, () => `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`)
+        chatResolutionTrace,
+        chatModelFallbackReason
       )
 
     const fallback = this.getFirstAvailableProviderConfig(providerRuntimeConfigs)
     if (fallback) {
       const fallbackModel = getResolvedProviderModel(fallback.provider, fallback.defaultModel)
+      const fallbackReason = '当前聊天 provider 不可用'
       return this.createRuntime(
         fallback.provider,
         fallbackModel,
@@ -154,20 +155,14 @@ class AgentModelResolver {
         openRouterConfig,
         toNullable(fallback.adapter),
         'provider-pool',
-        [
-          {
-            provider: chatConfig.provider,
-            model: chatConfig.model,
-            status: 'skipped',
-            reason: '当前聊天模型不可用',
-          },
-          {
-            provider: fallback.provider,
-            model: fallbackModel,
-            status: 'selected',
-          },
-        ],
-        `当前聊天模型不可用，已回退到 ${fallback.provider} / ${fallbackModel}`
+        this.buildProviderPoolFallbackTrace(
+          chatConfig.provider,
+          chatConfig.model,
+          fallback.provider,
+          fallbackModel,
+          fallbackReason
+        ),
+        `${fallbackReason}，已从 provider-pool 回退到 ${fallback.provider} / ${fallbackModel}`
       )
     }
 
@@ -180,29 +175,57 @@ class AgentModelResolver {
       openRouterConfig,
       toNullable(chatRuntimeConfig?.adapter),
       'chat-config',
-      chatModelResolution.didFallback
-        ? [
-            {
-              provider: chatConfig.provider,
-              model: chatConfig.model,
-              status: 'skipped',
-              reason: '当前聊天模型已不在可用列表中',
-            },
-            {
-              provider: chatConfig.provider,
-              model: chatModelResolution.model,
-              status: 'selected',
-            },
-          ]
-        : [
-            {
-              provider: chatConfig.provider,
-              model: chatModelResolution.model,
-              status: 'selected',
-            },
-          ],
-      optionalWhenLazy(chatModelResolution.didFallback, () => `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`)
+      chatResolutionTrace,
+      chatModelFallbackReason
     )
+  }
+
+  private buildChatModelResolutionTrace(
+    provider: ChatProviderId,
+    requestedModel: string,
+    selectedModel: string,
+    didFallback: boolean
+  ): ResolutionTraceEntry[] {
+    if (!didFallback) return [this.buildSelectedTraceEntry(provider, selectedModel)]
+
+    return [
+      this.buildSkippedTraceEntry(provider, requestedModel, '当前聊天模型已不在可用列表中'),
+      this.buildSelectedTraceEntry(provider, selectedModel),
+    ]
+  }
+
+  private buildProviderPoolFallbackTrace(
+    skippedProvider: ChatProviderId,
+    skippedModel: string,
+    selectedProvider: ChatProviderId,
+    selectedModel: string,
+    skippedReason: string
+  ): ResolutionTraceEntry[] {
+    return [
+      this.buildSkippedTraceEntry(skippedProvider, skippedModel, skippedReason),
+      this.buildSelectedTraceEntry(selectedProvider, selectedModel),
+    ]
+  }
+
+  private buildSelectedTraceEntry(provider: ChatProviderId, model: string): ResolutionTraceEntry {
+    return {
+      provider,
+      model,
+      status: 'selected',
+    }
+  }
+
+  private buildSkippedTraceEntry(
+    provider: ChatProviderId,
+    model: string,
+    reason: string
+  ): ResolutionTraceEntry {
+    return {
+      provider,
+      model,
+      status: 'skipped',
+      reason,
+    }
   }
 
   private getFirstAvailableProviderConfig(

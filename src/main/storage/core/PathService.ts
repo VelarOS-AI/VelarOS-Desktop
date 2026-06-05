@@ -153,6 +153,17 @@ class StoragePathService extends Singleton {
     )
   }
 
+  /**
+   * 任务级 sandbox worktree 的 app 受管容器目录（按源根哈希分桶）。
+   * RuntimeWorkspaceStore 会在跨卷时自动回退到源根同级目录。
+   */
+  public getSandboxWorktreesBaseDir(sourceRoot: string): string {
+    const digest = createHash('sha1').update(resolve(sourceRoot)).digest('hex').slice(0, 12)
+    return this.ensureDir(
+      join(this.getRootDir(), StoragePaths.SANDBOX_WORKTREE_DIR, `repo-${digest}`)
+    )
+  }
+
   /** session workspace 基础路径；sessionId 会哈希，避免泄露原始 id 或生成非法路径。 */
   public getSessionWorkspacePath(sessionId: string): string {
     const digest = createHash('sha1').update(sessionId).digest('hex').slice(0, 12)

@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import {
+  DefaultEnabledPromptFeatures,
   getPromptFeatureLabel,
   getRequiredPromptFeatureForTool,
   getToolCategoriesForPromptFeatures,
@@ -39,6 +40,7 @@ import {
   getToolPromptFeatureGate,
   inferToolRenderKind,
 } from '@velaros/core/constants/toolMetadataCatalog'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 
 import { AgentRoleRegistry } from '../../main/agent/RoleRegistry'
 import { AgentSkillRepository, BuiltinRoleProvider } from '../../main/agent/skills'
@@ -361,6 +363,16 @@ test('prompt feature manifests only reference registered tools and categories', 
   assert.deepEqual(normalizePromptFeatures(['plan', 'browser']), ['plan', 'browser'])
   assert.equal(PluginPromptFeatures.includes('plan'), false)
   assert.equal(PluginPromptFeatures.includes('widget'), false)
+})
+
+test('workspace sandbox prompt feature is an opt-in experimental plugin', () => {
+  const featureId = 'workspace-sandbox' as const
+  const defaultEnabledFeatures: readonly ChatPromptFeatureId[] = DefaultEnabledPromptFeatures
+
+  assert.deepEqual(normalizePromptFeatures([featureId]), [featureId])
+  assert.equal(PluginPromptFeatures.includes(featureId), true)
+  assert.equal(defaultEnabledFeatures.includes(featureId), false)
+  assert.deepEqual(getToolCategoriesForPromptFeatures([featureId]), [])
 })
 
 // 历史上还有一个 open_url 工具用于显式调用系统浏览器打开 URL，已被下线，

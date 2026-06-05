@@ -208,7 +208,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'run_command') || hasRuntimeToolCategory(snapshot, 'system-control')) {
     lines.push(
-      '4) system command：先确认执行环境；设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+      '4) system command：先确认执行环境；未传 cwd 时默认在本次执行的 host sandbox 根目录运行，不代表项目根；项目内命令优先用 workspace run_command 或显式 cwd。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
   }
 

@@ -58,7 +58,9 @@ interface ToolCapabilityRegistryListOptions {
   scope?: ToolAvailabilityScope
 }
 
-type ToolCapabilityRegistryContext = ToolRegistryContext
+type ToolCapabilityRegistryContext = ToolRegistryContext & {
+  getCurrentVisibleToolNames(): string[]
+}
 
 export type {
   RegisteredToolMap,

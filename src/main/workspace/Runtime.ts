@@ -17,7 +17,6 @@ import { CommandVerification } from './storage/commands/Verification'
 import { GitNewFileTracker } from './storage/git/NewFileTracker'
 import { GitParser } from './storage/git/Parser'
 import { GitStore } from './storage/git/Store'
-import { WorkspacePaths } from './Paths'
 import {
   WorkspaceAgentSignalsCoordinator,
   WorkspaceDomainService,
@@ -26,6 +25,11 @@ import {
   WorkspaceTransactionPreviewCache,
   WorkspaceVerificationService,
 } from './domain'
+import { WorkspacePaths } from './Paths'
+import {
+  WorkspaceSandboxService,
+  WorkspaceWritebackCoordinator,
+} from './sandbox'
 
 const log = Log.tag('createWorkspaceRuntime')
 
@@ -103,6 +107,10 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
 
   const workspaceSnapshotService = new WorkspaceSnapshotService()
   const sessionBranchWorktreeService = new SessionBranchWorktreeService()
+  const workspaceSandboxService = new WorkspaceSandboxService()
+  const workspaceWritebackCoordinator = new WorkspaceWritebackCoordinator(
+    workspaceSandboxService
+  )
 
   const workspaceDomainService = new WorkspaceDomainService(
     commandRunner,
@@ -134,6 +142,8 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceDomainService,
     workspaceKernelRegistry,
     workspaceAgentSignals,
+    workspaceSandboxService,
+    workspaceWritebackCoordinator,
   }
 }
 

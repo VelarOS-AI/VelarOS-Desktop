@@ -10,10 +10,14 @@ import { test } from 'bun:test'
 import { z } from 'zod'
 
 import {
+  buildToolSpacePages,
   buildToolSpacePagesFromCapabilities,
+  type ToolCapabilityPage,
   ToolCapabilityRegistry,
   ToolRegistryHelper,
+  type ToolSpaceResolverContext,
 } from '@velaros/agent-runtime'
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 
 import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
@@ -39,11 +43,14 @@ function createContext(
     activeCategories?: ToolCategoryId[]
     enabledPromptFeatures?: ChatPromptFeatureId[]
     systemEnabled?: boolean
+    visibleToolNames?: string[]
+    hasWorkspaceRoot?: boolean
   } = {}
 ): ToolContext {
   const permissions = input.permissions ?? ['fs:read']
   const activeCategories = input.activeCategories
   const enabledPromptFeatures = input.enabledPromptFeatures ?? ['office', 'browser', 'widget']
+  const visibleToolNames = input.visibleToolNames ?? []
 
   return {
     abortSignal: new AbortController().signal,
@@ -54,7 +61,7 @@ function createContext(
     grantedPermissions: new Set(permissions),
     selectedSkillIds: [],
     browserControlMode: 'code-first',
-    hasWorkspaceRoot: () => true,
+    hasWorkspaceRoot: () => input.hasWorkspaceRoot ?? true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => input.systemEnabled ?? true,
     codingSession: {
@@ -84,7 +91,7 @@ function createContext(
     listTools: () => [],
     listToolCategories: () => [],
     getEnabledToolCategories: () => [],
-    getCurrentVisibleToolNames: () => [],
+    getCurrentVisibleToolNames: () => [...visibleToolNames],
     setCurrentVisibleToolNames: () => undefined,
     getCurrentVisibleToolSurfaceProfile: () => null,
     setCurrentVisibleToolSurfaceProfiles: () => undefined,
@@ -118,6 +125,7 @@ test('ToolCapabilityRegistry treats raw permissions as metadata only', () => {
   const ctx = createContext({
     permissions: [],
     activeCategories: ['workspace-inspect'],
+    visibleToolNames: ['read_file'],
   })
 
   assert.deepEqual(
@@ -144,6 +152,7 @@ test('ToolCapabilityRegistry returns loadable reasons for non-resident tools', (
   const ctx = createContext({
     permissions: ['fs:read', 'fs:write'],
     activeCategories: ['workspace-inspect'],
+    visibleToolNames: ['read_file'],
   })
 
   const pages = registry.listCapabilityPages(entries, ctx)
@@ -157,6 +166,30 @@ test('ToolCapabilityRegistry returns loadable reasons for non-resident tools', (
   assert.ok(writePage?.reasons.some((reason) => reason.layer === 'resident'))
 })
 
+test('ToolCapabilityRegistry marks enabled but non-visible tools as loadable', () => {
+  const registry = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
+  const entries = new Map([
+    ['read_file', { categoryId: 'workspace-inspect' as const, tool: readableTool }],
+    ['read_more', { categoryId: 'workspace-inspect' as const, tool: readableTool }],
+  ])
+  const ctx = createContext({
+    permissions: ['fs:read'],
+    activeCategories: ['workspace-inspect'],
+    visibleToolNames: ['read_file'],
+  })
+
+  const pages = registry.listCapabilityPages(entries, ctx)
+  const residentPage = pages.find((page) => page.id === 'tool:read_file')
+  const nonResidentPage = pages.find((page) => page.id === 'tool:read_more')
+
+  assert.equal(residentPage?.availability, 'visible')
+  assert.equal(residentPage?.resident, true)
+  assert.equal(residentPage?.nextAction, 'call_tool')
+  assert.equal(nonResidentPage?.availability, 'loadable')
+  assert.equal(nonResidentPage?.resident, false)
+  assert.equal(nonResidentPage?.nextAction, 'replace_page')
+})
+
 test('ToolCapabilityRegistry capability pages expose stable Tool Space page ids', () => {
   const registry = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
   const entries = new Map([
@@ -168,6 +201,7 @@ test('ToolCapabilityRegistry capability pages expose stable Tool Space page ids'
     createContext({
       permissions: ['fs:read'],
       activeCategories: ['workspace-inspect'],
+      visibleToolNames: ['read_file'],
     })
   )
 
@@ -190,6 +224,7 @@ test('ToolCapabilityRegistry pages adapt into Tool Space pages', () => {
     createContext({
       permissions: ['fs:read', 'fs:write'],
       activeCategories: ['workspace-inspect'],
+      visibleToolNames: ['read_file'],
     })
   )
 
@@ -204,4 +239,114 @@ test('ToolCapabilityRegistry pages adapt into Tool Space pages', () => {
   assert.equal(writePage?.resident, false)
   assert.ok(writePage?.aliases.includes('write_file'))
   assert.ok(writePage?.reasons.some((reason) => reason.layer === 'resident'))
+})
+
+test('ToolCapabilityRegistry uses Tool Space reason codes for missing workspace roots', () => {
+  const registry = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
+  const entries = new Map([
+    ['read_file', { categoryId: 'workspace-inspect' as const, tool: readableTool }],
+  ])
+  const capabilityPages = registry.listCapabilityPages(
+    entries,
+    createContext({
+      permissions: ['fs:read'],
+      activeCategories: ['workspace-inspect'],
+      hasWorkspaceRoot: false,
+    })
+  )
+  const capabilityPage = capabilityPages.find((page) => page.id === 'tool:read_file')
+  const toolSpacePage = buildToolSpacePagesFromCapabilities(capabilityPages).find(
+    (page) => page.id === 'tool:read_file'
+  )
+
+  assert.equal(
+    capabilityPage?.reasons.some(
+      (reason) => reason.layer === 'workspace' && reason.code === 'missing_root'
+    ),
+    true
+  )
+  assert.equal(
+    toolSpacePage?.access.reasons.some(
+      (reason) => reason.layer === 'workspace' && reason.code === 'missing_root'
+    ),
+    true
+  )
+})
+
+test('ToolSpace resolver uses capability pages instead of rebuilding tool pages from catalog', () => {
+  const legacyCatalogTool = {
+    name: 'legacy_rebuilt_tool',
+    description: 'legacy fallback tool',
+    permissions: [] as ToolPermission[],
+    categoryId: 'workspace-inspect' as const,
+    systemEnabled: true,
+  }
+  const capabilityPage: ToolCapabilityPage = {
+    id: 'tool:capability_only_tool',
+    kind: 'tool',
+    name: 'capability_only_tool',
+    categoryId: 'workspace-inspect',
+    descriptor: {
+      name: 'capability_only_tool',
+      description: 'capability registry tool page',
+      permissions: ['fs:write'],
+      categoryId: 'workspace-inspect',
+      systemEnabled: true,
+    },
+    permissions: ['fs:write'],
+    availability: 'requires_user_action',
+    schemaState: 'hidden',
+    schemaPolicy: 'none',
+    nextAction: 'request_user_action',
+    resident: false,
+    reflectEligible: true,
+    reasons: [
+      {
+        layer: 'capability',
+        code: 'capability-registry-source',
+        message: 'Tool page came from capability registry.',
+      },
+    ],
+  }
+  let listToolsCalled = false
+  const ctx: ToolSpaceResolverContext = {
+    role: { id: 'coder' },
+    codingSession: {
+      hasToolCategoryAccess: () => true,
+      isToolCategoryAllowed: () => true,
+      getEnabledPromptFeatures: () => ['browser'],
+    },
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => false,
+    requiresToolCategoryApproval: () => false,
+    getCurrentVisibleToolNames: () => [],
+    listTools: () => {
+      listToolsCalled = true
+      return [legacyCatalogTool]
+    },
+    listToolCategories: () => [
+      {
+        category: ToolCategoryDefinitions['workspace-inspect'],
+        enabled: true,
+        tools: [legacyCatalogTool],
+      },
+    ],
+    listCapabilityPages: () => [capabilityPage],
+  }
+
+  const pages = buildToolSpacePages(ctx)
+  const toolPage = pages.find((page) => page.id === 'tool:capability_only_tool')
+
+  assert.ok(pages.some((page) => page.id === 'capability:workspace-inspect'))
+  assert.ok(pages.some((page) => page.kind === 'plugin'))
+  assert.equal(pages.some((page) => page.id === 'tool:legacy_rebuilt_tool'), false)
+  assert.equal(listToolsCalled, false)
+  assert.equal(toolPage?.availability, 'requires_user_action')
+  assert.equal(toolPage?.schemaPolicy, 'none')
+  assert.equal(toolPage?.schemaState, 'hidden')
+  assert.equal(toolPage?.nextAction, 'request_user_action')
+  assert.deepEqual(
+    toolPage?.reasons.map((reason) => reason.code),
+    ['capability-registry-source']
+  )
 })

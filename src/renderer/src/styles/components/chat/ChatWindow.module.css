@@ -184,6 +184,17 @@
   @apply max-w-full;
 }
 
+.workerThreadPanelViewport {
+  @apply min-h-0 overflow-y-auto overflow-x-hidden pr-1;
+  max-height: min(42vh, 30rem);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.workerThreadPanelSide .workerThreadPanelViewport {
+  max-height: min(36vh, 24rem);
+}
+
 .workerThreadPanelSingle {
   --worker-thread-layout: single;
 }

@@ -12,8 +12,15 @@ import {
 import { assertValidModelHistory } from '../history/validate'
 
 import { type ContextLedgerEntry,estimateBlockTokens } from './ContextLedger'
-import { ContextMemoryBudgetGovernor } from './ContextMemoryBudgetGovernor'
+import {
+  type ContextMemoryBudgetAllocation,
+  ContextMemoryBudgetGovernor,
+} from './ContextMemoryBudgetGovernor'
 import { ContextMemoryOS, type ContextMemoryRetrievalHandleInput } from './ContextMemoryOS'
+import type {
+  ContextMemoryReclaimAction,
+  ContextMemoryZoneId,
+} from './ContextMemoryZones'
 
 export interface CompileProviderRequestInput {
   model: string
@@ -41,6 +48,15 @@ export interface ProviderRequestCompileDecision {
   okToSend: boolean
   pressureKind: ProviderRequestPressureKind
   reason: string
+  zoneDiagnostics: ProviderRequestZoneDiagnostic[]
+}
+
+export interface ProviderRequestZoneDiagnostic {
+  zone: ContextMemoryZoneId
+  usedTokens: number
+  effectiveLimitTokens: number
+  overBudgetTokens: number
+  reclaimOrder: ContextMemoryReclaimAction[]
 }
 
 export interface CompiledProviderRequest {
@@ -107,6 +123,26 @@ function resolvePressureKind(
   if (toolSchemaPressure) return 'tool-schema'
 
   return 'tokens'
+}
+
+function buildZoneDiagnostics(
+  allocation: ContextMemoryBudgetAllocation
+): ProviderRequestZoneDiagnostic[] {
+  return Object.values(allocation.zones)
+    .filter((zone) => zone.overBudgetTokens > 0)
+    .sort(
+      (left, right) =>
+        right.overBudgetTokens - left.overBudgetTokens ||
+        right.priority - left.priority ||
+        left.zone.localeCompare(right.zone)
+    )
+    .map((zone) => ({
+      zone: zone.zone,
+      usedTokens: zone.usedTokens,
+      effectiveLimitTokens: zone.effectiveLimitTokens,
+      overBudgetTokens: zone.overBudgetTokens,
+      reclaimOrder: [...zone.reclaimOrder],
+    }))
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -350,6 +386,7 @@ export class ProviderRequestCompiler {
         reason: okToSend
           ? 'compiled request is below send gate'
           : 'compiled request exceeds send gate',
+        zoneDiagnostics: buildZoneDiagnostics(budgetAllocation),
       },
     }
   }

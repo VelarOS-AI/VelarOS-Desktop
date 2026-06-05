@@ -15,12 +15,17 @@ import { DefaultExecutionWallClockDeadlineMs } from '@velaros/core/constants/sub
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
+import { AppError } from '@shared/error'
 import type { ToolCategoryId } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
 import type { ConfigService } from '../config/Service'
 import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
+import {
+  type HostExecutionSandbox,
+  HostExecutionSandboxService,
+} from '../execution/sandbox'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type {
@@ -28,12 +33,20 @@ import type {
   SubAgentOptions,
   ToolBrowserRuntimeApi,
   ToolContext,
+  ToolHostSandboxApi,
+  ToolWorkspaceSandboxApi,
 } from '../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
+import type {
+  WorkspaceSandbox,
+  WorkspaceSandboxService,
+  WorkspaceWritebackCoordinator,
+  WorkspaceWritebackInput,
+} from '../workspace/sandbox'
 
 import { type ToolContextBuilder } from './context/ToolContext'
 import type {
@@ -50,6 +63,7 @@ import { type ModelRuntime } from './ModelRuntime'
 import { type SubAgentDispatcher } from './SubAgentDispatcher'
 
 const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
+const WorkspaceSandboxPromptFeatureId = 'workspace-sandbox' satisfies ChatPromptFeatureId
 
 interface StreamSoloWorkerOptions {
   consumeGuidance?: () => Nullable<ModelMessage>
@@ -107,8 +121,14 @@ class AgentRunner {
   private readonly workspaceDomainService: WorkspaceDomainService
   /** 工作区内核实例注册表。 */
   private readonly workspaceKernelRegistry: WorkspaceKernelRegistry
+  /** Git worktree sandbox lifecycle. */
+  private readonly workspaceSandboxService: WorkspaceSandboxService
+  /** Serialized sandbox writeback coordinator. */
+  private readonly workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
   /** 工具使用的浏览器运行时 API。 */
   private readonly browserRuntime: ToolBrowserRuntimeApi
+  /** Host/system command sandbox lifecycle. */
+  private readonly hostSandboxService = new HostExecutionSandboxService()
   /** 每次执行开始时读取系统/聊天配置。 */
   private readonly configService: ConfigService
   /** 生成 AI SDK 工具、查询工具描述和权限。 */
@@ -134,6 +154,8 @@ class AgentRunner {
     this.workspaceRootService = domainServices.workspaceRootService
     this.workspaceDomainService = domainServices.workspaceDomainService
     this.workspaceKernelRegistry = domainServices.workspaceKernelRegistry
+    this.workspaceSandboxService = domainServices.workspaceSandboxService
+    this.workspaceWritebackCoordinator = domainServices.workspaceWritebackCoordinator
     this.browserRuntime = infrastructure.browserRuntime
     this.configService = infrastructure.configService
     this.toolRegistry = infrastructure.toolRegistry
@@ -214,10 +236,11 @@ class AgentRunner {
           : [],
         autoMemoryEnabled: config.autoMemoryEnabled ?? true,
       })
+      const latestUserText = extractLatestUserTextFromMessages(messages) ?? ''
       const initialActiveToolCategories = activateToolCategoriesForTurnIntent({
         activeCategories: surfaceRunPolicy.initialActiveToolCategories,
         enabledCategories: surfaceRunPolicy.initialToolCategories,
-        userText: extractLatestUserTextFromMessages(messages) ?? '',
+        userText: latestUserText,
       })
       const codingSession = new CodingSessionTracker(
         surfaceRunPolicy.initialToolCategories,
@@ -257,88 +280,115 @@ class AgentRunner {
         abortController,
         execution: config.execution,
       }
-      const toolContext = this.contextHelper.buildToolContext({
-        abortController,
-        config: { ...config, sessionId, agentSurfaceId: surfaceProfile.id },
-        codingSession,
-        roleState: {
-          getAllowedToolNames: () => resolution.allowedTools,
-          getEnabledToolCategories: () => resolution.enabledToolCategories,
-          getResolution: () => resolution,
-        },
-        disabledToolNames: systemConfig.disabledToolNames,
-        memoryDomainService: this.memoryDomainService,
-        knowledgeDomainService: this.knowledgeDomainService,
-        devWorkbenchDomainService: this.devWorkbenchDomainService,
-        systemDomainService: this.systemDomainService,
-        workspaceRootService: this.workspaceRootService,
-        workspaceDomainService: this.workspaceDomainService,
-        workspaceKernelRegistry: this.workspaceKernelRegistry,
-        browserRuntime: this.browserRuntime,
-        execution: config.execution,
-        orchestrator,
-        query: async (task, opts) => this.query(task, toolContext, opts),
-        dispatchSubAgent: async (input) =>
-          this.subAgentDispatcher.dispatch({
-            input,
-            parentCtx: toolContext,
-            events,
-            config: dispatchConfig,
-          }),
-      })
-      // 把工具上下文注入追踪器，让提醒调度器可以按工具注册表派生当前可见工具名，
-      // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。
-      codingSession.attachToolContext(toolContext)
-      const contextStartedAt = Date.now()
-      events.emitState(ChatRuntimeEvents.phase('collecting-context'))
-      this.log.info('智能体上下文收集开始', {
-        sessionId,
-        agentSurfaceId: surfaceProfile.id,
-        hasProjectWorkspace,
-      })
-      const shouldCollectCodingContext =
-        !tinyRunProfileRequested && surfaceRunPolicy.shouldCollectCodingContext
-      const codingSignals = shouldCollectCodingContext
-        ? await this.codingContextCoordinator.collectSignals(messages, {
-            developerContext: config.developerContext,
-            thinkingDepth: config.thinkingDepth ?? systemConfig.thinkingDepth,
-          })
-        : null
-      this.log.info('智能体上下文收集结束', {
-        sessionId,
-        agentSurfaceId: surfaceProfile.id,
-        hasProjectWorkspace,
-        hasCodingSignals: !!codingSignals,
-        durationMs: Date.now() - contextStartedAt,
-      })
-      // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
-      const history: ModelMessage[] = [...messages]
-      // 删除 maxSteps 后，主循环唯一的自动兜底：整次执行的墙钟超时。
-      // 超时即中止，与手动停止走同一条链路（子智能体也随之取消）。
-      const executionDeadline = setTimeout(() => {
-        if (!abortController.signal.aborted) {
-          this.log.warn('执行墙钟超时已到达', {
-            sessionId,
-            deadlineMs: DefaultExecutionWallClockDeadlineMs,
-          })
-          abortController.abort()
-        }
-      }, DefaultExecutionWallClockDeadlineMs)
-      executionDeadline.unref?.()
+      let hostSandbox: Nullable<HostExecutionSandbox> = null
+      let workspaceSandbox: Nullable<WorkspaceSandbox> = null
+      let executionDeadline: Nullable<ReturnType<typeof setTimeout>> = null
       try {
-        // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表「一轮模型调用」：构提示词 -> 调 streamText -> 消费文本/工具 -> 写回 history。
-        const loopResult = await this.primaryAgentStreamLoop.execute({
-          history,
+        hostSandbox = await this.createPrimaryHostSandbox({
           config,
-          chatConfig: this.configService.chatConfig,
-          systemConfig,
-          abortController,
-          toolContext,
-          resolution,
-          codingSignals,
-          events,
-          consumeGuidance: options.consumeGuidance,
+          sessionId,
         })
+        workspaceSandbox = await this.tryCreatePrimaryWorkspaceSandbox({
+          config,
+          hasProjectWorkspace,
+          promptFeatures: requestedPromptFeatures,
+          sessionId,
+        })
+        const hostSandboxApi = this.createHostSandboxApi(hostSandbox)
+        const workspaceSandboxApi = workspaceSandbox
+          ? this.createWorkspaceSandboxApi(workspaceSandbox, 'primary')
+          : undefined
+        const toolContext = this.contextHelper.buildToolContext({
+          abortController,
+          config: { ...config, sessionId, agentSurfaceId: surfaceProfile.id },
+          codingSession,
+          roleState: {
+            getAllowedToolNames: () => resolution.allowedTools,
+            getEnabledToolCategories: () => resolution.enabledToolCategories,
+            getResolution: () => resolution,
+          },
+          disabledToolNames: systemConfig.disabledToolNames,
+          memoryDomainService: this.memoryDomainService,
+          knowledgeDomainService: this.knowledgeDomainService,
+          devWorkbenchDomainService: this.devWorkbenchDomainService,
+          systemDomainService: this.systemDomainService,
+          workspaceRootService: this.workspaceRootService,
+          workspaceDomainService: this.workspaceDomainService,
+          workspaceKernelRegistry: this.workspaceKernelRegistry,
+          workspaceSandbox: workspaceSandboxApi,
+          hostSandbox: hostSandboxApi,
+          browserRuntime: this.browserRuntime,
+          execution: config.execution,
+          orchestrator,
+          query: async (task, opts) => this.query(task, toolContext, opts),
+          dispatchSubAgent: async (input) =>
+            this.subAgentDispatcher.dispatch({
+              input,
+              parentCtx: toolContext,
+              events,
+              config: dispatchConfig,
+            }),
+        })
+        // 把工具上下文注入追踪器，让提醒调度器可以按工具注册表派生当前可见工具名，
+        // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。
+        codingSession.attachToolContext(toolContext)
+        const contextStartedAt = Date.now()
+        events.emitState(ChatRuntimeEvents.phase('collecting-context'))
+        this.log.info('智能体上下文收集开始', {
+          sessionId,
+          agentSurfaceId: surfaceProfile.id,
+          hasProjectWorkspace,
+        })
+        const shouldCollectCodingContext =
+          !tinyRunProfileRequested && surfaceRunPolicy.shouldCollectCodingContext
+        const codingSignals = shouldCollectCodingContext
+          ? await this.codingContextCoordinator.collectSignals(messages, {
+              developerContext: config.developerContext,
+              thinkingDepth: config.thinkingDepth ?? systemConfig.thinkingDepth,
+            })
+          : null
+        this.log.info('智能体上下文收集结束', {
+          sessionId,
+          agentSurfaceId: surfaceProfile.id,
+          hasProjectWorkspace,
+          hasCodingSignals: !!codingSignals,
+          durationMs: Date.now() - contextStartedAt,
+        })
+        // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
+        const history: ModelMessage[] = [...messages]
+        // 删除 maxSteps 后，主循环唯一的自动兜底：整次执行的墙钟超时。
+        // 超时即中止，与手动停止走同一条链路（子智能体也随之取消）。
+        executionDeadline = setTimeout(() => {
+          if (!abortController.signal.aborted) {
+            this.log.warn('执行墙钟超时已到达', {
+              sessionId,
+              deadlineMs: DefaultExecutionWallClockDeadlineMs,
+            })
+            abortController.abort()
+          }
+        }, DefaultExecutionWallClockDeadlineMs)
+        executionDeadline.unref?.()
+        // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表「一轮模型调用」：构提示词 -> 调 streamText -> 消费文本/工具 -> 写回 history。
+        const executeLoop = () =>
+          this.primaryAgentStreamLoop.execute({
+            history,
+            config,
+            chatConfig: this.configService.chatConfig,
+            systemConfig,
+            abortController,
+            toolContext,
+            resolution,
+            codingSignals,
+            events,
+            consumeGuidance: options.consumeGuidance,
+          })
+        const loopResult = workspaceSandbox
+          ? await this.workspaceRootService.runWithSandboxRoot(
+              sessionId,
+              workspaceSandbox.root,
+              executeLoop
+            )
+          : await executeLoop()
 
         // 执行结束后（无论完成/中断/出错）将最新授权状态存回注册表，供下次轮次恢复。
         const approvedNow = codingSession.getSessionApprovedToolCategories()
@@ -350,15 +400,167 @@ class AgentRunner {
         }
 
         if (loopResult.status === 'completed') {
+          if (workspaceSandbox) {
+            await this.writeBackWorkspaceSandbox(
+              workspaceSandbox,
+              'primary agent',
+              this.createWorkspaceSandboxWritebackVerifier(codingSession, 'primary agent')
+            )
+          }
           // 循环正常结束后补发 done，执行服务会据此完成 execution。
           events.emitRuntime(ChatRuntimeEvents.done())
         }
       } finally {
-        clearTimeout(executionDeadline)
+        if (executionDeadline) {
+          clearTimeout(executionDeadline)
+        }
+        if (workspaceSandbox) {
+          await this.workspaceSandboxService.cleanupSandbox(workspaceSandbox)
+        }
+        if (hostSandbox) {
+          await this.hostSandboxService.cleanupSandbox(hostSandbox)
+        }
         // 释放本次执行的子智能体派发计数，避免 dispatchCountByExecution 无界增长。
         this.subAgentDispatcher.clearExecution(config.execution?.executionId ?? sessionId)
       }
     })
+  }
+
+  private createPrimaryHostSandbox(args: {
+    config: AgentConfig
+    sessionId: string
+  }): Promise<HostExecutionSandbox> {
+    return this.hostSandboxService.createSandbox({
+      sessionId: args.sessionId,
+      ownerExecutionId: args.config.execution?.executionId ?? args.sessionId,
+      ownerAgentId: 'primary',
+    })
+  }
+
+  private createHostSandboxApi(current: HostExecutionSandbox): ToolHostSandboxApi {
+    return {
+      current,
+      createChildSandbox: (input) =>
+        this.hostSandboxService.createSandbox({
+          sessionId: input.sessionId ?? current.sessionId,
+          ownerExecutionId: input.ownerExecutionId,
+          ownerAgentId: input.ownerAgentId,
+          ownerTaskId: input.ownerTaskId,
+          parentSandboxId: input.parentSandboxId ?? current.id,
+        }),
+      cleanupSandbox: (sandbox) => this.hostSandboxService.cleanupSandbox(sandbox),
+    }
+  }
+
+  private async tryCreatePrimaryWorkspaceSandbox(args: {
+    config: AgentConfig
+    hasProjectWorkspace: boolean
+    promptFeatures: readonly ChatPromptFeatureId[]
+    sessionId: string
+  }): Promise<Nullable<WorkspaceSandbox>> {
+    if (!this.shouldUseWorkspaceSandbox(args)) return null
+
+    const sourceRoot = this.workspaceRootService.getExecutionRootPath(args.sessionId)
+    return this.workspaceSandboxService.createSandbox({
+      sourceRoot,
+      sessionId: args.sessionId,
+      ownerExecutionId: args.config.execution?.executionId ?? args.sessionId,
+      ownerAgentId: 'primary',
+    })
+  }
+
+  private shouldUseWorkspaceSandbox(args: {
+    hasProjectWorkspace: boolean
+    promptFeatures: readonly ChatPromptFeatureId[]
+  }): boolean {
+    if (!args.hasProjectWorkspace) return false
+
+    return args.promptFeatures.includes(WorkspaceSandboxPromptFeatureId)
+  }
+
+  private createWorkspaceSandboxApi(
+    current: WorkspaceSandbox,
+    mode: ToolWorkspaceSandboxApi['mode']
+  ): ToolWorkspaceSandboxApi {
+    return {
+      mode,
+      current,
+      createChildSandbox: (input) =>
+        this.workspaceSandboxService.createSandbox({
+          sourceRoot: input.sourceRoot ?? current.root,
+          sessionId: input.sessionId ?? current.sessionId,
+          ownerExecutionId: input.ownerExecutionId,
+          ownerAgentId: input.ownerAgentId,
+          ownerTaskId: input.ownerTaskId,
+          parentSandboxId: input.parentSandboxId ?? current.id,
+        }),
+      writeBackSandbox: (sandbox, verify) =>
+        this.workspaceWritebackCoordinator.writeBack({ sandbox, verify }),
+      cleanupSandbox: (sandbox) => this.workspaceSandboxService.cleanupSandbox(sandbox),
+    }
+  }
+
+  private async writeBackWorkspaceSandbox(
+    sandbox: WorkspaceSandbox,
+    owner: string,
+    verify: NonNullable<WorkspaceWritebackInput['verify']>
+  ): Promise<void> {
+    const result = await this.workspaceWritebackCoordinator.writeBack({ sandbox, verify })
+    if (result.status === 'applied' || result.status === 'noop') return
+
+    throw new AppError(
+      'VALIDATION',
+      `${owner} sandbox 写回失败：${result.status}`,
+      undefined,
+      {
+        sandboxId: sandbox.id,
+        changedPaths: result.changedPaths,
+        conflicts: result.conflicts,
+        verification: result.verification,
+        errorMessage: result.errorMessage,
+      }
+    )
+  }
+
+  private createWorkspaceSandboxWritebackVerifier(
+    codingSession: CodingSessionTracker,
+    owner: string
+  ): NonNullable<WorkspaceWritebackInput['verify']> {
+    return async ({ changedPaths }) => {
+      const snapshot = codingSession.getSnapshot()
+      const changedPathSummary = changedPaths.slice(0, 12).join(', ')
+      const logs = changedPathSummary ? [`changed paths: ${changedPathSummary}`] : []
+
+      if (!snapshot.hasWorkspaceEdits) return {
+          passed: false,
+          summary: `${owner} sandbox changed files but no workspace edit was recorded`,
+          logs,
+        }
+
+      if (snapshot.needsVerificationCommand) return {
+          passed: false,
+          summary: `${owner} workspace edits have not been verified after the latest changes`,
+          logs,
+        }
+
+      if (snapshot.activeVerificationFailure) return {
+          passed: false,
+          summary: `${owner} latest verification failed: ${snapshot.activeVerificationFailure.command}`,
+          logs: [...logs, ...snapshot.activeVerificationFailure.issues.slice(0, 5)],
+        }
+
+      if (snapshot.latestVerificationStatus !== 'passed') return {
+          passed: false,
+          summary: `${owner} latest verification status is ${snapshot.latestVerificationStatus ?? 'missing'}`,
+          logs,
+        }
+
+      return {
+        passed: true,
+        summary: `${owner} verified current workspace edits before sandbox writeback`,
+        logs,
+      }
+    }
   }
 
   private resolveRuntimePromptFeatures(args: {
@@ -382,6 +584,7 @@ class AgentRunner {
    *
    * 上下文隔离：在进入子循环前，为子智能体派生独立的编码会话追踪器，
    * 使并发子智能体之间、以及子与主之间的编辑/验证/去重/审批等易变运行态互不串味。
+   * 子循环成功结束后只把编辑/验证 snapshot 汇总回父线程，供 sandbox 写回门禁和提醒使用；
    * 工作区文件等持久副作用仍由共享服务与 WriteLeaseCoordinator 协调。
    */
   public async query(
@@ -392,24 +595,63 @@ class AgentRunner {
     const systemConfig = this.configService.systemConfig
     // 生产环境编码会话恒为真实编码会话追踪器，必走派生隔离；
     // 仅极简测试替身可能未实现 forkForSubAgent，此时回退为共享（不影响生产隔离）。
-    const subAgentParentCtx: ToolContext = {
+    let subAgentParentCtx: ToolContext = {
       ...parentCtx,
       codingSession: parentCtx.codingSession.forkForSubAgent?.() ?? parentCtx.codingSession,
     }
 
-    // 子智能体不直接向渲染进程推流，最终文本作为父工具调用的结果返回。
-    return this.queryLoop.execute({
-      task,
-      opts,
-      parentCtx: subAgentParentCtx,
-      chatConfig: this.configService.chatConfig,
-      systemConfig,
-      collectCodingContextSignals: (messages) =>
-        this.codingContextCoordinator.collectSignals(messages, {
-          developerContext: subAgentParentCtx.developerContext,
-          thinkingDepth: opts.runtimeOverride?.thinkingDepth ?? systemConfig.thinkingDepth,
-        }),
-    })
+    let childHostSandbox: Nullable<HostExecutionSandbox> = null
+    try {
+      if (parentCtx.hostSandbox) {
+        childHostSandbox = await parentCtx.hostSandbox.createChildSandbox({
+          sessionId: parentCtx.sessionId,
+          ownerExecutionId: parentCtx.execution?.executionId ?? parentCtx.sessionId,
+          ownerAgentId: opts.identity ?? opts.roleId ?? 'sub-agent',
+          ownerTaskId: task.slice(0, 120),
+          parentSandboxId: parentCtx.hostSandbox.current.id,
+        })
+        subAgentParentCtx = {
+          ...subAgentParentCtx,
+          hostSandbox: {
+            ...parentCtx.hostSandbox,
+            current: childHostSandbox,
+          },
+        }
+      }
+
+      // 子智能体不直接向渲染进程推流，最终文本作为父工具调用的结果返回。
+      const executeQuery = () =>
+        this.queryLoop.execute({
+          task,
+          opts,
+          parentCtx: subAgentParentCtx,
+          chatConfig: this.configService.chatConfig,
+          systemConfig,
+          collectCodingContextSignals: (messages) =>
+            this.codingContextCoordinator.collectSignals(messages, {
+              developerContext: subAgentParentCtx.developerContext,
+              thinkingDepth: opts.runtimeOverride?.thinkingDepth ?? systemConfig.thinkingDepth,
+            }),
+        })
+      const sandbox = subAgentParentCtx.workspaceSandbox?.current
+      const result = sandbox
+        ? await this.workspaceRootService.runWithSandboxRoot(
+            subAgentParentCtx.sessionId,
+            sandbox.root,
+            executeQuery
+          )
+        : await executeQuery()
+
+      if (subAgentParentCtx.codingSession !== parentCtx.codingSession) {
+        parentCtx.codingSession.mergeSnapshot?.(subAgentParentCtx.codingSession.getSnapshot())
+      }
+
+      return result
+    } finally {
+      if (childHostSandbox) {
+        await parentCtx.hostSandbox?.cleanupSandbox(childHostSandbox)
+      }
+    }
   }
 }
 

@@ -156,6 +156,7 @@ export function getManualTestPromptIcon(promptId: string): React.ReactNode {
 const PromptFeatureIconMap: Record<PromptFeatureIconId, ChatInputIconComponent> = {
   office: OfficeSuiteIcon,
   browser: ChromeBrowserIcon,
+  sandbox: ShieldCheckIcon,
   widget: ChartBarIcon,
   word: FileDocIcon,
   spreadsheet: FileXlsIcon,

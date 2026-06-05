@@ -96,6 +96,17 @@ interface ApprovedCodingCandidateSnapshot {
   recentEntry: string
 }
 
+interface ApprovedCodingSharedFields {
+  recentSessions: string[]
+  focusPaths: string[]
+  structuralPaths: string[]
+  verificationCommands: string[]
+  preferredToolFlow: string[]
+  symbolHints: string[]
+  outcomeHighlights: string[]
+  approvedSessionIds: string[]
+}
+
 /**
  * 记忆应用服务。
  *
@@ -739,42 +750,16 @@ class MemoryService {
     snapshot: ApprovedCodingCandidateSnapshot,
     existingMemory: Nullable<MemoryRecord>
   ): MemoryUpsertInput {
-    const recentSessions = this.mergeRecentEntries(existingMemory, snapshot.recentEntry)
-    const focusPaths = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'focusPaths'),
-      [...snapshot.changedPaths, ...snapshot.structuralPaths],
-      ApprovedCodingPathLimit
-    )
-    const structuralPaths = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'structuralPaths'),
-      snapshot.structuralPaths,
-      ApprovedCodingPathLimit
-    )
-    const verificationCommands = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'verificationCommands'),
-      snapshot.verificationCommands,
-      ApprovedCodingCommandLimit
-    )
-    const preferredToolFlow = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'preferredToolFlow'),
-      snapshot.suggestedToolFlow,
-      6
-    )
-    const symbolHints = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'symbolHints'),
-      snapshot.symbolHints,
-      ApprovedCodingSymbolLimit
-    )
-    const outcomeHighlights = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'outcomeHighlights'),
-      snapshot.assistantOutcome ? [this.truncateText(snapshot.assistantOutcome, 400)] : [],
-      ApprovedCodingOutcomeLimit
-    )
-    const approvedSessionIds = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'approvedSessionIds'),
-      [snapshot.sessionId],
-      ApprovedCodingRecentSessionLimit
-    )
+    const {
+      recentSessions,
+      focusPaths,
+      structuralPaths,
+      verificationCommands,
+      preferredToolFlow,
+      symbolHints,
+      outcomeHighlights,
+      approvedSessionIds,
+    } = this.buildApprovedCodingSharedFields(snapshot, existingMemory)
     const title = this.truncateText(`项目：${snapshot.projectName}`, 96)
     const content = [
       `工作区\n${snapshot.workspaceRoot}`,
@@ -846,42 +831,16 @@ class MemoryService {
     snapshot: ApprovedCodingCandidateSnapshot,
     existingMemory: Nullable<MemoryRecord>
   ): MemoryUpsertInput {
-    const recentSessions = this.mergeRecentEntries(existingMemory, snapshot.recentEntry)
-    const focusPaths = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'focusPaths'),
-      [...snapshot.changedPaths, ...snapshot.structuralPaths],
-      ApprovedCodingPathLimit
-    )
-    const structuralPaths = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'structuralPaths'),
-      snapshot.structuralPaths,
-      ApprovedCodingPathLimit
-    )
-    const verificationCommands = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'verificationCommands'),
-      snapshot.verificationCommands,
-      ApprovedCodingCommandLimit
-    )
-    const preferredToolFlow = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'preferredToolFlow'),
-      snapshot.suggestedToolFlow,
-      6
-    )
-    const symbolHints = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'symbolHints'),
-      snapshot.symbolHints,
-      ApprovedCodingSymbolLimit
-    )
-    const outcomeHighlights = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'outcomeHighlights'),
-      snapshot.assistantOutcome ? [this.truncateText(snapshot.assistantOutcome, 400)] : [],
-      ApprovedCodingOutcomeLimit
-    )
-    const approvedSessionIds = this.mergeStringValues(
-      this.readStringArrayMetadata(existingMemory, 'approvedSessionIds'),
-      [snapshot.sessionId],
-      ApprovedCodingRecentSessionLimit
-    )
+    const {
+      recentSessions,
+      focusPaths,
+      structuralPaths,
+      verificationCommands,
+      preferredToolFlow,
+      symbolHints,
+      outcomeHighlights,
+      approvedSessionIds,
+    } = this.buildApprovedCodingSharedFields(snapshot, existingMemory)
     const title = this.truncateText(`任务：${snapshot.task}`, 96)
     const content = [
       `任务\n${snapshot.task}`,
@@ -951,6 +910,50 @@ class MemoryService {
           },
         ],
       }),
+    }
+  }
+
+  private buildApprovedCodingSharedFields(
+    snapshot: ApprovedCodingCandidateSnapshot,
+    existingMemory: Nullable<MemoryRecord>
+  ): ApprovedCodingSharedFields {
+    return {
+      recentSessions: this.mergeRecentEntries(existingMemory, snapshot.recentEntry),
+      focusPaths: this.mergeStringValues(
+        this.readStringArrayMetadata(existingMemory, 'focusPaths'),
+        [...snapshot.changedPaths, ...snapshot.structuralPaths],
+        ApprovedCodingPathLimit
+      ),
+      structuralPaths: this.mergeStringValues(
+        this.readStringArrayMetadata(existingMemory, 'structuralPaths'),
+        snapshot.structuralPaths,
+        ApprovedCodingPathLimit
+      ),
+      verificationCommands: this.mergeStringValues(
+        this.readStringArrayMetadata(existingMemory, 'verificationCommands'),
+        snapshot.verificationCommands,
+        ApprovedCodingCommandLimit
+      ),
+      preferredToolFlow: this.mergeStringValues(
+        this.readStringArrayMetadata(existingMemory, 'preferredToolFlow'),
+        snapshot.suggestedToolFlow,
+        6
+      ),
+      symbolHints: this.mergeStringValues(
+        this.readStringArrayMetadata(existingMemory, 'symbolHints'),
+        snapshot.symbolHints,
+        ApprovedCodingSymbolLimit
+      ),
+      outcomeHighlights: this.mergeStringValues(
+        this.readStringArrayMetadata(existingMemory, 'outcomeHighlights'),
+        snapshot.assistantOutcome ? [this.truncateText(snapshot.assistantOutcome, 400)] : [],
+        ApprovedCodingOutcomeLimit
+      ),
+      approvedSessionIds: this.mergeStringValues(
+        this.readStringArrayMetadata(existingMemory, 'approvedSessionIds'),
+        [snapshot.sessionId],
+        ApprovedCodingRecentSessionLimit
+      ),
     }
   }
 

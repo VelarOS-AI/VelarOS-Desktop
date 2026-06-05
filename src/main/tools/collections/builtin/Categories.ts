@@ -31,6 +31,7 @@ import {
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 
+import { AppError } from '@shared/error'
 import type {
   ToolCategoryDomainId,
   ToolCategoryId,
@@ -2661,13 +2662,12 @@ export async function runToolBatch(
       message: 'ContextOS 批量工具发现已处理。',
     }
 
-  const shouldPlanReplacement =
+  if (
     input.action === 'plan' ||
     input.action === 'import' ||
     input.action === 'replace' ||
     input.action === 'remove'
-
-  if (shouldPlanReplacement) {
+  ) {
     const replaceInput = toolSpaceReplaceSchema.parse({
       op: 'replace',
       pageIn: input.action === 'remove' ? [] : resolved.resolvedPageIn,
@@ -2699,18 +2699,9 @@ export async function runToolBatch(
     }
   }
 
-  return {
-    action: input.action,
-    dryRun,
-    filters: summarizeToolBatchFilters(input, resolved),
-    queryResults: resolved.queryResults,
-    matchedPages,
-    groupedByCategory,
-    resolvedPageIn: resolved.resolvedPageIn,
-    resolvedPageOut: resolved.resolvedPageOut,
-    missingPageIds: resolved.missingPageIds,
-    blockedBy: [],
-    nextTurnHint: 'tool_batch 已解析批量目标；批量替换会在后续任务实现。',
-    message: 'ContextOS 批量工具管理已处理。',
-  }
+  const unsupportedAction: never = input.action
+  throw new AppError(
+    'VALIDATION',
+    `Unsupported tool_batch action: ${String(unsupportedAction)}`
+  )
 }

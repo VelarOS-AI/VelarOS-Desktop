@@ -32,10 +32,18 @@ interface MemoryCurationWriteResult {
   records: MemoryRecord[]
 }
 
+interface MemoryCurationModelDraftObject {
+  memories?: unknown
+  drafts?: unknown
+  [key: string]: unknown
+}
+
+type MemoryCurationModelOutput = string | MemoryCurationModelDraftObject
+
 type MemoryCurationModelAdapter = (input: {
   prompt: string
   abortSignal: AbortSignal
-}) => Promise<string>
+}) => Promise<MemoryCurationModelOutput>
 
 interface MemoryCurationPipelineOptions {
   modelAdapter?: MemoryCurationModelAdapter
@@ -48,6 +56,8 @@ type MemoryCurationUpsertInput = MemoryUpsertInput
 export type {
   CuratedMemoryDraft,
   MemoryCurationModelAdapter,
+  MemoryCurationModelDraftObject,
+  MemoryCurationModelOutput,
   MemoryCurationPipelineOptions,
   MemoryCurationUpsertInput,
   MemoryCurationWriteOptions,

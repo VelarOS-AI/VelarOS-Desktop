@@ -10,6 +10,7 @@ import { test } from 'bun:test'
 
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
 
+import { runToolBatch } from '../../../main/tools/collections/builtin/Categories'
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
 import { structureToolDescriptionForModel } from '../../../main/tools/ToolDescription'
@@ -74,6 +75,22 @@ Reflect.set(globalThis, 'Log', {
     error: () => undefined,
   }),
 })
+
+const staleToolBatchImplementationText = /后续任务实现|待实现/
+
+function stringifyToolResult(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (value instanceof Error) return `${value.name}\n${value.message}\n${value.stack ?? ''}`
+  if (typeof value !== 'object') return String(value)
+  if (Array.isArray(value)) return value.map(stringifyToolResult).join('\n')
+
+  return Object.values(value as Record<string, unknown>).map(stringifyToolResult).join('\n')
+}
+
+function assertNoStaleToolBatchImplementationText(value: unknown): void {
+  assert.doesNotMatch(stringifyToolResult(value), staleToolBatchImplementationText)
+}
 
 test('tool surface switching is no longer exposed as a standalone builtin control tool', () => {
   assert.equal(Object.hasOwn(builtinTools, 'switch_tool_surface_profile'), false)
@@ -333,7 +350,7 @@ test('tool_list_names returns catalog tool names without schema payloads', async
       categoryIds: ['general', 'workspace-inspect'],
     },
     {
-      listTools: (scope: string) => [
+      listTools: (_scope: string) => [
         { name: 'tool_request', categoryId: 'general', description: 'Request tools' },
         {
           name: 'velaros_workspace_read',
@@ -917,6 +934,125 @@ test('tool_batch read returns schema previews for multiple tool pages', async ()
   assert.equal(result.readResult.pages[0]?.id, 'tool:call_tool_with_timeout')
   assert.deepEqual(result.readResult.missingIds, ['tool:missing_tool'])
   assert.ok(result.readResult.pages[0]?.inputSchema)
+})
+
+test('tool_batch actions do not expose stale implementation fallback text', async () => {
+  const createContext = () => {
+    const enabledCategories = new Set<ToolCategoryId>(['general', 'system-control'])
+    const loadedToolNames = new Set<string>(['tool_batch'])
+
+    return {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => [...enabledCategories],
+        getBudgetOverrideToolNames: () => [...loadedToolNames],
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.add(category))
+          return [...enabledCategories]
+        },
+        disableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.delete(category))
+          return [...enabledCategories]
+        },
+        enableToolNames: (toolNames: string[]) => {
+          toolNames.forEach((toolName) => loadedToolNames.add(toolName))
+          return [...loadedToolNames]
+        },
+        disableToolNames: (toolNames: string[]) => {
+          toolNames.forEach((toolName) => loadedToolNames.delete(toolName))
+          return [...loadedToolNames]
+        },
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_batch', 'reveal_path'],
+      describeToolInputSchema: (toolName: string) =>
+        toolName === 'reveal_path'
+          ? {
+              profileId: 'guided',
+              description: 'Reveal a path.',
+              schema: { type: 'object', properties: { path: { type: 'string' } } },
+            }
+          : null,
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: enabledCategories.has('general'),
+          tools: [{ name: 'tool_batch', description: 'Batch manager.', permissions: [] }],
+        },
+        {
+          category: {
+            id: 'system-control',
+            label: '系统控制',
+            description: '系统控制。',
+            toolOs: { domain: 'system', defaultState: 'needs_setup' },
+          },
+          enabled: enabledCategories.has('system-control'),
+          tools: [
+            { name: 'reveal_path', description: 'Reveal a path.', permissions: ['system:open'] },
+          ],
+        },
+      ],
+    } as any
+  }
+
+  const supportedInputs: Array<Parameters<typeof builtinTools.tool_batch.execute>[0]> = [
+    { action: 'plan', categoryIds: ['system-control'], reason: 'Check batch plan' },
+    { action: 'discover', categoryIds: ['system-control'], reason: 'Discover batch tools' },
+    {
+      action: 'read',
+      pageIds: ['tool:reveal_path'],
+      detail: 'schema_preview',
+      reason: 'Read batch tool schemas',
+    },
+    { action: 'import', categoryIds: ['system-control'], reason: 'Import batch tools' },
+    {
+      action: 'replace',
+      pageIn: ['tool:reveal_path'],
+      reason: 'Replace batch tool pages',
+    },
+    { action: 'remove', categoryIds: ['system-control'], reason: 'Remove batch tools' },
+  ]
+
+  for (const input of supportedInputs) {
+    const result = await builtinTools.tool_batch.execute(input, createContext())
+    assertNoStaleToolBatchImplementationText(result)
+  }
+
+  let unknownActionError: unknown = null
+  try {
+    const result = await runToolBatch(createContext(), {
+      action: 'unknown',
+      queries: [],
+      categoryIds: ['system-control'],
+      domainIds: [],
+      toolOsStates: [],
+      pageIds: [],
+      pageIn: [],
+      pageOut: [],
+      kinds: ['tool', 'capability', 'plugin'],
+      detail: 'brief',
+      maxMatchesPerQuery: 4,
+      maxToolsPerCategory: 12,
+      dryRun: false,
+      reason: 'Exercise runtime unreachable branch',
+    } as any)
+
+    assertNoStaleToolBatchImplementationText(result)
+  } catch (error) {
+    unknownActionError = error
+  }
+
+  assert.ok(
+    unknownActionError,
+    'unknown tool_batch action should not return a normal fallback result'
+  )
+  assertNoStaleToolBatchImplementationText(unknownActionError)
+  assert.match(
+    String((unknownActionError as Error).message),
+    /unknown|unsupported|unreachable|未知/i
+  )
 })
 
 test('tool_read describes loadable capability pages without control-role reflection wording', async () => {
@@ -3606,6 +3742,39 @@ test('show_user_action_cards defaults non-blocking cards to a 20 second timeout'
 
   assert.equal(result.userActionCards[0]?.timeoutMs, 20_000)
   assert.equal(result.userActionCards[1]?.timeoutMs, 5_000)
+})
+
+test('show_user_action_cards treats blocking cards as concurrency unsafe', () => {
+  assert.equal(
+    builtinTools.show_user_action_cards.isConcurrencySafe?.({
+      cards: [
+        {
+          title: '提示',
+          description: '非阻塞提示卡。',
+          tone: 'info',
+          icon: 'info',
+          blocking: false,
+          actions: [],
+        },
+      ],
+    }),
+    true
+  )
+  assert.equal(
+    builtinTools.show_user_action_cards.isConcurrencySafe?.({
+      cards: [
+        {
+          title: '确认',
+          description: '需要用户确认。',
+          tone: 'warning',
+          icon: 'warning',
+          blocking: true,
+          actions: [{ kind: 'acknowledge', label: '确认', disableAfterClick: false }],
+        },
+      ],
+    }),
+    false
+  )
 })
 
 test('show_user_action_cards returns a generic blocking prompt feature card', async () => {

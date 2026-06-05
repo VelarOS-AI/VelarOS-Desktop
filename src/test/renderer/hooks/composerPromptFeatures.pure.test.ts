@@ -33,3 +33,7 @@ test('active plugin chips keep prompt feature order across Office children and o
     'browser',
   ])
 })
+
+test('workspace sandbox experiment appears as an active plugin chip when selected', () => {
+  assert.deepEqual(activePluginIds(['workspace-sandbox']), ['workspace-sandbox'])
+})

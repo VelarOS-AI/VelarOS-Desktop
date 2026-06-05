@@ -869,6 +869,7 @@ export const zhCNMessages = {
     'composerBrowserControlMode_screen-first': '屏幕驱动优先',
     'composerBrowserControlMode_screen-first_hint':
       '每次浏览器操作后等待页面稳定并自动把截图带给下一步模型，适合强视觉和可见鼠标操作。',
+    composerPluginWorkspaceSandbox: '工作区沙箱（实验）',
     composerPluginWidget: 'Widget',
     composerQueueTitle: '引导队列',
     composerQueueCount: '{count} 项',
@@ -2456,6 +2457,9 @@ export const zhCNMessages = {
       'memory:write': '记忆写入',
     },
     toolNames: {
+      dispatch_agent: '派发子 Agent',
+      tool_request: '申请工具能力',
+      tool_list_names: '列出工具名',
       tool_batch: '批量工具管理',
       tool_map: '工具地图',
       tool_find: '查找工具',
@@ -2630,6 +2634,9 @@ export const zhCNMessages = {
       switch_run_profile: '切换运行模式',
     },
     toolDescriptions: {
+      dispatch_agent: '并行派发独立子 Agent 执行子任务，完成后返回摘要。',
+      tool_request: '向会话工具分配器申请下一轮需要的工具能力。',
+      tool_list_names: '列出工具名和分类范围，不返回工具 schema 或长描述。',
       tool_batch:
         '批量发现、读取、导入、替换或移除 ContextOS 工具页，并保留 ToolOS 授权和下一轮生效规则。',
       tool_map: '展开 ContextOS 工具地图，查看工具状态、依赖、摘要和激活路径。',

@@ -114,7 +114,9 @@ class WorkspaceAuthorization {
       args.sessionId,
       this.resolveMutationAuthorizationPath(args, input) || undefined
     )
-    const wasActive = args.workspaceRootService.getActiveRootPath(args.sessionId) === rootPath
+    const activeRoot = args.workspaceRootService.getActiveRootPath(args.sessionId)
+    const executionRoot = this.resolveExecutionRootPath(args)
+    const wasActive = activeRoot === rootPath || executionRoot === rootPath
 
     // 变更类操作要求目标根已激活；否则引导先切换/加入。
     if (wasActive) return this.buildWorkspaceAuthorizationDecision({
@@ -198,6 +200,19 @@ class WorkspaceAuthorization {
     return args.workspaceRootService.isPathInSessionWorkspace(args.sessionId, rootPath)
       ? 'low'
       : 'high'
+  }
+
+  private resolveExecutionRootPath(args: WorkspaceAuthorizationArgs): Nullable<string> {
+    const service = args.workspaceRootService as WorkspaceRootService & {
+      getExecutionRootPath?: (sessionId?: string) => string
+    }
+    if (!service.getExecutionRootPath) return null
+
+    try {
+      return service.getExecutionRootPath(args.sessionId)
+    } catch {
+      return null
+    }
   }
 
   private resolveMutationAuthorizationPath(

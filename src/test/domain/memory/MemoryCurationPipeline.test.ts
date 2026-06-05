@@ -168,6 +168,62 @@ test('merge policy exposes summary and content merge helpers', () => {
   )
 })
 
+test('memory curation pipeline accepts structured model draft objects', async () => {
+  const savedInputs: MemoryUpsertInput[] = []
+  const pipeline = new MemoryCurationPipeline(
+    {
+      searchMemories: async () => [],
+      upsertMemory: async (input: MemoryUpsertInput) => {
+        savedInputs.push(input)
+        return createMemoryRecord(input)
+      },
+    } as any,
+    {
+      modelAdapter: async () =>
+        ({
+          memories: [
+            {
+              kind: 'project',
+              memoryCategory: 'procedural',
+              memorySubtype: 'procedure',
+              title: '结构化整理输出',
+              summary: '模型 adapter 可以直接返回结构化对象。',
+              content: 'Pipeline 应直接消费结构化 memories 对象，不再依赖文本 JSON 解析。',
+              tags: ['memory', 'structured'],
+              confidence: 0.91,
+              sensitivity: 'internal',
+              metadataPatch: {
+                mergeKey: 'project:/repo/app:structured-curation',
+              },
+            },
+          ],
+        }) as any,
+      now: () => 789,
+    }
+  )
+
+  await pipeline.upsertCuratedMemory(
+    {
+      kind: MemoryKinds.PROJECT,
+      title: '原始整理输入',
+      content: '原始内容：记忆整理应该支持结构化输出。',
+      metadata: { workspaceRoot: '/repo/app' },
+    },
+    {
+      useModelCuration: true,
+      curationSource: 'test',
+    }
+  )
+
+  assert.equal(savedInputs.length, 1)
+  assert.equal(savedInputs[0]?.title, '结构化整理输出')
+  assert.equal(savedInputs[0]?.metadata?.['memoryTemplateVersion'], 1)
+  assert.equal(savedInputs[0]?.metadata?.['memoryCategory'], 'procedural')
+  assert.equal(savedInputs[0]?.metadata?.['memorySubtype'], 'procedure')
+  assert.equal(savedInputs[0]?.metadata?.['confidence'], 0.91)
+  assert.equal(savedInputs[0]?.metadata?.['mergeKey'], 'project:/repo/app:structured-curation')
+})
+
 function createMemoryRecord(
   input: MemoryUpsertInput,
   id = input.id ?? 'memory-id'

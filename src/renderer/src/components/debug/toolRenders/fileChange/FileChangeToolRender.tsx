@@ -120,8 +120,12 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
 }
 
 function getErrorMessage(error: unknown, fallback = ''): string {
-  const message = isObject(error) ? (error as Record<string, unknown>).message : null
-  return readFirstString(error, message) ?? fallback
+  const messageRecord = isObject(error) ? (error as Record<string, unknown>) : null
+  return (
+    (isString(error) && !error.trim().isBlank ? error : null) ??
+    readStringPreserveOuterWhitespace(messageRecord, 'message') ??
+    fallback
+  )
 }
 
 function isZhLocale(locale: string): boolean {

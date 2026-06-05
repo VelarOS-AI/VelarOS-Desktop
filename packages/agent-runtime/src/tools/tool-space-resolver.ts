@@ -104,6 +104,7 @@ interface ToolSpaceResolverContext {
   requiresToolCategoryApproval?: (categoryId: ToolCategoryId) => boolean
   requestToolCategoryAccess?: unknown
   getCurrentVisibleToolNames(): string[]
+  listCapabilityPages?: () => ToolCapabilityPage[]
   listTools?: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
   listToolCategories(scope?: ToolAvailabilityScope): ToolCategoryOverview[]
 }
@@ -743,12 +744,19 @@ function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolS
 }
 
 function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
-  const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames())
+  const capabilityPages = ctx.listCapabilityPages?.()
+  const visibleToolNames = capabilityPages
+    ? new Set<string>()
+    : new Set(ctx.getCurrentVisibleToolNames())
   const catalog = resolveCatalog(ctx)
-  const runtimeTools = resolveRuntimeTools(ctx, catalog)
+  const runtimeTools = capabilityPages ? [] : resolveRuntimeTools(ctx, catalog)
   const runtimeAvailableTools = new Set(runtimeTools.map((tool) => tool.name))
   const runtimeAvailableCategories = new Set(
-    runtimeTools.map((tool) => tool.categoryId).filter(isPresent)
+    capabilityPages
+      ? capabilityPages
+          .filter((page) => page.availability !== 'unavailable')
+          .map((page) => page.categoryId)
+      : runtimeTools.map((tool) => tool.categoryId).filter(isPresent)
   )
   const cards: ToolSpacePage[] = []
 
@@ -777,21 +785,27 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
         })
       )
     }
-    for (const tool of entry.tools) {
-      cards.push(
-        createToolPage({
-          tool,
-          categoryId: entry.category.id,
-          categoryEnabled,
-          categoryAllowed,
-          categoryAccessAllowed: access.allowed,
-          categoryUnavailableReason: access.reason,
-          requiresApproval,
-          runtimeAvailable: runtimeAvailableTools.has(tool.name),
-          visibleToolNames,
-        })
-      )
+    if (!capabilityPages) {
+      for (const tool of entry.tools) {
+        cards.push(
+          createToolPage({
+            tool,
+            categoryId: entry.category.id,
+            categoryEnabled,
+            categoryAllowed,
+            categoryAccessAllowed: access.allowed,
+            categoryUnavailableReason: access.reason,
+            requiresApproval,
+            runtimeAvailable: runtimeAvailableTools.has(tool.name),
+            visibleToolNames,
+          })
+        )
+      }
     }
+  }
+
+  if (capabilityPages) {
+    cards.push(...buildToolSpacePagesFromCapabilities(capabilityPages))
   }
 
   const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures())
