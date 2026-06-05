@@ -91,6 +91,16 @@ test('running inline notice shows granular runtime phases', () => {
   assert.equal(notice?.text, '构建提示词 · 第 1 轮 · 13秒')
 })
 
+test('running inline notice shows the tool preparation phase independently', () => {
+  const notice = getChatInlineNoticeMeta(
+    createRuntime({ teamPhase: 'preparing-tools' as TeamExecutionPhase }),
+    t,
+    { now }
+  )
+
+  assert.equal(notice?.text, '准备工具 · 第 1 轮 · 13秒')
+})
+
 test('running inline notice keeps seconds visible after elapsed time reaches a minute', () => {
   const notice = getChatInlineNoticeMeta(createRuntime({ teamPhase: null, activeTurn: null }), t, {
     liveTraceSummary: '处理中',

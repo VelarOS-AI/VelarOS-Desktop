@@ -72,8 +72,10 @@ function completedSession(question: string, answer: string) {
   return completedSessionWithTurns([[question, answer]])
 }
 
-test('buildAutoMemoryRequestPlan skips short low-value greetings', () => {
-  const plan = buildAutoMemoryRequestPlan(completedSession('你好', '你好！有什么我可以帮你的吗？'))
+test('buildAutoMemoryRequestPlan skips before the automatic memory window is full', () => {
+  const plan = buildAutoMemoryRequestPlan(
+    completedSession('记住我以后默认用中文回答', '好的，我会记住这个偏好。')
+  )
 
   assert.equal(plan, null)
 })
@@ -89,47 +91,33 @@ test('buildAutoMemoryRequestPlan skips when session auto memory is disabled', ()
   assert.equal(plan, null)
 })
 
-test('buildAutoMemoryRequestPlan skips greetings even when assistant introduces itself', () => {
-  const plan = buildAutoMemoryRequestPlan(
-    completedSession('你好', '你好，我是 Codex，可以帮你写代码、运行命令、排查项目问题。')
-  )
-
-  assert.equal(plan, null)
-})
-
-test('buildAutoMemoryRequestPlan allows short explicit memory signals', () => {
-  const plan = buildAutoMemoryRequestPlan(
-    completedSession('记住我以后默认用中文回答', '好的，我会记住这个偏好。')
-  )
-
-  assert.ok(plan)
-  assert.equal(plan.input.trigger, 'model')
-  assert.equal(plan.input.userMessageId, 'user-1')
-  assert.equal(plan.input.assistantMessageId, 'assistant-1')
-  assert.equal(plan.input.conversationTurnCount, 1)
-})
-
-test('buildAutoMemoryRequestPlan allows short non-coding task decisions', () => {
-  const plan = buildAutoMemoryRequestPlan(
-    completedSession(
-      '会议结论：以后客户周报默认用表格列出风险、负责人和截止时间。',
-      '好的，这个周报格式约定后续可以复用。'
-    )
-  )
-
-  assert.ok(plan)
-  assert.equal(plan.input.conversationTurnCount, 1)
-})
-
 test('buildAutoMemoryRequestPlan skips explicit no-memory requests', () => {
   const plan = buildAutoMemoryRequestPlan(
-    completedSession('不要把这个临时测试写入记忆', '好的，不会保存这次临时测试。')
+    completedSessionWithTurns([
+      ['记录项目背景', '当前项目是 VelarOS。'],
+      ['记录任务状态', '自动记忆正在重构。'],
+      ['记录验证方式', '后续会运行 targeted tests。'],
+      ['不要把这个临时测试写入记忆', '好的，不会保存这次临时测试。'],
+    ])
   )
 
   assert.equal(plan, null)
 })
 
-test('buildAutoMemoryRequestPlan skips medium project updates before extraction interval', () => {
+test('buildAutoMemoryRequestPlan skips sensitive windows before model calls', () => {
+  const plan = buildAutoMemoryRequestPlan(
+    completedSessionWithTurns([
+      ['记录项目背景', '当前项目是 VelarOS。'],
+      ['记录任务状态', '自动记忆正在重构。'],
+      ['记录验证方式', '后续会运行 targeted tests。'],
+      ['临时 token 是 api_key: sk-abcdefghijklmnop', '这看起来像敏感凭据。'],
+    ])
+  )
+
+  assert.equal(plan, null)
+})
+
+test('buildAutoMemoryRequestPlan skips project updates before extraction window', () => {
   const plan = buildAutoMemoryRequestPlan(
     completedSessionWithTurns([
       ['修复登录异常，检查 src/auth/session.ts', '定位到 session 初始化问题，执行 bun test 通过。'],
@@ -141,7 +129,7 @@ test('buildAutoMemoryRequestPlan skips medium project updates before extraction 
   assert.equal(plan, null)
 })
 
-test('buildAutoMemoryRequestPlan allows periodic project extraction at interval', () => {
+test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', () => {
   const plan = buildAutoMemoryRequestPlan(
     completedSessionWithTurns([
       ['修复登录异常，检查 src/auth/session.ts', '定位到 session 初始化问题，执行 bun test 通过。'],
@@ -155,9 +143,44 @@ test('buildAutoMemoryRequestPlan allows periodic project extraction at interval'
   )
 
   assert.ok(plan)
+  assert.equal(plan.key, 'session-auto-memory:user-1:assistant-4')
+  assert.equal(plan.input.trigger, 'model')
   assert.equal(plan.input.conversationTurnCount, 4)
-  assert.equal(plan.input.userMessageId, 'user-4')
+  assert.equal(plan.input.userMessageId, 'user-1')
   assert.equal(plan.input.assistantMessageId, 'assistant-4')
+  assert.deepEqual(plan.input.sourceMessageIds, [
+    'user-1',
+    'assistant-1',
+    'user-2',
+    'assistant-2',
+    'user-3',
+    'assistant-3',
+    'user-4',
+    'assistant-4',
+  ])
+  assert.match(plan.input.question, /第 1 轮用户：\n修复登录异常/)
+  assert.match(plan.input.question, /第 4 轮用户：\n修复工作台异常/)
+  assert.match(plan.input.answer, /第 1 轮助手：\n定位到 session 初始化问题/)
+  assert.match(plan.input.answer, /第 4 轮助手：\n根因是事件流状态没有复位/)
+})
+
+test('buildAutoMemoryRequestPlan truncates long window turns before model request', () => {
+  const longQuestion = `${'用户上下文'.repeat(300)}QUESTION_TAIL`
+  const longAnswer = `${'助手回答'.repeat(500)}ANSWER_TAIL`
+  const plan = buildAutoMemoryRequestPlan(
+    completedSessionWithTurns([
+      [longQuestion, longAnswer],
+      [longQuestion, longAnswer],
+      [longQuestion, longAnswer],
+      [longQuestion, longAnswer],
+    ])
+  )
+
+  assert.ok(plan)
+  assert.ok(plan.input.question.length < 4_500)
+  assert.ok(plan.input.answer.length < 6_500)
+  assert.doesNotMatch(plan.input.question, /QUESTION_TAIL/)
+  assert.doesNotMatch(plan.input.answer, /ANSWER_TAIL/)
 })
 
 test('buildAutoMemoryRequestPlan uses completed QA turns instead of raw message count', () => {

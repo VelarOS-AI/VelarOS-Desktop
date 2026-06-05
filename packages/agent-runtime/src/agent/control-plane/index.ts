@@ -29,3 +29,35 @@ export type { BuildPromptRunPlanInput } from './PromptRunPlanner'
 export { promptRunPlanner, PromptRunPlanner } from './PromptRunPlanner'
 export type { PlanRecoveryRunInput } from './RecoveryRunPlanner'
 export { recoveryRunPlanner, RecoveryRunPlanner } from './RecoveryRunPlanner'
+export type {
+  ToolAllocatorAdvisor,
+  ToolAllocatorAdvisorInput,
+  ToolAllocatorAdvisorResult,
+  ToolAllocatorAdvisorState,
+  ToolAllocatorCatalog,
+  ToolAllocatorCatalogCategory,
+  ToolAllocatorCatalogTool,
+  SessionToolAllocatorOptions,
+  SessionToolAllocatorPlan,
+  SessionToolAllocatorPlanInput,
+  ToolAllocatorDeniedRequest,
+  ToolAllocatorOperation,
+  ToolAllocatorRequest,
+} from './SessionToolAllocator'
+export {
+  DefaultToolAllocatorBaselineToolNames,
+  sessionToolAllocator,
+  SessionToolAllocator,
+} from './SessionToolAllocator'
+export type {
+  ModelToolAllocatorAdvisorOptions,
+  ModelToolAllocatorGenerateText,
+  ModelToolAllocatorGenerateTextInput,
+  ModelToolAllocatorRuntime,
+} from './ToolAllocatorModelAdvisor'
+export {
+  buildAdvisorUserPrompt,
+  ModelToolAllocatorAdvisor,
+  ModelToolAllocatorAdvisorSystemPrompt,
+  parseAdvisorResult,
+} from './ToolAllocatorModelAdvisor'

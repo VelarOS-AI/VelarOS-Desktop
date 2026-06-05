@@ -173,9 +173,11 @@ function createToolRegistry() {
   } as any
 }
 
-function createEvents(turnContexts: StreamTurnContextPayload[] = []) {
+function createEvents(turnContexts: StreamTurnContextPayload[] = [], runtimeEvents: any[] = []) {
   return {
-    emitRuntime: () => undefined,
+    emitRuntime: (payload: any) => {
+      runtimeEvents.push(payload)
+    },
     emitTurnContext: (payload: StreamTurnContextPayload) => {
       turnContexts.push(payload)
     },
@@ -187,13 +189,25 @@ function createEvents(turnContexts: StreamTurnContextPayload[] = []) {
   } as any
 }
 
-function createLoop(turnRunner: any) {
+function createNoopToolAllocatorAdvisor() {
+  return {
+    configure: () => undefined,
+    advise: async () => ({
+      grantedCategoryIds: [],
+      grantedToolNames: [],
+      message: 'noop advisor',
+    }),
+  }
+}
+
+function createLoop(turnRunner: any, createToolAllocatorAdvisor: any = createNoopToolAllocatorAdvisor) {
   return new SoloStreamLoop(
     createRuntimeHelper(),
     turnRunner,
     new AgentHistoryHelper(),
     createRunContextHelper(),
-    createToolRegistry()
+    createToolRegistry(),
+    createToolAllocatorAdvisor
   )
 }
 
@@ -296,4 +310,67 @@ test('SoloStreamLoop retries forced discovery once when the model ignores toolCh
   assert.equal(streamTurnCalls.length, 2)
   assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
   assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_find')
+})
+
+test('SoloStreamLoop invokes the isolated tool allocator advisor before the main model turn', async () => {
+  const streamTurnCalls: any[] = []
+  const advisorCalls: any[] = []
+  const runtimeConfigurations: any[] = []
+  const runtimeEvents: any[] = []
+  const turnContexts: StreamTurnContextPayload[] = []
+  const turnRunner = {
+    executeStreamTurn: async (args: any) => {
+      streamTurnCalls.push(args)
+      return { hasToolUse: false }
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(turnRunner, () => ({
+    configure: (runtime: any) => {
+      runtimeConfigurations.push(runtime)
+    },
+    advise: async (input: any) => {
+      advisorCalls.push(input)
+      return {
+        grantedCategoryIds: ['workspace-edit'],
+        grantedToolNames: [],
+        message: 'advisor granted workspace edit',
+      }
+    },
+  }))
+
+  const result = await loop.execute(
+    createExecuteArgs(
+      [{ role: 'user', content: '修改文件' }],
+      createToolContext(),
+      createEvents(turnContexts, runtimeEvents)
+    )
+  )
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(runtimeConfigurations.length, streamTurnCalls.length)
+  assert.equal(advisorCalls.length, streamTurnCalls.length)
+  assert.equal(advisorCalls[0].latestUserText, '修改文件')
+  assert.ok(
+    streamTurnCalls[0]?.allowTools.includes(WorkspaceKernelToolNames.applyEdit)
+  )
+  assert.deepEqual(turnContexts[0]?.toolAllocatorTelemetry, {
+    advisorCalled: true,
+    advisorMessage: 'advisor granted workspace edit',
+    advisorError: null,
+    fuseTripped: false,
+    fuseMessage: null,
+    grantedCategoryIds: ['workspace-edit'],
+    grantedToolCount: 1,
+    deniedRequests: [],
+  })
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(turnContexts[0]?.toolAllocatorTelemetry ?? {}, 'catalog'),
+    false
+  )
+  const emittedPhases = runtimeEvents
+    .filter((event) => event.kind === 'phase')
+    .map((event) => event.teamPhase)
+  assert.ok(emittedPhases.includes('preparing-tools'))
+  assert.ok(emittedPhases.indexOf('preparing-tools') < emittedPhases.indexOf('building-prompt'))
 })

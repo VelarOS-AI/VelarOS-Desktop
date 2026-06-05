@@ -12,6 +12,7 @@ import {
   CompactionSummaryInstruction,
   CompactionSummaryMarker,
 } from './contextOSMessage'
+import { isInternalFollowUpMessage } from './internalMessages'
 import { HistoryMessages } from './messages'
 import {
   isReplayUnsafeAssistantMessage,
@@ -28,6 +29,20 @@ interface HistorySanitizationResult {
   history: ModelMessage[]
   removedMessages: number
   changedMessages: number
+  issues: HistorySanitizationIssue[]
+}
+
+interface HistorySanitizationIssue {
+  kind:
+    | 'orphan-tool-result'
+    | 'unsafe-assistant-message'
+    | 'missing-tool-results'
+  messageIndex: number
+  role: ModelMessage['role']
+  removedMessages: number
+  reason: string
+  toolCallIds?: string[]
+  missingToolCallIds?: string[]
 }
 
 interface HistoryCompactionResult {
@@ -38,6 +53,7 @@ interface HistoryCompactionResult {
   removedMessages: number
   passes: number
   keptRecentTurns: number
+  /** 已压缩时表示实际压缩后的 percent；未压缩时保留触发策略的参考目标。 */
   targetPercent: number
 }
 
@@ -49,6 +65,7 @@ interface HistoryCompactionCandidate {
 
 interface HistoryCompactionPolicy {
   triggerPercent?: LooseOptional<number>
+  /** 兼容缺页降级调用的策略字段；最大回收算法不会以该值作为停止条件。 */
   targetPercent?: LooseOptional<number>
 }
 
@@ -63,6 +80,41 @@ interface SemanticCompactionPlan {
   estimatedBefore: ContextUsageEstimate
 }
 
+interface SemanticSummaryValidationResult {
+  valid: boolean
+  anchors: string[]
+  missingAnchors: string[]
+}
+
+const MaxSemanticSummaryAnchors = 16
+const FileAnchorPattern =
+  /\b[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|css|scss|html|toml|yaml|yml|sql|py|rb|go|rs|java|kt|swift|sh)\b/g
+const CommandAnchorPatterns = [
+  /\b(?:bun|npm|pnpm|yarn)\s+(?:run\s+)?[A-Za-z0-9_./:-]+(?:\s+[A-Za-z0-9_./:=@-]+){0,5}/g,
+  /\b(?:pytest|jest|vitest|tsc|cargo\s+test|go\s+test)\b(?:\s+[A-Za-z0-9_./:=@-]+){0,5}/g,
+]
+const CommandAnchorStopWords = new Set([
+  'and',
+  'or',
+  'then',
+  'as',
+  'with',
+  'before',
+  'after',
+  'passed',
+  'failed',
+  'success',
+  'succeeded',
+  'timed',
+  'timeout',
+  'it',
+  'was',
+  'were',
+  'is',
+  'in',
+  'for',
+])
+
 /**
  * 历史辅助器：模型消息历史的“清洗 + 压缩”双层保险。
  *
@@ -71,12 +123,12 @@ interface SemanticCompactionPlan {
  *   清洗流程负责修复工具调用与工具结果配对错乱、回放不安全的推理段、
  *   以及超长二进制内容；这一步是请求模型前的强制前置。
  * - 当估算的上下文使用率超过 `ContextUsageCompactionPercent` 时，
- *   触发历史压缩：将较老轮次折叠成压缩摘要系统消息，
- *   保留最近若干轮原文，直到估算用量低于 `ContextUsageCompactionPercent`。
+ *   触发历史压缩：将较老 conversation 折叠成压缩摘要系统消息，
+ *   保留最近两个外部用户 conversation 原文，并选择可产生最大回收的确定性候选。
  *
  * 整轮流程：
- *   清洗历史 → 估算上下文用量 → 若超阈值则压缩历史，
- *   并通过有限轮二分逼近目标用量 → 由调用方更新历史引用。
+ *   清洗历史 → 估算上下文用量 → 若超阈值则一次性压缩到固定保留下限
+ *   → 由调用方更新历史引用。
  *
  * 与外部协作：
  * - 智能体运行时辅助器在每个轮次开始前调用压缩流程；
@@ -85,16 +137,13 @@ interface SemanticCompactionPlan {
 class HistoryHelper {
   /** 触发压缩的上限百分比，达到该值开始压缩。 */
   private readonly highWatermarkPercent = ContextUsageHighWatermarkPercent
-  /** 压缩目标百分比：压缩后应落到该值以下。 */
+  /** 历史压缩触发水位；触发后会最大化回收，而不是压到某个固定目标即停止。 */
   private readonly compactionPercent = ContextUsageCompactionPercent
   /**
-   * 至少保留的最近 turn 数。设为 2 是为了在工具输出大、单轮就触发 compaction 的场景里
-   * 保留上一轮的"问题语境 + 工具结果"，避免被压缩成只剩当前轮的孤儿状态——模型很难
-   * 仅凭 summary + 当前 turn 重建出"我刚才在追的是什么"。
+   * 至少保留的最近外部 conversation 数。conversation 以真实用户消息为边界，
+   * legacy/internal follow-up 不单独计数，避免一次用户会话中的内部续跑挤掉真实上下文。
    */
-  private readonly minRecentTurnsToKeep = 2
-  /** compaction 二分逼近的最大次数，避免极端情况下死循环。 */
-  private readonly maxCompactionPasses = 6
+  private readonly minRecentConversationsToKeep = 2
   private readonly messageHelper = new HistoryMessages()
   private readonly summaryHelper = new HistorySummary(this.messageHelper)
 
@@ -112,10 +161,7 @@ class HistoryHelper {
   }
 
   public getCompactionTargetPercent(): number {
-    return Math.max(
-      Math.min(this.highWatermarkPercent, this.compactionPercent - 5),
-      1,
-    )
+    return this.compactionPercent
   }
 
   public sanitizeHistory(
@@ -126,6 +172,7 @@ class HistoryHelper {
     const sanitized: ModelMessage[] = []
     let removedMessages = 0
     let changedMessages = 0
+    const issues: HistorySanitizationIssue[] = []
     let stableLength = 0
     const pushSanitized = (message: ModelMessage): void => {
       const result = sanitizeModelMessage(message, {
@@ -147,11 +194,27 @@ class HistoryHelper {
 
       if (message.role === 'tool') {
         removedMessages += 1
+        issues.push({
+          kind: 'orphan-tool-result',
+          messageIndex: index,
+          role: message.role,
+          removedMessages: 1,
+          reason: 'tool result message appeared without a preceding assistant tool-call group',
+          toolCallIds: this.messageHelper.extractToolResultIds(message),
+        })
         continue
       }
 
       if (message.role === 'assistant' && isReplayUnsafeAssistantMessage(message)) {
         removedMessages += 1
+        issues.push({
+          kind: 'unsafe-assistant-message',
+          messageIndex: index,
+          role: message.role,
+          removedMessages: 1,
+          reason: 'assistant message is unsafe for provider replay and was removed',
+          toolCallIds: this.messageHelper.extractAssistantToolCallIds(message),
+        })
         stableLength = sanitized.length
         continue
       }
@@ -182,7 +245,17 @@ class HistoryHelper {
 
       const hasAllResults = toolCallIds.every((toolCallId) => resultIds.has(toolCallId))
       if (!hasAllResults) {
-        removedMessages += (sanitized.length - stableLength) + collectedMessages.length
+        const removedGroupMessages = (sanitized.length - stableLength) + collectedMessages.length
+        removedMessages += removedGroupMessages
+        issues.push({
+          kind: 'missing-tool-results',
+          messageIndex: index,
+          role: message.role,
+          removedMessages: removedGroupMessages,
+          reason: 'assistant tool-call group was removed because one or more tool-results were missing',
+          toolCallIds,
+          missingToolCallIds: toolCallIds.filter((toolCallId) => !resultIds.has(toolCallId)),
+        })
         sanitized.length = stableLength
         index = nextIndex - 1
         continue
@@ -199,6 +272,7 @@ class HistoryHelper {
         history: sanitized,
         removedMessages,
         changedMessages,
+        issues,
       }
 
     const budgeted = sanitizeModelHistory(sanitized, options)
@@ -207,6 +281,7 @@ class HistoryHelper {
       history: budgeted.changedMessages > 0 ? budgeted.history : sanitized,
       removedMessages,
       changedMessages: changedMessages + budgeted.changedMessages,
+      issues,
     }
   }
 
@@ -231,41 +306,15 @@ class HistoryHelper {
         targetPercent,
       }
 
-    let currentHistory = history
-    let currentEstimate = estimatedBefore
-    let passes = 0
-    let keptRecentTurns = 0
+    const candidate = this.buildCompactionCandidate(
+      model,
+      systemPrompt,
+      history,
+      estimatedBefore,
+      options,
+    )
 
-    while (
-      passes < this.maxCompactionPasses
-      && currentEstimate.percent > targetPercent
-    ) {
-      const candidate = this.buildCompactionCandidate(
-        model,
-        systemPrompt,
-        currentHistory,
-        currentEstimate,
-        targetPercent,
-        options,
-      )
-      if (!candidate) {
-        break
-      }
-
-      const madeProgress =
-        candidate.estimatedAfter.estimatedTokens < currentEstimate.estimatedTokens
-        || candidate.history.length < currentHistory.length
-      if (!madeProgress) {
-        break
-      }
-
-      currentHistory = candidate.history
-      currentEstimate = candidate.estimatedAfter
-      keptRecentTurns = candidate.keptRecentTurns
-      passes += 1
-    }
-
-    if (!passes) return {
+    if (!candidate) return {
         compacted: false,
         history,
         estimatedBefore,
@@ -278,18 +327,18 @@ class HistoryHelper {
 
     return {
       compacted: true,
-      history: currentHistory,
+      history: candidate.history,
       estimatedBefore,
-      estimatedAfter: currentEstimate,
-      removedMessages: Math.max(history.length - currentHistory.length, 0),
-      passes,
-      keptRecentTurns,
-      targetPercent,
+      estimatedAfter: candidate.estimatedAfter,
+      removedMessages: Math.max(history.length - candidate.history.length, 0),
+      passes: 1,
+      keptRecentTurns: candidate.keptRecentTurns,
+      targetPercent: candidate.estimatedAfter.percent,
     }
   }
 
   /**
-   * 为语义级压缩构建计划：尽量多折叠（仅保留 minRecentTurnsToKeep 个最近 turn），
+   * 为语义级压缩构建计划：尽量多折叠（仅保留最近两个外部 conversation），
    * 给出待折叠的较老消息、需保留的最近消息、规则摘要种子和当前估算。
    * 无可折叠的较老 turn 时返回 null（调用方应放弃语义压缩）。
    */
@@ -301,13 +350,13 @@ class HistoryHelper {
   ): Nullable<SemanticCompactionPlan> {
     const existingSummarySections =
       this.summaryHelper.extractExistingCompactionSummarySections(history)
-    const turns = this.splitHistoryIntoTurns(
+    const turns = this.splitHistoryIntoConversations(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message)),
     )
-    if (turns.length <= this.minRecentTurnsToKeep) return null
+    if (turns.length <= this.minRecentConversationsToKeep) return null
 
-    const olderTurns = turns.slice(0, turns.length - this.minRecentTurnsToKeep)
-    const recentTurns = turns.slice(-this.minRecentTurnsToKeep)
+    const olderTurns = turns.slice(0, turns.length - this.minRecentConversationsToKeep)
+    const recentTurns = turns.slice(-this.minRecentConversationsToKeep)
     const olderMessages = olderTurns.flatMap((turn) => turn.messages)
     if (olderMessages.isEmpty) return null
 
@@ -315,7 +364,7 @@ class HistoryHelper {
       olderMessages,
       recentMessages: recentTurns.flatMap((turn) => turn.messages),
       ruleSummary: this.summaryHelper.buildCompactionSummary(existingSummarySections, olderTurns),
-      keptRecentTurns: this.minRecentTurnsToKeep,
+      keptRecentTurns: this.minRecentConversationsToKeep,
       estimatedBefore: this.estimateContextUsage(model, systemPrompt, history, options),
     }
   }
@@ -337,6 +386,33 @@ class HistoryHelper {
       },
       ...recentMessages,
     ]
+  }
+
+  /**
+   * 语义摘要是模型产物，不能只因“更短”就采纳。这里校验规则摘要里的强锚点
+   * （文件路径、文件名、验证/构建命令）是否仍逐字可见；缺失时调用方应回落规则压缩。
+   */
+  public validateSemanticSummary(
+    ruleSummary: Nullable<string>,
+    semanticSummary: string,
+  ): SemanticSummaryValidationResult {
+    const anchors = this.extractSemanticSummaryAnchors(ruleSummary)
+    if (anchors.isEmpty) return {
+        valid: true,
+        anchors,
+        missingAnchors: [],
+      }
+
+    const haystack = this.normalizeSemanticSummaryAnchorText(semanticSummary)
+    const missingAnchors = anchors.filter((anchor) =>
+      !haystack.includes(this.normalizeSemanticSummaryAnchorText(anchor))
+    )
+
+    return {
+      valid: missingAnchors.isEmpty,
+      anchors,
+      missingAnchors,
+    }
   }
 
   public buildFallbackHistory(history: ModelMessage[]): ModelMessage[] {
@@ -364,13 +440,13 @@ class HistoryHelper {
     ]
   }
 
-  private splitHistoryIntoTurns(history: ModelMessage[]): AgentHistoryTurn[] {
-    const turns: AgentHistoryTurn[] = []
+  private splitHistoryIntoConversations(history: ModelMessage[]): AgentHistoryTurn[] {
+    const conversations: AgentHistoryTurn[] = []
     let currentMessages: ModelMessage[] = []
 
     history.forEach((message) => {
-      if (message.role === 'user' && !currentMessages.isEmpty) {
-        turns.push({ messages: currentMessages })
+      if (this.isConversationStartMessage(message) && !currentMessages.isEmpty) {
+        conversations.push({ messages: currentMessages })
         currentMessages = []
       }
 
@@ -378,10 +454,14 @@ class HistoryHelper {
     })
 
     if (!currentMessages.isEmpty) {
-      turns.push({ messages: currentMessages })
+      conversations.push({ messages: currentMessages })
     }
 
-    return turns
+    return conversations
+  }
+
+  private isConversationStartMessage(message: ModelMessage): boolean {
+    return message.role === 'user' && !isInternalFollowUpMessage(message)
   }
 
   private buildCompactionCandidate(
@@ -389,12 +469,11 @@ class HistoryHelper {
     systemPrompt: string,
     history: ModelMessage[],
     estimatedBefore: ContextUsageEstimate,
-    targetPercent: number,
     options: EstimateContextUsageOptions,
   ): Nullable<HistoryCompactionCandidate> {
     const existingSummarySections =
       this.summaryHelper.extractExistingCompactionSummarySections(history)
-    const turns = this.splitHistoryIntoTurns(
+    const turns = this.splitHistoryIntoConversations(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message))
     )
     if (turns.isEmpty) return null
@@ -402,13 +481,13 @@ class HistoryHelper {
     const maxKeepRecentTurns = this.summaryHelper.hasSummarySections(existingSummarySections)
       ? turns.length
       : turns.length - 1
-    if (maxKeepRecentTurns < this.minRecentTurnsToKeep) return null
+    if (maxKeepRecentTurns < this.minRecentConversationsToKeep) return null
 
     let strongestReduction: Nullable<HistoryCompactionCandidate> = null
 
     for (
       let keepRecentTurns = maxKeepRecentTurns;
-      keepRecentTurns >= this.minRecentTurnsToKeep;
+      keepRecentTurns >= this.minRecentConversationsToKeep;
       keepRecentTurns -= 1
     ) {
       const olderTurns = turns.slice(0, Math.max(turns.length - keepRecentTurns, 0))
@@ -444,8 +523,6 @@ class HistoryHelper {
         keptRecentTurns: keepRecentTurns,
       }
 
-      if (estimatedAfter.percent <= targetPercent) return candidate
-
       if (!strongestReduction || this.isStrongerReductionCandidate(candidate, strongestReduction)) {
         strongestReduction = candidate
       }
@@ -475,14 +552,66 @@ class HistoryHelper {
 
     return this.getCompactionTargetPercent()
   }
+
+  private extractSemanticSummaryAnchors(ruleSummary: Nullable<string>): string[] {
+    if (!isPresent(ruleSummary) || ruleSummary.isBlank) return []
+
+    const anchors: string[] = []
+    const addAnchor = (value: string): void => {
+      const normalized = this.normalizeSemanticSummaryAnchorText(value)
+      if (!normalized || anchors.includes(normalized)) return
+
+      anchors.push(normalized)
+    }
+
+    for (const match of ruleSummary.matchAll(FileAnchorPattern)) {
+      addAnchor(match[0])
+    }
+    CommandAnchorPatterns.forEach((pattern) => {
+      for (const match of ruleSummary.matchAll(pattern)) {
+        addAnchor(this.trimSemanticSummaryCommandAnchor(match[0]))
+      }
+    })
+
+    return anchors.slice(0, MaxSemanticSummaryAnchors)
+  }
+
+  private normalizeSemanticSummaryAnchorText(value: string): string {
+    return value
+      .replace(/[`'"“”‘’]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
+
+  private trimSemanticSummaryCommandAnchor(value: string): string {
+    const normalized = this.normalizeSemanticSummaryAnchorText(value)
+      .replace(/[.,;，。；]+$/g, '')
+    const tokens = normalized.split(' ').filter(Boolean)
+    if (tokens.length <= 2) return normalized
+
+    const first = tokens[0]?.toLowerCase()
+    const second = tokens[1]?.toLowerCase()
+    const minimumCommandTokens =
+      first && ['bun', 'npm', 'pnpm', 'yarn'].includes(first) && second === 'run'
+        ? 3
+        : 2
+    const stopIndex = tokens.findIndex((token, index) =>
+      index >= minimumCommandTokens
+      && CommandAnchorStopWords.has(token.replace(/[.,;，。；]+$/g, '').toLowerCase())
+    )
+    const selected = stopIndex >= 0 ? tokens.slice(0, stopIndex) : tokens
+    return selected.join(' ').replace(/[.,;，。；]+$/g, '')
+  }
 }
 
 export type {
   ContextUsageEstimate,
   HistoryCompactionPolicy,
   HistoryCompactionResult,
+  HistorySanitizationIssue,
   HistorySanitizationResult,
   SemanticCompactionPlan,
+  SemanticSummaryValidationResult,
 }
 export { HistoryHelper }
 export { HistoryHelper as AgentHistoryHelper }

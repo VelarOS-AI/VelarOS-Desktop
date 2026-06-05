@@ -30,6 +30,7 @@ import {
   CodingSessionVerificationHelper,
   CodingToolCallDeduper,
 } from '../coding'
+import type { ToolAllocatorRequest } from './control-plane'
 import type {
   CodingSessionSnapshot,
   ReminderCapabilityResolver,
@@ -132,6 +133,7 @@ class CodingSessionTracker {
   private readonly activeToolCategories: Set<ToolCategoryId>
   private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
   private readonly budgetOverrideToolNames = new Set<string>()
+  private readonly pendingToolAllocatorRequests: ToolAllocatorRequest[] = []
   private readonly allowedToolCategories: LooseOptional<Set<ToolCategoryId>>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
@@ -783,6 +785,24 @@ class CodingSessionTracker {
     })
 
     return this.getBudgetOverrideToolNames()
+  }
+
+  public enqueueToolAllocatorRequest(request: ToolAllocatorRequest): number {
+    this.pendingToolAllocatorRequests.push({
+      ...request,
+      operations: [...request.operations],
+      targets: request.targets ? [...request.targets] : undefined,
+    })
+    return this.pendingToolAllocatorRequests.length
+  }
+
+  public drainToolAllocatorRequests(): ToolAllocatorRequest[] {
+    const drained = this.pendingToolAllocatorRequests.splice(0)
+    return drained.map((request) => ({
+      ...request,
+      operations: [...request.operations],
+      targets: request.targets ? [...request.targets] : undefined,
+    }))
   }
 
   /** 已就“缺页（被预算换出）”上报过的 page-in 工具名，避免每轮重复刷屏。 */

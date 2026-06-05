@@ -7,6 +7,7 @@ export type AutoVerificationMode = 'off' | 'remind' | 'quick' | 'standard'
 export type TeamExecutionPhase =
   | 'creating-task'
   | 'collecting-context'
+  | 'preparing-tools'
   | 'building-prompt'
   | 'requesting-model'
   | 'preparing'

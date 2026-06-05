@@ -1,8 +1,10 @@
 export type {
   ContextUsageEstimate,
   HistoryCompactionResult,
+  HistorySanitizationIssue,
   HistorySanitizationResult,
   SemanticCompactionPlan,
+  SemanticSummaryValidationResult,
 } from './compaction'
 export {
   AgentHistoryHelper,

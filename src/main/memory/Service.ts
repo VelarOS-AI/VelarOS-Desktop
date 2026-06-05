@@ -4,11 +4,7 @@ import { basename } from 'node:path'
 import { generateText, Output as AiOutput } from 'ai'
 import { z } from 'zod'
 
-import {
-  analyzeAutoMemoryValue,
-  AutoMemoryShortConversationTurnLimit,
-  shouldTriggerAutoMemoryExtraction,
-} from '@velaros/core/memory/autoMemoryHeuristics'
+import { analyzeAutoMemorySafety } from '@velaros/core/memory/autoMemoryHeuristics'
 import {
   buildMemoryTemplateMetadata,
   MemoryTemplateSensitivityLevels,
@@ -226,7 +222,7 @@ class MemoryService {
     const trigger = input.trigger ?? 'manual'
     const allowSkip = trigger === 'model'
     const cheapSkipReason = allowSkip
-      ? this.getCheapAutoMemorySkipReason(input, question, answer)
+      ? this.getCheapAutoMemorySkipReason(question, answer)
       : null
     if (cheapSkipReason) return {
         skipped: true,
@@ -255,6 +251,7 @@ class MemoryService {
     const source = `chat:${input.sessionId.trim() || 'unknown'}`
     const tags = this.normalizeTags(['chat', 'qa', 'chat-qa-summary', ...draft.tags])
     const generatedAt = Date.now()
+    const evidenceMessageIds = this.normalizeEvidenceMessageIds(input)
     const result = await this.memoryCurationService.upsertCuratedMemory(
       {
         kind: MemoryKinds.SESSION,
@@ -284,13 +281,11 @@ class MemoryService {
           subtype: draft.memorySubtype,
           confidence: normalizedConfidence,
           sensitivity: draft.sensitivity,
-          evidence: draft.metadataPatch?.evidence ?? [
-            {
-              type: 'chat-message',
-              sessionId: input.sessionId,
-              messageIds: [input.userMessageId, input.assistantMessageId],
-            },
-          ],
+          evidence: this.buildChatQaMemoryEvidence(
+            input.sessionId,
+            evidenceMessageIds,
+            draft.metadataPatch?.evidence
+          ),
           mergeKey: draft.metadataPatch?.mergeKey,
         }),
       },
@@ -354,7 +349,7 @@ class MemoryService {
     return this.memoryDomainService.optimizeVectorStore()
   }
 
-  /** 使用模型生成聊天问答记忆草稿，失败时回退本地摘要。 */
+  /** 使用模型生成聊天问答或自动记忆窗口草稿，失败时回退本地摘要。 */
   private async generateChatQaMemoryDraft(
     question: string,
     answer: string,
@@ -385,12 +380,11 @@ class MemoryService {
   }
 
   private getCheapAutoMemorySkipReason(
-    input: MemoryCreateFromChatQaInput,
     question: string,
     answer: string
   ): Nullable<string> {
-    const valueAnalysis = analyzeAutoMemoryValue(question, answer)
-    switch (valueAnalysis.skipReason) {
+    const safetyAnalysis = analyzeAutoMemorySafety(question, answer)
+    switch (safetyAnalysis.skipReason) {
       case 'explicit-no-memory':
         return '用户明确要求不要自动记忆，已跳过本轮写入。'
       case 'sensitive-secret':
@@ -399,38 +393,38 @@ class MemoryService {
         break
     }
 
-    const conversationTurnCount = this.getAutoMemoryConversationTurnCount(input)
-    if (!valueAnalysis.shouldAttempt) return this.isCheapAutoMemoryConversationShort(input)
-        ? '短会话未检测到稳定可复用信息，已跳过自动记忆。'
-        : '未检测到稳定可复用信息，已跳过本轮写入。'
-
-    if (
-      this.isCheapAutoMemoryConversationShort(input) &&
-      !shouldTriggerAutoMemoryExtraction(valueAnalysis, toOptional(conversationTurnCount))
-    ) return '短会话未检测到稳定可复用信息，已跳过自动记忆。'
-
-    if (
-      isNumber(conversationTurnCount) &&
-      !shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount)
-    ) return '未达到自动记忆提炼阈值，已跳过本轮写入。'
-
     return null
   }
 
-  private getAutoMemoryConversationTurnCount(input: MemoryCreateFromChatQaInput): Nullable<number> {
-    if (isNumber(input.conversationTurnCount)) return input.conversationTurnCount
+  private normalizeEvidenceMessageIds(input: MemoryCreateFromChatQaInput): string[] {
+    const sourceMessageIds = input.sourceMessageIds
+      ?.map((messageId) => messageId.trim())
+      .filter((messageId) => !messageId.isBlank)
 
-    if (isNumber(input.conversationMessageCount)) return Math.floor(input.conversationMessageCount / 2)
+    if (sourceMessageIds && !sourceMessageIds.isEmpty) return [...new Set(sourceMessageIds)]
 
-    return null
+    return [input.userMessageId, input.assistantMessageId]
+      .map((messageId) => messageId.trim())
+      .filter((messageId) => !messageId.isBlank)
   }
 
-  private isCheapAutoMemoryConversationShort(input: MemoryCreateFromChatQaInput): boolean {
-    if (isNumber(input.conversationTurnCount)) return input.conversationTurnCount < AutoMemoryShortConversationTurnLimit
+  private buildChatQaMemoryEvidence(
+    sessionId: string,
+    messageIds: string[],
+    modelEvidence: unknown
+  ): JsonObject[] {
+    const authoritativeEvidence: JsonObject = {
+      type: 'chat-message',
+      sessionId,
+      messageIds,
+    }
+    const modelEvidenceItems = isArray(modelEvidence)
+      ? modelEvidence
+          .filter((item): item is JsonObject => isRecord(item))
+          .filter((item) => item['type'] !== 'chat-message')
+      : []
 
-    if (isNumber(input.conversationMessageCount)) return input.conversationMessageCount < AutoMemoryShortConversationTurnLimit * 2
-
-    return false
+    return [authoritativeEvidence, ...modelEvidenceItems].slice(0, 8)
   }
 
   /** 调用模型生成结构化 JSON 草稿。 */
@@ -441,9 +435,9 @@ class MemoryService {
     const result = await generateText({
       model: args.model,
       system: [
-        '你是一个记忆整理助手，负责把一次用户问题和模型回答提炼成可长期复用的记忆。',
+        '你是一个记忆整理助手，负责把聊天问答或连续多轮对话窗口提炼成可长期复用的记忆。',
         '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
-        '使用原问答的主要语言输出。',
+        '使用原始对话的主要语言输出。',
       ].join('\n'),
       messages: [
         {
@@ -454,7 +448,8 @@ class MemoryService {
       output: AiOutput.object({
         schema: ChatQaMemoryDraftOutputSchema,
         name: 'chat_qa_memory_draft',
-        description: 'A structured long-term memory draft extracted from a single chat QA turn.',
+        description:
+          'A structured long-term memory draft extracted from a chat QA turn or multi-turn automatic memory window.',
       }),
       maxRetries: AiSdkMaxRetries,
     })
@@ -466,8 +461,8 @@ class MemoryService {
   private buildChatQaSummaryPrompt(question: string, answer: string, allowSkip: boolean): string {
     return [
       allowSkip
-        ? '请先判断下面这一次问答是否值得写入长期记忆；只有稳定、可复用的信息才写入。'
-        : '请为下面这一次问答生成一条记忆。',
+        ? '请先判断下面这段聊天问答或连续多轮对话窗口是否值得写入长期记忆；只有稳定、可复用的信息才写入。'
+        : '请为下面这段聊天问答或连续多轮对话窗口生成一条记忆。',
       '',
       '成熟记忆系统通常把内容分为 semantic（事实/偏好/关系）、episodic（有结果的经历/会话）、procedural（规则/流程/操作方式）。请按这个口径判断，而不是只看是否修改了文件；会议、写作、研究、产品、业务、个人偏好和项目任务都可能有价值。',
       '',
@@ -488,10 +483,10 @@ class MemoryService {
       '',
       '返回格式：{"shouldRemember":true,"skipReason":"","title":"...","summary":"...","content":"...","tags":["..."],"memoryCategory":"semantic","memorySubtype":"qa_summary","confidence":0.82,"sensitivity":"internal","metadataPatch":{"evidence":[{"type":"chat-message"}],"mergeKey":"..."}}',
       '',
-      '用户问题：',
+      '用户消息或窗口用户侧内容：',
       this.truncateText(question, ChatQaSummaryMaxQuestionChars),
       '',
-      '模型回答：',
+      '助手回答或窗口助手侧内容：',
       this.truncateText(answer, ChatQaSummaryMaxAnswerChars),
     ].join('\n')
   }

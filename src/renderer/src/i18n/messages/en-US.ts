@@ -1987,6 +1987,7 @@ export const enUSMessages = {
     awaitingInput: 'Awaiting input',
     phaseCreatingTask: 'Creating task',
     phaseCollectingContext: 'Collecting context',
+    phasePreparingTools: 'Preparing tools',
     phaseBuildingPrompt: 'Building prompt',
     phaseRequestingModel: 'Requesting model',
     phasePreparing: 'Preparing',

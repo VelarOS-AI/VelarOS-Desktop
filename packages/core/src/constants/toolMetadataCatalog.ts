@@ -92,6 +92,8 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
+  metadataEntry('tool_request', toolSpaceMethodMetadata(0, 'tool-catalog')),
+  metadataEntry('tool_list_names', toolSpaceMethodMetadata(1, 'tool-catalog')),
   metadataEntry('tool_reflect', toolSpaceMethodMetadata(1, 'tool-reflect')),
   metadataEntry('tool_batch', toolSpaceMethodMetadata(2, 'tool-catalog')),
   metadataEntry('tool_map', toolSpaceMethodMetadata(3, 'tool-map')),

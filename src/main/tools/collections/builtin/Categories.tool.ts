@@ -1,4 +1,8 @@
-import type { z } from 'zod'
+import { z } from 'zod'
+
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
+
+import type { ToolCategoryId } from '@shared/types'
 
 import { defineVelaTool } from '../../ToolTypes'
 
@@ -13,6 +17,150 @@ import {
   toolSpaceReplaceMethodSchema,
   toolSpaceSchema,
 } from './Categories'
+
+const toolAllocatorOperationSchema = z.enum([
+  'read',
+  'edit',
+  'execute',
+  'web',
+  'browser',
+  'office',
+  'memory',
+  'knowledge',
+  'system',
+  'code-intelligence',
+  'workspace',
+])
+
+const toolRequestSchema = z.object({
+  intent: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .describe('需要工具分配器满足的能力意图；描述要完成什么，不要猜具体工具 schema。'),
+  operations: z
+    .array(toolAllocatorOperationSchema)
+    .min(1)
+    .max(8)
+    .describe('需要的能力类型；工具分配器会映射到实际工具分类并在下一轮发放。'),
+  targets: z
+    .array(z.string().trim().min(1).max(500))
+    .max(12)
+    .default([])
+    .describe('可选目标路径、网址、产物类型或系统对象，用于帮助工具分配器判断范围。'),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .describe('为什么当前基础工具不足以完成任务。'),
+}).strict()
+
+const toolListNameCategorySchema = z.enum(
+  Object.keys(ToolCategoryDefinitions).sort() as [ToolCategoryId, ...ToolCategoryId[]]
+)
+
+const toolListNamesSchema = z.object({
+  scope: z
+    .enum(['catalog', 'all', 'enabled'])
+    .default('catalog')
+    .describe('列名范围：catalog=注册目录，all=当前运行态可用全集，enabled=本轮可执行工具。'),
+  categoryIds: z
+    .array(toolListNameCategorySchema)
+    .max(12)
+    .default([])
+    .describe('只返回这些分类的工具名；省略时返回指定 scope 的全部工具名。'),
+}).strict()
+
+type ToolListNamesInput = z.output<typeof toolListNamesSchema>
+
+function runToolListNames(ctx: any, input: ToolListNamesInput) {
+  const categoryFilter = new Set<ToolCategoryId>(input.categoryIds)
+  const tools = typeof ctx.listTools === 'function'
+    ? ctx.listTools(input.scope)
+    : (ctx.listToolCategories?.(input.scope) ?? []).flatMap((entry: any) =>
+        (entry.tools ?? []).map((tool: any) => ({
+          ...tool,
+          categoryId: tool.categoryId ?? entry.category?.id,
+        }))
+      )
+  const filtered = tools.filter((tool: any) => {
+    if (!tool?.name) return false
+    if (categoryFilter.size === 0) return true
+    return categoryFilter.has(tool.categoryId)
+  })
+  const toolNames = [...new Set(filtered.map((tool: any) => String(tool.name)))]
+
+  return {
+    scope: input.scope,
+    categoryIds: input.categoryIds,
+    total: toolNames.length,
+    toolNames,
+  }
+}
+
+const toolRequest = defineVelaTool<z.input<typeof toolRequestSchema>>({
+  name: 'tool_request',
+  role: 'control',
+  category: 'general',
+  summary: '向会话工具分配器申请下一轮需要的工具能力。',
+  suitable: [
+    '当前基础工具不足，需要读文件、改文件、联网、浏览器、Office、记忆或系统能力。',
+    '模型发现缺少能力时，用它申请分类，不要反复猜不可见工具名。',
+  ],
+  forbidden: [
+    '不要用它执行目标工具；它只提交下一轮工具租约申请。',
+    '同一未满足申请不要连续反复提交；工具分配器会熔断并要求排查。',
+  ],
+  protocol: [
+    '提交 intent、operations、reason。',
+    '工具分配器会在下一轮模型请求前发放可用工具，或返回缺实现/缺前置条件/熔断提示。',
+  ],
+  usage: ['传 operations，例如 read/edit/execute/web/browser/office/memory/system。'],
+  examples: [
+    {
+      intent: 'Need to inspect and edit workspace files',
+      operations: ['read', 'edit'],
+      targets: ['src/main/agent'],
+      reason: 'User asked for an implementation change',
+    },
+  ],
+  notes: ['成功提交不代表同轮工具已经可见；等待下一轮工具分配器提示。'],
+  schema: toolRequestSchema,
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    const request = toolRequestSchema.parse(input)
+    const pendingRequests = ctx.codingSession?.enqueueToolAllocatorRequest?.(request)
+    return {
+      queued: typeof pendingRequests === 'number',
+      pendingRequests: pendingRequests ?? 0,
+      request,
+      nextTurnHint: '工具申请已提交；下一轮模型请求前由工具分配器发放可用工具或返回阻塞原因。',
+    }
+  },
+})
+
+const toolListNames = defineVelaTool<z.input<typeof toolListNamesSchema>>({
+  name: 'tool_list_names',
+  role: 'control',
+  category: 'general',
+  summary: '列出工具名和分类范围，不返回工具 schema 或长描述。',
+  suitable: [
+    '只需要确认系统有哪些工具名。',
+    '需要低成本查看 catalog/all/enabled 范围而不读取完整工具说明。',
+  ],
+  forbidden: ['不要用它确认参数 schema；需要参数契约时应向工具分配器申请能力或读取工具内容。'],
+  protocol: ['返回 toolNames，不包含 inputSchema、description 或 examples。'],
+  usage: ['传 scope；可选 categoryIds 过滤。'],
+  examples: [{ scope: 'catalog', categoryIds: ['workspace-inspect'] }],
+  notes: ['该工具只给主模型一个名字索引，避免重新引入大工具描述上下文。'],
+  schema: toolListNamesSchema,
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) => runToolListNames(ctx, toolListNamesSchema.parse(input)),
+})
 
 const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
   name: 'tool_batch',
@@ -200,6 +348,8 @@ const toolSpaceReplace = defineVelaTool<z.input<typeof toolSpaceReplaceMethodSch
 })
 
 const categoriesTools = {
+  tool_request: toolRequest,
+  tool_list_names: toolListNames,
   tool_batch: toolBatch,
   tool_map: toolSpaceMap,
   tool_find: toolSpaceFind,

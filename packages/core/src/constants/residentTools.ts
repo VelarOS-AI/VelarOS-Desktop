@@ -1,6 +1,8 @@
 import type { ToolExposureProfileId } from '../types'
 
 const ToolSpaceKernelToolNames = [
+  'tool_request',
+  'tool_list_names',
   'tool_reflect',
   'tool_batch',
   'tool_map',

@@ -2,6 +2,7 @@ import type {
   RuntimeReminderConsumeResult,
   RuntimeReminderInput,
   RuntimeReminderScheduler,
+  ToolAllocatorRequest,
 } from '@velaros/agent-runtime'
 
 import type {
@@ -101,6 +102,10 @@ export interface ToolCodingSessionApi {
   enableToolNames: (toolNames: string[], reason?: string) => string[]
   /** 移除具体工具名的驻留优先级；下一轮会重新按工具空间预算选择是否暴露。 */
   disableToolNames?: (toolNames: string[], reason?: string) => string[]
+  /** 提交下一轮由工具分配器处理的工具租约申请，返回当前待处理申请数。 */
+  enqueueToolAllocatorRequest?: (request: ToolAllocatorRequest) => number
+  /** Drain 本轮待处理工具分配器申请；agent loop 在每轮模型请求前调用。 */
+  drainToolAllocatorRequests?: () => ToolAllocatorRequest[]
   /** 从会话卸载按需工具类别（不可卸载默认类别）。 */
   disableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 检查当前 session 是否有某个类别的访问权。 */

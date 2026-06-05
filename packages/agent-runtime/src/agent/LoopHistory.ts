@@ -21,9 +21,9 @@ import {
 } from './history'
 
 /**
- * 语义级压缩触发水位：用量 >= 该值即把较老历史升级为语义摘要（主压缩，抢在规则 90% 之前）。
+ * 语义级压缩触发水位：本地最大回收后仍达到发送门槛，才花一次模型请求升级为语义摘要。
  */
-const SemanticCompactionTriggerPercent = 70
+const SemanticCompactionTriggerPercent = ContextUsageCompactionPercent
 
 /**
  * 语义压缩"无进展冷却"释放阈值（消息条数）。
@@ -110,8 +110,8 @@ interface EmergencyCompactArgs<TEvents> {
   events?: TEvents
   contextUsageOptions: EstimateContextUsageOptions
   /**
-   * 降级阶梯指定的压缩目标用量；缺省回落 ContextOverflowRecoveryTargetPercent。
-   * 阶梯越往后该值越小（压缩越激进）。
+   * 降级阶梯指定的历史压缩级别参考值。当前 compactHistory 会最大化回收，
+   * 该值仅作为兼容字段随结果/日志保留，不再作为“压到某百分比即停止”的目标。
    */
   targetPercent?: LooseOptional<number>
 }
@@ -215,6 +215,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         turn: args.turn,
         removedMessages: sanitization.removedMessages,
         changedMessages: sanitization.changedMessages,
+        issues: sanitization.issues,
         remainingMessages: args.history.length,
       })
     }
@@ -388,7 +389,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
 
   /**
    * 是否值得尝试一次语义压缩。除了水位门槛,还带"无进展冷却":上次白调过且历史尚未
-   * 增长出足够新的可折叠内容时,直接跳过,避免在 70-90% 带每轮空烧摘要模型。
+   * 增长出足够新的可折叠内容时,直接跳过,避免每轮空烧摘要模型。
    */
   public shouldAttemptSemanticCompaction(currentPercent: number, historyLength: number): boolean {
     if (!isNumber(currentPercent) || currentPercent < SemanticCompactionTriggerPercent) return false
@@ -438,6 +439,20 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     if (!isPresent(summaryBody) || summaryBody.isBlank) {
       // 摘要失败/为空(含模型不可用):进入冷却,避免每轮重复白调。
       this.semanticStallAtHistoryLength = args.history.length
+      return noop()
+    }
+    const semanticValidation = this.historyHelper.validateSemanticSummary(
+      plan.ruleSummary,
+      summaryBody
+    )
+    if (!semanticValidation.valid) {
+      this.semanticStallAtHistoryLength = args.history.length
+      this.log.warn('semantic compaction rejected lossy summary', {
+        mode: args.mode,
+        turn: args.turn,
+        missingAnchors: semanticValidation.missingAnchors,
+        anchorCount: semanticValidation.anchors.length,
+      })
       return noop()
     }
 

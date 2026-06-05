@@ -160,6 +160,22 @@ export interface RunProfileTelemetryPayload {
   promptTrimmedSegmentCount: number
 }
 
+export interface ToolAllocatorTelemetryPayload {
+  advisorCalled: boolean
+  advisorMessage: Nullable<string>
+  advisorError: Nullable<string>
+  fuseTripped: boolean
+  fuseMessage: Nullable<string>
+  grantedCategoryIds: ToolCategoryId[]
+  grantedToolCount: number
+  deniedRequests: Array<{
+    operation: string
+    categoryId: ToolCategoryId
+    code: string
+    message: string
+  }>
+}
+
 export type ControlPlaneLedgerSource =
   | 'intent'
   | 'capability'
@@ -210,6 +226,7 @@ export interface StreamTurnContextPayload {
   enabledToolCategories: ToolCategoryId[]
   toolSchemaTelemetry?: LooseOptional<ToolSchemaTelemetryPayload>
   runProfileTelemetry?: LooseOptional<RunProfileTelemetryPayload>
+  toolAllocatorTelemetry?: LooseOptional<ToolAllocatorTelemetryPayload>
   controlPlaneLedger?: ControlPlaneLedgerEntry[]
 }
 

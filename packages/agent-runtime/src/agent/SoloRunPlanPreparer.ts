@@ -17,8 +17,11 @@ import {
   type AgentRunPlan,
   agentRunPlanComposer,
   type BuildAgentRunPlanInput,
+  type SessionToolAllocatorPlan,
+  type ToolAllocatorRequest,
 } from './control-plane'
 import { createInternalFollowUpMessage } from './history'
+import { extractLatestUserTextFromMessages } from './IntentSignals'
 import { resolveSoloLoopTools } from './LoopRuntime'
 import { resolveRunProfilePolicyForRuntime, RunProfileDefinitions } from './RunProfile'
 import type { ToolSpaceBootstrapState } from './ToolSpaceBootstrapPlanner'
@@ -31,9 +34,11 @@ interface SoloRunPlanToolCategory<TTool extends { name: string } = ToolDescripto
 interface SoloRunPlanCodingSession {
   getRunProfile(): RunProfileSelectionId
   enableToolCategories(categories: ToolCategoryId[], reason?: string): ToolCategoryId[]
+  enableToolNames?(toolNames: string[], reason?: string): string[]
   getEnabledToolCategories(): ToolCategoryId[]
   getBudgetOverrideToolCategories(): ToolCategoryId[]
   getBudgetOverrideToolNames(): string[]
+  drainToolAllocatorRequests?(): ToolAllocatorRequest[]
   isToolCategoryAllowed(categoryId: ToolCategoryId): boolean
   setThinkingDepth?(thinkingDepth: ThinkingDepth): ThinkingDepth
   setToolSurfaceProfile?(profile: ToolSurfaceProfileId, reason?: string): ToolSurfaceProfileId
@@ -48,7 +53,12 @@ interface SoloRunPlanToolContext {
   hasWorkspaceRoot(): boolean
   getCurrentVisibleToolNames(): string[]
   setCurrentVisibleToolNames(toolNames: string[]): void
-  listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<
+  describeToolInputSchema?(toolName: string): Nullable<{
+    profileId: ToolSurfaceProfileId | 'base'
+    description: string
+    schema: unknown
+  }>
+  listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog'): Array<
     SoloRunPlanToolCategory<ToolDescriptor>
   >
 }
@@ -68,6 +78,20 @@ interface SoloRunPlanRoleRuntime {
   runProfilePolicy?: RunProfileRuntimePolicy
 }
 
+interface SoloRunPlanToolAllocator {
+  plan(input: {
+    turn: number
+    latestUserText: string
+    requests: readonly ToolAllocatorRequest[]
+    runtimeToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+    catalogToolCategories?: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+    enabledToolCategoryIds: readonly ToolCategoryId[]
+    allowedToolCategoryIds: readonly ToolCategoryId[]
+    hasWorkspaceRoot: boolean
+    toolInputSchemasByName?: Readonly<Record<string, unknown>>
+  }): SessionToolAllocatorPlan | Promise<SessionToolAllocatorPlan>
+}
+
 interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext> {
   turn: number
   history: ModelMessage[]
@@ -79,6 +103,8 @@ interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext
   bootstrapState: ToolSpaceBootstrapState
   setBootstrapState(state: ToolSpaceBootstrapState): void
   log: Pick<ScopedLog, 'info'>
+  toolAllocator?: SoloRunPlanToolAllocator
+  toolAllocatorRequests?: readonly ToolAllocatorRequest[]
 }
 
 interface PrepareSoloRunPlanForTurnResult {
@@ -98,11 +124,59 @@ interface PrepareSoloRunPlanForTurnResult {
     maxToolCount: Nullable<number>
   }
   promptBudget: Nullable<AgentRunPlan['prompt']['promptBudget']>
+  toolAllocatorPlan: Nullable<SessionToolAllocatorPlan>
 }
 
-function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
+function collectToolInputSchemas<TContext extends SoloRunPlanToolContext>(
+  toolContext: TContext,
+  runtimeToolCategories: readonly SoloRunPlanToolCategory<ToolDescriptor>[]
+): Readonly<Record<string, unknown>> | undefined {
+  if (!toolContext.describeToolInputSchema) return undefined
+
+  const schemasByName: Record<string, unknown> = {}
+  for (const toolName of runtimeToolCategories.flatMap((entry) =>
+    entry.tools.map((tool) => tool.name)
+  )) {
+    const described = toolContext.describeToolInputSchema(toolName)
+    if (!described) continue
+    schemasByName[toolName] = described.schema
+  }
+
+  return Object.keys(schemasByName).length ? schemasByName : undefined
+}
+
+function mergeToolCategoryCatalog(
+  categories: readonly SoloRunPlanToolCategory<ToolDescriptor>[]
+): Array<SoloRunPlanToolCategory<ToolDescriptor>> {
+  const merged = new Map<ToolCategoryId, SoloRunPlanToolCategory<ToolDescriptor>>()
+  const seenToolsByCategory = new Map<ToolCategoryId, Set<string>>()
+
+  for (const entry of categories) {
+    const existing = merged.get(entry.category.id)
+    if (!existing) {
+      merged.set(entry.category.id, {
+        category: entry.category,
+        tools: [],
+      })
+      seenToolsByCategory.set(entry.category.id, new Set())
+    }
+
+    const target = merged.get(entry.category.id)
+    const seenTools = seenToolsByCategory.get(entry.category.id)
+    if (!target || !seenTools) continue
+    for (const tool of entry.tools) {
+      if (seenTools.has(tool.name)) continue
+      seenTools.add(tool.name)
+      target.tools.push(tool)
+    }
+  }
+
+  return [...merged.values()]
+}
+
+async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
   input: PrepareSoloRunPlanForTurnInput<TContext>
-): PrepareSoloRunPlanForTurnResult {
+): Promise<PrepareSoloRunPlanForTurnResult> {
   const requestedRunProfile = input.toolContext.codingSession.getRunProfile()
   const resolvedRunProfile =
     input.roleRuntime.runProfilePolicy ??
@@ -128,9 +202,53 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
   }
 
   const runtimeToolCategories = input.toolContext.listToolCategories('all')
-  const allowedToolCategoryIds = runtimeToolCategories
+  const allocatorCatalogToolCategories = mergeToolCategoryCatalog([
+    ...runtimeToolCategories,
+    ...input.toolContext.listToolCategories('catalog'),
+  ])
+  const allowedToolCategoryIds = allocatorCatalogToolCategories
     .map((entry) => entry.category.id)
     .filter((categoryId) => input.toolContext.codingSession.isToolCategoryAllowed(categoryId))
+  const toolAllocatorRequests = input.toolAllocatorRequests
+    ? [...input.toolAllocatorRequests]
+    : input.toolContext.codingSession.drainToolAllocatorRequests?.() ?? []
+  const toolAllocatorPlan = input.toolAllocator
+    ? await input.toolAllocator.plan({
+        turn: input.turn,
+        latestUserText: extractLatestUserTextFromMessages(input.history) ?? '',
+        requests: toolAllocatorRequests,
+        runtimeToolCategories,
+        catalogToolCategories: allocatorCatalogToolCategories,
+        enabledToolCategoryIds: input.toolContext.codingSession.getEnabledToolCategories(),
+        allowedToolCategoryIds,
+        hasWorkspaceRoot: input.toolContext.hasWorkspaceRoot(),
+        toolInputSchemasByName: collectToolInputSchemas(
+          input.toolContext,
+          allocatorCatalogToolCategories
+        ),
+      })
+    : null
+  if (toolAllocatorPlan) {
+    if (toolAllocatorPlan.advisor.error) {
+      input.log.info('tool allocator advisor fallback', {
+        turn: input.turn,
+        message: toolAllocatorPlan.advisor.message,
+        error: toolAllocatorPlan.advisor.error,
+      })
+    }
+    if (toolAllocatorPlan.grantedCategoryIds.length > 0) {
+      input.toolContext.codingSession.enableToolCategories(
+        toolAllocatorPlan.grantedCategoryIds,
+        'tool allocator lease'
+      )
+    }
+    if (toolAllocatorPlan.grantedToolNames.length > 0) {
+      input.toolContext.codingSession.enableToolNames?.(
+        toolAllocatorPlan.grantedToolNames,
+        'tool allocator lease'
+      )
+    }
+  }
   const toolSchemaCandidateTools = resolveSoloLoopTools({
     configuredTools: input.configuredTools,
     roleAllowedTools: input.roleAllowedTools,
@@ -222,6 +340,9 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
   )) {
     input.history.push(createInternalFollowUpMessage(reminder.text))
   }
+  if (toolAllocatorPlan && toolAllocatorRequests.length > 0) {
+    input.history.push(createInternalFollowUpMessage(`[系统] 工具分配器：${toolAllocatorPlan.message}`))
+  }
   if (bootstrapToolChoice && runPlan.capabilities.bootstrapReminder) {
     input.log.info('tool-space bootstrap forced discovery', {
       turn: input.turn,
@@ -254,6 +375,7 @@ function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
     protectedTools,
     toolExposure,
     promptBudget: runPlan.prompt.promptBudget ?? null,
+    toolAllocatorPlan,
   }
 }
 

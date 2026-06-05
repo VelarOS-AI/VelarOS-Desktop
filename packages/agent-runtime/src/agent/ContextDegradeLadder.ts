@@ -29,15 +29,15 @@ export interface ContextDegradeAction {
   kind: ContextDegradeActionKind
   /** 当前处于阶梯第几级（从 1 开始）。 */
   level: number
-  /** 压缩类动作的目标用量百分比（仅 compact-* 有意义）。 */
+  /** 压缩类动作的历史降级级别参考值；compactHistory 当前会最大化回收。 */
   targetPercent?: number
   /** 收窄工具时降到的运行档（仅 narrow-tools 有意义）。 */
   narrowToProfile?: 'tiny' | 'compact'
 }
 
-/** 应急压缩的温和目标用量（保留较多上下文）。 */
+/** 应急压缩的温和级别参考值。 */
 export const SoftCompactionTargetPercent = 60
-/** 应急压缩的激进目标用量（牺牲更多历史）。 */
+/** 应急压缩的激进级别参考值。 */
 export const HardCompactionTargetPercent = 35
 
 /**

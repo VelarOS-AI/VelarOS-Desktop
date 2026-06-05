@@ -1,0 +1,157 @@
+import { generateText, type LanguageModel, type ModelMessage } from 'ai'
+
+import type {
+  ToolAllocatorAdvisorInput,
+  ToolAllocatorAdvisorResult,
+} from './SessionToolAllocator'
+
+interface ModelToolAllocatorRuntime {
+  model: LanguageModel
+  abortSignal?: AbortSignal
+}
+
+interface ModelToolAllocatorGenerateTextInput {
+  model: LanguageModel
+  system: string
+  messages: ModelMessage[]
+  abortSignal?: AbortSignal
+  maxOutputTokens?: number
+}
+
+type ModelToolAllocatorGenerateText = (
+  input: ModelToolAllocatorGenerateTextInput
+) => Promise<{ text: string }>
+
+interface ModelToolAllocatorAdvisorOptions {
+  generateText?: ModelToolAllocatorGenerateText
+  maxOutputTokens?: number
+}
+
+const ModelToolAllocatorAdvisorSystemPrompt = [
+  '你是会话工具分配器，独立于主工作模型。',
+  '你的职责是根据最新用户意图、主模型显式工具申请、当前允许范围和完整工具目录，建议本轮应发放的工具分类或具体工具名。',
+  '只根据 catalog 中真实存在的分类和工具作答，不要臆造工具。',
+  '不要要求主模型连续重复申请同一个未满足能力；如果缺实现或缺前置条件，简短写入 message。',
+  '只输出 JSON，不要输出 Markdown 代码块。',
+  'JSON 结构：{"grantedCategoryIds":["web"],"grantedToolNames":["web_search"],"message":"简短原因"}。',
+  '没有额外工具需要发放时，两个数组都返回空数组。',
+].join('\n')
+
+function extractJsonObjectText(text: string): string {
+  const trimmed = text.trim()
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+  const candidate = fenceMatch?.[1]?.trim() ?? trimmed
+  const start = candidate.indexOf('{')
+  const end = candidate.lastIndexOf('}')
+  if (start >= 0 && end > start) return candidate.slice(start, end + 1)
+
+  return candidate
+}
+
+function readStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (item): item is string => typeof item === 'string' && item.trim().length > 0
+  )
+}
+
+function parseAdvisorResult(text: string): ToolAllocatorAdvisorResult {
+  try {
+    const parsed = JSON.parse(extractJsonObjectText(text)) as unknown
+    if (parsed && typeof parsed === 'object') {
+      const record = parsed as Record<string, unknown>
+      const grantedCategoryIds = readStringArray(
+        record.grantedCategoryIds
+      ) as ToolAllocatorAdvisorResult['grantedCategoryIds']
+      return {
+        grantedCategoryIds,
+        grantedToolNames: readStringArray(record.grantedToolNames),
+        message: typeof record.message === 'string' ? record.message.trim() : undefined,
+      }
+    }
+  } catch {
+    // arch-guard:silent-catch-ok 模型可能没有严格输出 JSON；返回空建议并让 deterministic allocator 兜底。
+  }
+
+  return {
+    grantedCategoryIds: [],
+    grantedToolNames: [],
+    message: '工具分配器模型未返回有效 JSON，已退回确定性策略。',
+  }
+}
+
+function buildAdvisorUserPrompt(input: ToolAllocatorAdvisorInput): string {
+  return [
+    '本轮工具分配输入 JSON 如下。',
+    'catalog 是完整运行态工具目录，包含工具描述和 inputSchema；不要压缩或忽略目录内容。',
+    JSON.stringify(input),
+  ].join('\n')
+}
+
+function buildAdvisorHistoryUserMessage(input: ToolAllocatorAdvisorInput): ModelMessage {
+  return {
+    role: 'user',
+    content: `turn=${input.turn}; latestUserText=${input.latestUserText}`,
+  }
+}
+
+class ModelToolAllocatorAdvisor {
+  private runtime: Nullable<ModelToolAllocatorRuntime> = null
+  private readonly history: ModelMessage[] = []
+  private readonly generateText: ModelToolAllocatorGenerateText
+  private readonly maxOutputTokens: number
+
+  constructor(options: ModelToolAllocatorAdvisorOptions = {}) {
+    this.generateText =
+      options.generateText ??
+      ((input) => generateText(input as Parameters<typeof generateText>[0]))
+    this.maxOutputTokens = options.maxOutputTokens ?? 512
+  }
+
+  public configure(runtime: ModelToolAllocatorRuntime): void {
+    this.runtime = runtime
+  }
+
+  public async advise(input: ToolAllocatorAdvisorInput): Promise<ToolAllocatorAdvisorResult> {
+    if (!this.runtime) {
+      return {
+        grantedCategoryIds: [],
+        grantedToolNames: [],
+        message: '工具分配器模型尚未配置，已退回确定性策略。',
+      }
+    }
+
+    const result = await this.generateText({
+      model: this.runtime.model,
+      system: ModelToolAllocatorAdvisorSystemPrompt,
+      messages: [
+        ...this.history,
+        {
+          role: 'user',
+          content: buildAdvisorUserPrompt(input),
+        },
+      ],
+      abortSignal: this.runtime.abortSignal,
+      maxOutputTokens: this.maxOutputTokens,
+    })
+    const parsed = parseAdvisorResult(result.text)
+    this.history.push(buildAdvisorHistoryUserMessage(input), {
+      role: 'assistant',
+      content: result.text,
+    })
+    return parsed
+  }
+}
+
+export {
+  ModelToolAllocatorAdvisor,
+  ModelToolAllocatorAdvisorSystemPrompt,
+  buildAdvisorUserPrompt,
+  parseAdvisorResult,
+}
+export type {
+  ModelToolAllocatorAdvisorOptions,
+  ModelToolAllocatorGenerateText,
+  ModelToolAllocatorGenerateTextInput,
+  ModelToolAllocatorRuntime,
+}

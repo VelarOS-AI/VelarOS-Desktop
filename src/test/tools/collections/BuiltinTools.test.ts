@@ -282,6 +282,76 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
   }
 })
 
+test('tool_request queues an allocator request for next-turn tool leasing', async () => {
+  assert.ok(builtinTools.tool_request)
+
+  const parseResult = builtinTools.tool_request.schema.safeParse({
+    intent: 'Need workspace edit tools',
+    operations: ['read', 'edit'],
+    targets: ['src/main/agent'],
+    reason: 'User asked for an implementation change',
+  })
+  assert.equal(parseResult.success, true)
+
+  const queued: unknown[] = []
+  const result = (await builtinTools.tool_request.execute(
+    {
+      intent: 'Need workspace edit tools',
+      operations: ['read', 'edit'],
+      targets: ['src/main/agent'],
+      reason: 'User asked for an implementation change',
+    },
+    {
+      codingSession: {
+        enqueueToolAllocatorRequest: (request: unknown) => {
+          queued.push(request)
+          return queued.length
+        },
+      },
+    } as any
+  )) as { queued: boolean; pendingRequests: number; nextTurnHint: string }
+
+  assert.equal(result.queued, true)
+  assert.equal(result.pendingRequests, 1)
+  assert.match(result.nextTurnHint, /下一轮/)
+  assert.deepEqual(queued, [
+    {
+      intent: 'Need workspace edit tools',
+      operations: ['read', 'edit'],
+      targets: ['src/main/agent'],
+      reason: 'User asked for an implementation change',
+    },
+  ])
+})
+
+test('tool_list_names returns catalog tool names without schema payloads', async () => {
+  assert.ok(builtinTools.tool_list_names)
+
+  const result = (await builtinTools.tool_list_names.execute(
+    {
+      scope: 'catalog',
+      categoryIds: ['general', 'workspace-inspect'],
+    },
+    {
+      listTools: (scope: string) => [
+        { name: 'tool_request', categoryId: 'general', description: 'Request tools' },
+        {
+          name: 'velaros_workspace_read',
+          categoryId: 'workspace-inspect',
+          description: 'Read files',
+        },
+        { name: 'web_search', categoryId: 'web', description: 'Search web' },
+      ],
+      listToolCategories: () => [],
+    } as any
+  )) as { scope: string; toolNames: string[]; total: number }
+
+  assert.equal(result.scope, 'catalog')
+  assert.deepEqual(result.toolNames, ['tool_request', 'velaros_workspace_read'])
+  assert.equal(result.total, 2)
+  assert.equal(JSON.stringify(result).includes('description'), false)
+})
+
 test('tool_find query accepts only Chinese or English search text', () => {
   const validQueries = [
     'workspace read',

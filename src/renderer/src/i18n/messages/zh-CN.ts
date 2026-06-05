@@ -1912,6 +1912,7 @@ export const zhCNMessages = {
     awaitingInput: '等待输入',
     phaseCreatingTask: '创建任务',
     phaseCollectingContext: '收集上下文',
+    phasePreparingTools: '准备工具',
     phaseBuildingPrompt: '构建提示词',
     phaseRequestingModel: '请求模型',
     phasePreparing: '准备中',

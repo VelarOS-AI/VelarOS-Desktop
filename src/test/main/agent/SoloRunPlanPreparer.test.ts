@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { prepareSoloRunPlanForTurn } from '@velaros/agent-runtime'
+import { prepareSoloRunPlanForTurn, SessionToolAllocator } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   RunProfileSelectionId,
@@ -33,7 +33,7 @@ function user(content: string): ModelMessage {
   return { role: 'user', content }
 }
 
-test('prepareSoloRunPlanForTurn applies run profile and capability page-in side effects', () => {
+test('prepareSoloRunPlanForTurn applies run profile and capability page-in side effects', async () => {
   const runtimeToolCategories = [
     {
       category: { id: 'general' as ToolCategoryId },
@@ -116,7 +116,7 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
     },
   }
 
-  const result = prepareSoloRunPlanForTurn({
+  const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history,
     configuredTools: [
@@ -187,7 +187,7 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   assert.equal(logged.at(-1)?.message, 'tool-space bootstrap forced discovery')
 })
 
-test('prepareSoloRunPlanForTurn resolves auto profile from model catalog when runtime window is missing', () => {
+test('prepareSoloRunPlanForTurn resolves auto profile from model catalog when runtime window is missing', async () => {
   const enabledCategories: ToolCategoryId[] = []
   const enabledByRunProfile: Array<{
     categories: ToolCategoryId[]
@@ -219,7 +219,7 @@ test('prepareSoloRunPlanForTurn resolves auto profile from model catalog when ru
     listToolCategories: () => [],
   }
 
-  const compactResult = prepareSoloRunPlanForTurn({
+  const compactResult = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('hello')],
     configuredTools: [],
@@ -242,7 +242,7 @@ test('prepareSoloRunPlanForTurn resolves auto profile from model catalog when ru
   assert.equal(compactResult.runProfile, 'compact')
   assert.equal(compactResult.resolvedRunProfile.reason, 'model-context-window<192000')
 
-  const expandedResult = prepareSoloRunPlanForTurn({
+  const expandedResult = await prepareSoloRunPlanForTurn({
     turn: 2,
     history: [user('hello')],
     configuredTools: [],
@@ -271,5 +271,407 @@ test('prepareSoloRunPlanForTurn resolves auto profile from model catalog when ru
         entry.categories.includes('web') &&
         entry.categories.includes('knowledge')
     )
+  )
+})
+
+test('prepareSoloRunPlanForTurn applies tool allocator leases before exposure budgeting', async () => {
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+        descriptor('workspace_roots', 'general'),
+        descriptor('show_user_action_cards', 'general'),
+        descriptor('switch_run_profile', 'general'),
+        descriptor('run_command', 'general'),
+      ],
+    },
+    {
+      category: { id: 'workspace-inspect' as ToolCategoryId },
+      tools: [descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect')],
+    },
+    {
+      category: { id: 'workspace-edit' as ToolCategoryId },
+      tools: [descriptor(WorkspaceKernelToolNames.applyEdit, 'workspace-edit')],
+    },
+  ]
+  const enabledCategories: ToolCategoryId[] = ['general']
+  const enableCalls: Array<{ categories: ToolCategoryId[]; reason: string | undefined }> = []
+  const enabledToolNames: string[][] = []
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[], reason?: string): ToolCategoryId[] => {
+      enableCalls.push({ categories: [...categories], reason })
+      for (const category of categories) {
+        if (!enabledCategories.includes(category)) enabledCategories.push(category)
+      }
+      return [...enabledCategories]
+    },
+    enableToolNames: (toolNames: string[], _reason?: string) => {
+      enabledToolNames.push([...toolNames])
+      return toolNames
+    },
+    getEnabledToolCategories: () => [...enabledCategories],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    setCurrentVisibleToolNames: () => undefined,
+    listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
+      if (scope === 'all') return runtimeToolCategories
+      return runtimeToolCategories.filter((entry) =>
+        enabledCategories.includes(entry.category.id)
+      )
+    },
+  }
+
+  const result = await prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('你好')],
+    configuredTools: runtimeToolCategories.flatMap((entry) =>
+      entry.tools.map((tool) => tool.name)
+    ),
+    roleAllowedTools: runtimeToolCategories.flatMap((entry) =>
+      entry.tools.map((tool) => tool.name)
+    ),
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context, tools) =>
+        Object.fromEntries(tools.map((toolName) => [toolName, 100])),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: () => undefined,
+    },
+    toolAllocator: new SessionToolAllocator(),
+    toolAllocatorRequests: [
+      {
+        intent: 'Need workspace read and edit tools',
+        operations: ['read', 'edit'],
+        reason: 'User requested a code change',
+      },
+    ],
+  } as Parameters<typeof prepareSoloRunPlanForTurn>[0] & {
+    toolAllocator: SessionToolAllocator
+    toolAllocatorRequests: Array<{
+      intent: string
+      operations: Array<'read' | 'edit'>
+      reason: string
+    }>
+  })
+
+  assert.ok(result.allowedTools.includes(WorkspaceKernelToolNames.read))
+  assert.ok(result.allowedTools.includes(WorkspaceKernelToolNames.applyEdit))
+  assert.ok(
+    enableCalls.some(
+      (entry) =>
+        entry.reason === 'tool allocator lease' &&
+        entry.categories.includes('workspace-inspect') &&
+        entry.categories.includes('workspace-edit')
+    )
+  )
+  assert.ok(
+    enabledToolNames.some((toolNames) =>
+      toolNames.includes(WorkspaceKernelToolNames.applyEdit)
+    )
+  )
+})
+
+test('prepareSoloRunPlanForTurn passes full tool input schemas to tool allocator advisor', async () => {
+  const webSchema = {
+    type: 'object',
+    properties: {
+      query: { type: 'string' },
+    },
+  }
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+      ],
+    },
+    {
+      category: { id: 'web' as ToolCategoryId },
+      tools: [descriptor('web_search', 'web')],
+    },
+  ]
+  const enabledCategories: ToolCategoryId[] = ['general']
+  const describedToolNames: string[] = []
+  let advisorWebSchema: unknown = null
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => {
+      for (const category of categories) {
+        if (!enabledCategories.includes(category)) enabledCategories.push(category)
+      }
+      return [...enabledCategories]
+    },
+    enableToolNames: (toolNames: string[]) => toolNames,
+    getEnabledToolCategories: () => [...enabledCategories],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    setCurrentVisibleToolNames: () => undefined,
+    describeToolInputSchema: (toolName: string) => {
+      describedToolNames.push(toolName)
+      return {
+        profileId: 'base' as const,
+        description: `${toolName} input schema`,
+        schema: toolName === 'web_search' ? webSchema : { type: 'object' },
+      }
+    },
+    listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
+      if (scope === 'all') return runtimeToolCategories
+      return runtimeToolCategories.filter((entry) =>
+        enabledCategories.includes(entry.category.id)
+      )
+    },
+  }
+
+  const result = await prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('查一下最新资料')],
+    configuredTools: ['tool_request', 'tool_list_names', 'web_search'],
+    roleAllowedTools: ['tool_request', 'tool_list_names', 'web_search'],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context, tools) =>
+        Object.fromEntries(tools.map((toolName) => [toolName, 100])),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: () => undefined,
+    },
+    toolAllocator: new SessionToolAllocator({
+      advisor: (input) => {
+        advisorWebSchema = input.catalog.tools.find(
+          (tool) => tool.name === 'web_search'
+        )?.inputSchema
+        return {
+          grantedCategoryIds: ['web'],
+          message: 'advisor granted web',
+        }
+      },
+    }),
+  })
+
+  assert.ok(describedToolNames.includes('web_search'))
+  assert.deepEqual(advisorWebSchema, webSchema)
+  assert.equal(result.toolAllocatorPlan?.advisor.called, true)
+  assert.equal(result.toolAllocatorPlan?.advisor.message, 'advisor granted web')
+  assert.deepEqual(result.toolAllocatorPlan?.grantedCategoryIds, ['web'])
+  assert.ok(enabledCategories.includes('web'))
+})
+
+test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while leasing runtime tools only', async () => {
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+      ],
+    },
+  ]
+  const catalogToolCategories = [
+    ...runtimeToolCategories,
+    {
+      category: { id: 'browser' as ToolCategoryId },
+      tools: [descriptor('browser_screenshot', 'browser')],
+    },
+  ]
+  let advisorSawBrowserCatalogTool = false
+  const enabledCategories: ToolCategoryId[] = ['general']
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => {
+      for (const category of categories) {
+        if (!enabledCategories.includes(category)) enabledCategories.push(category)
+      }
+      return [...enabledCategories]
+    },
+    enableToolNames: (toolNames: string[]) => toolNames,
+    getEnabledToolCategories: () => [...enabledCategories],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    setCurrentVisibleToolNames: () => undefined,
+    listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog') => {
+      if (scope === 'catalog') return catalogToolCategories
+      if (scope === 'all') return runtimeToolCategories
+      return runtimeToolCategories.filter((entry) =>
+        enabledCategories.includes(entry.category.id)
+      )
+    },
+  }
+
+  const result = await prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('控制浏览器截图')],
+    configuredTools: ['tool_request', 'tool_list_names'],
+    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context, tools) =>
+        Object.fromEntries(tools.map((toolName) => [toolName, 100])),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: () => undefined,
+    },
+    toolAllocator: new SessionToolAllocator({
+      advisor: (input) => {
+        advisorSawBrowserCatalogTool = input.catalog.tools.some(
+          (tool) => tool.name === 'browser_screenshot'
+        )
+        return {
+          grantedCategoryIds: ['browser'],
+          grantedToolNames: ['browser_screenshot'],
+          message: 'advisor requested browser',
+        }
+      },
+    }),
+  })
+
+  assert.equal(advisorSawBrowserCatalogTool, true)
+  assert.deepEqual(result.toolAllocatorPlan?.grantedCategoryIds, [])
+  assert.deepEqual(result.toolAllocatorPlan?.deniedRequests, [
+    {
+      operation: 'browser',
+      categoryId: 'browser',
+      code: 'not_implemented',
+      message: '当前运行态没有注册 browser 分类工具。',
+    },
+  ])
+})
+
+test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', async () => {
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+      ],
+    },
+  ]
+  const logged: Array<{ message: string; payload: unknown }> = []
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => categories,
+    enableToolNames: (toolNames: string[]) => toolNames,
+    getEnabledToolCategories: () => ['general' as ToolCategoryId],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    setCurrentVisibleToolNames: () => undefined,
+    listToolCategories: () => runtimeToolCategories,
+  }
+
+  const result = await prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('继续')],
+    configuredTools: ['tool_request', 'tool_list_names'],
+    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context, tools) =>
+        Object.fromEntries(tools.map((toolName) => [toolName, 100])),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: (message: string, payload: unknown) => {
+        logged.push({ message, payload })
+      },
+    },
+    toolAllocator: new SessionToolAllocator({
+      advisor: () => {
+        throw new Error('advisor unavailable')
+      },
+    }),
+  })
+
+  assert.equal(result.toolAllocatorPlan?.advisor.called, true)
+  assert.equal(result.toolAllocatorPlan?.advisor.error, 'advisor unavailable')
+  assert.ok(
+    logged.some((entry) => entry.message === 'tool allocator advisor fallback')
   )
 })

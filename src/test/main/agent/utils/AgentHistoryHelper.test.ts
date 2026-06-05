@@ -9,7 +9,11 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { AgentHistoryHelper, AgentLoopHistoryManager } from '@velaros/agent-runtime'
+import {
+  AgentHistoryHelper,
+  AgentLoopHistoryManager,
+  buildInternalFollowUpContent,
+} from '@velaros/agent-runtime'
 
 import { serializeToolResultForModel } from '../../../../shared/utils/toolResultSerialization'
 
@@ -79,7 +83,7 @@ function extractTurnId(message: ModelMessage): string {
   return extractText(message).split(' ')[0]
 }
 
-test('compactHistory keeps the largest recent window that fits the target budget', () => {
+test('compactHistory aggressively compresses to the fixed recent conversation floor', () => {
   const history = [
     ...createLargeUserTurn('turn-1', 100_000),
     ...createLargeUserTurn('turn-2', 100_000),
@@ -94,13 +98,73 @@ test('compactHistory keeps the largest recent window that fits the target budget
   assert.equal(compaction.passes, 1)
   assert.equal(compaction.keptRecentTurns, 2)
   assert.ok(compaction.estimatedBefore.percent >= 90)
-  assert.ok(compaction.estimatedAfter.percent <= compaction.targetPercent)
+  assert.equal(compaction.targetPercent, compaction.estimatedAfter.percent)
   assert.equal(compaction.history.length, 3)
   assert.equal(compaction.history[0]?.role, 'assistant')
   assert.deepEqual(
     compaction.history.slice(1).map((message) => extractTurnId(message)),
     ['turn-4', 'turn-5']
   )
+})
+
+test('compactHistory keeps the latest two external conversations when legacy internal follow-ups exist', () => {
+  const history: ModelMessage[] = [
+    ...createVerboseTurn('conversation-1'),
+    ...createVerboseTurn('conversation-2'),
+    {
+      role: 'user',
+      content: `conversation-3-request ${'u'.repeat(50_000)}`,
+    },
+    {
+      role: 'assistant',
+      content: `conversation-3-response ${'a'.repeat(50_000)}`,
+    },
+    {
+      role: 'user',
+      content: buildInternalFollowUpContent(
+        'legacy internal reminder should stay with conversation 3'
+      ),
+    },
+    {
+      role: 'assistant',
+      content: 'internal reminder handled',
+    },
+    {
+      role: 'user',
+      content: `conversation-4-request ${'u'.repeat(50_000)}`,
+    },
+    {
+      role: 'assistant',
+      content: `conversation-4-response ${'a'.repeat(50_000)}`,
+    },
+  ]
+
+  const compaction = helper.compactHistory(model, systemPrompt, history, { contextWindow: 60_000 })
+  const retainedText = compaction.history.slice(1).map((message) => extractText(message)).join('\n')
+
+  assert.equal(compaction.compacted, true)
+  assert.equal(compaction.keptRecentTurns, 2)
+  assert.match(retainedText, /conversation-3-request/)
+  assert.match(retainedText, /legacy internal reminder/)
+  assert.match(retainedText, /conversation-4-request/)
+  assert.doesNotMatch(retainedText, /conversation-2-request/)
+})
+
+test('validateSemanticSummary treats commands as exact anchors without trailing prose', () => {
+  const validation = helper.validateSemanticSummary(
+    [
+      '[自动压缩的早期上下文]',
+      '- 文件 / 模块：packages/agent-runtime/src/agent/history/compaction.ts',
+      '- 验证：Ran bun run scripts:run typecheck:node and it passed before handoff.',
+    ].join('\n'),
+    [
+      '文件：packages/agent-runtime/src/agent/history/compaction.ts',
+      '验证：bun run scripts:run typecheck:node passed.',
+    ].join('\n')
+  )
+
+  assert.equal(validation.valid, true)
+  assert.deepEqual(validation.missingAnchors, [])
 })
 
 test('compactHistory does not trigger on raw payload pressure with a large token window', () => {
@@ -656,6 +720,111 @@ test('sanitizeHistory drops failed assistant turns and their orphan tool results
   assert.deepEqual(
     sanitization.history.map((message) => message.role),
     ['user', 'user']
+  )
+})
+
+test('sanitizeHistory reports structural tool pairing issues with enough detail to debug', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '读取文件',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call-missing',
+          toolName: 'read_file',
+          input: { path: 'missing.txt' },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'orphan-result',
+          toolName: 'read_file',
+          output: { type: 'text', value: '{"content":"orphan"}' },
+        },
+      ],
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, undefined, {
+    skipPerMessageBudget: true,
+  })
+
+  assert.equal(sanitization.removedMessages, 2)
+  assert.deepEqual(
+    sanitization.issues.map((issue) => issue.kind),
+    ['missing-tool-results', 'orphan-tool-result']
+  )
+  assert.deepEqual(sanitization.issues[0]?.toolCallIds, ['call-missing'])
+  assert.deepEqual(sanitization.issues[0]?.missingToolCallIds, ['call-missing'])
+  assert.equal(sanitization.issues[0]?.messageIndex, 1)
+  assert.equal(sanitization.issues[1]?.messageIndex, 3)
+})
+
+test('prepareHistory logs structural sanitization issues instead of only aggregate counts', () => {
+  const warnings: Array<{ message: string; details?: Record<string, unknown> }> = []
+  const manager = new AgentLoopHistoryManager(
+    new AgentHistoryHelper(),
+    { emitContextCompaction: () => undefined },
+    {
+      listAvailable: () => [],
+      estimateToolsSerializedChars: () => 0,
+    },
+    {
+      info: () => undefined,
+      warn: (message, details) => warnings.push({ message, details }),
+    }
+  )
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call-missing',
+          toolName: 'read_file',
+          input: { path: 'missing.txt' },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+  ]
+
+  manager.prepareHistory({
+    mode: 'solo',
+    model,
+    systemPrompt,
+    history,
+    turn: 1,
+    contextUsageOptions: { contextWindow: 100_000 },
+    toolContext: {
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+    },
+  })
+
+  const sanitizationWarning = warnings.find((entry) => entry.message === 'history sanitized')
+
+  assert.ok(sanitizationWarning)
+  assert.deepEqual(
+    (sanitizationWarning.details?.issues as Array<{ kind: string }>).map((issue) => issue.kind),
+    ['missing-tool-results']
   )
 })
 

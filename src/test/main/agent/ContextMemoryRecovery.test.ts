@@ -243,6 +243,60 @@ test('semanticCompact is a no-op when the summarizer yields nothing', async () =
   assert.equal(history.length, lengthBefore)
 })
 
+test('semanticCompact rejects a lossy semantic summary that drops rule-summary anchors', async () => {
+  const helper = new AgentHistoryHelper()
+  let warnDetails: Record<string, unknown> | undefined
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    {
+      info: () => {},
+      warn: (message, details) => {
+        if (message === 'semantic compaction rejected lossy summary') {
+          warnDetails = details
+        }
+      },
+    }
+  )
+
+  const anchoredOlderContent =
+    'Need to stabilize packages/agent-runtime/src/agent/history/compaction.ts and keep `bun run scripts:run typecheck:node` as the verification command. '
+  const history: ModelMessage[] = [
+    { role: 'user', content: `${anchoredOlderContent}${'anchor source '.repeat(5_000)}` },
+    {
+      role: 'assistant',
+      content:
+        'Progress: read packages/agent-runtime/src/agent/history/compaction.ts and planned validation before accepting semantic compaction. '.repeat(300),
+    },
+    { role: 'user', content: `continue implementation\n${'recent context '.repeat(1_000)}` },
+    { role: 'assistant', content: 'Recent work is still active.' },
+    { role: 'user', content: 'latest request should remain original' },
+  ]
+  const lengthBefore = history.length
+
+  let summarizeCalls = 0
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async () => {
+      summarizeCalls += 1
+      return '目标：继续稳定上下文压缩\n进展：旧历史已摘要'
+    },
+  })
+
+  assert.equal(summarizeCalls, 1)
+  assert.equal(result.compacted, false)
+  assert.equal(history.length, lengthBefore)
+  assert.equal(history[0]?.role, 'user')
+  assert.match(String(warnDetails?.missingAnchors ?? ''), /compaction\.ts/)
+})
+
 test('shouldAttemptSemanticCompaction cools down after a no-progress attempt', async () => {
   const helper = new AgentHistoryHelper()
   const manager = new AgentLoopHistoryManager(
@@ -254,8 +308,10 @@ test('shouldAttemptSemanticCompaction cools down after a no-progress attempt', a
 
   // 水位不足直接 false。
   assert.equal(manager.shouldAttemptSemanticCompaction(50, 10), false)
-  // 高水位且未冷却 → true。
-  assert.equal(manager.shouldAttemptSemanticCompaction(75, 10), true)
+  // 低于发送门槛时不额外花 summarizer 请求。
+  assert.equal(manager.shouldAttemptSemanticCompaction(75, 10), false)
+  // 达到发送门槛且未冷却 → true。
+  assert.equal(manager.shouldAttemptSemanticCompaction(85, 10), true)
 
   const history: ModelMessage[] = [
     ...createLargeUserTurn('turn-1', 5_000),
@@ -275,9 +331,9 @@ test('shouldAttemptSemanticCompaction cools down after a no-progress attempt', a
   })
 
   // 历史未增长足够 → 仍冷却,跳过(避免每轮空烧)。
-  assert.equal(manager.shouldAttemptSemanticCompaction(75, history.length), false)
+  assert.equal(manager.shouldAttemptSemanticCompaction(85, history.length), false)
   // 历史增长超过释放阈值 → 解冻。
-  assert.equal(manager.shouldAttemptSemanticCompaction(75, history.length + 7), true)
+  assert.equal(manager.shouldAttemptSemanticCompaction(85, history.length + 7), true)
 })
 
 test('ContextUsageCalibrator converges toward the observed residual', () => {

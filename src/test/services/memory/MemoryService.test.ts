@@ -228,6 +228,109 @@ test('createMemoryFromChatQa generates memory draft through structured model out
   ])
 })
 
+test('createMemoryFromChatQa describes automatic windows and preserves all source evidence', async () => {
+  const captured: { input?: MemoryUpsertInput } = {}
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      captured.input = input
+      return createMemoryRecord(input)
+    },
+  }
+  const generatedJson = JSON.stringify({
+    shouldRemember: true,
+    title: '自动记忆窗口',
+    summary: '自动记忆应从多轮窗口提炼稳定事实。',
+    content: '自动记忆窗口会保留完整消息证据，模型只判断长期复用价值。',
+    tags: ['memory', 'window'],
+    memoryCategory: 'episodic',
+    memorySubtype: 'qa_summary',
+    confidence: 0.86,
+    sensitivity: 'internal',
+    metadataPatch: {
+      evidence: [{ type: 'chat-message' }],
+    },
+  })
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as any
+  )
+
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-4',
+    sourceMessageIds: [
+      'user-1',
+      'assistant-1',
+      'user-2',
+      'assistant-2',
+      'user-3',
+      'assistant-3',
+      'user-4',
+      'assistant-4',
+    ],
+    question: '第 1 轮用户：\n记录项目背景\n\n第 2 轮用户：\n记录任务状态',
+    answer: '第 1 轮助手：\n项目是 VelarOS。\n\n第 2 轮助手：\n自动记忆正在重构。',
+    trigger: 'model',
+    conversationTurnCount: 4,
+  })
+
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.match(JSON.stringify(model.doGenerateCalls[0]), /连续多轮对话窗口/)
+  assert.deepEqual(captured.input?.metadata?.['evidence'], [
+    {
+      type: 'chat-message',
+      sessionId: 'session-1',
+      messageIds: [
+        'user-1',
+        'assistant-1',
+        'user-2',
+        'assistant-2',
+        'user-3',
+        'assistant-3',
+        'user-4',
+        'assistant-4',
+      ],
+    },
+  ])
+})
+
 test('createMemoryFromChatQa skips automatic memory when the model rejects the turn', async () => {
   let upsertCalled = false
   const memoryDomainService = {
@@ -301,9 +404,8 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
   assert.equal(result.skipReason, '这只是一次寒暄，没有长期记忆价值。')
 })
 
-test('createMemoryFromChatQa skips short low-value automatic memory before model call', async () => {
+test('createMemoryFromChatQa lets structured model skip low-value automatic memory', async () => {
   let upsertCalled = false
-  let resolveCalled = false
   const memoryDomainService = {
     searchMemories: async () => [],
     upsertMemory: async (input: MemoryUpsertInput) => {
@@ -311,21 +413,52 @@ test('createMemoryFromChatQa skips short low-value automatic memory before model
       return createMemoryRecord(input)
     },
   }
+  const generatedJson = JSON.stringify({
+    shouldRemember: false,
+    skipReason: '模型判断这只是一次寒暄，没有长期记忆价值。',
+    title: '',
+    summary: '',
+    content: '',
+    tags: [],
+  })
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
   const service = new MemoryService(
     memoryDomainService as any,
     {} as any,
     {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
       get systemConfig() {
-        return {}
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
       },
     } as any
   )
 
   ;(service as any).modelResolver = {
-    resolve: async () => {
-      resolveCalled = true
-      throw new Error('model should not be called for low-value short conversations')
-    },
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
   }
 
   const result = await service.createMemoryFromChatQa({
@@ -338,13 +471,88 @@ test('createMemoryFromChatQa skips short low-value automatic memory before model
     conversationTurnCount: 1,
   })
 
-  assert.equal(resolveCalled, false)
   assert.equal(upsertCalled, false)
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.equal(model.doStreamCalls.length, 0)
   assert.equal(result.skipped, true)
-  assert.equal(result.skipReason, '短会话未检测到稳定可复用信息，已跳过自动记忆。')
+  assert.equal(result.skipReason, '模型判断这只是一次寒暄，没有长期记忆价值。')
 })
 
-test('createMemoryFromChatQa skips greeting auto-memory when assistant self-introduces', async () => {
+test('createMemoryFromChatQa lets structured model skip greeting self-introductions', async () => {
+  let upsertCalled = false
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upsertCalled = true
+      return createMemoryRecord(input)
+    },
+  }
+  const generatedJson = JSON.stringify({
+    shouldRemember: false,
+    skipReason: '模型判断助手自我介绍不应写入长期记忆。',
+    title: '',
+    summary: '',
+    content: '',
+    tags: [],
+  })
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as any
+  )
+
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  const result = await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    question: '你好',
+    answer: '你好，我是 Codex，可以帮你写代码、运行命令、排查项目问题。',
+    trigger: 'model',
+    conversationTurnCount: 1,
+  })
+
+  assert.equal(upsertCalled, false)
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.equal(model.doStreamCalls.length, 0)
+  assert.equal(result.skipped, true)
+  assert.equal(result.skipReason, '模型判断助手自我介绍不应写入长期记忆。')
+})
+
+test('createMemoryFromChatQa blocks sensitive automatic memory before model call', async () => {
   let upsertCalled = false
   let resolveCalled = false
   const memoryDomainService = {
@@ -367,7 +575,7 @@ test('createMemoryFromChatQa skips greeting auto-memory when assistant self-intr
   ;(service as any).modelResolver = {
     resolve: async () => {
       resolveCalled = true
-      throw new Error('model should not be called for greeting self-introductions')
+      throw new Error('model should not be called for secret candidates')
     },
   }
 
@@ -375,16 +583,16 @@ test('createMemoryFromChatQa skips greeting auto-memory when assistant self-intr
     sessionId: 'session-1',
     userMessageId: 'user-1',
     assistantMessageId: 'assistant-1',
-    question: '你好',
-    answer: '你好，我是 Codex，可以帮你写代码、运行命令、排查项目问题。',
+    question: '临时凭据 api_key: sk-abcdefghijklmnop',
+    answer: '这看起来像敏感凭据，不应该写入长期记忆。',
     trigger: 'model',
-    conversationTurnCount: 1,
+    conversationTurnCount: 4,
   })
 
   assert.equal(resolveCalled, false)
   assert.equal(upsertCalled, false)
   assert.equal(result.skipped, true)
-  assert.equal(result.skipReason, '短会话未检测到稳定可复用信息，已跳过自动记忆。')
+  assert.equal(result.skipReason, '这轮问答包含疑似凭据或敏感令牌，已跳过自动记忆。')
 })
 
 test('createMemoryFromChatQa skips automatic memory when confidence is too low', async () => {

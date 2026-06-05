@@ -34,6 +34,14 @@ import {
 } from '../tools'
 
 import type { CodingContextSignals } from './CodingContext'
+import {
+  ModelToolAllocatorAdvisor,
+  SessionToolAllocator,
+  type SessionToolAllocatorPlan,
+  type ToolAllocatorAdvisorInput,
+  type ToolAllocatorAdvisorResult,
+  type ToolAllocatorRequest,
+} from './control-plane'
 import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
 import {
@@ -83,6 +91,37 @@ interface SoloLoopRoleRuntime {
   fallbackReason?: LooseOptional<string>
 }
 
+interface SoloLoopToolAllocatorRuntimeAdvisor {
+  configure(runtime: {
+    model: ReturnType<SoloLoopRoleRuntime['provider']>
+    abortSignal?: AbortSignal
+  }): void
+  advise(
+    input: ToolAllocatorAdvisorInput
+  ): ToolAllocatorAdvisorResult | Promise<ToolAllocatorAdvisorResult>
+}
+
+type SoloLoopToolAllocatorAdvisorFactory = (
+  sessionKey: string
+) => SoloLoopToolAllocatorRuntimeAdvisor
+
+function buildToolAllocatorTelemetry(
+  plan: Nullable<SessionToolAllocatorPlan>
+): StreamTurnContextPayload['toolAllocatorTelemetry'] {
+  if (!plan) return null
+
+  return {
+    advisorCalled: plan.advisor.called,
+    advisorMessage: plan.advisor.message ?? null,
+    advisorError: plan.advisor.error ?? null,
+    fuseTripped: plan.fuse.tripped,
+    fuseMessage: plan.fuse.message ?? null,
+    grantedCategoryIds: plan.grantedCategoryIds,
+    grantedToolCount: plan.grantedToolNames.length,
+    deniedRequests: plan.deniedRequests,
+  }
+}
+
 interface SoloLoopEvents extends StreamTurnEvents, ToolExecutorEvents, AutoVerificationEvents {
   emitTurnContext(payload: StreamTurnContextPayload): void
 }
@@ -93,6 +132,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
     codingSession: StreamTurnToolContext['codingSession'] & {
       enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
       enableToolNames: (toolNames: string[], reason?: string) => string[]
+      drainToolAllocatorRequests?: () => ToolAllocatorRequest[]
       getEnabledToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolCategories: () => ToolCategoryId[]
       getBudgetOverrideToolNames: () => string[]
@@ -104,7 +144,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
     hasWorkspaceRoot: () => boolean
     getCurrentVisibleToolNames: () => string[]
     setCurrentVisibleToolNames: (toolNames: string[]) => void
-    listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
+    listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog'): Array<{
       category: { id: ToolCategoryId }
       tools: ToolDescriptor[]
     }>
@@ -264,6 +304,8 @@ class SoloStreamLoop<
    */
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly toolSpaceBootstrapStates = new Map<string, ToolSpaceBootstrapState>()
+  private readonly toolAllocators = new Map<string, SessionToolAllocator>()
+  private readonly toolAllocatorAdvisors = new Map<string, SoloLoopToolAllocatorRuntimeAdvisor>()
 
   constructor(
     /** 处理模型 runtime、错误、max steps 等通用运行时逻辑。 */
@@ -275,7 +317,10 @@ class SoloStreamLoop<
     /** 构建 system prompt、turn context payload 和上下文片段。 */
     private readonly runContextHelper: SoloLoopRunContext<TContext>,
     /** 用于估算工具 schema 占用并生成 AI SDK tool set。 */
-    private readonly toolRegistry: SoloLoopToolRegistry<TContext>
+    private readonly toolRegistry: SoloLoopToolRegistry<TContext>,
+    /** 为每个会话创建独立工具分配 advisor；测试可注入假实现，生产默认走模型调用。 */
+    private readonly createToolAllocatorAdvisor: SoloLoopToolAllocatorAdvisorFactory = () =>
+      new ModelToolAllocatorAdvisor()
   ) {
     this.loopHistory = new AgentLoopHistoryManager(
       historyHelper,
@@ -296,6 +341,27 @@ class SoloStreamLoop<
 
   private setToolSpaceBootstrapState(toolContext: TContext, state: ToolSpaceBootstrapState): void {
     this.toolSpaceBootstrapStates.set(this.getToolSpaceBootstrapStateKey(toolContext), state)
+  }
+
+  private getToolAllocatorAdvisor(toolContext: TContext): SoloLoopToolAllocatorRuntimeAdvisor {
+    const key = toolContext.sessionId ?? '__default__'
+    const existing = this.toolAllocatorAdvisors.get(key)
+    if (existing) return existing
+    const created = this.createToolAllocatorAdvisor(key)
+    this.toolAllocatorAdvisors.set(key, created)
+    return created
+  }
+
+  private getToolAllocator(toolContext: TContext): SessionToolAllocator {
+    const key = toolContext.sessionId ?? '__default__'
+    const existing = this.toolAllocators.get(key)
+    if (existing) return existing
+    const advisor = this.getToolAllocatorAdvisor(toolContext)
+    const created = new SessionToolAllocator({
+      advisor: (input) => advisor.advise(input),
+    })
+    this.toolAllocators.set(key, created)
+    return created
   }
 
   /** 运行完整 solo loop，直到完成、失败、被中断、墙钟超时或触达隐藏步数熔断。 */
@@ -346,7 +412,12 @@ class SoloStreamLoop<
         providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
         openRouter: args.systemConfig.openRouter,
       })
-      const preparedRunPlan = prepareSoloRunPlanForTurn({
+      args.events.emitRuntime(ChatRuntimeEvents.phase('preparing-tools'))
+      this.getToolAllocatorAdvisor(args.toolContext).configure({
+        model: roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+        abortSignal: args.abortController.signal,
+      })
+      const preparedRunPlan = await prepareSoloRunPlanForTurn({
         turn,
         history: args.history,
         configuredTools: args.config.tools,
@@ -363,6 +434,7 @@ class SoloStreamLoop<
         bootstrapState: this.getToolSpaceBootstrapState(args.toolContext),
         setBootstrapState: (state) => this.setToolSpaceBootstrapState(args.toolContext, state),
         log: this.log,
+        toolAllocator: this.getToolAllocator(args.toolContext),
       })
       const {
         resolvedRunProfile,
@@ -376,6 +448,7 @@ class SoloStreamLoop<
         protectedTools,
         toolExposure,
         promptBudget,
+        toolAllocatorPlan,
       } = preparedRunPlan
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
       let allowedTools = preparedRunPlan.allowedTools
@@ -507,6 +580,7 @@ class SoloStreamLoop<
       })
       args.events.emitTurnContext({
         ...turnContextPayload,
+        toolAllocatorTelemetry: buildToolAllocatorTelemetry(toolAllocatorPlan),
         controlPlaneLedger: runPlan.ledger,
       })
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))

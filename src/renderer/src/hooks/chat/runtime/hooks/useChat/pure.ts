@@ -1,6 +1,7 @@
 import {
-  analyzeAutoMemoryValue,
-  shouldTriggerAutoMemoryExtraction,
+  analyzeAutoMemorySafety,
+  AutoMemoryExtractionWindowTurnCount,
+  shouldTriggerAutoMemoryExtractionWindow,
 } from '@velaros/core/memory/autoMemoryHeuristics'
 
 import type {
@@ -14,10 +15,19 @@ import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/mode
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 
 export const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
+const AutoMemoryWindowQuestionMaxChars = 900
+const AutoMemoryWindowAnswerMaxChars = 1_300
 
 interface AutoMemoryRequestPlan {
   key: string
   input: MemoryCreateFromChatQaInput
+}
+
+interface CompletedQaTurn {
+  userMessage: ChatMessage
+  assistantMessage: ChatMessage
+  question: string
+  answer: string
 }
 
 export interface LatestRunCompactionBoundary {
@@ -100,42 +110,54 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
   const markerByMessageId = new Map(
     session.messageRunMarkers.map((marker) => [marker.messageId, marker])
   )
-  const assistantIndex = findLastMessageIndex(session.messages, (message) => {
-    if (message.role !== 'assistant') return false
+  const completedTurns = collectCompletedQaTurns(session.messages, markerByMessageId)
+  const conversationTurnCount = completedTurns.length
+  if (!shouldTriggerAutoMemoryExtractionWindow(conversationTurnCount)) return null
 
-    const marker = markerByMessageId.get(message.id)
-    return marker?.status === 'completed'
-  })
-  if (assistantIndex < 0) return null
+  const windowTurns = completedTurns.slice(-AutoMemoryExtractionWindowTurnCount)
+  if (windowTurns.length !== AutoMemoryExtractionWindowTurnCount) return null
 
-  const assistantMessage = session.messages[assistantIndex]
-  if (!assistantMessage || shouldSkipAssistantForAutoMemory(assistantMessage)) return null
+  const firstTurn = windowTurns[0]
+  const lastTurn = windowTurns.last
+  if (!firstTurn || !lastTurn) return null
 
-  const userMessage = findPreviousUserMessage(session.messages, assistantIndex)
-  if (!userMessage) return null
-
-  const question = getMessagePlainText(userMessage)
-  const answer = getMessagePlainText(assistantMessage)
-  if (question.isBlank || answer.isBlank) return null
-
-  const valueAnalysis = analyzeAutoMemoryValue(question, answer)
-  if (
-    valueAnalysis.skipReason === 'explicit-no-memory' ||
-    valueAnalysis.skipReason === 'sensitive-secret'
-  ) return null
-
-  const conversationTurnCount = countCompletedQaTurns(
-    session.messages.slice(0, assistantIndex + 1),
-    markerByMessageId
+  const rawQuestion = formatAutoMemoryWindowText(
+    windowTurns,
+    (turn) => `第 ${turn.index + 1} 轮用户：\n${turn.value.question}`
   )
-  if (!shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount)) return null
+  const rawAnswer = formatAutoMemoryWindowText(
+    windowTurns,
+    (turn) => `第 ${turn.index + 1} 轮助手：\n${turn.value.answer}`
+  )
+  const safetyAnalysis = analyzeAutoMemorySafety(rawQuestion, rawAnswer)
+  if (!safetyAnalysis.safeToAttempt) return null
+  const question = formatAutoMemoryWindowText(
+    windowTurns,
+    (turn) =>
+      `第 ${turn.index + 1} 轮用户：\n${truncateAutoMemoryTurnText(
+        turn.value.question,
+        AutoMemoryWindowQuestionMaxChars
+      )}`
+  )
+  const answer = formatAutoMemoryWindowText(
+    windowTurns,
+    (turn) =>
+      `第 ${turn.index + 1} 轮助手：\n${truncateAutoMemoryTurnText(
+        turn.value.answer,
+        AutoMemoryWindowAnswerMaxChars
+      )}`
+  )
 
   return {
-    key: `${session.id}:${assistantMessage.id}`,
+    key: `${session.id}:${firstTurn.userMessage.id}:${lastTurn.assistantMessage.id}`,
     input: {
       sessionId: session.id,
-      userMessageId: userMessage.id,
-      assistantMessageId: assistantMessage.id,
+      userMessageId: firstTurn.userMessage.id,
+      assistantMessageId: lastTurn.assistantMessage.id,
+      sourceMessageIds: windowTurns.flatMap((turn) => [
+        turn.userMessage.id,
+        turn.assistantMessage.id,
+      ]),
       question,
       answer,
       trigger: 'model',
@@ -188,18 +210,6 @@ function findLastMessageIndex(
   return -1
 }
 
-function findPreviousUserMessage(
-  messages: ChatMessage[],
-  beforeIndex: number
-): Nullable<ChatMessage> {
-  for (let index = beforeIndex - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message.role === 'user' && message.guidanceStatus !== 'pending') return message
-  }
-
-  return null
-}
-
 function getMessagePlainText(message: ChatMessage): string {
   return message.blocks
     .filter(
@@ -219,31 +229,55 @@ function shouldSkipAssistantForAutoMemory(message: ChatMessage): boolean {
   )
 }
 
-function countCompletedQaTurns(
+function collectCompletedQaTurns(
   messages: ChatMessage[],
   markerByMessageId: Map<string, ChatSession['messageRunMarkers'][number]>
-): number {
-  let completedTurns = 0
-  let hasUserSinceLastAssistant = false
+): CompletedQaTurn[] {
+  const completedTurns: CompletedQaTurn[] = []
+  let pendingUserMessage: Nullable<ChatMessage> = null
 
   for (const message of messages) {
     if (message.role === 'user' && message.guidanceStatus !== 'pending') {
-      hasUserSinceLastAssistant = true
+      pendingUserMessage = message
       continue
     }
 
-    if (message.role !== 'assistant' || !hasUserSinceLastAssistant) {
+    if (message.role !== 'assistant' || !pendingUserMessage) {
       continue
     }
 
     const marker = markerByMessageId.get(message.id)
-    if (marker?.status !== 'completed') {
+    if (marker?.status !== 'completed' || shouldSkipAssistantForAutoMemory(message)) {
       continue
     }
 
-    completedTurns += 1
-    hasUserSinceLastAssistant = false
+    const question = getMessagePlainText(pendingUserMessage)
+    const answer = getMessagePlainText(message)
+    if (!question.isBlank && !answer.isBlank) {
+      completedTurns.push({
+        userMessage: pendingUserMessage,
+        assistantMessage: message,
+        question,
+        answer,
+      })
+    }
+    pendingUserMessage = null
   }
 
   return completedTurns
+}
+
+function formatAutoMemoryWindowText(
+  turns: CompletedQaTurn[],
+  render: (turn: { value: CompletedQaTurn; index: number }) => string
+): string {
+  return turns
+    .map((value, index) => render({ value, index }))
+    .join('\n\n')
+}
+
+function truncateAutoMemoryTurnText(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text
+
+  return `${text.slice(0, maxChars).trimEnd()}...`
 }

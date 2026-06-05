@@ -384,6 +384,17 @@ class ContextViewCompactionService {
     })
     const summaryBody = semanticSummary?.summary
     if (!isPresent(summaryBody) || summaryBody.isBlank) return null
+    const semanticValidation = this.historyHelper.validateSemanticSummary(
+      plan.ruleSummary,
+      summaryBody
+    )
+    if (!semanticValidation.valid) {
+      this.log.warn('context view semantic summary rejected; fallback to local compaction', {
+        missingAnchors: semanticValidation.missingAnchors,
+        anchorCount: semanticValidation.anchors.length,
+      })
+      return null
+    }
 
     const semanticHistory = this.historyHelper.assembleSemanticHistory(
       this.historyHelper.wrapSemanticSummary(summaryBody),

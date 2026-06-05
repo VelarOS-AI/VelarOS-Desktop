@@ -86,6 +86,7 @@ export interface MemoryCreateFromChatQaInput {
   sessionId: string
   userMessageId: string
   assistantMessageId: string
+  sourceMessageIds?: string[]
   question: string
   answer: string
   trigger?: 'manual' | 'model'

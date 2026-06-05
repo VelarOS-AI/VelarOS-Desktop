@@ -58,6 +58,7 @@ export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): Nullable<DevWo
   switch (phase) {
     case 'creating-task':
     case 'collecting-context':
+    case 'preparing-tools':
     case 'building-prompt':
     case 'requesting-model':
     case 'preparing':

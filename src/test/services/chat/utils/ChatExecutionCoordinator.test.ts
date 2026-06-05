@@ -328,6 +328,68 @@ test('ChatExecutionCoordinator uses semantic summarizer for persisted context vi
   assert.match(compactedText, /模型语义摘要/)
 })
 
+test('ChatExecutionCoordinator falls back to local compaction when semantic summary drops anchors', async () => {
+  setTestLogger()
+  let summarizeCalls = 0
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({}) as any,
+    } as any,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig()
+      },
+    } as any,
+    async (input) => {
+      summarizeCalls += 1
+      assert.ok(input.olderMessages.length > 0)
+      assert.ok((input.ruleSummary?.length ?? 0) > 0)
+      return '模型语义摘要：旧历史已经压缩。'
+    }
+  )
+  const firstMessage =
+    'Need to stabilize packages/agent-runtime/src/agent/history/compaction.ts and keep `bun run scripts:run typecheck:node` as verification. '
+  const messages = [
+    createUserMessage(`${firstMessage}${'anchor source '.repeat(1_500)}`),
+    ...Array.from({ length: 7 }, (_item, index) =>
+      createUserMessage(`recent conversation ${index}\n${'semantic fallback source '.repeat(220)}`)
+    ),
+  ]
+
+  const result = await coordinator.compactContextView({
+    sessionId: 'session-semantic-context-view-lossy',
+    messages,
+    sourceMessageCount: messages.length,
+    trigger: 'manual',
+    model: 'deepseek/deepseek-v3.2',
+    contextWindow: 800,
+    minPercent: 1,
+  })
+  const compactedText =
+    result.view?.messages
+      .map((message) =>
+        typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+      )
+      .join('\n') ?? ''
+
+  assert.equal(result.compacted, true)
+  assert.equal(summarizeCalls, 1)
+  assert.doesNotMatch(compactedText, /模型语义摘要：旧历史已经压缩/)
+  assert.match(compactedText, /packages\/agent-runtime\/src\/agent\/history\/compaction\.ts/)
+  assert.match(compactedText, /bun run scripts:run typecheck:node/)
+})
+
 test('ChatExecutionCoordinator stores generated context title separately from semantic summary text', async () => {
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
