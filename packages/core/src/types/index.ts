@@ -168,6 +168,8 @@ export interface SerializedMessage {
   runId?: string
   /** 来源 ChatMessage turnId。 */
   turnId?: string
+  /** 来源 ChatMessage timestamp，用于主进程校验压缩视图边界。 */
+  timestamp?: number
   role: 'user' | 'assistant'
   /** 纯文本块 */
   textBlocks: string[]
@@ -231,6 +233,8 @@ export interface ChatSendContextView {
   viewId: string
   messages: DebugModelMessage[]
   coveredMessageCount: number
+  sourceLastMessageId: Nullable<string>
+  sourceLastMessageTimestamp: Nullable<number>
 }
 
 export type ChatContextOSSourceKind =

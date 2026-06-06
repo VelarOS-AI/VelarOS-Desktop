@@ -50,6 +50,7 @@ function withRuntimeMessageMetadata(
   if (isPresent(message.id)) next.messageId = message.id
   if (isPresent(message.runId)) next.runId = message.runId
   if (isPresent(message.turnId)) next.turnId = message.turnId
+  if (isPresent(message.timestamp)) next.timestamp = message.timestamp
   return next
 }
 

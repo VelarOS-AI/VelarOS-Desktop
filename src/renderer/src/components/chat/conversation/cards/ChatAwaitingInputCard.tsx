@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactElement, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, memo, type ReactElement, useEffect, useRef, useState } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { Button, Inline, Text, Textarea } from '@velaros/ui-foundation'
@@ -22,7 +22,7 @@ interface ChatAwaitingInputCardProps {
 
 const AWAITING_INPUT_MAX_HEIGHT = 112
 
-export function ChatAwaitingInputCard({
+function ChatAwaitingInputCardInner({
   question,
   onSubmit,
 }: ChatAwaitingInputCardProps): ReactElement {
@@ -182,3 +182,6 @@ export function ChatAwaitingInputCard({
     </div>
   )
 }
+
+export const ChatAwaitingInputCard = memo(ChatAwaitingInputCardInner)
+ChatAwaitingInputCard.displayName = 'ChatAwaitingInputCard'

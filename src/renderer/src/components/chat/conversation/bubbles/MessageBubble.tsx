@@ -16,7 +16,10 @@ import {
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
-import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import type {
+  ChatInlineNoticeMeta,
+  ChatInlineNoticeRuntimeSource,
+} from '@utils/chat/chatStatus.utils'
 
 interface MessageBubbleProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
@@ -27,6 +30,7 @@ interface MessageBubbleProps {
   isStreaming?: boolean
   runMarker?: LooseOptional<ChatMessageRunMarker>
   inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
+  inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
@@ -59,6 +63,35 @@ interface MessageBubbleProps {
   canRewindToMessage?: boolean
 }
 
+const UserActionCardPresenceByMessage = new WeakMap<ChatMessage, boolean>()
+
+function hasUserActionCardBlock(message: ChatMessage): boolean {
+  const cached = UserActionCardPresenceByMessage.get(message)
+  if (isPresent(cached)) return cached
+
+  for (const block of message.blocks) {
+    if (block.type === 'user-action-card') {
+      UserActionCardPresenceByMessage.set(message, true)
+      return true
+    }
+  }
+
+  UserActionCardPresenceByMessage.set(message, false)
+  return false
+}
+
+function areUserActionCardRenderPropsEqual(
+  prev: Readonly<MessageBubbleProps>,
+  next: Readonly<MessageBubbleProps>
+): boolean {
+  if (!hasUserActionCardBlock(prev.message) && !hasUserActionCardBlock(next.message)) return true
+
+  return (
+    prev.activeUserActionCardIds === next.activeUserActionCardIds &&
+    prev.onResolveUserActionCard === next.onResolveUserActionCard
+  )
+}
+
 function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
   return props.message.role === 'user' ? (
     <UserMessageBubble
@@ -77,6 +110,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       isStreaming={props.isStreaming}
       runMarker={props.runMarker}
       inlineNotice={props.inlineNotice}
+      inlineNoticeRuntimeSource={props.inlineNoticeRuntimeSource}
       showToolDetails={props.showToolDetails}
       hidePlanToolBlocks={props.hidePlanToolBlocks}
       planUpdateIndexByToolCallId={props.planUpdateIndexByToolCallId}
@@ -110,6 +144,7 @@ function areMessageBubblePropsEqual(
     prev.questionMessage === next.questionMessage &&
     prev.isGuidedInput === next.isGuidedInput &&
     prev.isStreaming === next.isStreaming &&
+    prev.inlineNoticeRuntimeSource === next.inlineNoticeRuntimeSource &&
     prev.showToolDetails === next.showToolDetails &&
     prev.hidePlanToolBlocks === next.hidePlanToolBlocks &&
     prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
@@ -125,11 +160,10 @@ function areMessageBubblePropsEqual(
     prev.onOpenFileChange === next.onOpenFileChange &&
     prev.onReviewFileChanges === next.onReviewFileChanges &&
     prev.onCreateBranch === next.onCreateBranch &&
-    prev.activeUserActionCardIds === next.activeUserActionCardIds &&
-    prev.onResolveUserActionCard === next.onResolveUserActionCard &&
     prev.onRewindToMessage === next.onRewindToMessage &&
     prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock &&
     prev.canRewindToMessage === next.canRewindToMessage &&
+    areUserActionCardRenderPropsEqual(prev, next) &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)
   )

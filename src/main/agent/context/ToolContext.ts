@@ -359,10 +359,28 @@ class ToolContextBuilder {
           tools: entry.tools.filter((tool) => tool.systemEnabled ?? true),
         }))
         .filter((entry) => !entry.tools.isEmpty)
-
-    // 列出工具/分类需要工具上下文做可见性判断；
-    // 这里构造一个不递归调用 listTools 的查找用上下文。
-    const createLookupContext = (): ToolContext => ({
+    const role = {
+      get id() {
+        return args.roleState.getResolution().id
+      },
+      get label() {
+        return args.roleState.getResolution().label
+      },
+      get description() {
+        return args.roleState.getResolution().description
+      },
+      get nextAllowedRoles() {
+        return args.roleState.getResolution().nextAllowedRoles
+      },
+    } satisfies ToolContext['role']
+    const buildContextShell = (
+      listTools: ToolContext['listTools'],
+      listToolCategories: ToolContext['listToolCategories'],
+      optionalApis: {
+        listCapabilityPages?: NonNullable<ToolContext['listCapabilityPages']>
+        describeToolInputSchema?: NonNullable<ToolContext['describeToolInputSchema']>
+      } = {}
+    ): ToolContext => ({
       abortSignal: args.abortController.signal,
       log: Log.tag('Agent'),
       windowId: args.config.windowId ?? 0,
@@ -389,24 +407,12 @@ class ToolContextBuilder {
       activeContext,
       conversation,
       contextPayloadStore: this.contextPayloadStore,
-      role: {
-        get id() {
-          return args.roleState.getResolution().id
-        },
-        get label() {
-          return args.roleState.getResolution().label
-        },
-        get description() {
-          return args.roleState.getResolution().description
-        },
-        get nextAllowedRoles() {
-          return args.roleState.getResolution().nextAllowedRoles
-        },
-      },
+      role,
       orchestrator: args.orchestrator,
       execution,
-      listTools: () => [],
-      listToolCategories: () => [],
+      listTools,
+      listToolCategories,
+      ...optionalApis,
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       getCurrentVisibleToolNames,
       setCurrentVisibleToolNames,
@@ -417,51 +423,13 @@ class ToolContextBuilder {
       requestToolCategoryAccess: undefined,
     })
 
+    // 列出工具/分类需要工具上下文做可见性判断；
+    // 这里构造一个不递归调用 listTools 的查找用上下文。
+    const createLookupContext = (): ToolContext => buildContextShell(() => [], () => [])
+
     // 返回给工具执行的正式上下文。
-    return {
-      abortSignal: args.abortController.signal,
-      log: Log.tag('Agent'),
-      windowId: args.config.windowId ?? 0,
-      sessionId,
-      locale,
-      selectedSkillIds,
-      developerContext,
-      agentSurfaceId,
-      browserControlMode,
-      runtime,
-      grantedPermissions,
-      hasWorkspaceRoot,
-      isBrowserModeActive,
-      isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
-      codingSession: args.codingSession,
-      memory: args.memoryDomainService,
-      knowledge,
-      workspace,
-      workspaceSandbox: args.workspaceSandbox,
-      hostSandbox: args.hostSandbox,
-      browser,
-      system,
-      governance,
-      activeContext,
-      conversation,
-      contextPayloadStore: this.contextPayloadStore,
-      role: {
-        get id() {
-          return args.roleState.getResolution().id
-        },
-        get label() {
-          return args.roleState.getResolution().label
-        },
-        get description() {
-          return args.roleState.getResolution().description
-        },
-        get nextAllowedRoles() {
-          return args.roleState.getResolution().nextAllowedRoles
-        },
-      },
-      orchestrator: args.orchestrator,
-      execution,
-      listTools: (scope: ToolAvailabilityScope = 'enabled') =>
+    return buildContextShell(
+      (scope: ToolAvailabilityScope = 'enabled') =>
         scope === 'catalog'
           ? listCatalogToolCategories().flatMap((entry) => entry.tools)
           : scope === 'system-enabled'
@@ -471,7 +439,7 @@ class ToolContextBuilder {
                 optionalWhen(!(scope === 'all'), (args.roleState.getAllowedToolNames())),
                 scope
               ),
-      listToolCategories: (scope: ToolAvailabilityScope = 'enabled') =>
+      (scope: ToolAvailabilityScope = 'enabled') =>
         scope === 'catalog'
           ? listCatalogToolCategories()
           : scope === 'system-enabled'
@@ -481,18 +449,12 @@ class ToolContextBuilder {
                 optionalWhen(!(scope === 'all'), (args.roleState.getAllowedToolNames())),
                 scope
               ),
-      listCapabilityPages: () => this.toolRegistry.listCapabilityPages(createLookupContext()),
-      describeToolInputSchema: (toolName: string) =>
-        this.toolRegistry.describeToolInputSchema(createLookupContext(), toolName),
-      getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
-      getCurrentVisibleToolNames,
-      setCurrentVisibleToolNames,
-      getCurrentVisibleToolSurfaceProfile,
-      setCurrentVisibleToolSurfaceProfiles,
-      query: args.query,
-      dispatchSubAgent: args.dispatchSubAgent,
-      requestToolCategoryAccess: undefined,
-    }
+      {
+        listCapabilityPages: () => this.toolRegistry.listCapabilityPages(createLookupContext()),
+        describeToolInputSchema: (toolName: string) =>
+          this.toolRegistry.describeToolInputSchema(createLookupContext(), toolName),
+      }
+    )
   }
 
   /** 判断编码上下文信号是否足够强；足够时才注入预检/策略提醒。 */

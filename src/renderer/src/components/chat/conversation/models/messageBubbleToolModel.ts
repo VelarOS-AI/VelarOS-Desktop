@@ -44,9 +44,14 @@ function getPlanMergedDetail(block: ToolCallBlockType): Nullable<string> {
   if (!currentStep) return visibleExplanation
 
   const objective = getVisiblePlanObjective(currentStep)
-  return [currentStep.title, objective ?? visibleExplanation]
-    .filter((value): value is string => isNonBlankString(value))
-    .join(' · ')
+  const detail = objective ?? visibleExplanation
+  let mergedDetail = ''
+  if (isNonBlankString(currentStep.title)) mergedDetail = currentStep.title
+  if (isNonBlankString(detail)) {
+    mergedDetail = mergedDetail ? `${mergedDetail} · ${detail}` : detail
+  }
+
+  return mergedDetail
 }
 
 export function getMergedToolDetails(
@@ -57,21 +62,25 @@ export function getMergedToolDetails(
   const seen = new Set<string>()
   const details: string[] = []
 
-  blocks.forEach((block) => {
-    const blockDetails =
-      block.toolName === 'update_plan'
-        ? [getPlanMergedDetail(block)].filter(
-            (detail): detail is string => isNonBlankString(detail)
-          )
-        : getToolDetailItems(block, formatPathForDisplay, locale)
+  for (const block of blocks) {
+    if (block.toolName === 'update_plan') {
+      const detail = getPlanMergedDetail(block)
+      if (detail && !seen.has(detail)) {
+        seen.add(detail)
+        details.push(detail)
+      }
+      continue
+    }
 
-    blockDetails.forEach((detail) => {
-      if (!detail || seen.has(detail)) return
+    const blockDetails = getToolDetailItems(block, formatPathForDisplay, locale)
+
+    for (const detail of blockDetails) {
+      if (!detail || seen.has(detail)) continue
 
       seen.add(detail)
       details.push(detail)
-    })
-  })
+    }
+  }
 
   return details
 }
@@ -91,13 +100,13 @@ export function getMergedCommandCopyValue(group: MergedToolCallGroup): Nullable<
   const seen = new Set<string>()
   const commands: string[] = []
 
-  group.blocks.forEach((block) => {
+  for (const block of group.blocks) {
     const command = getToolBlockCommand(block)
-    if (!command || command.trim().isBlank || seen.has(command)) return
+    if (!command || command.trim().isBlank || seen.has(command)) continue
 
     seen.add(command)
     commands.push(command)
-  })
+  }
 
   if (commands.isEmpty) return null
 

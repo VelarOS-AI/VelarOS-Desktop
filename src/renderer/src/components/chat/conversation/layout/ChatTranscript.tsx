@@ -13,7 +13,10 @@ import type { FileChangeSummaryListEntry } from '@components/chat/conversation/f
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
-import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import type {
+  ChatInlineNoticeMeta,
+  ChatInlineNoticeRuntimeSource,
+} from '@utils/chat/chatStatus.utils'
 
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
@@ -32,6 +35,7 @@ interface ChatTranscriptProps {
   getIsStreaming?: (message: ChatMessage) => boolean
   getRunMarker?: (message: ChatMessage) => Nullable<ChatMessageRunMarker>
   getInlineNotice?: (message: ChatMessage) => Nullable<ChatInlineNoticeMeta>
+  inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
@@ -76,6 +80,7 @@ function ChatTranscriptInner({
   getIsStreaming,
   getRunMarker,
   getInlineNotice,
+  inlineNoticeRuntimeSource = null,
   showToolDetails = true,
   hidePlanToolBlocks = false,
   planUpdateIndexByToolCallId,
@@ -98,39 +103,44 @@ function ChatTranscriptInner({
   canRewindToMessage,
 }: ChatTranscriptProps): ReactElement {
   const renderMessageItem = useCallback(
-    (message: ChatMessage) => (
-      <div className={itemClassName}>
-        <MessageBubble
-          message={message}
-          browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-          sessionId={sessionId}
-          questionMessage={toNullable(getQuestionMessage?.(message))}
-          isGuidedInput={!!getIsGuidedInput?.(message)}
-          isStreaming={!!getIsStreaming?.(message)}
-          runMarker={toNullable(getRunMarker?.(message))}
-          inlineNotice={toNullable(getInlineNotice?.(message))}
-          showToolDetails={showToolDetails}
-          hidePlanToolBlocks={hidePlanToolBlocks}
-          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-          latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
-          activeWorkspaceRoot={activeWorkspaceRoot}
-          workspaceRoots={workspaceRoots}
-          billingModel={billingModel}
-          runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
-          goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
-          getDvdAction={getDvdAction}
-          onOpenBrowserLink={onOpenBrowserLink}
-          onOpenFileChange={onOpenFileChange}
-          onReviewFileChanges={onReviewFileChanges}
-          onCreateBranch={optionalWhen(getCanCreateBranch?.(message), onCreateBranch)}
-          activeUserActionCardIds={activeUserActionCardIds}
-          onResolveUserActionCard={onResolveUserActionCard}
-          onRewindToMessage={onRewindToMessage}
-          onTranslateThinkingBlock={onTranslateThinkingBlock}
-          canRewindToMessage={canRewindToMessage}
-        />
-      </div>
-    ),
+    (message: ChatMessage) => {
+      const inlineNotice = toNullable(getInlineNotice?.(message))
+
+      return (
+        <div className={itemClassName}>
+          <MessageBubble
+            message={message}
+            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+            sessionId={sessionId}
+            questionMessage={toNullable(getQuestionMessage?.(message))}
+            isGuidedInput={!!getIsGuidedInput?.(message)}
+            isStreaming={!!getIsStreaming?.(message)}
+            runMarker={toNullable(getRunMarker?.(message))}
+            inlineNotice={inlineNotice}
+            inlineNoticeRuntimeSource={inlineNotice ? inlineNoticeRuntimeSource : null}
+            showToolDetails={showToolDetails}
+            hidePlanToolBlocks={hidePlanToolBlocks}
+            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
+            activeWorkspaceRoot={activeWorkspaceRoot}
+            workspaceRoots={workspaceRoots}
+            billingModel={billingModel}
+            runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
+            goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
+            getDvdAction={getDvdAction}
+            onOpenBrowserLink={onOpenBrowserLink}
+            onOpenFileChange={onOpenFileChange}
+            onReviewFileChanges={onReviewFileChanges}
+            onCreateBranch={optionalWhen(getCanCreateBranch?.(message), onCreateBranch)}
+            activeUserActionCardIds={activeUserActionCardIds}
+            onResolveUserActionCard={onResolveUserActionCard}
+            onRewindToMessage={onRewindToMessage}
+            onTranslateThinkingBlock={onTranslateThinkingBlock}
+            canRewindToMessage={canRewindToMessage}
+          />
+        </div>
+      )
+    },
     [
       activeUserActionCardIds,
       activeWorkspaceRoot,
@@ -147,6 +157,7 @@ function ChatTranscriptInner({
       getRunMarker,
       getRuntimeCostContexts,
       hidePlanToolBlocks,
+      inlineNoticeRuntimeSource,
       itemClassName,
       latestPlanUpdateToolCallId,
       onCreateBranch,

@@ -31,9 +31,14 @@ export function useComposerSkillSelection({
         nextSkillIds.delete(skillId)
       }
 
-      onSelectedSkillIdsChange(
-        availableSkills.map((skill) => skill.id).filter((candidate) => nextSkillIds.has(candidate)),
-      )
+      const orderedSelectedSkillIds: string[] = []
+      for (const skill of availableSkills) {
+        if (nextSkillIds.has(skill.id)) {
+          orderedSelectedSkillIds.push(skill.id)
+        }
+      }
+
+      onSelectedSkillIdsChange(orderedSelectedSkillIds)
     },
     [availableSkills, onSelectedSkillIdsChange, selectedSkillIds],
   )

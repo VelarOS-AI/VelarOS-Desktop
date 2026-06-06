@@ -41,21 +41,21 @@ export function buildActivePluginOptions(
       })
     }
   } else {
-    options.push(
-      ...OfficePromptFeatureOptions.filter((option) =>
-        option.featureIds.some((featureId) => selectedPromptFeatures.has(featureId))
-      ).map(clonePromptFeatureOption)
-    )
+    for (const option of OfficePromptFeatureOptions) {
+      if (option.featureIds.some((featureId) => selectedPromptFeatures.has(featureId))) {
+        options.push(clonePromptFeatureOption(option))
+      }
+    }
   }
 
-  options.push(
-    ...NonOfficePromptFeatureOptions.filter((option) => selectedPromptFeatures.has(option.id)).map(
-      (option) => ({
+  for (const option of NonOfficePromptFeatureOptions) {
+    if (selectedPromptFeatures.has(option.id)) {
+      options.push({
         ...option,
         featureIds: [option.id],
       })
-    )
-  )
+    }
+  }
 
   return options.sort((a, b) => getPromptFeatureRank(a) - getPromptFeatureRank(b))
 }

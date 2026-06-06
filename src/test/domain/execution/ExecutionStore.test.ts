@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import { ExecutionStore } from '@velaros/agent-runtime'
+import { AppError } from '@velaros/core/error'
 
 import type { ExecutionRecord } from '../../../shared/types'
 
@@ -422,6 +423,19 @@ test('ExecutionStore skips invalid persisted records while preserving valid ones
   }
 })
 
+test('ExecutionStore throws a structured not found error for missing executions', () => {
+  const store = new ExecutionStore()
+
+  assert.throws(
+    () => store.require('missing-execution'),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'NOT_FOUND' &&
+      /Execution not found/.test(error.message) &&
+      error.message.includes('missing-execution')
+  )
+})
+
 test('ExecutionStore throws when updating a missing task', () => {
   const store = new ExecutionStore()
   store.save(createExecutionRecord())
@@ -432,6 +446,31 @@ test('ExecutionStore throws when updating a missing task', () => {
         ...task,
         status: 'running',
       })),
-    /Execution task not found/
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'INVARIANT' &&
+      /Execution task not found/.test(error.message) &&
+      error.message.includes('execution-persisted') &&
+      error.message.includes('missing-task')
+  )
+})
+
+test('ExecutionStore throws a diagnostic invariant when debug payload current task is missing', () => {
+  const store = new ExecutionStore()
+  const execution = createExecutionRecord()
+  store.save({
+    ...execution,
+    currentTaskId: 'missing-task',
+  })
+  store.setDebugListener(execution.id, () => undefined)
+
+  assert.throws(
+    () => store.emitDebug(execution.id),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'INVARIANT' &&
+      /Execution current task not found/.test(error.message) &&
+      error.message.includes(execution.id) &&
+      error.message.includes('missing-task')
   )
 })

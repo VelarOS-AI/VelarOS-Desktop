@@ -6,6 +6,7 @@ import {
   StreamingTextBlock,
   ThinkingBlock,
 } from '@components/chat/conversation/markdown/MessageMarkdownBlocks'
+import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
@@ -41,6 +42,28 @@ type StructuredBlockRenderer = (
   block: ContentBlock,
   ctx: MessageContentBlockRenderContext
 ) => Nullable<ReactElement>
+
+interface MessageContentBlockProps {
+  block: ContentBlock
+  isStreaming: boolean
+  autoCollapseThinking?: boolean
+  showStreamingCaret: boolean
+  sessionId: string
+  messageId: string
+  runMarker?: LooseOptional<ChatMessageRunMarker>
+  planUpdateIndex?: number
+  blockIndex?: number
+  formatPathForDisplay?: (path: string) => string
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  activeUserActionCardIds?: readonly string[]
+  onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
+}
 
 const STRUCTURED_BLOCK_RENDERERS = {
   'tool-call': (block, ctx) => (
@@ -134,27 +157,7 @@ function MessageContentBlockInner({
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
-}: {
-  block: ContentBlock
-  isStreaming: boolean
-  autoCollapseThinking?: boolean
-  showStreamingCaret: boolean
-  sessionId: string
-  messageId: string
-  runMarker?: LooseOptional<ChatMessageRunMarker>
-  planUpdateIndex?: number
-  blockIndex?: number
-  formatPathForDisplay?: (path: string) => string
-  onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
-  activeUserActionCardIds?: readonly string[]
-  onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
-  onTranslateThinkingBlock?: (request: {
-    messageId: string
-    blockIndex: number
-    text: string
-  }) => Promise<void>
-}): Nullable<ReactElement> {
+}: MessageContentBlockProps): Nullable<ReactElement> {
   if (block.type !== 'text') {
     const renderer = getStructuredBlockRenderer(block.type)
     if (!renderer) return null
@@ -199,6 +202,84 @@ function MessageContentBlockInner({
   )
 }
 
-export const MessageContentBlock = memo(MessageContentBlockInner)
+function areTextBlockPropsEqual(
+  prev: Readonly<MessageContentBlockProps>,
+  next: Readonly<MessageContentBlockProps>
+): boolean {
+  if (prev.isStreaming !== next.isStreaming) return false
+
+  return (
+    prev.formatPathForDisplay === next.formatPathForDisplay &&
+    prev.onOpenBrowserLink === next.onOpenBrowserLink &&
+    prev.onOpenWorkspacePath === next.onOpenWorkspacePath &&
+    (!prev.isStreaming || prev.showStreamingCaret === next.showStreamingCaret) &&
+    (prev.isStreaming || areRunMarkersEqual(prev.runMarker, next.runMarker))
+  )
+}
+
+function areThinkingBlockPropsEqual(
+  prev: Readonly<MessageContentBlockProps>,
+  next: Readonly<MessageContentBlockProps>
+): boolean {
+  return (
+    prev.isStreaming === next.isStreaming &&
+    (prev.autoCollapseThinking === true) === (next.autoCollapseThinking === true) &&
+    prev.messageId === next.messageId &&
+    prev.blockIndex === next.blockIndex &&
+    prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock
+  )
+}
+
+function areToolCallBlockPropsEqual(
+  prev: Readonly<MessageContentBlockProps>,
+  next: Readonly<MessageContentBlockProps>
+): boolean {
+  return (
+    prev.sessionId === next.sessionId &&
+    prev.planUpdateIndex === next.planUpdateIndex &&
+    prev.formatPathForDisplay === next.formatPathForDisplay
+  )
+}
+
+function areUserActionCardBlockPropsEqual(
+  prev: Readonly<MessageContentBlockProps>,
+  next: Readonly<MessageContentBlockProps>
+): boolean {
+  return (
+    prev.sessionId === next.sessionId &&
+    prev.activeUserActionCardIds === next.activeUserActionCardIds &&
+    prev.onResolveUserActionCard === next.onResolveUserActionCard
+  )
+}
+
+function areMessageContentBlockPropsEqual(
+  prev: Readonly<MessageContentBlockProps>,
+  next: Readonly<MessageContentBlockProps>
+): boolean {
+  if (prev.block !== next.block) return false
+
+  switch (prev.block.type) {
+    case 'text':
+      return areTextBlockPropsEqual(prev, next)
+    case 'thinking':
+      return areThinkingBlockPropsEqual(prev, next)
+    case 'tool-call':
+      return areToolCallBlockPropsEqual(prev, next)
+    case 'user-action-card':
+      return areUserActionCardBlockPropsEqual(prev, next)
+    case 'workspace-switch-suggestion':
+      return (
+        prev.sessionId === next.sessionId &&
+        prev.formatPathForDisplay === next.formatPathForDisplay
+      )
+    case 'system-tool-install-suggestion':
+    case 'capability-auto-approval':
+    case 'workspace-auto-approval':
+    case 'memory-save-card':
+      return true
+  }
+}
+
+export const MessageContentBlock = memo(MessageContentBlockInner, areMessageContentBlockPropsEqual)
 
 MessageContentBlock.displayName = 'MessageContentBlock'

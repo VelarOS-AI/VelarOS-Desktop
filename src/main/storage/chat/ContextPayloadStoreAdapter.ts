@@ -65,6 +65,8 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     sessionId: string,
     hashes: readonly string[]
   ): Promise<Map<string, ContextPayloadRecord>> {
+    if (hashes.length === 0) return new Map()
+
     const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
     const records = new Map<string, ContextPayloadRecord>()
 

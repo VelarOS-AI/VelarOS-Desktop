@@ -14,10 +14,10 @@
 
 1. Renderer 通过 preload 和 feature IPC 进入主进程，例如 `chat/Ipc.ts`。
 2. `chat/Service.ts` 接收聊天/中断/输入/确认请求。
-3. `chat/ExecutionCoordinator.ts` 根据系统配置选择 solo 或 team。
+3. `chat/ExecutionCoordinator.ts` 组装统一 execution 参数并进入 solo execution service。
 4. `execution/domain/ExecutionService.ts` 管理 execution 生命周期、abort/input/confirmation。
 5. Solo 模式走 `execution/Solo.ts`，再进入 `agent/AgentRunner.ts`。
-6. Team 模式走 `execution/team/Service.ts`，通用计划/路由 helper 来自 `packages/agent-runtime/src/team/**`。
+6. 复杂任务由主 Agent 通过 `dispatch_agent` 进入 `agent/SubAgentDispatcher.ts`，通用子 Agent 路由 helper 来自 `packages/agent-runtime/src/team/**`。
 7. LLM 调工具时进入 `packages/agent-runtime/src/tools/Executor.ts`，由 `tools/ToolRegistry.ts` 查找工具并执行。
 
 ## 主要分区
@@ -25,7 +25,7 @@
 - `agent/`：main 宿主装配、角色、skills、ToolContext bridge。
 - `bootstrap/`：主进程启动、依赖组装和生命周期。
 - `chat/`：聊天应用 façade、执行协调和 chat IPC。
-- `execution/`：execution runtime、solo/team service、事件总线和 execution service。
+- `execution/`：execution runtime、solo execution 入口、事件总线和 execution service。
 - `workspace/`：workspace root/domain/storage/workbench。
 - `system/`：系统 domain、system service、system IPC、system storage。`system/storage/commands/ProcessRunner.ts` 是 workspace/system 命令共享的 spawn、输出缓冲、完整日志、超时和后台 pid 解析核心；后台任务由 `system/storage/commands/BackgroundTasks.ts` 持久化，并通过 `system/storage/process/ProcessIdentity.ts` 按 pid + 启动时间校验真实进程。
 - `memory/`、`knowledge/`：main façade 和 runtime provider 注入；核心实现位于 `packages/memory-knowledge`。

@@ -28,7 +28,7 @@
 - `src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
 - `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
 - `src/main/agent/context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
-- `src/main/agent/runtime/ModelRuntime.ts`：组合 model-runtime 与 agent-runtime event helper 的 main bridge。
+- `src/main/agent/ModelRuntime.ts`：组合 model-runtime 与 agent-runtime event helper 的 main bridge。
 - `src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
 - `src/main/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt。
 - `packages/agent-runtime/src/agent/SoloLoop.ts`：solo stream loop。

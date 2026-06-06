@@ -661,6 +661,66 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
   assert.match(decision.message, /已进入目标工作区/)
 })
 
+test('workspace switch returns a diagnostic denial when confirmation execution is missing', async () => {
+  const helper = createToolContextBuilder()
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as any,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+      resolveWorkspaceRootPath: () => '/repo-b',
+      getActiveRootPath: () => '/repo-a',
+      isWorkspaceRootRegistered: () => false,
+      hasWorkspaceSwitchAuthorization: () => false,
+      isPathInSessionWorkspace: () => false,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: undefined,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareWorkspaceSwitch('/repo-b', '进入项目目录')
+
+  assert.equal(decision.approved, false)
+  assert.equal(decision.rootPath, '/repo-b')
+  assert.equal(decision.switched, false)
+  assert.match(decision.message, /缺少执行确认通道/)
+})
+
 test('sandbox execution root is treated as the active mutation workspace', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []

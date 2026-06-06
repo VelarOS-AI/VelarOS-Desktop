@@ -3,6 +3,10 @@ import type { ExecutionInteractions, ExecutionRecords } from '@velaros/agent-run
 import type { ExecutionRecord, StreamStatePayload } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
+interface ExecutionAbortOptions {
+  emitStreamState?: boolean
+}
+
 /** 负责终态执行状态流转（completed/aborted/failed）及相关清理副作用。 */
 class ExecutionStateFacade {
   constructor(
@@ -25,7 +29,11 @@ class ExecutionStateFacade {
   }
 
   /** 标记 execution + 当前 task 中止，emit aborted 状态事件。 */
-  public abortExecution(executionId: string, reason: string): ExecutionRecord {
+  public abortExecution(
+    executionId: string,
+    reason: string,
+    options: ExecutionAbortOptions = {}
+  ): ExecutionRecord {
     const transitionedExecution = this.records.transition(executionId, 'aborted')
     this.records.abortTask(transitionedExecution.id, transitionedExecution.currentTaskId, reason)
 
@@ -34,7 +42,9 @@ class ExecutionStateFacade {
     this.records.clearAwaitingInput(executionId)
     const abortedExecution = this.records.setExecutionError(executionId, reason)
     this.emitExecutionDebug(executionId)
-    this.emitExecutionState(executionId, ChatRuntimeEvents.aborted(reason, executionId))
+    if (options.emitStreamState ?? true) {
+      this.emitExecutionState(executionId, ChatRuntimeEvents.aborted(reason, executionId))
+    }
     return abortedExecution
   }
 
@@ -51,3 +61,4 @@ class ExecutionStateFacade {
 }
 
 export { ExecutionStateFacade }
+export type { ExecutionAbortOptions }

@@ -29,15 +29,19 @@ function buildUserAttachmentGalleryModel(
 ): UserAttachmentGalleryModel {
   if (!attachments.length) return EmptyUserAttachmentGalleryModel
 
-  const imageAttachmentMap = new Map(
-    imageAttachments.map((attachment) => [attachment.id, attachment])
-  )
+  let imageAttachmentMap: Map<string, SerializedImageAttachment> | null = null
+  if (imageAttachments.length) {
+    imageAttachmentMap = new Map()
+    for (const attachment of imageAttachments) {
+      imageAttachmentMap.set(attachment.id, attachment)
+    }
+  }
   const previewImages: UserAttachmentGalleryModel['previewImages'] = []
   const fileLikeAttachments: ChatAttachmentMeta[] = []
 
   for (const attachment of attachments) {
     if (attachment.kind === 'image') {
-      const imageAttachment = imageAttachmentMap.get(attachment.id)
+      const imageAttachment = imageAttachmentMap?.get(attachment.id)
       if (imageAttachment) {
         previewImages.push({ attachment, imageAttachment })
         continue
@@ -78,7 +82,7 @@ function UserAttachmentGalleryInner({
             const src = buildImageAttachmentSrc(imageAttachment)
 
             return (
-                <Button
+              <Button
                 variant="ghost"
                 size="block"
                 key={attachment.id}

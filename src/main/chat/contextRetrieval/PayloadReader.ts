@@ -27,6 +27,11 @@ interface ResolvedToolPayload {
   payloadRef: Nullable<string>
 }
 
+interface DirectToolPayloadLookupResult {
+  checked: boolean
+  payload: Nullable<ChatSessionWorkspaceToolResultPayload>
+}
+
 /**
  * 按 **`handle`** 从会话工作区解析并展开 `payload` 正文。
  *
@@ -98,8 +103,7 @@ class ContextRetrievalPayloadReader {
     repeated: boolean
     retrievalCount: number
   }): Promise<ChatContextRetrievedPayload> {
-    const snapshot = await this.payloadStore.loadSessionPayloads(input.sessionId)
-    const resolved = this.resolveToolPayload(snapshot, input.handleId)
+    const resolved = await this.resolveToolPayload(input.sessionId, input.handleId)
 
     if (!resolved) return {
         handleId: input.handleId,
@@ -193,11 +197,60 @@ class ContextRetrievalPayloadReader {
   /**
    * 将 handle 解析为 toolResults 中的具体条目。
    *
-   * 1. `tool:{id}` → snapshot.toolResults[id]
-   * 2. `ctx-payload:…` → 先直键 lookup，再遍历 payloadRef 匹配
+   * 1. `tool:{id}` → 直接读取单个 tool blob，避免扫描整包 payload
+   * 2. `ctx-payload:…` → 先直键读取，再退回 snapshot 遍历 payloadRef 匹配
    * 3. 其它前缀 → null
    */
-  private resolveToolPayload(
+  private async resolveToolPayload(
+    sessionId: string,
+    handleId: string
+  ): Promise<Nullable<ResolvedToolPayload>> {
+    if (handleId.startsWith(this.toolPayloadHandlePrefix)) {
+      const toolCallId = handleId.slice(this.toolPayloadHandlePrefix.length)
+      const directLookup = await this.loadDirectToolPayload(sessionId, toolCallId)
+      if (directLookup.checked) return directLookup.payload
+        ? {
+            payload: directLookup.payload,
+            storageKey: toolCallId,
+            toolCallId,
+            payloadRef: toNullable(directLookup.payload.payloadRef),
+          }
+        : null
+    }
+
+    if (handleId.startsWith(this.contentAddressedPayloadRefPrefix)) {
+      const directLookup = await this.loadDirectToolPayload(sessionId, handleId)
+      if (directLookup.payload) return {
+          payload: directLookup.payload,
+          storageKey: handleId,
+          toolCallId: toNullable(directLookup.payload.toolCallId),
+          payloadRef: directLookup.payload.payloadRef ?? handleId,
+        }
+    }
+
+    const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
+    return this.resolveToolPayloadFromSnapshot(snapshot, handleId)
+  }
+
+  private async loadDirectToolPayload(
+    sessionId: string,
+    storageKey: string
+  ): Promise<DirectToolPayloadLookupResult> {
+    const directLoader = (this.payloadStore as {
+      loadToolPayload?: (
+        sessionId: string,
+        key: string
+      ) => Promise<Nullable<ChatSessionWorkspaceToolResultPayload>>
+    }).loadToolPayload
+    if (!directLoader) return { checked: false, payload: null }
+
+    return {
+      checked: true,
+      payload: await directLoader.call(this.payloadStore, sessionId, storageKey),
+    }
+  }
+
+  private resolveToolPayloadFromSnapshot(
     snapshot: ChatSessionWorkspacePayloadSnapshot,
     handleId: string
   ): Nullable<ResolvedToolPayload> {

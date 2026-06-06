@@ -35,7 +35,7 @@ import type {
   ThinkingDepth,
 } from '@velaros/core/types'
 
-import { airJellyGatewayClient } from './AirJellyGatewayClient'
+import { airJellyGatewayClient, type AirJellyAgentModelConfig } from './AirJellyGatewayClient'
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
 import { createThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
@@ -58,6 +58,7 @@ interface ResolvedAgentModelRuntime {
 }
 
 interface AirJellyRuntimeMetadata {
+  config: AirJellyAgentModelConfig
   model: string
   contextWindow: number
 }
@@ -357,6 +358,7 @@ class AgentModelResolver {
         baseURL,
         adapter,
         thinkingDepth: effectiveThinkingDepth,
+        airJellyAgentModelConfig: airJellyMetadata?.config,
       }),
       providerId,
       model: runtimeModel,
@@ -440,14 +442,25 @@ class AgentModelResolver {
       const contextModel = this.resolveAirJellyContextModel(config.provider, config.model)
 
       return {
+        config,
         model: contextModel,
-        contextWindow: resolveAirJellyAutoContextWindow(contextModel, providerPrefix),
+        contextWindow:
+          this.resolveAirJellyConfigContextWindow(config) ??
+          resolveAirJellyAutoContextWindow(contextModel, providerPrefix),
       }
     } catch (error) {
       this.log.warn('airjelly agent model context fallback', {
         error: AppError.getMessage(error),
       })
       return {
+        config: {
+          provider: 'airjelly',
+          model,
+          contextWindow:
+            model === AirJellyAutoModelId
+              ? AirJellyAutoFallbackContextWindow
+              : resolveAirJellyAutoContextWindow(model),
+        },
         model,
         contextWindow:
           model === AirJellyAutoModelId
@@ -455,6 +468,18 @@ class AgentModelResolver {
             : resolveAirJellyAutoContextWindow(model),
       }
     }
+  }
+
+  private resolveAirJellyConfigContextWindow(config: AirJellyAgentModelConfig): number | undefined {
+    if (
+      !Number.isFinite(config.contextWindow) ||
+      !config.contextWindow ||
+      config.contextWindow <= 0
+    ) {
+      return undefined
+    }
+
+    return Math.floor(config.contextWindow)
   }
 
   private resolveAirJellyContextModel(provider: string, model: string): string {

@@ -154,7 +154,7 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
   }
 }
 
-export function extractChatActionItems(message: ChatMessage): ChatActionItem[] {
+export function extractChatActionItems(message: Pick<ChatMessage, 'blocks'>): ChatActionItem[] {
   const items = new Map<string, ChatActionItem>()
   const itemKeysByPath = new Map<string, string>()
 

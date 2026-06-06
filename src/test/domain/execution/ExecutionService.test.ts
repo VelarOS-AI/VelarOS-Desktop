@@ -25,6 +25,7 @@ import { WorkspaceAgentSignalsCoordinator } from '../../../main/workspace/domain
 import {
   type AgentEvent,
   ChatRuntimeEvents,
+  type StreamStatePayload,
   type StreamTurnContextPayload,
 } from '../../../shared/types'
 
@@ -234,5 +235,104 @@ test('ExecutionService uses an injected execution store for managed execution ev
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getExecutionRecordsPath = originalGetExecutionRecordsPath
     await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ExecutionService does not duplicate state aborts for runtime abort events', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(
+    {} as AgentRunner,
+    workspaceRootService,
+    workspaceAgentSignals,
+    { store }
+  )
+  const forwardedEvents: AgentEvent[] = []
+  const stateEvents: StreamStatePayload[] = []
+
+  try {
+    const execution = await service.runManagedExecution({
+      sourceSessionId: 'session-runtime-abort',
+      messages: [{ role: 'user', content: '停止当前运行' }] as ModelMessage[],
+      events: new ExecutionEventBus({
+        agent: (event) => forwardedEvents.push(event),
+        state: (payload) => stateEvents.push(payload),
+      }),
+      run: async ({ events }) => {
+        events.emitRuntime(
+          ChatRuntimeEvents.aborted('模型运行被终止', undefined, 'EXECUTION_ABORTED')
+        )
+      },
+    })
+
+    assert.equal(execution.status, 'aborted')
+    assert.equal(
+      forwardedEvents.some(
+        (event) => event.type === 'runtime' && event.payload.kind === 'aborted'
+      ),
+      true
+    )
+    assert.deepEqual(
+      stateEvents.filter((event) => event.kind === 'aborted'),
+      []
+    )
+  } finally {
+    await service.disposeAsync()
+  }
+})
+
+test('ExecutionService records the supersede abort reason when a newer session run replaces it', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(
+    {} as AgentRunner,
+    workspaceRootService,
+    workspaceAgentSignals,
+    { store }
+  )
+  let firstRunStarted!: () => void
+  const firstRunReady = new Promise<void>((resolve) => {
+    firstRunStarted = resolve
+  })
+
+  try {
+    const firstRun = service.runManagedExecution({
+      sourceSessionId: 'session-superseded',
+      messages: [{ role: 'user', content: '第一轮执行' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController }) => {
+        firstRunStarted()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+      },
+    })
+
+    await firstRunReady
+    await service.runManagedExecution({
+      sourceSessionId: 'session-superseded',
+      messages: [{ role: 'user', content: '第二轮执行' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async () => undefined,
+    })
+
+    const firstExecution = await firstRun
+
+    assert.equal(firstExecution.status, 'aborted')
+    assert.equal(firstExecution.error, '运行被新的请求取代。')
+  } finally {
+    await service.disposeAsync()
   }
 })

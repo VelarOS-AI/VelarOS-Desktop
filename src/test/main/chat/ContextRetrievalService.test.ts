@@ -77,6 +77,39 @@ test('ChatContextRetrievalService retrieves tool payloads and flags repeated han
   assert.match(second.warning ?? '', /已检索过/)
 })
 
+test('ChatContextRetrievalService retrieves direct tool payload handles without loading all payloads', async () => {
+  let requestedKey: Nullable<string> = null
+  const service = new ChatContextRetrievalService(
+    {
+      loadToolPayload: async (_sessionId: string, key: string) => {
+        requestedKey = key
+        return {
+          serializedResult: '{"status":"ok","result":"single payload"}',
+          displayResult: { status: 'ok', result: 'single payload' },
+          toolName: 'tool_find',
+        }
+      },
+      loadSessionPayloads: async () => {
+        throw new Error('tool payload retrieve should not load the full payload snapshot')
+      },
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any
+  )
+
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    reason: 'Need one tool result',
+  })
+
+  assert.equal(requestedKey, 'tool-1')
+  assert.equal(result.found, true)
+  assert.equal(result.metadata?.storageKey, 'tool-1')
+  assert.match(result.content ?? '', /single payload/)
+})
+
 test('ChatContextRetrievalService retrieves content-addressed tool payload refs', async () => {
   const service = new ChatContextRetrievalService(
     {

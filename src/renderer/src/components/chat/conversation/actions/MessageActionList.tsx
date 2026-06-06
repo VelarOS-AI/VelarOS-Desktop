@@ -1,11 +1,11 @@
-import type { ReactElement } from 'react'
+import { memo, type ReactElement } from 'react'
 
 import { MessageActionRow } from '@components/chat/conversation/actions/MessageActionRow'
 import type { ChatMessageActionRowViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
-export function MessageActionList({
+function MessageActionListInner({
   rows,
   revealLabel,
 }: {
@@ -29,3 +29,6 @@ export function MessageActionList({
     </div>
   )
 }
+
+export const MessageActionList = memo(MessageActionListInner)
+MessageActionList.displayName = 'MessageActionList'

@@ -7,13 +7,19 @@ import {
 import { chatStreamProtocol } from '@shared/chat-stream'
 import type { AgentEvent, ExecutionRecord, StreamTurnContextPayload } from '@shared/types'
 
+import type { ExecutionAbortOptions } from './ExecutionStateFacade'
+
 interface ExecutionAgentEventFacadeDependencies {
   records: ExecutionRecords
   store: ExecutionStore
   emitExecutionDebug: (executionId: string) => void
   getExecution: (executionId: string) => ExecutionRecord
   completeExecution: (executionId: string) => ExecutionRecord
-  abortExecution: (executionId: string, reason: string) => ExecutionRecord
+  abortExecution: (
+    executionId: string,
+    reason: string,
+    options?: ExecutionAbortOptions
+  ) => ExecutionRecord
   failExecution: (executionId: string, error: string) => ExecutionRecord
 }
 
@@ -67,7 +73,9 @@ class ExecutionAgentEventFacade {
       }
       case 'abort':
         if (event.payload.kind === 'aborted') {
-          this.dependencies.abortExecution(executionId, event.payload.message)
+          this.dependencies.abortExecution(executionId, event.payload.message, {
+            emitStreamState: false,
+          })
         }
         return
       case 'fail':

@@ -14,6 +14,7 @@ import { ChatRuntimeEvents } from '@shared/types'
 
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain'
 import type { ExecutionEventBus } from '../Events'
+import type { ExecutionAbortOptions } from './ExecutionStateFacade'
 
 interface ManagedExecutionController {
   /** 已创建并写入 store 的执行记录。 */
@@ -37,7 +38,7 @@ interface RunManagedExecutionParams {
   messages: ModelMessage[]
   /** 调用方提供的事件总线。 */
   events: ExecutionEventBus
-  /** 真正执行业务的回调，由 solo/team 注入。 */
+  /** 真正执行业务的回调，由具体 execution host 注入。 */
   run: (controller: ManagedExecutionController) => Promise<void>
 }
 
@@ -52,7 +53,11 @@ interface ManagedExecutionRunnerDependencies {
   emitExecutionState: (executionId: string, payload: StreamStatePayload) => void
   emitExecutionDebug: (executionId: string) => void
   getExecution: (executionId: string) => ExecutionRecord
-  abortExecution: (executionId: string, reason: string) => ExecutionRecord
+  abortExecution: (
+    executionId: string,
+    reason: string,
+    options?: ExecutionAbortOptions
+  ) => ExecutionRecord
   completeExecution: (executionId: string) => ExecutionRecord
   failExecution: (executionId: string, error: string) => ExecutionRecord
   consumeExecutionGuidance: (executionId: string) => Nullable<ModelMessage>
@@ -69,7 +74,7 @@ interface ManagedExecutionRunnerDependencies {
  *
  * ## 与 `ExecutionService` 关系
  * `ExecutionService` 持有本 `runner` 并传入 `records`/`store`/`guard` 等依赖；
- * `solo`/`team` 路径均通过 `runManagedExecution` 进入此处。
+ * 所有 chat execution host 均通过 `runManagedExecution` 进入此处。
  */
 class ManagedExecutionRunner {
   constructor(private readonly dependencies: ManagedExecutionRunnerDependencies) {}
@@ -166,7 +171,7 @@ class ManagedExecutionRunner {
       // run 回调正常返回后，根据当前状态决定 completed 还是 aborted。
       const latest = getExecution(execution.id)
       if (abortController.signal.aborted && !isTerminalStatus(latest.status)) {
-        abortExecution(execution.id, '运行被终止')
+        abortExecution(execution.id, resolveAbortReason(abortController.signal.reason))
       } else if (latest.status === 'running') {
         completeExecution(execution.id)
       }
@@ -196,6 +201,12 @@ class ManagedExecutionRunner {
 
     return getExecution(execution.id)
   }
+}
+
+function resolveAbortReason(reason: unknown): string {
+  if (isString(reason) && !reason.trim().isBlank) return reason
+  if (reason instanceof Error && !reason.message.trim().isBlank) return reason.message
+  return '运行被终止'
 }
 
 export { ManagedExecutionRunner }

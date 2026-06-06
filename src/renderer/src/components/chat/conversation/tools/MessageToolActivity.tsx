@@ -133,17 +133,32 @@ function MergedToolCallRowInner({
   const { locale, t } = useI18n()
   const count = group.blocks.length
   const details = getMergedToolDetails(group.blocks, formatPathForDisplay, locale)
-  const visibleDetails = details.slice(0, MERGED_TOOL_DETAIL_PREVIEW_LIMIT)
-  const hasMoreDetails = details.length > visibleDetails.length
+  let detailText = ''
+  const visibleDetailCount = Math.min(details.length, MERGED_TOOL_DETAIL_PREVIEW_LIMIT)
+  const hasMoreDetails = details.length > visibleDetailCount
   const detailSeparator = t('common.shortListSeparator')
+  for (let index = 0; index < visibleDetailCount; index += 1) {
+    const detail = details[index]
+    if (!detail) continue
+
+    detailText = detailText ? `${detailText}${detailSeparator}${detail}` : detail
+  }
   const fallbackDetail = getToolDescription(group.representative, locale, formatPathForDisplay)
-  const detailText = visibleDetails.join(detailSeparator) || fallbackDetail
   const displayName = getToolDisplayName(group.toolName, locale)
   const commandCopyValue = getMergedCommandCopyValue(group)
   const statusLabel = getMergedToolGroupStatusLabel(group.blocks, locale)
-  const title = [displayName, details.join(detailSeparator), `×${count}`]
-    .filter((value) => !value.isBlank)
-    .join(' ')
+  const detailsText = details.join(detailSeparator)
+  let title = ''
+  const appendTitlePart = (value: string): void => {
+    if (value.isBlank) return
+
+    title = title ? `${title} ${value}` : value
+  }
+
+  if (!detailText) detailText = fallbackDetail ?? ''
+  appendTitlePart(displayName)
+  appendTitlePart(detailsText)
+  appendTitlePart(`×${count}`)
   const planUpdateIndex = planUpdateIndexByToolCallId?.get(group.representative.toolCallId)
 
   if (count <= 1) return (

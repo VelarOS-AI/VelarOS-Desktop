@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 
+import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   ExecutionEventRecord,
@@ -62,7 +63,7 @@ const ExecutionEventSeverities = new Set<ExecutionEventRecord['severity']>([
 class ExecDebugPayload {
   public build(execution: ExecutionRecord): StreamExecutionGraphPayload {
     const currentTaskId = execution.currentTaskId
-    const currentTask = execution.tasks.find((task) => task.id === currentTaskId)!
+    const currentTask = this.requireCurrentTask(execution)
     const currentExecutionAdvice = this.buildExecutionAdvice(currentTask)
 
     return {
@@ -200,6 +201,23 @@ class ExecDebugPayload {
       blockingStepIds: recommendedAction.blockingStepIds,
     }
   }
+
+  private requireCurrentTask(execution: ExecutionRecord): ExecutionTaskRecord {
+    const currentTaskId = execution.currentTaskId
+    const currentTask = execution.tasks.find((task) => task.id === currentTaskId)
+    if (currentTask) return currentTask
+
+    throw new AppError(
+      'INVARIANT',
+      `Execution current task not found: ${execution.id}/${currentTaskId}`,
+      undefined,
+      {
+        executionId: execution.id,
+        currentTaskId,
+        operation: 'buildDebugPayload',
+      }
+    )
+  }
 }
 
 interface ExecutionStoreOptions {
@@ -293,7 +311,10 @@ class ExecutionStore {
   public require(executionId: string): ExecutionRecord {
     const execution = this.executions.get(executionId)
     if (!execution) {
-      throw new Error(`Execution not found: ${executionId}`)
+      throw new AppError('NOT_FOUND', `Execution not found: ${executionId}`, undefined, {
+        executionId,
+        operation: 'requireExecution',
+      })
     }
 
     return execution
@@ -375,7 +396,11 @@ class ExecutionStore {
     return this.updateExecution(executionId, (execution) => {
       const taskIndex = execution.tasks.findIndex((task) => task.id === taskId)
       if (taskIndex < 0) {
-        throw new Error(`Execution task not found: ${executionId}/${taskId}`)
+        throw new AppError('INVARIANT', `Execution task not found: ${executionId}/${taskId}`, undefined, {
+          executionId,
+          taskId,
+          operation: 'updateTask',
+        })
       }
 
       const tasks = [...execution.tasks]

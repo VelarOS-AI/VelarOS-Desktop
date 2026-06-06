@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { memo, type ReactElement, useState } from 'react'
 import {
   CaretLeftIcon,
   CaretRightIcon,
@@ -20,7 +20,7 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 
 const InsertDraftEventName = 'velaros:insert-chat-draft'
 
-export function SystemToolInstallSuggestionCard({
+function SystemToolInstallSuggestionCardInner({
   block,
 }: {
   block: Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>
@@ -49,13 +49,9 @@ export function SystemToolInstallSuggestionCard({
       : installAction.status === 'failed'
         ? t('systemToolInstall.commandStillMissingDescription', { label: suggestion.label })
         : t('systemToolInstall.compactSuggestionDescription', { command: suggestion.command })
-  const detail = [
-    description,
-    suggestion.installCommand ??
-      (onlineAlternative ? getLocalizedText(onlineAlternative.description) : ''),
-  ]
-    .filter((value) => !!value)
-    .join(' · ')
+  const detailSuffix =
+    suggestion.installCommand ?? (onlineAlternative ? getLocalizedText(onlineAlternative.description) : '')
+  const detail = detailSuffix ? `${description} · ${detailSuffix}` : description
   const tone =
     installAction.status === 'installed'
       ? 'success'
@@ -175,3 +171,6 @@ export function SystemToolInstallSuggestionCard({
     </ActionCard>
   )
 }
+
+export const SystemToolInstallSuggestionCard = memo(SystemToolInstallSuggestionCardInner)
+SystemToolInstallSuggestionCard.displayName = 'SystemToolInstallSuggestionCard'

@@ -1,4 +1,4 @@
-import { memo, type ReactElement, useMemo, useState } from 'react'
+import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
   ArrowBendDownRightIcon,
   CheckCircleIcon,
@@ -34,13 +34,21 @@ function formatBrowserElementChipTitle(
   selection: NonNullable<ChatMessage['browserElementSelections']>[number],
   stepLabel: string
 ): string {
-  const parts = [
-    selection.label,
-    selection.interactionSteps?.length ? `${selection.interactionSteps.length} ${stepLabel}` : null,
-    `${selection.rect.centerX},${selection.rect.centerY}`,
-  ].filter((value): value is string => !!value)
+  let title = ''
+  const appendPart = (value: LooseOptional<string>): void => {
+    if (!value) return
+    title = title ? `${title} · ${value}` : value
+  }
 
-  return parts.join(' · ')
+  appendPart(selection.label)
+  appendPart(
+    selection.interactionSteps?.length
+      ? `${selection.interactionSteps.length} ${stepLabel}`
+      : null
+  )
+  appendPart(`${selection.rect.centerX},${selection.rect.centerY}`)
+
+  return title
 }
 
 function UserMessageBubbleInner({
@@ -72,6 +80,13 @@ function UserMessageBubbleInner({
     () => buildPreviewItems(attachments, imageAttachments),
     [attachments, imageAttachments]
   )
+  useEffect(() => {
+    if (!isPresent(previewOpenIndex)) return
+
+    if (previewOpenIndex >= previewItems.length) {
+      setPreviewOpenIndex(previewItems.length ? previewItems.length - 1 : null)
+    }
+  }, [previewItems.length, previewOpenIndex])
   const canShowRewindAction = !!onRewindToMessage && canRewindToMessage
   const hasDvdAction = !!dvdAction
   const hasUserActions = hasDvdAction || canShowRewindAction || !copyText.isBlank

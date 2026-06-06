@@ -38,23 +38,21 @@ export function useChatMessageActionViewModel({
   sessionId,
   workspaceRoots,
 }: UseChatMessageActionViewModelOptions): UseChatMessageActionViewModelReturn {
-  const actionItems = useMemo(() => extractChatActionItems(message), [message])
+  const actionItems = useMemo(() => extractChatActionItems(message), [message.blocks])
   const actionPathCandidates = useMemo(() => {
     const candidates = new Set<string>()
+    const addCandidate = (path: LooseOptional<string>): void => {
+      if (!path?.trim()) return
 
-    if (activeWorkspaceRoot?.trim()) {
-      candidates.add(activeWorkspaceRoot.trim())
+      candidates.add(resolveWorkspacePath(path, activeWorkspaceRoot))
     }
 
-    actionItems.forEach((item) => {
-      const itemPaths = [item.openPath, item.detail]
+    addCandidate(activeWorkspaceRoot)
 
-      itemPaths.forEach((path) => {
-        if (!path?.trim()) return
-
-        candidates.add(resolveWorkspacePath(path, activeWorkspaceRoot))
-      })
-    })
+    for (const item of actionItems) {
+      addCandidate(item.openPath)
+      addCandidate(item.detail)
+    }
 
     return [...candidates]
   }, [actionItems, activeWorkspaceRoot])
@@ -104,9 +102,11 @@ export function useChatMessageActionViewModel({
     },
     [revealMessagePath]
   )
-  const actionRows = useMemo(
-    () =>
-      actionItems.map((item) => ({
+  const actionRows = useMemo(() => {
+    const rows: ChatMessageActionRowViewModel[] = []
+
+    for (const item of actionItems) {
+      rows.push({
         item,
         displayTitle: item.openPath
           ? formatPathForDisplay(item.openPath)
@@ -115,9 +115,11 @@ export function useChatMessageActionViewModel({
             : item.title,
         onClick: optionalWhen(item.openPath, handleOpenAction),
         onReveal: optionalWhen(item.openPath, handleRevealAction),
-      })),
-    [actionItems, formatPathForDisplay, handleOpenAction, handleRevealAction]
-  )
+      })
+    }
+
+    return rows
+  }, [actionItems, formatPathForDisplay, handleOpenAction, handleRevealAction])
 
   return {
     actionItems,

@@ -165,10 +165,9 @@ const PromptFeatureIconMap: Record<PromptFeatureIconId, ChatInputIconComponent> 
   latex: FileCodeIcon,
 }
 
-export const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] =
-  PromptFeatureManifests.filter(
-    (feature) => PluginPromptFeatures.includes(feature.id) && !feature.parentId
-  ).map((feature) => ({
+export const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] = PromptFeatureManifests
+  .filter((feature) => PluginPromptFeatures.includes(feature.id) && !feature.parentId)
+  .map((feature) => ({
     id: feature.id,
     labelKey: feature.labelKey,
     icon: PromptFeatureIconMap[feature.iconId],
@@ -183,9 +182,8 @@ export const OfficePromptFeatureOptions: ChatInputPromptFeatureGroupOption[] =
   }))
 
 export const OfficePromptFeatureIds = [...OfficePromptFeatures]
-export const NonOfficePromptFeatureOptions = ChatPromptFeatureOptions.filter(
-  (option) => option.id !== 'office'
-)
+export const NonOfficePromptFeatureOptions: ChatInputPromptFeatureOption[] =
+  ChatPromptFeatureOptions.filter((option) => option.id !== 'office')
 export const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [...PromptFeatureOrder]
 export { isOfficePromptFeature }
 
@@ -203,7 +201,10 @@ export function buildChatInputFileKey(file: File): string {
 
 export function mergeChatInputFiles(currentFiles: File[], nextFiles: Iterable<File>): File[] {
   const mergedFiles = [...currentFiles]
-  const seen = new Set(currentFiles.map((file) => buildChatInputFileKey(file)))
+  const seen = new Set<string>()
+  for (const file of currentFiles) {
+    seen.add(buildChatInputFileKey(file))
+  }
 
   for (const file of nextFiles) {
     const key = buildChatInputFileKey(file)

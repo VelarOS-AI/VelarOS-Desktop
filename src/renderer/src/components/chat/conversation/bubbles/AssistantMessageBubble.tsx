@@ -28,7 +28,10 @@ import {
 } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
-import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import type {
+  ChatInlineNoticeMeta,
+  ChatInlineNoticeRuntimeSource,
+} from '@utils/chat/chatStatus.utils'
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
@@ -78,6 +81,7 @@ export function AssistantMessageBubble({
   isStreaming = false,
   runMarker = null,
   inlineNotice = null,
+  inlineNoticeRuntimeSource = null,
   showToolDetails = true,
   hidePlanToolBlocks = false,
   planUpdateIndexByToolCallId,
@@ -102,6 +106,7 @@ export function AssistantMessageBubble({
   isStreaming?: boolean
   runMarker?: LooseOptional<ChatMessageRunMarker>
   inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
+  inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
@@ -128,10 +133,16 @@ export function AssistantMessageBubble({
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
-  const blockIndexByRef = useMemo(
-    () => new Map(message.blocks.map((block, index) => [block, index])),
-    [message.blocks]
-  )
+  const blockIndexByRef = useMemo(() => {
+    const nextBlockIndexByRef = new Map<ContentBlock, number>()
+
+    for (let index = 0; index < message.blocks.length; index += 1) {
+      const block = message.blocks[index]
+      if (block) nextBlockIndexByRef.set(block, index)
+    }
+
+    return nextBlockIndexByRef
+  }, [message.blocks])
   const getBlockIndex = useCallback(
     (block: ContentBlock) => blockIndexByRef.get(block),
     [blockIndexByRef]
@@ -256,7 +267,12 @@ export function AssistantMessageBubble({
             <MessageActionList rows={actionRows} revealLabel={t('chat.openContainingFolder')} />
           )}
 
-          {showInlineNotice && <InlineRuntimeNotice notice={inlineNotice} />}
+          {showInlineNotice && (
+            <InlineRuntimeNotice
+              notice={inlineNotice}
+              runtimeSource={inlineNoticeRuntimeSource}
+            />
+          )}
         </div>
         {!isStreaming && !isPausedRunMarker(runMarker) && (
           <AssistantMessageFooter

@@ -61,35 +61,35 @@ function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[]
   const previewTransactionIds = new Set<string>()
   const latestApplyByTransactionId = new Map<string, ToolCallBlockType>()
 
-  blocks.forEach((block) => {
-    if (block.type !== 'tool-call') return
+  for (const block of blocks) {
+    if (block.type !== 'tool-call') continue
 
     const transactionId = readWorkspaceEditTransactionId(block)
-    if (!transactionId) return
+    if (!transactionId) continue
 
     if (block.toolName === WorkspacePrepareEditToolName) {
       previewTransactionIds.add(transactionId)
-      return
+      continue
     }
 
     if (block.toolName === WorkspaceApplyEditToolName) {
       latestApplyByTransactionId.set(transactionId, block)
     }
-  })
+  }
 
   if (previewTransactionIds.size === 0 || latestApplyByTransactionId.size === 0) return blocks
 
   const result: ContentBlock[] = []
-  blocks.forEach((block) => {
+  for (const block of blocks) {
     if (block.type !== 'tool-call') {
       result.push(block)
-      return
+      continue
     }
 
     const transactionId = readWorkspaceEditTransactionId(block)
     if (!transactionId) {
       result.push(block)
-      return
+      continue
     }
 
     if (block.toolName === WorkspacePrepareEditToolName) {
@@ -101,27 +101,33 @@ function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[]
           startedAt: block.startedAt ?? applyBlock.startedAt,
           finishedAt: applyBlock.finishedAt,
         })
-        return
+        continue
       }
     }
 
     if (
       block.toolName === WorkspaceApplyEditToolName &&
       previewTransactionIds.has(transactionId)
-    ) return
+    ) continue
 
     result.push(block)
-  })
+  }
   return result
 }
 
 export function extractMessageText(message: ChatMessage): string {
-  return message.blocks
-    .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
-    .map((block) => block.text.trimEnd())
-    .filter((text) => !text.isBlank)
-    .join('\n\n')
-    .trim()
+  let result = ''
+
+  for (const block of message.blocks) {
+    if (block.type !== 'text') continue
+
+    const text = block.text.trimEnd()
+    if (text.isBlank) continue
+
+    result = result ? `${result}\n\n${text}` : text
+  }
+
+  return result.trim()
 }
 
 export function formatAttachmentSize(bytes: number): string {
@@ -155,19 +161,27 @@ export function getVisibleMessageBlocks(
   showToolDetails: boolean,
   options: VisibleMessageBlockOptions = {}
 ): ContentBlock[] {
-  const hasBlockingUserActionCard = message.blocks.some(
-    (block) => block.type === 'user-action-card' && block.card.blocking
-  )
+  let hasBlockingUserActionCard = false
+  for (const block of message.blocks) {
+    if (block.type === 'user-action-card' && block.card.blocking) {
+      hasBlockingUserActionCard = true
+      break
+    }
+  }
 
-  const visibleBlocks = message.blocks.filter((block) => {
-    if (block.type === 'workspace-auto-approval') return false
-    if (hasBlockingUserActionCard && block.type === 'text') return false
-    if (block.type !== 'tool-call') return true
+  const visibleBlocks: ContentBlock[] = []
+  for (const block of message.blocks) {
+    if (block.type === 'workspace-auto-approval') continue
+    if (hasBlockingUserActionCard && block.type === 'text') continue
+    if (block.type !== 'tool-call') {
+      visibleBlocks.push(block)
+      continue
+    }
 
-    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') return false
+    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') continue
 
-    return showToolDetails && !HiddenToolCallNames.has(block.toolName)
-  })
+    if (showToolDetails && !HiddenToolCallNames.has(block.toolName)) visibleBlocks.push(block)
+  }
 
   return coalesceWorkspaceEditToolBlocks(visibleBlocks)
 }
@@ -223,11 +237,21 @@ function getToolBlocksFromRenderSegment(
   segment: ToolRenderSegment,
   isExcludedToolCall: ToolActivitySummaryExclusionPredicate = isToolActivitySummaryExcludedToolCall
 ): ToolCallBlockType[] {
+  const collectVisibleToolBlocks = (blocks: readonly ToolCallBlockType[]): ToolCallBlockType[] => {
+    const visibleBlocks: ToolCallBlockType[] = []
+
+    for (const block of blocks) {
+      if (!isExcludedToolCall(block)) visibleBlocks.push(block)
+    }
+
+    return visibleBlocks
+  }
+
   switch (segment.kind) {
     case 'tool-group':
-      return segment.blocks.filter((block) => !isExcludedToolCall(block))
+      return collectVisibleToolBlocks(segment.blocks)
     case 'merged-tool':
-      return segment.group.blocks.filter((block) => !isExcludedToolCall(block))
+      return collectVisibleToolBlocks(segment.group.blocks)
     case 'block':
       return segment.block.type === 'tool-call' && !isExcludedToolCall(segment.block)
         ? [segment.block]
@@ -493,9 +517,10 @@ export function buildPreviewItems(
   attachments: ChatAttachmentMeta[],
   imageAttachments: SerializedImageAttachment[]
 ): Array<{ id: string; src: string; alt: string; title: string; description: string }> {
-  const imageAttachmentMap = new Map(
-    imageAttachments.map((attachment) => [attachment.id, attachment])
-  )
+  const imageAttachmentMap = new Map<string, SerializedImageAttachment>()
+  for (const attachment of imageAttachments) {
+    imageAttachmentMap.set(attachment.id, attachment)
+  }
   const previewItems: Array<{
     id: string
     src: string

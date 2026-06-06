@@ -1,5 +1,5 @@
+import { memo, type ReactElement } from 'react'
 import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, Text } from '@velaros/ui-foundation'
 import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
-export function MemorySaveCard({
+function MemorySaveCardInner({
   block,
 }: {
   block: Extract<ContentBlock, { type: 'memory-save-card' }>
@@ -25,7 +25,7 @@ export function MemorySaveCard({
   })
   const kindLabel = isMemoryKind(memory.kind) ? t(KIND_KEYS[memory.kind]) : String(memory.kind)
   const savedAt = formatDateTime(locale, block.savedAt)
-  const detail = [memory.title, memory.summary].filter((value) => !!value).join(' · ')
+  const detail = memory.summary ? `${memory.title} · ${memory.summary}` : memory.title
 
   if (isDeleted) return null
 
@@ -106,3 +106,6 @@ export function MemorySaveCard({
     </>
   )
 }
+
+export const MemorySaveCard = memo(MemorySaveCardInner)
+MemorySaveCard.displayName = 'MemorySaveCard'

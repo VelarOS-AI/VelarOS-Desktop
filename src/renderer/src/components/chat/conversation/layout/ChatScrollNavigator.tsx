@@ -50,14 +50,18 @@ function getAnchorTop(scrollTop: number): number {
 
 function collectSectionMetrics(scrollEl: HTMLDivElement): SectionMetric[] {
   const containerRect = scrollEl.getBoundingClientRect()
+  const metrics: SectionMetric[] = []
+  const nodes = scrollEl.querySelectorAll<HTMLElement>('[data-message-id][data-message-role="user"]')
 
-  return Array.from(
-    scrollEl.querySelectorAll<HTMLElement>('[data-message-id][data-message-role="user"]')
-  )
-    .filter((node) => !!node.dataset.messageId && node.offsetHeight > 0)
-    .map((node) => ({
+  for (const node of nodes) {
+    if (!node.dataset.messageId || node.offsetHeight <= 0) continue
+
+    metrics.push({
       top: node.getBoundingClientRect().top - containerRect.top + scrollEl.scrollTop,
-    }))
+    })
+  }
+
+  return metrics
 }
 
 function measureNavigatorState(scrollEl: HTMLDivElement): ScrollNavigatorState {

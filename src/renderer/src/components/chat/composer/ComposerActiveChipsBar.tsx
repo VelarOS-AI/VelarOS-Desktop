@@ -38,6 +38,28 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 const cx = StyleUtils.bindCx(styles)
 const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
 
+function formatBrowserElementSelectionTitle(
+  selection: BrowserElementSelection,
+  stepLabel: string
+): string {
+  let title = ''
+  const appendPart = (value: LooseOptional<string>): void => {
+    if (!value) return
+
+    title = title ? `${title} · ${value}` : value
+  }
+
+  appendPart(selection.label)
+  appendPart(
+    selection.interactionSteps?.length
+      ? `${selection.interactionSteps.length} ${stepLabel}`
+      : null
+  )
+  appendPart(`${selection.rect.centerX},${selection.rect.centerY}`)
+
+  return title
+}
+
 export interface ComposerActiveChipsBarProps {
   t: (key: MessageKey) => string
   disabled: boolean
@@ -215,15 +237,10 @@ function ComposerActiveChipsBarInner({
           : []
       case 'browser-elements':
         return browserElementSelections.map((selection) => {
-          const title = [
-            selection.label,
-            selection.interactionSteps?.length
-              ? `${selection.interactionSteps.length} ${t('browser.elementPickerSteps')}`
-              : null,
-            `${selection.rect.centerX},${selection.rect.centerY}`,
-          ]
-            .filter((value): value is string => !!value)
-            .join(' · ')
+          const title = formatBrowserElementSelectionTitle(
+            selection,
+            t('browser.elementPickerSteps')
+          )
 
           return (
             <ComposerActiveChip
@@ -296,7 +313,10 @@ function ComposerActiveChipsBarInner({
     }
   }
 
-  const chipNodes = COMPOSER_PRIMARY_PANEL_SLOT_ORDER.flatMap((slot) => slotChips(slot))
+  const chipNodes: ReactNode[] = []
+  for (const slot of COMPOSER_PRIMARY_PANEL_SLOT_ORDER) {
+    chipNodes.push(...slotChips(slot))
+  }
 
   if (chipNodes.isEmpty) return null
 

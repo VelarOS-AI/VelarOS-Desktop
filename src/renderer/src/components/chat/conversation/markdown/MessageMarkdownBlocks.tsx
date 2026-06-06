@@ -1,6 +1,7 @@
 import React, {
   memo,
   type ReactElement,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -66,6 +67,12 @@ const MESSAGE_STREAMDOWN_ANIMATION = {
 } as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
+
+interface ExpandableCodeBlockState {
+  code: string
+  visibleLines: number
+  measuredTotalLines: Nullable<number>
+}
 
 function ThinkingBlockInner({
   block,
@@ -289,21 +296,49 @@ function ExpandableCodeBlockFrame({
 }): ReactElement {
   const { t } = useI18n()
   const codeBlockRef = useRef<HTMLDivElement>(null)
-  const [visibleLines, setVisibleLines] = useState(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)
-  const [measuredTotalLines, setMeasuredTotalLines] = useState<Nullable<number>>(null)
+  const [expansionState, setExpansionState] = useState<ExpandableCodeBlockState>(() => ({
+    code,
+    visibleLines: EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
+    measuredTotalLines: null,
+  }))
   const totalLines = useMemo(() => countCodeBlockLines(code), [code])
-
-  useEffect(() => {
-    setVisibleLines(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)
-    setMeasuredTotalLines(null)
-  }, [code])
+  const stateMatchesCode = expansionState.code === code
+  const visibleLines = stateMatchesCode
+    ? expansionState.visibleLines
+    : EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES
+  const measuredTotalLines = stateMatchesCode ? expansionState.measuredTotalLines : null
 
   useLayoutEffect(() => {
     const nextMeasuredTotalLines = measureRenderedCodeBlockLines(codeBlockRef.current)
-    setMeasuredTotalLines((current) =>
-      current === nextMeasuredTotalLines ? current : nextMeasuredTotalLines
-    )
+    setExpansionState((current) => {
+      const currentMatchesCode = current.code === code
+      const currentVisibleLines = currentMatchesCode
+        ? current.visibleLines
+        : EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES
+      const currentMeasuredTotalLines = currentMatchesCode ? current.measuredTotalLines : null
+      if (
+        currentMatchesCode &&
+        currentVisibleLines === visibleLines &&
+        currentMeasuredTotalLines === nextMeasuredTotalLines
+      ) return current
+
+      return {
+        code,
+        visibleLines,
+        measuredTotalLines: nextMeasuredTotalLines,
+      }
+    })
   }, [code, visibleLines])
+  const setVisibleLines = useCallback(
+    (nextVisibleLines: number): void => {
+      setExpansionState((current) => ({
+        code,
+        visibleLines: nextVisibleLines,
+        measuredTotalLines: current.code === code ? current.measuredTotalLines : null,
+      }))
+    },
+    [code]
+  )
 
   const collapsed = shouldCollapseCodeBlock({ measuredTotalLines, totalLines, visibleLines })
   const showCollapseButton = shouldShowCodeBlockCollapseButton({
@@ -516,10 +551,11 @@ function useTailAwareMarkdownComponents(
   return useMemo(() => {
     if (!tailNode) return baseMarkdownComponents
 
-    const tailAwareEntries = Object.fromEntries(
-      TailMarkerEligibleTags.map((tag) => [
-        tag,
-        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: any }) => {
+    const tailAwareEntries: Record<string, unknown> = {}
+    for (const tag of TailMarkerEligibleTags) {
+      tailAwareEntries[tag] = (
+        { node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: any }
+      ) => {
           const atTail = isTailMarkdownNode(node, sourceText)
           const tailUiSlot = toNullable(tailUiSlotRef?.current)
           let showTail = false
@@ -542,14 +578,13 @@ function useTailAwareMarkdownComponents(
                 })
               : null
           )
-        },
-      ])
-    )
+        }
+    }
 
     return {
       ...baseMarkdownComponents,
       ...tailAwareEntries,
-    }
+    } as StreamdownComponents
   }, [baseMarkdownComponents, sourceText, tailNode, tailUiSlotRef])
 }
 
@@ -646,7 +681,7 @@ function getRunMarkerMeta(
 function MessageStatusMarkerInner({ marker }: { marker: ChatMessageRunMarker }): ReactElement {
   const { t } = useI18n()
   const meta = getRunMarkerMeta(marker, t)
-  const tooltip = [meta.label, meta.turnLabel].filter((value) => !!value).join('\n')
+  const tooltip = meta.turnLabel ? `${meta.label}\n${meta.turnLabel}` : meta.label
 
   return (
     <BubbleTooltip

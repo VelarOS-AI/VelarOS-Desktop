@@ -88,29 +88,39 @@ async function buildSerializedImageAttachments(
   files: File[],
   metas: ChatAttachmentMeta[]
 ): Promise<SerializedImageAttachment[]> {
-  const imageMetaByName = new Map(metas.map((meta) => [meta.name, meta]))
+  const imageMetaByName = new Map<string, ChatAttachmentMeta>()
+  for (const meta of metas) {
+    imageMetaByName.set(meta.name, meta)
+  }
+  const imageAttachmentTasks: Array<Promise<SerializedImageAttachment>> = []
 
-  return Promise.all(
-    files.filter(isImageFile).map(async (file) => {
-      const meta =
-        metas.find(
-          (item) =>
-            item.name === file.name &&
-            item.size === file.size &&
-            item.mediaType === file.type &&
-            item.kind === 'image'
-        ) ?? imageMetaByName.get(file.name)
+  for (const file of files) {
+    if (!isImageFile(file)) continue
 
-      return {
-        id: meta?.id ?? getAttachmentId(file, 0),
-        kind: 'image' as const,
-        filename: file.name,
-        mediaType: file.type || 'image/png',
-        data: await fileToBase64(file),
-        size: file.size,
-      }
-    })
-  )
+    imageAttachmentTasks.push(
+      (async () => {
+        const meta =
+          metas.find(
+            (item) =>
+              item.name === file.name &&
+              item.size === file.size &&
+              item.mediaType === file.type &&
+              item.kind === 'image'
+          ) ?? imageMetaByName.get(file.name)
+
+        return {
+          id: meta?.id ?? getAttachmentId(file, 0),
+          kind: 'image' as const,
+          filename: file.name,
+          mediaType: file.type || 'image/png',
+          data: await fileToBase64(file),
+          size: file.size,
+        }
+      })()
+    )
+  }
+
+  return Promise.all(imageAttachmentTasks)
 }
 
 function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
@@ -136,10 +146,12 @@ function buildSummary(input: string, attachments: ChatAttachmentMeta[]): string 
 
   if (attachments.isEmpty) return ''
 
-  return attachments
-    .map((attachment) => attachment.name)
-    .join(', ')
-    .truncate(160)
+  let summary = ''
+  for (const attachment of attachments) {
+    summary = summary ? `${summary}, ${attachment.name}` : attachment.name
+  }
+
+  return summary.truncate(160)
 }
 
 export async function buildComposerMessage(
@@ -154,8 +166,10 @@ export async function buildComposerMessage(
   let messageText = normalizedInput
 
   if (!files.isEmpty) {
-    const attachmentSections = files.map((file) => buildAttachmentSection(file, locale))
-    const segments = [translateMessage(locale, 'composer.attachmentsLabel'), ...attachmentSections]
+    const segments = [translateMessage(locale, 'composer.attachmentsLabel')]
+    for (const file of files) {
+      segments.push(buildAttachmentSection(file, locale))
+    }
 
     if (!normalizedInput.isBlank) {
       segments.push(translateMessage(locale, 'composer.userNoteLabel', { input: normalizedInput }))

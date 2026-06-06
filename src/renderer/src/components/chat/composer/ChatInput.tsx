@@ -428,10 +428,15 @@ export function ChatInput({
     onPromptFeaturesChange,
   })
   const selectedSkillIdSet = useMemo(() => new Set(selectedSkillIds), [selectedSkillIds])
-  const activeSkillOptions = useMemo(
-    () => availableSkills.filter((skill) => selectedSkillIdSet.has(skill.id)),
-    [availableSkills, selectedSkillIdSet]
-  )
+  const activeSkillOptions = useMemo(() => {
+    const nextActiveSkillOptions: ChatInputSkillOption[] = []
+
+    for (const skill of availableSkills) {
+      if (selectedSkillIdSet.has(skill.id)) nextActiveSkillOptions.push(skill)
+    }
+
+    return nextActiveSkillOptions
+  }, [availableSkills, selectedSkillIdSet])
   const { updateSelectedSkill } = useComposerSkillSelection({
     availableSkills,
     selectedSkillIds,
@@ -519,10 +524,15 @@ export function ChatInput({
       ? t('chat.voiceInputStart')
       : t('chat.voiceInputUnsupported')
   const voiceInputTitle = voiceInputError ?? voiceInputLabel
-  const imageSourceFiles = useMemo(
-    () => files.filter((file) => file.type.startsWith('image/')),
-    [files]
-  )
+  const imageSourceFiles = useMemo(() => {
+    const nextImageSourceFiles: File[] = []
+
+    for (const file of files) {
+      if (file.type.startsWith('image/')) nextImageSourceFiles.push(file)
+    }
+
+    return nextImageSourceFiles
+  }, [files])
   const imagePreviewUrls = useObjectUrls(imageSourceFiles)
   const inputLimitHelp =
     value.length >= ChatComposerInputWarningChars
@@ -662,22 +672,31 @@ export function ChatInput({
   }, [isStopPending, isStreaming])
 
   const previewItems = useMemo(
-    () =>
-      imageSourceFiles.flatMap((file, index) => {
+    () => {
+      const items: Array<{
+        id: string
+        src: string
+        alt: string
+        title: string
+        description: string
+      }> = []
+
+      imageSourceFiles.forEach((file, index) => {
         const src = imagePreviewUrls[index]
 
-        if (!src) return []
+        if (!src) return
 
-        return [
-          {
-            id: `${file.name}-${file.size}-${file.lastModified}`,
-            src,
-            alt: file.name,
-            title: file.name,
-            description: formatChatInputFileSize(file.size),
-          },
-        ]
-      }),
+        items.push({
+          id: `${file.name}-${file.size}-${file.lastModified}`,
+          src,
+          alt: file.name,
+          title: file.name,
+          description: formatChatInputFileSize(file.size),
+        })
+      })
+
+      return items
+    },
     [imagePreviewUrls, imageSourceFiles]
   )
 
@@ -888,9 +907,13 @@ export function ChatInput({
 
             if (!canAcceptFiles) return
 
-            const pastedFiles = Array.from(event.clipboardData.items)
-              .map((item) => (item.kind === 'file' ? item.getAsFile() : null))
-              .filter((file): file is File => isPresent(file))
+            const pastedFiles: File[] = []
+            for (const item of event.clipboardData.items) {
+              if (item.kind !== 'file') continue
+
+              const file = item.getAsFile()
+              if (isPresent(file)) pastedFiles.push(file)
+            }
 
             if (pastedFiles.isEmpty) return
 

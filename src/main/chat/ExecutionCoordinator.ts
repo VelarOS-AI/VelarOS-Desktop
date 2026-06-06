@@ -177,7 +177,7 @@ class ChatExecutionCoordinator {
 
   private buildRequestModelMessages(request: ChatSendRequest): ModelMessage[] {
     const contextView = request.modelContextView
-    if (!this.isUsableContextView(contextView, request.messages.length)) return this.messageHelper.toModelMessages(request.messages)
+    if (!this.isUsableContextView(contextView, request.messages)) return this.messageHelper.toModelMessages(request.messages)
 
     const appendedMessages = this.messageHelper.toModelMessages(
       request.messages.slice(contextView.coveredMessageCount)
@@ -187,15 +187,28 @@ class ChatExecutionCoordinator {
 
   private isUsableContextView(
     contextView: LooseOptional<ChatSendContextView>,
-    messageCount: number
+    messages: SerializedMessage[]
   ): contextView is ChatSendContextView {
-    return (
+    const hasValidShape =
       !!contextView &&
       isArray(contextView.messages) &&
       !contextView.messages.isEmpty &&
       Number.isInteger(contextView.coveredMessageCount) &&
       contextView.coveredMessageCount >= 0 &&
-      contextView.coveredMessageCount <= messageCount
+      contextView.coveredMessageCount <= messages.length
+    if (!hasValidShape) return false
+
+    if (contextView.coveredMessageCount === 0) {
+      return !isPresent(contextView.sourceLastMessageId) &&
+        !isPresent(contextView.sourceLastMessageTimestamp)
+    }
+
+    const boundaryMessage = messages[contextView.coveredMessageCount - 1]
+    return (
+      isString(contextView.sourceLastMessageId) &&
+      isNumber(contextView.sourceLastMessageTimestamp) &&
+      boundaryMessage?.messageId === contextView.sourceLastMessageId &&
+      boundaryMessage?.timestamp === contextView.sourceLastMessageTimestamp
     )
   }
 }

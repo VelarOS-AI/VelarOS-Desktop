@@ -121,7 +121,11 @@ class ChatStreamBridge {
    * 执行状态变更（如 running → waiting-input）→ ChatStreamEvent。
    */
   public handleExecutionState(payload: StreamStatePayload): void {
-    for (const streamEvent of chatStreamProtocol.mapExecutionState(payload)) {
+    const streamEvents = chatStreamProtocol.isTerminalRuntimeKind(payload.kind)
+      ? chatStreamProtocol.materializeRuntimeEvents(payload, this.serializeError)
+      : chatStreamProtocol.mapExecutionState(payload)
+
+    for (const streamEvent of streamEvents) {
       this.sendEvent(streamEvent)
     }
   }

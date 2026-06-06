@@ -14,7 +14,6 @@ import {
   XCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   Button,
@@ -43,6 +42,7 @@ import type {
   UserActionFormValue,
 } from '@shared/types'
 import { useTimerScope } from '@hooks/generic'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -145,21 +145,24 @@ function arrayDefaultValue(value: LooseOptional<UserActionFormValue>): string[] 
   return isArray(value) ? value : []
 }
 
-function buildInitialFormValues(form: LooseOptional<UserActionForm>): FormDraftValues {
-  if (!form) return {}
+function buildInitialFormValues(fields: readonly UserActionFormField[]): FormDraftValues {
+  if (fields.isEmpty) return {}
 
-  return Object.fromEntries(
-    getFormFields(form).map((field) => {
-      switch (field.type) {
-        case 'checkbox':
-          return [field.id, booleanDefaultValue(field.defaultValue)]
-        case 'checkboxes':
-          return [field.id, arrayDefaultValue(field.defaultValue)]
-        default:
-          return [field.id, stringifyDefaultValue(field.defaultValue)]
-      }
-    })
-  )
+  const values: FormDraftValues = {}
+  for (const field of fields) {
+    switch (field.type) {
+      case 'checkbox':
+        values[field.id] = booleanDefaultValue(field.defaultValue)
+        break
+      case 'checkboxes':
+        values[field.id] = arrayDefaultValue(field.defaultValue)
+        break
+      default:
+        values[field.id] = stringifyDefaultValue(field.defaultValue)
+    }
+  }
+
+  return values
 }
 
 function normalizeFieldValue(
@@ -183,14 +186,14 @@ function normalizeFieldValue(
 }
 
 function validateUserActionForm(
-  form: UserActionForm,
+  fields: readonly UserActionFormField[],
   draft: FormDraftValues,
   t: Translate
 ): { errors: FormErrors; values: Record<string, UserActionFormValue> } {
   const errors: FormErrors = {}
   const values: Record<string, UserActionFormValue> = {}
 
-  getFormFields(form).forEach((field) => {
+  for (const field of fields) {
     const draftValue = draft[field.id]
     const normalized = normalizeFieldValue(field, draftValue)
     const isEmpty =
@@ -201,22 +204,22 @@ function validateUserActionForm(
 
     if (field.required && isEmpty) {
       errors[field.id] = t('userActionForm.requiredError')
-      return
+      continue
     }
     if (field.type === 'number') {
       const raw = trimmedStringOrEmpty(draftValue)
       if (!raw.isBlank && isNull(normalized)) {
         errors[field.id] = t('userActionForm.invalidNumber')
-        return
+        continue
       }
       if (isNumber(normalized)) {
         if (isNumber(field.min) && normalized < field.min) {
           errors[field.id] = t('userActionForm.minNumber', { min: field.min })
-          return
+          continue
         }
         if (isNumber(field.max) && normalized > field.max) {
           errors[field.id] = t('userActionForm.maxNumber', { max: field.max })
-          return
+          continue
         }
       }
     }
@@ -227,13 +230,13 @@ function validateUserActionForm(
       normalized.length > field.maxLength
     ) {
       errors[field.id] = t('userActionForm.maxLength', { max: field.maxLength })
-      return
+      continue
     }
 
     if (isPresent(normalized)) {
       values[field.id] = normalized
     }
-  })
+  }
 
   return { errors, values }
 }
@@ -411,10 +414,105 @@ function getCardActions(
     actions?: unknown
   }
   const rawActions = isArray(rawCard.actions) ? rawCard.actions : []
+  const actions: UserActionCardAction[] = []
 
-  return rawActions.flatMap((action) => {
+  for (const action of rawActions) {
     const normalizedAction = normalizeUserActionCardAction(action)
-    return normalizedAction ? [normalizedAction] : []
+    if (normalizedAction) {
+      actions.push(normalizedAction)
+    }
+  }
+
+  return actions
+}
+
+function getCompletedActionKey(
+  card: Pick<Extract<ContentBlock, { type: 'user-action-card' }>['card'], 'blocking'>,
+  entries: readonly UserActionEntry[]
+): Nullable<string> {
+  for (const entry of entries) {
+    if (shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key)) return entry.key
+  }
+
+  return null
+}
+
+function buildTextInputSignature(input: LooseOptional<UserActionCardTextInput>): unknown {
+  if (!input) return null
+
+  return {
+    placeholder: input.placeholder ?? null,
+    required: !!input.required,
+    maxLength: input.maxLength ?? null,
+  }
+}
+
+function buildActionSignature(action: UserActionCardAction): unknown {
+  const base = {
+    kind: action.kind,
+    label: action.label,
+    completedLabel: action.completedLabel ?? null,
+    icon: action.icon ?? null,
+    completedDescription: action.completedDescription ?? null,
+    disableAfterClick: !!action.disableAfterClick,
+  }
+
+  switch (action.kind) {
+    case 'enable_prompt_features':
+      return {
+        ...base,
+        promptFeatures: action.promptFeatures,
+      }
+    case 'reject':
+    case 'submit_input':
+      return {
+        ...base,
+        input: buildTextInputSignature(action.input),
+      }
+    default:
+      return base
+  }
+}
+
+function buildFormFieldSignature(field: UserActionFormField): unknown {
+  return {
+    id: field.id,
+    type: field.type,
+    label: field.label,
+    required: !!field.required,
+    placeholder: field.placeholder ?? null,
+    help: field.help ?? null,
+    options: field.options ?? [],
+    min: field.min ?? null,
+    max: field.max ?? null,
+    step: field.step ?? null,
+    maxLength: field.maxLength ?? null,
+    defaultValue: field.defaultValue ?? null,
+  }
+}
+
+function buildCardStateKey({
+  sessionId,
+  card,
+  actionEntries,
+  formFields,
+}: {
+  sessionId: string
+  card: Extract<ContentBlock, { type: 'user-action-card' }>['card']
+  actionEntries: readonly UserActionEntry[]
+  formFields: readonly UserActionFormField[]
+}): string {
+  return JSON.stringify({
+    sessionId,
+    id: card.id,
+    blocking: card.blocking,
+    actions: actionEntries.map((entry) => buildActionSignature(entry.action)),
+    form: card.form
+      ? {
+          layout: card.form.layout ?? null,
+          fields: formFields.map(buildFormFieldSignature),
+        }
+      : null,
   })
 }
 
@@ -425,6 +523,7 @@ function fieldHtmlId(cardId: string, fieldId: string): string {
 function UserActionFormFields({
   cardId,
   form,
+  fields,
   values,
   errors,
   disabled,
@@ -432,6 +531,7 @@ function UserActionFormFields({
 }: {
   cardId: string
   form: UserActionForm
+  fields: readonly UserActionFormField[]
   values: FormDraftValues
   errors: FormErrors
   disabled: boolean
@@ -441,7 +541,7 @@ function UserActionFormFields({
 
   return (
     <div className={form.layout === 'grid' ? styles.formGrid : styles.formStack}>
-      {getFormFields(form).map((field) => {
+      {fields.map((field) => {
         const id = fieldHtmlId(cardId, field.id)
         const error = errors[field.id]
         const value = values[field.id]
@@ -630,34 +730,59 @@ export function UserActionCard({
     () => cx('cardIcon', userActionCardVisualIconClassName(cardVisualIcon)),
     [cardVisualIcon]
   )
+  const formFields = useMemo(() => getFormFields(card.form), [card.form])
   const actionEntries = useMemo<UserActionEntry[]>(
-    () =>
-      getCardActions(card).map((action, index) => ({
-        action,
-        key: buildActionCompletionKey(sessionId, card.id, action, index),
-      })),
+    () => {
+      const entries: UserActionEntry[] = []
+      const actions = getCardActions(card)
+      for (let index = 0; index < actions.length; index += 1) {
+        const action = actions[index]
+        if (!action) continue
+
+        entries.push({
+          action,
+          key: buildActionCompletionKey(sessionId, card.id, action, index),
+        })
+      }
+
+      return entries
+    },
     [card, sessionId]
   )
+  const cardStateKey = useMemo(
+    () =>
+      buildCardStateKey({
+        sessionId,
+        card,
+        actionEntries,
+        formFields,
+      }),
+    [actionEntries, card, formFields, sessionId]
+  )
   const [completedActionKey, setCompletedActionKey] = useState<Nullable<string>>(() =>
-    toNullable(
-      actionEntries.find(
-        (entry) => shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key)
-      )?.key
-    )
+    getCompletedActionKey(card, actionEntries)
   )
   const [pendingActionKey, setPendingActionKey] = useState<Nullable<string>>(null)
   const [inputActionKey, setInputActionKey] = useState<Nullable<string>>(null)
   const [inputValue, setInputValue] = useState('')
   const [formValues, setFormValues] = useState<FormDraftValues>(() =>
-    buildInitialFormValues(card.form)
+    buildInitialFormValues(formFields)
   )
   const [formErrors, setFormErrors] = useState<FormErrors>({})
   const [settled, setSettled] = useState(false)
+  const cardRef = useRef(card)
+  const actionEntriesRef = useRef(actionEntries)
+  const formFieldsRef = useRef(formFields)
   const completedActionKeyRef = useRef(completedActionKey)
   const pendingActionKeyRef = useRef<Nullable<string>>(pendingActionKey)
   const timeoutRemainingMsRef = useRef<Nullable<number>>(null)
   const timeoutStartedAtRef = useRef<Nullable<number>>(null)
   const settledRef = useRef(false)
+
+  cardRef.current = card
+  actionEntriesRef.current = actionEntries
+  formFieldsRef.current = formFields
+
   const activeInputEntry = toNullable(actionEntries.find((entry) => entry.key === inputActionKey))
   const completedEntry = toNullable(actionEntries.find((entry) => entry.key === completedActionKey))
   const shouldShowCardActions = !activeInputEntry && !actionEntries.isEmpty
@@ -669,22 +794,20 @@ export function UserActionCard({
   const [timeoutPaused, setTimeoutPaused] = useState(false)
 
   useEffect(() => {
-    const nextCompletedActionKey = toNullable(
-      actionEntries.find(
-        (entry) => shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key)
-      )?.key
-    )
+    const nextCompletedActionKey = getCompletedActionKey(cardRef.current, actionEntriesRef.current)
     completedActionKeyRef.current = nextCompletedActionKey
+    pendingActionKeyRef.current = null
     setCompletedActionKey(nextCompletedActionKey)
+    setPendingActionKey(null)
     setInputActionKey(null)
     setInputValue('')
-    setFormValues(buildInitialFormValues(card.form))
+    setFormValues(buildInitialFormValues(formFieldsRef.current))
     setFormErrors({})
     setTimeoutPaused(false)
     const hasSettledAction = !!nextCompletedActionKey
     settledRef.current = hasSettledAction
     setSettled(hasSettledAction)
-  }, [actionEntries, card])
+  }, [cardStateKey])
 
   useEffect(() => {
     completedActionKeyRef.current = completedActionKey
@@ -762,7 +885,7 @@ export function UserActionCard({
     if (action.kind === 'submit_form') {
       if (!card.form) return
 
-      const validation = validateUserActionForm(card.form, formValues, t)
+      const validation = validateUserActionForm(formFields, formValues, t)
       setFormErrors(validation.errors)
       if (!Object.keys(validation.errors).isEmpty) return
 
@@ -940,6 +1063,7 @@ export function UserActionCard({
           <UserActionFormFields
             cardId={card.id}
             form={card.form}
+            fields={formFields}
             values={formValues}
             errors={formErrors}
             disabled={disabled || settled || !!pendingActionKey || !!completedActionKey}

@@ -158,6 +158,28 @@ class ChatPayloadStore {
     }
   }
 
+  /** 读取单个工具 payload blob；用于 Context OS 按 handle 展开，避免为一个结果扫描整包 payload。 */
+  public async loadToolPayload(
+    sessionId: string,
+    key: string
+  ): Promise<Nullable<ChatSessionWorkspaceToolResultPayload>> {
+    const normalizedSessionId = sessionId.trim()
+    const normalizedKey = key.trim()
+    if (!normalizedSessionId || !normalizedKey) return null
+
+    const raw = await readFile(
+      this.getBlobPath(this.getToolPayloadDir(normalizedSessionId), normalizedKey),
+      'utf-8'
+    ).catch(() => null)
+    if (!raw) return null
+
+    const entry = this.normalizeToolBlob(raw)
+    if (!entry) return null
+
+    const [storedKey, payload] = entry
+    return storedKey === normalizedKey ? payload : null
+  }
+
   /** 同步加载 payload snapshot，供 beforeunload 与 normalizeSnapshotForSaveSync 使用。 */
   private loadSessionPayloadsSync(sessionId: string): ChatSessionWorkspacePayloadSnapshot {
     const normalizedSessionId = sessionId.trim()

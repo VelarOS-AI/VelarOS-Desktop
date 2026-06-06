@@ -4,7 +4,7 @@
 
 - 可独立包：`packages/model-runtime/src/**`
 - Main façade：`src/main/model/Service.ts`、`src/main/model/Ipc.ts`
-- Main bridge：`src/main/agent/runtime/ModelRuntime.ts`
+- Main bridge：`src/main/agent/ModelRuntime.ts`
 - 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
 - 下游：AI SDK provider、AirJelly gateway、第三方模型 API
 
@@ -53,4 +53,3 @@ AgentRunner / TeamModelRouter / MemoryService
 ## 文档同步触发点
 
 新增 provider、模型配置、AirJelly 网关行为或模型选择规则时，同步本文档和配置/设置相关文档。
-

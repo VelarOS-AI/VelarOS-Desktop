@@ -37,14 +37,17 @@ function buildComposerFilePreviewModel(files: readonly File[]): ComposerFilePrev
   const imageEntries: ComposerFilePreviewEntry[] = []
   const otherEntries: ComposerFilePreviewEntry[] = []
 
-  files.forEach((file, index) => {
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index]
+    if (!file) continue
+
     const entry = { file, index }
     if (file.type.startsWith('image/')) {
       imageEntries.push(entry)
     } else {
       otherEntries.push(entry)
     }
-  })
+  }
 
   return {
     imageEntries,

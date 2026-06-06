@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -61,10 +61,17 @@ export function useMessageFileChangeSummaryViewModel({
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const descriptors = useMemo(() => extractMessageFileChangeDescriptors(message), [message.blocks])
-  const descriptorKey = useMemo(
-    () => descriptors.map((descriptor) => descriptor.changeId).join('\n'),
-    [descriptors]
-  )
+  const descriptorsRef = useRef(descriptors)
+  const descriptorKey = useMemo(() => {
+    let key = ''
+
+    for (const descriptor of descriptors) {
+      key = key ? `${key}\n${descriptor.changeId}` : descriptor.changeId
+    }
+
+    return key
+  }, [descriptors])
+  descriptorsRef.current = descriptors
   const [previews, setPreviews] = useState<SystemFileChangePreviewResult[]>([])
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -73,21 +80,26 @@ export function useMessageFileChangeSummaryViewModel({
   const [togglingEntryKey, setTogglingEntryKey] = useState<Nullable<string>>(null)
   const model = useMemo(() => buildMessageFileChangeSummaryModel(previews), [previews])
   const allRolledBack = !model.entries.isEmpty && model.entries.every((entry) => entry.rolledBack)
-  const entries = useMemo<MessageFileChangeSummaryEntry[]>(
-    () =>
-      model.entries.map((entry) => ({
+  const entries = useMemo<MessageFileChangeSummaryEntry[]>(() => {
+    const nextEntries: MessageFileChangeSummaryEntry[] = []
+
+    for (const entry of model.entries) {
+      nextEntries.push({
         ...entry,
         actionsDisabled: isTogglingChanges,
         isToggling: togglingEntryKey === entry.key,
-      })),
-    [isTogglingChanges, model.entries, togglingEntryKey]
-  )
+      })
+    }
+
+    return nextEntries
+  }, [isTogglingChanges, model.entries, togglingEntryKey])
 
   const loadPreviews = useCallback(async (): Promise<void> => {
     const generation = start()
     const getFileChangePreview = capabilities.getFileChangePreview
+    const currentDescriptors = descriptorsRef.current
 
-    if (!sessionId || descriptors.length === 0 || !getFileChangePreview) {
+    if (!sessionId || currentDescriptors.length === 0 || !getFileChangePreview) {
       completeIfActive(generation, () => {
         setPreviews([])
         setLoading(false)
@@ -100,32 +112,37 @@ export function useMessageFileChangeSummaryViewModel({
     setLoadFailed(false)
 
     try {
-      const results = await Promise.all(
-        descriptors.map(async (descriptor) => {
-          try {
-            return Result.unwrap(await getFileChangePreview(sessionId, descriptor.changeId))
-          } catch (error) {
-            log.debug('加载消息文件变更预览失败，跳过该预览', {
-              sessionId,
-              changeId: descriptor.changeId,
-              error: String(error),
-            })
-            return null
-          }
-        })
-      )
-      const nextPreviews = results.filter(
-        (preview): preview is SystemFileChangePreviewResult => !!preview
-      )
+      const previewTasks: Array<Promise<Nullable<SystemFileChangePreviewResult>>> = []
+      for (const descriptor of currentDescriptors) {
+        previewTasks.push(
+          (async () => {
+            try {
+              return Result.unwrap(await getFileChangePreview(sessionId, descriptor.changeId))
+            } catch (error) {
+              log.debug('加载消息文件变更预览失败，跳过该预览', {
+                sessionId,
+                changeId: descriptor.changeId,
+                error: String(error),
+              })
+              return null
+            }
+          })()
+        )
+      }
+      const results = await Promise.all(previewTasks)
+      const nextPreviews: SystemFileChangePreviewResult[] = []
+      for (const preview of results) {
+        if (preview) nextPreviews.push(preview)
+      }
 
       if (!isActive(generation)) return
 
       setPreviews(nextPreviews)
-      setLoadFailed(nextPreviews.length < descriptors.length)
+      setLoadFailed(nextPreviews.length < currentDescriptors.length)
     } finally {
       completeIfActive(generation, () => setLoading(false))
     }
-  }, [capabilities.getFileChangePreview, completeIfActive, descriptors, isActive, sessionId, start])
+  }, [capabilities.getFileChangePreview, completeIfActive, isActive, sessionId, start])
 
   useEffect(() => {
     setExpandedKeys(new Set())

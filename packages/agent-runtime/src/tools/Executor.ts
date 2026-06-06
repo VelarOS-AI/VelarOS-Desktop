@@ -1354,10 +1354,17 @@ export class ToolExecutor {
       decisionMessage: null,
       detection,
     }
+    // @arch-guard:suspend velaros/code-style/prefer-tool-context-non-null-assertion 理由：screen-first 截图已成功捕获；缺少确认通道时应保留截图并给模型可诊断的 loginGate，而不是把整次截图折叠为空指针失败。
+    if (!this.ctx.execution) return {
+        ...base,
+        reason: 'missing-confirmation-channel',
+        decisionMessage: '缺少执行确认通道，无法等待用户完成登录。',
+      }
 
+    const execution = this.ctx.execution
     const card = this.buildBrowserLoginActionCard(artifact, detection)
     this.events.emitRuntime(ChatRuntimeEvents.phase('waiting-confirmation'))
-    const decision = await this.ctx.execution!.awaitConfirmationDecision(
+    const decision = await execution.awaitConfirmationDecision(
       `${card.title}\n\n${card.description}`,
       this.ctx.abortSignal,
       {

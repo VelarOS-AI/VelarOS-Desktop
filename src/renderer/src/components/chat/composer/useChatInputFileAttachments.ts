@@ -43,9 +43,12 @@ export function useChatInputFileAttachments({
   const appendFiles = useCallback((nextFiles: Iterable<File>): void => {
     if (!onFilesChange) return
 
-    const normalizedFiles = Array.from(nextFiles).map((file, index) =>
-      normalizeIncomingFile(file, index)
-    )
+    const normalizedFiles: File[] = []
+    let index = 0
+    for (const file of nextFiles) {
+      normalizedFiles.push(normalizeIncomingFile(file, index))
+      index += 1
+    }
 
     if (normalizedFiles.isEmpty) return
 
@@ -67,7 +70,12 @@ export function useChatInputFileAttachments({
 
   const handleRemoveFile = useCallback((index: number): void => {
     if (!onFilesChange) return
-    const nextFiles = files.filter((_, i) => i !== index)
+    const nextFiles: File[] = []
+    for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
+      const file = files[fileIndex]
+      if (fileIndex !== index && file) nextFiles.push(file)
+    }
+
     filesRef.current = nextFiles
     onFilesChange(nextFiles)
   }, [files, filesRef, onFilesChange])

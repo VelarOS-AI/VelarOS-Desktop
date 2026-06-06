@@ -84,7 +84,8 @@ class AirJellyModelAdapter extends ModelAdapter {
       new AirJellyDynamicLanguageModel(
         gatewayUrl,
         config.thinkingDepth,
-        resolveAirJellyGatewayTier(modelId)
+        resolveAirJellyGatewayTier(modelId),
+        toNullable(config.airJellyAgentModelConfig)
       )
   }
 
@@ -143,7 +144,8 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   constructor(
     private readonly gatewayUrl: string,
     private readonly thinkingDepth: ModelAdapterConfig['thinkingDepth'],
-    private readonly gatewayTier: Nullable<AirJellyModelTierId>
+    private readonly gatewayTier: Nullable<AirJellyModelTierId>,
+    private readonly resolvedConfig: Nullable<AirJellyAgentModelConfig>
   ) {}
 
   /** 非流式生成入口。 */
@@ -162,10 +164,9 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
   /** 从 Gateway 读取实际 provider/model 配置并创建底层模型。 */
   private async resolveModel(): Promise<ResolvedAirJellyModel> {
-    const config = await airJellyGatewayClient.getAgentModelConfig(
-      this.gatewayUrl,
-      this.gatewayTier
-    )
+    const config =
+      this.resolvedConfig ??
+      (await airJellyGatewayClient.getAgentModelConfig(this.gatewayUrl, this.gatewayTier))
     const runtimeConfig = {
       ...config,
       thinkingDepth: this.thinkingDepth,

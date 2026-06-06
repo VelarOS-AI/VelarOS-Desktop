@@ -1,9 +1,9 @@
-import { type ReactElement, useMemo, useState } from 'react'
+import { memo, type ReactElement, useMemo, useState } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { Button, Inline, Label, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
 
+import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
@@ -28,10 +28,14 @@ interface InstallConfirmationDetail {
 }
 
 function getMessageLines(message: Nullable<string>): string[] {
-  return (message ?? '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
+  const lines: string[] = []
+
+  for (const line of (message ?? '').split('\n')) {
+    const trimmedLine = line.trim()
+    if (trimmedLine.length > 0) lines.push(trimmedLine)
+  }
+
+  return lines
 }
 
 function readPrefixedLine(lines: string[], prefix: string): Nullable<string> {
@@ -47,20 +51,37 @@ function parseInstallConfirmationMessage(message: Nullable<string>): Nullable<In
   if (title !== '系统工具安装申请') return null
 
   const installLabelIndex = lines.findIndex((line) => line === '安装命令：')
-  const installCommand =
-    installLabelIndex >= 0
-      ? (toNullable(lines.slice(installLabelIndex + 1).find((line) => !line.isBlank)))
-      : null
+  const installCommand = installLabelIndex >= 0
+    ? (toNullable(lines[installLabelIndex + 1]))
+    : null
+  const notes: string[] = []
+  for (let index = installLabelIndex >= 0 ? installLabelIndex + 2 : 1; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line && !line.isBlank) notes.push(line)
+  }
 
   return {
     tool: readPrefixedLine(lines, '工具：'),
     command: readPrefixedLine(lines, '缺失命令：'),
     reason: readPrefixedLine(lines, '用途：'),
     installCommand,
-    notes: lines
-      .slice(installLabelIndex >= 0 ? installLabelIndex + 2 : 1)
-      .filter((line) => !line.isBlank),
+    notes,
   }
+}
+
+function joinConfirmationDescriptionParts(
+  separator: string,
+  parts: ReadonlyArray<LooseOptional<string>>
+): string {
+  let description = ''
+
+  for (const part of parts) {
+    if (!part) continue
+
+    description = description ? `${description}${separator}${part}` : part
+  }
+
+  return description
 }
 
 function formatConfirmationDescription({
@@ -85,9 +106,10 @@ function formatConfirmationDescription({
       ? t('confirmation.capabilityRequestWithCapability', { capability })
       : t('confirmation.capabilityRequest')
 
-    return [request, reason ? t('confirmation.capabilityReason', { reason }) : null]
-      .filter((part): part is string => !!part)
-      .join(t('confirmation.descriptionSeparator'))
+    return joinConfirmationDescriptionParts(t('confirmation.descriptionSeparator'), [
+      request,
+      reason ? t('confirmation.capabilityReason', { reason }) : null,
+    ])
   }
 
   if (lines[0] === '工作区授权请求') {
@@ -98,19 +120,17 @@ function formatConfirmationDescription({
       ? t('confirmation.workspaceRequestWithType', { type })
       : t('confirmation.workspaceRequest')
 
-    return [
+    return joinConfirmationDescriptionParts(t('confirmation.descriptionSeparator'), [
       request,
       root ? t('confirmation.workspaceTarget', { root }) : null,
       operation ? t('confirmation.workspaceOperation', { operation }) : null,
-    ]
-      .filter((part): part is string => !!part)
-      .join(t('confirmation.descriptionSeparator'))
+    ])
   }
 
   return lines.join(' ')
 }
 
-export function ChatConfirmationCard({
+function ChatConfirmationCardInner({
   message,
   onApprove,
   onReject,
@@ -305,3 +325,6 @@ export function ChatConfirmationCard({
     </div>
   )
 }
+
+export const ChatConfirmationCard = memo(ChatConfirmationCardInner)
+ChatConfirmationCard.displayName = 'ChatConfirmationCard'

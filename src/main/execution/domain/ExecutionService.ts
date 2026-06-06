@@ -32,7 +32,7 @@ import { type ExecutionEventBus } from '../Events'
 
 import { ExecutionAgentEventFacade } from './ExecutionAgentEventFacade'
 import { ExecutionInteractionFacade } from './ExecutionInteractionFacade'
-import { ExecutionStateFacade } from './ExecutionStateFacade'
+import { type ExecutionAbortOptions, ExecutionStateFacade } from './ExecutionStateFacade'
 import { type ExecutionTaskCreateInput, ExecutionTaskFacade } from './ExecutionTaskFacade'
 import { ManagedExecutionRunner, type RunManagedExecutionParams } from './ManagedExecutionRunner'
 import { createToolExecutionApi } from './ToolExecutionApiFactory'
@@ -133,7 +133,8 @@ class ExecutionService {
       emitExecutionDebug: (executionId) => this.emitExecutionDebug(executionId),
       getExecution: (executionId) => this.getExecution(executionId),
       completeExecution: (executionId) => this.completeExecution(executionId),
-      abortExecution: (executionId, reason) => this.abortExecution(executionId, reason),
+      abortExecution: (executionId, reason, options) =>
+        this.abortExecution(executionId, reason, options),
       failExecution: (executionId, error) => this.failExecution(executionId, error),
     })
     this.taskFacade = new ExecutionTaskFacade(this.records, this.routingCoordinator)
@@ -158,7 +159,7 @@ class ExecutionService {
     })
   }
 
-  /** 旧的单 Agent 执行入口；现在 solo/team 通常走 runManagedExecution。 */
+  /** 默认 chat execution 入口；内部仍复用统一托管 execution lifecycle。 */
   public async runChatExecution(params: RunExecutionParams): Promise<ExecutionRecord> {
     return this.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
@@ -196,8 +197,12 @@ class ExecutionService {
   }
 
   /** 标记执行中断，并给 renderer 发送 aborted runtime 事件。 */
-  public abortExecution(executionId: string, reason: string): ExecutionRecord {
-    return this.stateFacade.abortExecution(executionId, reason)
+  public abortExecution(
+    executionId: string,
+    reason: string,
+    options?: ExecutionAbortOptions
+  ): ExecutionRecord {
+    return this.stateFacade.abortExecution(executionId, reason, options)
   }
 
   /** 标记执行完成，并完成当前任务、清理等待状态。 */

@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentDelegationContract,
@@ -517,6 +518,7 @@ class ExecutionRecords {
       updatedAt: Date.now(),
     }))
     const currentTaskId = execution.currentTaskId
+    this.requireCurrentTask(execution, 'update role')
     this.taskLedgerHelper.updateTask(execution.id, currentTaskId, (task) => ({
       ...task,
       roleId: payload.roleId,
@@ -537,16 +539,14 @@ class ExecutionRecords {
   /** 读取当前任务的执行计划。 */
   public getCurrentPlan(executionId: string): ExecutionTaskPlanStep[] {
     const execution = this.getExecution(executionId)
-    const currentTaskId = execution.currentTaskId
-    const task = execution.tasks.find((item) => item.id === currentTaskId)!
+    const task = this.requireCurrentTask(execution, 'read current plan')
     return task.executionPlan
   }
 
   /** 用工具传入的计划更新当前任务执行计划，并写入 plan-updated 事件。 */
   public updateCurrentPlan(executionId: string, input: ToolExecutionPlanUpdate): ExecutionTaskPlanStep[] {
     const execution = this.getExecution(executionId)
-    const currentTaskId = execution.currentTaskId
-    const task = execution.tasks.find((item) => item.id === currentTaskId)!
+    const task = this.requireCurrentTask(execution, 'update current plan')
 
     const now = Date.now()
     const roleId = task.roleId ?? execution.roleId ?? 'chat'
@@ -616,6 +616,27 @@ class ExecutionRecords {
     updater: (execution: ExecutionRecord) => ExecutionRecord
   ): ExecutionRecord {
     return this.store.updateExecution(executionId, updater)
+  }
+
+  /** currentTaskId 必须指向现存 task；否则执行账本已损坏，抛出可诊断的领域错误。 */
+  private requireCurrentTask(
+    execution: ExecutionRecord,
+    operation: string
+  ): ExecutionTaskRecord {
+    const currentTaskId = execution.currentTaskId
+    const task = execution.tasks.find((item) => item.id === currentTaskId)
+    if (task) return task
+
+    throw new AppError(
+      'INVARIANT',
+      `Execution current task not found: ${execution.id}/${currentTaskId}`,
+      undefined,
+      {
+        executionId: execution.id,
+        currentTaskId,
+        operation,
+      }
+    )
   }
 }
 

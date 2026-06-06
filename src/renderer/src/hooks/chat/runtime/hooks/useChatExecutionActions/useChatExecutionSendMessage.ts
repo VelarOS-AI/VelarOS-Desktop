@@ -102,16 +102,22 @@ function buildModelContextViewPayload(
           viewId: view.id,
           messages: view.messages,
           coveredMessageCount: view.coveredMessageCount,
+          sourceLastMessageId: null,
+          sourceLastMessageTimestamp: null,
         }
       : null
 
   const coveredMessage = nextMessages[view.coveredMessageCount - 1]
   if (!coveredMessage || coveredMessage.id !== view.sourceLastMessageId) return null
+  if (!isNumber(view.sourceLastMessageTimestamp)) return null
+  if (coveredMessage.timestamp !== view.sourceLastMessageTimestamp) return null
 
   return {
     viewId: view.id,
     messages: view.messages,
     coveredMessageCount: view.coveredMessageCount,
+    sourceLastMessageId: view.sourceLastMessageId,
+    sourceLastMessageTimestamp: view.sourceLastMessageTimestamp,
   }
 }
 

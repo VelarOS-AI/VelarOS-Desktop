@@ -48,7 +48,7 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat'
-import { useInterval, useLatest, useTimerScope, useUnmount } from '@hooks/generic'
+import { useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { estimateSessionCost } from '@utils/chat/messageCostEstimate.utils'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
@@ -65,6 +65,8 @@ const EmptyQueuedMessages: ChatMessage[] = []
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 const EmptyWorkerThreads: ChatWorkerThread[] = []
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
+const EmptyUserActionCards: UserActionCardType[] = []
+const EmptyUserActionCardIds: string[] = []
 const RuntimeInlineNoticeMessage = {
   id: 'runtime-inline-notice',
   role: 'assistant',
@@ -807,29 +809,33 @@ export function ChatConversationPane({
     observer.observe(sentinel)
     return () => observer.disconnect()
   }, [canTriggerOlderLoad, isLoadingOlderLatest, onLoadOlderLatest])
-  const [runningClock, setRunningClock] = useState(() => Date.now())
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
     liveTraceSummary,
     isStreaming || runtime.status === 'running',
     sessionId
   )
 
-  useInterval(
-    () => {
-      setRunningClock(Date.now())
-    },
-    optionalWhenLazy(isStreaming || runtime.status === 'running', () => 1000),
-    { immediate: true }
-  )
-
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const shouldRenderAwaitingInputCard = isAwaitingInput && !!onSubmitInput
-  const activeUserActionCards = isAwaitingConfirmation
-    ? runtime.awaitingConfirmationUserActionCards.filter((card) => card.blocking)
-    : []
+  const activeUserActionCards = useMemo(() => {
+    if (!isAwaitingConfirmation) return EmptyUserActionCards
+
+    const cards: UserActionCardType[] = []
+    for (const card of runtime.awaitingConfirmationUserActionCards) {
+      if (card.blocking) {
+        cards.push(card)
+      }
+    }
+
+    return cards
+  }, [isAwaitingConfirmation, runtime.awaitingConfirmationUserActionCards])
   const activeUserActionCardIds = useMemo(
-    () => activeUserActionCards.map((card) => card.id),
+    () => {
+      if (activeUserActionCards.isEmpty) return EmptyUserActionCardIds
+
+      return activeUserActionCards.map((card) => card.id)
+    },
     [activeUserActionCards]
   )
   const [, setUserActionCardResults] = useState<Record<string, UserActionCardResult>>({})
@@ -850,9 +856,18 @@ export function ChatConversationPane({
           ...current,
           [result.cardId]: result,
         }
-        const allSettled = activeUserActionCardIds.every((cardId) => !!next[cardId])
+        const results: UserActionCardResult[] = []
+        let allSettled = true
+        for (const cardId of activeUserActionCardIds) {
+          const entry = next[cardId]
+          if (!entry) {
+            allSettled = false
+            break
+          }
+          results.push(entry)
+        }
+
         if (allSettled) {
-          const results = activeUserActionCardIds.map((cardId) => next[cardId]).filter(isPresent)
           const approved = results.every((entry) => entry.approved)
           const message = JSON.stringify({ userActionCardResults: results })
           onResolveConfirmation(approved, message, { userActionCardResults: results })
@@ -875,12 +890,23 @@ export function ChatConversationPane({
     ? null
     : getChatInlineNoticeMeta(runtime, t, {
         liveTraceSummary: displayedLiveTraceSummary,
-        now: runningClock,
       })
-  const messageRunMarkerMap = useMemo(
-    () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
-    [messageRunMarkers]
-  )
+  const inlineNoticeRuntimeSource = useMemo(() => {
+    if (inlineNotice?.tone !== 'running' || runtime.status !== 'running') return null
+
+    return isPresent(displayedLiveTraceSummary)
+      ? { runtime, liveTraceSummary: displayedLiveTraceSummary }
+      : { runtime }
+  }, [displayedLiveTraceSummary, inlineNotice?.tone, runtime])
+  const messageRunMarkerMap = useMemo(() => {
+    const nextMessageRunMarkerMap = new Map<string, ChatMessageRunMarker>()
+
+    for (const marker of messageRunMarkers) {
+      nextMessageRunMarkerMap.set(marker.messageId, marker)
+    }
+
+    return nextMessageRunMarkerMap
+  }, [messageRunMarkers])
   const latestCompletedAssistantMessageId = useMemo(() => {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
@@ -1081,42 +1107,42 @@ export function ChatConversationPane({
     ? streamingAssistantMessageId
     : optionalWhenLazy(visibleMessages.last?.role === 'assistant', () => visibleMessages.last!.id)
   const stickyDockItems = useMemo<SessionStickyDockItem[]>(() => {
-    const dockItems = runtime.stickyDockItems.flatMap((item): SessionStickyDockItem[] => {
-      if (item.kind === 'user-action-card') return [
-          {
-            id: item.id,
-            createdAt: item.createdAt,
-            content: (
-              <UserActionCard
-                block={{ type: 'user-action-card', card: item.card }}
-                sessionId={sessionId}
-                onDismiss={optionalWhenLazy(
-                  onDismissStickyDockItem,
-                  () => () => onDismissStickyDockItem!(item.id)
-                )}
-              />
-            ),
-          },
-        ]
+    const dockItems: SessionStickyDockItem[] = []
 
-      if (item.kind !== 'workspace-auto-approval') return []
+    for (const item of runtime.stickyDockItems) {
+      const onDismiss = optionalWhenLazy(
+        onDismissStickyDockItem,
+        () => () => onDismissStickyDockItem!(item.id)
+      )
 
-      return [
-        {
+      if (item.kind === 'user-action-card') {
+        dockItems.push({
+          id: item.id,
+          createdAt: item.createdAt,
+          content: (
+            <UserActionCard
+              block={{ type: 'user-action-card', card: item.card }}
+              sessionId={sessionId}
+              onDismiss={onDismiss}
+            />
+          ),
+        })
+        continue
+      }
+
+      if (item.kind === 'workspace-auto-approval') {
+        dockItems.push({
           id: item.id,
           createdAt: item.createdAt,
           content: (
             <WorkspaceAutoApprovalNoticeCard
               notice={item.notice}
-              onDismiss={optionalWhenLazy(
-                onDismissStickyDockItem,
-                () => () => onDismissStickyDockItem!(item.id)
-              )}
+              onDismiss={onDismiss}
             />
           ),
-        },
-      ]
-    })
+        })
+      }
+    }
 
     if (preflightUserActionCard && preflightDockItemId) {
       dockItems.push({
@@ -1237,6 +1263,7 @@ export function ChatConversationPane({
               getIsStreaming={getTranscriptIsStreaming}
               getRunMarker={getTranscriptRunMarker}
               getInlineNotice={getTranscriptInlineNotice}
+              inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
               showToolDetails
               hidePlanToolBlocks={!!activeDockPlanBlock}
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
@@ -1275,6 +1302,7 @@ export function ChatConversationPane({
                 sessionId={sessionId}
                 browserScreenshotDisplayMode={browserScreenshotDisplayMode}
                 inlineNotice={inlineNotice}
+                inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
                 showToolDetails
                 hidePlanToolBlocks={!!activeDockPlanBlock}
                 planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}

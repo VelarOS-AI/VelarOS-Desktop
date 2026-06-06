@@ -21,6 +21,11 @@ export interface ChatInlineNoticeMeta {
   tone: Exclude<ChatStatusTone, 'idle' | 'success'>
 }
 
+export interface ChatInlineNoticeRuntimeSource {
+  runtime: ChatRuntimeState
+  liveTraceSummary?: string
+}
+
 interface ChatInlineNoticeOptions {
   liveTraceSummary?: string
   now?: number
@@ -186,9 +191,12 @@ export function getChatNoticeMeta(
 }
 
 function buildInlineNoticeText(title: string, detail: string | undefined): string {
-  const parts = [title, detail?.trim()].filter(
-    (value): value is string => !!value && !value.isBlank
-  )
+  const parts: string[] = []
+  if (!title.isBlank) parts.push(title)
+
+  const detailText = detail?.trim()
+  if (detailText && !detailText.isBlank) parts.push(detailText)
+
   return parts.join(' · ').truncate(140)
 }
 
@@ -218,18 +226,21 @@ function buildRunningInlineNoticeText(
   const liveSummary = isCompacting
     ? t('status.contextCompacting')
     : options?.liveTraceSummary?.trim() || null
-  const parts = [
-    liveSummary,
-    !liveSummary && runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null,
-    !liveSummary && runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : null,
+  const parts: string[] = []
+  const appendPart = (value: LooseOptional<string>): void => {
+    if (!value || value.isBlank || parts.includes(value)) return
+
+    parts.push(value)
+  }
+
+  appendPart(liveSummary)
+  appendPart(!liveSummary && runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null)
+  appendPart(!liveSummary && runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : null)
+  appendPart(
     runtime.lastRunStartedAt
       ? formatRunningElapsedShort(runtime.lastRunStartedAt, options?.now ?? Date.now(), t)
-      : null,
-  ].filter((value, index, values): value is string => {
-    if (!value || value.isBlank) return false
-
-    return values.indexOf(value) === index
-  })
+      : null
+  )
 
   return (!parts.isEmpty ? parts.join(' · ') : t('status.running')).truncate(140)
 }

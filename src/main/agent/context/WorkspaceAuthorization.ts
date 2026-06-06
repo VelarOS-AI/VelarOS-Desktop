@@ -68,7 +68,15 @@ class WorkspaceAuthorization {
     }
 
     let autoApproved = false
-    const execution = args.execution!
+    const execution = args.execution
+    if (!execution) return this.buildWorkspaceAuthorizationDecision({
+        approved: false,
+        rootPath,
+        switched: false,
+        alreadyAuthorized: false,
+        rejectionMessage: '缺少执行确认通道。',
+        message: '缺少执行确认通道，无法请求用户批准进入该工作区。',
+      })
 
     const action = options.action ?? (isRegistered ? 'switch' : 'add')
     const decision = await execution.awaitConfirmationDecision(

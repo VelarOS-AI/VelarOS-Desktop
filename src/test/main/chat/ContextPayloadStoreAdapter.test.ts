@@ -142,3 +142,24 @@ test('ChatContextPayloadStoreAdapter batches same-session find and put snapshot 
   assert.equal(saveCalls, 1)
   assert.equal(Object.keys(snapshot.toolResults).length, 3)
 })
+
+test('ChatContextPayloadStoreAdapter skips snapshot IO for empty batch find', async () => {
+  let loadCalls = 0
+  const adapter: BatchContextPayloadStore = new ChatContextPayloadStoreAdapter({
+    loadSessionPayloads: async () => {
+      loadCalls += 1
+      return {
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }
+    },
+    saveSessionPayloads: async () => undefined,
+  })
+
+  const found = await adapter.findManyByHash('session-1', [])
+
+  assert.equal(found.size, 0)
+  assert.equal(loadCalls, 0)
+})

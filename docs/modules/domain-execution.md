@@ -4,8 +4,9 @@
 
 - Main execution service：`src/main/execution/domain/ExecutionService.ts`
 - Main execution runtime：`src/main/execution/Runtime.ts`、`Solo.ts`、`Events.ts`
-- Team execution host：`src/main/execution/team/**`
+- Sub-agent dispatch host：`src/main/agent/SubAgentDispatcher.ts`
 - 通用 execution helpers：`packages/agent-runtime/src/execution/**`
+- 通用 team routing helpers：`packages/agent-runtime/src/team/**`
 - 相关测试：`src/test/domain/execution/**`、`src/test/services/team/**`
 
 ## 职责
@@ -29,7 +30,8 @@
 - `src/main/execution/Events.ts`
 - `src/main/execution/Runtime.ts`
 - `src/main/execution/Solo.ts`
-- `src/main/execution/domain/ConfirmationTool.ts`
+- `src/main/execution/domain/ExecutionInteractionFacade.ts`
+- `src/main/execution/domain/ToolExecutionApiFactory.ts`
 - `packages/agent-runtime/src/execution/Records.ts`
 - `packages/agent-runtime/src/execution/Store.ts`
 - `packages/agent-runtime/src/execution/Interactions.ts`

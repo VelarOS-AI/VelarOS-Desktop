@@ -3185,3 +3185,129 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
     await rm(screenshotDir, { recursive: true, force: true })
   }
 })
+
+test('ToolExecutor reports missing confirmation channel for screen-first login gate without dropping screenshot', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+      error: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const screenshotDir = await mkdtemp(join(tmpdir(), 'velaros-browser-login-no-exec-shot-'))
+
+  try {
+    const screenshotPath = join(screenshotDir, 'login.png')
+    const modelImage = Buffer.from([0xff, 0xd8, 0x03]).toString('base64')
+
+    toolRegistry.get = () =>
+      ({
+        schema: passthroughSchema,
+        permissions: [],
+        execute: async () => ({ ok: true }),
+      }) as any
+    toolRegistry.getDescriptor = (toolName: string) =>
+      ({
+        name: toolName,
+        description: '',
+        permissions: [],
+        categoryId: 'browser',
+        systemEnabled: true,
+      }) as any
+    toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+    const executor = new ToolExecutor(
+      {
+        ...createToolExecutorBaseContext(),
+        abortSignal: new AbortController().signal,
+        browserControlMode: 'screen-first',
+        browser: {
+          isActive: () => true,
+          captureScreenshot: async () => ({
+            url: 'https://example.com/login',
+            path: screenshotPath,
+            relativePath: 'artifacts/screenshots/auto/login.png',
+            width: 1200,
+            height: 800,
+            bytes: 10,
+            capturedAt: 100,
+            metadata: {
+              viewportWidth: 1200,
+              viewportHeight: 800,
+              scrollX: 0,
+              scrollY: 0,
+              documentWidth: 1200,
+              documentHeight: 800,
+              deviceScaleFactor: 2,
+              zoomFactor: 1,
+              cursor: null,
+              elementLabels: [],
+              stability: {
+                stable: true,
+                reason: 'stable',
+                durationMs: 160,
+                frames: 5,
+              },
+              recentEvents: [],
+              login: {
+                requiresLogin: true,
+                confidence: 0.91,
+                reason: '检测到密码输入框和登录按钮。',
+                signals: ['password-input', 'login-button'],
+                passwordInputs: 1,
+                usernameInputs: 1,
+                loginButtons: 1,
+                loginLinks: 0,
+                forms: 1,
+              },
+            },
+            diff: {
+              changed: true,
+              reason: 'first-capture',
+              fingerprint: 'login',
+              previousFingerprint: null,
+            },
+            modelImage: {
+              data: modelImage,
+              mediaType: 'image/jpeg',
+              width: 900,
+              height: 600,
+              bytes: 3,
+              sourceWidth: 1200,
+              sourceHeight: 800,
+              scale: 0.75,
+              quality: 72,
+            },
+          }),
+        },
+        execution: null,
+        isBrowserModeActive: () => true,
+        codingSession: createToolExecutorCodingSession(),
+      } as any,
+      {
+        emitRuntime: () => undefined,
+        emitNotice: () => undefined,
+        emitToolDone: () => undefined,
+      } as any,
+      toolRegistry as any
+    )
+
+    executor.enqueue('tool-1', 'browser_click_coordinates', { x: 10, y: 20 }, false)
+    const results = await executor.collectAll()
+    const automaticScreenshot = (results[0]?.result as { automaticScreenshot?: any })
+      .automaticScreenshot
+
+    assert.equal(automaticScreenshot.ok, true)
+    assert.equal(automaticScreenshot.path, screenshotPath)
+    assert.equal(automaticScreenshot.loginGate.prompted, false)
+    assert.equal(automaticScreenshot.loginGate.approved, false)
+    assert.equal(automaticScreenshot.loginGate.reason, 'missing-confirmation-channel')
+    assert.equal(results[0]?.modelImage?.data, modelImage)
+  } finally {
+    await rm(screenshotDir, { recursive: true, force: true })
+  }
+})

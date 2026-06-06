@@ -19,6 +19,7 @@ import {
   ExecutionStateMachine,
   ExecutionStore,
 } from '@velaros/agent-runtime'
+import { AppError } from '@velaros/core/error'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
@@ -120,7 +121,12 @@ test('ExecutionRecords asserts the current task exists before updating plan', ()
       manager.updateCurrentPlan(execution.id, {
         plan: [{ step: '必须失败', status: 'pending' }],
       }),
-    /Cannot read properties|undefined/
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'INVARIANT' &&
+      /Execution current task not found/.test(error.message) &&
+      error.message.includes(execution.id) &&
+      error.message.includes('missing-task')
   )
 })
 

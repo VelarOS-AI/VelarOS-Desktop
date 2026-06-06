@@ -125,16 +125,26 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
 }
 
 export function getLatestAssistantOutput(messages: ChatMessage[]): Nullable<string> {
-  const assistantMessages = messages.filter((message) => message.role === 'assistant')
-  const latestMessage = assistantMessages.last
+  let latestMessage: Nullable<ChatMessage> = null
+
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role !== 'assistant') continue
+
+    latestMessage = message
+    break
+  }
 
   if (!latestMessage) return null
 
-  const text = latestMessage.blocks
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text)
-    .join('')
-    .trim()
+  let text = ''
+  for (const block of latestMessage.blocks) {
+    if (block.type === 'text') {
+      text += block.text
+    }
+  }
+
+  text = text.trim()
 
   return text || null
 }

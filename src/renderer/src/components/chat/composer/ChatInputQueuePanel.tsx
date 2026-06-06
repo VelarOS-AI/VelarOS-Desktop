@@ -114,9 +114,13 @@ export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
       return
     }
 
+    const queuedDraftIds: string[] = []
+    for (const queuedDraft of queuedDrafts) {
+      queuedDraftIds.push(queuedDraft.id)
+    }
     const placement = resolveDropPlacement(event)
     const moves = resolveQueuedDraftDragMoves(
-      queuedDrafts.map((queuedDraft) => queuedDraft.id),
+      queuedDraftIds,
       draggedId,
       targetId,
       placement
@@ -132,7 +136,14 @@ export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
 
     if (!text.isBlank) return text
 
-    if (!item.files.isEmpty) return item.files.map((file) => file.name).join(', ')
+    if (!item.files.isEmpty) {
+      let fileSummary = ''
+      for (const file of item.files) {
+        fileSummary = fileSummary ? `${fileSummary}, ${file.name}` : file.name
+      }
+
+      return fileSummary
+    }
 
     return t('chat.composerQueueEmptyDraft')
   }

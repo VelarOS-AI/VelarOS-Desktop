@@ -1,5 +1,5 @@
+import { memo, type ReactElement } from 'react'
 import { CheckIcon, FolderOpenIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
 
@@ -7,7 +7,7 @@ import { type ContentBlock } from '@shared/types'
 import { useWorkspaceSwitchSuggestionViewModel } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useI18n } from '@/i18n'
 
-export function WorkspaceSwitchSuggestionCard({
+function WorkspaceSwitchSuggestionCardInner({
   block,
   sessionId,
   formatPathForDisplay,
@@ -55,3 +55,6 @@ export function WorkspaceSwitchSuggestionCard({
     />
   )
 }
+
+export const WorkspaceSwitchSuggestionCard = memo(WorkspaceSwitchSuggestionCardInner)
+WorkspaceSwitchSuggestionCard.displayName = 'WorkspaceSwitchSuggestionCard'

@@ -1,18 +1,32 @@
+import { memo, type ReactElement } from 'react'
 import { DatabaseIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
-import type { ReactElement } from 'react'
 
 import { Disclosure, Text } from '@velaros/ui-foundation'
 
 import type { RecalledMemoryTrace } from '@shared/types'
 import { formatDateTime } from '@components/business/memory'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/cards/MemoryRecallGroup.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-export function MemoryRecallGroup({
+function renderMemoryTagNodes(tags: readonly string[]): ReactElement[] {
+  const tagNodes: ReactElement[] = []
+  const maxTagCount = Math.min(tags.length, 4)
+
+  for (let index = 0; index < maxTagCount; index += 1) {
+    const tag = tags[index]
+    if (!tag) continue
+
+    tagNodes.push(<Text key={tag}>#{tag}</Text>)
+  }
+
+  return tagNodes
+}
+
+function MemoryRecallGroupInner({
   memories,
   variant = 'default',
 }: {
@@ -69,9 +83,7 @@ export function MemoryRecallGroup({
                   <div className={styles.memoryMeta}>
                     {scoreLabel ? <Text>{scoreLabel}</Text> : null}
                     {updatedAt ? <Text>{updatedAt}</Text> : null}
-                    {memory.tags.slice(0, 4).map((tag) => (
-                      <Text key={tag}>#{tag}</Text>
-                    ))}
+                    {renderMemoryTagNodes(memory.tags)}
                   </div>
                 </div>
               </article>
@@ -82,3 +94,6 @@ export function MemoryRecallGroup({
     </section>
   )
 }
+
+export const MemoryRecallGroup = memo(MemoryRecallGroupInner)
+MemoryRecallGroup.displayName = 'MemoryRecallGroup'

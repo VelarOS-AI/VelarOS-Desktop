@@ -221,6 +221,44 @@ test('ChatPayloadStore saves, loads, and clears session payload files', async ()
   }
 })
 
+test('ChatPayloadStore loads a single tool payload blob by storage key', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-payloads-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const store = new ChatPayloadStore()
+    await store.saveSessionPayloads({
+      sessionId: 'session-1',
+      userMessages: {},
+      assistantMessages: {},
+      toolResults: {
+        'tool-1': {
+          serializedResult: '{"stdout":"single"}',
+          displayResult: {
+            stdout: 'single',
+          },
+          toolName: 'run_command',
+        },
+      },
+    })
+
+    assert.deepEqual(await store.loadToolPayload('session-1', 'tool-1'), {
+      serializedResult: '{"stdout":"single"}',
+      displayResult: {
+        stdout: 'single',
+      },
+      toolName: 'run_command',
+    })
+    assert.equal(await store.loadToolPayload('session-1', 'missing-tool'), null)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('ChatPayloadStore can preserve content-addressed tool payloads across renderer overwrites', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-payloads-'))
   const originalGetSessionWorkspaceDir =

@@ -16,13 +16,13 @@ import {
   CaretRightIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button, IconButton } from '@velaros/ui-foundation'
 
 import type { SystemFileChangePreviewResult } from '@shared/types'
 import { useEventListener, useTimerScope } from '@hooks/generic'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 import { useI18n } from '@/i18n'
 
@@ -75,6 +75,8 @@ type VirtualDiffItem =
       row: FileDiffRow
     }
 
+type Translate = ReturnType<typeof useI18n>['t']
+
 const DiffCodeText = memo(
   ({ text }: { text: string }): ReactElement => (
     <span className={styles.diffText}>
@@ -88,7 +90,10 @@ DiffCodeText.displayName = 'FileChangeSummaryDiffCodeText'
 function buildVirtualDiffItems(summaries: readonly FileDiffSummary[]): VirtualDiffItem[] {
   const items: VirtualDiffItem[] = []
 
-  summaries.forEach((summary, summaryIndex) => {
+  for (let summaryIndex = 0; summaryIndex < summaries.length; summaryIndex += 1) {
+    const summary = summaries[summaryIndex]
+    if (!summary) continue
+
     if (summaryIndex > 0) {
       items.push({
         type: 'separator',
@@ -96,16 +101,63 @@ function buildVirtualDiffItems(summaries: readonly FileDiffSummary[]): VirtualDi
       })
     }
 
-    summary.rows.forEach((row, rowIndex) => {
+    for (let rowIndex = 0; rowIndex < summary.rows.length; rowIndex += 1) {
+      const row = summary.rows[rowIndex]
+      if (!row) continue
+
       items.push({
         type: row.kind === 'collapsed' ? 'collapsed' : 'row',
         key: `${summaryIndex}:${row.kind}:${rowIndex}`,
         row,
       })
-    })
-  })
+    }
+  }
 
   return items
+}
+
+function renderVirtualDiffItem(item: VirtualDiffItem, t: Translate): ReactElement {
+  if (item.type === 'separator') return <div key={item.key} className={styles.diffSummarySeparator} />
+
+  const { row } = item
+  return row.kind === 'collapsed' ? (
+    <div key={item.key} className={styles.collapsedRow}>
+      {t('chat.fileChangeCollapsed', {
+        count: row.hiddenCount ?? 0,
+      })}
+    </div>
+  ) : (
+    <div
+      key={item.key}
+      className={cx(
+        'diffRow',
+        row.kind === 'add' && 'diffRowAdd',
+        row.kind === 'remove' && 'diffRowRemove'
+      )}
+    >
+      <span className={styles.lineNumber}>{row.newLineNumber ?? row.oldLineNumber ?? ''}</span>
+      <span className={styles.diffMarker}>
+        {row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' '}
+      </span>
+      <DiffCodeText text={row.text} />
+    </div>
+  )
+}
+
+function renderVisibleDiffItems(
+  items: readonly VirtualDiffItem[],
+  startIndex: number,
+  endIndex: number,
+  t: Translate
+): ReactElement[] {
+  const renderedItems: ReactElement[] = []
+
+  for (let index = startIndex; index < endIndex; index += 1) {
+    const item = items[index]
+    if (item) renderedItems.push(renderVirtualDiffItem(item, t))
+  }
+
+  return renderedItems
 }
 
 function isChangedDiffRow(row: FileDiffRow): boolean {
@@ -186,7 +238,17 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(DIFF_TABLE_FALLBACK_HEIGHT)
   const visibleSummaries = useMemo(
-    () => summaries.map(trimDiffSummaryToChangedRange).filter((summary) => !summary.rows.isEmpty),
+    () => {
+      const visible: FileDiffSummary[] = []
+      for (const summary of summaries) {
+        const trimmed = trimDiffSummaryToChangedRange(summary)
+        if (!trimmed.rows.isEmpty) {
+          visible.push(trimmed)
+        }
+      }
+
+      return visible
+    },
     [summaries]
   )
   const items = useMemo(() => buildVirtualDiffItems(visibleSummaries), [visibleSummaries])
@@ -222,10 +284,6 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
       bottomSpacerHeight: itemMetrics.totalHeight - itemMetrics.offsets[endIndex],
     }
   }, [itemMetrics.offsets, itemMetrics.totalHeight, items.length, scrollTop, viewportHeight])
-  const visibleItems = useMemo(
-    () => items.slice(visibleWindow.startIndex, visibleWindow.endIndex),
-    [items, visibleWindow.endIndex, visibleWindow.startIndex]
-  )
   const updateViewportHeight = useCallback(() => {
     const table = tableRef.current
     if (!table) return
@@ -292,35 +350,7 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
       onScroll={handleScroll}
     >
       <div className={styles.diffVirtualSpacer} style={{ height: visibleWindow.topSpacerHeight }} />
-      {visibleItems.map((item) => {
-        if (item.type === 'separator') return <div key={item.key} className={styles.diffSummarySeparator} />
-
-        const { row } = item
-        return row.kind === 'collapsed' ? (
-          <div key={item.key} className={styles.collapsedRow}>
-            {t('chat.fileChangeCollapsed', {
-              count: row.hiddenCount ?? 0,
-            })}
-          </div>
-        ) : (
-          <div
-            key={item.key}
-            className={cx(
-              'diffRow',
-              row.kind === 'add' && 'diffRowAdd',
-              row.kind === 'remove' && 'diffRowRemove'
-            )}
-          >
-            <span className={styles.lineNumber}>
-              {row.newLineNumber ?? row.oldLineNumber ?? ''}
-            </span>
-            <span className={styles.diffMarker}>
-              {row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' '}
-            </span>
-            <DiffCodeText text={row.text} />
-          </div>
-        )
-      })}
+      {renderVisibleDiffItems(items, visibleWindow.startIndex, visibleWindow.endIndex, t)}
       <div
         className={styles.diffVirtualSpacer}
         style={{ height: visibleWindow.bottomSpacerHeight }}

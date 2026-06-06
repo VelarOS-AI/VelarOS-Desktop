@@ -1,4 +1,4 @@
-import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
+import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
 
@@ -311,16 +311,31 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
       })),
     [displayMode, screenshots]
   )
+  const displayItemsRef = useRef(displayItems)
   const screenshotSignature = useMemo(
-    () =>
-      displayItems
-        .map(({ displayImage }) => `${displayImage.id}:${displayImage.bytes}`)
-        .join('|'),
+    () => {
+      let signature = ''
+
+      for (const { displayImage } of displayItems) {
+        const itemSignature = [
+          displayImage.id,
+          displayImage.mediaType,
+          displayImage.bytes,
+          displayImage.relativePath,
+        ].join(':')
+        signature = signature ? `${signature}|${itemSignature}` : itemSignature
+      }
+
+      return signature
+    },
     [displayItems]
   )
+  displayItemsRef.current = displayItems
 
   useEffect(() => {
-    if (displayItems.isEmpty) {
+    const currentDisplayItems = displayItemsRef.current
+
+    if (currentDisplayItems.isEmpty) {
       setObjectUrlsById(new Map())
       return undefined
     }
@@ -330,7 +345,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
     if (!readLocalAttachmentFile) {
       setObjectUrlsById(
         new Map(
-          displayItems.map(({ displayImage }) => [
+          currentDisplayItems.map(({ displayImage }) => [
             displayImage.id,
             toLocalImageUrl(displayImage.path),
           ])
@@ -344,7 +359,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
 
     void (async () => {
       const entries = await Promise.all(
-        displayItems.map(async ({ displayImage }): Promise<readonly [string, string]> => {
+        currentDisplayItems.map(async ({ displayImage }): Promise<readonly [string, string]> => {
           try {
             const result = Result.unwrap(
               await readLocalAttachmentFile({
@@ -381,7 +396,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
       cancelled = true
       createdObjectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl))
     }
-  }, [capabilities.readLocalAttachmentFile, displayItems, screenshotSignature, sessionId])
+  }, [capabilities.readLocalAttachmentFile, screenshotSignature, sessionId])
 
   const previewItems = useMemo(
     () =>
@@ -394,6 +409,14 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
       })),
     [displayItems, objectUrlsById, t]
   )
+
+  useEffect(() => {
+    if (!isPresent(previewOpenIndex)) return
+
+    if (previewOpenIndex >= previewItems.length) {
+      setPreviewOpenIndex(previewItems.length ? previewItems.length - 1 : null)
+    }
+  }, [previewItems.length, previewOpenIndex])
 
   if (screenshots.isEmpty) return null
 

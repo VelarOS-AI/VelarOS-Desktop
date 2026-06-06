@@ -583,17 +583,29 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
       },
     } as any
   )
+  const coveredUser = {
+    ...createUserMessage('old user'),
+    messageId: 'covered-user',
+    timestamp: 100,
+  }
+  const coveredAssistant = {
+    ...createUserMessage('old assistant surrogate'),
+    messageId: 'covered-assistant',
+    timestamp: 200,
+  }
 
   await coordinator.run(createWindow(44), {
     sessionId: 'session-context-view',
     messages: [
-      createUserMessage('old user'),
-      createUserMessage('old assistant surrogate'),
+      coveredUser,
+      coveredAssistant,
       createUserMessage('new user'),
     ],
     modelContextView: {
       viewId: 'ctx-view-test',
       coveredMessageCount: 2,
+      sourceLastMessageId: 'covered-assistant',
+      sourceLastMessageTimestamp: 200,
       messages: [
         {
           role: 'assistant',
@@ -607,6 +619,68 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
   assert.ok(soloParams)
   assert.equal(soloParams.messages.length, 2)
   assert.equal(soloParams.messages[0]?.role, 'assistant')
+  assert.equal(soloParams.messages[1]?.role, 'user')
+  assert.equal(soloParams.messages[1]?.content, 'new user')
+})
+
+test('ChatExecutionCoordinator ignores stale context view when covered boundary timestamp changed', async () => {
+  setTestLogger()
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async (params: SoloRunParams) => {
+        captured.soloParams = params
+        return {} as any
+      },
+    } as any,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig()
+      },
+    } as any
+  )
+  const staleBoundaryMessage = {
+    ...createUserMessage('covered user'),
+    messageId: 'covered-message',
+    timestamp: 200,
+  }
+
+  await coordinator.run(createWindow(45), {
+    sessionId: 'session-stale-context-view',
+    messages: [
+      staleBoundaryMessage,
+      createUserMessage('new user'),
+    ],
+    modelContextView: {
+      viewId: 'ctx-view-stale',
+      coveredMessageCount: 1,
+      sourceLastMessageId: 'covered-message',
+      sourceLastMessageTimestamp: 100,
+      messages: [
+        {
+          role: 'assistant',
+          content: `${CompactionSummaryMarker}\n- 目标：旧摘要`,
+        },
+      ],
+    },
+  } as any)
+
+  const soloParams = captured.soloParams
+  assert.ok(soloParams)
+  assert.equal(soloParams.messages.length, 2)
+  assert.equal(soloParams.messages[0]?.role, 'user')
+  assert.equal(soloParams.messages[0]?.content, 'covered user')
   assert.equal(soloParams.messages[1]?.role, 'user')
   assert.equal(soloParams.messages[1]?.content, 'new user')
 })

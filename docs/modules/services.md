@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-旧 `src/main/services/**` 已退场。当前 service/façade 按能力就地放置：
+旧 services 目录模型已退场。当前 service/façade 按能力就地放置：
 
 - Chat：`src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
 - Config：`src/main/config/Service.ts`
@@ -13,7 +13,7 @@
 - System：`src/main/system/service/**`
 - Tools：`src/main/tools/Service.ts`
 - Workbench：`src/main/workspace/workbench/Service.ts`
-- Solo/team execution：`src/main/execution/Solo.ts`、`src/main/execution/team/**`
+- Solo/sub-agent execution：`src/main/execution/Solo.ts`、`src/main/execution/domain/ExecutionService.ts`、`src/main/agent/SubAgentDispatcher.ts`
 
 ## 职责
 

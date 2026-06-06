@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 import { ChatProviderPresets, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { AgentProviderRuntimeConfig } from '@velaros/core/types'
-import { AgentModelResolver } from '@velaros/model-runtime'
+import { AgentModelResolver, airJellyGatewayClient } from '@velaros/model-runtime'
 
 async function withTemporaryEnvUnset<T>(name: string, action: () => Promise<T>): Promise<T> {
   const previous = process.env[name]
@@ -238,4 +238,59 @@ test('AgentModelResolver uses provider runtime config apiKey for the current cha
 
   assert.equal(runtime.providerId, 'openai')
   assert.doesNotThrow(() => runtime.provider(runtime.model))
+})
+
+test('AgentModelResolver reuses AirJelly Gateway config for the resolved runtime call', async () => {
+  const resolver = new AgentModelResolver()
+  const originalGetAgentModelConfig =
+    airJellyGatewayClient.getAgentModelConfig.bind(airJellyGatewayClient)
+  let gatewayConfigReads = 0
+
+  airJellyGatewayClient.getAgentModelConfig = (async () => {
+    gatewayConfigReads += 1
+    return {
+      provider: 'unknown-provider',
+      model: 'unstable-runtime-model',
+      contextWindow: 123_456,
+    }
+  }) as typeof airJellyGatewayClient.getAgentModelConfig
+
+  try {
+    const runtime = await resolver.resolve(
+      {
+        provider: 'airjelly',
+        model: 'pro',
+        apiKey: '',
+        baseURL: 'https://gateway.example.test',
+        runProfile: 'auto',
+      },
+      {
+        providerRuntimeConfigs: [
+          {
+            provider: 'airjelly',
+            enabled: true,
+            apiKey: '',
+            baseURL: 'https://gateway.example.test',
+            defaultModel: 'pro',
+          },
+        ],
+        openRouter: DefaultSystemConfig.openRouter,
+      }
+    )
+
+    assert.equal(runtime.providerId, 'airjelly')
+    assert.equal(runtime.model, 'pro')
+    assert.equal(runtime.contextWindow, 123_456)
+
+    const model = runtime.provider(runtime.model) as unknown as {
+      doGenerate: (options: unknown) => Promise<unknown>
+    }
+    await assert.rejects(
+      () => model.doGenerate({}),
+      /未知 provider/
+    )
+    assert.equal(gatewayConfigReads, 1)
+  } finally {
+    airJellyGatewayClient.getAgentModelConfig = originalGetAgentModelConfig
+  }
 })
