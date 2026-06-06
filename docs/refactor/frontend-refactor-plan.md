@@ -313,6 +313,9 @@ renderer 重构时按下面顺序放置逻辑：
 - 已检查 ChatDebugPaneSurface、CodeMirrorEditor、GitDiffEditorPanel 不直接 import `@/ipc`，IPC 细节进入对应 hook/model adapter。
 - 已检查 business Git 组件不再复用 `TopBar.module.css`，长期样式归档到 `styles/components/business/git/**`。
 - 已检查 settings route guard 可以从纯 `settingsRouteContract` 转出，避免为路由守卫加载 settings tab 渲染注册表。
+- 已检查 ChatConversationPane、useChatConversationPaneLazyLoad、useScrollToBottom、SidebarSessionRow、CodeGraphCanvas 不直接调用原生 timeout / RAF，计时任务经 TimerScope / useTimerScope 跟随生命周期释放。
+- 已检查 CodeGraphDialog / CodeGraphCanvas 不回流 inline nullish churn、conditional undefined 或 loose nullish comparison；可选 prop、boolean 归一和简单 raw type guard 的 renderer 反模式已补静态边界测试。
+- 已检查 renderer 缺席值归一、三值 guard、nullish 类型契约、原型扩展空判断、对象装配、重复枚举分支、轻量 `useMemo` 和 trivial wrapper 反模式，相关边界已进入 `src/test/renderer/features/**`。
 - 已检查 ChatInput 不直接调用 preload，composer 系统设置副作用留在 `hooks/chat/**` action。
 - 已检查 MessageBubbleActions 不直接调用 preload，问答记忆保存/撤销留在 `hooks/chat/**` view model。
 - 已检查 SystemToolInstallSuggestionCard 不直接调用 preload，系统工具安装留在 `hooks/chat/**` view model。

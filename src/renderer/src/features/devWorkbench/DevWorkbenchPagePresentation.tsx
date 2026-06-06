@@ -198,7 +198,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
         runLedgerEventCount={events.length}
         onToggleRunLedger={toggleRunLedger}
         showExecutionDvdImport={chat.conversation.isLanding}
-        showExecutionDvdExport={dvdReplayActive && Boolean(dvdReplay.replayState)}
+        showExecutionDvdExport={dvdReplayActive && !!dvdReplay.replayState}
         onImportExecutionDvd={importExecutionDvd}
         onExportExecutionDvd={exportExecutionDvd}
       />

@@ -177,3 +177,35 @@ test('AgentModelResolver treats disabled current chat provider as unavailable', 
     '当前聊天 provider 不可用，已从 provider-pool 回退到 openai / openai/gpt-5.5'
   )
 })
+
+test('AgentModelResolver uses provider runtime config apiKey for the current chat provider', async () => {
+  const resolver = new AgentModelResolver()
+  const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+    {
+      provider: 'openai',
+      enabled: true,
+      apiKey: 'runtime-openai-key',
+      baseURL: 'https://api.openai.com/v1',
+      defaultModel: 'openai/gpt-5.5',
+    },
+  ]
+
+  const runtime = await withTemporaryEnvUnset('OPENAI_API_KEY', () =>
+    resolver.resolve(
+      {
+        provider: 'openai',
+        model: 'openai/gpt-5.5',
+        apiKey: '',
+        baseURL: '',
+        runProfile: 'auto',
+      },
+      {
+        providerRuntimeConfigs,
+        openRouter: DefaultSystemConfig.openRouter,
+      }
+    )
+  )
+
+  assert.equal(runtime.providerId, 'openai')
+  assert.doesNotThrow(() => runtime.provider(runtime.model))
+})

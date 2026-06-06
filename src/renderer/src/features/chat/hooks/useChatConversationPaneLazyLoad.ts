@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import type { ChatConversationPane } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
@@ -43,8 +44,9 @@ export function scheduleChatConversationPanePreload(): () => void {
   }
 
   let cancelled = false
-  let animationFrameHandle: Nullable<number> = null
-  let delayHandle: Nullable<ReturnType<typeof setTimeout>> = null
+  const timers = new TimerScope({ name: 'scheduleChatConversationPanePreload' })
+  let animationFrameLease: Nullable<TimerLease> = null
+  let delayLease: Nullable<TimerLease> = null
   let idleCleanup: () => void = () => {}
 
   const scheduleIdlePreload = (): void => {
@@ -59,13 +61,13 @@ export function scheduleChatConversationPanePreload(): () => void {
       return
     }
 
-    delayHandle = setTimeout(() => {
+    delayLease = timers.after(ChatConversationPanePreloadDelayMs, () => {
       void preloadChatConversationPane()
-    }, ChatConversationPanePreloadDelayMs)
+    })
   }
 
   const scheduleAfterStartupIntro = (): void => {
-    animationFrameHandle = null
+    animationFrameLease = null
 
     if (cancelled) return
 
@@ -74,11 +76,11 @@ export function scheduleChatConversationPanePreload(): () => void {
       return
     }
 
-    animationFrameHandle = requestAnimationFrame(scheduleAfterStartupIntro)
+    animationFrameLease = timers.nextFrame(scheduleAfterStartupIntro)
   }
 
-  if (typeof requestAnimationFrame === 'function') {
-    animationFrameHandle = requestAnimationFrame(scheduleAfterStartupIntro)
+  if (isFunction(globalThis.requestAnimationFrame)) {
+    animationFrameLease = timers.nextFrame(scheduleAfterStartupIntro)
   } else {
     scheduleIdlePreload()
   }
@@ -86,14 +88,9 @@ export function scheduleChatConversationPanePreload(): () => void {
   return () => {
     cancelled = true
     idleCleanup()
-
-    if (animationFrameHandle !== null) {
-      cancelAnimationFrame(animationFrameHandle)
-    }
-
-    if (delayHandle !== null) {
-      clearTimeout(delayHandle)
-    }
+    animationFrameLease?.cancel()
+    delayLease?.cancel()
+    timers.dispose()
   }
 }
 

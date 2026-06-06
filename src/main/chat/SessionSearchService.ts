@@ -168,13 +168,13 @@ class SessionSearchService {
   }
 
   /**
-   * 第一遍：遍历所有会话的所有消息，semanticScore>0 的入候选池。
+   * 第一遍：遍历所有会话的所有消息，`semanticScore>0` 的入候选池。
    *
-   * 特殊 case——**仅标题命中**：
-   * titleBoost>0 且该会话无任何消息命中时，推入 synthetic 行（messageIndex=-1, keywordScore=0），
+   * 特殊场景——**仅标题命中**：
+   * `titleBoost>0` 且该会话无任何消息命中时，推入合成行（`messageIndex=-1`, `keywordScore=0`），
    * 保证用户搜会话名仍能看到该会话。
    *
-   * 出池前按 (keywordScore+titleBoost) 降序、updatedAt 次序排序，截断 keywordCandidateLimit。
+   * 出池前按 (`keywordScore+titleBoost`) 降序、`updatedAt` 次序排序，截断 `keywordCandidateLimit`。
    */
   private collectKeywordCandidates(
     sessions: StoredChatSession[],

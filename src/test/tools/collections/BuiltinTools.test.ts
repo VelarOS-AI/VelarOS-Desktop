@@ -85,7 +85,9 @@ function stringifyToolResult(value: unknown): string {
   if (typeof value !== 'object') return String(value)
   if (Array.isArray(value)) return value.map(stringifyToolResult).join('\n')
 
-  return Object.values(value as Record<string, unknown>).map(stringifyToolResult).join('\n')
+  return Object.values(value as Record<string, unknown>)
+    .map(stringifyToolResult)
+    .join('\n')
 }
 
 function assertNoStaleToolBatchImplementationText(value: unknown): void {
@@ -181,6 +183,115 @@ test('call_tool_chain is registered as a builtin control tool', () => {
   })
 
   assert.equal(parseResult.success, true)
+})
+
+test('active directive tools are registered as builtin session controls', () => {
+  assert.ok(builtinTools.upsert_active_directive)
+  assert.ok(builtinTools.archive_active_directive)
+  assert.ok(builtinTools.list_active_directives)
+
+  assert.equal(
+    builtinTools.upsert_active_directive.schema.safeParse({
+      title: '禁止自动重建索引',
+      content: '不要自动批量重建索引。',
+      directiveType: 'prohibition',
+    }).success,
+    true
+  )
+  assert.equal(
+    builtinTools.upsert_active_directive.schema.safeParse({
+      title: '禁止自动重建索引',
+      content: '不要自动批量重建索引。',
+      directiveType: 'global',
+      scope: 'workspace',
+    }).success,
+    false
+  )
+})
+
+test('upsert_active_directive persists session requirement directive', async () => {
+  const upserts: unknown[] = []
+
+  const result = await builtinTools.upsert_active_directive.execute(
+    {
+      id: 'no-auto-reindex',
+      title: '禁止自动重建索引',
+      content: '不要自动批量重建索引。',
+      directiveType: 'prohibition',
+      sourceMessageId: 'message-1',
+    },
+    {
+      activeContext: {
+        upsertActiveContextArtifact: async (input: unknown) => {
+          upserts.push(input)
+          return { id: 'no-auto-reindex', ...(input as Record<string, unknown>) }
+        },
+      },
+    } as any
+  )
+
+  assert.deepEqual(upserts, [
+    {
+      id: 'no-auto-reindex',
+      kind: 'requirement',
+      scope: 'session',
+      status: 'active',
+      title: '禁止自动重建索引',
+      content: '不要自动批量重建索引。',
+      sourceMessageId: 'message-1',
+      metadata: {
+        directive: true,
+        directiveType: 'prohibition',
+      },
+    },
+  ])
+  assert.equal((result as { directive: { id: string } }).directive.id, 'no-auto-reindex')
+})
+
+test('archive_active_directive only archives matching active directives', async () => {
+  const archives: unknown[] = []
+  const result = await builtinTools.archive_active_directive.execute(
+    {
+      directiveType: 'prohibition',
+    },
+    {
+      activeContext: {
+        listActiveContextArtifacts: async () => [
+          {
+            id: 'directive-1',
+            kind: 'requirement',
+            scope: 'session',
+            status: 'active',
+            sessionId: 'session-1',
+            title: '禁止自动重建索引',
+            content: '不要自动批量重建索引。',
+            metadata: { directive: true, directiveType: 'prohibition' },
+            createdAt: 1,
+            updatedAt: 1,
+          },
+          {
+            id: 'ordinary-requirement',
+            kind: 'requirement',
+            scope: 'session',
+            status: 'active',
+            sessionId: 'session-1',
+            title: '普通约束',
+            content: '普通 active context 不能被 directive 工具误归档。',
+            metadata: {},
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+        archiveActiveContextArtifacts: async (filter: unknown) => {
+          archives.push(filter)
+          return []
+        },
+      },
+    } as any
+  )
+
+  assert.deepEqual(archives, [{ ids: ['directive-1'] }])
+  assert.deepEqual((result as { archivedIds: string[] }).archivedIds, ['directive-1'])
 })
 
 test('tool_reflect is registered as a hidden reflection proxy', () => {
@@ -490,7 +601,10 @@ test('tool_page filters ToolOS domains and page states', async () => {
   assert.deepEqual(result.filters.domainIds, ['research'])
   assert.deepEqual(result.filters.toolOsStates, ['loadable'])
   assert.deepEqual(result.filters.expandedCategoryIds, ['web'])
-  assert.deepEqual(result.pages.map((page) => page.name), ['web_search'])
+  assert.deepEqual(
+    result.pages.map((page) => page.name),
+    ['web_search']
+  )
   assert.ok(result.pages.every((page) => page.categoryId === 'web'))
   assert.ok(result.pages.every((page) => page.toolOsState === 'loadable'))
 })
@@ -657,9 +771,7 @@ test('tool_batch discovers ToolOS domains and state targets without category gro
         {
           category: { id: 'web', label: '网络搜索' },
           enabled: false,
-          tools: [
-            { name: 'web_search', description: 'Search the web.', permissions: ['network'] },
-          ],
+          tools: [{ name: 'web_search', description: 'Search the web.', permissions: ['network'] }],
         },
       ],
     } as any
@@ -683,7 +795,10 @@ test('tool_batch discovers ToolOS domains and state targets without category gro
     'code-intelligence',
   ])
   assert.ok(result.matchedPages.some((page) => page.categoryId === 'workspace-inspect'))
-  assert.equal(result.matchedPages.some((page) => page.categoryId === 'web'), false)
+  assert.equal(
+    result.matchedPages.some((page) => page.categoryId === 'web'),
+    false
+  )
   assert.ok(result.matchedPages.every((page) => page.toolOsState === 'loadable'))
   assert.ok(result.resolvedPageIn.includes('tool:velaros_workspace_read'))
 })
@@ -825,7 +940,10 @@ test('tool_map filters explicit ToolOS categories without group indirection', as
   assert.deepEqual(result.filters.expandedCategoryIds, ['workspace-inspect', 'code-intelligence'])
   assert.ok(result.categories.some((category) => category.categoryId === 'workspace-inspect'))
   assert.ok(result.categories.some((category) => category.categoryId === 'code-intelligence'))
-  assert.equal(result.categories.some((category) => category.categoryId === 'workspace-edit'), false)
+  assert.equal(
+    result.categories.some((category) => category.categoryId === 'workspace-edit'),
+    false
+  )
 })
 
 test('tool_page marks directly enableable categories as loadable without an approval broker', async () => {
@@ -1112,7 +1230,10 @@ test('tool_read describes loadable capability pages without control-role reflect
     false
   )
   assert.equal(page?.activation.method, 'page_in_only')
-  assert.doesNotMatch(activationText, /control-role|tool_reflect|call_tool_chain|call_tool_with_timeout/)
+  assert.doesNotMatch(
+    activationText,
+    /control-role|tool_reflect|call_tool_chain|call_tool_with_timeout/
+  )
 })
 
 test('tool_batch plan returns replacement impact without mutating tool state', async () => {
@@ -1217,7 +1338,11 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
           category: { id: 'workspace-inspect', label: '工作区检索' },
           enabled: false,
           tools: [
-            { name: 'velaros_workspace_read', description: 'Read files.', permissions: ['fs:read'] },
+            {
+              name: 'velaros_workspace_read',
+              description: 'Read files.',
+              permissions: ['fs:read'],
+            },
           ],
         },
         {
@@ -1292,7 +1417,11 @@ test('tool_batch imports explicit workspace bundle through existing capability p
           category: { id: 'workspace-inspect', label: '工作区检索' },
           enabled: false,
           tools: [
-            { name: 'velaros_workspace_read', description: 'Read files.', permissions: ['fs:read'] },
+            {
+              name: 'velaros_workspace_read',
+              description: 'Read files.',
+              permissions: ['fs:read'],
+            },
           ],
         },
         {
@@ -1600,43 +1729,40 @@ test('tool_replace page-in directly enableable tools enables their category and 
 })
 
 test('tool_map find returns visible and loadable pages by intent', async () => {
-  const result = (await builtinTools.tool_find.execute(
-    { query: 'workspace read' },
-    {
-      codingSession: {
-        getEnabledPromptFeatures: () => [],
-        getEnabledToolCategories: () => ['general', 'workspace-inspect'],
-        getBudgetOverrideToolNames: () => [],
-        hasToolCategoryAccess: (category: ToolCategoryId) =>
-          ['general', 'workspace-inspect'].includes(category),
-        ...stubCodingReminderSessionApis,
+  const result = (await builtinTools.tool_find.execute({ query: 'workspace read' }, {
+    codingSession: {
+      getEnabledPromptFeatures: () => [],
+      getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+      getBudgetOverrideToolNames: () => [],
+      hasToolCategoryAccess: (category: ToolCategoryId) =>
+        ['general', 'workspace-inspect'].includes(category),
+      ...stubCodingReminderSessionApis,
+    },
+    getCurrentVisibleToolNames: () => ['tool_map', 'velaros_workspace_read'],
+    listToolCategories: () => [
+      {
+        category: { id: 'general', label: '通用' },
+        enabled: true,
+        tools: [{ name: 'tool_map', description: '工具空间系统调用。' }],
       },
-      getCurrentVisibleToolNames: () => ['tool_map', 'velaros_workspace_read'],
-      listToolCategories: () => [
-        {
-          category: { id: 'general', label: '通用' },
-          enabled: true,
-          tools: [{ name: 'tool_map', description: '工具空间系统调用。' }],
-        },
-        {
-          category: { id: 'workspace-inspect', label: '工作区检查' },
-          enabled: true,
-          tools: [
-            {
-              name: 'velaros_workspace_read',
-              description: '读取工作区文件内容。',
-              permissions: ['fs:read'],
-            },
-            {
-              name: 'velaros_workspace_symbols',
-              description: '列出工作区符号。',
-              permissions: ['fs:read'],
-            },
-          ],
-        },
-      ],
-    } as any
-  )) as {
+      {
+        category: { id: 'workspace-inspect', label: '工作区检查' },
+        enabled: true,
+        tools: [
+          {
+            name: 'velaros_workspace_read',
+            description: '读取工作区文件内容。',
+            permissions: ['fs:read'],
+          },
+          {
+            name: 'velaros_workspace_symbols',
+            description: '列出工作区符号。',
+            permissions: ['fs:read'],
+          },
+        ],
+      },
+    ],
+  } as any)) as {
     pages: Array<{
       id: string
       name: string
@@ -2308,9 +2434,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
     .find((tool) => tool.id === 'tool:velaros_workspace_read')
   assert.equal(workspaceTool?.toolOsState, 'needs_setup')
   assert.equal(workspaceTool?.activation.dependencies[0]?.id, 'workspace_root')
-  assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, [
-    'tool:workspace_roots',
-  ])
+  assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, ['tool:workspace_roots'])
   assert.equal(workspaceTool?.activation.dependencies[0]?.nextTool, 'workspace_roots')
   assert.deepEqual(workspaceTool?.read, {
     tool: 'tool_read',
@@ -2918,38 +3042,35 @@ test('tool_map category filter includes the workspace bundle capability page', a
 })
 
 test('tool_map page returns a cursor-paged tool table', async () => {
-  const result = (await builtinTools.tool_page.execute(
-    { kind: 'tool', limit: 1 },
-    {
-      codingSession: {
-        getEnabledPromptFeatures: () => [],
-        getEnabledToolCategories: () => ['general', 'workspace-inspect'],
-        getBudgetOverrideToolNames: () => [],
-        hasToolCategoryAccess: (category: ToolCategoryId) =>
-          ['general', 'workspace-inspect'].includes(category),
-        ...stubCodingReminderSessionApis,
+  const result = (await builtinTools.tool_page.execute({ kind: 'tool', limit: 1 }, {
+    codingSession: {
+      getEnabledPromptFeatures: () => [],
+      getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+      getBudgetOverrideToolNames: () => [],
+      hasToolCategoryAccess: (category: ToolCategoryId) =>
+        ['general', 'workspace-inspect'].includes(category),
+      ...stubCodingReminderSessionApis,
+    },
+    getCurrentVisibleToolNames: () => ['tool_map'],
+    listToolCategories: () => [
+      {
+        category: { id: 'workspace-inspect', label: '工作区检查' },
+        enabled: true,
+        tools: [
+          {
+            name: 'velaros_workspace_read',
+            description: '读取工作区文件内容。',
+            permissions: ['fs:read'],
+          },
+          {
+            name: 'velaros_workspace_symbols',
+            description: '列出工作区符号。',
+            permissions: ['fs:read'],
+          },
+        ],
       },
-      getCurrentVisibleToolNames: () => ['tool_map'],
-      listToolCategories: () => [
-        {
-          category: { id: 'workspace-inspect', label: '工作区检查' },
-          enabled: true,
-          tools: [
-            {
-              name: 'velaros_workspace_read',
-              description: '读取工作区文件内容。',
-              permissions: ['fs:read'],
-            },
-            {
-              name: 'velaros_workspace_symbols',
-              description: '列出工作区符号。',
-              permissions: ['fs:read'],
-            },
-          ],
-        },
-      ],
-    } as any
-  )) as {
+    ],
+  } as any)) as {
     page: {
       returnedPageCount: number
       totalPageCount: number

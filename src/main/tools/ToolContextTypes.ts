@@ -160,12 +160,12 @@ export interface WorkspaceSandboxChildInput {
   sourceRoot?: string
   sessionId?: string
   ownerExecutionId: string
-  ownerAgentId?: Nullable<string>
-  ownerTaskId?: Nullable<string>
-  parentSandboxId?: Nullable<string>
+  ownerAgentId?: LooseOptional<string>
+  ownerTaskId?: LooseOptional<string>
+  parentSandboxId?: LooseOptional<string>
 }
 
-/** Host-side sandbox scope. This is not exposed as a model-callable tool. */
+/** 宿主侧沙盒作用域；不作为模型可调用的工具暴露。 */
 export interface ToolWorkspaceSandboxApi {
   mode: ToolWorkspaceSandboxMode
   current: WorkspaceSandbox
@@ -180,12 +180,12 @@ export interface ToolWorkspaceSandboxApi {
 export interface HostSandboxChildInput {
   sessionId?: string
   ownerExecutionId: string
-  ownerAgentId?: Nullable<string>
-  ownerTaskId?: Nullable<string>
-  parentSandboxId?: Nullable<string>
+  ownerAgentId?: LooseOptional<string>
+  ownerTaskId?: LooseOptional<string>
+  parentSandboxId?: LooseOptional<string>
 }
 
-/** Host/system command sandbox scope. This is not exposed as a model-callable tool. */
+/** 宿主/系统命令沙盒作用域；不作为模型可调用的工具暴露。 */
 export interface ToolHostSandboxApi {
   current: HostExecutionSandbox
   createChildSandbox: (input: HostSandboxChildInput) => Promise<HostExecutionSandbox>

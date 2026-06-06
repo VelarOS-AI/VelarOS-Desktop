@@ -10,7 +10,7 @@ export interface BuildToolPayloadRefsForProviderMessagesInput {
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+  return Boolean(value) && isPlainObject(value)
 }
 
 function readTextToolResult(part: unknown): Nullable<{
@@ -49,7 +49,7 @@ export async function buildToolPayloadRefsForProviderMessages(
   }> = []
 
   for (const message of input.messages) {
-    if (message.role !== 'tool' || !Array.isArray(message.content)) {
+    if (message.role !== 'tool' || !isArray(message.content)) {
       continue
     }
 

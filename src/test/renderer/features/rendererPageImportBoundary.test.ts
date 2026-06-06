@@ -34,3 +34,13 @@ test('WorkbenchPage consumes workbench feature public exports instead of interna
   assert.doesNotMatch(source, /from ['"]@\/features\/workbench\/components\//u)
   assert.doesNotMatch(source, /from ['"]@\/features\/workbench\/hooks\//u)
 })
+
+test('SettingsPage delegates tab state and deep-link effects to settings hooks', () => {
+  const source = readRendererFile('pages/SettingsPage.tsx')
+
+  assert.match(source, /from ['"]@hooks\/settings\/useSettingsPageModel['"]/u)
+  assert.doesNotMatch(source, /use(?:Effect|Memo|Ref|State)\b/u)
+  assert.doesNotMatch(source, /@utils\/dom\/scroll\.utils/u)
+  assert.doesNotMatch(source, /getVisibleSettingsTabDefinitions/u)
+  assert.doesNotMatch(source, /getSettingsFocusElement/u)
+})

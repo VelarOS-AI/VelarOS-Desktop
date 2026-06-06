@@ -337,11 +337,11 @@ class UserJsModelAdapter extends ModelAdapter {
   }
 
   private cloneValueForVm<T>(adapter: EvaluatedUserAdapter, value: T, errorPrefix: string): T {
-    if (value === undefined) return value
+    if (isUndefined(value)) return value
 
     try {
       const serialized = JSON.stringify(value)
-      if (serialized === undefined) return undefined as T
+      if (isUndefined(serialized)) return undefined as T
 
       adapter.context.__velarosUserAdapterJson__ = serialized
       return UserAdapterJsonCloneScript.runInContext(adapter.context, {
@@ -356,7 +356,7 @@ class UserJsModelAdapter extends ModelAdapter {
   }
 
   private cloneValueFromVm<T>(adapter: EvaluatedUserAdapter, value: unknown, errorPrefix: string): T {
-    if (value === undefined) return value as T
+    if (isUndefined(value)) return value as T
 
     adapter.context.__velarosUserAdapterValue__ = value
 
@@ -365,7 +365,7 @@ class UserJsModelAdapter extends ModelAdapter {
         displayErrors: true,
         timeout: UserAdapterExecutionTimeoutMs,
       }) as string | undefined
-      if (serialized === undefined) return undefined as T
+      if (isUndefined(serialized)) return undefined as T
 
       return JSON.parse(serialized) as T
     } catch (error) {
@@ -502,8 +502,8 @@ function formatUserAdapterConsoleArg(value: unknown): string {
   try {
     const serialized = JSON.stringify(value)
     if (isString(serialized)) return serialized
-  } catch {
-    // ignore
+  } catch (error) {
+    Log.tag('UserJsModelAdapter').warn('user adapter console arg JSON.stringify failed, using String fallback', { error })
   }
 
   return String(value)
@@ -569,7 +569,7 @@ function normalizeProviderSettings(
 }
 
 function normalizeStringRecord(value: unknown, errorPrefix: string): Record<string, string> {
-  if (value === undefined || value === null) return {}
+  if (!isPresent(value)) return {}
   if (!isObject(value)) {
     throw new AppError('VALIDATION', `${errorPrefix} must be an object with string values.`)
   }

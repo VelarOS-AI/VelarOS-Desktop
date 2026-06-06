@@ -71,7 +71,7 @@ export function reconcileCheckpointTimelineWithHead(
   timeline: ConversationCheckpointTimeline,
   headSnapshot: Nullable<{ messages: unknown[] }>
 ): ConversationCheckpointTimeline {
-  if (headSnapshot === null && isPresent(timeline.activeCheckpointId)) return { ...timeline, activeCheckpointId: null }
+  if (isNull(headSnapshot) && isPresent(timeline.activeCheckpointId)) return { ...timeline, activeCheckpointId: null }
   return timeline
 }
 

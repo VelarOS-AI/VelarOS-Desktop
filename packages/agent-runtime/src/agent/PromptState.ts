@@ -147,6 +147,10 @@ interface RuntimeStateContextResult {
   devEnvironmentContext: Nullable<string>
 }
 
+function isSessionActiveDirectiveArtifact(artifact: ActiveContextArtifact): boolean {
+  return artifact.kind === 'requirement' && isTrue(artifact.metadata?.directive)
+}
+
 class PromptStateBuilder {
   private readonly log = logRuntime.tag('PromptStateBuilder')
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
@@ -191,10 +195,7 @@ class PromptStateBuilder {
     const currentExecutionAdvice = toNullable(toolContext.execution.getCurrentExecutionAdvice())
     const promptFeatures = this.promptFeaturePolicy.normalize(selectedPromptFeatures ?? [])
     const enabledPromptFeatures = [
-      ...new Set([
-        ...promptFeatures,
-        ...toolContext.codingSession.getEnabledPromptFeatures(),
-      ]),
+      ...new Set([...promptFeatures, ...toolContext.codingSession.getEnabledPromptFeatures()]),
     ]
     const selectedPromptFeatureSet = new Set(enabledPromptFeatures)
     const userRequestedPlan = selectedPromptFeatureSet.has('plan')
@@ -242,12 +243,9 @@ class PromptStateBuilder {
         ...entry,
         tools: entry.tools.filter((tool) => !enabledToolNames.has(tool.name)),
       }))
-      .filter(
-        (entry) => entry.category.toolOs.defaultState !== 'resident' && !entry.tools.isEmpty
-      )
+      .filter((entry) => entry.category.toolOs.defaultState !== 'resident' && !entry.tools.isEmpty)
     const autoPromptFeatures: ChatPromptFeatureId[] = []
-    const hasInternalImplementationAccess =
-      toolContext.developerContext === 'dev-workbench'
+    const hasInternalImplementationAccess = toolContext.developerContext === 'dev-workbench'
     const projectAiRulesContext =
       activeRootEntry?.source === 'user'
         ? await this.projectAiRulesPrompt.getProjectAiRulesContext(overview.activeWorkspaceRoot)
@@ -258,13 +256,16 @@ class PromptStateBuilder {
       toolContext,
       overview.activeWorkspaceRoot
     )
+    const sessionActiveDirectives = activeContextArtifacts.filter(isSessionActiveDirectiveArtifact)
+    const visibleActiveContextArtifacts = activeContextArtifacts.filter(
+      (artifact) => !isSessionActiveDirectiveArtifact(artifact)
+    )
     const activeContextGovernanceReport = await this.assessActiveContextGovernance(
       toolContext,
       overview.activeWorkspaceRoot
     )
     const normalizedThinkingDepth = thinkingDepth ?? 'balanced'
-    const autoMemoryEnabled =
-      toolContext.codingSession.isMemoryAutonomyEnabled()
+    const autoMemoryEnabled = toolContext.codingSession.isMemoryAutonomyEnabled()
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
@@ -287,8 +288,7 @@ class PromptStateBuilder {
       toolCategories: enabledToolCategoryOverviews.map((entry) => entry.category.id),
       toolSurfaceProfile: toolContext.codingSession.getToolSurfaceProfile(),
       runProfile:
-        runProfile ??
-        this.resolveSnapshotRunProfile(toolContext.codingSession.getRunProfile()),
+        runProfile ?? this.resolveSnapshotRunProfile(toolContext.codingSession.getRunProfile()),
       toolCapabilityCategories: this.summarizeToolCategories(enabledToolCategoryOverviews),
       requestableToolCapabilityCategories: this.summarizeToolCategories(
         requestableToolCategoryOverviews
@@ -301,10 +301,11 @@ class PromptStateBuilder {
       verificationStatus,
       canUpdatePlan,
       userRequestedPlan,
-      goalMode: goalMode === true,
+      goalMode: isTrue(goalMode),
       executionPlanPreview,
-      activeContextArtifacts,
+      activeContextArtifacts: visibleActiveContextArtifacts,
       activeContextGovernanceReport,
+      sessionActiveDirectives,
       currentExecutionAdvice: currentExecutionAdvice
         ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
         : null,
@@ -354,7 +355,8 @@ class PromptStateBuilder {
         shouldInjectVisualWidgetPrompt: selectedPromptFeatureSet.has('widget'),
         allowSubAgentDispatch: isTrue(toolContext.canDispatchSubAgents),
         hasExecutionPlan: !!executionPlanPreview,
-        hasActiveContextArtifacts: activeContextArtifacts.length > 0,
+        hasActiveContextArtifacts: !visibleActiveContextArtifacts.isEmpty,
+        hasSessionActiveDirectives: !sessionActiveDirectives.isEmpty,
         hasActiveContextGovernanceSuggestions:
           (activeContextGovernanceReport?.suggestions.length ?? 0) > 0,
         hasExecutionAdvice: !!currentExecutionAdvice,
@@ -370,9 +372,7 @@ class PromptStateBuilder {
     }
   }
 
-  private resolveSnapshotRunProfile(
-    selection: LooseOptional<RunProfileSelectionId>
-  ): RunProfileId {
+  private resolveSnapshotRunProfile(selection: LooseOptional<RunProfileSelectionId>): RunProfileId {
     return isRunProfileId(selection) ? selection : 'balanced'
   }
 

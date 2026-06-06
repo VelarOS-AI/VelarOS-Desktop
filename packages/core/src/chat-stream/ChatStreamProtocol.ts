@@ -63,7 +63,7 @@ export class ChatStreamProtocol {
     return event.type === 'runtime' && this.isFailureRuntimeKind(event.payload.kind)
   }
 
-  readTerminalKindFromAgent(event: AgentEvent): TerminalStreamRuntimeStateKind | null {
+  readTerminalKindFromAgent(event: AgentEvent): Nullable<TerminalStreamRuntimeStateKind> {
     if (event.type !== 'runtime' || !this.isTerminalRuntimeKind(event.payload.kind)) return null
 
     return event.payload.kind

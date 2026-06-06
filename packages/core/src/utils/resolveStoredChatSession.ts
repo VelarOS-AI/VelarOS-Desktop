@@ -12,9 +12,9 @@ import { AppError } from '../error'
 import type { StoredChatSession } from '../types'
 
 function resolveStoredAutoMemoryEnabled(value: unknown): boolean {
-  if (value === undefined || value === null) return DefaultSessionAutoMemoryEnabled
+  if (!isPresent(value)) return DefaultSessionAutoMemoryEnabled
 
-  if (typeof value !== 'boolean') {
+  if (!isBoolean(value)) {
     throw new AppError('VALIDATION', `无效的 StoredChatSession.autoMemoryEnabled：${String(value)}`)
   }
 
@@ -22,9 +22,9 @@ function resolveStoredAutoMemoryEnabled(value: unknown): boolean {
 }
 
 function resolveStoredGoalMode(value: unknown): boolean {
-  if (value === undefined || value === null) return false
+  if (!isPresent(value)) return false
 
-  if (typeof value !== 'boolean') {
+  if (!isBoolean(value)) {
     throw new AppError('VALIDATION', `无效的 StoredChatSession.goalMode：${String(value)}`)
   }
 

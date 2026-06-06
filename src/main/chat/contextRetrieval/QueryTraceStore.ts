@@ -30,18 +30,18 @@ interface RetrievalQueryRegistration {
 }
 
 /**
- * 单次 agent **retrievalScope** 内的搜索 query 计数与 trace 环形缓冲。
+ * 单次 `agent` **`retrievalScope`** 内的搜索 `query` 计数与 `trace` 环形缓冲。
  *
- * ## 与 retrievalCounts 的分工
- * - 本 Store：按 **query 文本**（conversation-history / terminal-output）去重
- * - {@link ChatContextRetrievalService.retrievalCounts}：按 **handle / evidenceId** 去重
+ * ## 与 `retrievalCounts` 的分工
+ * - 本 `Store`：按 **query 文本**（`conversation-history` / `terminal-output`）去重
+ * - {@link ChatContextRetrievalService.retrievalCounts}：按 **`handle` / `evidenceId`** 去重
  *
- * ## Map 键格式
+ * ## `Map` 键格式
  * `{sessionId}:{retrievalScopeId}:{kind}:{normalizedQuery}`
  *
- * retrievalScopeId 通常等于 sessionId，也可由 agent 传入子 scope（如单次 tool 执行 id）。
+ * `retrievalScopeId` 通常等于 `sessionId`，也可由 `agent` 传入子 `scope`（如单次 `tool` 执行 `id`）。
  *
- * 每 Service 实例一个 Store；进程重启后计数清零。
+ * 每 `Service` 实例一个 `Store`；进程重启后计数清零。
  */
 class ContextRetrievalQueryTraceStore {
   /** 每个 session 保留的最近 trace 条数（环形队列 tail）。 */
@@ -95,12 +95,12 @@ class ContextRetrievalQueryTraceStore {
   }
 
   /**
-   * 在 search* **结束后**调用：组装 trace 并追加到 session 环形队列。
+   * 在 `search*` **结束后**调用：组装 `trace` 并追加到 `session` 环形队列。
    *
-   * @param input.totalCandidates 搜索空间大小（history=消息总数，terminal=logReference 总数）
-   * @param input.matchedCount semanticScore>0 的条数（含未返回的）
-   * @param input.matchedScores 全部命中项 score，供 scoreStats 分桶
-   * @param input.returnedItems 实际返回给 caller 的 top items（含 handleId、score、matchReasons）
+   * @param input.totalCandidates 搜索空间大小（`history`=消息总数，`terminal`=`logReference` 总数）
+   * @param input.matchedCount `semanticScore>0` 的条数（含未返回的）
+   * @param input.matchedScores 全部命中项 `score`，供 `scoreStats` 分桶
+   * @param input.returnedItems 实际返回给调用方的 `top items`（含 `handleId`、`score`、`matchReasons`）
    */
   public record(input: {
     sessionId: string
@@ -158,7 +158,7 @@ class ContextRetrievalQueryTraceStore {
   }
 
   private normalizeLimit(value: LooseOptional<number>, fallback: number): number {
-    if (!isNumber(value) || !Number.isFinite(value)) return fallback
+    if (!isFiniteNumber(value)) return fallback
 
     return Math.max(1, Math.floor(value))
   }

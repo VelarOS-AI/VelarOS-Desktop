@@ -79,7 +79,7 @@ export function MemoryPagePresentation({
               variant="ghost"
               size="icon-sm"
               aria-pressed={assistantOpen}
-              className={assistantOpen ? styles.assistantIconActive : undefined}
+              className={optionalWhen(assistantOpen, styles.assistantIconActive)}
               onClick={() => setAssistantOpen((open) => !open)}
             >
               <SparkleIcon size={18} />

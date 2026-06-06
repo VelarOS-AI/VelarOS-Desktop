@@ -212,8 +212,8 @@ class BrowserToolContext {
   }
 
   /**
-   * 页面类操作的前置守卫：要求已有 site context，并确保底层 page 已 open。
-   * 文件类 API（list/read/write）走 getBrowserFileAccess，不强制 openPage。
+   * 页面类操作的前置守卫：要求已有 `site context`，并确保底层 `page` 已 `open`。
+   * 文件类 API（`list`/`read`/`write`）走 `getBrowserFileAccess`，不强制 `openPage`。
    */
   private async runWithActiveBrowserRuntime<T>(
     args: BuildBrowserToolContextArgs,

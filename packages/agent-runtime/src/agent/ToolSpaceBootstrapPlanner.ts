@@ -138,7 +138,7 @@ function buildDiscoveryReminder(input: {
   pageInCategories: readonly ToolCategoryId[]
   complex: boolean
 }): string {
-  const categoryText = input.pageInCategories.length
+  const categoryText = !input.pageInCategories.isEmpty
     ? `已预换入候选类别：${input.pageInCategories.join('、')}。`
     : '当前不自动换入高风险或需用户动作的类别。'
   const scopeText = input.complex
@@ -186,7 +186,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
     }
 
   const hasDiscoveryNeed =
-    domains.some((domain) => domain.requiresDiscovery) || pageInCategories.length > 0
+    domains.some((domain) => domain.requiresDiscovery) || !pageInCategories.isEmpty
   const requestedDiscoveryTool = hasDiscoveryNeed ? resolveDiscoveryTool(domains) : null
   const discoveryToolVisible =
     requestedDiscoveryTool && input.currentVisibleToolNames.includes(requestedDiscoveryTool)
@@ -197,7 +197,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
   const decisionKind: ToolSpaceBootstrapDecisionKind = forcedToolChoice ? 'discover' : 'preload'
   const fingerprint = buildFingerprint({
     kind: decisionKind,
-    forcedToolName: forcedToolChoice?.toolName ?? null,
+    forcedToolName: toNullable(forcedToolChoice?.toolName),
     intentText,
   })
   const suppressed = shouldSuppressForcedDiscovery({
@@ -208,7 +208,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
   const effectiveForcedToolChoice = suppressed ? null : forcedToolChoice
   const effectiveDecisionKind: ToolSpaceBootstrapDecisionKind = effectiveForcedToolChoice
     ? 'discover'
-    : pageInCategories.length > 0
+    : !pageInCategories.isEmpty
       ? 'preload'
       : 'none'
   const complex = domains.length >= 2 || domains.some((domain) => domain.id === 'unknown')
@@ -220,9 +220,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
         ? complex
           ? 'complex-multi-domain-discovery'
           : 'intent-discovery'
-        : pageInCategories.length > 0
-          ? 'intent-preload'
-          : undefined,
+        : optionalWhen(!pageInCategories.isEmpty, 'intent-preload'),
     },
     pageInCategories,
     pageInTools: [],

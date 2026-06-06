@@ -30,16 +30,16 @@ function countSerializedChars(value: any): number {
 }
 
 function finiteNumberOrNull(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
+  return isFiniteNumber(value) ? value : null
 }
 
 function mergeZoneBudgetNumber(
   current: Nullable<number>,
   next: Nullable<number>
 ): Nullable<number> {
-  if (next === null) return current
+  if (isNull(next)) return current
 
-  return current === null ? next : Math.max(current, next)
+  return isNull(current) ? next : Math.max(current, next)
 }
 
 function buildModelContextSize(snapshot: ChatTurnContextSnapshot): {
@@ -195,7 +195,7 @@ function resolveProviderRequestEstimateTargetSnapshotId(
     if (matching) return matching.id
   }
 
-  return sorted.at(-1)?.id ?? null
+  return toNullable(sorted.at(-1)?.id)
 }
 
 function sortTurnContextSnapshots(

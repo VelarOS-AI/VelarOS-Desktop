@@ -29,7 +29,7 @@ export interface ChatInputStopState {
 }
 
 function hasDraftContent(value: string, fileCount: number): boolean {
-  return value.trim().length > 0 || fileCount > 0
+  return !value.isBlank || fileCount > 0
 }
 
 export function resolveChatInputInteractionState({

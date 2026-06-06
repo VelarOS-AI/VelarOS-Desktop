@@ -1,4 +1,3 @@
-import '@shared/extensions'
 
 import {
   BrowserWorkspaceArtifactManager,
@@ -221,3 +220,4 @@ class BrowserAutoSnapshotService {
 }
 
 export { BrowserAutoSnapshotService }
+

@@ -43,7 +43,8 @@ class WorkspaceSandboxGit {
   ): Promise<Nullable<string>> {
     try {
       return await this.run(root, args, extraEnv)
-    } catch {
+    } catch (error) {
+      Log.tag('WorkspaceSandboxGit').warn('sandbox git command failed', { root, args, error })
       return null
     }
   }

@@ -61,26 +61,26 @@ interface ManagedExecutionRunnerDependencies {
 }
 
 /**
- * **托管执行**生命周期模板：创建 record → session 互斥 → 绑定 store listener → 回调 run → 收尾。
+ * **托管执行**生命周期模板：创建 `record` → `session` 互斥 → 绑定 `store listener` → 回调 `run` → 收尾。
  *
  * ## 职责边界
- * - 本类**不**直接跑 Agent；`params.run` 由 {@link SoloExecutionService} 注入
- * - 负责 executionId 级 state/debug 监听、abortController、supersede 通知、finally 清理
+ * - 本类**不**直接跑 `Agent`；`params.run` 由 {@link SoloExecutionService} 注入
+ * - 负责 `executionId` 级 `state`/`debug` 监听、`abortController`、`supersede` 通知、`finally` 清理
  *
- * ## 与 ExecutionService 关系
- * ExecutionService 持有本 runner 并传入 records/store/guard 等依赖；
- * solo/team 路径均通过 `runManagedExecution` 进入此处。
+ * ## 与 `ExecutionService` 关系
+ * `ExecutionService` 持有本 `runner` 并传入 `records`/`store`/`guard` 等依赖；
+ * `solo`/`team` 路径均通过 `runManagedExecution` 进入此处。
  */
 class ManagedExecutionRunner {
   constructor(private readonly dependencies: ManagedExecutionRunnerDependencies) {}
 
   /**
-   * 执行一次完整托管 run。
+   * 执行一次完整托管 `run`。
    *
-   * 流程：createExecution → sourceSessionGuard.start → 绑定 store listeners →
-   * params.run(controller) → 根据 abort/status 标记 completed/aborted/failed → finally 清理。
+   * 流程：`createExecution` → `sourceSessionGuard.start` → 绑定 `store listeners` →
+   * `params.run(controller)` → 根据 `abort`/`status` 标记 `completed`/`aborted`/`failed` → `finally` 清理。
    *
-   * @returns 终态 ExecutionRecord（含 status、error 等）
+   * @returns 终态 `ExecutionRecord`（含 `status`、`error` 等）
    */
   public async run(params: RunManagedExecutionParams): Promise<ExecutionRecord> {
     const {

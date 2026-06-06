@@ -26,7 +26,7 @@ interface RunSoloToolSpaceBootstrapFallbackInput<
 > {
   turn: number
   history: ModelMessage[]
-  bootstrapToolChoice: SoloToolSpaceBootstrapFallbackToolChoice | null | undefined
+  bootstrapToolChoice: LooseOptional<SoloToolSpaceBootstrapFallbackToolChoice>
   internalReminders: readonly SoloToolSpaceBootstrapFallbackReminder[]
   ignoredToolChoice: {
     enabled: boolean

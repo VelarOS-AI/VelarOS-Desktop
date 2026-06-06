@@ -346,7 +346,10 @@ class StreamTurn {
   private estimateSerializedChars(value: unknown): number {
     try {
       return JSON.stringify(value)?.length ?? String(value).length
-    } catch {
+    } catch (error) {
+      this.log.warn('estimateSerializedChars JSON.stringify failed, using string length fallback', {
+        error,
+      })
       return String(value).length
     }
   }

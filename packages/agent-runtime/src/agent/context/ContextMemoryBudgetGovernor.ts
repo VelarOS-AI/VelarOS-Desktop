@@ -44,10 +44,6 @@ export interface ContextMemoryBudgetAllocation {
   zones: Record<ContextMemoryZoneId, ContextMemoryZoneBudgetSnapshot>
 }
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
 function positiveFloor(value: unknown): number {
   return isFiniteNumber(value) ? Math.max(0, Math.floor(value)) : 0
 }

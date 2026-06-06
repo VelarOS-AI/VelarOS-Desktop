@@ -3,8 +3,8 @@
  *
  * 依赖树：
  *   ChatConversationSurface
- *   ├─ useChatConversationPaneLazyLoad (when conversation UI is immediately needed)
- *   ├─ scheduleChatConversationPanePreload (after landing first paint)
+ *   ├─ `useChatConversationPaneLazyLoad`（会话 UI 需立即展示时）
+ *   ├─ `scheduleChatConversationPanePreload`（落地页首帧绘制后）
  *   ├─ ChatLandingPane | ChatConversationPane
  *   └─ ChatConversationSkeleton
  */

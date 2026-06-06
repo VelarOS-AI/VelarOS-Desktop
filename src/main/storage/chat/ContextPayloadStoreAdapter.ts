@@ -28,17 +28,17 @@ interface ResolvedStoredContextPayload {
 }
 
 /**
- * 将 agent-runtime 的 {@link ContextPayloadStore} 接口适配到桌面端 {@link ChatPayloadStore}。
+ * 将 `agent-runtime` 的 {@link ContextPayloadStore} 接口适配到桌面端 {@link ChatPayloadStore}。
  *
  * ## 为何存在
- * Context OS 内容寻址 payload（按 hash 去重）在 runtime 侧是通用抽象；
- * 桌面端实际落盘在各 session workspace 的 `payloads/tools/` blob 目录。
- * 本适配器做 **hash ↔ ctx-payload:sessionId:hash** 的双向映射。
+ * `Context OS` 内容寻址 `payload`（按 `hash` 去重）在 `runtime` 侧是通用抽象；
+ * 桌面端实际落盘在各 `session workspace` 的 `payloads/tools/` `blob` 目录。
+ * 本适配器做 **`hash` ↔ `ctx-payload:sessionId:hash`** 的双向映射。
  *
  * ## 调用链
- * agent-runtime context pipeline → ContextPayloadStore → 本适配器 → ChatPayloadStore
+ * `agent-runtime context pipeline` → `ContextPayloadStore` → 本适配器 → `ChatPayloadStore`
  *
- * 在 {@link createExecutionRuntime} 中注入 ToolContextBuilder。
+ * 在 {@link createExecutionRuntime} 中注入 `ToolContextBuilder`。
  */
 class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
   public constructor(private readonly payloadStore: ChatPayloadStoreLike) {}
@@ -53,7 +53,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
   public async findByHash(
     sessionId: string,
     hash: string
-  ): Promise<ContextPayloadRecord | null> {
+  ): Promise<Nullable<ContextPayloadRecord>> {
     const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
     const resolved = this.findStoredPayloadByHash(snapshot, hash)
 
@@ -95,7 +95,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
   public async putMany(
     records: readonly ContextPayloadRecord[]
   ): Promise<ContextPayloadRecord[]> {
-    const results: Array<ContextPayloadRecord | null> = Array.from(
+    const results: Array<Nullable<ContextPayloadRecord>> = Array.from(
       { length: records.length },
       () => null
     )
@@ -188,7 +188,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
   private findStoredPayloadByHash(
     snapshot: ChatSessionWorkspacePayloadSnapshot,
     hash: string
-  ): ResolvedStoredContextPayload | null {
+  ): Nullable<ResolvedStoredContextPayload> {
     const payloadRef = createContextPayloadRef(snapshot.sessionId, hash)
     const direct = snapshot.toolResults[payloadRef]
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import type { WorkbenchCodeGraphEdge, WorkbenchCodeGraphNode } from '@shared/types'
+import { useTimerScope } from '@hooks/generic'
 
 import styles from '@/styles/features/workbench/CodeGraph.module.css'
 
@@ -57,7 +59,8 @@ export function CodeGraphCanvas({
   const simNodesRef = useRef<Map<string, SimNode>>(new Map())
   const viewRef = useRef({ scale: 1, offsetX: 0, offsetY: 0 })
   const sizeRef = useRef({ width: 1, height: 1, dpr: 1 })
-  const animationRef = useRef<Nullable<number>>(null)
+  const animationTimers = useTimerScope('CodeGraphCanvas.animation')
+  const animationRef = useRef<Nullable<TimerLease>>(null)
   const alphaRef = useRef(1)
   const hoverRef = useRef<Nullable<string>>(null)
   const dragRef = useRef<Nullable<{ x: number; y: number }>>(null)
@@ -228,18 +231,18 @@ export function CodeGraphCanvas({
       alphaRef.current = alpha * 0.985
       draw()
       if (alphaRef.current > 0.02) {
-        animationRef.current = requestAnimationFrame(step)
+        animationRef.current = animationTimers.nextFrame(step)
       } else {
         animationRef.current = null
       }
     }
 
-    if (animationRef.current != null) {
-      cancelAnimationFrame(animationRef.current)
+    if (isPresent(animationRef.current)) {
+      animationRef.current.cancel()
     }
     alphaRef.current = 1
-    animationRef.current = requestAnimationFrame(step)
-  }, [adjacency, centerId, draw])
+    animationRef.current = animationTimers.nextFrame(step)
+  }, [adjacency, animationTimers, centerId, draw])
 
   useEffect(() => {
     const degreeById = new Map<string, number>()
@@ -267,8 +270,8 @@ export function CodeGraphCanvas({
     runSimulation()
 
     return () => {
-      if (animationRef.current != null) {
-        cancelAnimationFrame(animationRef.current)
+      if (isPresent(animationRef.current)) {
+        animationRef.current.cancel()
         animationRef.current = null
       }
     }

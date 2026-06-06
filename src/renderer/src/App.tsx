@@ -9,6 +9,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
 import { AppShell } from '@velaros/ui-velar/layout/AppShell'
 
+import type { ChatMessage } from '@shared/types'
 import { WorkspaceGitCommitControl } from '@components/business/git/WorkspaceGitCommitControl'
 import { WorkspaceSessionControl } from '@components/business/workspace/WorkspaceSessionControl'
 import { ChatSessionBranchTopBarControl } from '@components/chat/ChatSessionBranchTopBarControl'
@@ -35,7 +36,6 @@ import {
   type PageRouteRenderContext,
   renderPageRoute,
 } from '@/config/pages.config'
-import { scheduleChatConversationPanePreload } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 import { useI18n } from '@/i18n'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
@@ -51,6 +51,15 @@ import styles from '@/styles/app/App.module.css'
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
 const DEV_WORKBENCH_TOPBAR_CONTROLS_ID = 'dev-workbench-topbar-controls'
+
+function getLatestUserMessageId(messages: ChatMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role === 'user') return message.id
+  }
+
+  return ''
+}
 
 function App(): ReactElement {
   const location = useLocation()
@@ -218,17 +227,11 @@ function MainApp(): ReactElement {
     requestedTabParam,
   ])
 
-  useEffect(() => {
-    if (!isChatPage || currentSession.kind !== 'chat') return
-
-    return scheduleChatConversationPanePreload()
-  }, [currentSession.kind, isChatPage])
-
-  const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user')
+  const latestUserMessageId = getLatestUserMessageId(messages)
   const gitSummaryRefreshKey = [
     currentSession.id,
     currentSession.workspaceVersion,
-    latestUserMessage?.id ?? '',
+    latestUserMessageId,
     runtime.lastRunFinishedAt ?? '',
   ].join(':')
   const isChatWorkspaceSwitchLocked =

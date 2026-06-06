@@ -170,7 +170,7 @@ function resolveRunProfileContextWindow(input: {
       reasonPrefix: 'context-window',
     }
 
-  if (typeof input.model === 'string' && input.model.trim().length > 0) return {
+  if (isString(input.model) && !input.model.trim().isBlank) return {
       contextWindow: resolveModelContextWindow(input.model),
       reasonPrefix: 'model-context-window',
     }
@@ -206,7 +206,7 @@ function resolveRunProfilePolicyForRuntime(input: {
   const requested = explicitSelection ?? DefaultRunProfileSelectionId
   const resolvedContext = resolveRunProfileContextWindow(input)
 
-  if (explicitSelection !== undefined && explicitSelection !== AutoRunProfileSelectionId) {
+  if (isNotUndefined(explicitSelection) && explicitSelection !== AutoRunProfileSelectionId) {
     const profile = assertRunProfileId(explicitSelection, 'runProfile.requested')
 
     return {

@@ -126,6 +126,7 @@ export {
   resolveSubAgentDelegation,
   resolveSubAgentToolScope,
 } from './LoopRuntime'
+export { buildSoloToolAllocatorTelemetry } from './SoloLoopTelemetryBuilder'
 export * from './memory'
 export * from './prompt'
 export type {

@@ -33,7 +33,7 @@ interface ToolListNamesContext {
 function runToolListNames(ctx: ToolListNamesContext, input: ToolListNamesInput) {
   const categoryFilter = new Set<ToolCategoryId>(input.categoryIds)
   const tools =
-    typeof ctx.listTools === 'function'
+    isFunction(ctx.listTools)
       ? ctx.listTools(input.scope)
       : (ctx.listToolCategories?.(input.scope) ?? []).flatMap((entry) =>
           (entry.tools ?? []).map((tool) => ({

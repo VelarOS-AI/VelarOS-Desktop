@@ -6,7 +6,7 @@ import {
 import type { RecoveryRunPlan, ToolPageFault } from './AgentRunPlan'
 
 export interface PlanRecoveryRunInput {
-  forcedToolChoice?: { type: 'tool'; toolName: string } | undefined
+  forcedToolChoice?: { type: 'tool'; toolName: string }
   pageFaults?: readonly ToolPageFault[]
   requiresWorkspaceEvidence?: boolean
   workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot

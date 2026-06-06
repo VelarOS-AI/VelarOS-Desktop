@@ -176,11 +176,11 @@ class ConfigNormalizer {
   ): SystemConfig {
     return {
       thinkingDepth:
-        input?.thinkingDepth !== undefined
+        isNotUndefined(input?.thinkingDepth)
           ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
           : DefaultSystemConfig.thinkingDepth,
       autoVerificationMode:
-        input?.autoVerificationMode !== undefined
+        isNotUndefined(input?.autoVerificationMode)
           ? assertAutoVerificationMode(
               input.autoVerificationMode,
               'system.autoVerificationMode'

@@ -1,17 +1,17 @@
 /**
  * 上下文窗口预算。
  *
- * 把模型上下文窗口当作“物理内存”来治理：原始 contextWindow 是地址空间，
- * 但真正可供“输入侧（system + history + tools）”使用的额度，必须先扣除两块：
- *  1) 输出预留（reservedOutputTokens）：给模型本轮自身生成（含推理）留出的空间，
+ * 把模型上下文窗口当作“物理内存”来治理：原始 `contextWindow` 是地址空间，
+ * 但真正可供“输入侧（`system` + `history` + `tools`）”使用的额度，必须先扣除两块：
+ *  1) 输出预留（`reservedOutputTokens`）：给模型本轮自身生成（含推理）留出的空间，
  *     类似进程栈增长预留；不预留会在“输入快满 + 长输出”时把窗口一起撑爆。
- *  2) 安全余量（safetyMarginPercent）：本地 token 估算与供应方真实计费口径存在偏差，
+ *  2) 安全余量（`safetyMarginPercent`）：本地 `token` 估算与供应方真实计费口径存在偏差，
  *     留一条缓冲带，避免估算 89% 实际已 100%。
  *
- * `usableContextWindow = floor(contextWindow * (1 - safety%)) - reservedOutputTokens`
+ * ``usableContextWindow = floor(contextWindow * (1 - safety%)) - reservedOutputTokens``
  *
- * 估算用量的百分比改对 usableContextWindow 计量后，压缩水位（90%）会更早、更安全地触发。
- * 这些参数全部是“可选调优”：调用方不传时退化为旧行为（usable == contextWindow）。
+ * 估算用量的百分比改对 `usableContextWindow` 计量后，压缩水位（90%）会更早、更安全地触发。
+ * 这些参数全部是“可选调优”：调用方不传时退化为旧行为（`usable == contextWindow`）。
  *
  * 实现说明：本模块是“零依赖叶子工具”，可能在副作用扩展（全局 isFiniteNumber / Number.prototype.clamp）
  * 装载之前被独立 import（例如单测直接引用），因此显式从 typeGuards 取 isFiniteNumber，并用 Math 夹值，

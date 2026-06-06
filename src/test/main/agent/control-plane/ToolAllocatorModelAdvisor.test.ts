@@ -113,3 +113,37 @@ test('model advisor sends full catalog to an isolated tool-allocator conversatio
     )
   )
 })
+
+test('model advisor bounds retained allocator conversation history', async () => {
+  const calls: Array<{ messages?: Array<{ role: string; content: unknown }> }> = []
+  const advisor = new ModelToolAllocatorAdvisor({
+    maxHistoryTurns: 2,
+    generateText: async (request) => {
+      calls.push(request as (typeof calls)[number])
+      return {
+        text: JSON.stringify({
+          grantedCategoryIds: [],
+          grantedToolNames: [],
+          message: `turn ${calls.length}`,
+        }),
+      }
+    },
+  })
+
+  advisor.configure({
+    model: {} as never,
+  })
+
+  for (let turn = 1; turn <= 5; turn += 1) {
+    await advisor.advise(inputForTurn(turn))
+  }
+
+  const lastMessages = calls.at(-1)?.messages ?? []
+  const serialized = JSON.stringify(lastMessages)
+  const currentPrompt = String(lastMessages.at(-1)?.content)
+
+  assert.ok(lastMessages.length <= 5)
+  assert.doesNotMatch(serialized, /turn=1/)
+  assert.match(serialized, /turn=4/)
+  assert.match(currentPrompt, /"turn":5/)
+})

@@ -17,13 +17,13 @@ function clonePromptFeatureOption(
 }
 
 function getPromptFeatureRank(option: ChatInputPromptFeatureGroupOption): number {
-  const candidateIds = option.featureIds.length
+  const candidateIds = !option.featureIds.isEmpty
     ? option.featureIds
     : [option.id as ChatPromptFeatureId]
   const ranks = candidateIds.map((id) => ChatPromptFeatureOrder.indexOf(id))
   const validRanks = ranks.filter((rank) => rank >= 0)
 
-  return validRanks.length ? Math.min(...validRanks) : 999_999
+  return !validRanks.isEmpty ? Math.min(...validRanks) : 999_999
 }
 
 export function buildActivePluginOptions(

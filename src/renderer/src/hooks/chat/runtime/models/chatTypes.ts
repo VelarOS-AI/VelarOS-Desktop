@@ -402,9 +402,9 @@ export type StoredChatSession = Omit<
 > & {
   kind?: ChatSessionKind
   titleManuallyEdited?: boolean
-  /** @deprecated legacy persisted run-strategy field; current sessions derive this from runProfile. */
+  /** @deprecated 旧版持久化的运行策略字段；当前会话改由 `runProfile` 推导。 */
   thinkingDepth?: ThinkingDepth
-  /** @deprecated legacy persisted tool-parameter field; current sessions derive this from runProfile. */
+  /** @deprecated 旧版持久化的工具参数配置字段；当前会话改由 `runProfile` 推导。 */
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   goalMode?: boolean

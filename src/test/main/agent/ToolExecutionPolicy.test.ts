@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
+import { AppError } from '@velaros/core/error'
 import { ToolExecutionPolicy } from '@velaros/agent-runtime'
 
 import { structureToolDescriptionForModel as toolDescription } from '../../../main/tools/ToolDescription'
@@ -39,6 +40,7 @@ function createContext(
     ) => Nullable<string>
     toolSurfaceProfile?: ToolSurfaceProfileId
     visibleToolSurfaceProfiles?: Record<string, ToolSurfaceProfileId | 'base'>
+    orchestratorMode?: 'off' | 'on'
   } = {}
 ): ToolContext {
   const sessionApprovedCategories = options.sessionApprovedCategories ?? new Set<ToolCategoryId>()
@@ -80,6 +82,20 @@ function createContext(
       description: 'coder',
       nextAllowedRoles: [],
     },
+    orchestrator: options.orchestratorMode
+      ? {
+          getSnapshot: () => ({
+            mode: options.orchestratorMode,
+            phase: 'Mutate',
+            phaseRunId: 'phase-1',
+          }),
+          recordTrace: () => undefined,
+          listToolTraces: () => [],
+          bindActiveTransaction: () => undefined,
+          markTransactionApplied: () => undefined,
+          markTransactionRolledBack: () => undefined,
+        }
+      : null,
   } as any
 }
 
@@ -453,4 +469,43 @@ test('ToolExecutionPolicy resolves concurrency safety conservatively', () => {
   assert.equal(policy.resolveConcurrencySafe('safe_tool', {}), true)
   assert.equal(policy.resolveConcurrencySafe('throwing_tool', {}), false)
   assert.equal(policy.resolveConcurrencySafe('missing_tool', {}), false)
+})
+
+test('ToolExecutionPolicy describes stale orchestrator errors only when orchestrator is active', () => {
+  const policy = new ToolExecutionPolicy(new ToolRegistry())
+  const error = {
+    cause: {
+      code: 'NEED_REBASE',
+    },
+  }
+
+  assert.equal(policy.describeOrchestratorError(error, createContext()), null)
+  assert.equal(policy.describeOrchestratorError(error, createContext({ orchestratorMode: 'off' })), null)
+
+  const description = policy.describeOrchestratorError(
+    error,
+    createContext({ orchestratorMode: 'on' })
+  )
+  assert.match(description ?? '', /^stale-evidence:need-replay/)
+  assert.match(description ?? '', /NEED_REBASE/)
+})
+
+test('ToolExecutionPolicy preserves embedded tool failures and adds diagnosis guidance', () => {
+  const policy = new ToolExecutionPolicy(new ToolRegistry())
+  const result = policy.buildExecutionFailureResult(
+    'tool_reflect',
+    new AppError('VALIDATION', 'outer validation failed', undefined, {
+      toolFailure: {
+        error: 'tool_not_found',
+        reason: 'No such tool: hidden_tool',
+        toolName: 'hidden_tool',
+        nextActions: ['Use tool discovery before retrying.'],
+      },
+    })
+  )
+
+  assert.equal(result.error, 'tool_not_found')
+  assert.equal(result.toolName, 'hidden_tool')
+  assert.equal(result.runtimeToolIssue?.severity, 'requires_diagnosis')
+  assert.equal(result.nextActions?.at(-1), 'Use tool discovery before retrying.')
 })

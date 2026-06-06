@@ -186,7 +186,7 @@ class ProjectMemoryLifecycle {
       likelyCommandCount: this.readStringArray(initialIndex?.likelyCommands).length,
       sourceRootCount: this.readStringArray(initialIndex?.sourceRoots).length,
       languages: this.readStringArray(initialIndex?.languages).slice(0, 8),
-      codeIndex: this.codeIndexCache.get(identity.workspaceRoot) ?? null,
+      codeIndex: toNullable(this.codeIndexCache.get(identity.workspaceRoot)),
     }
   }
 
@@ -232,7 +232,7 @@ class ProjectMemoryLifecycle {
         to: edge.toNodeId,
         kind: edge.kind,
       })),
-      truncated: subgraph.truncated ?? false,
+      truncated: !!subgraph.truncated,
     }
   }
 
@@ -316,7 +316,7 @@ class ProjectMemoryLifecycle {
       this.codeIndexCache.set(workspaceRoot, {
         providerId: diag.providerId,
         providerLabel: diag.providerLabel,
-        version: diag.version ?? null,
+        version: toNullable(diag.version),
         initialized: diag.initialized,
         indexing: diag.indexing,
         watching: diag.watching,
@@ -324,10 +324,10 @@ class ProjectMemoryLifecycle {
         nodeCount: diag.stats?.nodeCount ?? 0,
         edgeCount: diag.stats?.edgeCount ?? 0,
         frameworks: diag.stats?.frameworks ?? [],
-        backend: diag.backend ?? null,
-        journalMode: diag.journalMode ?? null,
+        backend: toNullable(diag.backend),
+        journalMode: toNullable(diag.journalMode),
         pendingFileCount: diag.pendingFiles.length,
-        lastError: diag.lastError ?? null,
+        lastError: toNullable(diag.lastError),
       })
       this.emitStatusChanged(workspaceRoot)
     } catch (error) {

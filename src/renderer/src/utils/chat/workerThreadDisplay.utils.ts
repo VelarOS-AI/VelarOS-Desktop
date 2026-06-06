@@ -1,10 +1,10 @@
 import type { I18nContextValue } from '@/i18n'
 
 type WorkerThreadDisplaySource = {
-  agentName?: Nullable<string>
-  phase?: Nullable<string>
-  roleId?: Nullable<string>
-  threadId?: Nullable<string>
+  agentName?: LooseOptional<string>
+  phase?: LooseOptional<string>
+  roleId?: LooseOptional<string>
+  threadId?: LooseOptional<string>
 }
 
 type TranslateFn = I18nContextValue['t']
@@ -48,7 +48,7 @@ export function formatWorkerThreadDisplayName(
   t: TranslateFn
 ): string {
   const name = getWorkerThreadAgentName(thread, index)
-  const role = getWorkerThreadRoleLabel(thread.roleId ?? null)
+  const role = getWorkerThreadRoleLabel(toNullable(thread.roleId))
   return t('chat.workerThreadDisplayName', { name, role })
 }
 

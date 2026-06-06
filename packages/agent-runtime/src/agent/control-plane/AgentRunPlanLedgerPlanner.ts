@@ -46,7 +46,7 @@ class AgentRunPlanLedgerComposer {
           pageFaults: input.capabilities.pageFaults,
         },
       }),
-      ...(input.capabilities.pageFaults.length > 0
+      ...(!input.capabilities.pageFaults.isEmpty
         ? [
             agentRunPlanLedgerFactory.createEntry({
               source: 'recovery',

@@ -51,7 +51,7 @@ class SystemToolContext {
       runCommand: (command: string, options, allowDangerous) => {
         const cwd = options?.cwd ?? args.hostSandbox?.current.root
         const commandOptions = { ...options, sessionId }
-        if (cwd !== undefined) {
+        if (isNotUndefined(cwd)) {
           commandOptions.cwd = cwd
         }
         return systemDomainService.runCommand(command, commandOptions, allowDangerous)

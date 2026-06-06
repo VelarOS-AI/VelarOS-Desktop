@@ -146,7 +146,7 @@ function buildZoneDiagnostics(
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+  return Boolean(value) && isPlainObject(value)
 }
 
 function sha256(text: string): string {
@@ -232,7 +232,7 @@ function dedupeToolResultMessages(
   const seenByHash = new Map<string, ToolResultPayloadSeenEntry>()
   const ledger: ContextLedgerEntry[] = []
   const nextMessages = messages.map((message, messageIndex) => {
-    if (message.role !== 'tool' || !Array.isArray(message.content)) return message
+    if (message.role !== 'tool' || !isArray(message.content)) return message
 
     let changed = false
     const content = message.content.map((part, partIndex) => {

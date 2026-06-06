@@ -151,7 +151,7 @@ export function setLastAssistantMessageRunMarker(
         ? turnMeta.turnCount
         : null,
     turnKind: (toNullable(turnMeta.turnKind)),
-    goalMode: session.goalMode === true,
+    goalMode: isTrue(session.goalMode),
     timestamp: Date.now(),
   }
   const existingIndex = session.messageRunMarkers.findIndex(

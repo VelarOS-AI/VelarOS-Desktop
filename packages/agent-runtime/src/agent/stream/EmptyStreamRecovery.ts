@@ -14,13 +14,9 @@ export function shouldRecoverEmptyStreamAsContextPressure(
 
   const usableContextWindow = contextPressure?.usableContextWindow
   if (
-    typeof diagnostics.inputTokens === 'number' &&
-    Number.isFinite(diagnostics.inputTokens) &&
-    typeof usableContextWindow === 'number' &&
-    Number.isFinite(usableContextWindow) &&
-    usableContextWindow > 0
+    isFiniteNumber(diagnostics.inputTokens) && isFiniteNumber(usableContextWindow) && usableContextWindow > 0
   ) return (diagnostics.inputTokens / usableContextWindow) * 100 >= 85
 
   const percent = contextPressure?.percent
-  return typeof percent === 'number' && Number.isFinite(percent) && percent >= 85
+  return isFiniteNumber(percent) && percent >= 85
 }

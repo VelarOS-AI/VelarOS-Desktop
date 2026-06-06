@@ -122,11 +122,10 @@ class CodingSessionTracker {
    */
   private readonly toolUsageCounts = new Map<string, number>()
   /**
-   * 本轮模型「输入侧真正可用窗口」（token），由 agent loop 解析模型上下文窗口后写入
-   * （见 SoloLoop/QueryLoop 的 ContextOS budget governor / resolveContextWindowBudget）。
-   * 供编辑工具做「上下文感知的
-   * 编辑预算」——单次事务 diff 预估 token 超过可用窗口某比例时强制按文件/按 hunk 分批，
-   * 避免一个巨型 diff 既撑爆上下文又触发反复。未写入时编辑门控退回保守默认窗口。
+   * 本轮模型「输入侧真正可用窗口」（`token`），由 `agent loop` 解析模型上下文窗口后写入
+   * （见 `SoloLoop`/`QueryLoop` 的 `ContextOS budget governor` / `resolveContextWindowBudget`）。
+   * 供编辑工具做「上下文感知的编辑预算」——单次事务 `diff` 预估 `token` 超过可用窗口某比例时强制按文件/按 `hunk` 分批，
+   * 避免一个巨型 `diff` 既撑爆上下文又触发反复。未写入时编辑门控退回保守默认窗口。
    */
   private usableContextWindowTokens: Nullable<number> = null
   private readonly enabledToolCategories: Set<ToolCategoryId>
@@ -847,9 +846,7 @@ class CodingSessionTracker {
   }
 
   public isToolCategoryAllowed(category: ToolCategoryId): boolean {
-    if (this.allowedToolCategories && !this.allowedToolCategories.has(category)) return false
-
-    return true
+    return !(this.allowedToolCategories && !this.allowedToolCategories.has(category))
   }
 
   public isMemoryAutonomyEnabled(): boolean {

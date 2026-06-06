@@ -392,7 +392,7 @@ class SystemCommands {
         cwd,
         startedAt,
         background,
-        sessionId: sessionId ?? undefined,
+        sessionId: toOptional(sessionId),
       })
     } catch (error) {
       log.warn('failed to record system command start', error)

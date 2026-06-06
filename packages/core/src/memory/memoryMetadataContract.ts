@@ -96,9 +96,9 @@ export function parseMemoryPromotionMeta(
   const forbidsIds =
     obj.state === MemoryPromotionStates.NONE || obj.state === MemoryPromotionStates.CANDIDATE
 
-  if (requiresIds && knowledgeDocumentIds.length === 0) return null
+  if (requiresIds && knowledgeDocumentIds.isEmpty) return null
 
-  if (forbidsIds && knowledgeDocumentIds.length > 0) return null
+  if (forbidsIds && !knowledgeDocumentIds.isEmpty) return null
 
   let workspaceRoot: string | undefined
   if (isPresent(obj.workspaceRoot)) {
@@ -143,7 +143,7 @@ export function normalizeMemoryPromotionMetaForWrite(
 
   const requiresIds =
     input.state === MemoryPromotionStates.LINKED || input.state === MemoryPromotionStates.SUPERSEDED
-  if (requiresIds && knowledgeDocumentIds.length === 0) {
+  if (requiresIds && knowledgeDocumentIds.isEmpty) {
     throw new Error(
       'MemoryPromotionMeta：state 为 linked 或 superseded 时必须提供 knowledgeDocumentIds'
     )
@@ -151,7 +151,7 @@ export function normalizeMemoryPromotionMetaForWrite(
 
   const forbidsIds =
     input.state === MemoryPromotionStates.NONE || input.state === MemoryPromotionStates.CANDIDATE
-  if (forbidsIds && knowledgeDocumentIds.length > 0) {
+  if (forbidsIds && !knowledgeDocumentIds.isEmpty) {
     throw new Error(
       'MemoryPromotionMeta：state 为 none 或 candidate 时 knowledgeDocumentIds 必须为空'
     )

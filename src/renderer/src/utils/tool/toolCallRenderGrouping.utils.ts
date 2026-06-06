@@ -48,13 +48,16 @@ export function isToolActivitySummaryExcludedToolCall(
 }
 
 export function pickRepresentativeToolBlock(blocks: ToolCallBlockType[]): ToolCallBlockType {
-  const latestRunning = [...blocks].reverse().find((block) => block.isRunning)
-  if (latestRunning) return latestRunning
+  let latestError: Nullable<ToolCallBlockType> = null
 
-  const latestError = [...blocks].reverse().find((block) => !!block.error)
-  if (latestError) return latestError
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    const block = blocks[index]
+    if (!block) continue
+    if (block.isRunning) return block
+    if (!latestError && isPresent(block.error)) latestError = block
+  }
 
-  return blocks[blocks.length - 1] ?? blocks[0]
+  return latestError ?? blocks[blocks.length - 1] ?? blocks[0]
 }
 
 export function mergeToolCallGroups(blocks: ToolCallBlockType[]): MergedToolCallGroup[] {

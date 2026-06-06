@@ -15,6 +15,7 @@
 
 import { generateText, type LanguageModel, type ModelMessage } from 'ai'
 
+import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentProviderRuntimeConfig,
@@ -127,7 +128,7 @@ function parseSemanticSummaryResult(text: string): Nullable<SemanticSummaryResul
     const parsed = JSON.parse(extractJsonObjectText(trimmed)) as unknown
     if (isObject(parsed)) {
       const record = parsed as Record<string, unknown>
-      const summary = isString(record.summary) ? record.summary.trim() : ''
+      const summary = trimmedStringOrEmpty(record.summary)
       if (!summary.isBlank) return {
           summary,
           title: normalizeSummaryTitle(record.title),
@@ -168,7 +169,7 @@ async function summarizeOlderHistoryWithTitle(
       title: parsed.title,
     }
   } catch (error) {
-    log.warn('语义摘要调用失败，回落规则摘要', { error: String(error) })
+    log.warn('语义摘要调用失败，回落规则摘要', { error: AppError.getMessage(error) })
     return null
   }
 }
@@ -179,7 +180,7 @@ async function summarizeOlderHistoryWithTitle(
  */
 async function summarizeOlderHistory(request: SemanticSummaryRequest): Promise<Nullable<string>> {
   const result = await summarizeOlderHistoryWithTitle(request)
-  return result?.summary ?? null
+  return toNullable(result?.summary)
 }
 
 /** 解析候选摘要模型运行时（与 SoloLoop/QueryLoop 的角色运行时同构的最小子集）。 */

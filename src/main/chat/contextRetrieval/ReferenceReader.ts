@@ -11,18 +11,18 @@ import {
 } from './References'
 
 /**
- * 将 {@link contextRetrievalReferences} 扫描到的磁盘路径**读入内存** snippet。
+ * 将 {@link contextRetrievalReferences} 扫描到的磁盘路径**读入内存** `snippet`。
  *
  * ## 调用方
- * - {@link ContextRetrievalPayloadReader.retrieveToolPayload}：展开工具结果时附带日志/artifact 正文
- * - {@link ChatContextRetrievalService.searchTerminalOutput}：对每条 logReference 读盘后打分
+ * - {@link ContextRetrievalPayloadReader.retrieveToolPayload}：展开工具结果时附带日志/`artifact` 正文
+ * - {@link ChatContextRetrievalService.searchTerminalOutput}：对每条 `logReference` 读盘后打分
  *
  * ## 安全与降级
- * - 再次校验 isInternalCommandLogPath / isInternalArtifactPath，拒绝外部路径
- * - 文件不存在、非普通文件、二进制（含 NUL 字节）、打开失败 → content/preview=null + warning
- * - 大日志不整文件读入：head+tail 采样，见 {@link readHeadAndTail}
+ * - 再次校验 `isInternalCommandLogPath` / `isInternalArtifactPath`，拒绝外部路径
+ * - 文件不存在、非普通文件、二进制（含 `NUL` 字节）、打开失败 → `content`/`preview=null` + 告警
+ * - 大日志不整文件读入：`head+tail` 采样，见 {@link readHeadAndTail}
  *
- * 每 {@link ChatContextRetrievalService} 实例持有一个 Reader（无全局单例）。
+ * 每 {@link ChatContextRetrievalService} 实例持有一个 `Reader`（无全局单例）。
  */
 class ContextRetrievalReferenceReader {
   /** 单个文本 artifact preview 的最大字符数（读盘时按 ×4 估算字节上限）。 */
@@ -31,13 +31,13 @@ class ContextRetrievalReferenceReader {
   private readonly logReadHeadRatio = 0.35
 
   /**
-   * 批量读取日志引用，均分 totalBudgetChars。
+   * 批量读取日志引用，均分 `totalBudgetChars`。
    *
-   * @param references 来自 collectReferencedLogPaths 或 index.toolPayloads[].logReferences
-   * @param totalBudgetChars 本次读盘总字符预算（caller 按 maxChars 比例分配）
-   * @returns 最多 maxReferencedLogs 条；空输入返回 []
+   * @param references 来自 `collectReferencedLogPaths` 或 `index.toolPayloads[].logReferences`
+   * @param totalBudgetChars 本次读盘总字符预算（调用方按 `maxChars` 比例分配）
+   * @returns 最多 `maxReferencedLogs` 条；空输入返回 `[]`
    *
-   * perLogBudget = max(800, totalBudgetChars / min(refs.length, maxReferencedLogs))
+   * `perLogBudget = max(800, totalBudgetChars / min(refs.length, maxReferencedLogs))`
    */
   public async readReferencedLogs(
     references: ReferencedLogPath[],

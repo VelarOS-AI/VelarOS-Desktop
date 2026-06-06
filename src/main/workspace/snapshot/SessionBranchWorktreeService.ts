@@ -28,12 +28,12 @@ interface EnsureBranchWorktreeResult {
  * 会话级分支的「文件隔离层」协调器。
  *
  * 与 {@link WorkspaceSnapshotService}（分支内时间旅行用影子快照）分工：本服务负责**分支之间**的
- * 物理隔离——每个非 main 分支映射到一个独立工作树目录，切分支即把会话活动根指向该目录，
- * main 分支保持在用户真实源根原地。底层复用通用 {@link RuntimeWorkspaceStore}（负责建/删工作树、
- * 依赖软链、幂等），分支前缀与目录后缀与 devWorkbench 隔离开。
+ * 物理隔离——每个非 `main` 分支映射到一个独立工作树目录，切分支即把会话活动根指向该目录，
+ * `main` 分支保持在用户真实源根原地。底层复用通用 {@link RuntimeWorkspaceStore}（负责建/删工作树、
+ * 依赖软链、幂等），分支前缀与目录后缀与 `devWorkbench` 隔离开。
  *
- * worktree 默认放进 app 受管目录（不污染用户项目父目录）；仅当受管目录与源根跨卷时回退到源根同级，
- * 以保证 node_modules 软链可靠。非 git 根不支持隔离，返回 `supported: false`，由调用方退化为仅对话分支。
+ * `worktree` 默认放进 `app` 受管目录（不污染用户项目父目录）；仅当受管目录与源根跨卷时回退到源根同级，
+ * 以保证 `node_modules` 软链可靠。非 `git` 根不支持隔离，返回 `supported: false`，由调用方退化为仅对话分支。
  */
 class SessionBranchWorktreeService {
   private readonly log = Log.tag('SessionBranchWorktreeService')

@@ -188,7 +188,7 @@ function parseListSectionItems(block: string): string[] {
 
 function parseStructuredToolDescription(
   description: string
-): StructuredToolDescriptionParts | null {
+): Nullable<StructuredToolDescriptionParts> {
   const trimmed = description.trim()
   if (!isStructuredToolDescription(trimmed)) return null
 

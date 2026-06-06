@@ -150,7 +150,7 @@ function compactSearchHints(items: ReadonlyArray<LooseOptional<string>>): string
   return [
     ...new Set(
       items
-        .filter((item): item is string => typeof item === 'string')
+        .filter((item): item is string => isString(item))
         .map((item) => normalizeDescription(item))
         .filter((item) => item.length > 0)
     ),
@@ -245,7 +245,7 @@ function requiresToolCategoryApproval(
 ): boolean {
   return (
     ctx.requiresToolCategoryApproval?.(categoryId) ??
-    typeof ctx.requestToolCategoryAccess === 'function'
+    isFunction(ctx.requestToolCategoryAccess)
   )
 }
 
@@ -266,9 +266,14 @@ function reason(
 function reasonForCategoryAccess(
   unavailableReason: Nullable<ToolCategoryUnavailableReason>
 ): Nullable<ToolSpaceReason> {
-  if (unavailableReason === 'missing-workspace') return reason('workspace', 'missing_root', '当前没有可用工作区 root。')
-  if (unavailableReason === 'browser-mode-isolation') return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
-  return null
+  switch (unavailableReason) {
+    case 'missing-workspace':
+      return reason('workspace', 'missing_root', '当前没有可用工作区 root。')
+    case 'browser-mode-isolation':
+      return reason('browser_mode', 'isolated', '当前 browser mode 隔离了本地工具类别。')
+    default:
+      return null
+  }
 }
 
 function runtimeUnavailableMessage(toolName: LooseOptional<string>): string {
@@ -401,7 +406,7 @@ function createToolPage(input: {
   const descriptionParts = parseStructuredToolDescription(input.tool.description)
   const permissions = input.tool.permissions ?? []
   const visible = input.visibleToolNames.has(input.tool.name)
-  const systemEnabled = input.tool.systemEnabled !== false
+  const systemEnabled = input.tool.systemEnabled ?? true
   const pluginBacked = isPluginBackedToolCategory(input.categoryId)
   const reflectionBlocked = isReflectionBlockedTool(input.tool)
   const availability = resolveToolDiscoveryAvailability({
@@ -667,7 +672,7 @@ function resolveRuntimeTools(
     ctx.listTools?.('all') ??
     catalog.flatMap((entry) =>
       entry.tools
-        .filter((tool) => tool.systemEnabled !== false)
+        .filter((tool) => tool.systemEnabled ?? true)
         .map((tool) => ({
           ...tool,
           categoryId: tool.categoryId ?? entry.category.id,
@@ -763,7 +768,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
   for (const entry of catalog) {
     const access = decideToolCategoryAccess(entry.category.id, {
       roleId: ctx.role?.id ?? 'solo-agent',
-      browserModeActive: ctx.isBrowserModeActive?.() ?? false,
+      browserModeActive: !!ctx.isBrowserModeActive?.(),
       hasWorkspaceRoot: ctx.hasWorkspaceRoot?.() ?? true,
     })
     const categoryAllowed = ctx.codingSession.isToolCategoryAllowed?.(entry.category.id) ?? true
@@ -827,12 +832,16 @@ function buildToolSpaceCategoryFilter(
   ])
 }
 
+const ToolSpacePageMatchReasonByAvailability: Record<ToolDiscoveryAvailability, string> = {
+  visible: '工具页已驻留，可直接调用完整 schema。',
+  loadable: '工具页可按需换入；调用前用 tool_replace page-in。',
+  requires_approval: '能力尚未启用；需要先通过 tool_replace 请求授权。',
+  requires_user_action: '能力依赖用户手动开启插件、连接器或工作区。',
+  unavailable: '当前运行环境、权限、系统设置或角色边界不可用。',
+}
+
 function matchReasonForToolSpacePage(card: ToolSpacePage): string {
-  if (card.availability === 'visible') return '工具页已驻留，可直接调用完整 schema。'
-  if (card.availability === 'loadable') return '工具页可按需换入；调用前用 tool_replace page-in。'
-  if (card.availability === 'requires_approval') return '能力尚未启用；需要先通过 tool_replace 请求授权。'
-  if (card.availability === 'requires_user_action') return '能力依赖用户手动开启插件、连接器或工作区。'
-  return '当前运行环境、权限、系统设置或角色边界不可用。'
+  return ToolSpacePageMatchReasonByAvailability[card.availability]
 }
 
 function isReflectEligibleToolSpacePage(card: ToolSpacePage): boolean {

@@ -175,7 +175,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
       initialized: status.initialized,
       indexed: status.healthy,
       synced: true,
-      stats: status.stats ?? null,
+      stats: toNullable(status.stats),
       diagnostics: status,
     }
   }
@@ -188,7 +188,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const status = await this.refreshStatus(root)
     return {
       changed: true,
-      stats: status.stats ?? null,
+      stats: toNullable(status.stats),
       diagnostics: status,
     }
   }
@@ -837,7 +837,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
         ...this.buildUnavailableDiagnostics(),
         lastError: message,
         version: this.launch?.version,
-        binaryPath: this.launch?.command ?? null,
+        binaryPath: toNullable(this.launch?.command),
       }
       return {
         ...this.lastDiagnostics,

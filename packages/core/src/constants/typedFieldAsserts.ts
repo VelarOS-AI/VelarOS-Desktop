@@ -37,7 +37,7 @@ function createTypedEnumAsserts<const T extends string>(
   }
 
   function parseOptional(value: unknown, field = defaultFieldName): T | undefined {
-    if (value === undefined || value === null) return undefined
+    if (!isPresent(value)) return undefined
 
     return assert(value, field)
   }
@@ -179,9 +179,9 @@ function assertChatPromptFeatureIds(
   value: unknown,
   field = 'promptFeatures'
 ): ChatPromptFeatureId[] {
-  if (value === undefined || value === null) return []
+  if (!isPresent(value)) return []
 
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     throw new AppError('VALIDATION', `无效的 ${field}：必须是数组`)
   }
 

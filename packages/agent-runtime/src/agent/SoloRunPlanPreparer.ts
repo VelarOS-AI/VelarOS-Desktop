@@ -142,7 +142,7 @@ function collectToolInputSchemas<TContext extends SoloRunPlanToolContext>(
     schemasByName[toolName] = described.schema
   }
 
-  return Object.keys(schemasByName).length ? schemasByName : undefined
+  return !Object.keys(schemasByName).isEmpty ? schemasByName : undefined
 }
 
 function mergeToolCategoryCatalog(
@@ -236,13 +236,13 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
         error: toolAllocatorPlan.advisor.error,
       })
     }
-    if (toolAllocatorPlan.grantedCategoryIds.length > 0) {
+    if (!toolAllocatorPlan.grantedCategoryIds.isEmpty) {
       input.toolContext.codingSession.enableToolCategories(
         toolAllocatorPlan.grantedCategoryIds,
         'tool allocator lease'
       )
     }
-    if (toolAllocatorPlan.grantedToolNames.length > 0) {
+    if (!toolAllocatorPlan.grantedToolNames.isEmpty) {
       input.toolContext.codingSession.enableToolNames?.(
         toolAllocatorPlan.grantedToolNames,
         'tool allocator lease'
@@ -331,7 +331,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     zoneAllocation.usableContextWindow
   )
   const allowedTools = runPlan.capabilities.residentToolNames
-  const bootstrapToolChoice = runPlan.capabilities.forcedToolChoice ?? null
+  const bootstrapToolChoice = toNullable(runPlan.capabilities.forcedToolChoice)
   input.setBootstrapState(runPlan.capabilities.bootstrapState)
   input.toolContext.setCurrentVisibleToolNames(allowedTools)
 
@@ -374,7 +374,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     baseAllowedTools,
     protectedTools,
     toolExposure,
-    promptBudget: runPlan.prompt.promptBudget ?? null,
+    promptBudget: toNullable(runPlan.prompt.promptBudget),
     toolAllocatorPlan,
   }
 }

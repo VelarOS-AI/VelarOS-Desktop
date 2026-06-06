@@ -210,7 +210,11 @@ class WorkspaceAuthorization {
 
     try {
       return service.getExecutionRootPath(args.sessionId)
-    } catch {
+    } catch (error) {
+      Log.tag('WorkspaceAuthorization').warn('failed to resolve execution root path', {
+        sessionId: args.sessionId,
+        error,
+      })
       return null
     }
   }

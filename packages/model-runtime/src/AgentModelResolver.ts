@@ -132,8 +132,8 @@ class AgentModelResolver {
     ) return this.createRuntime(
         chatConfig.provider,
         chatModelResolution.model,
-        chatConfig.apiKey,
-        chatConfig.baseURL,
+        this.resolveRuntimeApiKey(chatConfig.apiKey, chatRuntimeConfig),
+        this.resolveRuntimeBaseURL(chatConfig.baseURL, chatRuntimeConfig),
         chatConfig.thinkingDepth,
         chatConfig.runProfile,
         openRouterConfig,
@@ -272,6 +272,20 @@ class AgentModelResolver {
     })
 
     return normalized
+  }
+
+  private resolveRuntimeApiKey(
+    chatApiKey: string,
+    runtimeConfig: Nullable<AgentProviderRuntimeConfig>
+  ): string {
+    return chatApiKey.isBlank ? (runtimeConfig?.apiKey ?? '') : chatApiKey
+  }
+
+  private resolveRuntimeBaseURL(
+    chatBaseURL: string,
+    runtimeConfig: Nullable<AgentProviderRuntimeConfig>
+  ): string {
+    return chatBaseURL.isBlank ? (runtimeConfig?.baseURL ?? '') : chatBaseURL
   }
 
   private isProviderAvailable(

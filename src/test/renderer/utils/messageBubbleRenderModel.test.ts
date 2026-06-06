@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -14,13 +17,14 @@ import {
   buildMessageRenderSegments,
   getProcessedActivityDisclosureLabel,
   getProcessedActivitySummaryBoundaryIndex,
+  getStreamingTextSegmentKey,
   getVisibleMessageBlocks,
   hasStartedThinkingAfterSegment,
   hasVisibleSegmentContent,
   hasVisibleTextSegment,
   messageSegmentHasSupersededPlanUpdate,
-  shouldCollapseActivityGroupSegment,
   shouldAutoCollapseThinkingSegment,
+  shouldCollapseActivityGroupSegment,
 } from '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
 import {
   buildToolRenderSegments,
@@ -28,6 +32,12 @@ import {
   type ToolActivitySummaryExclusionPredicate,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const MessageBubbleRenderModelSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts'
+)
 
 function createToolBlock(
   toolName: string,
@@ -52,6 +62,31 @@ function createLatestPlanPredicate(
     return isToolActivitySummaryExcludedToolCall(block)
   }
 }
+
+test('streaming text segment key scans from the tail without reverse cloning', () => {
+  const segments = buildToolRenderSegments([
+    createToolBlock('read_file', 'read-1'),
+    {
+      type: 'workspace-auto-approval',
+      notice: {
+        id: 'workspace-auto-approval:add:/repo:1',
+        path: '/repo',
+        reason: 'Use this project.',
+        action: 'add',
+        message: '已允许加入工作区。',
+        approvedAt: 1,
+      },
+    },
+    {
+      type: 'text',
+      text: 'Streaming answer',
+    },
+  ])
+  const source = readFileSync(MessageBubbleRenderModelSourcePath, 'utf8')
+
+  assert.equal(getStreamingTextSegmentKey(segments), 'text:2')
+  assert.equal(/\[\s*\.\.\.segments\s*\]\.reverse\(\)\.find/u.test(source), false)
+})
 
 test('message render segments fold superseded plan updates and leave the latest plan visible', () => {
   const latestPlanUpdateToolCallId = 'plan-2'

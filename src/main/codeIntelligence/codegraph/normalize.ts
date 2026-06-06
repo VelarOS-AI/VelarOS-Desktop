@@ -80,7 +80,7 @@ export function parseCodeGraphNode(projectRoot: string, raw: unknown): Nullable<
       endColumn,
     },
     signature: readString(record, 'signature'),
-    isExported: readBoolean(record, 'isExported') ?? false,
+    isExported: !!readBoolean(record, 'isExported'),
     backendMetadata: { raw: record },
   }
 }
@@ -145,7 +145,7 @@ export function parseCodeGraphStatus(projectRoot: string, raw: unknown): {
   }
 
   return {
-    initialized: readBoolean(record, 'initialized') ?? false,
+    initialized: !!readBoolean(record, 'initialized'),
     backend: readString(record, 'backend'),
     journalMode: readString(record, 'journalMode'),
     pendingFiles,

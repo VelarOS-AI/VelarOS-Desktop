@@ -112,7 +112,7 @@ function createEmptyComposerDraftState(input: {
     orchestratorMode: 'off',
     promptFeatures: [],
     runProfile: input.runProfile ?? DefaultRunProfileSelectionId,
-    goalMode: input.goalMode === true,
+    goalMode: isTrue(input.goalMode),
     selection: null,
     selectedSkillIds: [],
   }

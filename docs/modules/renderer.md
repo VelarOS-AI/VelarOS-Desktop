@@ -106,6 +106,7 @@ page/component
 - 新 chat conversation 展示能力：优先按纯 render model、内容块组件、动作组件、feature-local 展示组件和 `hooks/chat/**` view model 拆分；不要把 markdown 解析、工具调用聚合、附件预览、系统建议卡片、文件变更 preview/open/rollback、路径 action view model 和副作用动作重新堆回 `MessageBubble.tsx` 或 render-only 子组件。
 - `components/chat/**` 作为展示组件目录，不直接调用 preload；browser stage、composer 系统设置、message actions 等接线统一落到 `hooks/chat/**` 或 `features/chat/**`。
 - 新 chat runtime 能力按职责落到 `runtime/models/**`、`runtime/effects/**`、`runtime/ipc/**` 或 `runtime/hooks/**`；`useChat.tsx` / `useChatStreaming.ts` / `useChatExecutionActions.ts` / session/persistence hooks 保持流程编排，不直接吸收 workspace IPC、persistence IPC、session delete IPC、snapshot recovery、stream event reducer bridge、execution IPC、stream abort、rewind cleanup 和纯判断表。
+- 新增 renderer 生命周期计时任务时，React 组件 / hook 使用 `useTimerScope`，模块级调度使用 `TimerScope`；不要把原生 timeout / RAF handle 散落在组件状态或 ref 中。
 - 新开发工作台 UI 状态优先放 `features/devWorkbench/**`（hooks / models / components / `devWorkbench/**` helper）或对应 hook；运行/验证账本展示统一走 `components/RunVerificationSidePane.tsx` 与 `hooks/useDevWorkbenchLedger.ts`，不要散落成页面内 ad hoc 字符串。
 
 ## 测试锚点
@@ -114,6 +115,8 @@ page/component
 - `src/test/renderer/features/**`
 - `src/test/renderer/utils/**`
 - Chat runtime 小型测试已覆盖 `src/test/renderer/hooks/chatStreamingEventModel.test.ts` 和 `src/test/renderer/hooks/chatStreamingPendingState.test.ts`，分别锚定 prompt feature / terminal event / runtime model 同步判断，以及 pending stream state factory 和 typing buffer 常量。
+- `src/test/renderer/features/rendererTimerScopeBoundary.test.ts` 锚定长期 renderer 组件 / hook 的 timer 生命周期边界，避免 raw timeout / RAF 回流。
+- `src/test/renderer/features/rendererCodeGraphStyleBoundary.test.ts`、`rendererOptionalValueStyleBoundary.test.ts`、`rendererBooleanCoercionStyleBoundary.test.ts`、`rendererTypeGuardStyleBoundary.test.ts`、`rendererNullishNormalizationStyleBoundary.test.ts`、`rendererLiteralGuardStyleBoundary.test.ts`、`rendererNullishTypeContractBoundary.test.ts`、`rendererPrototypeExtensionStyleBoundary.test.ts`、`rendererObjectAssemblyStyleBoundary.test.ts`、`rendererControlFlowStyleBoundary.test.ts`、`rendererMemoStyleBoundary.test.ts` 和 `rendererTrivialWrapperStyleBoundary.test.ts` 锚定 renderer 样式护栏，避免 code graph / 可选 prop / boolean 归一 / 类型判断 / 缺席值归一 / 三值 guard / 对象装配 / 控制流 / 轻量 memo 等局部反模式回流。
 - `bun run scripts:run check:architecture` 覆盖 `styles/`、`utils/`、关键 feature / component / hook 根目录扁平文件护栏、`components/business/**` preload / 上层组件导入边界、settings render-only 边界、`components/chat/**` preload 边界、ChatPage 到 `features/chat/**` 的 surface 组合边界、ChatInput composer 副作用边界、chat conversation action / install / file-change 组件 render-only 边界、chat runtime README / workspace IPC / persistence IPC / session delete IPC / snapshot / event bridge / execution IPC / stream abort / rewind effect 边界、业务组件 catalog 可见性和 active 组件出口、component-library no-preload preview、settings route guard 纯合同出口、`--ui-*` token 声明和 `--workbench-*` 视觉域作用域。
 
 ## 常见风险

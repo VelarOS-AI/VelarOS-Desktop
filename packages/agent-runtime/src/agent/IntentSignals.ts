@@ -47,16 +47,16 @@ function normalizeIntentText(text: string): string {
 }
 
 function extractTextFromMessageContent(content: ModelMessage['content']): string {
-  if (typeof content === 'string') return content.trim()
+  if (isString(content)) return content.trim()
 
-  if (!Array.isArray(content)) return ''
+  if (!isArray(content)) return ''
 
   return content
     .map((part) => {
-      if (!part || typeof part !== 'object') return ''
+      if (!part || !isObject(part) ) return ''
 
       const record = part as { type?: unknown; text?: unknown }
-      return record.type === 'text' && typeof record.text === 'string'
+      return record.type === 'text' && isString(record.text)
         ? record.text.trim()
         : ''
     })

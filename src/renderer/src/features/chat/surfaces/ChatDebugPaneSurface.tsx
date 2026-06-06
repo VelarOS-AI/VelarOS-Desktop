@@ -10,7 +10,7 @@ interface ChatDebugPaneSurfaceProps {
   open: boolean
   onOpenChange?: (open: boolean) => void
   turnContexts: ChatTurnContextSnapshot[]
-  lastContextUsageEstimate?: Nullable<ChatRuntimeContextUsageEstimate>
+  lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
   onRestoreContextView?: (viewId: string) => void | Promise<any>

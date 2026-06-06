@@ -1,14 +1,14 @@
 /**
- * chatSessionPersistence.ts — 聊天会话持久化
+ * `chatSessionPersistence.ts` — 聊天会话持久化
  *
  * 存储架构（简化后）：
  *
  *  磁盘文件（主进程，权威存储）
- *    - 每个 session 一个 manifest-v3.json，消息由主进程拆成 timeline chunks
- *    - 写入时机：streaming 结束时（异步）+ beforeunload 时（同步）
- *    - 读取时机：App 启动后异步批量加载
+ *    - 每个 `session` 一个 `manifest-v3.json`，消息由主进程拆成 `timeline` 分块
+ *    - 写入时机：`streaming` 结束时（异步）+ `beforeunload` 时（同步）
+ *    - 读取时机：应用启动后异步批量加载
  *
- *  不再使用 localStorage / sessionStorage / warmup 缓存。
+ *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
 import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
@@ -176,7 +176,7 @@ const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePres
 ])
 
 function isFiniteNumeric(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
+  return isFiniteNumber(value)
 }
 
 function isRuntimeContextUsageEstimateSource(
@@ -219,21 +219,15 @@ function normalizeRuntimeContextUsageLedgerEntry(
     estimatedTokens: record.estimatedTokens,
     action: record.action,
     reason: record.reason,
-    ...(isString(record.toolCallId) ? { toolCallId: record.toolCallId } : {}),
-    ...(isString(record.toolName) ? { toolName: record.toolName } : {}),
-    ...(isString(record.hash) ? { hash: record.hash } : {}),
-    ...(isString(record.ref) ? { ref: record.ref } : {}),
-    ...(isFiniteNumeric(record.zoneReservedTokens)
-      ? { zoneReservedTokens: record.zoneReservedTokens }
-      : {}),
-    ...(isFiniteNumeric(record.zoneLimitTokens) ? { zoneLimitTokens: record.zoneLimitTokens } : {}),
-    ...(isFiniteNumeric(record.zoneEffectiveLimitTokens)
-      ? { zoneEffectiveLimitTokens: record.zoneEffectiveLimitTokens }
-      : {}),
-    ...(isFiniteNumeric(record.zoneUsedTokens) ? { zoneUsedTokens: record.zoneUsedTokens } : {}),
-    ...(isFiniteNumeric(record.zoneOverBudgetTokens)
-      ? { zoneOverBudgetTokens: record.zoneOverBudgetTokens }
-      : {}),
+    toolCallId: optionalWhen(isString, record.toolCallId),
+    toolName: optionalWhen(isString, record.toolName),
+    hash: optionalWhen(isString, record.hash),
+    ref: optionalWhen(isString, record.ref),
+    zoneReservedTokens: optionalWhen(isFiniteNumeric, record.zoneReservedTokens),
+    zoneLimitTokens: optionalWhen(isFiniteNumeric, record.zoneLimitTokens),
+    zoneEffectiveLimitTokens: optionalWhen(isFiniteNumeric, record.zoneEffectiveLimitTokens),
+    zoneUsedTokens: optionalWhen(isFiniteNumeric, record.zoneUsedTokens),
+    zoneOverBudgetTokens: optionalWhen(isFiniteNumeric, record.zoneOverBudgetTokens),
   }
 }
 
@@ -244,7 +238,7 @@ function normalizeRuntimeContextUsageEstimate(
 
   const record = value as Record<string, unknown>
   if (
-    (record.turn !== null && !isFiniteNumeric(record.turn)) ||
+    (!isNull(record.turn) && !isFiniteNumeric(record.turn)) ||
     !isString(record.model) ||
     !isFiniteNumeric(record.estimatedTokens) ||
     !isFiniteNumeric(record.estimatedChars) ||
@@ -260,21 +254,53 @@ function normalizeRuntimeContextUsageEstimate(
     !isFiniteNumeric(record.timestamp)
   ) return null
 
+  const {
+    turn,
+    model,
+    estimatedTokens,
+    estimatedChars,
+    contextWindow,
+    usableContextWindow,
+    reservedOutputTokens,
+    tokenPercent,
+    payloadPercent,
+    percent,
+    source,
+    pressureKind,
+    ledger,
+    timestamp,
+  } = record as {
+    turn: Nullable<number>
+    model: string
+    estimatedTokens: number
+    estimatedChars: number
+    contextWindow: number
+    usableContextWindow: number
+    reservedOutputTokens: number
+    tokenPercent: number
+    payloadPercent: number
+    percent: number
+    source: RestoredRuntimeContextUsageEstimateSource
+    pressureKind: RestoredRuntimeContextUsagePressureKind
+    ledger: unknown[]
+    timestamp: number
+  }
+
   return {
-    turn: record.turn,
-    model: record.model,
-    estimatedTokens: record.estimatedTokens,
-    estimatedChars: record.estimatedChars,
-    contextWindow: record.contextWindow,
-    usableContextWindow: record.usableContextWindow,
-    reservedOutputTokens: record.reservedOutputTokens,
-    tokenPercent: record.tokenPercent,
-    payloadPercent: record.payloadPercent,
-    percent: record.percent,
-    source: record.source,
-    pressureKind: record.pressureKind,
-    ledger: record.ledger.map(normalizeRuntimeContextUsageLedgerEntry).filter(isPresent),
-    timestamp: record.timestamp,
+    turn,
+    model,
+    estimatedTokens,
+    estimatedChars,
+    contextWindow,
+    usableContextWindow,
+    reservedOutputTokens,
+    tokenPercent,
+    payloadPercent,
+    percent,
+    source,
+    pressureKind,
+    ledger: ledger.map(normalizeRuntimeContextUsageLedgerEntry).filter(isPresent),
+    timestamp,
   }
 }
 
@@ -308,7 +334,7 @@ function resolveRestoredPendingInteraction(
   ) return {
       restoreStatus: 'awaiting-confirmation',
       awaitingConfirmationExecutionId: rawRuntime.awaitingConfirmationExecutionId,
-      awaitingConfirmationMessage: rawRuntime.awaitingConfirmationMessage ?? null,
+      awaitingConfirmationMessage: toNullable(rawRuntime.awaitingConfirmationMessage),
       awaitingConfirmationUserActionCards: isArray(rawRuntime.awaitingConfirmationUserActionCards)
         ? rawRuntime.awaitingConfirmationUserActionCards
         : [],
@@ -799,7 +825,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     'titleManuallyEdited'
   )
   const titleManuallyEdited =
-    stored.titleManuallyEdited === true ||
+    isTrue(stored.titleManuallyEdited) ||
     (!hasStoredManualTitleFlag &&
       !storedTitle.isBlank &&
       !derivedTitle.isBlank &&
@@ -879,7 +905,7 @@ function pushTimeline(
   timelines.push({
     key,
     messages,
-    messagePaging: messagePaging ?? null,
+    messagePaging: toNullable(messagePaging),
   })
 }
 

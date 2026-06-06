@@ -22,13 +22,13 @@ const DefaultSubAgentSoftDeadlineMs = 5 * 60_000
 const DefaultExecutionWallClockDeadlineMs = 20 * 60_000
 
 /**
- * 隐藏步数熔断（**不进** config/UI/prompt，纯内部安全兜底；对齐 Cursor/Codex/Claude Code
+ * 隐藏步数熔断（**不进** `config`/`UI`/`prompt`，纯内部安全兜底；对齐 `Cursor`/`Codex`/`Claude Code`
  * 的内部上限做法）。与墙钟兜底互补——墙钟兜「慢挂」，步数兜「快转」：大量便宜轮次飞速
- * 烧 token 时，墙钟还没到就已失控。
+ * 烧 `token` 时，墙钟还没到就已失控。
  *
  * 触发为软收尾：到软上限（硬上限 - `AgentTurnCapWindDownMargin`）注入一条收尾提醒让模型
- * 立即停手、汇报进展；之后最多再放行 margin 轮工具调用即强制收尾。solo 直接结束本次执行；
- * 子 Agent 带当前进展返回父 Agent。
+ * 立即停手、汇报进展；之后最多再放行 `margin` 轮工具调用即强制收尾。`solo` 直接结束本次执行；
+ * 子 `Agent` 带当前进展返回父 `Agent`。
  */
 const SoloLoopMaxTurnsHardCap = 150
 const SubAgentMaxTurnsHardCap = 80

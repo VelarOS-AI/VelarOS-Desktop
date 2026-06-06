@@ -328,6 +328,55 @@ test('ChatExecutionCoordinator uses semantic summarizer for persisted context vi
   assert.match(compactedText, /模型语义摘要/)
 })
 
+test('ChatExecutionCoordinator falls back to local compaction when semantic summarizer fails', async () => {
+  setTestLogger()
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({}) as any,
+    } as any,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig()
+      },
+    } as any,
+    async () => {
+      throw new Error('summarizer backend unavailable')
+    }
+  )
+  const messages = Array.from({ length: 8 }, (_item, index) =>
+    createUserMessage(`older turn ${index}\n${'semantic failure source '.repeat(220)}`)
+  )
+
+  const result = await coordinator.compactContextView({
+    sessionId: 'session-semantic-fallback',
+    messages,
+    sourceMessageCount: messages.length,
+    trigger: 'manual',
+    model: 'deepseek/deepseek-v3.2',
+    contextWindow: 800,
+    minPercent: 1,
+  })
+  const semanticTrace = result.view?.debugTrace.find(
+    (entry) => entry.stage === 'summary-assembler'
+  )
+
+  assert.equal(result.compacted, true)
+  assert.equal(result.view?.pipeline.notes.some((note) => note.includes('语义摘要失败')), true)
+  assert.equal(semanticTrace?.action, 'skip')
+  assert.equal(semanticTrace?.metadata?.semanticSummaryStatus, 'failed')
+})
+
 test('ChatExecutionCoordinator falls back to local compaction when semantic summary drops anchors', async () => {
   setTestLogger()
   let summarizeCalls = 0

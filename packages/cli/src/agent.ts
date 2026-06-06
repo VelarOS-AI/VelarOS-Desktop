@@ -180,18 +180,14 @@ function executeAgentQualityRun(
       stderr: qualityResult.stderr ?? '',
     },
   }
-  writeFileSync(taskJsonPath, JSON.stringify(artifact, null, 2), 'utf8')
+  writeFileSync(taskJsonPath, JSON.stringifyPretty(artifact), 'utf8')
   writeFileSync(
     resolve(workspaceRoot, TaskArtifactRoot, 'latest-task.json'),
-    JSON.stringify(
-      {
+    JSON.stringifyPretty({
         taskId,
         taskJsonPath: `${TaskArtifactRoot}/tasks/${taskId}/task.json`,
         updatedAt: new Date().toISOString(),
-      },
-      null,
-      2
-    ),
+      }),
     'utf8'
   )
 

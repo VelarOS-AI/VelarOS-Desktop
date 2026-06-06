@@ -62,7 +62,7 @@ class MainFileLog {
       {
         ...record,
         timestamp: record.timestamp.toISOString(),
-        error: record.kind === 'message' ? this.serializeDynamic(messageRecord.error) : undefined,
+        error: optionalWhen((record.kind === 'message'), (this.serializeDynamic(messageRecord.error))),
       },
       this.createReplacer(seen)
     )

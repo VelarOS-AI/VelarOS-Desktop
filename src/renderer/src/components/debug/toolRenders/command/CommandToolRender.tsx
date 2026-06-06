@@ -217,11 +217,7 @@ const CommandToolRender = memo(
           stdout={stdout}
           stderr={stderr}
           locale={locale}
-          onTerminateBackgroundTask={
-            canTerminateBackgroundTask
-              ? handleTerminateBackgroundTask
-              : undefined
-          }
+          onTerminateBackgroundTask={optionalWhen(canTerminateBackgroundTask, handleTerminateBackgroundTask)}
           isTerminatingBackgroundTask={isTerminatingBackgroundTask}
           backgroundTaskTerminated={backgroundTaskTerminated}
         />

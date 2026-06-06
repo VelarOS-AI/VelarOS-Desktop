@@ -82,11 +82,11 @@ class ChatStreamBridge {
   }
 
   /**
-   * 处理 Agent 层事件（token delta、tool、message 完成、error 等）。
+   * 处理 `Agent` 层事件（`token delta`、`tool`、`message` 完成、`error` 等）。
    *
-   * - observability 条目写主进程 log
-   * - delta → sendDelta（增量文本）
-   * - 其它 → sendEvent（结构化 ChatStreamEvent）
+   * - `observability` 条目写主进程 `log`
+   * - `delta` → `sendDelta`（增量文本）
+   * - 其它 → `sendEvent`（结构化 `ChatStreamEvent`）
    */
   public handleEvent(event: AgentEvent): void {
     const bridged = chatStreamProtocol.bridgeAgentEvent(event, {

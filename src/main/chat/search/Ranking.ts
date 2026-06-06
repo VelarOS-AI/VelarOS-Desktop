@@ -25,19 +25,19 @@ interface RankingSignals {
 }
 
 /**
- * 会话/上下文检索共用的**纯关键词机械打分**（无 embedding、无向量库）。
+ * 会话/上下文检索共用的**纯关键词机械打分**（无 `embedding`、无向量库）。
  *
  * ## 谁在用
  * - {@link SessionSearchService}：跨会话消息搜索
  * - {@link ChatContextRetrievalService}：`searchConversationHistory` / `searchTerminalOutput`
- * - {@link ContextRetrievalQueryTraceStore}：query 签名归一化、分数分布统计
+ * - {@link ContextRetrievalQueryTraceStore}：`query` 签名归一化、分数分布统计
  *
- * ## 打分流水线（rankContextText）
- * 1. 从 query 与正文分别提取 pathHints / symbolHints
- * 2. 计算 termScore、exactPhraseScore、pathScore、symbolScore、errorScore、planScore
- * 3. 加权合成 semanticScore；若 semanticScore>0 再叠 recencyScore×0.12 得 score
+ * ## 打分流水线（`rankContextText`）
+ * 1. 从 `query` 与正文分别提取 `pathHints` / `symbolHints`
+ * 2. 计算 `termScore`、`exactPhraseScore`、`pathScore`、`symbolScore`、`errorScore`、`planScore`
+ * 3. 加权合成 `semanticScore`；若 `semanticScore>0` 再叠 `recencyScore×0.12` 得 `score`
  *
- * 导出单例 {@link chatSearchRanking}，全进程共用同一套权重与 needle 词表。
+ * 导出单例 {@link chatSearchRanking}，全进程共用同一套权重与 `needle` 词表。
  */
 class ChatSearchRanking {
   /**
@@ -158,23 +158,23 @@ class ChatSearchRanking {
   }
 
   /**
-   * 对单段 haystack 文本做机械相关性打分。
+   * 对单段 `haystack` 文本做机械相关性打分。
    *
-   * @param input.query 原始用户查询（用于完整短语匹配、needle 检测）
-   * @param input.terms 已归一化词项列表（来自 normalizeSearchTerms）
-   * @param input.text 待打分正文（消息 searchableText、日志内容、工具结果等）
-   * @param input.index 可选，当前条目在会话中的序号（0-based）
-   * @param input.total 可选，会话总条数；与 index 一起算 recencyScore
+   * @param input.query 原始用户查询（用于完整短语匹配、`needle` 检测）
+   * @param input.terms 已归一化词项列表（来自 `normalizeSearchTerms`）
+   * @param input.text 待打分正文（消息 `searchableText`、日志内容、工具结果等）
+   * @param input.index 可选，当前条目在会话中的序号（`0-based`）
+   * @param input.total 可选，会话总条数；与 `index` 一起算 `recencyScore`
    *
    * ### 各子分数含义
    * | 字段 | 计算方式 | 权重 |
    * |------|----------|------|
-   * | termScore | 命中词项数 / 词项总数 | 0.48 |
-   * | exactPhraseScore | query≥4 字符且正文包含整句 | 0.18 |
-   * | pathScore | 命中路径数 / query 路径 hint 数 | 0.22 |
-   * | symbolScore | 命中符号数 / query 符号 hint 数 | 0.18 |
-   * | errorScore | query+正文均含 error needle | 0.16 |
-   * | planScore | query+正文均含 plan needle | 0.10 |
+   * | `termScore` | 命中词项数 / 词项总数 | 0.48 |
+   * | `exactPhraseScore` | `query≥4` 字符且正文包含整句 | 0.18 |
+   * | `pathScore` | 命中路径数 / `query` 路径 hint 数 | 0.22 |
+   * | `symbolScore` | 命中符号数 / `query` 符号 hint 数 | 0.18 |
+   * | `errorScore` | `query`+正文均含 `error needle` | 0.16 |
+   * | `planScore` | `query`+正文均含 `plan needle` | 0.10 |
    *
    * 最终 `score = semanticScore + (semanticScore>0 ? recencyScore×0.12 : 0)`。
    */
@@ -264,12 +264,12 @@ class ChatSearchRanking {
   }
 
   /**
-   * 为 UI / API 生成展示用 snippet：围绕**最早出现**的命中词项截取。
+   * 为 `UI` / `API` 生成展示用 `snippet`：围绕**最早出现**的命中词项截取。
    *
    * @param text 完整正文
    * @param terms 检索词项（决定锚点位置）
    * @param maxChars 最大字符数；实际截断还经 {@link chatSearchText.truncate}
-   * @returns 空正文返回 null；无词项命中时从开头取 maxChars
+   * @returns 空正文返回 `null`；无词项命中时从开头取 `maxChars`
    */
   public buildSearchSnippet(
     text: string,

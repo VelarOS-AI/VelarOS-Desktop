@@ -443,7 +443,7 @@ class SubAgentDispatcher {
     // 返回父智能体，父智能体看一眼再决定是否续派或接手（中断权交父线程）。
     // 父中断仍沿 parentCtx.abortSignal 直接传播，停止父线程会级联结束子智能体。
     const softDeadlineAt =
-      request.config.goalMode === true ? null : Date.now() + DefaultSubAgentSoftDeadlineMs
+      isTrue(request.config.goalMode) ? null : Date.now() + DefaultSubAgentSoftDeadlineMs
 
     const sandboxScope = await this.createSubAgentSandboxScope(
       request,
@@ -602,8 +602,8 @@ class SubAgentDispatcher {
           streamTextDeltas: true,
           identity: args.title,
           context: args.request.input.description,
-          softDeadlineAt: args.softDeadlineAt ?? undefined,
-          turnCapDisabled: args.request.config.goalMode === true,
+          softDeadlineAt: toOptional(args.softDeadlineAt),
+          turnCapDisabled: isTrue(args.request.config.goalMode),
         })
 
       if (!args.typeConfig.writeScope) return runQuery()
@@ -757,7 +757,7 @@ class SubAgentDispatcher {
       skippedCategories,
       message: skippedCategories.isEmpty
         ? '主智能体已批准并开放这些工具分类；请在下一轮使用对应工具。'
-        : blockedCategories.length > 0
+        : !blockedCategories.isEmpty
           ? `主智能体已处理请求，但子智能体永不开放这些工具分类：${blockedCategories.join(', ')}。其他未开放分类：${skippedCategories.filter((categoryId) => !blockedCategories.includes(categoryId)).join(', ') || '无'}。`
           : `主智能体只开放了部分工具分类，未开放：${skippedCategories.join(', ')}。`,
     }

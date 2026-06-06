@@ -39,12 +39,12 @@ interface IndexedSessionMessage {
 /**
  * 从 {@link ChatMessage} 提取可搜索文本并构建索引字段。
  *
- * ## 与 IndexBuilder 的关系
- * 会话内检索索引 {@link ContextRetrievalIndexBuilder.build} 对每条 message 调用
- * {@link buildMessageSearchIndex}，结果写入 snapshot.messages[].searchableText。
+ * ## 与 `IndexBuilder` 的关系
+ * 会话内检索索引 {@link ContextRetrievalIndexBuilder.build} 对每条 `message` 调用
+ * {@link buildMessageSearchIndex}，结果写入 `snapshot.messages[].searchableText`。
  *
- * ## 与 SessionSearchService 的关系
- * 跨会话搜索对磁盘上的 StoredChatSession.messages 调用 {@link buildIndexedSessionMessages}，
+ * ## 与 `SessionSearchService` 的关系
+ * 跨会话搜索对磁盘上的 `StoredChatSession.messages` 调用 {@link buildIndexedSessionMessages}，
  * 不依赖预建索引文件。
  *
  * 导出单例 {@link chatSearchMessages}。

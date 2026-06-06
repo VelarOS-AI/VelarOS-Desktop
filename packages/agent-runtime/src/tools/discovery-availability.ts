@@ -77,8 +77,8 @@ function schemaStateForDiscoveryAvailability(
   availability: ToolDiscoveryAvailability
 ): ToolDiscoverySchemaState {
   void availability
-  // A concrete tool page describes a registered tool, so its input contract is readable
-  // through tool_read even when execution still needs approval, user action, or other guards.
+  // 具体工具页描述已注册工具，故其输入契约可通过 `tool_read` 读取，
+  // 即使执行仍需要审批、用户操作或其他守卫。
   return 'visible'
 }
 

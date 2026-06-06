@@ -26,7 +26,7 @@ import {
   deleteSessionWorktree,
   getWorktreeStatus,
 } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import { useLatest } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import { SidebarSessionMenuRootAttribute } from '@hooks/useSidebarSessionState'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
@@ -64,6 +64,7 @@ interface SessionTitleRenderState {
 
 export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactElement {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [folderMenuOpen, setFolderMenuOpen] = useState(false)
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
@@ -133,7 +134,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   useEffect(() => {
     if (titleRenderState.frameIndex >= titleRenderState.frames.length - 1) return
 
-    const frameTimer = window.setTimeout(() => {
+    const frameTimer = titleAnimationTimers.after(titleRenderState.stepMs, () => {
       setTitleRenderState((current) => {
         if (
           current.key !== titleRenderState.key ||
@@ -151,10 +152,13 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           frameIndex: nextFrameIndex,
         }
       })
-    }, titleRenderState.stepMs)
+    })
 
-    return () => window.clearTimeout(frameTimer)
+    return () => {
+      frameTimer.cancel()
+    }
   }, [
+    titleAnimationTimers,
     titleRenderState.frameIndex,
     titleRenderState.frames,
     titleRenderState.key,

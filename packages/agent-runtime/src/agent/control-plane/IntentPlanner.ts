@@ -31,10 +31,10 @@ class AgentIntentPlanner {
       latestUserText,
       domains,
       complexity: this.resolveComplexity(domains),
-      confidence: domains.includes('unknown') || domains.length === 0 ? 'low' : 'medium',
+      confidence: domains.includes('unknown') || domains.isEmpty ? 'low' : 'medium',
       requiresEvidence: requiresWorkspaceEvidence,
       requiresWorkspaceRead: requiresWorkspaceEvidence,
-      requiresToolDiscovery: domains.length > 0,
+      requiresToolDiscovery: !domains.isEmpty,
       requiresMutation: signals.requiresMutation,
       requiresVerification: signals.requiresVerification,
     }
@@ -72,7 +72,7 @@ class AgentIntentPlanner {
   }
 
   private resolveComplexity(domains: readonly AgentIntentDomain[]): AgentIntentPlan['complexity'] {
-    if (domains.length === 0) return 'low'
+    if (domains.isEmpty) return 'low'
     return domains.length === 1 ? 'single-domain' : 'multi-domain'
   }
 }

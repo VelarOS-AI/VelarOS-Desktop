@@ -24,15 +24,15 @@ export function normalizeRendererPreferences(
 ): RendererPreferences {
   return {
     locale:
-      typeof preferences?.locale === 'string' && AppLocales.has(preferences.locale as AppLocale)
+      isString(preferences?.locale) && AppLocales.has(preferences.locale as AppLocale)
         ? (preferences.locale as AppLocale)
         : DefaultRendererPreferences.locale,
     debugFeaturesEnabled:
-      typeof preferences?.debugFeaturesEnabled === 'boolean'
+      isBoolean(preferences?.debugFeaturesEnabled)
         ? preferences.debugFeaturesEnabled
         : DefaultRendererPreferences.debugFeaturesEnabled,
     showTranslationKeys:
-      typeof preferences?.showTranslationKeys === 'boolean'
+      isBoolean(preferences?.showTranslationKeys)
         ? preferences.showTranslationKeys
         : DefaultRendererPreferences.showTranslationKeys,
   }

@@ -57,6 +57,7 @@ import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowT
 import { runSoloFinishingGate } from './SoloFinishingGate'
 import {
   buildSoloRunProfileTelemetry,
+  buildSoloToolAllocatorTelemetry,
   buildSoloToolSchemaTelemetry,
 } from './SoloLoopTelemetryBuilder'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
@@ -104,23 +105,6 @@ interface SoloLoopToolAllocatorRuntimeAdvisor {
 type SoloLoopToolAllocatorAdvisorFactory = (
   sessionKey: string
 ) => SoloLoopToolAllocatorRuntimeAdvisor
-
-function buildToolAllocatorTelemetry(
-  plan: Nullable<SessionToolAllocatorPlan>
-): StreamTurnContextPayload['toolAllocatorTelemetry'] {
-  if (!plan) return null
-
-  return {
-    advisorCalled: plan.advisor.called,
-    advisorMessage: plan.advisor.message ?? null,
-    advisorError: plan.advisor.error ?? null,
-    fuseTripped: plan.fuse.tripped,
-    fuseMessage: plan.fuse.message ?? null,
-    grantedCategoryIds: plan.grantedCategoryIds,
-    grantedToolCount: plan.grantedToolNames.length,
-    deniedRequests: plan.deniedRequests,
-  }
-}
 
 interface SoloLoopEvents extends StreamTurnEvents, ToolExecutorEvents, AutoVerificationEvents {
   emitTurnContext(payload: StreamTurnContextPayload): void
@@ -407,7 +391,7 @@ class SoloStreamLoop<
         hardCap: SoloLoopMaxTurnsHardCap,
         history: args.history,
         windDownInjected,
-        turnCapDisabled: args.config.goalMode === true,
+        turnCapDisabled: isTrue(args.config.goalMode),
         log: this.log,
       })
       windDownInjected = windDown.windDownInjected
@@ -595,7 +579,7 @@ class SoloStreamLoop<
       })
       args.events.emitTurnContext({
         ...turnContextPayload,
-        toolAllocatorTelemetry: buildToolAllocatorTelemetry(toolAllocatorPlan),
+        toolAllocatorTelemetry: buildSoloToolAllocatorTelemetry(toolAllocatorPlan),
         controlPlaneLedger: runPlan.ledger,
       })
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
@@ -625,7 +609,7 @@ class SoloStreamLoop<
               contextUsageOptions,
               toolContext: args.toolContext,
               allowTools: allowedTools,
-              toolChoice: bootstrapToolChoice ?? undefined,
+              toolChoice: toOptional(bootstrapToolChoice),
               executor: turnExecutor,
               events: args.events,
               abortSignal: args.abortController.signal,
@@ -680,7 +664,7 @@ class SoloStreamLoop<
             windDownInjected,
             postWindDownTurns,
             hardCap: SoloLoopMaxTurnsHardCap,
-            turnCapDisabled: args.config.goalMode === true,
+            turnCapDisabled: isTrue(args.config.goalMode),
             events: args.events,
             log: this.log,
           })

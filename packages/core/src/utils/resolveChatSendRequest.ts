@@ -47,7 +47,7 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
       request.promptFeatures,
       'ChatSendRequest.promptFeatures'
     ),
-    goalMode: request.goalMode === true,
+    goalMode: isTrue(request.goalMode),
   }
 }
 

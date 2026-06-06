@@ -420,7 +420,7 @@ const codeBuildIndex = defineWorkspaceVelaTool<{ force?: boolean }>({
       nodeCount: diag.stats?.nodeCount ?? 0,
       edgeCount: diag.stats?.edgeCount ?? 0,
       watching: diag.watching,
-      lastError: diag.lastError ?? null,
+      lastError: toNullable(diag.lastError),
     }
   },
 })

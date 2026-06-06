@@ -75,7 +75,7 @@ interface BuildToolAccessDecisionInput {
 
 function catalogGate(input: BuildToolAccessDecisionInput): ToolAccessGates['catalog'] {
   if (!input.categoryAllowed) return 'role_blocked'
-  if (input.systemEnabled === false) return 'system_disabled'
+  if (isFalse(input.systemEnabled)) return 'system_disabled'
   return 'ready'
 }
 
@@ -87,9 +87,14 @@ function capabilityGate(input: BuildToolAccessDecisionInput): ToolAccessGates['c
 
 function runtimeGate(input: BuildToolAccessDecisionInput): ToolAccessGates['runtime'] {
   if (!input.categoryAccessAllowed) {
-    if (input.categoryUnavailableReason === 'missing-workspace') return 'missing_workspace'
-    if (input.categoryUnavailableReason === 'browser-mode-isolation') return 'browser_isolated'
-    return 'tool_unavailable'
+    switch (input.categoryUnavailableReason) {
+      case 'missing-workspace':
+        return 'missing_workspace'
+      case 'browser-mode-isolation':
+        return 'browser_isolated'
+      default:
+        return 'tool_unavailable'
+    }
   }
   return input.runtimeAvailable ? 'ready' : 'tool_unavailable'
 }

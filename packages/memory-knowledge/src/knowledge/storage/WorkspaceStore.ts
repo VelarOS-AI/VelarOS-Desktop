@@ -217,7 +217,7 @@ class KnowledgeWorkspace {
       }
     }
 
-    if (symbolHints.isEmpty && pathHints.length > 0) {
+    if (symbolHints.isEmpty && !pathHints.isEmpty) {
       const subgraph = await api.findRelevantContext({
         projectRoot: workspaceRoot,
         query: pathHints.join(' '),

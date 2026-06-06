@@ -37,7 +37,7 @@ async function refreshSoloCodingSignalsForTurn<TSignals = CodingContextSignals>(
     input.events.emitRuntime(ChatRuntimeEvents.phase('collecting-context'))
     input.log.info('coding context refresh start', { turn: input.turn })
     const refreshed = await input.refreshCodingSignals(input.history)
-    if (refreshed != null) {
+    if (isPresent(refreshed)) {
       input.log.info('coding context refresh end', {
         turn: input.turn,
         refreshed: true,

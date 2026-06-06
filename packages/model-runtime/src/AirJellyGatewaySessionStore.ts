@@ -58,9 +58,7 @@ class AirJellyGatewaySessionStore {
     return {
       access_token: accessToken,
       refresh_token: refreshToken || previousRefreshToken,
-      expires_at:
-        Number(session.expires_at || 0) ||
-        Math.floor(Date.now() / 1000) + Number(session.expires_in || 3600),
+      expires_at: this.resolveAuthExpiresAt(session),
     }
   }
 
@@ -75,14 +73,10 @@ class AirJellyGatewaySessionStore {
     mkdirSync(dirname(config.sessionCachePath), { recursive: true })
     writeFileSync(
       config.sessionCachePath,
-      JSON.stringify(
-        {
+      JSON.stringifyPretty({
           ...nextSession,
           saved_at: Math.floor(Date.now() / 1000),
-        },
-        null,
-        2
-      ),
+        }),
       { mode: 0o600 }
     )
 
@@ -141,6 +135,20 @@ class AirJellyGatewaySessionStore {
       refresh_token: refreshToken,
       expires_at: Number(candidateRecord.expires_at || 0),
     }
+  }
+
+  private resolveAuthExpiresAt(session: Record<string, unknown>): number {
+    const explicitExpiresAt = this.toPositiveInteger(session.expires_at)
+    if (explicitExpiresAt) return explicitExpiresAt
+
+    return Math.floor(Date.now() / 1000) + (this.toPositiveInteger(session.expires_in) ?? 3600)
+  }
+
+  private toPositiveInteger(value: unknown): Nullable<number> {
+    const numericValue = Number(value)
+    if (!Number.isFinite(numericValue) || numericValue <= 0) return null
+
+    return Math.floor(numericValue)
   }
 
   /** 去掉可能带在 token 前面的 Bearer 前缀。 */

@@ -37,10 +37,10 @@ export function extractIdentifierAtPosition(
   const col = Math.max(0, column - 1)
 
   const pattern = /[A-Za-z_$][\w$]*/g
-  let match: RegExpExecArray | null
+  let match: Nullable<RegExpExecArray>
   let lastBefore = ''
 
-  while ((match = pattern.exec(row)) !== null) {
+  while (isNotNull((match = pattern.exec(row)))) {
     const start = match.index
     const end = start + match[0].length
     if (col >= start && col <= end) return match[0]

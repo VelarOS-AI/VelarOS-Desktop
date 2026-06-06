@@ -1,6 +1,7 @@
 import type {
   RunProfileId,
   StreamTurnContextPayload,
+  ToolCategoryId,
   ToolSchemaTelemetryPayload,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
@@ -36,6 +37,23 @@ interface BuildSoloRunProfileTelemetryInput {
   droppedTools: string[]
   systemPromptChars: number
   skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
+}
+
+interface SoloToolAllocatorTelemetryPlan {
+  baselineToolNames?: string[]
+  grantedCategoryIds: ToolCategoryId[]
+  grantedToolNames: string[]
+  deniedRequests: NonNullable<StreamTurnContextPayload['toolAllocatorTelemetry']>['deniedRequests']
+  fuse: {
+    tripped: boolean
+    message?: LooseOptional<string>
+  }
+  advisor: {
+    called: boolean
+    message?: LooseOptional<string>
+    error?: LooseOptional<string>
+  }
+  message?: LooseOptional<string>
 }
 
 function buildSoloToolSchemaTelemetry<TContext extends SoloToolSchemaTelemetryContext>(
@@ -90,9 +108,31 @@ function buildSoloRunProfileTelemetry(
   }
 }
 
-export { buildSoloRunProfileTelemetry, buildSoloToolSchemaTelemetry }
+function buildSoloToolAllocatorTelemetry(
+  plan: Nullable<SoloToolAllocatorTelemetryPlan>
+): StreamTurnContextPayload['toolAllocatorTelemetry'] {
+  if (!plan) return null
+
+  return {
+    advisorCalled: plan.advisor.called,
+    advisorMessage: toNullable(plan.advisor.message),
+    advisorError: toNullable(plan.advisor.error),
+    fuseTripped: plan.fuse.tripped,
+    fuseMessage: toNullable(plan.fuse.message),
+    grantedCategoryIds: plan.grantedCategoryIds,
+    grantedToolCount: plan.grantedToolNames.length,
+    deniedRequests: plan.deniedRequests,
+  }
+}
+
+export {
+  buildSoloRunProfileTelemetry,
+  buildSoloToolAllocatorTelemetry,
+  buildSoloToolSchemaTelemetry,
+}
 export type {
   BuildSoloRunProfileTelemetryInput,
   BuildSoloToolSchemaTelemetryInput,
+  SoloToolAllocatorTelemetryPlan,
   SoloToolSchemaTelemetryContext,
 }

@@ -199,8 +199,19 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
   }
 }
 
+function findLastVisibleToolRenderSegment(
+  segments: ToolRenderSegment[]
+): ToolRenderSegment | undefined {
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index]
+    if (segment && hasVisibleSegmentContent(segment)) return segment
+  }
+
+  return undefined
+}
+
 export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | undefined {
-  const tailSegment = [...segments].reverse().find(hasVisibleSegmentContent)
+  const tailSegment = findLastVisibleToolRenderSegment(segments)
 
   return optionalWhenLazy(
     tailSegment?.kind === 'block' && tailSegment.block.type === 'text',
@@ -422,9 +433,7 @@ export function getProcessedActivityDisclosureLabel(
   locale: AppLocale,
   options: ProcessedActivityDisclosureLabelOptions = {}
 ): string {
-  if (options.goalCompletionSummary) {
-    return formatGoalCompletionActivityLabel(options.goalCompletionSummary, locale)
-  }
+  if (options.goalCompletionSummary) return formatGoalCompletionActivityLabel(options.goalCompletionSummary, locale)
 
   const durationLabel = blocks.some((block) => block.isRunning)
     ? null

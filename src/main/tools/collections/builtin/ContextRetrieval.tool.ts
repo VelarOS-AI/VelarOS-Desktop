@@ -73,8 +73,8 @@ const readToolPayload = defineVelaTool<ReadToolPayloadInput>({
 
     return conversation.readToolPayload({
       sessionId: ctx.sessionId,
-      ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}),
-      ...(input.payloadRef ? { payloadRef: input.payloadRef } : {}),
+      toolCallId: toOptional(input.toolCallId),
+      payloadRef: toOptional(input.payloadRef),
       reason: input.reason,
       maxChars: toNullable(input.maxChars),
     })

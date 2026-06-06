@@ -38,7 +38,7 @@ class WorkspaceWritebackCoordinator {
       }
 
     const conflicts = await this.detectConflicts(sandbox, changes.changedPaths)
-    if (conflicts.length > 0) return {
+    if (!conflicts.isEmpty) return {
         status: 'conflict',
         changedPaths: changes.changedPaths,
         conflicts,

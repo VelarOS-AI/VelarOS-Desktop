@@ -217,13 +217,13 @@ function fingerprintsEqual(
  * ## 文件位置
  * `{sessionWorkspace}/{WorkspaceInternalEntryNames.CHAT_RETRIEVAL_INDEX}`
  *
- * ## 新鲜度（fresh）
- * save/load 时写入 {@link sourceFingerprint}：
- * - manifest-v3.json mtime
- * - payloads/ 目录 mtime
- * - payloads/ 下所有文件 `path:size:mtime` 排序后 SHA256
+ * ## 新鲜度（`fresh`）
+ * `save`/`load` 时写入 {@link sourceFingerprint}：
+ * - `manifest-v3.json` `mtime`
+ * - `payloads/` 目录 `mtime`
+ * - `payloads/` 下所有文件 `path:size:mtime` 排序后 `SHA256`
  *
- * 任一项变化 → loadFresh 返回 null → {@link ChatContextRetrievalService} rebuild。
+ * 任一项变化 → `loadFresh` 返回 `null` → {@link ChatContextRetrievalService} `rebuild`。
  */
 class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexStore {
   /** 返回索引文件的存在性、有效性和相对当前会话载荷的新鲜度诊断。 */

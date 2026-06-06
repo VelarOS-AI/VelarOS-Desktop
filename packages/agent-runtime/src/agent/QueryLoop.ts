@@ -327,7 +327,7 @@ class QueryLoop<
     let finishingReminderRounds = 0
     const softDeadlineAt = args.opts.softDeadlineAt
     const subAgentTurnSoftCap = SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin
-    const turnCapDisabled = args.opts.turnCapDisabled === true
+    const turnCapDisabled = isTrue(args.opts.turnCapDisabled)
     let windDownInjected = false
     let postWindDownToolTurns = 0
 

@@ -88,7 +88,7 @@ const toolRequest = defineVelaTool<z.input<typeof toolRequestSchema>>({
     const request = toolRequestSchema.parse(input)
     const pendingRequests = ctx.codingSession?.enqueueToolAllocatorRequest?.(request)
     return {
-      queued: typeof pendingRequests === 'number',
+      queued: isNumber(pendingRequests),
       pendingRequests: pendingRequests ?? 0,
       request,
       nextTurnHint: '工具申请已提交；下一轮模型请求前由工具分配器发放可用工具或返回阻塞原因。',

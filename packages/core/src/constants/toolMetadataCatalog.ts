@@ -123,6 +123,27 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
     render: { leadingKind: 'plan' },
   }),
+  metadataEntry('list_active_directives', {
+    exposure: {
+      tier: 'essential',
+      rank: 34,
+    },
+    render: { leadingKind: 'tool-catalog' },
+  }),
+  metadataEntry('upsert_active_directive', {
+    exposure: {
+      tier: 'essential',
+      rank: 35,
+    },
+    render: { leadingKind: 'tool-catalog' },
+  }),
+  metadataEntry('archive_active_directive', {
+    exposure: {
+      tier: 'essential',
+      rank: 36,
+    },
+    render: { leadingKind: 'tool-catalog' },
+  }),
   metadataEntry('switch_run_profile', {
     exposure: residentToolExposure(40, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'tool-catalog' },

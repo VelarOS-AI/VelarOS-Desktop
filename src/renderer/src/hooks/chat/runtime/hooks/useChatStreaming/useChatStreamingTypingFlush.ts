@@ -18,6 +18,8 @@ import {
 
 import type { ChatStreamingSessionRegistry } from './types'
 
+const log = Log.tag('chat-streaming-typing-flush')
+
 interface UseChatStreamingTypingFlushOptions {
   registry: ChatStreamingSessionRegistry
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
@@ -46,7 +48,12 @@ export function useChatStreamingTypingFlush({
       const label = `stream.typing.flush:${sessionId}`
       try {
         pending.textFlushFrame = s.timers.nextFrame(callback, { label })
-      } catch {
+      } catch (error) {
+        log.warn('stream typing flush nextFrame failed, falling back to timer', {
+          sessionId,
+          label,
+          error,
+        })
         pending.textFlushFrame = s.timers.after(STREAM_TYPING_INTERVAL_MS, callback, { label })
       }
     }

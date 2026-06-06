@@ -137,7 +137,7 @@ class AirJellyGatewayClient {
   ) {
     this.configCacheTtlMs = Math.max(0, options.configCacheTtlMs ?? DefaultGatewayConfigCacheTtlMs)
     this.now = options.now ?? (() => Date.now())
-    this.airJellyAuthStoragePath = options.airJellyAuthStoragePath ?? null
+    this.airJellyAuthStoragePath = toNullable(options.airJellyAuthStoragePath)
     this.configureHost(hostBridge)
   }
 

@@ -318,11 +318,11 @@ class ToolRegistry {
   }
 
   /**
-   * 返回某个已注册工具在当前上下文下的真实 JSON input schema。
+   * 返回某个已注册工具在当前上下文下的真实 `JSON input schema`。
    *
-   * ContextOS 可以隐藏工具说明和驻留状态，但不能隐藏调用契约本身：权限、插件、
-   * workspace root 和能力开关仍由执行策略拦截；schema 只用于让模型正确构造
-   * tool_reflect 或 page-in 后的真实调用参数。
+   * `ContextOS` 可以隐藏工具说明和驻留状态，但不能隐藏调用契约本身：权限、插件、
+   * `workspace root` 和能力开关仍由执行策略拦截；`schema` 只用于让模型正确构造
+   * `tool_reflect` 或 `page-in` 后的真实调用参数。
    */
   public describeToolInputSchema(
     ctx: ToolContext,

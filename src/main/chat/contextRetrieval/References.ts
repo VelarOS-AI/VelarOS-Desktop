@@ -56,7 +56,7 @@ interface ArtifactManifestSnippet {
 }
 
 /**
- * 从工具结果的 serializedResult / displayResult 中**扫描**内部日志与 artifact 路径引用。
+ * 从工具结果的 `serializedResult` / `displayResult` 中**扫描**内部日志与 `artifact` 路径引用。
  *
  * ## 在链路中的位置
  * ```
@@ -66,9 +66,9 @@ interface ArtifactManifestSnippet {
  * ```
  *
  * ## 路径安全
- * 只认「内部」路径，避免 agent 通过工具结果 JSON 诱导读取任意文件：
- * - 日志：绝对路径 + 文件名前缀 vela-command- / vela-bg- 等 + `.log`
- * - Artifact：绝对路径 + 路径段 `/.velaros/artifacts/`
+ * 只认「内部」路径，避免 `agent` 通过工具结果 `JSON` 诱导读取任意文件：
+ * - 日志：绝对路径 + 文件名前缀 `vela-command-` / `vela-bg-` 等 + `.log`
+ * - `Artifact`：绝对路径 + 路径段 `/.velaros/artifacts/`
  *
  * 导出单例 {@link contextRetrievalReferences}。
  */
@@ -193,18 +193,18 @@ class ContextRetrievalReferences {
   }
 
   /**
-   * 递归遍历任意 JSON 值，收集 logPath。
+   * 递归遍历任意 `JSON` 值，收集 `logPath`。
    *
    * ### 字符串分支
-   * 1. 若整段像 `{...}` / `[...]`，尝试 JSON.parse 后递归
-   * 2. parse 失败或不是 JSON：对**截断 preview** 用 `"logPath":"..."` 正则扫描（不抛 debug 噪音）
+   * 1. 若整段像 `{...}` / `[...]`，尝试 `JSON.parse` 后递归
+   * 2. `parse` 失败或不是 `JSON`：对**截断 `preview`** 用 `"logPath":"..."` 正则扫描（不抛 `debug` 噪音）
    *
    * ### 对象分支
-   * key===logPath 且值为内部日志路径时直接收录；否则递归 nested。
+   * `key===logPath` 且值为内部日志路径时直接收录；否则递归 `nested`。
    *
    * @param value 当前节点
-   * @param source 逻辑路径前缀，用于 ReferencedLogPath.source
-   * @param paths 累积数组（可变，达 maxReferencedLogs 即停）
+   * @param source 逻辑路径前缀，用于 `ReferencedLogPath.source`
+   * @param paths 累积数组（可变，达 `maxReferencedLogs` 即停）
    */
   private collectLogPathsFromValue(
     value: any,

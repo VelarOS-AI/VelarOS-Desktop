@@ -5,9 +5,9 @@ import { createTempScratchDir, removeTempScratchDir } from '../../storage/core/T
 interface HostExecutionSandboxCreateInput {
   sessionId: string
   ownerExecutionId: string
-  ownerAgentId?: Nullable<string>
-  ownerTaskId?: Nullable<string>
-  parentSandboxId?: Nullable<string>
+  ownerAgentId?: LooseOptional<string>
+  ownerTaskId?: LooseOptional<string>
+  parentSandboxId?: LooseOptional<string>
 }
 
 interface HostExecutionSandbox {

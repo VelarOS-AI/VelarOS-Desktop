@@ -258,7 +258,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
       textBlocks,
       toolCalls,
     }
-    if (textBlocks.length <= 0 && toolCalls.length <= 0) return serialized
+    if (textBlocks.isEmpty && toolCalls.isEmpty) return serialized
     return withRuntimeMessageMetadata(serialized, message)
   })
 }

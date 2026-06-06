@@ -65,6 +65,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     executionPlanPreview: null,
     activeContextArtifacts: [],
     activeContextGovernanceReport: null,
+    sessionActiveDirectives: [],
     currentExecutionAdvice: null,
     browserModeProjectActivityCount: null,
     recentToolFailures: [],

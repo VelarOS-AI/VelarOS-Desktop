@@ -19,6 +19,7 @@ import {
 } from '@velaros/core/utils/contextUsage'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
+import { AppError } from '@shared/error'
 import type {
   ChatCompactContextRequest,
   ChatCompactContextResponse,
@@ -69,6 +70,30 @@ type ChatContextViewArtifactFields = Pick<
 >
 
 type ContextViewSemanticSummary = string | SemanticSummaryResult
+type ContextViewSemanticSummaryStatus =
+  | 'applied'
+  | 'not_attempted'
+  | 'not_configured'
+  | 'empty'
+  | 'rejected'
+  | 'not_smaller'
+  | 'failed'
+
+interface ContextViewSemanticSummaryDiagnostic {
+  status: ContextViewSemanticSummaryStatus
+  reason: string
+  metadata?: Record<string, unknown>
+}
+
+interface ContextViewSemanticResolution {
+  summary: Nullable<SemanticSummaryResult>
+  diagnostic: ContextViewSemanticSummaryDiagnostic
+}
+
+interface ContextViewSemanticCompactionOutcome {
+  result: Nullable<ContextViewCompactionResult>
+  diagnostic: ContextViewSemanticSummaryDiagnostic
+}
 
 /** 可注入的语义摘要函数（测试或定制 summarizer 时使用）。 */
 interface ContextViewSemanticSummarizeFn {
@@ -86,6 +111,7 @@ interface ContextViewCompactionResult {
   targetPercent: number
   semanticSummaryApplied: boolean
   generatedTitle: Nullable<string>
+  semanticSummaryDiagnostic: ContextViewSemanticSummaryDiagnostic
 }
 
 const completedPipelineStages = [
@@ -235,11 +261,14 @@ class ContextViewCompactionService {
       keptRecentTurns: input.compaction.keptRecentTurns,
       evidenceCount: evidenceLedger.length,
       retrievalHandleCount: retrievalHandles.length,
+      semanticSummaryApplied: input.compaction.semanticSummaryApplied,
+      semanticSummaryDiagnostic: input.compaction.semanticSummaryDiagnostic,
     })
     const pipeline = contextPipelineFactory.createRun(profile, {
       completedStages: [...completedPipelineStages],
       notes: this.buildPipelineNotes({
         semanticSummaryApplied: input.compaction.semanticSummaryApplied,
+        semanticSummaryDiagnostic: input.compaction.semanticSummaryDiagnostic,
         evidenceCount: evidenceLedger.length,
         retrievalHandleCount: retrievalHandles.length,
       }),
@@ -333,7 +362,7 @@ class ContextViewCompactionService {
     triggerPercent: number
   }): Promise<ContextViewCompactionResult> {
     const semantic = await this.trySemanticCompact(input)
-    if (semantic?.compacted) return semantic
+    if (semantic.result?.compacted) return semantic.result
 
     const local = this.historyHelper.compactHistory(
       input.model,
@@ -349,6 +378,7 @@ class ContextViewCompactionService {
       ...local,
       semanticSummaryApplied: false,
       generatedTitle: null,
+      semanticSummaryDiagnostic: semantic.diagnostic,
     }
   }
 
@@ -361,14 +391,20 @@ class ContextViewCompactionService {
     history: ModelMessage[]
     contextUsageOptions: EstimateContextUsageOptions
     triggerPercent: number
-  }): Promise<Nullable<ContextViewCompactionResult>> {
+  }): Promise<ContextViewSemanticCompactionOutcome> {
     const estimatedBefore = this.historyHelper.estimateContextUsage(
       input.model,
       input.systemPrompt,
       input.history,
       input.contextUsageOptions
     )
-    if (estimatedBefore.percent < input.triggerPercent) return null
+    if (estimatedBefore.percent < input.triggerPercent) return {
+        result: null,
+        diagnostic: {
+          status: 'not_attempted',
+          reason: '当前上下文用量低于语义摘要触发阈值。',
+        },
+      }
 
     const plan = this.historyHelper.buildSemanticCompactionPlan(
       input.model,
@@ -376,14 +412,24 @@ class ContextViewCompactionService {
       input.history,
       input.contextUsageOptions
     )
-    if (!plan) return null
+    if (!plan) return {
+        result: null,
+        diagnostic: {
+          status: 'not_attempted',
+          reason: '未生成可语义摘要的旧历史分区。',
+        },
+      }
 
-    const semanticSummary = await this.resolveSemanticSummary({
+    const semanticResolution = await this.resolveSemanticSummary({
       olderMessages: plan.olderMessages,
       ruleSummary: plan.ruleSummary,
     })
+    const semanticSummary = semanticResolution.summary
     const summaryBody = semanticSummary?.summary
-    if (!isPresent(summaryBody) || summaryBody.isBlank) return null
+    if (!isPresent(summaryBody) || summaryBody.isBlank) return {
+        result: null,
+        diagnostic: semanticResolution.diagnostic,
+      }
     const semanticValidation = this.historyHelper.validateSemanticSummary(
       plan.ruleSummary,
       summaryBody
@@ -393,7 +439,17 @@ class ContextViewCompactionService {
         missingAnchors: semanticValidation.missingAnchors,
         anchorCount: semanticValidation.anchors.length,
       })
-      return null
+      return {
+        result: null,
+        diagnostic: {
+          status: 'rejected',
+          reason: '语义摘要缺失规则摘要中的关键锚点，已回落本地压缩。',
+          metadata: {
+            missingAnchors: semanticValidation.missingAnchors,
+            anchorCount: semanticValidation.anchors.length,
+          },
+        },
+      }
     }
 
     const semanticHistory = this.historyHelper.assembleSemanticHistory(
@@ -406,19 +462,39 @@ class ContextViewCompactionService {
       semanticHistory,
       input.contextUsageOptions
     )
-    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) return null
+    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) return {
+        result: null,
+        diagnostic: {
+          status: 'not_smaller',
+          reason: '语义摘要后的估算 token 不小于本地计划前用量，已回落本地压缩。',
+          metadata: {
+            semanticEstimatedTokens: estimatedAfter.estimatedTokens,
+            planEstimatedTokens: plan.estimatedBefore.estimatedTokens,
+          },
+        },
+      }
 
     return {
-      compacted: true,
-      history: semanticHistory,
-      estimatedBefore: plan.estimatedBefore,
-      estimatedAfter,
-      removedMessages: Math.max(input.history.length - semanticHistory.length, 0),
-      passes: 1,
-      keptRecentTurns: plan.keptRecentTurns,
-      targetPercent: estimatedAfter.percent,
-      semanticSummaryApplied: true,
-      generatedTitle: semanticSummary?.title ?? null,
+      result: {
+        compacted: true,
+        history: semanticHistory,
+        estimatedBefore: plan.estimatedBefore,
+        estimatedAfter,
+        removedMessages: Math.max(input.history.length - semanticHistory.length, 0),
+        passes: 1,
+        keptRecentTurns: plan.keptRecentTurns,
+        targetPercent: estimatedAfter.percent,
+        semanticSummaryApplied: true,
+        generatedTitle: toNullable(semanticSummary?.title),
+        semanticSummaryDiagnostic: {
+          status: 'applied',
+          reason: '语义摘要已通过锚点校验并产生更小上下文视图。',
+        },
+      },
+      diagnostic: {
+        status: 'applied',
+        reason: '语义摘要已通过锚点校验并产生更小上下文视图。',
+      },
     }
   }
 
@@ -426,14 +502,32 @@ class ContextViewCompactionService {
   private async resolveSemanticSummary(input: {
     olderMessages: ModelMessage[]
     ruleSummary: Nullable<string>
-  }): Promise<Nullable<SemanticSummaryResult>> {
-    if (this.contextSemanticSummarizer) return this.normalizeSemanticSummary(
-        await this.contextSemanticSummarizer({
+  }): Promise<ContextViewSemanticResolution> {
+    if (this.contextSemanticSummarizer) {
+      try {
+        const summary = this.normalizeSemanticSummary(await this.contextSemanticSummarizer({
           olderMessages: input.olderMessages,
           ruleSummary: input.ruleSummary,
           targetChars: semanticSummaryTargetChars,
+        }))
+        return this.semanticSummaryResolution(summary, {
+          status: 'empty',
+          reason: '语义摘要函数返回空摘要，已回落本地压缩。',
         })
-      )
+      } catch (error) {
+        const message = AppError.getMessage(error)
+        this.log.warn('context view semantic summary failed; fallback to local compaction', {
+          error: message,
+        })
+        return {
+          summary: null,
+          diagnostic: {
+            status: 'failed',
+            reason: `语义摘要失败：${message}`,
+          },
+        }
+      }
+    }
 
     const chatConfig = this.configService.chatConfig
     const systemConfig = this.configService.systemConfig
@@ -441,7 +535,13 @@ class ContextViewCompactionService {
       !isArray(systemConfig.providerRuntimeConfigs) ||
       !systemConfig.openRouter ||
       !systemConfig.contextSummarizer
-    ) return null
+    ) return {
+        summary: null,
+        diagnostic: {
+          status: 'not_configured',
+          reason: '未配置 contextSummarizer 或 provider runtime，已使用本地压缩。',
+        },
+      }
 
     try {
       const runtime = await this.modelResolver.resolve(
@@ -476,17 +576,46 @@ class ContextViewCompactionService {
         log: this.log,
       })
 
-      return await summarizeOlderHistoryWithTitle({
+      const summary = await summarizeOlderHistoryWithTitle({
         model,
         olderMessages: input.olderMessages,
         ruleSummary: input.ruleSummary,
         targetChars: semanticSummaryTargetChars,
       })
-    } catch (error) {
-      this.log.warn('context view semantic summary failed; fallback to local compaction', {
-        error: String(error),
+      return this.semanticSummaryResolution(summary, {
+        status: 'empty',
+        reason: '语义摘要模型返回空摘要，已回落本地压缩。',
       })
-      return null
+    } catch (error) {
+      const message = AppError.getMessage(error)
+      this.log.warn('context view semantic summary failed; fallback to local compaction', {
+        error: message,
+      })
+      return {
+        summary: null,
+        diagnostic: {
+          status: 'failed',
+          reason: `语义摘要失败：${message}`,
+        },
+      }
+    }
+  }
+
+  private semanticSummaryResolution(
+    summary: Nullable<SemanticSummaryResult>,
+    emptyDiagnostic: ContextViewSemanticSummaryDiagnostic
+  ): ContextViewSemanticResolution {
+    if (!summary) return {
+        summary: null,
+        diagnostic: emptyDiagnostic,
+      }
+
+    return {
+      summary,
+      diagnostic: {
+        status: 'applied',
+        reason: '语义摘要函数返回了可用摘要，等待锚点和 token 校验。',
+      },
     }
   }
 
@@ -512,6 +641,7 @@ class ContextViewCompactionService {
 
   private buildPipelineNotes(input: {
     semanticSummaryApplied: boolean
+    semanticSummaryDiagnostic: ContextViewSemanticSummaryDiagnostic
     evidenceCount: number
     retrievalHandleCount: number
   }): string[] {
@@ -520,7 +650,7 @@ class ContextViewCompactionService {
       '优先保留最近轮次，较旧轮次可能会被主动摘要或丢弃。',
       input.semanticSummaryApplied
         ? '本次压缩使用模型辅助语义摘要保留旧轮次关键事实。'
-        : '本次压缩使用本地规则摘要；模型语义摘要不可用或未产生更小视图。',
+        : `本次压缩使用本地规则摘要；${input.semanticSummaryDiagnostic.reason}`,
       '当前运行需要的固定证据和活动锚点必须保持在内联上下文里。',
       `已为压缩上下文保留 ${input.evidenceCount} 条证据记录。`,
       `已开放 ${input.retrievalHandleCount} 个检索句柄，用于按需发现上下文。`,
@@ -536,6 +666,8 @@ class ContextViewCompactionService {
     keptRecentTurns: number
     evidenceCount: number
     retrievalHandleCount: number
+    semanticSummaryApplied: boolean
+    semanticSummaryDiagnostic: ContextViewSemanticSummaryDiagnostic
   }): ChatContextDebugTraceEntry[] {
     const requestedTurns = input.request.messages.length
     const sourceMessageCount = input.request.sourceMessageCount
@@ -569,6 +701,18 @@ class ContextViewCompactionService {
           keptRecentTurns: input.keptRecentTurns,
           removedMessages: input.removedMessages,
           passes: input.passes,
+        },
+      },
+      {
+        stage: 'summary-assembler',
+        action: input.semanticSummaryApplied ? 'summarize' : 'skip',
+        target: input.semanticSummaryDiagnostic.status,
+        reason: input.semanticSummaryDiagnostic.reason,
+        score: input.semanticSummaryApplied ? 1 : 0,
+        metadata: {
+          semanticSummaryApplied: input.semanticSummaryApplied,
+          semanticSummaryStatus: input.semanticSummaryDiagnostic.status,
+          ...input.semanticSummaryDiagnostic.metadata,
         },
       },
       {

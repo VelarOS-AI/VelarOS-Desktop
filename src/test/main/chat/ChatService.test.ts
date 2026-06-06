@@ -205,3 +205,45 @@ test('flushPendingWrites rejects when an in-flight async write rejects', async (
   await assert.rejects(flushPromise, /payload write failed/)
   await assert.rejects(savePromise, /payload write failed/)
 })
+
+test('flushPendingWrites waits for all in-flight writes before rejecting', async () => {
+  const failingStarted = createDeferred()
+  const slowStarted = createDeferred()
+  const failingRelease = createDeferred()
+  const slowRelease = createDeferred()
+  const expectedError = new Error('first write failed')
+  const service = createChatService({
+    workspacePayloadStore: {
+      saveSessionPayloads: async (session: ChatSessionWorkspacePayloadSnapshot) => {
+        if (session.sessionId === 'session-failing-write') {
+          failingStarted.resolve()
+          await failingRelease.promise
+          throw expectedError
+        }
+
+        slowStarted.resolve()
+        await slowRelease.promise
+      },
+    },
+  })
+
+  const failingSavePromise = service.handlePersistSessionWorkspacePayloads({
+    sessions: [createWorkspacePayloadSnapshot('session-failing-write')],
+  })
+  void failingSavePromise.catch(() => undefined)
+  const slowSavePromise = service.handlePersistSessionWorkspacePayloads({
+    sessions: [createWorkspacePayloadSnapshot('session-slow-write')],
+  })
+  await Promise.all([failingStarted.promise, slowStarted.promise])
+
+  const flushPromise = service.flushPendingWrites()
+  failingRelease.resolve()
+  const flushStateAfterFailure = await observeFlushState(flushPromise)
+
+  slowRelease.resolve()
+  await assert.rejects(flushPromise, /first write failed/)
+  await assert.rejects(failingSavePromise, /first write failed/)
+  await slowSavePromise
+
+  assert.equal(flushStateAfterFailure, 'pending')
+})

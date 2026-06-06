@@ -53,29 +53,29 @@ interface ActiveContextGovernanceDecisionRecord {
 }
 
 /**
- * **活动上下文**持久化：跨 Context View 压缩仍须保留的运行时 artifact。
+ * **活动上下文**持久化：跨 `Context View` 压缩仍须保留的运行时 `artifact`。
  *
  * ## 与聊天记录的关系
- * - 可见 transcript 在 {@link ChatStateStore}
- * - plan/decision/requirement 等「仍需注入后续轮次」的 structured 状态在本 Store
- * - Context 压缩不会自动删 active artifact；由 governance 建议 + 用户确认归档
+ * - 可见 `transcript` 在 {@link ChatStateStore}
+ * - `plan`/`decision`/`requirement` 等「仍需注入后续轮次」的 `structured` 状态在本 `Store`
+ * - `Context` 压缩不会自动删 `active artifact`；由 `governance` 建议 + 用户确认归档
  *
- * ## Artifact 种类（kind）
- * - `plan`：任务计划/checklist
+ * ## `Artifact` 种类（`kind`）
+ * - `plan`：任务计划/`checklist`
  * - `decision`：已做架构/产品决策
  * - `requirement`：持续有效需求约束
  *
- * ## scope
- * - `session`：绑定 chat session
- * - `workspace`：绑定 workspaceRoot，换 session 仍可能 relevant
+ * ## `scope`
+ * - `session`：绑定 `chat session`
+ * - `workspace`：绑定 `workspaceRoot`，换 `session` 仍可能相关
  *
  * ## 治理流程
  * ```
- * assessGovernance → suggestions（archive/complete/review）
- * applyGovernanceDecision → 更新 status 或 metadata 决策记录
+ * assessGovernance → suggestions（`archive`/`complete`/`review`）
+ * applyGovernanceDecision → 更新 `status` 或 `metadata` 决策记录
  * ```
  *
- * IPC：{@link ChatService.handleListActiveContext} 等。
+ * `IPC`：{@link ChatService.handleListActiveContext} 等。
  */
 class ActiveContextStore {
   private readonly log = Log.tag('ActiveContextStore')

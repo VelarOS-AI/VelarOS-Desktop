@@ -96,9 +96,14 @@
 - React hooks 直接具名导入使用，例如 `useState`、`useEffect`、`useRef`；不要写 `React.useState`、`React.useEffect` 这类调用
 - 渲染层内部的“可选值 / 缺省态”优先使用 `undefined` 表达，不在同一条前端接口上混用 `null | undefined`
 - 只有在 React / DOM API 或 `shared` 合同已经明确要求 `null` 时，才保留 `null`
+- 可选 prop / 可选字段不要写 `cond ? value : undefined` 或 `value ?? undefined`；优先用全局 `optionalWhen` / `toOptional`，归一到 `null` 时用 `toNullable`
+- 运行时类型判断优先用全局语义 guard（如 `isString`、`isBoolean`、`isNonBlankString`、`isPresent`），避免在 renderer 业务代码里散写 raw `typeof` / loose nullish 比较
+- 空字符串 / 空数组判断优先使用项目原型扩展（如 `isBlank`、`isEmpty`），三值 boolean / null 边界用 `isTrue` / `isNull`，不要在业务表达式里散写 `trim().length` 或 strict literal comparison
+- 单属性可选对象字段用 `optionalWhen`，纯透传 helper 用别名导出；不要为了局部装配长期保留 conditional spread 或 trivial wrapper
 - 渲染层不再使用 `useReactive`
 - 多状态聚合优先使用 `useSetState`；需要恢复初始值时使用 `useResetState`
 - 单值状态优先使用 `useState`、`useBoolean`、`useToggle` 这类更直接的 hook
+- 组件和 hook 不直接调用原生 `setTimeout` / `clearTimeout` / `requestAnimationFrame` / `cancelAnimationFrame`；React 内部用 `useTimerScope`，模块级调度用 `TimerScope`，让待执行任务跟随生命周期释放
 - 不要把同一语义下的状态、动作和派生值零散摊平成大量 props 逐层透传；能围绕同一功能合并的，优先合并为更稳定的对象或模块边界
 - 不把 `Controller` 当成前端默认分层；功能优先留在对应页面、组件和同语义 feature hook 中
 - 只有逻辑已经明显跨组件复用、脱离组件后边界更清晰，或页面本体确实承载不住时，才上提为共享 hook / helper

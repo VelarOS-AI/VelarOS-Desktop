@@ -48,8 +48,8 @@ class MainProcessLifecycle {
       //   2. Chromium localStorage 的异步 flush 被中断，磁盘上是旧数据
       //   3. 重启后 chat 回复丢失
       // exitCode=0 时改用 app.quit()：触发完整 graceful shutdown 序列
-      //   (before-quit → window close → beforeunload → renderer gracefully exits
-      //    → Chromium flush storage to disk → will-quit → quit)
+      //   （`before-quit` → 窗口关闭 → `beforeunload` → 渲染进程优雅退出
+      //    → Chromium 将 storage 刷盘 → `will-quit` → `quit`）
       // 非零 exitCode（启动失败等异常路径）保留 app.exit() 快速退出。
       if (exitCode === 0) {
         app.quit()

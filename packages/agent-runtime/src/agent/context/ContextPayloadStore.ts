@@ -10,7 +10,7 @@ export interface ContextPayloadRecord {
 }
 
 export interface ContextPayloadStore {
-  findByHash(sessionId: string, hash: string): Promise<ContextPayloadRecord | null>
+  findByHash(sessionId: string, hash: string): Promise<Nullable<ContextPayloadRecord>>
   findManyByHash?(
     sessionId: string,
     hashes: readonly string[]
@@ -31,8 +31,11 @@ export function createContextPayloadRef(sessionId: string, hash: string): string
 export class InMemoryContextPayloadStore implements ContextPayloadStore {
   private readonly recordsByKey = new Map<string, ContextPayloadRecord>()
 
-  public async findByHash(sessionId: string, hash: string): Promise<ContextPayloadRecord | null> {
-    return this.recordsByKey.get(createStoreKey(sessionId, hash)) ?? null
+  public async findByHash(
+    sessionId: string,
+    hash: string
+  ): Promise<Nullable<ContextPayloadRecord>> {
+    return toNullable(this.recordsByKey.get(createStoreKey(sessionId, hash)))
   }
 
   public async findManyByHash(

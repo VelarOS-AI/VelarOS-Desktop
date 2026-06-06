@@ -25,6 +25,7 @@ type ModelToolAllocatorGenerateText = (
 interface ModelToolAllocatorAdvisorOptions {
   generateText?: ModelToolAllocatorGenerateText
   maxOutputTokens?: number
+  maxHistoryTurns?: number
 }
 
 const ModelToolAllocatorAdvisorSystemPrompt = [
@@ -36,6 +37,8 @@ const ModelToolAllocatorAdvisorSystemPrompt = [
   'JSON 结构：{"grantedCategoryIds":["web"],"grantedToolNames":["web_search"],"message":"简短原因"}。',
   '没有额外工具需要发放时，两个数组都返回空数组。',
 ].join('\n')
+
+const DefaultModelToolAllocatorAdvisorMaxHistoryTurns = 4
 
 function extractJsonObjectText(text: string): string {
   const trimmed = text.trim()
@@ -49,16 +52,14 @@ function extractJsonObjectText(text: string): string {
 }
 
 function readStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return value.filter(
-    (item): item is string => typeof item === 'string' && item.trim().length > 0
-  )
+  if (!isArray(value)) return []
+  return value.filter((item): item is string => isString(item) && !item.trim().isBlank)
 }
 
 function parseAdvisorResult(text: string): ToolAllocatorAdvisorResult {
   try {
     const parsed = JSON.parse(extractJsonObjectText(text)) as unknown
-    if (parsed && typeof parsed === 'object') {
+    if (isObject(parsed)) {
       const record = parsed as Record<string, unknown>
       const grantedCategoryIds = readStringArray(
         record.grantedCategoryIds
@@ -66,7 +67,7 @@ function parseAdvisorResult(text: string): ToolAllocatorAdvisorResult {
       return {
         grantedCategoryIds,
         grantedToolNames: readStringArray(record.grantedToolNames),
-        message: typeof record.message === 'string' ? record.message.trim() : undefined,
+        message: isString(record.message) ? record.message.trim() : undefined,
       }
     }
   } catch {
@@ -100,12 +101,17 @@ class ModelToolAllocatorAdvisor {
   private readonly history: ModelMessage[] = []
   private readonly generateText: ModelToolAllocatorGenerateText
   private readonly maxOutputTokens: number
+  private readonly maxHistoryMessages: number
 
   constructor(options: ModelToolAllocatorAdvisorOptions = {}) {
     this.generateText =
       options.generateText ??
       ((input) => generateText(input as Parameters<typeof generateText>[0]))
     this.maxOutputTokens = options.maxOutputTokens ?? 512
+    this.maxHistoryMessages = Math.max(
+      0,
+      Math.floor(options.maxHistoryTurns ?? DefaultModelToolAllocatorAdvisorMaxHistoryTurns)
+    ) * 2
   }
 
   public configure(runtime: ModelToolAllocatorRuntime): void {
@@ -139,7 +145,19 @@ class ModelToolAllocatorAdvisor {
       role: 'assistant',
       content: result.text,
     })
+    this.trimHistory()
     return parsed
+  }
+
+  private trimHistory(): void {
+    if (this.maxHistoryMessages <= 0) {
+      this.history.splice(0, this.history.length)
+      return
+    }
+
+    if (this.history.length > this.maxHistoryMessages) {
+      this.history.splice(0, this.history.length - this.maxHistoryMessages)
+    }
   }
 }
 

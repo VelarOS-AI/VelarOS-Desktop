@@ -52,13 +52,13 @@ interface SaveSessionPayloadOptions {
 }
 
 /**
- * 会话 **workspace payload** 磁盘存储（schema v3 blob 布局）。
+ * 会话 **`workspace payload`** 磁盘存储（`schema v3` `blob` 布局）。
  *
- * ## 与 ChatStateStore 的分工
- * | Store | 存什么 |
+ * ## 与 `ChatStateStore` 的分工
+ * | `Store` | 存什么 |
  * |-------|--------|
- * | ChatStateStore | 可见 messages、session 元数据、contextView |
- * | ChatPayloadStore | 超大/可重放 payload：serialized messages、tool serializedResult |
+ * | `ChatStateStore` | 可见 `messages`、`session` 元数据、`contextView` |
+ * | `ChatPayloadStore` | 超大/可重放 `payload`：`serialized messages`、`tool serializedResult` |
  *
  * ## 目录布局
  * ```
@@ -69,11 +69,11 @@ interface SaveSessionPayloadOptions {
  * ```
  *
  * ## 写入策略
- * - 按 blob 增量写：JSON 字符串相同则 skip
- * - 删除 snapshot 中不再引用的 blob 文件
- * - 空 snapshot 时 rm 整个 payloads 目录
+ * - 按 `blob` 增量写：`JSON` 字符串相同则 `skip`
+ * - 删除 `snapshot` 中不再引用的 `blob` 文件
+ * - 空 `snapshot` 时 `rm` 整个 `payloads` 目录
  *
- * 主要调用方：{@link ChatService} persist/load、{@link ContextRetrievalIndexBuilder}、
+ * 主要调用方：{@link ChatService} `persist`/`load`、{@link ContextRetrievalIndexBuilder}、
  * {@link ChatContextPayloadStoreAdapter}、{@link ContextRetrievalIndexFileStore}（指纹）。
  */
 class ChatPayloadStore {
@@ -314,7 +314,8 @@ class ChatPayloadStore {
       const normalized = this.normalizeSerializedMessages({ [parsed.key]: parsed.message }, expectedRole)
       const message = normalized[parsed.key]
       return message ? [parsed.key, message] : null
-    } catch {
+    } catch (error) {
+      Log.tag('ChatPayloadStore').warn('failed to parse message payload blob', { error })
       return null
     }
   }
@@ -331,7 +332,8 @@ class ChatPayloadStore {
       ) return null
       const payload = this.normalizeToolResultPayload(parsed.payload)
       return payload ? [parsed.key, payload] : null
-    } catch {
+    } catch (error) {
+      Log.tag('ChatPayloadStore').warn('failed to parse tool payload blob', { error })
       return null
     }
   }
@@ -499,7 +501,7 @@ class ChatPayloadStore {
     key: string,
     payload: ChatSessionWorkspaceToolResultPayload
   ): boolean {
-    return key.startsWith('ctx-payload:') || payload.payloadRef?.startsWith('ctx-payload:') === true
+    return key.startsWith('ctx-payload:') || isTrue(payload.payloadRef?.startsWith('ctx-payload:'))
   }
 
   /** serializedResult 内容的 SHA256，与 ContextPayloadStore hash 对齐。 */
@@ -583,7 +585,8 @@ class ChatPayloadStore {
 function readdirSyncSafe(dir: string): string[] {
   try {
     return readdirSync(dir).filter((name) => name.endsWith('.json'))
-  } catch {
+  } catch (error) {
+    Log.tag('ChatPayloadStore').warn('failed to read payload blob directory', { dir, error })
     return []
   }
 }

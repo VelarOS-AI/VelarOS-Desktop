@@ -33,13 +33,13 @@ export interface PlanCapabilityRunInput {
   toolSchemaChars?: Readonly<Record<string, number>>
   toolSchemaCharBudget: number
   toolUsageScores?: Readonly<Record<string, number>>
-  bootstrapState?: ToolSpaceBootstrapState | undefined
+  bootstrapState?: ToolSpaceBootstrapState
   collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => readonly string[]
 }
 
 export interface ResolveCapabilityPageFaultsInput {
-  requestedForcedToolChoice?: { type: 'tool'; toolName: string } | null
-  resolvedForcedToolChoice?: { type: 'tool'; toolName: string } | null
+  requestedForcedToolChoice?: LooseOptional<{ type: 'tool'; toolName: string }>
+  resolvedForcedToolChoice?: LooseOptional<{ type: 'tool'; toolName: string }>
   enabledToolDescriptors: readonly ToolDescriptor[]
   baseAllowedToolNames: readonly string[]
   droppedToolNames: readonly string[]

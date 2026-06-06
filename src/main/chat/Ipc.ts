@@ -1,19 +1,19 @@
 /**
- * Chat / Execution **IPC 注册层**。
+ * `Chat` / `Execution` **IPC 注册层**。
  *
  * ## 职责边界
- * - **只做**：ipcMain.handle / sendSync 注册、从 event 解析 BrowserWindow、类型化 payload
+ * - **只做**：`ipcMain.handle` / `sendSync` 注册、从 `event` 解析 `BrowserWindow`、类型化 `payload`
  * - **不做**：业务逻辑（全部委托 {@link ChatService}）
  *
  * ## 与 ChatService 的关系
- * 这样 Service 不依赖 Electron ipcMain，单元测试可直接 new ChatService(mock…)。
+ * 这样 `Service` 不依赖 Electron `ipcMain`，单元测试可直接 `new ChatService(mock…)`。
  *
  * ## 通道分类
  * | 类型 | 示例 | 说明 |
  * |------|------|------|
- * | handleRaw | Chat_Send, Chat_Abort | 无统一 Result 包装 |
- * | handleResult | Chat_CompactContext, Chat_SearchSessions | Promise 结果包装 ok/error |
- * | handleSync | Chat_SaveSessionStateSync | beforeunload 同步落盘 |
+ * | `handleRaw` | `Chat_Send`, `Chat_Abort` | 无统一 `Result` 包装 |
+ * | `handleResult` | `Chat_CompactContext`, `Chat_SearchSessions` | `Promise` 结果包装 `ok`/`error` |
+ * | `handleSync` | `Chat_SaveSessionStateSync` | `beforeunload` 同步落盘 |
  */
 import { BrowserWindow } from 'electron'
 

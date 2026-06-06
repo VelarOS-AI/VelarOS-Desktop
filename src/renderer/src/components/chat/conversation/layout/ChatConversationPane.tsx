@@ -922,7 +922,7 @@ export function ChatConversationPane({
     if (!latestCompletedAssistantMessageId) return nextMap
 
     const runMarker = messageRunMarkerMap.get(latestCompletedAssistantMessageId)
-    if (runMarker?.status !== 'completed' || runMarker.goalMode !== true) return nextMap
+    if (runMarker?.status !== 'completed' || !isTrue(runMarker.goalMode)) return nextMap
 
     const finishedAt = runtime.lastRunFinishedAt ?? runMarker.timestamp
     const durationMs =
@@ -1173,7 +1173,7 @@ export function ChatConversationPane({
                 runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts
               }
               getGoalCompletionSummary={(message) =>
-                goalCompletionSummaryByMessageId.get(message.id) ?? null
+                toNullable(goalCompletionSummaryByMessageId.get(message.id))
               }
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}

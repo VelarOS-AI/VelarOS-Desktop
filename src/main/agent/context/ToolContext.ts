@@ -356,7 +356,7 @@ class ToolContextBuilder {
       listCatalogToolCategories()
         .map((entry) => ({
           ...entry,
-          tools: entry.tools.filter((tool) => tool.systemEnabled !== false),
+          tools: entry.tools.filter((tool) => tool.systemEnabled ?? true),
         }))
         .filter((entry) => !entry.tools.isEmpty)
 
@@ -468,7 +468,7 @@ class ToolContextBuilder {
             ? listSystemEnabledToolCategories().flatMap((entry) => entry.tools)
             : this.toolRegistry.listAvailable(
                 createLookupContext(),
-                scope === 'all' ? undefined : args.roleState.getAllowedToolNames(),
+                optionalWhen(!(scope === 'all'), (args.roleState.getAllowedToolNames())),
                 scope
               ),
       listToolCategories: (scope: ToolAvailabilityScope = 'enabled') =>
@@ -478,7 +478,7 @@ class ToolContextBuilder {
             ? listSystemEnabledToolCategories()
             : this.toolRegistry.listCategories(
                 createLookupContext(),
-                scope === 'all' ? undefined : args.roleState.getAllowedToolNames(),
+                optionalWhen(!(scope === 'all'), (args.roleState.getAllowedToolNames())),
                 scope
               ),
       listCapabilityPages: () => this.toolRegistry.listCapabilityPages(createLookupContext()),

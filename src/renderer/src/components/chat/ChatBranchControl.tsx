@@ -91,7 +91,7 @@ interface ChatBranchControlProps {
   variant?: 'composer' | 'topbar'
 }
 
-function isOverlayTarget(target: EventTarget | null, menuRef: Nullable<HTMLDivElement>): boolean {
+function isOverlayTarget(target: Nullable<EventTarget>, menuRef: Nullable<HTMLDivElement>): boolean {
   if (!(target instanceof Node)) return false
   return !!menuRef?.contains(target)
 }
@@ -102,7 +102,7 @@ export function shouldShowBranchControl(session: {
   workspaceSourceRoot: unknown
 }): boolean {
   const branchingSupported = isPresent(session.workspaceSourceRoot)
-  const showBranches = branchingSupported && session.branches.length >= 1
+  const showBranches = branchingSupported && !session.branches.isEmpty
   return !session.checkpoints.checkpoints.isEmpty || (showBranches && session.branches.length > 1)
 }
 
@@ -165,7 +165,7 @@ export function ChatBranchControl({
 
   const branches = currentSession.branches
   const branchingSupported = isPresent(currentSession.workspaceSourceRoot)
-  const showBranches = branchingSupported && branches.length >= 1
+  const showBranches = branchingSupported && !branches.isEmpty
   const detailBranchId = showBranches ? selectedBranchId : currentSession.activeBranchId
   const showTimeline = isPresent(detailBranchId)
   const selectedBranch = useMemo(

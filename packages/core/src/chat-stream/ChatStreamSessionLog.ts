@@ -11,8 +11,8 @@ import type { ChatStreamLogEntry } from './types'
 const DEFAULT_LOG_CAPACITY = 10_000
 
 /**
- * Main 进程 snapshot 专用：append-only session log + append sequence。
- * 不含 renderer 消费侧 lifecycle / pending / applied cursor。
+ * 主进程快照专用：仅追加会话日志 + 追加序号。
+ * 不含渲染进程消费侧生命周期 / 待处理队列 / 已应用游标。
  */
 export class ChatStreamSessionLog {
   readonly sessionId: string

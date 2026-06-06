@@ -57,22 +57,22 @@ function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
 }
 
 /**
- * 创建智能体**执行运行时**（AgentRunner + ExecutionService + SoloExecutionService）。
+ * 创建智能体**执行运行时**（`AgentRunner` + `ExecutionService` + `SoloExecutionService`）。
  *
  * ## 组装要点
- * - `ToolContextBuilder`：注入 activeContextStore、chatPayloadStore、contextRetrievalService
- * - `AgentRunner`：SoloStreamLoop（主聊天）+ QueryLoop（子 Agent dispatch）
- * - `ExecutionService`：session 互斥、pending input/confirm、execution 持久化
- * - `SoloExecutionService`：Coordinator 调用的 solo 入口
+ * - `ToolContextBuilder`：注入 `activeContextStore`、`chatPayloadStore`、`contextRetrievalService`
+ * - `AgentRunner`：`SoloStreamLoop`（主聊天）+ `QueryLoop`（子 `Agent dispatch`）
+ * - `ExecutionService`：`session` 互斥、`pending input`/`confirm`、`execution` 持久化
+ * - `SoloExecutionService`：`Coordinator` 调用的 `solo` 入口
  *
- * ## Chat 主链路对象
+ * ## `Chat` 主链路对象
  * | 导出字段 | 用途 |
  * |----------|------|
- * | executionService | abort/provideInput/confirm、ManagedExecution |
- * | soloExecutionService | ChatExecutionCoordinator.run |
- * | contextHelper | 工具侧读 active context / payload / retrieval |
+ * | `executionService` | `abort`/`provideInput`/`confirm`、`ManagedExecution` |
+ * | `soloExecutionService` | `ChatExecutionCoordinator.run` |
+ * | `contextHelper` | 工具侧读 `active context` / `payload` / `retrieval` |
  *
- * 主 Agent 经 SoloStreamLoop；子任务经 SubAgentDispatcher + QueryLoop。
+ * 主 `Agent` 经 `SoloStreamLoop`；子任务经 `SubAgentDispatcher` + `QueryLoop`。
  */
 function createExecutionRuntime(
   workspaceRuntime: WorkspaceRuntime,

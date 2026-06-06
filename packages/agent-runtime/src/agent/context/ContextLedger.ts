@@ -39,7 +39,8 @@ export function estimateBlockChars(value: unknown): number {
 
   try {
     return JSON.stringify(value)?.length ?? String(value).length
-  } catch {
+  } catch (error) {
+    Log.tag('ContextLedger').warn('estimateBlockChars JSON.stringify failed, using string length fallback', { error })
     return String(value).length
   }
 }

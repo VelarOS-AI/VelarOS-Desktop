@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -19,6 +22,12 @@ import {
   TOOL_GROUP_COLLAPSE_MIN,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
 import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const ToolRenderGroupingSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils.ts'
+)
 
 function createToolBlock(
   toolName: string,
@@ -34,6 +43,19 @@ function createToolBlock(
     isRunning,
   }
 }
+
+test('representative tool block prefers the latest running block without reverse cloning', () => {
+  const blocks = [
+    createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }, true),
+    createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
+    createToolBlock('read_file', 'read-3', { path: 'src/c.ts' }, true),
+  ]
+  const groups = mergeToolCallGroups(blocks)
+  const source = readFileSync(ToolRenderGroupingSourcePath, 'utf8')
+
+  assert.equal(groups[0]?.representative.toolCallId, 'read-3')
+  assert.equal(/\[\s*\.\.\.blocks\s*\]\.reverse\(\)\.find/u.test(source), false)
+})
 
 test('tool render grouping merges repeated outer tools before folding', () => {
   const segments = buildToolRenderSegments([

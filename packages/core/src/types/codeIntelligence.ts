@@ -1,4 +1,4 @@
-/** Provider-neutral code intelligence domain types (VelarOS-owned). */
+/** 与供应方无关的代码智能领域类型（`VelarOS` 自有）。 */
 
 export type CodeIntelligenceCapability =
   | 'lifecycle'
@@ -72,7 +72,7 @@ export interface CodeNode {
   filePath: string
   language: string
   range: CodeRange
-  signature?: Nullable<string>
+  signature?: LooseOptional<string>
   isExported: boolean
   backendMetadata?: Record<string, unknown>
 }
@@ -94,8 +94,8 @@ export interface CodeSymbol {
   endLine: number
   endColumn: number
   exported: boolean
-  nodeId?: Nullable<string>
-  signature?: Nullable<string>
+  nodeId?: LooseOptional<string>
+  signature?: LooseOptional<string>
 }
 
 export interface CodeSearchResult {
@@ -121,7 +121,7 @@ export interface CodeLocation {
   column: number
   endLine: number
   endColumn: number
-  nodeId?: Nullable<string>
+  nodeId?: LooseOptional<string>
 }
 
 export interface CodeReference extends CodeLocation {
@@ -167,7 +167,7 @@ export interface CodeTraceResult {
 
 export interface CodePendingFile {
   path: string
-  ageMs?: Nullable<number>
+  ageMs?: LooseOptional<number>
 }
 
 export interface CodeFileRecord {
@@ -180,7 +180,7 @@ export interface CodeFileRecord {
 export interface CodeRoutingManifestEntry {
   pattern: string
   handler: string
-  framework?: Nullable<string>
+  framework?: LooseOptional<string>
 }
 
 export interface CodeRoutingManifest {
@@ -200,16 +200,16 @@ export interface CodeIndexStats {
 export interface CodeIndexDiagnostics {
   providerId: CodeIntelligenceProviderId
   providerLabel: string
-  version?: Nullable<string>
+  version?: LooseOptional<string>
   initialized: boolean
   indexing: boolean
   watching: boolean
-  backend?: Nullable<string>
-  journalMode?: Nullable<string>
+  backend?: LooseOptional<string>
+  journalMode?: LooseOptional<string>
   pendingFiles: CodePendingFile[]
-  stats?: Nullable<CodeIndexStats>
-  lastError?: Nullable<string>
-  binaryPath?: Nullable<string>
+  stats?: LooseOptional<CodeIndexStats>
+  lastError?: LooseOptional<string>
+  binaryPath?: LooseOptional<string>
 }
 
 export interface CodeIndexStatus extends CodeIndexDiagnostics {
@@ -234,13 +234,13 @@ export interface CodeIndexResult {
   initialized: boolean
   indexed: boolean
   synced: boolean
-  stats?: Nullable<CodeIndexStats>
+  stats?: LooseOptional<CodeIndexStats>
   diagnostics: CodeIndexDiagnostics
 }
 
 export interface CodeSyncResult {
   changed: boolean
-  stats?: Nullable<CodeIndexStats>
+  stats?: LooseOptional<CodeIndexStats>
   diagnostics: CodeIndexDiagnostics
 }
 
@@ -409,7 +409,7 @@ export const DefaultCodeIntelligenceConfig: CodeIntelligenceConfig = {
   minLinesForIndex: 20_000,
 }
 
-/** Narrow API surface for packages that cannot import main. */
+/** 供无法导入 `main` 的包使用的收窄 API 表面。 */
 export interface CodeIntelligenceHostApi {
   readonly available: boolean
   /**

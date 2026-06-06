@@ -20,7 +20,6 @@ import type {
   ToolRole,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
-import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import {
   cloneOrchestratorSnapshot,
@@ -32,30 +31,22 @@ import {
 } from '../orchestration'
 
 import { decideToolCategoryAccess } from './access-policy'
-import { buildToolSpaceRecoveryGuide, type ToolSpaceRecoveryGuide } from './tool-space-recovery'
+import {
+  buildExecutionFailureResult,
+  buildToolFailureResult,
+  extractWorkspaceErrorReason,
+  type ToolFailureResult,
+} from './ExecutionPolicyFailures'
+import {
+  describeOrchestratorStableError,
+  updateOrchestratorTransactionState,
+} from './ExecutionPolicyOrchestrator'
+import { buildToolSpaceRecoveryGuide } from './tool-space-recovery'
 import {
   toolArgsSchemaValidator,
   type ToolArgsValidationResult,
   type ToolSchema,
 } from './ToolArgsSchemaValidator'
-
-type OrchestratorStableErrorKind = 'stale-evidence'
-
-interface OrchestratorErrorMapping {
-  kind: OrchestratorStableErrorKind
-  route: 'need-replay'
-  sourceReason: string
-  message: string
-}
-
-interface ErrorCauseRecord {
-  reason?: unknown
-  cause?: unknown
-}
-
-interface TransactionIdRecord {
-  transactionId?: unknown
-}
 
 type ToolVisibleSurfaceProfileId = ToolSurfaceProfileId | 'base'
 
@@ -142,25 +133,6 @@ interface ToolExecutionPolicyContext {
   orchestrator?: LooseOptional<ToolOrchestratorApi>
 }
 
-interface RuntimeToolIssue {
-  severity: 'requires_diagnosis'
-  action: 'model_report_diagnosis_then_continue_or_stop'
-  requiredClassification: Array<'system_or_runtime_bug' | 'model_decision_issue'>
-  systemBugBehavior: string
-  modelDecisionBehavior: string
-}
-
-interface ToolFailureResult {
-  error: string
-  reason: string
-  toolName: string
-  code?: string
-  details?: Record<string, unknown>
-  nextActions?: string[]
-  toolSpaceRecovery?: ToolSpaceRecoveryGuide
-  runtimeToolIssue?: RuntimeToolIssue
-}
-
 type AnyVelaTool = ToolExecutionPolicyTool<any>
 
 interface ToolExecutionRequest {
@@ -231,11 +203,6 @@ class ToolExecutionPolicy {
   /** 会话级类别审批的扩展点；默认不再使用粗类别审批，避免低风险能力反复阻塞。 */
   private readonly sessionApprovalToolCategories = new Set<ToolCategoryId>()
   private readonly log = logRuntime.tag('ToolExecutionPolicy')
-  private readonly staleEvidenceReasons = new Set([
-    'BASE_REVISION_MISMATCH',
-    'NEED_REBASE',
-    'STALE_SNAPSHOT',
-  ])
 
   constructor(private readonly toolRegistry: ToolExecutionPolicyRegistry) {}
 
@@ -406,7 +373,7 @@ class ToolExecutionPolicy {
         parseResult.error,
         {
           schemaIssues: issueDetails,
-          toolFailure: this.buildToolFailureResult(
+          toolFailure: buildToolFailureResult(
             'schema_validation_failed',
             `参数结构不符合 ${toolName} 的 schema：${issues}`,
             toolName,
@@ -466,7 +433,12 @@ class ToolExecutionPolicy {
   public recordSuccess(input: ToolExecutionSuccessInput): void {
     input.toolContext.codingSession.recordToolResult(input.toolName, input.output)
     input.toolContext.codingSession.recordToolCallResult?.(input.toolName, input.args, input.output)
-    this.updateOrchestratorTransactionState(input)
+    updateOrchestratorTransactionState({
+      toolName: input.toolName,
+      args: input.args,
+      output: input.output,
+      orchestrator: input.toolContext.orchestrator,
+    })
   }
 
   /**
@@ -480,7 +452,7 @@ class ToolExecutionPolicy {
     error: AppError
     toolContext: ToolExecutionPolicyContext
   }): void {
-    const reason = this.extractWorkspaceErrorReason(input.error)
+    const reason = extractWorkspaceErrorReason(input.error)
     input.toolContext.codingSession.recordToolCallFailure(input.toolName, input.args, {
       code: input.error.code,
       reason,
@@ -512,10 +484,7 @@ class ToolExecutionPolicy {
   ): LooseOptional<string> {
     if (toolContext.orchestrator?.getSnapshot().mode !== 'on') return null
 
-    const mapping = this.mapOrchestratorError(error)
-    if (!mapping) return null
-
-    return `${mapping.kind}:${mapping.route} (${mapping.sourceReason}). ${mapping.message}`
+    return describeOrchestratorStableError(error)
   }
 
   /** 把准入失败变成模型和 UI 都能读懂的结构化工具结果。 */
@@ -525,7 +494,7 @@ class ToolExecutionPolicy {
     toolContext: ToolExecutionPolicyContext
   ): ToolFailureResult {
     const tool = this.toolRegistry.get(toolName)
-    if (!tool) return this.buildToolFailureResult('tool_not_found', reason, toolName, {
+    if (!tool) return buildToolFailureResult('tool_not_found', reason, toolName, {
         recovery: buildToolSpaceRecoveryGuide({ toolName }),
       })
 
@@ -542,7 +511,7 @@ class ToolExecutionPolicy {
           access.reason === 'browser-mode-isolation'
             ? `当前处于 browser mode，${categoryLabel}未激活；请先退出浏览器会话或切换到项目工作区。`
             : `当前未激活项目工作区，${categoryLabel}无法使用；请先切换到项目工作区。`
-        return this.buildToolFailureResult('tool_unavailable', unavailableReason, toolName, {
+        return buildToolFailureResult('tool_unavailable', unavailableReason, toolName, {
           details: {
             categoryId,
             unavailableReason: access.reason,
@@ -556,43 +525,19 @@ class ToolExecutionPolicy {
       }
     }
 
-    if (/not available|不可使用|不可用/i.test(reason)) return this.buildToolFailureResult('tool_unavailable', reason, toolName, {
+    if (/not available|不可使用|不可用/i.test(reason)) return buildToolFailureResult('tool_unavailable', reason, toolName, {
         details: optionalWhenLazy(categoryId, () => ({ categoryId })),
         recovery: buildToolSpaceRecoveryGuide({ toolName, categoryId }),
       })
 
-    return this.buildToolFailureResult('tool_blocked', reason, toolName, {
+    return buildToolFailureResult('tool_blocked', reason, toolName, {
       details: optionalWhenLazy(categoryId, () => ({ categoryId })),
     })
   }
 
   /** 把执行异常变成结构化工具结果，避免失败路径显示为 null。 */
   public buildExecutionFailureResult(toolName: string, error: AppError): ToolFailureResult {
-    const embeddedFailure = this.readEmbeddedToolFailure(error.context.toolFailure)
-    if (embeddedFailure) return this.withRuntimeToolIssue(embeddedFailure)
-
-    const workspaceReason = this.extractWorkspaceErrorReason(error)
-    const details: Record<string, unknown> = {}
-    if (workspaceReason) {
-      details.workspaceReason = workspaceReason
-    }
-    if (error.code) {
-      details.code = error.code
-    }
-
-    return this.buildToolFailureResult(
-      error.code === 'EXECUTION_ABORTED'
-        ? 'tool_cancelled'
-        : error.code === 'EXECUTION_DENIED'
-          ? 'tool_denied'
-          : 'tool_execution_failed',
-      error.message,
-      toolName,
-      {
-        code: error.code,
-        details: optionalWhen(!Object.keys(details).isEmpty, details),
-      }
-    )
+    return buildExecutionFailureResult(toolName, error)
   }
 
   /** 获取工具所属类别 ID，供 emitToolStart 携带 categoryId 给前端。 */
@@ -685,104 +630,6 @@ class ToolExecutionPolicy {
     ].join('\n')
   }
 
-  private buildToolFailureResult(
-    error: string,
-    reason: string,
-    toolName: string,
-    options: {
-      code?: string
-      details?: Record<string, unknown>
-      nextActions?: string[]
-      recovery?: ToolSpaceRecoveryGuide
-    } = {}
-  ): ToolFailureResult {
-    const result: ToolFailureResult = {
-      error,
-      reason,
-      toolName,
-    }
-
-    if (options.code) {
-      result.code = options.code
-    }
-    if (options.details) {
-      result.details = options.details
-    }
-    if (options.nextActions?.length) {
-      result.nextActions = options.nextActions
-    }
-    if (options.recovery) {
-      result.nextActions = options.recovery.nextActions
-      result.toolSpaceRecovery = options.recovery
-    }
-
-    return this.withRuntimeToolIssue(result)
-  }
-
-  private withRuntimeToolIssue(result: ToolFailureResult): ToolFailureResult {
-    if (!this.shouldAnnotateRuntimeToolIssue(result) || result.runtimeToolIssue) return result
-
-    const existingNextActions = result.nextActions ?? []
-    return {
-      ...result,
-      runtimeToolIssue: {
-        severity: 'requires_diagnosis',
-        action: 'model_report_diagnosis_then_continue_or_stop',
-        requiredClassification: ['system_or_runtime_bug', 'model_decision_issue'],
-        systemBugBehavior:
-          '如果归因是工具描述、schema、注册、运行态可用性或系统编排问题，先向用户报告根因并停止依赖该问题工具的原任务，等待修复或用户确认。',
-        modelDecisionBehavior:
-          '如果归因是模型自己的调用顺序、参数猜测、未先读取 schema 或并行编排判断问题，先向用户说明当时为什么这么做，再用修正后的流程继续推进。',
-      },
-      nextActions: [
-        '先归因本次工具问题属于 system_or_runtime_bug 还是 model_decision_issue，并把判断依据告诉用户。',
-        '若是 system_or_runtime_bug：报告工具/链路、入参、实际/期望、根因和建议修复位置；停止依赖该问题工具的原任务。',
-        '若是 model_decision_issue：说明自己为什么做出该调用/编排决策，然后保留已有恢复线索继续执行。',
-        ...existingNextActions,
-      ],
-    }
-  }
-
-  private shouldAnnotateRuntimeToolIssue(result: ToolFailureResult): boolean {
-    return [
-      'schema_validation_failed',
-      'tool_unavailable',
-      'tool_not_found',
-      'tool_call_invalid',
-      'tool_chain_invalid',
-    ].includes(result.error)
-  }
-
-  private readEmbeddedToolFailure(value: unknown): Nullable<ToolFailureResult> {
-    if (!isObject(value)) return null
-    const record = value as Partial<ToolFailureResult>
-    if (!isNonBlankString(record.error) || !isNonBlankString(record.reason)) return null
-    const result: ToolFailureResult = {
-      error: record.error.trim(),
-      reason: record.reason.trim(),
-      toolName: readStringScalar(record.toolName) ?? 'unknown',
-    }
-    const code = optionalWhen(isNonBlankString, record.code)?.trim()
-    const details = optionalWhen(isObject, record.details) as Record<string, unknown> | undefined
-    const nextActions = optionalWhen(isArray, record.nextActions)?.filter(isString)
-    const toolSpaceRecovery = optionalWhen(isObject, record.toolSpaceRecovery) as
-      | ToolSpaceRecoveryGuide
-      | undefined
-    if (code) {
-      result.code = code
-    }
-    if (details) {
-      result.details = details
-    }
-    if (nextActions) {
-      result.nextActions = nextActions
-    }
-    if (toolSpaceRecovery) {
-      result.toolSpaceRecovery = toolSpaceRecovery
-    }
-    return result
-  }
-
   /** 为单个工具派生上下文：使用独立 abortSignal 和工具专属日志 tag。 */
   private createToolContext(
     baseContext: ToolExecutionPolicyContext,
@@ -804,102 +651,6 @@ class ToolExecutionPolicy {
     return snapshot ? cloneOrchestratorSnapshot(snapshot) : null
   }
 
-  private updateOrchestratorTransactionState(input: ToolExecutionSuccessInput): void {
-    const orchestrator = input.toolContext.orchestrator
-    if (!orchestrator || orchestrator.getSnapshot().mode !== 'on') return
-
-    if (input.toolName === 'velaros_workspace_prepare_edit') {
-      const transactionId = this.extractTransactionId(input.output)
-      if (transactionId) {
-        orchestrator.bindActiveTransaction(transactionId)
-      }
-      return
-    }
-
-    if (input.toolName === 'velaros_workspace_amend_edit') {
-      const transactionId = this.extractTransactionId(input.output)
-      if (transactionId) {
-        orchestrator.bindActiveTransaction(transactionId)
-      }
-      return
-    }
-
-    if (input.toolName === 'velaros_workspace_commit_edit') {
-      const transactionId = this.extractTransactionId(input.output)
-      if (transactionId) {
-        orchestrator.bindActiveTransaction(transactionId)
-        const output = isObject(input.output) ? input.output : null
-        if (isTrue((output as Nullable<Record<string, unknown>>)?.applied)) {
-          orchestrator.markTransactionApplied(transactionId)
-        }
-      }
-      return
-    }
-
-    if (input.toolName === 'velaros_workspace_apply_edit') {
-      const transactionId =
-        this.extractTransactionId(input.args) ?? this.extractTransactionId(input.output)
-      if (transactionId) {
-        orchestrator.markTransactionApplied(transactionId)
-      }
-      return
-    }
-
-    if (input.toolName === 'velaros_workspace_rollback') {
-      const transactionId =
-        this.extractTransactionId(input.args) ?? this.extractTransactionId(input.output)
-      if (transactionId) {
-        orchestrator.markTransactionRolledBack(transactionId)
-      }
-    }
-  }
-
-  private extractWorkspaceErrorReason(error: AppError): LooseOptional<string> {
-    const seen = new Set<unknown>()
-    let current: unknown = error
-    while (current && isObject(current) && !seen.has(current)) {
-      seen.add(current)
-      const record = current as ErrorCauseRecord
-      if (isNonBlankString(record.reason)) return record.reason.trim()
-      current = record.cause
-    }
-    return null
-  }
-
-  private extractTransactionId(value: unknown): LooseOptional<string> {
-    if (!value || !isObject(value)) return null
-    const record = value as TransactionIdRecord
-    return readStringScalar(record.transactionId)
-  }
-
-  private mapOrchestratorError(error: unknown): Nullable<OrchestratorErrorMapping> {
-    const reason = this.extractOrchestratorErrorReason(error)
-    if (!reason || !this.staleEvidenceReasons.has(reason)) return null
-
-    return {
-      kind: 'stale-evidence',
-      route: 'need-replay',
-      sourceReason: reason,
-      message:
-        'Orchestrator classified this as stale evidence; replay evidence before preparing or applying a new workspace transaction.',
-    }
-  }
-
-  private extractOrchestratorErrorReason(error: unknown, depth = 0): Nullable<string> {
-    if (!error || !isObject(error) || depth > 3) return null
-
-    const candidate = error as {
-      reason?: unknown
-      code?: unknown
-      cause?: unknown
-    }
-
-    if (isNonBlankString(candidate.reason)) return candidate.reason.trim()
-
-    if (isNonBlankString(candidate.code)) return candidate.code.trim()
-
-    return this.extractOrchestratorErrorReason(candidate.cause, depth + 1)
-  }
 }
 
 export { ToolExecutionPolicy }

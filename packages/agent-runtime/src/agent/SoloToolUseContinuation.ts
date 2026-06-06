@@ -31,7 +31,7 @@ interface RunSoloToolUseContinuationInput<
   turn: number
   history: ModelMessage[]
   executor: TExecutor
-  bootstrapToolChoice: SoloToolUseContinuationToolChoice | null | undefined
+  bootstrapToolChoice: LooseOptional<SoloToolUseContinuationToolChoice>
   getBootstrapState(): ToolSpaceBootstrapState
   setBootstrapState(state: ToolSpaceBootstrapState): void
   appendToolResultsToHistory(history: ModelMessage[], executor: TExecutor): Promise<void>

@@ -115,7 +115,7 @@ class WorkbenchLanguageServices {
       )
       .filter((location): location is WorkbenchLanguageServiceLocation => isPresent(location))
 
-    if (locations.length > 0) return {
+    if (!locations.isEmpty) return {
         projectRoot: snapshot.projectRoot,
         path: snapshot.requestPath,
         locations,
@@ -625,7 +625,12 @@ class WorkbenchLanguageServices {
           endColumn: loc.endColumn,
         },
       }))
-    } catch {
+    } catch (error) {
+      this.log.warn('code graph definition fallback failed', {
+        projectRoot,
+        path: request.path,
+        error,
+      })
       return []
     }
   }

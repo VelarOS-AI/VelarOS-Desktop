@@ -24,10 +24,31 @@ import type { ChatStateStore } from '../storage/chat/StateStore'
 
 import { ContextRetrievalIndexBuilder } from './contextRetrieval/IndexBuilder'
 import { ContextRetrievalPayloadReader } from './contextRetrieval/PayloadReader'
-import { ContextRetrievalQueryTraceStore } from './contextRetrieval/QueryTraceStore'
+import {
+  ContextRetrievalQueryTraceStore,
+  type ContextRetrievalQueryTraceStoreOptions,
+} from './contextRetrieval/QueryTraceStore'
 import { chatSearchRanking } from './search/Ranking'
 import { ContextRetrievalReferenceReader } from './contextRetrieval/ReferenceReader'
+import {
+  contextRetrievalReferences,
+  type LogReadSnippet,
+  type ReferencedLogPath,
+} from './contextRetrieval/References'
 import { chatSearchText } from './search/Text'
+import {
+  ContextRetrievalBoundedCounter,
+  ContextRetrievalBoundedRecentMap,
+} from './contextRetrieval/BoundedRecentMap'
+
+const DefaultRetrievalCountEntryLimit = 4_096
+const DefaultIndexBuildTelemetrySessionLimit = 512
+
+interface ChatContextRetrievalServiceOptions {
+  maxRetrievalCountEntries?: LooseOptional<number>
+  maxIndexBuildTelemetrySessions?: LooseOptional<number>
+  queryTrace?: ContextRetrievalQueryTraceStoreOptions
+}
 
 /**
  * 单次 loadRetrievalIndex 的构建遥测，合并进 diagnostics。
@@ -42,11 +63,11 @@ interface RetrievalIndexBuildTelemetry {
 }
 
 /**
- * Context retrieval 的**主进程门面**（IPC 层直接调用）。
+ * 上下文检索的**主进程门面**（`IPC` 层直接调用）。
  *
  * ## 模块分层
  * ```
- * ChatContextRetrievalService（本类：API + 重复计数 + 索引 load 编排）
+ * ChatContextRetrievalService（本类：`API` + 重复计数 + 索引 `load` 编排）
  *   ├─ ContextRetrievalIndexBuilder + ChatContextRetrievalIndexStore
  *   ├─ chatSearchRanking + chatSearchText
  *   ├─ ContextRetrievalPayloadReader + ContextRetrievalReferenceReader
@@ -54,23 +75,23 @@ interface RetrievalIndexBuildTelemetry {
  * ```
  *
  * ## 两类「重复」防护
- * | 机制 | 键 | 触发 warning |
+ * | 机制 | 键 | 触发 `warning` |
  * |------|-----|--------------|
- * | retrievalCounts | session:scope:handle 或 evidence:id | 第 2+ 次 retrieve/read |
- * | queryTraceStore | session:scope:kind:normalizedQuery | 第 2+ 次同类 search |
+ * | `retrievalCounts` | `session:scope:handle` 或 `evidence:id` | 第 2+ 次 `retrieve`/`read` |
+ * | `queryTraceStore` | `session:scope:kind:normalizedQuery` | 第 2+ 次同类 `search` |
  *
  * ## 与 SessionSearchService 的区别
- * 本服务仅操作**单个 sessionId** 的索引与 workspace；SessionSearchService 跨会话扫磁盘。
+ * 本服务仅操作**单个 `sessionId`** 的索引与 `workspace`；`SessionSearchService` 跨会话扫磁盘。
  */
 class ChatContextRetrievalService {
   /**
    * handle / evidence 重复读取计数。
    * 键：`{sessionId}:{retrievalScopeId}:{handleId}` 或 `…:evidence:{evidenceId}`。
    */
-  private readonly retrievalCounts = new Map<string, number>()
+  private readonly retrievalCounts: ContextRetrievalBoundedCounter
 
   /** 搜索 query  trace 与重复 search 检测。 */
-  private readonly queryTraceStore = new ContextRetrievalQueryTraceStore()
+  private readonly queryTraceStore: ContextRetrievalQueryTraceStore
 
   /** 日志/artifact 读盘。 */
   private readonly referenceReader = new ContextRetrievalReferenceReader()
@@ -82,14 +103,25 @@ class ChatContextRetrievalService {
   private readonly payloadReader: ContextRetrievalPayloadReader
 
   /** sessionId → 最近一次索引 load/rebuild 遥测。 */
-  private readonly indexBuildTelemetryBySession = new Map<string, RetrievalIndexBuildTelemetry>()
+  private readonly indexBuildTelemetryBySession: ContextRetrievalBoundedRecentMap<RetrievalIndexBuildTelemetry>
 
   constructor(
     payloadStore: ChatPayloadStore,
     stateStore: ChatStateStore,
     private readonly indexStore: ChatContextRetrievalIndexStore =
-      new ChatContextRetrievalIndexFileStore()
+      new ChatContextRetrievalIndexFileStore(),
+    options: ChatContextRetrievalServiceOptions = {}
   ) {
+    this.retrievalCounts = new ContextRetrievalBoundedCounter(
+      this.normalizeLimit(options.maxRetrievalCountEntries, DefaultRetrievalCountEntryLimit)
+    )
+    this.queryTraceStore = new ContextRetrievalQueryTraceStore(options.queryTrace)
+    this.indexBuildTelemetryBySession = new ContextRetrievalBoundedRecentMap(
+      this.normalizeLimit(
+        options.maxIndexBuildTelemetrySessions,
+        DefaultIndexBuildTelemetrySessionLimit
+      )
+    )
     this.indexBuilder = new ContextRetrievalIndexBuilder(payloadStore, stateStore)
     this.payloadReader = new ContextRetrievalPayloadReader(
       payloadStore,
@@ -99,14 +131,14 @@ class ChatContextRetrievalService {
   }
 
   /**
-   * 按动态上下文 **handle** 拉取完整 payload 正文。
+   * 按动态上下文 **`handle`** 拉取完整 `payload` 正文。
    *
-   * Handle 分发：
-   * - `tool:*` / `ctx-payload:*` → PayloadReader.retrieveToolPayload
-   * - `message:*` → PayloadReader.retrieveMessagePayload
-   * - 其它 → found=false, kind=unknown
+   * `Handle` 分发：
+   * - `tool:*` / `ctx-payload:*` → `PayloadReader.retrieveToolPayload`
+   * - `message:*` → `PayloadReader.retrieveMessagePayload`
+   * - 其它 → `found=false`, `kind=unknown`
    *
-   * retrievalScopeId 默认 sessionId；同一 scope 内重复请求同一 handle 会 warning。
+   * `retrievalScopeId` 默认 `sessionId`；同一 `scope` 内重复请求同一 `handle` 会告警。
    */
   public async retrieveContextPayload(
     request: ChatContextRetrievePayloadRequest
@@ -116,8 +148,7 @@ class ChatContextRetrievalService {
     const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:${handleId}`
-    const retrievalCount = (this.retrievalCounts.get(countKey) ?? 0) + 1
-    this.retrievalCounts.set(countKey, retrievalCount)
+    const retrievalCount = this.retrievalCounts.increment(countKey)
     const repeated = retrievalCount > 1
 
     if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) return this.payloadReader.retrieveToolPayload({
@@ -264,8 +295,7 @@ class ChatContextRetrievalService {
     const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:evidence:${evidenceId}`
-    const retrievalCount = (this.retrievalCounts.get(countKey) ?? 0) + 1
-    this.retrievalCounts.set(countKey, retrievalCount)
+    const retrievalCount = this.retrievalCounts.increment(countKey)
     const repeated = retrievalCount > 1
     const index = await this.loadRetrievalIndex(sessionId)
     const evidence = index.evidence.find((record) => record.id === evidenceId)
@@ -358,12 +388,14 @@ class ChatContextRetrievalService {
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const index = await this.loadRetrievalIndex(sessionId)
     const items: ChatContextSearchTerminalOutputItem[] = []
+    const logSnippetByPath = new Map<string, LogReadSnippet>()
 
     for (const toolPayload of index.toolPayloads) {
-      const snippets = await this.referenceReader.readReferencedLogs(
-        toolPayload.logReferences,
-        maxChars
-      )
+      const snippets = await this.readReferencedLogsOnce({
+        references: toolPayload.logReferences,
+        cacheByPath: logSnippetByPath,
+        totalBudgetChars: maxChars,
+      })
       for (const snippet of snippets) {
         const haystack = [
           toolPayload.searchableText,
@@ -485,6 +517,42 @@ class ChatContextRetrievalService {
     })
     return rebuiltIndex
   }
+
+  private async readReferencedLogsOnce(input: {
+    references: ReferencedLogPath[]
+    cacheByPath: Map<string, LogReadSnippet>
+    totalBudgetChars: number
+  }): Promise<LogReadSnippet[]> {
+    const references = input.references.slice(0, contextRetrievalReferences.maxReferencedLogs)
+    const missingReferences = references.filter((reference) => !input.cacheByPath.has(reference.path))
+    if (!missingReferences.isEmpty) {
+      const missingSnippets = await this.referenceReader.readReferencedLogs(
+        missingReferences,
+        input.totalBudgetChars
+      )
+      for (const snippet of missingSnippets) {
+        input.cacheByPath.set(snippet.path, snippet)
+      }
+    }
+
+    return references
+      .map((reference): Nullable<LogReadSnippet> => {
+        const snippet = input.cacheByPath.get(reference.path)
+        if (!snippet) return null
+
+        return {
+          ...snippet,
+          source: reference.source,
+        }
+      })
+      .filter((snippet): snippet is LogReadSnippet => isNotNull(snippet))
+  }
+
+  private normalizeLimit(value: LooseOptional<number>, fallback: number): number {
+    if (!isFiniteNumber(value)) return fallback
+
+    return Math.max(1, Math.floor(value))
+  }
 }
 
-export { ChatContextRetrievalService }
+export { ChatContextRetrievalService, type ChatContextRetrievalServiceOptions }

@@ -128,30 +128,30 @@ interface EvidenceLedgerCandidate {
 }
 
 /**
- * 会话**完整状态**磁盘存储（schema v3）。
+ * 会话**完整状态**磁盘存储（`schema v3`）。
  *
- * ## 布局（每个 session workspace）
+ * ## 布局（每个 `session workspace`）
  * ```
- * manifest-v3.json          ← 轻量元数据 + timeline/chunk 索引
+ * manifest-v3.json          ← 轻量元数据 + `timeline`/`chunk` 索引
  * messages/{hash(timelineKey)}/
- *   00000000.json             ← 最多 64 条 ChatMessage
+ *   00000000.json             ← 最多 64 条 `ChatMessage`
  *   00000064.json
- * payloads/                   ← 见 ChatPayloadStore
+ * payloads/                   ← 见 `ChatPayloadStore`
  * ```
  *
  * ## 设计要点
- * - **消息与元数据分离**：manifest.session 不含 messages，避免大 JSON 全量重写
- * - **Chunk 增量写**：hash 不变则 skip chunk 文件
- * - **多 timeline**：活跃分支、归档分支、headSnapshot 各一条 timeline
- * - **partial save**：virtual scroll 只传窗口时 merge 到已有 timeline
- * - **防误删**：已有消息时 ignore 空 snapshot save
+ * - **消息与元数据分离**：`manifest.session` 不含 `messages`，避免大 `JSON` 全量重写
+ * - **`Chunk` 增量写**：`hash` 不变则 `skip chunk` 文件
+ * - **多 `timeline`**：活跃分支、归档分支、`headSnapshot` 各一条 `timeline`
+ * - **`partial save`**：`virtual scroll` 只传窗口时 `merge` 到已有 `timeline`
+ * - **防误删**：已有消息时 `ignore` 空 `snapshot save`
  *
  * ## 主要调用方
- * - {@link ChatService} save/load session、loadOlderMessages
+ * - {@link ChatService} `save`/`load` `session`、`loadOlderMessages`
  * - {@link SessionSearchService.loadAllSessions}
  * - {@link ContextRetrievalIndexBuilder} / {@link ChatContextRetrievalService}
  *
- * v1 `chat-state-v1.json` 已废弃，不再读取。
+ * `v1` `chat-state-v1.json` 已废弃，不再读取。
  */
 class ChatStateStore {
   /**
@@ -370,7 +370,7 @@ class ChatStateStore {
   private withSessionId(session: Record<string, any>, sessionId: string): Record<string, any> {
     return {
       ...session,
-      id: readStringScalar((session as { id?: unknown }).id) ?? sessionId,
+      id: sessionId,
     }
   }
 
@@ -382,14 +382,14 @@ class ChatStateStore {
       key: value.key,
       messages: this.normalizeMessages(value.messages),
       loadedStart: paging?.loadedFromIndex ?? 0,
-      totalCount: paging?.totalCount ?? null,
+      totalCount: toNullable(paging?.totalCount),
       partial: !!paging,
     }]
   }
 
   /**
-   * 异步构建 save 计划：merge partial timeline → 新 manifest + 全量 messages Map。
-   * 若磁盘已有 manifest，会先 load 各 timeline 完整消息用于 partial merge。
+   * 异步构建 `save` 计划：`merge partial timeline` → 新 `manifest` + 全量 `messages Map`。
+   * 若磁盘已有 `manifest`，会先 `load` 各 `timeline` 完整消息用于 `partial merge`。
    */
   private async buildNextSavePlan(args: {
     dir: string
@@ -528,7 +528,7 @@ class ChatStateStore {
       existing?.timelines.reduce((total, timeline) => total + timeline.messageCount, 0) ?? 0
     if (existingMessageCount <= 0) return false
 
-    return !inputs.some((input) => input.messages.length > 0)
+    return !inputs.some((input) => !input.messages.isEmpty)
   }
 
   /**
@@ -594,7 +594,7 @@ class ChatStateStore {
       key,
       messages,
       loadedStart: paging?.loadedFromIndex ?? 0,
-      totalCount: paging?.totalCount ?? null,
+      totalCount: toNullable(paging?.totalCount),
       partial: !!paging,
     }
   }
@@ -926,7 +926,8 @@ class ChatStateStore {
         timelines: parsed.timelines.flatMap((timeline) => this.normalizeTimelineRef(timeline)),
         session: parsed.session as Record<string, any>,
       }
-    } catch {
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('failed to parse session manifest', { error })
       return null
     }
   }
@@ -978,7 +979,22 @@ class ChatStateStore {
       timelineKey,
       ref.id
     )
-    return this.readChunkFile(chunkPath)
+    const parsed = await this.readChunkFile(chunkPath).catch((error) => {
+      Log.tag('ChatStateStore').warn('failed to read message chunk', {
+        path: chunkPath,
+        error,
+      })
+      return null
+    })
+    return {
+      version: MessageChunkSchemaVersion,
+      sessionId,
+      timelineKey,
+      chunkId: ref.id,
+      start: ref.start,
+      end: ref.end,
+      messages: parsed?.messages ?? [],
+    }
   }
 
   /** 同步读取单个 chunk；缺失时返回空 messages 占位。 */
@@ -1032,7 +1048,8 @@ class ChatStateStore {
         end: parsed.end,
         messages: this.normalizeMessages(parsed.messages),
       }
-    } catch {
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('failed to parse message chunk', { path, error })
       return null
     }
   }
@@ -1131,9 +1148,10 @@ class ChatStateStore {
     branchId?: LooseOptional<string>
   ): Nullable<MessageTimelineRef> {
     if (branchId && !branchId.isBlank) return this.resolveTimelineRefByKey(manifest, this.branchTimelineKey(branchId))
-    return this.resolveTimelineRefByKey(manifest, manifest.activeTimelineKey)
-      ?? manifest.timelines[0]
-      ?? null
+    return toNullable(
+      this.resolveTimelineRefByKey(manifest, manifest.activeTimelineKey)
+        ?? manifest.timelines[0]
+    )
   }
 
   /** 按 timeline key 查找 manifest.timelines 条目。 */
@@ -1141,7 +1159,7 @@ class ChatStateStore {
     manifest: SessionManifestV3,
     key: string
   ): Nullable<MessageTimelineRef> {
-    return manifest.timelines.find((timeline) => timeline.key === key) ?? null
+    return toNullable(manifest.timelines.find((timeline) => timeline.key === key))
   }
 
   /** 分支 timeline 命名：`branch:` + branchId。 */

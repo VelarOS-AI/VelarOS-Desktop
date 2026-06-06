@@ -90,6 +90,7 @@ interface RuntimePromptSnapshot {
   executionPlanPreview: Nullable<string>
   activeContextArtifacts: ActiveContextArtifact[]
   activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport>
+  sessionActiveDirectives: ActiveContextArtifact[]
   /**
    * browser 模式下，最近若干轮内「非 browser workspace」工具调用次数。
    * null 表示当前不在 browser 模式，无需展示；0 表示在 browser 模式但最近没有项目操作。
@@ -207,7 +208,10 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     )
   }
 
-  if (hasRuntimeTool(snapshot, 'run_command') || hasRuntimeToolCategory(snapshot, 'system-control')) {
+  if (
+    hasRuntimeTool(snapshot, 'run_command') ||
+    hasRuntimeToolCategory(snapshot, 'system-control')
+  ) {
     lines.push(
       '4) system command：先确认执行环境；未传 cwd 时默认在本次执行的 host sandbox 根目录运行，不代表项目根；项目内命令优先用 workspace run_command 或显式 cwd。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
@@ -389,6 +393,19 @@ function formatActiveContextArtifacts(artifacts: ActiveContextArtifact[]): strin
   return lines.join('\n')
 }
 
+function getSessionActiveDirectives(snapshot: RuntimePromptSnapshot): ActiveContextArtifact[] {
+  const directives = snapshot.sessionActiveDirectives
+  if (!directives) return []
+
+  return directives.filter(
+    (directive) =>
+      directive.kind === 'requirement' &&
+      directive.scope === 'session' &&
+      directive.status === 'active' &&
+      isTrue(directive.metadata?.directive)
+  )
+}
+
 function formatActiveContextGovernance(report: ActiveContextGovernanceReport): string {
   const actionable = report.suggestions.filter((suggestion) => suggestion.action !== 'keep')
   const lines = [
@@ -405,6 +422,50 @@ function formatActiveContextGovernance(report: ActiveContextGovernanceReport): s
 
   if (actionable.length > 4) {
     lines.push(`- 另有 ${actionable.length - 4} 条治理建议未展示。`)
+  }
+
+  return lines.join('\n')
+}
+
+function formatDirectiveTypeLabel(artifact: ActiveContextArtifact): string {
+  const directiveType = artifact.metadata?.directiveType
+  switch (directiveType) {
+    case 'prohibition':
+      return '禁令'
+    case 'preference':
+      return '偏好'
+    case 'process':
+      return '流程'
+    case 'requirement':
+      return '需求'
+    default:
+      return '其他'
+  }
+}
+
+function formatSessionActiveDirectives(directives: ActiveContextArtifact[]): string {
+  const lines = [
+    'Session 活跃约束（用户已明确固定，当前会话每轮都必须遵守）：',
+    '- 这些约束优先于普通记忆、召回、项目规则、自动建议和较旧历史摘要。',
+    '- 只有用户明确取消，或你调用 archive_active_directive 归档后，才停止遵守对应约束。',
+    '- 如果用户明确说“禁止/不要再/以后不要/本会话不允许”等长期约束，调用 upsert_active_directive 固定；如果用户说“取消/不需要这个禁令/以后可以”，调用 archive_active_directive 取消；普通抱怨或一次性偏好不要自动固定。',
+  ]
+
+  directives.slice(0, 8).forEach((directive, index) => {
+    lines.push(`${index + 1}. [${formatDirectiveTypeLabel(directive)}] ${directive.title}`)
+    lines.push(
+      ...directive.content
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => `   ${line}`)
+    )
+  })
+
+  if (directives.length > 8) {
+    lines.push(
+      `- 另有 ${directives.length - 8} 条 session 活跃约束未展示；必要时调用 list_active_directives 检查。`
+    )
   }
 
   return lines.join('\n')
@@ -551,6 +612,34 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
               '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
             ].join('\n'),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.session-active-directives',
+      label: 'Session Active Directives',
+      stability: 'dynamic',
+      source: 'user',
+      priority: PromptSegmentPriority.skill + 10,
+      when: () => !getSessionActiveDirectives(snapshot).isEmpty,
+      text: formatSessionActiveDirectives(getSessionActiveDirectives(snapshot)),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.session-active-directive-tools',
+      label: 'Session Active Directive Tools',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 22,
+      when: () =>
+        hasAnyRuntimeTool(snapshot, [
+          'list_active_directives',
+          'upsert_active_directive',
+          'archive_active_directive',
+        ]),
+      text: [
+        'Session 活跃约束生命周期：',
+        '- 用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，调用 upsert_active_directive 写入当前 session。',
+        '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，先用 list_active_directives 确认，再调用 archive_active_directive 归档。',
+        '- 普通抱怨、一次性偏好或含糊表达不要自动固定；不确定时先问一句。',
+      ].join('\n'),
     }),
     createTextPromptSegment({
       id: 'runtime.visible-execution-closure',

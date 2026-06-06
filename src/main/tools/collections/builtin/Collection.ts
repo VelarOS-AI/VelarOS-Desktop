@@ -1,6 +1,7 @@
 import { confirmationTools } from '../../../execution/domain/Confirmation.tool'
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
+import { activeDirectiveTools } from './ActiveDirectives.tool'
 import { categoriesTools } from './Categories.tool'
 import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { dispatchAgentTools } from './DispatchAgent.tool'
@@ -19,6 +20,7 @@ import { waitForObservationTools } from './WaitForObservation.tool'
  */
 const rawBuiltinTools = {
   ...categoriesTools,
+  ...activeDirectiveTools,
   ...userActionCardTools,
   ...dispatchAgentTools,
   ...contextRetrievalTools,

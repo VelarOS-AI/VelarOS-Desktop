@@ -63,9 +63,14 @@ function hasActiveRun(session: ChatSession, streaming: boolean): boolean {
 }
 
 function branchLimitMessage(locale: AppLocale, reason: BranchCreateLimitReason): string {
-  if (reason === 'max-depth') return translateMessage(locale, 'chat.branchMaxDepth', { max: String(SessionBranchMaxDepth) })
-  if (reason === 'max-count') return translateMessage(locale, 'chat.branchMaxCount', { max: String(SessionBranchMaxRetained) })
-  return readMessage(locale, 'chat.branchNotFound')
+  switch (reason) {
+    case 'max-depth':
+      return translateMessage(locale, 'chat.branchMaxDepth', { max: String(SessionBranchMaxDepth) })
+    case 'max-count':
+      return translateMessage(locale, 'chat.branchMaxCount', { max: String(SessionBranchMaxRetained) })
+    default:
+      return readMessage(locale, 'chat.branchNotFound')
+  }
 }
 
 export function useChatExecutionBranches({
@@ -137,41 +142,41 @@ export function useChatExecutionBranches({
 
   const switchSessionBranch = useMemoizedFn(
     async (branchId: string, options?: SessionBranchSwitchOptions): Promise<void> => {
-      const restoreFiles = options?.restoreFiles ?? false
+      const restoreFiles = !!options?.restoreFiles
       await withWorkspaceMutationLock(async () => {
-      const session = getActiveSession(stateRef.current)
-      const sessionId = session.id
-      if (branchId === session.activeBranchId) return
-      assertIdle(session)
+        const session = getActiveSession(stateRef.current)
+        const sessionId = session.id
+        if (branchId === session.activeBranchId) return
+        assertIdle(session)
 
-      const target = findBranch(session, branchId)
-      if (!isPresent(target) || !isPresent(target.state)) {
-        throw new AppError('NOT_FOUND', readMessage(locale, 'chat.branchNotFound'))
-      }
+        const target = findBranch(session, branchId)
+        if (!isPresent(target) || !isPresent(target.state)) {
+          throw new AppError('NOT_FOUND', readMessage(locale, 'chat.branchNotFound'))
+        }
 
-      // ① 捕获离开分支的多根快照，存进它的归档状态（下次切回时据此还原）。
-      const leaveCheckpointId = genId()
-      const leaveCapture = await captureWorkspaceCheckpoint({
-        sessionId,
-        checkpointId: leaveCheckpointId,
-        label: `branch:${session.activeBranchId}`,
-      })
-
-      // ② 把对话状态切到目标分支（活动字段 ← 目标归档状态）。
-      updateSession(sessionId, (current) => {
-        const switched = switchToBranch(current, branchId, {
-          snapshot: leaveCapture.snapshot,
-          checkpointId: leaveCapture.supported ? leaveCheckpointId : null,
+        // ① 捕获离开分支的多根快照，存进它的归档状态（下次切回时据此还原）。
+        const leaveCheckpointId = genId()
+        const leaveCapture = await captureWorkspaceCheckpoint({
+          sessionId,
+          checkpointId: leaveCheckpointId,
+          label: `branch:${session.activeBranchId}`,
         })
-        return switched ?? current
-      })
 
-      // ③ 可选：原地把各 git 仓库工作树还原到目标分支的多根快照。
-      if (restoreFiles && !target.state.workspaceSnapshot.roots.isEmpty) {
-        await restoreWorkspaceCheckpoint(sessionId, target.state.workspaceSnapshot)
-      }
-      bumpConversationVersion()
-    })
+        // ② 把对话状态切到目标分支（活动字段 ← 目标归档状态）。
+        updateSession(sessionId, (current) => {
+          const switched = switchToBranch(current, branchId, {
+            snapshot: leaveCapture.snapshot,
+            checkpointId: leaveCapture.supported ? leaveCheckpointId : null,
+          })
+          return switched ?? current
+        })
+
+        // ③ 可选：原地把各 git 仓库工作树还原到目标分支的多根快照。
+        if (restoreFiles && !target.state.workspaceSnapshot.roots.isEmpty) {
+          await restoreWorkspaceCheckpoint(sessionId, target.state.workspaceSnapshot)
+        }
+        bumpConversationVersion()
+      })
   })
 
   const renameSessionBranch = useMemoizedFn((branchId: string, name: string): void => {

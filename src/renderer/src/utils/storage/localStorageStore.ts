@@ -1,5 +1,7 @@
 type StorageLike = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
 
+const localStorageJsonStoreLog = Log.tag('local-storage-json-store')
+
 interface StorageLogger {
   debug?: (message: string, meta?: Record<string, unknown>) => void
   warn?: (message: string, meta?: Record<string, unknown>) => void
@@ -27,11 +29,15 @@ export interface LocalStorageJsonStore<T> {
 }
 
 function cloneFallbackValue<T>(value: T): T {
-  if (!value || typeof value !== 'object') return value
+  if (!value || !isObject(value)) return value
 
   try {
     return structuredClone(value)
-  } catch {
+  } catch (error) {
+    localStorageJsonStoreLog.warn(
+      'structuredClone failed for localStorage fallback, using shallow copy',
+      { error }
+    )
     return isArray(value)
       ? ([...value] as T)
       : ({
@@ -84,6 +90,10 @@ export function createLocalStorageJsonStore<T>({
       const parsed = JSON.parse(raw)
       return normalize ? normalize(parsed) : (parsed as T)
     } catch (error) {
+      localStorageJsonStoreLog.warn(
+        readErrorMessage ?? 'localStorage JSON read failed, using fallback',
+        { key, error }
+      )
       logStorageError(log, readErrorLevel, readErrorMessage, key, error)
       return resolveFallback(fallback)
     }
@@ -93,6 +103,10 @@ export function createLocalStorageJsonStore<T>({
     try {
       resolveStorage(storageOverride ?? storage).setItem(key, JSON.stringify(value))
     } catch (error) {
+      localStorageJsonStoreLog.warn(
+        writeErrorMessage ?? 'localStorage write failed',
+        { key, error }
+      )
       logStorageError(log, writeErrorLevel, writeErrorMessage, key, error)
     }
   }
@@ -107,6 +121,10 @@ export function createLocalStorageJsonStore<T>({
     try {
       resolveStorage(storageOverride ?? storage).removeItem(key)
     } catch (error) {
+      localStorageJsonStoreLog.warn(
+        removeErrorMessage ?? 'localStorage remove failed',
+        { key, error }
+      )
       logStorageError(log, removeErrorLevel, removeErrorMessage, key, error)
     }
   }
@@ -119,8 +137,6 @@ export function createLocalStorageJsonStore<T>({
   }
 }
 
-export function normalizeLocalStorageBooleanFlag(value: unknown): boolean {
-  return value === true
-}
+export const normalizeLocalStorageBooleanFlag = isTrue
 
 export type { StorageLike }

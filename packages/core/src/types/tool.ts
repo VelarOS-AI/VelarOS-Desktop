@@ -35,9 +35,9 @@ export type ToolCategoryDomainId =
   | 'system'
 
 export interface ToolCategoryOsDefinition {
-  /** Product-domain grouping for ToolOS v2. This is not a permission boundary. */
+  /** `ToolOS` v2 的产品域分组。这不是权限边界。 */
   domain: ToolCategoryDomainId
-  /** Coarse state AI should reason about before looking at per-page runtime gates. */
+  /** AI 在查看每页运行态门控前应考虑的粗粒度状态。 */
   defaultState: ToolOsState
 }
 
@@ -217,8 +217,8 @@ export interface ToolExposurePolicy {
   /** 同 tier 内的稳定排序；数字越小越优先。 */
   rank?: number
   /**
-   * 运行态内核工具：已授权时始终直接暴露完整 schema，不参与普通工具页 maxToolCount 裁剪。
-   * 适用于 tool_map/tool_find/tool_page/tool_read/tool_replace 和 tool_reflect 这类工具空间启动盘；其它 profile 级 resident 工具通过 profiles[].alwaysResident 预留。
+   * 运行态内核工具：已授权时始终直接暴露完整 `schema`，不参与普通工具页 `maxToolCount` 裁剪。
+   * 适用于 `tool_map`/`tool_find`/`tool_page`/`tool_read`/`tool_replace` 和 `tool_reflect` 这类工具空间启动盘；其它 `profile` 级常驻工具通过 `profiles[].alwaysResident` 预留。
    */
   alwaysResident?: boolean
   /** 针对某个运行模式的直接暴露/排序覆盖。 */

@@ -128,7 +128,7 @@ class AgentRunner {
   private readonly workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
   /** 工具使用的浏览器运行时 API。 */
   private readonly browserRuntime: ToolBrowserRuntimeApi
-  /** Host/system command sandbox lifecycle. */
+  /** 宿主/系统命令沙盒生命周期。 */
   private readonly hostSandboxService = new HostExecutionSandboxService()
   /** 每次执行开始时读取系统/聊天配置。 */
   private readonly configService: ConfigService
@@ -258,14 +258,12 @@ class AgentRunner {
         }
       )
       const orchestrator =
-        config.orchestratorMode === 'on'
-          ? createOrchestratorRuntimeState({
+        optionalWhen((config.orchestratorMode === 'on'), (createOrchestratorRuntimeState({
               mode: 'on',
               phase: 'Discovery',
               phaseRunId: `solo:${sessionId}:${randomUUID()}`,
               workUnitId: 'solo-work-unit-1',
-            })
-          : undefined
+            })))
       // 角色配置解析决定主 Agent 允许暴露给模型的工具和角色提示。
       const resolution = this.primaryAgentProfile.resolve({
         browserModeActive,
@@ -358,7 +356,7 @@ class AgentRunner {
         // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
         const history: ModelMessage[] = [...messages]
         // 普通模式保留整次执行的墙钟兜底；目标模式由用户显式选择，不因时间预算提前中止。
-        if (config.goalMode !== true) {
+        if (!isTrue(config.goalMode)) {
           executionTimers.after(
             DefaultExecutionWallClockDeadlineMs,
             () => {
@@ -409,7 +407,7 @@ class AgentRunner {
       } finally {
         // 执行结束后按本轮最新集合覆盖授权注册表；空集合表示清掉旧授权。
         const approvedNow = codingSession.getSessionApprovedToolCategories()
-        if (approvedNow.length > 0) {
+        if (!approvedNow.isEmpty) {
           this.sessionApprovalRegistry.set(
             approvalRegistryKey,
             new Set<ToolCategoryId>(approvedNow)

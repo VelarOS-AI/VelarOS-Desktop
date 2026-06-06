@@ -212,6 +212,31 @@ test('allocator calls advisor every turn with full uncompressed catalog payload'
   assert.ok(plan.grantedToolNames.includes('web_search'))
 })
 
+test('allocator records advisor fallback message for structured non-Error throws', async () => {
+  const allocator = new SessionToolAllocator({
+    advisor: () => {
+      throw { message: 'advisor structured failure' }
+    },
+  })
+
+  const plan = await allocator.plan({
+    turn: 1,
+    latestUserText: '继续',
+    requests: [],
+    runtimeToolCategories,
+    enabledToolCategoryIds: ['general'],
+    allowedToolCategoryIds: ['general', 'workspace-inspect', 'workspace-edit', 'web'],
+    hasWorkspaceRoot: true,
+  })
+
+  assert.deepEqual(plan.advisor, {
+    called: true,
+    message: '工具分配器 advisor 调用失败，已退回确定性策略。',
+    error: 'advisor structured failure',
+  })
+  assert.deepEqual(plan.grantedToolNames, plan.baselineToolNames)
+})
+
 test('allocator lets advisor inspect catalog-only tools without granting unavailable runtime tools', async () => {
   const allocator = new SessionToolAllocator({
     advisor: (input) => {

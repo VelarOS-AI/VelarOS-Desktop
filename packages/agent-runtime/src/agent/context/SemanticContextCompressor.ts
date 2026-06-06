@@ -68,27 +68,28 @@ interface ParsedCompressionJson {
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+  return Boolean(value) && isPlainObject(value)
 }
 
 function readStringArray(record: Record<string, unknown>, key: keyof ParsedCompressionJson): string[] {
   const value = record[key]
 
-  if (!Array.isArray(value)) return []
+  if (!isArray(value)) return []
 
-  return value.filter((entry): entry is string => typeof entry === 'string')
+  return value.filter((entry): entry is string => isString(entry))
 }
 
-function parseCompressionJson(text: string): ParsedCompressionJson | null {
+function parseCompressionJson(text: string): Nullable<ParsedCompressionJson> {
   let parsed: unknown
 
   try {
     parsed = JSON.parse(text)
-  } catch {
+  } catch (error) {
+    Log.tag('SemanticContextCompressor').warn('semantic compression JSON parse failed, skipping payload', { error })
     return null
   }
 
-  if (!isPlainRecord(parsed) || typeof parsed.summary !== 'string') return null
+  if (!isPlainRecord(parsed) || !isString(parsed.summary)) return null
 
   return {
     summary: parsed.summary.trim(),
@@ -106,7 +107,7 @@ function fallbackSummary(input: SemanticContextCompressInput, reason: string): S
   const summary = [
     'Deterministic context compression fallback.',
     `Older messages: ${input.olderMessages.length}.`,
-    retainedHandles.length > 0
+    !retainedHandles.isEmpty
       ? `Retained payload handles: ${retainedHandles.join(', ')}.`
       : 'Retained payload handles: none.',
   ].join('\n')
@@ -137,7 +138,7 @@ export class SemanticContextCompressor {
     const text = await this.options.summarize({ prompt, signal: input.signal })
     const parsed = parseCompressionJson(text)
 
-    if (!parsed || parsed.summary.length === 0) return fallbackSummary(input, 'model compression returned invalid JSON')
+    if (!parsed || parsed.summary.isEmpty) return fallbackSummary(input, 'model compression returned invalid JSON')
 
     if (parsed.summary.length > targetChars) return fallbackSummary(input, 'model compression exceeded target size')
 

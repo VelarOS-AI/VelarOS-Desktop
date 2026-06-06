@@ -25,20 +25,20 @@ interface SessionContextSnapshotForIndex {
 }
 
 /**
- * 构建单会话 **检索索引快照** {@link ChatContextRetrievalIndexSnapshot}。
+ * 构建单会话**检索索引快照** {@link ChatContextRetrievalIndexSnapshot}。
  *
  * ## 为何需要索引
- * history / terminal 搜索若每次全量读 messages + payloads + 扫 JSON，延迟高。
- * 索引预计算 searchableText、log/artifactReferences、evidence 列表，落盘后可 loadFresh。
+ * `history` / `terminal` 搜索若每次全量读 `messages` + `payloads` + 扫 `JSON`，延迟高。
+ * 索引预计算 `searchableText`、`log`/`artifactReferences`、`evidence` 列表，落盘后可 `loadFresh`。
  *
- * ## Handle 约定（与 PayloadReader 一致）
- * | 类型 | handleId 格式 | 解析方式 |
+ * ## `Handle` 约定（与 `PayloadReader` 一致）
+ * | 类型 | `handleId` 格式 | 解析方式 |
  * |------|---------------|----------|
- * | 消息 | `message:{index}` | messages[index] |
- * | 工具 | `tool:{toolCallId}` | toolResults[toolCallId] |
- * | 内容寻址 | `ctx-payload:{hash}` | toolResults 键或 payloadRef 匹配 |
+ * | 消息 | `message:{index}` | `messages[index]` |
+ * | 工具 | `tool:{toolCallId}` | `toolResults[toolCallId]` |
+ * | 内容寻址 | `ctx-payload:{hash}` | `toolResults` 键或 `payloadRef` 匹配 |
  *
- * 每 {@link ChatContextRetrievalService} 实例一个 Builder。
+ * 每 {@link ChatContextRetrievalService} 实例一个 `Builder`。
  */
 class ContextRetrievalIndexBuilder {
   /** 索引内 serializedResult 截断上限（仅影响 searchableText，非 retrieve 全文）。 */

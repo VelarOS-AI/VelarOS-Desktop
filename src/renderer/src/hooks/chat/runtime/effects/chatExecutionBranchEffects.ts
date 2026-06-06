@@ -64,9 +64,9 @@ export async function removeBranchWorktree(input: {
 /**
  * 切换会话活动工作区根。
  *
- * `user` scope（回 main 源根）会持久化 overview，让 activeRoot 落进 localStorage；
- * `branch-managed`（分支 worktree）**不**持久化——worktree 不在可选 roots 内，投影会把 activeRoot
- * 写成 null 反而清掉 main 记录。分支活动根在会话激活时由 reconcileBranchActiveRoot 据 activeBranchId 重建。
+ * `user` scope（回 `main` 源根）会持久化工作区概览，使 `activeRoot` 写入 `localStorage`；
+ * `branch-managed`（分支 `worktree`）**不**持久化——`worktree` 不在可选 `roots` 内，投影会把 `activeRoot`
+ * 写成 `null` 反而清掉 `main` 记录。分支活动根在会话激活时由 `reconcileBranchActiveRoot` 根据 `activeBranchId` 重建。
  */
 export async function setActiveWorkspaceRoot(
   sessionId: string,

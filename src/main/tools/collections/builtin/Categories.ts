@@ -40,6 +40,11 @@ import type {
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
+import {
+  buildFullToolReadDetails,
+  buildToolSchemaPreview,
+  readToolInputSchema,
+} from './ToolReadDetails'
 
 const ToolDiscoveryKindValues = ['tool', 'capability', 'plugin'] as const
 const ToolMapTargetToolRows = 32
@@ -1259,7 +1264,7 @@ function summarizeToolSpacePageRef(
   optionsOrIndex: { includeAccess?: boolean } | number = {}
 ) {
   const includeAccess =
-    typeof optionsOrIndex === 'number' ? true : optionsOrIndex.includeAccess !== false
+    isNumber(optionsOrIndex) ? true : (optionsOrIndex.includeAccess ?? true)
   return {
     id: card.id,
     kind: card.kind,
@@ -1274,7 +1279,7 @@ function summarizeToolSpacePageRef(
     nextAction: card.nextAction,
     resident: card.resident,
     reflectEligible: card.reflectEligible,
-    ...(includeAccess ? { access: summarizeToolAccessRef(card) } : {}),
+    access: optionalWhen(includeAccess, summarizeToolAccessRef(card)),
     reasons: card.reasons.map(summarizeReasonRef),
     activation: buildToolActivationRef(card),
     read: readRefForToolSpacePage(card),
@@ -1546,21 +1551,21 @@ function buildToolSpaceStatusSummary(cards: readonly ToolDiscoveryCard[]) {
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return isPlainObject(value)
 }
 
 function collectSchemaSearchText(value: unknown, output: string[], depth = 0): void {
   if (depth > 6 || output.length > 240) return
-  if (typeof value === 'string') {
+  if (isString(value)) {
     output.push(value)
     output.push(...splitIdentifierSearchTerm(value))
     return
   }
-  if (typeof value === 'number' || typeof value === 'boolean') {
+  if (isNumber(value) || isBoolean(value)) {
     output.push(String(value))
     return
   }
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     for (const item of value) {
       collectSchemaSearchText(item, output, depth + 1)
     }
@@ -1605,7 +1610,7 @@ function activationSearchText(card: ToolDiscoveryCard): string {
       ...dependency.reasonKeys,
     ]),
   ]
-    .filter((value): value is string => typeof value === 'string')
+    .filter((value): value is string => isString(value))
     .join(' ')
 }
 
@@ -1618,7 +1623,7 @@ function buildToolSearchScoreContext(
   const reverseActivationTextByName = new Map<string, string[]>()
 
   for (const card of cards) {
-    schemaTextById.set(card.id, schemaSearchText(readToolSchema(ctx, card)))
+    schemaTextById.set(card.id, schemaSearchText(readToolInputSchema(ctx, card)))
 
     const activation = buildToolActivationGuide(card)
     const activationText = activationSearchText(card)
@@ -1630,7 +1635,7 @@ function buildToolSearchScoreContext(
         ...dependency.pageIn
           .filter((pageId) => pageId.startsWith('tool:'))
           .map((pageId) => pageId.slice('tool:'.length)),
-      ].filter((toolName): toolName is string => typeof toolName === 'string')
+      ].filter((toolName): toolName is string => isString(toolName))
 
       for (const nextToolName of nextToolNames) {
         const existing = reverseActivationTextByName.get(nextToolName) ?? []
@@ -1827,7 +1832,7 @@ function toolMapParameterAdjustments(
 function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryCard[]) {
   const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
   const hasWorkspaceRoot = ctx.hasWorkspaceRoot?.() ?? true
-  const browserModeActive = ctx.isBrowserModeActive?.() ?? false
+  const browserModeActive = !!ctx.isBrowserModeActive?.()
   const workspaceRootTool = cards.find((card) => card.id === 'tool:workspace_roots')
   const showUserActionTool = cards.find((card) => card.id === 'tool:show_user_action_cards')
   const kernelTools = ResidentControlToolNames.map((name) => ({
@@ -1982,8 +1987,8 @@ export function mapToolDiscoveryCards(
       parentCategoryId: parentCategoryIdForCategory(categoryId),
       subCategoryIds,
       label: definition?.label ?? categoryId,
-      summary: definition?.description ?? null,
-      toolOs: definition?.toolOs ?? null,
+      summary: toNullable(definition?.description),
+      toolOs: toNullable(definition?.toolOs),
       statusSummary: buildToolSpaceStatusSummary(cards),
       childStatusSummary: subCategoryIds.isEmpty ? null : buildToolSpaceStatusSummary(childCards),
       capability: capability ? summarizeToolSpaceMapPage(capability) : null,
@@ -2056,52 +2061,6 @@ function isReflectEligibleToolCard(card: ToolDiscoveryCard): boolean {
   return isReflectEligibleToolSpacePage(card)
 }
 
-function readToolSchema(
-  ctx: ToolContext,
-  card: ToolDiscoveryCard
-): Nullable<{ profileId: string; description: string; schema: unknown }> {
-  if (card.kind !== 'tool' || !ctx.describeToolInputSchema) return null
-
-  return ctx.describeToolInputSchema(card.name)
-}
-
-function buildSchemaPreview(
-  card: ToolDiscoveryCard,
-  resolvedSchema: Nullable<{ profileId: string; description: string; schema: unknown }>,
-  requestedSurface: Nullable<string>
-) {
-  return {
-    schemaState: card.schemaState,
-    surface: resolvedSchema?.profileId ?? requestedSurface ?? null,
-    hasAuthoritativeSchema: isPresent(resolvedSchema),
-    note: isPresent(resolvedSchema)
-      ? 'inputSchema 为真实参数结构；执行仍受 toolOsState、activation.dependencies、插件、workspace root 和审批状态约束。'
-      : card.kind === 'tool'
-        ? '当前注册表未返回 inputSchema；不要猜参数，先确认工具注册或换入后使用真实工具 schema。'
-        : '非工具页没有 inputSchema；请读取其关联 tool 页。',
-  }
-}
-
-function buildFullToolReadDetails(
-  card: ToolDiscoveryCard,
-  resolvedSchema: Nullable<{ profileId: string; description: string; schema: unknown }>
-) {
-  const oneShotGuidance = card.reflectEligible
-    ? '需要偶发一次调用 loadable 工具时，先按 schema 构造参数再用 tool_reflect。'
-    : 'reflectEligible=false 时不要使用 tool_reflect；先 tool_replace page-in，下一轮直接调用真实工具。'
-  return {
-    aliases: card.aliases,
-    suitable: card.suitable,
-    forbidden: card.forbidden,
-    schemaDescription: resolvedSchema?.description ?? null,
-    readGuidance: [
-      'inputSchema 是参数契约；执行仍以 toolOsState 和 activation.dependencies 为准，permissions 仅表示底层能力/风险标签。',
-      oneShotGuidance,
-      '需要连续调用时，用 tool_replace page-in 后下一轮直接调用真实工具。',
-    ],
-  }
-}
-
 export function describeToolDiscoveryCards(
   ctx: ToolContext,
   input: z.output<typeof toolSpaceReadSchema>
@@ -2141,7 +2100,7 @@ export function describeToolDiscoveryCards(
     // 仍由执行策略控制，schema 只帮助模型正确构造后续 tool_reflect 或真实工具参数。
     const resolvedSchema =
       input.detail === 'schema_preview' || input.detail === 'full'
-        ? readToolSchema(ctx, card)
+        ? readToolInputSchema(ctx, card)
         : null
     const reflectEligible = isReflectEligibleToolCard(card)
 
@@ -2162,12 +2121,13 @@ export function describeToolDiscoveryCards(
       reasons: card.reasons,
       activation: buildToolActivationGuide(card),
       inputSchema: resolvedSchema?.schema,
-      schemaPreview:
-        input.detail === 'schema_preview' || input.detail === 'full'
-          ? buildSchemaPreview(card, resolvedSchema, input.surface ?? null)
-          : undefined,
-      fullDetails:
-        input.detail === 'full' ? buildFullToolReadDetails(card, resolvedSchema) : undefined,
+      schemaPreview: optionalWhenLazy(
+        input.detail === 'schema_preview' || input.detail === 'full',
+        () => buildToolSchemaPreview(card, resolvedSchema, toNullable(input.surface))
+      ),
+      fullDetails: optionalWhenLazy(input.detail === 'full', () =>
+        buildFullToolReadDetails(card, resolvedSchema)
+      ),
       nextAction: card.nextAction,
     })
   }
@@ -2594,13 +2554,25 @@ async function previewToolSpacePagesReplacement(
   return planToolSpaceReplacement(ctx, input, { apply: false })
 }
 
-export async function runToolSpace(ctx: ToolContext, input: z.output<typeof toolSpaceSchema>) {
-  if (input.op === 'find') return searchToolDiscoveryCards(ctx, input)
-  if (input.op === 'page') return pageToolDiscoveryCards(ctx, input)
-  if (input.op === 'map') return mapToolDiscoveryCards(ctx, input)
-  if (input.op === 'read') return describeToolDiscoveryCards(ctx, input)
+const ToolSpaceOpHandlers = {
+  find: searchToolDiscoveryCards,
+  page: pageToolDiscoveryCards,
+  map: mapToolDiscoveryCards,
+  read: describeToolDiscoveryCards,
+  replace: replaceToolSpacePages,
+} satisfies {
+  [K in z.output<typeof toolSpaceSchema>['op']]: (
+    ctx: ToolContext,
+    input: Extract<z.output<typeof toolSpaceSchema>, { op: K }>
+  ) => unknown
+}
 
-  return replaceToolSpacePages(ctx, input)
+export async function runToolSpace(ctx: ToolContext, input: z.output<typeof toolSpaceSchema>) {
+  const handler = ToolSpaceOpHandlers[input.op] as (
+    ctx: ToolContext,
+    input: z.output<typeof toolSpaceSchema>,
+  ) => unknown
+  return handler(ctx, input)
 }
 
 export async function runToolBatch(

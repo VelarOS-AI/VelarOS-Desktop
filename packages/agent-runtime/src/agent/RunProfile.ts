@@ -93,7 +93,7 @@ function resolveToolExposure(
     profileExpose: profilePolicy?.expose,
     rankBoost: profilePolicy?.rankBoost ?? 0,
     categoryRank,
-    alwaysResident: profilePolicy?.alwaysResident ?? exposure.alwaysResident === true,
+    alwaysResident: profilePolicy?.alwaysResident ?? isTrue(exposure.alwaysResident),
   }
 }
 
@@ -221,7 +221,7 @@ function resolveEffectiveMaxToolSchemaChars(input: {
 
   if (isNumber(input.profileMaxToolSchemaChars)) return input.profileMaxToolSchemaChars
 
-  return isNumber(input.dynamicMaxToolSchemaChars) ? input.dynamicMaxToolSchemaChars : null
+  return numberOrNull(input.dynamicMaxToolSchemaChars)
 }
 
 function applyRunProfileToolExposure(

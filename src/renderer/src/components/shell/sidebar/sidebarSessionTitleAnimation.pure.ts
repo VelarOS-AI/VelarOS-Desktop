@@ -50,7 +50,7 @@ export function buildSidebarSessionTitleAnimationFrames(
     })
   }
 
-  if (nextCharacters.length === 0) {
+  if (nextCharacters.isEmpty) {
     frames.push(getSidebarSessionTitleDoneFrame(''))
     return frames
   }

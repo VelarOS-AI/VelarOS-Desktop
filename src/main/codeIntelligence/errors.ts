@@ -12,5 +12,5 @@ export function codeIntelligenceError(
 
 export function isCodeIntelligenceError(error: unknown): error is AppError {
   const context = error instanceof AppError ? error.context : null
-  return typeof context?.codeIntelligence === 'string'
+  return isString(context?.codeIntelligence)
 }

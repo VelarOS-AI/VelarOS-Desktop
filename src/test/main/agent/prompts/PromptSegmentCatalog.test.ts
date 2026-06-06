@@ -42,6 +42,9 @@ const defaultGeneralToolCategory = createToolCategorySummary('general', '通用�
   'tool_reflect',
   'show_user_action_cards',
   'switch_run_profile',
+  'list_active_directives',
+  'upsert_active_directive',
+  'archive_active_directive',
   'search_conversation_history',
   'read_evidence',
   'read_tool_payload',
@@ -115,6 +118,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     executionPlanPreview: null,
     activeContextArtifacts: [],
     activeContextGovernanceReport: null,
+    sessionActiveDirectives: [],
     currentExecutionAdvice: null,
     browserModeProjectActivityCount: null,
     recentToolFailures: [],
@@ -185,11 +189,92 @@ test('createRuntimePromptSegments injects global visible execution and closure g
   assert.ok(devWorkbenchSegment)
 })
 
-test('createRuntimePromptSegments injects goal mode completion guidance when enabled', () => {
-  const registry = new PromptRegistry(createRuntimePromptSegments(createSnapshot({ goalMode: true })))
+test('createRuntimePromptSegments injects session active directives as high-priority user segment', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        sessionActiveDirectives: [
+          {
+            id: 'directive-1',
+            kind: 'requirement',
+            scope: 'session',
+            status: 'active',
+            sessionId: 'session-1',
+            title: '禁止开分支',
+            content: '不要在本 session 开新分支。',
+            metadata: { directive: true, directiveType: 'prohibition' },
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      } as Partial<RuntimePromptSnapshot>)
+    )
+  )
   const segment = registry
     .compose()
-    .dynamicParts.find((part) => part.id === 'runtime.goal-mode')
+    .dynamicParts.find((part) => part.id === 'runtime.session-active-directives')
+
+  assert.ok(segment)
+  assert.equal(segment.source, 'user')
+  assert.equal(segment.priority < 1000, true)
+  assert.match(segment.text, /Session 活跃约束/)
+  assert.match(segment.text, /禁止开分支/)
+  assert.match(segment.text, /不要在本 session 开新分支/)
+  assert.match(segment.text, /archive_active_directive/)
+})
+
+test('createRuntimePromptSegments keeps session active directives under tight prompt budgets', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        sessionActiveDirectives: [
+          {
+            id: 'directive-1',
+            kind: 'requirement',
+            scope: 'session',
+            status: 'active',
+            sessionId: 'session-1',
+            title: '禁止自动重建索引',
+            content: '不要自动批量重建索引。',
+            metadata: { directive: true, directiveType: 'prohibition' },
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      } as Partial<RuntimePromptSnapshot>)
+    )
+  )
+  const composed = registry.compose()
+  const segment = composed.dynamicParts.find(
+    (part) => part.id === 'runtime.session-active-directives'
+  )
+
+  assert.ok(segment)
+  assert.equal(segment.source, 'user')
+  assert.equal(segment.priority < 1000, true)
+})
+
+test('createRuntimePromptSegments injects active directive lifecycle guidance before directives exist', () => {
+  const registry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
+  const segment = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.session-active-directive-tools')
+
+  assert.ok(segment)
+  assert.match(segment.text, /upsert_active_directive/)
+  assert.match(segment.text, /archive_active_directive/)
+  assert.match(segment.text, /list_active_directives/)
+  assert.match(segment.text, /禁止/)
+  assert.match(segment.text, /不要再/)
+  assert.match(segment.text, /取消/)
+  assert.match(segment.text, /普通抱怨/)
+})
+
+test('createRuntimePromptSegments injects goal mode completion guidance when enabled', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ goalMode: true }))
+  )
+  const segment = registry.compose().dynamicParts.find((part) => part.id === 'runtime.goal-mode')
 
   assert.ok(segment)
   assert.match(segment.text, /目标模式/)

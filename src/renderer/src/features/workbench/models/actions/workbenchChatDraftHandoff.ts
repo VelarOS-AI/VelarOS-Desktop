@@ -35,7 +35,7 @@ function normalizeHandoff(value: unknown): Nullable<WorkbenchChatDraftHandoff> {
     id: parsed.id,
     prompt: parsed.prompt,
     actionRunId: isString(parsed.actionRunId) ? parsed.actionRunId : null,
-    agentSurfaceId: parsed.agentSurfaceId ?? null,
+    agentSurfaceId: toNullable(parsed.agentSurfaceId),
     developerContext: null,
     createdAt: parsed.createdAt,
   }

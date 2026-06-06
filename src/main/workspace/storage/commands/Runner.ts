@@ -474,7 +474,7 @@ class CommandRunner {
         cwd,
         startedAt,
         background,
-        sessionId: sessionId ?? undefined,
+        sessionId: toOptional(sessionId),
       })
     } catch (error) {
       log.warn('failed to record workspace command start', error)

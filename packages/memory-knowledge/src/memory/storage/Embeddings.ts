@@ -113,8 +113,8 @@ class Embeddings {
   /** 只有用户动作或回答生成链路进入的显式上下文才允许生成 embedding。 */
   private isEmbeddingGenerationAllowed(): boolean {
     return (
-      this.configStore.isManualEmbeddingAllowed?.() === true ||
-      this.configStore.isAnswerEmbeddingAllowed?.() === true
+      isTrue(this.configStore.isManualEmbeddingAllowed?.()) ||
+      isTrue(this.configStore.isAnswerEmbeddingAllowed?.())
     )
   }
 

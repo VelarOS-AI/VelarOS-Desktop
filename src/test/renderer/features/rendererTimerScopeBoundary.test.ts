@@ -18,11 +18,13 @@ const TimerBoundaryFiles = [
   'components/chat/conversation/layout/ChatConversationPane.tsx',
   'components/shell/sidebar/SidebarSessionRow.tsx',
   'features/chat/hooks/useChatConversationPaneLazyLoad.ts',
+  'features/workbench/components/codeGraph/CodeGraphCanvas.tsx',
   'hooks/ui/useScrollToBottom.ts',
 ] as const
 
 const RawTimerCallPattern =
   /\b(?:window\.)?(?:setTimeout|clearTimeout|requestAnimationFrame|cancelAnimationFrame)\s*\(/u
+const RawTimerCapabilityGuardPattern = /typeof\s+globalThis\.requestAnimationFrame\s*===\s*['"]function['"]/u
 
 test('selected renderer files route timers through TimerScope', () => {
   const violations = TimerBoundaryFiles.filter((relativePath) => {
@@ -32,4 +34,13 @@ test('selected renderer files route timers through TimerScope', () => {
   })
 
   assert.deepEqual(violations, [])
+})
+
+test('chat pane preload uses semantic timer capability guards', () => {
+  const source = readFileSync(
+    resolve(RendererDir, 'features/chat/hooks/useChatConversationPaneLazyLoad.ts'),
+    'utf8',
+  )
+
+  assert.equal(RawTimerCapabilityGuardPattern.test(source), false)
 })

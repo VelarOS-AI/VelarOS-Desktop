@@ -193,7 +193,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
     return {
       ...options,
-      ...(maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens ?? maxOutputTokens } : {}),
+      maxOutputTokens: optionalWhen(maxOutputTokens, options.maxOutputTokens ?? maxOutputTokens),
       providerOptions: reasoningOptions
         ? this.mergeProviderOptions(options.providerOptions, reasoningOptions)
         : options.providerOptions,

@@ -821,29 +821,29 @@ export interface StoredChatSession {
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   permissionApprovalMode?: SessionPermissionApprovalMode
-  selectedProvider?: Nullable<string>
+  selectedProvider?: LooseOptional<string>
   selectedModel?: string
   workspaceVersion?: number
   messages: ChatMessage[]
   messageRunMarkers?: unknown[]
   isStreaming?: boolean
   runtime?: Record<string, unknown>
-  contextView?: Nullable<ChatSessionContextView>
+  contextView?: LooseOptional<ChatSessionContextView>
   contextViewStore?: ChatSessionContextViewStore
   trace?: unknown[]
   turnContexts?: unknown[]
   workerThreads?: unknown[]
   checkpoints?: unknown
-  headSnapshot?: Nullable<Record<string, unknown>>
+  headSnapshot?: LooseOptional<Record<string, unknown>>
   branches?: unknown[]
   activeBranchId?: string
-  workspaceSourceRoot?: Nullable<string>
+  workspaceSourceRoot?: LooseOptional<string>
   messagePaging?: LooseOptional<ChatMessagePaging>
 }
 
 export interface ChatSessionStateSaveSnapshot {
   version: 3
-  /** StoredChatSession metadata with timeline message arrays removed. */
+  /** 已移除时间线消息数组的 `StoredChatSession` 元数据。 */
   session: Record<string, unknown>
   timelines: ChatSessionStateTimelineSnapshot[]
 }

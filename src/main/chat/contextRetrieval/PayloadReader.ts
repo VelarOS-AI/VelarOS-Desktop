@@ -28,22 +28,22 @@ interface ResolvedToolPayload {
 }
 
 /**
- * 按 **handle** 从会话工作区解析并展开 payload 正文。
+ * 按 **`handle`** 从会话工作区解析并展开 `payload` 正文。
  *
- * ## Handle 路由（{@link ChatContextRetrievalService.retrieveContextPayload}）
+ * ## `Handle` 路由（{@link ChatContextRetrievalService.retrieveContextPayload}）
  * | 前缀 | 方法 | 数据来源 |
  * |------|------|----------|
- * | `tool:` | retrieveToolPayload | payloadStore.toolResults |
- * | `ctx-payload:` | retrieveToolPayload | 内容寻址键 / payloadRef |
- * | `message:` | retrieveMessagePayload | stateStore.messages[index] |
+ * | `tool:` | `retrieveToolPayload` | `payloadStore.toolResults` |
+ * | `ctx-payload:` | `retrieveToolPayload` | 内容寻址键 / `payloadRef` |
+ * | `message:` | `retrieveMessagePayload` | `stateStore.messages[index]` |
  *
- * ## 工具 payload 展开顺序
- * 1. resolveToolPayload 定位存储条目
- * 2. 再次 collectReferenced*（与索引 build 一致，应对索引 stale）
- * 3. ReferenceReader 读盘日志/artifact
- * 4. 按是否有引用分配 maxChars 预算，拼接 content
+ * ## 工具 `payload` 展开顺序
+ * 1. `resolveToolPayload` 定位存储条目
+ * 2. 再次 `collectReferenced*`（与索引 `build` 一致，应对索引 `stale`）
+ * 3. `ReferenceReader` 读盘日志/`artifact`
+ * 4. 按是否有引用分配 `maxChars` 预算，拼接 `content`
  *
- * 每 Service 实例一个 PayloadReader。
+ * 每 `Service` 实例一个 `PayloadReader`。
  */
 class ContextRetrievalPayloadReader {
   /** handle 前缀：按 toolCallId 寻址，如 `tool:abc-123`。 */
@@ -58,11 +58,11 @@ class ContextRetrievalPayloadReader {
   ) {}
 
   /**
-   * 从 Context OS evidence 记录推断后续 retrieve 用的 handle。
+   * 从 `Context OS` `evidence` 记录推断后续 `retrieve` 用的 `handle`。
    *
-   * - fullPayloadRef 已是 `tool:` / `ctx-payload:` → 原样返回
-   * - 否则若有 toolCallId → `tool:{toolCallId}`
-   * - 否则 null（readEvidence 仍返回 excerpt，但无 payloadHandleId）
+   * - `fullPayloadRef` 已是 `tool:` / `ctx-payload:` → 原样返回
+   * - 否则若有 `toolCallId` → `tool:{toolCallId}`
+   * - 否则 `null`（`readEvidence` 仍返回 `excerpt`，但无 `payloadHandleId`）
    */
   public resolveEvidencePayloadHandle(evidence: ChatContextEvidenceRecord): LooseOptional<string> {
     if (
@@ -168,7 +168,7 @@ class ContextRetrievalPayloadReader {
         toolCallId,
         payloadRef,
         storageKey,
-        hash: payload.hash ?? null,
+        hash: toNullable(payload.hash),
         retrievalScopeId: input.retrievalScopeId,
         referencedLogs: logSnippets.map((snippet) => ({
           path: snippet.path,
@@ -210,7 +210,7 @@ class ContextRetrievalPayloadReader {
             payload,
             storageKey: toolCallId,
             toolCallId,
-            payloadRef: payload.payloadRef ?? null,
+            payloadRef: toNullable(payload.payloadRef),
           }
         : null
     }
@@ -221,7 +221,7 @@ class ContextRetrievalPayloadReader {
     if (directPayload) return {
         payload: directPayload,
         storageKey: handleId,
-        toolCallId: directPayload.toolCallId ?? null,
+        toolCallId: toNullable(directPayload.toolCallId),
         payloadRef: directPayload.payloadRef ?? handleId,
       }
 

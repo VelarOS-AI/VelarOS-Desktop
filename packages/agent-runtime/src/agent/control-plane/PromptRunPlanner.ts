@@ -55,7 +55,7 @@ class PromptRunPlanner {
       internalReminders,
     }
 
-    if (typeof maxSystemPromptChars === 'number' && Number.isFinite(maxSystemPromptChars)) {
+    if (isFiniteNumber(maxSystemPromptChars)) {
       prompt.promptBudget = {
         profile: input.runProfile,
         maxChars: maxSystemPromptChars,
@@ -75,7 +75,7 @@ class PromptRunPlanner {
     pageFaults: readonly ToolPageFault[]
     recovery?: RecoveryRunPlan
   }): Nullable<string> {
-    if (input.pageFaults.length === 0 || !input.recovery) return null
+    if (input.pageFaults.isEmpty || !input.recovery) return null
 
     const faultText = input.pageFaults
       .map((fault) => {

@@ -124,7 +124,7 @@ export function restoreSessionToHead(
     ...session,
     ...clearedRuntimeFields(session),
     messages: head.messages,
-    messagePaging: head.messagePaging ?? null,
+    messagePaging: toNullable(head.messagePaging),
     messageRunMarkers: head.messageRunMarkers,
     trace: head.trace,
     turnContexts: head.turnContexts,

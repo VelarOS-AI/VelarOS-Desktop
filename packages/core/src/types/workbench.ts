@@ -139,7 +139,7 @@ export interface WorkbenchProjectAiIndexStatus {
   sourceRootCount: number
   languages: string[]
   /** 可选：CodeGraph / 代码智能后端诊断（additive，旧 renderer 可忽略）。 */
-  codeIndex?: Nullable<WorkbenchProjectAiCodeIndexDiagnostics>
+  codeIndex?: LooseOptional<WorkbenchProjectAiCodeIndexDiagnostics>
 }
 
 export interface WorkbenchProjectAiIndexStatusChangedEvent {

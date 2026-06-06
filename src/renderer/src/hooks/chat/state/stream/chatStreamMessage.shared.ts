@@ -6,7 +6,7 @@ import { genId } from '../session/chatSessionState'
 type ChatMessageRunScope = Pick<ChatMessage, 'runId' | 'turnId'>
 
 function isNonBlank(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
+  return isNonBlankString(value)
 }
 
 function resolveLatestRunScope(session: ChatSession): ChatMessageRunScope {

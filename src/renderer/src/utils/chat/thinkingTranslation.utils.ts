@@ -50,7 +50,7 @@ export function detectThinkingTextLanguage(text: string): ThinkingTextLanguage {
 }
 
 export function shouldOfferThinkingTranslation(text: string, locale: AppLocale): boolean {
-  if (text.trim().length === 0) return false
+  if (text.isBlank) return false
 
   const language = detectThinkingTextLanguage(text)
   if (language === 'neutral') return false
@@ -66,8 +66,7 @@ export function hasThinkingTranslationForLocale(
 ): boolean {
   return (
     block.translatedLocale === locale &&
-    typeof block.translatedText === 'string' &&
-    block.translatedText.trim().length > 0
+    isNonBlankString(block.translatedText)
   )
 }
 
@@ -75,7 +74,7 @@ export function isThinkingTranslationVisible(
   block: ThinkingBlock,
   locale: AppLocale
 ): boolean {
-  return block.translationVisible === true && hasThinkingTranslationForLocale(block, locale)
+  return isTrue(block.translationVisible) && hasThinkingTranslationForLocale(block, locale)
 }
 
 export function getThinkingBlockDisplayText(block: ThinkingBlock, locale: AppLocale): string {

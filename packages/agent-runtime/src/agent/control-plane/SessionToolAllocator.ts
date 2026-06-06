@@ -1,3 +1,4 @@
+import { AppError } from '@velaros/core/error'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
 type ToolAllocatorOperation =
@@ -87,9 +88,11 @@ interface ToolAllocatorAdvisorResult {
   message?: string
 }
 
+type ToolAllocatorAdvisorOutput = LooseOptional<ToolAllocatorAdvisorResult>
+
 type ToolAllocatorAdvisor = (
   input: ToolAllocatorAdvisorInput
-) => Promise<ToolAllocatorAdvisorResult | null | undefined> | ToolAllocatorAdvisorResult | null | undefined
+) => Promise<ToolAllocatorAdvisorOutput> | ToolAllocatorAdvisorOutput
 
 interface ToolAllocatorAdvisorState {
   called: boolean
@@ -259,11 +262,12 @@ class SessionToolAllocator {
             }))
           )
         }
-      } else if (!requestedCategories.length) {
         continue
-      } else {
-        this.unresolvedRequestCounts.delete(this.buildRequestSignature(request))
       }
+
+      if (requestedCategories.isEmpty) continue
+
+      this.unresolvedRequestCounts.delete(this.buildRequestSignature(request))
     }
 
     for (const categoryId of advisorResult?.grantedCategoryIds ?? []) {
@@ -398,17 +402,18 @@ class SessionToolAllocator {
 
   private async invokeAdvisor(
     input: ToolAllocatorAdvisorInput
-  ): Promise<{ result: ToolAllocatorAdvisorResult | null; state: ToolAllocatorAdvisorState }> {
+  ): Promise<{ result: Nullable<ToolAllocatorAdvisorResult>; state: ToolAllocatorAdvisorState }> {
     if (!this.advisor) {
       return { result: null, state: { called: false } }
     }
     try {
-      const result = (await this.advisor(input)) ?? null
+      const result = toNullable(await this.advisor(input))
+      const message = toNullable(result?.message)
       return {
         result,
         state: {
           called: true,
-          ...(result?.message ? { message: result.message } : {}),
+          message: toOptional(message),
         },
       }
     } catch (error) {
@@ -417,7 +422,7 @@ class SessionToolAllocator {
         state: {
           called: true,
           message: '工具分配器 advisor 调用失败，已退回确定性策略。',
-          error: error instanceof Error ? error.message : String(error),
+          error: AppError.getMessage(error),
         },
       }
     }
@@ -453,7 +458,7 @@ class SessionToolAllocator {
     runtimeCategoryMap: ReadonlyMap<ToolCategoryId, readonly TTool[]>
     allowedCategoryIds: ReadonlySet<ToolCategoryId>
     hasWorkspaceRoot: boolean
-  }): ToolAllocatorDeniedRequest | null {
+  }): Nullable<ToolAllocatorDeniedRequest> {
     if (!input.allowedCategoryIds.has(input.categoryId)) {
       return {
         operation: input.operation,
@@ -521,14 +526,14 @@ class SessionToolAllocator {
       return input.fuse.message ?? '工具申请已熔断。'
     }
     const granted = uniqueToolCategoryIds(input.grantedCategoryIds)
-    if (!granted.length && !input.deniedRequests.length) {
+    if (granted.isEmpty && input.deniedRequests.isEmpty) {
       return '工具分配器保留基础驻留工具，本轮没有额外发放。'
     }
     const parts: string[] = []
-    if (granted.length) {
+    if (!granted.isEmpty) {
       parts.push(`已发放工具分类：${granted.join(', ')}。`)
     }
-    if (input.deniedRequests.length) {
+    if (!input.deniedRequests.isEmpty) {
       parts.push(
         `未发放：${input.deniedRequests
           .map((item) => `${item.categoryId}/${item.code}`)

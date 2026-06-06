@@ -93,7 +93,7 @@ class KnowledgeChunks {
     const symbols = extractSymbols(knowledge.path, knowledge.content)
       .sort((left, right) => left.line - right.line || left.column - right.column)
     const sections =
-      symbols.length > 0
+      !symbols.isEmpty
         ? this.buildCodeSections(lines, symbols)
         : this.buildFallbackCodeSections(lines)
 

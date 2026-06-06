@@ -22,6 +22,22 @@ import type {
 } from '../../../main/storage/chat/ContextRetrievalIndexStore'
 import type { ChatContextEvidenceRecord, ChatMessage } from '../../../shared/types'
 
+function createEmptyRetrievalIndex(sessionId: string): ChatContextRetrievalIndexSnapshot {
+  return {
+    version: 1,
+    sessionId,
+    builtAt: Date.now(),
+    sourceFingerprint: {
+      stateMtimeMs: 1,
+      payloadMtimeMs: 1,
+      payloadFingerprint: 'empty',
+    },
+    messages: [],
+    toolPayloads: [],
+    evidence: [],
+  }
+}
+
 test('ChatContextRetrievalService retrieves tool payloads and flags repeated handles', async () => {
   const service = new ChatContextRetrievalService(
     {
@@ -176,6 +192,47 @@ test('ChatContextRetrievalService scopes repeated retrieval warnings by executio
   assert.equal(secondSameExecution.repeated, true)
   assert.equal(firstNextExecution.repeated, false)
   assert.equal(firstNextExecution.retrievalCount, 1)
+})
+
+test('ChatContextRetrievalService bounds in-memory retrieval bookkeeping', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any,
+    undefined,
+    {
+      maxRetrievalCountEntries: 3,
+    }
+  )
+
+  for (let index = 0; index < 8; index += 1) {
+    await service.retrieveContextPayload({
+      sessionId: 'session-1',
+      handleId: `unknown:${index}`,
+      retrievalScopeId: `execution-${index}`,
+      reason: 'exercise bounded retrieval count state',
+    })
+  }
+
+  const retrievalCounts = (service as unknown as { retrievalCounts: { size: number } }).retrievalCounts
+  assert.equal(retrievalCounts.size, 3)
+
+  const repeated = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'unknown:7',
+    retrievalScopeId: 'execution-7',
+    reason: 'repeat newest bounded key',
+  })
+  assert.equal(repeated.repeated, true)
+  assert.equal(repeated.retrievalCount, 2)
 })
 
 test('ChatContextRetrievalService expands internal command log references', async () => {
@@ -662,6 +719,46 @@ test('ChatContextRetrievalService warns on repeated scoped history searches and 
   assert.ok((diagnostics?.recentQueries.at(-1)?.scoreStats.average ?? 0) > 0)
 })
 
+test('ChatContextRetrievalService bounds query counts and index telemetry', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any,
+    {
+      loadFresh: async (sessionId) => createEmptyRetrievalIndex(sessionId),
+      save: async () => undefined,
+    },
+    {
+      maxIndexBuildTelemetrySessions: 2,
+      queryTrace: {
+        maxQueryCountEntries: 2,
+      },
+    }
+  )
+
+  for (let index = 0; index < 6; index += 1) {
+    await service.searchConversationHistory({
+      sessionId: `session-${index}`,
+      query: `unique bounded query ${index}`,
+    })
+  }
+
+  const internals = service as unknown as {
+    indexBuildTelemetryBySession: { size: number }
+    queryTraceStore: { queryCounts: { size: number } }
+  }
+  assert.equal(internals.indexBuildTelemetryBySession.size, 2)
+  assert.equal(internals.queryTraceStore.queryCounts.size, 2)
+})
+
 test('ChatContextRetrievalService ranks history by path, symbols, errors, and recency', async () => {
   const service = new ChatContextRetrievalService(
     {
@@ -789,6 +886,61 @@ test('ChatContextRetrievalService searches referenced terminal output', async ()
     assert.equal(result.items[0]?.handleId, 'tool:tool-terminal')
     assert.ok(result.items[0]?.matchReasons.includes('错误指纹'))
     assert.match(result.items[0]?.snippet ?? '', /fatal context os regression/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('ChatContextRetrievalService reuses terminal log reads across payloads', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-context-terminal-cache-'))
+  const logPath = join(dir, 'vela-command-terminal-cache.log')
+  await writeFile(logPath, 'compile ok\nfatal shared terminal regression\n', 'utf-8')
+
+  try {
+    const service = new ChatContextRetrievalService(
+      {
+        loadSessionPayloads: async () => ({
+          sessionId: 'session-1',
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {
+            'tool-terminal-a': {
+              serializedResult: JSON.stringify({ logPath }),
+              displayResult: { logPath },
+            },
+            'tool-terminal-b': {
+              serializedResult: JSON.stringify({ logPath }),
+              displayResult: { logPath },
+            },
+          },
+        }),
+      } as any,
+      {
+        loadSessionMessages: async () => [],
+      } as any
+    )
+    const reader = (service as any).referenceReader
+    const originalReadReferencedLogs = reader.readReferencedLogs.bind(reader)
+    const readPaths: string[] = []
+    let readCalls = 0
+    reader.readReferencedLogs = async (references: Array<{ path: string }>, totalBudgetChars: number) => {
+      readCalls += 1
+      readPaths.push(...references.map((reference) => reference.path))
+      return originalReadReferencedLogs(references, totalBudgetChars)
+    }
+
+    const result = await service.searchTerminalOutput({
+      sessionId: 'session-1',
+      query: 'fatal shared regression',
+    })
+
+    assert.equal(readCalls, 1)
+    assert.deepEqual(readPaths, [logPath])
+    assert.equal(result.items.length, 2)
+    assert.deepEqual(
+      result.items.map((item) => item.handleId).sort(),
+      ['tool:tool-terminal-a', 'tool:tool-terminal-b']
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

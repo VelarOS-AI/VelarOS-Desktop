@@ -23,11 +23,11 @@ interface ManagedSnapshotSession {
 }
 
 /**
- * 主进程 **Stream Snapshot** 存储：支持 renderer 断线重连按 cursor 补发。
+ * 主进程 **Stream Snapshot** 存储：支持 `renderer` 断线重连按 `cursor` 补发。
  *
  * ## 为何需要
- * Chat_StreamDelta/Event 是 fire-and-forget IPC；若 renderer 刷新或 HMR，
- * 可通过 Chat_GetStreamSnapshots + afterSequence 拉取遗漏项。
+ * `Chat_StreamDelta`/`Event` 是 `fire-and-forget` `IPC`；若 `renderer` 刷新或 `HMR`，
+ * 可通过 `Chat_GetStreamSnapshots` + `afterSequence` 拉取遗漏项。
  *
  * ## 生命周期
  * ```
@@ -85,10 +85,10 @@ class ChatStreamSnapshotStore {
   }
 
   /**
-   * 按 cursor 批量返回 snapshot。
+   * 按 `cursor` 批量返回 `snapshot`。
    *
-   * @param cursors 指定 sessionId + afterSequence；省略则返回全部非空 session
-   * @returns 仅包含 isStreaming 或 items 非空的 snapshot（过滤已清空的无用项）
+   * @param cursors 指定 `sessionId` + `afterSequence`；省略则返回全部非空 `session`
+   * @returns 仅包含 `isStreaming` 或 `items` 非空的 `snapshot`（过滤已清空的无用项）
    */
   public getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
     const cursorMap = new Map<string, number>()

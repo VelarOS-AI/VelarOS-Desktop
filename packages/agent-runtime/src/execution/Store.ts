@@ -595,7 +595,7 @@ class ExecutionStore {
   }
 
   private resolveEventRetentionLimit(limit: number | undefined): number {
-    if (limit == null) return DEFAULT_EXECUTION_EVENT_RETENTION_LIMIT
+    if (!isPresent(limit)) return DEFAULT_EXECUTION_EVENT_RETENTION_LIMIT
     if (!Number.isFinite(limit) || limit < 1) {
       throw new Error('ExecutionStore eventRetentionLimit must be a positive number.')
     }
@@ -604,7 +604,7 @@ class ExecutionStore {
   }
 
   private resolveRecordRetentionLimit(limit: number | undefined): number {
-    if (limit == null) return DEFAULT_EXECUTION_RECORD_RETENTION_LIMIT
+    if (!isPresent(limit)) return DEFAULT_EXECUTION_RECORD_RETENTION_LIMIT
     if (!Number.isFinite(limit) || limit < 1) {
       throw new Error('ExecutionStore recordRetentionLimit must be a positive number.')
     }
@@ -698,8 +698,8 @@ class ExecutionStore {
       this.isExecutionTaskStatus(task.status) &&
       this.isFiniteNumber(task.createdAt) &&
       this.isFiniteNumber(task.updatedAt) &&
-      (task.startedAt === null || this.isFiniteNumber(task.startedAt)) &&
-      (task.completedAt === null || this.isFiniteNumber(task.completedAt)) &&
+      (isNull(task.startedAt) || this.isFiniteNumber(task.startedAt)) &&
+      (isNull(task.completedAt) || this.isFiniteNumber(task.completedAt)) &&
       this.isNullableString(task.result) &&
       this.isNullableString(task.error)
     )
@@ -738,11 +738,11 @@ class ExecutionStore {
   }
 
   private isNullableString(value: unknown): value is Nullable<string> {
-    return value === null || isString(value)
+    return isNull(value) || isString(value)
   }
 
   private isFiniteNumber(value: unknown): value is number {
-    return typeof value === 'number' && Number.isFinite(value)
+    return isFiniteNumber(value)
   }
 
   /** execution 终态判断。 */

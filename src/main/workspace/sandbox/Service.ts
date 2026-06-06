@@ -79,7 +79,7 @@ class WorkspaceSandboxService {
           env
         )
       ).sort()
-      const diff = changedPaths.length
+      const diff = !changedPaths.isEmpty
         ? await this.git.run(
           sandbox.root,
           ['diff', '--cached', '--binary', 'HEAD', '--'],
@@ -94,7 +94,7 @@ class WorkspaceSandboxService {
         baseCommit: sandbox.baseCommit,
         changedPaths,
         diff,
-        hasChanges: changedPaths.length > 0,
+        hasChanges: !changedPaths.isEmpty,
       }
     })
   }

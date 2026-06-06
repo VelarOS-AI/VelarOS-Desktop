@@ -388,14 +388,14 @@ class QueryTurn {
               rawFinishReasons: diagnostics.rawFinishReasons,
             }
           )
-        } else {
-          throw new AppError(
-            'MODEL_EMPTY_RESPONSE',
-            '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
-            undefined,
-            { turn: toNullable(args.turn) }
-          )
         }
+
+        throw new AppError(
+          'MODEL_EMPTY_RESPONSE',
+          '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
+          undefined,
+          { turn: toNullable(args.turn) }
+        )
       }
 
       this.log.info('model query turn end', {
@@ -465,7 +465,10 @@ class QueryTurn {
   private estimateSerializedChars(value: unknown): number {
     try {
       return JSON.stringify(value)?.length ?? String(value).length
-    } catch {
+    } catch (error) {
+      this.log.warn('estimateSerializedChars JSON.stringify failed, using string length fallback', {
+        error,
+      })
       return String(value).length
     }
   }

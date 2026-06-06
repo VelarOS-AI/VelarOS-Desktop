@@ -34,7 +34,7 @@ export interface CheckpointTravelOptions {
 }
 
 function resolveRestoreFiles(options?: CheckpointTravelOptions): boolean {
-  return options?.restoreFiles ?? false
+  return !!options?.restoreFiles
 }
 
 export interface UseChatExecutionCheckpointTravelParams {

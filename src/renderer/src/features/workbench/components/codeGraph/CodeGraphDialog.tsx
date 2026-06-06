@@ -55,7 +55,7 @@ export function CodeGraphDialog({
         await rendererIpc.workbench.getWorkbenchCodeGraph({
           projectRoot,
           mode,
-          centerPath: mode === 'local' ? (currentFilePath ?? undefined) : undefined,
+          centerPath: optionalWhen(mode === 'local', toOptional(currentFilePath)),
           depth,
           maxNodes: MAX_NODES,
         })
@@ -75,11 +75,11 @@ export function CodeGraphDialog({
   }, [loadGraph])
 
   const centerId = useMemo<Nullable<string>>(() => {
-    if (mode !== 'local' || !graph) return null
+    if (mode !== 'local' || !graph || !currentFilePath) return null
     const match = graph.nodes.find(
-      (node) => node.path === currentFilePath || node.path.endsWith(currentFilePath ?? '\u0000')
+      (node) => node.path === currentFilePath || node.path.endsWith(currentFilePath)
     )
-    return match?.id ?? null
+    return toNullable(match?.id)
   }, [graph, mode, currentFilePath])
 
   const handleSelectNode = useCallback(
@@ -109,7 +109,7 @@ export function CodeGraphDialog({
             className={styles.modeButton}
             data-active={mode === 'local'}
             disabled={!hasCenterFile}
-            title={hasCenterFile ? undefined : t('workbench.codeGraphLocalNeedsFile')}
+            title={optionalWhen(!hasCenterFile, t('workbench.codeGraphLocalNeedsFile'))}
             onClick={() => setMode('local')}
           >
             {t('workbench.codeGraphModeLocal')}

@@ -32,11 +32,11 @@ class EmbeddingChatProviderContext {
   }
 
   public isManualEmbeddingAllowed(): boolean {
-    return this.storage.getStore()?.manualEmbeddingAllowed === true
+    return isTrue(this.storage.getStore()?.manualEmbeddingAllowed)
   }
 
   public isAnswerEmbeddingAllowed(): boolean {
-    return this.storage.getStore()?.answerEmbeddingAllowed === true
+    return isTrue(this.storage.getStore()?.answerEmbeddingAllowed)
   }
 
   private runWith<T>(patch: EmbeddingChatProviderContextState, callback: () => T): T {

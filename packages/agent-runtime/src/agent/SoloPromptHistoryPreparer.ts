@@ -64,16 +64,10 @@ async function prepareSoloPromptHistory<
       input.history.length
     )
   ) {
-    const semantic = await input.loopHistory.semanticCompact({
+    const { loopHistory, toolContext, ...semanticCompactInput } = input
+    const semantic = await loopHistory.semanticCompact({
+      ...semanticCompactInput,
       mode: 'solo',
-      model: input.model,
-      systemPrompt: input.systemPrompt,
-      history: input.history,
-      turn: input.turn,
-      events: input.events,
-      contextUsageOptions: input.contextUsageOptions,
-      summarize: input.summarize,
-      signal: input.signal,
     })
     if (semantic.compacted) {
       predictedInputTokens = semantic.estimatedTokensAfter

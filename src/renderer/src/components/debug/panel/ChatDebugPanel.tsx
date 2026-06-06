@@ -36,7 +36,7 @@ interface ChatDebugPanelProps {
   showCloseButton?: boolean
   headerAction?: ReactNode
   turnContexts: ChatTurnContextSnapshot[]
-  lastContextUsageEstimate?: Nullable<ChatRuntimeContextUsageEstimate>
+  lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
   retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>

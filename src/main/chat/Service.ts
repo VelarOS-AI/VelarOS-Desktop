@@ -61,25 +61,25 @@ const AiSdkMaxRetries = 0
 const ThinkingTranslationMaxChars = 120_000
 
 /**
- * Chat 主进程**业务门面**（不注册 ipcMain，便于单测）。
+ * `Chat` 主进程**业务门面**（不注册 `ipcMain`，便于单测）。
  *
  * ## 分层
  * ```
  * ChatIpc（协议 + 窗口绑定）
- *   → ChatService（本类 handle*）
- *       → ExecutionCoordinator / ExecutionService / *Store / ContextRetrieval / SessionSearch
+ *   → ChatService（本类 `handle*`）
+ *       → ExecutionCoordinator / ExecutionService / `*Store` / `ContextRetrieval` / `SessionSearch`
  * ```
  *
  * ## 职责分组
  * | 分组 | 方法 | 委托 |
  * |------|------|------|
- * | 执行 | handleSend, handleAbort, handleProvide* | ExecutionCoordinator / ExecutionService |
- * | 上下文 | handleCompactContext | ExecutionCoordinator.compactContextView |
- * | 流 | handleGetStreamSnapshots | chatStreamSnapshotStore |
- * | 持久化 | handleSave* / handlePersist* / flushPendingWrites | StateStore / PayloadStore |
- * | 检索 | handleGetContextRetrieval*, handleSearchSessions | ContextRetrieval / SessionSearch |
- * | Active Context | handleList/Assess/Apply/Archive* | ActiveContextStore |
- * | 辅助 | handleTranslateThinking | 独立 streamText |
+ * | 执行 | `handleSend`, `handleAbort`, `handleProvide*` | `ExecutionCoordinator` / `ExecutionService` |
+ * | 上下文 | `handleCompactContext` | `ExecutionCoordinator.compactContextView` |
+ * | 流 | `handleGetStreamSnapshots` | `chatStreamSnapshotStore` |
+ * | 持久化 | `handleSave*` / `handlePersist*` / `flushPendingWrites` | `StateStore` / `PayloadStore` |
+ * | 检索 | `handleGetContextRetrieval*`, `handleSearchSessions` | `ContextRetrieval` / `SessionSearch` |
+ * | 活动上下文 | `handleList`/`Assess`/`Apply`/`Archive*` | `ActiveContextStore` |
+ * | 辅助 | `handleTranslateThinking` | 独立 `streamText` |
  */
 class ChatService {
   private readonly log = Log.tag('ChatService')
@@ -337,8 +337,18 @@ class ChatService {
    * 正常关窗路径已走 sendSync；此方法等待 ChatService 已启动的异步写入。
    */
   public async flushPendingWrites(): Promise<void> {
+    let firstError: unknown = null
     while (this.pendingWrites.size > 0) {
-      await Promise.all([...this.pendingWrites])
+      const results = await Promise.allSettled([...this.pendingWrites])
+      for (const result of results) {
+        if (result.status === 'rejected' && !firstError) {
+          firstError = result.reason
+        }
+      }
+    }
+
+    if (firstError) {
+      throw firstError
     }
   }
 

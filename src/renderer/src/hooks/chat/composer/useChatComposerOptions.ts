@@ -87,20 +87,12 @@ export function useChatComposerOptions({
       }),
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
-  const execution = useMemo(
-    (): ChatInputExecutionControl => ({
-      autoMemoryEnabled,
-      permissionApprovalMode,
-      onPermissionApprovalModeChange,
-      onAutoMemoryEnabledChange,
-    }),
-    [
-      onAutoMemoryEnabledChange,
-      onPermissionApprovalModeChange,
-      autoMemoryEnabled,
-      permissionApprovalMode,
-    ]
-  )
+  const execution: ChatInputExecutionControl = {
+    autoMemoryEnabled,
+    permissionApprovalMode,
+    onPermissionApprovalModeChange,
+    onAutoMemoryEnabledChange,
+  }
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
     if (providerModelOptions.isEmpty) return undefined
 

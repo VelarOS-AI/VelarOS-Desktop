@@ -4,8 +4,8 @@ import { chatStreamProtocol, type ChatStreamProtocol } from './ChatStreamProtoco
 import type { ChatStreamLifecyclePhase, ChatStreamLogEntry } from './types'
 
 /**
- * Renderer 消费侧：IPC 流 lifecycle、applied sequence dedupe、后台 pending 队列。
- * 不存 snapshot log（main 侧 {@link ChatStreamSessionLog} 负责）。
+ * 渲染进程消费侧：IPC 流生命周期、`applied sequence` 去重、后台待处理队列。
+ * 不存快照日志（主进程侧 {@link ChatStreamSessionLog} 负责）。
  */
 export class ChatStreamConsumer {
   readonly sessionId: string

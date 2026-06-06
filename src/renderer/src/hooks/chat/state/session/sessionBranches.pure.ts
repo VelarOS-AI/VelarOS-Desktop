@@ -98,7 +98,7 @@ function withLiveFromState(session: ChatSession, state: ConversationBranchState)
   return {
     ...session,
     messages: state.messages,
-    messagePaging: state.messagePaging ?? null,
+    messagePaging: toNullable(state.messagePaging),
     messageRunMarkers: state.messageRunMarkers,
     trace: state.trace,
     turnContexts: state.turnContexts,
@@ -263,7 +263,7 @@ export function divergeIntoNewBranch(
     worktreePath: null,
     state: {
       messages: head.messages,
-      messagePaging: head.messagePaging ?? null,
+      messagePaging: toNullable(head.messagePaging),
       messageRunMarkers: head.messageRunMarkers,
       trace: head.trace,
       turnContexts: head.turnContexts,
