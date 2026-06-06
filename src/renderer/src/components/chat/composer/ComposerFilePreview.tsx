@@ -1,11 +1,10 @@
-import { memo, useMemo } from 'react'
-import { XIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
-
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { memo, useMemo } from 'react'
+import { XIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
 
 import { ChatInputImageThumb } from './ChatInputImageThumb'
 import { formatChatInputFileSize } from './chatInputUtils'

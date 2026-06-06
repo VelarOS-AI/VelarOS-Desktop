@@ -1,58 +1,13 @@
-import { Result } from '@shared/result'
-import type { ChatAttachmentMeta, ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@shared/types'
 import { useMemoizedFn } from '@hooks/generic'
+import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
 import type { UseMonotonicAsyncRequestResult } from '@hooks/useMonotonicAsyncRequest'
 import {
   getChatMessageComposerDraftText,
   getChatMessageComposerRestorableAttachments,
 } from '@utils/chat/chatComposer.utils'
-import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('chat-page-composer-restore-message')
-
-async function restoreComposerAttachmentFile(
-  sessionId: string,
-  attachment: ChatAttachmentMeta
-): Promise<Nullable<File>> {
-  const path = attachment.path?.trim()
-
-  if (!path) return null
-
-  try {
-    const result = Result.unwrap(
-      await rendererIpc.chat.readLocalAttachmentFile({
-        sessionId,
-        path,
-        name: attachment.name,
-        mediaType: attachment.mediaType,
-        expectedSize: attachment.size,
-        expectedLastModified: attachment.lastModified,
-      })
-    )
-
-    const fileBuffer = new ArrayBuffer(result.data.byteLength)
-    new Uint8Array(fileBuffer).set(result.data)
-
-    const file = new File([fileBuffer], result.name, {
-      type: result.mediaType,
-      lastModified: Math.round(result.lastModified),
-    })
-
-    Object.defineProperty(file, 'path', {
-      configurable: true,
-      value: result.path,
-    })
-
-    return file
-  } catch (error) {
-    log.debug('恢复消息附件文件失败，跳过该附件', {
-      sessionId,
-      path,
-      error: String(error),
-    })
-    return null
-  }
-}
 
 interface ComposerDraftLike {
   replaceWithPrompt: (text: string) => void
@@ -86,9 +41,19 @@ export function useChatPageComposerRestoreMessage({
 
       const restoredFiles = (
         await Promise.all(
-          restorableAttachments.map((attachment) =>
-            restoreComposerAttachmentFile(sessionId, attachment)
-          )
+          restorableAttachments.map(async (attachment) => {
+            try {
+              const restored = await readLocalAttachmentFile(sessionId, attachment)
+              return restored?.file ?? null
+            } catch (error) {
+              log.debug('恢复消息附件文件失败，跳过该附件', {
+                sessionId,
+                path: attachment.path,
+                error: String(error),
+              })
+              return null
+            }
+          })
         )
       ).filter((file): file is File => !!file)
 

@@ -1,14 +1,11 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Label } from '@velaros/ui/primitives/display/Label'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 import type { ReactElement } from 'react'
-
-import {
-  Button,
-  Input,
-  Label,
-  Select,
-  SettingsPanelDialog,
-  Stack,
-  Textarea,
-} from '@velaros/ui'
 
 import type { MemoryDraft } from '@components/business/memory'
 import { useI18n } from '@/i18n'

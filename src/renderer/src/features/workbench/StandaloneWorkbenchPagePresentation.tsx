@@ -2,6 +2,11 @@
  * 独立工作台主界面拼装：左侧工具栏、文件/提交面板、编辑器、右侧工具、底部命令面板与各对话框。
  * 仅消费 `useWorkbenchPageContext` 的 model，DOM/CSS 与原 WorkbenchPage 逐字一致。
  */
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { type ReactElement } from 'react'
 import {
   FolderIcon,
@@ -12,19 +17,6 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  IconButton,
-  Paragraph,
-  Title,
-} from '@velaros/ui'
 
 import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
 import { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'

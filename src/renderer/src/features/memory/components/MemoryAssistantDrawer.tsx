@@ -1,7 +1,8 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
 import { type ReactElement, useEffect, useMemo } from 'react'
 import { SparkleIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
-
-import { IconButton, Text, Title } from '@velaros/ui'
 
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/ChatInput'
 import { useChat } from '@hooks/chat'

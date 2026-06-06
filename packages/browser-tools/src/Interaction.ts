@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type {
   BrowserPageNavigationOptions,
 } from '@velaros/core/types'
+import { isPresent } from '@velaros/core'
 import {
   renderParameterDescription as parameterDescription,
 } from '@velaros/core/utils/ToolDescription'
@@ -55,7 +56,7 @@ export const browserPerformTargetActionGuidedSchema = z
   })
   .superRefine((input, issueCtx) => {
     const hasTarget =
-      !!input.css || !!input.text || !!input.name || !Object.keys(input.attributes ?? {}).isEmpty
+      !!input.css || !!input.text || !!input.name || Object.keys(input.attributes ?? {}).length > 0
     if (!hasTarget) {
       issueCtx.addIssue({
         code: z.ZodIssueCode.custom,

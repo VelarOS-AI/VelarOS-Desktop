@@ -1,12 +1,11 @@
-import {
-  type CSSProperties,
-  type MouseEvent,
-  type ReactElement,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+import { type CSSProperties, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowsLeftRightIcon,
@@ -18,16 +17,6 @@ import {
   TreeStructureIcon,
 } from '@phosphor-icons/react'
 
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-
-import { useChat } from '@hooks/chat'
-import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
 import {
   activeCheckpointIndex,
   isTimeTraveling,
@@ -38,21 +27,20 @@ import {
 } from '@hooks/chat/state/session/sessionBranches.pure'
 import {
   branchHasChildren,
-  buildSessionBranchTree,
   canCreateBranchFrom,
-  resolveBranchCheckpoints,
   SessionBranchMaxDepth,
   SessionBranchMaxRetained,
-  type SessionBranchTreeNode,
 } from '@hooks/chat/state/session/sessionBranchTree.pure'
+import { useChatBranchControlViewModel } from '@hooks/chat/state/useChatBranchControlViewModel'
 import { StyleUtils } from '@utils/style/style.utils'
-import { buildStructureTreeLayout } from '@/components/tree/structureTreeLayout.pure'
 import { StructureTreeView } from '@/components/tree/StructureTreeView'
 import { useI18n } from '@/i18n'
 
-import { mapBranchTimelineLatestFirst } from './ChatBranchControl.pure'
+import { mapBranchTimelineLatestFirst, shouldShowBranchControl } from './ChatBranchControl.pure'
 
 import styles from '@/styles/components/chat/ChatBranchControl.module.css'
+
+export { shouldShowBranchControl }
 
 const cx = StyleUtils.bindCx(styles)
 const BranchPanelWidth = 160
@@ -67,226 +55,39 @@ function formatTimelineTime(timestamp: number): string {
   return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
-function toLayoutInput(node: SessionBranchTreeNode): {
-  id: string
-  data: SessionBranchTreeNode
-  children: Array<ReturnType<typeof toLayoutInput>>
-} {
-  return {
-    id: node.branch.id,
-    data: node,
-    children: node.children.map(toLayoutInput),
-  }
-}
-
-type NamePromptState =
-  | { kind: 'create'; sourceBranchId: string }
-  | { kind: 'rename'; branchId: string; initialName: string }
-
-interface BranchContextMenuState {
-  branchId: string
-  x: number
-  y: number
-}
-
 interface ChatBranchControlProps {
   variant?: 'composer' | 'topbar'
-}
-
-function isOverlayTarget(target: Nullable<EventTarget>, menuRef: Nullable<HTMLDivElement>): boolean {
-  if (!(target instanceof Node)) return false
-  return !!menuRef?.contains(target)
-}
-
-export function shouldShowBranchControl(session: {
-  checkpoints: { checkpoints: readonly unknown[] }
-  branches: readonly unknown[]
-  workspaceSourceRoot: unknown
-}): boolean {
-  const branchingSupported = isPresent(session.workspaceSourceRoot)
-  const showBranches = branchingSupported && !session.branches.isEmpty
-  return !session.checkpoints.checkpoints.isEmpty || (showBranches && session.branches.length > 1)
 }
 
 export function ChatBranchControl({
   variant = 'composer',
 }: ChatBranchControlProps = {}): Nullable<ReactElement> {
   const { t } = useI18n()
-  const {
-    currentSession,
-    isStreaming,
-    runtime,
-    travelToHead,
-    travelToCheckpoint,
-    sessionBranchActions,
-  } = useChat()
-  const {
-    createSessionBranch,
-    switchSessionBranch,
-    renameSessionBranch,
-    deleteSessionBranch,
-  } = sessionBranchActions
+  const viewModel = useChatBranchControlViewModel()
 
-  const [open, setOpen] = useState(false)
-  const [restoreFiles, setRestoreFiles] = useState(false)
-  const [selectedBranchId, setSelectedBranchId] = useState<Nullable<string>>(null)
-  const [contextMenu, setContextMenu] = useState<Nullable<BranchContextMenuState>>(null)
-  const [namePrompt, setNamePrompt] = useState<Nullable<NamePromptState>>(null)
-  const [nameDraft, setNameDraft] = useState('')
-  const contextMenuRef = useRef<HTMLDivElement>(null)
-  const namePromptRef = useRef<HTMLDivElement>(null)
+  if (!viewModel.visible) return null
 
-  useEffect(() => {
-    setSelectedBranchId(null)
-  }, [currentSession.id])
-
-  useEffect(() => {
-    if (!open) {
-      setSelectedBranchId(null)
-      setContextMenu(null)
-      setNamePrompt(null)
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!contextMenu) return
-    const dismissPointer = (event: Event): void => {
-      if (!(event instanceof PointerEvent) || event.button !== 0) return
-      if (isOverlayTarget(event.target, contextMenuRef.current)) return
-      if (namePromptRef.current?.contains(event.target as Node)) return
-      setContextMenu(null)
-    }
-    const dismissScroll = (): void => setContextMenu(null)
-    window.addEventListener('pointerdown', dismissPointer)
-    window.addEventListener('scroll', dismissScroll, true)
-    return () => {
-      window.removeEventListener('pointerdown', dismissPointer)
-      window.removeEventListener('scroll', dismissScroll, true)
-    }
-  }, [contextMenu])
-
-  const branches = currentSession.branches
-  const branchingSupported = isPresent(currentSession.workspaceSourceRoot)
-  const showBranches = branchingSupported && !branches.isEmpty
-  const detailBranchId = showBranches ? selectedBranchId : currentSession.activeBranchId
-  const showTimeline = isPresent(detailBranchId)
-  const selectedBranch = useMemo(
-    () =>
-      detailBranchId
-        ? toNullable(branches.find((branch) => branch.id === detailBranchId))
-        : null,
-    [branches, detailBranchId]
-  )
-  const isSelectedActive = detailBranchId === currentSession.activeBranchId
-  const selectedTimeline = useMemo(
-    () => (detailBranchId ? resolveBranchCheckpoints(currentSession, detailBranchId) : null),
-    [currentSession, detailBranchId]
-  )
-  const branchTree = useMemo(() => buildSessionBranchTree(branches), [branches])
-  const treeLayout = useMemo(
-    () =>
-      buildStructureTreeLayout(branchTree.map(toLayoutInput), {
-        horizontalSpacing: 22,
-        verticalSpacing: 30,
-        padding: 10,
-        nodeRadius: 5,
-      }),
-    [branchTree]
-  )
-
-  const locked =
-    isStreaming ||
-    runtime.status === 'running' ||
-    runtime.status === 'awaiting-confirmation' ||
-    runtime.status === 'awaiting-input'
-
-  useEffect(() => {
-    if (!selectedBranchId || branches.some((branch) => branch.id === selectedBranchId)) return
-    setSelectedBranchId(null)
-  }, [branches, selectedBranchId])
-
-  if (!shouldShowBranchControl(currentSession)) return null
-
-  const traveling = !!selectedTimeline && isSelectedActive && isTimeTraveling(selectedTimeline)
-  const timelineInteractive = !!selectedTimeline && isSelectedActive && !locked
-  const anchorLabel = isTimeTraveling(currentSession.checkpoints)
+  const anchorLabel = isTimeTraveling(viewModel.currentSession.checkpoints)
     ? `${t('chat.branchControlTitle')} · ${t('chat.checkpointTraveling', {
-        position: String(activeCheckpointIndex(currentSession.checkpoints) + 1),
-        total: String(currentSession.checkpoints.checkpoints.length),
+        position: String(activeCheckpointIndex(viewModel.currentSession.checkpoints) + 1),
+        total: String(viewModel.currentSession.checkpoints.checkpoints.length),
       })}`
     : t('chat.branchControlTitle')
-
-  const run = (action: () => Promise<void>): void => {
-    action().catch((error: unknown) => {
-      Log.tag('ChatBranchControl').warn('branch/time travel action failed', { error: String(error) })
-    })
-  }
-
-  const options = { restoreFiles }
-
-  const handleSelectBranchNode = (branchId: string): void => {
-    setSelectedBranchId((current) => current === branchId ? null : branchId)
-  }
-
-  const openContextMenu = (branchId: string, event: MouseEvent<SVGGElement>): void => {
-    setSelectedBranchId(null)
-    setContextMenu({ branchId, x: event.clientX, y: event.clientY })
-  }
-
-  const contextBranch = contextMenu
-    ? toNullable(branches.find((branch) => branch.id === contextMenu.branchId))
-    : null
-
-  const openCreatePrompt = (sourceBranchId: string): void => {
-    setContextMenu(null)
-    setNameDraft('')
-    setNamePrompt({ kind: 'create', sourceBranchId })
-  }
-
-  const openRenamePrompt = (branch: ConversationBranch): void => {
-    setContextMenu(null)
-    const displayName = getBranchDisplayName(branch)
-    setNameDraft(displayName)
-    setNamePrompt({ kind: 'rename', branchId: branch.id, initialName: displayName })
-  }
-
-  const submitNamePrompt = (): void => {
-    const normalized = nameDraft.replace(/\s+/g, ' ').trim()
-    if (normalized.isBlank || !namePrompt) return
-    if (namePrompt.kind === 'create') {
-      run(() => createSessionBranch(normalized, namePrompt.sourceBranchId))
-    } else {
-      renameSessionBranch(namePrompt.branchId, normalized)
-    }
-    setNamePrompt(null)
-    setNameDraft('')
-  }
-
-  const preventPopoverDismiss = (event: Event): void => {
-    const target = event.target
-    if (!(target instanceof Node)) return
-    if (
-      isOverlayTarget(target, contextMenuRef.current) ||
-      namePromptRef.current?.contains(target) ||
-      namePrompt
-    ) {
-      event.preventDefault()
-    }
-  }
+  const selectedTimeline = viewModel.selectedTimeline
 
   const renderContextMenu = (): Nullable<ReactElement> => {
-    if (!contextMenu || !contextBranch) return null
-    const branch = contextBranch
-    const isActive = branch.id === currentSession.activeBranchId
-    const forkLimit = canCreateBranchFrom(currentSession, branch.id)
+    if (!viewModel.contextMenu || !viewModel.contextBranch) return null
+    const branch = viewModel.contextBranch
+    const isActive = branch.id === viewModel.currentSession.activeBranchId
+    const forkLimit = canCreateBranchFrom(viewModel.currentSession, branch.id)
     const canDelete =
-      !locked && !isMainBranch(branch) && !isActive && !branchHasChildren(currentSession.branches, branch.id)
+      !viewModel.locked && !isMainBranch(branch) && !isActive && !branchHasChildren(viewModel.currentSession.branches, branch.id)
 
     return (
       <div
-        ref={contextMenuRef}
+        ref={viewModel.contextMenuRef}
         className={styles.contextMenu}
-        style={{ left: contextMenu.x, top: contextMenu.y }}
+        style={{ left: viewModel.contextMenu.x, top: viewModel.contextMenu.y }}
         onPointerDown={(event) => event.stopPropagation()}
         role="toolbar"
         aria-label={t('chat.branchControlTitle')}
@@ -294,12 +95,12 @@ export function ChatBranchControl({
         <button
           type="button"
           className={styles.menuIcon}
-          disabled={locked || isActive}
+          disabled={viewModel.locked || isActive}
           aria-label={t('chat.branchSwitch')}
           title={t('chat.branchSwitch')}
           onClick={() => {
-            setContextMenu(null)
-            run(() => switchSessionBranch(branch.id, options))
+            viewModel.setContextMenu(null)
+            viewModel.run(() => viewModel.switchSessionBranch(branch.id, viewModel.options))
           }}
         >
           <ArrowsLeftRightIcon size={14} weight="bold" />
@@ -307,7 +108,7 @@ export function ChatBranchControl({
         <button
           type="button"
           className={styles.menuIcon}
-          disabled={locked || !forkLimit.allowed}
+          disabled={viewModel.locked || !forkLimit.allowed}
           aria-label={t('chat.branchCreateChild')}
           title={
             forkLimit.allowed
@@ -318,17 +119,17 @@ export function ChatBranchControl({
                   ? t('chat.branchMaxCount', { max: String(SessionBranchMaxRetained) })
                   : t('chat.branchNotFound')
           }
-          onClick={() => openCreatePrompt(branch.id)}
+          onClick={() => viewModel.openCreatePrompt(branch.id)}
         >
           <PlusIcon size={14} weight="bold" />
         </button>
         <button
           type="button"
           className={styles.menuIcon}
-          disabled={locked}
+          disabled={viewModel.locked}
           aria-label={t('chat.branchRename')}
           title={t('chat.branchRename')}
-          onClick={() => openRenamePrompt(branch)}
+          onClick={() => viewModel.openRenamePrompt(branch)}
         >
           <PencilSimpleIcon size={14} weight="bold" />
         </button>
@@ -345,8 +146,8 @@ export function ChatBranchControl({
                 : t('chat.branchDeleteHasChildren')
           }
           onClick={() => {
-            setContextMenu(null)
-            run(() => deleteSessionBranch(branch.id))
+            viewModel.setContextMenu(null)
+            viewModel.run(() => viewModel.deleteSessionBranch(branch.id))
           }}
         >
           <TrashIcon size={14} weight="bold" />
@@ -358,15 +159,15 @@ export function ChatBranchControl({
   return (
     <>
       <AnchoredPopover
-        open={open}
-        onOpenChange={setOpen}
+        open={viewModel.open}
+        onOpenChange={viewModel.setOpen}
         className={styles.panel}
         side={variant === 'topbar' ? 'bottom' : 'top'}
         align="start"
         sideOffset={variant === 'topbar' ? 6 : 8}
         style={BranchPanelStyle}
         widthStrategy="content"
-        onInteractOutside={preventPopoverDismiss}
+        onInteractOutside={viewModel.preventPopoverDismiss}
         anchor={({ getAnchorProps }) => (
           <IconButton
             {...getAnchorProps<HTMLButtonElement>()}
@@ -375,7 +176,7 @@ export function ChatBranchControl({
             className={cx(
               'anchor',
               variant === 'topbar' && 'anchorTopBar',
-              isTimeTraveling(currentSession.checkpoints) && 'anchorTraveling'
+              isTimeTraveling(viewModel.currentSession.checkpoints) && 'anchorTraveling'
             )}
           >
             <TreeStructureIcon size={16} weight="bold" className={styles.anchorIcon} />
@@ -398,24 +199,24 @@ export function ChatBranchControl({
                 </span>
               </BubbleTooltip>
             </div>
-            {traveling ? <span className={styles.travelingBadge}>{t('chat.checkpointTravelingShort')}</span> : null}
+            {viewModel.traveling ? <span className={styles.travelingBadge}>{t('chat.checkpointTravelingShort')}</span> : null}
           </div>
 
           <div className={styles.panelBody}>
-            {showBranches ? (
+            {viewModel.showBranches ? (
               <div className={styles.canvasColumn}>
                 <StructureTreeView
                   className={styles.structureTree}
-                  layout={treeLayout}
-                  activeNodeId={currentSession.activeBranchId}
-                  selectedNodeId={selectedBranchId ?? ''}
+                  layout={viewModel.treeLayout}
+                  activeNodeId={viewModel.currentSession.activeBranchId}
+                  selectedNodeId={viewModel.selectedBranchId ?? ''}
                   ariaLabel={t('chat.branchControlSessionBranchTitle')}
                   getNodeLabel={(nodeId) => {
-                    const branch = branches.find((item) => item.id === nodeId)
+                    const branch = viewModel.branches.find((item) => item.id === nodeId)
                     return branch ? getBranchDisplayName(branch) : nodeId
                   }}
-                  onSelectNode={handleSelectBranchNode}
-                  onContextMenuNode={openContextMenu}
+                  onSelectNode={viewModel.handleSelectBranchNode}
+                  onContextMenuNode={viewModel.openContextMenu}
                   zoomInLabel={t('browser.zoomIn')}
                   zoomOutLabel={t('browser.zoomOut')}
                   resetZoomLabel={t('browser.resetZoom')}
@@ -442,29 +243,30 @@ export function ChatBranchControl({
             <Switch
               size="xs"
               tone="default"
-              checked={restoreFiles}
-              disabled={locked}
+              checked={viewModel.restoreFiles}
+              disabled={viewModel.locked}
               aria-label={t('chat.checkpointRestoreFiles')}
-              onCheckedChange={setRestoreFiles}
+              onCheckedChange={viewModel.setRestoreFiles}
             />
           </div>
 
-          {showTimeline && selectedTimeline ? (
+          {viewModel.showTimeline && selectedTimeline ? (
             <div className={styles.timelineFlyout}>
               <div className={styles.timelineHeader}>
                 <Text className={styles.timelineBranchName} truncate>
-                  {selectedBranch ? getBranchDisplayName(selectedBranch) : t('chat.branchMenu')}
+                  {viewModel.selectedBranch ? getBranchDisplayName(viewModel.selectedBranch) : t('chat.branchMenu')}
                 </Text>
-                {!isSelectedActive ? (
+                {!viewModel.isSelectedActive ? (
                   <button
                     type="button"
                     className={styles.iconChip}
-                    disabled={locked}
+                    disabled={viewModel.locked}
                     aria-label={t('chat.branchControlSwitchBranch')}
                     title={t('chat.branchControlSwitchBranch')}
                     onClick={() => {
+                      const detailBranchId = viewModel.detailBranchId
                       if (!detailBranchId) return
-                      run(() => switchSessionBranch(detailBranchId, options))
+                      viewModel.run(() => viewModel.switchSessionBranch(detailBranchId, viewModel.options))
                     }}
                   >
                     <ArrowsLeftRightIcon size={12} weight="bold" />
@@ -478,28 +280,28 @@ export function ChatBranchControl({
                 ) : (
                   <ul className={styles.timeline}>
                     <li className={styles.timelineItem}>
-                      <span className={cx('railDot', 'railDotHead', isSelectedActive && !traveling && 'railDotActive')} />
+                      <span className={cx('railDot', 'railDotHead', viewModel.isSelectedActive && !viewModel.traveling && 'railDotActive')} />
                       <button
                         type="button"
-                        className={cx('timelineRow', isSelectedActive && !traveling && 'timelineRowActive')}
-                        disabled={!timelineInteractive || !traveling}
-                        onClick={() => run(() => travelToHead(options))}
+                        className={cx('timelineRow', viewModel.isSelectedActive && !viewModel.traveling && 'timelineRowActive')}
+                        disabled={!viewModel.timelineInteractive || !viewModel.traveling}
+                        onClick={() => viewModel.run(() => viewModel.travelToHead(viewModel.options))}
                       >
                         <span className={styles.timelineLabel}>{t('chat.branchControlHeadLabel')}</span>
-                        {isSelectedActive && !traveling ? <CheckIcon size={10} weight="bold" /> : null}
+                        {viewModel.isSelectedActive && !viewModel.traveling ? <CheckIcon size={10} weight="bold" /> : null}
                       </button>
                     </li>
                     {mapBranchTimelineLatestFirst(selectedTimeline.checkpoints, (checkpoint) => {
                       const isActive =
-                        isSelectedActive && checkpoint.id === selectedTimeline.activeCheckpointId
+                        viewModel.isSelectedActive && checkpoint.id === selectedTimeline.activeCheckpointId
                       return (
                         <li key={checkpoint.id} className={styles.timelineItem}>
                           <span className={cx('railDot', isActive && 'railDotActive')} />
                           <button
                             type="button"
                             className={cx('timelineRow', isActive && 'timelineRowActive')}
-                            disabled={!timelineInteractive}
-                            onClick={() => run(() => travelToCheckpoint(checkpoint.id, options))}
+                            disabled={!viewModel.timelineInteractive}
+                            onClick={() => viewModel.run(() => viewModel.travelToCheckpoint(checkpoint.id, viewModel.options))}
                           >
                             <span className={styles.timelineLabel} title={checkpoint.label}>
                               {checkpoint.label}
@@ -516,50 +318,50 @@ export function ChatBranchControl({
             </div>
           ) : null}
 
-          {namePrompt ? (
+          {viewModel.namePrompt ? (
             <div
-              ref={namePromptRef}
+              ref={viewModel.namePromptRef}
               className={styles.namePromptOverlay}
               onPointerDown={(event) => {
                 event.stopPropagation()
                 if (event.target === event.currentTarget) {
-                  setNamePrompt(null)
+                  viewModel.setNamePrompt(null)
                 }
               }}
             >
               <div className={styles.namePromptCard}>
                 <Text className={styles.namePromptTitle}>
-                  {namePrompt.kind === 'rename'
+                  {viewModel.namePrompt.kind === 'rename'
                     ? t('chat.branchNamePromptRename')
                     : t('chat.branchNamePromptCreate')}
                 </Text>
                 <Input
                   autoFocus
                   size="sm"
-                  value={nameDraft}
+                  value={viewModel.nameDraft}
                   placeholder={t('chat.branchNamePromptPlaceholder')}
-                  onChange={(event) => setNameDraft(event.target.value)}
+                  onChange={(event) => viewModel.setNameDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault()
-                      submitNamePrompt()
+                      viewModel.submitNamePrompt()
                     } else if (event.key === 'Escape') {
                       event.preventDefault()
-                      setNamePrompt(null)
+                      viewModel.setNamePrompt(null)
                     }
                   }}
                 />
                 <div className={styles.namePromptActions}>
-                  <Button variant="ghost" size="sm" onClick={() => setNamePrompt(null)}>
+                  <Button variant="ghost" size="sm" onClick={() => viewModel.setNamePrompt(null)}>
                     {t('common.cancel')}
                   </Button>
                   <Button
                     variant="default"
                     size="sm"
-                    disabled={nameDraft.replace(/\s+/g, ' ').trim().isBlank}
-                    onClick={submitNamePrompt}
+                    disabled={viewModel.nameDraft.replace(/\s+/g, ' ').trim().isBlank}
+                    onClick={viewModel.submitNamePrompt}
                   >
-                    {namePrompt.kind === 'rename' ? t('chat.branchRename') : t('chat.branchCreate')}
+                    {viewModel.namePrompt.kind === 'rename' ? t('chat.branchRename') : t('chat.branchCreate')}
                   </Button>
                 </div>
               </div>
@@ -568,7 +370,7 @@ export function ChatBranchControl({
         </div>
       </AnchoredPopover>
 
-      {contextMenu && contextBranch ? createPortal(renderContextMenu(), document.body) : null}
+      {viewModel.contextMenu && viewModel.contextBranch ? createPortal(renderContextMenu(), document.body) : null}
     </>
   )
 }

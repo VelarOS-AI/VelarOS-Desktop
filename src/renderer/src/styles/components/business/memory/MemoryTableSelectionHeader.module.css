@@ -22,7 +22,7 @@
   margin: 0;
   font-size: 9px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -30,7 +30,7 @@
 .menuTitle:not(:first-of-type) {
   margin-top: 6px;
   padding-top: 7px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--dt-border-split);
 }
 
 .kindList {
@@ -46,17 +46,17 @@
   padding: 3px 4px;
   font-size: 10px;
   line-height: 1.35;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--dt-cell-color);
   background: transparent;
   cursor: pointer;
 }
 
 .kindOption:hover {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--secondary);
 }
 
 .kindOption[data-active='true'] {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--background-muted-strong);
   font-weight: 600;
 }
 
@@ -66,10 +66,10 @@
   gap: 4px;
   padding-top: 5px;
   margin-top: 0;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--dt-border-split);
   font-size: 10px;
   line-height: 1.35;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--dt-cell-color);
 }
 
 .selectAllLabel {

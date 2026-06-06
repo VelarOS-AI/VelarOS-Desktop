@@ -1,0 +1,420 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Link } from '@velaros/ui/primitives/display/Link'
+import React, {
+  type ReactElement,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { ArrowSquareOutIcon, CaretDoubleDownIcon, CaretDoubleUpIcon } from '@phosphor-icons/react'
+import { type Components as StreamdownComponents } from 'streamdown'
+
+import {
+  normalizeMessageMarkdownFileReference,
+  resolveMessageMarkdownHrefTarget,
+} from '@utils/markdown/messageMarkdownLinks.utils'
+import { useI18n } from '@/i18n'
+
+import {
+  countCodeBlockLines,
+  EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
+  getNextVisibleCodeBlockLines,
+  shouldCollapseCodeBlock,
+  shouldShowCodeBlockCollapseButton,
+} from '@components/chat/conversation/markdown/expandableCodeBlock.pure'
+
+import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+
+/** 预留槽位，确保光标和运行标记只挂到一个语法节点上。 */
+export type MarkdownTailUiSlot = { consumed: boolean }
+
+const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
+const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
+const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
+
+interface ExpandableCodeBlockState {
+  code: string
+  visibleLines: number
+  measuredTotalLines: Nullable<number>
+}
+
+function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
+  if (!node || !isObject(node)) return false
+
+  const position = (node as Record<string, unknown>).position
+  const end = optionalWhenLazy(
+    position && isObject(position),
+    () => (position as Record<string, unknown>).end
+  )
+  const endOffset = optionalWhenLazy(
+    end && isObject(end),
+    () => (end as Record<string, unknown>).offset
+  )
+
+  return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
+}
+
+function readCodeLanguage(className: unknown): string {
+  if (!isString(className)) return ''
+
+  return className.match(CodeLanguageClassPattern)?.[1]?.toLowerCase() ?? ''
+}
+
+function readCodeText(children: unknown): string {
+  return isString(children) ? children : ''
+}
+
+function openUrlInExternalBrowser(url: string): void {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+function isPrimaryPointerClick(event: React.MouseEvent<HTMLElement>): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+}
+
+function MarkdownExternalOpenButton({
+  label,
+  url,
+}: {
+  label: string
+  url: string
+}): ReactElement {
+  return (
+    <IconButton
+      label={label}
+      size={16}
+      className={styles.markdownExternalOpenButton}
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        openUrlInExternalBrowser(url)
+      }}
+    >
+      <ArrowSquareOutIcon className={styles.markdownExternalOpenIcon} aria-hidden />
+    </IconButton>
+  )
+}
+
+function readCssPixelValue(value: string): number {
+  const parsed = Number.parseFloat(value)
+
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function measureRenderedCodeBlockLines(container: Nullable<HTMLDivElement>): Nullable<number> {
+  const body = container?.querySelector<HTMLElement>('[data-streamdown="code-block-body"]')
+  if (!body || body.scrollHeight <= 0) return null
+
+  const computedStyle = window.getComputedStyle(body)
+  const lineHeight = readCssPixelValue(computedStyle.lineHeight)
+  const fontSize = readCssPixelValue(computedStyle.fontSize)
+  const effectiveLineHeight = lineHeight > 0 ? lineHeight : Math.max(fontSize * 1.62, 1)
+  const verticalPadding =
+    readCssPixelValue(computedStyle.paddingTop) + readCssPixelValue(computedStyle.paddingBottom)
+  const contentHeight = Math.max(0, body.scrollHeight - verticalPadding)
+
+  return Math.max(1, Math.ceil(contentHeight / effectiveLineHeight))
+}
+
+function ExpandableCodeBlockFrame({
+  children,
+  code,
+}: {
+  children: ReactElement
+  code: string
+}): ReactElement {
+  const { t } = useI18n()
+  const codeBlockRef = useRef<HTMLDivElement>(null)
+  const [expansionState, setExpansionState] = useState<ExpandableCodeBlockState>(() => ({
+    code,
+    visibleLines: EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
+    measuredTotalLines: null,
+  }))
+  const totalLines = useMemo(() => countCodeBlockLines(code), [code])
+  const stateMatchesCode = expansionState.code === code
+  const visibleLines = stateMatchesCode
+    ? expansionState.visibleLines
+    : EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES
+  const measuredTotalLines = stateMatchesCode ? expansionState.measuredTotalLines : null
+
+  useLayoutEffect(() => {
+    const nextMeasuredTotalLines = measureRenderedCodeBlockLines(codeBlockRef.current)
+    setExpansionState((current) => {
+      const currentMatchesCode = current.code === code
+      const currentVisibleLines = currentMatchesCode
+        ? current.visibleLines
+        : EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES
+      const currentMeasuredTotalLines = currentMatchesCode ? current.measuredTotalLines : null
+      if (
+        currentMatchesCode &&
+        currentVisibleLines === visibleLines &&
+        currentMeasuredTotalLines === nextMeasuredTotalLines
+      ) return current
+
+      return {
+        code,
+        visibleLines,
+        measuredTotalLines: nextMeasuredTotalLines,
+      }
+    })
+  }, [code, visibleLines])
+  const setVisibleLines = useCallback(
+    (nextVisibleLines: number): void => {
+      setExpansionState((current) => ({
+        code,
+        visibleLines: nextVisibleLines,
+        measuredTotalLines: current.code === code ? current.measuredTotalLines : null,
+      }))
+    },
+    [code]
+  )
+
+  const collapsed = shouldCollapseCodeBlock({ measuredTotalLines, totalLines, visibleLines })
+  const showCollapseButton = shouldShowCodeBlockCollapseButton({
+    measuredTotalLines,
+    totalLines,
+    visibleLines,
+  })
+  const nextVisibleLines = getNextVisibleCodeBlockLines({
+    measuredTotalLines,
+    totalLines,
+    visibleLines,
+  })
+  const style = {
+    '--chat-code-block-visible-height': `${visibleLines * 1.62 + 1.4}em`,
+  } as React.CSSProperties & Record<'--chat-code-block-visible-height', string>
+
+  return (
+    <div
+      ref={codeBlockRef}
+      className={styles.expandableCodeBlock}
+      data-collapsed={collapsed}
+      style={style}
+    >
+      {children}
+      {collapsed ? (
+        <button
+          type="button"
+          className={styles.expandableCodeBlockOverlay}
+          aria-expanded="false"
+          aria-label={t('chat.codeBlockExpand')}
+          title={t('chat.codeBlockExpand')}
+          onClick={() => setVisibleLines(nextVisibleLines)}
+        >
+          <span className={styles.expandableCodeBlockButton} aria-hidden="true">
+            <CaretDoubleDownIcon size={18} weight="bold" />
+          </span>
+        </button>
+      ) : null}
+      {showCollapseButton ? (
+        <div className={styles.expandableCodeBlockCollapseSlot}>
+          <button
+            type="button"
+            className={styles.expandableCodeBlockCollapseButton}
+            aria-expanded="true"
+            aria-label={t('chat.codeBlockCollapse')}
+            title={t('chat.codeBlockCollapse')}
+            onClick={() => setVisibleLines(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)}
+          >
+            <CaretDoubleUpIcon size={18} weight="bold" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function MarkdownPreWithExpandableCode({
+  children,
+}: React.ComponentPropsWithoutRef<'pre'>): ReactElement {
+  if (!React.isValidElement(children)) return <>{children}</>
+
+  const childElement = children as React.ReactElement<Record<string, unknown>>
+  const childProps = children.props as {
+    children?: unknown
+    className?: unknown
+  }
+  const language = readCodeLanguage(childProps.className)
+  const blockChild = React.cloneElement(childElement, {
+    'data-block': 'true',
+  })
+
+  if (NonExpandableCodeBlockLanguages.has(language)) return blockChild
+
+  return (
+    <ExpandableCodeBlockFrame code={readCodeText(childProps.children)}>
+      {blockChild}
+    </ExpandableCodeBlockFrame>
+  )
+}
+
+function useBaseMarkdownComponents({
+  onOpenBrowserLink,
+  onOpenWorkspacePath,
+  externalOpenLabel = 'Open in external browser',
+}: {
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  externalOpenLabel?: string
+}): StreamdownComponents {
+  return useMemo(() => {
+    const baseMarkdownComponents: StreamdownComponents = {}
+    baseMarkdownComponents.pre = MarkdownPreWithExpandableCode as StreamdownComponents['pre']
+    baseMarkdownComponents.code = (({
+      children,
+      className,
+      ...props
+    }: React.ComponentPropsWithoutRef<'code'>): ReactElement => {
+      const language = readCodeLanguage(className)
+      const filePath = !language
+        ? normalizeMessageMarkdownFileReference(readCodeText(children))
+        : null
+
+      if (!filePath || !onOpenWorkspacePath) return (
+          <code className={className} {...props}>
+            {children}
+          </code>
+        )
+
+      return (
+        <Link
+          href={filePath}
+          className={styles.markdownFileLink}
+          onClick={(event) => {
+            if (!isPrimaryPointerClick(event)) return
+
+            event.preventDefault()
+            void onOpenWorkspacePath(filePath)
+          }}
+        >
+          {children}
+        </Link>
+      )
+    }) as StreamdownComponents['code']
+
+    if (onOpenBrowserLink || onOpenWorkspacePath) {
+      baseMarkdownComponents.a = (({
+        href,
+        onClick,
+        rel,
+        target,
+        ...props
+      }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
+        const link = isString(href) ? href : ''
+        const linkTarget = resolveMessageMarkdownHrefTarget(link)
+        const shouldOpenInBrowser = linkTarget.kind === 'web' && !!onOpenBrowserLink
+        const shouldOpenExternally = linkTarget.kind === 'external-protocol'
+
+        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath) return (
+            <Link
+              href={href}
+              className={styles.markdownFileLink}
+              {...props}
+              onClick={(event) => {
+                onClick?.(event)
+                if (event.defaultPrevented || !isPrimaryPointerClick(event)) return
+
+                event.preventDefault()
+                void onOpenWorkspacePath(linkTarget.path)
+              }}
+            />
+          )
+
+        if (linkTarget.kind === 'web') return (
+            <span className={styles.markdownWebLinkGroup}>
+              <Link
+                href={href}
+                className={styles.markdownWebLink}
+                {...props}
+                rel={rel}
+                target={target}
+                onClick={(event) => {
+                  onClick?.(event)
+                  if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
+
+                  event.preventDefault()
+                  void onOpenBrowserLink?.(linkTarget.url)
+                }}
+              />
+              <MarkdownExternalOpenButton label={externalOpenLabel} url={linkTarget.url} />
+            </span>
+          )
+
+        return (
+          <Link
+            href={href}
+            className={styles.markdownWebLink}
+            external={shouldOpenExternally}
+            {...props}
+            {...(shouldOpenExternally ? {} : { rel, target })}
+            onClick={(event) => {
+              onClick?.(event)
+              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
+
+              event.preventDefault()
+              void onOpenBrowserLink?.(link)
+            }}
+          />
+        )
+      }) as StreamdownComponents['a']
+    }
+
+    return baseMarkdownComponents
+  }, [externalOpenLabel, onOpenBrowserLink, onOpenWorkspacePath])
+}
+
+export function useMessageMarkdownComponents(
+  sourceText: string,
+  tailNode?: LooseOptional<ReactElement>,
+  onOpenBrowserLink?: (url: string) => void | Promise<void>,
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>,
+  externalOpenLabel = 'Open in external browser',
+  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
+): StreamdownComponents {
+  const baseMarkdownComponents = useBaseMarkdownComponents({
+    onOpenBrowserLink,
+    onOpenWorkspacePath,
+    externalOpenLabel,
+  })
+
+  return useMemo(() => {
+    if (!tailNode) return baseMarkdownComponents
+
+    const tailAwareEntries: Record<string, unknown> = {}
+    for (const tag of TailMarkerEligibleTags) {
+      tailAwareEntries[tag] = (
+        { node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: any }
+      ) => {
+          const atTail = isTailMarkdownNode(node, sourceText)
+          const tailUiSlot = toNullable(tailUiSlotRef?.current)
+          let showTail = false
+          if (tailUiSlot) {
+            if (atTail && !tailUiSlot.consumed) {
+              tailUiSlot.consumed = true
+              showTail = true
+            }
+          } else {
+            showTail = atTail
+          }
+
+          return React.createElement(
+            tag,
+            props,
+            children,
+            showTail
+              ? React.cloneElement(tailNode, {
+                  key: `marker:${tag}:${sourceText.length}`,
+                })
+              : null
+          )
+        }
+    }
+
+    return {
+      ...baseMarkdownComponents,
+      ...tailAwareEntries,
+    } as StreamdownComponents
+  }, [baseMarkdownComponents, sourceText, tailNode, tailUiSlotRef])
+}

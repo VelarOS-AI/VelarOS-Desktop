@@ -2,9 +2,8 @@
  * 设置页：分段 Tabs + Deep link（查询串驱动 tab/focus）。
  * `requestedKey` 用时间戳避免相同 tab 重复跳转时不触发滚动复位。
  */
-import type { ReactElement } from 'react'
-
 import { TabsContent } from '@velaros/ui/primitives/layout/Tabs'
+import type { ReactElement } from 'react'
 
 import { SettingsTabsFrame } from '@components/settings'
 import {
@@ -13,7 +12,6 @@ import {
   type SettingsTab,
 } from '@hooks/settings/useSettingsPageModel'
 import { useI18n } from '@/i18n'
-import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
 
 export type { SettingsFocusTarget, SettingsTab } from '@hooks/settings/useSettingsPageModel'
 
@@ -30,8 +28,7 @@ function SettingsPage({
 }: SettingsPageProps): ReactElement {
   const { t } = useI18n()
   const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab })
-  const visibleTabDefinitions = getVisibleSettingsTabDefinitions(model.debugFeaturesEnabled)
-  const tabs = visibleTabDefinitions.map(({ value, labelKey }) => ({
+  const tabs = model.visibleTabDefinitions.map(({ value, labelKey }) => ({
     value,
     label: t(labelKey),
   }))
@@ -43,7 +40,7 @@ function SettingsPage({
       value={model.activeTab}
       onValueChange={(value) => model.setActiveTab(value as SettingsTab)}
     >
-      {visibleTabDefinitions.map((definition) => (
+      {model.visibleTabDefinitions.map((definition) => (
         <TabsContent key={definition.value} value={definition.value}>
           {definition.render({ providerCardRef: model.providerCardRef, t })}
         </TabsContent>

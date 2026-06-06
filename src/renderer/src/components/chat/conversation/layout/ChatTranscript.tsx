@@ -1,6 +1,5 @@
+import { List } from '@velaros/ui/primitives/layout/List'
 import { memo, type ReactElement, useCallback } from 'react'
-
-import { List } from '@velaros/ui'
 
 import type {
   ChatMessage,

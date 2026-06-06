@@ -1,7 +1,7 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
 import { type ReactElement, useEffect } from 'react'
 import { SparkleIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-
-import { Text, Title } from '@velaros/ui'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChat } from '@hooks/chat'

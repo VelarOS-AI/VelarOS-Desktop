@@ -1,7 +1,10 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { type ReactElement, useMemo } from 'react'
 import { ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
-
-import { Button, Paragraph, ScrollArea, Text, Title } from '@velaros/ui'
 
 import {
   buildWorkbenchProblemLocations,

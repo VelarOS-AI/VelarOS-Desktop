@@ -1,7 +1,10 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
 import { FileIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { Button, FileTypeIcon, IconButton, Text, Title } from '@velaros/ui'
 
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import type { LightEditorPageModel } from '@/features/workbench/hooks/useLightEditorPageModel'

@@ -1,15 +1,10 @@
+import { type BadgeProps } from '@velaros/ui/primitives/display/Badge'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { type DataTableColumn, type DataTablePaginationConfig, type DataTableRowSelection } from '@velaros/ui/primitives/layout/DataTable'
+import { BusinessDataTable } from '@velaros/ui/product/layout/BusinessDataTable'
 import { type CSSProperties, memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import { DatabaseIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import {
-  Badge,
-  type BadgeProps,
-  type DataTableColumn,
-  type DataTablePaginationConfig,
-  type DataTableRowSelection,
-} from '@velaros/ui'
-import { BusinessDataTable } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

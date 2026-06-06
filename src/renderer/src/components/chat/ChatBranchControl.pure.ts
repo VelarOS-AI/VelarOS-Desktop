@@ -1,3 +1,13 @@
+export function shouldShowBranchControl(session: {
+  checkpoints: { checkpoints: readonly unknown[] }
+  branches: readonly unknown[]
+  workspaceSourceRoot: unknown
+}): boolean {
+  const branchingSupported = isPresent(session.workspaceSourceRoot)
+  const showBranches = branchingSupported && !session.branches.isEmpty
+  return !session.checkpoints.checkpoints.isEmpty || (showBranches && session.branches.length > 1)
+}
+
 export function mapBranchTimelineLatestFirst<T, R>(
   items: readonly T[],
   mapItem: (item: T, sourceIndex: number) => R

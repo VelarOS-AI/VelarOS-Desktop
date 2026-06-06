@@ -1,7 +1,6 @@
-import type { ReactElement, ReactNode } from 'react'
-
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import type { ReactElement, ReactNode } from 'react'
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { StyleUtils } from '@utils/style/style.utils'

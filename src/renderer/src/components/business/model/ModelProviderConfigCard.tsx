@@ -1,3 +1,8 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 import {
   type ChangeEvent,
   memo,
@@ -14,9 +19,6 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { Button, Input, Select, type SelectOption } from '@velaros/ui'
-import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import type { ChatProviderId } from '@shared/types'
 

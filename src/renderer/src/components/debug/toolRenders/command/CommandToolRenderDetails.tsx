@@ -1,9 +1,9 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 import { SpinnerGapIcon, StopIcon } from '@phosphor-icons/react'
-
-import { Paragraph, Stack } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
 
 import {
   type AppLocale,

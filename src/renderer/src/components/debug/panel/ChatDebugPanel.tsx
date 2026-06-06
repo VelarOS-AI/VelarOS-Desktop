@@ -1,7 +1,9 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { memo, type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
-
-import { IconButton, Paragraph, ScrollArea, Stack } from '@velaros/ui'
 
 import type {
   ActiveContextGovernanceDecision,

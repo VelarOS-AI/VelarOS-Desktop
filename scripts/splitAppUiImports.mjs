@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * One-off migrator: splits legacy aggregate UI imports into `@velaros/ui` subpaths if any remain.
+ * Legacy migrator: splits mixed aggregate `@velaros/ui` imports into separate root-barrel lines.
+ * Prefer `scripts/normalizeVelarosUiImports.mjs` — merges duplicates and rewrites root barrel to subpaths.
  */
 import fs from 'node:fs'
 import path from 'node:path'

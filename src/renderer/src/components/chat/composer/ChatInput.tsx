@@ -1,3 +1,8 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 import React, {
   useCallback,
   useEffect,
@@ -6,12 +11,6 @@ import React, {
   useRef,
   useState,
 } from 'react'
-
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
 import type {
   BrowserControlMode,
@@ -66,9 +65,9 @@ import { ComposerToolbarRight } from './ComposerToolbarRight'
 import {
   type ChatInputVoiceInsertBridge,
   useChatInputDraftActions,
-} from './useChatInputDraftActions'
-import { useChatInputFileAttachments } from './useChatInputFileAttachments'
-import { useChatInputInsertDraftBridge } from './useChatInputInsertDraftBridge'
+} from '@hooks/chat/composer/useChatInputDraftActions'
+import { useChatInputFileAttachments } from '@hooks/chat/composer/useChatInputFileAttachments'
+import { useChatInputInsertDraftBridge } from '@hooks/chat/composer/useChatInputInsertDraftBridge'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -626,7 +625,7 @@ export function ChatInput({
       stopButtonLabel: t('chat.stopStreaming'),
       stopButtonDisabled: stopState.stopButtonDisabled,
       stopButtonPending: stopState.stopButtonPending,
-      onStop: onStop ? handleStopRequest : undefined,
+      onStop: optionalWhen(onStop, handleStopRequest),
     }),
     [
       handleStopRequest,

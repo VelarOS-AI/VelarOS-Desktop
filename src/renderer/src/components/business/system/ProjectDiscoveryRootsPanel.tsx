@@ -1,6 +1,6 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Tag } from '@velaros/ui/primitives/display/Tag'
 import { memo, type ReactElement } from 'react'
-
-import { Button, Tag } from '@velaros/ui'
 
 import styles from '@/styles/components/business/system/ProjectDiscoveryRootsPanel.module.css'
 

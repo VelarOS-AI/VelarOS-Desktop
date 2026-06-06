@@ -1,8 +1,8 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Title } from '@velaros/ui/primitives/display/Title'
 import { type ReactElement } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { IconButton, Title } from '@velaros/ui'
 
 import type { MemoryRecord } from '@shared/types'
 import { useI18n } from '@/i18n'

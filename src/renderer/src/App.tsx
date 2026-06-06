@@ -2,12 +2,11 @@
  * 应用壳：侧边栏与顶栏、主路由组合、独立工作台模式，
  * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
  */
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { AppShell } from '@velaros/ui/product/layout/AppShell'
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { BugIcon } from '@phosphor-icons/react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import type { ChatMessage } from '@shared/types'
 import { WorkspaceGitCommitControl } from '@components/business/git/WorkspaceGitCommitControl'
@@ -324,10 +323,10 @@ function MainApp(): ReactElement {
                         : styles.emptyTopBarControlsHost
                     }
                   />
-                  {!isChatBrowserLayoutActive && (isChatPage || messages.length || gitCommitControl) ? (
+                  {!isChatBrowserLayoutActive && (isChatPage || !messages.isEmpty || gitCommitControl) ? (
                     <div className={styles.topBarWorkspaceControls}>
                       {isChatPage ? <ChatSessionBranchTopBarControl /> : null}
-                      {messages.length ? (
+                      {!messages.isEmpty ? (
                         <WorkspaceSessionControl
                           sessionId={currentSession.id}
                           refreshKey={currentSession.workspaceVersion}

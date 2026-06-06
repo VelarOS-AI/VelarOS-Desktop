@@ -1,3 +1,5 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import {
   memo,
   type ReactElement,
@@ -18,7 +20,6 @@ import {
 } from '@phosphor-icons/react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { Button, IconButton } from '@velaros/ui'
 
 import type { SystemFileChangePreviewResult } from '@shared/types'
 import { useEventListener, useTimerScope } from '@hooks/generic'

@@ -1,7 +1,7 @@
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { FileTypeIcon, Text } from '@velaros/ui'
 
 import type { WorkbenchProjectAiIndexStatus } from '@shared/types'
 import { useI18n } from '@/i18n'

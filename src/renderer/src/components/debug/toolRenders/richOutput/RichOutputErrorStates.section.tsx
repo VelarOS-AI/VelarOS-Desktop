@@ -1,7 +1,6 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
 import React from 'react'
 import { SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
-
-import { Text } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'

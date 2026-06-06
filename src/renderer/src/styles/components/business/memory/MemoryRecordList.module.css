@@ -105,38 +105,38 @@
 }
 
 .badgeWrap .memoryTag.memoryTagKindUser {
-  background: rgba(139, 92, 246, 0.18);
-  color: rgb(91 33 182);
+  background: var(--status-violet-soft);
+  color: var(--ui-metric-kind-user);
 }
 
 .badgeWrap .memoryTag.memoryTagKindProject {
-  background: rgba(16, 185, 129, 0.18);
-  color: rgb(5 122 85);
+  background: var(--status-teal-soft);
+  color: var(--ui-metric-kind-project);
 }
 
 .badgeWrap .memoryTag.memoryTagKindTask {
-  background: rgba(249, 115, 22, 0.18);
-  color: rgb(194 65 12);
+  background: color-mix(in srgb, var(--ui-metric-kind-task) 18%, transparent);
+  color: color-mix(in srgb, var(--ui-metric-kind-task) 92%, var(--foreground));
 }
 
 .badgeWrap .memoryTag.memoryTagIndexPending {
-  background: rgba(245, 158, 11, 0.22);
-  color: rgb(146 64 14);
+  background: color-mix(in srgb, var(--ui-metric-warn) 22%, transparent);
+  color: color-mix(in srgb, var(--ui-metric-warn) 92%, var(--foreground));
 }
 
 .badgeWrap .memoryTag.memoryTagIndexPartial {
-  background: rgba(234, 179, 8, 0.22);
-  color: rgb(113 63 18);
+  background: color-mix(in srgb, var(--status-amber) 22%, transparent);
+  color: color-mix(in srgb, var(--status-amber) 88%, var(--foreground));
 }
 
 .badgeWrap .memoryTag.memoryTagIndexFailed {
-  background: rgba(239, 68, 68, 0.18);
-  color: rgb(185 28 28);
+  background: var(--status-red-soft);
+  color: var(--status-red);
 }
 
 .badgeWrap .memoryTag.memoryTagArchived {
-  background: rgba(113, 113, 122, 0.2);
-  color: rgb(63 63 70);
+  background: color-mix(in srgb, var(--foreground-tertiary) 20%, transparent);
+  color: var(--foreground-secondary);
 }
 
 .footerStack {
@@ -151,7 +151,7 @@
 }
 
 .cellMuted {
-  color: rgba(0, 0, 0, 0.25);
+  color: color-mix(in srgb, var(--foreground) 25%, transparent);
 }
 
 .cellSourceStack {

@@ -81,7 +81,7 @@ export class ChatStreamEventApplicator {
     mode: 'live' | 'cached',
     options: { flushBeforeEvent?: boolean } = {}
   ): void {
-    const flushFirst = mode === 'live' && options.flushBeforeEvent !== false
+    const flushFirst = mode === 'live' && !isFalse(options.flushBeforeEvent)
 
     switch (event.type) {
       case 'reasoning':

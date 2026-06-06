@@ -1,6 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactNode } from 'react'
-
-import { Button, Paragraph, Text } from '@velaros/ui'
 
 import type {
   ActiveContextGovernanceDecision,

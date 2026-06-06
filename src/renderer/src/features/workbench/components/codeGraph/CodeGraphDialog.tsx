@@ -1,7 +1,7 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
-
-import { IconButton, SettingsPanelDialog } from '@velaros/ui'
 
 import { Result } from '@shared/result'
 import type {

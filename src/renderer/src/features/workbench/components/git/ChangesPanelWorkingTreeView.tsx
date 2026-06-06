@@ -1,7 +1,8 @@
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
-
-import { Paragraph, ScrollArea, Text } from '@velaros/ui'
 
 import type { SystemWorkspaceGitSummary } from '@shared/types'
 import type { WorkspaceGitFileAction } from '@shared/types'

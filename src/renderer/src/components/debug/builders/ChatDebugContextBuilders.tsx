@@ -1,6 +1,5 @@
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import type { ReactNode } from 'react'
-
-import { Paragraph } from '@velaros/ui'
 
 import { type AppLocale } from '@shared/types'
 import { type ChatTurnContextSnapshot } from '@hooks/chat'

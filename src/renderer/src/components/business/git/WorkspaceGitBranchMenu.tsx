@@ -1,3 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import {
   CaretDownIcon,
@@ -7,11 +11,6 @@ import {
   PlusIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
 import { useI18n } from '@/i18n'

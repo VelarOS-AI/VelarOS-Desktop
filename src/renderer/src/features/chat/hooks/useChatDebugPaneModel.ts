@@ -6,15 +6,14 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
 } from '@shared/types'
-import { rendererIpc } from '@/ipc'
+import {
+  applyActiveContextGovernance,
+  assessActiveContextGovernance,
+  getChatContextRetrievalIndexDiagnostics,
+  type ActiveContextGovernanceApplyData,
+} from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 
-type ActiveContextGovernanceApplyResult = Awaited<
-  ReturnType<typeof rendererIpc.chat.applyActiveContextGovernance>
->
-type ActiveContextGovernanceApplyData = Extract<
-  ActiveContextGovernanceApplyResult,
-  { ok: true }
->['data']
+export type { ActiveContextGovernanceApplyData }
 
 export interface ChatDebugPaneModel {
   retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>
@@ -40,8 +39,7 @@ export function useChatDebugPaneModel({
   const [pendingGovernanceSuggestionIds, setPendingGovernanceSuggestionIds] = useState<string[]>([])
 
   const refreshGovernanceReport = useCallback(async (): Promise<void> => {
-    const result = await rendererIpc.chat.assessActiveContextGovernance({ sessionId })
-    setActiveContextGovernanceReport(result.ok ? result.data : null)
+    setActiveContextGovernanceReport(await assessActiveContextGovernance(sessionId))
   }, [sessionId])
 
   const applyGovernanceDecision = useCallback(
@@ -51,24 +49,18 @@ export function useChatDebugPaneModel({
     ) => {
       setPendingGovernanceSuggestionIds((ids) => [...new Set([...ids, suggestion.id])])
       try {
-        const result = await rendererIpc.chat.applyActiveContextGovernance({
-          sessionId,
-          suggestionId: suggestion.id,
-          artifactId: suggestion.artifactId,
-          action: suggestion.action,
-          decision,
-        })
+        const result = await applyActiveContextGovernance({ sessionId, suggestion, decision })
         if (result.ok) {
           setActiveContextGovernanceReport(result.data.report)
           return result.data
         }
-        await refreshGovernanceReport()
+        setActiveContextGovernanceReport(result.report)
         return null
       } finally {
         setPendingGovernanceSuggestionIds((ids) => ids.filter((id) => id !== suggestion.id))
       }
     },
-    [refreshGovernanceReport, sessionId]
+    [sessionId]
   )
 
   useEffect(() => {
@@ -80,10 +72,9 @@ export function useChatDebugPaneModel({
       }
     }
 
-    void rendererIpc.chat.getChatContextRetrievalIndexDiagnostics(sessionId).then((result) => {
+    void getChatContextRetrievalIndexDiagnostics(sessionId).then((data) => {
       if (!active) return
-
-      setRetrievalIndexDiagnostics(result.ok ? result.data : null)
+      setRetrievalIndexDiagnostics(data)
     })
 
     return () => {

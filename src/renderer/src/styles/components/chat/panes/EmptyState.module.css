@@ -7,7 +7,7 @@
 
 .brandMark {
   margin-bottom: -2px;
-  color: #181818;
+  color: var(--foreground);
 }
 
 .title {
@@ -23,18 +23,19 @@
 }
 
 .promptCard {
-  @apply flex min-h-[118px] w-full items-start justify-start bg-white text-left shadow-none;
+  @apply flex min-h-[118px] w-full items-start justify-start text-left shadow-none;
   flex: 1 1 17rem;
   max-width: 19rem;
   border-radius: var(--ui-radius-panel);
   padding: 18px;
-  border-color: rgba(15, 15, 15, 0.08);
+  background: var(--card);
+  border-color: var(--border);
   box-shadow: var(--shadow-xs);
 }
 
 .promptCard:hover {
   transform: none;
-  background: rgba(17, 17, 17, 0.012);
+  background: var(--surface-interaction-card);
 }
 
 .promptBadge {
@@ -48,18 +49,18 @@
 }
 
 .promptToneViolet {
-  color: #6d28d9;
-  background: rgba(109, 40, 217, 0.12);
+  color: var(--status-violet);
+  background: color-mix(in srgb, var(--status-violet) 12%, transparent);
 }
 
 .promptToneRed {
-  color: #dc2626;
-  background: rgba(220, 38, 38, 0.12);
+  color: var(--status-red);
+  background: color-mix(in srgb, var(--status-red) 12%, transparent);
 }
 
 .promptToneAmber {
-  color: #d97706;
-  background: rgba(217, 119, 6, 0.12);
+  color: var(--status-amber);
+  background: color-mix(in srgb, var(--status-amber) 12%, transparent);
 }
 
 .promptText {

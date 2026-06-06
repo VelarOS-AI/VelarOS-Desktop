@@ -1,7 +1,7 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Disclosure } from '@velaros/ui/primitives/layout/Disclosure'
 import { memo, type ReactElement } from 'react'
 import { DatabaseIcon } from '@phosphor-icons/react'
-
-import { Disclosure, Text } from '@velaros/ui'
 
 import type { RecalledMemoryTrace } from '@shared/types'
 import { formatDateTime } from '@components/business/memory'

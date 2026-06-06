@@ -1,3 +1,9 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -19,24 +25,12 @@ import {
 } from '@phosphor-icons/react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useTimerScope } from '@hooks/generic'
+import { useSidebarSessionFolders } from '@hooks/shell/useSidebarSessionFolders'
 import { useI18n } from '@/i18n'
 
-import {
-  createSidebarSessionFolder,
-  loadSidebarSessionFolderConfig,
-  normalizeSidebarSessionFolderConfig,
-  saveSidebarSessionFolderConfig,
-  type SidebarSessionFolder,
-  type SidebarSessionFolderConfig,
-} from './sidebarSessionFolders'
+import type { SidebarSessionFolder } from './sidebarSessionFolders'
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import {
   getSidebarSessionKeyboardItemId,
@@ -57,13 +51,6 @@ const SidebarSessionFolderMenuRootAttribute = 'data-sidebar-session-folder-menu-
 interface SidebarSessionKeyboardItem {
   id: string
   kind: 'folder' | 'session'
-}
-
-function sameFolderConfig(
-  left: SidebarSessionFolderConfig,
-  right: SidebarSessionFolderConfig
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right)
 }
 
 function isEditableKeyboardTarget(target: Nullable<EventTarget>): boolean {
@@ -98,41 +85,31 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
   const transientKeyboardNavigationTimerRef = useRef<Nullable<TimerLease>>(null)
-  const [folderConfig, setFolderConfig] = useState<SidebarSessionFolderConfig>(() =>
-    loadSidebarSessionFolderConfig()
-  )
-  const [collapsedFolderIds, setCollapsedFolderIds] = useState<Set<string>>(
-    () => new Set(folderConfig.folders.map((folder) => folder.id))
-  )
-  const [renamingFolderId, setRenamingFolderId] = useState<Nullable<string>>(null)
-  const [renamingFolderTitle, setRenamingFolderTitle] = useState('')
-  const [openFolderMenuId, setOpenFolderMenuId] = useState<Nullable<string>>(null)
-  const folderIds = useMemo(
-    () => new Set(folderConfig.folders.map((folder) => folder.id)),
-    [folderConfig.folders]
-  )
-  const groupedSessions = useMemo(() => {
-    const grouped = new Map<string, typeof sessions>()
-    const ungrouped: typeof sessions = []
-
-    for (const session of sessions) {
-      const folderId = folderConfig.sessionFolderMap[session.id]
-      if (folderId && folderIds.has(folderId)) {
-        grouped.set(folderId, [...(grouped.get(folderId) ?? []), session])
-        continue
-      }
-
-      ungrouped.push(session)
-    }
-
-    return {
-      folders: folderConfig.folders.map((folder) => ({
-        folder,
-        sessions: grouped.get(folder.id) ?? [],
-      })),
-      ungrouped,
-    }
-  }, [folderConfig.folders, folderConfig.sessionFolderMap, folderIds, sessions])
+  const {
+    folderConfig,
+    collapsedFolderIds,
+    renamingFolderId,
+    renamingFolderTitle,
+    openFolderMenuId,
+    groupedSessions,
+    setRenamingFolderTitle,
+    setOpenFolderMenuId,
+    assignSessionToFolder,
+    removeSessionFromFolder,
+    moveSessionToNewFolder,
+    startNewSessionInFolder,
+    renameFolder,
+    deleteFolder,
+    createAndRenameFolder,
+    toggleFolder,
+    beginRenamingFolder,
+    cancelRenamingFolder,
+  } = useSidebarSessionFolders({
+    sessions,
+    knownSessionIds,
+    activeSessionId,
+    onStartNewSession: actions.onStartNewSession,
+  })
   const keyboardItems = useMemo<SidebarSessionKeyboardItem[]>(() => {
     const items: SidebarSessionKeyboardItem[] = []
 
@@ -165,18 +142,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [collapsedFolderIds, groupedSessions])
   const visualKeyboardNavigationActive =
     keyboardNavigationActive || transientKeyboardNavigationActive
-
-  useEffect(() => {
-    const validSessionIds = new Set(knownSessionIds)
-    setFolderConfig((current) => {
-      const next = normalizeSidebarSessionFolderConfig(current, validSessionIds)
-      return sameFolderConfig(current, next) ? current : next
-    })
-  }, [knownSessionIds])
-
-  useEffect(() => {
-    saveSidebarSessionFolderConfig(folderConfig)
-  }, [folderConfig])
 
   const revealScrollBar = useCallback((): void => {
     setScrollBarVisible(true)
@@ -306,125 +271,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     }
   }, [openFolderMenuId])
 
-  useEffect(() => {
-    const activeFolderId = folderConfig.sessionFolderMap[activeSessionId]
-    if (!activeFolderId) return
-
-    setCollapsedFolderIds((current) => {
-      if (!current.has(activeFolderId)) return current
-
-      const next = new Set(current)
-      next.delete(activeFolderId)
-      return next
-    })
-  }, [activeSessionId, folderConfig.sessionFolderMap])
-
-  const createFolder = useCallback(
-    (name = t('sidebar.defaultFolderName')): SidebarSessionFolder => {
-      const folder = createSidebarSessionFolder(name, folderConfig.folders)
-      setFolderConfig((current) => ({
-        ...current,
-        folders: [...current.folders, folder],
-      }))
-      setCollapsedFolderIds((current) => {
-        const next = new Set(current)
-        next.delete(folder.id)
-        return next
-      })
-      return folder
-    },
-    [folderConfig.folders, t]
-  )
-
-  const assignSessionToFolder = useCallback((sessionId: string, folderId: string): void => {
-    setFolderConfig((current) => ({
-      ...current,
-      sessionFolderMap: {
-        ...current.sessionFolderMap,
-        [sessionId]: folderId,
-      },
-    }))
-    setCollapsedFolderIds((current) => {
-      const next = new Set(current)
-      next.delete(folderId)
-      return next
-    })
-  }, [])
-
-  const removeSessionFromFolder = useCallback((sessionId: string): void => {
-    setFolderConfig((current) => {
-      const nextMap = { ...current.sessionFolderMap }
-      delete nextMap[sessionId]
-      return { ...current, sessionFolderMap: nextMap }
-    })
-  }, [])
-
-  const moveSessionToNewFolder = useCallback(
-    (sessionId: string): void => {
-      const folder = createFolder()
-      assignSessionToFolder(sessionId, folder.id)
-      setRenamingFolderId(folder.id)
-      setRenamingFolderTitle(folder.name)
-    },
-    [assignSessionToFolder, createFolder]
-  )
-
-  const startNewSessionInFolder = useCallback(
-    (folderId: string): void => {
-      const sessionId = actions.onStartNewSession()
-      assignSessionToFolder(sessionId, folderId)
-    },
-    [actions, assignSessionToFolder]
-  )
-
-  const renameFolder = useCallback((folderId: string, name: string): void => {
-    const normalizedName = name.trim()
-    setFolderConfig((current) => ({
-      ...current,
-      folders: current.folders.map((folder) =>
-        folder.id === folderId && normalizedName ? { ...folder, name: normalizedName } : folder
-      ),
-    }))
-    setRenamingFolderId(null)
-    setRenamingFolderTitle('')
-  }, [])
-
-  const deleteFolder = useCallback((folderId: string): void => {
-    setFolderConfig((current) => {
-      const nextMap = { ...current.sessionFolderMap }
-      for (const [sessionId, assignedFolderId] of Object.entries(nextMap)) {
-        if (assignedFolderId === folderId) {
-          delete nextMap[sessionId]
-        }
-      }
-
-      return {
-        folders: current.folders.filter((folder) => folder.id !== folderId),
-        sessionFolderMap: nextMap,
-      }
-    })
-    setOpenFolderMenuId(null)
-    setRenamingFolderId(null)
-  }, [])
-
-  const createAndRenameFolder = useCallback((): void => {
-    const folder = createFolder()
-    setRenamingFolderId(folder.id)
-    setRenamingFolderTitle(folder.name)
-  }, [createFolder])
-
-  const toggleFolder = useCallback((folderId: string): void => {
-    setCollapsedFolderIds((current) => {
-      const next = new Set(current)
-      if (next.has(folderId)) {
-        next.delete(folderId)
-      } else {
-        next.add(folderId)
-      }
-      return next
-    })
-  }, [])
-
   const toggleKeyboardNavigation = useCallback((): void => {
     setKeyboardNavigationActive((active) => !active)
   }, [])
@@ -545,8 +391,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
                   if (event.key === 'Escape') {
                     event.preventDefault()
-                    setRenamingFolderId(null)
-                    setRenamingFolderTitle('')
+                    cancelRenamingFolder()
                   }
                 }}
               />
@@ -586,7 +431,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 onClick={(event) => {
                   event.stopPropagation()
                   actions.onCloseMenu()
-                  setOpenFolderMenuId((current) => (current === folder.id ? null : folder.id))
+                  setOpenFolderMenuId(openFolderMenuId === folder.id ? null : folder.id)
                 }}
               >
                 <DotsThreeIcon className={styles.sessionActionIcon} />
@@ -600,8 +445,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                     className={styles.sessionMenuItem}
                     onClick={() => {
                       setOpenFolderMenuId(null)
-                      setRenamingFolderId(folder.id)
-                      setRenamingFolderTitle(folder.name)
+                      beginRenamingFolder(folder.id, folder.name)
                     }}
                   >
                     <PencilSimpleIcon size={12} />

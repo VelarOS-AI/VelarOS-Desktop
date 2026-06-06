@@ -1,8 +1,9 @@
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 import { type ChangeEvent, memo, type ReactElement, useCallback } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { Input, Select, type SelectOption } from '@velaros/ui'
-import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import type { EmbeddingProviderTarget } from '@shared/types'
 

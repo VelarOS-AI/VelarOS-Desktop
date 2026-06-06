@@ -124,12 +124,12 @@
   height: var(--sticky-dock-toggle-size);
   padding: 0;
   color: var(--muted-foreground);
-  background: rgba(255, 255, 255, 0.76);
+  background: color-mix(in srgb, var(--card) 76%, transparent);
   border: none;
   border-radius: 999px;
   box-shadow:
-    0 10px 24px rgba(15, 23, 42, 0.08),
-    inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+    0 10px 24px color-mix(in srgb, var(--foreground) 8%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent);
   pointer-events: auto;
   backdrop-filter: blur(18px) saturate(1.08);
   -webkit-backdrop-filter: blur(18px) saturate(1.08);
@@ -142,10 +142,10 @@
 
 .detailToggle:hover {
   color: var(--foreground);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--background-elevated);
   box-shadow:
-    0 12px 28px rgba(15, 23, 42, 0.11),
-    inset 0 0 0 1px rgba(15, 23, 42, 0.09);
+    0 12px 28px color-mix(in srgb, var(--foreground) 11%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
 }
 
 .detailToggle:active {
@@ -179,7 +179,7 @@
   overflow: hidden;
   border-radius: 10px;
   isolation: isolate;
-  background: rgba(242, 248, 245, 0.92);
+  background: color-mix(in srgb, var(--background-elevated) 92%, var(--status-green-soft));
   backdrop-filter: blur(26px) saturate(1.12);
   -webkit-backdrop-filter: blur(26px) saturate(1.12);
 }

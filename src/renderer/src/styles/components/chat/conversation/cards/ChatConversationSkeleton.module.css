@@ -1,7 +1,8 @@
 @reference "../../../../../index.css";
 
 .root {
-  @apply relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white;
+  @apply relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  background: var(--card);
 }
 
 .messageList {
@@ -31,9 +32,9 @@
   border-radius: 18px;
   background: linear-gradient(
     90deg,
-    rgba(15, 23, 42, 0.045),
-    rgba(15, 23, 42, 0.085),
-    rgba(15, 23, 42, 0.045)
+    var(--background-muted),
+    var(--background-muted-strong),
+    var(--background-muted)
   );
   background-size: 220% 100%;
   animation: chat-skeleton-shimmer 1.3s ease-in-out infinite;
@@ -59,9 +60,9 @@
   border-radius: 999px;
   background: linear-gradient(
     90deg,
-    rgba(15, 23, 42, 0.03),
-    rgba(15, 23, 42, 0.055),
-    rgba(15, 23, 42, 0.03)
+    color-mix(in srgb, var(--background-muted) 70%, transparent),
+    color-mix(in srgb, var(--background-muted-strong) 65%, transparent),
+    color-mix(in srgb, var(--background-muted) 70%, transparent)
   );
   background-size: 220% 100%;
   animation: chat-skeleton-shimmer 1.3s ease-in-out infinite;
@@ -82,9 +83,9 @@
   @apply pointer-events-none absolute bottom-0 left-0 right-0 z-10;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.88) 24%,
-    rgba(255, 255, 255, 1) 100%
+    color-mix(in srgb, var(--card) 0%, transparent) 0%,
+    color-mix(in srgb, var(--card) 88%, transparent) 24%,
+    var(--card) 100%
   );
 }
 
@@ -98,10 +99,10 @@
 
 .composer {
   min-height: 116px;
-  border: 1px solid rgba(15, 15, 15, 0.08);
+  border: 1px solid var(--input);
   border-radius: 18px;
-  background: #ffffff;
-  box-shadow: 0 18px 54px rgba(15, 15, 15, 0.08);
+  background: var(--card);
+  box-shadow: 0 18px 54px color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
 .composerLine {
@@ -111,9 +112,9 @@
   border-radius: 999px;
   background: linear-gradient(
     90deg,
-    rgba(15, 23, 42, 0.045),
-    rgba(15, 23, 42, 0.085),
-    rgba(15, 23, 42, 0.045)
+    var(--background-muted),
+    var(--background-muted-strong),
+    var(--background-muted)
   );
   background-size: 220% 100%;
   animation: chat-skeleton-shimmer 1.3s ease-in-out infinite;
@@ -127,7 +128,7 @@
 .composerButton {
   height: 30px;
   border-radius: 999px;
-  background: rgba(15, 15, 15, 0.055);
+  background: var(--surface-subtle);
 }
 
 .composerPill {

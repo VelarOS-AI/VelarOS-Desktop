@@ -1,6 +1,5 @@
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { type ReactElement, type ReactNode } from 'react'
-
-import { Paragraph } from '@velaros/ui'
 
 import styles from '@/styles/components/business/memory/MemoryRecordList.module.css'
 

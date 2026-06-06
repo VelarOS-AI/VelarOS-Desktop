@@ -1,3 +1,7 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
   ArrowBendDownRightIcon,
@@ -5,8 +9,6 @@ import {
   CursorClickIcon,
   PlayCircleIcon,
 } from '@phosphor-icons/react'
-
-import { IconButton, ImagePreviewDialog, Paragraph, Text } from '@velaros/ui'
 
 import type { ChatAttachmentMeta, ChatMessage, SerializedImageAttachment } from '@shared/types'
 import {

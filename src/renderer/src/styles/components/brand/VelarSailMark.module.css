@@ -6,16 +6,15 @@
   place-items: center;
   width: 184px;
   height: 120px;
-  color: #181818;
   --velar-sail-scale: 1;
   --velar-sail-duration: 2600ms;
   --velar-sail-steady-duration: 3200ms;
   --velar-sea-top: 78px;
   --velar-sea-width: 128px;
-  --velar-ink: #181818;
-  --velar-ink-soft: rgba(24, 24, 24, 0.82);
-  --velar-ink-muted: rgba(24, 24, 24, 0.58);
-  --velar-paper-edge: rgba(255, 255, 255, 0.22);
+  --velar-ink: var(--primary);
+  --velar-ink-soft: color-mix(in srgb, var(--primary) 82%, transparent);
+  --velar-ink-muted: color-mix(in srgb, var(--primary) 58%, transparent);
+  --velar-paper-edge: color-mix(in srgb, var(--card) 22%, transparent);
   color: var(--velar-ink);
 }
 
@@ -37,7 +36,7 @@
   width: 28px;
   height: 28px;
   overflow: visible;
-  filter: drop-shadow(0 5px 8px rgba(15, 15, 15, 0.12));
+  filter: drop-shadow(0 5px 8px color-mix(in srgb, var(--foreground) 12%, transparent));
 }
 
 .tinyBoat,
@@ -68,7 +67,7 @@
 }
 
 .tinySailLine {
-  stroke: rgba(255, 255, 255, 0.22);
+  stroke: var(--velar-paper-edge);
   stroke-width: 1.2;
 }
 
@@ -77,7 +76,7 @@
 }
 
 .tinyHullLight {
-  stroke: rgba(255, 255, 255, 0.24);
+  stroke: color-mix(in srgb, var(--card) 24%, transparent);
   stroke-width: 1.1;
 }
 
@@ -99,7 +98,7 @@
   position: relative;
   width: 92px;
   height: 92px;
-  filter: drop-shadow(0 22px 42px rgba(15, 15, 15, 0.14));
+  filter: drop-shadow(0 22px 42px color-mix(in srgb, var(--foreground) 14%, transparent));
   transform: scale(var(--velar-sail-scale));
   opacity: 1;
   z-index: 2;
@@ -153,7 +152,11 @@
   height: 58px;
   border-radius: 6px 24px 20px 5px;
   background:
-    linear-gradient(118deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 2px 22%),
+    linear-gradient(
+      118deg,
+      color-mix(in srgb, var(--card) 16%, transparent) 0 1px,
+      transparent 2px 22%
+    ),
     linear-gradient(142deg, var(--velar-ink) 0%, var(--velar-ink-soft) 58%, var(--velar-ink) 100%);
   background-position:
     0 0,
@@ -171,7 +174,7 @@
   left: 8px;
   width: 22px;
   height: 44px;
-  border-left: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-left: 1.5px solid color-mix(in srgb, var(--card) 20%, transparent);
   border-radius: 58% 42% 48% 52%;
   content: '';
   transform: rotate(7deg);
@@ -184,7 +187,7 @@
   width: 7px;
   height: 31px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 78%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--card) 28%, transparent), transparent 78%);
   content: '';
   opacity: 0.56;
   transform: rotate(13deg);
@@ -209,7 +212,7 @@
   right: 12px;
   height: 2px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--velar-paper-edge);
   content: '';
 }
 
@@ -219,7 +222,7 @@
   left: 29px;
   width: 1px;
   height: 12px;
-  background: rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--card) 18%, transparent);
   content: '';
   transform: rotate(8deg);
 }
@@ -228,7 +231,12 @@
   position: absolute;
   height: 2px;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(15, 15, 15, 0.2), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--foreground) 20%, transparent),
+    transparent
+  );
   opacity: 0;
 }
 

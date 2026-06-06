@@ -75,8 +75,8 @@
 }
 
 .sourceTagProject {
-  background: rgba(16, 185, 129, 0.12);
-  color: #047857;
+  background: color-mix(in srgb, var(--status-teal) 12%, transparent);
+  color: var(--status-emerald);
 }
 
 .sourceTagBrowser {
@@ -87,7 +87,7 @@
 
 .content.content[data-slot='popover-content'] {
   --workspace-session-menu-width: min(10rem, calc(100vw - 32px));
-  --cascading-menu-divider: rgba(15, 15, 15, 0.08);
+  --cascading-menu-divider: var(--input);
   --cascading-menu-item-hover-bg: var(--control-gray-hover-bg);
   --cascading-menu-primary-width: var(--workspace-session-menu-width);
   --cascading-menu-submenu-width: var(--workspace-session-menu-width);

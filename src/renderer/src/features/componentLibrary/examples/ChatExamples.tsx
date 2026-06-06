@@ -1,6 +1,7 @@
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { type ReactElement, useState } from 'react'
-
-import { Badge, Inline, Stack } from '@velaros/ui'
 
 import type { ChatMessage } from '@shared/types'
 import {

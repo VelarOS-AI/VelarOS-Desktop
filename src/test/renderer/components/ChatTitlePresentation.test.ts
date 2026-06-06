@@ -138,14 +138,16 @@ test('completed assistant footer exposes a create branch action next to copy and
 
 test('branch control keeps the tree and moves timeline details into a right-side hierarchy panel', () => {
   const source = readRendererFile('components/chat/ChatBranchControl.tsx')
+  const viewModel = readRendererFile('hooks/chat/state/useChatBranchControlViewModel.ts')
   const styles = readRendererFile('styles/components/chat/ChatBranchControl.module.css')
 
-  assert.match(source, /useState<Nullable<string>>\(null\)/u)
+  assert.match(viewModel, /useState<Nullable<string>>\(null\)/u)
   assert.doesNotMatch(source, /useState\(currentSession\.activeBranchId\)/u)
-  assert.match(source, /const showTimeline = isPresent\(detailBranchId\)/u)
+  assert.doesNotMatch(viewModel, /useState\(currentSession\.activeBranchId\)/u)
+  assert.match(viewModel, /const showTimeline = isPresent\(detailBranchId\)/u)
   assert.match(source, /StructureTreeView/u)
-  assert.match(source, /setSelectedBranchId\(\(current\) => current === branchId \? null : branchId\)/u)
-  assert.match(source, /onSelectNode=\{handleSelectBranchNode\}/u)
+  assert.match(viewModel, /setSelectedBranchId\(\(current\) => current === branchId \? null : branchId\)/u)
+  assert.match(source, /onSelectNode=\{viewModel\.handleSelectBranchNode\}/u)
   assert.match(source, /showTimeline && selectedTimeline \? \(/u)
   assert.match(source, /className=\{styles\.timelineFlyout\}/u)
   assert.doesNotMatch(source, /BusinessCascadingMenu/u)

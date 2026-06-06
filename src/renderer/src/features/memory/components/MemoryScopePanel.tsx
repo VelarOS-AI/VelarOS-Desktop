@@ -1,6 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Title } from '@velaros/ui/primitives/display/Title'
 import { type ReactElement } from 'react'
-
-import { Badge, Button, Title } from '@velaros/ui'
 
 import { normalizeWorkspaceRootPath } from '@utils/memory'
 import type { MemoryPageStats } from '@/features/memory/models/memoryPageStats'

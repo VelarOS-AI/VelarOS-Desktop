@@ -1,3 +1,8 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Input } from '@velaros/ui/primitives/forms/Input'
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -27,8 +32,6 @@ import {
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { Button, IconButton, Input, Text, Title } from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'

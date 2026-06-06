@@ -109,6 +109,8 @@
   --status-slate-soft: rgba(63, 95, 151, 0.12);
   --status-teal: #0f766e;
   --status-teal-soft: rgba(15, 118, 110, 0.11);
+  --status-emerald: #047857;
+  --status-emerald-soft: rgba(4, 120, 87, 0.11);
 
   --brand-chrome-red-rgb: 234, 67, 53;
   --brand-chrome-yellow-rgb: 251, 188, 4;

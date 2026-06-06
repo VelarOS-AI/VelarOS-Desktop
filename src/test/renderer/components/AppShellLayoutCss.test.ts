@@ -17,14 +17,43 @@ const DesignTokensPath = resolve(
   RootDir,
   'packages/ui/src/styles/tokens/design-tokens.css'
 )
-const AppShellStylesPath = resolve(RootDir, 'packages/ui/src/styles/velar-components.css')
+const AppShellStylesPath = resolve(RootDir, 'packages/ui/src/styles/components/product.css')
 const SidebarStylesPath = resolve(
   RootDir,
   'src/renderer/src/styles/components/shell/Sidebar.module.css'
 )
 
-function readCss(path: string): string {
-  return readFileSync(path, 'utf8')
+function readCss(path: string, seen = new Set<string>()): string {
+  if (seen.has(path)) return ''
+  seen.add(path)
+
+  const source = readFileSync(path, 'utf8')
+  const imported = [...source.matchAll(/@import\s+['"](?<path>[^'"]+)['"]\s*;/gu)]
+    .map((match) => match.groups?.path)
+    .filter((item): item is string => !!item)
+    .map((importPath) => readCss(resolve(dirname(path), importPath), seen))
+    .join('\n')
+
+  return `${source}\n${imported}`
+}
+
+function sliceCssBlock(source: string, marker: string): string {
+  const start = source.indexOf(marker)
+  assert.notEqual(start, -1, `expected CSS block marker to exist: ${marker}`)
+
+  const braceStart = source.indexOf('{', start)
+  assert.notEqual(braceStart, -1, `expected CSS block to open: ${marker}`)
+
+  let depth = 0
+  for (let index = braceStart; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1
+    if (source[index] === '}') {
+      depth -= 1
+      if (depth === 0) return source.slice(start, index + 1)
+    }
+  }
+
+  assert.fail(`expected CSS block to close: ${marker}`)
 }
 
 test('expanded app sidebar width is a shared shell token', () => {
@@ -50,12 +79,7 @@ test('app sidebar colors stay close to the light Codex sidebar treatment', () =>
 
 test('narrow app shell overlays the sidebar instead of reserving layout space', () => {
   const appShellStyles = readCss(AppShellStylesPath)
-  const mediaStart = appShellStyles.indexOf('@media (max-width: 900px)')
-  const mediaEnd = appShellStyles.indexOf(
-    '.velar-app-shell:not(.velar-app-shell-root-embedded) .velar-app-shell-main',
-    mediaStart + 1
-  )
-  const narrowShellRules = appShellStyles.slice(mediaStart, mediaEnd)
+  const narrowShellRules = sliceCssBlock(appShellStyles, '@media (max-width: 900px)')
 
   assert.match(appShellStyles, /@media\s*\(max-width:\s*900px\)/u)
   assert.match(

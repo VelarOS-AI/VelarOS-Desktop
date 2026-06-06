@@ -1,11 +1,9 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-
-import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
-import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
+import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { useI18n } from '@/i18n'
 
 import {
@@ -16,13 +14,7 @@ import {
 } from '../topbar'
 
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
-import {
-  getBrowserWorkspaceLabel,
-  getWorkspaceRootDisplayName,
-  normalizeBrowserWorkspaceUrls,
-  sortWorkspaceRoots,
-  type WorkspaceSessionControlProps,
-} from './workspaceSessionControl.shared'
+import { type WorkspaceSessionControlProps } from './workspaceSessionControl.shared'
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
@@ -99,56 +91,21 @@ export function WorkspaceSessionControl({
   mode = 'default',
   readOnly = false,
 }: WorkspaceSessionControlProps): ReactElement {
-  const { t } = useI18n()
   const {
-    overview,
-    persistedWorkspace,
+    t,
     isLoading,
     isMutating,
-    error,
+    flyoutWorkspace,
+    shouldRenderAddOnly,
     pickAndAddRoot,
-    setActiveRoot,
     enterBrowserSite,
-    leaveBrowserSite,
-  } = useSessionWorkspace(sessionId, refreshKey)
-  const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
-  const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
-  const workspaceRoots = allWorkspaceRoots
-  const browserSiteContext = (toNullable(overview?.browserSiteContext))
-  const browserSiteUrls = normalizeBrowserWorkspaceUrls([
-    browserSiteContext?.url,
-    ...persistedWorkspace.browserSiteUrls,
-  ])
-
-  const activeRootEntry = toNullable(workspaceRoots.find((root) => root.active))
-  const activeRootLabel = browserSiteContext
-    ? getBrowserWorkspaceLabel(browserSiteContext.url)
-    : activeRootEntry
-      ? getWorkspaceRootDisplayName(activeRootEntry)
-      : t('workspace.select')
-  const flyoutWorkspace = {
-    activeRootEntry,
-    activeBrowserSiteContext: browserSiteContext,
-    activeRootLabel,
-    browserSiteUrls,
-    error,
-    isMutating,
-    workspaceRoots,
-  }
-
-  const { selectWorkspaceRootAndLeaveBrowserSite } = useWorkspaceSessionRootSwitcher({
-    browserSiteContext,
-    activeRootPath: activeRootEntry?.path,
-    leaveBrowserSite,
-    setActiveRoot,
+    selectWorkspaceRootAndLeaveBrowserSite,
+  } = useWorkspaceSessionControlViewModel({
+    sessionId,
+    refreshKey,
+    mode,
+    readOnly,
   })
-
-  const shouldRenderAddOnly =
-    !readOnly &&
-    mode === 'add-only' &&
-    userWorkspaceRoots.isEmpty &&
-    !browserSiteContext &&
-    browserSiteUrls.length === 0
 
   if (shouldRenderAddOnly) return (
       <div className={styles.root}>

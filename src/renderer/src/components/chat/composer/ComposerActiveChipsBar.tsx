@@ -1,3 +1,4 @@
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import {
   CursorClickIcon,
@@ -9,8 +10,6 @@ import {
   SlidersHorizontalIcon,
   TargetIcon,
 } from '@phosphor-icons/react'
-
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { DefaultSessionAutoMemoryEnabled } from '@shared/constants/config'
 import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'

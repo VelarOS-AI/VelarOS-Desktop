@@ -1,9 +1,12 @@
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 import React, { memo, useCallback, useEffect, useState } from 'react'
 import { SpinnerGapIcon, StopIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
-
-import { Paragraph, Stack, Text } from '@velaros/ui'
-import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'

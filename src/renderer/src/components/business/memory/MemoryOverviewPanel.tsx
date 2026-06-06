@@ -1,7 +1,10 @@
+import { type ButtonProps } from '@velaros/ui/primitives/buttons/Button'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+import { Select } from '@velaros/ui/primitives/forms/Select'
 import { memo, type ReactElement, type ReactNode } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { Button, type ButtonProps, Input, Select, type SelectOption } from '@velaros/ui'
 
 import type { MemoryArchiveVisibilityFilter } from '@components/business/memory'
 

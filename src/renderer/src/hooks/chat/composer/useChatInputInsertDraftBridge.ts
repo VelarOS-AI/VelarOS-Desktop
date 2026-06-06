@@ -2,14 +2,13 @@ import type { MutableRefObject, RefObject } from 'react'
 
 import type { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import { focusComposerTextareaNextFrame } from '@components/chat/composer/chatInputComposerFocus.utils'
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 import {
   appendChatDraftText,
   claimInsertChatDraftText,
   InsertChatDraftEventName,
 } from '@utils/chat/chatDraftInsertion.utils'
-
-import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 
 export function useChatInputInsertDraftBridge(
   textareaRef: RefObject<Nullable<HTMLTextAreaElement>>,

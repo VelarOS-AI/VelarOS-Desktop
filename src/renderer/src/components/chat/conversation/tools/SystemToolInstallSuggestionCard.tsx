@@ -1,4 +1,5 @@
-import { memo, type ReactElement, useState } from 'react'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { memo, type ReactElement } from 'react'
 import {
   CaretLeftIcon,
   CaretRightIcon,
@@ -9,11 +10,10 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { InteractionSuggestionCard } from '@components/business/chat'
-import { Textarea } from '@velaros/ui'
-import { ActionCardIconButton } from '@velaros/ui'
+import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 
 import type { ContentBlock } from '@shared/types'
+import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 import { useI18n } from '@/i18n'
 
@@ -27,8 +27,8 @@ function SystemToolInstallSuggestionCardInner({
   block: Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>
 }): ReactElement {
   const { locale, t } = useI18n()
-  const [isRejecting, setIsRejecting] = useState(false)
-  const [rejectionText, setRejectionText] = useState('')
+  const { isRejecting, rejectionText, setRejectionText, beginReject, cancelReject } =
+    useSuggestionCardRejection()
   const suggestion = block.suggestion
   const installAction = useSystemToolInstallSuggestionViewModel({ suggestion })
   const onlineAlternative = suggestion.alternatives?.find(
@@ -93,10 +93,7 @@ function SystemToolInstallSuggestionCardInner({
     <>
       <ActionCardIconButton
         label={t('confirmation.back')}
-        onClick={() => {
-          setIsRejecting(false)
-          setRejectionText('')
-        }}
+        onClick={cancelReject}
       >
         <CaretLeftIcon size={15} />
       </ActionCardIconButton>
@@ -132,7 +129,7 @@ function SystemToolInstallSuggestionCardInner({
       {installAction.status !== 'installed' ? (
         <ActionCardIconButton
           label={t('systemToolInstall.doNotInstall')}
-          onClick={() => setIsRejecting(true)}
+          onClick={beginReject}
         >
           <XIcon size={15} weight="bold" />
         </ActionCardIconButton>

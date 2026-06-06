@@ -2,14 +2,14 @@
 
 .root {
   @apply my-2 flex w-full min-w-0 items-center gap-2 rounded-[10px] px-3 py-2 text-left;
-  --row-bg: rgba(247, 248, 246, 0.92);
-  --row-bg-hover: rgba(239, 244, 238, 0.96);
-  --icon-fg: #15803d;
-  --icon-bg: rgba(21, 128, 61, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-green-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-green) 10%, transparent));
+  --icon-fg: var(--status-green);
+  --icon-bg: color-mix(in srgb, var(--status-green) 12%, transparent);
   position: relative;
   overflow: hidden;
   background: var(--row-bg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--card) 62%, transparent);
   animation: action-row-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   transition:
     background 150ms ease,
@@ -24,8 +24,8 @@
 .clickable:hover {
   background: var(--row-bg-hover);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 8px 22px rgba(15, 15, 15, 0.045);
+    inset 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent),
+    0 8px 22px color-mix(in srgb, var(--foreground) 4.5%, transparent);
   transform: translateY(-1px);
 }
 
@@ -34,7 +34,12 @@
   position: absolute;
   inset: 0;
   transform: translateX(-115%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--card) 55%, transparent),
+    transparent
+  );
   pointer-events: none;
 }
 
@@ -69,8 +74,8 @@
   border-radius: 999px;
   cursor: pointer;
   color: var(--foreground-secondary);
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 6px 16px rgba(15, 15, 15, 0.08);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--foreground) 8%, transparent);
   opacity: 0;
   transform: translateX(4px);
   transition:
@@ -90,7 +95,7 @@
 
 .revealButton:hover {
   color: var(--foreground);
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--card) 96%, transparent);
 }
 
 .revealButton:focus-visible {
@@ -99,25 +104,25 @@
 }
 
 .created {
-  --row-bg: rgba(247, 248, 246, 0.92);
-  --row-bg-hover: rgba(239, 244, 238, 0.96);
-  --icon-fg: #15803d;
-  --icon-bg: rgba(21, 128, 61, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-green-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-green) 10%, transparent));
+  --icon-fg: var(--status-green);
+  --icon-bg: color-mix(in srgb, var(--status-green) 12%, transparent);
 }
 
 .written,
 .modified {
-  --row-bg: rgba(241, 249, 247, 0.92);
-  --row-bg-hover: rgba(227, 243, 239, 0.96);
-  --icon-fg: #0f766e;
-  --icon-bg: rgba(15, 118, 110, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-teal-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-teal) 10%, transparent));
+  --icon-fg: var(--status-teal);
+  --icon-bg: color-mix(in srgb, var(--status-teal) 12%, transparent);
 }
 
 .deleted {
-  --row-bg: rgba(220, 38, 38, 0.06);
-  --row-bg-hover: rgba(220, 38, 38, 0.1);
-  --icon-fg: #dc2626;
-  --icon-bg: rgba(220, 38, 38, 0.14);
+  --row-bg: color-mix(in srgb, var(--status-red) 6%, transparent);
+  --row-bg-hover: var(--status-red-soft);
+  --icon-fg: var(--status-red);
+  --icon-bg: color-mix(in srgb, var(--status-red) 14%, transparent);
 }
 
 .deleted .title,
@@ -126,132 +131,132 @@
 }
 
 .moved {
-  --row-bg: rgba(245, 158, 11, 0.06);
-  --row-bg-hover: rgba(245, 158, 11, 0.1);
-  --icon-fg: #d97706;
-  --icon-bg: rgba(217, 119, 6, 0.14);
+  --row-bg: color-mix(in srgb, var(--status-amber) 6%, transparent);
+  --row-bg-hover: var(--status-amber-soft);
+  --icon-fg: var(--status-amber);
+  --icon-bg: color-mix(in srgb, var(--status-amber) 14%, transparent);
 }
 
 .opened {
-  --row-bg: rgba(22, 163, 74, 0.06);
-  --row-bg-hover: rgba(22, 163, 74, 0.1);
-  --icon-fg: #16a34a;
-  --icon-bg: rgba(22, 163, 74, 0.14);
+  --row-bg: color-mix(in srgb, var(--status-green) 6%, transparent);
+  --row-bg-hover: var(--status-green-soft);
+  --icon-fg: var(--status-green);
+  --icon-bg: color-mix(in srgb, var(--status-green) 14%, transparent);
 }
 
 .revealed {
-  --row-bg: rgba(168, 85, 247, 0.06);
-  --row-bg-hover: rgba(168, 85, 247, 0.1);
-  --icon-fg: #9333ea;
-  --icon-bg: rgba(147, 51, 234, 0.14);
+  --row-bg: color-mix(in srgb, var(--status-violet) 6%, transparent);
+  --row-bg-hover: var(--status-violet-soft);
+  --icon-fg: var(--status-violet);
+  --icon-bg: color-mix(in srgb, var(--status-violet) 14%, transparent);
 }
 
 .log {
-  --row-bg: rgba(100, 116, 139, 0.08);
-  --row-bg-hover: rgba(100, 116, 139, 0.12);
-  --icon-fg: #475569;
-  --icon-bg: rgba(71, 85, 105, 0.14);
+  --row-bg: color-mix(in srgb, var(--status-blue) 8%, transparent);
+  --row-bg-hover: color-mix(in srgb, var(--status-blue) 12%, transparent);
+  --icon-fg: var(--status-blue-contrast);
+  --icon-bg: color-mix(in srgb, var(--status-blue-contrast) 14%, transparent);
 }
 
 .file {
 }
 
 .fileKindGeneric {
-  --row-bg: rgba(247, 248, 246, 0.92);
-  --row-bg-hover: rgba(239, 244, 238, 0.96);
-  --icon-fg: #15803d;
-  --icon-bg: rgba(21, 128, 61, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-green-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-green) 10%, transparent));
+  --icon-fg: var(--status-green);
+  --icon-bg: color-mix(in srgb, var(--status-green) 12%, transparent);
 }
 
 .fileKindArchive {
-  --row-bg: rgba(250, 247, 241, 0.92);
-  --row-bg-hover: rgba(246, 239, 226, 0.96);
-  --icon-fg: #92400e;
-  --icon-bg: rgba(146, 64, 14, 0.13);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-amber-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-amber) 10%, transparent));
+  --icon-fg: var(--status-amber);
+  --icon-bg: color-mix(in srgb, var(--status-amber) 13%, transparent);
 }
 
 .fileKindAudio {
-  --row-bg: rgba(248, 244, 253, 0.92);
-  --row-bg-hover: rgba(242, 234, 251, 0.96);
-  --icon-fg: #7c3aed;
-  --icon-bg: rgba(124, 58, 237, 0.13);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-violet-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-violet) 10%, transparent));
+  --icon-fg: var(--status-violet);
+  --icon-bg: color-mix(in srgb, var(--status-violet) 13%, transparent);
 }
 
 .fileKindCode {
-  --row-bg: rgba(247, 245, 252, 0.92);
-  --row-bg-hover: rgba(240, 235, 249, 0.96);
-  --icon-fg: #6d28d9;
-  --icon-bg: rgba(109, 40, 217, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-violet-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-violet) 10%, transparent));
+  --icon-fg: var(--status-violet);
+  --icon-bg: color-mix(in srgb, var(--status-violet) 12%, transparent);
 }
 
 .fileKindCsv {
-  --row-bg: rgba(245, 248, 240, 0.92);
-  --row-bg-hover: rgba(237, 244, 226, 0.96);
-  --icon-fg: #4d7c0f;
-  --icon-bg: rgba(77, 124, 15, 0.13);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-green-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-green) 10%, transparent));
+  --icon-fg: var(--status-green);
+  --icon-bg: color-mix(in srgb, var(--status-green) 13%, transparent);
 }
 
 .fileKindDocument {
-  --row-bg: rgba(251, 244, 245, 0.92);
-  --row-bg-hover: rgba(248, 234, 236, 0.96);
-  --icon-fg: #be123c;
-  --icon-bg: rgba(190, 18, 60, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-red-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-red) 10%, transparent));
+  --icon-fg: var(--status-red);
+  --icon-bg: color-mix(in srgb, var(--status-red) 12%, transparent);
 }
 
 .fileKindHtml {
-  --row-bg: rgba(252, 246, 240, 0.92);
-  --row-bg-hover: rgba(249, 238, 224, 0.96);
-  --icon-fg: #c2410c;
-  --icon-bg: rgba(194, 65, 12, 0.13);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-amber-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-amber) 10%, transparent));
+  --icon-fg: var(--status-amber);
+  --icon-bg: color-mix(in srgb, var(--status-amber) 13%, transparent);
 }
 
 .fileKindImage {
-  --row-bg: rgba(241, 249, 247, 0.92);
-  --row-bg-hover: rgba(227, 243, 239, 0.96);
-  --icon-fg: #0f766e;
-  --icon-bg: rgba(15, 118, 110, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-teal-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-teal) 10%, transparent));
+  --icon-fg: var(--status-teal);
+  --icon-bg: color-mix(in srgb, var(--status-teal) 12%, transparent);
 }
 
 .fileKindMarkdown {
-  --row-bg: rgba(242, 248, 248, 0.92);
-  --row-bg-hover: rgba(229, 241, 241, 0.96);
-  --icon-fg: #0e7490;
-  --icon-bg: rgba(14, 116, 144, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-teal-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-teal) 10%, transparent));
+  --icon-fg: var(--status-teal);
+  --icon-bg: color-mix(in srgb, var(--status-teal) 12%, transparent);
 }
 
 .fileKindPdf {
-  --row-bg: rgba(252, 243, 242, 0.92);
-  --row-bg-hover: rgba(248, 232, 230, 0.96);
-  --icon-fg: #b91c1c;
-  --icon-bg: rgba(185, 28, 28, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-red-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-red) 10%, transparent));
+  --icon-fg: var(--status-red);
+  --icon-bg: color-mix(in srgb, var(--status-red) 12%, transparent);
 }
 
 .fileKindPresentation {
-  --row-bg: rgba(253, 246, 241, 0.92);
-  --row-bg-hover: rgba(250, 237, 226, 0.96);
-  --icon-fg: #ea580c;
-  --icon-bg: rgba(234, 88, 12, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-amber-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-amber) 10%, transparent));
+  --icon-fg: var(--status-amber);
+  --icon-bg: color-mix(in srgb, var(--status-amber) 12%, transparent);
 }
 
 .fileKindSpreadsheet {
-  --row-bg: rgba(241, 249, 245, 0.92);
-  --row-bg-hover: rgba(228, 243, 235, 0.96);
-  --icon-fg: #16a34a;
-  --icon-bg: rgba(22, 163, 74, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-green-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-green) 10%, transparent));
+  --icon-fg: var(--status-green);
+  --icon-bg: color-mix(in srgb, var(--status-green) 12%, transparent);
 }
 
 .fileKindText {
-  --row-bg: rgba(246, 247, 247, 0.92);
-  --row-bg-hover: rgba(238, 240, 240, 0.96);
-  --icon-fg: #475569;
-  --icon-bg: rgba(71, 85, 105, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, color-mix(in srgb, var(--status-blue) 6%, transparent));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-blue) 10%, transparent));
+  --icon-fg: var(--status-blue-contrast);
+  --icon-bg: color-mix(in srgb, var(--status-blue-contrast) 12%, transparent);
 }
 
 .fileKindVideo {
-  --row-bg: rgba(252, 243, 246, 0.92);
-  --row-bg-hover: rgba(248, 231, 237, 0.96);
-  --icon-fg: #e11d48;
-  --icon-bg: rgba(225, 29, 72, 0.12);
+  --row-bg: color-mix(in srgb, var(--card) 92%, var(--status-red-soft));
+  --row-bg-hover: color-mix(in srgb, var(--card) 96%, color-mix(in srgb, var(--status-red) 10%, transparent));
+  --icon-fg: var(--status-red);
+  --icon-bg: color-mix(in srgb, var(--status-red) 12%, transparent);
 }
 
 .title {

@@ -1,6 +1,5 @@
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-import type { SelectOption } from '@velaros/ui'
 
 import { ChatProviderPresets } from '@shared/constants/chat'
 import type { ContextSummarizerProviderTarget } from '@shared/types'

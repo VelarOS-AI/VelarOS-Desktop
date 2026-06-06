@@ -1,3 +1,4 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
 import {
   type ChangeEvent,
   memo,
@@ -13,8 +14,6 @@ import {
   UploadSimpleIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { Button } from '@velaros/ui'
 
 import styles from '@/styles/components/business/model/TeamModelConfigImportCard.module.css'
 

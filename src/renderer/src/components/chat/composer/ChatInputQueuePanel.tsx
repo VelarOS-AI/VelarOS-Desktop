@@ -1,3 +1,7 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import React, { memo, useEffect, useState } from 'react'
 import {
   ArrowBendDownLeftIcon,
@@ -9,11 +13,6 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 
 import { ChatComposerInputMaxChars } from '@utils/chat/chatComposerLimits'
 import { StyleUtils } from '@utils/style/style.utils'

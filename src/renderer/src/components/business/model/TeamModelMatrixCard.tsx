@@ -1,14 +1,11 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { SettingsCard } from '@velaros/ui/product/layout/Settings'
 import { memo, type ReactElement } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import {
-  SegmentedControl,
-  Select,
-  type SelectOption,
-  Text,
-  Textarea,
-} from '@velaros/ui'
-import { SettingsCard } from '@velaros/ui'
 
 import type { TeamModelProviderTarget, ThinkingDepth } from '@shared/types'
 

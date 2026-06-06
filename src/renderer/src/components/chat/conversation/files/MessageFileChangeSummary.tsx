@@ -1,3 +1,5 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import React, { memo } from 'react'
 import {
   ArrowClockwiseIcon,
@@ -5,8 +7,6 @@ import {
   MagnifyingGlassIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-
-import { Button, Text } from '@velaros/ui'
 
 import type { ChatMessage } from '@shared/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'

@@ -1,6 +1,5 @@
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useEffect, useMemo, useState } from 'react'
-
-import type { SelectOption } from '@velaros/ui'
 
 import { MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord } from '@shared/types'

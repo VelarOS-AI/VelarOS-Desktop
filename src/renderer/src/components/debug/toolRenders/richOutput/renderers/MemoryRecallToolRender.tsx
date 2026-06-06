@@ -1,7 +1,7 @@
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import React, { memo, useMemo } from 'react'
 import { BrainIcon, DatabaseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-
-import { Badge, Text } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import {

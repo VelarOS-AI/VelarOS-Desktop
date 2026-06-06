@@ -1550,8 +1550,8 @@ function buildToolSpaceStatusSummary(cards: readonly ToolDiscoveryCard[]) {
   }
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return isPlainObject(value)
+function isSchemaPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function collectSchemaSearchText(value: unknown, output: string[], depth = 0): void {
@@ -1571,7 +1571,7 @@ function collectSchemaSearchText(value: unknown, output: string[], depth = 0): v
     }
     return
   }
-  if (!isPlainObject(value)) return
+  if (!isSchemaPlainObject(value)) return
   for (const [key, item] of Object.entries(value)) {
     output.push(key)
     output.push(...splitIdentifierSearchTerm(key))

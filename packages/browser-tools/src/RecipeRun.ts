@@ -52,7 +52,7 @@ class BrowserRecipeRunner {
     const { path: recipePath, recipe } = await browserRecipeReader.readRecipeSkeleton(path, ctx)
     const providedInputs = inputs ?? {}
     const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
-    if (!executionPlan.missingInputs.isEmpty && !dryRun) {
+    if (executionPlan.missingInputs.length > 0 && !dryRun) {
       throw new AppError(
         'VALIDATION',
         `recipe 输入缺失：${executionPlan.missingInputs.map((missingInput) => missingInput.name).join(', ')}`
@@ -111,8 +111,8 @@ class BrowserRecipeRunner {
     }
 
     const snapshotArtifacts = {
-      before: (toNullable(beforeSnapshot?.artifact)),
-      after: (toNullable(afterSnapshot?.artifact)),
+      before: beforeSnapshot?.artifact ?? null,
+      after: afterSnapshot?.artifact ?? null,
     }
     const runRecord = buildBrowserRecipeRunRecord({
       recipePath,

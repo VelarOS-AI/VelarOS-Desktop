@@ -1,7 +1,4 @@
 import {
-  ChatProviderPresets,
-  getChatProviderApiKeyEnv,
-  getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
   resolveProviderModelSelection,
@@ -34,6 +31,11 @@ import type {
   SystemConfig,
   ThinkingDepth,
 } from '@velaros/core/types'
+import {
+  findProviderRuntimeConfig,
+  getFirstConfiguredProviderRuntimeConfig,
+  isProviderRuntimeConfigured,
+} from '@velaros/core/utils/ProviderRuntimeAvailability'
 
 import { airJellyGatewayClient, type AirJellyAgentModelConfig } from './AirJellyGatewayClient'
 import type { LanguageModelFactory } from './ModelAdapter'
@@ -228,44 +230,17 @@ class AgentModelResolver {
   private getFirstAvailableProviderConfig(
     providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   ): Nullable<AgentProviderRuntimeConfig> {
-    return toNullable(
-      this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find((config) =>
-        this.isProviderAvailable(
-          config.provider,
-          config.apiKey,
-          config.enabled,
-          providerRuntimeConfigs
-        )
-      )
-    )
+    return getFirstConfiguredProviderRuntimeConfig(providerRuntimeConfigs, {
+      env: process.env,
+      supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
+    })
   }
 
   private getProviderRuntimeConfig(
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
     providerId: ChatProviderId
   ): Nullable<AgentProviderRuntimeConfig> {
-    return toNullable(
-      this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find(
-        (config) => config.provider === providerId
-      )
-    )
-  }
-
-  private getNormalizedProviderRuntimeConfigs(
-    providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-  ): AgentProviderRuntimeConfig[] {
-    const providerIds = new Set<ChatProviderId>(
-      providerRuntimeConfigs.map((config) => config.provider)
-    )
-    const normalized = [...providerRuntimeConfigs]
-
-    ChatProviderPresets.forEach(({ id: providerId }) => {
-      if (!providerIds.has(providerId)) {
-        normalized.push(getDefaultProviderRuntimeConfig(providerId))
-      }
-    })
-
-    return normalized
+    return findProviderRuntimeConfig(providerRuntimeConfigs, providerId)
   }
 
   private resolveRuntimeApiKey(
@@ -288,20 +263,19 @@ class AgentModelResolver {
     enabled: boolean,
     providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   ): boolean {
-    if (!enabled || !modelAdapterRegistry.supportsProvider(providerId)) return false
-
     const runtimeConfig = this.getProviderRuntimeConfig(providerRuntimeConfigs, providerId)
-    if (getModelProviderManifest(providerId).adapterKind === 'custom-js') return !(runtimeConfig?.adapter?.source ?? '').isBlank
+    if (!runtimeConfig) return false
 
-    const preset = getModelProviderManifest(providerId)
-    if (preset.apiKeyOptional) return true
-
-    if (!apiKey.isBlank) return true
-
-    if (!!runtimeConfig?.apiKey && !runtimeConfig.apiKey.isBlank) return true
-
-    const envName = getChatProviderApiKeyEnv(providerId)
-    return !!envName && !String(process.env[envName] ?? '').isBlank
+    return isProviderRuntimeConfigured({
+      runtimeConfig: {
+        ...runtimeConfig,
+        enabled,
+      },
+      providerRuntimeConfigs,
+      apiKeyOverride: apiKey,
+      env: process.env,
+      supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
+    })
   }
 
   private async createRuntime(

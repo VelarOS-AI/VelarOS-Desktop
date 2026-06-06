@@ -1,6 +1,8 @@
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { type ReactElement, useMemo } from 'react'
-
-import { FileTypeIcon, Paragraph, ScrollArea, Text } from '@velaros/ui'
 
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import { useWorkbenchGitDiffPreview, type WorkbenchEditorDiffPreview } from '@/features/workbench/hooks/useWorkbenchGitDiffPreview'

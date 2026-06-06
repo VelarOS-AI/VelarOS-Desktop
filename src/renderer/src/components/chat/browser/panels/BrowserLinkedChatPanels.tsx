@@ -1,7 +1,7 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import { ArrowSquareOutIcon, ChatCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
-
-import { IconButton, Text } from '@velaros/ui'
 
 import { BrowserChatPopoutWindow } from '@components/chat/browser/panels/BrowserChatPopoutWindow'
 import { useI18n } from '@/i18n'

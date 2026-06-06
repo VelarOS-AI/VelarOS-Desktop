@@ -2,12 +2,11 @@
 
 .root {
   @apply my-2 w-full overflow-hidden;
-  --plan-surface: rgba(242, 248, 245, 0.94);
-  --plan-running-rgb: 21, 128, 61;
+  --plan-surface: color-mix(in srgb, var(--status-green-soft) 94%, var(--card));
   --plan-running-fg: var(--status-green);
-  --plan-running-soft: rgba(var(--plan-running-rgb), 0.1);
+  --plan-running-soft: var(--status-green-soft);
   border-radius: 14px;
-  background: rgba(250, 250, 250, 0.9) !important;
+  background: color-mix(in srgb, var(--background-panel) 90%, transparent) !important;
   backdrop-filter: blur(18px) saturate(1.08);
   -webkit-backdrop-filter: blur(18px) saturate(1.08);
   box-shadow: none !important;
@@ -31,14 +30,13 @@
 
 .plainRoot {
   @apply my-0 w-full min-w-0 overflow-hidden;
-  --plan-surface: rgba(242, 248, 245, 0.94);
-  --plan-running-rgb: 21, 128, 61;
+  --plan-surface: color-mix(in srgb, var(--status-green-soft) 94%, var(--card));
   --plan-running-fg: var(--status-green);
-  --plan-running-soft: rgba(var(--plan-running-rgb), 0.1);
+  --plan-running-soft: var(--status-green-soft);
   padding: 10px 12px 8px;
   border: 0;
   border-radius: 8px;
-  background: rgba(250, 250, 250, 0.9);
+  background: color-mix(in srgb, var(--background-panel) 90%, transparent);
   backdrop-filter: blur(18px) saturate(1.08);
   -webkit-backdrop-filter: blur(18px) saturate(1.08);
 }
@@ -52,11 +50,11 @@
 }
 
 .plainRoot.success {
-  background: rgba(21, 128, 61, 0.05);
+  background: color-mix(in srgb, var(--status-green) 5%, transparent);
 }
 
 .plainRoot.error {
-  background: rgba(220, 38, 38, 0.055);
+  background: color-mix(in srgb, var(--status-red) 5.5%, transparent);
 }
 
 .plainHeader {
@@ -148,7 +146,7 @@
 
 .stepStatus {
   @apply shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium;
-  background: rgba(17, 17, 17, 0.045);
+  background: var(--background-muted);
   color: var(--foreground-secondary);
 }
 
@@ -171,7 +169,7 @@
 }
 
 .planStepCompleted .stepStatus {
-  background: rgba(21, 128, 61, 0.1);
+  background: var(--status-green-soft);
 }
 
 .planStepFailed .stepIcon,
@@ -180,7 +178,7 @@
 }
 
 .planStepFailed .stepStatus {
-  background: rgba(220, 38, 38, 0.1);
+  background: var(--status-red-soft);
 }
 
 .planStepSkipped .stepIcon,
@@ -189,7 +187,7 @@
 }
 
 .planStepSkipped .stepStatus {
-  background: rgba(217, 119, 6, 0.11);
+  background: var(--status-amber-soft);
 }
 
 .runningStatusDot {
@@ -198,7 +196,7 @@
   height: 8px;
   border-radius: 999px;
   background: var(--plan-running-fg);
-  box-shadow: 0 0 0 0 rgba(var(--plan-running-rgb), 0.18);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
   animation: plan-running-dot 1.8s ease-in-out infinite;
 }
 
@@ -210,12 +208,12 @@
 @keyframes plan-running-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(var(--plan-running-rgb), 0.18);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
     opacity: 0.76;
   }
 
   50% {
-    box-shadow: 0 0 0 8px rgba(var(--plan-running-rgb), 0);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--status-green) 0%, transparent);
     opacity: 1;
   }
 }

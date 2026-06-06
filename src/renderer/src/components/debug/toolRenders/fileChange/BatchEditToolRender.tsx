@@ -1,3 +1,9 @@
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Flex } from '@velaros/ui/primitives/layout/Flex'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 import React, { memo, useMemo } from 'react'
 import {
   FileMagnifyingGlassIcon,
@@ -5,9 +11,6 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-
-import { Flex, Paragraph, Stack, Text } from '@velaros/ui'
-import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import { useBatchEditPreviews } from '@hooks/chat/toolRender/useBatchEditPreviews'

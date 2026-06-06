@@ -1,8 +1,11 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
+import { DeleteOutlineIconButton } from '@velaros/ui/product/buttons/DeleteOutlineIconButton'
 import { type ReactElement, useState } from 'react'
 import { MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
-
-import { Inline, Stack, Switch, Text } from '@velaros/ui'
-import { CopyButton, DeleteOutlineIconButton } from '@velaros/ui'
 
 import {
   GhostIconSmPreview,

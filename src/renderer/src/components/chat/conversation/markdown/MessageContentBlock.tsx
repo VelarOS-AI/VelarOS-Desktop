@@ -223,7 +223,7 @@ function areThinkingBlockPropsEqual(
 ): boolean {
   return (
     prev.isStreaming === next.isStreaming &&
-    (prev.autoCollapseThinking === true) === (next.autoCollapseThinking === true) &&
+    !!prev.autoCollapseThinking === !!next.autoCollapseThinking &&
     prev.messageId === next.messageId &&
     prev.blockIndex === next.blockIndex &&
     prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock

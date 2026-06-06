@@ -1,6 +1,5 @@
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-import type { SelectOption } from '@velaros/ui'
 
 import { useLatest } from '@hooks/generic'
 import { useI18n } from '@/i18n'

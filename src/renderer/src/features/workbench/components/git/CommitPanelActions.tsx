@@ -1,3 +1,4 @@
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import { type ReactElement } from 'react'
 import {
   ArrowUpRightIcon,
@@ -7,8 +8,6 @@ import {
   SparkleIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-
-import { BubbleTooltip } from '@velaros/ui'
 
 import type { SystemWorkspaceGitSummary } from '@shared/types'
 import type { CommitPanelPrimaryAction } from '@/features/workbench/models/git/commitPanel.model'

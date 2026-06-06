@@ -1,7 +1,6 @@
-import { type ComponentProps, type ReactElement, type ReactNode } from 'react'
-
-import { ActionCard } from '@velaros/ui'
 import { cn } from '@velaros/ui/lib/cn'
+import { ActionCard } from '@velaros/ui/product/layout/ActionCard'
+import { type ComponentProps, type ReactElement, type ReactNode } from 'react'
 
 export type InteractionSuggestionCardProps = ComponentProps<typeof ActionCard>
 

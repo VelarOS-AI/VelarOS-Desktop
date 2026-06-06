@@ -1,3 +1,8 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement } from 'react'
 import {
   ArrowCounterClockwiseIcon,
@@ -5,8 +10,6 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-
-import { Button, FileTypeIcon, IconButton, Paragraph, Text } from '@velaros/ui'
 
 import type { WorkspaceGitFileAction } from '@shared/types'
 import {

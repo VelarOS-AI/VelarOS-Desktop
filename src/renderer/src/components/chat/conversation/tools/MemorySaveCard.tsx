@@ -1,9 +1,9 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { memo, type ReactElement } from 'react'
 import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, Text } from '@velaros/ui'
-import { InteractionSuggestionCard } from '@components/business/chat'
-import { ActionCardIconButton } from '@velaros/ui'
+import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 
 import { isMemoryKind } from '@shared/constants/storage'
 import { type ContentBlock } from '@shared/types'

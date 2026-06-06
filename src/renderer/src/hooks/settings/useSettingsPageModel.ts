@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
@@ -7,9 +7,11 @@ import {
   DefaultSettingsTab,
   getSettingsFocusElement,
   getSettingsTabForFocusTarget,
+  getVisibleSettingsTabDefinitions,
   isSettingsTabVisible,
   type SettingsFocusTarget,
   type SettingsTab,
+  type SettingsTabDefinition,
 } from '@/pages/registry/settingsPageTabs'
 
 type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
@@ -24,6 +26,7 @@ interface SettingsPageModel {
   activeTab: SettingsTab
   debugFeaturesEnabled: boolean
   providerCardRef: ProviderCardRef
+  visibleTabDefinitions: readonly SettingsTabDefinition[]
   setActiveTab(tab: SettingsTab): void
 }
 
@@ -35,6 +38,10 @@ export function useSettingsPageModel({
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
   const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
+  const visibleTabDefinitions = useMemo(
+    () => getVisibleSettingsTabDefinitions(debugFeaturesEnabled),
+    [debugFeaturesEnabled]
+  )
 
   // 关闭调试能力时若仍停在 tools 分页，强制回到 system，避免出现空路由。
   useEffect(() => {
@@ -61,6 +68,7 @@ export function useSettingsPageModel({
     activeTab,
     debugFeaturesEnabled,
     providerCardRef,
+    visibleTabDefinitions,
     setActiveTab,
   }
 }

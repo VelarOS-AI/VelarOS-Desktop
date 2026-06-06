@@ -1,69 +1,15 @@
-import { MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
-import type { ReactElement, RefObject } from 'react'
-
-import { AnchoredPopover, IconButton, Input } from '@velaros/ui'
-import { SettingsSection } from '@velaros/ui'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { SettingsSection } from '@velaros/ui/product/layout/Settings'
+import { PlusIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
 
 import { SkillManagementPanel } from '@components/business/skill'
+import { SettingsSectionSearchPopover } from '@components/settings/shared/SettingsSectionSearchPopover'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useSkillSettings } from '@hooks/settings/skill/useSkillSettings'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/settings/skill/SkillSettingsPanel.module.css'
-
-function SkillSectionSearchPopover({
-  open,
-  onOpenChange,
-  panelRef,
-  query,
-  onQueryChange,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  panelRef: RefObject<Nullable<HTMLDivElement>>
-  query: string
-  onQueryChange: (value: string) => void
-}): ReactElement {
-  const { t } = useI18n()
-
-  return (
-    <AnchoredPopover
-      open={open}
-      onOpenChange={onOpenChange}
-      side="bottom"
-      align="start"
-      sideOffset={4}
-      widthStrategy="content"
-      anchorClassName={styles.searchAnchor}
-      className={styles.searchPopover}
-      anchor={({ getAnchorProps }) => {
-        const anchorProps = getAnchorProps<HTMLButtonElement>({})
-        return (
-          <IconButton
-            {...anchorProps}
-            label={t('settings.skillSectionSearchAriaLabel')}
-            variant="ghost"
-            size="icon-sm"
-            className={styles.searchIconBtn}
-          >
-            <MagnifyingGlassIcon size={18} />
-          </IconButton>
-        )
-      }}
-    >
-      <div ref={panelRef} className={styles.searchPopoverInner}>
-        <Input
-          size="sm"
-          className={styles.searchInput}
-          value={query}
-          placeholder={t('settings.skillSearchPlaceholder')}
-          onChange={(event) => onQueryChange(event.target.value)}
-          aria-label={t('settings.skillSearchPlaceholder')}
-        />
-      </div>
-    </AnchoredPopover>
-  )
-}
 
 export function SkillSettingsPanel(): ReactElement {
   const vm = useSkillSettings()
@@ -77,12 +23,19 @@ export function SkillSettingsPanel(): ReactElement {
       description={t('settings.skillSectionDescription')}
       titleAddon={
         <div className={styles.titleAddons}>
-          <SkillSectionSearchPopover
+          <SettingsSectionSearchPopover
             open={sectionSearch.open}
             onOpenChange={sectionSearch.setOpen}
             panelRef={sectionSearch.panelRef}
             query={search.query}
             onQueryChange={search.setQuery}
+            ariaLabelKey="settings.skillSectionSearchAriaLabel"
+            placeholderKey="settings.skillSearchPlaceholder"
+            anchorClassName={styles.searchAnchor}
+            popoverClassName={styles.searchPopover}
+            innerClassName={styles.searchPopoverInner}
+            inputClassName={styles.searchInput}
+            iconButtonClassName={styles.searchIconBtn}
           />
           <IconButton
             label={t('settings.skillCreate')}

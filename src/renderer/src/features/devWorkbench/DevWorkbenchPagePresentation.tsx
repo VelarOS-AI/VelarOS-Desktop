@@ -1,6 +1,9 @@
 /**
  * 开发工作台主界面拼装：顶部栏 portal、ChatWindow、侧栏、流式卡与背景控制台浮层。
  */
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -8,8 +11,6 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-
-import { IconButton, Inline, Paragraph } from '@velaros/ui'
 
 import { useTimerScope } from '@hooks/generic'
 import { downloadTextFile } from '@utils/dom/download.utils'

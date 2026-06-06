@@ -1,3 +1,7 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { type KeyboardEvent, type ReactElement, useMemo } from 'react'
 import {
   ArrowCounterClockwiseIcon,
@@ -6,8 +10,6 @@ import {
   SpinnerGapIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { FileTypeIcon, IconButton, ScrollArea, Text } from '@velaros/ui'
 
 import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
 import {

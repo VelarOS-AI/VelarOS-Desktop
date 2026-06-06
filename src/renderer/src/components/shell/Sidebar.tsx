@@ -1,16 +1,14 @@
-import { type ReactElement, useMemo } from 'react'
-
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Divider } from '@velaros/ui/primitives/layout/Divider'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { type ReactElement, useMemo } from 'react'
 
-import { Result } from '@shared/result'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat'
+import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { StyleUtils } from '@utils/style/style.utils'
-import { rendererIpc } from '@/ipc'
 import {
   DefaultPageId,
   getPageDefinition,
@@ -195,12 +193,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     },
     onSelectSession: selectSession,
     onDeleteSession: deleteSession,
-    onTerminateSessionBackgroundTasks: async (sessionId: string): Promise<number> => {
-      const result = Result.unwrap(
-        await rendererIpc.chat.terminateSessionBackgroundTasks(sessionId)
-      )
-      return result.terminatedCount
-    },
+    onTerminateSessionBackgroundTasks: terminateSessionBackgroundTasks,
     onBeginRename: beginRename,
     onCommitRename: commitRename,
     onCancelRename: cancelRename,

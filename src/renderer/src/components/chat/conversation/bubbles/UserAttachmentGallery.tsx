@@ -1,6 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement, useMemo } from 'react'
-
-import { Button, FileTypeIcon, Text } from '@velaros/ui'
 
 import type { ChatAttachmentMeta, SerializedImageAttachment } from '@shared/types'
 import {
@@ -29,7 +30,7 @@ function buildUserAttachmentGalleryModel(
 ): UserAttachmentGalleryModel {
   if (!attachments.length) return EmptyUserAttachmentGalleryModel
 
-  let imageAttachmentMap: Map<string, SerializedImageAttachment> | null = null
+  let imageAttachmentMap: Nullable<Map<string, SerializedImageAttachment>> = null
   if (imageAttachments.length) {
     imageAttachmentMap = new Map()
     for (const attachment of imageAttachments) {

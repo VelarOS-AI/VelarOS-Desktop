@@ -1,6 +1,5 @@
+import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
-
-import { SettingsSection } from '@velaros/ui'
 
 import { PermissionToggleCard } from '@components/business/system'
 import { usePermissionSettings } from '@hooks/settings/usePermissionSettings'

@@ -1,7 +1,6 @@
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { SettingsRow } from '@velaros/ui/product/layout/Settings'
 import { memo, type ReactElement } from 'react'
-
-import { Select } from '@velaros/ui'
-import { SettingsRow } from '@velaros/ui'
 
 import type { SystemDefaultEditorId } from '@shared/types'
 

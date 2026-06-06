@@ -1,8 +1,8 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import { type CSSProperties, type ReactElement, type RefObject } from 'react'
 import { TerminalWindowIcon, XIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { IconButton, Text } from '@velaros/ui'
 
 import styles from '@/styles/features/devWorkbench/DevWorkbenchPage.module.css'
 

@@ -1,6 +1,6 @@
 type StorageLike = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
 
-const localStorageJsonStoreLog = Log.tag('local-storage-json-store')
+const log = Log.tag('local-storage-json-store')
 
 interface StorageLogger {
   debug?: (message: string, meta?: Record<string, unknown>) => void
@@ -34,7 +34,7 @@ function cloneFallbackValue<T>(value: T): T {
   try {
     return structuredClone(value)
   } catch (error) {
-    localStorageJsonStoreLog.warn(
+    log.warn(
       'structuredClone failed for localStorage fallback, using shallow copy',
       { error }
     )
@@ -74,7 +74,7 @@ export function createLocalStorageJsonStore<T>({
   fallback,
   normalize,
   storage,
-  log,
+  log: storeLog,
   readErrorLevel = 'debug',
   readErrorMessage,
   writeErrorLevel = 'warn',
@@ -90,11 +90,11 @@ export function createLocalStorageJsonStore<T>({
       const parsed = JSON.parse(raw)
       return normalize ? normalize(parsed) : (parsed as T)
     } catch (error) {
-      localStorageJsonStoreLog.warn(
+      log.warn(
         readErrorMessage ?? 'localStorage JSON read failed, using fallback',
         { key, error }
       )
-      logStorageError(log, readErrorLevel, readErrorMessage, key, error)
+      logStorageError(storeLog, readErrorLevel, readErrorMessage, key, error)
       return resolveFallback(fallback)
     }
   }
@@ -103,11 +103,11 @@ export function createLocalStorageJsonStore<T>({
     try {
       resolveStorage(storageOverride ?? storage).setItem(key, JSON.stringify(value))
     } catch (error) {
-      localStorageJsonStoreLog.warn(
+      log.warn(
         writeErrorMessage ?? 'localStorage write failed',
         { key, error }
       )
-      logStorageError(log, writeErrorLevel, writeErrorMessage, key, error)
+      logStorageError(storeLog, writeErrorLevel, writeErrorMessage, key, error)
     }
   }
 
@@ -121,11 +121,11 @@ export function createLocalStorageJsonStore<T>({
     try {
       resolveStorage(storageOverride ?? storage).removeItem(key)
     } catch (error) {
-      localStorageJsonStoreLog.warn(
+      log.warn(
         removeErrorMessage ?? 'localStorage remove failed',
         { key, error }
       )
-      logStorageError(log, removeErrorLevel, removeErrorMessage, key, error)
+      logStorageError(storeLog, removeErrorLevel, removeErrorMessage, key, error)
     }
   }
 

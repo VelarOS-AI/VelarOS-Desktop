@@ -1,6 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import type { ReactElement, ReactNode } from 'react'
-
-import { Button, IconButton, Inline } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

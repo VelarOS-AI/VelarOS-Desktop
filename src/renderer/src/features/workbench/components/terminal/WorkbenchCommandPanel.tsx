@@ -1,3 +1,9 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   CaretDownIcon,
@@ -9,8 +15,6 @@ import {
   TerminalWindowIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { Button, IconButton, Input, Paragraph, ScrollArea, Text } from '@velaros/ui'
 
 import { useTimerScope } from '@hooks/generic'
 import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'

@@ -1,13 +1,16 @@
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { type ReactElement, type ReactNode } from 'react'
-import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
-
-import { Inline } from '@velaros/ui'
 
 import { StyleUtils } from '@utils/style/style.utils'
 
+import {
+  type ChatNoticeTone,
+  renderChatNoticeToneIcon,
+} from '@components/business/chat/chatNoticePresentation'
+
 import styles from '@/styles/components/business/chat/ChatInteractionNotice.module.css'
 
-export type ChatInteractionNoticeTone = 'running' | 'warning' | 'error'
+export type ChatInteractionNoticeTone = ChatNoticeTone
 
 export interface ChatInteractionNoticeProps {
   tone: ChatInteractionNoticeTone
@@ -19,26 +22,10 @@ export interface ChatInteractionNoticeProps {
 
 const cx = StyleUtils.bindCx(styles)
 
-function defaultIcon(tone: ChatInteractionNoticeTone): Nullable<ReactElement> {
-  switch (tone) {
-    case 'running':
-      return null
-    case 'error':
-      return <XCircleIcon size={16} weight="fill" />
-    default:
-      return <WarningCircleIcon size={16} weight="fill" />
-  }
-}
-
 /** 对话内轻量通知条（等待、警告、错误）— 纯展示，不含 runtime 推导。 */
-export function ChatInteractionNotice({
-  tone,
-  title,
-  description,
-  icon,
-  actions,
-}: ChatInteractionNoticeProps): ReactElement {
-  const resolvedIcon = icon === undefined ? defaultIcon(tone) : icon
+export function ChatInteractionNotice(props: ChatInteractionNoticeProps): ReactElement {
+  const { tone, title, description, actions } = props
+  const resolvedIcon = 'icon' in props ? props.icon : renderChatNoticeToneIcon(tone)
 
   return (
     <div className={cx('root', tone)}>

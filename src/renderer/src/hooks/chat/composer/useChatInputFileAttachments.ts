@@ -1,11 +1,10 @@
 import { type MutableRefObject, type RefObject, useCallback, useEffect, useRef } from 'react'
 
+import { mergeChatInputFiles, normalizeIncomingFile } from '@components/chat/composer/chatInputUtils'
 import {
   type ChatComposerLimitViolation,
   getImageAttachmentLimitViolation,
 } from '@utils/chat/chatComposerLimits'
-
-import { mergeChatInputFiles, normalizeIncomingFile } from './chatInputUtils'
 
 export interface UseChatInputFileAttachmentsParams {
   files: File[]

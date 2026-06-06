@@ -1,3 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import {
   type CSSProperties,
   type ReactElement,
@@ -13,8 +17,6 @@ import {
   MagnifyingGlassPlusIcon,
   WifiSlashIcon,
 } from '@phosphor-icons/react'
-
-import { Button, IconButton, Paragraph, Text } from '@velaros/ui'
 
 import type { BrowserPageZoomOptions } from '@shared/types'
 import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'

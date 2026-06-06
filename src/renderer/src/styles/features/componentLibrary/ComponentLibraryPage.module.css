@@ -378,10 +378,10 @@
 
 .demoCanvas [data-library-editor-sample] {
   overflow: hidden;
-  border: 1px solid #dfe3eb;
-  border-radius: 6px;
-  background: #f4f5f7;
-  color: #1f2937;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-control-sm);
+  background: var(--background-panel);
+  color: var(--foreground);
   font-size: 12px;
 }
 
@@ -389,9 +389,9 @@
   @apply flex items-center justify-between gap-3 border-b;
   min-height: 30px;
   padding-inline: 9px;
-  border-color: #dfe3eb;
-  background: #f5f6f8;
-  color: #7c8493;
+  border-color: var(--border);
+  background: var(--background-panel);
+  color: var(--foreground-tertiary);
 }
 
 .demoCanvas [data-library-editor-body] {
@@ -408,16 +408,16 @@
 }
 
 .demoCanvas [data-library-editor-body] strong {
-  background: #dfe8ff;
-  color: #1f4f9a;
+  background: var(--control-checked-surface);
+  color: var(--control-checked);
   font-size: 12px;
 }
 
 .demoCanvas [data-library-business-sample] {
   @apply min-w-0 overflow-hidden border;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: var(--ui-radius-control);
-  background: rgba(255, 255, 255, 0.86);
+  background: color-mix(in srgb, var(--background) 86%, transparent);
 }
 
 .demoCanvas [data-library-business-control-sample] {
@@ -429,8 +429,8 @@
   @apply flex min-w-0 items-center justify-between gap-3 border-b;
   min-height: 36px;
   padding-inline: 10px;
-  border-color: rgba(15, 15, 15, 0.07);
-  background: rgba(17, 17, 17, 0.028);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+  background: var(--surface-settings-card);
   color: var(--foreground-secondary);
 }
 
@@ -473,58 +473,62 @@
 .demoCanvas [data-library-business-sample='model'] {
   @apply flex min-w-0 items-center gap-2;
   padding: 8px;
-  border: 1px solid rgba(15, 15, 15, 0.08);
+  border: 1px solid var(--input);
   border-radius: var(--ui-radius-control);
-  background: rgba(255, 255, 255, 0.86);
+  background: color-mix(in srgb, var(--background) 86%, transparent);
 }
 
 .demoCanvas [data-library-business-sample='memory'] {
   @apply min-w-0 overflow-hidden border;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: var(--ui-radius-control);
-  background: rgba(255, 255, 255, 0.86);
+  background: color-mix(in srgb, var(--background) 86%, transparent);
 }
 
 .demoCanvas [data-library-business-sample='tool-result'] {
   @apply grid min-w-0;
   gap: 6px;
   padding: 8px;
-  border: 1px solid rgba(15, 15, 15, 0.08);
+  border: 1px solid var(--input);
   border-radius: var(--ui-radius-control);
-  background: rgba(255, 255, 255, 0.86);
+  background: color-mix(in srgb, var(--background) 86%, transparent);
 }
 
 .demoCanvas [data-library-session-sticky-dock] {
   @apply min-w-0 overflow-hidden border;
   height: 188px;
   padding: 44px 12px 12px;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: var(--ui-radius-control);
   background:
-    linear-gradient(180deg, rgba(250, 250, 250, 0.95), rgba(255, 255, 255, 1)),
-    #ffffff;
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--background-panel) 95%, transparent),
+      var(--background)
+    ),
+    var(--background);
 }
 
 .demoCanvas [data-library-chat-sample] {
   @apply min-w-0 overflow-hidden border;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: var(--ui-radius-control);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--background-elevated);
 }
 
 .demoCanvas [data-library-chat-toolbar] {
   @apply flex min-w-0 items-center justify-between gap-3 border-b;
   min-height: 36px;
   padding-inline: 10px;
-  border-color: rgba(15, 15, 15, 0.07);
-  background: rgba(17, 17, 17, 0.028);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+  background: var(--surface-settings-card);
   color: var(--foreground-secondary);
 }
 
 .demoCanvas [data-library-chat-frame] {
   @apply flex min-w-0 flex-col gap-3;
   padding: 12px;
-  background: #ffffff;
+  background: var(--background);
 }
 
 .demoCanvas [data-library-chat-composer] {
@@ -539,17 +543,17 @@
 .demoCanvas [data-library-chat-skeleton] {
   @apply min-w-0 overflow-hidden border;
   height: 260px;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: var(--ui-radius-control);
-  background: white;
+  background: var(--background);
 }
 
 .demoCanvas [data-library-browser-chat-sample] {
   @apply min-w-0 overflow-hidden border;
   height: 320px;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: var(--ui-radius-control);
-  background: white;
+  background: var(--background);
 }
 
 .demoCanvas [data-library-browser-chat-body] {
@@ -558,9 +562,9 @@
 
 .demoCanvas [data-library-workbench-shell] {
   @apply min-w-0 overflow-hidden border;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: var(--ui-radius-control);
-  background: #f8f9fb;
+  background: var(--background-panel);
 }
 
 .demoCanvas [data-library-workbench-strip] {
@@ -589,9 +593,9 @@
   grid-template-columns: auto minmax(122px, 0.7fr) minmax(62px, 0.35fr) minmax(0, 1fr);
   min-height: 32px;
   padding: 6px 8px;
-  border: 1px solid rgba(15, 15, 15, 0.06);
+  border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
   border-radius: var(--ui-radius-control-sm);
-  background: rgba(255, 255, 255, 0.72);
+  background: color-mix(in srgb, var(--background) 72%, transparent);
   color: var(--foreground-secondary);
 }
 
@@ -609,22 +613,22 @@
 .demoCanvas [data-library-token-swatch] {
   width: 20px;
   height: 20px;
-  border: 1px solid rgba(15, 15, 15, 0.12);
+  border: 1px solid var(--border-strong);
   border-radius: var(--ui-radius-control-sm);
   background: var(--library-token-swatch);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--background) 45%, transparent);
 }
 
 .demoCanvas [data-library-token-swatch][data-outline='true'] {
-  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.08);
+  box-shadow: inset 0 0 0 1px var(--input);
 }
 
 .demoCanvas [data-library-token-scope] {
   @apply flex min-w-0 items-center gap-2;
   padding: 8px;
-  border: 1px solid #dfe3eb;
-  border-radius: 6px;
-  background: #f5f6f8;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-control-sm);
+  background: var(--background-panel);
   color: var(--status-blue-contrast);
   font-size: 12px;
 }

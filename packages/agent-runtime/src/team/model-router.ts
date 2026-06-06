@@ -1,13 +1,12 @@
 import {
-  getChatProviderApiKeyEnv,
   getDefaultProviderRuntimeConfig,
-  getModelProviderManifest,
   getResolvedProviderModel,
 } from '@velaros/core/constants/chat'
 import {
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
 } from '@velaros/core/constants/modelCatalog'
+import { AppError } from '@velaros/core/error'
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
@@ -21,6 +20,10 @@ import type {
   TeamWorkerModelConfig,
   TeamWorkerType,
 } from '@velaros/core/types'
+import {
+  getFirstConfiguredProviderRuntimeConfig,
+  isProviderRuntimeConfigured,
+} from '@velaros/core/utils/ProviderRuntimeAvailability'
 
 import { TeamModelSelection } from './model-selection'
 
@@ -67,6 +70,11 @@ interface EvaluatedRouteCandidate {
   reason: string
 }
 
+interface EffectiveChatRouteConfig {
+  chatConfig: ChatConfig
+  fallbackReason?: string
+}
+
 /**
  * 子 Agent 模型路由器。
  *
@@ -92,15 +100,29 @@ class TeamRouter {
       'providerRuntimeConfigs' | 'thinkingDepth' | 'teamModelMatrix' | 'openRouter'
     >
   ): TeamModelRouteResult {
-    if (!isOpenRouterCompatibleProvider(chatConfig.provider)) return this.resolveSharedChatModelRoute(workerType, category, chatConfig, systemConfig)
+    const effectiveRoute = this.resolveEffectiveChatRouteConfig(
+      chatConfig,
+      systemConfig.providerRuntimeConfigs
+    )
+    const effectiveChatConfig = effectiveRoute.chatConfig
+
+    if (!isOpenRouterCompatibleProvider(effectiveChatConfig.provider)) {
+      return this.resolveSharedChatModelRoute(
+        workerType,
+        category,
+        effectiveChatConfig,
+        systemConfig,
+        effectiveRoute.fallbackReason
+      )
+    }
 
     const workerConfig = this.createOpenRouterWorkerConfig(
       systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
     )
-    const orderedProviders = this.buildOpenRouterProviders(chatConfig.provider)
+    const orderedProviders = this.buildOpenRouterProviders(effectiveChatConfig.provider)
     // 再把聊天配置和 providerRuntimeConfigs 合并成候选 runtime。
     const candidates = this.buildCandidates(
-      chatConfig,
+      effectiveChatConfig,
       systemConfig.providerRuntimeConfigs,
       orderedProviders
     )
@@ -110,7 +132,7 @@ class TeamRouter {
         workerConfig,
         category,
         strategy: systemConfig.thinkingDepth,
-        chatConfig,
+        chatConfig: effectiveChatConfig,
         runtimeConfig: candidate,
         orderIndex: index,
         orderedProviders,
@@ -131,7 +153,7 @@ class TeamRouter {
       healthy,
       available,
       fallback: evaluated,
-      primaryProvider: orderedProviders[0] ?? chatConfig.provider,
+      primaryProvider: orderedProviders[0] ?? effectiveChatConfig.provider,
     })
 
     return {
@@ -154,7 +176,8 @@ class TeamRouter {
           category,
           systemConfig.thinkingDepth,
           workerConfig,
-          selected
+          selected,
+          effectiveRoute.fallbackReason
         ),
         timestamp: now,
       },
@@ -169,7 +192,8 @@ class TeamRouter {
     systemConfig: Pick<
       SystemConfig,
       'providerRuntimeConfigs' | 'thinkingDepth' | 'teamModelMatrix' | 'openRouter'
-    >
+    >,
+    routeFallbackReason?: string
   ): TeamModelRouteResult {
     const runtimeConfig = this.buildChatRuntimeConfig(
       chatConfig,
@@ -194,7 +218,10 @@ class TeamRouter {
         category,
         provider: chatConfig.provider,
         model,
-        reason: `${systemConfig.thinkingDepth} run strategy uses shared chat model for ${workerType}/${category}; provider-level Team configuration is only enabled for OpenRouter.`,
+        reason: this.prependRouteFallbackReason(
+          routeFallbackReason,
+          `${systemConfig.thinkingDepth} run strategy uses shared chat model for ${workerType}/${category}; provider-level Team configuration is only enabled for OpenRouter.`
+        ),
         timestamp: now,
       },
     }
@@ -262,6 +289,7 @@ class TeamRouter {
   ): AgentProviderRuntimeConfig[] {
     const byProvider = new Map<ChatProviderId, AgentProviderRuntimeConfig>()
     const allCandidates = [
+      ...providerRuntimeConfigs,
       {
         provider: chatConfig.provider,
         enabled: true,
@@ -269,7 +297,6 @@ class TeamRouter {
         baseURL: chatConfig.baseURL,
         defaultModel: chatConfig.model,
       },
-      ...providerRuntimeConfigs,
     ]
 
     for (const candidate of allCandidates) {
@@ -282,6 +309,54 @@ class TeamRouter {
     return orderedProviders.map(
       (provider) => byProvider.get(provider) ?? getDefaultProviderRuntimeConfig(provider)
     )
+  }
+
+  /**
+   * 子 Agent route 需要先和主 Agent 一样解析一次有效 provider。
+   * 否则主 Agent 已经 fallback 到 provider-pool 后，子 Agent 仍可能拿原始不可用
+   * chat provider 组装 runtimeOverride，绕过 AgentModelResolver 的可用性判定。
+   */
+  private resolveEffectiveChatRouteConfig(
+    chatConfig: ChatConfig,
+    providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  ): EffectiveChatRouteConfig {
+    const chatRuntimeConfig = this.buildChatRuntimeConfig(chatConfig, providerRuntimeConfigs)
+    if (this.isProviderConfigured(chatRuntimeConfig)) {
+      return {
+        chatConfig: this.createChatConfigFromRuntime(chatConfig, chatRuntimeConfig),
+      }
+    }
+
+    const fallback = getFirstConfiguredProviderRuntimeConfig(providerRuntimeConfigs, {
+      env: process.env,
+    })
+    if (!fallback) {
+      throw new AppError(
+        'VALIDATION',
+        '当前聊天 provider 不可用，provider-pool 中没有可用 provider。请启用当前 provider，或在模型设置中启用至少一个可用 fallback provider。'
+      )
+    }
+
+    return {
+      chatConfig: this.createChatConfigFromRuntime(chatConfig, fallback),
+      fallbackReason: `provider-pool fallback from ${chatConfig.provider} to ${fallback.provider}`,
+    }
+  }
+
+  private createChatConfigFromRuntime(
+    chatConfig: ChatConfig,
+    runtimeConfig: AgentProviderRuntimeConfig
+  ): ChatConfig {
+    const requestedModel = chatConfig.provider === runtimeConfig.provider ? chatConfig.model : ''
+    return {
+      ...chatConfig,
+      provider: runtimeConfig.provider,
+      model: requestedModel.trim().isBlank
+        ? getResolvedProviderModel(runtimeConfig.provider, runtimeConfig.defaultModel)
+        : requestedModel,
+      apiKey: runtimeConfig.apiKey,
+      baseURL: runtimeConfig.baseURL,
+    }
   }
 
   /** 合并当前聊天配置与 provider runtime 缓存，优先保留用户正在使用的聊天模型。 */
@@ -298,7 +373,7 @@ class TeamRouter {
       ...defaultConfig,
       ...runtimeConfig,
       provider: chatConfig.provider,
-      enabled: true,
+      enabled: runtimeConfig?.enabled ?? defaultConfig.enabled,
       apiKey: chatConfig.apiKey.trim().isBlank
         ? (runtimeConfig?.apiKey ?? defaultConfig.apiKey)
         : chatConfig.apiKey,
@@ -423,15 +498,10 @@ class TeamRouter {
 
   /** 判断 provider 是否启用且有可用 API key。 */
   private isProviderConfigured(candidate: AgentProviderRuntimeConfig): boolean {
-    if (!candidate.enabled) return false
-
-    const preset = getModelProviderManifest(candidate.provider)
-    if (preset.apiKeyOptional) return true
-
-    if (!candidate.apiKey.isBlank) return true
-
-    const envName = getChatProviderApiKeyEnv(candidate.provider)
-    return !!envName && !String(process.env[envName] ?? '').isBlank
+    return isProviderRuntimeConfigured({
+      runtimeConfig: candidate,
+      env: process.env,
+    })
   }
 
   /** 读取 provider 冷却结束时间。 */
@@ -482,7 +552,8 @@ class TeamRouter {
     category: TeamModelRouteCategory,
     strategy: SystemConfig['thinkingDepth'],
     workerConfig: TeamWorkerModelConfig,
-    selection: EvaluatedRouteCandidate
+    selection: EvaluatedRouteCandidate,
+    routeFallbackReason?: string
   ): string {
     const isHealthy = this.getCooldownUntil(selection.runtimeConfig.provider) <= Date.now()
     const cooldownState = isHealthy ? 'provider healthy' : 'provider fallback after cooldown'
@@ -499,7 +570,19 @@ class TeamRouter {
       selection.allowedModels && !selection.allowedModels.isEmpty
       ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
       : ''
-    return `${strategy} run strategy uses OpenRouter shared provider for ${workerType}/${category}; Team routing only narrows allowed_models/providerPreferences and does not switch providers (target ${targetLabel}, selected ${selection.runtimeConfig.provider} / ${selection.model}, route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
+    return this.prependRouteFallbackReason(
+      routeFallbackReason,
+      `${strategy} run strategy uses OpenRouter shared provider for ${workerType}/${category}; Team routing only narrows allowed_models/providerPreferences and does not switch providers (target ${targetLabel}, selected ${selection.runtimeConfig.provider} / ${selection.model}, route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
+    )
+  }
+
+  private prependRouteFallbackReason(
+    fallbackReason: LooseOptional<string>,
+    reason: string
+  ): string {
+    return fallbackReason?.trim()
+      ? `${fallbackReason}. ${reason}`
+      : reason
   }
 }
 

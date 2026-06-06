@@ -1,11 +1,10 @@
-import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
-import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
-
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
+import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'

@@ -1,3 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { DialogDescription, DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 import { type ReactElement, useState } from 'react'
 import {
   CheckIcon,
@@ -6,18 +10,6 @@ import {
   GitBranchIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  IconButton,
-} from '@velaros/ui'
-import { CopyButton } from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'

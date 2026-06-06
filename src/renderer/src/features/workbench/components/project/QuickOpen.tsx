@@ -1,7 +1,11 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-
-import { Button, FileTypeIcon, Input, Paragraph, Text, Title } from '@velaros/ui'
 
 import { useTimerScope } from '@hooks/generic'
 import { buildQuickOpenItems } from '@/features/workbench/models/layout/workbenchQuickOpenModel'

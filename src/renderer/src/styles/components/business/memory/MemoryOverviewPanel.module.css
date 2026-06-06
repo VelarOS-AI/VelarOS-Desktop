@@ -39,11 +39,11 @@
 }
 
 .feedbackSuccess {
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--foreground-secondary);
 }
 
 .feedbackError {
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--foreground);
   font-weight: 500;
 }
 

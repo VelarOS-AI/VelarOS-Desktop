@@ -1,26 +1,23 @@
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Label } from '@velaros/ui/primitives/display/Label'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { NumberInput } from '@velaros/ui/primitives/forms/NumberInput'
+import { Picker } from '@velaros/ui/primitives/forms/Picker'
+import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Flex } from '@velaros/ui/primitives/layout/Flex'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Panel } from '@velaros/ui/primitives/layout/Panel'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 import { type ReactElement, useState } from 'react'
 import { ListChecksIcon } from '@phosphor-icons/react'
-
-import {
-  Checkbox,
-  FileTypeIcon,
-  Flex,
-  Inline,
-  Input,
-  Label,
-  NumberInput,
-  Panel,
-  Paragraph,
-  Picker,
-  SegmentedControl,
-  Select,
-  Stack,
-  Switch,
-  Text,
-  Textarea,
-  Title,
-} from '@velaros/ui'
-import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import {
   ChoiceControlsPlayground,

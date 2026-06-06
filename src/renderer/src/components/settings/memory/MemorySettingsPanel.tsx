@@ -1,10 +1,10 @@
-import { ArrowClockwiseIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
-import type { ReactElement, RefObject } from 'react'
-
-import { AnchoredPopover, IconButton, Input } from '@velaros/ui'
-import { SettingsSection } from '@velaros/ui'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { SettingsSection } from '@velaros/ui/product/layout/Settings'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
 
 import { MemoryRecordList } from '@components/business/memory'
+import { SettingsSectionSearchPopover } from '@components/settings/shared/SettingsSectionSearchPopover'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
 import { useMemoryTableViewportLayout } from '@hooks/settings/memory/useMemoryTableViewportLayout'
@@ -18,63 +18,6 @@ import { MemoryInspectDialog } from './MemoryInspectDialog'
 import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
 type MemorySettingsViewModel = ReturnType<typeof useMemorySettings>
-
-function MemorySectionSearchPopover({
-  open,
-  onOpenChange,
-  panelRef,
-  query,
-  onQueryChange,
-  disabled,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  panelRef: RefObject<Nullable<HTMLDivElement>>
-  query: string
-  onQueryChange: (value: string) => void
-  disabled: boolean
-}): ReactElement {
-  const { t } = useI18n()
-
-  return (
-    <AnchoredPopover
-      open={open}
-      onOpenChange={onOpenChange}
-      side="bottom"
-      align="start"
-      sideOffset={4}
-      widthStrategy="content"
-      anchorClassName={styles.searchAnchor}
-      className={styles.searchPopover}
-      anchor={({ getAnchorProps }) => {
-        const anchorProps = getAnchorProps<HTMLButtonElement>({ disabled })
-        return (
-          <IconButton
-            {...anchorProps}
-            label={t('memory.sectionSearchAriaLabel')}
-            variant="ghost"
-            size="icon-sm"
-            className={styles.searchIconBtn}
-          >
-            <MagnifyingGlassIcon size={18} />
-          </IconButton>
-        )
-      }}
-    >
-      <div ref={panelRef} className={styles.searchPopoverInner}>
-        <Input
-          size="sm"
-          className={styles.searchInput}
-          value={query}
-          placeholder={t('memory.searchPlaceholder')}
-          disabled={disabled}
-          onChange={(event) => onQueryChange(event.target.value)}
-          aria-label={t('memory.searchPlaceholder')}
-        />
-      </div>
-    </AnchoredPopover>
-  )
-}
 
 function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): ReactElement {
   const { overview, list, detail, dialog, selection, actions, inspectOpen } = vm
@@ -174,13 +117,20 @@ export function MemorySettingsSection(): ReactElement {
       description={t('memory.panelDescription')}
       titleAddon={
         <div className={styles.titleAddons}>
-          <MemorySectionSearchPopover
+          <SettingsSectionSearchPopover
             open={sectionSearch.open}
             onOpenChange={sectionSearch.setOpen}
             panelRef={sectionSearch.panelRef}
             query={vm.search.query}
             onQueryChange={vm.search.setQuery}
             disabled={searchBusy}
+            ariaLabelKey="memory.sectionSearchAriaLabel"
+            placeholderKey="memory.searchPlaceholder"
+            anchorClassName={styles.searchAnchor}
+            popoverClassName={styles.searchPopover}
+            innerClassName={styles.searchPopoverInner}
+            inputClassName={styles.searchInput}
+            iconButtonClassName={styles.searchIconBtn}
           />
           <IconButton
             label={t('common.refresh')}

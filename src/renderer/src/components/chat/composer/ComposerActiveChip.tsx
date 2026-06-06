@@ -1,8 +1,7 @@
-import { XIcon } from '@phosphor-icons/react'
-import type { ReactElement, ReactNode } from 'react'
-
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import { XIcon } from '@phosphor-icons/react'
+import type { ReactElement, ReactNode } from 'react'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 

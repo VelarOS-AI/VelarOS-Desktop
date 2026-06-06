@@ -1,16 +1,13 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Panel } from '@velaros/ui/primitives/layout/Panel'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 import { type ReactElement, useState } from 'react'
 import { GearIcon } from '@phosphor-icons/react'
-
-import {
-  Button,
-  IconButton,
-  Inline,
-  Panel,
-  SegmentedControl,
-  Stack,
-  Switch,
-} from '@velaros/ui'
-import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 
@@ -47,8 +44,6 @@ const iconSizeOptions: Array<{ value: IconPlaygroundSize; label: string }> = [
 export const buttonIconPlaygroundCode = `
 import { useState } from 'react'
 import { GearIcon } from '@phosphor-icons/react'
-import { Button, IconButton, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui'
-import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 export function ButtonIconPlayground() {
   const [variant, setVariant] = useState<'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'>('default')

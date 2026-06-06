@@ -1,9 +1,8 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { FloppyDiskIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
-
-import { Text } from '@velaros/ui'
-import { CompactToolRow } from '@velaros/ui'
 
 import { Result } from '@shared/result'
 import type {

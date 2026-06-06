@@ -1,3 +1,5 @@
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
 import { type ReactElement } from 'react'
 import {
   CaretDownIcon,
@@ -7,9 +9,6 @@ import {
   CrosshairIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-
-import { FileTypeIcon } from '@velaros/ui'
-import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
 
 import {
   type CommitPanelGroupId,

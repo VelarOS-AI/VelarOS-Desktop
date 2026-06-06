@@ -49,10 +49,12 @@ type QueryTurnToolContext = ToolExecutionPolicyContext &
     contextPayloadStore?: ContextPayloadStore
   }
 
-interface QueryTurnToolRegistry extends ToolExecutionPolicyRegistry {
-  toAiTools(toolContext: QueryTurnToolContext, allowList: string[]): ToolSet
+interface QueryTurnToolRegistry<
+  TToolContext extends QueryTurnToolContext = QueryTurnToolContext,
+> extends ToolExecutionPolicyRegistry {
+  toAiTools(toolContext: TToolContext, allowList: string[]): ToolSet
   estimateToolSerializedCharsByName?: (
-    toolContext: any,
+    toolContext: TToolContext,
     allowedTools?: string[]
   ) => Record<string, number>
 }
@@ -71,7 +73,9 @@ interface QueryTurnEvents {
   emitNotice?(event: Extract<AgentEvent, { type: 'notice' }>): void
 }
 
-export interface ExecuteQueryTurnArgs {
+export interface ExecuteQueryTurnArgs<
+  TToolContext extends QueryTurnToolContext = QueryTurnToolContext,
+> {
   provider: QueryTurnProvider
   model: string
   turn?: number
@@ -80,7 +84,7 @@ export interface ExecuteQueryTurnArgs {
   history: ModelMessage[]
   contextWindow?: LooseOptional<number>
   contextUsageOptions?: EstimateContextUsageOptions
-  toolContext: QueryTurnToolContext
+  toolContext: TToolContext
   allowedTools: string[]
   events?: QueryTurnEvents
   streamTextDeltas?: boolean
@@ -104,7 +108,7 @@ export interface QueryTurnResult {
  *
  * 用量遥测里 `turn: null` 也是这个原因：子智能体没有面向界面的轮次计数轴。
  */
-class QueryTurn {
+class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext> {
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
@@ -112,13 +116,13 @@ class QueryTurn {
   private readonly log = logRuntime.tag('QueryTurn')
 
   constructor(
-    private readonly toolRegistry: QueryTurnToolRegistry,
+    private readonly toolRegistry: QueryTurnToolRegistry<TToolContext>,
     private readonly turnHistoryHelper: AgentTurnHistoryHelper
   ) {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
-  public async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
+  public async executeQueryTurn(args: ExecuteQueryTurnArgs<TToolContext>): Promise<QueryTurnResult> {
     const turnState = {
       hasVisibleOutput: false,
       hasToolUse: false,
@@ -145,7 +149,7 @@ class QueryTurn {
   }
 
   private async executeStreamingQueryTurn(
-    args: ExecuteQueryTurnArgs,
+    args: ExecuteQueryTurnArgs<TToolContext>,
     turnState: {
       hasVisibleOutput: boolean
       hasToolUse: boolean
@@ -431,7 +435,7 @@ class QueryTurn {
   }
 
   private async buildToolPayloadRefs(
-    toolContext: QueryTurnToolContext,
+    toolContext: TToolContext,
     messages: ModelMessage[]
   ): Promise<Record<string, string> | undefined> {
     if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
@@ -446,7 +450,7 @@ class QueryTurn {
   }
 
   private resolveToolSchemaChars(
-    toolContext: QueryTurnToolContext,
+    toolContext: TToolContext,
     allowedTools: string[],
     tools: ToolSet
   ): Record<string, number> {
@@ -502,7 +506,7 @@ class QueryTurn {
 
   private emitContextUsageEstimate(
     compiledRequest: CompiledProviderRequest,
-    args: ExecuteQueryTurnArgs
+    args: ExecuteQueryTurnArgs<TToolContext>
   ): void {
     args.events?.emitRuntime(
       ChatRuntimeEvents.contextUsageEstimate({
@@ -516,7 +520,10 @@ class QueryTurn {
     )
   }
 
-  private emitUsageTelemetry(diagnostics: StreamDiagnostics, args: ExecuteQueryTurnArgs): void {
+  private emitUsageTelemetry(
+    diagnostics: StreamDiagnostics,
+    args: ExecuteQueryTurnArgs<TToolContext>
+  ): void {
     const hasProviderUsage =
       isNotNull(diagnostics.inputTokens) ||
       isNotNull(diagnostics.outputTokens) ||
@@ -542,7 +549,9 @@ class QueryTurn {
     )
   }
 
-  private createToolExecutorEvents(args: ExecuteQueryTurnArgs): ToolExecutorEvents {
+  private createToolExecutorEvents(
+    args: ExecuteQueryTurnArgs<TToolContext>
+  ): ToolExecutorEvents {
     return {
       emitRuntime: (event) => args.events?.emitRuntime?.(event),
       emitNotice: (event) => args.events?.emitNotice?.(event),

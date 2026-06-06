@@ -66,7 +66,7 @@ test('chat markdown overrides Streamdown block nodes with compact local styling'
   )
   assert.match(
     styles,
-    /data-streamdown=['"]table-wrapper['"][\s\S]*box-shadow\s*:[\s\S]*rgba\(15,\s*15,\s*15,\s*0\.04\)/u
+    /data-streamdown=['"]table-wrapper['"][\s\S]*box-shadow\s*:[\s\S]*color-mix\(in srgb,\s*var\(--foreground\)\s*4%,\s*transparent\)/u
   )
   assert.match(
     styles,
@@ -82,7 +82,7 @@ test('chat markdown overrides Streamdown block nodes with compact local styling'
   )
   assert.match(
     styles,
-    /data-streamdown=['"]table-wrapper['"]\]\s*tr:hover\s*td[\s\S]*background\s*:\s*rgba\(17,\s*17,\s*17,\s*0\.018\)/u
+    /data-streamdown=['"]table-wrapper['"]\]\s*tr:hover\s*td[\s\S]*background\s*:\s*color-mix\(in srgb,\s*var\(--secondary\)\s*45%,\s*transparent\)\s*!important/u
   )
   assert.match(
     styles,

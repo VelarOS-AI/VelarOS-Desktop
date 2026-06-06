@@ -1,3 +1,6 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import {
   DownloadSimpleIcon,
   GitBranchIcon,
@@ -5,8 +8,6 @@ import {
   UploadSimpleIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { IconButton, Inline, Text } from '@velaros/ui'
 
 import { type SystemWorkspaceGitSummary } from '@shared/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

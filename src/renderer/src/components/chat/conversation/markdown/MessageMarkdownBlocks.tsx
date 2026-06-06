@@ -1,3 +1,6 @@
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Link } from '@velaros/ui/primitives/display/Link'
 import React, {
   memo,
   type ReactElement,
@@ -21,8 +24,6 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
-import { BubbleTooltip, IconButton, Link } from '@velaros/ui'
-
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@shared/types'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
@@ -35,6 +36,17 @@ import {
   resolveMessageMarkdownHrefTarget,
 } from '@utils/markdown/messageMarkdownLinks.utils'
 import {
+  type MarkdownTailUiSlot,
+  useMessageMarkdownComponents,
+} from '@hooks/chat/messages/useMessageMarkdownComponents'
+import {
+  countCodeBlockLines,
+  EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
+  getNextVisibleCodeBlockLines,
+  shouldCollapseCodeBlock,
+  shouldShowCodeBlockCollapseButton,
+} from './expandableCodeBlock.pure'
+import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
@@ -44,27 +56,15 @@ import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdow
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import {
-  countCodeBlockLines,
-  EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
-  getNextVisibleCodeBlockLines,
-  shouldCollapseCodeBlock,
-  shouldShowCodeBlockCollapseButton,
-} from './expandableCodeBlock.pure'
-
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-/** 预留槽位，确保光标和运行标记只挂到一个语法节点上。 */
-type MarkdownTailUiSlot = { consumed: boolean }
-
-/** 可承载尾部界面的块级标签，例如光标和运行标记。 */
-const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
 const MESSAGE_STREAMDOWN_ANIMATION = {
   duration: 120,
   stagger: 18,
 } as const
+const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 
@@ -742,7 +742,7 @@ function MessageMarkdownBlockInner({
     [tailMarker]
   )
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
-  const components = useTailAwareMarkdownComponents(
+  const components = useMessageMarkdownComponents(
     streamdownText,
     tailMarkerNode,
     onOpenBrowserLink,
@@ -777,7 +777,7 @@ function StreamingTextBlockInner({
 }): Nullable<ReactElement> {
   const { t } = useI18n()
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
-  const components = useTailAwareMarkdownComponents(
+  const components = useMessageMarkdownComponents(
     streamdownText,
     null,
     onOpenBrowserLink,

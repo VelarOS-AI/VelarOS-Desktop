@@ -6,7 +6,7 @@
   height: 8px;
   border-radius: 999px;
   background: var(--status-green);
-  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
   animation: tool-running-dot 1.8s ease-in-out infinite;
 }
 
@@ -50,12 +50,12 @@
 @keyframes tool-running-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
     opacity: 0.76;
   }
 
   50% {
-    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--status-green) 0%, transparent);
     opacity: 1;
   }
 }

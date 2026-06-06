@@ -4,7 +4,7 @@ import { basename, dirname, relative, resolve } from 'node:path'
 import { findProjectRoot, normalizePath } from './common.mjs'
 import { FILE_OVERRIDES, GROUP_LABELS } from './test-catalog.overrides.mjs'
 import { classifyTestFile, parseTestMetaBlock } from './test-file-classify.mjs'
-import { generateTestMeta } from './test-meta-generate.mjs'
+import { generateTestMeta, hasCompleteTestMeta } from './test-meta-generate.mjs'
 
 const SKIP_DIRS = new Set(['node_modules', 'setup', 'support', 'fixtures'])
 
@@ -55,12 +55,13 @@ function buildTestFileEntry(rootDir, absolutePath) {
   const classification = classifyTestFile(relativePath)
   const content = readFileSync(absolutePath, 'utf-8')
   const meta = parseTestMetaBlock(content)
+  const shouldUseFileMeta = hasCompleteTestMeta(content)
   const override = FILE_OVERRIDES[relativePath] ?? {}
   const fileName = basename(relativePath)
   const generated = generateTestMeta(relativePath, content)
 
-  const title = override.title ?? meta.title ?? generated.title
-  const summary = override.summary ?? meta.summary ?? generated.summary
+  const title = override.title ?? (shouldUseFileMeta ? meta.title : undefined) ?? generated.title
+  const summary = override.summary ?? (shouldUseFileMeta ? meta.summary : undefined) ?? generated.summary
 
   return {
     kind: 'test-file',

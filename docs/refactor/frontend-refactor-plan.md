@@ -4,11 +4,14 @@
 > **日常落地规范与命令**见 [../frontend-development.md](../frontend-development.md)；细则仍见 [../renderer-rules.md](../renderer-rules.md)。
 > 并行协作规则见 [refactor-thread-contract.md](./refactor-thread-contract.md)，后端主线见 [backend-refactor-plan.md](./backend-refactor-plan.md)。
 
-## 2026-06 组件库合并（已完成）
+## 2026-06 组件库合并与前端规范化（已完成）
 
 - `@velaros/ui-foundation` + `@velaros/ui-velar` 合并为 **`@velaros/ui`**（`packages/ui/`：`primitives/` + `product/`）。
-- 组件库 CSS 已脱离 Tailwind `@apply`（纯 CSS + `.velar-*` + token）；renderer 业务 CSS Modules 仍可用 `@apply`。
-- Token 入口：`packages/ui/src/styles/tokens/design-tokens.css`；主题骨架：`theme-light.css` / `theme-dark.css`（`data-theme` on `<html>`）。
+- 组件库 CSS 已脱离 Tailwind `@apply`（纯 CSS + `.velar-*` + token）；`index.css` 拆为 **`primitives/*.css` + `@import` 聚合器**（`scripts/splitUiComponentCss.mjs`）。
+- Token 入口：`packages/ui/src/styles/tokens/design-tokens.css`；主题骨架：`theme-light.css` / `theme-dark.css`（`data-theme` on `<html>`）；新增 `--status-emerald`（goal-mode chip）。
+- **Renderer import**：全 `src/renderer` **`@velaros/ui` root barrel 清零**，统一 subpath（`scripts/normalizeVelarosUiImports.mjs`）；启动关键路径测试通过。
+- **Renderer CSS token 化**：除 `WorkbenchPage.module.css` 内 classic/graphite/darcula **主题调色板定义块**外，所有 `*.module.css` 硬编码 rgba/hex 已映射到 semantic / `--status-*` / `--ui-*` token。
+- **Business 抽取**：对话区 notice / 建议卡壳层（`ChatInteractionNotice`、`InteractionSuggestionCard`、`PermissionsSettingsActionButton`）归入 `components/business/chat/`。
 
 ## 现状判断
 

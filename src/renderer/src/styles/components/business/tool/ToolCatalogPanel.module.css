@@ -10,7 +10,7 @@
 }
 
 .groupSection:not(:last-child) {
-  border-bottom: 1px solid rgba(15, 15, 15, 0.055);
+  border-bottom: 1px solid var(--surface-subtle);
 }
 
 .groupHeader {
@@ -47,7 +47,7 @@
   left: 0;
   right: 0;
   height: 1px;
-  background: rgba(15, 15, 15, 0.055);
+  background: var(--surface-subtle);
 }
 
 .toolRowOverridden {

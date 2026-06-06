@@ -5,7 +5,7 @@
   max-width: min(860px, 100%);
   overflow: hidden;
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.04);
+  background: var(--background-muted);
   animation: change-summary-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -75,11 +75,11 @@
 }
 
 .fileList {
-  border-top: 1px solid rgba(15, 23, 42, 0.045);
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
 
 .fileBlock + .fileBlock {
-  border-top: 1px solid rgba(15, 23, 42, 0.045);
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
 
 .fileButton {
@@ -93,7 +93,7 @@
 }
 
 .fileButton:hover {
-  background: rgba(15, 23, 42, 0.035);
+  background: var(--background-muted);
 }
 
 .fileToggleButton {
@@ -215,8 +215,8 @@
 }
 
 .fileBody {
-  border-top: 1px solid rgba(15, 23, 42, 0.045);
-  background: rgba(255, 255, 255, 0.62);
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  background: var(--background-elevated);
 }
 
 .diffTable {
@@ -241,7 +241,7 @@
 .diffSummarySeparator {
   height: var(--diff-summary-separator-height);
   min-width: 100%;
-  background: rgba(15, 15, 15, 0.06);
+  background: var(--input);
 }
 
 .diffRow {
@@ -251,15 +251,15 @@
   height: var(--diff-row-height);
   overflow: hidden;
   min-width: max-content;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.025);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 28%, transparent);
 }
 
 .diffRowAdd {
-  background: rgba(21, 128, 61, 0.08);
+  background: var(--status-green-soft);
 }
 
 .diffRowRemove {
-  background: rgba(220, 38, 38, 0.08);
+  background: var(--status-red-soft);
 }
 
 .lineNumber {
@@ -267,8 +267,8 @@
   text-align: right;
   color: var(--foreground-tertiary);
   line-height: calc(var(--diff-row-height) - 1px);
-  border-right: 1px solid rgba(15, 23, 42, 0.05);
-  background: rgba(15, 23, 42, 0.035);
+  border-right: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  background: var(--background-muted);
 }
 
 .diffMarker {
@@ -312,7 +312,7 @@
   text-align: center;
   color: var(--foreground-secondary);
   font-size: 11px;
-  background: rgba(15, 23, 42, 0.035);
+  background: var(--background-muted);
 }
 
 .feedback {

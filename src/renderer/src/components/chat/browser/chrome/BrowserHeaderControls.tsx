@@ -1,3 +1,8 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
 import {
   type FormEvent,
   memo,
@@ -18,16 +23,6 @@ import {
   CaretDownIcon,
   SignOutIcon,
 } from '@phosphor-icons/react'
-
-import {
-  Button,
-  IconButton,
-  Input,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  Text,
-} from '@velaros/ui'
 
 import type { BrowserPageNavigationAction } from '@shared/types'
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'

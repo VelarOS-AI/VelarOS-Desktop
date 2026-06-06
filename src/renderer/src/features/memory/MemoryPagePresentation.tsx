@@ -1,3 +1,6 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type ReactElement } from 'react'
 import {
   ArrowClockwiseIcon,
@@ -6,8 +9,6 @@ import {
   SparkleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { IconButton, Input, Title } from '@velaros/ui'
 
 import { MemoryRecordList } from '@components/business/memory'
 import { MemoryBatchActionDock } from '@components/settings/memory/MemoryBatchActionDock'

@@ -1,26 +1,10 @@
-import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+import { type ReactElement } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-
-import { ContextUsageManualCompactionPercent } from '@shared/utils/contextUsage'
-import { useChat, useChatConfig } from '@hooks/chat'
-import { useTimeout } from '@hooks/generic'
-import {
-  buildChatContextUsageDisplayMetrics,
-  buildChatContextUsageSnapshot,
-} from '@utils/chat/chatContextUsage.utils'
-import {
-  ContextCompactionVisualDurationMs,
-  isContextCompactionVisible,
-} from '@utils/chat/chatStatus.utils'
-import {
-  estimateSessionCost,
-  formatMessageCostEstimate,
-} from '@utils/chat/messageCostEstimate.utils'
-import { formatBadgePercent } from '@utils/format/numberFormat.utils'
+import { useChatContextUsageIndicatorViewModel } from '@hooks/chat/state/useChatContextUsageIndicatorViewModel'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
@@ -34,126 +18,25 @@ interface ChatContextUsageIndicatorProps {
 export function ChatContextUsageIndicator({
   variant = 'badge',
 }: ChatContextUsageIndicatorProps): Nullable<ReactElement> {
-  const { t, locale } = useI18n()
-  const { currentSession, requestContextCompaction } = useChat()
-  const { config } = useChatConfig()
-  const [renderClock, setRenderClock] = useState(() => Date.now())
-  const selectedProvider = currentSession.selectedProvider ?? config.provider
-  const selectedModel = currentSession.selectedModel || config.model
-  const usage = useMemo(
-    () =>
-      buildChatContextUsageSnapshot({
-        messages: currentSession.messages,
-        turnContexts: currentSession.turnContexts,
-        lastRuntimeEstimate: currentSession.runtime.lastContextUsageEstimate,
-        selectedModel,
-        systemPromptAppend: config.systemPromptAppend,
-        includeEmpty: variant === 'icon',
-      }),
-    [
-      variant,
-      currentSession.messages,
-      currentSession.turnContexts,
-      currentSession.runtime.lastContextUsageEstimate,
-      selectedModel,
-      config.systemPromptAppend,
-    ]
-  )
-  const sessionCostEstimate = useMemo(
-    () =>
-      estimateSessionCost({
-        provider: selectedProvider,
-        model: selectedModel,
-        messages: currentSession.messages,
-        turnContexts: currentSession.turnContexts,
-        usageTelemetry: currentSession.runtime.usageTelemetry,
-      }),
-    [
-      selectedProvider,
-      currentSession.messages,
-      currentSession.runtime.usageTelemetry,
-      currentSession.turnContexts,
-      selectedModel,
-    ]
-  )
+  const { t } = useI18n()
+  const vm = useChatContextUsageIndicatorViewModel(variant)
 
-  const compactionVisualDelayMs = useMemo(() => {
-    const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
+  if (vm.hidden) return null
 
-    if (
-      currentSession.runtime.status !== 'running' ||
-      !isNumber(lastCompactionAt) ||
-      currentSession.runtime.isContextCompacting
-    ) return undefined
-
-    const remaining = lastCompactionAt + ContextCompactionVisualDurationMs - Date.now()
-    return optionalWhen((remaining > 0), remaining)
-  }, [
-    currentSession.runtime.isContextCompacting,
-    currentSession.runtime.lastContextCompactionAt,
-    currentSession.runtime.status,
-  ])
-
-  useTimeout(() => {
-    setRenderClock(Date.now())
-  }, compactionVisualDelayMs)
-
-  if (!usage) return null
-
-  const isIconOnly = variant === 'icon'
-  const compactionStatus = currentSession.runtime.contextCompaction.status
-  const isManualCompacting = compactionStatus === 'compacting'
-  const isPendingAfterRun = compactionStatus === 'pending-after-run'
-  const isAutoArmed = compactionStatus === 'auto-armed'
-  const isFailed = compactionStatus === 'failed'
-  const isCompacting =
-    isManualCompacting || isContextCompactionVisible(currentSession.runtime, renderClock)
-  const canRequestManualCompaction =
-    usage.percent > ContextUsageManualCompactionPercent &&
-    !isCompacting &&
-    !isPendingAfterRun &&
-    !isAutoArmed
-  const { tokenPercentLabel, usedTokenLabel, totalTokenLabel } =
-    buildChatContextUsageDisplayMetrics(usage, locale)
-  const sessionCostLabel = sessionCostEstimate
-    ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
-    : null
-  const sessionCostTitle = locale.startsWith('zh') ? '费用' : 'Cost'
-  const sessionCostAria = sessionCostLabel ? `, ${sessionCostTitle}: ${sessionCostLabel}` : ''
-  const ringProgress = `${Math.min(100, Math.max(0, usage.percent))}%`
-  const actionLabel = canRequestManualCompaction
-    ? t('topBar.contextUsageManualReady')
-    : isPendingAfterRun
-      ? t('topBar.contextUsagePendingAfterRun')
-      : isAutoArmed
-        ? t('topBar.contextUsageAutoArmed')
-        : isManualCompacting
-          ? t('topBar.contextUsageCompactingDetail')
-          : isFailed
-            ? t('topBar.contextUsageRetry')
-            : t('topBar.contextUsageManualUnavailable')
-  const ariaLabel = isCompacting
-    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
-    : `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
-  const progressStyle = {
-    '--usage-progress': ringProgress,
-  } as CSSProperties
+  const { tone, isCompacting, isIconOnly } = vm.rootClassNameArgs
   const rootClassName = cx(
     'root',
-    `tone${usage.tone[0].toUpperCase()}${usage.tone.slice(1)}`,
+    `tone${tone[0].toUpperCase()}${tone.slice(1)}`,
     isCompacting && 'compacting',
     isIconOnly && 'iconOnly'
   )
-  const badgeLabel = isCompacting
-    ? t('topBar.contextUsageCompactingShort')
-    : formatBadgePercent(usage.percent)
 
   return (
     <BubbleTooltip
       side="bottom"
       align="start"
       sideOffset={10}
-      ariaLabel={ariaLabel}
+      ariaLabel={vm.ariaLabel}
       contentClassName={styles.tooltipBubble}
       arrowClassName={styles.tooltipArrow}
       arrowWidth={14}
@@ -162,12 +45,12 @@ export function ChatContextUsageIndicator({
         <div className={styles.tooltipContent}>
           <Text className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</Text>
           <Text className={styles.tooltipMeta}>
-            {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedTokenLabel} /{' '}
-            {totalTokenLabel} tokens
+            {t('topBar.contextTokenEstimate')}: {vm.tooltip.tokenPercentLabel} ·{' '}
+            {vm.tooltip.usedTokenLabel} / {vm.tooltip.totalTokenLabel} tokens
           </Text>
-          {sessionCostLabel ? (
+          {vm.tooltip.sessionCostLabel ? (
             <Text className={styles.tooltipMeta}>
-              {sessionCostTitle}: {sessionCostLabel}
+              {vm.tooltip.sessionCostTitle}: {vm.tooltip.sessionCostLabel}
             </Text>
           ) : null}
           <Text className={styles.tooltipMeta}>{t('topBar.contextUsageThresholds')}</Text>
@@ -177,27 +60,27 @@ export function ChatContextUsageIndicator({
       <button
         type="button"
         className={rootClassName}
-        aria-label={`${ariaLabel}, ${actionLabel}`}
-        aria-disabled={!canRequestManualCompaction}
+        aria-label={`${vm.ariaLabel}, ${vm.actionLabel}`}
+        aria-disabled={!vm.canRequestManualCompaction}
         tabIndex={0}
-        style={progressStyle}
+        style={vm.progressStyle}
         onClick={() => {
-          if (canRequestManualCompaction) {
-            requestContextCompaction()
+          if (vm.canRequestManualCompaction) {
+            vm.requestContextCompaction()
           }
         }}
       >
         <span className={styles.iconOrb} aria-hidden="true">
           <span className={styles.iconRing} />
           <span className={styles.iconCore}>
-            {isCompacting ? (
+            {vm.isCompacting ? (
               <SpinnerGapIcon size={12} className={styles.spinIcon} weight="bold" />
             ) : (
               <GaugeIcon size={12} weight="bold" />
             )}
           </span>
         </span>
-        {!isIconOnly && <Text className={styles.percent}>{badgeLabel}</Text>}
+        {!vm.isIconOnly && <Text className={styles.percent}>{vm.badgeLabel}</Text>}
       </button>
     </BubbleTooltip>
   )

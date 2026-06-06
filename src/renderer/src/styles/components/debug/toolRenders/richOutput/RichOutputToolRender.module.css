@@ -3,10 +3,10 @@
 .root {
   overflow: hidden;
   width: 100%;
-  border: 1px solid rgba(15, 15, 15, 0.07);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   border-radius: var(--ui-radius-panel);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56);
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--background) 56%, transparent);
 }
 
 .neutral {
@@ -14,12 +14,12 @@
 }
 
 .running {
-  border-color: rgba(15, 15, 15, 0.09);
+  border-color: var(--border);
 }
 
 .error {
-  border-color: rgba(220, 38, 38, 0.18);
-  background: rgba(255, 245, 245, 0.78);
+  border-color: color-mix(in srgb, var(--status-red) 18%, transparent);
+  background: color-mix(in srgb, var(--status-red-soft) 78%, var(--background));
 }
 
 .header {
@@ -29,8 +29,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 8px 4px 10px;
-  border-bottom: 1px solid rgba(15, 15, 15, 0.07);
-  background: rgba(255, 255, 255, 0.62);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  background: color-mix(in srgb, var(--background) 62%, transparent);
 }
 
 .collapsed .header {
@@ -178,10 +178,10 @@
   flex-direction: column;
   gap: 4px;
   padding: 9px 10px;
-  border: 1px solid rgba(15, 15, 15, 0.07);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   border-radius: var(--ui-radius-control);
   appearance: none;
-  background: rgba(255, 255, 255, 0.62);
+  background: color-mix(in srgb, var(--background) 62%, transparent);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -191,8 +191,8 @@
 }
 
 .searchItem:hover {
-  border-color: rgba(15, 15, 15, 0.12);
-  background: rgba(255, 255, 255, 0.9);
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--background) 90%, transparent);
 }
 
 .searchMeta,
@@ -241,9 +241,9 @@
   min-width: 0;
   gap: 8px;
   padding: 9px 10px;
-  border: 1px solid rgba(15, 15, 15, 0.07);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   border-radius: var(--ui-radius-control);
-  background: rgba(255, 255, 255, 0.62);
+  background: color-mix(in srgb, var(--background) 62%, transparent);
 }
 
 .artifactPanel,
@@ -267,7 +267,7 @@
   overflow: hidden;
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgba(17, 17, 17, 0.05);
+  background: var(--background-muted);
   color: var(--foreground-tertiary);
   font-family:
     ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
@@ -286,7 +286,7 @@
   margin-top: 1px;
   padding: 2px 5px;
   border-radius: 5px;
-  background: rgba(17, 17, 17, 0.05);
+  background: var(--background-muted);
   color: var(--foreground-secondary);
   font-family:
     ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;

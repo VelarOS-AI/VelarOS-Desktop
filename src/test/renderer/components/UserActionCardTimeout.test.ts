@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveUserActionCardTimeout } from '../../../renderer/src/components/chat/conversation/tools/UserActionCard'
+import { resolveUserActionCardTimeout } from '../../../renderer/src/hooks/chat/messages/userActionCardViewModel.pure'
 
 test('resolveUserActionCardTimeout reports timeout and dismisses dock cards', async () => {
   const resolutions: unknown[] = []

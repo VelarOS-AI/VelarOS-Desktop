@@ -1,9 +1,14 @@
-import { memo, type ReactElement, useMemo, useState } from 'react'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Label } from '@velaros/ui/primitives/display/Label'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { memo, type ReactElement, useMemo } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
 
-import { Button, Inline, Label, Paragraph, Text, Textarea } from '@velaros/ui'
-
 import { StyleUtils } from '@utils/style/style.utils'
+import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
@@ -32,7 +37,7 @@ function getMessageLines(message: Nullable<string>): string[] {
 
   for (const line of (message ?? '').split('\n')) {
     const trimmedLine = line.trim()
-    if (trimmedLine.length > 0) lines.push(trimmedLine)
+    if (!trimmedLine.isEmpty) lines.push(trimmedLine)
   }
 
   return lines
@@ -136,8 +141,13 @@ function ChatConfirmationCardInner({
   onReject,
 }: ChatConfirmationCardProps): ReactElement {
   const { t } = useI18n()
-  const [isRejecting, setIsRejecting] = useState(false)
-  const [rejectionMessage, setRejectionMessage] = useState('')
+  const {
+    isRejecting,
+    rejectionText: rejectionMessage,
+    setRejectionText: setRejectionMessage,
+    beginReject,
+    cancelReject,
+  } = useSuggestionCardRejection()
   const installDetail = useMemo(() => parseInstallConfirmationMessage(message), [message])
   const isInstallRequest = !!installDetail
   const confirmationDescription = useMemo(
@@ -220,10 +230,7 @@ function ChatConfirmationCardInner({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => {
-                    setIsRejecting(false)
-                    setRejectionMessage('')
-                  }}
+                  onClick={cancelReject}
                 >
                   {t('confirmation.back')}
                 </Button>
@@ -243,7 +250,7 @@ function ChatConfirmationCardInner({
                 size="sm"
                 variant="outline"
                 className={styles.reject}
-                onClick={() => setIsRejecting(true)}
+                onClick={beginReject}
               >
                 {t('common.reject')}
               </Button>
@@ -278,14 +285,7 @@ function ChatConfirmationCardInner({
               autoFocus
             />
             <Inline className={styles.actions} gap="sm" justify="end">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setIsRejecting(false)
-                  setRejectionMessage('')
-                }}
-              >
+              <Button size="sm" variant="ghost" onClick={cancelReject}>
                 {t('confirmation.back')}
               </Button>
               <Button
@@ -307,7 +307,7 @@ function ChatConfirmationCardInner({
             variant="ghost"
             hoverBackground={false}
             className={styles.reject}
-            onClick={() => setIsRejecting(true)}
+            onClick={beginReject}
           >
             {t('common.reject')}
           </Button>

@@ -1,8 +1,10 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { type ReactElement } from 'react'
 import { ArrowsClockwiseIcon, CheckCircleIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { IconButton, Inline, Paragraph, Text } from '@velaros/ui'
 
 import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord } from '@shared/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

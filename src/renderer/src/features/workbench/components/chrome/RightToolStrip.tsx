@@ -1,7 +1,6 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { ListBulletsIcon, SparkleIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { IconButton } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

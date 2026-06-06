@@ -3,6 +3,7 @@ import type {
   BrowserRecipeSkeletonStep,
   BrowserTargetActionOptions,
 } from '@velaros/core/types'
+import { isPresent } from '@velaros/core'
 
 /** 判断 recipe step 是否属于当前 runner 支持执行的步骤类型。 */
 function isExecutableRecipeStep(
@@ -210,7 +211,7 @@ export function buildRecipeExecutionPlan(
     id: entry.step.id,
     kind: entry.step.kind,
     status: entry.status,
-    action: (toNullable(entry.action?.action)),
+    action: entry.action?.action ?? null,
     message: entry.message,
     inputName: entry.inputName,
   }))

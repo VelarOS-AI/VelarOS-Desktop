@@ -79,3 +79,35 @@ test('resolveExecutionChatConfig rejects an explicitly requested disabled provid
     /未启用，不能作为本次执行的模型 provider/
   )
 })
+
+test('resolveExecutionChatConfig rejects an explicitly requested Custom Adapter provider without source', () => {
+  assert.throws(
+    () =>
+      resolveExecutionChatConfig(
+        openRouterChatConfig,
+        {
+          providerRuntimeConfigs: [
+            ...systemRuntimeConfig.providerRuntimeConfigs,
+            {
+              provider: 'custom',
+              enabled: true,
+              apiKey: '',
+              baseURL: '',
+              defaultModel: 'custom-model',
+              adapter: {
+                kind: 'js',
+                providerId: 'custom',
+                filename: 'custom-adapter.js',
+                source: '',
+              },
+            },
+          ],
+        },
+        {
+          provider: 'custom',
+          model: 'custom-model',
+        }
+      ),
+    /Custom Adapter .*不能作为本次执行的模型 provider/
+  )
+})

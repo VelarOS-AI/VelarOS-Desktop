@@ -16,24 +16,28 @@
   padding: 16px;
   border-radius: var(--ui-radius-control);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(250, 252, 251, 0.96)),
-    rgba(21, 128, 61, 0.04);
-  border-color: rgba(21, 128, 61, 0.18);
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--card) 96%, transparent),
+      color-mix(in srgb, var(--background-panel) 96%, transparent)
+    ),
+    var(--status-green-soft);
+  border-color: color-mix(in srgb, var(--status-green) 18%, transparent);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.82) inset,
+    inset 0 1px 0 color-mix(in srgb, var(--card) 82%, transparent),
     var(--shadow-xs);
 }
 
 .icon {
   @apply mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center;
   border-radius: 8px;
-  background: rgba(217, 119, 6, 0.12);
+  background: var(--status-amber-soft);
   color: var(--status-amber);
 }
 
 .installIcon {
   margin-top: 1px;
-  background: rgba(21, 128, 61, 0.1);
+  background: var(--status-green-soft);
   color: var(--status-green);
 }
 
@@ -92,8 +96,8 @@
 .installCommand {
   @apply mt-3 block whitespace-pre-wrap break-all px-3 py-2 font-mono text-foreground;
   border-radius: 8px;
-  border: 1px solid rgba(21, 128, 61, 0.14);
-  background: rgba(21, 128, 61, 0.055);
+  border: 1px solid color-mix(in srgb, var(--status-green) 14%, transparent);
+  background: color-mix(in srgb, var(--status-green) 5.5%, transparent);
   font-size: 12px;
   line-height: 20px;
 }

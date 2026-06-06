@@ -1,3 +1,7 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
   ArrowsClockwiseIcon,
@@ -10,9 +14,6 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
-
-import { Button, Text, Title } from '@velaros/ui'
-import { CopyButton } from '@velaros/ui'
 
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 import { getPagePath } from '@utils/app/layout.utils'

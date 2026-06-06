@@ -13,17 +13,17 @@
 }
 
 .chatSidePaneSlot {
-  @apply relative hidden min-h-0 w-[28rem] shrink-0 overflow-hidden border-l bg-white;
-  border-color: rgba(15, 15, 15, 0.08);
+  @apply relative hidden min-h-0 w-[28rem] shrink-0 overflow-hidden border-l bg-card;
+  border-color: var(--input);
 }
 
 .browserSideChatPanel {
-  @apply flex h-full min-h-0 min-w-0 flex-1 flex-col bg-white;
+  @apply flex h-full min-h-0 min-w-0 flex-1 flex-col bg-card;
 }
 
 .browserSideChatHeader {
   @apply flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .browserSideChatTitle {
@@ -47,11 +47,11 @@
 }
 
 .browserChatPopoutWindow {
-  @apply flex h-full min-h-0 w-full flex-col overflow-hidden bg-white;
+  @apply flex h-full min-h-0 w-full flex-col overflow-hidden bg-card;
 }
 
 .browserChatPopoutDragSafeArea {
-  @apply h-9 shrink-0 bg-white;
+  @apply h-9 shrink-0 bg-card;
   -webkit-app-region: drag;
   user-select: none;
 }
@@ -68,7 +68,7 @@
 }
 
 .chatPane {
-  @apply relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white;
+  @apply relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
   isolation: isolate;
   transform-origin: center top;
   will-change: transform, opacity;
@@ -99,17 +99,17 @@
   opacity: 0;
   background: linear-gradient(
     102deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.06) 20%,
-    rgba(255, 255, 255, 0.92) 50%,
-    rgba(255, 255, 255, 0.24) 74%,
-    rgba(255, 255, 255, 0) 100%
+    color-mix(in srgb, var(--card) 0%, transparent) 0%,
+    color-mix(in srgb, var(--card) 6%, transparent) 20%,
+    color-mix(in srgb, var(--card) 92%, transparent) 50%,
+    color-mix(in srgb, var(--card) 24%, transparent) 74%,
+    color-mix(in srgb, var(--card) 0%, transparent) 100%
   );
-  border-left: 1px solid rgba(255, 255, 255, 0.84);
-  border-right: 1px solid rgba(255, 255, 255, 0.22);
+  border-left: 1px solid color-mix(in srgb, var(--card) 84%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--card) 22%, transparent);
   box-shadow:
-    0 0 22px rgba(255, 255, 255, 0.8),
-    0 0 46px rgba(191, 219, 254, 0.28);
+    0 0 22px color-mix(in srgb, var(--card) 80%, transparent),
+    0 0 46px color-mix(in srgb, var(--memory-accent) 28%, transparent);
   filter: blur(0.6px);
   transform: translate3d(-10%, 0, 0) skewX(-18deg);
   will-change: transform, opacity;
@@ -124,8 +124,8 @@
 }
 
 .debugPane {
-  @apply min-h-0 shrink-0 overflow-hidden border-l bg-white transition-[width,opacity] duration-200 ease-out;
-  border-color: rgba(15, 15, 15, 0.06);
+  @apply min-h-0 shrink-0 overflow-hidden border-l bg-card transition-[width,opacity] duration-200 ease-out;
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .debugPaneOpen {
@@ -140,7 +140,7 @@
 }
 
 .debugSidePaneSlot {
-  @apply flex min-w-[16rem] bg-white;
+  @apply flex min-w-[16rem] bg-card;
   width: clamp(16rem, 27vw, 24rem);
 }
 
@@ -213,24 +213,24 @@
 
 .workerThreadHeader {
   @apply flex h-7 shrink-0 items-center justify-between gap-3 text-[12px] font-medium;
-  color: rgb(63, 63, 70);
+  color: var(--foreground-secondary);
 }
 
 .workerThreadHeader span:last-child {
   @apply inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold;
-  background: rgb(244, 244, 245);
-  color: rgb(82, 82, 91);
+  background: var(--background-panel);
+  color: var(--muted-foreground);
 }
 
 .workerThreadDagView {
   @apply border-b px-3 py-2;
-  border-color: rgba(15, 15, 15, 0.08);
-  background: rgb(250, 250, 250);
+  border-color: var(--input);
+  background: var(--dt-header-bg);
 }
 
 .workerThreadDagTitle {
   @apply mb-2 text-[11px] font-medium;
-  color: rgb(82, 82, 91);
+  color: var(--muted-foreground);
 }
 
 .workerThreadDagNodes {
@@ -240,18 +240,18 @@
 
 .workerThreadDagNode {
   @apply flex w-64 shrink-0 flex-col gap-2 rounded-md border px-2.5 py-2;
-  border-color: rgba(15, 15, 15, 0.08);
-  background: rgb(255, 255, 255);
+  border-color: var(--input);
+  background: var(--card);
 }
 
 .workerThreadDagNodeCompleted {
-  border-color: rgba(22, 101, 52, 0.18);
-  background: rgb(240, 253, 244);
+  border-color: color-mix(in srgb, var(--status-green) 18%, transparent);
+  background: var(--status-green-soft);
 }
 
 .workerThreadDagNodeFailed {
-  border-color: rgba(185, 28, 28, 0.18);
-  background: rgb(254, 242, 242);
+  border-color: color-mix(in srgb, var(--status-red) 18%, transparent);
+  background: var(--status-red-soft);
 }
 
 .workerThreadDagNodeHeader {
@@ -260,13 +260,13 @@
 
 .workerThreadDagNodeTitle {
   @apply truncate text-[12px] font-medium;
-  color: rgb(39, 39, 42);
+  color: var(--foreground);
 }
 
 .workerThreadDagNodeStatus {
   @apply shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium;
-  background: rgb(244, 244, 245);
-  color: rgb(82, 82, 91);
+  background: var(--background-panel);
+  color: var(--muted-foreground);
 }
 
 .workerThreadDagNodeDetail {
@@ -276,12 +276,12 @@
 
 .workerThreadDagNodeLabel {
   @apply truncate font-medium;
-  color: rgb(82, 82, 91);
+  color: var(--muted-foreground);
 }
 
 .workerThreadDagNodeValue {
   overflow: hidden;
-  color: rgb(113, 113, 122);
+  color: var(--foreground-tertiary);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -313,8 +313,8 @@
 
 .workerThreadItem {
   @apply min-w-0 rounded-md border px-3 py-2.5;
-  border-color: rgba(15, 15, 15, 0.08);
-  background: rgb(250, 250, 250);
+  border-color: var(--input);
+  background: var(--dt-header-bg);
 }
 
 .workerThreadItemScrollable {
@@ -331,17 +331,17 @@
 
 .workerThreadTitle {
   @apply min-w-0 truncate text-[13px] font-medium;
-  color: rgb(39, 39, 42);
+  color: var(--foreground);
 }
 
 .workerThreadMeta {
   @apply min-w-0 truncate text-[11px];
-  color: rgb(113, 113, 122);
+  color: var(--foreground-tertiary);
 }
 
 .workerThreadBodyMeta {
   @apply min-w-0 truncate text-[11px];
-  color: rgb(113, 113, 122);
+  color: var(--foreground-tertiary);
 }
 
 .workerThreadStatus {
@@ -351,13 +351,13 @@
 }
 
 .workerThreadStatusCompleted {
-  background: rgb(240, 253, 244);
-  color: rgb(22, 101, 52);
+  background: var(--status-green-soft);
+  color: var(--status-green);
 }
 
 .workerThreadStatusFailed {
-  background: rgb(254, 242, 242);
-  color: rgb(185, 28, 28);
+  background: var(--status-red-soft);
+  color: var(--status-red);
 }
 
 .workerThreadNestedChat {
@@ -410,19 +410,19 @@
   border-radius: 0;
   background: transparent;
   border: 0;
-  color: rgb(148, 148, 148);
+  color: var(--foreground-tertiary);
 }
 
 .thinkingText p {
   margin: 0;
-  color: rgb(148, 148, 148);
+  color: var(--foreground-tertiary);
   background: linear-gradient(
     104deg,
-    rgba(148, 148, 148, 0.72) 0%,
-    rgba(148, 148, 148, 0.72) 36%,
-    rgba(226, 232, 240, 0.96) 50%,
-    rgba(148, 148, 148, 0.72) 64%,
-    rgba(148, 148, 148, 0.72) 100%
+    color-mix(in srgb, var(--foreground-tertiary) 72%, transparent) 0%,
+    color-mix(in srgb, var(--foreground-tertiary) 72%, transparent) 36%,
+    color-mix(in srgb, var(--card) 96%, transparent) 50%,
+    color-mix(in srgb, var(--foreground-tertiary) 72%, transparent) 64%,
+    color-mix(in srgb, var(--foreground-tertiary) 72%, transparent) 100%
   );
   background-size: 240% 100%;
   background-position: 120% 0;
@@ -436,8 +436,8 @@
   width: 7px;
   height: 7px;
   border-radius: var(--ui-radius-round);
-  background: rgba(148, 148, 148, 0.78);
-  box-shadow: 0 0 0 0 rgba(148, 148, 148, 0.28);
+  background: color-mix(in srgb, var(--foreground-tertiary) 78%, transparent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground-tertiary) 28%, transparent);
   animation: thinking-dot-pulse 2.2s ease-in-out infinite;
   flex-shrink: 0;
 }
@@ -446,9 +446,9 @@
   @apply pointer-events-none absolute bottom-0 left-0 right-0 z-10;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.88) 24%,
-    rgba(255, 255, 255, 1) 100%
+    color-mix(in srgb, var(--card) 0%, transparent) 0%,
+    color-mix(in srgb, var(--card) 88%, transparent) 24%,
+    var(--card) 100%
   );
 }
 
@@ -555,12 +555,12 @@
 @keyframes thinking-dot-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(148, 148, 148, 0.18);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground-tertiary) 18%, transparent);
     opacity: 0.76;
   }
 
   50% {
-    box-shadow: 0 0 0 10px rgba(148, 148, 148, 0);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--foreground-tertiary) 0%, transparent);
     opacity: 1;
   }
 }

@@ -1,0 +1,40 @@
+/* @velaros-no-tailwind */
+
+.velar-tabs-list {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  height: var(--ui-control-height-xs);
+  border-radius: var(--ui-radius-chip);
+  background: rgba(17, 17, 17, 0.045);
+}
+
+.velar-tabs-trigger {
+  display: inline-flex;
+  min-width: 68px;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--font-weight-medium);
+  color: var(--muted-foreground);
+  transition: color var(--ui-transition-fast), background-color var(--ui-transition-fast), border-color var(--ui-transition-fast), opacity var(--ui-transition-fast);
+  outline-style: none;
+  height: calc(var(--ui-control-height-xs) - 4px);
+  border-radius: var(--ui-radius-control-sm);
+  padding-inline: 10px;
+  font-size: var(--ui-font-caption);
+}
+
+.velar-tabs-trigger:hover {
+  color: var(--foreground);
+}
+
+.velar-tabs-trigger[data-state='active'] {
+  background-color: var(--color-white);
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
+}
+
+.velar-tabs-content {
+  margin-top: var(--ui-space-3);
+  outline-style: none;
+}

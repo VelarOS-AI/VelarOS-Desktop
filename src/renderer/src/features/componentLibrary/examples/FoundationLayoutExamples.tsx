@@ -1,35 +1,30 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Empty } from '@velaros/ui/primitives/display/Empty'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Tag } from '@velaros/ui/primitives/display/Tag'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { Card } from '@velaros/ui/primitives/layout/Card'
+import { Center } from '@velaros/ui/primitives/layout/Center'
+import { DescriptionItem, DescriptionList } from '@velaros/ui/primitives/layout/DescriptionList'
+import { Divider } from '@velaros/ui/primitives/layout/Divider'
+import { Flex } from '@velaros/ui/primitives/layout/Flex'
+import { Grid } from '@velaros/ui/primitives/layout/Grid'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { List } from '@velaros/ui/primitives/layout/List'
+import { ListGroupItem, ListGroup } from '@velaros/ui/primitives/layout/ListGroup'
+import { Panel } from '@velaros/ui/primitives/layout/Panel'
+import { Col, Row } from '@velaros/ui/primitives/layout/RowCol'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { Separator } from '@velaros/ui/primitives/layout/Separator'
+import { Space } from '@velaros/ui/primitives/layout/Space'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { TabsContent } from '@velaros/ui/primitives/layout/Tabs'
+import { AppShell } from '@velaros/ui/product/layout/AppShell'
+import { CollapsibleNav } from '@velaros/ui/product/layout/CollapsibleNav'
 import { type ReactElement, useState } from 'react'
-
-import {
-  Badge,
-  Button,
-  Card,
-  Center,
-  Col,
-  DescriptionItem,
-  DescriptionList,
-  Divider,
-  Empty,
-  Flex,
-  Grid,
-  Inline,
-  List,
-  ListGroup,
-  ListGroupItem,
-  Panel,
-  Paragraph,
-  Row,
-  ScrollArea,
-  Separator,
-  Space,
-  Stack,
-  Switch,
-  TabsContent,
-  Tag,
-  Text,
-  Title,
-} from '@velaros/ui'
-import { AppShell, CollapsibleNav } from '@velaros/ui'
 
 import { SettingsTabsFrame } from '@components/settings'
 import { useI18n } from '@/i18n'
@@ -273,7 +268,6 @@ export const tabsRecommendations = [
     preview: <SettingsShellTabsPreview />,
     code: `// pages/SettingsPage.tsx — 外壳来自 components/settings/layout/SettingsTabsFrame.tsx
 import { SettingsTabsFrame } from '@components/settings'
-import { TabsContent } from '@velaros/ui'
 
 <SettingsTabsFrame title={t('settings.title')} tabs={tabs} value={activeTab} onValueChange={setActiveTab}>
   <TabsContent value="system">

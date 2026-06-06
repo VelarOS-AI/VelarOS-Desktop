@@ -1,7 +1,9 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
 import { HashIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { Button, IconButton, Input, Text } from '@velaros/ui'
 
 import type { WorkbenchEditorGoToLineTarget } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { useI18n } from '@/i18n'

@@ -1,7 +1,7 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement, useMemo, useState } from 'react'
-import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 
-import { Text } from '@velaros/ui'
+import { renderChatNoticeToneIcon } from '@components/business/chat/chatNoticePresentation'
 
 import { useInterval } from '@hooks/generic'
 import {
@@ -48,12 +48,7 @@ function InlineRuntimeNoticeInner({
     )
   }, [clock, notice, runtimeSource, shouldRefreshRunningNotice, t])
 
-  const icon =
-    displayNotice.tone === 'running' ? null : displayNotice.tone === 'warning' ? (
-      <WarningCircleIcon size={12} weight="fill" />
-    ) : (
-      <XCircleIcon size={12} weight="fill" />
-    )
+  const icon = renderChatNoticeToneIcon(displayNotice.tone, 12)
 
   return (
     <div

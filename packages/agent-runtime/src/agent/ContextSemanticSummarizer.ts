@@ -23,6 +23,10 @@ import type {
   ContextSummarizerConfig,
   ModelRequestOptions,
 } from '@velaros/core/types'
+import {
+  findProviderRuntimeConfig,
+  isProviderRuntimeConfigured,
+} from '@velaros/core/utils/ProviderRuntimeAvailability'
 
 const log = logRuntime.tag('ContextSemanticSummarizer')
 
@@ -220,17 +224,25 @@ async function resolveSummarizerLanguageModel(
   const summarizer = toNullable(input.summarizer)
   if (!summarizer || summarizer.provider === 'chat-config' || summarizer.model.isBlank) return input.mainModel()
 
-  const creds = input.providerRuntimeConfigs.find(
-    (config) => config.provider === summarizer.provider
+  const runtimeConfig = findProviderRuntimeConfig(
+    input.providerRuntimeConfigs,
+    summarizer.provider
   )
-  if (!creds || creds.apiKey.isBlank) return input.mainModel()
+  if (
+    !runtimeConfig ||
+    !isProviderRuntimeConfigured({
+      runtimeConfig,
+      providerRuntimeConfigs: input.providerRuntimeConfigs,
+      env: process.env,
+    })
+  ) return input.mainModel()
 
   try {
     const aux = await input.resolveConfigured({
       provider: summarizer.provider,
       model: summarizer.model,
-      apiKey: creds.apiKey,
-      baseURL: creds.baseURL,
+      apiKey: runtimeConfig.apiKey,
+      baseURL: runtimeConfig.baseURL,
     })
     if (aux.resolutionSource === 'provider-pool') return input.mainModel()
 

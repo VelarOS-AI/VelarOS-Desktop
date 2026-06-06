@@ -3,17 +3,16 @@ import type { KeyboardEvent, MutableRefObject, RefObject } from 'react'
 
 import type { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
-import type { MessageKey } from '@/i18n'
-
-import { focusComposerTextareaWithCaretNextFrame } from './chatInputComposerFocus.utils'
-import { resolveChatInputInteractionState } from './chatInputInteractionState.pure'
+import { focusComposerTextareaWithCaretNextFrame } from '@components/chat/composer/chatInputComposerFocus.utils'
+import { resolveChatInputInteractionState } from '@components/chat/composer/chatInputInteractionState.pure'
 import type {
   ChatInputManualTestPromptOption,
   ChatInputSelectionRange,
   ChatInputSendDraft,
-} from './chatInputTypes'
+} from '@components/chat/composer/chatInputTypes'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
+import type { MessageKey } from '@/i18n'
 
 export interface ChatInputVoiceInsertBridge {
   voiceBaseValueRef: MutableRefObject<string>

@@ -13,6 +13,7 @@ import {
   type ExecuteQueryTurnArgs,
   QueryTurn,
   type QueryTurnResult,
+  type QueryTurnToolContext,
   type QueryTurnToolRegistry,
 } from './QueryTurn'
 import { AgentConnectionRetryHelper } from './retry'
@@ -21,13 +22,18 @@ import {
   type ExecuteStreamTurnArgs,
   StreamTurn,
   type StreamTurnResult,
+  type StreamTurnToolContext,
   type StreamTurnToolRegistry,
 } from './StreamTurn'
 
 export type { ExecuteQueryTurnArgs, ExecuteStreamTurnArgs, QueryTurnResult, StreamTurnResult }
 
-type TurnRunnerToolRegistry = QueryTurnToolRegistry &
-  StreamTurnToolRegistry & {
+type TurnRunnerToolContext = QueryTurnToolContext & StreamTurnToolContext
+
+type TurnRunnerToolRegistry<
+  TToolContext extends TurnRunnerToolContext = TurnRunnerToolContext,
+> = QueryTurnToolRegistry<TToolContext> &
+  StreamTurnToolRegistry<TToolContext> & {
     names: Iterable<string>
   }
 
@@ -39,17 +45,17 @@ const ResidentControlToolNameSet: ReadonlySet<string> = new Set(ResidentControlT
  * 这个类把 stream turn、query turn、history 拼接、连接重试等 helper 统一挂在一起。
  * 许多 private 方法是为了兼容旧测试/内部访问形态而保留的薄代理。
  */
-class TurnRunner {
+class TurnRunner<TToolContext extends TurnRunnerToolContext = TurnRunnerToolContext> {
   /** 网络/连接类错误重试策略。 */
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   /** assistant/tool 消息历史拼接。 */
   private readonly turnHistoryHelper = new AgentTurnHistoryHelper()
   /** 非流式 query turn helper。 */
-  private readonly queryTurnHelper: QueryTurn
+  private readonly queryTurnHelper: QueryTurn<TToolContext>
   /** 流式 stream turn helper。 */
-  private readonly streamTurnHelper: StreamTurn
+  private readonly streamTurnHelper: StreamTurn<TToolContext>
 
-  constructor(private readonly toolRegistry: TurnRunnerToolRegistry) {
+  constructor(private readonly toolRegistry: TurnRunnerToolRegistry<TToolContext>) {
     this.queryTurnHelper = new QueryTurn(toolRegistry, this.turnHistoryHelper)
     this.streamTurnHelper = new StreamTurn(
       toolRegistry,
@@ -59,7 +65,9 @@ class TurnRunner {
   }
 
   /** 执行一轮流式模型调用。 */
-  public async executeStreamTurn(args: ExecuteStreamTurnArgs): Promise<StreamTurnResult> {
+  public async executeStreamTurn(
+    args: ExecuteStreamTurnArgs<TToolContext>
+  ): Promise<StreamTurnResult> {
     // TODO[主链路-38]: turn 门面把“一轮流式模型调用”交给 StreamTurn，后者负责 streamText 和 assistant/tool 历史拼接。
     return this.streamTurnHelper.executeStreamTurn(args)
   }
@@ -74,7 +82,9 @@ class TurnRunner {
   }
 
   /** 执行一轮子 Agent query 模型调用。 */
-  public async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
+  public async executeQueryTurn(
+    args: ExecuteQueryTurnArgs<TToolContext>
+  ): Promise<QueryTurnResult> {
     return this.queryTurnHelper.executeQueryTurn(args)
   }
 
@@ -97,7 +107,7 @@ class TurnRunner {
     fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
     turnState: StreamConsumerTurnState,
     args: Pick<
-      ExecuteStreamTurnArgs,
+      ExecuteStreamTurnArgs<TToolContext>,
       'abortSignal' | 'executor' | 'events' | 'model' | 'toolContext'
     >
   ): Promise<AssistantContentPart[]> {

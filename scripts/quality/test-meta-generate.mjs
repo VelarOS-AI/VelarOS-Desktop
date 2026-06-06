@@ -251,7 +251,7 @@ const WORD_ZH = {
   FileBoundaries: '文件边界',
   Error: '错误',
   Message: '消息',
-  Eslint: 'ESLint',
+  Eslint: '语法检查',
   Quality: '质量',
   Release: '发布',
   Gate: '门禁',

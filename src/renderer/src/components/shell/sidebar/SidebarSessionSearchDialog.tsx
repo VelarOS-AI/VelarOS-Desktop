@@ -1,11 +1,9 @@
-import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, type ReactNode, useCallback } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
 import {
   extractSessionSearchTerms,
-  normalizeSessionSearchText,
 } from '@shared/utils/sessionSearchText'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -19,17 +17,14 @@ import {
 } from '@velaros/ui/primitives/overlays/Dialog'
 
 import type { ChatSession } from '@hooks/chat'
-import { useTimerScope } from '@hooks/generic'
+import { type SidebarSessionSearchGroupView, useSidebarSessionSearch } from '@hooks/shell/useSidebarSessionSearch'
 import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import { getSidebarSessionDisplayTitle } from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-
-const SearchDebounceMs = 250
 
 interface SidebarSessionSearchDialogProps {
   open: boolean
@@ -40,17 +35,6 @@ interface SidebarSessionSearchDialogProps {
   onNavigateChat: () => void
   onNavigateDev: () => void
   onSelectSession: (sessionId: string) => void
-}
-
-interface SidebarSessionSearchResult {
-  session: ChatSession
-  title: string
-}
-
-interface SidebarSessionSearchGroupView {
-  group: ChatSessionSearchResultGroup
-  session: Nullable<ChatSession>
-  title: string
 }
 
 function formatSessionSearchTime(locale: string, timestamp: number): string {
@@ -95,108 +79,27 @@ export function SidebarSessionSearchDialog({
   onSelectSession,
 }: SidebarSessionSearchDialogProps): ReactElement {
   const { locale, t } = useI18n()
-  const timers = useTimerScope('SidebarSessionSearchDialog')
-  const [query, setQuery] = useState('')
-  const [searching, setSearching] = useState(false)
-  const [remoteGroups, setRemoteGroups] = useState<ChatSessionSearchResultGroup[]>([])
   const chatFallbackTitle = t('sidebar.newChat')
   const devFallbackTitle = t('sidebar.newDevSession')
   const chatKindLabel = t('common.chat')
   const devKindLabel = t('sidebar.devSessionBadge')
-  const normalizedQuery = useMemo(() => normalizeSessionSearchText(query), [query])
-  const hasContentQuery = !normalizedQuery.isBlank
-
-  const localResults = useMemo<SidebarSessionSearchResult[]>(
-    () =>
-      sessions
-        .map((session) => {
-          const title = getSidebarSessionDisplayTitle(session, {
-            chat: chatFallbackTitle,
-            dev: devFallbackTitle,
-          })
-          const searchableText = normalizeSessionSearchText(
-            `${title} ${session.kind === 'dev' ? devKindLabel : chatKindLabel} ${session.id}`
-          )
-
-          return { session, title, searchableText }
-        })
-        .filter((item) => !normalizedQuery || item.searchableText.includes(normalizedQuery))
-        .map(({ session, title }) => ({ session, title })),
-    [chatFallbackTitle, chatKindLabel, devFallbackTitle, devKindLabel, normalizedQuery, sessions]
-  )
-
-  const groupedResults = useMemo<SidebarSessionSearchGroupView[]>(() => {
-    if (!hasContentQuery || searching || remoteGroups.isEmpty) return []
-
-    return remoteGroups.map((group) => {
-      const session = toNullable(sessions.find((item) => item.id === group.sessionId))
-      const title =
-        group.title.trim() ||
-        (session
-          ? getSidebarSessionDisplayTitle(session, {
-              chat: chatFallbackTitle,
-              dev: devFallbackTitle,
-            })
-          : group.sessionId)
-
-      return { group, session, title }
-    })
-  }, [
+  const {
+    query,
+    setQuery,
+    searching,
+    normalizedQuery,
+    hasContentQuery,
+    localResults,
+    groupedResults,
+  } = useSidebarSessionSearch({
+    open,
+    sessions,
+    sessionKind,
     chatFallbackTitle,
     devFallbackTitle,
-    hasContentQuery,
-    remoteGroups,
-    searching,
-    sessions,
-  ])
-
-  useEffect(() => {
-    if (!open) {
-      setQuery('')
-      setSearching(false)
-      setRemoteGroups([])
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open || !hasContentQuery) {
-      setSearching(false)
-      setRemoteGroups([])
-      return
-    }
-
-    let cancelled = false
-    setSearching(true)
-
-    const lease = timers.after(SearchDebounceMs, () => {
-      void rendererIpc.chat
-        .searchSessions({
-          query: query.trim(),
-          kinds: [sessionKind],
-          limit: 20,
-        })
-        .then((result) => {
-          if (cancelled) return
-
-          if (!result.ok) {
-            setRemoteGroups([])
-            return
-          }
-
-          setRemoteGroups(result.data.groups)
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setSearching(false)
-          }
-        })
-    })
-
-    return () => {
-      cancelled = true
-      lease.cancel()
-    }
-  }, [hasContentQuery, open, query, sessionKind, timers])
+    chatKindLabel,
+    devKindLabel,
+  })
 
   const handleSelectSession = useCallback(
     (session: ChatSession): void => {

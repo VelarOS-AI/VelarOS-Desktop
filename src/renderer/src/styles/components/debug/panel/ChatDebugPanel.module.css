@@ -16,7 +16,7 @@
 
 .header {
   @apply flex items-start justify-between gap-3 border-b px-3 pb-3 pt-3;
-  border-color: rgba(15, 15, 15, 0.06);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .title {
@@ -37,7 +37,7 @@
 
 .tabs {
   @apply border-b px-4 py-3;
-  border-color: rgba(15, 15, 15, 0.05);
+  border-color: color-mix(in srgb, var(--border) 56%, transparent);
 }
 
 .scroll {
@@ -83,7 +83,7 @@
 
 .turnDetails {
   @apply min-w-0 border-b pb-3;
-  border-color: rgba(15, 15, 15, 0.06);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .timelineItem:last-child .turnDetails {
@@ -124,7 +124,7 @@
 
 .eventSection {
   @apply flex flex-col gap-2 border-b pb-3;
-  border-color: rgba(15, 15, 15, 0.05);
+  border-color: color-mix(in srgb, var(--border) 56%, transparent);
 }
 
 .eventSection:last-child {
@@ -144,7 +144,7 @@
 }
 
 .toneNeutral {
-  border-color: rgba(15, 15, 15, 0.16);
+  border-color: color-mix(in srgb, var(--border) 178%, transparent);
 }
 
 .toneRunning {
@@ -152,20 +152,20 @@
 }
 
 .toneSuccess {
-  border-color: rgba(21, 128, 61, 0.42);
+  border-color: color-mix(in srgb, var(--status-green) 42%, transparent);
 }
 
 .toneWarning {
-  border-color: rgba(217, 119, 6, 0.46);
+  border-color: color-mix(in srgb, var(--status-amber) 46%, transparent);
 }
 
 .toneError {
-  border-color: rgba(220, 38, 38, 0.48);
+  border-color: color-mix(in srgb, var(--status-red) 48%, transparent);
 }
 
 .block {
   @apply flex min-w-0 flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 last:pb-0;
-  border-color: rgba(15, 15, 15, 0.06);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .contextBlocks {
@@ -178,8 +178,9 @@
 }
 
 .code {
-  @apply whitespace-pre-wrap break-words bg-black/[0.025] px-2.5 py-2.5 font-mono text-[10.5px] leading-5 text-foreground;
+  @apply whitespace-pre-wrap break-words px-2.5 py-2.5 font-mono text-[10.5px] leading-5 text-foreground;
   border-radius: 6px;
+  background: var(--surface-settings-card);
 }
 
 .contextSectionStack {
@@ -193,7 +194,7 @@
 .contextMetricCard {
   @apply min-w-0 border bg-white px-2.5 py-2;
   border-radius: var(--ui-radius-control);
-  border-color: rgba(15, 15, 15, 0.07);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
 }
 
 .contextMetricLabel {
@@ -216,7 +217,7 @@
 .contextStageRow {
   @apply grid min-w-0 grid-cols-[0.75rem_minmax(0,1fr)] items-start gap-2 border bg-white px-2.5 py-2;
   border-radius: var(--ui-radius-control);
-  border-color: rgba(15, 15, 15, 0.07);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
 }
 
 .contextStageDot {
@@ -224,15 +225,15 @@
 }
 
 .contextStageCompleted .contextStageDot {
-  background: rgba(21, 128, 61, 0.76);
+  background: color-mix(in srgb, var(--status-green) 76%, transparent);
 }
 
 .contextStageSkipped .contextStageDot {
-  background: rgba(217, 119, 6, 0.76);
+  background: color-mix(in srgb, var(--status-amber) 76%, transparent);
 }
 
 .contextStagePending .contextStageDot {
-  background: rgba(82, 82, 82, 0.42);
+  background: color-mix(in srgb, var(--foreground-tertiary) 42%, transparent);
 }
 
 .contextStageBody {
@@ -254,7 +255,7 @@
 .contextRecordCard {
   @apply min-w-0 border bg-white px-2.5 py-2.5;
   border-radius: var(--ui-radius-control);
-  border-color: rgba(15, 15, 15, 0.07);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
 }
 
 .contextRecordHeader {
@@ -268,7 +269,7 @@
 .contextRecordBadge {
   @apply shrink-0 border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground;
   border-radius: var(--ui-radius-chip);
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .contextRecordMeta,
@@ -282,8 +283,9 @@
 }
 
 .contextRecordExcerpt {
-  @apply mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words bg-black/[0.025] px-2 py-2 font-mono text-[10px] leading-5 text-foreground;
+  @apply mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words px-2 py-2 font-mono text-[10px] leading-5 text-foreground;
   border-radius: 6px;
+  background: var(--surface-settings-card);
 }
 
 .contextActionRow {
@@ -308,8 +310,9 @@
 }
 
 .contextScoreTrack {
-  @apply h-1.5 min-w-0 overflow-hidden bg-black/[0.06];
+  @apply h-1.5 min-w-0 overflow-hidden;
   border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 .contextScoreFill {
@@ -325,7 +328,7 @@
 .messageBadge {
   @apply border bg-white px-1.5 py-0.5 text-[10px] font-medium shadow-none;
   border-radius: var(--ui-radius-chip);
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .messageListFlat {
@@ -334,7 +337,7 @@
 
 .messageCard {
   @apply min-w-0 border-t py-3 first:border-t-0 first:pt-0 last:pb-0;
-  border-color: rgba(15, 15, 15, 0.05);
+  border-color: color-mix(in srgb, var(--border) 56%, transparent);
 }
 
 .messageHead {
@@ -356,7 +359,7 @@
 .planStep {
   @apply grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] gap-2 border bg-white px-3 py-3;
   border-radius: var(--ui-radius-control);
-  border-color: rgba(15, 15, 15, 0.07);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
 }
 
 .planStepActive {
@@ -367,7 +370,7 @@
 .planStepIndex {
   @apply flex h-6 w-6 items-center justify-center border text-[11px] font-semibold text-muted-foreground;
   border-radius: var(--ui-radius-chip);
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .planStepBody {
@@ -385,7 +388,7 @@
 .planStepStatus {
   @apply shrink-0 border px-2 py-0.5 text-[10px] font-medium text-muted-foreground;
   border-radius: var(--ui-radius-chip);
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .planStepMeta {
@@ -397,7 +400,7 @@
 }
 
 .planStepNeutral .planStepStatus {
-  color: rgb(82, 82, 82);
+  color: var(--foreground-secondary);
 }
 
 .planStepRunning .planStepStatus {
@@ -406,16 +409,16 @@
 }
 
 .planStepSuccess .planStepStatus {
-  border-color: rgba(21, 128, 61, 0.22);
-  color: rgb(21, 128, 61);
+  border-color: color-mix(in srgb, var(--status-green) 22%, transparent);
+  color: var(--status-green);
 }
 
 .planStepWarning .planStepStatus {
-  border-color: rgba(217, 119, 6, 0.24);
-  color: rgb(180, 83, 9);
+  border-color: color-mix(in srgb, var(--status-amber) 24%, transparent);
+  color: color-mix(in srgb, var(--status-amber) 82%, var(--foreground));
 }
 
 .planStepError .planStepStatus {
-  border-color: rgba(220, 38, 38, 0.24);
-  color: rgb(185, 28, 28);
+  border-color: color-mix(in srgb, var(--status-red) 24%, transparent);
+  color: color-mix(in srgb, var(--status-red) 88%, var(--foreground));
 }

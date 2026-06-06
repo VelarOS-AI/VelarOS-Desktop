@@ -23,7 +23,7 @@ export const browserTargetHintSchema = z
   .superRefine((value, issueCtx) => {
     // 至少要有一种定位线索，否则 runtime 无法可靠找到目标元素。
     const hasTarget =
-      !!value.css || !!value.text || !!value.name || !Object.keys(value.attributes ?? {}).isEmpty
+      !!value.css || !!value.text || !!value.name || Object.keys(value.attributes ?? {}).length > 0
 
     if (!hasTarget) {
       issueCtx.addIssue({
@@ -38,11 +38,10 @@ export type BrowserTargetHintInput = z.infer<typeof browserTargetHintSchema>
 /** 把外部输入归一化成 runtime 统一使用的 target hint。 */
 export function normalizeBrowserTargetHint(target: BrowserTargetHintInput): BrowserElementTargetHint {
   return {
-    css: (toNullable(target.css)),
-    role: (toNullable(target.role)),
-    text: (toNullable(target.text)),
-    name: (toNullable(target.name)),
+    css: target.css ?? null,
+    role: target.role ?? null,
+    text: target.text ?? null,
+    name: target.name ?? null,
     attributes: target.attributes ?? {},
   }
 }
-

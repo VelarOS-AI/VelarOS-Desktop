@@ -67,7 +67,7 @@
 
 .collapsedBrandMark {
   @apply shrink-0;
-  color: #181818;
+  color: var(--foreground);
 }
 
 .toggleButton {
@@ -223,13 +223,13 @@ button.navItem.collapsed {
 .sessionListKeyboardActive .sessionFolderHeader:focus-within {
   @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
-  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.08);
+  box-shadow: inset 0 0 0 1px var(--input);
 }
 
 .sessionListKeyboardActive .sessionFolderHeader:focus-within:not(:hover) {
   @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
-  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.08);
+  box-shadow: inset 0 0 0 1px var(--input);
 }
 
 .sessionListKeyboardActive button.sessionMain:focus-visible,
@@ -455,7 +455,7 @@ button.sessionAction:hover {
 }
 
 .sessionTitleTyping .sessionTitleText {
-  border-right-color: rgba(63, 63, 70, 0.72);
+  border-right-color: color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
   animation: session-title-caret 720ms steps(1, end) infinite;
 }
 
@@ -501,9 +501,9 @@ button.sessionAction:hover {
 .sessionMenu {
   @apply absolute right-0 top-[calc(100%+6px)] z-30 flex items-center gap-0.5 p-1;
   border-radius: var(--ui-radius-panel);
-  border: 1px solid rgba(15, 15, 15, 0.08);
-  background: white;
-  box-shadow: 0 24px 56px rgba(15, 15, 15, 0.12);
+  border: 1px solid var(--input);
+  background: var(--card);
+  box-shadow: 0 24px 56px color-mix(in srgb, var(--foreground) 12%, transparent);
 }
 
 .sessionMenuItem {
@@ -511,7 +511,7 @@ button.sessionAction:hover {
 }
 
 .sessionMenuItem:hover {
-  @apply bg-black/5;
+  background: var(--chrome-rail-hover-bg);
   transform: none;
 }
 
@@ -520,16 +520,16 @@ button.sessionAction:hover {
 }
 
 .sessionMenu .sessionMenuItemDanger:hover {
-  background: rgba(220, 38, 38, 0.08);
+  background: color-mix(in srgb, var(--status-red) 8%, transparent);
   color: var(--destructive);
 }
 
 .sessionFolderSubmenu {
   @apply absolute right-0 top-[calc(100%+6px)] z-40 flex w-44 flex-col gap-0.5 p-1;
   border-radius: var(--ui-radius-panel);
-  border: 1px solid rgba(15, 15, 15, 0.08);
-  background: white;
-  box-shadow: 0 24px 56px rgba(15, 15, 15, 0.12);
+  border: 1px solid var(--input);
+  background: var(--card);
+  box-shadow: 0 24px 56px color-mix(in srgb, var(--foreground) 12%, transparent);
 }
 
 .sessionFolderSubmenuItem {
@@ -537,7 +537,7 @@ button.sessionAction:hover {
 }
 
 .sessionFolderSubmenuItem:hover {
-  @apply bg-black/5;
+  background: var(--chrome-rail-hover-bg);
   transform: none;
 }
 
@@ -547,14 +547,14 @@ button.sessionAction:hover {
 
 .deleteConfirmButton {
   color: var(--status-red);
-  background: white;
-  border-color: rgba(220, 38, 38, 0.18);
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--status-red) 18%, transparent);
 }
 
 .deleteConfirmButton:hover:not(:disabled) {
-  color: #b91c1c;
-  background: rgba(220, 38, 38, 0.04);
-  border-color: rgba(220, 38, 38, 0.28);
+  color: color-mix(in srgb, var(--status-red) 88%, var(--foreground));
+  background: color-mix(in srgb, var(--status-red) 4%, transparent);
+  border-color: color-mix(in srgb, var(--status-red) 28%, transparent);
 }
 
 :global(.velar-dialog-content).sessionSearchDialog {
@@ -563,7 +563,7 @@ button.sessionAction:hover {
   padding: 0;
   overflow: hidden;
   border-radius: 14px;
-  box-shadow: 0 22px 64px rgba(15, 15, 15, 0.16);
+  box-shadow: 0 22px 64px color-mix(in srgb, var(--foreground) 16%, transparent);
 }
 
 .sessionSearchDialog :global(.velar-dialog-header) {
@@ -598,13 +598,13 @@ button.sessionAction:hover {
 }
 
 .sessionSearchInput:focus-visible {
-  background: white;
+  background: var(--card);
 }
 
 .sessionSearchResults {
   max-height: min(48vh, 21rem);
   @apply border-t;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .sessionSearchList {
@@ -655,7 +655,7 @@ button.sessionSearchResult {
 
 .sessionSearchKindBadge {
   @apply shrink-0 rounded-[4px] px-1.5 text-[9px] font-semibold leading-4 text-muted-foreground;
-  background: rgba(15, 15, 15, 0.06);
+  background: var(--background-muted);
 }
 
 .sessionSearchTimeRow {
@@ -664,7 +664,7 @@ button.sessionSearchResult {
 
 .sessionSearchTimeText {
   @apply block max-w-full truncate text-[9px] font-normal leading-[11px];
-  color: rgba(15, 15, 15, 0.38);
+  color: color-mix(in srgb, var(--foreground) 38%, transparent);
 }
 
 .sessionSearchEmpty {
@@ -688,7 +688,8 @@ button.sessionSearchResult {
 }
 
 .sessionSearchHighlight {
-  @apply rounded-[2px] bg-amber-100 px-0.5 text-foreground;
+  @apply rounded-[2px] px-0.5 text-foreground;
+  background: var(--status-amber-soft);
   color: inherit;
 }
 
@@ -708,23 +709,23 @@ button.sessionSearchResult {
 @keyframes session-dot-running {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.16);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 16%, transparent);
     opacity: 0.78;
   }
 
   50% {
-    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--status-green) 0%, transparent);
     opacity: 1;
   }
 }
 
 @keyframes session-title-caret {
   0% {
-    border-right-color: rgba(63, 63, 70, 0.72);
+    border-right-color: color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
   }
 
   82% {
-    border-right-color: rgba(63, 63, 70, 0.72);
+    border-right-color: color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
   }
 
   100% {

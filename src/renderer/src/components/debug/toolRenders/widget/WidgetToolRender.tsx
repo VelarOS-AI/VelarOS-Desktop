@@ -1,9 +1,9 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { CollapsibleBlockFrame } from '@velaros/ui/primitives/layout/CollapsibleBlockFrame'
+import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 import React, { memo, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { Streamdown } from 'streamdown'
-
-import { CollapsibleBlockFrame, Text } from '@velaros/ui'
-import { CopyButton } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import {

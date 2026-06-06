@@ -1,10 +1,11 @@
-import { CheckIcon, GearIcon, XIcon } from '@phosphor-icons/react'
+import { CheckIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-import { useNavigate } from 'react-router-dom'
 
-import { ActionCardIconButton } from '@velaros/ui'
-
-import { InteractionSuggestionCard } from '@components/business/chat'
+import {
+  ActionCardIconButton,
+  InteractionSuggestionCard,
+  PermissionsSettingsActionButton,
+} from '@components/business/chat'
 import type { WorkspaceAutoApprovalNotice } from '@shared/types'
 import { useI18n } from '@/i18n'
 
@@ -24,17 +25,12 @@ export function WorkspaceAutoApprovalNoticeCard({
   onDismiss,
 }: WorkspaceAutoApprovalNoticeCardProps): ReactElement {
   const { t } = useI18n()
-  const navigate = useNavigate()
   const displayPath = notice ? (formatPathForDisplay?.(notice.path) ?? notice.path) : null
   const detail = notice
     ? [notice.message || t('workspaceAutoApproval.description'), displayPath, notice.reason]
         .filter((value) => !!value)
         .join(' · ')
     : t('workspaceAutoApproval.description')
-
-  const handleGoToSettings = (): void => {
-    void navigate('/settings?tab=permissions')
-  }
 
   return (
     <InteractionSuggestionCard
@@ -45,15 +41,10 @@ export function WorkspaceAutoApprovalNoticeCard({
       description={detail}
       actions={
         <>
-          <ActionCardIconButton
+          <PermissionsSettingsActionButton
             label={t('workspaceAutoApproval.goToSettings')}
-            onClick={(event) => {
-              event.stopPropagation()
-              handleGoToSettings()
-            }}
-          >
-            <GearIcon size={15} weight="bold" />
-          </ActionCardIconButton>
+            stopPropagation
+          />
           {onDismiss ? (
             <ActionCardIconButton
               label={t('sessionStickyDock.dismissAria')}

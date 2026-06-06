@@ -1,6 +1,10 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { memo, type ReactElement } from 'react'
-
-import { Button, Input, Paragraph, ScrollArea, Text, Title } from '@velaros/ui'
 
 import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@shared/types'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'

@@ -73,11 +73,11 @@
 }
 
 .feedbackSuccess {
-  color: #047857;
+  color: var(--status-emerald);
 }
 
 .feedbackError {
-  color: #b91c1c;
+  color: var(--status-red);
 }
 
 .jsonPreview {

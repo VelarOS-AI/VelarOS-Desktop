@@ -1,3 +1,5 @@
+import { isFalse } from '@velaros/core'
+
 import { createArtifactManager } from './Context'
 import { buildRecipeExecutionPlan } from './RecipePlan'
 import { browserRecipeReader } from './RecipeReader'
@@ -70,7 +72,7 @@ class BrowserRecipeArtifacts {
     const recipeSkeleton = await artifactManager.saveRecipeSkeleton({
       context,
       inspection,
-      sourceSnapshotPath: toNullable(sourceSnapshot?.artifact.relativePath),
+      sourceSnapshotPath: sourceSnapshot?.artifact.relativePath ?? null,
       name: input.name,
       overwrite: input.overwrite,
       template: input.template,

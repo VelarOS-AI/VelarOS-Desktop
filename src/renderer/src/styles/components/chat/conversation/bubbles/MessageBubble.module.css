@@ -45,7 +45,7 @@
 
 .guidedInputLabel {
   @apply pointer-events-none inline-flex max-w-full items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap;
-  color: rgba(116, 116, 116, 0.82);
+  color: color-mix(in srgb, var(--foreground-secondary) 82%, transparent);
   font-size: 11px;
   font-weight: 500;
   line-height: 14px;
@@ -53,7 +53,7 @@
 
 .userBubbleInner {
   @apply flex flex-col gap-2 px-3.5 py-2.5 text-[13px] text-foreground;
-  background: rgba(17, 17, 17, 0.028);
+  background: var(--surface-settings-card);
   border: 0;
   border-radius: calc(var(--ui-radius-control) + 8px);
 }
@@ -66,8 +66,8 @@
   @apply inline-flex min-w-0 max-w-[260px] items-center gap-1.5;
   padding: 5px 8px;
   border-radius: var(--ui-radius-chip);
-  background: rgba(37, 99, 235, 0.08);
-  color: rgb(30, 64, 175);
+  background: rgba(var(--control-checked-rgb), 0.08);
+  color: var(--memory-accent-contrast);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
@@ -83,7 +83,7 @@
 
 .userBrowserElementMeta {
   @apply shrink-0;
-  color: rgba(30, 64, 175, 0.68);
+  color: color-mix(in srgb, var(--memory-accent-contrast) 68%, transparent);
   font-size: 11px;
   font-weight: 500;
 }
@@ -101,8 +101,8 @@
   @apply block w-full overflow-hidden border-0 p-0 text-left no-underline transition-transform;
   appearance: none;
   border-radius: calc(var(--ui-radius-control) + 2px);
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(15, 15, 15, 0.06);
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
   cursor: zoom-in;
 }
 
@@ -113,7 +113,7 @@
 .userImagePreview {
   @apply block w-full object-cover;
   max-height: 240px;
-  background: rgba(17, 17, 17, 0.05);
+  background: var(--background-muted);
 }
 
 .userImageMeta {
@@ -142,8 +142,8 @@
   @apply flex max-w-[260px] items-center gap-2;
   border-radius: var(--ui-radius-chip);
   padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(15, 15, 15, 0.06);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .userFileIcon {
@@ -219,7 +219,7 @@
   position: relative;
   overflow: hidden;
   border: 0;
-  background: rgba(17, 17, 17, 0.04);
+  background: var(--secondary);
   color: var(--foreground-secondary);
 }
 
@@ -227,7 +227,7 @@
   padding: 0;
   border-radius: 0;
   background: transparent;
-  color: rgb(148, 148, 148);
+  color: var(--foreground-tertiary);
   box-shadow: none;
   width: fit-content;
   margin-inline: auto;
@@ -239,12 +239,12 @@
 }
 
 .inlineNoticeWarning {
-  background: rgba(217, 119, 6, 0.07);
+  background: var(--status-amber-soft);
   color: var(--status-amber);
 }
 
 .inlineNoticeError {
-  background: rgba(220, 38, 38, 0.07);
+  background: var(--status-red-soft);
   color: var(--status-red);
 }
 
@@ -263,11 +263,11 @@
 .inlineNoticeRunning .inlineNoticeText {
   background: linear-gradient(
     104deg,
-    rgba(148, 148, 148, 0.74) 0%,
-    rgba(148, 148, 148, 0.74) 36%,
-    rgba(226, 232, 240, 0.98) 50%,
-    rgba(148, 148, 148, 0.74) 64%,
-    rgba(148, 148, 148, 0.74) 100%
+    color-mix(in srgb, var(--foreground-tertiary) 74%, transparent) 0%,
+    color-mix(in srgb, var(--foreground-tertiary) 74%, transparent) 36%,
+    color-mix(in srgb, var(--card) 98%, transparent) 50%,
+    color-mix(in srgb, var(--foreground-tertiary) 74%, transparent) 64%,
+    color-mix(in srgb, var(--foreground-tertiary) 74%, transparent) 100%
   );
   background-size: 240% 100%;
   background-position: 120% 0;
@@ -284,7 +284,7 @@
   border-radius: 999px;
   margin-inline-end: 6px;
   background: var(--status-green);
-  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
   animation: running-status-dot 1.8s ease-in-out infinite;
 }
 
@@ -297,7 +297,7 @@
 .toolActivityToggle {
   @apply inline-flex max-w-full items-center gap-1 border-0 bg-transparent px-0 py-0.5 text-left;
   appearance: none;
-  color: rgb(148, 148, 148);
+  color: var(--foreground-tertiary);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
@@ -392,8 +392,8 @@
   height: 16px;
   padding: 0 5px;
   border-radius: 999px;
-  background: rgba(37, 99, 235, 0.1);
-  color: rgb(37, 99, 235);
+  background: rgba(var(--control-checked-rgb), 0.1);
+  color: var(--control-checked);
   font-size: 9px;
   font-weight: 700;
   line-height: 16px;
@@ -412,21 +412,21 @@
   @apply relative flex min-w-0 flex-col items-stretch justify-end overflow-hidden border p-0 text-left;
   width: 100%;
   min-height: 120px;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 8px 24px rgba(15, 15, 15, 0.05);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 5%, transparent);
   cursor: zoom-in;
 }
 
 .browserScreenshotCard:hover,
 .browserScreenshotCard:focus-visible {
-  background: rgba(255, 255, 255, 0.98);
+  background: color-mix(in srgb, var(--card) 98%, transparent);
   transform: none;
 }
 
 .browserScreenshotCard:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.52);
+  outline: 2px solid color-mix(in srgb, var(--control-checked) 52%, transparent);
   outline-offset: 2px;
 }
 
@@ -443,9 +443,9 @@
   @apply relative z-[1] flex min-w-0 flex-col gap-0.5 px-2.5 py-2;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.92) 28%,
-    rgba(255, 255, 255, 0.98) 100%
+    color-mix(in srgb, var(--card) 0%, transparent) 0%,
+    color-mix(in srgb, var(--card) 92%, transparent) 28%,
+    color-mix(in srgb, var(--card) 98%, transparent) 100%
   );
 }
 
@@ -517,9 +517,9 @@
 .memorySaveTag {
   @apply inline-flex items-center border;
   padding: 2px 7px;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: color-mix(in srgb, var(--border) 89%, transparent);
   border-radius: var(--ui-radius-control-sm);
-  background: rgba(15, 15, 15, 0.035);
+  background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   color: var(--foreground-secondary);
   font-size: 11px;
   line-height: 16px;
@@ -608,7 +608,7 @@
 }
 
 .messageRewindButton:hover {
-  background: rgba(17, 17, 17, 0.05);
+  background: var(--background-muted);
   color: var(--foreground);
   transform: none;
 }
@@ -620,7 +620,7 @@
 
 .assistantMemoryButton:hover,
 .assistantBranchButton:hover {
-  background: rgba(17, 17, 17, 0.05);
+  background: var(--background-muted);
   color: var(--foreground);
   transform: none;
 }
@@ -637,7 +637,7 @@
 
 .assistantMemoryButtonSaved {
   border-color: transparent;
-  background: rgba(21, 128, 61, 0.1);
+  background: var(--status-green-soft);
   color: var(--status-green);
   box-shadow: none;
 }
@@ -738,16 +738,21 @@
   & :where(blockquote) {
     margin-inline: 0;
     padding: 0.85rem 1rem;
-    border-left: 3px solid rgba(15, 15, 15, 0.12);
+    border-left: 3px solid color-mix(in srgb, var(--border) 78%, transparent);
     border-radius: 0 var(--ui-radius-control) var(--ui-radius-control) 0;
-    background: rgba(17, 17, 17, 0.03);
+    background: color-mix(in srgb, var(--secondary) 75%, transparent);
     color: var(--foreground-secondary);
   }
 
   & :where(hr) {
     height: 1px;
     border: 0;
-    background: linear-gradient(90deg, transparent, rgba(15, 15, 15, 0.12), transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--border) 78%, transparent),
+      transparent
+    );
   }
 
   & :where(a) {
@@ -759,9 +764,9 @@
 
   & :where(code):not(pre code) {
     padding: 0.12rem 0.42rem;
-    border: 1px solid rgba(15, 15, 15, 0.06);
+    border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
     border-radius: var(--ui-radius-control-sm);
-    background: rgba(17, 17, 17, 0.045);
+    background: var(--background-muted);
     color: var(--foreground);
     font-size: 0.92em;
   }
@@ -791,17 +796,17 @@
     display: table;
     width: 100%;
     max-width: 100%;
-    border: 1px solid rgba(15, 15, 15, 0.08);
+    border: 1px solid var(--input);
     border-radius: var(--ui-radius-panel);
-    background: rgba(255, 255, 255, 0.72);
+    background: color-mix(in srgb, var(--card) 72%, transparent);
     border-spacing: 0;
     border-collapse: separate;
     table-layout: auto;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.54);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--card) 54%, transparent);
   }
 
   & :where(thead) {
-    background: rgba(17, 17, 17, 0.035);
+    background: color-mix(in srgb, var(--background-muted) 78%, transparent);
   }
 
   & :where(th, td) {
@@ -810,11 +815,11 @@
     text-align: left;
     vertical-align: top;
     overflow-wrap: anywhere;
-    border-bottom: 1px solid rgba(15, 15, 15, 0.07);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   }
 
   & :where(th + th, td + td) {
-    border-left: 1px solid rgba(15, 15, 15, 0.06);
+    border-left: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
   }
 
   & :where(tr:last-child td) {
@@ -884,7 +889,7 @@
 
   & [data-streamdown='inline-code'] {
     padding: 0.08rem 0.28rem;
-    border: 1px solid rgba(15, 15, 15, 0.08);
+    border: 1px solid var(--input);
     border-radius: var(--ui-radius-control-sm);
     background: var(--background-muted);
     color: var(--foreground);
@@ -897,12 +902,12 @@
     overflow: hidden;
     padding: 0 !important;
     gap: 0 !important;
-    border: 1px solid rgba(15, 15, 15, 0.08);
+    border: 1px solid var(--input);
     border-radius: var(--ui-radius-control);
-    background: rgba(255, 255, 255, 0.82) !important;
+    background: color-mix(in srgb, var(--card) 82%, transparent) !important;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.72),
-      0 8px 24px rgba(15, 15, 15, 0.045);
+      inset 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent),
+      0 8px 24px color-mix(in srgb, var(--foreground) 4.5%, transparent);
   }
 
   & .expandableCodeBlock {
@@ -921,8 +926,8 @@
     flex-shrink: 0;
     align-items: center;
     padding: 0 72px 0 10px;
-    border-bottom: 1px solid rgba(15, 15, 15, 0.065);
-    background: rgba(17, 17, 17, 0.024) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+    background: color-mix(in srgb, var(--secondary) 60%, transparent) !important;
     color: var(--foreground-secondary);
     font-size: 0.7rem;
   }
@@ -936,9 +941,9 @@
     overflow: hidden;
     padding: 0 8px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.74);
-    box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.055);
-    color: rgba(59, 59, 59, 0.74);
+    background: color-mix(in srgb, var(--card) 74%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 61%, transparent);
+    color: color-mix(in srgb, var(--foreground) 74%, transparent);
     font-family:
       ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
     font-size: 0.68rem;
@@ -980,7 +985,7 @@
     border: 1px solid transparent !important;
     border-radius: var(--ui-radius-control-sm) !important;
     background: transparent !important;
-    color: rgba(89, 89, 89, 0.86) !important;
+    color: color-mix(in srgb, var(--foreground-secondary) 86%, transparent) !important;
     line-height: 1;
     box-shadow: none !important;
     transition:
@@ -993,8 +998,8 @@
   & [data-streamdown='code-block-actions'] button:focus-visible,
   & [data-streamdown='code-block-copy-button']:hover,
   & [data-streamdown='code-block-copy-button']:focus-visible {
-    border-color: rgba(15, 15, 15, 0.075) !important;
-    background: rgba(255, 255, 255, 0.78) !important;
+    border-color: color-mix(in srgb, var(--border) 83%, transparent) !important;
+    background: color-mix(in srgb, var(--card) 78%, transparent) !important;
     color: var(--foreground) !important;
   }
 
@@ -1015,7 +1020,7 @@
     padding: 10px 12px 12px !important;
     border: none !important;
     border-radius: 0 !important;
-    background: rgba(255, 255, 255, 0.86) !important;
+    background: color-mix(in srgb, var(--card) 86%, transparent) !important;
     color: var(--foreground);
     font-size: 0.78rem;
     line-height: 1.62;
@@ -1054,11 +1059,11 @@
     border-radius: 0 0 calc(var(--ui-radius-control) - 1px) calc(var(--ui-radius-control) - 1px);
     background: linear-gradient(
       180deg,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0.78) 48%,
-      rgba(255, 255, 255, 0.96) 100%
+      transparent 0%,
+      color-mix(in srgb, var(--card) 78%, transparent) 48%,
+      color-mix(in srgb, var(--card) 96%, transparent) 100%
     );
-    color: rgba(89, 89, 89, 0.88);
+    color: color-mix(in srgb, var(--foreground-secondary) 88%, transparent);
     cursor: pointer;
     font: inherit;
     pointer-events: auto;
@@ -1111,7 +1116,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: rgba(89, 89, 89, 0.88);
+    color: color-mix(in srgb, var(--foreground-secondary) 88%, transparent);
     cursor: pointer;
     line-height: 1;
     transition:
@@ -1157,12 +1162,12 @@
   & [data-streamdown='table-wrapper'] > :global(div:not(.flex)) {
     overflow-x: auto;
     padding: 0 !important;
-    border: 1px solid rgba(15, 15, 15, 0.075) !important;
+    border: 1px solid color-mix(in srgb, var(--border) 83%, transparent) !important;
     border-radius: var(--ui-radius-control) !important;
-    background: rgba(255, 255, 255, 0.84) !important;
+    background: color-mix(in srgb, var(--card) 84%, transparent) !important;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.72),
-      0 8px 24px rgba(15, 15, 15, 0.04);
+      inset 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent),
+      0 8px 24px color-mix(in srgb, var(--foreground) 4%, transparent);
     scrollbar-width: thin;
   }
 
@@ -1228,17 +1233,17 @@
   }
 
   & [data-streamdown='table-wrapper'] th {
-    border-bottom: 1px solid rgba(15, 15, 15, 0.075);
-    background: rgba(17, 17, 17, 0.026) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 83%, transparent);
+    background: color-mix(in srgb, var(--secondary) 65%, transparent) !important;
     color: var(--foreground);
     font-weight: 650;
     line-height: 1.45;
   }
 
   & [data-streamdown='table-wrapper'] td {
-    border-bottom: 1px solid rgba(15, 15, 15, 0.06);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
     background: transparent !important;
-    color: rgba(32, 32, 32, 0.9);
+    color: color-mix(in srgb, var(--foreground) 90%, transparent);
     line-height: 1.5;
   }
 
@@ -1247,7 +1252,7 @@
   }
 
   & [data-streamdown='table-wrapper'] tr:hover td {
-    background: rgba(17, 17, 17, 0.018) !important;
+    background: color-mix(in srgb, var(--secondary) 45%, transparent) !important;
   }
 
   & [data-streamdown='table-wrapper'] th + th,
@@ -1294,13 +1299,13 @@
 @keyframes inline-running-breathe {
   0%,
   100% {
-    box-shadow: inset 0 0 0 1px rgba(21, 128, 61, 0.12);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--status-green) 12%, transparent);
   }
 
   50% {
     box-shadow:
-      inset 0 0 0 1px rgba(21, 128, 61, 0.22),
-      0 0 0 3px rgba(21, 128, 61, 0.06);
+      inset 0 0 0 1px color-mix(in srgb, var(--status-green) 22%, transparent),
+      0 0 0 3px color-mix(in srgb, var(--status-green) 6%, transparent);
   }
 }
 
@@ -1330,12 +1335,12 @@
 @keyframes running-status-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
     opacity: 0.76;
   }
 
   50% {
-    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--status-green) 0%, transparent);
     opacity: 1;
   }
 }
@@ -1430,9 +1435,9 @@
   max-width: 100%;
   align-items: center;
   padding: 0.08rem 0.32rem;
-  border: 1px solid rgba(15, 15, 15, 0.06);
+  border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
   border-radius: var(--ui-radius-control-sm);
-  background: rgba(17, 17, 17, 0.045);
+  background: var(--background-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   font-size: 0.92em;
   line-height: 1.35;
@@ -1497,7 +1502,7 @@
 .thinkingTranslateButton {
   @apply inline-flex items-center gap-1.5 border-0 bg-transparent px-0 py-0.5 text-left;
   appearance: none;
-  color: rgb(148, 148, 148);
+  color: var(--foreground-tertiary);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;

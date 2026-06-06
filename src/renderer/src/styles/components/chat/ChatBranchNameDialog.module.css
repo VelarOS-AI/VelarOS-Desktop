@@ -18,7 +18,7 @@
 
 .hint {
   @apply min-h-4 text-[11px] leading-4;
-  color: var(--status-red, #dc2626);
+  color: var(--status-red);
 }
 
 .footer {

@@ -86,7 +86,7 @@
   @apply border bg-card;
   border-color: color-mix(in srgb, var(--border) 82%, transparent);
   border-radius: 8px;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
 }
 
 .contentGrid {
@@ -113,7 +113,7 @@
   padding: 10px 12px;
   border-color: color-mix(in srgb, var(--border) 82%, transparent);
   border-radius: 8px;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
 }
 
 .summaryMetrics {
@@ -134,23 +134,23 @@
 }
 
 .summaryMetric[data-tone='ok'] {
-  --summary-tone: rgb(34, 197, 94);
+  --summary-tone: var(--ui-metric-ok);
 }
 
 .summaryMetric[data-tone='warn'] {
-  --summary-tone: rgb(245, 158, 11);
+  --summary-tone: var(--ui-metric-warn);
 }
 
 .summaryMetric[data-tone='hot'] {
-  --summary-tone: rgb(249, 115, 22);
+  --summary-tone: var(--ui-metric-hot);
 }
 
 .summaryMetric[data-tone='muted'] {
-  --summary-tone: rgb(113, 113, 122);
+  --summary-tone: var(--ui-metric-muted);
 }
 
 .summaryMetric[data-tone='chunks'] {
-  --summary-tone: rgb(139, 92, 246);
+  --summary-tone: var(--ui-metric-chunks);
 }
 
 .summaryValue {
@@ -191,7 +191,7 @@
 
 .structureStack {
   @apply flex h-3 min-w-0 overflow-hidden rounded-full;
-  background: rgba(15, 23, 42, 0.08);
+  background: var(--background-muted-strong);
 }
 
 .structureSegment {
@@ -200,7 +200,7 @@
 
 .structureEmptySegment {
   @apply h-full w-full rounded-full;
-  background: rgba(15, 23, 42, 0.08);
+  background: var(--background-muted-strong);
 }
 
 .structureLegend {
@@ -350,15 +350,15 @@
 }
 
 .kind-user {
-  background: rgb(139, 92, 246);
+  background: var(--ui-metric-kind-user);
 }
 
 .kind-project {
-  background: rgb(16, 185, 129);
+  background: var(--ui-metric-kind-project);
 }
 
 .kind-task {
-  background: rgb(249, 115, 22);
+  background: var(--ui-metric-kind-task);
 }
 
 .scopeRow {
@@ -375,7 +375,7 @@
   width: min(440px, calc(100vw - 32px));
   border-color: color-mix(in srgb, var(--border) 80%, transparent);
   border-radius: 8px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 20px 50px color-mix(in srgb, var(--foreground) 20%, transparent);
 }
 
 .assistantHeader {

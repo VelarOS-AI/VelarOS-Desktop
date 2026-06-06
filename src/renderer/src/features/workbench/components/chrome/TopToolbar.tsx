@@ -1,3 +1,5 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import {
   ArchiveBoxIcon,
   BrainIcon,
@@ -9,8 +11,6 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { Button, IconButton } from '@velaros/ui'
 
 import { type WorkbenchProjectAiIndexStatus } from '@shared/types'
 import {

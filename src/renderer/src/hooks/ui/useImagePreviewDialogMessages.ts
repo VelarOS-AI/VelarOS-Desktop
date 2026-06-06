@@ -1,6 +1,5 @@
+import { type ImagePreviewDialogMessages } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 import { useMemo } from 'react'
-
-import type { ImagePreviewDialogMessages } from '@velaros/ui'
 
 import { readMessage } from '@/i18n'
 import { useI18n } from '@/i18n'

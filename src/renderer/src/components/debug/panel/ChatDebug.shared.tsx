@@ -1,6 +1,6 @@
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { Children, type ReactNode } from 'react'
-
-import { Paragraph, Stack } from '@velaros/ui'
 
 import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
 import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'

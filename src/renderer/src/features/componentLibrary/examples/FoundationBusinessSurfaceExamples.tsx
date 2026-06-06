@@ -1,7 +1,7 @@
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { BusinessSurface } from '@velaros/ui/product/layout/BusinessSurface'
 import { type ReactElement } from 'react'
-
-import { Stack, Text } from '@velaros/ui'
-import { BusinessSurface } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

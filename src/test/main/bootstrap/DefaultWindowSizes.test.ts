@@ -20,9 +20,23 @@ function readSource(path: string): string {
   return readFileSync(path, 'utf8')
 }
 
+function readCssWithImports(path: string, seen = new Set<string>()): string {
+  if (seen.has(path)) return ''
+  seen.add(path)
+
+  const source = readSource(path)
+  const imported = [...source.matchAll(/@import\s+['"](?<path>[^'"]+)['"]\s*;/gu)]
+    .map((match) => match.groups?.path)
+    .filter((item): item is string => !!item)
+    .map((importPath) => readCssWithImports(resolve(dirname(path), importPath), seen))
+    .join('\n')
+
+  return `${source}\n${imported}`
+}
+
 test('main window starts from default size and only constrains the minimum width', () => {
   const windowManager = readSource(WindowManagerPath)
-  const designTokens = readSource(DesignTokensPath)
+  const designTokens = readCssWithImports(DesignTokensPath)
   const sidebarWidthMatch = designTokens.match(
     /--shell-sidebar-expanded-width\s*:\s*(?<width>\d+)px\s*;/u
   )

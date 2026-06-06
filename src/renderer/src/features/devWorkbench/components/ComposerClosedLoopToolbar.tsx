@@ -1,8 +1,7 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { type ReactElement } from 'react'
 import { PlayIcon, SpinnerGapIcon, StopCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { IconButton } from '@velaros/ui'
 
 import { resolveClosedLoopToolbarState } from './composerClosedLoopToolbarState.pure'
 

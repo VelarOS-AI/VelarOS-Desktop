@@ -8,8 +8,8 @@
   max-width: min(160px, calc(100vw - 24px));
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-overlay);
-  background: #ffffff;
-  box-shadow: 0 16px 40px rgba(15, 15, 15, 0.1);
+  background: var(--card);
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--foreground) 10%, transparent);
   font-size: 11px;
 }
 
@@ -20,7 +20,7 @@
 
 .panelHeader {
   @apply flex items-center justify-between gap-2 border-b px-2.5 py-1.5;
-  border-color: rgba(15, 15, 15, 0.06);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .panelTitleRow {
@@ -38,7 +38,7 @@
 .helpButton:hover,
 .helpButton:focus-visible {
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.055);
+  background: var(--surface-subtle);
 }
 
 .travelingBadge {
@@ -61,18 +61,19 @@
 }
 
 .timelineFlyout {
-  @apply absolute top-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[inherit] border bg-white;
+  @apply absolute top-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[inherit] border;
   border-radius: inherit;
   left: calc(100% + 4px);
   width: 160px;
   height: 100%;
+  background: var(--card);
   border-color: var(--border);
-  box-shadow: 0 16px 40px rgba(15, 15, 15, 0.1);
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 .timelineHeader {
   @apply flex shrink-0 items-center justify-between gap-1 border-b px-1.5 py-1;
-  border-color: rgba(15, 15, 15, 0.06);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .timelineBranchName {
@@ -85,7 +86,7 @@
 
 .actionChip {
   @apply inline-flex h-5 max-w-full items-center rounded border-0 bg-transparent px-1 text-[9px] font-medium text-foreground outline-none;
-  background: rgba(15, 15, 15, 0.04);
+  background: var(--secondary);
 }
 
 .actionChip:hover:not(:disabled) {
@@ -98,7 +99,7 @@
 
 .iconChip {
   @apply inline-flex h-5 w-5 items-center justify-center rounded border-0 bg-transparent text-muted-foreground outline-none;
-  background: rgba(15, 15, 15, 0.04);
+  background: var(--secondary);
 }
 
 .iconChip:hover:not(:disabled) {
@@ -130,10 +131,11 @@
 }
 
 .railDot {
-  @apply shrink-0 rounded-full border bg-white;
+  @apply shrink-0 rounded-full border;
   width: 6px;
   height: 6px;
-  border-color: rgba(15, 15, 15, 0.18);
+  background: var(--card);
+  border-color: var(--scrollbar-thumb);
 }
 
 .railDotActive {
@@ -173,7 +175,7 @@
 
 .panelFooter {
   @apply flex shrink-0 items-center justify-between gap-2 border-t px-2.5 py-1;
-  border-color: rgba(15, 15, 15, 0.06);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
 }
 
 .restoreRow {
@@ -185,8 +187,9 @@
 }
 
 .contextMenu {
-  @apply fixed z-[200] flex items-center gap-0.5 rounded-lg border bg-white/95 p-0.5 shadow-md backdrop-blur-sm;
-  border-color: rgba(15, 15, 15, 0.08);
+  @apply fixed z-[200] flex items-center gap-0.5 rounded-lg border p-0.5 shadow-md backdrop-blur-sm;
+  background: color-mix(in srgb, var(--card) 95%, transparent);
+  border-color: var(--border);
   transform: translate(-50%, 6px);
 }
 
@@ -205,21 +208,23 @@
 }
 
 .menuIconDanger:not(:disabled) {
-  color: var(--status-red, #dc2626);
+  color: var(--status-red);
 }
 
 .menuIconDanger:hover:not(:disabled) {
-  background: rgba(220, 38, 38, 0.08);
-  color: var(--status-red, #dc2626);
+  background: var(--status-red-soft);
+  color: var(--status-red);
 }
 
 .namePromptOverlay {
-  @apply absolute inset-0 z-[5] flex items-center justify-center rounded-[inherit] bg-white/72 p-3 backdrop-blur-[1px];
+  @apply absolute inset-0 z-[5] flex items-center justify-center rounded-[inherit] p-3 backdrop-blur-[1px];
+  background: color-mix(in srgb, var(--card) 72%, transparent);
 }
 
 .namePromptCard {
-  @apply flex w-full max-w-[240px] flex-col gap-2 rounded-xl border bg-white p-3 shadow-lg;
-  border-color: rgba(15, 15, 15, 0.1);
+  @apply flex w-full max-w-[240px] flex-col gap-2 rounded-xl border p-3 shadow-lg;
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--border) 111%, transparent);
 }
 
 .namePromptTitle {

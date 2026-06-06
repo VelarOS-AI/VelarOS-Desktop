@@ -1,11 +1,11 @@
 @reference "../../../../index.css";
 
 .root {
-  @apply relative overflow-hidden border bg-white;
+  @apply relative overflow-hidden border bg-card;
   --chat-input-radius: var(--ui-radius-overlay);
   --chat-input-menu-divider: var(--border);
-  --chat-input-accent-blue: #2563eb;
-  --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.1);
+  --chat-input-accent-blue: var(--status-blue);
+  --chat-input-accent-blue-soft: var(--status-blue-soft);
   --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
   --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
   --chat-input-menu-icon-bg: var(--background-muted);
@@ -24,6 +24,11 @@
   --chat-input-toolbar-button-size: var(--ui-icon-button-sm);
   /** 芯片行、文本区、底栏共用，保证左侧与文本起点对齐 */
   --chat-input-content-pad-x: var(--ui-space-control-x);
+  --chat-input-send-idle: var(--status-blue-muted);
+  --chat-input-send-hover: var(--status-blue);
+  --chat-input-send-disabled: var(--status-blue-selection-bg);
+  --chat-input-stop-bg: var(--foreground);
+  --chat-input-stop-hover: color-mix(in srgb, var(--foreground) 84%, var(--card));
   border-radius: var(--chat-input-radius);
   border-color: var(--border);
   transition:
@@ -31,15 +36,15 @@
     box-shadow 180ms ease,
     background 180ms ease;
   box-shadow:
-    0 2px 6px rgba(15, 15, 15, 0.04),
-    0 12px 36px rgba(15, 15, 15, 0.06);
+    var(--shadow-xs),
+    0 12px 36px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 .root.dragActive {
   border-color: rgba(var(--status-blue-rgb), 0.24);
   background:
     radial-gradient(circle at top, rgba(var(--status-blue-muted-rgb), 0.12), transparent 56%),
-    #ffffff;
+    var(--card);
   box-shadow:
     0 0 0 1px rgba(var(--status-blue-rgb), 0.08),
     0 14px 36px rgba(var(--status-blue-rgb), 0.12);
@@ -53,7 +58,7 @@
   @apply absolute inset-0 z-10 flex flex-col items-center justify-center gap-1;
   border-radius: inherit;
   border: 1px dashed rgba(var(--status-blue-rgb), 0.28);
-  background: rgba(248, 250, 252, 0.82);
+  background: var(--background-elevated);
   backdrop-filter: blur(2px);
   pointer-events: none;
 }
@@ -72,8 +77,8 @@
 .queuePanel {
   @apply border-b;
   padding: 7px 10px 8px;
-  border-color: rgba(15, 15, 15, 0.075);
-  background: rgba(255, 255, 255, 0.92);
+  border-color: color-mix(in srgb, var(--border) 75%, transparent);
+  background: var(--background-elevated);
 }
 
 .queueHeader {
@@ -151,7 +156,7 @@
   @apply flex shrink-0 items-center justify-center font-mono;
   width: 18px;
   height: 18px;
-  color: rgba(116, 116, 116, 0.82);
+  color: color-mix(in srgb, var(--foreground-tertiary) 82%, transparent);
   font-size: 12px;
 }
 
@@ -219,7 +224,7 @@
 }
 
 .queueSendButton:hover:not(:disabled) {
-  color: #111827;
+  color: var(--foreground);
   background: transparent;
   transform: none;
 }
@@ -242,8 +247,8 @@
 }
 
 .queueTextActionButton:hover:not(:disabled) {
-  color: #111827;
-  background: rgba(15, 15, 15, 0.06);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 .queueTextActionButton:disabled {
@@ -251,8 +256,8 @@
 }
 
 .queueActionButton:hover:not(:disabled) {
-  color: #111827;
-  background: rgba(15, 15, 15, 0.06);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 .queueActionButton:disabled {
@@ -269,8 +274,8 @@
 }
 
 .queueDragHandle:hover:not(:disabled) {
-  color: #111827;
-  background: rgba(15, 15, 15, 0.06);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 .queueDragHandle:active:not(:disabled) {
@@ -283,8 +288,8 @@
 }
 
 .queueActionDanger:hover:not(:disabled) {
-  color: #b91c1c;
-  background: rgba(220, 38, 38, 0.08);
+  color: var(--status-red);
+  background: var(--status-red-soft);
 }
 
 .filePreview {
@@ -292,7 +297,7 @@
   padding-inline: 16px;
   padding-bottom: 8px;
   padding-top: 10px;
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .fileList {
@@ -303,15 +308,16 @@
 .imageThumbPlaceholder {
   @apply relative overflow-hidden border;
   border-radius: var(--ui-radius-chip);
-  border-color: rgba(15, 15, 15, 0.08);
+  border-color: var(--input);
 }
 
 .imageThumb {
-  background: rgba(17, 17, 17, 0.04);
+  background: var(--background-muted);
 }
 
 .imageThumbPlaceholder {
-  @apply flex h-11 w-11 items-center justify-center bg-black/[0.04];
+  @apply flex h-11 w-11 items-center justify-center;
+  background: var(--background-muted);
 }
 
 .imageThumbButton {
@@ -328,7 +334,7 @@
 }
 
 .fileRemoveBtn {
-  @apply absolute border-transparent p-0 text-white shadow-none transition-all;
+  @apply absolute border-transparent p-0 text-primary-foreground shadow-none transition-all;
   top: 4px;
   right: 4px;
   width: 18px;
@@ -336,13 +342,13 @@
   min-width: 18px;
   min-height: 18px;
   border-radius: 999px;
-  background: rgba(15, 15, 15, 0.72);
+  background: color-mix(in srgb, var(--foreground) 72%, transparent);
   backdrop-filter: blur(4px);
   z-index: 1;
 }
 
 .fileRemoveBtn:hover {
-  background: rgba(220, 38, 38, 0.88);
+  background: var(--status-red);
   transform: none;
 }
 
@@ -356,8 +362,8 @@
   border-radius: var(--ui-radius-chip);
   padding-inline: var(--ui-space-control-x-sm);
   padding-block: 6px;
-  background: rgba(17, 17, 17, 0.04);
-  border: 1px solid rgba(15, 15, 15, 0.04);
+  background: var(--background-muted);
+  border: 1px solid var(--secondary);
 }
 
 .fileChipIcon {
@@ -385,7 +391,7 @@
 
 .fileChipRemove:hover {
   color: var(--status-red);
-  background: rgba(220, 38, 38, 0.08);
+  background: var(--status-red-soft);
 }
 
 .textareaWrapper {
@@ -420,8 +426,8 @@
 }
 
 .activePluginChip[data-plugin-id='goal-mode'] {
-  --composer-plugin-fg: #047857;
-  --composer-plugin-bg: rgba(4, 120, 87, 0.11);
+  --composer-plugin-fg: var(--status-emerald);
+  --composer-plugin-bg: var(--status-emerald-soft);
 }
 
 .activePluginChip[data-plugin-id='browser'] {
@@ -432,44 +438,44 @@
 
 .activePluginChip[data-tone='experimental'] {
   --composer-plugin-fg: var(--status-red);
-  --composer-plugin-bg: rgba(var(--status-red-rgb), 0.11);
+  --composer-plugin-bg: var(--status-red-soft);
 }
 
 .activePluginChip[data-plugin-id='run-profile'],
 .activePluginChip[data-plugin-id='office-latex-pdf'] {
-  --composer-plugin-fg: #7c3aed;
-  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
+  --composer-plugin-fg: var(--status-violet);
+  --composer-plugin-bg: var(--status-violet-soft);
 }
 
 .activePluginChip[data-plugin-id='widget'] {
-  --composer-plugin-fg: #7c3aed;
-  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
+  --composer-plugin-fg: var(--status-violet);
+  --composer-plugin-bg: var(--status-violet-soft);
 }
 
 .activePluginChip[data-plugin-id='office-spreadsheet'] {
-  --composer-plugin-fg: #15803d;
-  --composer-plugin-bg: rgba(21, 128, 61, 0.1);
+  --composer-plugin-fg: var(--status-green);
+  --composer-plugin-bg: var(--status-green-soft);
 }
 
 .activePluginChip[data-plugin-id='permissions'] {
-  --composer-plugin-fg: #dc2626;
-  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
+  --composer-plugin-fg: var(--status-red);
+  --composer-plugin-bg: var(--status-red-soft);
 }
 
 .activePluginChip[data-plugin-id='office-presentation'] {
-  --composer-plugin-fg: #d97706;
-  --composer-plugin-bg: rgba(217, 119, 6, 0.12);
+  --composer-plugin-fg: var(--status-amber);
+  --composer-plugin-bg: var(--status-amber-soft);
 }
 
 .activePluginChip[data-plugin-id='office'],
 .activePluginChip[data-plugin-id='office-pdf'] {
-  --composer-plugin-fg: #dc2626;
-  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
+  --composer-plugin-fg: var(--status-red);
+  --composer-plugin-bg: var(--status-red-soft);
 }
 
 .activePluginChip[data-plugin-id='office-document'] {
-  --composer-plugin-fg: #2563eb;
-  --composer-plugin-bg: rgba(37, 99, 235, 0.1);
+  --composer-plugin-fg: var(--status-blue);
+  --composer-plugin-bg: var(--status-blue-soft);
 }
 
 .activePluginChip[data-plugin-id='browser-element'] {
@@ -478,8 +484,8 @@
 }
 
 .activeSkillChip {
-  --composer-plugin-fg: #0f766e;
-  --composer-plugin-bg: rgba(15, 118, 110, 0.11);
+  --composer-plugin-fg: var(--status-teal);
+  --composer-plugin-bg: var(--status-teal-soft);
 }
 
 .activePluginChip:disabled {
@@ -596,7 +602,7 @@
 .toolbarLeft :global(.velar-button-size-icon-sm:hover:not(:disabled)),
 .toolbarRight :global(.velar-button-size-icon:hover:not(:disabled)),
 .toolbarRight :global(.velar-button-size-icon-sm:hover:not(:disabled)) {
-  background: rgba(17, 17, 17, 0.045);
+  background: var(--background-muted);
   border-color: transparent;
   box-shadow: none;
   transform: none;
@@ -625,7 +631,7 @@
 .browserElementPickerButton:hover:not(:disabled),
 .voiceButton:hover:not(:disabled) {
   @apply text-foreground;
-  background: rgba(17, 17, 17, 0.045);
+  background: var(--background-muted);
   border-color: transparent;
   transform: none;
 }
@@ -647,8 +653,8 @@
 
 .composerMenuContent[data-slot='popover-content'] {
   --chat-input-menu-divider: var(--border);
-  --chat-input-accent-blue: #2563eb;
-  --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.1);
+  --chat-input-accent-blue: var(--status-blue);
+  --chat-input-accent-blue-soft: var(--status-blue-soft);
   --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
   --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
   --chat-input-menu-icon-bg: var(--background-muted);
@@ -676,8 +682,8 @@
   color: var(--foreground);
   border: 1px solid var(--chat-input-menu-divider);
   border-radius: var(--ui-radius-overlay);
-  background: #ffffff;
-  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
+  background: var(--card);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--foreground) 10%, transparent);
   animation: none;
   overflow: visible;
   padding: 0;
@@ -778,7 +784,7 @@
 .composerMenuHelpButton:hover,
 .composerMenuHelpButton:focus-visible {
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.055);
+  background: var(--surface-subtle);
 }
 
 .composerMenuSwitch[data-slot='switch'] {
@@ -820,13 +826,13 @@
   width: var(--chat-input-menu-plugin-width);
   border: 1px solid var(--chat-input-menu-divider);
   border-radius: var(--ui-radius-overlay);
-  background: #ffffff;
-  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
+  background: var(--card);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 .composerPluginItem[data-plugin-id='office'] {
-  --composer-plugin-fg: #dc2626;
-  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
+  --composer-plugin-fg: var(--status-red);
+  --composer-plugin-bg: var(--status-red-soft);
 }
 
 .composerPluginItem[data-plugin-id='browser'] {
@@ -835,8 +841,8 @@
 }
 
 .composerPluginItem[data-plugin-id='widget'] {
-  --composer-plugin-fg: #7c3aed;
-  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
+  --composer-plugin-fg: var(--status-violet);
+  --composer-plugin-bg: var(--status-violet-soft);
 }
 
 .composerPluginItem.selected {
@@ -845,7 +851,7 @@
 }
 
 .composerPluginItem.selected .composerPluginIcon {
-  color: #ffffff;
+  color: var(--primary-foreground);
   background: var(--composer-plugin-fg);
 }
 
@@ -869,8 +875,8 @@
   padding: var(--ui-space-control-y-sm);
   border: 1px solid var(--chat-input-menu-divider);
   border-radius: var(--ui-radius-overlay);
-  background: #ffffff;
-  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
+  background: var(--card);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 .composerOfficeDetailList {
@@ -879,8 +885,8 @@
 
 .composerOfficeDetailItem {
   @apply inline-flex w-full items-center border bg-transparent text-left font-medium transition-colors;
-  --composer-plugin-fg: #2563eb;
-  --composer-plugin-bg: rgba(37, 99, 235, 0.1);
+  --composer-plugin-fg: var(--status-blue);
+  --composer-plugin-bg: var(--status-blue-soft);
   min-width: 0;
   min-height: calc(var(--ui-control-height-xs) - 2px);
   gap: var(--chat-input-menu-item-gap);
@@ -894,28 +900,28 @@
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-document'] {
-  --composer-plugin-fg: #2563eb;
-  --composer-plugin-bg: rgba(37, 99, 235, 0.1);
+  --composer-plugin-fg: var(--status-blue);
+  --composer-plugin-bg: var(--status-blue-soft);
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-spreadsheet'] {
-  --composer-plugin-fg: #15803d;
-  --composer-plugin-bg: rgba(21, 128, 61, 0.1);
+  --composer-plugin-fg: var(--status-green);
+  --composer-plugin-bg: var(--status-green-soft);
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-presentation'] {
-  --composer-plugin-fg: #d97706;
-  --composer-plugin-bg: rgba(217, 119, 6, 0.12);
+  --composer-plugin-fg: var(--status-amber);
+  --composer-plugin-bg: var(--status-amber-soft);
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-pdf'] {
-  --composer-plugin-fg: #dc2626;
-  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
+  --composer-plugin-fg: var(--status-red);
+  --composer-plugin-bg: var(--status-red-soft);
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-latex-pdf'] {
-  --composer-plugin-fg: #7c3aed;
-  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
+  --composer-plugin-fg: var(--status-violet);
+  --composer-plugin-bg: var(--status-violet-soft);
 }
 
 .composerOfficeDetailItem:hover {
@@ -947,7 +953,7 @@
 }
 
 .composerOfficeDetailItem[data-selected='true'] .composerOfficeDetailIcon {
-  color: #ffffff;
+  color: var(--primary-foreground);
   background: var(--composer-plugin-fg);
 }
 
@@ -961,8 +967,8 @@
 
 .composerSkillMenu {
   @apply flex flex-col gap-1;
-  --composer-skill-fg: #0f766e;
-  --composer-skill-bg: rgba(15, 118, 110, 0.11);
+  --composer-skill-fg: var(--status-teal);
+  --composer-skill-bg: var(--status-teal-soft);
   position: absolute;
   bottom: 0;
   left: calc(100% + var(--chat-input-menu-flyout-gap));
@@ -973,8 +979,8 @@
   padding: var(--ui-space-control-y-sm);
   border: 1px solid var(--chat-input-menu-divider);
   border-radius: var(--ui-radius-overlay);
-  background: #ffffff;
-  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
+  background: var(--card);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 .composerSkillList {
@@ -1024,7 +1030,7 @@
 }
 
 .composerSkillItem[data-selected='true'] .composerSkillIcon {
-  color: #ffffff;
+  color: var(--primary-foreground);
   background: var(--composer-skill-fg);
 }
 
@@ -1037,22 +1043,22 @@
 }
 
 .voiceButton.listening {
-  color: #ffffff;
+  color: var(--primary-foreground);
   background: var(--status-red);
-  border-color: rgba(220, 38, 38, 0.3);
+  border-color: color-mix(in srgb, var(--status-red) 30%, transparent);
   box-shadow: none;
 }
 
 .voiceButton.listening:hover:not(:disabled) {
-  color: #ffffff;
-  background: #b91c1c;
-  border-color: rgba(185, 28, 28, 0.34);
+  color: var(--primary-foreground);
+  background: var(--status-red);
+  border-color: color-mix(in srgb, var(--status-red) 34%, transparent);
   transform: none;
 }
 
 .sendButton.active {
-  color: #ffffff;
-  background: #9ca3af;
+  color: var(--primary-foreground);
+  background: var(--chat-input-send-idle);
   border-color: transparent;
   box-shadow: none;
 }
@@ -1060,23 +1066,23 @@
 .toolbarRight .sendButton.active:global(.velar-button-size-icon),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon-sm) {
   border-radius: var(--ui-radius-round);
-  background: #9ca3af;
+  background: var(--chat-input-send-idle);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .toolbarRight .sendButton.active:hover:not(:disabled),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon:hover:not(:disabled)),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon-sm:hover:not(:disabled)) {
-  background: #6b7280;
+  background: var(--chat-input-send-hover);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--primary-foreground);
   transform: none;
 }
 
 .sendButton.submitting {
-  color: #ffffff;
-  background: #9ca3af;
+  color: var(--primary-foreground);
+  background: var(--chat-input-send-idle);
   border-color: transparent;
   cursor: wait;
 }
@@ -1084,14 +1090,14 @@
 .toolbarRight .sendButton.submitting:global(.velar-button-size-icon),
 .toolbarRight .sendButton.submitting:global(.velar-button-size-icon-sm) {
   border-radius: var(--ui-radius-round);
-  background: #9ca3af;
+  background: var(--chat-input-send-idle);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .sendButton.disabled {
-  color: #ffffff;
-  background: #e5e7eb;
+  color: var(--primary-foreground);
+  background: var(--chat-input-send-disabled);
   border-color: transparent;
   cursor: default;
 }
@@ -1099,14 +1105,14 @@
 .toolbarRight .sendButton.disabled:global(.velar-button-size-icon),
 .toolbarRight .sendButton.disabled:global(.velar-button-size-icon-sm) {
   border-radius: var(--ui-radius-round);
-  background: #e5e7eb;
+  background: var(--chat-input-send-disabled);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .sendButton.disabled:hover:not(:disabled) {
-  background: #e5e7eb;
-  color: #ffffff;
+  background: var(--chat-input-send-disabled);
+  color: var(--primary-foreground);
   transform: none;
 }
 
@@ -1115,25 +1121,25 @@
   width: var(--chat-input-toolbar-button-size);
   height: var(--chat-input-toolbar-button-size);
   border-radius: var(--ui-radius-control-sm);
-  background: #111111;
+  background: var(--chat-input-stop-bg);
   border: 1px solid transparent;
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .toolbarRight .stopButton:global(.velar-button-size-icon),
 .toolbarRight .stopButton:global(.velar-button-size-icon-sm) {
   border-radius: var(--ui-radius-control-sm);
-  background: #111111;
+  background: var(--chat-input-stop-bg);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--primary-foreground);
 }
 
 .toolbarRight .stopButton:hover:not(:disabled),
 .toolbarRight .stopButton:global(.velar-button-size-icon:hover:not(:disabled)),
 .toolbarRight .stopButton:global(.velar-button-size-icon-sm:hover:not(:disabled)) {
-  background: #2a2a2a;
+  background: var(--chat-input-stop-hover);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--primary-foreground);
   transform: none;
 }
 
@@ -1146,7 +1152,7 @@
   width: 8px;
   height: 8px;
   border-radius: 1px;
-  background: #ffffff;
+  background: var(--primary-foreground);
 }
 
 .fileInputHidden {

@@ -1,3 +1,15 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Label } from '@velaros/ui/primitives/display/Label'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { NumberInput } from '@velaros/ui/primitives/forms/NumberInput'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+import { BusinessSurface } from '@velaros/ui/product/layout/BusinessSurface'
 import {
   type ChangeEvent,
   type DragEvent,
@@ -10,21 +22,6 @@ import {
 } from 'react'
 import { TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Input,
-  Label,
-  NumberInput,
-  SettingsPanelDialog,
-  Stack,
-  Switch,
-  Text,
-  Textarea,
-} from '@velaros/ui'
-import { BusinessSurface } from '@velaros/ui'
 
 import type { SkillManagementEditorState, SkillManagementPanelCopy } from './SkillManagementPanel'
 

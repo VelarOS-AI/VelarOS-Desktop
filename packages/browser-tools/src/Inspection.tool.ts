@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isString } from '@velaros/core'
 import type { BrowserElementQueryResult, BrowserPageDiagnostics } from '@velaros/core/types'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'

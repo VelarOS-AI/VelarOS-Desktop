@@ -1,8 +1,7 @@
+import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
-
-import { ImagePreviewDialog } from '@velaros/ui'
 
 import { Result } from '@shared/result'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/types'

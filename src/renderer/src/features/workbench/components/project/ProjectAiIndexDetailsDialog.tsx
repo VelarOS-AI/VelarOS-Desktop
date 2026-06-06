@@ -2,17 +2,9 @@
  * 工作台「项目 AI 索引详情」对话框：展示索引状态、阶段、进度与 code index 诊断信息。
  * 从 WorkbenchPage 抽出，复用同一份 WorkbenchPage.module.css，无视觉/行为变化。
  */
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { type ReactElement } from 'react'
-
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@velaros/ui'
 
 import type { WorkbenchProjectAiIndexStatus } from '@shared/types'
 import { useI18n } from '@/i18n'

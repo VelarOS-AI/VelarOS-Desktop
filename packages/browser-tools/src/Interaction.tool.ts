@@ -16,7 +16,9 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
+import { isNumber, isPresent, isString, numberOrNull } from '@velaros/core'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
+import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
@@ -719,8 +721,8 @@ const browserSetPageZoom = defineBrowserTool<{
 
     return ctx.browser.setPageZoom({
       action,
-      zoomFactor: toOptional(numberOrNull(zoomFactor)),
-      step: toOptional(numberOrNull(step)),
+      zoomFactor: numberOrNull(zoomFactor) ?? undefined,
+      step: numberOrNull(step) ?? undefined,
     })
   },
 })

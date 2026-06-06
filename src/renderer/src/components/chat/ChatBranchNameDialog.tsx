@@ -1,15 +1,8 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Label } from '@velaros/ui/primitives/display/Label'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { type FormEvent, type ReactElement, useEffect, useId, useState } from 'react'
-
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-} from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import { useI18n } from '@/i18n'

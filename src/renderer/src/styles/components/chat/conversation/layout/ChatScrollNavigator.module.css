@@ -10,8 +10,8 @@
 .rail {
   @apply pointer-events-auto flex flex-col p-1;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow: 0 14px 34px rgba(15, 15, 15, 0.08);
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--foreground) 8%, transparent);
   backdrop-filter: blur(16px);
 }
 
@@ -37,7 +37,7 @@
 .rail .button:hover {
   transform: none;
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.05);
+  background: var(--background-muted);
 }
 
 .rail .button:active {

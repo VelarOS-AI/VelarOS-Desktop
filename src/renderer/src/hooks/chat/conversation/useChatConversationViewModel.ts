@@ -66,13 +66,10 @@ export function useChatConversationViewModel({
   isLoadingOlderMessages,
   onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
-  const stableBillingModel = useMemo(
-    () => ({
-      provider: billingModel.provider,
-      model: billingModel.model,
-    }),
-    [billingModel.model, billingModel.provider]
-  )
+  const stableBillingModel = {
+    provider: billingModel.provider,
+    model: billingModel.model,
+  }
   const stableWorkspaceRoots = workspaceRoots.length === 0 ? EmptyWorkspaceRoots : workspaceRoots
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last

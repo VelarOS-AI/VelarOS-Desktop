@@ -114,41 +114,33 @@
 
 .workbenchShell {
   position: relative;
-  --workbench-bg: #ffffff;
-  --workbench-surface: #ffffff;
-  --workbench-surface-muted: #f7f7f8;
-  --workbench-toolbar: #f7f7f8;
-  --workbench-control-bg: rgba(17, 17, 17, 0.085);
-  --workbench-border: rgba(15, 15, 15, 0.09);
-  --workbench-border-soft: rgba(15, 15, 15, 0.04);
-  --workbench-hover: rgba(17, 17, 17, 0.04);
-  --workbench-active: rgba(var(--status-blue-rgb), 0.11);
+  --workbench-bg: var(--background);
+  --workbench-surface: var(--card);
+  --workbench-surface-muted: var(--background-panel);
+  --workbench-toolbar: var(--background-panel);
+  --workbench-control-bg: var(--background-muted-strong);
+  --workbench-border: var(--border);
+  --workbench-border-soft: color-mix(in oklab, var(--border) 42%, transparent);
+  --workbench-hover: var(--accent);
+  --workbench-active: var(--status-blue-soft);
   --workbench-active-soft: var(--status-blue-surface);
   --workbench-active-fg: var(--status-blue);
-  --workbench-selection-inactive: rgba(17, 17, 17, 0.04);
+  --workbench-selection-inactive: var(--muted);
   --workbench-focus: var(--status-blue);
-  --workbench-text: oklch(0.18 0 0);
-  --workbench-text-muted: oklch(0.56 0 0);
-  --workbench-selection-bg: #ececec;
-  --workbench-selection-secondary-bg: rgba(17, 17, 17, 0.035);
-  --workbench-tab-accent-line: rgba(15, 15, 15, 0.22);
-  --workbench-focus-inset-ring: rgba(15, 15, 15, 0.24);
-  --workbench-radius-xs: 2px;
-  --workbench-radius-sm: 6px;
-  --workbench-radius: 8px;
-  --workbench-radius-lg: 10px;
-  --chrome-rail-selected-bg: #ececec;
-  --chrome-rail-hover-bg: rgba(0, 0, 0, 0.05);
-  --workbench-editor-bg: #ffffff;
-  --workbench-editor-fg: #000000;
-  --workbench-editor-muted: #8a8f99;
-  --workbench-editor-gutter-bg: #f4f4f4;
-  --workbench-editor-gutter-border: #d8dbe2;
+  --workbench-text: var(--foreground);
+  --workbench-text-muted: var(--muted-foreground);
+  --workbench-selection-bg: var(--chrome-rail-selected-bg);
+  --workbench-selection-secondary-bg: var(--background-muted);
+  --workbench-editor-bg: var(--card);
+  --workbench-editor-fg: var(--foreground);
+  --workbench-editor-muted: var(--foreground-tertiary);
+  --workbench-editor-gutter-bg: var(--control-gray-bg);
+  --workbench-editor-gutter-border: var(--border-strong);
   --workbench-editor-active-line: rgba(var(--status-blue-rgb), 0.055);
   --workbench-editor-active-gutter: rgba(var(--status-blue-rgb), 0.09);
   --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
-  --workbench-editor-caret: #111111;
-  --workbench-editor-tooltip-bg: #ffffff;
+  --workbench-editor-caret: var(--primary);
+  --workbench-editor-tooltip-bg: var(--card);
   --workbench-editor-font-size: 12.5px;
   --workbench-editor-line-height: 20.25px;
   --background: var(--workbench-bg);
@@ -173,9 +165,10 @@
   background: var(--workbench-bg);
 }
 
-.workbenchShell[data-workbench-theme='classic'] {
+.workbenchShell[data-workbench-theme='classic'],
+.workbenchSettingsThemeButton[data-theme-option='classic'] {
   --workbench-bg: #f4f4f4;
-  --workbench-surface: #ffffff;
+  --workbench-surface: var(--card);
   --workbench-surface-muted: #f0f2f5;
   --workbench-toolbar: #edf0f4;
   --workbench-control-bg: rgba(var(--status-blue-strong-rgb), 0.08);
@@ -189,7 +182,8 @@
   --workbench-editor-gutter-bg: #f0f2f5;
 }
 
-.workbenchShell[data-workbench-theme='graphite'] {
+.workbenchShell[data-workbench-theme='graphite'],
+.workbenchSettingsThemeButton[data-theme-option='graphite'] {
   --workbench-bg: #eceff1;
   --workbench-surface: #fafafa;
   --workbench-surface-muted: #e2e6ea;
@@ -205,7 +199,8 @@
   --workbench-editor-gutter-bg: #eef1f4;
 }
 
-.workbenchShell[data-workbench-theme='darcula'] {
+.workbenchShell[data-workbench-theme='darcula'],
+.workbenchSettingsThemeButton[data-theme-option='darcula'] {
   --workbench-bg: #1f2023;
   --workbench-surface: #1e1f22;
   --workbench-surface-muted: #25262a;
@@ -241,36 +236,36 @@
 }
 
 .workbenchShell[data-workbench-accent='teal'] {
-  --workbench-active: rgba(15, 118, 110, 0.13);
-  --workbench-active-soft: rgba(15, 118, 110, 0.12);
-  --workbench-active-fg: #0f766e;
-  --workbench-focus: #0f766e;
+  --workbench-active: var(--status-teal-soft);
+  --workbench-active-soft: color-mix(in oklab, var(--status-teal) 12%, var(--card));
+  --workbench-active-fg: var(--status-teal);
+  --workbench-focus: var(--status-teal);
 }
 
 .workbenchShell[data-workbench-accent='amber'] {
-  --workbench-active: rgba(217, 119, 6, 0.13);
-  --workbench-active-soft: rgba(217, 119, 6, 0.12);
-  --workbench-active-fg: #b45309;
-  --workbench-focus: #b45309;
+  --workbench-active: var(--status-amber-soft);
+  --workbench-active-soft: color-mix(in oklab, var(--status-amber) 12%, var(--card));
+  --workbench-active-fg: var(--status-amber);
+  --workbench-focus: var(--status-amber);
 }
 
 .workbenchShell[data-workbench-accent='violet'] {
-  --workbench-active: rgba(124, 58, 237, 0.13);
-  --workbench-active-soft: rgba(124, 58, 237, 0.12);
-  --workbench-active-fg: #7c3aed;
-  --workbench-focus: #7c3aed;
+  --workbench-active: var(--status-violet-soft);
+  --workbench-active-soft: color-mix(in oklab, var(--status-violet) 12%, var(--card));
+  --workbench-active-fg: var(--status-violet);
+  --workbench-focus: var(--status-violet);
 }
 
 .workbenchShell[data-workbench-theme='darcula'][data-workbench-accent='teal'] {
-  --workbench-active-fg: #2dd4bf;
+  --workbench-active-fg: color-mix(in oklab, var(--status-teal) 72%, white);
 }
 
 .workbenchShell[data-workbench-theme='darcula'][data-workbench-accent='amber'] {
-  --workbench-active-fg: #fbbf24;
+  --workbench-active-fg: color-mix(in oklab, var(--status-amber) 72%, white);
 }
 
 .workbenchShell[data-workbench-theme='darcula'][data-workbench-accent='violet'] {
-  --workbench-active-fg: #c4b5fd;
+  --workbench-active-fg: color-mix(in oklab, var(--status-violet) 72%, white);
 }
 
 .workbenchShell[data-workbench-density='compact'] {
@@ -603,7 +598,7 @@
   right: 36px;
   bottom: 26px;
   height: var(--workbench-command-panel-height, 210px);
-  box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 -10px 24px color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
 .verticalResizeHandle,
@@ -734,7 +729,7 @@
   overflow: hidden;
   border-left: 1px solid var(--workbench-border);
   background: var(--workbench-surface);
-  box-shadow: -10px 0 24px rgba(15, 23, 42, 0.08);
+  box-shadow: -10px 0 24px color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
 .rightToolStrip {
@@ -833,7 +828,7 @@
 }
 
 .insightItem[data-severity='warning'] {
-  border-color: rgba(217, 119, 6, 0.22);
+  border-color: color-mix(in oklab, var(--status-amber) 22%, transparent);
 }
 
 .insightItemMain {
@@ -1117,7 +1112,7 @@
 
 .gitBranchMark {
   @apply shrink-0;
-  color: #16a34a;
+  color: var(--status-green);
   font-size: 10.5px;
 }
 
@@ -1147,11 +1142,11 @@
 }
 
 .gitLineStats span:first-child {
-  color: #166534;
+  color: var(--status-green);
 }
 
 .gitLineStats span:last-child {
-  color: #b91c1c;
+  color: var(--status-red);
 }
 
 .gitCleanState {
@@ -1215,9 +1210,9 @@
 .gitCommitWarning {
   @apply m-0 border-t text-muted-foreground;
   padding: 4px 10px;
-  border-color: rgba(180, 83, 9, 0.16);
-  background: rgba(245, 158, 11, 0.07);
-  color: #92400e;
+  border-color: color-mix(in oklab, var(--status-amber) 16%, transparent);
+  background: var(--status-amber-soft);
+  color: var(--status-amber);
   font-size: 10px;
   line-height: 1.35;
 }
@@ -1385,8 +1380,8 @@
   height: 18px;
   padding-inline: 7px;
   border-radius: 999px;
-  background: rgba(245, 158, 11, 0.12);
-  color: #b45309;
+  background: var(--status-amber-soft);
+  color: var(--status-amber);
   font-size: 11px;
   line-height: 18px;
 }
@@ -1467,10 +1462,10 @@
 }
 
 .commitGroupCheckbox {
-  @apply flex shrink-0 items-center justify-center border bg-white text-primary;
+  @apply flex shrink-0 items-center justify-center border bg-card text-primary;
   width: 14px;
   height: 14px;
-  border-color: #aeb7c8;
+  border-color: var(--border-strong);
   border-radius: var(--workbench-radius-xs);
 }
 
@@ -1587,9 +1582,9 @@
 .commitFileCheckbox {
   width: 14px;
   height: 14px;
-  border-color: #aeb7c8;
+  border-color: var(--border-strong);
   border-radius: var(--workbench-radius-xs);
-  background: #fff;
+  background: var(--card);
   color: var(--control-checked);
 }
 
@@ -1601,7 +1596,7 @@
 .commitFileIcon {
   @apply flex shrink-0 items-center justify-center;
   width: 16px;
-  color: #64748b;
+  color: var(--foreground-tertiary);
 }
 
 .commitFileName {
@@ -1711,7 +1706,7 @@
 }
 
 .gitDiffTruncated {
-  border-top: 1px solid rgba(15, 15, 15, 0.08);
+  border-top: 1px solid var(--input);
 }
 
 .gitDiffLines {
@@ -1730,7 +1725,7 @@
 
 .gitDiffLine[data-kind='meta'] {
   color: var(--status-blue);
-  background: #f9fafb;
+  background: var(--background-panel);
 }
 
 .gitDiffLine[data-kind='hunk'] {
@@ -1739,13 +1734,13 @@
 }
 
 .gitDiffLine[data-kind='addition'] {
-  color: #166534;
-  background: #f0fdf4;
+  color: var(--status-green);
+  background: var(--status-green-soft);
 }
 
 .gitDiffLine[data-kind='deletion'] {
-  color: #b91c1c;
-  background: #fef2f2;
+  color: var(--status-red);
+  background: var(--status-red-soft);
 }
 
 .statusBar {
@@ -1855,9 +1850,9 @@ button.statusBarItem:hover {
   @apply flex min-w-0 flex-col rounded-md border;
   gap: 4px;
   padding: 10px 12px;
-  color: #991b1b;
-  border-color: rgba(185, 28, 28, 0.24);
-  background: rgba(254, 242, 242, 0.9);
+  color: var(--status-red);
+  border-color: color-mix(in oklab, var(--status-red) 24%, transparent);
+  background: var(--status-red-soft);
   font-size: var(--ui-font-body-sm);
 }
 
@@ -1983,7 +1978,7 @@ button.statusBarItem:hover {
 }
 
 .searchInputShell {
-  @apply flex min-w-0 flex-1 items-center gap-1.5 border bg-white text-muted-foreground;
+  @apply flex min-w-0 flex-1 items-center gap-1.5 border bg-card text-muted-foreground;
   height: 30px;
   padding-inline: 8px;
   border-color: var(--workbench-border);
@@ -2119,11 +2114,11 @@ button.statusBarItem:hover {
 }
 
 .treeRowIgnored:not(.treeRowSelected) {
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--status-blue-soft);
 }
 
 .treeRowIgnored:not(.treeRowSelected):hover {
-  background: rgba(148, 163, 184, 0.16);
+  background: color-mix(in oklab, var(--status-blue) 16%, transparent);
 }
 
 .treeRowIgnored:not(.treeRowSelected) .treeFolderIcon {
@@ -2169,7 +2164,7 @@ button.statusBarItem:hover {
 .treeFileIcon[data-kind='video'],
 .commitFileIcon[data-kind='audio'],
 .commitFileIcon[data-kind='video'] {
-  color: #db2777;
+  color: var(--destructive);
 }
 
 .treeFileIcon[data-kind='code'],
@@ -2316,7 +2311,7 @@ button.statusBarItem:hover {
 }
 
 .treeContextMenu {
-  @apply fixed z-50 flex flex-col border bg-white shadow-lg;
+  @apply fixed z-50 flex flex-col border bg-card shadow-lg;
   width: 196px;
   padding: 5px;
   border-color: var(--workbench-border);
@@ -2340,11 +2335,11 @@ button.statusBarItem:hover {
 }
 
 .treeContextMenuDanger {
-  color: #b91c1c !important;
+  color: var(--status-red) !important;
 }
 
 .treeOptionsMenu {
-  @apply absolute right-2 top-9 z-30 flex flex-col border bg-white shadow-lg;
+  @apply absolute right-2 top-9 z-30 flex flex-col border bg-card shadow-lg;
   width: 204px;
   padding: 5px;
   border-color: var(--workbench-border);
@@ -2371,7 +2366,7 @@ button.statusBarItem:hover {
   @apply shrink-0;
   height: 1px;
   margin-block: 4px;
-  background: rgba(15, 15, 15, 0.08);
+  background: var(--input);
 }
 
 .editorPanel {
@@ -2408,7 +2403,7 @@ button.statusBarItem:hover {
 
 .diffViewerPanel {
   @apply flex min-h-0 flex-1 flex-col;
-  background: #fff;
+  background: var(--card);
 }
 
 .diffViewerToolbar {
@@ -2439,7 +2434,7 @@ button.statusBarItem:hover {
 
 .diffViewerControls span,
 .diffViewerControls [data-slot='text'] {
-  @apply border bg-white text-muted-foreground;
+  @apply border bg-card text-muted-foreground;
   padding: 3px 8px;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius);
@@ -2530,7 +2525,7 @@ button.statusBarItem:hover {
 
 .aiChangePreviewFileIcon {
   @apply shrink-0;
-  color: #64748b;
+  color: var(--foreground-tertiary);
 }
 
 .aiChangePreviewFileCopy {
@@ -2552,8 +2547,8 @@ button.statusBarItem:hover {
   @apply shrink-0;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(100, 116, 139, 0.1);
-  color: #475569;
+  background: var(--status-blue-soft);
+  color: var(--status-blue-contrast);
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1.25;
@@ -2618,7 +2613,7 @@ button.statusBarItem:hover {
 
 .lightEditorPanel {
   @apply flex min-h-0 flex-1 flex-col;
-  background: #fff;
+  background: var(--card);
 }
 
 .lightEditorHeader {
@@ -2654,7 +2649,7 @@ button.statusBarItem:hover {
 .lightEditorCodeGrid {
   @apply grid min-h-full min-w-max font-mono;
   grid-template-columns: 52px minmax(720px, 1fr);
-  color: #1f2937;
+  color: var(--foreground);
   font-size: 12px;
   line-height: 21px;
 }
@@ -2670,7 +2665,7 @@ button.statusBarItem:hover {
   @apply select-none border-r text-right text-muted-foreground;
   padding-inline: 8px;
   border-color: var(--workbench-border);
-  background: #f8fafc;
+  background: var(--background-panel);
 }
 
 .lightEditorCode {
@@ -2681,16 +2676,16 @@ button.statusBarItem:hover {
   @apply block border-t;
   padding: 8px 10px;
   border-color: var(--workbench-border);
-  background: #fff7ed;
+  background: var(--status-amber-soft);
 }
 
 .lightWindowRoot {
-  @apply grid h-screen min-h-0 bg-white text-foreground;
+  @apply grid h-screen min-h-0 bg-card text-foreground;
   grid-template-rows: 38px 35px minmax(0, 1fr);
-  --workbench-bg: #f7f7f8;
-  --workbench-border: rgba(15, 15, 15, 0.1);
-  --workbench-hover: rgba(15, 15, 15, 0.06);
-  --workbench-text: #171717;
+  --workbench-bg: var(--background-panel);
+  --workbench-border: var(--border);
+  --workbench-hover: var(--surface-subtle);
+  --workbench-text: var(--foreground);
 }
 
 .lightWindowHeader {
@@ -2713,19 +2708,19 @@ button.statusBarItem:hover {
 .lightWindowTabBar {
   @apply flex min-w-0 items-stretch overflow-x-auto border-b;
   border-color: var(--workbench-border);
-  background: #fdfdfd;
+  background: var(--background-panel);
 }
 
 .lightWindowTab {
   @apply flex min-w-0 shrink-0 items-center border-r;
   width: clamp(132px, 22vw, 240px);
   border-color: var(--workbench-border);
-  color: #525252;
+  color: var(--foreground-secondary);
 }
 
 .lightWindowTab[data-active='true'] {
   color: var(--workbench-text);
-  background: #fff;
+  background: var(--card);
 }
 
 .lightWindowTabMain {
@@ -2781,7 +2776,7 @@ button.statusBarItem:hover {
     var(--diff-line-number-width) var(--diff-line-number-width) 22px
     minmax(var(--diff-code-min-width), 1fr);
   min-height: 21px;
-  color: #1f2937;
+  color: var(--foreground);
   font-size: 12px;
   line-height: 21px;
   --diff-row-accent: transparent;
@@ -2789,13 +2784,13 @@ button.statusBarItem:hover {
 }
 
 .diffUnifiedRow[data-kind='addition'] {
-  --diff-row-accent: #65b87d;
-  background: #e4f3e8;
+  --diff-row-accent: var(--status-green);
+  background: var(--status-green-soft);
 }
 
 .diffUnifiedRow[data-kind='deletion'] {
-  --diff-row-accent: #e77f91;
-  background: #f8e8ec;
+  --diff-row-accent: var(--status-red);
+  background: var(--status-red-soft);
 }
 
 .diffUnifiedRow[data-kind='hunk'] {
@@ -2805,9 +2800,9 @@ button.statusBarItem:hover {
 }
 
 .diffUnifiedRow[data-kind='meta'] {
-  --diff-row-accent: #d9e0ea;
-  background: #f8fafc;
-  color: #64748b;
+  --diff-row-accent: var(--border);
+  background: var(--background-panel);
+  color: var(--foreground-tertiary);
 }
 
 .diffUnifiedOldLine,
@@ -2815,22 +2810,22 @@ button.statusBarItem:hover {
 .diffUnifiedMarker {
   @apply select-none text-right text-muted-foreground;
   padding-inline: 6px;
-  border-right: 1px solid rgba(15, 15, 15, 0.06);
+  border-right: 1px solid var(--surface-subtle);
 }
 
 .diffUnifiedMarker {
   text-align: center;
-  color: #64748b;
+  color: var(--foreground-tertiary);
 }
 
 .diffUnifiedRow[data-kind='addition'] .diffUnifiedMarker,
 .diffUnifiedRow[data-kind='addition'] .diffUnifiedNewLine {
-  color: #15803d;
+  color: var(--status-green);
 }
 
 .diffUnifiedRow[data-kind='deletion'] .diffUnifiedMarker,
 .diffUnifiedRow[data-kind='deletion'] .diffUnifiedOldLine {
-  color: #b91c1c;
+  color: var(--status-red);
 }
 
 .diffUnifiedCode {
@@ -2844,7 +2839,7 @@ button.statusBarItem:hover {
   min-height: 34px;
   padding: 0 6px 0 0;
   border-color: var(--workbench-border);
-  background: #f7f8fa;
+  background: var(--background-panel);
 }
 
 .editorTabScroller {
@@ -2894,13 +2889,13 @@ button.statusBarItem:hover {
 }
 
 .editorTab:hover:not([data-active='true']) {
-  background: #eef1f5;
+  background: var(--workbench-surface-muted);
   box-shadow: none;
 }
 
 .editorTab[data-active='true'] {
   color: var(--workbench-text);
-  background: #ffffff;
+  background: var(--card);
   box-shadow: none;
 }
 
@@ -2917,7 +2912,7 @@ button.statusBarItem:hover {
 }
 
 .editorTab[data-kind='diff'] svg {
-  color: #64748b;
+  color: var(--foreground-tertiary);
 }
 
 .editorTab[data-kind='light'] {
@@ -2933,20 +2928,20 @@ button.statusBarItem:hover {
 }
 
 .editorTab[data-dirty='true'] .editorTabMain small {
-  color: #b45309;
+  color: var(--status-amber);
 }
 
 .editorTab[data-external-change='true'] {
-  color: #92400e;
+  color: var(--status-amber);
 }
 
 .editorTab[data-external-change='true']::after {
-  background: #d97706;
+  background: var(--status-amber);
 }
 
 .editorTab[data-external-change='true'] .editorTabMain > svg:last-of-type,
 .editorTabListItem[data-external-change='true'] .editorTabListMain > svg:last-of-type {
-  color: #d97706;
+  color: var(--status-amber);
 }
 
 .editorTabMain {
@@ -2987,7 +2982,7 @@ button.statusBarItem:hover {
 }
 
 .editorTabListMenu {
-  @apply fixed z-50 flex flex-col border bg-white shadow-lg;
+  @apply fixed z-50 flex flex-col border bg-card shadow-lg;
   width: 280px;
   max-height: min(58vh, 420px);
   overflow-y: auto;
@@ -3019,7 +3014,7 @@ button.statusBarItem:hover {
 
 .editorTabListMain small {
   @apply shrink-0 font-semibold;
-  color: #b45309;
+  color: var(--status-amber);
   font-size: 13px;
 }
 
@@ -3037,7 +3032,7 @@ button.statusBarItem:hover {
 }
 
 .editorTabContextMenu {
-  @apply fixed z-50 flex min-w-40 flex-col border bg-white shadow-lg;
+  @apply fixed z-50 flex min-w-40 flex-col border bg-card shadow-lg;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
   padding: 4px;
@@ -3129,9 +3124,9 @@ button.statusBarItem:hover {
   @apply flex shrink-0 items-center gap-2 border-b;
   min-height: 40px;
   padding: 6px 10px;
-  border-color: rgba(217, 119, 6, 0.2);
-  background: #fffbeb;
-  color: #92400e;
+  border-color: color-mix(in oklab, var(--status-amber) 20%, transparent);
+  background: var(--status-amber-soft);
+  color: var(--status-amber);
 }
 
 .editorExternalChangeBanner > div {
@@ -3142,13 +3137,13 @@ button.statusBarItem:hover {
 .editorExternalChangeBanner [data-slot='button'] {
   @apply shrink-0;
   height: 26px;
-  border-color: rgba(217, 119, 6, 0.28);
-  background: rgba(255, 255, 255, 0.72);
-  color: #92400e;
+  border-color: color-mix(in oklab, var(--status-amber) 28%, transparent);
+  background: var(--background-elevated);
+  color: var(--status-amber);
 }
 
 .editorExternalChangeBanner [data-slot='button']:hover {
-  background: #ffffff;
+  background: var(--card);
 }
 
 .editorExternalChangeTitle {
@@ -3287,8 +3282,8 @@ button.statusBarItem:hover {
   padding-inline: 4px;
   border: 0;
   border-radius: 1px;
-  background: #edf6e8;
-  color: #31443a;
+  background: var(--status-green-soft);
+  color: var(--status-green);
   font-family: inherit;
   line-height: 1.05;
 }
@@ -3298,7 +3293,7 @@ button.statusBarItem:hover {
   border-radius: var(--workbench-radius-lg);
   background: var(--workbench-editor-tooltip-bg);
   color: var(--workbench-editor-fg);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 12px 28px color-mix(in oklab, var(--foreground) 14%, transparent);
   overflow: hidden;
 }
 
@@ -3329,13 +3324,13 @@ button.statusBarItem:hover {
 }
 
 .editorContextMenu {
-  @apply fixed z-50 flex flex-col border bg-white;
+  @apply fixed z-50 flex flex-col border bg-card;
   min-width: 172px;
   max-height: min(340px, calc(100vh - 16px));
   padding: 4px;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 14px 36px color-mix(in oklab, var(--foreground) 16%, transparent);
   overflow-y: auto;
 }
 
@@ -3847,7 +3842,7 @@ button.statusBarItem:hover {
 }
 
 .commandProblemButton:hover {
-  background: rgba(220, 38, 38, 0.06);
+  background: var(--status-red-soft);
 }
 
 .commandHistoryItem {
@@ -4048,7 +4043,7 @@ button.statusBarItem:hover {
 }
 
 .terminalSuggestionMenu {
-  @apply absolute left-8 z-20 flex min-w-80 flex-col border bg-white shadow-lg;
+  @apply absolute left-8 z-20 flex min-w-80 flex-col border bg-card shadow-lg;
   bottom: 32px;
   max-width: min(620px, calc(100% - 48px));
   max-height: 220px;
@@ -4088,11 +4083,11 @@ button.statusBarItem:hover {
 .quickOpenOverlay {
   @apply fixed inset-0 z-50 flex justify-center;
   padding: 12vh 16px 16px;
-  background: rgba(15, 23, 42, 0.16);
+  background: color-mix(in oklab, var(--foreground) 16%, transparent);
 }
 
 .quickOpenDialog {
-  @apply flex w-full max-w-2xl flex-col overflow-hidden border bg-white shadow-xl;
+  @apply flex w-full max-w-2xl flex-col overflow-hidden border bg-card shadow-xl;
   height: min(476px, 72vh);
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
@@ -4142,7 +4137,7 @@ button.statusBarItem:hover {
   min-height: 42px;
   padding: 6px 8px;
   border-radius: var(--workbench-radius);
-  color: #52525b;
+  color: var(--foreground-secondary);
 }
 
 .quickOpenItem[data-active='true'] {
@@ -4171,7 +4166,7 @@ button.statusBarItem:hover {
 }
 
 .quickOpenItem[data-open='true'] .quickOpenItemMeta {
-  color: #166534;
+  color: var(--status-green);
 }
 
 .quickOpenEmpty {
@@ -4204,7 +4199,7 @@ button.statusBarItem:hover {
   border-radius: var(--workbench-radius-lg);
   background: var(--workbench-surface);
   color: var(--workbench-text);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 24px 70px color-mix(in oklab, var(--foreground) 24%, transparent);
 }
 
 .workbenchSettingsDialog:focus {
@@ -4436,19 +4431,19 @@ button.statusBarItem:hover {
 }
 
 .workbenchSettingsThemeButton[data-theme-option='light'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, #f7f7f8 0 32%, #ffffff 32% 100%);
+  background: linear-gradient(90deg, var(--background-panel) 0 32%, var(--card) 32% 100%);
 }
 
 .workbenchSettingsThemeButton[data-theme-option='classic'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, #edf0f4 0 32%, #ffffff 32% 100%);
+  background: linear-gradient(90deg, var(--workbench-toolbar) 0 32%, var(--card) 32% 100%);
 }
 
 .workbenchSettingsThemeButton[data-theme-option='graphite'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, #dfe4e8 0 32%, #fafafa 32% 100%);
+  background: linear-gradient(90deg, var(--workbench-toolbar) 0 32%, var(--workbench-surface) 32% 100%);
 }
 
 .workbenchSettingsThemeButton[data-theme-option='darcula'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, #2b2d30 0 32%, #1e1f22 32% 100%);
+  background: linear-gradient(90deg, var(--workbench-toolbar) 0 32%, var(--workbench-surface) 32% 100%);
 }
 
 .workbenchSettingsThemeCopy {
@@ -4483,10 +4478,10 @@ button.statusBarItem:hover {
   gap: 7px;
   margin-bottom: 10px;
   padding: 8px 10px;
-  border: 1px solid rgba(217, 119, 6, 0.22);
+  border: 1px solid color-mix(in oklab, var(--status-amber) 22%, transparent);
   border-radius: var(--workbench-radius);
-  color: #a16207;
-  background: rgba(217, 119, 6, 0.1);
+  color: var(--status-amber);
+  background: var(--status-amber-soft);
   font-size: 12px;
 }
 
@@ -4513,7 +4508,7 @@ button.statusBarItem:hover {
 }
 
 .workbenchSettingsShortcutRow[data-conflict='true'] .workbenchSettingsShortcutCapture {
-  border-color: rgba(220, 38, 38, 0.42);
+  border-color: color-mix(in oklab, var(--status-red) 42%, transparent);
   color: var(--status-red);
 }
 
@@ -4624,15 +4619,15 @@ button.statusBarItem:hover {
 }
 
 .workbenchSettingsPill[data-tone='success'] {
-  border-color: rgba(21, 128, 61, 0.24);
+  border-color: color-mix(in oklab, var(--status-green) 24%, transparent);
   color: var(--status-green);
-  background: rgba(21, 128, 61, 0.1);
+  background: var(--status-green-soft);
 }
 
 .workbenchSettingsPill[data-tone='warning'] {
-  border-color: rgba(217, 119, 6, 0.24);
+  border-color: color-mix(in oklab, var(--status-amber) 24%, transparent);
   color: var(--status-amber);
-  background: rgba(217, 119, 6, 0.1);
+  background: var(--status-amber-soft);
 }
 
 .workbenchSettingsRemotePlugins {
@@ -4950,7 +4945,7 @@ button.statusBarItem:hover {
   .leftToolPane {
     min-height: 260px;
     border-right: 0;
-    border-bottom: 1px solid rgba(15, 15, 15, 0.08);
+    border-bottom: 1px solid var(--input);
   }
 
   .ideRightPane {
@@ -4972,7 +4967,7 @@ button.statusBarItem:hover {
   }
 
   .rightToolStrip {
-    border-left: 1px solid rgba(15, 15, 15, 0.08);
+    border-left: 1px solid var(--input);
   }
 
   .commandPanel {

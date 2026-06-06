@@ -81,10 +81,12 @@ type StreamTurnToolContext = AgentHistoryToolContext & {
   contextPayloadStore?: ContextPayloadStore
 }
 
-interface StreamTurnToolRegistry extends ToolExecutionPolicyRegistry {
-  toAiTools(toolContext: StreamTurnToolContext, allowList?: string[]): ToolSet
+interface StreamTurnToolRegistry<
+  TToolContext extends StreamTurnToolContext = StreamTurnToolContext,
+> extends ToolExecutionPolicyRegistry {
+  toAiTools(toolContext: TToolContext, allowList?: string[]): ToolSet
   estimateToolSerializedCharsByName?: (
-    toolContext: any,
+    toolContext: TToolContext,
     allowedTools?: string[]
   ) => Record<string, number>
 }
@@ -94,7 +96,9 @@ interface StreamTurnEvents extends StreamConsumerEvents {
   emitAssistantRaw(payload: StreamAssistantRawPayload): void
 }
 
-export interface ExecuteStreamTurnArgs {
+export interface ExecuteStreamTurnArgs<
+  TToolContext extends StreamTurnToolContext = StreamTurnToolContext,
+> {
   /** 当前 provider 的 LanguageModel factory。 */
   provider: StreamTurnProvider
   /** 具体模型 id。 */
@@ -115,7 +119,7 @@ export interface ExecuteStreamTurnArgs {
   /** loop 侧已经带上输出预留、安全余量和校准系数的估算配置。 */
   contextUsageOptions?: EstimateContextUsageOptions
   /** 工具执行上下文。 */
-  toolContext: StreamTurnToolContext
+  toolContext: TToolContext
   /** 本轮允许暴露给模型的工具名。 */
   allowTools?: string[]
   /** 本轮工具选择策略；缺省时由模型自动决定是否调用工具。 */
@@ -143,7 +147,7 @@ export interface StreamTurnResult {
  * 它负责调用 AI SDK streamText、处理连接重试、消费 fullStream、
  * 追加 assistant 消息，并把原始 assistant 内容发到 debug stream。
  */
-class StreamTurn {
+class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolContext> {
   /** 逐块消费 fullStream，并把文本/tool call 分发到事件总线和 ToolExecutor。 */
   private readonly streamConsumerHelper: StreamConsumer
   private readonly requestCompiler = new ProviderRequestCompiler()
@@ -151,7 +155,7 @@ class StreamTurn {
 
   constructor(
     /** 用于生成当前可见 AI tools。 */
-    private readonly toolRegistry: StreamTurnToolRegistry,
+    private readonly toolRegistry: StreamTurnToolRegistry<TToolContext>,
     /** 网络/供应商瞬断重试策略。 */
     private readonly connectionRetryHelper: AgentConnectionRetryHelper,
     /** assistant/tool 历史拼接工具。 */
@@ -161,7 +165,9 @@ class StreamTurn {
   }
 
   /** 执行单个 stream turn。 */
-  public async executeStreamTurn(args: ExecuteStreamTurnArgs): Promise<StreamTurnResult> {
+  public async executeStreamTurn(
+    args: ExecuteStreamTurnArgs<TToolContext>
+  ): Promise<StreamTurnResult> {
     const turnState = this.createTurnState(args.turn)
     const startedAt = Date.now()
     let didLogTurnEnd = false
@@ -311,7 +317,7 @@ class StreamTurn {
   }
 
   private resolveToolSchemaChars(
-    toolContext: StreamTurnToolContext,
+    toolContext: TToolContext,
     allowTools: string[] | undefined,
     tools: ToolSet
   ): Record<string, number> {
@@ -329,7 +335,7 @@ class StreamTurn {
   }
 
   private async buildToolPayloadRefs(
-    toolContext: StreamTurnToolContext,
+    toolContext: TToolContext,
     messages: ModelMessage[]
   ): Promise<Record<string, string> | undefined> {
     if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
@@ -383,7 +389,7 @@ class StreamTurn {
 
   private emitContextUsageEstimate(
     compiledRequest: CompiledProviderRequest,
-    args: ExecuteStreamTurnArgs
+    args: ExecuteStreamTurnArgs<TToolContext>
   ): void {
     args.events.emitRuntime(
       ChatRuntimeEvents.contextUsageEstimate({

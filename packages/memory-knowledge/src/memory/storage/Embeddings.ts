@@ -1,6 +1,4 @@
-import {
-  getDefaultProviderRuntimeConfig,
-} from '@velaros/core/constants/chat'
+import { getModelProviderManifest } from '@velaros/core/constants/chat'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -9,6 +7,10 @@ import type {
   ChatProviderId,
   EmbeddingProviderTarget,
 } from '@velaros/core/types'
+import {
+  findProviderRuntimeConfig,
+  isProviderRuntimeConfigured,
+} from '@velaros/core/utils/ProviderRuntimeAvailability'
 
 import type { MemoryKnowledgeConfigStore, MemoryKnowledgeHttpClient } from '../../Types'
 
@@ -57,7 +59,7 @@ class Embeddings {
     }
 
     // 每次生成前读取最新配置，用户切换 provider 后无需重启进程。
-    const runtime = this.getEmbeddingRuntimeConfig()
+    const runtime = this.getEmbeddingRuntimeConfig({ requireConfigured: true })
     const request = this.embeddingApi.buildEmbeddingRequest(runtime, texts)
     // AirJelly 等 provider 可以提供自定义 execute；普通 provider 走通用 HTTP JSON 客户端。
     const payload = request.execute
@@ -86,7 +88,9 @@ class Embeddings {
   }
 
   /** 解析完整 embedding runtime 配置。 */
-  private getEmbeddingRuntimeConfig(): EmbeddingRuntimeConfig {
+  private getEmbeddingRuntimeConfig(
+    options: { requireConfigured?: boolean } = {}
+  ): EmbeddingRuntimeConfig {
     const store = this.configStore.store
     const systemConfig = store.system
     const sessionChatProvider = toNullable(this.configStore.getEmbeddingChatProvider?.())
@@ -98,9 +102,24 @@ class Embeddings {
       sessionChatProvider
     )
     // 没有显式配置时使用 provider 默认配置，避免后续分支到处处理 undefined。
-    const providerRuntime =
-      systemConfig.providerRuntimeConfigs.find((config) => config.provider === provider) ??
-      getDefaultProviderRuntimeConfig(provider)
+    const providerRuntime = findProviderRuntimeConfig(
+      systemConfig.providerRuntimeConfigs,
+      provider
+    )
+    if (!providerRuntime) {
+      throw new AppError('VALIDATION', `未找到 embedding provider 运行配置：${provider}`)
+    }
+    if (
+      options.requireConfigured &&
+      !isProviderRuntimeConfigured({
+        runtimeConfig: providerRuntime,
+        providerRuntimeConfigs: systemConfig.providerRuntimeConfigs,
+        env: process.env,
+      })
+    ) {
+      const providerLabel = getModelProviderManifest(provider).label
+      throw new AppError('VALIDATION', `${providerLabel} 运行配置不可用，无法生成向量。`)
+    }
 
     return {
       provider,

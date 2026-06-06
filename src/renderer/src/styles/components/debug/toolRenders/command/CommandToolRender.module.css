@@ -6,7 +6,7 @@
   height: 8px;
   border-radius: 999px;
   background: var(--status-green);
-  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
   animation: command-running-dot 1.8s ease-in-out infinite;
 }
 
@@ -19,22 +19,22 @@
   margin-left: auto;
 
   &.running {
-    background: rgba(21, 128, 61, 0.1);
+    background: var(--status-green-soft);
     color: var(--status-green);
   }
 
   &.success {
-    background: rgba(21, 128, 61, 0.1);
+    background: var(--status-green-soft);
     color: var(--status-green);
   }
 
   &.warning {
-    background: rgba(217, 119, 6, 0.11);
+    background: var(--status-amber-soft);
     color: var(--status-amber);
   }
 
   &.error {
-    background: rgba(220, 38, 38, 0.1);
+    background: var(--status-red-soft);
     color: var(--status-red);
   }
 }
@@ -46,9 +46,9 @@
 .headerTerminateButton {
   @apply inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-semibold;
   max-width: 96px;
-  border-color: rgba(220, 38, 38, 0.25);
+  border-color: color-mix(in srgb, var(--status-red) 25%, transparent);
   color: var(--status-red);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--background-elevated);
 }
 
 .headerTerminateButton span {
@@ -56,8 +56,8 @@
 }
 
 .headerTerminateButton:hover:not(:disabled) {
-  border-color: rgba(220, 38, 38, 0.42);
-  background: rgba(220, 38, 38, 0.06);
+  border-color: color-mix(in srgb, var(--status-red) 42%, transparent);
+  background: color-mix(in srgb, var(--status-red) 6%, transparent);
 }
 
 .headerTerminateButton:disabled {
@@ -71,8 +71,8 @@
 .commandLine {
   @apply block whitespace-pre-wrap break-all px-3 py-2 font-mono text-[12px] leading-5 text-foreground;
   border-radius: 10px;
-  border: 1px solid rgba(15, 15, 15, 0.06);
-  background: rgba(17, 17, 17, 0.04);
+  border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
+  background: var(--muted);
 }
 
 .sections {
@@ -86,7 +86,7 @@
 
 .metaItem {
   @apply min-w-0 rounded-[10px] px-3 py-2;
-  background: rgba(17, 17, 17, 0.035);
+  background: var(--surface-settings-card);
 }
 
 .metaLabel {
@@ -113,8 +113,8 @@
 .code {
   @apply mt-1 whitespace-pre-wrap break-all px-3 py-2.5 font-mono text-[11px] leading-6 text-foreground;
   border-radius: 10px;
-  border: 1px solid rgba(15, 15, 15, 0.05);
-  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid color-mix(in srgb, var(--border) 56%, transparent);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
 }
 
 .errorCode {
@@ -131,14 +131,14 @@
 
 .backgroundTerminateButton {
   @apply h-8 shrink-0 gap-1 px-2 text-[11px] font-semibold;
-  border-color: rgba(220, 38, 38, 0.25);
+  border-color: color-mix(in srgb, var(--status-red) 25%, transparent);
   color: var(--status-red);
-  background: rgba(255, 255, 255, 0.88);
+  background: color-mix(in srgb, var(--background-elevated) 96%, transparent);
 }
 
 .backgroundTerminateButton:hover:not(:disabled) {
-  border-color: rgba(220, 38, 38, 0.42);
-  background: rgba(220, 38, 38, 0.06);
+  border-color: color-mix(in srgb, var(--status-red) 42%, transparent);
+  background: color-mix(in srgb, var(--status-red) 6%, transparent);
 }
 
 .spinIcon {
@@ -148,12 +148,12 @@
 @keyframes command-running-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 18%, transparent);
     opacity: 0.76;
   }
 
   50% {
-    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--status-green) 0%, transparent);
     opacity: 1;
   }
 }

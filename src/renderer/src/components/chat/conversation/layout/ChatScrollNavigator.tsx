@@ -1,3 +1,4 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { memo, type ReactElement, type RefObject, useCallback, useEffect, useState } from 'react'
 import {
   ArrowLineDownIcon,
@@ -5,8 +6,6 @@ import {
   CaretDownIcon,
   CaretUpIcon,
 } from '@phosphor-icons/react'
-
-import { IconButton } from '@velaros/ui'
 
 import { useEventListener } from '@hooks/generic'
 import { useRafSchedule } from '@hooks/ui/useRafSchedule'

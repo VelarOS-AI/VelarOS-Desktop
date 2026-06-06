@@ -41,15 +41,20 @@ function createEmbeddingService(input: {
   sessionProvider?: Nullable<ChatProviderId>
   manualEmbeddingAllowed?: boolean
   answerEmbeddingAllowed?: boolean
+  providerRuntimeConfigs?: AgentProviderRuntimeConfig[]
+  onBuildEmbeddingRequest?: () => void
 }): Embeddings {
   return new Embeddings(
     {
       buildEmbeddingRequest: (_runtime: unknown, texts: string[]) => ({
         url: 'https://embedding.local',
         headers: {},
-        execute: async () => ({
-          data: texts.map((_text) => ({ embedding: [1, 2, 3] })),
-        }),
+        execute: async () => {
+          input.onBuildEmbeddingRequest?.()
+          return {
+            data: texts.map((_text) => ({ embedding: [1, 2, 3] })),
+          }
+        },
       }),
       parseEmbeddingResponse: (payload: unknown) => payload,
     } as any,
@@ -64,7 +69,7 @@ function createEmbeddingService(input: {
               provider: input.embeddingProvider,
               model: '',
             },
-            providerRuntimeConfigs,
+            providerRuntimeConfigs: input.providerRuntimeConfigs ?? providerRuntimeConfigs,
           },
           chat: {
             provider: input.chatProvider,
@@ -154,4 +159,58 @@ test('embedding generation is allowed for answer-derived work', async () => {
   })
 
   assert.deepEqual(await service.embedTexts(['hello']), [[1, 2, 3]])
+})
+
+test('embedding generation rejects a disabled fixed provider before building a request', async () => {
+  let buildCalls = 0
+  const service = createEmbeddingService({
+    embeddingProvider: 'openai',
+    chatProvider: 'openrouter',
+    manualEmbeddingAllowed: true,
+    providerRuntimeConfigs: [
+      {
+        provider: 'openai',
+        enabled: false,
+        apiKey: 'disabled-openai-key',
+        baseURL: 'https://api.openai.com/v1',
+        defaultModel: '',
+      },
+    ],
+    onBuildEmbeddingRequest: () => {
+      buildCalls += 1
+    },
+  })
+
+  await assert.rejects(() => service.embedTexts(['hello']), /运行配置不可用/)
+  assert.equal(buildCalls, 0)
+})
+
+test('embedding generation rejects Custom Adapter without source before building a request', async () => {
+  let buildCalls = 0
+  const service = createEmbeddingService({
+    embeddingProvider: 'custom',
+    chatProvider: 'openrouter',
+    manualEmbeddingAllowed: true,
+    providerRuntimeConfigs: [
+      {
+        provider: 'custom',
+        enabled: true,
+        apiKey: 'custom-key',
+        baseURL: '',
+        defaultModel: 'custom-embedding',
+        adapter: {
+          kind: 'js',
+          providerId: 'custom',
+          filename: 'custom-adapter.js',
+          source: '',
+        },
+      },
+    ],
+    onBuildEmbeddingRequest: () => {
+      buildCalls += 1
+    },
+  })
+
+  await assert.rejects(() => service.embedTexts(['hello']), /运行配置不可用/)
+  assert.equal(buildCalls, 0)
 })

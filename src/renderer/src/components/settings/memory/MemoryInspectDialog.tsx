@@ -1,7 +1,8 @@
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 import { cloneElement, isValidElement, type ReactElement } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
-
-import { Badge, IconButton, SettingsPanelDialog } from '@velaros/ui'
 
 import {
   MemoryRecordDetail,

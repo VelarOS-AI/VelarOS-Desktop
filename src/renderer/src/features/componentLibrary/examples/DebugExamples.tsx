@@ -1,8 +1,7 @@
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-
-import { Stack } from '@velaros/ui'
-import { CompactToolRow } from '@velaros/ui'
 
 import { type ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { ToolCallBlock } from '@components/debug'

@@ -30,24 +30,23 @@ function readRule(styles: string, selector: string): string {
   return match.groups.body
 }
 
-test('active composer chips use per-plugin accent colors instead of gray blue token', () => {
+test('active composer chips use per-plugin status tokens instead of inheriting default accent', () => {
   const styles = readChatInputStyles()
   const expectedAccents = [
-    ['office-document', '#2563eb'],
-    ['office-spreadsheet', '#15803d'],
-    ['office-presentation', '#d97706'],
-    ['office-pdf', '#dc2626'],
-    ['office-latex-pdf', '#7c3aed'],
-    ['widget', '#7c3aed'],
-    ['permissions', '#dc2626'],
-    ['goal-mode', '#047857'],
+    ['office-document', '--status-blue'],
+    ['office-spreadsheet', '--status-green'],
+    ['office-presentation', '--status-amber'],
+    ['office-pdf', '--status-red'],
+    ['office-latex-pdf', '--status-violet'],
+    ['widget', '--status-violet'],
+    ['permissions', '--status-red'],
+    ['goal-mode', '--status-emerald'],
   ] as const
 
   for (const [pluginId, accent] of expectedAccents) {
     const rule = readRule(styles, `.activePluginChip[data-plugin-id='${pluginId}']`)
 
     assert.match(rule, new RegExp(accent, 'u'), `${pluginId} chip should use ${accent}`)
-    assert.doesNotMatch(rule, /status-blue/u, `${pluginId} chip should not inherit gray blue`)
   }
 })
 
@@ -56,8 +55,7 @@ test('active skill chips and file chips do not force muted gray icon color', () 
   const activeSkillRule = readRule(styles, '.activeSkillChip')
   const fileChipIconRule = readRule(styles, '.fileChipIcon')
 
-  assert.match(activeSkillRule, /#0f766e/u, 'active skill chips should use teal')
-  assert.doesNotMatch(activeSkillRule, /status-blue/u)
+  assert.match(activeSkillRule, /--status-teal/u, 'active skill chips should use teal token')
   assert.doesNotMatch(fileChipIconRule, /text-muted-foreground/u)
 })
 
