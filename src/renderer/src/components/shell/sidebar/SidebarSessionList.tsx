@@ -1,9 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -25,6 +19,12 @@ import {
 } from '@phosphor-icons/react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionFolders } from '@hooks/shell/useSidebarSessionFolders'
@@ -85,26 +85,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
   const transientKeyboardNavigationTimerRef = useRef<Nullable<TimerLease>>(null)
-  const {
-    folderConfig,
-    collapsedFolderIds,
-    renamingFolderId,
-    renamingFolderTitle,
-    openFolderMenuId,
-    groupedSessions,
-    setRenamingFolderTitle,
-    setOpenFolderMenuId,
-    assignSessionToFolder,
-    removeSessionFromFolder,
-    moveSessionToNewFolder,
-    startNewSessionInFolder,
-    renameFolder,
-    deleteFolder,
-    createAndRenameFolder,
-    toggleFolder,
-    beginRenamingFolder,
-    cancelRenamingFolder,
-  } = useSidebarSessionFolders({
+  const folderModel = useSidebarSessionFolders({
     sessions,
     knownSessionIds,
     activeSessionId,
@@ -113,13 +94,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const keyboardItems = useMemo<SidebarSessionKeyboardItem[]>(() => {
     const items: SidebarSessionKeyboardItem[] = []
 
-    for (const { folder, sessions: folderSessions } of groupedSessions.folders) {
+    for (const { folder, sessions: folderSessions } of folderModel.state.groupedSessions.folders) {
       items.push({
         id: getSidebarSessionKeyboardItemId('folder', folder.id),
         kind: 'folder',
       })
 
-      if (collapsedFolderIds.has(folder.id)) {
+      if (folderModel.state.collapsedFolderIds.has(folder.id)) {
         continue
       }
 
@@ -131,7 +112,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       }
     }
 
-    for (const session of groupedSessions.ungrouped) {
+    for (const session of folderModel.state.groupedSessions.ungrouped) {
       items.push({
         id: getSidebarSessionKeyboardItemId('session', session.id),
         kind: 'session',
@@ -139,7 +120,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     }
 
     return items
-  }, [collapsedFolderIds, groupedSessions])
+  }, [folderModel.state.collapsedFolderIds, folderModel.state.groupedSessions])
   const visualKeyboardNavigationActive =
     keyboardNavigationActive || transientKeyboardNavigationActive
 
@@ -253,23 +234,26 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [focusActiveKeyboardItem, keyboardNavigationActive, timers])
 
   useEffect(() => {
-    if (!openFolderMenuId) return
+    if (!folderModel.state.openFolderMenuId) return
 
     const handlePointerDown = (event: PointerEvent): void => {
       const target = event.target
       if (
         target instanceof Element &&
-        target.closest(`[${SidebarSessionFolderMenuRootAttribute}="${openFolderMenuId}"]`)
-      ) return
+        target.closest(
+          `[${SidebarSessionFolderMenuRootAttribute}="${folderModel.state.openFolderMenuId}"]`
+        )
+      )
+        return
 
-      setOpenFolderMenuId(null)
+      folderModel.actions.setOpenFolderMenuId(null)
     }
 
     document.addEventListener('pointerdown', handlePointerDown, { capture: true })
     return (): void => {
       document.removeEventListener('pointerdown', handlePointerDown, { capture: true })
     }
-  }, [openFolderMenuId])
+  }, [folderModel.actions.setOpenFolderMenuId, folderModel.state.openFolderMenuId])
 
   const toggleKeyboardNavigation = useCallback((): void => {
     setKeyboardNavigationActive((active) => !active)
@@ -292,14 +276,19 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
       event.preventDefault()
       actions.onCloseMenu()
-      setOpenFolderMenuId(null)
+      folderModel.actions.setOpenFolderMenuId(null)
 
       const currentItemId = currentItemElement?.getAttribute(SidebarSessionKeyboardItemAttribute)
       const direction = event.key === 'ArrowDown' ? 1 : -1
 
       focusAdjacentKeyboardItem(toNullable(currentItemId), direction)
     },
-    [actions, focusAdjacentKeyboardItem, keyboardNavigationActive, setOpenFolderMenuId]
+    [
+      actions,
+      focusAdjacentKeyboardItem,
+      folderModel.actions.setOpenFolderMenuId,
+      keyboardNavigationActive,
+    ]
   )
 
   useEffect(() => {
@@ -312,11 +301,12 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
       if (
         searchOpen ||
-        isPresent(renamingFolderId) ||
+        isPresent(folderModel.state.renamingFolderId) ||
         isPresent(state.openMenuSessionId) ||
-        isPresent(openFolderMenuId) ||
+        isPresent(folderModel.state.openFolderMenuId) ||
         isEditableKeyboardTarget(event.target)
-      ) return
+      )
+        return
 
       const targetElement = event.target instanceof HTMLElement ? event.target : null
       const currentItemElement = toNullable(
@@ -328,7 +318,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       event.preventDefault()
       event.stopPropagation()
       actions.onCloseMenu()
-      setOpenFolderMenuId(null)
+      folderModel.actions.setOpenFolderMenuId(null)
       pulseTransientKeyboardNavigation()
       focusAdjacentKeyboardItem(toNullable(currentItemId), direction)
     }
@@ -341,16 +331,17 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     actions,
     collapsed,
     focusAdjacentKeyboardItem,
-    openFolderMenuId,
+    folderModel.actions.setOpenFolderMenuId,
+    folderModel.state.openFolderMenuId,
+    folderModel.state.renamingFolderId,
     pulseTransientKeyboardNavigation,
-    renamingFolderId,
     searchOpen,
     state.openMenuSessionId,
   ])
 
   const renderFolder = (folder: SidebarSessionFolder, folderSessions: typeof sessions) => {
-    const folderCollapsed = collapsedFolderIds.has(folder.id)
-    const isRenaming = renamingFolderId === folder.id
+    const folderCollapsed = folderModel.state.collapsedFolderIds.has(folder.id)
+    const isRenaming = folderModel.state.renamingFolderId === folder.id
 
     return (
       <li key={folder.id} className={styles.sessionFolderGroup}>
@@ -365,7 +356,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             variant="ghost"
             size="sm"
             className={styles.sessionFolderMain}
-            onClick={() => toggleFolder(folder.id)}
+            onClick={() => folderModel.actions.toggleFolder(folder.id)}
           >
             {folderCollapsed ? (
               <CaretRightIcon className={styles.sessionFolderChevronIcon} />
@@ -375,23 +366,28 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             <FolderSimpleIcon className={styles.sessionFolderGlyphIcon} />
             {isRenaming ? (
               <Input
-                value={renamingFolderTitle}
+                value={folderModel.state.renamingFolderTitle}
                 variant="ghost"
                 size="sm"
                 className={styles.sessionInput}
                 autoFocus
-                onChange={(event) => setRenamingFolderTitle(event.target.value)}
+                onChange={(event) => folderModel.actions.setRenamingFolderTitle(event.target.value)}
                 onClick={(event) => event.stopPropagation()}
-                onBlur={() => renameFolder(folder.id, renamingFolderTitle)}
+                onBlur={() =>
+                  folderModel.actions.renameFolder(folder.id, folderModel.state.renamingFolderTitle)
+                }
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault()
-                    renameFolder(folder.id, renamingFolderTitle)
+                    folderModel.actions.renameFolder(
+                      folder.id,
+                      folderModel.state.renamingFolderTitle
+                    )
                   }
 
                   if (event.key === 'Escape') {
                     event.preventDefault()
-                    cancelRenamingFolder()
+                    folderModel.actions.cancelRenamingFolder()
                   }
                 }}
               />
@@ -405,7 +401,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
           <div
             className={`${styles.sessionActions} ${styles.sessionFolderActions} ${
-              openFolderMenuId === folder.id ? styles.sessionFolderActionsOpen : ''
+              folderModel.state.openFolderMenuId === folder.id
+                ? styles.sessionFolderActionsOpen
+                : ''
             }`}
           >
             <IconButton
@@ -414,7 +412,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               className={styles.sessionAction}
               onClick={(event) => {
                 event.stopPropagation()
-                startNewSessionInFolder(folder.id)
+                folderModel.actions.startNewSessionInFolder(folder.id)
               }}
             >
               <PlusIcon className={styles.sessionActionIcon} />
@@ -427,25 +425,27 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 label={t('sidebar.more')}
                 size="icon-sm"
                 className={styles.sessionAction}
-                aria-expanded={openFolderMenuId === folder.id}
+                aria-expanded={folderModel.state.openFolderMenuId === folder.id}
                 onClick={(event) => {
                   event.stopPropagation()
                   actions.onCloseMenu()
-                  setOpenFolderMenuId(openFolderMenuId === folder.id ? null : folder.id)
+                  folderModel.actions.setOpenFolderMenuId(
+                    folderModel.state.openFolderMenuId === folder.id ? null : folder.id
+                  )
                 }}
               >
                 <DotsThreeIcon className={styles.sessionActionIcon} />
               </IconButton>
 
-              {openFolderMenuId === folder.id && (
+              {folderModel.state.openFolderMenuId === folder.id && (
                 <div className={styles.sessionMenu} onClick={(event) => event.stopPropagation()}>
                   <IconButton
                     label={t('sidebar.renameFolder')}
                     size="icon-sm"
                     className={styles.sessionMenuItem}
                     onClick={() => {
-                      setOpenFolderMenuId(null)
-                      beginRenamingFolder(folder.id, folder.name)
+                      folderModel.actions.setOpenFolderMenuId(null)
+                      folderModel.actions.beginRenamingFolder(folder.id, folder.name)
                     }}
                   >
                     <PencilSimpleIcon size={12} />
@@ -455,7 +455,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                     variant="destructiveGhost"
                     size="icon-sm"
                     className={styles.sessionMenuItem}
-                    onClick={() => deleteFolder(folder.id)}
+                    onClick={() => folderModel.actions.deleteFolder(folder.id)}
                   >
                     <TrashIcon size={12} />
                   </IconButton>
@@ -472,16 +472,16 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 key={session.id}
                 control={{
                   session,
-                  folders: folderConfig.folders,
+                  folders: folderModel.state.folderConfig.folders,
                   sessionFolderId: folder.id,
                   activeSessionId,
                   isDeleteDisabled,
                   deletingSessionId,
                   state,
                   actions,
-                  onAssignSessionToFolder: assignSessionToFolder,
-                  onMoveSessionToNewFolder: moveSessionToNewFolder,
-                  onRemoveSessionFromFolder: removeSessionFromFolder,
+                  onAssignSessionToFolder: folderModel.actions.assignSessionToFolder,
+                  onMoveSessionToNewFolder: folderModel.actions.moveSessionToNewFolder,
+                  onRemoveSessionFromFolder: folderModel.actions.removeSessionFromFolder,
                 }}
               />
             ))}
@@ -500,7 +500,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           keyboardNavigationVisualActive={visualKeyboardNavigationActive}
           sessionsLabelId={sessionsLabelId}
           onStartNewSession={actions.onStartNewSession}
-          onCreateFolder={createAndRenameFolder}
+          onCreateFolder={folderModel.actions.createAndRenameFolder}
           onOpenSearch={() => setSearchOpen(true)}
           onToggleKeyboardNavigation={toggleKeyboardNavigation}
         />
@@ -531,24 +531,26 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               aria-labelledby={sessionsLabelId}
               onKeyDown={handleSessionListKeyDown}
             >
-              {groupedSessions.folders.map(({ folder, sessions: folderSessions }) =>
-                renderFolder(folder, folderSessions)
+              {folderModel.state.groupedSessions.folders.map(
+                ({ folder, sessions: folderSessions }) => renderFolder(folder, folderSessions)
               )}
-              {groupedSessions.ungrouped.map((session) => (
+              {folderModel.state.groupedSessions.ungrouped.map((session) => (
                 <SidebarSessionRow
                   key={session.id}
                   control={{
                     session,
-                    folders: folderConfig.folders,
-                    sessionFolderId: toNullable(folderConfig.sessionFolderMap[session.id]),
+                    folders: folderModel.state.folderConfig.folders,
+                    sessionFolderId: toNullable(
+                      folderModel.state.folderConfig.sessionFolderMap[session.id]
+                    ),
                     activeSessionId,
                     isDeleteDisabled,
                     deletingSessionId,
                     state,
                     actions,
-                    onAssignSessionToFolder: assignSessionToFolder,
-                    onMoveSessionToNewFolder: moveSessionToNewFolder,
-                    onRemoveSessionFromFolder: removeSessionFromFolder,
+                    onAssignSessionToFolder: folderModel.actions.assignSessionToFolder,
+                    onMoveSessionToNewFolder: folderModel.actions.moveSessionToNewFolder,
+                    onRemoveSessionFromFolder: folderModel.actions.removeSessionFromFolder,
                   }}
                 />
               ))}

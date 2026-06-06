@@ -1,14 +1,15 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { BusinessCascadingMenu } from '@components/business/menu'
 import { useComposerAddMenuViewModel } from '@hooks/chat/composer/useComposerAddMenuViewModel'
 
-import { ComposerAddMenuFullAccessDialog } from './ComposerAddMenuFullAccessDialog'
-import { ComposerAddMenuPrimaryPanel } from './ComposerAddMenuPrimaryPanel'
-import { ComposerAddMenuSubmenuSections } from './ComposerAddMenuSubmenuSections'
-import type { ComposerAddMenuProps } from './composerAddMenu.types'
+import type { ComposerAddMenuProps } from './addMenu/composerAddMenu.types'
+import { ComposerAddMenuFullAccessDialog } from './addMenu/ComposerAddMenuFullAccessDialog'
+import { ComposerAddMenuPrimaryPanel } from './addMenu/ComposerAddMenuPrimaryPanel'
+import { ComposerAddMenuSubmenuSections } from './addMenu/ComposerAddMenuSubmenuSections'
 
 export type {
   ComposerAddMenuAttachmentsProps,
@@ -19,7 +20,7 @@ export type {
   ComposerAddMenuOrchestratorProps,
   ComposerAddMenuProps,
   ComposerAddMenuRunProfileProps,
-} from './composerAddMenu.types'
+} from './addMenu/composerAddMenu.types'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 

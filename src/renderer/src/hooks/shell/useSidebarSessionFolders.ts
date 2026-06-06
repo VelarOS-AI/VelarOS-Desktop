@@ -28,17 +28,22 @@ export interface UseSidebarSessionFoldersParams<TSession extends SidebarSessionF
   onStartNewSession: () => string
 }
 
-export interface UseSidebarSessionFoldersResult<TSession extends SidebarSessionFoldersSession> {
+interface SidebarSessionFoldersGroupedSessions<TSession extends SidebarSessionFoldersSession> {
+  folders: Array<{ folder: SidebarSessionFolder; sessions: TSession[] }>
+  ungrouped: TSession[]
+}
+
+export interface SidebarSessionFoldersState<TSession extends SidebarSessionFoldersSession> {
   folderConfig: SidebarSessionFolderConfig
   folders: SidebarSessionFolder[]
   collapsedFolderIds: Set<string>
   renamingFolderId: Nullable<string>
   renamingFolderTitle: string
   openFolderMenuId: Nullable<string>
-  groupedSessions: {
-    folders: Array<{ folder: SidebarSessionFolder; sessions: TSession[] }>
-    ungrouped: TSession[]
-  }
+  groupedSessions: SidebarSessionFoldersGroupedSessions<TSession>
+}
+
+export interface SidebarSessionFoldersActions {
   setRenamingFolderTitle: (title: string) => void
   setOpenFolderMenuId: (folderId: Nullable<string>) => void
   createFolder: (name?: string) => SidebarSessionFolder
@@ -52,6 +57,11 @@ export interface UseSidebarSessionFoldersResult<TSession extends SidebarSessionF
   toggleFolder: (folderId: string) => void
   beginRenamingFolder: (folderId: string, title: string) => void
   cancelRenamingFolder: () => void
+}
+
+export interface UseSidebarSessionFoldersResult<TSession extends SidebarSessionFoldersSession> {
+  state: SidebarSessionFoldersState<TSession>
+  actions: SidebarSessionFoldersActions
 }
 
 export function useSidebarSessionFolders<TSession extends SidebarSessionFoldersSession>({
@@ -239,25 +249,29 @@ export function useSidebarSessionFolders<TSession extends SidebarSessionFoldersS
   }, [])
 
   return {
-    folderConfig,
-    folders: folderConfig.folders,
-    collapsedFolderIds,
-    renamingFolderId,
-    renamingFolderTitle,
-    openFolderMenuId,
-    groupedSessions,
-    setRenamingFolderTitle,
-    setOpenFolderMenuId,
-    createFolder,
-    assignSessionToFolder,
-    removeSessionFromFolder,
-    moveSessionToNewFolder,
-    startNewSessionInFolder,
-    renameFolder,
-    deleteFolder,
-    createAndRenameFolder,
-    toggleFolder,
-    beginRenamingFolder,
-    cancelRenamingFolder,
+    state: {
+      folderConfig,
+      folders: folderConfig.folders,
+      collapsedFolderIds,
+      renamingFolderId,
+      renamingFolderTitle,
+      openFolderMenuId,
+      groupedSessions,
+    },
+    actions: {
+      setRenamingFolderTitle,
+      setOpenFolderMenuId,
+      createFolder,
+      assignSessionToFolder,
+      removeSessionFromFolder,
+      moveSessionToNewFolder,
+      startNewSessionInFolder,
+      renameFolder,
+      deleteFolder,
+      createAndRenameFolder,
+      toggleFolder,
+      beginRenamingFolder,
+      cancelRenamingFolder,
+    },
   }
 }

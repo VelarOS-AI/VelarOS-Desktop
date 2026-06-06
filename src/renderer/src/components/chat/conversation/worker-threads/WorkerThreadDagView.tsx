@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 
-import type { ChatWorkerThread } from '@shared/types'
+import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'

@@ -1,7 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
-import { isTrue } from '@velaros/core/typeGuards'
-
 import type { ChatProviderId } from '@shared/types'
 
 interface EmbeddingChatProviderContextState {

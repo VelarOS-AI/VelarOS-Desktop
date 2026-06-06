@@ -1,5 +1,6 @@
-import type { ChatMessage, ChatWorkerThread } from '@shared/types'
+import type { ChatMessage } from '@shared/types'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 
 export type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'

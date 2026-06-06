@@ -1,12 +1,8 @@
+import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
+
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
-
-import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
-import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
-import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
-import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 
 import type {
   ChatMessage,
@@ -28,9 +24,9 @@ import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRec
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
-import { WorkerThreadPanel } from '@components/chat/conversation/worker-threads'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
+import { WorkerThreadPanel } from '@components/chat/conversation/worker-threads'
 import { PlanToolRender } from '@components/debug/toolRenders/plan/PlanToolRender'
 import type {
   ChatMessageRunMarker,
@@ -38,12 +34,18 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat'
+import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
+import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
+import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
+import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
+const cx = StyleUtils.bindCx(styles)
 const EmptyQueuedMessages: ChatMessage[] = []
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 const EmptyWorkerThreads: ChatWorkerThread[] = []
@@ -54,10 +56,6 @@ const RuntimeInlineNoticeMessage = {
   blocks: [],
   timestamp: 0,
 } satisfies ChatMessage
-
-function getEmptyRuntimeCostContexts(): ChatTurnContextSnapshot[] {
-  return EmptyRuntimeCostContexts
-}
 
 export interface ChatConversationState {
   sessionId: string
@@ -302,12 +300,7 @@ export function ChatConversationPane({
         dockItems.push({
           id: item.id,
           createdAt: item.createdAt,
-          content: (
-            <WorkspaceAutoApprovalNoticeCard
-              notice={item.notice}
-              onDismiss={onDismiss}
-            />
-          ),
+          content: <WorkspaceAutoApprovalNoticeCard notice={item.notice} onDismiss={onDismiss} />,
         })
       }
     }
@@ -371,8 +364,7 @@ export function ChatConversationPane({
     [inlineNotice, inlineNoticeMessageId]
   )
   const getTranscriptRuntimeCostContexts = useCallback(
-    (message: ChatMessage) =>
-      runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts,
+    (message: ChatMessage) => runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts,
     [runtimeCostContextMap]
   )
   const getTranscriptGoalCompletionSummary = useCallback(
@@ -385,7 +377,12 @@ export function ChatConversationPane({
       !!workspaceSourceRoot &&
       canRewindToMessage &&
       message.id === latestCompletedAssistantMessageId,
-    [canRewindToMessage, latestCompletedAssistantMessageId, onCreateSessionBranch, workspaceSourceRoot]
+    [
+      canRewindToMessage,
+      latestCompletedAssistantMessageId,
+      onCreateSessionBranch,
+      workspaceSourceRoot,
+    ]
   )
   const handleTranscriptCreateBranch = useCallback(
     (_messageId: string, name: string) => onCreateSessionBranch?.(name),

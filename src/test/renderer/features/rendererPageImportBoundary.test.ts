@@ -39,8 +39,9 @@ test('SettingsPage delegates tab state and deep-link effects to settings hooks',
   const source = readRendererFile('pages/SettingsPage.tsx')
 
   assert.match(source, /from ['"]@hooks\/settings\/useSettingsPageModel['"]/u)
+  assert.match(source, /getVisibleSettingsTabDefinitions/u)
+  assert.match(source, /definition\.render/u)
   assert.doesNotMatch(source, /use(?:Effect|Memo|Ref|State)\b/u)
   assert.doesNotMatch(source, /@utils\/dom\/scroll\.utils/u)
-  assert.doesNotMatch(source, /getVisibleSettingsTabDefinitions/u)
   assert.doesNotMatch(source, /getSettingsFocusElement/u)
 })

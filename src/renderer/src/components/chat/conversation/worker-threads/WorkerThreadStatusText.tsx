@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import type { ChatWorkerThread } from '@shared/types'
+import type { ChatWorkerThread } from '@hooks/chat'
 import { useI18n } from '@/i18n'
 
 import { getWorkerThreadStatusLabel } from './workerThreadPresentation.pure'

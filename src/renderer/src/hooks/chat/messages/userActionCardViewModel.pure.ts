@@ -1,6 +1,4 @@
 import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@shared/constants/promptFeatures'
-import type { TranslateParams } from '@/i18n/core/i18n.shared'
-import type { MessageKey } from '@/i18n/messages'
 import type {
   ChatPromptFeatureId,
   ContentBlock,
@@ -14,12 +12,12 @@ import type {
   UserActionFormFieldType,
   UserActionFormValue,
 } from '@shared/types'
-
 import {
   buildActionCompletionKey,
   isActionCompleted,
   shouldDisableAfterCompletion,
 } from '@components/chat/conversation/tools/userActionCardConsumption.pure'
+import type { MessageKey, TranslateParams } from '@/i18n'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 export const DefaultNonBlockingCardTimeoutMs = 20_000
@@ -354,7 +352,8 @@ export function getCompletedActionKey(
   entries: readonly UserActionEntry[]
 ): Nullable<string> {
   for (const entry of entries) {
-    if (shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key)) return entry.key
+    if (shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key))
+      return entry.key
   }
 
   return null
