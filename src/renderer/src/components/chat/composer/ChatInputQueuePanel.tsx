@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { memo, useEffect, useState } from 'react'
 import {
   ArrowBendDownLeftIcon,
   ArrowBendDownRightIcon,
@@ -8,7 +8,6 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
@@ -17,6 +16,7 @@ import { Text } from '@velaros/ui-foundation/display/Text'
 import { Textarea } from '@velaros/ui-foundation/forms/Textarea'
 
 import { ChatComposerInputMaxChars } from '@utils/chat/chatComposerLimits'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -42,7 +42,7 @@ export interface ChatInputQueuePanelProps {
 const cx = StyleUtils.bindCx(styles)
 const QueuedDraftDragMimeType = 'application/x-velaros-queued-draft'
 
-export function ChatInputQueuePanel({
+export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
   queuedDrafts,
   isQueueDraining,
   isStreaming,
@@ -347,4 +347,6 @@ export function ChatInputQueuePanel({
       </div>
     </div>
   )
-}
+})
+
+ChatInputQueuePanel.displayName = 'ChatInputQueuePanel'

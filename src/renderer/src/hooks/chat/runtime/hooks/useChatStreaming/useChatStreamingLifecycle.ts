@@ -4,13 +4,21 @@ import {
   chatStreamingStore,
   getChatStreamConsumer,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatMessageRunMarker, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatMessageRunMarker,
+  ChatSession,
+  ChatState,
+} from '@hooks/chat/runtime/models/chatTypes'
 
 import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
-import { getRunMarkerTurnMeta } from '../../../state/stream/chatStreamRuntime.shared'
+import {
+  findLastAssistantMessage,
+  getRunMarkerTurnMeta,
+} from '../../../state/stream/chatStreamRuntime.shared'
 import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
+import type { ChatStreamingDisplayQueueApi } from './useChatStreamingDisplayQueue'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 
 const s = chatStreamingStore
@@ -20,6 +28,7 @@ interface UseChatStreamingLifecycleOptions {
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
+  displayQueue: ChatStreamingDisplayQueueApi
 }
 
 export function useChatStreamingLifecycle({
@@ -27,6 +36,7 @@ export function useChatStreamingLifecycle({
   updateSession,
   registry,
   typing,
+  displayQueue,
 }: UseChatStreamingLifecycleOptions) {
   const {
     getActiveSessionId,
@@ -43,12 +53,13 @@ export function useChatStreamingLifecycle({
     if (!isSessionStreaming(activeSessionId)) return
 
     flushPendingTextDelta(activeSessionId, true)
+    displayQueue.clearSession(activeSessionId)
     clearPendingStreamState(activeSessionId)
     setPendingClientRequest(activeSessionId, null)
 
     updateSession(activeSessionId, (session) => {
       const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
-      const lastAssistantMessage = [...session.messages].reverse().find((msg) => msg.role === 'assistant')
+      const lastAssistantMessage = findLastAssistantMessage(session)
       const nextMarkers: ChatMessageRunMarker[] = lastAssistantMessage
         ? [
             ...session.messageRunMarkers.filter((m) => m.messageId !== lastAssistantMessage.id),
@@ -95,6 +106,7 @@ export function useChatStreamingLifecycle({
   })
 
   const discardSessionStreamState = useMemoizedFn((sessionId: string): void => {
+    displayQueue.clearSession(sessionId)
     clearPendingStreamState(sessionId)
     setPendingClientRequest(sessionId, null)
     getChatStreamConsumer(sessionId).resetToIdle()
@@ -103,6 +115,7 @@ export function useChatStreamingLifecycle({
   })
 
   const prepareSessionStreamStart = useMemoizedFn((sessionId: string): void => {
+    displayQueue.clearSession(sessionId)
     clearPendingStreamState(sessionId)
     getChatStreamConsumer(sessionId).prepareForStreamStart()
     s.locallyInterruptedSessionIds.delete(sessionId)
@@ -111,8 +124,7 @@ export function useChatStreamingLifecycle({
   const flushAllPendingText = useMemoizedFn((): void => {
     for (const [sessionId, pending] of s.streamSessions) {
       const remainingText =
-        (pending.pendingTextDelta ?? '') +
-        (pending.pendingMarkdownBlock?.text ?? '')
+        (pending.pendingTextDelta ?? '') + (pending.pendingMarkdownBlock?.text ?? '')
       if (!remainingText) {
         continue
       }

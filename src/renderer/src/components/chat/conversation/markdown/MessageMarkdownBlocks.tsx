@@ -1,4 +1,5 @@
 import React, {
+  memo,
   type ReactElement,
   useEffect,
   useLayoutEffect,
@@ -17,7 +18,6 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import { BubbleTooltip, IconButton, Link } from '@velaros/ui-foundation'
@@ -40,6 +40,7 @@ import {
   STREAMDOWN_MARKDOWN_PLUGINS,
 } from '@utils/markdown/streamdownMarkdown.config'
 import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdownSource.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -66,7 +67,7 @@ const MESSAGE_STREAMDOWN_ANIMATION = {
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 
-export function ThinkingBlock({
+function ThinkingBlockInner({
   block,
   isStreaming = false,
   autoCollapse = false,
@@ -197,6 +198,9 @@ export function ThinkingBlock({
     </div>
   )
 }
+
+export const ThinkingBlock = memo(ThinkingBlockInner)
+ThinkingBlock.displayName = 'ThinkingBlock'
 
 function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
   if (!node || !isObject(node)) return false
@@ -380,14 +384,15 @@ function MarkdownPreWithExpandableCode({
   )
 }
 
-function useTailAwareMarkdownComponents(
-  sourceText: string,
-  tailNode?: LooseOptional<ReactElement>,
-  onOpenBrowserLink?: (url: string) => void | Promise<void>,
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>,
+function useBaseMarkdownComponents({
+  onOpenBrowserLink,
+  onOpenWorkspacePath,
   externalOpenLabel = 'Open in external browser',
-  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
-): StreamdownComponents {
+}: {
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  externalOpenLabel?: string
+}): StreamdownComponents {
   return useMemo(() => {
     const baseMarkdownComponents: StreamdownComponents = {}
     baseMarkdownComponents.pre = MarkdownPreWithExpandableCode as StreamdownComponents['pre']
@@ -490,6 +495,25 @@ function useTailAwareMarkdownComponents(
       }) as StreamdownComponents['a']
     }
 
+    return baseMarkdownComponents
+  }, [externalOpenLabel, onOpenBrowserLink, onOpenWorkspacePath])
+}
+
+function useTailAwareMarkdownComponents(
+  sourceText: string,
+  tailNode?: LooseOptional<ReactElement>,
+  onOpenBrowserLink?: (url: string) => void | Promise<void>,
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>,
+  externalOpenLabel = 'Open in external browser',
+  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
+): StreamdownComponents {
+  const baseMarkdownComponents = useBaseMarkdownComponents({
+    onOpenBrowserLink,
+    onOpenWorkspacePath,
+    externalOpenLabel,
+  })
+
+  return useMemo(() => {
     if (!tailNode) return baseMarkdownComponents
 
     const tailAwareEntries = Object.fromEntries(
@@ -526,17 +550,10 @@ function useTailAwareMarkdownComponents(
       ...baseMarkdownComponents,
       ...tailAwareEntries,
     }
-  }, [
-    externalOpenLabel,
-    onOpenBrowserLink,
-    onOpenWorkspacePath,
-    sourceText,
-    tailNode,
-    tailUiSlotRef,
-  ])
+  }, [baseMarkdownComponents, sourceText, tailNode, tailUiSlotRef])
 }
 
-function MessageStreamdown({
+function MessageStreamdownInner({
   text,
   isStreaming,
   components,
@@ -561,6 +578,9 @@ function MessageStreamdown({
     </Streamdown>
   )
 }
+
+const MessageStreamdown = memo(MessageStreamdownInner)
+MessageStreamdown.displayName = 'MessageStreamdown'
 
 function getRunMarkerMeta(
   marker: ChatMessageRunMarker,
@@ -623,7 +643,7 @@ function getRunMarkerMeta(
   }
 }
 
-function MessageStatusMarker({ marker }: { marker: ChatMessageRunMarker }): ReactElement {
+function MessageStatusMarkerInner({ marker }: { marker: ChatMessageRunMarker }): ReactElement {
   const { t } = useI18n()
   const meta = getRunMarkerMeta(marker, t)
   const tooltip = [meta.label, meta.turnLabel].filter((value) => !!value).join('\n')
@@ -655,7 +675,10 @@ function MessageStatusMarker({ marker }: { marker: ChatMessageRunMarker }): Reac
   )
 }
 
-export function MessageMarkdownBlock({
+const MessageStatusMarker = memo(MessageStatusMarkerInner)
+MessageStatusMarker.displayName = 'MessageStatusMarker'
+
+function MessageMarkdownBlockInner({
   block,
   tailMarker,
   onOpenBrowserLink,
@@ -679,7 +702,10 @@ export function MessageMarkdownBlock({
     tailUiSlotRef.current.consumed = false
   }
 
-  const tailMarkerNode = tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null
+  const tailMarkerNode = useMemo(
+    () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
+    [tailMarker]
+  )
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const components = useTailAwareMarkdownComponents(
     streamdownText,
@@ -699,7 +725,10 @@ export function MessageMarkdownBlock({
   )
 }
 
-export function StreamingTextBlock({
+export const MessageMarkdownBlock = memo(MessageMarkdownBlockInner)
+MessageMarkdownBlock.displayName = 'MessageMarkdownBlock'
+
+function StreamingTextBlockInner({
   block,
   showCaret,
   onOpenBrowserLink,
@@ -731,3 +760,6 @@ export function StreamingTextBlock({
     </div>
   )
 }
+
+export const StreamingTextBlock = memo(StreamingTextBlockInner)
+StreamingTextBlock.displayName = 'StreamingTextBlock'

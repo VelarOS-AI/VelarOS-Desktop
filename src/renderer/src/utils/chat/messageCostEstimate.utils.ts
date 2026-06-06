@@ -4,7 +4,6 @@ import type {
   ChatContextUsageAccountingSource,
   ChatMessage,
   ChatProviderId,
-  ContentBlock,
   StreamUsageTelemetryPayload,
 } from '@shared/types'
 import { estimateContextUsage } from '@shared/utils/contextUsage'
@@ -15,7 +14,7 @@ interface ModelTokenPrice {
   outputUsdPerMillion: number
 }
 
-interface ResolvedCostModel {
+export interface ResolvedCostModel {
   provider: ChatProviderId
   model: string
 }
@@ -249,12 +248,18 @@ function estimateTextTokens(model: string, role: 'user' | 'assistant', text: str
 }
 
 function extractChatMessageText(message: ChatMessage): string {
-  return message.blocks
-    .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
-    .map((block) => block.text.trimEnd())
-    .filter((text) => !text.isBlank)
-    .join('\n\n')
-    .trim()
+  const textBlocks: string[] = []
+
+  for (const block of message.blocks) {
+    if (block.type !== 'text') continue
+
+    const text = block.text.trimEnd()
+    if (text.isBlank) continue
+
+    textBlocks.push(text)
+  }
+
+  return textBlocks.join('\n\n').trim()
 }
 
 function createEmptySessionCostEstimate(isRuntimeBacked: boolean): SessionCostEstimate {
@@ -276,28 +281,40 @@ function addCostEstimate(accumulator: SessionCostEstimate, estimate: MessageCost
   accumulator.turnCount += 1
 }
 
-function resolveRuntimeCostModel(input: {
+export function resolveLatestRuntimeCostModel(input: {
   provider: ChatProviderId
   model: string
   turnContexts: ChatTurnContextSnapshot[]
 }): Nullable<ResolvedCostModel> {
-  const contexts = [...input.turnContexts].sort(
-    (left, right) => right.turn - left.turn || right.timestamp - left.timestamp
-  )
+  let latest: Nullable<ResolvedCostModel & { timestamp: number; turn: number }> = null
 
-  for (const context of contexts) {
+  for (const context of input.turnContexts) {
     const runtimeModel = context.roleRuntimeModel
     const provider = runtimeModel?.provider ?? input.provider
     const model = (runtimeModel?.model ?? input.model).trim()
     const price = resolveModelPrice(provider, model)
 
-    if (price) return {
-        provider,
-        model,
-      }
+    if (!price) continue
+    if (
+      latest &&
+      (context.turn < latest.turn ||
+        (context.turn === latest.turn && context.timestamp <= latest.timestamp))
+    ) continue
+
+    latest = {
+      provider,
+      model,
+      timestamp: context.timestamp,
+      turn: context.turn,
+    }
   }
 
-  return null
+  return latest
+    ? {
+        provider: latest.provider,
+        model: latest.model,
+      }
+    : null
 }
 
 function estimateVisibleSessionCost(input: {
@@ -342,7 +359,7 @@ function estimateRuntimeTelemetryCost(input: {
   if (input.usageTelemetry.isEmpty) return null
 
   const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
-    ? resolveRuntimeCostModel({
+    ? resolveLatestRuntimeCostModel({
         provider: input.provider,
         model: input.model,
         turnContexts: input.turnContexts,
@@ -412,7 +429,7 @@ export function estimateAssistantMessageCost(input: {
   if (answer.isBlank) return null
 
   const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
-    ? resolveRuntimeCostModel({
+    ? resolveLatestRuntimeCostModel({
         provider: input.provider,
         model: input.model,
         turnContexts: input.turnContexts,
@@ -442,7 +459,7 @@ export function estimateSessionCost(input: {
   if (runtimeEstimate) return runtimeEstimate
 
   const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
-    ? resolveRuntimeCostModel({
+    ? resolveLatestRuntimeCostModel({
         provider: input.provider,
         model: input.model,
         turnContexts: input.turnContexts,

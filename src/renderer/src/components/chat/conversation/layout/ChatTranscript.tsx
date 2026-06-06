@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { memo, type ReactElement, useCallback } from 'react'
 
 import { List } from '@velaros/ui-foundation'
 
@@ -9,11 +9,17 @@ import type {
   WorkspaceRootEntry,
 } from '@shared/types'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
-import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+
+const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+
+function getChatTranscriptMessageKey(message: ChatMessage): string {
+  return message.id
+}
 
 interface ChatTranscriptProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
@@ -59,7 +65,7 @@ interface ChatTranscriptProps {
   canRewindToMessage?: boolean
 }
 
-function ChatTranscript({
+function ChatTranscriptInner({
   browserScreenshotDisplayMode = 'original',
   messages,
   sessionId,
@@ -91,46 +97,82 @@ function ChatTranscript({
   onTranslateThinkingBlock,
   canRewindToMessage,
 }: ChatTranscriptProps): ReactElement {
+  const renderMessageItem = useCallback(
+    (message: ChatMessage) => (
+      <div className={itemClassName}>
+        <MessageBubble
+          message={message}
+          browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+          sessionId={sessionId}
+          questionMessage={toNullable(getQuestionMessage?.(message))}
+          isGuidedInput={!!getIsGuidedInput?.(message)}
+          isStreaming={!!getIsStreaming?.(message)}
+          runMarker={toNullable(getRunMarker?.(message))}
+          inlineNotice={toNullable(getInlineNotice?.(message))}
+          showToolDetails={showToolDetails}
+          hidePlanToolBlocks={hidePlanToolBlocks}
+          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+          latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
+          activeWorkspaceRoot={activeWorkspaceRoot}
+          workspaceRoots={workspaceRoots}
+          billingModel={billingModel}
+          runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
+          goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
+          getDvdAction={getDvdAction}
+          onOpenBrowserLink={onOpenBrowserLink}
+          onOpenFileChange={onOpenFileChange}
+          onReviewFileChanges={onReviewFileChanges}
+          onCreateBranch={optionalWhen(getCanCreateBranch?.(message), onCreateBranch)}
+          activeUserActionCardIds={activeUserActionCardIds}
+          onResolveUserActionCard={onResolveUserActionCard}
+          onRewindToMessage={onRewindToMessage}
+          onTranslateThinkingBlock={onTranslateThinkingBlock}
+          canRewindToMessage={canRewindToMessage}
+        />
+      </div>
+    ),
+    [
+      activeUserActionCardIds,
+      activeWorkspaceRoot,
+      billingModel,
+      browserScreenshotDisplayMode,
+      canRewindToMessage,
+      getCanCreateBranch,
+      getDvdAction,
+      getGoalCompletionSummary,
+      getInlineNotice,
+      getIsGuidedInput,
+      getIsStreaming,
+      getQuestionMessage,
+      getRunMarker,
+      getRuntimeCostContexts,
+      hidePlanToolBlocks,
+      itemClassName,
+      latestPlanUpdateToolCallId,
+      onCreateBranch,
+      onOpenBrowserLink,
+      onOpenFileChange,
+      onResolveUserActionCard,
+      onReviewFileChanges,
+      onRewindToMessage,
+      onTranslateThinkingBlock,
+      planUpdateIndexByToolCallId,
+      sessionId,
+      showToolDetails,
+      workspaceRoots,
+    ]
+  )
+
   return (
     <List
       items={messages}
       className={className}
-      keyExtractor={(message) => message.id}
-      renderItem={(message) => (
-        <div className={itemClassName}>
-          <MessageBubble
-            message={message}
-            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-            sessionId={sessionId}
-            questionMessage={toNullable(getQuestionMessage?.(message))}
-            isGuidedInput={!!getIsGuidedInput?.(message)}
-            isStreaming={!!getIsStreaming?.(message)}
-            runMarker={toNullable(getRunMarker?.(message))}
-            inlineNotice={toNullable(getInlineNotice?.(message))}
-            showToolDetails={showToolDetails}
-            hidePlanToolBlocks={hidePlanToolBlocks}
-            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
-            activeWorkspaceRoot={activeWorkspaceRoot}
-            workspaceRoots={workspaceRoots}
-            billingModel={billingModel}
-            runtimeCostContexts={getRuntimeCostContexts?.(message) ?? []}
-            goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
-            getDvdAction={getDvdAction}
-            onOpenBrowserLink={onOpenBrowserLink}
-            onOpenFileChange={onOpenFileChange}
-            onReviewFileChanges={onReviewFileChanges}
-            onCreateBranch={optionalWhen(getCanCreateBranch?.(message), onCreateBranch)}
-            activeUserActionCardIds={activeUserActionCardIds}
-            onResolveUserActionCard={onResolveUserActionCard}
-            onRewindToMessage={onRewindToMessage}
-            onTranslateThinkingBlock={onTranslateThinkingBlock}
-            canRewindToMessage={canRewindToMessage}
-          />
-        </div>
-      )}
+      keyExtractor={getChatTranscriptMessageKey}
+      renderItem={renderMessageItem}
     />
   )
 }
 
-export { ChatTranscript }
+export const ChatTranscript = memo(ChatTranscriptInner)
+
+ChatTranscript.displayName = 'ChatTranscript'

@@ -1,4 +1,4 @@
-import { type MutableRefObject, type RefObject, useEffect, useRef } from 'react'
+import { type MutableRefObject, type RefObject, useCallback, useEffect, useRef } from 'react'
 
 import {
   type ChatComposerLimitViolation,
@@ -40,7 +40,7 @@ export function useChatInputFileAttachments({
     filesRef.current = files
   }, [files, filesRef])
 
-  function appendFiles(nextFiles: Iterable<File>): void {
+  const appendFiles = useCallback((nextFiles: Iterable<File>): void => {
     if (!onFilesChange) return
 
     const normalizedFiles = Array.from(nextFiles).map((file, index) =>
@@ -58,24 +58,24 @@ export function useChatInputFileAttachments({
 
     filesRef.current = mergedFiles
     onFilesChange(mergedFiles)
-  }
+  }, [files, filesRef, onAttachmentLimitViolation, onFilesChange])
 
-  function handleFileSelect(fileList: Nullable<FileList>): void {
+  const handleFileSelect = useCallback((fileList: Nullable<FileList>): void => {
     if (!fileList || !onFilesChange) return
     appendFiles(Array.from(fileList))
-  }
+  }, [appendFiles, onFilesChange])
 
-  function handleRemoveFile(index: number): void {
+  const handleRemoveFile = useCallback((index: number): void => {
     if (!onFilesChange) return
     const nextFiles = files.filter((_, i) => i !== index)
     filesRef.current = nextFiles
     onFilesChange(nextFiles)
-  }
+  }, [files, filesRef, onFilesChange])
 
-  function handleSelectFiles(): void {
+  const handleSelectFiles = useCallback((): void => {
     fileInputRef.current?.click()
     closeComposerMenu()
-  }
+  }, [closeComposerMenu])
 
   return {
     fileInputRef,

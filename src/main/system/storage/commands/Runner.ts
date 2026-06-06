@@ -1,9 +1,6 @@
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-
-import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { AppError } from '@shared/error'
 import type { SystemCommandResult, SystemRunCommandOptions } from '@shared/types'
@@ -15,6 +12,7 @@ import type { SystemPaths } from '../Path'
 
 import { systemBackgroundTaskStore } from './BackgroundTasks'
 import { systemCommandJournalStore } from './Journal'
+import { CommandProcessRunner } from './ProcessRunner'
 import { systemToolEnvironmentStore } from './ToolEnv'
 
 const log = Log.tag('SystemCommands')
@@ -26,11 +24,15 @@ const log = Log.tag('SystemCommands')
  * 命令记录的 scope 为 system，用于系统诊断、工具安装、全局搜索辅助等场景。
  */
 class SystemCommands {
+  private readonly processRunner: CommandProcessRunner
+
   constructor(
     private readonly commandHelper: CommandHelper,
     private readonly commandVerification: CommandVerification,
     private readonly systemPaths: SystemPaths
-  ) {}
+  ) {
+    this.processRunner = new CommandProcessRunner(commandHelper)
+  }
 
   /**
    * 执行系统命令。
@@ -81,114 +83,68 @@ class SystemCommands {
         sessionId
       )
 
-    const shellSpec = this.commandHelper.getShellSpec(normalizedCommand, shellPath)
-    const stdoutBuffer = this.commandHelper.createOutputBuffer(options.maxOutputChars)
-    const stderrBuffer = this.commandHelper.createOutputBuffer(options.maxOutputChars)
-    const outputLog = this.commandHelper.createOutputLog('vela-system-command')
-    const detached = this.commandHelper.shouldDetachForegroundProcess()
-
-    const timers = new TimerScope({ name: 'SystemCommands.runCommand' })
-    return new Promise<SystemCommandResult>((resolve, reject) => {
-      let timedOut = false
-      let settled = false
-
-      const child = spawn(shellSpec.file, shellSpec.args, {
-        cwd: cwdPath,
-        detached,
-        env: shellEnv,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-
-      // 前台命令超时后先温和终止，再按配置延迟强杀。
-      const timeoutHandle = timers.after(timeoutMs, () => {
-        timedOut = true
-        this.commandHelper.terminateForegroundProcess(child.pid, 'SIGTERM')
-
-        timers.after(this.commandHelper.getForceKillDelayMs(), () => {
-          if (!settled) {
-            this.commandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
-          }
-        })
-      })
-
-      // 短缓冲用于返回给模型，完整日志只在输出被截断时保留。
-      child.stdout.on('data', (chunk: Buffer | string) => {
-        const text = chunk.toString()
-        this.commandHelper.appendOutput(stdoutBuffer, text)
-        this.commandHelper.appendOutputLog(outputLog, text)
-      })
-
-      child.stderr.on('data', (chunk: Buffer | string) => {
-        const text = chunk.toString()
-        this.commandHelper.appendOutput(stderrBuffer, text)
-        this.commandHelper.appendOutputLog(outputLog, text)
-      })
-
-      // spawn 失败没有正常 exitCode，这里构造统一失败结果并补全命令流水。
-      child.on('error', async (error) => {
-        if (settled) return
-        settled = true
-        timeoutHandle.cancel()
-        timers.dispose()
-        const truncated = stdoutBuffer.truncated || stderrBuffer.truncated
-        const logPath = await this.commandHelper.closeOutputLog(outputLog, truncated)
-        const result = this.buildSpawnFailureResult(
-          normalizedCommand,
-          cwdPath,
-          startedAt,
-          stdoutBuffer.text,
-          stderrBuffer.text,
-          error,
-          truncated,
-          false,
-          logPath
-        )
-        this.safeCompleteCommandRun(runId, result)
-        reject(new AppError('PLATFORM', `系统命令执行失败：${error.message}`, error))
-      })
-
-      // 正常收口点：关闭日志、计算耗时、生成结构化 SystemCommandResult。
-      child.on('close', async (exitCode, signal) => {
-        if (settled) return
-        settled = true
-        timeoutHandle.cancel()
-        timers.dispose()
-
-        const durationMs = Date.now() - startedAt
-        const truncated = stdoutBuffer.truncated || stderrBuffer.truncated
-        const logPath = await this.commandHelper.closeOutputLog(outputLog, truncated)
-        const result: SystemCommandResult = {
-          command: normalizedCommand,
-          cwd: cwdPath,
-          exitCode,
-          signal,
-          stdout: stdoutBuffer.text,
-          stderr: stderrBuffer.text,
-          logPath,
-          durationMs,
-          timedOut,
-          truncated,
-          success: !timedOut && exitCode === 0,
-          verification: this.commandVerification.summarize(
-            normalizedCommand,
-            stdoutBuffer.text,
-            stderrBuffer.text,
-            timedOut,
-            !timedOut && exitCode === 0,
-            truncated
-          ),
-          systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
-            scope: 'system',
-            command: normalizedCommand,
-            stderr: stderrBuffer.text,
-            exitCode,
-          }),
-        }
-
-        this.safeCompleteCommandRun(runId, result)
-        resolve(result)
-      })
+    const processResult = await this.processRunner.runForeground({
+      command: normalizedCommand,
+      cwd: cwdPath,
+      shellPath,
+      env: shellEnv,
+      timeoutMs,
+      maxOutputChars: options.maxOutputChars,
+      outputLogPrefix: 'vela-system-command',
+      timerName: 'SystemCommands.runCommand',
+      startedAt,
     })
+
+    if (processResult.spawnError) {
+      const result = this.buildSpawnFailureResult(
+        normalizedCommand,
+        cwdPath,
+        startedAt,
+        processResult.stdout,
+        processResult.stderr,
+        processResult.spawnError,
+        processResult.truncated,
+        false,
+        processResult.logPath
+      )
+      this.safeCompleteCommandRun(runId, result)
+      throw new AppError(
+        'PLATFORM',
+        `系统命令执行失败：${processResult.spawnError.message}`,
+        processResult.spawnError
+      )
+    }
+
+    const result: SystemCommandResult = {
+      command: normalizedCommand,
+      cwd: cwdPath,
+      exitCode: processResult.exitCode,
+      signal: processResult.signal,
+      stdout: processResult.stdout,
+      stderr: processResult.stderr,
+      logPath: processResult.logPath,
+      durationMs: processResult.durationMs,
+      timedOut: processResult.timedOut,
+      truncated: processResult.truncated,
+      success: processResult.success,
+      verification: this.commandVerification.summarize(
+        normalizedCommand,
+        processResult.stdout,
+        processResult.stderr,
+        processResult.timedOut,
+        processResult.success,
+        processResult.truncated
+      ),
+      systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+        scope: 'system',
+        command: normalizedCommand,
+        stderr: processResult.stderr,
+        exitCode: processResult.exitCode,
+      }),
+    }
+
+    this.safeCompleteCommandRun(runId, result)
+    return result
   }
 
   /**
@@ -197,7 +153,7 @@ class SystemCommands {
    * 平台兼容层会构造一条包装命令，把原始命令放到后台并输出 pid 标记；
    * 这里解析 pid 后记录到后台任务表，供 UI 后续查看和终止。
    */
-  private runBackgroundCommand(
+  private async runBackgroundCommand(
     runId: string,
     command: string,
     cwdPath: string,
@@ -211,124 +167,95 @@ class SystemCommands {
       tmpdir(),
       `vela-system-bg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
     )
-    const launchCommand = this.commandHelper.createBackgroundLaunchCommand(
+    const processResult = await this.processRunner.launchBackground({
       command,
+      cwd: cwdPath,
       shellPath,
-      logPath
-    )
-    if (!launchCommand) {
-      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上以后台方式启动系统命令。')
-    }
-    const shellSpec = this.commandHelper.getShellSpec(launchCommand, shellPath)
-    const stdoutBuffer = this.commandHelper.createOutputBuffer(maxOutputChars)
-    const stderrBuffer = this.commandHelper.createOutputBuffer(maxOutputChars)
-
-    return new Promise<SystemCommandResult>((resolve, reject) => {
-      let settled = false
-      const child = spawn(shellSpec.file, shellSpec.args, {
-        cwd: cwdPath,
-        env: shellEnv,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-
-      // stdout 主要用于拿 pid 标记，真正的业务输出写到后台日志文件。
-      child.stdout.on('data', (chunk: Buffer | string) => {
-        this.commandHelper.appendOutput(stdoutBuffer, chunk.toString())
-      })
-
-      child.stderr.on('data', (chunk: Buffer | string) => {
-        this.commandHelper.appendOutput(stderrBuffer, chunk.toString())
-      })
-
-      child.on('error', (error) => {
-        if (settled) return
-        settled = true
-        const result = this.buildSpawnFailureResult(
-          command,
-          cwdPath,
-          startedAt,
-          stdoutBuffer.text,
-          stderrBuffer.text,
-          error,
-          stdoutBuffer.truncated || stderrBuffer.truncated,
-          true
-        )
-        this.safeCompleteCommandRun(runId, result)
-        reject(new AppError('PLATFORM', `系统后台命令启动失败：${error.message}`, error))
-      })
-
-      // 启动包装命令退出后，如果拿到 pid，就说明后台进程已经交给系统运行。
-      child.on('close', (exitCode, signal) => {
-        if (settled) return
-        settled = true
-
-        const durationMs = Date.now() - startedAt
-        const pid = this.commandHelper.extractBackgroundPid(stdoutBuffer.text)
-        const cleanedStdout = this.commandHelper.stripBackgroundPidMarker(
-          stdoutBuffer.text
-        )
-        const success = exitCode === 0 && !!pid
-        const truncated = stdoutBuffer.truncated || stderrBuffer.truncated
-        const result: SystemCommandResult = {
-          command,
-          cwd: cwdPath,
-          exitCode,
-          signal,
-          stdout: cleanedStdout,
-          stderr: stderrBuffer.text,
-          durationMs,
-          timedOut: false,
-          truncated,
-          success,
-          backgroundProcess: {
-            taskId: runId,
-            sessionId,
-            pid,
-            logPath,
-            ports: [],
-            reason: null,
-            terminateCommand: pid ? this.commandHelper.buildTerminateCommand(pid) : null,
-            forceTerminateCommand: pid
-              ? this.commandHelper.buildTerminateCommand(pid, true)
-              : null,
-            fallbackTerminateCommand:
-              this.commandHelper.buildFallbackTerminateCommand(command),
-            requested: true,
-            autoStarted: false,
-          },
-          verification: this.commandVerification.summarize(
-            command,
-            cleanedStdout,
-            stderrBuffer.text,
-            false,
-            success,
-            truncated
-          ),
-          systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
-            scope: 'system',
-            command,
-            stderr: stderrBuffer.text,
-            exitCode,
-          }),
-        }
-
-        this.safeCompleteCommandRun(runId, result)
-        this.safeRecordBackgroundTask(runId, result, startedAt)
-
-        log.info('system background command done', {
-          command: command.truncate(120),
-          cwd: result.cwd,
-          exitCode,
-          signal,
-          pid,
-          durationMs,
-          truncated: result.truncated,
-          success,
-        })
-
-        resolve(result)
-      })
+      env: shellEnv,
+      maxOutputChars,
+      logPath,
+      startedAt,
+      unsupportedMessage: '当前暂不支持在 Windows 上以后台方式启动系统命令。',
     })
+
+    if (processResult.spawnError) {
+      const result = this.buildSpawnFailureResult(
+        command,
+        cwdPath,
+        startedAt,
+        processResult.stdout,
+        processResult.stderr,
+        processResult.spawnError,
+        processResult.truncated,
+        true
+      )
+      this.safeCompleteCommandRun(runId, result)
+      throw new AppError(
+        'PLATFORM',
+        `系统后台命令启动失败：${processResult.spawnError.message}`,
+        processResult.spawnError
+      )
+    }
+
+    const result: SystemCommandResult = {
+      command,
+      cwd: cwdPath,
+      exitCode: processResult.exitCode,
+      signal: processResult.signal,
+      stdout: processResult.stdout,
+      stderr: processResult.stderr,
+      durationMs: processResult.durationMs,
+      timedOut: false,
+      truncated: processResult.truncated,
+      success: processResult.success,
+      backgroundProcess: {
+        taskId: runId,
+        sessionId,
+        pid: processResult.pid,
+        logPath,
+        ports: [],
+        reason: null,
+        terminateCommand: processResult.pid
+          ? this.commandHelper.buildTerminateCommand(processResult.pid)
+          : null,
+        forceTerminateCommand: processResult.pid
+          ? this.commandHelper.buildTerminateCommand(processResult.pid, true)
+          : null,
+        fallbackTerminateCommand: this.commandHelper.buildFallbackTerminateCommand(command),
+        requested: true,
+        autoStarted: false,
+      },
+      verification: this.commandVerification.summarize(
+        command,
+        processResult.stdout,
+        processResult.stderr,
+        false,
+        processResult.success,
+        processResult.truncated
+      ),
+      systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+        scope: 'system',
+        command,
+        stderr: processResult.stderr,
+        exitCode: processResult.exitCode,
+      }),
+    }
+
+    this.safeCompleteCommandRun(runId, result)
+    this.safeRecordBackgroundTask(runId, result, startedAt)
+
+    log.info('system background command done', {
+      command: command.truncate(120),
+      cwd: result.cwd,
+      exitCode: result.exitCode,
+      signal: result.signal,
+      pid: processResult.pid,
+      durationMs: result.durationMs,
+      truncated: result.truncated,
+      success: result.success,
+    })
+
+    return result
   }
 
   /** 把 spawn 层失败转换成统一的命令结果结构。 */

@@ -48,6 +48,14 @@ interface AppendInputInteractionInput {
   answer: string
 }
 
+interface ExecutionDvdRecordingHandle {
+  sourceSessionId: string
+  triggerMessageId: string
+  appendDelta: (text: string) => void
+  appendEvent: (event: ChatStreamEvent) => void
+  finalize: () => Promise<Nullable<ChatExecutionDvdRecording>>
+}
+
 function isMissingPathError(error: unknown): boolean {
   return isObject(error) && (error as { code?: unknown }).code === 'ENOENT'
 }
@@ -60,7 +68,7 @@ class ExecutionDvdStore {
   private readonly getSessionWorkspaceDir: (sessionId: string) => string
   private readonly logger: Pick<ReturnType<typeof Log.tag>, 'warn'>
   private readonly activeRecorders = new Map<string, ChatExecutionDvdRecorder>()
-  private readonly activeTriggerMessageIds = new Map<string, string>()
+  private readonly latestRecordingKeysBySession = new Map<string, string>()
 
   constructor(options: ExecutionDvdStoreOptions = {}) {
     this.getSessionWorkspaceDir =
@@ -69,9 +77,10 @@ class ExecutionDvdStore {
     this.logger = options.logger ?? log
   }
 
-  public startRecording(input: StartExecutionDvdRecordingInput): void {
+  public startRecording(input: StartExecutionDvdRecordingInput): ExecutionDvdRecordingHandle {
+    const key = this.getRecordingKey(input.sourceSessionId, input.triggerMessageId)
     this.activeRecorders.set(
-      input.sourceSessionId,
+      key,
       new ChatExecutionDvdRecorder({
         sourceSessionId: input.sourceSessionId,
         triggerMessageId: input.triggerMessageId,
@@ -79,22 +88,30 @@ class ExecutionDvdStore {
         metadata: input.metadata,
       })
     )
-    this.activeTriggerMessageIds.set(input.sourceSessionId, input.triggerMessageId)
+    this.latestRecordingKeysBySession.set(input.sourceSessionId, key)
+
+    return {
+      sourceSessionId: input.sourceSessionId,
+      triggerMessageId: input.triggerMessageId,
+      appendDelta: (text) => this.activeRecorders.get(key)?.appendDelta(text),
+      appendEvent: (event) => this.activeRecorders.get(key)?.appendEvent(event),
+      finalize: () => this.finalizeRecordingByKey(key),
+    }
   }
 
   public appendDelta(sessionId: string, text: string): void {
-    this.activeRecorders.get(sessionId)?.appendDelta(text)
+    this.getLatestRecorder(sessionId)?.appendDelta(text)
   }
 
   public appendEvent(sessionId: string, event: ChatStreamEvent): void {
-    this.activeRecorders.get(sessionId)?.appendEvent(event)
+    this.getLatestRecorder(sessionId)?.appendEvent(event)
   }
 
   public appendConfirmationInteraction(
     sessionId: string,
     input: AppendConfirmationInteractionInput
   ): void {
-    this.activeRecorders.get(sessionId)?.appendInteraction({
+    this.getLatestRecorder(sessionId)?.appendInteraction({
       kind: 'confirmation',
       executionId: input.executionId,
       approved: input.approved,
@@ -104,7 +121,7 @@ class ExecutionDvdStore {
   }
 
   public appendInputInteraction(sessionId: string, input: AppendInputInteractionInput): void {
-    this.activeRecorders.get(sessionId)?.appendInteraction({
+    this.getLatestRecorder(sessionId)?.appendInteraction({
       kind: 'input',
       executionId: input.executionId,
       answer: input.answer,
@@ -112,12 +129,23 @@ class ExecutionDvdStore {
   }
 
   public async finalizeRecording(sessionId: string): Promise<Nullable<ChatExecutionDvdRecording>> {
-    const recorder = this.activeRecorders.get(sessionId)
+    const key = this.latestRecordingKeysBySession.get(sessionId)
+    if (!key) return null
+
+    return this.finalizeRecordingByKey(key)
+  }
+
+  private async finalizeRecordingByKey(
+    key: string
+  ): Promise<Nullable<ChatExecutionDvdRecording>> {
+    const recorder = this.activeRecorders.get(key)
     if (!recorder) return null
 
     const recording = recorder.finalize()
-    this.activeRecorders.delete(sessionId)
-    this.activeTriggerMessageIds.delete(sessionId)
+    this.activeRecorders.delete(key)
+    if (this.latestRecordingKeysBySession.get(recording.sourceSessionId) === key) {
+      this.latestRecordingKeysBySession.delete(recording.sourceSessionId)
+    }
     await this.writeRecording(recording)
     return recording
   }
@@ -178,6 +206,15 @@ class ExecutionDvdStore {
       `${encodeFilePart(triggerMessageId)}${ExecutionDvdFileExtension}`
     )
   }
+
+  private getRecordingKey(sessionId: string, triggerMessageId: string): string {
+    return `${encodeFilePart(sessionId)}:${encodeFilePart(triggerMessageId)}`
+  }
+
+  private getLatestRecorder(sessionId: string): Nullable<ChatExecutionDvdRecorder> {
+    const key = this.latestRecordingKeysBySession.get(sessionId)
+    return key ? toNullable(this.activeRecorders.get(key)) : null
+  }
 }
 
 const executionDvdStore = new ExecutionDvdStore()
@@ -186,6 +223,7 @@ export { ExecutionDvdFileExtension, ExecutionDvdStore, executionDvdStore }
 export type {
   AppendConfirmationInteractionInput,
   AppendInputInteractionInput,
+  ExecutionDvdRecordingHandle,
   LoadExecutionDvdRecordingInput,
   StartExecutionDvdRecordingInput,
 }

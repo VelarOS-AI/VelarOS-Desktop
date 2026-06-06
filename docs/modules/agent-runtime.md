@@ -131,7 +131,7 @@ ExecutionService / SubAgentDispatcher
 实现位置：`packages/agent-runtime/src/coding/AutoVerification.ts`、`src/main/workspace/domain/Verification.ts`。
 
 - `runAutomaticVerification` 在入口先检查 `args.toolContext.abortSignal?.aborted`：用户在 turn 收尾后立刻取消时，gate 不再发起 verification plan，也不写 followupMessage。
-- `WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 会在每条命令之间 re-check abort：取消后剩余命令被跳过、`stoppedEarly = true`。**已经在跑的命令会跑完**（`CommandRunner` 当前不支持 mid-flight kill；后续要彻底 kill 必须在 `child_process.spawn` 层加 signal）。
+- `WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 会在每条命令之间 re-check abort：取消后剩余命令被跳过、`stoppedEarly = true`。**已经在跑的命令会跑完**（`CommandProcessRunner.runForeground` 当前不支持 mid-flight kill；后续要彻底 kill 必须在 `child_process.spawn` 层加 signal）。
 - 这条链路把 abort 从 `ToolContext.abortSignal` → `AutoVerification` → `WorkspaceTools` → `WorkspaceDomainService` → `WorkspaceVerificationService` 串起来。新增任何"会跑用户命令"的 gate 都要照样接 signal。
 
 ### Sub-agent 与父 session 共享 codingSession（不变量）
@@ -178,5 +178,5 @@ ExecutionService / SubAgentDispatcher
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。
 - 调连接重试参数后必须同步 `AgentTurnHelper.test.ts` 的范围断言；指数退避+jitter 下硬期定值会随机假阳。
 - 如果改动只通过 `bun test` 验证但没经过 `electron-vite dev` 实际启动，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros/agent-runtime` 等指向 `packages/*/src/index.ts`——否则 bun 会回退到 stale `dist/`，测试看到的不是当前源码。详见 [testing.md](./testing.md)。
-- 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，注意 `CommandRunner` 暂未支持 mid-flight kill：当前只能在命令之间提前 break；需要彻底中断 in-flight 进程必须改 `child_process.spawn` 入口，否则用户取消后机器还会"烧完手头那条命令"。
+- 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，注意 `CommandProcessRunner.runForeground` 暂未支持 mid-flight kill：当前只能在命令之间提前 break；需要彻底中断 in-flight 进程必须改共享进程执行核心的 `child_process.spawn` 入口，否则用户取消后机器还会"烧完手头那条命令"。
 - 修改 `ToolRegistry` 注册/卸载链路时必须配套清 `schemaSerializedCharsCache`；override 后再 restore 旧工具的路径不会走 `register()`，跳过 cache delete 会让 schema 字节估算固化在被 override 工具的体积上。

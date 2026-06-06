@@ -149,7 +149,11 @@ ToolService.warmup()
 - `src/main/system/domain/Project.ts`
 - `src/main/workspace/domain/Roots.ts`
 - `src/main/execution/domain/ExecutionService.ts`
+- `src/main/system/storage/commands/ProcessRunner.ts`
 - `src/main/workspace/storage/commands/Runner.ts`
+- `src/main/system/storage/commands/Runner.ts`
+- `src/main/system/storage/commands/BackgroundTasks.ts`
+- `src/main/system/storage/process/ProcessIdentity.ts`
 
 ## 文档同步触发点
 

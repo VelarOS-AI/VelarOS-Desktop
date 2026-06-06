@@ -48,6 +48,8 @@ interface UseQueuedComposerDraftsOptions {
   submitDraft: (draft: QueuedComposerDraft) => Promise<boolean>
 }
 
+const EmptyQueuedComposerDrafts: QueuedComposerDraft[] = []
+
 function createQueuedComposerDraftId(): string {
   return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
@@ -62,13 +64,16 @@ export function useQueuedComposerDrafts({
   const [blockedDraftId, setBlockedDraftId] = useState<Nullable<string>>(null)
   const sessionIdRef = useLatest(sessionId)
   const submitDraftLatest = useLatest(submitDraft)
-  const drafts = useMemo(() => draftsBySession[sessionId] ?? [], [draftsBySession, sessionId])
+  const drafts = useMemo(
+    () => draftsBySession[sessionId] ?? EmptyQueuedComposerDrafts,
+    [draftsBySession, sessionId]
+  )
 
   function updateCurrentDrafts(
     updater: (items: QueuedComposerDraft[]) => QueuedComposerDraft[]
   ): void {
     setDraftsBySession((previous) => {
-      const currentItems = previous[sessionId] ?? []
+      const currentItems = previous[sessionId] ?? EmptyQueuedComposerDrafts
       const nextItems = updater(currentItems)
       const nextBySession = { ...previous }
 

@@ -16,7 +16,10 @@ import type {
 } from '@shared/types'
 
 import { databaseManager } from '../../../storage/core/Database'
-import { Singleton } from '../../../storage/core/Singleton'
+import {
+  processIdentityStore,
+  type BackgroundTaskProcessController,
+} from '../process/ProcessIdentity'
 
 const DEFAULT_LIST_LIMIT = 20
 const MAX_LIST_LIMIT = 100
@@ -34,6 +37,7 @@ interface BackgroundTaskRow {
   command: string
   cwd: string
   pid: number
+  process_started_at: Nullable<string>
   log_path: Nullable<string>
   ports_json: string
   reason: Nullable<string>
@@ -47,20 +51,39 @@ interface BackgroundTaskRow {
   updated_at: number
 }
 
+interface BackgroundTasksOptions {
+  databaseProvider?: () => SQLiteDatabase
+  processController?: Partial<BackgroundTaskProcessController>
+}
+
 /**
  * 系统后台任务存储。
  *
  * 前台命令只存在于命令流水表；后台命令还需要保留 pid、日志路径和终止命令，
  * 方便 UI 随时展示当前任务状态和最近输出。
  */
-class BackgroundTasks extends Singleton {
-  constructor() {
-    super()
+class BackgroundTasks {
+  private readonly databaseProvider: () => SQLiteDatabase
+  private readonly processController: BackgroundTaskProcessController
+
+  constructor(options: BackgroundTasksOptions = {}) {
+    this.databaseProvider = options.databaseProvider ?? (() => databaseManager.getInstance())
+    this.processController = {
+      captureProcessStartedAt:
+        options.processController?.captureProcessStartedAt ??
+        ((pid) => processIdentityStore.captureProcessStartedAt(pid)),
+      resolveStatus:
+        options.processController?.resolveStatus ??
+        ((pid, expectedStartedAt) => processIdentityStore.resolveStatus(pid, expectedStartedAt)),
+      terminate:
+        options.processController?.terminate ??
+        ((pid, signal) => processIdentityStore.terminate(pid, signal)),
+    }
   }
 
   /** 延迟获取数据库实例，避免模块加载顺序影响初始化。 */
   private get db(): SQLiteDatabase {
-    return databaseManager.getInstance()
+    return this.databaseProvider()
   }
 
   /** 记录一次成功启动的后台命令。 */
@@ -78,11 +101,12 @@ class BackgroundTasks extends Singleton {
       .prepare(
         `
       INSERT INTO background_tasks (
-        id, run_id, session_id, scope, command, cwd, pid, log_path, ports_json, reason,
+        id, run_id, session_id, scope, command, cwd, pid, process_started_at,
+        log_path, ports_json, reason,
         terminate_command, force_terminate_command, fallback_terminate_command,
         requested, auto_started, output_preview, started_at, updated_at
       ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?
       )
@@ -93,6 +117,7 @@ class BackgroundTasks extends Singleton {
         command = excluded.command,
         cwd = excluded.cwd,
         pid = excluded.pid,
+        process_started_at = excluded.process_started_at,
         log_path = excluded.log_path,
         ports_json = excluded.ports_json,
         reason = excluded.reason,
@@ -114,6 +139,7 @@ class BackgroundTasks extends Singleton {
         input.result.command,
         input.result.cwd,
         processInfo.pid,
+        this.processController.captureProcessStartedAt(processInfo.pid),
         processInfo.logPath,
         JSON.stringify(processInfo.ports ?? []),
         processInfo.reason,
@@ -192,14 +218,14 @@ class BackgroundTasks extends Singleton {
       })
     }
 
-    const statusBefore = this.resolveStatus(row.pid)
+    const statusBefore = this.resolveStatus(row)
     const signal = request.force ? 'SIGKILL' : 'SIGTERM'
     let terminated = false
     let message = statusBefore === 'running' ? '后台进程已发送终止信号。' : '后台进程已经不在运行。'
 
     if (statusBefore === 'running') {
       try {
-        process.kill(row.pid, signal)
+        this.processController.terminate(row.pid, signal)
         terminated = true
       } catch (error) {
         if (this.isProcessMissingError(error)) {
@@ -218,7 +244,7 @@ class BackgroundTasks extends Singleton {
       .prepare('UPDATE background_tasks SET updated_at = ? WHERE id = ?')
       .run(Date.now(), row.id)
 
-    const statusAfter = this.resolveStatus(row.pid)
+    const statusAfter = this.resolveStatus(row)
 
     return {
       taskId: row.id,
@@ -284,37 +310,20 @@ class BackgroundTasks extends Singleton {
       autoStarted: row.auto_started === 1,
       startedAt: row.started_at,
       updatedAt: row.updated_at,
-      status: this.resolveStatus(row.pid),
+      status: this.resolveStatus(row),
       recentOutput,
     }
   }
 
   /**
-   * 通过 `kill(pid, 0)` 探测进程是否仍然存在。
-   *
-   * 注意：pid 在系统层面可能被回收复用，这里无法区分“原后台任务进程”与“新进程占用同一 pid”。
-   * 当前实现接受这种误报——后台任务通常生命周期较短且每次启动会重建一条记录，影响有限。
+   * 解析后台任务真实运行态。
+   * 新任务会记录 process_started_at，因此 pid 被系统复用时不会被当成原任务。
+   * 老数据库行没有进程启动时间时，仍按 pid 存活性降级判断。
    */
-  private resolveStatus(pid: number): SystemBackgroundTaskStatus {
-    try {
-      process.kill(pid, 0)
-      return 'running'
-    } catch (error) {
-      if (isObject(error) && error) {
-        const code = String((error as { code?: unknown }).code)
-        switch (code) {
-          case 'ESRCH':
-            return 'exited'
-          case 'EPERM':
-            return 'running'
-          default:
-            break
-        }
-      }
-
-      log.debug('探测后台任务进程状态失败', { pid, error })
-      return 'unknown'
-    }
+  private resolveStatus(
+    row: Pick<BackgroundTaskRow, 'pid' | 'process_started_at'>
+  ): SystemBackgroundTaskStatus {
+    return this.processController.resolveStatus(row.pid, row.process_started_at)
   }
 
   private isProcessMissingError(error: unknown): boolean {
@@ -379,4 +388,4 @@ class BackgroundTasks extends Singleton {
 }
 
 export const systemBackgroundTaskStore = new BackgroundTasks()
-export type { BackgroundTasks, BackgroundTasks as SystemBackgroundTaskStore }
+export { BackgroundTasks, BackgroundTasks as SystemBackgroundTaskStore }

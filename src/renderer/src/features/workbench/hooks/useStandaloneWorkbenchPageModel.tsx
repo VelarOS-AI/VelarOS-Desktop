@@ -104,7 +104,10 @@ function findFileChangeReviewEntry({
 }): Nullable<FileChangeSummaryListEntry> {
   const activeRoot = normalizeWorkspaceRoot(activeProjectRoot)
 
-  for (const entry of [...entries].reverse()) {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index]
+    if (!entry) continue
+
     const entryRoot = normalizeWorkspaceRoot(entry.rootPath)
     if (entryRoot && entryRoot !== activeRoot) {
       continue

@@ -223,16 +223,24 @@ function readBrowserScreenshot(block: ToolCallBlockType): Nullable<BrowserScreen
 }
 
 function collectBrowserScreenshots(blocks: ContentBlock[]): BrowserScreenshot[] {
-  return blocks.flatMap((block) => {
-    if (block.type !== 'tool-call') return []
+  const screenshots: BrowserScreenshot[] = []
 
+  for (const block of blocks) {
+    if (block.type !== 'tool-call') continue
     const screenshot = readBrowserScreenshot(block)
-    return screenshot ? [screenshot] : []
-  })
+    if (screenshot) screenshots.push(screenshot)
+  }
+
+  return screenshots
 }
 
 export function hasVisibleBrowserScreenshots(blocks: ContentBlock[]): boolean {
-  return !collectBrowserScreenshots(blocks).isEmpty
+  for (const block of blocks) {
+    if (block.type !== 'tool-call') continue
+    if (readBrowserScreenshot(block)) return true
+  }
+
+  return false
 }
 
 interface BrowserScreenshotCardProps {
@@ -303,9 +311,13 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
       })),
     [displayMode, screenshots]
   )
-  const screenshotSignature = displayItems
-    .map(({ displayImage }) => `${displayImage.id}:${displayImage.bytes}`)
-    .join('|')
+  const screenshotSignature = useMemo(
+    () =>
+      displayItems
+        .map(({ displayImage }) => `${displayImage.id}:${displayImage.bytes}`)
+        .join('|'),
+    [displayItems]
+  )
 
   useEffect(() => {
     if (displayItems.isEmpty) {
@@ -371,15 +383,19 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
     }
   }, [capabilities.readLocalAttachmentFile, displayItems, screenshotSignature, sessionId])
 
-  if (screenshots.isEmpty) return null
+  const previewItems = useMemo(
+    () =>
+      displayItems.map(({ displayImage, screenshot }) => ({
+        id: displayImage.id,
+        src: objectUrlsById.get(displayImage.id) ?? toLocalImageUrl(displayImage.path),
+        alt: t('browser.screenshotGroup'),
+        title: displayImage.relativePath,
+        description: getScreenshotMetaLine(screenshot),
+      })),
+    [displayItems, objectUrlsById, t]
+  )
 
-  const previewItems = displayItems.map(({ displayImage, screenshot }) => ({
-    id: displayImage.id,
-    src: objectUrlsById.get(displayImage.id) ?? toLocalImageUrl(displayImage.path),
-    alt: t('browser.screenshotGroup'),
-    title: displayImage.relativePath,
-    description: getScreenshotMetaLine(screenshot),
-  }))
+  if (screenshots.isEmpty) return null
 
   const label = `${t('browser.screenshotGroup')} · ${t('browser.screenshotGroupCount', {
     count: screenshots.length,
@@ -419,16 +435,13 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
               <div className={styles.browserScreenshotGrid}>
-                {screenshots.map((screenshot, index) => (
+                {displayItems.map(({ displayImage, screenshot }, index) => (
                   <BrowserScreenshotCard
                     key={screenshot.id}
-                    displayImage={
-                      displayItems[index]?.displayImage ??
-                      getScreenshotDisplayImage(screenshot, displayMode)
-                    }
+                    displayImage={displayImage}
                     index={index}
                     screenshot={screenshot}
-                    src={previewItems[index]?.src ?? toLocalImageUrl(screenshot.path)}
+                    src={previewItems[index]?.src ?? toLocalImageUrl(displayImage.path)}
                     onOpen={setPreviewOpenIndex}
                   />
                 ))}

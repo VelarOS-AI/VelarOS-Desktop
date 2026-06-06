@@ -141,6 +141,10 @@ function createToolExecutorBaseContext() {
   }
 }
 
+async function waitEventLoopTurn(): Promise<void> {
+  await new Promise<void>((resolve) => setImmediate(resolve))
+}
+
 test('ToolExecutor preserves terminal tool results and surfaces the terminal error', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
@@ -261,6 +265,71 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'safe_a')
   assert.equal(results[1]?.toolName, 'safe_b')
+})
+
+test('ToolExecutor does not let a safe tool overtake an earlier queued unsafe tool', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const started: string[] = []
+  const resolvers = new Map<string, () => void>()
+
+  toolRegistry.get = (toolName: string) =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => {
+        started.push(toolName)
+        await new Promise<void>((resolve) => {
+          resolvers.set(toolName, resolve)
+        })
+        return { toolName }
+      },
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    toolRegistry as any
+  )
+
+  executor.enqueue('tool-1', 'safe_context_read', {}, true)
+  await Promise.resolve()
+  executor.enqueue('tool-2', 'unsafe_workspace_write', {}, false)
+  executor.enqueue('tool-3', 'safe_followup_read', {}, true)
+  await Promise.resolve()
+
+  assert.equal(started.join('|'), 'safe_context_read')
+
+  resolvers.get('safe_context_read')?.()
+  await waitEventLoopTurn()
+  assert.equal(started.join('|'), 'safe_context_read|unsafe_workspace_write')
+
+  resolvers.get('unsafe_workspace_write')?.()
+  await waitEventLoopTurn()
+  assert.equal(
+    started.join('|'),
+    'safe_context_read|unsafe_workspace_write|safe_followup_read'
+  )
+
+  resolvers.get('safe_followup_read')?.()
+  const results = await executor.collectAll()
+
+  assert.deepEqual(
+    results.map((result) => result.toolName),
+    ['safe_context_read', 'unsafe_workspace_write', 'safe_followup_read']
+  )
 })
 
 test('ToolExecutor lets a model wrap a visible tool call with an explicit timeout', async () => {

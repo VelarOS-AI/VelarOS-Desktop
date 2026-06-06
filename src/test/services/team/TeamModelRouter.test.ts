@@ -53,6 +53,7 @@ test('TeamModelRouter routes OpenRouter workers through auto-router allowed mode
     DefaultOpenRouterAllowedModelsByWorker.coder
   )
   assert.ok(route.trace.reason.includes('allowed models'))
+  assert.ok(route.trace.reason.includes('does not switch providers'))
 })
 
 test('TeamModelRouter applies fast OpenRouter provider sorting preferences', () => {

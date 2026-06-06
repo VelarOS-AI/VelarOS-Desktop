@@ -1,5 +1,4 @@
 import {
-  ChatProviderPresets,
   getChatProviderApiKeyEnv,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
@@ -71,8 +70,9 @@ interface EvaluatedRouteCandidate {
 /**
  * 子 Agent 模型路由器。
  *
- * 每个 worker 可以按运行策略、worker 类型和路由类别选择不同 provider/model。
- * 这里会综合用户配置、provider 健康状态、OpenRouter 限制和模型评分，输出 runtimeOverride。
+ * 非 OpenRouter provider 固定复用当前聊天模型。
+ * OpenRouter provider 只在同一个 OpenRouter runtime 内收窄 allowed_models/providerPreferences，
+ * 不做跨 provider 子 Agent 路由。
  */
 class TeamRouter {
   /** provider 健康状态，失败后短时间冷却。 */
@@ -97,13 +97,7 @@ class TeamRouter {
     const workerConfig = this.createOpenRouterWorkerConfig(
       systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
     )
-    // 先按运行策略和 worker 配置得到 provider 优先级。
-    const orderedProviders = this.buildOrderedProviders(
-      workerConfig,
-      category,
-      chatConfig.provider,
-      systemConfig.thinkingDepth
-    )
+    const orderedProviders = this.buildOpenRouterProviders(chatConfig.provider)
     // 再把聊天配置和 providerRuntimeConfigs 合并成候选 runtime。
     const candidates = this.buildCandidates(
       chatConfig,
@@ -366,46 +360,9 @@ class TeamRouter {
     }
   }
 
-  /** 构建 provider 优先级列表。 */
-  private buildOrderedProviders(
-    workerConfig: TeamWorkerModelConfig,
-    category: TeamModelRouteCategory,
-    chatProvider: ChatProviderId,
-    strategy: SystemConfig['thinkingDepth']
-  ): ChatProviderId[] {
-    const others = ChatProviderPresets.map((preset) => preset.id).filter(
-      (provider): provider is ChatProviderId => provider !== chatProvider
-    )
-
-    if (isOpenRouterCompatibleProvider(chatProvider)) return [chatProvider]
-
-    if (workerConfig.provider === 'chat-config') {
-      // 跟随聊天配置时，当前 chat provider 排第一。
-      return [chatProvider, ...others]
-    }
-
-    if (workerConfig.provider !== 'auto') {
-      // 固定 provider 时，固定项排第一，其余作为兜底。
-      return [
-        workerConfig.provider,
-        ...[chatProvider, ...others].filter((provider) => provider !== workerConfig.provider),
-      ]
-    }
-
-    if (
-      strategy === 'deep' &&
-      (category === 'planner' ||
-        category === 'scout' ||
-        category === 'browser' ||
-        category === 'verifier' ||
-        category === 'synthesizer')
-    ) {
-      // deep 策略倾向让规划/侦察/验证/汇总使用非主聊天 provider 分摊能力。
-      return [...others, chatProvider]
-    }
-
-    // fast 和默认策略都优先复用 chat provider，减少路由开销和配置要求。
-    return [chatProvider, ...others]
+  /** OpenRouter 团队路由只在当前聊天 provider 内收窄模型池。 */
+  private buildOpenRouterProviders(chatProvider: ChatProviderId): ChatProviderId[] {
+    return [chatProvider]
   }
 
   /** 从候选列表里选择最终 provider/model。 */
@@ -542,7 +499,7 @@ class TeamRouter {
       selection.allowedModels && !selection.allowedModels.isEmpty
       ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
       : ''
-    return `${strategy} run strategy ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
+    return `${strategy} run strategy uses OpenRouter shared provider for ${workerType}/${category}; Team routing only narrows allowed_models/providerPreferences and does not switch providers (target ${targetLabel}, selected ${selection.runtimeConfig.provider} / ${selection.model}, route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
   }
 }
 

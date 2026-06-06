@@ -196,7 +196,7 @@ class ToolContextBuilder {
           ? {
               approved: true,
               message: null,
-              autoApproved: false,
+              autoApproved: true,
             }
           : execution.awaitConfirmationDecision(message, abortSignal, options),
     }

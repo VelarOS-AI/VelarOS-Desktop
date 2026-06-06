@@ -1,3 +1,4 @@
+import { type ChatStreamLogEntry, chatStreamProtocol } from '@shared/chat-stream'
 import { AppError } from '@shared/error'
 import type {
   AppLocale,
@@ -7,7 +8,6 @@ import type {
   StreamStatePayload,
   StreamTurnContextPayload,
 } from '@shared/types'
-import { chatStreamProtocol, type ChatStreamLogEntry } from '@shared/chat-stream'
 
 import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import {
@@ -59,6 +59,12 @@ export class ChatStreamEventApplicator {
     this.applyEvent(sessionId, event, 'live')
   }
 
+  public applyDeferredLive(sessionId: string, event: ChatStreamEvent): void {
+    if (!this.context.isSessionStreaming(sessionId)) return
+
+    this.applyEvent(sessionId, event, 'live', { flushBeforeEvent: false })
+  }
+
   public replayLogEntry(sessionId: string, entry: ChatStreamLogEntry): void {
     if (entry.kind === 'delta') {
       this.context.getPendingStreamState(sessionId).pendingTextDelta += entry.text
@@ -72,9 +78,10 @@ export class ChatStreamEventApplicator {
   private applyEvent(
     sessionId: string,
     event: ChatStreamEvent,
-    mode: 'live' | 'cached'
+    mode: 'live' | 'cached',
+    options: { flushBeforeEvent?: boolean } = {}
   ): void {
-    const flushFirst = mode === 'live'
+    const flushFirst = mode === 'live' && options.flushBeforeEvent !== false
 
     switch (event.type) {
       case 'reasoning':
@@ -85,7 +92,9 @@ export class ChatStreamEventApplicator {
         return
       case 'tool-call':
         if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
-        this.context.updateSession(sessionId, (session) => applyToolCallToSession(session, event.payload))
+        this.context.updateSession(sessionId, (session) =>
+          applyToolCallToSession(session, event.payload)
+        )
         return
       case 'tool-result':
         if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
@@ -125,10 +134,7 @@ export class ChatStreamEventApplicator {
     }
   }
 
-  private applyDebug(
-    sessionId: string,
-    event: Extract<ChatStreamEvent, { type: 'debug' }>
-  ): void {
+  private applyDebug(sessionId: string, event: Extract<ChatStreamEvent, { type: 'debug' }>): void {
     const clientRequest =
       event.payload.kind === 'turn-context' && event.payload.turn === 1
         ? this.context.getPendingClientRequest(sessionId)
@@ -162,8 +168,9 @@ export class ChatStreamEventApplicator {
 
     if (payload.kind === 'retrying-turn') {
       this.context.flushPendingTextDelta(sessionId, true)
-      this.context.updateSession(sessionId, (session) =>
-        applyStreamStateToSession(session, payload).session
+      this.context.updateSession(
+        sessionId,
+        (session) => applyStreamStateToSession(session, payload).session
       )
       this.context.clearPendingStreamState(sessionId)
       return

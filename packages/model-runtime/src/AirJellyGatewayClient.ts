@@ -60,6 +60,7 @@ export interface AirJellyGatewayClientOptions {
   configCacheTtlMs?: number
   now?: () => number
   airJellyAuthStoragePath?: string
+  requestTimeoutMs?: number
 }
 
 const DefaultGatewayURL = 'https://airjelly-server-production.up.railway.app'
@@ -67,6 +68,7 @@ const DefaultSupabaseURL = 'https://cmxoaabrzxxchikydykw.supabase.co'
 const DefaultSupabaseAnonKey = 'sb_publishable_i5GnvmS6bGltpHPmShIwbw_4OWoRLPb'
 const DefaultLoginPort = 19877
 const DefaultGatewayConfigCacheTtlMs = 5 * 60 * 1000
+const DefaultGatewayRequestTimeoutMs = 30_000
 const DefaultAirJellyUserData = platformCompatibility.getDefaultAppDataPath('AirJelly', {
   homeDir: homedir(),
 })
@@ -125,6 +127,7 @@ class AirJellyGatewayClient {
   private readonly sessionStore = new AirJellyGatewaySessionStore()
   private readonly log = logRuntime.tag('AirJellyGatewayClient')
   private readonly configCacheTtlMs: number
+  private readonly requestTimeoutMs: number
   private readonly now: () => number
   private readonly airJellyAuthStoragePath: Nullable<string>
   /** headless eval 模式：不写桌面 session cache，且禁止回落到交互式 OAuth。 */
@@ -136,6 +139,7 @@ class AirJellyGatewayClient {
     options: AirJellyGatewayClientOptions = {}
   ) {
     this.configCacheTtlMs = Math.max(0, options.configCacheTtlMs ?? DefaultGatewayConfigCacheTtlMs)
+    this.requestTimeoutMs = Math.max(1, options.requestTimeoutMs ?? DefaultGatewayRequestTimeoutMs)
     this.now = options.now ?? (() => Date.now())
     this.airJellyAuthStoragePath = toNullable(options.airJellyAuthStoragePath)
     this.configureHost(hostBridge)
@@ -176,7 +180,8 @@ class AirJellyGatewayClient {
   public async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
     const config = this.getRuntimeConfig(gatewayUrl)
     const token = await this.ensureAccessToken(config)
-    const response = await globalThis.fetch(
+    const response = await this.fetchWithTimeout(
+      'gateway request',
       input,
       this.signer.buildSignedInit(config, input, init, token)
     )
@@ -195,7 +200,8 @@ class AirJellyGatewayClient {
             // 没办法安全重放，直接返回 401 让上层决定下一步（通常是触发登录）。
             return response
           }
-          return globalThis.fetch(
+          return this.fetchWithTimeout(
+            'gateway replay request',
             input,
             this.signer.buildSignedInit(
               config,
@@ -210,6 +216,76 @@ class AirJellyGatewayClient {
     }
 
     return response
+  }
+
+  private async fetchWithTimeout(
+    label: string,
+    input: FetchInput,
+    init: FetchInit
+  ): Promise<Response> {
+    return this.withRequestTimeout(label, async (signal) => {
+      const merged = this.mergeFetchSignals(init, signal)
+      try {
+        return await globalThis.fetch(input, merged.init)
+      } finally {
+        merged.cleanup()
+      }
+    })
+  }
+
+  private async withRequestTimeout<T>(
+    label: string,
+    task: (signal: AbortSignal) => Promise<T>
+  ): Promise<T> {
+    const timers = new TimerScope({ name: `AirJellyGatewayClient.${label}` })
+
+    try {
+      return await timers.withTimeout(this.requestTimeoutMs, task, {
+        label,
+        timeoutMessage: `AirJelly ${label} 请求超时`,
+      })
+    } finally {
+      timers.dispose()
+    }
+  }
+
+  private mergeFetchSignals(
+    init: FetchInit,
+    timeoutSignal: AbortSignal
+  ): { init: FetchInit; cleanup: () => void } {
+    const existingSignal = init?.signal
+    if (!existingSignal) return {
+        init: {
+          ...init,
+          signal: timeoutSignal,
+        },
+        cleanup: () => undefined,
+      }
+
+    const controller = new AbortController()
+    const abortFrom = (signal: AbortSignal): void => {
+      if (!controller.signal.aborted) {
+        controller.abort(signal.reason)
+      }
+    }
+    const abortFromTimeout = (): void => abortFrom(timeoutSignal)
+    const abortFromExisting = (): void => abortFrom(existingSignal)
+
+    timeoutSignal.addEventListener('abort', abortFromTimeout, { once: true })
+    existingSignal.addEventListener('abort', abortFromExisting, { once: true })
+    if (timeoutSignal.aborted) abortFrom(timeoutSignal)
+    if (existingSignal.aborted) abortFrom(existingSignal)
+
+    return {
+      init: {
+        ...init,
+        signal: controller.signal,
+      },
+      cleanup: () => {
+        timeoutSignal.removeEventListener('abort', abortFromTimeout)
+        existingSignal.removeEventListener('abort', abortFromExisting)
+      },
+    }
   }
 
   /**
@@ -562,15 +638,18 @@ class AirJellyGatewayClient {
 
   /** 调用 Supabase refresh_token 换取新 session。 */
   private async doRefreshSession(config: AirJellyGatewayRuntimeConfig): Promise<string> {
-    const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: {
-        apikey: config.supabaseAnonKey,
-        Authorization: `Bearer ${config.supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ refresh_token: this.refreshToken }),
-    })
+    const response = await this.withRequestTimeout('session refresh', (signal) =>
+      fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          apikey: config.supabaseAnonKey,
+          Authorization: `Bearer ${config.supabaseAnonKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ refresh_token: this.refreshToken }),
+        signal,
+      })
+    )
 
     if (!response.ok) {
       // refresh 失败说明缓存不可用，清空后进入完整登录流程。
@@ -610,15 +689,18 @@ class AirJellyGatewayClient {
     authUrl.searchParams.set('code_challenge_method', 's256')
 
     const code = await this.waitForOAuthCode(config.loginPort, String(authUrl))
-    const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=pkce`, {
-      method: 'POST',
-      headers: {
-        apikey: config.supabaseAnonKey,
-        Authorization: `Bearer ${config.supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ auth_code: code, code_verifier: codeVerifier }),
-    })
+    const response = await this.withRequestTimeout('pkce token exchange', (signal) =>
+      fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=pkce`, {
+        method: 'POST',
+        headers: {
+          apikey: config.supabaseAnonKey,
+          Authorization: `Bearer ${config.supabaseAnonKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ auth_code: code, code_verifier: codeVerifier }),
+        signal,
+      })
+    )
 
     if (!response.ok) {
       const text = await response.text().catch(() => '')

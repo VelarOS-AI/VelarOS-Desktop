@@ -7,11 +7,20 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
 import type { ChatTraceEvent } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '../../../renderer/src/utils/chat/chatTrace.utils'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const ChatTraceUtilsSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/utils/chat/chatTrace.utils.ts'
+)
 
 let nextTimestamp = 1_000
 
@@ -87,6 +96,33 @@ test('latest trace turn activity summary describes a running tool without showin
   assert.equal(summary?.tone, 'running')
 })
 
+test('latest trace turn activity summary picks the latest running tool without reverse cloning', () => {
+  const summary = getLatestTraceTurnActivitySummary(
+    [
+      createTraceEvent({ kind: 'turn-start', turn: 2 }),
+      createTraceEvent({
+        kind: 'tool-start',
+        turn: 2,
+        toolCallId: 'read-1',
+        toolName: 'read_file',
+        args: { path: 'src/main/index.ts' },
+      }),
+      createTraceEvent({
+        kind: 'tool-start',
+        turn: 2,
+        toolCallId: 'command-1',
+        toolName: 'run_command',
+        args: { command: 'bun test' },
+      }),
+    ],
+    'en-US'
+  )
+  const source = readFileSync(ChatTraceUtilsSourcePath, 'utf8')
+
+  assert.equal(summary?.detail?.includes('bun test'), true)
+  assert.equal(/\[\s*\.\.\.blocks\s*\]\.reverse\(\)\.find/u.test(source), false)
+})
+
 test('latest trace turn activity summary gives turn-only events useful wording', () => {
   const summary = getLatestTraceTurnActivitySummary(
     [createTraceEvent({ kind: 'turn-start', turn: 3 })],
@@ -126,6 +162,21 @@ test('latest trace turn activity summary starts from the newest run', () => {
   assert.equal(summary?.turn, null)
   assert.equal(summary?.title, 'Current turn: received task: new request')
   assert.equal(summary?.detail, undefined)
+})
+
+test('latest trace turn activity summary finds the latest turn without reverse cloning', () => {
+  const summary = getLatestTraceTurnActivitySummary(
+    [
+      createTraceEvent({ kind: 'turn-start', turn: 1 }),
+      createTraceEvent({ kind: 'turn-end', turn: 1 }),
+      createTraceEvent({ kind: 'turn-start', turn: 2 }),
+    ],
+    'en-US'
+  )
+  const source = readFileSync(ChatTraceUtilsSourcePath, 'utf8')
+
+  assert.equal(summary?.turn, 2)
+  assert.equal(/\[\s*\.\.\.trace\s*\]\.reverse\(\)/u.test(source), false)
 })
 
 test('live trace summary drops stale reconnect rows after runtime retries are cleared', () => {

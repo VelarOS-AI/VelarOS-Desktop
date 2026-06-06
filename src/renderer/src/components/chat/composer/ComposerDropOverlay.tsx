@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { memo, type ReactElement } from 'react'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -8,7 +8,7 @@ export interface ComposerDropOverlayProps {
   hint: string
 }
 
-export function ComposerDropOverlay({
+function ComposerDropOverlayInner({
   active,
   title,
   hint,
@@ -22,3 +22,6 @@ export function ComposerDropOverlay({
     </div>
   )
 }
+
+export const ComposerDropOverlay = memo(ComposerDropOverlayInner)
+ComposerDropOverlay.displayName = 'ComposerDropOverlay'

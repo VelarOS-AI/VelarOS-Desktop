@@ -175,12 +175,12 @@
 ### 用户取消后 verification 命令还在烧
 
 - **现象**：用户在模型停下来的瞬间点了取消，但 turn 收尾的 auto-verification 还会继续跑 `typecheck`/`test` 等命令，CPU/磁盘吃满到那条命令自然结束。
-- **根因**：`runAutomaticVerification` 与 `WorkspaceVerificationService.runVerificationPlan` 历史上没有把 `abortSignal` 串到 `CommandRunner`。
+- **根因**：`runAutomaticVerification` 与 `WorkspaceVerificationService.runVerificationPlan` 历史上没有把 `abortSignal` 串到命令进程执行核心。
 - **当前行为（部分修复）**：
   - 入口短路：`runAutomaticVerification` 检查 `args.toolContext.abortSignal?.aborted`，已取消则不发起 plan。
   - 命令间提前退出：`WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 在每条命令之间 re-check，剩余命令跳过、`stoppedEarly = true`。
-  - **已经在跑的那条命令仍会跑完**——`CommandRunner.runCommand` 没有把 signal 传给 `child_process.spawn`。
-- **彻底修复方向**：把 `AbortSignal` 串到 `CommandRunner.runCommand` → `spawn`，并 `signal.addEventListener('abort', () => child.kill('SIGTERM'))`。这是"小 PR 范围之外"的工作，目前没做，命令级 abort 仍是 best-effort。
+  - **已经在跑的那条命令仍会跑完**——`CommandProcessRunner.runForeground` 没有把 signal 传给 `child_process.spawn`。
+- **彻底修复方向**：把 `AbortSignal` 串到 `WorkspaceVerificationService.runVerificationPlan` → workspace command runner → `CommandProcessRunner.runForeground` → `spawn`，并 `signal.addEventListener('abort', () => child.kill('SIGTERM'))`。这是"小 PR 范围之外"的工作，目前没做，命令级 abort 仍是 best-effort。
 - **防回归**：新增任何"会跑用户命令"的 helper 时一定要顺手把 abort signal 接好；只接到 helper 入口、不接到底层 spawn 是半截活。
 
 ### `ToolRegistry` override → 卸载 → restore 字节估算固化

@@ -1,6 +1,5 @@
-import { type ReactElement, type ReactNode, useMemo, useState } from 'react'
+import { memo, type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { CopyButton } from '@velaros/ui-velar'
 
@@ -12,6 +11,7 @@ import {
 } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { ToolCallBlock } from '@components/debug'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import { StyleUtils } from '@utils/style/style.utils'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import {
@@ -91,7 +91,7 @@ export function ToolActivityDisclosure({
   )
 }
 
-export function ToolCallGroup({
+function ToolCallGroupInner({
   blocks,
   sessionId,
   planUpdateIndexByToolCallId,
@@ -119,7 +119,7 @@ export function ToolCallGroup({
   )
 }
 
-export function MergedToolCallRow({
+function MergedToolCallRowInner({
   group,
   sessionId,
   planUpdateIndexByToolCallId,
@@ -191,3 +191,9 @@ export function MergedToolCallRow({
     />
   )
 }
+
+export const ToolCallGroup = memo(ToolCallGroupInner)
+export const MergedToolCallRow = memo(MergedToolCallRowInner)
+
+ToolCallGroup.displayName = 'ToolCallGroup'
+MergedToolCallRow.displayName = 'MergedToolCallRow'

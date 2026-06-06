@@ -155,24 +155,21 @@ class ContextRetrievalIndexBuilder {
   }
 
   /**
-   * 按 evidence.id 去重，保留首次出现顺序；无 id 的条目跳过。
+   * 按 evidence.id 去重，保留首次出现顺序，但内容以后出现的记录为准。
+   * contextView 里的 compacted evidence 可能早于 runtime ledger，后者代表更新鲜的运行时事实。
    */
   private dedupeEvidence(
     records: ChatContextEvidenceRecord[]
   ): ChatContextEvidenceRecord[] {
-    const seen = new Set<string>()
-    const deduped: ChatContextEvidenceRecord[] = []
+    const deduped = new Map<string, ChatContextEvidenceRecord>()
 
     for (const record of records) {
-      if (!record.id || seen.has(record.id)) {
-        continue
-      }
+      if (!record.id) continue
 
-      seen.add(record.id)
-      deduped.push(record)
+      deduped.set(record.id, record)
     }
 
-    return deduped
+    return [...deduped.values()]
   }
 }
 

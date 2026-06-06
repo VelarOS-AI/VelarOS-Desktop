@@ -50,7 +50,6 @@ export function useChatConfigProviderSync({
           }
 
           void setProviderRuntimeConfigLatest.current(nextConfig.provider, {
-            enabled: true,
             apiKey: nextConfig.apiKey,
             baseURL: nextConfig.baseURL,
             defaultModel: nextConfig.model,

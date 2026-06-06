@@ -6,6 +6,7 @@ import type { FileChangeSummaryListEntry } from '@components/chat/conversation/f
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { visitFileChangeIdsInToggleOrder } from '@utils/chat/messageFileChangeSummary.utils'
 import {
   type BatchEditModel,
   buildFileChangeSummaryEntries,
@@ -174,16 +175,15 @@ export function useBatchEditPreviews({
       setTogglingEntryKey(entry.key)
 
       try {
-        const rawIds = entry.changeIds
-        const changeIds = entry.rolledBack ? rawIds : [...rawIds].reverse()
+        const restore = !!entry.rolledBack
 
-        for (const changeId of changeIds) {
-          if (entry.rolledBack) {
+        await visitFileChangeIdsInToggleOrder(entry.changeIds, restore, async (changeId) => {
+          if (restore) {
             Result.unwrap(await restoreFileChange(sessionId, changeId))
           } else {
             Result.unwrap(await rollbackFileChange(sessionId, changeId))
           }
-        }
+        })
       } catch (error) {
         messageLatest.current.open({
           title: entry.rolledBack

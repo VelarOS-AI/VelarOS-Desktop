@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
@@ -23,7 +23,36 @@ export interface ComposerFilePreviewProps {
   onRemoveFileAtFilesIndex: (filesIndex: number) => void
 }
 
-export function ComposerFilePreview({
+interface ComposerFilePreviewEntry {
+  file: File
+  index: number
+}
+
+interface ComposerFilePreviewModel {
+  imageEntries: ComposerFilePreviewEntry[]
+  otherEntries: ComposerFilePreviewEntry[]
+}
+
+function buildComposerFilePreviewModel(files: readonly File[]): ComposerFilePreviewModel {
+  const imageEntries: ComposerFilePreviewEntry[] = []
+  const otherEntries: ComposerFilePreviewEntry[] = []
+
+  files.forEach((file, index) => {
+    const entry = { file, index }
+    if (file.type.startsWith('image/')) {
+      imageEntries.push(entry)
+    } else {
+      otherEntries.push(entry)
+    }
+  })
+
+  return {
+    imageEntries,
+    otherEntries,
+  }
+}
+
+function ComposerFilePreviewInner({
   files,
   disabled,
   imageOpenPreviewLabel,
@@ -31,12 +60,10 @@ export function ComposerFilePreview({
   onPreviewImageSubsetIndex,
   onRemoveFileAtFilesIndex,
 }: ComposerFilePreviewProps): Nullable<ReactElement> {
-  const indexed = useMemo(
-    () => files.map((file, index) => ({ file, index })),
-    [files],
+  const { imageEntries, otherEntries } = useMemo(
+    () => buildComposerFilePreviewModel(files),
+    [files]
   )
-  const imageEntries = indexed.filter(({ file }) => file.type.startsWith('image/'))
-  const otherEntries = indexed.filter(({ file }) => !file.type.startsWith('image/'))
 
   if (!files.length) return null
 
@@ -83,3 +110,7 @@ export function ComposerFilePreview({
     </Stack>
   )
 }
+
+export const ComposerFilePreview = memo(ComposerFilePreviewInner)
+
+ComposerFilePreview.displayName = 'ComposerFilePreview'

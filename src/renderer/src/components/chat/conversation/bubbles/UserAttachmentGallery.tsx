@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { memo, type ReactElement, useMemo } from 'react'
 
 import { Button, FileTypeIcon, Text } from '@velaros/ui-foundation'
 
@@ -10,7 +10,50 @@ import {
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
-export function UserAttachmentGallery({
+interface UserAttachmentGalleryModel {
+  previewImages: Array<{
+    attachment: ChatAttachmentMeta
+    imageAttachment: SerializedImageAttachment
+  }>
+  fileLikeAttachments: ChatAttachmentMeta[]
+}
+
+const EmptyUserAttachmentGalleryModel: UserAttachmentGalleryModel = {
+  previewImages: [],
+  fileLikeAttachments: [],
+}
+
+function buildUserAttachmentGalleryModel(
+  attachments: readonly ChatAttachmentMeta[],
+  imageAttachments: readonly SerializedImageAttachment[]
+): UserAttachmentGalleryModel {
+  if (!attachments.length) return EmptyUserAttachmentGalleryModel
+
+  const imageAttachmentMap = new Map(
+    imageAttachments.map((attachment) => [attachment.id, attachment])
+  )
+  const previewImages: UserAttachmentGalleryModel['previewImages'] = []
+  const fileLikeAttachments: ChatAttachmentMeta[] = []
+
+  for (const attachment of attachments) {
+    if (attachment.kind === 'image') {
+      const imageAttachment = imageAttachmentMap.get(attachment.id)
+      if (imageAttachment) {
+        previewImages.push({ attachment, imageAttachment })
+        continue
+      }
+    }
+
+    fileLikeAttachments.push(attachment)
+  }
+
+  return {
+    previewImages,
+    fileLikeAttachments,
+  }
+}
+
+function UserAttachmentGalleryInner({
   attachments,
   imageAttachments,
   previewLabel,
@@ -21,20 +64,11 @@ export function UserAttachmentGallery({
   previewLabel: string
   onPreviewImage: (index: number) => void
 }): Nullable<ReactElement> {
+  const { previewImages, fileLikeAttachments } = useMemo(
+    () => buildUserAttachmentGalleryModel(attachments, imageAttachments),
+    [attachments, imageAttachments]
+  )
   if (!attachments.length) return null
-
-  const imageAttachmentMap = new Map(
-    imageAttachments.map((attachment) => [attachment.id, attachment])
-  )
-  const previewImages = attachments.flatMap((attachment) => {
-    if (attachment.kind !== 'image') return []
-
-    const imageAttachment = imageAttachmentMap.get(attachment.id)
-    return imageAttachment ? [{ attachment, imageAttachment }] : []
-  })
-  const fileLikeAttachments = attachments.filter(
-    (attachment) => attachment.kind === 'file' || !imageAttachmentMap.has(attachment.id)
-  )
 
   return (
     <div className={styles.userAttachmentStack}>
@@ -93,3 +127,7 @@ export function UserAttachmentGallery({
     </div>
   )
 }
+
+export const UserAttachmentGallery = memo(UserAttachmentGalleryInner)
+
+UserAttachmentGallery.displayName = 'UserAttachmentGallery'

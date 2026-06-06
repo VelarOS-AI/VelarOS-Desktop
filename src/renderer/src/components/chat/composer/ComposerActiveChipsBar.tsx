@@ -1,3 +1,4 @@
+import { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import {
   CursorClickIcon,
   DatabaseIcon,
@@ -8,7 +9,6 @@ import {
   SlidersHorizontalIcon,
   TargetIcon,
 } from '@phosphor-icons/react'
-import type { ReactElement, ReactNode } from 'react'
 
 import { Inline } from '@velaros/ui-foundation/layout/Inline'
 
@@ -36,6 +36,7 @@ import {
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
 
 export interface ComposerActiveChipsBarProps {
   t: (key: MessageKey) => string
@@ -67,7 +68,7 @@ export interface ComposerActiveChipsBarProps {
   updateSelectedSkill: (skillId: string, selected: boolean) => void
 }
 
-export function ComposerActiveChipsBar({
+function ComposerActiveChipsBarInner({
   t,
   disabled,
   canTogglePlanFeature,
@@ -91,7 +92,7 @@ export function ComposerActiveChipsBar({
   onRemoveBrowserElementSelection,
   activePluginOptions,
   activeSkillOptions,
-  lockedPromptFeatures = [],
+  lockedPromptFeatures = EmptyLockedPromptFeatures,
   updateOrchestratorMode,
   updatePromptFeatureGroup,
   updateSelectedSkill,
@@ -107,7 +108,10 @@ export function ComposerActiveChipsBar({
     `chat.composerRunProfile_${runProfile}`
   )}`
   const showScreenFirstBrowserChip = browserControlMode === 'screen-first'
-  const lockedPromptFeatureSet = new Set<ChatPromptFeatureId>(lockedPromptFeatures)
+  const lockedPromptFeatureSet = useMemo(
+    () => new Set<ChatPromptFeatureId>(lockedPromptFeatures),
+    [lockedPromptFeatures]
+  )
   const browserControlModeChipTitle = `${t('chat.composerPluginBrowser')}: ${t(
     'chat.composerBrowserControlMode_screen-first'
   )}`
@@ -302,3 +306,6 @@ export function ComposerActiveChipsBar({
     </Inline>
   )
 }
+
+export const ComposerActiveChipsBar = memo(ComposerActiveChipsBarInner)
+ComposerActiveChipsBar.displayName = 'ComposerActiveChipsBar'

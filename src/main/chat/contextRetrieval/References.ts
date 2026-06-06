@@ -1,4 +1,4 @@
-import { basename, extname, isAbsolute } from 'node:path'
+import { basename, extname, isAbsolute, normalize } from 'node:path'
 
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 
@@ -167,7 +167,7 @@ class ContextRetrievalReferences {
   public isInternalArtifactPath(path: string): boolean {
     if (!isAbsolute(path)) return false
 
-    return path.replaceAll('\\', '/').includes(this.internalArtifactPathMarker)
+    return this.normalizePathForMarker(path).includes(this.internalArtifactPathMarker)
   }
 
   /**
@@ -183,13 +183,17 @@ class ContextRetrievalReferences {
    * 否则退回文件扩展名或 `unknown`。
    */
   public inferArtifactType(path: string): string {
-    const normalized = path.replaceAll('\\', '/')
+    const normalized = this.normalizePathForMarker(path)
     const marker = this.internalArtifactPathMarker
     const markerIndex = normalized.indexOf(marker)
     if (markerIndex < 0) return extname(path).replace(/^\./, '') || 'unknown'
 
     const tail = normalized.slice(markerIndex + marker.length)
     return tail.split('/')[0] || extname(path).replace(/^\./, '') || 'unknown'
+  }
+
+  private normalizePathForMarker(path: string): string {
+    return normalize(path.replaceAll('\\', '/')).replaceAll('\\', '/')
   }
 
   /**

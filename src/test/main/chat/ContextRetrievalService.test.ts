@@ -314,6 +314,17 @@ test('ContextRetrievalReferences scans truncated JSON previews without parse deb
   }
 })
 
+test('ContextRetrievalReferences rejects artifact paths that escape through parent segments', () => {
+  const escapingArtifactPath = join(
+    tmpdir(),
+    'velaros-context-artifact-escape',
+    '.velaros',
+    'artifacts'
+  ) + '/../secret.txt'
+
+  assert.equal(contextRetrievalReferences.isInternalArtifactPath(escapingArtifactPath), false)
+})
+
 test('ChatContextRetrievalService returns internal artifact manifests without requiring a path reread', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'velaros-context-artifact-'))
   const artifactDir = join(dir, '.velaros', 'artifacts', 'markdown')
@@ -377,6 +388,7 @@ test('ChatContextRetrievalService retrieves saved message payloads', async () =>
       }),
     } as any,
     {
+      loadSessionMessage: async () => message,
       loadSessionMessages: async () => [message],
     } as any
   )
@@ -391,6 +403,85 @@ test('ChatContextRetrievalService retrieves saved message payloads', async () =>
   assert.equal(result.kind, 'message')
   assert.match(result.content ?? '', /please continue the migration/)
   assert.equal(result.metadata?.messageId, 'message-1')
+})
+
+test('ChatContextRetrievalService retrieves message payloads without loading the full timeline', async () => {
+  const message: ChatMessage = {
+    id: 'message-2',
+    role: 'assistant',
+    blocks: [{ type: 'text', text: 'single chunk lookup' }],
+    timestamp: 456,
+  }
+  let loadedIndex: Nullable<number> = null
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessage: async (_sessionId: string, index: number) => {
+        loadedIndex = index
+        return message
+      },
+      loadSessionMessages: async () => {
+        throw new Error('message retrieve should not load the full timeline')
+      },
+    } as any
+  )
+
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'message:2',
+    reason: 'Need one message',
+  })
+
+  assert.equal(loadedIndex, 2)
+  assert.equal(result.found, true)
+  assert.equal(result.metadata?.messageId, 'message-2')
+  assert.match(result.content ?? '', /single chunk lookup/)
+})
+
+test('ChatContextRetrievalService rejects malformed message handles instead of truncating index', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [
+        {
+          id: 'message-0',
+          role: 'user',
+          blocks: [{ type: 'text', text: 'first message' }],
+          timestamp: 1,
+        },
+        {
+          id: 'message-1',
+          role: 'assistant',
+          blocks: [{ type: 'text', text: 'second message' }],
+          timestamp: 2,
+        },
+      ],
+    } as any
+  )
+
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'message:1abc',
+    reason: 'Malformed message handle should not resolve',
+  })
+
+  assert.equal(result.found, false)
+  assert.equal(result.kind, 'message')
+  assert.match(result.warning ?? '', /索引无效/)
 })
 
 test('ChatContextRetrievalService searches visible conversation history', async () => {
@@ -490,6 +581,65 @@ test('ChatContextRetrievalService persists and reuses a fresh retrieval index', 
   const storedIndex = savedIndex as Nullable<ChatContextRetrievalIndexSnapshot>
   assert.ok(storedIndex)
   assert.equal(storedIndex.messages.length, 1)
+})
+
+test('ChatContextRetrievalService coalesces concurrent retrieval index rebuilds per session', async () => {
+  let loadMessagesCount = 0
+  let releaseBuild!: () => void
+  const buildGate = new Promise<void>((resolve) => {
+    releaseBuild = resolve
+  })
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => {
+        loadMessagesCount += 1
+        await buildGate
+        return [
+          {
+            id: 'message-1',
+            role: 'user',
+            blocks: [{ type: 'text', text: 'Concurrent Context OS rebuild' }],
+            timestamp: 100,
+          },
+        ]
+      },
+      loadSessionContextSnapshot: async () => ({
+        contextView: null,
+        evidenceLedger: [],
+      }),
+    } as any,
+    {
+      loadFresh: async () => null,
+      save: async () => undefined,
+    }
+  )
+
+  const first = service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'Context OS',
+  })
+  const second = service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'rebuild',
+  })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+
+  assert.equal(loadMessagesCount, 1)
+
+  releaseBuild()
+  const results = await Promise.all([first, second])
+
+  assert.equal(results[0]?.items.length, 1)
+  assert.equal(results[1]?.items.length, 1)
+  assert.equal(loadMessagesCount, 1)
 })
 
 test('ChatContextRetrievalService exposes retrieval index diagnostics when available', async () => {
@@ -850,6 +1000,66 @@ test('ChatContextRetrievalService reads evidence from the Context OS snapshot', 
   assert.equal(result.found, true)
   assert.equal(result.payloadHandleId, 'tool:tool-read')
   assert.match(result.warning ?? '', /重读/)
+})
+
+test('ChatContextRetrievalService lets runtime evidence replace stale compacted evidence with the same id', async () => {
+  const compactedEvidence: ChatContextEvidenceRecord = {
+    id: 'evidence-1',
+    toolCallId: 'old-tool-read',
+    toolName: 'velaros_workspace_read',
+    kind: 'file-read',
+    importance: 'pinned',
+    lifecycle: 'reread-required',
+    createdAt: 100,
+    summary: 'Old stale read src/main.ts',
+    path: 'src/main.ts',
+    revision: 'old-rev',
+    contentHash: 'old-hash',
+    excerpt: 'old contents',
+    fullPayloadRef: 'tool:old-tool-read',
+    freshness: 'stale',
+  }
+  const runtimeEvidence: ChatContextEvidenceRecord = {
+    ...compactedEvidence,
+    toolCallId: 'new-tool-read',
+    lifecycle: 'active',
+    createdAt: 200,
+    summary: 'Fresh read src/main.ts',
+    revision: 'new-rev',
+    contentHash: 'new-hash',
+    excerpt: 'new contents',
+    fullPayloadRef: 'tool:new-tool-read',
+    freshness: 'fresh',
+  }
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+      loadSessionContextSnapshot: async () => ({
+        contextView: {
+          evidenceLedger: [compactedEvidence],
+        },
+        evidenceLedger: [runtimeEvidence],
+      }),
+    } as any
+  )
+
+  const result = await service.readEvidence({
+    sessionId: 'session-1',
+    evidenceId: 'evidence-1',
+  })
+
+  assert.equal(result.found, true)
+  assert.equal(result.evidence?.revision, 'new-rev')
+  assert.equal(result.payloadHandleId, 'tool:new-tool-read')
+  assert.equal(result.warning, null)
 })
 
 test('ChatContextRetrievalService searches referenced terminal output', async () => {

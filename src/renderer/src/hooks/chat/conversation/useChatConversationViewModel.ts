@@ -11,6 +11,8 @@ import {
 
 import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
 
+const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
+
 interface QueuedComposerDraftSummary {
   id: string
 }
@@ -64,6 +66,14 @@ export function useChatConversationViewModel({
   isLoadingOlderMessages,
   onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
+  const stableBillingModel = useMemo(
+    () => ({
+      provider: billingModel.provider,
+      model: billingModel.model,
+    }),
+    [billingModel.model, billingModel.provider]
+  )
+  const stableWorkspaceRoots = workspaceRoots.length === 0 ? EmptyWorkspaceRoots : workspaceRoots
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
   const lastQueuedMessage = queuedMessages.last
@@ -93,11 +103,11 @@ export function useChatConversationViewModel({
         (path) =>
           formatWorkspacePathForDisplay(
             resolveWorkspacePath(path, activeWorkspaceRoot),
-            workspaceRoots
+            stableWorkspaceRoots
           ),
         runtime.connectionRetryAttempt
       ),
-    [activeWorkspaceRoot, locale, runtime.connectionRetryAttempt, trace, workspaceRoots]
+    [activeWorkspaceRoot, locale, runtime.connectionRetryAttempt, stableWorkspaceRoots, trace]
   )
   const streamingAssistantMessage =
     optionalWhen((isStreaming && messages.last?.role === 'assistant'), messages.last)
@@ -117,8 +127,8 @@ export function useChatConversationViewModel({
     runningLabel,
     activeWorkspaceRoot,
     workspaceSourceRoot: currentSession.workspaceSourceRoot,
-    workspaceRoots,
-    billingModel,
+    workspaceRoots: stableWorkspaceRoots,
+    billingModel: stableBillingModel,
     hasOlderMessages,
     isLoadingOlderMessages,
     onLoadOlderMessages,

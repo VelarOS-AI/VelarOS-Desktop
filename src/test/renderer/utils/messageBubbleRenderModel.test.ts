@@ -19,7 +19,9 @@ import {
   getProcessedActivitySummaryBoundaryIndex,
   getStreamingTextSegmentKey,
   getVisibleMessageBlocks,
+  hasStartedTextAfterSegment,
   hasStartedThinkingAfterSegment,
+  hasStartedToolActivityAfterSegment,
   hasVisibleSegmentContent,
   hasVisibleTextSegment,
   messageSegmentHasSupersededPlanUpdate,
@@ -86,6 +88,28 @@ test('streaming text segment key scans from the tail without reverse cloning', (
 
   assert.equal(getStreamingTextSegmentKey(segments), 'text:2')
   assert.equal(/\[\s*\.\.\.segments\s*\]\.reverse\(\)\.find/u.test(source), false)
+})
+
+test('post-segment visibility checks scan without slice cloning', () => {
+  const messageSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      {
+        type: 'thinking',
+        text: 'Planning.',
+      },
+      createToolBlock('read_file', 'read-1'),
+      {
+        type: 'text',
+        text: 'Done.',
+      },
+    ])
+  )
+  const source = readFileSync(MessageBubbleRenderModelSourcePath, 'utf8')
+
+  assert.equal(hasStartedToolActivityAfterSegment(messageSegments, 0), true)
+  assert.equal(hasStartedTextAfterSegment(messageSegments, 1), true)
+  assert.equal(hasStartedThinkingAfterSegment(messageSegments, 0), false)
+  assert.equal(/segments\.slice\(index \+ 1\)\.some/u.test(source), false)
 })
 
 test('message render segments fold superseded plan updates and leave the latest plan visible', () => {

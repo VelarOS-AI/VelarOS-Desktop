@@ -161,7 +161,8 @@ function formatTurnLabel(turn: Nullable<number>, locale: AppLocale): string {
 }
 
 function findLatestTraceTurn(trace: ChatTraceEvent[]): Nullable<number> {
-  for (const event of [...trace].reverse()) {
+  for (let index = trace.length - 1; index >= 0; index -= 1) {
+    const event = trace[index]
     if (isNumber(event.turn)) return event.turn
   }
 
@@ -238,6 +239,15 @@ function findLatestTurnTraceEvent(
   return undefined
 }
 
+function findLatestRunningToolBlock(blocks: ToolCallBlock[]): ToolCallBlock | undefined {
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    const block = blocks[index]
+    if (block?.isRunning) return block
+  }
+
+  return undefined
+}
+
 function liveTraceKindsPredicate(
   event: ChatTraceEvent,
   connectionRetryAttempt: LooseOptional<number>
@@ -265,7 +275,7 @@ function getTraceTurnStatus(
   connectionRetryAttempt?: LooseOptional<number>
 ): { text: string; tone: ChatTraceTone } {
   const latest = findLatestTurnTraceEvent(trace, turn, connectionRetryAttempt)
-  const latestRunningTool = [...blocks].reverse().find((block) => block.isRunning)
+  const latestRunningTool = findLatestRunningToolBlock(blocks)
 
   if (latest?.kind === 'error' || blocks.some((block) => block.error)) return { text: translateMessage(locale, 'trace.hitError'), tone: 'error' }
 

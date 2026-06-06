@@ -1,6 +1,7 @@
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
+import { useChatStreamingDisplayQueue } from './useChatStreaming/useChatStreamingDisplayQueue'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'
 import { useChatStreamingLifecycle } from './useChatStreaming/useChatStreamingLifecycle'
 import { useChatStreamingListen } from './useChatStreaming/useChatStreamingListen'
@@ -29,11 +30,18 @@ export function useChatStreaming({
     onPromptFeaturesEnabled,
   })
 
+  const displayQueue = useChatStreamingDisplayQueue({
+    applicator: applicators.applicator,
+    registry,
+    typing,
+  })
+
   const lifecycle = useChatStreamingLifecycle({
     stateRef,
     updateSession,
     registry,
     typing,
+    displayQueue,
   })
 
   useChatStreamSnapshotRecovery({
@@ -41,7 +49,12 @@ export function useChatStreaming({
     applyStreamSnapshot: applicators.applyStreamSnapshot,
   })
 
-  useChatStreamingListen({ registry, typing, applicator: applicators.applicator })
+  useChatStreamingListen({
+    registry,
+    typing,
+    applicator: applicators.applicator,
+    displayQueue,
+  })
 
   const {
     markSessionStreaming,

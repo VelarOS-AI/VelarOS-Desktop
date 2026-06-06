@@ -80,7 +80,7 @@ export function useChatInputDraftActions({
   const isSubmittingRef = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  async function requestSend(draft?: ChatInputSendDraft): Promise<void> {
+  const requestSend = useMemoizedFn(async (draft?: ChatInputSendDraft): Promise<void> => {
     if (isSubmittingRef.current || disabledLatest.current || hideSubmitLatest.current) return
 
     const sendDraft = draft ?? {
@@ -104,7 +104,7 @@ export function useChatInputDraftActions({
       isSubmittingRef.current = false
       setIsSubmitting(false)
     }
-  }
+  })
 
   const enqueueVoiceSendDraft = useMemoizedFn((nextValue: string): void => {
     if (

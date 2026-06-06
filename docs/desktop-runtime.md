@@ -43,6 +43,9 @@
 - `src/main/system/storage/integrations/Registry.ts`
 - `src/main/system/storage/integrations/BuiltIn.ts`
 - `src/main/system/storage/commands/Runner.ts`
+- `src/main/system/storage/commands/ProcessRunner.ts`
+- `src/main/system/storage/commands/BackgroundTasks.ts`
+- `src/main/system/storage/process/ProcessIdentity.ts`
 
 职责：
 
@@ -51,7 +54,7 @@
 - 进程、端口、日志、指标读取
 - 打开路径、Reveal 路径、打开应用
 - 运行系统级命令
-- 管理后台任务和命令记录
+- 管理后台任务和命令记录；后台任务用 pid + 进程启动时间识别，避免 pid 复用误判
 
 当前工具分类：
 

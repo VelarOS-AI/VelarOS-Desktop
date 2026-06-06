@@ -264,10 +264,10 @@ class ConfigNormalizer {
   }
 
   /**
-   * 归一化所有 provider runtime 配置。
+   * 归一化所有模型供应商运行配置。
    *
-   * 以默认 provider 列表为基准，磁盘配置只覆盖已知 provider；
-   * 当前 chat provider 会强制启用，并继承聊天配置中的 apiKey/baseURL/model。
+   * 以默认供应商列表为基准，磁盘配置只覆盖已知供应商；
+   * 当前聊天供应商会继承聊天配置中的密钥、基础地址和默认模型，但不会覆盖显式启用状态。
    */
   private normalizeProviderRuntimeConfigs(
     providerRuntimeConfigs: PersistedProviderRuntimeConfigInput[],
@@ -309,12 +309,7 @@ class ConfigNormalizer {
   ): AgentProviderRuntimeConfig {
     const baseConfig = this.applyApiKeyFallback({
       ...this.applyProviderEnvFallback(fallback),
-      enabled:
-        fallback.provider === chatConfig.provider
-          ? true
-          : isBoolean(input?.enabled)
-            ? input.enabled
-            : fallback.enabled,
+      enabled: isBoolean(input?.enabled) ? input.enabled : fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
       baseURL: this.normalizeRuntimeBaseURL(
         fallback.provider,

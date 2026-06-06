@@ -1,7 +1,4 @@
-import type {
-  ChatStreamDeltaEnvelope,
-  ChatStreamEventEnvelope,
-} from '@shared/types'
+import type { ChatStreamDeltaEnvelope, ChatStreamEventEnvelope } from '@shared/types'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
 import {
   shouldRecoverStoppedSessionForStreamEvent,
@@ -12,25 +9,28 @@ import {
   getChatStreamConsumer,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 
-import type { ChatStreamingSessionRegistry } from './types'
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
+
+import type { ChatStreamingSessionRegistry } from './types'
+import type { ChatStreamingDisplayQueueApi } from './useChatStreamingDisplayQueue'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 
 interface UseChatStreamingListenOptions {
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
   applicator: ChatStreamEventApplicator
+  displayQueue: ChatStreamingDisplayQueueApi
 }
 
 export function useChatStreamingListen({
   registry,
   typing,
   applicator,
+  displayQueue,
 }: UseChatStreamingListenOptions): void {
   const s = chatStreamingStore
   const {
     getActiveSessionId,
-    acceptStreamSequence,
     isSessionStreaming,
     isSessionAwaitingInteraction,
     getPendingStreamState,
@@ -118,7 +118,7 @@ export function useChatStreamingListen({
 
       if (!consumer.acceptAppliedSequence(sequence)) return
 
-      applicator.applyLive(sourceSessionId, event)
+      displayQueue.enqueueLiveEvent(sourceSessionId, event)
     },
   })
 }

@@ -1,4 +1,4 @@
-import { type ReactElement, useMemo, useState } from 'react'
+import { memo, type ReactElement, useMemo, useState } from 'react'
 import {
   ArrowBendDownRightIcon,
   CheckCircleIcon,
@@ -8,7 +8,7 @@ import {
 
 import { IconButton, ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
 
-import type { ChatMessage } from '@shared/types'
+import type { ChatAttachmentMeta, ChatMessage, SerializedImageAttachment } from '@shared/types'
 import {
   MessageCopyButton,
   MessageRewindButton,
@@ -26,6 +26,9 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const EmptyAttachments: ChatAttachmentMeta[] = []
+const EmptyImageAttachments: SerializedImageAttachment[] = []
+const EmptyBrowserElementSelections: NonNullable<ChatMessage['browserElementSelections']> = []
 
 function formatBrowserElementChipTitle(
   selection: NonNullable<ChatMessage['browserElementSelections']>[number],
@@ -40,7 +43,7 @@ function formatBrowserElementChipTitle(
   return parts.join(' · ')
 }
 
-export function UserMessageBubble({
+function UserMessageBubbleInner({
   message,
   isGuidedInput = false,
   dvdAction,
@@ -60,15 +63,14 @@ export function UserMessageBubble({
   const { t, locale } = useI18n()
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const copyText = useMemo(() => extractMessageText(message), [message])
-  const imageAttachments = useMemo(
-    () => message.serialized?.imageAttachments ?? [],
-    [message.serialized]
-  )
-  const browserElementSelections = message.browserElementSelections ?? []
+  const attachments = message.attachments ?? EmptyAttachments
+  const imageAttachments = message.serialized?.imageAttachments ?? EmptyImageAttachments
+  const browserElementSelections =
+    message.browserElementSelections ?? EmptyBrowserElementSelections
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const previewItems = useMemo(
-    () => buildPreviewItems(message.attachments ?? [], imageAttachments),
-    [imageAttachments, message.attachments]
+    () => buildPreviewItems(attachments, imageAttachments),
+    [attachments, imageAttachments]
   )
   const canShowRewindAction = !!onRewindToMessage && canRewindToMessage
   const hasDvdAction = !!dvdAction
@@ -135,7 +137,7 @@ export function UserMessageBubble({
           )}
           <div className={styles.userBubbleInner}>
             <UserAttachmentGallery
-              attachments={message.attachments ?? []}
+              attachments={attachments}
               imageAttachments={imageAttachments}
               previewLabel={t('chat.openImagePreview')}
               onPreviewImage={setPreviewOpenIndex}
@@ -188,3 +190,7 @@ export function UserMessageBubble({
     </div>
   )
 }
+
+export const UserMessageBubble = memo(UserMessageBubbleInner)
+
+UserMessageBubble.displayName = 'UserMessageBubble'

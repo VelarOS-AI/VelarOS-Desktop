@@ -268,8 +268,9 @@ class ContextRetrievalPayloadReader {
     repeated: boolean
     retrievalCount: number
   }): Promise<ChatContextRetrievedPayload> {
-    const index = Number.parseInt(input.handleId.slice('message:'.length), 10)
-    if (!Number.isInteger(index) || index < 0) return {
+    const rawIndex = input.handleId.slice('message:'.length)
+    const index = /^\d+$/u.test(rawIndex) ? Number(rawIndex) : Number.NaN
+    if (!Number.isSafeInteger(index) || index < 0) return {
         handleId: input.handleId,
         sessionId: input.sessionId,
         found: false,
@@ -280,8 +281,7 @@ class ContextRetrievalPayloadReader {
         warning: '消息 handle 索引无效。',
       }
 
-    const messages = await this.stateStore.loadSessionMessages(input.sessionId)
-    const message = messages[index]
+    const message = await this.stateStore.loadSessionMessage(input.sessionId, index)
     if (!message) return {
         handleId: input.handleId,
         sessionId: input.sessionId,

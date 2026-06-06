@@ -50,6 +50,8 @@ import { buildStructureTreeLayout } from '@/components/tree/structureTreeLayout.
 import { StructureTreeView } from '@/components/tree/StructureTreeView'
 import { useI18n } from '@/i18n'
 
+import { mapBranchTimelineLatestFirst } from './ChatBranchControl.pure'
+
 import styles from '@/styles/components/chat/ChatBranchControl.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -197,11 +199,6 @@ export function ChatBranchControl({
     runtime.status === 'running' ||
     runtime.status === 'awaiting-confirmation' ||
     runtime.status === 'awaiting-input'
-
-  const orderedCheckpoints = useMemo(
-    () => (selectedTimeline ? [...selectedTimeline.checkpoints].reverse() : []),
-    [selectedTimeline]
-  )
 
   useEffect(() => {
     if (!selectedBranchId || branches.some((branch) => branch.id === selectedBranchId)) return
@@ -476,7 +473,7 @@ export function ChatBranchControl({
               </div>
 
               <div className={styles.timelineScroll}>
-                {orderedCheckpoints.isEmpty ? (
+                {selectedTimeline.checkpoints.isEmpty ? (
                   <Text className={styles.timelineEmpty}>{t('chat.branchControlEmpty')}</Text>
                 ) : (
                   <ul className={styles.timeline}>
@@ -492,7 +489,7 @@ export function ChatBranchControl({
                         {isSelectedActive && !traveling ? <CheckIcon size={10} weight="bold" /> : null}
                       </button>
                     </li>
-                    {orderedCheckpoints.map((checkpoint) => {
+                    {mapBranchTimelineLatestFirst(selectedTimeline.checkpoints, (checkpoint) => {
                       const isActive =
                         isSelectedActive && checkpoint.id === selectedTimeline.activeCheckpointId
                       return (

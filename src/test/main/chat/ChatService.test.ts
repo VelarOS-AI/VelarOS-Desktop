@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { DefaultChatConfig } from '../../../shared/constants/chat'
+import { DefaultSystemConfig } from '../../../shared/constants/config'
 import { ChatService } from '../../../main/chat/Service'
 import type { ChatSessionWorkspacePayloadSnapshot } from '../../../shared/types'
 
@@ -61,6 +63,8 @@ function createWorkspacePayloadSnapshot(
 function createChatService(overrides: {
   workspacePayloadStore?: unknown
   sessionStateStore?: unknown
+  configService?: unknown
+  serviceOptions?: unknown
 }): ChatService {
   return new ChatService(
     {} as any,
@@ -82,7 +86,8 @@ function createChatService(overrides: {
     {} as any,
     {} as any,
     {} as any,
-    {} as any
+    (overrides.configService ?? {}) as any,
+    (overrides.serviceOptions ?? {}) as any
   )
 }
 
@@ -246,4 +251,51 @@ test('flushPendingWrites waits for all in-flight writes before rejecting', async
   await slowSavePromise
 
   assert.equal(flushStateAfterFailure, 'pending')
+})
+
+test('handleTranslateThinking aborts the model stream when translation timeout elapses', async () => {
+  let observedAbortSignal: AbortSignal | undefined
+  const service = createChatService({
+    configService: {
+      chatConfig: DefaultChatConfig,
+      systemConfig: DefaultSystemConfig,
+    },
+    serviceOptions: {
+      thinkingTranslationTimeoutMs: 5,
+      streamText: (args: { abortSignal?: AbortSignal }) => {
+        observedAbortSignal = args.abortSignal
+        return {
+          textStream: (async function* () {
+            await new Promise<void>((_resolve, reject) => {
+              observedAbortSignal?.addEventListener(
+                'abort',
+                () => reject(observedAbortSignal?.reason ?? new Error('aborted')),
+                { once: true }
+              )
+            })
+          })(),
+        }
+      },
+    },
+  })
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => 'fake-model',
+      model: 'fake-model',
+      modelRequestOptions: undefined,
+    }),
+  }
+
+  await assert.rejects(
+    () =>
+      service.handleTranslateThinking({
+        sessionId: 'session-translate-timeout',
+        messageId: 'message-translate-timeout',
+        blockIndex: 0,
+        text: 'thinking text',
+        locale: 'zh-CN',
+      }),
+    /翻译.*超时|timeout/i
+  )
+  assert.equal(observedAbortSignal?.aborted, true)
 })

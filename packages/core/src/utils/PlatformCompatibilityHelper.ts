@@ -354,6 +354,12 @@ export class PlatformCompatibility {
         }
   }
 
+  public getProcessStartTimeCommandSpec(pid: number): Nullable<CommandSpec> {
+    if (this.isWindows() || !Number.isInteger(pid) || pid <= 0) return null
+
+    return { file: 'ps', args: ['-p', String(pid), '-o', 'lstart='] }
+  }
+
   public getDarwinCpuUsageCommandSpec(): Nullable<CommandSpec> {
     return this.isMacOS()
       ? { file: 'top', args: ['-l', '1', '-n', '0'] }

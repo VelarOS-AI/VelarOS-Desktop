@@ -1,4 +1,4 @@
-import React, { type ReactElement, type ReactNode } from 'react'
+import React, { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 
 import type {
   ContentBlock,
@@ -9,13 +9,9 @@ import { MessageContentBlock } from '@components/chat/conversation/markdown/Mess
 import {
   getProcessedActivityDisclosureLabel,
   getProcessedActivitySummaryBoundaryIndex,
-  hasStartedTextAfterSegment,
-  hasStartedThinkingAfterSegment,
-  hasStartedToolActivityAfterSegment,
   type GoalCompletionActivitySummary,
   type MessageRenderSegment,
-  shouldAutoCollapseThinkingSegment,
-  shouldCollapseActivityGroupSegment,
+  messageSegmentHasSupersededPlanUpdate,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
   MergedToolCallRow,
@@ -28,7 +24,98 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
-export function AssistantMessageSegments({
+interface MessageSegmentSuffixState {
+  hasStartedTextAfter: boolean
+  hasStartedThinkingAfter: boolean
+  hasStartedToolActivityAfter: boolean
+}
+
+const EmptyMessageSegmentSuffixState: MessageSegmentSuffixState = {
+  hasStartedTextAfter: false,
+  hasStartedThinkingAfter: false,
+  hasStartedToolActivityAfter: false,
+}
+
+function messageSegmentStartsText(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'text' &&
+    !segment.segment.block.text.isBlank
+  )
+}
+
+function messageSegmentStartsThinking(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'thinking' &&
+    !segment.segment.block.text.isBlank
+  )
+}
+
+function messageSegmentStartsToolActivity(segment: MessageRenderSegment): boolean {
+  return segment.kind === 'activity-group' && !segment.blocks.isEmpty
+}
+
+function buildMessageSegmentSuffixStates(
+  segments: readonly MessageRenderSegment[]
+): MessageSegmentSuffixState[] {
+  const suffixStates: MessageSegmentSuffixState[] = []
+  let hasStartedTextAfter = false
+  let hasStartedThinkingAfter = false
+  let hasStartedToolActivityAfter = false
+
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index]
+    suffixStates[index] = {
+      hasStartedTextAfter,
+      hasStartedThinkingAfter,
+      hasStartedToolActivityAfter,
+    }
+
+    if (!segment) continue
+
+    hasStartedTextAfter ||= messageSegmentStartsText(segment)
+    hasStartedThinkingAfter ||= messageSegmentStartsThinking(segment)
+    hasStartedToolActivityAfter ||= messageSegmentStartsToolActivity(segment)
+  }
+
+  return suffixStates
+}
+
+function shouldAutoCollapseThinkingSegmentFromSuffixState(
+  segment: MessageRenderSegment,
+  suffixState: MessageSegmentSuffixState,
+  isStreaming: boolean
+): boolean {
+  if (!messageSegmentStartsThinking(segment)) return false
+
+  return (
+    !isStreaming ||
+    suffixState.hasStartedTextAfter ||
+    suffixState.hasStartedToolActivityAfter
+  )
+}
+
+function shouldCollapseActivityGroupSegmentFromSuffixState(
+  segment: MessageRenderSegment,
+  suffixState: MessageSegmentSuffixState,
+  isStreaming: boolean,
+  latestPlanUpdateToolCallId?: LooseOptional<string>
+): boolean {
+  if (segment.kind !== 'activity-group') return false
+
+  return (
+    segment.blocks.length > 1 ||
+    !isStreaming ||
+    suffixState.hasStartedTextAfter ||
+    suffixState.hasStartedThinkingAfter ||
+    messageSegmentHasSupersededPlanUpdate(segment, latestPlanUpdateToolCallId)
+  )
+}
+
+function AssistantMessageSegmentsInner({
   messageRenderSegments,
   isStreaming,
   messageId,
@@ -72,9 +159,15 @@ export function AssistantMessageSegments({
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
 }): ReactElement {
   const { locale } = useI18n()
-  const processedActivitySummaryBoundaryIndex =
-    getProcessedActivitySummaryBoundaryIndex(messageRenderSegments)
+  const processedActivitySummaryBoundaryIndex = useMemo(
+    () => getProcessedActivitySummaryBoundaryIndex(messageRenderSegments),
+    [messageRenderSegments]
+  )
   const hasFinalSummaryText = processedActivitySummaryBoundaryIndex > 0
+  const segmentSuffixStates = useMemo(
+    () => buildMessageSegmentSuffixStates(messageRenderSegments),
+    [messageRenderSegments]
+  )
 
   const renderToolRenderSegment = (
     segment: ToolRenderSegment,
@@ -138,33 +231,42 @@ export function AssistantMessageSegments({
   const shouldRenderInlineActivitySegment = (
     segment: MessageRenderSegment,
     index: number
-  ): boolean =>
-    segment.kind === 'activity-group'
-      ? !isStreaming ||
-        hasStartedTextAfterSegment(messageRenderSegments, index) ||
-        hasStartedThinkingAfterSegment(messageRenderSegments, index)
-      : segment.segment.kind === 'block' &&
-          segment.segment.block.type === 'thinking' &&
-          !segment.segment.block.text.isBlank &&
-          (!isStreaming ||
-            hasStartedTextAfterSegment(messageRenderSegments, index) ||
-            hasStartedToolActivityAfterSegment(messageRenderSegments, index))
+  ): boolean => {
+    const suffixState = segmentSuffixStates[index] ?? EmptyMessageSegmentSuffixState
+
+    if (segment.kind === 'activity-group')
+      return (
+        !isStreaming ||
+        suffixState.hasStartedTextAfter ||
+        suffixState.hasStartedThinkingAfter
+      )
+
+    return (
+      messageSegmentStartsThinking(segment) &&
+      (!isStreaming ||
+        suffixState.hasStartedTextAfter ||
+        suffixState.hasStartedToolActivityAfter)
+    )
+  }
 
   const renderMessageRenderSegment = (
     segment: MessageRenderSegment,
     index: number
   ): Nullable<ReactElement> => {
-    if (segment.kind !== 'activity-group') return renderToolRenderSegment(segment.segment, {
-        autoCollapseThinking: shouldAutoCollapseThinkingSegment(
-          messageRenderSegments,
-          index,
+    const suffixState = segmentSuffixStates[index] ?? EmptyMessageSegmentSuffixState
+
+    if (segment.kind !== 'activity-group')
+      return renderToolRenderSegment(segment.segment, {
+        autoCollapseThinking: shouldAutoCollapseThinkingSegmentFromSuffixState(
+          segment,
+          suffixState,
           isStreaming
         ),
       })
 
-    const shouldCollapseActivityGroup = shouldCollapseActivityGroupSegment(
-      messageRenderSegments,
-      index,
+    const shouldCollapseActivityGroup = shouldCollapseActivityGroupSegmentFromSuffixState(
+      segment,
+      suffixState,
       isStreaming,
       latestPlanUpdateToolCallId
     )
@@ -304,3 +406,7 @@ export function AssistantMessageSegments({
 
   return <div className={styles.assistantSegments}>{renderAssistantSegments()}</div>
 }
+
+export const AssistantMessageSegments = memo(AssistantMessageSegmentsInner)
+
+AssistantMessageSegments.displayName = 'AssistantMessageSegments'

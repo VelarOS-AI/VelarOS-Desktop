@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -20,7 +23,20 @@ import {
   createCheckpointTimeline,
 } from '../../../renderer/src/hooks/chat/state/session/conversationCheckpoints.pure'
 import { applyDebugPayloadToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamDebugState'
+import {
+  findLastAssistantMessage,
+} from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntime.shared'
 import { applyStreamStateToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const ChatStreamRuntimeSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntime.shared.ts'
+)
+const ChatStreamingLifecycleSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingLifecycle.ts'
+)
 
 function createRunningSession(id: string): ChatSession {
   const session = createSession(id, 1)
@@ -41,6 +57,31 @@ function createRunningSession(id: string): ChatSession {
 function readFirstText(session: ChatSession, messageIndex: number): Nullable<string> {
   const block = session.messages[messageIndex]?.blocks[0]
   return block?.type === 'text' ? block.text : null
+}
+
+function createSessionWithMultipleAssistantMessages(): ChatSession {
+  const runningSession = createRunningSession('session-latest-assistant-marker')
+  const firstAssistant = {
+    ...createAssistantTextMessage('Earlier answer'),
+    id: 'assistant-earlier',
+    timestamp: 1_000,
+  }
+  const userMessage = {
+    id: 'user-later',
+    role: 'user' as const,
+    blocks: [],
+    timestamp: 1_100,
+  }
+  const latestAssistant = {
+    ...runningSession.messages[0]!,
+    id: 'assistant-latest',
+    timestamp: 1_200,
+  }
+
+  return {
+    ...runningSession,
+    messages: [firstAssistant, userMessage, latestAssistant],
+  }
 }
 
 test('user initiated abort stops the run without appending a feedback message', () => {
@@ -122,6 +163,29 @@ test('done event records goal mode on the completed run marker', () => {
   assert.equal(result.session.messageRunMarkers.length, 1)
   assert.equal(result.session.messageRunMarkers[0]?.status, 'completed')
   assert.equal(result.session.messageRunMarkers[0]?.goalMode, true)
+})
+
+test('done event marks the latest assistant message without reverse cloning messages', () => {
+  const result = applyStreamStateToSession(
+    createSessionWithMultipleAssistantMessages(),
+    {
+      kind: 'done',
+      message: 'done',
+    }
+  )
+  const source = readFileSync(ChatStreamRuntimeSourcePath, 'utf8')
+
+  assert.equal(result.session.messageRunMarkers.at(-1)?.messageId, 'assistant-latest')
+  assert.equal(/\[\s*\.\.\.session\.messages\s*\]\.reverse\(\)\.find/u.test(source), false)
+})
+
+test('streaming lifecycle uses the shared latest assistant scan helper', () => {
+  const session = createSessionWithMultipleAssistantMessages()
+  const source = readFileSync(ChatStreamingLifecycleSourcePath, 'utf8')
+
+  assert.equal(findLastAssistantMessage(session)?.id, 'assistant-latest')
+  assert.equal(/\[\s*\.\.\.session\.messages\s*\]\.reverse\(\)\.find/u.test(source), false)
+  assert.match(source, /findLastAssistantMessage/u)
 })
 
 test('done event advances the latest checkpoint to the completed assistant reply boundary', () => {

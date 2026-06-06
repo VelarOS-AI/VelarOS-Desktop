@@ -3,8 +3,9 @@ import type { WorkspaceWriteLease } from '@velaros/core/types'
 /**
  * Team 写租约协调器。
  *
- * 多个 worker 可能并行运行；workspace 代码写入由 workspace kernel
- * 按文件排队，这里只保留 system/browser 等非文件事务范围的粗粒度租约。
+ * 多个 worker 可能并行运行；租约按 workspaceRoot/scope 串行化写入范围。
+ * workspace kernel 的单文件队列只能保护单文件写入顺序，不能表达跨文件事务约束；
+ * 因此 workspace scope 也需要在团队层保留粗粒度租约。
  */
 class WriteLeaseCoordinator {
   /** leaseKey -> 当前队列尾 Promise。 */
@@ -19,13 +20,6 @@ class WriteLeaseCoordinator {
     holderTaskId: string,
     action: () => Promise<T>
   ): Promise<T> {
-    if (scope === 'workspace') {
-      // 工作区代码写入由共享内核的单文件队列协调。
-      // 如果这里保留粗粒度工作者租约，会串行化无关文件，
-      // 也会让真正持有编辑的工作者看不到过期快照冲突。
-      return action()
-    }
-
     if (!workspaceRoot || !scope) {
       // 没有写范围时不需要串行化。
       return action()

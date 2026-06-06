@@ -33,6 +33,7 @@ export interface ChatStreamingTypingFlushApi {
   ) => void
   finalizePendingStop: (sessionId: string) => void
   flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
+  hasPendingText: (sessionId: string) => boolean
   schedulePendingTextFlush: (sessionId: string) => void
 }
 
@@ -162,6 +163,11 @@ export function useChatStreamingTypingFlush({
     scheduleTextFlushFrame(sessionId, pending, doFlush)
   })
 
+  const hasPendingText = useMemoizedFn((sessionId: string): boolean => {
+    const pending = s.streamSessions.get(sessionId)
+    return !!(pending?.pendingTextDelta || pending?.pendingMarkdownBlock)
+  })
+
   const schedulePendingTextFlush = useMemoizedFn((sessionId: string): void => {
     const pending = getPendingStreamState(sessionId)
     if (isPresent(pending.textFlushFrame)) return
@@ -205,6 +211,7 @@ export function useChatStreamingTypingFlush({
     applyTextDeltaToSession,
     finalizePendingStop,
     flushPendingTextDelta,
+    hasPendingText,
     schedulePendingTextFlush,
   }
 }

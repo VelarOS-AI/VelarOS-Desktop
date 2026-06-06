@@ -117,6 +117,12 @@ test('PlatformCompatibility returns concrete commands instead of support flags',
     file: 'ps',
     args: ['-axo', 'pid=,ppid=,user=,lstart=,stat=,%cpu=,rss=,ucomm=,command='],
   })
+  assert.equal(win32Platform.getProcessStartTimeCommandSpec(123), null)
+  assert.deepEqual(linuxPlatform.getProcessStartTimeCommandSpec(123), {
+    file: 'ps',
+    args: ['-p', '123', '-o', 'lstart='],
+  })
+  assert.equal(linuxPlatform.getProcessStartTimeCommandSpec(0), null)
 })
 
 test('PlatformCompatibility keeps app lifecycle and macOS app search behavior internal', () => {

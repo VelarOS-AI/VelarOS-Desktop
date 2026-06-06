@@ -13,6 +13,7 @@ import {
   type SettingsTab,
 } from '@hooks/settings/useSettingsPageModel'
 import { useI18n } from '@/i18n'
+import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
 
 export type { SettingsFocusTarget, SettingsTab } from '@hooks/settings/useSettingsPageModel'
 
@@ -28,16 +29,21 @@ function SettingsPage({
   requestedKey = 0,
 }: SettingsPageProps): ReactElement {
   const { t } = useI18n()
-  const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab, t })
+  const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab })
+  const visibleTabDefinitions = getVisibleSettingsTabDefinitions(model.debugFeaturesEnabled)
+  const tabs = visibleTabDefinitions.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }))
 
   return (
     <SettingsTabsFrame
       title={t('settings.title')}
-      tabs={model.tabs}
+      tabs={tabs}
       value={model.activeTab}
       onValueChange={(value) => model.setActiveTab(value as SettingsTab)}
     >
-      {model.visibleTabDefinitions.map((definition) => (
+      {visibleTabDefinitions.map((definition) => (
         <TabsContent key={definition.value} value={definition.value}>
           {definition.render({ providerCardRef: model.providerCardRef, t })}
         </TabsContent>

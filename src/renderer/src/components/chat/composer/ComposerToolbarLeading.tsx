@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { memo } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
 import type { ChangeEvent, ReactElement, ReactNode, RefObject } from 'react'
 
@@ -23,7 +23,7 @@ export interface ComposerToolbarLeadingProps {
   bottomSlot?: ReactNode
 }
 
-export function ComposerToolbarLeading({
+function ComposerToolbarLeadingInner({
   disabled,
   fileInputRef,
   onHiddenFileInputChange,
@@ -69,3 +69,6 @@ export function ComposerToolbarLeading({
     </Inline>
   )
 }
+
+export const ComposerToolbarLeading = memo(ComposerToolbarLeadingInner)
+ComposerToolbarLeading.displayName = 'ComposerToolbarLeading'

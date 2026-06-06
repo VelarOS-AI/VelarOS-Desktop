@@ -67,7 +67,10 @@ function pickPreviewItem(
   items: WorkbenchGitChangeItem[],
   orderedPaths: readonly string[]
 ): Nullable<WorkbenchGitChangeItem> {
-  for (const path of [...orderedPaths].reverse()) {
+  for (let index = orderedPaths.length - 1; index >= 0; index -= 1) {
+    const path = orderedPaths[index]
+    if (!path) continue
+
     const match = items.find((item) => item.path === path || item.originalPath === path)
     if (match) return match
   }

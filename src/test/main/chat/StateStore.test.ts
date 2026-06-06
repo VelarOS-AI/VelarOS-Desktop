@@ -46,6 +46,13 @@ function textMessage(id: string, text: string): ChatMessage {
   }
 }
 
+function textMessages(start: number, count: number): ChatMessage[] {
+  return Array.from({ length: count }, (_, index) => {
+    const messageIndex = start + index
+    return textMessage(`message-${messageIndex}`, `message ${messageIndex}`)
+  })
+}
+
 test('ChatStateStore pins persisted manifest sessionId to the storage session id', async () => {
   await withTempSessionStorage(async () => {
     const store = new ChatStateStore()
@@ -86,5 +93,65 @@ test('ChatStateStore treats missing async message chunks as empty instead of fai
     const messages = await store.loadSessionMessages('session-1')
 
     assert.deepEqual(messages, [])
+  })
+})
+
+test('ChatStateStore loads a single message by active timeline index', async () => {
+  await withTempSessionStorage(async () => {
+    const store = new ChatStateStore()
+
+    await store.saveSession(
+      'session-1',
+      JSON.stringify({
+        id: 'session-1',
+        activeBranchId: 'active',
+        messages: textMessages(0, 130),
+      })
+    )
+
+    const message = await store.loadSessionMessage('session-1', 72)
+    const missing = await store.loadSessionMessage('session-1', 999)
+
+    assert.equal(message?.id, 'message-72')
+    assert.equal(missing, null)
+  })
+})
+
+test('ChatStateStore ignores partial windows that would create timeline index gaps', async () => {
+  await withTempSessionStorage(async () => {
+    const store = new ChatStateStore()
+
+    await store.saveSession(
+      'session-1',
+      JSON.stringify({
+        id: 'session-1',
+        activeBranchId: 'active',
+        messages: textMessages(0, 100),
+      })
+    )
+    await store.saveSession('session-1', {
+      version: 3,
+      session: {
+        id: 'session-1',
+        activeBranchId: 'active',
+        messages: [],
+        messagePaging: null,
+      },
+      timelines: [
+        {
+          key: 'branch:active',
+          messages: textMessages(120, 10),
+          messagePaging: { loadedFromIndex: 120, totalCount: 130 },
+        },
+      ],
+    })
+
+    const messages = await store.loadSessionMessages('session-1')
+
+    assert.equal(messages.length, 100)
+    assert.deepEqual(
+      messages.map((entry) => entry.id),
+      textMessages(0, 100).map((entry) => entry.id)
+    )
   })
 })

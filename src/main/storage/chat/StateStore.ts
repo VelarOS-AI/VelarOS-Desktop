@@ -313,6 +313,21 @@ class ChatStateStore {
       : []
   }
 
+  /** 按活跃 timeline 全局 message index 读取单条消息，避免 payload retrieve 全量加载长会话。 */
+  public async loadSessionMessage(
+    sessionId: string,
+    index: number
+  ): Promise<Nullable<ChatMessage>> {
+    if (!Number.isSafeInteger(index) || index < 0) return null
+
+    const manifest = await this.loadManifest(sessionId)
+    const timeline = manifest ? this.resolveTimelineRef(manifest) : null
+    if (!manifest || !timeline || index >= timeline.messageCount) return null
+
+    const [message] = await this.loadMessageRange(manifest, timeline, index, index + 1)
+    return toNullable(message)
+  }
+
   /**
    * 从 manifest.session 提取 Context OS 视图与 runtime evidenceLedger。
    * 供检索索引 build 与 evidence read 合并账本。
@@ -502,6 +517,21 @@ class ChatStateStore {
     for (const input of inputs) {
       const existingMessages = existing.get(input.key)
       const existingCount = manifest?.timelines.find((timeline) => timeline.key === input.key)?.messageCount ?? 0
+      const hasPartialGap =
+        input.partial &&
+        isPresent(existingMessages) &&
+        input.loadedStart > existingMessages.length
+      if (hasPartialGap) {
+        Log.tag('ChatStateStore').warn('ignored partial session snapshot with message index gap', {
+          timelineKey: input.key,
+          loadedStart: input.loadedStart,
+          existingCount: existingMessages.length,
+          totalCount: input.totalCount,
+        })
+        timelines.set(input.key, existingMessages)
+        continue
+      }
+
       const canMergePartial = input.partial && existingMessages
       const loadedStart = canMergePartial ? input.loadedStart : 0
       const merged = canMergePartial

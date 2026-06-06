@@ -2,6 +2,7 @@ import { streamText } from 'ai'
 import { type BrowserWindow } from 'electron'
 
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
 import { AppError } from '@shared/error'
@@ -59,6 +60,14 @@ const AiSdkMaxRetries = 0
 
 /** 思考过程翻译输入的最大字符数，防止超大 thinking block 打爆模型。 */
 const ThinkingTranslationMaxChars = 120_000
+const ThinkingTranslationTimeoutMs = 30_000
+
+type StreamTextFunction = typeof streamText
+
+interface ChatServiceOptions {
+  thinkingTranslationTimeoutMs?: number
+  streamText?: StreamTextFunction
+}
 
 /**
  * `Chat` 主进程**业务门面**（不注册 `ipcMain`，便于单测）。
@@ -85,6 +94,8 @@ class ChatService {
   private readonly log = Log.tag('ChatService')
   private readonly modelResolver = new AgentModelResolver()
   private readonly pendingWrites = new Set<Promise<void>>()
+  private readonly thinkingTranslationTimeoutMs: number
+  private readonly streamText: StreamTextFunction
 
   constructor(
     /** 执行生命周期：abort、provideInput、confirmation、pending 检测。 */
@@ -102,8 +113,15 @@ class ChatService {
     /** 跨会话关键词搜索。 */
     private readonly sessionSearchService: SessionSearchService,
     /** 模型与 provider 配置（translateThinking 等轻量调用）。 */
-    private readonly configService: ConfigService
-  ) {}
+    private readonly configService: ConfigService,
+    options: ChatServiceOptions = {}
+  ) {
+    this.thinkingTranslationTimeoutMs = Math.max(
+      1,
+      options.thinkingTranslationTimeoutMs ?? ThinkingTranslationTimeoutMs
+    )
+    this.streamText = options.streamText ?? streamText
+  }
 
   /**
    * 发起一轮 agent 聊天。
@@ -240,30 +258,59 @@ class ChatService {
     sourceText: string
     targetLanguage: string
   }): Promise<string> {
-    const stream = streamText({
-      model: args.model,
-      system: [
-        'You translate model reasoning text for display in a desktop chat UI.',
-        `Translate the input into ${args.targetLanguage}.`,
-        'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
-        'Preserve line breaks and list structure as much as possible.',
-      ].join('\n'),
-      messages: [
-        {
-          role: 'user',
-          content: args.sourceText,
+    const timers = new TimerScope({ name: 'ChatService.translateThinking' })
+
+    try {
+      return await timers.withTimeout(
+        this.thinkingTranslationTimeoutMs,
+        async (abortSignal) => {
+          const stream = this.streamText({
+            model: args.model,
+            system: [
+              'You translate model reasoning text for display in a desktop chat UI.',
+              `Translate the input into ${args.targetLanguage}.`,
+              'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
+              'Preserve line breaks and list structure as much as possible.',
+            ].join('\n'),
+            messages: [
+              {
+                role: 'user',
+                content: args.sourceText,
+              },
+            ],
+            maxRetries: AiSdkMaxRetries,
+            abortSignal,
+            onError: () => undefined,
+          })
+
+          let text = ''
+          for await (const chunk of stream.textStream) {
+            text += chunk
+          }
+
+          return text
         },
-      ],
-      maxRetries: AiSdkMaxRetries,
-      onError: () => undefined,
-    })
+        {
+          label: 'chat.thinkingTranslation',
+          timeoutMessage: '思考过程翻译请求超时。',
+        }
+      )
+    } catch (error) {
+      if (this.isTimeoutOrAbortError(error)) {
+        throw new AppError('TIMEOUT', '思考过程翻译请求超时。', error)
+      }
 
-    let text = ''
-    for await (const chunk of stream.textStream) {
-      text += chunk
+      throw error
+    } finally {
+      timers.dispose()
     }
+  }
 
-    return text
+  private isTimeoutOrAbortError(error: unknown): boolean {
+    return (
+      error instanceof DOMException &&
+      (error.name === 'AbortError' || error.name === 'TimeoutError')
+    )
   }
 
   /**

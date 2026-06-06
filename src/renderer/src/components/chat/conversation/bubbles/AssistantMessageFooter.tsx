@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { memo, type ReactElement, useState } from 'react'
 
 import type { AppLocale, ChatMessage } from '@shared/types'
 import { ChatBranchNameDialog } from '@components/chat/ChatBranchNameDialog'
@@ -13,7 +13,7 @@ import type { MessageCostEstimate as MessageCostEstimateValue } from '@utils/cha
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
-export function AssistantMessageFooter({
+function AssistantMessageFooterInner({
   message,
   sessionId,
   questionMessage,
@@ -79,3 +79,7 @@ export function AssistantMessageFooter({
     </div>
   )
 }
+
+export const AssistantMessageFooter = memo(AssistantMessageFooterInner)
+
+AssistantMessageFooter.displayName = 'AssistantMessageFooter'

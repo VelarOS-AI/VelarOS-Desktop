@@ -1,4 +1,9 @@
-import { getDefaultProviderRuntimeConfig, getResolvedProviderModel } from '@shared/constants/chat'
+import {
+  getDefaultProviderRuntimeConfig,
+  getModelProviderManifest,
+  getResolvedProviderModel,
+} from '@shared/constants/chat'
+import { AppError } from '@shared/error'
 import type { ChatConfig, ChatProviderId, SystemConfig } from '@shared/types'
 
 interface ExecutionModelSelection {
@@ -30,7 +35,10 @@ export function resolveExecutionChatConfig(
     providerRuntimeConfigs.find((item) => item.provider === requestProvider) ??
     getDefaultProviderRuntimeConfig(requestProvider)
 
-  if (!runtimeConfig.enabled) return chatConfig
+  if (!runtimeConfig.enabled) {
+    const providerLabel = getModelProviderManifest(requestProvider).label
+    throw new AppError('VALIDATION', `${providerLabel} 未启用，不能作为本次执行的模型 provider。`)
+  }
 
   return {
     ...chatConfig,

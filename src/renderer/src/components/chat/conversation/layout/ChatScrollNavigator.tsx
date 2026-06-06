@@ -12,6 +12,12 @@ import { useEventListener } from '@hooks/generic'
 import { useRafSchedule } from '@hooks/ui/useRafSchedule'
 import { useI18n } from '@/i18n'
 
+import {
+  findNextSectionTop,
+  findPreviousSectionTop,
+  type SectionMetric,
+} from './chatScrollNavigator.pure'
+
 import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css'
 
 const SCROLL_EDGE_THRESHOLD = 8
@@ -28,10 +34,6 @@ interface ScrollNavigatorState {
   isAtBottom: boolean
   hasPreviousSection: boolean
   hasNextSection: boolean
-}
-
-interface SectionMetric {
-  top: number
 }
 
 const EMPTY_NAVIGATOR_STATE: ScrollNavigatorState = {
@@ -68,13 +70,15 @@ function measureNavigatorState(scrollEl: HTMLDivElement): ScrollNavigatorState {
 
   const metrics = collectSectionMetrics(scrollEl)
   const anchorTop = getAnchorTop(scrollEl.scrollTop)
+  const previousSectionTop = findPreviousSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
+  const nextSectionTop = findNextSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
 
   return {
     visible: canScroll,
     isAtTop,
     isAtBottom,
-    hasPreviousSection: metrics.some((metric) => metric.top < anchorTop - SECTION_SNAP_THRESHOLD),
-    hasNextSection: metrics.some((metric) => metric.top > anchorTop + SECTION_SNAP_THRESHOLD),
+    hasPreviousSection: isNumber(previousSectionTop),
+    hasNextSection: isNumber(nextSectionTop),
   }
 }
 
@@ -168,9 +172,8 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
       const anchorTop = getAnchorTop(scrollEl.scrollTop)
       const targetTop =
         direction === 'previous'
-          ? [...metrics].reverse().find((metric) => metric.top < anchorTop - SECTION_SNAP_THRESHOLD)
-              ?.top
-          : metrics.find((metric) => metric.top > anchorTop + SECTION_SNAP_THRESHOLD)?.top
+          ? findPreviousSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
+          : findNextSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
 
       if (!isNumber(targetTop)) return
 

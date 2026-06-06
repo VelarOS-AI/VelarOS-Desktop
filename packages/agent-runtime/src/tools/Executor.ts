@@ -269,23 +269,14 @@ export class ToolExecutor {
 
   // ─── 内部 ───────────────────────────────────────────────────────────────────
 
-  // 两阶段调度：先把所有可立即并发的安全工具放出去，然后再尝试调度需要独占的非安全工具。
-  // 旧版 FIFO + break 会让 [unsafe1, safe1, safe2] 退化成全程串行（unsafe1 入流后 safe1/safe2 都被认为不可与之并发）；
-  // 拆分两遍后，无任何执行中工具时 safe1/safe2 先并发起跑，等它们空闲后 unsafe1 再独占执行。
-  // 仍保留“unsafe 工具运行期间不调度任何新工具”的不变量，因为不安全工具按合约不允许任何并发邻居。
   private drainQueue(): void {
-    for (const tool of this.tools) {
-      if (tool.status !== 'queued') continue
-      if (!tool.isConcurrencySafe) continue
-      if (!this.canRun(true)) continue
-      this.execute(tool)
-    }
+    while (true) {
+      const next = this.tools.find((tool) => tool.status === 'queued')
+      if (!next) return
 
-    for (const tool of this.tools) {
-      if (tool.status !== 'queued') continue
-      if (tool.isConcurrencySafe) continue
-      if (!this.canRun(false)) break
-      this.execute(tool)
+      if (!this.canRun(next.isConcurrencySafe)) return
+
+      this.execute(next)
     }
   }
 

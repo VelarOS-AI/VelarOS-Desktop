@@ -104,6 +104,8 @@ class ChatContextRetrievalService {
 
   /** sessionId → 最近一次索引 load/rebuild 遥测。 */
   private readonly indexBuildTelemetryBySession: ContextRetrievalBoundedRecentMap<RetrievalIndexBuildTelemetry>
+  /** sessionId → 正在进行的 loadFresh/rebuild，避免并发查询重复构建同一索引。 */
+  private readonly pendingIndexLoads = new Map<string, Promise<ChatContextRetrievalIndexSnapshot>>()
 
   constructor(
     payloadStore: ChatPayloadStore,
@@ -495,6 +497,19 @@ class ChatContextRetrievalService {
    */
   private async loadRetrievalIndex(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot> {
     const normalizedSessionId = sessionId.trim()
+    const pending = this.pendingIndexLoads.get(normalizedSessionId)
+    if (pending) return pending
+
+    const load = this.loadRetrievalIndexUncoalesced(normalizedSessionId).finally(() => {
+      this.pendingIndexLoads.delete(normalizedSessionId)
+    })
+    this.pendingIndexLoads.set(normalizedSessionId, load)
+    return load
+  }
+
+  private async loadRetrievalIndexUncoalesced(
+    normalizedSessionId: string
+  ): Promise<ChatContextRetrievalIndexSnapshot> {
     const freshIndex = await this.indexStore
       .loadFresh(normalizedSessionId)
       .catch(() => null)

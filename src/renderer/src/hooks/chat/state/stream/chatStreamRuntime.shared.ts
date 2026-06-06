@@ -129,6 +129,17 @@ export function getRunMarkerTurnMeta(
   }
 }
 
+export function findLastAssistantMessage(
+  session: ChatSession
+): ChatSession['messages'][number] | undefined {
+  for (let index = session.messages.length - 1; index >= 0; index -= 1) {
+    const message = session.messages[index]
+    if (message?.role === 'assistant') return message
+  }
+
+  return undefined
+}
+
 export function setLastAssistantMessageRunMarker(
   session: ChatSession,
   status: ChatMessageRunMarkerStatus,
@@ -138,7 +149,7 @@ export function setLastAssistantMessageRunMarker(
     turnKind: null,
   }
 ): ChatSession {
-  const lastAssistantMessage = [...session.messages].reverse().find((message) => message.role === 'assistant')
+  const lastAssistantMessage = findLastAssistantMessage(session)
 
   if (!lastAssistantMessage) return session
 

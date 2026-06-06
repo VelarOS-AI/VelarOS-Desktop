@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { ChatProviderPresets, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { AgentProviderRuntimeConfig } from '@velaros/core/types'
 import { AgentModelResolver } from '@velaros/model-runtime'
@@ -175,6 +176,35 @@ test('AgentModelResolver treats disabled current chat provider as unavailable', 
   assert.equal(
     runtime.fallbackReason,
     '当前聊天 provider 不可用，已从 provider-pool 回退到 openai / openai/gpt-5.5'
+  )
+})
+
+test('AgentModelResolver fails before model calls when current provider and provider pool are unavailable', async () => {
+  const resolver = new AgentModelResolver()
+  const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = ChatProviderPresets.map(
+    ({ id: provider }) => ({
+      ...getDefaultProviderRuntimeConfig(provider),
+      enabled: false,
+      apiKey: '',
+    })
+  )
+
+  await assert.rejects(
+    () =>
+      resolver.resolve(
+        {
+          provider: 'anthropic',
+          model: 'claude-sonnet-4-6',
+          apiKey: 'disabled-anthropic-key',
+          baseURL: 'https://api.anthropic.com/v1',
+          runProfile: 'auto',
+        },
+        {
+          providerRuntimeConfigs,
+          openRouter: DefaultSystemConfig.openRouter,
+        }
+      ),
+    /当前聊天 provider 不可用，provider-pool 中没有可用 provider/
   )
 })
 

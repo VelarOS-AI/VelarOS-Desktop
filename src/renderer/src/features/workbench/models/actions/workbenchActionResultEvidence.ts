@@ -171,11 +171,10 @@ function buildVerificationEvidence(
 ): Nullable<WorkbenchActionRunVerificationEvidence> {
   if (!message) return null
 
-  const toolBlocks = message.blocks.filter(
-    (block): block is ToolCallBlock => block.type === 'tool-call'
-  )
+  for (let index = message.blocks.length - 1; index >= 0; index -= 1) {
+    const block = message.blocks[index]
+    if (block?.type !== 'tool-call') continue
 
-  for (const block of [...toolBlocks].reverse()) {
     const verificationPlanEvidence = buildVerificationPlanEvidence(block)
     if (verificationPlanEvidence) return verificationPlanEvidence
 

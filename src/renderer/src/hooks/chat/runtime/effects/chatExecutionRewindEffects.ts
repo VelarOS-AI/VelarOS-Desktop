@@ -3,12 +3,18 @@ import type { ChatMessage } from '@shared/types'
 import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 import { rendererIpc } from '@/ipc'
 
-function extractRollbackChangeIds(messages: ChatMessage[]): string[] {
+export function extractRollbackChangeIds(messages: readonly ChatMessage[]): string[] {
   const seen = new Set<string>()
   const changeIds: string[] = []
 
-  for (const message of [...messages].reverse()) {
-    for (const descriptor of [...extractMessageFileChangeDescriptors(message)].reverse()) {
+  for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
+    const message = messages[messageIndex]
+    if (!message) continue
+
+    const descriptors = extractMessageFileChangeDescriptors(message)
+    for (let descriptorIndex = descriptors.length - 1; descriptorIndex >= 0; descriptorIndex -= 1) {
+      const descriptor = descriptors[descriptorIndex]
+      if (!descriptor) continue
       if (seen.has(descriptor.changeId)) {
         continue
       }

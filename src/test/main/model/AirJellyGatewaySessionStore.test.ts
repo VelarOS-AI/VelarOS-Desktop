@@ -4,8 +4,10 @@
  * summary: 主进程 · 模型：验证 AirJelly Gateway 会话归一化的核心行为与回归场景。
  * area: main
  */
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -34,7 +36,7 @@ test('AirJellyGatewaySessionStore falls back to a finite expiry for malformed ex
   assert.ok(session.expires_at <= before + 3_700)
 })
 
-test('AirJellyGatewaySessionStore normalizes malformed cached expiry to refresh-required', async () => {
+test('AirJellyGatewaySessionStore normalizes malformed cached expiry to expired', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'velaros-airjelly-session-store-'))
   const sessionCachePath = join(directory, 'airjelly-session.json')
   const externalAuthPath = join(directory, 'external-auth.json')
@@ -58,7 +60,36 @@ test('AirJellyGatewaySessionStore normalizes malformed cached expiry to refresh-
     assert.deepEqual(sessions[0], {
       access_token: 'cached-access',
       refresh_token: 'cached-refresh',
-      expires_at: 0,
+      expires_at: 1,
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('AirJellyGatewaySessionStore returns refreshed session when cache persistence fails', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-airjelly-session-store-'))
+  const sessionCachePath = join(directory, 'airjelly-session-directory')
+  const externalAuthPath = join(directory, 'external-auth.json')
+  const store = new AirJellyGatewaySessionStore()
+
+  await mkdir(sessionCachePath)
+
+  try {
+    const session = store.rememberSession(
+      createRuntimeConfig(sessionCachePath, externalAuthPath),
+      {
+        access_token: 'next-access',
+        refresh_token: 'next-refresh',
+        expires_at: 4_000,
+      },
+      'previous-refresh'
+    )
+
+    assert.deepEqual(session, {
+      access_token: 'next-access',
+      refresh_token: 'next-refresh',
+      expires_at: 4_000,
     })
   } finally {
     await rm(directory, { recursive: true, force: true })

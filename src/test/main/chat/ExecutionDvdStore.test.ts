@@ -15,6 +15,16 @@ import { test } from 'bun:test'
 
 import { ExecutionDvdStore } from '../../../main/storage/chat/ExecutionDvdStore'
 
+function summarizeRecordingEntries(
+  entries: NonNullable<Awaited<ReturnType<ExecutionDvdStore['finalizeRecording']>>>['entries']
+): string[] {
+  return entries.flatMap((entry) => {
+    if (entry.kind === 'delta') return entry.text
+    if (entry.kind === 'event') return entry.event.type
+    return []
+  })
+}
+
 test('dvd store writes and reads recording by trigger message id', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'velaros-dvd-store-'))
   const store = new ExecutionDvdStore({
@@ -41,6 +51,45 @@ test('dvd store writes and reads recording by trigger message id', async () => {
     assert.deepEqual(
       loaded?.entries.map((entry) => entry.kind),
       ['delta', 'event']
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('dvd store keeps overlapping recordings isolated by handle', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-dvd-store-'))
+  const store = new ExecutionDvdStore({
+    getSessionWorkspaceDir: (sessionId) => join(dir, sessionId),
+  })
+
+  try {
+    const first = store.startRecording({
+      sourceSessionId: 'session-1',
+      triggerMessageId: 'message-1',
+    })
+    const second = store.startRecording({
+      sourceSessionId: 'session-1',
+      triggerMessageId: 'message-2',
+    })
+
+    first.appendDelta('old execution')
+    second.appendDelta('new execution')
+    first.appendEvent({ type: 'state', payload: { kind: 'aborted', message: 'superseded' } })
+    second.appendEvent({ type: 'state', payload: { kind: 'done' } })
+
+    const secondRecording = await second.finalize()
+    const firstRecording = await first.finalize()
+
+    assert.equal(firstRecording?.triggerMessageId, 'message-1')
+    assert.equal(secondRecording?.triggerMessageId, 'message-2')
+    assert.deepEqual(
+      firstRecording ? summarizeRecordingEntries(firstRecording.entries) : [],
+      ['old execution', 'state']
+    )
+    assert.deepEqual(
+      secondRecording ? summarizeRecordingEntries(secondRecording.entries) : [],
+      ['new execution', 'state']
     )
   } finally {
     await rm(dir, { recursive: true, force: true })

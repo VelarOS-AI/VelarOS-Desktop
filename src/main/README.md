@@ -27,7 +27,7 @@
 - `chat/`：聊天应用 façade、执行协调和 chat IPC。
 - `execution/`：execution runtime、solo/team service、事件总线和 execution service。
 - `workspace/`：workspace root/domain/storage/workbench。
-- `system/`：系统 domain、system service、system IPC、system storage。
+- `system/`：系统 domain、system service、system IPC、system storage。`system/storage/commands/ProcessRunner.ts` 是 workspace/system 命令共享的 spawn、输出缓冲、完整日志、超时和后台 pid 解析核心；后台任务由 `system/storage/commands/BackgroundTasks.ts` 持久化，并通过 `system/storage/process/ProcessIdentity.ts` 按 pid + 启动时间校验真实进程。
 - `memory/`、`knowledge/`：main façade 和 runtime provider 注入；核心实现位于 `packages/memory-knowledge`。
 - `model/`：模型配置 IPC/service；provider 实现位于 `packages/model-runtime`。
 - `tools/`：工具注册、分类、本地 builtin/widget/rich-output 工具。
@@ -36,4 +36,3 @@
 ## 阅读建议
 
 先看 `bootstrap/Composition.ts` 理清对象怎么被创建，再看 `chat/ExecutionCoordinator.ts` 和 `execution/domain/ExecutionService.ts` 理清一次用户请求怎么执行。通用 agent loop、模型 runtime、browser runtime、memory/knowledge、workspace/system/browser/office tools 优先去 `packages/*` 看。
-

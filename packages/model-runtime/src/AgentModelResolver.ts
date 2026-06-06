@@ -20,6 +20,7 @@ import {
   DefaultRunProfileSelectionId,
   resolveRunProfilePolicyForRuntime,
 } from '@velaros/core/constants/runProfiles'
+import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentProviderAdapterConfig,
@@ -168,18 +169,9 @@ class AgentModelResolver {
       )
     }
 
-    return this.createRuntime(
-      chatConfig.provider,
-      chatModelResolution.model,
-      chatConfig.apiKey,
-      chatConfig.baseURL,
-      chatConfig.thinkingDepth,
-      chatConfig.runProfile,
-      openRouterConfig,
-      toNullable(chatRuntimeConfig?.adapter),
-      'chat-config',
-      chatResolutionTrace,
-      chatModelFallbackReason
+    throw new AppError(
+      'VALIDATION',
+      '当前聊天 provider 不可用，provider-pool 中没有可用 provider。请启用当前 provider，或在模型设置中启用至少一个可用 fallback provider。'
     )
   }
 

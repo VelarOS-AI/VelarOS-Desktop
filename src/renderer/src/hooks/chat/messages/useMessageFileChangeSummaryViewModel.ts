@@ -9,6 +9,7 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
+  visitFileChangeIdsInToggleOrder,
 } from '@utils/chat/messageFileChangeSummary.utils'
 
 const log = Log.tag('message-file-change-summary')
@@ -150,15 +151,13 @@ export function useMessageFileChangeSummaryViewModel({
     setIsTogglingChanges(true)
 
     try {
-      const changeIds = allRolledBack ? model.changeIds : [...model.changeIds].reverse()
-
-      for (const changeId of changeIds) {
+      await visitFileChangeIdsInToggleOrder(model.changeIds, allRolledBack, async (changeId) => {
         if (allRolledBack) {
           Result.unwrap(await restoreFileChange(sessionId, changeId))
         } else {
           Result.unwrap(await rollbackFileChange(sessionId, changeId))
         }
-      }
+      })
     } catch (error) {
       messageLatest.current.open({
         title: allRolledBack
@@ -220,16 +219,15 @@ export function useMessageFileChangeSummaryViewModel({
       setTogglingEntryKey(entry.key)
 
       try {
-        const rawIds = entry.changeIds
-        const changeIds = entry.rolledBack ? rawIds : [...rawIds].reverse()
+        const restore = !!entry.rolledBack
 
-        for (const changeId of changeIds) {
-          if (entry.rolledBack) {
+        await visitFileChangeIdsInToggleOrder(entry.changeIds, restore, async (changeId) => {
+          if (restore) {
             Result.unwrap(await restoreFileChange(sessionId, changeId))
           } else {
             Result.unwrap(await rollbackFileChange(sessionId, changeId))
           }
-        }
+        })
       } catch (error) {
         messageLatest.current.open({
           title: entry.rolledBack

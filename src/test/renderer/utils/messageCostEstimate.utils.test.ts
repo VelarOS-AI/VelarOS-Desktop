@@ -15,6 +15,7 @@ import {
   estimateAssistantMessageCost,
   estimateSessionCost,
   formatMessageCostEstimate,
+  resolveLatestRuntimeCostModel,
 } from '../../../renderer/src/utils/chat/messageCostEstimate.utils'
 import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
 import { estimateContextUsage } from '../../../shared/utils/contextUsage'
@@ -34,6 +35,9 @@ function createChatMessage(role: ChatMessage['role'], text: string, index: numbe
 }
 
 function createTurnContext(input: {
+  id?: string
+  timestamp?: number
+  turn?: number
   messages: DebugModelMessage[]
   assistantResponse: unknown
   runtimeModel?: Partial<NonNullable<ChatTurnContextSnapshot['roleRuntimeModel']>>
@@ -41,9 +45,9 @@ function createTurnContext(input: {
   const runtimeModel = input.runtimeModel ?? {}
 
   return {
-    id: 'turn-context-1',
-    timestamp: 10,
-    turn: 1,
+    id: input.id ?? 'turn-context-1',
+    timestamp: input.timestamp ?? 10,
+    turn: input.turn ?? 1,
     roleId: 'chat',
     roleLabel: 'Chat',
     roleDescription: '',
@@ -262,4 +266,58 @@ test('assistant message cost resolves AirJelly runtime gateway model ids', () =>
 
   assert.ok(estimate)
   assert.ok(estimate.usd > 0)
+})
+
+test('runtime cost model resolution picks the newest priced context without sorting input', () => {
+  const contexts = [
+    createTurnContext({
+      id: 'older-priced',
+      turn: 1,
+      timestamp: 100,
+      messages: [],
+      assistantResponse: '',
+      runtimeModel: {
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+      },
+    }),
+    createTurnContext({
+      id: 'latest-unpriced',
+      turn: 3,
+      timestamp: 50,
+      messages: [],
+      assistantResponse: '',
+      runtimeModel: {
+        provider: 'openai',
+        model: 'not-priced-model',
+      },
+    }),
+    createTurnContext({
+      id: 'newest-priced',
+      turn: 2,
+      timestamp: 10,
+      messages: [],
+      assistantResponse: '',
+      runtimeModel: {
+        provider: 'anthropic',
+        model: 'claude-sonnet-latest',
+      },
+    }),
+  ]
+
+  const model = resolveLatestRuntimeCostModel({
+    provider: 'openai',
+    model: 'gpt-5.4-mini',
+    turnContexts: contexts,
+  })
+
+  assert.deepEqual(model, {
+    provider: 'anthropic',
+    model: 'claude-sonnet-latest',
+  })
+  assert.deepEqual(contexts.map((context) => context.id), [
+    'older-priced',
+    'latest-unpriced',
+    'newest-priced',
+  ])
 })

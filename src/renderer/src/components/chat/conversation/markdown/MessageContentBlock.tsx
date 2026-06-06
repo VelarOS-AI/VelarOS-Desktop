@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { memo, type ReactElement } from 'react'
 
 import type { ContentBlock, UserActionCardResult } from '@shared/types'
 import {
@@ -118,7 +118,7 @@ function getStructuredBlockRenderer(blockType: string): Nullable<StructuredBlock
   )
 }
 
-export function MessageContentBlock({
+function MessageContentBlockInner({
   block,
   isStreaming,
   autoCollapseThinking = false,
@@ -198,3 +198,7 @@ export function MessageContentBlock({
     />
   )
 }
+
+export const MessageContentBlock = memo(MessageContentBlockInner)
+
+MessageContentBlock.displayName = 'MessageContentBlock'

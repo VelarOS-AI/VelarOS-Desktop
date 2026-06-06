@@ -226,6 +226,11 @@ function fingerprintsEqual(
  * 任一项变化 → `loadFresh` 返回 `null` → {@link ChatContextRetrievalService} `rebuild`。
  */
 class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexStore {
+  private readonly sourceFingerprintReads = new Map<
+    string,
+    Promise<ChatContextRetrievalIndexSourceFingerprint>
+  >()
+
   /** 返回索引文件的存在性、有效性和相对当前会话载荷的新鲜度诊断。 */
   public async getDiagnostics(sessionId: string): Promise<ChatContextRetrievalIndexDiagnostics> {
     const normalizedSessionId = sessionId.trim()
@@ -384,6 +389,19 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     sessionId: string
   ): Promise<ChatContextRetrievalIndexSourceFingerprint> {
     const sessionDir = storagePathService.getSessionWorkspaceDir(sessionId)
+    const pending = this.sourceFingerprintReads.get(sessionDir)
+    if (pending) return pending
+
+    const read = this.computeSourceFingerprint(sessionDir).finally(() => {
+      this.sourceFingerprintReads.delete(sessionDir)
+    })
+    this.sourceFingerprintReads.set(sessionDir, read)
+    return read
+  }
+
+  private async computeSourceFingerprint(
+    sessionDir: string
+  ): Promise<ChatContextRetrievalIndexSourceFingerprint> {
     const payloadRoot = join(sessionDir, PayloadRootDirectoryName)
     const [stateMtimeMs, payloadMtimeMs, payloadFingerprint] = await Promise.all([
       this.readFileMtimeMs(join(sessionDir, ChatSessionStateFileName)),

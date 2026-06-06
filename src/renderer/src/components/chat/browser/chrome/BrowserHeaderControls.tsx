@@ -1,4 +1,14 @@
-import { type FormEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type FormEvent,
+  memo,
+  type MouseEvent,
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -8,7 +18,6 @@ import {
   CaretDownIcon,
   SignOutIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   Button,
@@ -29,11 +38,13 @@ import {
   normalizeBrowserWorkspaceUrls,
   resolveBrowserNavigationInput,
 } from '@utils/browser/browserAddress.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const EmptyBrowserSiteUrls: string[] = []
 
 interface BrowserHeaderControlsProps {
   controller: BrowserPageStageController
@@ -42,9 +53,9 @@ interface BrowserHeaderControlsProps {
   onSelectBrowserSite?: (url: string) => void
 }
 
-export function BrowserHeaderControls({
+function BrowserHeaderControlsInner({
   controller,
-  browserSiteUrls = [],
+  browserSiteUrls = EmptyBrowserSiteUrls,
   isSwitchingBrowserSite = false,
   onSelectBrowserSite,
 }: BrowserHeaderControlsProps): ReactElement {
@@ -78,12 +89,11 @@ export function BrowserHeaderControls({
   )
   const activeSiteKey = getBrowserSiteKey(addressUrl)
   const switchableBrowserSiteUrls = useMemo(
-    () =>
-      savedBrowserSiteUrls.filter((url) => {
-        if (!activeSiteKey) return true
+    () => {
+      if (!activeSiteKey) return savedBrowserSiteUrls
 
-        return getBrowserSiteKey(url) !== activeSiteKey
-      }),
+      return savedBrowserSiteUrls.filter((url) => getBrowserSiteKey(url) !== activeSiteKey)
+    },
     [activeSiteKey, savedBrowserSiteUrls]
   )
   const canOpenSiteMenu =
@@ -98,16 +108,19 @@ export function BrowserHeaderControls({
     }
   }, [fullAddress, isAddressEditing])
 
-  const handleNavigate = (action: BrowserPageNavigationAction): void => {
-    void navigate(action)
-  }
+  const handleNavigate = useCallback(
+    (action: BrowserPageNavigationAction): void => {
+      void navigate(action)
+    },
+    [navigate]
+  )
 
-  const resetAddressDraft = (): void => {
+  const resetAddressDraft = useCallback((): void => {
     setAddressDraft(fullAddress)
     setIsAddressEditing(false)
-  }
+  }, [fullAddress])
 
-  const handleAddressSubmit = (event: FormEvent<HTMLFormElement>): void => {
+  const handleAddressSubmit = useCallback((event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
     if (controlsDisabled) {
@@ -129,9 +142,9 @@ export function BrowserHeaderControls({
     if (nextUrl !== currentUrl) {
       void navigate('goto', nextUrl)
     }
-  }
+  }, [addressDraft, addressUrl, controlsDisabled, navigate, resetAddressDraft])
 
-  const handleAddressFocus = (): void => {
+  const handleAddressFocus = useCallback((): void => {
     if (controlsDisabled) return
 
     setAddressDraft(fullAddress)
@@ -139,7 +152,28 @@ export function BrowserHeaderControls({
     timers.nextFrame(() => addressInputRef.current?.select(), {
       label: 'browser.address.select',
     })
-  }
+  }, [controlsDisabled, fullAddress, timers])
+
+  const handleOpenExternal = useCallback((event: MouseEvent<HTMLButtonElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!externalUrl) return
+
+    window.open(externalUrl, '_blank', 'noopener,noreferrer')
+  }, [externalUrl])
+
+  const handleSelectSavedSite = useCallback((url: string): void => {
+    setSiteMenuOpen(false)
+    onSelectBrowserSite?.(url)
+  }, [onSelectBrowserSite])
+
+  const handleCaptureScreenshot = useCallback((): void => {
+    void captureScreenshot()
+  }, [captureScreenshot])
+
+  const handleExitBrowser = useCallback((): void => {
+    void exitBrowser()
+  }, [exitBrowser])
 
   return (
     <div className={styles.topBarChrome} aria-label={t('browser.stageTitle')}>
@@ -222,13 +256,7 @@ export function BrowserHeaderControls({
               onPointerDown={(event) => {
                 event.stopPropagation()
               }}
-              onClick={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                if (!externalUrl) return
-
-                window.open(externalUrl, '_blank', 'noopener,noreferrer')
-              }}
+              onClick={handleOpenExternal}
             >
               <Text className={styles.addressExternalTooltip}>{t('browser.openExternal')}</Text>
               <ArrowSquareOutIcon className={styles.chromeIcon} />
@@ -286,10 +314,7 @@ export function BrowserHeaderControls({
                 title={url}
                 role="option"
                 aria-selected={false}
-                onClick={() => {
-                  setSiteMenuOpen(false)
-                  onSelectBrowserSite?.(url)
-                }}
+                onClick={() => handleSelectSavedSite(url)}
               >
                 <span className={styles.addressMenuItemText}>
                   <Text className={styles.addressMenuItemLabel}>
@@ -311,9 +336,7 @@ export function BrowserHeaderControls({
           className={cx('chromeActionButton', isCapturing && 'pending')}
           title={t('browser.captureScreenshot')}
           disabled={!browserContext || isCapturing || isExiting || isNavigating}
-          onClick={() => {
-            void captureScreenshot()
-          }}
+          onClick={handleCaptureScreenshot}
         >
           <CameraIcon className={styles.chromeIcon} />
         </IconButton>
@@ -324,9 +347,7 @@ export function BrowserHeaderControls({
           className={cx('chromeActionButton', isExiting && 'pending')}
           title={t('browser.exit')}
           disabled={!browserContext || isExiting}
-          onClick={() => {
-            void exitBrowser()
-          }}
+          onClick={handleExitBrowser}
         >
           <SignOutIcon className={styles.chromeIcon} />
         </IconButton>
@@ -334,3 +355,6 @@ export function BrowserHeaderControls({
     </div>
   )
 }
+
+export const BrowserHeaderControls = memo(BrowserHeaderControlsInner)
+BrowserHeaderControls.displayName = 'BrowserHeaderControls'

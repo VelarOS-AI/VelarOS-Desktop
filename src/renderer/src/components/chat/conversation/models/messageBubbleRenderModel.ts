@@ -328,7 +328,7 @@ export function hasStartedTextAfterSegment(
   segments: MessageRenderSegment[],
   index: number
 ): boolean {
-  return segments.slice(index + 1).some(messageSegmentHasStartedText)
+  return hasLaterMessageSegment(segments, index, messageSegmentHasStartedText)
 }
 
 function messageSegmentHasStartedToolActivity(segment: MessageRenderSegment): boolean {
@@ -339,7 +339,7 @@ export function hasStartedToolActivityAfterSegment(
   segments: MessageRenderSegment[],
   index: number
 ): boolean {
-  return segments.slice(index + 1).some(messageSegmentHasStartedToolActivity)
+  return hasLaterMessageSegment(segments, index, messageSegmentHasStartedToolActivity)
 }
 
 function messageSegmentIsThinking(segment: MessageRenderSegment): boolean {
@@ -355,7 +355,20 @@ export function hasStartedThinkingAfterSegment(
   segments: MessageRenderSegment[],
   index: number
 ): boolean {
-  return segments.slice(index + 1).some(messageSegmentIsThinking)
+  return hasLaterMessageSegment(segments, index, messageSegmentIsThinking)
+}
+
+function hasLaterMessageSegment(
+  segments: MessageRenderSegment[],
+  index: number,
+  predicate: (segment: MessageRenderSegment) => boolean
+): boolean {
+  for (let cursor = index + 1; cursor < segments.length; cursor += 1) {
+    const segment = segments[cursor]
+    if (segment && predicate(segment)) return true
+  }
+
+  return false
 }
 
 export function shouldAutoCollapseThinkingSegment(
@@ -483,21 +496,28 @@ export function buildPreviewItems(
   const imageAttachmentMap = new Map(
     imageAttachments.map((attachment) => [attachment.id, attachment])
   )
+  const previewItems: Array<{
+    id: string
+    src: string
+    alt: string
+    title: string
+    description: string
+  }> = []
 
-  return attachments.flatMap((attachment) => {
-    if (attachment.kind !== 'image') return []
+  for (const attachment of attachments) {
+    if (attachment.kind !== 'image') continue
 
     const imageAttachment = imageAttachmentMap.get(attachment.id)
-    if (!imageAttachment) return []
+    if (!imageAttachment) continue
 
-    return [
-      {
-        id: attachment.id,
-        src: buildImageAttachmentSrc(imageAttachment),
-        alt: attachment.name,
-        title: attachment.name,
-        description: formatAttachmentSize(attachment.size),
-      },
-    ]
-  })
+    previewItems.push({
+      id: attachment.id,
+      src: buildImageAttachmentSrc(imageAttachment),
+      alt: attachment.name,
+      title: attachment.name,
+      description: formatAttachmentSize(attachment.size),
+    })
+  }
+
+  return previewItems
 }

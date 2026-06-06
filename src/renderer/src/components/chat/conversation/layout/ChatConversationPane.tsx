@@ -30,6 +30,10 @@ import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatA
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
 import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRecallGroup'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import {
+  findLatestAssistantConversationMessage,
+  findLatestConversationRecalledMemories,
+} from '@components/chat/conversation/layout/ChatConversationPane.pure'
 import { shouldObserveOlderMessageSentinel } from '@components/chat/conversation/layout/chatConversationScroll.pure'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
@@ -57,8 +61,21 @@ import styles from '@/styles/components/chat/ChatWindow.module.css'
 const cx = StyleUtils.bindCx(styles)
 
 const LiveStatusMinVisibleMs = 900
+const EmptyQueuedMessages: ChatMessage[] = []
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+const EmptyWorkerThreads: ChatWorkerThread[] = []
+const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
+const RuntimeInlineNoticeMessage = {
+  id: 'runtime-inline-notice',
+  role: 'assistant',
+  blocks: [],
+  timestamp: 0,
+} satisfies ChatMessage
 type RuntimeUsageTelemetryEntry = ChatRuntimeState['usageTelemetry'][number]
+
+function getEmptyRuntimeCostContexts(): ChatTurnContextSnapshot[] {
+  return EmptyRuntimeCostContexts
+}
 
 function isRuntimeTimestamp(value: LooseOptional<number>): value is number {
   return isFiniteNumber(value) && value >= 0
@@ -121,6 +138,21 @@ function sumUsageTelemetryReportedCostUsd(
   })
 
   return hasReportedCost ? total : null
+}
+
+function getRuntimeCostContextsForTurn(
+  turnContexts: ChatTurnContextSnapshot[],
+  maxTurn: Nullable<number>
+): ChatTurnContextSnapshot[] {
+  if (!isPresent(maxTurn)) return turnContexts
+
+  for (let index = 0; index < turnContexts.length; index += 1) {
+    const context = turnContexts[index]
+    if (context && context.turn > maxTurn)
+      return turnContexts.filter((item) => item.turn <= maxTurn)
+  }
+
+  return turnContexts
 }
 
 export interface ChatConversationState {
@@ -431,6 +463,11 @@ function createWorkerThreadMessages(
 
 type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
 
+interface WorkerThreadDagViewModel {
+  dagThreads: ChatWorkerThread[]
+  threadIndexById: ReadonlyMap<string, number>
+}
+
 function resolveWorkerThreadLayoutKind(count: number): WorkerThreadLayoutKind {
   switch (count) {
     case 0:
@@ -445,13 +482,26 @@ function resolveWorkerThreadLayoutKind(count: number): WorkerThreadLayoutKind {
   }
 }
 
-function formatWorkerThreadDagList(items: string[], emptyLabel: string): string {
+function formatWorkerThreadDagList(items: readonly string[], emptyLabel: string): string {
   return !items.isEmpty ? items.join(', ') : emptyLabel
 }
 
 function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Nullable<ReactElement> {
   const { t } = useI18n()
-  const dagThreads = threads.filter((thread) => !!thread.dag)
+  const { dagThreads, threadIndexById } = useMemo<WorkerThreadDagViewModel>(() => {
+    const dagThreads: ChatWorkerThread[] = []
+    const threadIndexById = new Map<string, number>()
+
+    threads.forEach((thread, index) => {
+      threadIndexById.set(thread.threadId, index)
+      if (thread.dag) dagThreads.push(thread)
+    })
+
+    return {
+      dagThreads,
+      threadIndexById,
+    }
+  }, [threads])
 
   if (dagThreads.isEmpty) return null
 
@@ -460,9 +510,7 @@ function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Null
       <div className={styles.workerThreadDagTitle}>{t('chat.workerThreadDagTitle')}</div>
       <div className={styles.workerThreadDagNodes}>
         {dagThreads.map((thread) => {
-          const threadIndex = threads.findIndex(
-            (candidate) => candidate.threadId === thread.threadId
-          )
+          const threadIndex = threadIndexById.get(thread.threadId) ?? 0
           const displayName = formatWorkerThreadDisplayName(thread, Math.max(threadIndex, 0), t)
           const dependencies = thread.dag?.dependencies ?? []
           const inputs = thread.dag?.inputs ?? []
@@ -645,7 +693,7 @@ function WorkerThreadPanel({
                         activeWorkspaceRoot={activeWorkspaceRoot}
                         workspaceRoots={workspaceRoots}
                         billingModel={null}
-                        getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
+                        getRuntimeCostContexts={getEmptyRuntimeCostContexts}
                         onOpenBrowserLink={onOpenBrowserLink}
                         onOpenFileChange={onOpenFileChange}
                         onReviewFileChanges={onReviewFileChanges}
@@ -690,10 +738,10 @@ export function ChatConversationPane({
   const {
     sessionId,
     messages,
-    queuedMessages = [],
+    queuedMessages = EmptyQueuedMessages,
     messageRunMarkers,
-    turnContexts = [],
-    workerThreads = [],
+    turnContexts = EmptyRuntimeCostContexts,
+    workerThreads = EmptyWorkerThreads,
     runtime,
     isStreaming,
     streamingAssistantMessageId,
@@ -704,7 +752,7 @@ export function ChatConversationPane({
     runningLabel,
     activeWorkspaceRoot,
     workspaceSourceRoot,
-    workspaceRoots = [],
+    workspaceRoots = EmptyWorkspaceRoots,
     billingModel = null,
     hasOlderMessages = false,
     isLoadingOlderMessages = false,
@@ -845,9 +893,7 @@ export function ChatConversationPane({
   }, [messageRunMarkerMap, messages])
   const runtimeCostContextMap = useMemo(() => {
     const nextMap = new Map<string, ChatTurnContextSnapshot[]>()
-    const latestAssistantMessage = [...messages]
-      .reverse()
-      .find((message) => message.role === 'assistant')
+    const latestAssistantMessage = findLatestAssistantConversationMessage(messages)
 
     if (!latestAssistantMessage || turnContexts.length === 0) return nextMap
 
@@ -860,9 +906,7 @@ export function ChatConversationPane({
           : isPositiveNumber(runtime.activeTurn)
             ? runtime.activeTurn
             : null
-    const latestRunContexts = !isPresent(maxTurn)
-      ? turnContexts
-      : turnContexts.filter((context) => context.turn <= maxTurn)
+    const latestRunContexts = getRuntimeCostContextsForTurn(turnContexts, maxTurn)
 
     if (latestRunContexts.length > 0) {
       nextMap.set(latestAssistantMessage.id, latestRunContexts)
@@ -870,16 +914,10 @@ export function ChatConversationPane({
 
     return nextMap
   }, [messageRunMarkerMap, messages, runtime.activeTurn, runtime.completedTurns, turnContexts])
-  const latestRecalledMemories = useMemo(() => {
-    const sortedContexts = [...turnContexts].sort(
-      (left, right) => right.turn - left.turn || right.timestamp - left.timestamp
-    )
-    const latestContext = sortedContexts.find(
-      (context) => !(context.recalledMemories ?? []).isEmpty
-    )
-
-    return latestContext?.recalledMemories ?? []
-  }, [turnContexts])
+  const latestRecalledMemories = useMemo(
+    () => findLatestConversationRecalledMemories(turnContexts),
+    [turnContexts]
+  )
   const { planUpdateIndexByToolCallId, latestPlanUpdateToolCallId } = useMemo(() => {
     const nextMap = new Map<string, number>()
     let planUpdateIndex = 0
@@ -1118,6 +1156,47 @@ export function ChatConversationPane({
     runtime.stickyDockItems,
     sessionId,
   ])
+  const getTranscriptQuestionMessage = useCallback(
+    (message: ChatMessage) => toNullable(assistantQuestionMap.get(message.id)),
+    [assistantQuestionMap]
+  )
+  const getTranscriptIsGuidedInput = useCallback(
+    (message: ChatMessage) => guidedInputMessageIds.has(message.id),
+    [guidedInputMessageIds]
+  )
+  const getTranscriptIsStreaming = useCallback(
+    (message: ChatMessage) => isStreaming && message.id === streamingAssistantMessageId,
+    [isStreaming, streamingAssistantMessageId]
+  )
+  const getTranscriptRunMarker = useCallback(
+    (message: ChatMessage) => toNullable(messageRunMarkerMap.get(message.id)),
+    [messageRunMarkerMap]
+  )
+  const getTranscriptInlineNotice = useCallback(
+    (message: ChatMessage) => (message.id === inlineNoticeMessageId ? inlineNotice : null),
+    [inlineNotice, inlineNoticeMessageId]
+  )
+  const getTranscriptRuntimeCostContexts = useCallback(
+    (message: ChatMessage) =>
+      runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts,
+    [runtimeCostContextMap]
+  )
+  const getTranscriptGoalCompletionSummary = useCallback(
+    (message: ChatMessage) => toNullable(goalCompletionSummaryByMessageId.get(message.id)),
+    [goalCompletionSummaryByMessageId]
+  )
+  const getTranscriptCanCreateBranch = useCallback(
+    (message: ChatMessage) =>
+      !!onCreateSessionBranch &&
+      !!workspaceSourceRoot &&
+      canRewindToMessage &&
+      message.id === latestCompletedAssistantMessageId,
+    [canRewindToMessage, latestCompletedAssistantMessageId, onCreateSessionBranch, workspaceSourceRoot]
+  )
+  const handleTranscriptCreateBranch = useCallback(
+    (_messageId: string, name: string) => onCreateSessionBranch?.(name),
+    [onCreateSessionBranch]
+  )
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
@@ -1153,15 +1232,11 @@ export function ChatConversationPane({
               sessionId={sessionId}
               className={styles.messageSequence}
               itemClassName={styles.messageListItemContain}
-              getQuestionMessage={(message) => toNullable(assistantQuestionMap.get(message.id))}
-              getIsGuidedInput={(message) => guidedInputMessageIds.has(message.id)}
-              getIsStreaming={(message) =>
-                isStreaming && message.id === streamingAssistantMessageId
-              }
-              getRunMarker={(message) => toNullable(messageRunMarkerMap.get(message.id))}
-              getInlineNotice={(message) =>
-                message.id === inlineNoticeMessageId ? inlineNotice : null
-              }
+              getQuestionMessage={getTranscriptQuestionMessage}
+              getIsGuidedInput={getTranscriptIsGuidedInput}
+              getIsStreaming={getTranscriptIsStreaming}
+              getRunMarker={getTranscriptRunMarker}
+              getInlineNotice={getTranscriptInlineNotice}
               showToolDetails
               hidePlanToolBlocks={!!activeDockPlanBlock}
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
@@ -1169,22 +1244,13 @@ export function ChatConversationPane({
               activeWorkspaceRoot={activeWorkspaceRoot}
               workspaceRoots={workspaceRoots}
               billingModel={billingModel}
-              getRuntimeCostContexts={(message) =>
-                runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts
-              }
-              getGoalCompletionSummary={(message) =>
-                toNullable(goalCompletionSummaryByMessageId.get(message.id))
-              }
+              getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
+              getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
               onReviewFileChanges={onReviewFileChanges}
-              getCanCreateBranch={(message) =>
-                !!onCreateSessionBranch &&
-                !!workspaceSourceRoot &&
-                canRewindToMessage &&
-                message.id === latestCompletedAssistantMessageId
-              }
-              onCreateBranch={(_messageId, name) => onCreateSessionBranch?.(name)}
+              getCanCreateBranch={getTranscriptCanCreateBranch}
+              onCreateBranch={handleTranscriptCreateBranch}
               activeUserActionCardIds={activeUserActionCardIds}
               onResolveUserActionCard={resolveUserActionCard}
               onRewindToMessage={onRewindToMessage}
@@ -1205,12 +1271,7 @@ export function ChatConversationPane({
             {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
             {!inlineNoticeMessageId && inlineNotice && (
               <MessageBubble
-                message={{
-                  id: 'runtime-inline-notice',
-                  role: 'assistant',
-                  blocks: [],
-                  timestamp: Date.now(),
-                }}
+                message={RuntimeInlineNoticeMessage}
                 sessionId={sessionId}
                 browserScreenshotDisplayMode={browserScreenshotDisplayMode}
                 inlineNotice={inlineNotice}

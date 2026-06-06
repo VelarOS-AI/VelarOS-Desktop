@@ -1,4 +1,11 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { Text } from '@velaros/ui-foundation/display/Text'
 import { Textarea } from '@velaros/ui-foundation/forms/Textarea'
@@ -164,6 +171,12 @@ export type {
 } from './chatInputTypes'
 
 const cx = StyleUtils.bindCx(styles)
+const EmptyQueuedDrafts: ChatInputQueuedDraft[] = []
+const EmptyBrowserElementSelections: BrowserElementSelection[] = []
+const EmptyPromptFeatures: ChatPromptFeatureId[] = []
+const EmptyAvailableSkills: ChatInputSkillOption[] = []
+const EmptySelectedSkillIds: string[] = []
+const EmptyManualTestPrompts: ChatInputManualTestPromptOption[] = []
 
 function clampChatInputSelection(
   selection: ChatInputSelectionRange,
@@ -211,7 +224,7 @@ export function ChatInput({
   } = control.input
   const { files, onFilesChange } = control.attachments
   const {
-    queuedDrafts = [],
+    queuedDrafts = EmptyQueuedDrafts,
     isQueueDraining = false,
     onQueuedDraftMove,
     onQueuedDraftRemove,
@@ -241,13 +254,13 @@ export function ChatInput({
   // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
     browserControlMode = 'code-first',
-    browserElementSelections = [],
-    lockedPromptFeatures = [],
-    promptFeatures = [],
-    availableSkills = [],
-    selectedSkillIds = [],
-    manualTestPrompts = [],
-    quickPrompts = [],
+    browserElementSelections = EmptyBrowserElementSelections,
+    lockedPromptFeatures = EmptyPromptFeatures,
+    promptFeatures = EmptyPromptFeatures,
+    availableSkills = EmptyAvailableSkills,
+    selectedSkillIds = EmptySelectedSkillIds,
+    manualTestPrompts = EmptyManualTestPrompts,
+    quickPrompts = EmptyManualTestPrompts,
   } = control.features ?? {}
   const {
     onBrowserControlModeChange,
@@ -395,6 +408,13 @@ export function ChatInput({
     closeComposerMenu: () => setComposerMenuOpenState(false),
     onAttachmentLimitViolation: showAttachmentLimitError,
   })
+  const handleHiddenFileInputChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>): void => {
+      handleFileSelect(event.target.files)
+      event.target.value = ''
+    },
+    [handleFileSelect]
+  )
 
   const {
     selectedPromptFeatures,
@@ -453,6 +473,25 @@ export function ChatInput({
 
   useChatInputInsertDraftBridge(textareaRef, valueRef, onValueChangeLatest, timers)
 
+  const handleClearPlanMode = useCallback((): void => {
+    updatePromptFeature('plan', false)
+  }, [updatePromptFeature])
+  const handleClearGoalMode = useCallback((): void => {
+    onGoalModeChange?.(false)
+  }, [onGoalModeChange])
+  const handleEnableAutoMemory = useCallback((): void => {
+    onAutoMemoryEnabledChange?.(true)
+  }, [onAutoMemoryEnabledChange])
+  const handleResetPermissionToLowRisk = useCallback((): void => {
+    onPermissionApprovalModeChange?.('low-risk')
+  }, [onPermissionApprovalModeChange])
+  const handleClearRunProfile = useCallback((): void => {
+    onRunProfileChange?.('auto')
+  }, [onRunProfileChange])
+  const handleResetBrowserControlMode = useCallback((): void => {
+    onBrowserControlModeChange?.('code-first')
+  }, [onBrowserControlModeChange])
+
   function handleTogglePluginFeature(feature: ChatPromptFeatureId): void {
     updatePromptFeature(feature, !selectedPromptFeatures.has(feature))
     setComposerMenuOpenState(false)
@@ -500,7 +539,7 @@ export function ChatInput({
     onStopAvailable: !!onStop,
   })
 
-  function handleStopRequest(): void {
+  const handleStopRequest = useCallback((): void => {
     if (!onStop || stopState.stopButtonDisabled) return
 
     setIsStopPending(true)
@@ -519,7 +558,75 @@ export function ChatInput({
       setIsStopPending(false)
       throw error
     }
-  }
+  }, [onStop, stopState.stopButtonDisabled, timers])
+
+  const handleSendClick = useCallback((): void => {
+    void requestSend()
+  }, [requestSend])
+
+  const toolbarRightChrome = useMemo(
+    () => ({
+      rightActions,
+    }),
+    [rightActions]
+  )
+  const toolbarRightVoice = useMemo(
+    () => ({
+      showVoiceInput,
+      voiceInputLabel,
+      voiceInputTitle,
+      voiceInputDisabled,
+      isVoiceListening,
+      voiceInputSupported,
+      voiceButtonClassName: cx('voiceButton', isVoiceListening && 'listening'),
+      onToggleVoiceInput: handleToggleVoiceInput,
+    }),
+    [
+      handleToggleVoiceInput,
+      isVoiceListening,
+      showVoiceInput,
+      voiceInputDisabled,
+      voiceInputLabel,
+      voiceInputSupported,
+      voiceInputTitle,
+    ]
+  )
+  const toolbarRightSend = useMemo(
+    () => ({
+      showSendButton: !hideSubmit && !isStreaming,
+      sendButtonTitle,
+      canSend,
+      isSubmitting,
+      sendButtonClassName: cx('sendButton', interactionState.sendButtonTone),
+      onSendClick: handleSendClick,
+    }),
+    [
+      canSend,
+      handleSendClick,
+      hideSubmit,
+      interactionState.sendButtonTone,
+      isStreaming,
+      isSubmitting,
+      sendButtonTitle,
+    ]
+  )
+  const toolbarRightStop = useMemo(
+    () => ({
+      showStopButton: stopState.showStopButton,
+      stopButtonLabel: t('chat.stopStreaming'),
+      stopButtonDisabled: stopState.stopButtonDisabled,
+      stopButtonPending: stopState.stopButtonPending,
+      onStop: onStop ? handleStopRequest : undefined,
+    }),
+    [
+      handleStopRequest,
+      onStop,
+      stopState.showStopButton,
+      stopState.stopButtonDisabled,
+      stopState.stopButtonPending,
+      t,
+    ]
+  )
 
   useEffect(() => {
     valueRef.current = value
@@ -554,21 +661,25 @@ export function ChatInput({
     }
   }, [isStopPending, isStreaming])
 
-  const previewItems = imageSourceFiles.flatMap((file, index) => {
-    const src = imagePreviewUrls[index]
+  const previewItems = useMemo(
+    () =>
+      imageSourceFiles.flatMap((file, index) => {
+        const src = imagePreviewUrls[index]
 
-    if (!src) return []
+        if (!src) return []
 
-    return [
-      {
-        id: `${file.name}-${file.size}-${file.lastModified}`,
-        src,
-        alt: file.name,
-        title: file.name,
-        description: formatChatInputFileSize(file.size),
-      },
-    ]
-  })
+        return [
+          {
+            id: `${file.name}-${file.size}-${file.lastModified}`,
+            src,
+            alt: file.name,
+            title: file.name,
+            description: formatChatInputFileSize(file.size),
+          },
+        ]
+      }),
+    [imagePreviewUrls, imageSourceFiles]
+  )
 
   const composerAddMenuChromeInput = {
     disabled: composerDisabled,
@@ -725,21 +836,21 @@ export function ChatInput({
           disabled={composerDisabled}
           canTogglePlanFeature={!!onPromptFeaturesChange}
           planModeActive={selectedPromptFeatures.has('plan')}
-          onClearPlanMode={() => updatePromptFeature('plan', false)}
+          onClearPlanMode={handleClearPlanMode}
           canToggleGoalMode={!!onGoalModeChange}
           goalModeActive={goalMode}
-          onClearGoalMode={() => onGoalModeChange?.(false)}
+          onClearGoalMode={handleClearGoalMode}
           isOrchestratorModeActive={isOrchestratorModeActive}
           showAutoMemoryChip={!!onAutoMemoryEnabledChange}
           autoMemoryEnabled={autoMemoryEnabled}
-          onEnableAutoMemory={() => onAutoMemoryEnabledChange?.(true)}
+          onEnableAutoMemory={handleEnableAutoMemory}
           hasPermissionControl={!!onPermissionApprovalModeChange}
           permissionApprovalMode={permissionApprovalMode}
-          onResetPermissionToLowRisk={() => onPermissionApprovalModeChange?.('low-risk')}
+          onResetPermissionToLowRisk={handleResetPermissionToLowRisk}
           runProfile={runProfile}
-          onClearRunProfile={() => onRunProfileChange?.('auto')}
+          onClearRunProfile={handleClearRunProfile}
           browserControlMode={browserControlMode}
-          onResetBrowserControlMode={() => onBrowserControlModeChange?.('code-first')}
+          onResetBrowserControlMode={handleResetBrowserControlMode}
           browserElementSelections={browserElementSelections}
           onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
           activePluginOptions={activePluginOptions}
@@ -815,10 +926,7 @@ export function ChatInput({
         <ComposerToolbarLeading
           disabled={composerDisabled}
           fileInputRef={fileInputRef}
-          onHiddenFileInputChange={(event) => {
-            handleFileSelect(event.target.files)
-            event.target.value = ''
-          }}
+          onHiddenFileInputChange={handleHiddenFileInputChange}
           showHiddenFileInput={!!onFilesChange}
           canShowComposerMenu={canShowComposerMenu}
           addMenuProps={composerAddMenuProps}
@@ -829,38 +937,11 @@ export function ChatInput({
         />
 
         <ComposerToolbarRight
-          chrome={{ rightActions }}
+          chrome={toolbarRightChrome}
           submitSlot={submitSlot}
-          voice={{
-            showVoiceInput,
-            voiceInputLabel,
-            voiceInputTitle,
-            voiceInputDisabled,
-            isVoiceListening,
-            voiceInputSupported,
-            voiceButtonClassName: cx('voiceButton', isVoiceListening && 'listening'),
-            onToggleVoiceInput: handleToggleVoiceInput,
-          }}
-          send={{
-            showSendButton: !hideSubmit && !isStreaming,
-            sendButtonTitle,
-            canSend,
-            isSubmitting,
-            sendButtonClassName: cx(
-              'sendButton',
-              interactionState.sendButtonTone
-            ),
-            onSendClick: () => {
-              void requestSend()
-            },
-          }}
-          stop={{
-            showStopButton: stopState.showStopButton,
-            stopButtonLabel: t('chat.stopStreaming'),
-            stopButtonDisabled: stopState.stopButtonDisabled,
-            stopButtonPending: stopState.stopButtonPending,
-            onStop: handleStopRequest,
-          }}
+          voice={toolbarRightVoice}
+          send={toolbarRightSend}
+          stop={toolbarRightStop}
         />
       </Inline>
 

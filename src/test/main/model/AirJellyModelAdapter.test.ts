@@ -316,6 +316,49 @@ test('AirJelly Gateway agent-model cache expires by TTL and can be cleared expli
   }
 })
 
+test('AirJelly Gateway aborts agent-model requests when the request timeout elapses', async () => {
+  const originalFetch = globalThis.fetch
+  let observedSignal: AbortSignal | undefined
+
+  globalThis.fetch = (async (_input, init) => {
+    observedSignal = init?.signal ?? undefined
+    return new Promise<Response>((_resolve, reject) => {
+      observedSignal?.addEventListener(
+        'abort',
+        () => reject(observedSignal?.reason ?? new Error('aborted')),
+        { once: true }
+      )
+    })
+  }) as typeof fetch
+
+  try {
+    const client = new AirJellyGatewayClient(
+      {
+        getUserDataPath: () => tmpdir(),
+        getAppVersion: () => 'test',
+      },
+      {
+        configCacheTtlMs: 0,
+        requestTimeoutMs: 5,
+      }
+    )
+    ;(client as any).accessToken = 'test-access'
+
+    await assert.rejects(
+      Promise.race([
+        client.getAgentModelConfig('https://gateway.example.test', 'pro'),
+        new Promise((_resolve, reject) => {
+          setTimeout(() => reject(new Error('client did not abort gateway request')), 50)
+        }),
+      ]),
+      /请求超时|timeout|did not abort/i
+    )
+    assert.equal(observedSignal?.aborted, true)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('AirJelly Gateway clears cached agent-model config when headless session changes', async () => {
   const originalFetch = globalThis.fetch
   const gatewayAuthHeaders: string[] = []

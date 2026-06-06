@@ -3,6 +3,7 @@ import {
   resolveOllamaContextWindow,
   resolveOllamaVisibleChatModels,
 } from '@velaros/core/constants/localModelEnv'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import {
@@ -19,6 +20,10 @@ import type {
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
 
+interface ModelServiceOptions {
+  providerValidationTimeoutMs?: number
+}
+
 interface ProviderValidationRequest {
   /** 用于探活/鉴权的 provider endpoint。 */
   url: string
@@ -27,6 +32,8 @@ interface ProviderValidationRequest {
 }
 
 type HeaderEntry = [string, string]
+
+const DefaultProviderValidationTimeoutMs = 15_000
 
 function optionalHeader(name: string, value: LooseOptional<string>): HeaderEntry[] {
   return isPresent(value) ? [[name, value]] : []
@@ -40,6 +47,14 @@ function optionalHeader(name: string, value: LooseOptional<string>): HeaderEntry
  */
 class ModelService {
   private readonly log = Log.tag('ModelService')
+  private readonly providerValidationTimeoutMs: number
+
+  constructor(options: ModelServiceOptions = {}) {
+    this.providerValidationTimeoutMs = Math.max(
+      1,
+      options.providerValidationTimeoutMs ?? DefaultProviderValidationTimeoutMs
+    )
+  }
 
   /** 返回 provider 可见模型目录；当前来源是本地 preset catalog。 */
   public async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {
@@ -88,10 +103,34 @@ class ModelService {
       manifest.validationKind
     )
 
-    const response = await fetch(validationRequest.url, {
-      method: 'GET',
-      headers: validationRequest.headers,
-    })
+    const timers = new TimerScope({ name: 'ModelService.validateProviderRuntime' })
+    let response: Response
+    try {
+      response = await timers.withTimeout(
+        this.providerValidationTimeoutMs,
+        (signal) =>
+          fetch(validationRequest.url, {
+            method: 'GET',
+            headers: validationRequest.headers,
+            signal,
+          }),
+        {
+          label: `model.provider.validate:${request.provider}`,
+          timeoutMessage: `${getModelProviderManifest(request.provider).label} 校验请求超时`,
+        }
+      )
+    } catch (error) {
+      if (this.isTimeoutOrAbortError(error)) {
+        return {
+          ok: false,
+          message: `${getModelProviderManifest(request.provider).label} 校验请求超时`,
+        }
+      }
+
+      throw error
+    } finally {
+      timers.dispose()
+    }
 
     if (response.ok) return { ok: true, message: null }
 
@@ -221,6 +260,13 @@ class ModelService {
     const url = new URL(`${baseURL}/models`)
     url.searchParams.set('key', apiKey)
     return url.toString()
+  }
+
+  private isTimeoutOrAbortError(error: unknown): boolean {
+    return (
+      error instanceof DOMException &&
+      (error.name === 'AbortError' || error.name === 'TimeoutError')
+    )
   }
 
   /** 把 provider 返回的错误收敛为短消息，避免 UI 展示整段 HTML/JSON。 */

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { memo } from 'react'
 import {
   ArrowUpIcon,
   MicrophoneIcon,
@@ -52,7 +52,7 @@ export interface ComposerToolbarRightProps {
   stop: ComposerToolbarRightStopProps
 }
 
-export function ComposerToolbarRight({
+function ComposerToolbarRightInner({
   chrome: { rightActions },
   submitSlot,
   voice: {
@@ -139,3 +139,6 @@ export function ComposerToolbarRight({
     </Inline>
   )
 }
+
+export const ComposerToolbarRight = memo(ComposerToolbarRightInner)
+ComposerToolbarRight.displayName = 'ComposerToolbarRight'

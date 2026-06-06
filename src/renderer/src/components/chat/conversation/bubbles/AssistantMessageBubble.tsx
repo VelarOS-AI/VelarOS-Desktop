@@ -1,8 +1,9 @@
-import { type ReactElement, useMemo } from 'react'
+import { type ReactElement, useCallback, useMemo } from 'react'
 
 import type {
   ChatMessage,
   ChatProviderId,
+  ContentBlock,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@shared/types'
@@ -41,6 +42,8 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
+const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
 function createPlanAwareToolActivityExclusionPredicate(
   latestPlanUpdateToolCallId?: LooseOptional<string>
@@ -58,6 +61,15 @@ function isPausedRunMarker(runMarker: LooseOptional<ChatMessageRunMarker>): bool
   return runMarker?.status === 'awaiting-confirmation' || runMarker?.status === 'awaiting-input'
 }
 
+function getLastTextSegmentKey(segments: readonly ToolRenderSegment[]): string | undefined {
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index]
+    if (segment?.kind === 'block' && segment.block.type === 'text') return segment.key
+  }
+
+  return undefined
+}
+
 export function AssistantMessageBubble({
   browserScreenshotDisplayMode = 'original',
   message,
@@ -71,9 +83,9 @@ export function AssistantMessageBubble({
   planUpdateIndexByToolCallId,
   latestPlanUpdateToolCallId,
   activeWorkspaceRoot = null,
-  workspaceRoots = [],
+  workspaceRoots = EmptyWorkspaceRoots,
   billingModel = null,
-  runtimeCostContexts = [],
+  runtimeCostContexts = EmptyRuntimeCostContexts,
   goalCompletionSummary = null,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -119,6 +131,10 @@ export function AssistantMessageBubble({
   const blockIndexByRef = useMemo(
     () => new Map(message.blocks.map((block, index) => [block, index])),
     [message.blocks]
+  )
+  const getBlockIndex = useCallback(
+    (block: ContentBlock) => blockIndexByRef.get(block),
+    [blockIndexByRef]
   )
   const questionText = useMemo(
     () => (questionMessage ? extractMessageText(questionMessage) : ''),
@@ -174,17 +190,23 @@ export function AssistantMessageBubble({
       hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
       hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
       streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
-      lastTextSegmentKey: [...nextRenderableSegments]
-        .reverse()
-        .find(
-          (segment): segment is Extract<ToolRenderSegment, { kind: 'block' }> =>
-            segment.kind === 'block' && segment.block.type === 'text'
-        )?.key,
+      lastTextSegmentKey: getLastTextSegmentKey(nextRenderableSegments),
     }
   }, [hidePlanToolBlocks, latestPlanUpdateToolCallId, message, showToolDetails])
   const hasBrowserScreenshotGroup = useMemo(
     () => hasVisibleBrowserScreenshots(visibleBlocks),
     [visibleBlocks]
+  )
+  const activityTrailingElement = useMemo(
+    () =>
+      hasBrowserScreenshotGroup ? (
+        <BrowserScreenshotGroup
+          blocks={visibleBlocks}
+          displayMode={browserScreenshotDisplayMode}
+          sessionId={sessionId}
+        />
+      ) : null,
+    [browserScreenshotDisplayMode, hasBrowserScreenshotGroup, sessionId, visibleBlocks]
   )
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
@@ -209,7 +231,7 @@ export function AssistantMessageBubble({
             runMarker={runMarker}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
-            getBlockIndex={(block) => blockIndexByRef.get(block)}
+            getBlockIndex={getBlockIndex}
             formatPathForDisplay={formatMessagePathForDisplay}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenWorkspacePath={openPathInLight}
@@ -217,15 +239,7 @@ export function AssistantMessageBubble({
             onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
             goalCompletionSummary={goalCompletionSummary}
-            activityTrailingElement={
-              hasBrowserScreenshotGroup ? (
-                <BrowserScreenshotGroup
-                  blocks={visibleBlocks}
-                  displayMode={browserScreenshotDisplayMode}
-                  sessionId={sessionId}
-                />
-              ) : null
-            }
+            activityTrailingElement={activityTrailingElement}
           />
 
           {!isStreaming && (

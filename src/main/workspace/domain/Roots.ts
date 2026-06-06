@@ -186,7 +186,6 @@ class WorkspaceRootService {
       targetState.branchManagedRoot = null
       targetState.roots = this.mergeRoots(targetState.roots, activeRootOverride)
       targetState.activeRoot = activeRootOverride
-      this.authorizeWorkspaceRoot(targetState, activeRootOverride)
     }
   }
 
@@ -326,9 +325,7 @@ class WorkspaceRootService {
     const state = this.getCurrentState(sessionId)
     const resolvedPath = this.resolveWorkspaceRootPath(sessionId, path)
     const candidates = [
-      state.sessionRoot,
-      state.activeRoot,
-      ...state.roots,
+      ...this.listWorkspaceAuthorizationRoots(state),
       ...state.switchAuthorizedRoots,
       ...state.mutationAuthorizedRoots,
     ]
@@ -386,7 +383,7 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
-      this.isPathInSessionWorkspace(sessionId, resolvedPath) ||
+      this.hasWorkspaceAuthorizationInRoots(state, resolvedPath) ||
       state.switchAuthorizedRoots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
     )
   }
@@ -402,7 +399,7 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
-      this.isPathInSessionWorkspace(sessionId, resolvedPath) ||
+      this.hasWorkspaceAuthorizationInRoots(state, resolvedPath) ||
       state.mutationAuthorizedRoots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
     )
   }
@@ -457,7 +454,6 @@ class WorkspaceRootService {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
-    this.authorizeWorkspaceRoot(state, resolvedPath)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged()
     return roots
@@ -468,6 +464,7 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     state.roots = state.roots.filter((rootPath) => rootPath !== resolvedPath)
+    this.revokeWorkspaceAuthorizationScope(state, resolvedPath)
 
     if (state.activeRoot === resolvedPath) {
       state.activeRoot = state.roots[0] ?? state.sessionRoot
@@ -492,7 +489,6 @@ class WorkspaceRootService {
     }
     state.branchManagedRoot = resolvedPath
     state.activeRoot = resolvedPath
-    this.authorizeWorkspaceRoot(state, resolvedPath)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged()
     return roots
@@ -516,7 +512,6 @@ class WorkspaceRootService {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
-    this.authorizeWorkspaceRoot(state, resolvedPath)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged()
     return roots
@@ -603,17 +598,51 @@ class WorkspaceRootService {
     }
   }
 
-  /** 撤销某受管 worktree 根的切换/写入授权（分支删除或切走时使用）。 */
+  /** 撤销某受管 worktree 根的显式切换/写入授权（分支删除或切走时使用）。 */
   private revokeManagedRootAuthorization(
     state: WorkspaceSessionState,
     managedPath: string
   ): void {
-    state.switchAuthorizedRoots = state.switchAuthorizedRoots.filter(
-      (rootPath) => resolve(rootPath) !== managedPath
+    this.revokeWorkspaceAuthorizationScope(state, managedPath)
+  }
+
+  /**
+   * 注册 root 与执行期 root 是授权事实来源，`switch/mutationAuthorizedRoots`
+   * 只保存额外授权范围，避免 removeRoot 后残留重复状态。
+   */
+  private listWorkspaceAuthorizationRoots(state: WorkspaceSessionState): string[] {
+    return [
+      state.sessionRoot,
+      ...state.roots,
+      state.branchManagedRoot,
+      state.executionRootOverride,
+      state.sandboxRootOverride,
+    ]
+      .filter((rootPath): rootPath is string => !!rootPath)
+      .map((rootPath) => resolve(rootPath))
+      .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
+  }
+
+  private hasWorkspaceAuthorizationInRoots(
+    state: WorkspaceSessionState,
+    resolvedPath: string
+  ): boolean {
+    return this.listWorkspaceAuthorizationRoots(state).some((rootPath) =>
+      this.isSameOrChild(rootPath, resolvedPath)
     )
-    state.mutationAuthorizedRoots = state.mutationAuthorizedRoots.filter(
-      (rootPath) => resolve(rootPath) !== managedPath
-    )
+  }
+
+  /** 移除指定 root 范围内的额外授权；注册 root 本身由 roots/branch state 动态提供。 */
+  private revokeWorkspaceAuthorizationScope(
+    state: WorkspaceSessionState,
+    path: string
+  ): void {
+    const resolvedPath = resolve(path)
+    const keepOutsideScope = (rootPath: string): boolean =>
+      !this.isSameOrChild(resolvedPath, resolve(rootPath))
+
+    state.switchAuthorizedRoots = state.switchAuthorizedRoots.filter(keepOutsideScope)
+    state.mutationAuthorizedRoots = state.mutationAuthorizedRoots.filter(keepOutsideScope)
   }
 
   /** 从父子关系索引中移除指定 session。 */
@@ -766,13 +795,6 @@ class WorkspaceRootService {
       !!state.browserSiteContext &&
       this.isSameOrChild(state.browserSiteContext.workspaceRoot, resolve(path))
     )
-  }
-
-  /** 将 root 写入切换和修改授权列表。 */
-  private authorizeWorkspaceRoot(state: WorkspaceSessionState, path: string): void {
-    const resolvedPath = resolve(path)
-    state.switchAuthorizedRoots = this.mergeRoots(state.switchAuthorizedRoots, resolvedPath)
-    state.mutationAuthorizedRoots = this.mergeRoots(state.mutationAuthorizedRoots, resolvedPath)
   }
 
   /** 根据 URL 生成浏览器站点专属工作区。 */

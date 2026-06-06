@@ -13,6 +13,7 @@ import { test } from 'bun:test'
 import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
+  visitFileChangeIdsInToggleOrder,
 } from '../../../renderer/src/utils/chat/messageFileChangeSummary.utils'
 import type {
   ChatMessage,
@@ -180,4 +181,21 @@ test('message file change summary keeps display-only snapshots but excludes them
       { path: '/repo/snapshot.ts', changeIds: [] },
     ]
   )
+})
+
+test('file change toggle order restores forward and rolls back backward without mutating ids', async () => {
+  const changeIds = ['change-a', 'change-b', 'change-c']
+  const restored: string[] = []
+  const rolledBack: string[] = []
+
+  await visitFileChangeIdsInToggleOrder(changeIds, true, async (changeId) => {
+    restored.push(changeId)
+  })
+  await visitFileChangeIdsInToggleOrder(changeIds, false, async (changeId) => {
+    rolledBack.push(changeId)
+  })
+
+  assert.deepEqual(restored, ['change-a', 'change-b', 'change-c'])
+  assert.deepEqual(rolledBack, ['change-c', 'change-b', 'change-a'])
+  assert.deepEqual(changeIds, ['change-a', 'change-b', 'change-c'])
 })

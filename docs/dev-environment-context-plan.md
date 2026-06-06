@@ -16,6 +16,8 @@
 - `src/main/system/domain/Service.ts`
   已经是系统级能力总入口，适合继续承接“观测 / 发现 / 推断”。
 - `src/main/system/storage/commands/Runner.ts`
+- `src/main/system/storage/commands/ProcessRunner.ts`
+- `src/main/system/storage/process/ProcessIdentity.ts`
   已经能跑系统级命令，适合承接 `ps` / `lsof` / `df` 等只读采样。
 - `src/main/system/storage/search/Store.ts`
   已经有递归扫描、跳过大目录、限制深度等能力，适合复用到项目扫描。
@@ -37,7 +39,7 @@
 
 1. 进程 / 端口 / 资源的结构化采样：`src/main/system/storage/process/**`。
 2. 项目发现与排序：`src/main/system/storage/Projects.ts`、`src/main/system/domain/Project.ts`。
-3. 命令执行历史和后台任务沉淀：`src/main/system/storage/commands/{Journal,BackgroundTasks}.ts`。
+3. 命令执行历史和后台任务沉淀：`src/main/system/storage/commands/{Journal,BackgroundTasks}.ts`；长期后台任务用 pid + 进程启动时间做身份校验。
 
 仍需继续增强的是证据化推断层：把系统数据和项目数据拼成可解释结论，并把结论稳定注入 Agent 运行态。
 
@@ -183,7 +185,7 @@ MVP 只持久化“对推断有价值的结构化事实”即可：
 
 - 最近失败命令摘要
 - Velar 启动过哪些后台任务
-- 后台任务 cwd / pid / logPath 可追溯
+- 后台任务 cwd / pid / 进程启动时间 / logPath 可追溯
 - 给后续 active project 推断提供最强证据源之一
 
 ## Phase 1：只读 MVP

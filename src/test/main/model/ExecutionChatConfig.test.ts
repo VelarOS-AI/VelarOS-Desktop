@@ -69,14 +69,13 @@ test('resolveExecutionChatConfig keeps chat runtime when provider is unchanged',
   assert.equal(result.baseURL, 'https://openrouter.ai/api/v1')
 })
 
-test('resolveExecutionChatConfig does not switch to a disabled provider', () => {
-  const result = resolveExecutionChatConfig(openRouterChatConfig, systemRuntimeConfig, {
-    provider: 'anthropic',
-    model: 'claude-sonnet-4-6',
-  })
-
-  assert.equal(result.provider, 'openrouter')
-  assert.equal(result.model, 'openai/gpt-5')
-  assert.equal(result.apiKey, 'openrouter-key')
-  assert.equal(result.baseURL, 'https://openrouter.ai/api/v1')
+test('resolveExecutionChatConfig rejects an explicitly requested disabled provider', () => {
+  assert.throws(
+    () =>
+      resolveExecutionChatConfig(openRouterChatConfig, systemRuntimeConfig, {
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-6',
+      }),
+    /未启用，不能作为本次执行的模型 provider/
+  )
 })

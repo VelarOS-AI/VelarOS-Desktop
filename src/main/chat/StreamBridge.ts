@@ -16,6 +16,12 @@ import { typedIpc } from '../ipc/TypedIpc'
 
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
+interface ChatExecutionDvdRecordingHandle {
+  appendDelta(text: string): void
+  appendEvent(event: ChatStreamEvent): void
+  finalize(): Promise<unknown>
+}
+
 /**
  * {@link ChatStreamBridge} 构造参数。
  */
@@ -34,10 +40,7 @@ interface ChatStreamBridgeOptions {
       triggerMessageId: string
       triggerMessage?: LooseOptional<SerializedMessage>
       metadata?: ChatExecutionDvdMetadata
-    }): void
-    appendDelta(sessionId: string, text: string): void
-    appendEvent(sessionId: string, event: ChatStreamEvent): void
-    finalizeRecording(sessionId: string): Promise<unknown>
+    }): ChatExecutionDvdRecordingHandle
   }
 }
 
@@ -59,6 +62,8 @@ interface ChatStreamBridgeOptions {
  */
 class ChatStreamBridge {
   private readonly log = Log.tag('ChatRuntime')
+  private readonly dvdRecording: Nullable<ChatExecutionDvdRecordingHandle>
+  private dvdRecordingFinalized = false
 
   /** 将 protocol 层错误 payload 转为 renderer 可序列化的 SerializedError。 */
   private readonly serializeError = (payload: {
@@ -71,14 +76,14 @@ class ChatStreamBridge {
 
   constructor(private readonly options: ChatStreamBridgeOptions) {
     chatStreamSnapshotStore.start(options.sourceSessionId)
-    if (options.triggerMessageId) {
-      options.dvdStore?.startRecording({
+    this.dvdRecording = options.triggerMessageId
+      ? toNullable(options.dvdStore?.startRecording({
         sourceSessionId: options.sourceSessionId,
         triggerMessageId: options.triggerMessageId,
         triggerMessage: options.triggerMessage,
         metadata: options.dvdMetadata,
-      })
-    }
+      }))
+      : null
   }
 
   /**
@@ -135,7 +140,7 @@ class ChatStreamBridge {
    * envelope 含 sequence，供 renderer cursor 重连。
    */
   private sendDelta(text: string): void {
-    this.options.dvdStore?.appendDelta(this.options.sourceSessionId, text)
+    this.dvdRecording?.appendDelta(text)
     this.sendToWindow(
       IpcChannel.Chat_StreamDelta,
       chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, text)
@@ -147,19 +152,24 @@ class ChatStreamBridge {
    * terminal 事件会触发 snapshot store 清理计时。
    */
   private sendEvent(event: ChatStreamEvent): void {
-    this.options.dvdStore?.appendEvent(this.options.sourceSessionId, event)
+    this.dvdRecording?.appendEvent(event)
     this.sendToWindow(
       IpcChannel.Chat_StreamEvent,
       chatStreamSnapshotStore.recordEvent(this.options.sourceSessionId, event)
     )
-    if (event.type === 'end') {
-      void this.options.dvdStore?.finalizeRecording(this.options.sourceSessionId).catch((error) => {
-        this.log.warn('failed to finalize execution dvd', {
-          sourceSessionId: this.options.sourceSessionId,
-          error,
-        })
+    if (chatStreamProtocol.isTerminalEvent(event)) this.finalizeDvdRecording()
+  }
+
+  private finalizeDvdRecording(): void {
+    if (!this.dvdRecording || this.dvdRecordingFinalized) return
+
+    this.dvdRecordingFinalized = true
+    void this.dvdRecording.finalize().catch((error) => {
+      this.log.warn('failed to finalize execution dvd', {
+        sourceSessionId: this.options.sourceSessionId,
+        error,
       })
-    }
+    })
   }
 
   /** 窗口未 destroy 时才 send；避免关窗后 IPC 抛错。 */

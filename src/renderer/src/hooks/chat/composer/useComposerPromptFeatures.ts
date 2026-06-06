@@ -27,13 +27,25 @@ interface UseComposerPromptFeaturesResult {
   ) => void
 }
 
+const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
+
 function emitOrderedFeatures(nextFeatures: Set<ChatPromptFeatureId>): ChatPromptFeatureId[] {
   return ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
 }
 
+function buildPromptFeatureSet(
+  promptFeatures: readonly ChatPromptFeatureId[],
+  lockedPromptFeatures: readonly ChatPromptFeatureId[]
+): Set<ChatPromptFeatureId> {
+  const nextFeatures = new Set<ChatPromptFeatureId>()
+  promptFeatures.forEach((feature) => nextFeatures.add(feature))
+  lockedPromptFeatures.forEach((feature) => nextFeatures.add(feature))
+  return nextFeatures
+}
+
 export function useComposerPromptFeatures({
   promptFeatures,
-  lockedPromptFeatures = [],
+  lockedPromptFeatures = EmptyLockedPromptFeatures,
   onPromptFeaturesChange,
 }: UseComposerPromptFeaturesArgs): UseComposerPromptFeaturesResult {
   const lockedPromptFeatureSet = useMemo(
@@ -41,7 +53,7 @@ export function useComposerPromptFeatures({
     [lockedPromptFeatures]
   )
   const selectedPromptFeatures = useMemo(
-    () => new Set<ChatPromptFeatureId>([...promptFeatures, ...lockedPromptFeatures]),
+    () => buildPromptFeatureSet(promptFeatures, lockedPromptFeatures),
     [lockedPromptFeatures, promptFeatures]
   )
 
@@ -63,7 +75,7 @@ export function useComposerPromptFeatures({
 
       if (!enabled && lockedPromptFeatureSet.has(feature)) return
 
-      const nextFeatures = new Set([...promptFeatures, ...lockedPromptFeatures])
+      const nextFeatures = buildPromptFeatureSet(promptFeatures, lockedPromptFeatures)
 
       if (feature === 'office') {
         if (enabled) {
@@ -101,7 +113,7 @@ export function useComposerPromptFeatures({
     (option: ChatInputPromptFeatureGroupOption, enabled: boolean): void => {
       if (!onPromptFeaturesChange) return
 
-      const nextFeatures = new Set([...promptFeatures, ...lockedPromptFeatures])
+      const nextFeatures = buildPromptFeatureSet(promptFeatures, lockedPromptFeatures)
       const touchesOffice = option.featureIds.some((feature: ChatPromptFeatureId) =>
         isOfficePromptFeature(feature),
       )

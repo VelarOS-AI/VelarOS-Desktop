@@ -4,7 +4,6 @@ import type {
   AppLocale,
   ChatAttachmentMeta,
   ChatMessage,
-  ContentBlock,
   SerializedImageAttachment,
   SerializedMessage,
 } from '@shared/types'
@@ -14,12 +13,18 @@ import { translateMessage } from '@/i18n'
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
   if (!message || message.role !== 'user') return ''
 
-  return message.blocks
-    .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
-    .map((block) => block.text.trimEnd())
-    .filter((text) => !text.isBlank)
-    .join('\n\n')
-    .trim()
+  const textBlocks: string[] = []
+
+  for (const block of message.blocks) {
+    if (block.type !== 'text') continue
+
+    const text = block.text.trimEnd()
+    if (text.isBlank) continue
+
+    textBlocks.push(text)
+  }
+
+  return textBlocks.join('\n\n').trim()
 }
 
 export function getChatMessageComposerRestorableAttachments(

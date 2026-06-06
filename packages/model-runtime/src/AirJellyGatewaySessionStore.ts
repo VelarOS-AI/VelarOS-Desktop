@@ -70,15 +70,22 @@ class AirJellyGatewaySessionStore {
   ): AirJellySession {
     const nextSession = this.normalizeAuthResponse(session, previousRefreshToken)
 
-    mkdirSync(dirname(config.sessionCachePath), { recursive: true })
-    writeFileSync(
-      config.sessionCachePath,
-      JSON.stringifyPretty({
-          ...nextSession,
-          saved_at: Math.floor(Date.now() / 1000),
-        }),
-      { mode: 0o600 }
-    )
+    try {
+      mkdirSync(dirname(config.sessionCachePath), { recursive: true })
+      writeFileSync(
+        config.sessionCachePath,
+        JSON.stringifyPretty({
+            ...nextSession,
+            saved_at: Math.floor(Date.now() / 1000),
+          }),
+        { mode: 0o600 }
+      )
+    } catch (error) {
+      this.log.debug('写入 AirJelly 会话缓存失败，继续使用内存 session', {
+        path: config.sessionCachePath,
+        error,
+      })
+    }
 
     return nextSession
   }
@@ -133,7 +140,7 @@ class AirJellyGatewaySessionStore {
     return {
       access_token: accessToken,
       refresh_token: refreshToken,
-      expires_at: Number(candidateRecord.expires_at || 0),
+      expires_at: this.resolveCachedExpiresAt(candidateRecord.expires_at, accessToken),
     }
   }
 
@@ -142,6 +149,13 @@ class AirJellyGatewaySessionStore {
     if (explicitExpiresAt) return explicitExpiresAt
 
     return Math.floor(Date.now() / 1000) + (this.toPositiveInteger(session.expires_in) ?? 3600)
+  }
+
+  private resolveCachedExpiresAt(value: unknown, accessToken: string): number {
+    const explicitExpiresAt = this.toPositiveInteger(value)
+    if (explicitExpiresAt) return explicitExpiresAt
+
+    return accessToken.isBlank ? 0 : 1
   }
 
   private toPositiveInteger(value: unknown): Nullable<number> {

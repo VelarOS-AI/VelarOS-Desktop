@@ -30,6 +30,25 @@ export interface MessageFileChangeSummaryModel {
   totalRemoved: number
 }
 
+export async function visitFileChangeIdsInToggleOrder(
+  changeIds: readonly string[],
+  restore: boolean,
+  visit: (changeId: string) => Promise<void>
+): Promise<void> {
+  if (restore) {
+    for (const changeId of changeIds) {
+      await visit(changeId)
+    }
+    return
+  }
+
+  for (let index = changeIds.length - 1; index >= 0; index -= 1) {
+    const changeId = changeIds[index]
+    if (isUndefined(changeId)) continue
+    await visit(changeId)
+  }
+}
+
 function readChangeDescriptor(
   value: any,
   toolCallId: string

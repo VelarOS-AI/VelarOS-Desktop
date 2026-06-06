@@ -157,7 +157,7 @@ test('session full access auto-approves high-risk confirmations', async () => {
     {
       approved: true,
       message: null,
-      autoApproved: false,
+      autoApproved: true,
     }
   )
   assert.equal(await context.execution?.awaitUserInput('actual question'), 'user answer')
@@ -494,7 +494,7 @@ test('workspace root admission is auto-approved without a global notice in full 
   })
 
   assert.equal(decision.approved, true)
-  assert.equal(decision.autoApproved, false)
+  assert.equal(decision.autoApproved, true)
   assert.equal(decision.switched, true)
   assert.equal(decision.workspaceAutoApprovalNotice ?? null, null)
   assert.deepEqual(calls, ['set-active'])
