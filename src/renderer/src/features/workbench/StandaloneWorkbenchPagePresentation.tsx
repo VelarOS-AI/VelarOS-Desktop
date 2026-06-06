@@ -24,7 +24,7 @@ import {
   IconButton,
   Paragraph,
   Title,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
 import { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'

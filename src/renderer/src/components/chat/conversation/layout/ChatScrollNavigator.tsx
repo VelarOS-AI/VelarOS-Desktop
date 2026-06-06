@@ -6,7 +6,7 @@ import {
   CaretUpIcon,
 } from '@phosphor-icons/react'
 
-import { IconButton } from '@velaros/ui-foundation'
+import { IconButton } from '@velaros/ui'
 
 import { useEventListener } from '@hooks/generic'
 import { useRafSchedule } from '@hooks/ui/useRafSchedule'

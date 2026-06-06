@@ -553,7 +553,7 @@ class WorkspaceRootService {
   /** 优先使用 AsyncLocalStorage 当前状态，其次按 sessionId 查找，最后返回 detached 状态。 */
   private getCurrentState(sessionId?: string): WorkspaceSessionState {
     const contextState = this.contextStorage.getStore()
-    if (contextState) return contextState
+    if (contextState && (!sessionId || contextState.sessionId === sessionId)) return contextState
 
     if (sessionId) return this.ensureSessionState(sessionId)
 

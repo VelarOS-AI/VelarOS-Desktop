@@ -16,6 +16,7 @@ import type { MemoryVectors } from '../storage'
 import { memoryQueryHelper, type RankedMemoryCandidate } from './QueryHelper'
 
 const log = logRuntime.tag('MemoryQuery')
+const MemoryAccessTouchThrottleMs = 60_000
 
 /**
  * 记忆查询服务。
@@ -24,6 +25,8 @@ const log = logRuntime.tag('MemoryQuery')
  * 向量搜索失败时会降级为纯文本结果。
  */
 export class MemoryQuery {
+  private readonly lastTouchedAtByMemoryId = new Map<string, number>()
+
   constructor(
     private readonly repository: MemoryRepo,
     private readonly embeddingService: Embeddings,
@@ -37,7 +40,7 @@ export class MemoryQuery {
       throw new AppError('NOT_FOUND', `未找到记忆：${id}`)
     }
 
-    this.repository.touchMemories([id], Date.now())
+    this.touchMemories([id], Date.now())
     return memory
   }
 
@@ -195,7 +198,7 @@ export class MemoryQuery {
 
     if (rankedCandidates.isEmpty) return []
 
-    this.repository.touchMemories(
+    this.touchMemories(
       rankedCandidates.map((candidate) => candidate.memoryId),
       now
     )
@@ -213,5 +216,16 @@ export class MemoryQuery {
         }
       })
       .compact()
+  }
+
+  private touchMemories(memoryIds: string[], now: number): void {
+    const touchableIds = memoryIds.filter((id) => {
+      const lastTouchedAt = this.lastTouchedAtByMemoryId.get(id) ?? 0
+      return now - lastTouchedAt >= MemoryAccessTouchThrottleMs
+    })
+    if (touchableIds.isEmpty) return
+
+    this.repository.touchMemories(touchableIds, now)
+    touchableIds.forEach((id) => this.lastTouchedAtByMemoryId.set(id, now))
   }
 }

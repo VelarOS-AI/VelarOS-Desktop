@@ -10,7 +10,7 @@ import nodePath from 'node:path'
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 
 
-export const NonTransactionalWorkspaceWriteCapability = {
+export const RefactorWorkspaceTransactionCapability = {
   effectKind: 'write',
   readScopes: ['workspace'],
   writeScopes: ['workspace'],
@@ -18,13 +18,14 @@ export const NonTransactionalWorkspaceWriteCapability = {
   workspace: {
     requiresActiveProject: true,
     requiresWorkspaceSwitchForExternalCwd: true,
-    mutation: 'non-transactional',
+    mutation: 'transaction-batch',
     arbitraryRead: true,
   },
   concurrency: 'unsafe',
-  phaseHints: [],
-  reason: 'legacy non-transactional workspace refactor wrapper',
+  phaseHints: ['Mutate'],
+  reason: 'workspace refactor transaction',
 } satisfies ToolCapabilitySchema
+
 
 // ---------------------------------------------------------------------------
 // Helpers

@@ -24,9 +24,8 @@ class WorkspaceVerificationService {
   /**
    * 执行验证计划。
    *
-   * `abortSignal` 在每条命令之间被检查：父执行被取消后，剩余命令会被跳过，
-   * `stoppedEarly` 设为 true。已经在跑的命令仍会跑完
-   * （CommandRunner 暂未支持 mid-flight kill；这里只防止"取消后还在烧后续命令"）。
+   * `abortSignal` 会传入当前命令；父执行被取消后，正在运行的命令会被终止，
+   * 剩余命令会被跳过，`stoppedEarly` 设为 true。
    */
   public async runVerificationPlan(
     options: WorkspaceRunVerificationOptions = {},
@@ -43,12 +42,16 @@ class WorkspaceVerificationService {
         stoppedEarly = true
         break
       }
-      const result = await this.commandRunner.runCommand(suggestion.command)
+      const result = await this.commandRunner.runCommand(suggestion.command, {}, false, abortSignal)
       steps.push({ suggestion, result })
       overallStatus = this.mergeStatus(overallStatus, result.verification.status)
       if (
         (options.stopOnFailure ?? true) &&
-        (result.verification.status === 'failed' || result.verification.status === 'timed-out')
+        (
+          result.verification.status === 'aborted' ||
+          result.verification.status === 'failed' ||
+          result.verification.status === 'timed-out'
+        )
       ) {
         stoppedEarly = true
         break
@@ -102,6 +105,7 @@ class WorkspaceVerificationService {
   }
 
   private mergeStatus(current: WorkspaceVerificationStatus, next: WorkspaceVerificationStatus): WorkspaceVerificationStatus {
+    if (current === 'aborted' || next === 'aborted') return 'aborted'
     if (current === 'timed-out' || next === 'timed-out') return 'timed-out'
     if (current === 'failed' || next === 'failed') return 'failed'
     if (current === 'unknown') return next

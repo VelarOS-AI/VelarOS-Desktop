@@ -23,8 +23,8 @@ const RuntimeSourceRoots = [
   'packages/model-runtime/src',
   'packages/office-tools/src',
   'packages/system-tools/src',
-  'packages/ui-foundation/src',
-  'packages/ui-velar/src',
+  'packages/ui/src',
+  'packages/ui/src',
   'packages/workspace/src',
 ]
 

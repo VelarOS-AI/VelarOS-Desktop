@@ -7,8 +7,8 @@ import {
   type SelectOption,
   Text,
   Textarea,
-} from '@velaros/ui-foundation'
-import { SettingsCard } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { SettingsCard } from '@velaros/ui'
 
 import type { TeamModelProviderTarget, ThinkingDepth } from '@shared/types'
 

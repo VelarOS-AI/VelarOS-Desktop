@@ -21,7 +21,7 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
-import { BubbleTooltip, IconButton, Link } from '@velaros/ui-foundation'
+import { BubbleTooltip, IconButton, Link } from '@velaros/ui'
 
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@shared/types'
 import type { ChatMessageRunMarker } from '@hooks/chat'

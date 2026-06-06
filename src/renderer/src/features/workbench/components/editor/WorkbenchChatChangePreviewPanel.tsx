@@ -7,7 +7,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { FileTypeIcon, IconButton, ScrollArea, Text } from '@velaros/ui-foundation'
+import { FileTypeIcon, IconButton, ScrollArea, Text } from '@velaros/ui'
 
 import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
 import {

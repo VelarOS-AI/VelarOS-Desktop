@@ -362,6 +362,37 @@ test('ToolExecutionPolicy executes office tools without redundant session catego
   assert.deepEqual(messages, [])
 })
 
+test('ToolExecutionPolicy skips session category approval when execution API is unavailable', async () => {
+  const registry = new ToolRegistry()
+  let executed = false
+  registry.register(
+    'create_word_document',
+    createTool(async () => {
+      executed = true
+      return { path: 'out/a.docx' }
+    }),
+    'office'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  ;(policy as any).sessionApprovalToolCategories.add('office')
+
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-1',
+    toolName: 'create_word_document',
+    args: {},
+    baseContext: createContext({ execution: null }),
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(decision.allowed, true)
+  if (!decision.allowed) throw new Error('expected office tool to prepare')
+
+  const output = await policy.executePrepared(decision.prepared, {}, 'create_word_document')
+
+  assert.equal(executed, false)
+  assert.equal((output as { skipped?: boolean }).skipped, true)
+  assert.match(String((output as { message?: string }).message), /不支持会话级工具类别授权/)
+})
+
 test('ToolExecutionPolicy denies missing or system-disabled tools before execution', () => {
   const registry = new ToolRegistry()
   registry.register(

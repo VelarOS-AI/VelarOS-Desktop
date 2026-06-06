@@ -30,19 +30,15 @@
       "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
-      "@velaros/ui-foundation": ["./packages/ui-foundation/src/index.ts"],
-      "@velaros/ui-foundation/*": ["./packages/ui-foundation/src/*"],
-      "@velaros/ui-velar": ["./packages/ui-velar/src/index.ts"],
-      "@velaros/ui-velar/*": ["./packages/ui-velar/src/*"]
+      "@velaros/ui": ["./packages/ui/src/index.ts"],
+      "@velaros/ui/*": ["./packages/ui/src/*"]
     }
   },
   "include": [
     "src/renderer/src/**/*.ts",
     "src/renderer/src/**/*.tsx",
-    "packages/ui-foundation/src/**/*.ts",
-    "packages/ui-foundation/src/**/*.tsx",
-    "packages/ui-velar/src/**/*.ts",
-    "packages/ui-velar/src/**/*.tsx",
+    "packages/ui/src/**/*.ts",
+    "packages/ui/src/**/*.tsx",
     "packages/core/src/**/*.ts",
     "packages/ipc/src/**/*.ts",
     "src/preload/index.d.ts",

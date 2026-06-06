@@ -15,8 +15,8 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { Button, Input, Select, type SelectOption } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+import { Button, Input, Select, type SelectOption } from '@velaros/ui'
+import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import type { ChatProviderId } from '@shared/types'
 

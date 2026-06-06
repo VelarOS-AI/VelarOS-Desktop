@@ -1,7 +1,7 @@
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 
-import { Text } from '@velaros/ui-foundation'
+import { Text } from '@velaros/ui'
 
 import { useInterval } from '@hooks/generic'
 import {

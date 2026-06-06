@@ -61,8 +61,6 @@ interface WorkspaceMutationAuthorizationInput {
   operation: string
   targetPath?: LooseOptional<string>
   activate?: boolean
-  /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧调用方。 */
-  allowOperationScope?: boolean
 }
 
 interface WorkspaceAuthorizationDecision {

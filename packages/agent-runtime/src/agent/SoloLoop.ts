@@ -391,7 +391,7 @@ class SoloStreamLoop<
         hardCap: SoloLoopMaxTurnsHardCap,
         history: args.history,
         windDownInjected,
-        turnCapDisabled: isTrue(args.config.goalMode),
+        turnCapDisabled: resolveTurnCapDisabled(args.config),
         log: this.log,
       })
       windDownInjected = windDown.windDownInjected
@@ -664,7 +664,7 @@ class SoloStreamLoop<
             windDownInjected,
             postWindDownTurns,
             hardCap: SoloLoopMaxTurnsHardCap,
-            turnCapDisabled: isTrue(args.config.goalMode),
+            turnCapDisabled: resolveTurnCapDisabled(args.config),
             events: args.events,
             log: this.log,
           })
@@ -721,6 +721,10 @@ class SoloStreamLoop<
     }
   }
 
+}
+
+function resolveTurnCapDisabled(_config: Pick<AgentConfig, 'goalMode'>): boolean {
+  return false
 }
 
 export { SoloStreamLoop }

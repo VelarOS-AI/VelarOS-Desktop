@@ -51,6 +51,20 @@ class ProcessIdentityStore implements BackgroundTaskProcessController {
   }
 
   public terminate(pid: number, signal: NodeJS.Signals): void {
+    const killPid = platformCompatibility.getProcessKillPid(pid)
+    try {
+      process.kill(killPid, signal)
+      return
+    } catch (error) {
+      if (killPid === pid) throw error
+      log.debug('终止后台进程组失败，回退到进程 pid', {
+        pid,
+        killPid,
+        signal,
+        error,
+      })
+    }
+
     process.kill(pid, signal)
   }
 

@@ -2,8 +2,8 @@ import React, { memo, useCallback, useEffect, useState } from 'react'
 import { SpinnerGapIcon, StopIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
 
-import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
-import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui-velar'
+import { Paragraph, Stack, Text } from '@velaros/ui'
+import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'

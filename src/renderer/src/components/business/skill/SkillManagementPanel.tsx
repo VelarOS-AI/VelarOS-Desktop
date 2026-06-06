@@ -7,8 +7,8 @@ import {
   type DataTablePaginationConfig,
   Stack,
   Switch,
-} from '@velaros/ui-foundation'
-import { BusinessDataTable } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { BusinessDataTable } from '@velaros/ui'
 
 import { useSettingsTabTableViewportLayout } from '@hooks/settings/useSettingsTabTableViewportLayout'
 import { useI18n } from '@/i18n'

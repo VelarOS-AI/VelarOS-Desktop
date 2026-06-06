@@ -2,8 +2,8 @@ import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 import { SpinnerGapIcon, StopIcon } from '@phosphor-icons/react'
 
-import { Paragraph, Stack } from '@velaros/ui-foundation'
-import { Button } from '@velaros/ui-foundation/buttons/Button'
+import { Paragraph, Stack } from '@velaros/ui'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
 
 import {
   type AppLocale,

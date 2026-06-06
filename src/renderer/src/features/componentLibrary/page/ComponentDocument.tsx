@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
 
-import { List } from '@velaros/ui-foundation'
+import { List } from '@velaros/ui'
 
 import {
   resolveStreamdownMarkdownMode,

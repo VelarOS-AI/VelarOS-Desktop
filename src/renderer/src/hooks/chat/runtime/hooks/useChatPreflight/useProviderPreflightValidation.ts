@@ -58,7 +58,8 @@ export function useProviderPreflightValidation(): {
     const signature = getProviderValidationSignature(
       effectiveProvider,
       effectiveApiKey,
-      effectiveBaseURL
+      effectiveBaseURL,
+      runtimeConfig?.adapter
     )
 
     if (effectiveApiKey.isBlank && !providerPreset.apiKeyOptional) return {
@@ -82,7 +83,10 @@ export function useProviderPreflightValidation(): {
         },
       }
 
-    if (providerPreset.apiKeyOptional) return { focus: 'provider' }
+    if (
+      providerPreset.apiKeyOptional &&
+      providerManifest.validationKind !== 'custom-adapter-source'
+    ) return { focus: 'provider' }
 
     const cachedValidation = getCachedProviderValidation(signature)
     let providerAvailable = cachedValidation?.status === 'valid'
@@ -96,6 +100,7 @@ export function useProviderPreflightValidation(): {
           apiKey: effectiveApiKey,
           baseURL: effectiveBaseURL,
           defaultModel: effectiveModel,
+          adapter: runtimeConfig?.adapter,
         },
         {
           customAdapterMissing: t('settings.adapterFileMissingValidation'),

@@ -9,7 +9,7 @@ import {
   DialogTitle,
   Input,
   Label,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import { useI18n } from '@/i18n'

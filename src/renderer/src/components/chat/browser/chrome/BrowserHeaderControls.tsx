@@ -27,7 +27,7 @@ import {
   PopoverAnchor,
   PopoverContent,
   Text,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import type { BrowserPageNavigationAction } from '@shared/types'
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'

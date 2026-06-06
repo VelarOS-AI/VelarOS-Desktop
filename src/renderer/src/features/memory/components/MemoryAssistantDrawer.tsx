@@ -1,7 +1,7 @@
 import { type ReactElement, useEffect, useMemo } from 'react'
 import { SparkleIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
-import { IconButton, Text, Title } from '@velaros/ui-foundation'
+import { IconButton, Text, Title } from '@velaros/ui'
 
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/ChatInput'
 import { useChat } from '@hooks/chat'

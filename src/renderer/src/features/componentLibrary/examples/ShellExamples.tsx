@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { Inline } from '@velaros/ui-foundation'
+import { Inline } from '@velaros/ui'
 
 import { WorkspaceGitCommitControlPreview, WorkspaceSessionControlPreview } from '@components/business'
 import { SidebarPreview } from '@components/shell'

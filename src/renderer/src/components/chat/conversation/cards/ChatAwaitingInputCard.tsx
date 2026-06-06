@@ -1,7 +1,7 @@
 import { type KeyboardEvent, memo, type ReactElement, useEffect, useRef, useState } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { Button, Inline, Text, Textarea } from '@velaros/ui-foundation'
+import { Button, Inline, Text, Textarea } from '@velaros/ui'
 
 import { useLatest } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'

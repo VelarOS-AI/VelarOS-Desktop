@@ -1,7 +1,7 @@
 import { type ReactElement, useMemo } from 'react'
 import { FileTextIcon } from '@phosphor-icons/react'
 
-import { FileTypeIcon, ScrollArea, Text } from '@velaros/ui-foundation'
+import { FileTypeIcon, ScrollArea, Text } from '@velaros/ui'
 
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'

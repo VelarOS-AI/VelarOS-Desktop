@@ -20,7 +20,7 @@ const rendererStyles = defineCheck({
     'renderer styles 中是否存在重复 basename 导致 CSS module 归属不清。',
     '标记 @velaros-no-tailwind 的文件是否仍使用 @reference 或 @apply。',
     '--workbench-* token 是否只出现在 workbench 或组件库视觉域。',
-    '所有 var(--ui-*) token 是否在 renderer index.css 或 ui-foundation design-tokens.css 中声明。',
+    '所有 var(--ui-*) token 是否在 renderer index.css 或 @velaros/ui design-tokens.css 中声明。',
     'CSS module class 组合是否统一通过 const cx = StyleUtils.bindCx(styles) 完成。',
   ],
   tags: ['velaros', 'styles'],
@@ -115,7 +115,7 @@ const rendererStyles = defineCheck({
         const tokenName = match[1]
         if (tokenName && !declaredUiTokens.has(tokenName)) {
           undefinedTokenSection.add(
-            `${file}: ${tokenName} is used but not declared in renderer index.css or packages/ui-foundation design-tokens.css.`
+            `${file}: ${tokenName} is used but not declared in renderer index.css or packages/ui/src/styles/tokens/design-tokens.css.`
           )
         }
       }

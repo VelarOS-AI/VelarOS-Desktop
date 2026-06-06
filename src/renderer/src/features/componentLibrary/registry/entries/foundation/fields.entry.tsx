@@ -15,7 +15,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui-foundation',
+    source: '@velaros/ui',
     usage:
       'Dense settings forms: MemoryEditDialog uses Select + Textarea with size="sm"; Memory/Skill panels use Input inside AnchoredPopover search surfaces. Model, system and memory overview rows reuse the same primitives—see Recommended usage for source index.',
     avoid: 'Keep IPC DTOs out of raw inputs; map to view models in hooks/settings before rendering.',

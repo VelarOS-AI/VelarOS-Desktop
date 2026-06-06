@@ -1,6 +1,6 @@
 import { type ReactElement, useState } from 'react'
 
-import { Badge, Inline, Stack } from '@velaros/ui-foundation'
+import { Badge, Inline, Stack } from '@velaros/ui'
 
 import type { ChatMessage } from '@shared/types'
 import {

@@ -113,6 +113,26 @@ test('searchMemories pushes filtered candidate ids into vector search', async ()
   assert.equal(results[0]?.matchType, 'vector')
 })
 
+test('getMemory throttles repeated access timestamp writes for the same memory', async () => {
+  let touchCount = 0
+  const repository = {
+    findMemoryById: (id: string) => createMemoryRecord({ id }),
+    touchMemories: () => {
+      touchCount += 1
+    },
+  } as const
+  const service = new MemoryQuery(
+    repository as any,
+    {} as any,
+    {} as any,
+  )
+
+  await service.getMemory('memory-1')
+  await service.getMemory('memory-1')
+
+  assert.equal(touchCount, 1)
+})
+
 test('searchMemories uses bm25-ranked text matches with field-aware snippets', async () => {
   let touchedIds: string[] = []
 

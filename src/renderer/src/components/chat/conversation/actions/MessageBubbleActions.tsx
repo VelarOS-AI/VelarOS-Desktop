@@ -16,8 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
   IconButton,
-} from '@velaros/ui-foundation'
-import { CopyButton } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { CopyButton } from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'

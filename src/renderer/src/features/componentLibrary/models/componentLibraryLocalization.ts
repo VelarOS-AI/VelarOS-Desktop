@@ -37,6 +37,8 @@ const zhExampleLabels: Record<string, string> = {
   'tool-result-fixture': '样例：分组工具结果',
   'tool-result-states': '样例：提升状态',
   'session-sticky-dock-fixture': '样例：会话级卡片停靠栏',
+  'chat-interaction-notice-fixture': '样例：对话通知语气',
+  'interaction-suggestion-card-fixture': '样例：建议卡壳层',
   'tool-renderers-fixture': '样例：命令输出与 update_plan 计划卡片',
   'composer-neutral-switch': '通用：对话 composer 菜单内的 neutral Switch',
   'buttons-playground': 'Button / IconButton 属性',
@@ -236,6 +238,16 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
     domain: '对话展示',
     usage: '用于在对话顶部固定一组可插入的会话级业务卡片，并支持整体折叠。',
     avoid: '不要把 dock 绑定到某一种卡片；通过 item view model 传入可插入的卡片内容。',
+  },
+  'chat-interaction-notice': {
+    domain: '对话展示',
+    usage: '用于对话内轻量通知条（运行中、警告、错误）。',
+    avoid: '不要绑定 ChatRuntimeState；由上层传入 tone 与文案。',
+  },
+  'interaction-suggestion-card': {
+    domain: '对话展示',
+    usage: '用于对话内 ActionCard 建议卡的统一壳层。',
+    avoid: '不要把 block 解析或 IPC 放进壳层组件。',
   },
   'tool-renderers': {
     domain: '调试 / 工具输出',

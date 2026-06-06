@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { BackgroundTasks } from '../../../main/system/storage/commands/BackgroundTasks'
+import { ProcessIdentityStore } from '../../../main/system/storage/process/ProcessIdentity'
 import { StorageMigrations } from '../../../main/storage/migrations'
 import type { SystemCommandResult } from '../../../shared/types'
 
@@ -99,6 +100,7 @@ function createBackgroundResult(runId: string, pid: number): SystemCommandResult
     stderr: '',
     durationMs: 12,
     timedOut: false,
+    aborted: false,
     truncated: false,
     success: true,
     backgroundProcess: {
@@ -204,5 +206,24 @@ test('BackgroundTasks does not terminate a process when pid identity no longer m
     assert.equal(killCount, 0)
   } finally {
     db.close()
+  }
+})
+
+test('ProcessIdentityStore terminates background process groups before falling back to pid', () => {
+  const originalKill = process.kill
+  const calls: Array<{ pid: number; signal: NodeJS.Signals | number | undefined }> = []
+  ;(process as any).kill = (pid: number, signal?: NodeJS.Signals | number): true => {
+    calls.push({ pid, signal })
+    return true
+  }
+
+  try {
+    new ProcessIdentityStore().terminate(5151, 'SIGTERM')
+
+    assert.equal(calls[0]?.pid, process.platform === 'win32' ? 5151 : -5151)
+    assert.equal(calls[0]?.signal, 'SIGTERM')
+    assert.equal(calls.length, 1)
+  } finally {
+    process.kill = originalKill
   }
 })

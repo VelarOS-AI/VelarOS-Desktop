@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 
-import { Input, Select } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
+import { Input, Select } from '@velaros/ui'
+import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui'
 
 import {
   DefaultEditorSelectRow,

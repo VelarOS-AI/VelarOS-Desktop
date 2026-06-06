@@ -70,7 +70,6 @@ export {
 export { ToolRegistryHelper as ToolRegistry, ToolRegistryHelper } from './registry'
 export {
   isWorkspaceFileMutationTool,
-  isWorkspaceFileSuccessfulMutationTool,
   resolveToolResultMeta,
   type ToolResultMeta,
 } from './result-effects'

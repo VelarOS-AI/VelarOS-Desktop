@@ -1,7 +1,7 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
-import { Button, FileTypeIcon, Input, Paragraph, Text, Title } from '@velaros/ui-foundation'
+import { Button, FileTypeIcon, Input, Paragraph, Text, Title } from '@velaros/ui'
 
 import { useTimerScope } from '@hooks/generic'
 import { buildQuickOpenItems } from '@/features/workbench/models/layout/workbenchQuickOpenModel'

@@ -1,7 +1,7 @@
 import React, { memo, useMemo } from 'react'
 import { GlobeIcon, MagnifyingGlassIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { Button, Text } from '@velaros/ui-foundation'
+import { Button, Text } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import {

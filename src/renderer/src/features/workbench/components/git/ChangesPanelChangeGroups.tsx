@@ -6,7 +6,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
-import { Button, FileTypeIcon, IconButton, Paragraph, Text } from '@velaros/ui-foundation'
+import { Button, FileTypeIcon, IconButton, Paragraph, Text } from '@velaros/ui'
 
 import type { WorkspaceGitFileAction } from '@shared/types'
 import {

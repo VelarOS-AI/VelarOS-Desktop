@@ -13,6 +13,7 @@ import { test } from 'bun:test'
 
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import { createWorkspace, type WorkspaceKernel } from '@velaros/workspace'
+import { installApprovalProvider } from '@velaros/workspace/velaros'
 
 import { workspaceKernelTools } from '../../../main/tools/collections/workspace/Kernel.tool'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
@@ -125,6 +126,36 @@ test('workspace middleware apply transaction preflight uses kernel.getTransactio
     )
     assert.equal((result as { status?: string }).status, 'needs_model_review')
     assert.ok(Array.isArray((result as { advisories?: unknown[] }).advisories))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('workspace middleware approval returns a skipped result when execution API is unavailable', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'velaros-mw-no-execution-'))
+  try {
+    const kernel = await createWorkspace({ root })
+    installApprovalProvider(kernel)
+    const prepared = await kernel.prepareEdit({
+      operations: [
+        {
+          operation: {
+            type: 'create_file',
+            path: 'src/a.ts',
+            content: 'export const a = 1\n',
+          },
+        },
+      ],
+    })
+
+    const ctx = createToolContext(root, kernel)
+    const result = await workspaceKernelTools[wsTool.applyEdit].execute(
+      { transactionId: prepared.transactionId, confirmRisk: true },
+      ctx
+    )
+
+    assert.equal((result as { skipped?: boolean }).skipped, true)
+    assert.match(String((result as { message?: string }).message), /不支持工作区写入审批/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

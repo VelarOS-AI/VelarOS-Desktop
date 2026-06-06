@@ -193,13 +193,25 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
           kernel,
         })
 
-      if (middleware?.approval) return withApprovalContext(
+      if (middleware?.approval) {
+        const execution = ctx.execution
+        if (!execution) {
+          return {
+            approved: false,
+            skipped: true,
+            changed: false,
+            message: '当前运行上下文不支持工作区写入审批，已跳过该写操作。',
+          }
+        }
+
+        return withApprovalContext(
           {
-            execution: ctx.execution!,
+            execution,
             abortSignal: ctx.abortSignal,
           },
           run
         )
+      }
       return run()
     }
 

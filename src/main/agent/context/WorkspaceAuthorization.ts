@@ -105,7 +105,6 @@ class WorkspaceAuthorization {
       alreadyAuthorized: hasSwitchAuthorization,
       autoApproved,
       authorizationScope: 'workspace',
-      workspaceAutoApprovalNotice: null,
       message: isRegistered
         ? '工作区切换已获批准，并已切换为当前激活工作区。'
         : '工作区已获批准、加入并切换为当前激活工作区。',
@@ -190,7 +189,7 @@ class WorkspaceAuthorization {
       rejectionMessage: toNullable(input.rejectionMessage),
       deferred: !!input.deferred,
       message: input.message,
-      workspaceAutoApprovalNotice: toNullable(input.workspaceAutoApprovalNotice),
+      workspaceAutoApprovalNotice: toOptional(input.workspaceAutoApprovalNotice),
       autoApproved: !!input.autoApproved,
       authorizationScope: input.authorizationScope,
     }

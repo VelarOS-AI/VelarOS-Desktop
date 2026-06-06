@@ -1,7 +1,8 @@
 import { memo, type ReactElement } from 'react'
 import { CheckIcon, FolderOpenIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
-import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { InteractionSuggestionCard } from '@components/business/chat'
+import { ActionCardIconButton } from '@velaros/ui'
 
 import { type ContentBlock } from '@shared/types'
 import { useWorkspaceSwitchSuggestionViewModel } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
@@ -25,7 +26,7 @@ function WorkspaceSwitchSuggestionCardInner({
   if (switchAction.status === 'done' || switchAction.status === 'rejected') return null
 
   return (
-    <ActionCard
+    <InteractionSuggestionCard
       tone="info"
       icon={<FolderOpenIcon size={17} weight="duotone" />}
       title={t('workspaceSwitchSuggestion.title')}

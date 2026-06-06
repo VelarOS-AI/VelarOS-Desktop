@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import type { SelectOption } from '@velaros/ui-foundation'
+import type { SelectOption } from '@velaros/ui'
 
 import { ChatProviderPresets } from '@shared/constants/chat'
 import type { EmbeddingProviderTarget } from '@shared/types'

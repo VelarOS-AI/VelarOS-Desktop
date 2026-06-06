@@ -7,6 +7,10 @@ import { airJellyGatewayClient } from '@velaros/model-runtime'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 import { typedIpc } from '../ipc/TypedIpc'
+import {
+  resolveDefaultSessionTrustedOrigins,
+  shouldAllowDefaultSessionPermission,
+} from '../security/DefaultSessionPermissionPolicy'
 import { storagePathService } from '../storage/core/PathService'
 
 import { backendLogNotificationTransport, mainFileLog } from './FileLog'
@@ -88,15 +92,51 @@ class MainProcessEnvironment {
   }
 
   private configureRendererPermissions(): void {
-    session.defaultSession.setPermissionCheckHandler(() => true)
-    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-      callback(true)
+    const trustedOrigins = resolveDefaultSessionTrustedOrigins()
+    session.defaultSession.setPermissionCheckHandler(
+      (webContents, permission, requestingOrigin, details) =>
+        shouldAllowDefaultSessionPermission(
+          {
+            permission,
+            requestingUrl: requestingOrigin || null,
+            embeddingOrigin: readPermissionDetailString(details, 'embeddingOrigin'),
+            url: readWebContentsUrl(webContents),
+          },
+          { trustedOrigins }
+        )
+    )
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      callback(
+        shouldAllowDefaultSessionPermission(
+          {
+            permission,
+            requestingUrl: readPermissionDetailString(details, 'requestingUrl'),
+            embeddingOrigin: readPermissionDetailString(details, 'embeddingOrigin'),
+            url: readWebContentsUrl(webContents),
+          },
+          { trustedOrigins }
+        )
+      )
     })
   }
 
   private registerAppIpcHandlers(): void {
     typedIpc.main.handle(IpcChannel.App_GetVersion, () => app.getVersion())
   }
+}
+
+function readWebContentsUrl(webContents: LooseOptional<Electron.WebContents>): Nullable<string> {
+  try {
+    return webContents?.getURL() || null
+  } catch {
+    return null
+  }
+}
+
+function readPermissionDetailString(details: unknown, key: string): Nullable<string> {
+  if (!details || typeof details !== 'object') return null
+  const value = (details as Record<string, unknown>)[key]
+  return typeof value === 'string' && value.trim() ? value : null
 }
 
 export { MainProcessEnvironment }

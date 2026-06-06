@@ -19,12 +19,12 @@ import {
 } from '@phosphor-icons/react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Input } from '@velaros/ui-foundation/forms/Input'
-import { ScrollArea } from '@velaros/ui-foundation/layout/ScrollArea'
-import { Stack } from '@velaros/ui-foundation/layout/Stack'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'

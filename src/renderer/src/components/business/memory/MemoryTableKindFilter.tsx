@@ -1,7 +1,7 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react'
 import { CaretDownIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 
-import { AnchoredPopover, Button, type SelectOption, Text } from '@velaros/ui-foundation'
+import { AnchoredPopover, Button, type SelectOption, Text } from '@velaros/ui'
 
 import type { MemoryArchiveVisibilityFilter, MemoryFilterKind } from '@components/business/memory'
 import { useI18n } from '@/i18n'

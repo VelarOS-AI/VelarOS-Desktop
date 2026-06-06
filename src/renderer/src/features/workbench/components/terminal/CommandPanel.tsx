@@ -10,7 +10,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { Button, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
+import { Button, Input, Paragraph, ScrollArea, Text } from '@velaros/ui'
 
 import { useTimerScope } from '@hooks/generic'
 import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'

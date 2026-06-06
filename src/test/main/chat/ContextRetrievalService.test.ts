@@ -1188,3 +1188,70 @@ test('ChatContextRetrievalService reuses terminal log reads across payloads', as
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('ChatContextRetrievalService bounds terminal log reads with indexed payload candidates', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-context-terminal-bound-'))
+
+  try {
+    const toolPayloads = await Promise.all(
+      Array.from({ length: 10 }, async (_, index) => {
+        const logPath = join(dir, `terminal-${index}.log`)
+        await writeFile(
+          logPath,
+          index === 8
+            ? 'fatal indexed terminal needle\n'
+            : `ordinary terminal output ${index}\n`,
+          'utf-8'
+        )
+        return {
+          handleId: `tool:tool-terminal-${index}`,
+          toolCallId: `tool-terminal-${index}`,
+          searchableText: index === 8 ? 'needle from indexed payload' : `ordinary payload ${index}`,
+          logReferences: [{ path: logPath, source: 'displayResult.logPath' }],
+          artifactReferences: [],
+        }
+      })
+    )
+    const index = {
+      ...createEmptyRetrievalIndex('session-1'),
+      toolPayloads,
+    }
+    const service = new ChatContextRetrievalService(
+      {
+        loadSessionPayloads: async () => ({
+          sessionId: 'session-1',
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {},
+        }),
+      } as any,
+      {
+        loadSessionMessages: async () => [],
+      } as any,
+      {
+        loadFresh: async () => index,
+        save: async () => undefined,
+      },
+      {
+        maxTerminalOutputPayloadCandidates: 3,
+      }
+    )
+    const reader = (service as any).referenceReader
+    const originalReadReferencedLogs = reader.readReferencedLogs.bind(reader)
+    let readCalls = 0
+    reader.readReferencedLogs = async (references: Array<{ path: string }>, totalBudgetChars: number) => {
+      readCalls += 1
+      return originalReadReferencedLogs(references, totalBudgetChars)
+    }
+
+    const result = await service.searchTerminalOutput({
+      sessionId: 'session-1',
+      query: 'needle',
+    })
+
+    assert.ok(readCalls <= 3)
+    assert.equal(result.items[0]?.handleId, 'tool:tool-terminal-8')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

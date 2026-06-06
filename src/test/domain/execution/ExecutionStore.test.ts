@@ -5,7 +5,7 @@
  * area: domain
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -15,6 +15,35 @@ import { ExecutionStore } from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
 
 import type { ExecutionRecord } from '../../../shared/types'
+
+type Deferred<T = void> = {
+  promise: Promise<T>
+  resolve: (value: T | PromiseLike<T>) => void
+  reject: (reason?: unknown) => void
+}
+
+function createDeferred<T = void>(): Deferred<T> {
+  let resolve!: Deferred<T>['resolve']
+  let reject!: Deferred<T>['reject']
+  const promise = new Promise<T>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve
+    reject = promiseReject
+  })
+  return { promise, resolve, reject }
+}
+
+async function waitForCondition(
+  predicate: () => boolean,
+  timeoutMs = 1000
+): Promise<void> {
+  const startedAt = Date.now()
+  while (!predicate()) {
+    if (Date.now() - startedAt > timeoutMs) {
+      throw new Error('condition was not met before timeout')
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+  }
+}
 
 function createExecutionRecord(): ExecutionRecord {
   return {
@@ -208,6 +237,62 @@ test('ExecutionStore persists records and recovers unfinished executions as abor
   }
 })
 
+test('ExecutionStore serializes overlapping persist flushes', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-store-'))
+  const persistencePath = join(rootDir, 'execution-records.json')
+
+  try {
+    const store = new ExecutionStore({
+      persist: true,
+      persistencePath,
+      recoverInterruptedExecutions: false,
+      now: () => 1000,
+    })
+    ;(store as any).persistThrottleMs = 1
+
+    const firstEntered = createDeferred()
+    const releaseFirst = createDeferred()
+    let activePersists = 0
+    let maxActivePersists = 0
+    let persistCount = 0
+    const originalPersistExecutions = (store as any).persistExecutions.bind(store)
+
+    ;(store as any).persistExecutions = async () => {
+      activePersists += 1
+      maxActivePersists = Math.max(maxActivePersists, activePersists)
+      persistCount += 1
+      if (persistCount === 1) {
+        firstEntered.resolve()
+        await releaseFirst.promise
+      }
+      try {
+        return await originalPersistExecutions()
+      } finally {
+        activePersists -= 1
+      }
+    }
+
+    store.save(createExecutionRecord())
+    await firstEntered.promise
+
+    store.save({
+      ...createExecutionRecord(),
+      id: 'execution-newer',
+      updatedAt: 2000,
+    })
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+
+    assert.equal(maxActivePersists, 1)
+
+    releaseFirst.resolve()
+    await waitForCondition(() => persistCount >= 2)
+    await store.disposeAsync()
+    assert.equal(maxActivePersists, 1)
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('ExecutionStore prunes oldest terminal records while keeping non-terminal records and persisted output bounded', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-store-'))
   const persistencePath = join(rootDir, 'execution-records.json')
@@ -377,6 +462,34 @@ test('ExecutionStore ignores persisted files with an unsupported schema version'
     })
 
     assert.equal(store.get('execution-persisted'), null)
+    await store.disposeAsync()
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ExecutionStore quarantines unreadable persisted JSON before continuing', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-store-'))
+  const persistencePath = join(rootDir, 'execution-records.json')
+
+  try {
+    await writeFile(persistencePath, '{not valid json', 'utf-8')
+
+    const store = new ExecutionStore({
+      persist: true,
+      persistencePath,
+      recoverInterruptedExecutions: false,
+      now: () => 1_700,
+    })
+
+    assert.equal(store.get('execution-persisted'), null)
+    const files = await readdir(rootDir)
+    const corruptFile = files.find((file) =>
+      file.startsWith('execution-records.json.corrupt-')
+    )
+    assert.ok(corruptFile)
+    assert.equal(await readFile(join(rootDir, corruptFile), 'utf-8'), '{not valid json')
+    assert.equal(files.includes('execution-records.json'), false)
     await store.disposeAsync()
   } finally {
     await rm(rootDir, { recursive: true, force: true })

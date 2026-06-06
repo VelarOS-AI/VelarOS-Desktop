@@ -1,6 +1,6 @@
 import type { ReactElement, RefObject } from 'react'
 
-import { SettingsSection } from '@velaros/ui-velar'
+import { SettingsSection } from '@velaros/ui'
 
 import {
   ContextSummarizerModelSettingsCard,

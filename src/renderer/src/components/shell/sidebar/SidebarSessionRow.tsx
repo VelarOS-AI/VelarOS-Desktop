@@ -8,10 +8,10 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Input } from '@velaros/ui-foundation/forms/Input'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@velaros/ui-foundation/overlays/Dialog'
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { AppError } from '@shared/error'
 import {

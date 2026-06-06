@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'bun:test'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type { ModelAdapterConfig } from '@velaros/model-runtime'
 
 import { UserJsModelAdapter } from '../../../../packages/model-runtime/src/UserJsModelAdapter'
@@ -168,6 +169,42 @@ test('custom JS adapter supports module.exports.createLanguageModelFactory', () 
 
   assert.equal(model.provider, 'custom.chat')
   assert.equal(model.modelId, 'custom-model')
+})
+
+test('custom JS adapter caches evaluated source for repeated runtime factory creation', () => {
+  const adapter = createAdapter()
+  const records: unknown[] = []
+  const transportId = `user-js-adapter-cache-test-${Date.now()}`
+  logRuntime.addTransport({
+    id: transportId,
+    write: (record) => {
+      records.push(record)
+    },
+  })
+
+  try {
+    const config = createConfig(`
+      console.log('adapter evaluated once')
+      module.exports.createLanguageModelFactory = ({ config, helpers }) => {
+        const provider = helpers.createOpenAI({
+          apiKey: config.apiKey,
+          baseURL: config.baseURL,
+          name: 'cached-custom',
+        })
+        return (modelId) => provider.chat(modelId)
+      }
+    `)
+
+    adapter.createLanguageModelFactory(config)
+    adapter.createLanguageModelFactory(config)
+  } finally {
+    logRuntime.removeTransport(transportId)
+  }
+
+  const evaluationLogs = records.filter((record) =>
+    JSON.stringify(record).includes('adapter evaluated once')
+  )
+  assert.equal(evaluationLogs.length, 1)
 })
 
 test('custom JS adapter supports exports and default export shapes', () => {

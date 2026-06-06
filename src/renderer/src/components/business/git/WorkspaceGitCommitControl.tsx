@@ -9,9 +9,9 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { AnchoredPopover } from '@velaros/ui-foundation/overlays/AnchoredPopover'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
 import type { SystemWorkspaceGitActionRequest, WorkspaceGitBranch } from '@shared/types'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'

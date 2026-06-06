@@ -58,7 +58,6 @@ export async function prepareWorkspaceMutation(
     operation: string
     targetPath?: LooseOptional<string>
     activate?: boolean
-    allowOperationScope?: boolean
   }
 ): Promise<Nullable<WorkspaceAuthorizationDecision>> {
   const authorization = await ctx.workspace.prepareMutationWorkspace(input)

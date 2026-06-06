@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { AppError } from '@shared/error'
 
 const MAX_PROJECT_SOURCE_BYTES = 500_000
@@ -15,8 +16,9 @@ export async function readProjectSourceUtf8(
   const normalized = relativePath.trim().replace(/\\/g, '/').replace(/^\.\//, '')
   if (!normalized || normalized.includes('..')) return null
 
-  const absolute = resolve(projectRoot, normalized)
-  if (!absolute.startsWith(resolve(projectRoot))) return null
+  const resolvedRoot = resolve(projectRoot)
+  const absolute = resolve(resolvedRoot, normalized)
+  if (!getRelativePathInsideRoot(resolvedRoot, absolute)) return null
 
   try {
     const buffer = await readFile(absolute)

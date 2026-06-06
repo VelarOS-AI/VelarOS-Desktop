@@ -11,7 +11,10 @@ import {
 } from '@velaros/agent-runtime'
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
-import { DefaultExecutionWallClockDeadlineMs } from '@velaros/core/constants/subAgent'
+import {
+  DefaultExecutionWallClockDeadlineMs,
+  GoalExecutionWallClockDeadlineMs,
+} from '@velaros/core/constants/subAgent'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
@@ -216,14 +219,22 @@ class AgentRunner {
         promptFeatures: config.promptFeatures,
         browserModeActive,
       })
-      const hasProjectWorkspace =
-        this.workspaceRootService.hasActiveProjectRoot(sessionId) && !browserModeActive
-      const thinkingDepth = config.thinkingDepth ?? systemConfig.thinkingDepth
-      const tinyRunProfileRequested = config.runProfile === 'tiny'
       const surfaceProfile = AgentSurfaceRegistry.resolve({
         agentSurfaceId: config.agentSurfaceId,
         developerContext: config.developerContext,
       })
+      const loopConfig: AgentConfig = {
+        ...config,
+        sessionId,
+        agentSurfaceId: surfaceProfile.id,
+        abortController,
+        execution: config.execution,
+        promptFeatures: requestedPromptFeatures,
+      }
+      const hasProjectWorkspace =
+        this.workspaceRootService.hasActiveProjectRoot(sessionId) && !browserModeActive
+      const thinkingDepth = loopConfig.thinkingDepth ?? systemConfig.thinkingDepth
+      const tinyRunProfileRequested = loopConfig.runProfile === 'tiny'
       // 编码会话追踪器记录本次执行中启用过的工具类别和编码上下文信号。
       // 恢复跨轮次的工具类别授权状态，避免用户每次发消息都要重新批准。
       const approvalRegistryKey = `${surfaceProfile.id}:${sessionId}`
@@ -252,8 +263,8 @@ class AgentRunner {
           allowedToolCategories: surfaceRunPolicy.allowedToolCategories,
           memoryAutonomyEnabled: surfaceRunPolicy.memoryAutonomyEnabled,
           thinkingDepth,
-          toolSurfaceProfile: config.toolSurfaceProfile,
-          runProfile: config.runProfile,
+          toolSurfaceProfile: loopConfig.toolSurfaceProfile,
+          runProfile: loopConfig.runProfile,
           activeToolCategories: initialActiveToolCategories,
         }
       )
@@ -269,18 +280,19 @@ class AgentRunner {
         browserModeActive,
         knownToolNames: this.toolRegistry.names,
         hasWorkspaceRoot: hasProjectWorkspace,
-        selectedSkillIds: config.selectedSkillIds,
+        selectedSkillIds: loopConfig.selectedSkillIds,
       })
       // 工具上下文是工具执行时拿到的「能力包」，包含权限、领域服务、浏览器和执行 API。
       const dispatchConfig: AgentConfig = {
-        ...config,
+        ...loopConfig,
         sessionId,
         agentSurfaceId: surfaceProfile.id,
         abortController,
-        execution: config.execution,
+        execution: loopConfig.execution,
       }
       let hostSandbox: Nullable<HostExecutionSandbox> = null
       let workspaceSandbox: Nullable<WorkspaceSandbox> = null
+      let preserveWorkspaceSandbox = false
       const executionTimers = new TimerScope({ name: `AgentRunner.execution.${sessionId}` })
       try {
         hostSandbox = await this.createPrimaryHostSandbox({
@@ -299,7 +311,7 @@ class AgentRunner {
           : undefined
         const toolContext = this.contextHelper.buildToolContext({
           abortController,
-          config: { ...config, sessionId, agentSurfaceId: surfaceProfile.id },
+          config: loopConfig,
           codingSession,
           roleState: {
             getAllowedToolNames: () => resolution.allowedTools,
@@ -317,7 +329,7 @@ class AgentRunner {
           workspaceSandbox: workspaceSandboxApi,
           hostSandbox: hostSandboxApi,
           browserRuntime: this.browserRuntime,
-          execution: config.execution,
+          execution: loopConfig.execution,
           orchestrator,
           query: async (task, opts) => this.query(task, toolContext, opts),
           dispatchSubAgent: async (input) =>
@@ -342,8 +354,8 @@ class AgentRunner {
           !tinyRunProfileRequested && surfaceRunPolicy.shouldCollectCodingContext
         const codingSignals = shouldCollectCodingContext
           ? await this.codingContextCoordinator.collectSignals(messages, {
-              developerContext: config.developerContext,
-              thinkingDepth: config.thinkingDepth ?? systemConfig.thinkingDepth,
+              developerContext: loopConfig.developerContext,
+              thinkingDepth: loopConfig.thinkingDepth ?? systemConfig.thinkingDepth,
             })
           : null
         this.log.info('智能体上下文收集结束', {
@@ -355,33 +367,38 @@ class AgentRunner {
         })
         // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
         const history: ModelMessage[] = [...messages]
-        // 普通模式保留整次执行的墙钟兜底；目标模式由用户显式选择，不因时间预算提前中止。
-        if (!isTrue(config.goalMode)) {
-          executionTimers.after(
-            DefaultExecutionWallClockDeadlineMs,
-            () => {
-              if (!abortController.signal.aborted) {
-                this.log.warn('执行墙钟超时已到达', {
-                  sessionId,
-                  deadlineMs: DefaultExecutionWallClockDeadlineMs,
-                })
-                abortController.abort()
-              }
-            },
-            { label: 'execution-wall-clock-deadline', unref: true }
-          )
-        }
+        const executionWallClockDeadlineMs = resolveExecutionWallClockDeadlineMs(config.goalMode)
+        executionTimers.after(
+          executionWallClockDeadlineMs,
+          () => {
+            if (!abortController.signal.aborted) {
+              this.log.warn('执行墙钟超时已到达', {
+                sessionId,
+                deadlineMs: executionWallClockDeadlineMs,
+              })
+              abortController.abort()
+            }
+          },
+          { label: 'execution-wall-clock-deadline', unref: true }
+        )
         // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表「一轮模型调用」：构提示词 -> 调 streamText -> 消费文本/工具 -> 写回 history。
         const executeLoop = () =>
           this.primaryAgentStreamLoop.execute({
             history,
-            config,
+            config: loopConfig,
             chatConfig: this.configService.chatConfig,
             systemConfig,
             abortController,
             toolContext,
             resolution,
             codingSignals,
+            refreshCodingSignals: shouldCollectCodingContext
+              ? (nextHistory) =>
+                  this.codingContextCoordinator.collectSignals(nextHistory, {
+                    developerContext: loopConfig.developerContext,
+                    thinkingDepth: loopConfig.thinkingDepth ?? systemConfig.thinkingDepth,
+                  })
+              : undefined,
             events,
             consumeGuidance: options.consumeGuidance,
           })
@@ -395,11 +412,16 @@ class AgentRunner {
 
         if (loopResult.status === 'completed') {
           if (workspaceSandbox) {
-            await this.writeBackWorkspaceSandbox(
-              workspaceSandbox,
-              'primary agent',
-              this.createWorkspaceSandboxWritebackVerifier(codingSession, 'primary agent')
-            )
+            try {
+              await this.writeBackWorkspaceSandbox(
+                workspaceSandbox,
+                'primary agent',
+                this.createWorkspaceSandboxWritebackVerifier(codingSession, 'primary agent')
+              )
+            } catch (error) {
+              preserveWorkspaceSandbox = true
+              throw error
+            }
           }
           // 循环正常结束后补发 done，执行服务会据此完成 execution。
           events.emitRuntime(ChatRuntimeEvents.done())
@@ -417,8 +439,15 @@ class AgentRunner {
         }
         executionTimers.dispose()
         this.primaryAgentStreamLoop.clearSession(sessionId)
-        if (workspaceSandbox) {
+        if (workspaceSandbox && !preserveWorkspaceSandbox) {
           await this.workspaceSandboxService.cleanupSandbox(workspaceSandbox)
+        } else if (workspaceSandbox) {
+          this.log.warn('workspace sandbox preserved after failed writeback', {
+            sessionId,
+            sandboxId: workspaceSandbox.id,
+            sandboxRoot: workspaceSandbox.root,
+            sourceRoot: workspaceSandbox.sourceRoot,
+          })
         }
         if (hostSandbox) {
           await this.hostSandboxService.cleanupSandbox(hostSandbox)
@@ -517,6 +546,8 @@ class AgentRunner {
       undefined,
       {
         sandboxId: sandbox.id,
+        sandboxRoot: sandbox.root,
+        sourceRoot: sandbox.sourceRoot,
         changedPaths: result.changedPaths,
         conflicts: result.conflicts,
         verification: result.verification,
@@ -656,6 +687,12 @@ class AgentRunner {
       }
     }
   }
+}
+
+function resolveExecutionWallClockDeadlineMs(goalMode?: AgentConfig['goalMode']): number {
+  return isTrue(goalMode)
+    ? GoalExecutionWallClockDeadlineMs
+    : DefaultExecutionWallClockDeadlineMs
 }
 
 export { AgentRunner }

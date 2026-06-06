@@ -24,8 +24,8 @@ import {
   RadioGroup,
   Select,
   Textarea,
-} from '@velaros/ui-foundation'
-import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { ActionCard, ActionCardIconButton } from '@velaros/ui'
 
 import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@shared/constants/promptFeatures'
 import type {

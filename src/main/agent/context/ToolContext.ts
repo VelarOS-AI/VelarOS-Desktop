@@ -165,7 +165,7 @@ class ToolContextBuilder {
   ) {}
 
   private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {
-    return options?.approvalRisk === 'high' ? 'high' : 'low'
+    return options?.approvalRisk === 'low' ? 'low' : 'high'
   }
 
   private shouldAutoApproveConfirmation(
@@ -258,6 +258,7 @@ class ToolContextBuilder {
       workspaceRootService: args.workspaceRootService,
     })
     const system = this.systemContextHelper.buildSystem({
+      abortSignal: args.abortController.signal,
       sessionId,
       systemDomainService: args.systemDomainService,
       hostSandbox: args.hostSandbox,

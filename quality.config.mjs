@@ -100,8 +100,8 @@ const qualityConfig = {
       paths: [
         'src/renderer/src/features/componentLibrary/**',
         'src/renderer/src/components/brand/**',
-        'packages/ui-foundation/**',
-        'packages/ui-velar/**',
+        'packages/ui/**',
+        'packages/ui/**',
         'scripts/generateComponentApi.mjs',
         'scripts/checks/componentLibraryDocsFreshness.mjs',
       ],

@@ -9,6 +9,8 @@ Prefer the stable business entry:
 ```ts
 import {
   ToolResultSummaryList,
+  ChatInteractionNotice,
+  InteractionSuggestionCard,
   MemoryRecordList,
   ModelSelectionControl,
   ProjectDiscoveryRootsPanel,
@@ -49,6 +51,7 @@ import { ToolResultSummaryList } from '@/components/business/tool-result'
 - `memory`: memory overview panels, record lists, detail panes and future memory affordances.
 - `model`: model selection surfaces for chat, dev console and settings.
 - `session`: insertable session-level cards and docks for conversation surfaces.
+- `chat`: conversation notices and ActionCard suggestion shells reused across chat tool cards.
 - `skill`: skill management list and editor surfaces for settings.
 - `system`: project discovery and renderer preference setup surfaces.
 - `tool`: grouped tool catalog and enabled-state surfaces for settings.

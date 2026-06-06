@@ -1,7 +1,7 @@
 import { type ReactElement, useEffect } from 'react'
 import { SparkleIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { Text, Title } from '@velaros/ui-foundation'
+import { Text, Title } from '@velaros/ui'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChat } from '@hooks/chat'

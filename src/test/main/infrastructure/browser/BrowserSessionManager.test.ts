@@ -4,6 +4,8 @@
  * summary: 主进程 · 基础设施浏览器基础设施：浏览器会话管理器的会话、页面与自动化行为。
  * area: main
  */
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 
@@ -49,10 +51,45 @@ class FakeWebContents extends EventEmitter {
   }
 }
 
+type PermissionRequestHandler = (
+  webContents: unknown,
+  permission: string,
+  callback: (granted: boolean) => void,
+  details?: Record<string, unknown>
+) => void
+
+class FakeElectronSession {
+  permissionHandler: Nullable<PermissionRequestHandler> = null
+
+  public on(): void {}
+
+  public setPermissionRequestHandler(handler: PermissionRequestHandler): void {
+    this.permissionHandler = handler
+  }
+}
+
+class FakePermissionWebContents extends FakeWebContents {
+  readonly session = new FakeElectronSession()
+  currentUrl = 'https://example.com/'
+}
+
 function createSessionManager(callbacks: {
   siteChanges?: string[]
   pageReadyUrls?: string[]
   historyIndexes?: number[]
+  resolvePermissionRequest?: (input: {
+    sessionId: string
+    permission: string
+    url: Nullable<string>
+    requestingUrl: Nullable<string>
+    embeddingOrigin: Nullable<string>
+  }) => boolean
+  resolveUnmanagedPermissionRequest?: (input: {
+    permission: string
+    url: Nullable<string>
+    requestingUrl: Nullable<string>
+    embeddingOrigin: Nullable<string>
+  }) => boolean
 }): BrowserSessionManager {
   return new BrowserSessionManager({
     diagnostics: {
@@ -69,6 +106,8 @@ function createSessionManager(callbacks: {
         }
       },
       onSessionPageReady: (_sessionId, url) => callbacks.pageReadyUrls?.push(url),
+      resolvePermissionRequest: callbacks.resolvePermissionRequest,
+      resolveUnmanagedPermissionRequest: callbacks.resolveUnmanagedPermissionRequest,
     },
   })
 }
@@ -133,4 +172,76 @@ test('BrowserSessionManager includes Electron navigation history in site change 
 
   assert.deepEqual(siteChanges, ['https://search.bilibili.com/all?keyword=velaros'])
   assert.deepEqual(historyIndexes, [1])
+})
+
+test('BrowserSessionManager denies browser permissions by default', () => {
+  const manager = createSessionManager({})
+  const webContents = new FakePermissionWebContents()
+  manager.attachWebContents('session-1', webContents as any)
+
+  let granted: Nullable<boolean> = null
+  webContents.session.permissionHandler?.(
+    webContents,
+    'geolocation',
+    (value) => {
+      granted = value
+    },
+    { requestingUrl: 'https://example.com/maps', embeddingOrigin: 'https://example.com' }
+  )
+
+  assert.equal(granted, false)
+})
+
+test('BrowserSessionManager delegates permission decisions to runtime policy', () => {
+  const seenPermissions: string[] = []
+  const manager = createSessionManager({
+    resolvePermissionRequest: (input) => {
+      seenPermissions.push(`${input.sessionId}:${input.permission}:${input.requestingUrl}`)
+      return input.permission === 'clipboard-read'
+    },
+  })
+  const webContents = new FakePermissionWebContents()
+  manager.attachWebContents('session-1', webContents as any)
+
+  let granted: Nullable<boolean> = null
+  webContents.session.permissionHandler?.(
+    webContents,
+    'clipboard-read',
+    (value) => {
+      granted = value
+    },
+    { requestingUrl: 'https://example.com/editor', embeddingOrigin: 'https://example.com' }
+  )
+
+  assert.equal(granted, true)
+  assert.deepEqual(seenPermissions, [
+    'session-1:clipboard-read:https://example.com/editor',
+  ])
+})
+
+test('BrowserSessionManager delegates unmanaged webContents permission requests to fallback policy', () => {
+  const seenPermissions: string[] = []
+  const manager = createSessionManager({
+    resolveUnmanagedPermissionRequest: (input) => {
+      seenPermissions.push(`${input.permission}:${input.requestingUrl}`)
+      return input.permission === 'media'
+    },
+  })
+  const webContents = new FakePermissionWebContents()
+  manager.attachWebContents('session-1', webContents as any)
+
+  const unmanagedWebContents = new FakePermissionWebContents()
+  unmanagedWebContents.currentUrl = 'http://localhost:5173/#/chat'
+  let granted: Nullable<boolean> = null
+  webContents.session.permissionHandler?.(
+    unmanagedWebContents,
+    'media',
+    (value) => {
+      granted = value
+    },
+    { requestingUrl: 'http://localhost:5173/#/chat', embeddingOrigin: 'http://localhost:5173' }
+  )
+
+  assert.equal(granted, true)
+  assert.deepEqual(seenPermissions, ['media:http://localhost:5173/#/chat'])
 })

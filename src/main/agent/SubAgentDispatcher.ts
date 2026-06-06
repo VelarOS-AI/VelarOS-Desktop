@@ -442,8 +442,7 @@ class SubAgentDispatcher {
     // 子智能体软上限：到点后不硬杀，而是由 QueryLoop 注入收尾提醒让子智能体带进展
     // 返回父智能体，父智能体看一眼再决定是否续派或接手（中断权交父线程）。
     // 父中断仍沿 parentCtx.abortSignal 直接传播，停止父线程会级联结束子智能体。
-    const softDeadlineAt =
-      isTrue(request.config.goalMode) ? null : Date.now() + DefaultSubAgentSoftDeadlineMs
+    const softDeadlineAt = Date.now() + DefaultSubAgentSoftDeadlineMs
 
     const sandboxScope = await this.createSubAgentSandboxScope(
       request,
@@ -603,7 +602,7 @@ class SubAgentDispatcher {
           identity: args.title,
           context: args.request.input.description,
           softDeadlineAt: toOptional(args.softDeadlineAt),
-          turnCapDisabled: isTrue(args.request.config.goalMode),
+          turnCapDisabled: false,
         })
 
       if (!args.typeConfig.writeScope) return runQuery()

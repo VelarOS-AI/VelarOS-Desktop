@@ -1,7 +1,7 @@
 import { type ReactElement,useState } from 'react'
 
-import { Center, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+import { Center, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui'
+import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
 import { VelarSailMark } from '@components/brand'
@@ -23,8 +23,8 @@ export const velarSailPlaygroundCode = `
 import { useState } from 'react'
 import { VelarSailMark } from '@components/brand'
 import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
-import { Center, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+import { Center, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui'
+import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 export function VelarSailMarkPlayground() {
   const [size, setSize] = useState<VelarSailMarkSize>('small')

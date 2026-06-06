@@ -189,7 +189,7 @@ const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
 const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
 const UI_FOUNDATION_DESIGN_TOKENS_FILE = resolve(
   ROOT_DIR,
-  'packages/ui-foundation/src/styles/design-tokens.css'
+  'packages/ui/src/styles/tokens/design-tokens.css'
 )
 const RENDERER_WORKBENCH_STYLE_FILE = resolve(
   RENDERER_STYLES_DIR,

@@ -294,3 +294,43 @@ test('AgentModelResolver reuses AirJelly Gateway config for the resolved runtime
     airJellyGatewayClient.getAgentModelConfig = originalGetAgentModelConfig
   }
 })
+
+test('AgentModelResolver surfaces AirJelly Gateway metadata fallback in runtime diagnostics', async () => {
+  const resolver = new AgentModelResolver()
+  const originalGetAgentModelConfig =
+    airJellyGatewayClient.getAgentModelConfig.bind(airJellyGatewayClient)
+
+  airJellyGatewayClient.getAgentModelConfig = (async () => {
+    throw new Error('gateway metadata unavailable')
+  }) as typeof airJellyGatewayClient.getAgentModelConfig
+
+  try {
+    const runtime = await resolver.resolve(
+      {
+        provider: 'airjelly',
+        model: 'pro',
+        apiKey: '',
+        baseURL: 'https://gateway.example.test',
+        runProfile: 'auto',
+      },
+      {
+        providerRuntimeConfigs: [
+          {
+            provider: 'airjelly',
+            enabled: true,
+            apiKey: '',
+            baseURL: 'https://gateway.example.test',
+            defaultModel: 'pro',
+          },
+        ],
+        openRouter: DefaultSystemConfig.openRouter,
+      }
+    )
+
+    assert.match(runtime.fallbackReason ?? '', /AirJelly Gateway metadata unavailable/)
+    assert.match(runtime.fallbackReason ?? '', /gateway metadata unavailable/)
+    assert.match(runtime.resolutionTrace[0]?.reason ?? '', /AirJelly Gateway metadata unavailable/)
+  } finally {
+    airJellyGatewayClient.getAgentModelConfig = originalGetAgentModelConfig
+  }
+})

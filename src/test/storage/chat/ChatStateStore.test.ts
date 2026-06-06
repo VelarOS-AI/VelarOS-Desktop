@@ -26,6 +26,22 @@ function sessionDir(rootDir: string, sessionId: string): string {
   return join(rootDir, 'sessions', sessionId)
 }
 
+type Deferred<T = void> = {
+  promise: Promise<T>
+  resolve: (value: T | PromiseLike<T>) => void
+  reject: (reason?: unknown) => void
+}
+
+function createDeferred<T = void>(): Deferred<T> {
+  let resolve!: Deferred<T>['resolve']
+  let reject!: Deferred<T>['reject']
+  const promise = new Promise<T>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve
+    reject = promiseReject
+  })
+  return { promise, resolve, reject }
+}
+
 function message(index: number, prefix = 'msg'): ChatMessage {
   return {
     id: `${prefix}-${index}`,
@@ -206,6 +222,53 @@ test('ChatStateStore skips async writes when session state data is unchanged', a
 
       assert.notEqual(changedRaw, firstRaw)
     })
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore serializes async writes for the same session', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+
+    const store = new ChatStateStore()
+    const firstEntered = createDeferred()
+    const releaseFirst = createDeferred()
+    let activeWrites = 0
+    let maxActiveWrites = 0
+    let writeCount = 0
+    const originalWriteChangedChunks = (store as any).writeChangedChunks.bind(store)
+
+    ;(store as any).writeChangedChunks = async (...args: unknown[]) => {
+      activeWrites += 1
+      maxActiveWrites = Math.max(maxActiveWrites, activeWrites)
+      writeCount += 1
+      if (writeCount === 1) {
+        firstEntered.resolve()
+        await releaseFirst.promise
+      }
+      try {
+        return await originalWriteChangedChunks(...args)
+      } finally {
+        activeWrites -= 1
+      }
+    }
+
+    const firstSave = store.saveSession('session-1', sessionSnapshot(4))
+    await firstEntered.promise
+    const secondSave = store.saveSession('session-1', sessionSnapshot(5))
+
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(maxActiveWrites, 1)
+
+    releaseFirst.resolve()
+    await Promise.all([firstSave, secondSave])
+    assert.equal(maxActiveWrites, 1)
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })

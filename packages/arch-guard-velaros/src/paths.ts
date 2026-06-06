@@ -24,7 +24,7 @@ const VelarosPaths = {
   rendererIndexCssFile: 'src/renderer/src/index.css',
   rendererWorkbenchFeatureDir: 'src/renderer/src/features/workbench',
   rendererWorkbenchStyleFile: 'src/renderer/src/styles/features/workbench/WorkbenchPage.module.css',
-  uiFoundationDesignTokensFile: 'packages/ui-foundation/src/styles/design-tokens.css',
+  uiFoundationDesignTokensFile: 'packages/ui/src/styles/tokens/design-tokens.css',
   modulesDocsIndexFile: 'docs/modules/readme.md',
   modulesDocsDir: 'docs/modules',
 } as const

@@ -15,7 +15,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui-foundation; @velaros/ui-velar (AppShell, CollapsibleNav)',
+    source: '@velaros/ui (AppShell, CollapsibleNav)',
     usage:
       'Use layout primitives to compose dense surfaces before adding feature-specific CSS. Stack & Inline remain the default vertical/horizontal stacks; Flex adds an antd-style flex primitive; Grid / Row·Col cover grids; Space adds gap + optional split; Card & ListGroup group chrome; Title / Paragraph / Text replace ad-hoc headings and copy; DescriptionList + DescriptionItem mirror antd Descriptions; Divider covers section breaks (with optional label); Tag is softer than Badge for metadata; Empty + Center standardize blank states. HoverRevealRow exposes trailing actions for dense rows without permanent chrome. AppShell matches App.tsx. Separator stays the Radix divider for menus/forms.',
     avoid:

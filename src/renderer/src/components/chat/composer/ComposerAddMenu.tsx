@@ -17,12 +17,12 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Switch } from '@velaros/ui-foundation/forms/Switch'
-import { SettingsPanelDialog } from '@velaros/ui-foundation/overlays/SettingsPanelDialog'
-import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
 import type {

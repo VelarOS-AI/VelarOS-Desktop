@@ -1,6 +1,6 @@
 import type { ReactElement, RefObject } from 'react'
 
-import { SettingsSection } from '@velaros/ui-velar/layout/Settings'
+import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
   ModelSettingsSection,

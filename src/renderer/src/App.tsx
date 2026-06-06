@@ -6,8 +6,8 @@ import { type ReactElement, useCallback, useEffect, useRef, useState } from 'rea
 import { BugIcon } from '@phosphor-icons/react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { AppShell } from '@velaros/ui-velar/layout/AppShell'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import type { ChatMessage } from '@shared/types'
 import { WorkspaceGitCommitControl } from '@components/business/git/WorkspaceGitCommitControl'

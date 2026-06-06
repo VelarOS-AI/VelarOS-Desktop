@@ -1,7 +1,7 @@
 import { type ReactElement, useMemo, useState } from 'react'
 
-import { type DataTableColumn, type DataTablePaginationConfig, Stack, Text } from '@velaros/ui-foundation'
-import { BusinessDataTable } from '@velaros/ui-velar'
+import { type DataTableColumn, type DataTablePaginationConfig, Stack, Text } from '@velaros/ui'
+import { BusinessDataTable } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

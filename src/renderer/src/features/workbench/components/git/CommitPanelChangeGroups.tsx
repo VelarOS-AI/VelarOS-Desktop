@@ -8,8 +8,8 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import { FileTypeIcon } from '@velaros/ui-foundation'
-import { getFilePresentationKind } from '@velaros/ui-foundation/utils/filePresentation'
+import { FileTypeIcon } from '@velaros/ui'
+import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
 
 import {
   type CommitPanelGroupId,

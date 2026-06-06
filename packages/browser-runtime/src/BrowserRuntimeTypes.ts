@@ -36,6 +36,21 @@ export interface BrowserSession {
 }
 
 /** Electron 浏览器运行时回调。 */
+export interface BrowserPermissionRequest {
+  sessionId: string
+  permission: string
+  url: Nullable<string>
+  requestingUrl: Nullable<string>
+  embeddingOrigin: Nullable<string>
+}
+
+export interface BrowserUnmanagedPermissionRequest {
+  permission: string
+  url: Nullable<string>
+  requestingUrl: Nullable<string>
+  embeddingOrigin: Nullable<string>
+}
+
 export interface ElectronBrowserRuntimeOptions {
   onSessionSiteChange?: (
     sessionId: string,
@@ -44,4 +59,6 @@ export interface ElectronBrowserRuntimeOptions {
   ) => void
   onSessionPageReady?: (sessionId: string, url: string) => void
   onSessionClosed?: (sessionId: string) => void
+  resolvePermissionRequest?: (input: BrowserPermissionRequest) => boolean
+  resolveUnmanagedPermissionRequest?: (input: BrowserUnmanagedPermissionRequest) => boolean
 }

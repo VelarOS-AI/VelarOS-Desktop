@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo } from 'react'
 
-import { FileTypeIcon, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
+import { FileTypeIcon, Paragraph, ScrollArea, Text } from '@velaros/ui'
 
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import { useWorkbenchGitDiffPreview, type WorkbenchEditorDiffPreview } from '@/features/workbench/hooks/useWorkbenchGitDiffPreview'

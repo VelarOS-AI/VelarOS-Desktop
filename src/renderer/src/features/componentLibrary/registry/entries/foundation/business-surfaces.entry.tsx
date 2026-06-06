@@ -15,7 +15,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui-velar/layout/BusinessSurface',
+    source: '@velaros/ui/product/layout/BusinessSurface',
     usage:
       'Borderless tonal blocks for dialog bodies and inspect panels: MemoryRecordDetail sections, SkillEditorDialog editors. Prefer over ad-hoc bordered boxes inside SettingsPanelDialog.',
     avoid: 'Do not replace Panel chrome in generic layouts; reserve BusinessSurface for Velar business/read-only blocks.',

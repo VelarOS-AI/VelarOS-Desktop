@@ -1,6 +1,6 @@
 import { memo, type ReactElement } from 'react'
 
-import { Button, Input, Paragraph, ScrollArea, Text, Title } from '@velaros/ui-foundation'
+import { Button, Input, Paragraph, ScrollArea, Text, Title } from '@velaros/ui'
 
 import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@shared/types'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'

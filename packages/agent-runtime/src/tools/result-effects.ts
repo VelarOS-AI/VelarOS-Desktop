@@ -20,17 +20,6 @@ const WorkspaceFileMutationTools = new Set<string>([
   'move_file',
 ])
 
-// 保留内核迁移前已有会话中的旧工具名。
-const LegacyWorkspaceFileMutationTools = new Set([
-  'write_file',
-  'edit_file',
-  'edit_symbol',
-  'batch_edit',
-  'replace_lines',
-  'add_import',
-  'delete_file',
-])
-
 const BrowserContextMutationTools = new Set([
   'enter_browser_site',
   'leave_browser_site',
@@ -47,12 +36,7 @@ const BrowserContextMutationTools = new Set([
 // ─── 工具集合查询（供外部复用） ───────────────────────────────────────────────
 
 export function isWorkspaceFileMutationTool(toolName: string): boolean {
-  return WorkspaceFileMutationTools.has(toolName) || LegacyWorkspaceFileMutationTools.has(toolName)
-}
-
-/** @deprecated 旧兼容垫片；所有变更现在都经过内核。 */
-export function isWorkspaceFileSuccessfulMutationTool(toolName: string): boolean {
-  return WorkspaceFileMutationTools.has(toolName) || LegacyWorkspaceFileMutationTools.has(toolName)
+  return WorkspaceFileMutationTools.has(toolName)
 }
 
 // ─── 内部工具函数 ─────────────────────────────────────────────────────────────

@@ -2,8 +2,8 @@ import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { FloppyDiskIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
 
-import { Text } from '@velaros/ui-foundation'
-import { CompactToolRow } from '@velaros/ui-velar'
+import { Text } from '@velaros/ui'
+import { CompactToolRow } from '@velaros/ui'
 
 import { Result } from '@shared/result'
 import type {

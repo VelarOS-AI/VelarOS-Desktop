@@ -1,7 +1,7 @@
 import { type ReactElement } from 'react'
 
-import { Stack, Text } from '@velaros/ui-foundation'
-import { BusinessSurface } from '@velaros/ui-velar'
+import { Stack, Text } from '@velaros/ui'
+import { BusinessSurface } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

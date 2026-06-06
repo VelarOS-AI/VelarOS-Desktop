@@ -7,8 +7,8 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { Inline } from '@velaros/ui-foundation/layout/Inline'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 

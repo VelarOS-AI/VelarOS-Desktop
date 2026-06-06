@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { Badge, Button, Inline, Panel, Stack } from '@velaros/ui-foundation'
+import { Badge, Button, Inline, Panel, Stack } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

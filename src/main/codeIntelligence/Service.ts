@@ -13,7 +13,9 @@ import {
 import { codeIntelligenceError } from './errors'
 import type { CodeIntelligenceProvider } from './Provider'
 
-const log = Log.tag('CodeIntelligenceService')
+function codeIntelligenceLog(): ReturnType<typeof Log.tag> {
+  return Log.tag('CodeIntelligenceService')
+}
 
 class CodeIntelligenceService implements CodeIntelligenceHostApi {
   private readonly projects = new Map<string, CodeIntelligenceProvider>()
@@ -83,7 +85,11 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     try {
       return await this.getProvider(input.projectRoot).listSymbols(input)
     } catch (error) {
-      log.debug('listSymbols 回退为空', { error })
+      codeIntelligenceLog().warn('listSymbols fallback to empty result', {
+        projectRoot: input.projectRoot,
+        path: input.path,
+        error,
+      })
       return []
     }
   }
@@ -92,7 +98,12 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     try {
       return await this.getProvider(input.projectRoot).getDefinition(input)
     } catch (error) {
-      log.debug('getDefinition 回退为空', { error })
+      codeIntelligenceLog().warn('getDefinition fallback to empty result', {
+        projectRoot: input.projectRoot,
+        path: input.path,
+        symbol: input.symbol,
+        error,
+      })
       return []
     }
   }

@@ -1,8 +1,8 @@
 import { type ReactElement, useState } from 'react'
 import { MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
 
-import { Inline, Stack, Switch, Text } from '@velaros/ui-foundation'
-import { CopyButton, DeleteOutlineIconButton } from '@velaros/ui-velar'
+import { Inline, Stack, Switch, Text } from '@velaros/ui'
+import { CopyButton, DeleteOutlineIconButton } from '@velaros/ui'
 
 import {
   GhostIconSmPreview,

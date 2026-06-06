@@ -2,7 +2,7 @@ import { type ReactElement } from 'react'
 import { ArrowsClockwiseIcon, CheckCircleIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { IconButton, Inline, Paragraph, Text } from '@velaros/ui-foundation'
+import { IconButton, Inline, Paragraph, Text } from '@velaros/ui'
 
 import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord } from '@shared/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

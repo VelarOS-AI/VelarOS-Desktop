@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { Button, IconButton } from '@velaros/ui-foundation'
+import { Button, IconButton } from '@velaros/ui'
 
 import { type WorkbenchProjectAiIndexStatus } from '@shared/types'
 import {

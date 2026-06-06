@@ -23,8 +23,8 @@ import {
   Switch,
   Text,
   Textarea,
-} from '@velaros/ui-foundation'
-import { BusinessSurface } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { BusinessSurface } from '@velaros/ui'
 
 import type { SkillManagementEditorState, SkillManagementPanelCopy } from './SkillManagementPanel'
 

@@ -4,6 +4,7 @@ import type {
   ToolExecutionApi,
   ToolPermission,
   WorkspaceCommandResult,
+  WorkspaceAutoApprovalNotice,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
   WorkspaceGitDiffOptions,
@@ -16,18 +17,19 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
+  WorkspaceSwitchSuggestion,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
 import type { WorkspaceKernel } from '@velaros/workspace'
+
+import type { CodingVerificationFailure } from '../../context/CodingSessionTypes'
 
 interface WorkspaceMutationAuthorizationInput {
   cwd?: string
   operation: string
   targetPath?: LooseOptional<string>
   activate?: boolean
-  /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧调用方。 */
-  allowOperationScope?: boolean
 }
 
 type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
@@ -40,8 +42,8 @@ export interface WorkspaceAuthorizationDecision {
   rejectionMessage: Nullable<string>
   message: string
   deferred?: boolean
-  workspaceSwitchSuggestion?: any
-  workspaceAutoApprovalNotice?: any
+  workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion
+  workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice
   autoApproved?: boolean
   authorizationScope?: WorkspaceMutationAuthorizationScope
 }
@@ -55,7 +57,7 @@ export interface CodingSessionSnapshot {
   reminderIssuedForCurrentEdits: boolean
   verificationReminderIssuedForCurrentEdits?: boolean
   latestVerificationStatus: Nullable<WorkspaceVerificationStatus>
-  activeVerificationFailure: any
+  activeVerificationFailure: Nullable<CodingVerificationFailure>
 }
 
 export interface WorkspaceToolCodingSessionApi {

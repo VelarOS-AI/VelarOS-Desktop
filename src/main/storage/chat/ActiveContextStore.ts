@@ -79,6 +79,7 @@ interface ActiveContextGovernanceDecisionRecord {
  */
 class ActiveContextStore {
   private readonly log = Log.tag('ActiveContextStore')
+  private readonly sessionMutationQueues = new Map<string, Promise<void>>()
 
   /** 读取指定会话当前可用的活动上下文条目，并按查询条件过滤。 */
   public async listActive(
@@ -91,6 +92,13 @@ class ActiveContextStore {
 
   /** 新增或覆盖会话活动上下文条目，保持同一职责条目的稳定标识。 */
   public async upsert(
+    sessionId: string,
+    input: ActiveContextUpsertInput
+  ): Promise<ActiveContextArtifact> {
+    return this.runSerializedSessionMutation(sessionId, () => this.upsertNow(sessionId, input))
+  }
+
+  private async upsertNow(
     sessionId: string,
     input: ActiveContextUpsertInput
   ): Promise<ActiveContextArtifact> {
@@ -133,6 +141,13 @@ class ActiveContextStore {
 
   /** 按过滤条件批量归档活动上下文，并返回本次归档的条目。 */
   public async archive(
+    sessionId: string,
+    filter: ActiveContextArchiveFilter
+  ): Promise<ActiveContextArtifact[]> {
+    return this.runSerializedSessionMutation(sessionId, () => this.archiveNow(sessionId, filter))
+  }
+
+  private async archiveNow(
     sessionId: string,
     filter: ActiveContextArchiveFilter
   ): Promise<ActiveContextArtifact[]> {
@@ -217,6 +232,16 @@ class ActiveContextStore {
     input: ActiveContextApplyGovernanceDecisionInput,
     options: ActiveContextGovernanceOptions = {}
   ): Promise<ActiveContextGovernanceApplyResult> {
+    return this.runSerializedSessionMutation(sessionId, () =>
+      this.applyGovernanceDecisionNow(sessionId, input, options)
+    )
+  }
+
+  private async applyGovernanceDecisionNow(
+    sessionId: string,
+    input: ActiveContextApplyGovernanceDecisionInput,
+    options: ActiveContextGovernanceOptions = {}
+  ): Promise<ActiveContextGovernanceApplyResult> {
     const normalizedSessionId = sessionId.trim()
     const now = Date.now()
     const artifacts = await this.loadArtifacts(normalizedSessionId)
@@ -244,6 +269,30 @@ class ActiveContextStore {
     return {
       artifact: nextArtifact,
       report: await this.assessGovernance(normalizedSessionId, options),
+    }
+  }
+
+  private async runSerializedSessionMutation<T>(
+    sessionId: string,
+    fn: () => Promise<T>
+  ): Promise<T> {
+    const key = sessionId.trim()
+    const previous = this.sessionMutationQueues.get(key) ?? Promise.resolve()
+    let release!: () => void
+    const current = new Promise<void>((resolvePromise) => {
+      release = resolvePromise
+    })
+    const queued = previous.catch(() => undefined).then(() => current)
+    this.sessionMutationQueues.set(key, queued)
+
+    await previous.catch(() => undefined)
+    try {
+      return await fn()
+    } finally {
+      release()
+      if (this.sessionMutationQueues.get(key) === queued) {
+        this.sessionMutationQueues.delete(key)
+      }
     }
   }
 

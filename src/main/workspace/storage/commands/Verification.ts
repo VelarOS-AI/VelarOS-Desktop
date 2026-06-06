@@ -20,12 +20,15 @@ class CommandVerification {
     stderr: string,
     timedOut: boolean,
     success: boolean,
-    truncated = false
+    truncated = false,
+    aborted = false
   ): WorkspaceVerificationSummary {
     return {
       kind: this.detectKind(command),
-      status: this.detectStatus(timedOut, success, truncated),
-      issues: this.extractIssues(stdout, stderr, truncated),
+      status: this.detectStatus(timedOut, success, truncated, aborted),
+      issues: aborted
+        ? ['command aborted before completion']
+        : this.extractIssues(stdout, stderr, truncated),
     }
   }
 
@@ -69,8 +72,10 @@ class CommandVerification {
   private detectStatus(
     timedOut: boolean,
     success: boolean,
-    truncated: boolean
+    truncated: boolean,
+    aborted: boolean
   ): WorkspaceVerificationStatus {
+    if (aborted) return 'aborted'
     if (timedOut) return 'timed-out'
 
     if (success && truncated) return 'unknown'

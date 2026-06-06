@@ -179,10 +179,19 @@ class ChatExecutionCoordinator {
     const contextView = request.modelContextView
     if (!this.isUsableContextView(contextView, request.messages)) return this.messageHelper.toModelMessages(request.messages)
 
+    const contextViewMessages = this.normalizeContextViewMessages(contextView.messages)
+    if (!contextViewMessages) {
+      this.log.warn('忽略无效 context view：model messages 结构不合法', {
+        sessionId: request.sessionId,
+        viewId: contextView.viewId,
+      })
+      return this.messageHelper.toModelMessages(request.messages)
+    }
+
     const appendedMessages = this.messageHelper.toModelMessages(
       request.messages.slice(contextView.coveredMessageCount)
     )
-    return [...contextView.messages.map((message) => message as ModelMessage), ...appendedMessages]
+    return [...contextViewMessages, ...appendedMessages]
   }
 
   private isUsableContextView(
@@ -211,6 +220,34 @@ class ChatExecutionCoordinator {
       boundaryMessage?.timestamp === contextView.sourceLastMessageTimestamp
     )
   }
+
+  private normalizeContextViewMessages(messages: unknown[]): Nullable<ModelMessage[]> {
+    const normalized = messages.filter((message): message is ModelMessage =>
+      this.isContextViewModelMessage(message)
+    )
+    return normalized.length === messages.length ? normalized : null
+  }
+
+  private isContextViewModelMessage(message: unknown): message is ModelMessage {
+    if (!isObject(message)) return false
+    const record = message as Record<string, unknown>
+    const role = record.role
+    if (
+      role !== 'system' &&
+      role !== 'user' &&
+      role !== 'assistant' &&
+      role !== 'tool'
+    ) return false
+
+    return this.isModelMessageContent(record.content)
+  }
+
+  private isModelMessageContent(content: unknown): boolean {
+    if (isString(content)) return true
+    if (!isArray(content) || content.isEmpty) return false
+
+    return content.every((part) => isObject(part) && isString((part as Record<string, unknown>).type))
+  }
 }
 
 function resolveExecutionDvdTriggerMessage(request: ChatSendRequest): Nullable<SerializedMessage> {
@@ -222,13 +259,8 @@ function resolveExecutionDvdTriggerMessage(request: ChatSendRequest): Nullable<S
   return null
 }
 
-function resolveExecutionDvdTriggerMessageId(request: ChatSendRequest): Nullable<string> {
-  return toNullable(resolveExecutionDvdTriggerMessage(request)?.messageId)
-}
-
 export {
   ChatExecutionCoordinator,
   resolveExecutionDvdTriggerMessage,
-  resolveExecutionDvdTriggerMessageId,
 }
 export type { ContextViewSemanticSummarizeFn } from './ContextViewCompactionService'

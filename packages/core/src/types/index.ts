@@ -30,6 +30,7 @@ import type {
 import type { MemorySaveCardBlock } from './storage'
 import type {
   AgentRoleId,
+  AgentProviderAdapterConfig,
   AppLocale,
   BrowserElementSelection,
   ChatProviderId,
@@ -1083,6 +1084,7 @@ export interface ValidateProviderRuntimeRequest {
   apiKey: string
   baseURL: string
   defaultModel?: string
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
 
 // ─── 配置 ─────────────────────────────────────────────────────────────────────

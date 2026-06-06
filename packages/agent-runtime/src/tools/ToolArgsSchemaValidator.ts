@@ -39,6 +39,63 @@ type ToolArgsValidationResult<TInput> =
       issues: ToolSchemaIssueDetail[]
     }
 
+interface ToolArgsRecoveryContext {
+  toolName: string
+  issues: string
+  pageId: string
+  issueDetails: readonly ToolSchemaIssueDetail[]
+}
+
+interface ToolArgsRecoveryRule {
+  hint?: (context: ToolArgsRecoveryContext) => string
+  nextActions?: (context: ToolArgsRecoveryContext) => string[]
+}
+
+const DefaultToolArgsValidationHint =
+  'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
+  'otherwise correct parameters to satisfy the schema. '
+
+const ToolArgsRecoveryRules: Record<string, ToolArgsRecoveryRule> = {
+  velaros_workspace_list_files: {
+    hint: () =>
+      'velaros_workspace_list_files requires an explicit result limit. Use maxDepth, not depth; query/glob/extensions filters must include maxDepth. ',
+    nextActions: () => [
+      'velaros_workspace_list_files 的 limit 是必传返回上限，例如 limit:40。',
+      'velaros_workspace_list_files 的深度字段是 maxDepth，不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。',
+    ],
+  },
+  velaros_workspace_read: {
+    hint: ({ issues }) => {
+      const rangeHint = hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])
+        ? 'Line windows use range:{startLine,endLine}; ranges and top-level startLine/endLine are not schema fields. '
+        : ''
+      const depthHint = hasSchemaIssueText(issues, ['maxdepth', 'depth'])
+        ? 'velaros_workspace_read reads file contents and does not accept directory traversal fields like maxDepth; use velaros_workspace_list_files for directory discovery. '
+        : ''
+
+      return `Whole-file reads must be bounded: pass maxChars and/or maxBytes, or range:{startLine,endLine}. ${rangeHint}${depthHint}Rejections here are schema/policy, not transport truncation. If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. `
+    },
+    nextActions: ({ issues }) => {
+      const actions = [
+        'velaros_workspace_read 必须传 paths，并用 range:{startLine,endLine}、maxChars、maxBytes 或 allowUnbounded:true 限界；单文件也用 paths 数组。',
+      ]
+
+      if (hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])) {
+        actions.unshift(
+          'velaros_workspace_read 的行窗口字段是 range:{startLine,endLine}；不支持 ranges 或顶层 startLine/endLine。多文件不同范围请分多次调用。'
+        )
+      }
+      if (hasSchemaIssueText(issues, ['maxdepth', 'depth'])) {
+        actions.unshift(
+          'velaros_workspace_read 不支持 maxDepth；要列目录或按深度发现路径，请改用 velaros_workspace_list_files。'
+        )
+      }
+
+      return actions
+    },
+  },
+}
+
 /**
  * 工具参数 schema 校验与轻量归一化。
  *
@@ -94,22 +151,14 @@ class ToolArgsSchemaValidator {
   }
 
   public describeValidationHint(toolName: string, issues: string): string {
-    if (toolName === 'velaros_workspace_list_files') return 'velaros_workspace_list_files requires an explicit result limit. Use maxDepth, not depth; query/glob/extensions filters must include maxDepth. '
-
-    if (toolName === 'velaros_workspace_read') {
-      const rangeHint = this.hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])
-        ? 'Line windows use range:{startLine,endLine}; ranges and top-level startLine/endLine are not schema fields. '
-        : ''
-      const depthHint = this.hasSchemaIssueText(issues, ['maxdepth', 'depth'])
-        ? 'velaros_workspace_read reads file contents and does not accept directory traversal fields like maxDepth; use velaros_workspace_list_files for directory discovery. '
-        : ''
-
-      return `Whole-file reads must be bounded: pass maxChars and/or maxBytes, or range:{startLine,endLine}. ${rangeHint}${depthHint}Rejections here are schema/policy, not transport truncation. If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. `
-    }
-
+    const pageId = `tool:${toolName}`
     return (
-      'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
-      'otherwise correct parameters to satisfy the schema. '
+      ToolArgsRecoveryRules[toolName]?.hint?.({
+        toolName,
+        issues,
+        pageId,
+        issueDetails: [],
+      }) ?? DefaultToolArgsValidationHint
     )
   }
 
@@ -119,34 +168,20 @@ class ToolArgsSchemaValidator {
   ): string[] {
     const pageId = `tool:${toolName}`
     const issues = issueDetails.map((issue) => `${issue.path}: ${issue.message}`).join('; ')
+    const recoveryContext: ToolArgsRecoveryContext = {
+      toolName,
+      issues,
+      pageId,
+      issueDetails,
+    }
     const actions = [
       `先调用 tool_read(ids:["${pageId}"], detail:"schema_preview") 获取权威 inputSchema；不要根据工具名或相似工具猜字段。`,
       `删除 inputSchema.properties 未声明的字段，再按 required/properties 重建 args。`,
       `重试时：visible 工具直接调用；loadable 工具偶发一次可用 tool_reflect，连续使用先 tool_replace(pageIn:["${pageId}"])。`,
     ]
 
-    if (toolName === 'velaros_workspace_list_files') {
-      actions.unshift(
-        'velaros_workspace_list_files 的 limit 是必传返回上限，例如 limit:40。',
-        'velaros_workspace_list_files 的深度字段是 maxDepth，不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。'
-      )
-    }
-
-    if (toolName === 'velaros_workspace_read') {
-      actions.unshift(
-        'velaros_workspace_read 必须传 paths，并用 range:{startLine,endLine}、maxChars、maxBytes 或 allowUnbounded:true 限界；单文件也用 paths 数组。'
-      )
-      if (this.hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])) {
-        actions.unshift(
-          'velaros_workspace_read 的行窗口字段是 range:{startLine,endLine}；不支持 ranges 或顶层 startLine/endLine。多文件不同范围请分多次调用。'
-        )
-      }
-      if (this.hasSchemaIssueText(issues, ['maxdepth', 'depth'])) {
-        actions.unshift(
-          'velaros_workspace_read 不支持 maxDepth；要列目录或按深度发现路径，请改用 velaros_workspace_list_files。'
-        )
-      }
-    }
+    const ruleActions = ToolArgsRecoveryRules[toolName]?.nextActions?.(recoveryContext)
+    if (ruleActions) actions.unshift(...ruleActions)
 
     return actions
   }
@@ -289,11 +324,12 @@ class ToolArgsSchemaValidator {
     return { args: next, changed }
   }
 
-  private hasSchemaIssueText(issues: string, patterns: string[]): boolean {
-    const normalized = issues.toLowerCase()
+}
 
-    return patterns.some((pattern) => normalized.includes(pattern.toLowerCase()))
-  }
+function hasSchemaIssueText(issues: string, patterns: string[]): boolean {
+  const normalized = issues.toLowerCase()
+
+  return patterns.some((pattern) => normalized.includes(pattern.toLowerCase()))
 }
 
 const toolArgsSchemaValidator = new ToolArgsSchemaValidator()

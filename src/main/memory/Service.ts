@@ -7,9 +7,18 @@ import { z } from 'zod'
 import { analyzeAutoMemorySafety } from '@velaros/core/memory/autoMemoryHeuristics'
 import {
   buildMemoryTemplateMetadata,
+  MemoryTemplateCategories,
   MemoryTemplateSensitivityLevels,
+  MemoryTemplateSubtypes,
+  normalizeMemoryTemplateCategory,
   normalizeMemoryTemplateConfidence,
+  normalizeMemoryTemplateSensitivity,
+  normalizeMemoryTemplateSubtype,
+  type MemoryTemplateCategory,
+  type MemoryTemplateSensitivity,
+  type MemoryTemplateSubtype,
 } from '@velaros/core/memory/memoryTemplateContract'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
 import { AgentModelResolver } from '@velaros/model-runtime'
@@ -41,6 +50,7 @@ import { MemoryCurationService } from './Curation'
 const log = Log.tag('MemoryService')
 const ChatQaSummaryMaxQuestionChars = 8_000
 const ChatQaSummaryMaxAnswerChars = 20_000
+const ChatQaMemoryDraftTimeoutMs = 45_000
 const AiSdkMaxRetries = 0
 const ApprovedCodingRecentSessionLimit = 8
 const ApprovedCodingPathLimit = 12
@@ -71,10 +81,10 @@ interface ChatQaMemoryDraft {
   summary: string
   content: string
   tags: string[]
-  memoryCategory?: any
-  memorySubtype?: any
-  confidence?: any
-  sensitivity?: any
+  memoryCategory?: MemoryTemplateCategory
+  memorySubtype?: MemoryTemplateSubtype
+  confidence?: number
+  sensitivity?: MemoryTemplateSensitivity
   metadataPatch?: JsonObject
 }
 
@@ -116,6 +126,7 @@ interface ApprovedCodingSharedFields {
 class MemoryService {
   private readonly modelResolver = new AgentModelResolver()
   private readonly memoryCurationService: MemoryCurationService
+  private chatQaMemoryDraftTimeoutMs = ChatQaMemoryDraftTimeoutMs
 
   constructor(
     private readonly memoryDomainService: MemoryDomain,
@@ -366,15 +377,23 @@ class MemoryService {
     answer: string,
     options: { allowSkip: boolean }
   ): Promise<ChatQaMemoryDraft> {
+    const timers = new TimerScope({ name: 'MemoryService.chatQaDraft' })
     try {
-      const chatConfig = this.configService.chatConfig
-      const systemConfig = this.configService.systemConfig
-      const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
+      const draft = await timers.withTimeout(
+        this.chatQaMemoryDraftTimeoutMs,
+        async (abortSignal) => {
+          const chatConfig = this.configService.chatConfig
+          const systemConfig = this.configService.systemConfig
+          const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
 
-      const draft = await this.generateChatQaMemoryDraftObject({
-        model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-        prompt: this.buildChatQaSummaryPrompt(question, answer, options.allowSkip),
-      })
+          return this.generateChatQaMemoryDraftObject({
+            model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            prompt: this.buildChatQaSummaryPrompt(question, answer, options.allowSkip),
+            abortSignal,
+          })
+        },
+        { timeoutMessage: '聊天问答记忆草稿模型调用超时。' }
+      )
 
       return this.normalizeChatQaMemoryDraft(draft, question, answer, options.allowSkip)
     } catch (error) {
@@ -387,6 +406,8 @@ class MemoryService {
       }
       log.warn('failed to generate chat QA memory draft; using fallback', logContext)
       return this.buildFallbackChatQaMemoryDraft(question, answer)
+    } finally {
+      timers.dispose()
     }
   }
 
@@ -442,6 +463,7 @@ class MemoryService {
   private async generateChatQaMemoryDraftObject(args: {
     model: Parameters<typeof generateText>[0]['model']
     prompt: string
+    abortSignal: AbortSignal
   }): Promise<Record<string, unknown>> {
     const result = await generateText({
       model: args.model,
@@ -463,6 +485,7 @@ class MemoryService {
           'A structured long-term memory draft extracted from a chat QA turn or multi-turn automatic memory window.',
       }),
       maxRetries: AiSdkMaxRetries,
+      abortSignal: args.abortSignal,
     })
 
     return result.output as Record<string, unknown>
@@ -532,10 +555,19 @@ class MemoryService {
       summary,
       content,
       tags: !tags.isEmpty ? tags : fallback.tags,
-      memoryCategory: parsed.memoryCategory ?? fallback.memoryCategory,
-      memorySubtype: parsed.memorySubtype ?? fallback.memorySubtype,
-      confidence: parsed.confidence ?? fallback.confidence,
-      sensitivity: parsed.sensitivity ?? fallback.sensitivity,
+      memoryCategory: normalizeMemoryTemplateCategory(
+        parsed.memoryCategory,
+        fallback.memoryCategory ?? MemoryTemplateCategories.SEMANTIC
+      ),
+      memorySubtype: normalizeMemoryTemplateSubtype(
+        parsed.memorySubtype,
+        fallback.memorySubtype ?? MemoryTemplateSubtypes.QA_SUMMARY
+      ),
+      confidence: this.normalizeGeneratedConfidence(parsed.confidence, fallback.confidence ?? 0.72),
+      sensitivity: normalizeMemoryTemplateSensitivity(
+        parsed.sensitivity,
+        fallback.sensitivity ?? MemoryTemplateSensitivityLevels.INTERNAL
+      ),
       metadataPatch,
     }
   }
@@ -553,10 +585,10 @@ class MemoryService {
         '\n'
       ),
       tags: ['chat-qa'],
-      memoryCategory: 'semantic',
-      memorySubtype: 'qa_summary',
+      memoryCategory: MemoryTemplateCategories.SEMANTIC,
+      memorySubtype: MemoryTemplateSubtypes.QA_SUMMARY,
       confidence: 0.72,
-      sensitivity: 'internal',
+      sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
       metadataPatch: {},
     }
   }
@@ -575,12 +607,23 @@ class MemoryService {
   }
 
   /** 清洗模型生成文本字段。 */
-  private normalizeGeneratedText(value: any, fallback: string, maxLength: number): string {
+  private normalizeGeneratedText(value: unknown, fallback: string, maxLength: number): string {
     const text = trimmedStringOrEmpty(value)
     return this.truncateText(text || fallback, maxLength)
   }
 
-  private normalizeJsonObject(value: any): JsonObject {
+  private normalizeGeneratedConfidence(value: unknown, fallback: number): number {
+    const numericValue = isNumber(value)
+      ? value
+      : isString(value)
+        ? Number.parseFloat(value)
+        : Number.NaN
+    if (!Number.isFinite(numericValue) || numericValue < 0 || numericValue > 1) return fallback
+
+    return normalizeMemoryTemplateConfidence(numericValue, fallback)
+  }
+
+  private normalizeJsonObject(value: unknown): JsonObject {
     return isRecord(value) ? value : {}
   }
 

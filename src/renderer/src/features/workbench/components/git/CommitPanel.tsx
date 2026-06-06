@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react'
 
-import { ScrollArea, Textarea } from '@velaros/ui-foundation'
+import { ScrollArea, Textarea } from '@velaros/ui'
 
 import { CommitPanelActions } from '@/features/workbench/components/git/CommitPanelActions'
 import { CommitPanelChangeGroups } from '@/features/workbench/components/git/CommitPanelChangeGroups'

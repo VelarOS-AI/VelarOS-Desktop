@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import type { DataTablePaginationConfig } from '@velaros/ui-foundation'
+import type { DataTablePaginationConfig } from '@velaros/ui'
 
 import { AgentSkillRoleIds } from '@shared/constants/skills'
 import { AppError } from '@shared/error'

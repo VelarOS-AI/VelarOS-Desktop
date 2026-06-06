@@ -9,7 +9,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { Button, FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
+import { Button, FileTypeIcon, IconButton, Text } from '@velaros/ui'
 
 import type { WorkbenchReadFileResult } from '@shared/types'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'

@@ -15,9 +15,9 @@ const TestDir = dirname(fileURLToPath(import.meta.url))
 const RootDir = resolve(TestDir, '../../../..')
 const DesignTokensPath = resolve(
   RootDir,
-  'packages/ui-foundation/src/styles/design-tokens.css'
+  'packages/ui/src/styles/tokens/design-tokens.css'
 )
-const AppShellStylesPath = resolve(RootDir, 'packages/ui-velar/src/styles/velar-components.css')
+const AppShellStylesPath = resolve(RootDir, 'packages/ui/src/styles/velar-components.css')
 const SidebarStylesPath = resolve(
   RootDir,
   'src/renderer/src/styles/components/shell/Sidebar.module.css'

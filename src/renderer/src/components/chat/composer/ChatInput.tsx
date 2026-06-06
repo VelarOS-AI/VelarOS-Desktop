@@ -7,11 +7,11 @@ import React, {
   useState,
 } from 'react'
 
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Textarea } from '@velaros/ui-foundation/forms/Textarea'
-import { Inline } from '@velaros/ui-foundation/layout/Inline'
-import { Stack } from '@velaros/ui-foundation/layout/Stack'
-import { ImagePreviewDialog } from '@velaros/ui-foundation/overlays/ImagePreviewDialog'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
 import type {
   BrowserControlMode,

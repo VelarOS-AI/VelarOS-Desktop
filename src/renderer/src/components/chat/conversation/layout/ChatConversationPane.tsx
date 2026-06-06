@@ -10,7 +10,7 @@ import {
 } from 'react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
+import { Paragraph, ScrollArea, Stack } from '@velaros/ui'
 
 import type {
   ChatMessage,

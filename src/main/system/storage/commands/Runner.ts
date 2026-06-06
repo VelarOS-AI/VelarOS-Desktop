@@ -43,7 +43,8 @@ class SystemCommands {
   public async runCommand(
     command: string,
     options: SystemRunCommandOptions = {},
-    allowDangerous = false
+    allowDangerous = false,
+    abortSignal?: AbortSignal
   ): Promise<SystemCommandResult> {
     const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
     const cwdPath = this.systemPaths.resolveCommandCwd(options.cwd)
@@ -93,6 +94,7 @@ class SystemCommands {
       outputLogPrefix: 'vela-system-command',
       timerName: 'SystemCommands.runCommand',
       startedAt,
+      abortSignal,
     })
 
     if (processResult.spawnError) {
@@ -125,6 +127,7 @@ class SystemCommands {
       logPath: processResult.logPath,
       durationMs: processResult.durationMs,
       timedOut: processResult.timedOut,
+      aborted: processResult.aborted,
       truncated: processResult.truncated,
       success: processResult.success,
       verification: this.commandVerification.summarize(
@@ -133,7 +136,8 @@ class SystemCommands {
         processResult.stderr,
         processResult.timedOut,
         processResult.success,
-        processResult.truncated
+        processResult.truncated,
+        processResult.aborted
       ),
       systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
         scope: 'system',
@@ -206,6 +210,7 @@ class SystemCommands {
       stderr: processResult.stderr,
       durationMs: processResult.durationMs,
       timedOut: false,
+      aborted: false,
       truncated: processResult.truncated,
       success: processResult.success,
       backgroundProcess: {
@@ -231,7 +236,8 @@ class SystemCommands {
         processResult.stderr,
         false,
         processResult.success,
-        processResult.truncated
+        processResult.truncated,
+        false
       ),
       systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
         scope: 'system',
@@ -282,6 +288,7 @@ class SystemCommands {
       logPath,
       durationMs: Date.now() - startedAt,
       timedOut: false,
+      aborted: false,
       truncated,
       success: false,
       backgroundProcess: optionalWhenLazy(background, () => null),
@@ -291,7 +298,8 @@ class SystemCommands {
         failureStderr,
         false,
         false,
-        truncated
+        truncated,
+        false
       ),
       systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
         scope: 'system',

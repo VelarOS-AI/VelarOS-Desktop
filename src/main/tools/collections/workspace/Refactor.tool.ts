@@ -16,7 +16,7 @@ import {
 } from '../../ToolDescription'
 
 import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation } from './Helpers'
-import { escapeRegex, NonTransactionalWorkspaceWriteCapability, toRelativeImportPath } from './Refactor'
+import { escapeRegex, RefactorWorkspaceTransactionCapability, toRelativeImportPath } from './Refactor'
 import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 // ---------------------------------------------------------------------------
@@ -119,7 +119,7 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
     ),
   }),
   permissions: ['fs:read', 'fs:write'],
-  capabilities: NonTransactionalWorkspaceWriteCapability,
+  capabilities: RefactorWorkspaceTransactionCapability,
   async execute(input, ctx) {
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd: input.cwd,
@@ -183,7 +183,7 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
 
       // Collect all replacements in memory
       const operations: Array<{
-        operation: { type: 'replace_text'; oldText: string; newText: string }
+        operation: { type: 'replace_text'; path: string; oldText: string; newText: string }
       }> = []
       const skipped: string[] = []
       let totalReplacements = 0
@@ -203,7 +203,9 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
           // Using replace_text with the full oldText gives implicit revision protection:
           // if another session modified the file between our read and this write,
           // prepareEdit will throw because oldText won't match.
-          operations.push({ operation: { type: 'replace_text', oldText: before, newText: after } })
+          operations.push({
+            operation: { type: 'replace_text', path: filePath, oldText: before, newText: after },
+          })
         }
       }
 
@@ -311,7 +313,7 @@ const renameSymbol = defineWorkspaceVelaTool<{
     ),
   }),
   permissions: ['fs:read', 'fs:write'],
-  capabilities: NonTransactionalWorkspaceWriteCapability,
+  capabilities: RefactorWorkspaceTransactionCapability,
   async execute(input, ctx) {
     if (!/^[$_a-zA-Z][$_a-zA-Z0-9]*$/.test(input.oldName))
       return { error: `"${input.oldName}" is not a valid JS/TS identifier` }
@@ -369,7 +371,7 @@ const renameSymbol = defineWorkspaceVelaTool<{
 
       const wordBoundaryRegex = new RegExp(`\\b${escapeRegex(input.oldName)}\\b`, 'g')
       const operations: Array<{
-        operation: { type: 'replace_text'; oldText: string; newText: string }
+        operation: { type: 'replace_text'; path: string; oldText: string; newText: string }
       }> = []
       const skipped: string[] = []
       let totalReplacements = 0
@@ -386,7 +388,9 @@ const renameSymbol = defineWorkspaceVelaTool<{
         const after = before.replace(wordBoundaryRegex, input.newName)
         if (before !== after) {
           totalReplacements += count
-          operations.push({ operation: { type: 'replace_text', oldText: before, newText: after } })
+          operations.push({
+            operation: { type: 'replace_text', path: filePath, oldText: before, newText: after },
+          })
         }
       }
 
@@ -475,7 +479,7 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
     ),
   }),
   permissions: ['fs:read', 'fs:write'],
-  capabilities: NonTransactionalWorkspaceWriteCapability,
+  capabilities: RefactorWorkspaceTransactionCapability,
   async execute(input, ctx) {
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd: input.cwd,
@@ -569,6 +573,7 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
             operations.push({
               operation: {
                 type: 'replace_text',
+                path: filePath,
                 oldText: originalContent,
                 newText: updatedContent,
               },

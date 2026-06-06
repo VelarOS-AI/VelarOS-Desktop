@@ -4,7 +4,7 @@ import {
   resolveOllamaVisibleChatModels,
 } from '@velaros/core/constants/localModelEnv'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { airJellyGatewayClient } from '@velaros/model-runtime'
+import { airJellyGatewayClient, modelAdapterRegistry } from '@velaros/model-runtime'
 
 import {
   getModelProviderManifest,
@@ -88,7 +88,24 @@ class ModelService {
       baseURL: request.baseURL,
     })
 
-    if (manifest.validationKind === 'custom-adapter-source') return { ok: true, message: null }
+    if (manifest.validationKind === 'custom-adapter-source') {
+      if ((request.adapter?.source ?? '').isBlank) {
+        return { ok: false, message: '请先上传 Custom Adapter JS 文件。' }
+      }
+
+      try {
+        const factory = modelAdapterRegistry.createLanguageModelFactory({
+          provider: request.provider,
+          apiKey: request.apiKey,
+          baseURL,
+          adapter: request.adapter,
+        })
+        factory(request.defaultModel?.trim() || 'custom-model-validation')
+        return { ok: true, message: null }
+      } catch (error) {
+        return { ok: false, message: AppError.getMessage(error) }
+      }
+    }
 
     if (manifest.validationKind === 'airjelly-agent-config') {
       // AirJelly gateway 使用自定义配置接口，不走通用 /models 校验。

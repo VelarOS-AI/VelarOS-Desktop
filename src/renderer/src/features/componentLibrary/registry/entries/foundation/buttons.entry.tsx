@@ -17,7 +17,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui-foundation; @velaros/ui-velar (CopyButton, DeleteOutlineIconButton)',
+    source: '@velaros/ui (CopyButton, DeleteOutlineIconButton)',
     usage:
       'Button: text or icon+text actions in settings dialogs (MemoryEditDialog / MemoryDeleteDialog), destructive confirms, and TopBar secondary actions. IconButton: icon-only anchors in Memory / Skills section search popovers and SettingsSection titleAddon rows (ghost + icon-sm with panel module classes). CopyButton + DeleteOutlineIconButton: clipboard and destructive icon affordances (MemoryBatchActionDock).',
     avoid:

@@ -1,0 +1,60 @@
+import React, { memo } from 'react'
+import { SpinnerGapIcon } from '@phosphor-icons/react'
+import { cva,type VariantProps } from 'class-variance-authority'
+
+import { cn } from '../../lib/cn'
+const spinVariants = cva('', {
+  variants: {
+    size: {
+      sm: 'velar-spin-icon-sm-root',
+      md: '',
+    },
+  },
+  defaultVariants: {
+    size: 'md',
+  },
+})
+
+export interface SpinProps extends React.ComponentProps<'div'>, VariantProps<typeof spinVariants> {
+  spinning?: boolean
+  tip?: React.ReactNode
+}
+
+export const Spin = memo(
+  ({
+    className,
+    size,
+    spinning = true,
+    tip,
+    children,
+    ...props
+  }: SpinProps): React.ReactElement => {
+    const iconClass = cn('velar-spin-icon', size === 'sm' && 'velar-spin-icon-sm')
+
+    if (!isPresent(children)) return (
+        <div
+          data-slot="spin"
+          role="status"
+          className={cn('velar-spin-spin-only', spinVariants({ size }), className)}
+          {...props}
+        >
+          {spinning ? <SpinnerGapIcon className={iconClass} aria-hidden /> : null}
+          {isPresent(tip) ? <span className={'velar-spin-tip'}>{tip}</span> : null}
+        </div>
+      )
+
+    return (
+      <div data-slot="spin" className={cn('velar-spin-wrapper', className)} {...props}>
+        {spinning ? (
+          <div className={'velar-spin-mask'} aria-live="polite">
+            <SpinnerGapIcon className={iconClass} aria-hidden />
+            {isPresent(tip) ? <span className={'velar-spin-tip'}>{tip}</span> : null}
+          </div>
+        ) : null}
+        <div className={optionalWhenLazy(spinning, () => 'velar-spin-content-dim')}>{children}</div>
+      </div>
+    )
+  }
+)
+
+Spin.displayName = 'Spin'

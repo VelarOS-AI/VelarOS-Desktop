@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import type { LanguageModelV3GenerateResult } from '@ai-sdk/provider'
 import { MockLanguageModelV3 } from 'ai/test'
@@ -17,6 +20,9 @@ import { AppError } from '@shared/error'
 import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
 
 import { MemoryService } from '../../../main/memory/Service'
+
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+const MemoryServicePath = resolve(RootDir, 'main/memory/Service.ts')
 
 function createMemoryRecord(input: MemoryUpsertInput): MemoryRecord {
   const now = Date.now()
@@ -66,6 +72,17 @@ function createMockGenerateResult(text: string): LanguageModelV3GenerateResult {
     warnings: [],
   }
 }
+
+test('MemoryService keeps chat QA draft normalization typed without any escape hatches', () => {
+  const source = readFileSync(MemoryServicePath, 'utf-8')
+
+  assert.doesNotMatch(source, /memoryCategory\?: any/)
+  assert.doesNotMatch(source, /memorySubtype\?: any/)
+  assert.doesNotMatch(source, /confidence\?: any/)
+  assert.doesNotMatch(source, /sensitivity\?: any/)
+  assert.doesNotMatch(source, /normalizeGeneratedText\(value: any/)
+  assert.doesNotMatch(source, /normalizeJsonObject\(value: any/)
+})
 
 test('createMemoryFromChatQa saves fallback memory when summary generation fails', async () => {
   const captured: { input?: MemoryUpsertInput } = {}
@@ -129,6 +146,80 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
   assert.match(input.content, /回答摘要：应该在模型生成失败时使用本地摘要继续保存。/)
   assert.equal(input.metadata?.['sourceKind'], 'chat-qa-summary')
   assert.equal(input.metadata?.['sessionId'], 'session-1')
+})
+
+test('createMemoryFromChatQa does not over-trust invalid model draft template fields', async () => {
+  const captured: { input?: MemoryUpsertInput } = {}
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      captured.input = input
+      return createMemoryRecord(input)
+    },
+  }
+  const generatedJson = JSON.stringify({
+    title: '记忆模板边界',
+    summary: '模型输出非法模板字段时应回退。',
+    content: '越界 confidence 不应被夹成满分可信度。',
+    tags: ['memory'],
+    memoryCategory: 'unsupported-category',
+    memorySubtype: 'unsupported-subtype',
+    confidence: 99,
+    sensitivity: 'unsupported-sensitivity',
+  })
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as any
+  )
+
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    question: '模型记忆字段异常怎么办？',
+    answer: '应该使用本地安全默认值，不能把越界置信度保存成满分。',
+  })
+
+  assert.ok(captured.input)
+  assert.equal(captured.input.metadata?.['memoryCategory'], 'semantic')
+  assert.equal(captured.input.metadata?.['memorySubtype'], 'qa_summary')
+  assert.equal(captured.input.metadata?.['sensitivity'], 'internal')
+  assert.equal(captured.input.metadata?.['confidence'], 0.72)
 })
 
 test('createMemoryFromChatQa generates memory draft through structured model output', async () => {
@@ -226,6 +317,78 @@ test('createMemoryFromChatQa generates memory draft through structured model out
       messageIds: ['user-1', 'assistant-1'],
     },
   ])
+})
+
+test('createMemoryFromChatQa falls back when chat QA draft generation times out', async () => {
+  const captured: { input?: MemoryUpsertInput } = {}
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      captured.input = input
+      return createMemoryRecord(input)
+    },
+  }
+  const model = new MockLanguageModelV3({
+    doGenerate: async ({ abortSignal }: any) =>
+      new Promise<LanguageModelV3GenerateResult>((_resolve, reject) => {
+        abortSignal?.addEventListener(
+          'abort',
+          () => reject(abortSignal.reason ?? new Error('aborted')),
+          { once: true }
+        )
+      }),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as any
+  )
+  ;(service as any).chatQaMemoryDraftTimeoutMs = 5
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  const result = await Promise.race([
+    service.createMemoryFromChatQa({
+      sessionId: 'session-1',
+      userMessageId: 'user-1',
+      assistantMessageId: 'assistant-1',
+      question: '记忆生成模型卡住怎么办？',
+      answer: '应该超时后使用本地摘要继续保存。',
+    }).then(() => 'completed' as const),
+    new Promise<'timed-out'>((resolve) => setTimeout(() => resolve('timed-out'), 100)),
+  ])
+
+  assert.equal(result, 'completed')
+  assert.ok(captured.input)
+  assert.equal(captured.input.title, '问答：记忆生成模型卡住怎么办？')
 })
 
 test('createMemoryFromChatQa describes automatic windows and preserves all source evidence', async () => {

@@ -1,7 +1,7 @@
 import { memo, type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 
-import { CopyButton } from '@velaros/ui-velar'
+import { CopyButton } from '@velaros/ui'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { ToolResultSummaryList } from '@components/business/tool-result'

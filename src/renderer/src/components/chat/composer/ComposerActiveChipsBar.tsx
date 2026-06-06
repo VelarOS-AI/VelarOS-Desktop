@@ -10,7 +10,7 @@ import {
   TargetIcon,
 } from '@phosphor-icons/react'
 
-import { Inline } from '@velaros/ui-foundation/layout/Inline'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { DefaultSessionAutoMemoryEnabled } from '@shared/constants/config'
 import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'

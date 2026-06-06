@@ -6,7 +6,7 @@ import {
   PlayCircleIcon,
 } from '@phosphor-icons/react'
 
-import { IconButton, ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
+import { IconButton, ImagePreviewDialog, Paragraph, Text } from '@velaros/ui'
 
 import type { ChatAttachmentMeta, ChatMessage, SerializedImageAttachment } from '@shared/types'
 import {

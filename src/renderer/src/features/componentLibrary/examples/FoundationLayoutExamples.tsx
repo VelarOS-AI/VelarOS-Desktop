@@ -28,8 +28,8 @@ import {
   Tag,
   Text,
   Title,
-} from '@velaros/ui-foundation'
-import { AppShell, CollapsibleNav } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { AppShell, CollapsibleNav } from '@velaros/ui'
 
 import { SettingsTabsFrame } from '@components/settings'
 import { useI18n } from '@/i18n'
@@ -273,7 +273,7 @@ export const tabsRecommendations = [
     preview: <SettingsShellTabsPreview />,
     code: `// pages/SettingsPage.tsx — 外壳来自 components/settings/layout/SettingsTabsFrame.tsx
 import { SettingsTabsFrame } from '@components/settings'
-import { TabsContent } from '@velaros/ui-foundation'
+import { TabsContent } from '@velaros/ui'
 
 <SettingsTabsFrame title={t('settings.title')} tabs={tabs} value={activeTab} onValueChange={setActiveTab}>
   <TabsContent value="system">

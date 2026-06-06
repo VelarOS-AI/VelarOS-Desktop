@@ -21,7 +21,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui-foundation',
+    source: '@velaros/ui',
     usage: 'Use for ...',
     avoid: 'Avoid ...',
     apiComponents: ['MyComponent'],

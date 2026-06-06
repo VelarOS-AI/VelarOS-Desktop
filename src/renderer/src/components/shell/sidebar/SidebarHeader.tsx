@@ -2,9 +2,9 @@ import { SidebarSimpleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { Inline } from '@velaros/ui-foundation/layout/Inline'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { VelarSailMark } from '@components/brand'
 import { useI18n } from '@/i18n'

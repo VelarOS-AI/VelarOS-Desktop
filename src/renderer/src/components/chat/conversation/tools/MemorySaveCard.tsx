@@ -1,8 +1,9 @@
 import { memo, type ReactElement } from 'react'
 import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, Text } from '@velaros/ui-foundation'
-import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, Text } from '@velaros/ui'
+import { InteractionSuggestionCard } from '@components/business/chat'
+import { ActionCardIconButton } from '@velaros/ui'
 
 import { isMemoryKind } from '@shared/constants/storage'
 import { type ContentBlock } from '@shared/types'
@@ -31,8 +32,7 @@ function MemorySaveCardInner({
 
   return (
     <>
-      <ActionCard
-        className="velar-action-card-flat"
+      <InteractionSuggestionCard
         tone="success"
         icon={<DatabaseIcon size={17} weight="duotone" />}
         title={t('chat.memoryCardTitle')}

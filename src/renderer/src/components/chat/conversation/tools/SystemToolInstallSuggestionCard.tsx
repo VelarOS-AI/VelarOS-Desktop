@@ -9,8 +9,9 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { Textarea } from '@velaros/ui-foundation'
-import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { InteractionSuggestionCard } from '@components/business/chat'
+import { Textarea } from '@velaros/ui'
+import { ActionCardIconButton } from '@velaros/ui'
 
 import type { ContentBlock } from '@shared/types'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
@@ -140,7 +141,7 @@ function SystemToolInstallSuggestionCardInner({
   )
 
   return (
-    <ActionCard
+    <InteractionSuggestionCard
       tone={tone}
       icon={
         installAction.status === 'installed' ? (
@@ -168,7 +169,7 @@ function SystemToolInstallSuggestionCardInner({
           />
         </div>
       ) : null}
-    </ActionCard>
+    </InteractionSuggestionCard>
   )
 }
 

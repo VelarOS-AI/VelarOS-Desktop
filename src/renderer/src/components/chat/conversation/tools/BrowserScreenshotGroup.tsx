@@ -2,7 +2,7 @@ import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'r
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
 
-import { ImagePreviewDialog } from '@velaros/ui-foundation'
+import { ImagePreviewDialog } from '@velaros/ui'
 
 import { Result } from '@shared/result'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/types'

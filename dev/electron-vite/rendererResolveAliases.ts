@@ -47,20 +47,12 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
       replacement: fromRoot('packages/ipc/src/$1'),
     },
     {
-      find: /^@velaros\/ui-foundation$/,
-      replacement: fromRoot('packages/ui-foundation/src/index.ts'),
+      find: /^@velaros\/ui$/,
+      replacement: fromRoot('packages/ui/src/index.ts'),
     },
     {
-      find: /^@velaros\/ui-foundation\/(.+)$/,
-      replacement: fromRoot('packages/ui-foundation/src/$1'),
-    },
-    {
-      find: /^@velaros\/ui-velar$/,
-      replacement: fromRoot('packages/ui-velar/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/ui-velar\/(.+)$/,
-      replacement: fromRoot('packages/ui-velar/src/$1'),
+      find: /^@velaros\/ui\/(.+)$/,
+      replacement: fromRoot('packages/ui/src/$1'),
     },
   ]
 }

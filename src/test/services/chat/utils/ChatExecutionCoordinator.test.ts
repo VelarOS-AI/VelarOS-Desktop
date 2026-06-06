@@ -623,6 +623,50 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
   assert.equal(soloParams.messages[1]?.content, 'new user')
 })
 
+test('ChatExecutionCoordinator rejects malformed context view model messages', async () => {
+  setTestLogger()
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+  })
+  const coveredUser = {
+    ...createUserMessage('covered user'),
+    messageId: 'covered-user',
+    timestamp: 100,
+  }
+
+  await coordinator.run(createWindow(46), {
+    sessionId: 'session-malformed-context-view',
+    messages: [
+      coveredUser,
+      createUserMessage('new user'),
+    ],
+    modelContextView: {
+      viewId: 'ctx-view-malformed',
+      coveredMessageCount: 1,
+      sourceLastMessageId: 'covered-user',
+      sourceLastMessageTimestamp: 100,
+      messages: [
+        {
+          role: 'assistant',
+          content: { text: 'not a model message content' },
+        },
+      ],
+    },
+  } as ChatSendRequest)
+
+  const soloParams = captured.soloParams
+  assert.ok(soloParams)
+  assert.equal(soloParams.messages.length, 2)
+  assert.equal(soloParams.messages[0]?.role, 'user')
+  assert.equal(soloParams.messages[0]?.content, 'covered user')
+  assert.equal(soloParams.messages[1]?.role, 'user')
+  assert.equal(soloParams.messages[1]?.content, 'new user')
+})
+
 test('ChatExecutionCoordinator ignores stale context view when covered boundary timestamp changed', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}

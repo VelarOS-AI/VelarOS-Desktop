@@ -1,14 +1,14 @@
 import { type ReactElement, useState } from 'react'
 import { CheckIcon, DatabaseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
 
-import { Badge, Inline, Panel, Stack, Switch, Text, Title } from '@velaros/ui-foundation'
+import { Badge, Inline, Panel, Stack, Switch, Text, Title } from '@velaros/ui'
 import {
   ActionCard,
   ActionCardIconButton,
   SettingsCard,
   SettingsRow,
   SettingsSection,
-} from '@velaros/ui-velar'
+} from '@velaros/ui'
 
 import {
   BadgePanelPlayground,

@@ -1,7 +1,7 @@
 import { CaretDownIcon, CaretUpIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { IconButton, Input, Text } from '@velaros/ui-foundation'
+import { IconButton, Input, Text } from '@velaros/ui'
 
 import type { WorkbenchEditorFindMatch } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { useI18n } from '@/i18n'

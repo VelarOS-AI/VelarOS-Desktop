@@ -13,13 +13,13 @@ const OUTPUT_PATH = resolve(
 )
 const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'src/renderer/src/features/componentLibrary')
 const PUBLIC_INDEX_FILES = [
-  resolve(ROOT_DIR, 'packages/ui-foundation/src/index.ts'),
-  resolve(ROOT_DIR, 'packages/ui-velar/src/index.ts'),
+  resolve(ROOT_DIR, 'packages/ui/src/index.ts'),
+  resolve(ROOT_DIR, 'packages/ui/src/index.ts'),
 ]
 const EXTRA_PUBLIC_COMPONENT_NAMES = new Set(['VelarSailMark'])
 const SCAN_ROOTS = [
-  resolve(ROOT_DIR, 'packages/ui-foundation/src'),
-  resolve(ROOT_DIR, 'packages/ui-velar/src'),
+  resolve(ROOT_DIR, 'packages/ui/src'),
+  resolve(ROOT_DIR, 'packages/ui/src'),
   resolve(ROOT_DIR, 'src/renderer/src/components/brand'),
 ]
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])

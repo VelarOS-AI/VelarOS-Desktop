@@ -2,7 +2,7 @@ import React from 'react'
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { Badge, Button, Text } from '@velaros/ui-foundation'
+import { Badge, Button, Text } from '@velaros/ui'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 

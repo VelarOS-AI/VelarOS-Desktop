@@ -26,7 +26,7 @@ import {
   Paragraph,
   Text,
   Title,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'

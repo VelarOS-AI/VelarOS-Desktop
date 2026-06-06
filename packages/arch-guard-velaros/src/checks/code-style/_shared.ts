@@ -32,16 +32,14 @@ const RuntimeSourceRoots: readonly string[] = [
   'packages/model-runtime/src/',
   'packages/office-tools/src/',
   'packages/system-tools/src/',
-  'packages/ui-foundation/src/',
-  'packages/ui-velar/src/',
+  'packages/ui/src/',
   'packages/workspace/src/',
 ]
 
 /** 前端渲染层根。某些约束（如显式强转）只在 frontend 生效。 */
 const FrontendSourceRoots: readonly string[] = [
   'src/renderer/src/',
-  'packages/ui-foundation/src/',
-  'packages/ui-velar/src/',
+  'packages/ui/src/',
 ]
 
 /** 凡是 arch-guard 自身等工具包，统一豁免 VelarOS 项目特有规则。 */

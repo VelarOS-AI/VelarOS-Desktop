@@ -40,8 +40,8 @@ import {
   WrenchIcon,
 } from '@phosphor-icons/react'
 
-import { List, Stack } from '@velaros/ui-foundation'
-import { CompactToolRow } from '@velaros/ui-velar'
+import { List, Stack } from '@velaros/ui'
+import { CompactToolRow } from '@velaros/ui'
 
 import type { ToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 

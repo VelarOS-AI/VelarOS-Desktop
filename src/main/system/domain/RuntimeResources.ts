@@ -43,9 +43,10 @@ class RuntimeResources {
   public async runCommand(
     command: string,
     options?: SystemRunCommandOptions,
-    allowDangerous?: boolean
+    allowDangerous?: boolean,
+    abortSignal?: AbortSignal
   ): Promise<SystemCommandResult> {
-    return this.systemCommands.runCommand(command, options, allowDangerous)
+    return this.systemCommands.runCommand(command, options, allowDangerous, abortSignal)
   }
 
   /** 列出系统进程。 */

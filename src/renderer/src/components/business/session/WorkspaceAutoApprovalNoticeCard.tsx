@@ -2,8 +2,9 @@ import { CheckIcon, GearIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { ActionCardIconButton } from '@velaros/ui'
 
+import { InteractionSuggestionCard } from '@components/business/chat'
 import type { WorkspaceAutoApprovalNotice } from '@shared/types'
 import { useI18n } from '@/i18n'
 
@@ -36,8 +37,8 @@ export function WorkspaceAutoApprovalNoticeCard({
   }
 
   return (
-    <ActionCard
-      className={className ?? 'velar-action-card-flat'}
+    <InteractionSuggestionCard
+      className={className}
       tone="success"
       icon={<CheckIcon size={17} weight="bold" />}
       title={t('workspaceAutoApproval.title')}

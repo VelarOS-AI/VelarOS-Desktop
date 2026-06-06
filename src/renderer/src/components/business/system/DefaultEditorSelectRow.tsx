@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react'
 
-import { Select } from '@velaros/ui-foundation'
-import { SettingsRow } from '@velaros/ui-velar'
+import { Select } from '@velaros/ui'
+import { SettingsRow } from '@velaros/ui'
 
 import type { SystemDefaultEditorId } from '@shared/types'
 

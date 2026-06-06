@@ -18,13 +18,13 @@ import {
   TreeStructureIcon,
 } from '@phosphor-icons/react'
 
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Input } from '@velaros/ui-foundation/forms/Input'
-import { Switch } from '@velaros/ui-foundation/forms/Switch'
-import { AnchoredPopover } from '@velaros/ui-foundation/overlays/AnchoredPopover'
-import { BubbleTooltip } from '@velaros/ui-foundation/overlays/Tooltip'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import { useChat } from '@hooks/chat'
 import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'

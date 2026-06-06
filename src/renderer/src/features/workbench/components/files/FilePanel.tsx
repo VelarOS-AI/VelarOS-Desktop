@@ -17,7 +17,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { Button, IconButton, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
+import { Button, IconButton, Input, Paragraph, ScrollArea, Text } from '@velaros/ui'
 
 import type { WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@shared/types'
 import {

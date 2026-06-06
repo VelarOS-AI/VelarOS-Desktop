@@ -4,7 +4,7 @@
  */
 import { memo, type ReactElement, useMemo, useState } from 'react'
 
-import { Input, Paragraph, Stack, Title } from '@velaros/ui-foundation'
+import { Input, Paragraph, Stack, Title } from '@velaros/ui'
 
 import { getLocalizedComponentLibrarySections } from '@/features/componentLibrary/models/componentLibraryLocalization'
 import { ComponentDocument } from '@/features/componentLibrary/page/ComponentDocument'

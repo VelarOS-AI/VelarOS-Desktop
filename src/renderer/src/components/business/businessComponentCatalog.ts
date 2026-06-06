@@ -65,4 +65,25 @@ export const businessComponentCatalog: BusinessComponentCatalogEntry[] = [
     usage: '用于在对话顶部固定一组可插入的会话级业务卡片，并支持整体折叠。',
     avoid: '不要把 dock 绑定到某一种卡片；通过 item view model 传入可插入的卡片内容。',
   },
+  {
+    id: 'chat-interaction-notice',
+    name: 'Chat Interaction Notice',
+    domain: 'Chat Conversation',
+    status: 'active',
+    source: 'components/business/chat',
+    publicImport: '@components/business/chat',
+    usage: '用于对话内轻量通知条（运行中、警告、错误）；由上层传入 tone 与文案。',
+    avoid: '不要在此组件内绑定 ChatRuntimeState 或 IPC；保持纯展示。',
+  },
+  {
+    id: 'interaction-suggestion-card',
+    name: 'Interaction Suggestion Card',
+    domain: 'Chat Conversation',
+    status: 'active',
+    source: 'components/business/chat',
+    publicImport: '@components/business/chat',
+    usage:
+      '用于对话内 ActionCard 建议卡（工具安装、工作区切换、记忆保存等）的统一壳层。',
+    avoid: '不要把 block 解析或 side effect 放进壳层；只包装 ActionCard 布局约定。',
+  },
 ]

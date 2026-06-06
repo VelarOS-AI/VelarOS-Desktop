@@ -1,7 +1,7 @@
 import { type ReactElement, useMemo } from 'react'
 import { ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
-import { Button, Paragraph, ScrollArea, Text, Title } from '@velaros/ui-foundation'
+import { Button, Paragraph, ScrollArea, Text, Title } from '@velaros/ui'
 
 import {
   buildWorkbenchProblemLocations,

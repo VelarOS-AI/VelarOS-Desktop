@@ -1,7 +1,7 @@
 import { memo, type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
 
-import { IconButton, Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
+import { IconButton, Paragraph, ScrollArea, Stack } from '@velaros/ui'
 
 import type {
   ActiveContextGovernanceDecision,

@@ -11,6 +11,7 @@ import { knowledgeQueryHelper, type RankedKnowledgeCandidate } from './QueryHelp
 import type { KnowledgeRecord, KnowledgeSearchOptions, KnowledgeSearchResult } from './Types'
 
 const log = logRuntime.tag('KnowledgeQuery')
+const KnowledgeAccessTouchThrottleMs = 60_000
 
 /**
  * 知识查询服务。
@@ -18,6 +19,8 @@ const log = logRuntime.tag('KnowledgeQuery')
  * 搜索时同时跑 SQLite FTS 文本召回和 LanceDB 向量召回，再按权重、时间新鲜度和 path/symbol hint 重新排序。
  */
 export class KnowledgeQuery {
+  private readonly lastTouchedAtByKnowledgeId = new Map<string, number>()
+
   constructor(
     private readonly repository: KnowledgeRepo,
     private readonly embeddingService: Embeddings,
@@ -209,7 +212,7 @@ export class KnowledgeQuery {
     if (rankedCandidates.isEmpty) return []
 
     // 搜到的文档更新 last_accessed_at，后续空查询/新鲜度排序会受影响。
-    this.repository.touchKnowledge(
+    this.touchKnowledge(
       rankedCandidates.map((candidate) => candidate.documentId),
       now
     )
@@ -227,6 +230,17 @@ export class KnowledgeQuery {
         }
       })
       .compact()
+  }
+
+  private touchKnowledge(documentIds: string[], now: number): void {
+    const touchableIds = documentIds.filter((id) => {
+      const lastTouchedAt = this.lastTouchedAtByKnowledgeId.get(id) ?? 0
+      return now - lastTouchedAt >= KnowledgeAccessTouchThrottleMs
+    })
+    if (touchableIds.isEmpty) return
+
+    this.repository.touchKnowledge(touchableIds, now)
+    touchableIds.forEach((id) => this.lastTouchedAtByKnowledgeId.set(id, now))
   }
 
   /** 根据路径提示给更相关的文件轻微加权。 */
@@ -307,4 +321,3 @@ export class KnowledgeQuery {
     return requestedSourceKinds.includes(knowledge.sourceKind) ? (score + 0.02).clamp(0, 1) : score
   }
 }
-

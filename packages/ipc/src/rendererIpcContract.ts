@@ -127,6 +127,7 @@ import type {
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootScope,
   ToolOverview,
+  ValidateProviderRuntimeRequest,
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
@@ -383,12 +384,9 @@ export interface RendererIpcMethodTable {
 
   // Models
   listProviderModels: (provider: ChatConfig['provider']) => Promise<Result<ProviderModelCatalog>>
-  validateProviderRuntime: (request: {
-    provider: ChatConfig['provider']
-    apiKey: string
-    baseURL: string
-    defaultModel?: string
-  }) => Promise<Result<{ ok: boolean; message: Nullable<string> }>>
+  validateProviderRuntime: (
+    request: ValidateProviderRuntimeRequest
+  ) => Promise<Result<{ ok: boolean; message: Nullable<string> }>>
 
   // System
   getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>

@@ -77,11 +77,22 @@ interface SaveSessionPayloadOptions {
  * {@link ChatContextPayloadStoreAdapter}、{@link ContextRetrievalIndexFileStore}（指纹）。
  */
 class ChatPayloadStore {
+  private readonly sessionWriteQueues = new Map<string, Promise<void>>()
+
   /**
    * 异步保存整包 workspace payload snapshot。
    * @param options.preserveContentAddressedToolResults 见 {@link SaveSessionPayloadOptions}
    */
   public async saveSessionPayloads(
+    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    options: SaveSessionPayloadOptions = {}
+  ): Promise<void> {
+    return this.runSerializedSessionWrite(snapshot.sessionId, () =>
+      this.saveSessionPayloadsNow(snapshot, options)
+    )
+  }
+
+  private async saveSessionPayloadsNow(
     snapshot: ChatSessionWorkspacePayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
   ): Promise<void> {
@@ -110,6 +121,30 @@ class ChatPayloadStore {
       ),
       this.writeToolBlobs(this.getToolPayloadDir(normalized.sessionId), normalized.toolResults),
     ])
+  }
+
+  private async runSerializedSessionWrite<T>(
+    sessionId: string,
+    fn: () => Promise<T>
+  ): Promise<T> {
+    const key = sessionId.trim()
+    const previous = this.sessionWriteQueues.get(key) ?? Promise.resolve()
+    let release!: () => void
+    const current = new Promise<void>((resolvePromise) => {
+      release = resolvePromise
+    })
+    const queued = previous.catch(() => undefined).then(() => current)
+    this.sessionWriteQueues.set(key, queued)
+
+    await previous.catch(() => undefined)
+    try {
+      return await fn()
+    } finally {
+      release()
+      if (this.sessionWriteQueues.get(key) === queued) {
+        this.sessionWriteQueues.delete(key)
+      }
+    }
   }
 
   /** beforeunload 同步保存；逻辑同 {@link saveSessionPayloads}。 */

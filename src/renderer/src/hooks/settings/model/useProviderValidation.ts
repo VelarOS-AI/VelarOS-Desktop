@@ -72,7 +72,8 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
       const signature = getProviderValidationSignature(
         runtimeConfig.provider,
         runtimeConfig.apiKey,
-        runtimeConfig.baseURL
+        runtimeConfig.baseURL,
+        runtimeConfig.adapter
       )
 
       if (

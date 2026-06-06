@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react'
 
-import { Badge, Button, Title } from '@velaros/ui-foundation'
+import { Badge, Button, Title } from '@velaros/ui'
 
 import { normalizeWorkspaceRootPath } from '@utils/memory'
 import type { MemoryPageStats } from '@/features/memory/models/memoryPageStats'

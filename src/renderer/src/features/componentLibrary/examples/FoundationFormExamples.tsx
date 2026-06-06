@@ -19,8 +19,8 @@ import {
   Text,
   Textarea,
   Title,
-} from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import {
   ChoiceControlsPlayground,

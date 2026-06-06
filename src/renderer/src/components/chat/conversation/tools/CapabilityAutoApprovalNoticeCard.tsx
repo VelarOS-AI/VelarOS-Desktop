@@ -2,7 +2,8 @@ import { memo, type ReactElement } from 'react'
 import { CheckIcon, GearIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 
-import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { InteractionSuggestionCard } from '@components/business/chat'
+import { ActionCardIconButton } from '@velaros/ui'
 
 import { type ContentBlock } from '@shared/types'
 import { useI18n } from '@/i18n'
@@ -18,7 +19,7 @@ function CapabilityAutoApprovalNoticeCardInner(_props: {
   }
 
   return (
-    <ActionCard
+    <InteractionSuggestionCard
       tone="success"
       icon={<CheckIcon size={17} weight="bold" />}
       title={t('capabilityAutoApproval.title')}

@@ -10,6 +10,8 @@ import { codeGraphMcpSessionRegistry } from './codegraph/CodeGraphMcpSession'
 import { CodeGraphProvider } from './codegraph/CodeGraphProvider'
 import { CodeIntelligenceService } from './Service'
 
+const CodeGraphCliForceKillDelayMs = 1_000
+
 const codeGraphCliRunner: CodeGraphCliRunner = (launch, args, cwd, timeoutMs = 300_000) =>
   new Promise((resolvePromise, reject) => {
     const child = spawn(launch.command, [...launch.args, ...args], {
@@ -21,7 +23,9 @@ const codeGraphCliRunner: CodeGraphCliRunner = (launch, args, cwd, timeoutMs = 3
     const stdoutChunks: Buffer[] = []
     const stderrChunks: Buffer[] = []
     const timers = new TimerScope({ name: 'CodeGraphCliRunner' })
+    const forceKillTimers = new TimerScope({ name: 'CodeGraphCliRunner.forceKill' })
     let settled = false
+    let childClosed = false
 
     const settle = (finish: () => void): void => {
       if (settled) return
@@ -35,8 +39,17 @@ const codeGraphCliRunner: CodeGraphCliRunner = (launch, args, cwd, timeoutMs = 3
       timers.after(
         timeoutMs,
         () => {
+          child.kill('SIGTERM')
+          forceKillTimers.after(
+            CodeGraphCliForceKillDelayMs,
+            () => {
+              if (!childClosed) {
+                child.kill('SIGKILL')
+              }
+            },
+            { label: 'codegraph-cli-force-kill', unref: true }
+          )
           settle(() => {
-            child.kill('SIGTERM')
             reject(new AppError('TIMEOUT', `CodeGraph CLI 超时（${timeoutMs}ms）`))
           })
         },
@@ -48,10 +61,14 @@ const codeGraphCliRunner: CodeGraphCliRunner = (launch, args, cwd, timeoutMs = 3
     child.stderr.on('data', (chunk) => stderrChunks.push(Buffer.from(chunk)))
 
     child.on('error', (error) => {
+      childClosed = true
+      forceKillTimers.dispose()
       settle(() => reject(error))
     })
 
     child.on('close', (exitCode) => {
+      childClosed = true
+      forceKillTimers.dispose()
       settle(() => {
         resolvePromise({
           exitCode: exitCode ?? 1,

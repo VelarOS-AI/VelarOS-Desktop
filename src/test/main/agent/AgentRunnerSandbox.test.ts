@@ -343,7 +343,7 @@ test('AgentRunner blocks workspace sandbox writeback when latest edits are not v
     )
 
     assert.equal(verificationResults[0]?.passed, false)
-    assert.equal(cleaned[0]?.id, 'sandbox-primary')
+    assert.equal(cleaned.length, 0)
   } finally {
     await rm(rootDir, { recursive: true, force: true })
   }

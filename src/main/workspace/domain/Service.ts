@@ -433,9 +433,10 @@ class WorkspaceDomainService {
   public async runCommand(
     command: string,
     options?: WorkspaceRunCommandOptions,
-    allowDangerous?: boolean
+    allowDangerous?: boolean,
+    abortSignal?: AbortSignal
   ): Promise<WorkspaceCommandResult> {
-    return this.commandRunner.runCommand(command, options, allowDangerous)
+    return this.commandRunner.runCommand(command, options, allowDangerous, abortSignal)
   }
 
   // ── 文件写入（浏览器工作区和非智能体路径）───────────────────────────────

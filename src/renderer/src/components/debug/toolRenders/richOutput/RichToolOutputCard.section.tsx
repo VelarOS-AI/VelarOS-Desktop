@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-import { CompactToolRow } from '@velaros/ui-velar'
+import { CompactToolRow } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import type { RichCardCollapsibleTone } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'

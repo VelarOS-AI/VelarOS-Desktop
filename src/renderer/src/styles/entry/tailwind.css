@@ -1,12 +1,12 @@
-@import '../../../../../packages/ui-foundation/src/styles/design-tokens.css';
+@import '../../../../../packages/ui/src/styles/tokens/design-tokens.css';
+@import '../../../../../packages/ui/src/styles/components/index.css';
+@import '../../../../../packages/ui/src/styles/components/product.css';
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 @source "../../../../../node_modules/streamdown/dist/*.js";
 @source "../../../../../node_modules/@streamdown/code/dist/*.js";
 @source "../../../../../node_modules/@streamdown/math/dist/*.js";
 @source "../../../../../node_modules/@streamdown/cjk/dist/*.js";
-@import '../../../../../packages/ui-foundation/src/styles/components.css';
-@import '@velaros/ui-velar/styles/velar-components.css';
 
 @theme inline {
   --color-background: var(--background);
@@ -28,8 +28,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 8px);
-  --radius-md: calc(var(--radius) - 4px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 10px);
+  --radius-sm: var(--ui-radius-control-sm);
+  --radius-md: var(--ui-radius-control);
+  --radius-lg: var(--ui-radius-panel);
+  --radius-xl: var(--ui-radius-overlay);
 }

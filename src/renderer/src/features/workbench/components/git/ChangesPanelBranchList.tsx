@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
 
-import { Button, Paragraph, Text } from '@velaros/ui-foundation'
+import { Button, Paragraph, Text } from '@velaros/ui'
 
 import type { WorkspaceGitBranch } from '@shared/types'
 import type { I18nContextValue } from '@/i18n'

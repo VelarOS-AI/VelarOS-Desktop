@@ -1,5 +1,9 @@
 import { getModelProviderManifest } from '@shared/constants/chat'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
+import type {
+  AgentProviderAdapterConfig,
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+} from '@shared/types'
 import { createLocalStorageJsonStore } from '@utils/storage'
 
 export type CachedProviderValidation = {
@@ -36,12 +40,10 @@ export async function validateProviderRuntimeConfig(
 ): Promise<{ ok: boolean; message: Nullable<string> }> {
   if (getModelProviderManifest(runtimeConfig.provider).validationKind === 'custom-adapter-source') {
     const hasAdapterSource = !(runtimeConfig.adapter?.source ?? '').isBlank
-    return {
-      ok: hasAdapterSource,
-      message: hasAdapterSource
-        ? null
-        : (messages.customAdapterMissing ?? 'Upload the Custom Adapter JS file first.'),
-    }
+    if (!hasAdapterSource) return {
+        ok: false,
+        message: messages.customAdapterMissing ?? 'Upload the Custom Adapter JS file first.',
+      }
   }
 
   const preset = getModelProviderManifest(runtimeConfig.provider)
@@ -53,6 +55,7 @@ export async function validateProviderRuntimeConfig(
     apiKey: runtimeConfig.apiKey,
     baseURL: normalizeBaseURL(runtimeConfig.baseURL),
     defaultModel: runtimeConfig.defaultModel,
+    adapter: runtimeConfig.adapter,
   })
 
   if (!result.ok) return {
@@ -66,13 +69,31 @@ export async function validateProviderRuntimeConfig(
 export function getProviderValidationSignature(
   provider: ChatProviderId,
   apiKey: string,
-  baseURL: string
+  baseURL: string,
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 ): string {
+  const adapterSource = adapter?.source?.trim() ?? ''
   return JSON.stringify({
     provider,
     apiKey: apiKey.trim(),
     baseURL: normalizeBaseURL(baseURL.trim()),
+    adapter: adapterSource.isBlank
+      ? null
+      : {
+          providerId: adapter?.providerId?.trim() ?? '',
+          filename: adapter?.filename?.trim() ?? '',
+          sourceHash: hashValidationSignatureText(adapterSource),
+        },
   })
+}
+
+function hashValidationSignatureText(value: string): string {
+  let hash = 2166136261
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
 }
 
 function readProviderValidationCache(): Record<string, CachedProviderValidation> {

@@ -16,7 +16,7 @@ export default defineComponentLibraryEntry({
     status: 'ready',
     domain: 'Debug / Tool output',
     source:
-      '@velaros/ui-foundation/layout/Disclosure, CollapsibleBlockFrame; @velaros/ui-velar (ToolDisclosureCard, CompactToolRow)',
+      '@velaros/ui/primitives/layout/Disclosure, CollapsibleBlockFrame; @velaros/ui/product (ToolDisclosureCard, CompactToolRow)',
     usage:
       'Disclosure: grouped settings or catalog sections (ToolCatalogPanel). ToolDisclosureCard: chat tool headers with expandable detail (ToolCallBlock). CollapsibleBlockFrame: widget / code-heavy tool bodies with optional header actions (WidgetToolRender). CompactToolRow: single-line tool summary rows inside cards or compact lists.',
     avoid:

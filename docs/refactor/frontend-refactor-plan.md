@@ -4,6 +4,12 @@
 > **日常落地规范与命令**见 [../frontend-development.md](../frontend-development.md)；细则仍见 [../renderer-rules.md](../renderer-rules.md)。
 > 并行协作规则见 [refactor-thread-contract.md](./refactor-thread-contract.md)，后端主线见 [backend-refactor-plan.md](./backend-refactor-plan.md)。
 
+## 2026-06 组件库合并（已完成）
+
+- `@velaros/ui-foundation` + `@velaros/ui-velar` 合并为 **`@velaros/ui`**（`packages/ui/`：`primitives/` + `product/`）。
+- 组件库 CSS 已脱离 Tailwind `@apply`（纯 CSS + `.velar-*` + token）；renderer 业务 CSS Modules 仍可用 `@apply`。
+- Token 入口：`packages/ui/src/styles/tokens/design-tokens.css`；主题骨架：`theme-light.css` / `theme-dark.css`（`data-theme` on `<html>`）。
+
 ## 现状判断
 
 当前 renderer 已经具备基础工程骨架：

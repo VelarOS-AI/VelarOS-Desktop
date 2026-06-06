@@ -24,7 +24,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

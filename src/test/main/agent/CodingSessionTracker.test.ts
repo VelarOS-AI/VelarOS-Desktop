@@ -608,6 +608,7 @@ function createCommandResult(command: string): WorkspaceCommandResult {
     stderr: '',
     durationMs: 10,
     timedOut: false,
+    aborted: false,
     truncated: false,
     success: true,
     verification: {

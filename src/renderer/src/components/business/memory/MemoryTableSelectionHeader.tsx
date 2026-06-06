@@ -9,7 +9,7 @@ import {
   IconButton,
   type SelectOption,
   Text,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import type { MemoryArchiveVisibilityFilter, MemoryFilterKind } from '@components/business/memory'
 import { useI18n } from '@/i18n'

@@ -1,7 +1,7 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { Button, type ButtonProps, Input, Select, type SelectOption } from '@velaros/ui-foundation'
+import { Button, type ButtonProps, Input, Select, type SelectOption } from '@velaros/ui'
 
 import type { MemoryArchiveVisibilityFilter } from '@components/business/memory'
 

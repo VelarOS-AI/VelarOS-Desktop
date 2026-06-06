@@ -9,7 +9,7 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 
-import { IconButton, Inline, Paragraph } from '@velaros/ui-foundation'
+import { IconButton, Inline, Paragraph } from '@velaros/ui'
 
 import { useTimerScope } from '@hooks/generic'
 import { downloadTextFile } from '@utils/dom/download.utils'

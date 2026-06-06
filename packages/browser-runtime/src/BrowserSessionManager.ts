@@ -12,7 +12,11 @@ import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { type BrowserPageWaiter } from './BrowserPageWaiter'
-import { type BrowserSession, type ElectronBrowserRuntimeOptions } from './BrowserRuntimeTypes'
+import {
+  type BrowserSession,
+  type BrowserUnmanagedPermissionRequest,
+  type ElectronBrowserRuntimeOptions,
+} from './BrowserRuntimeTypes'
 import { buildSameViewNavigationBridgeScript } from './BrowserSameViewNavigationBridge'
 
 interface BrowserSessionManagerOptions {
@@ -512,25 +516,72 @@ class BrowserSessionManager {
     electronSession.setPermissionRequestHandler(
       (requestingWebContents, permission, callback, details) => {
         const lookup = this.findSessionByWebContents(requestingWebContents)
+        const requestingUrl = this.readEventString(details, 'requestingUrl')
+        const embeddingOrigin = this.readEventString(details, 'embeddingOrigin')
+        const url = requestingWebContents?.getURL() || lookup?.session.url || null
+        const request = {
+          permission,
+          url,
+          requestingUrl,
+          embeddingOrigin,
+        }
+        const granted = lookup
+          ? this.resolvePermissionRequest({
+              sessionId: lookup.sessionId,
+              ...request,
+            })
+          : this.resolveUnmanagedPermissionRequest(request)
         if (lookup) {
           this.recordBrowserEvent(lookup.session, {
             kind: 'permission',
             level: 'info',
-            message: `页面请求权限并已允许：${permission}`,
-            url: requestingWebContents?.getURL() || lookup.session.url,
+            message: `页面请求权限并已${granted ? '允许' : '拒绝'}：${permission}`,
+            url,
             details: {
               permission,
-              requestingUrl: this.readEventString(details, 'requestingUrl'),
-              embeddingOrigin: this.readEventString(details, 'embeddingOrigin'),
-              granted: true,
+              requestingUrl,
+              embeddingOrigin,
+              granted,
             },
           })
         }
 
-        // 保持既有“本地受控浏览器默认允许权限”的行为，同时把请求写入事件流。
-        callback(true)
+        callback(granted)
       }
     )
+  }
+
+  private resolvePermissionRequest(input: {
+    sessionId: string
+    permission: string
+    url: Nullable<string>
+    requestingUrl: Nullable<string>
+    embeddingOrigin: Nullable<string>
+  }): boolean {
+    try {
+      return isTrue(this.callbacks.resolvePermissionRequest?.(input))
+    } catch (error) {
+      this.log.warn('浏览器权限策略执行失败，默认拒绝权限请求', {
+        sessionId: input.sessionId,
+        permission: input.permission,
+        url: input.url,
+        error: AppError.from(error).message,
+      })
+      return false
+    }
+  }
+
+  private resolveUnmanagedPermissionRequest(input: BrowserUnmanagedPermissionRequest): boolean {
+    try {
+      return isTrue(this.callbacks.resolveUnmanagedPermissionRequest?.(input))
+    } catch (error) {
+      this.log.warn('默认浏览器权限策略执行失败，默认拒绝权限请求', {
+        permission: input.permission,
+        url: input.url,
+        error: AppError.from(error).message,
+      })
+      return false
+    }
   }
 
   private findSessionByWebContents(

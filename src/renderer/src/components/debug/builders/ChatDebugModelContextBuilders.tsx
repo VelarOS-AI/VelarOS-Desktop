@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 
-import { Paragraph, Text } from '@velaros/ui-foundation'
+import { Paragraph, Text } from '@velaros/ui'
 
 import { type AppLocale } from '@shared/types'
 import { type ChatRuntimeContextUsageEstimate, type ChatTurnContextSnapshot } from '@hooks/chat'

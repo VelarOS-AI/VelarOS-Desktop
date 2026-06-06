@@ -1,6 +1,6 @@
 # 前端开发规范（速查）
 
-> **范围**：`src/renderer/**`、`packages/ui-foundation/**`、`packages/ui-velar/**`，以及 renderer 对 `src/shared/**` 的消费方式。  
+> **范围**：`src/renderer/**`、`packages/ui/**`、`packages/ui/**`，以及 renderer 对 `src/shared/**` 的消费方式。
 > **硬性细则**：[renderer-rules.md](./renderer-rules.md)。**模块地图**：[modules/renderer.md](./modules/renderer.md)。
 
 ## 必读顺序
@@ -31,7 +31,7 @@
 
 ## TypeScript 与导入
 
-- 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer、`scripts/devComponentLibraryBrowser.mjs` 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros/ui-foundation`、`@velaros/ui-velar`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
+- 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer、`scripts/devComponentLibraryBrowser.mjs` 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros/ui`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
 - **不要**在 `paths` 里新增「单文件一条」的别名；统一用目录别名指向真实文件。
 - Renderer **不得**依赖 `src/main/**`；与主进程通信只走 preload 暴露的 API。
 

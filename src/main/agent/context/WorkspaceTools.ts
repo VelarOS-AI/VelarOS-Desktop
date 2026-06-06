@@ -42,7 +42,7 @@ class WorkspaceToolContext {
       findFiles: (options) => args.workspaceDomainService.findFiles(options),
       getProjectInfo: () => args.workspaceDomainService.getProjectInfo(),
       runVerificationPlan: (options, abortSignal) =>
-        args.workspaceDomainService.runVerificationPlan(options, abortSignal),
+        args.workspaceDomainService.runVerificationPlan(options, abortSignal ?? args.abortSignal),
       readFile: (path, startLine, endLine, maxChars) =>
         args.workspaceDomainService.readFile(path, startLine, endLine, maxChars, args.sessionId),
       readFiles: (paths, startLine, endLine, maxChars) =>
@@ -55,7 +55,8 @@ class WorkspaceToolContext {
         args.workspaceDomainService.runCommand(
           command,
           { ...options, sessionId: args.sessionId },
-          allowDangerous
+          allowDangerous,
+          args.abortSignal
         ),
     }
   }

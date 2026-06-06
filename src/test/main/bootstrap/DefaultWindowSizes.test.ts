@@ -14,7 +14,7 @@ import { test } from 'bun:test'
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const RootDir = resolve(TestDir, '../../../..')
 const WindowManagerPath = resolve(RootDir, 'src/main/bootstrap/WindowManager.ts')
-const DesignTokensPath = resolve(RootDir, 'packages/ui-foundation/src/styles/design-tokens.css')
+const DesignTokensPath = resolve(RootDir, 'packages/ui/src/styles/tokens/design-tokens.css')
 
 function readSource(path: string): string {
   return readFileSync(path, 'utf8')

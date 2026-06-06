@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { closeSync, openSync } from 'node:fs'
 
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -28,6 +29,7 @@ interface CommandForegroundRunOptions extends BaseCommandProcessOptions {
   outputLogPrefix: string
   outputLogDir?: string
   timerName: string
+  abortSignal?: AbortSignal
 }
 
 interface CommandBackgroundLaunchOptions extends BaseCommandProcessOptions {
@@ -43,6 +45,7 @@ interface CommandProcessRunResult {
   logPath: Nullable<string>
   durationMs: number
   timedOut: boolean
+  aborted: boolean
   truncated: boolean
   success: boolean
   spawnError: Nullable<Error>
@@ -74,6 +77,7 @@ class CommandProcessRunner {
 
     return new Promise<CommandProcessRunResult>((resolve) => {
       let timedOut = false
+      let aborted = false
       let settled = false
 
       const child = spawn(shellSpec.file, shellSpec.args, {
@@ -83,15 +87,34 @@ class CommandProcessRunner {
         stdio: ['ignore', 'pipe', 'pipe'],
       })
 
+      const terminateChild = (signal: NodeJS.Signals): void => {
+        this.commandHelper.terminateForegroundProcess(child.pid, signal)
+        timers.after(
+          this.commandHelper.getForceKillDelayMs(),
+          () => {
+            if (!settled) {
+              this.commandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
+            }
+          },
+          { label: `${options.timerName}.force-kill`, unref: true }
+        )
+      }
+
+      const onAbort = (): void => {
+        if (settled) return
+        aborted = true
+        terminateChild('SIGTERM')
+      }
+
+      if (options.abortSignal?.aborted) {
+        onAbort()
+      } else {
+        options.abortSignal?.addEventListener('abort', onAbort, { once: true })
+      }
+
       const timeoutHandle = timers.after(options.timeoutMs, () => {
         timedOut = true
-        this.commandHelper.terminateForegroundProcess(child.pid, 'SIGTERM')
-
-        timers.after(this.commandHelper.getForceKillDelayMs(), () => {
-          if (!settled) {
-            this.commandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
-          }
-        })
+        terminateChild('SIGTERM')
       })
 
       child.stdout.on('data', (chunk: Buffer | string) => {
@@ -105,6 +128,7 @@ class CommandProcessRunner {
       child.on('error', async (error) => {
         if (settled) return
         settled = true
+        options.abortSignal?.removeEventListener('abort', onAbort)
         timeoutHandle.cancel()
         timers.dispose()
 
@@ -118,6 +142,7 @@ class CommandProcessRunner {
           logPath,
           durationMs: Date.now() - startedAt,
           timedOut: false,
+          aborted,
           truncated,
           success: false,
           spawnError: error,
@@ -127,13 +152,14 @@ class CommandProcessRunner {
       child.on('close', async (exitCode, signal) => {
         if (settled) return
         settled = true
+        options.abortSignal?.removeEventListener('abort', onAbort)
         timeoutHandle.cancel()
         timers.dispose()
 
         const durationMs = Date.now() - startedAt
         const truncated = this.hasTruncatedOutput(outputBuffers)
         const logPath = await this.commandHelper.closeOutputLog(outputLog, truncated)
-        const success = !timedOut && exitCode === 0
+        const success = !timedOut && !aborted && exitCode === 0
 
         resolve({
           exitCode,
@@ -143,6 +169,7 @@ class CommandProcessRunner {
           logPath,
           durationMs,
           timedOut,
+          aborted,
           truncated,
           success,
           spawnError: null,
@@ -154,38 +181,50 @@ class CommandProcessRunner {
   public launchBackground(
     options: CommandBackgroundLaunchOptions
   ): Promise<CommandBackgroundLaunchResult> {
-    const launchCommand = this.commandHelper.createBackgroundLaunchCommand(
+    const supportedLaunch = this.commandHelper.createBackgroundLaunchCommand(
       options.command,
       options.shellPath,
       options.logPath
     )
-    if (!launchCommand) {
+    if (!supportedLaunch) {
       throw new AppError('PLATFORM', options.unsupportedMessage)
     }
 
     const startedAt = options.startedAt ?? Date.now()
-    const shellSpec = this.commandHelper.getShellSpec(launchCommand, options.shellPath || undefined)
+    const shellSpec = this.commandHelper.getShellSpec(options.command, options.shellPath || undefined)
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
 
     return new Promise<CommandBackgroundLaunchResult>((resolve) => {
       let settled = false
+      let launched = false
+      let logFd: Nullable<number> = null
+      const closeLogFd = (): void => {
+        if (!isPresent(logFd)) return
+        closeSync(logFd)
+        logFd = null
+      }
+
+      logFd = openSync(options.logPath, 'a')
       const child = spawn(shellSpec.file, shellSpec.args, {
         cwd: options.cwd,
         env: options.env,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: this.commandHelper.shouldDetachForegroundProcess(),
+        stdio: ['ignore', logFd, logFd],
       })
-
-      child.stdout.on('data', (chunk: Buffer | string) => {
-        this.appendOutput(outputBuffers.stdout, chunk)
-      })
-
-      child.stderr.on('data', (chunk: Buffer | string) => {
-        this.appendOutput(outputBuffers.stderr, chunk)
-      })
+      child.unref()
 
       child.on('error', (error) => {
+        if (launched) {
+          Log.tag('CommandProcessRunner').warn('background command process failed after launch', {
+            command: options.command,
+            cwd: options.cwd,
+            error,
+          })
+          return
+        }
         if (settled) return
         settled = true
+        closeLogFd()
 
         resolve({
           exitCode: null,
@@ -195,6 +234,7 @@ class CommandProcessRunner {
           logPath: null,
           durationMs: Date.now() - startedAt,
           timedOut: false,
+          aborted: false,
           truncated: this.hasTruncatedOutput(outputBuffers),
           success: false,
           spawnError: error,
@@ -202,22 +242,24 @@ class CommandProcessRunner {
         })
       })
 
-      child.on('close', (exitCode, signal) => {
+      setImmediate(() => {
         if (settled) return
         settled = true
+        launched = true
+        closeLogFd()
 
-        const pid = this.commandHelper.extractBackgroundPid(outputBuffers.stdout.text)
-        const stdout = this.commandHelper.stripBackgroundPidMarker(outputBuffers.stdout.text)
-        const success = exitCode === 0 && !!pid
+        const pid = toNullable(child.pid)
+        const success = !!pid
 
         resolve({
-          exitCode,
-          signal,
-          stdout,
+          exitCode: success ? 0 : null,
+          signal: null,
+          stdout: outputBuffers.stdout.text,
           stderr: outputBuffers.stderr.text,
           logPath: options.logPath,
           durationMs: Date.now() - startedAt,
           timedOut: false,
+          aborted: false,
           truncated: this.hasTruncatedOutput(outputBuffers),
           success,
           spawnError: null,

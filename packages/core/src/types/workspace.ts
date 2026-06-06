@@ -330,6 +330,7 @@ export interface WorkspaceCommandResult {
   logPath?: LooseOptional<string>
   durationMs: number
   timedOut: boolean
+  aborted: boolean
   truncated: boolean
   success: boolean
   backgroundProcess?: LooseOptional<WorkspaceBackgroundProcessInfo>
@@ -339,7 +340,7 @@ export interface WorkspaceCommandResult {
 
 export type WorkspaceVerificationKind = 'build' | 'lint' | 'test' | 'typecheck' | 'unknown'
 
-export type WorkspaceVerificationStatus = 'failed' | 'passed' | 'timed-out' | 'unknown'
+export type WorkspaceVerificationStatus = 'aborted' | 'failed' | 'passed' | 'timed-out' | 'unknown'
 
 export interface WorkspaceVerificationSummary {
   kind: WorkspaceVerificationKind

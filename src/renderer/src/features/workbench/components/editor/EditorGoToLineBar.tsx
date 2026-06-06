@@ -1,7 +1,7 @@
 import { HashIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { Button, IconButton, Input, Text } from '@velaros/ui-foundation'
+import { Button, IconButton, Input, Text } from '@velaros/ui'
 
 import type { WorkbenchEditorGoToLineTarget } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { useI18n } from '@/i18n'

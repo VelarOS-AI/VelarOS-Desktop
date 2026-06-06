@@ -1,6 +1,7 @@
 import { getModelProviderIdsByAdapterKind } from '@velaros/core/constants/chat'
 import { AppError } from '@velaros/core/error'
 import type { ChatProviderId } from '@velaros/core/types'
+import { Singleton } from '@velaros/core/utils/Singleton'
 
 import { AirJellyModelAdapter } from './AirJellyModelAdapter'
 import { AnthropicModelAdapter } from './AnthropicModelAdapter'
@@ -10,7 +11,6 @@ import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from 
 import type { ModelAdapter } from './ModelAdapter'
 import { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
-import { Singleton } from '@velaros/core/utils/Singleton'
 import { UserJsModelAdapter } from './UserJsModelAdapter'
 
 /**
@@ -31,7 +31,6 @@ class ModelAdapterRegistry extends Singleton {
 
   /** 创建 AI SDK LanguageModel factory。 */
   public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
-    // TODO[主链路-36]: provider 差异在这里分发给具体 ModelAdapter；Agent 层只拿到统一的 LanguageModel factory。
     return this.getAdapter(config.provider).createLanguageModelFactory(config)
   }
 
@@ -55,8 +54,8 @@ class ModelAdapterRegistry extends Singleton {
   }
 }
 
-/** 开发开关开启时才注册 AirJelly gateway adapter。 */
-function createDevOnlyModelAdapters(): ModelAdapter[] {
+/** 根据 provider catalog 注册 AirJelly gateway adapter。 */
+function createAirJellyModelAdapters(): ModelAdapter[] {
   const providerIds = getModelProviderIdsByAdapterKind('airjelly-gateway')
   if (!providerIds.length) return []
 
@@ -65,7 +64,7 @@ function createDevOnlyModelAdapters(): ModelAdapter[] {
 
 /** 全局模型适配器注册表，顺序会影响 provider 匹配优先级。 */
 export const modelAdapterRegistry = new ModelAdapterRegistry([
-  ...createDevOnlyModelAdapters(),
+  ...createAirJellyModelAdapters(),
   new AnthropicModelAdapter(getModelProviderIdsByAdapterKind('anthropic-sdk')),
   new GoogleModelAdapter(getModelProviderIdsByAdapterKind('google-sdk')),
   new DeepSeekModelAdapter(getModelProviderIdsByAdapterKind('deepseek-sdk')),

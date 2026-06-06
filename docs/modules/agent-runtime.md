@@ -81,9 +81,9 @@ ExecutionService / SubAgentDispatcher
 - **隐藏步数熔断（软收尾，不暴露）**：到软上限（`硬上限 - AgentTurnCapWindDownMargin`）时循环注入一条收尾提醒让模型停手；之后最多再放行 `AgentTurnCapWindDownMargin`（2）轮工具调用即强制收尾。硬上限：`SoloLoopMaxTurnsHardCap`（solo 150）、`SubAgentMaxTurnsHardCap`（子 Agent 80）。solo 直接结束本次执行（返回 `completed`，模型收尾轮文本已推流），子 Agent 带当前进展返回父 Agent。
 - finishing reminder 仍有循环护栏：收尾轮注入提醒最多 `MaxFinishingReminderRounds`（2）轮，超过即强制收尾，避免 reminder 生产者出现循环时无限轮询。
 - 子 Agent **运行软上限（时间或步数，先到先触发，均不硬杀）**：`SubAgentDispatcher` 给每个子 Agent 算一个 `softDeadlineAt = now + DefaultSubAgentSoftDeadlineMs`（5 分钟）透传进 `QueryLoop`；同时步数到 `SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin` 也触发同一收尾。触发后注入收尾提醒（要求模型立即停止调工具、汇报进展/卡点/下一步并结束），子 Agent 带着**当前进展**正常返回父 Agent，由父 Agent 决定续派或接手——中断权在父线程，不在 dispatcher。若模型无视提醒继续调工具，最多再放行 `AgentTurnCapWindDownMargin`（2）轮即强制收尾返回。
-- **最终硬熔断**是整次执行墙钟 `DefaultExecutionWallClockDeadlineMs`（20 分钟，超时 abort 整条链路，含所有子 Agent）。
+- **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式只放宽墙钟，不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
 - **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
-- 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros/core/constants/subAgent`。
+- 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `GoalExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros/core/constants/subAgent`。
 
 ### 连接重试策略
 
@@ -131,8 +131,9 @@ ExecutionService / SubAgentDispatcher
 实现位置：`packages/agent-runtime/src/coding/AutoVerification.ts`、`src/main/workspace/domain/Verification.ts`。
 
 - `runAutomaticVerification` 在入口先检查 `args.toolContext.abortSignal?.aborted`：用户在 turn 收尾后立刻取消时，gate 不再发起 verification plan，也不写 followupMessage。
-- `WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 会在每条命令之间 re-check abort：取消后剩余命令被跳过、`stoppedEarly = true`。**已经在跑的命令会跑完**（`CommandProcessRunner.runForeground` 当前不支持 mid-flight kill；后续要彻底 kill 必须在 `child_process.spawn` 层加 signal）。
-- 这条链路把 abort 从 `ToolContext.abortSignal` → `AutoVerification` → `WorkspaceTools` → `WorkspaceDomainService` → `WorkspaceVerificationService` 串起来。新增任何"会跑用户命令"的 gate 都要照样接 signal。
+- `WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 会在每条命令之间 re-check abort：取消后剩余命令被跳过、`stoppedEarly = true`。
+- 同一个 signal 会继续传到底层 command runner；`CommandProcessRunner.runForeground` 在 abort 后先对 foreground process 发 `SIGTERM`，进程仍未退出时再用 `SIGKILL` 兜底。
+- 这条链路把 abort 从 `ToolContext.abortSignal` → `AutoVerification` → `WorkspaceTools` → `WorkspaceDomainService` → `WorkspaceVerificationService` → `CommandProcessRunner.runForeground` 串起来。新增任何"会跑用户命令"的 gate 都要照样接 signal。
 
 ### Sub-agent 与父 session 共享 codingSession（不变量）
 
@@ -178,5 +179,5 @@ ExecutionService / SubAgentDispatcher
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。
 - 调连接重试参数后必须同步 `AgentTurnHelper.test.ts` 的范围断言；指数退避+jitter 下硬期定值会随机假阳。
 - 如果改动只通过 `bun test` 验证但没经过 `electron-vite dev` 实际启动，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros/agent-runtime` 等指向 `packages/*/src/index.ts`——否则 bun 会回退到 stale `dist/`，测试看到的不是当前源码。详见 [testing.md](./testing.md)。
-- 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，注意 `CommandProcessRunner.runForeground` 暂未支持 mid-flight kill：当前只能在命令之间提前 break；需要彻底中断 in-flight 进程必须改共享进程执行核心的 `child_process.spawn` 入口，否则用户取消后机器还会"烧完手头那条命令"。
+- 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，必须把 `AbortSignal` 传到底层 command runner；只在 helper 入口或命令间检查会重新引入“取消后当前命令继续烧”的问题。
 - 修改 `ToolRegistry` 注册/卸载链路时必须配套清 `schemaSerializedCharsCache`；override 后再 restore 旧工具的路径不会走 `register()`，跳过 cache delete 会让 schema 字节估算固化在被 override 工具的体积上。

@@ -2,6 +2,7 @@ import type { SystemDomainService } from '../../system/domain/Service'
 import type { ToolContext } from '../../tools/ToolTypes'
 
 interface BuildSystemToolContextArgs {
+  abortSignal: AbortSignal
   sessionId: string
   systemDomainService: SystemDomainService
   hostSandbox?: ToolContext['hostSandbox']
@@ -11,7 +12,7 @@ interface BuildSystemToolContextArgs {
 class SystemToolContext {
   /** 构建暴露给工具层的系统 API，并自动绑定当前会话。 */
   public buildSystem(args: BuildSystemToolContextArgs): ToolContext['system'] {
-    const { sessionId, systemDomainService } = args
+    const { abortSignal, sessionId, systemDomainService } = args
     return {
       getOverview: () => systemDomainService.getOverview(sessionId),
       inspectEnvironment: (commands?: string[]) =>
@@ -54,7 +55,7 @@ class SystemToolContext {
         if (isNotUndefined(cwd)) {
           commandOptions.cwd = cwd
         }
-        return systemDomainService.runCommand(command, commandOptions, allowDangerous)
+        return systemDomainService.runCommand(command, commandOptions, allowDangerous, abortSignal)
       },
       canRefreshShellEnvironment: () => true,
       canStartBackgroundCommands: () => true,

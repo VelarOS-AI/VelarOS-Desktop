@@ -428,6 +428,39 @@ test('full access does not auto-approve manual confirmation decisions', async ()
   assert.equal(manualConfirmationMessage, 'dev-only confirmation')
 })
 
+test('low-risk mode does not auto-approve unclassified confirmation decisions', async () => {
+  const calls: string[] = []
+  const context = createToolContext(
+    'low-risk',
+    {
+      executionId: 'execution-1',
+      awaitConfirmation: async (message: string) => {
+        calls.push(`confirm:${message}`)
+      },
+      awaitConfirmationDecision: async (message: string) => {
+        calls.push(`decision:${message}`)
+        return { approved: false, message: 'needs explicit risk classification' }
+      },
+      awaitUserInput: async () => '',
+    } as any
+  )
+
+  await context.execution?.awaitConfirmation('unclassified action', undefined)
+  const decision = await context.execution?.awaitConfirmationDecision(
+    'unclassified decision',
+    undefined
+  )
+
+  assert.deepEqual(calls, [
+    'confirm:unclassified action',
+    'decision:unclassified decision',
+  ])
+  assert.deepEqual(decision, {
+    approved: false,
+    message: 'needs explicit risk classification',
+  })
+})
+
 test('workspace root admission is auto-approved without a global notice in full access mode', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
@@ -584,7 +617,7 @@ test('explicit cwd mutation enters the target workspace before running', async (
   assert.match(decision.message, /已进入目标工作区/)
 })
 
-test('explicit cwd mutation ignores legacy single-operation scope', async () => {
+test('explicit cwd mutation always grants workspace-scoped authorization', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
@@ -651,7 +684,6 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
   const decision = await context.workspace.prepareMutationWorkspace({
     cwd: '/repo-b',
     operation: '运行可能修改文件的命令',
-    allowOperationScope: true,
   })
 
   assert.equal(decision.approved, true)

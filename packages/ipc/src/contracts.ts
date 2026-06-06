@@ -36,7 +36,6 @@ import type {
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
-  ChatProviderId,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
   ChatSessionSearchRequest,
@@ -392,7 +391,7 @@ export type IpcRequestContracts = {
   [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<ToolOverview>>
 
   [IpcChannel.Model_ListProviderModels]: IpcRequestContract<
-    ListProviderModelsRequest | ChatProviderId,
+    ListProviderModelsRequest,
     Result<ProviderModelCatalog>
   >
   [IpcChannel.Model_ValidateProviderRuntime]: IpcRequestContract<

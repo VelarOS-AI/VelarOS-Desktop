@@ -9,8 +9,8 @@ import {
   SegmentedControl,
   Stack,
   Switch,
-} from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 
@@ -47,8 +47,8 @@ const iconSizeOptions: Array<{ value: IconPlaygroundSize; label: string }> = [
 export const buttonIconPlaygroundCode = `
 import { useState } from 'react'
 import { GearIcon } from '@phosphor-icons/react'
-import { Button, IconButton, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+import { Button, IconButton, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui'
+import { SettingsCard, SettingsRow } from '@velaros/ui'
 
 export function ButtonIconPlayground() {
   const [variant, setVariant] = useState<'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'>('default')

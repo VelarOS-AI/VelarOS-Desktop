@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { Button, SettingsPanelDialog } from '@velaros/ui-foundation'
+import { Button, SettingsPanelDialog } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

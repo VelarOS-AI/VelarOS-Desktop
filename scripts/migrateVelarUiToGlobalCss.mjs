@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Converts renderer CSS modules used by ui-foundation/ui-velar packages into one global stylesheet
+ * Converts renderer CSS modules used by @velaros/ui packages into one global stylesheet
  * with `.velar-*` class names, and rewrites TSX to use those strings instead of `styles.*`.
  */
 import fs from 'node:fs'
@@ -8,8 +8,8 @@ import path from 'node:path'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const uiPackageRoots = [
-  path.join(repoRoot, 'packages/ui-foundation/src'),
-  path.join(repoRoot, 'packages/ui-velar/src'),
+  path.join(repoRoot, 'packages/ui/src'),
+  path.join(repoRoot, 'packages/ui/src'),
 ]
 const stylesDir = path.join(repoRoot, 'src/renderer/src/styles/ui')
 const moduleFiles = fs
@@ -68,7 +68,7 @@ for (const file of moduleFiles.sort()) {
   combined += '\n'
 }
 
-const outCss = path.join(repoRoot, 'packages/ui-foundation/src/styles/components.css')
+const outCss = path.join(repoRoot, 'packages/ui/src/styles/components/index.css')
 fs.mkdirSync(path.dirname(outCss), { recursive: true })
 fs.writeFileSync(outCss, combined)
 

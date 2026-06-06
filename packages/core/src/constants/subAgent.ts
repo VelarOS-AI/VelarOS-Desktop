@@ -20,6 +20,7 @@ const DefaultSubAgentSoftDeadlineMs = 5 * 60_000
  * 用于防止彻底跑飞/死循环（兜「慢挂」：某一步卡很久）。
  */
 const DefaultExecutionWallClockDeadlineMs = 20 * 60_000
+const GoalExecutionWallClockDeadlineMs = 60 * 60_000
 
 /**
  * 隐藏步数熔断（**不进** `config`/`UI`/`prompt`，纯内部安全兜底；对齐 `Cursor`/`Codex`/`Claude Code`
@@ -70,6 +71,7 @@ const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategory
 export {
   AgentTurnCapWindDownMargin,
   DefaultExecutionWallClockDeadlineMs,
+  GoalExecutionWallClockDeadlineMs,
   DefaultMaxConcurrentSubAgents,
   DefaultMaxSubAgentsPerExecution,
   DefaultSubAgentSoftDeadlineMs,

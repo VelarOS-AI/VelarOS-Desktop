@@ -154,6 +154,8 @@ interface EvidenceLedgerCandidate {
  * `v1` `chat-state-v1.json` 已废弃，不再读取。
  */
 class ChatStateStore {
+  private readonly sessionWriteQueues = new Map<string, Promise<void>>()
+
   /**
    * 异步保存会话状态。
    *
@@ -162,6 +164,13 @@ class ChatStateStore {
    * 无内容变化（manifest fingerprint 相同）时 early return，不写盘。
    */
   public async saveSession(
+    sessionId: string,
+    input: string | ChatSessionStateSaveSnapshot
+  ): Promise<void> {
+    return this.runSerializedSessionWrite(sessionId, () => this.saveSessionNow(sessionId, input))
+  }
+
+  private async saveSessionNow(
     sessionId: string,
     input: string | ChatSessionStateSaveSnapshot
   ): Promise<void> {
@@ -190,6 +199,30 @@ class ChatStateStore {
     await this.writeChangedChunks(dir, next)
     await this.deleteUnreferencedTimelines(dir, next.manifest.timelines)
     await writeJsonFileAtomically(this.getManifestPath(sessionId), next.manifest)
+  }
+
+  private async runSerializedSessionWrite<T>(
+    sessionId: string,
+    fn: () => Promise<T>
+  ): Promise<T> {
+    const key = sessionId.trim()
+    const previous = this.sessionWriteQueues.get(key) ?? Promise.resolve()
+    let release!: () => void
+    const current = new Promise<void>((resolvePromise) => {
+      release = resolvePromise
+    })
+    const queued = previous.catch(() => undefined).then(() => current)
+    this.sessionWriteQueues.set(key, queued)
+
+    await previous.catch(() => undefined)
+    try {
+      return await fn()
+    } finally {
+      release()
+      if (this.sessionWriteQueues.get(key) === queued) {
+        this.sessionWriteQueues.delete(key)
+      }
+    }
   }
 
   /** beforeunload 同步保存；逻辑同 {@link saveSession}，使用 sync IO。 */

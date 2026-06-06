@@ -59,7 +59,6 @@ class OpenAIModelAdapter extends ModelAdapter {
     const baseURL = this.resolveBaseURL(config)
 
     return (modelId, options) => {
-      // TODO[主链路-37]: 以开放模型供应方为例，这里把模型标识转成模型实例；非兼容路由走标准供应方，真正请求由生成接口触发。
       if (!isOpenRouterCompatibleProvider(config.provider)) {
         const openai = createOpenAI({
           apiKey,

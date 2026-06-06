@@ -8,8 +8,8 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { Paragraph, Text } from '@velaros/ui-foundation'
-import { ToolDisclosureCard } from '@velaros/ui-velar'
+import { Paragraph, Text } from '@velaros/ui'
+import { ToolDisclosureCard } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import {

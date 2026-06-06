@@ -1,9 +1,9 @@
 import { FolderPlusIcon, KeyboardIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Inline } from '@velaros/ui-foundation/layout/Inline'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { type ChatSessionKind } from '@hooks/chat'
 import { useI18n } from '@/i18n'

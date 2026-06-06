@@ -5,7 +5,7 @@ import {
   type DataTablePaginationConfig,
   type DataTableSelectionHeaderApi,
   type SelectOption,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import type { AppLocale } from '@shared/types'
 import type {

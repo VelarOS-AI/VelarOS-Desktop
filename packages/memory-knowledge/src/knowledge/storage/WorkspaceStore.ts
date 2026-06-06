@@ -207,8 +207,12 @@ class KnowledgeWorkspace {
       range: { startLine: number; endLine: number }
     }> = []
 
-    for (const hint of symbolHints.slice(0, 8)) {
-      const hits = await api.searchNodes({ projectRoot: workspaceRoot, query: hint, limit: 8 })
+    const symbolHitGroups = await Promise.all(
+      symbolHints.slice(0, 8).map((hint) =>
+        api.searchNodes({ projectRoot: workspaceRoot, query: hint, limit: 8 })
+      )
+    )
+    for (const hits of symbolHitGroups) {
       for (const hit of hits) {
         if (!nodeIds.has(hit.node.id)) {
           nodeIds.add(hit.node.id)
@@ -231,8 +235,12 @@ class KnowledgeWorkspace {
       }
     }
 
-    for (const pathHint of pathHints.slice(0, 6)) {
-      const fileNodes = await api.getNodesInFile({ projectRoot: workspaceRoot, path: pathHint })
+    const fileNodeGroups = await Promise.all(
+      pathHints.slice(0, 6).map((pathHint) =>
+        api.getNodesInFile({ projectRoot: workspaceRoot, path: pathHint })
+      )
+    )
+    for (const fileNodes of fileNodeGroups) {
       for (const node of fileNodes) {
         if (!nodeIds.has(node.id)) {
           nodeIds.add(node.id)
@@ -241,8 +249,7 @@ class KnowledgeWorkspace {
       }
     }
 
-    const candidates: KnowledgeWorkspaceCodeCandidate[] = []
-    for (const node of nodes.slice(0, limit)) {
+    const candidates = await Promise.all(nodes.slice(0, limit).map(async (node) => {
       const code = await api.getCodeForNode({
         projectRoot: workspaceRoot,
         nodeId: node.id,
@@ -251,11 +258,11 @@ class KnowledgeWorkspace {
         code ??
         (await readFile(resolve(workspaceRoot, node.filePath), 'utf-8').catch(() => ''))
       if (content.isBlank) {
-        continue
+        return null
       }
       const absolutePath = resolve(workspaceRoot, node.filePath)
       const fileStats = await stat(absolutePath).catch(() => null)
-      candidates.push({
+      return {
         file: {
           workspaceRoot,
           absolutePath,
@@ -279,10 +286,10 @@ class KnowledgeWorkspace {
           ],
         },
         contentHash: this.buildContentHash(content),
-      })
-    }
+      } satisfies KnowledgeWorkspaceCodeCandidate
+    }))
 
-    return candidates
+    return candidates.compact()
   }
 
   /** 检查数据库里记录的文件是否仍存在且可索引。 */

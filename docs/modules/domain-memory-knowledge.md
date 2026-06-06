@@ -24,6 +24,12 @@
 
 `src/main/memory/Curation.ts` 只负责注入 desktop model adapter、配置和日志，不再承载业务算法。Memory tools 和 main service 共享同一套 merge policy。
 
+## 查询与索引性能
+
+- Memory / Knowledge 查询命中会更新访问时间，但 `MemoryQueryService` / `KnowledgeQueryService` 对同一实例内同一条记录做 60 秒触碰节流，避免高频 recall/search 把读路径放大成重复 SQLite 写入。
+- Knowledge 工作区代码候选优先走 CodeGraph provider；symbol hint、path hint 和代码片段读取按有界并发批量读取，避免大仓库同步时被串行 `searchNodes` / `getNodesInFile` / `getCodeForNode` 拉长。
+- `searchKnowledge` 仍保持只读语义：检索不会隐式触发 workspace sync 或 reindex，陈旧索引由显式同步/维护流程处理。
+
 ## 不负责
 
 - 不决定 agent loop。
@@ -49,5 +55,7 @@
 - `src/test/domain/memory/MemoryMutationService.test.ts`
 - `src/test/domain/memory/MemoryQueryService.test.ts`
 - `src/test/domain/memory/MemoryMaintenanceService.test.ts`
+- `src/test/domain/knowledge/KnowledgeQueryService.test.ts`
+- `src/test/domain/knowledge/KnowledgeWorkspaceStore.test.ts`
 - `src/test/services/memory/**`
 - `src/test/tools/collections/MemoryTools.test.ts`

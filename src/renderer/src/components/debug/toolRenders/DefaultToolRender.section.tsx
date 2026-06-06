@@ -2,8 +2,8 @@ import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { Paragraph, Stack } from '@velaros/ui-foundation'
-import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
+import { Paragraph, Stack } from '@velaros/ui'
+import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import {

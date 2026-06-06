@@ -8,7 +8,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import { BubbleTooltip } from '@velaros/ui-foundation'
+import { BubbleTooltip } from '@velaros/ui'
 
 import type { SystemWorkspaceGitSummary } from '@shared/types'
 import type { CommitPanelPrimaryAction } from '@/features/workbench/models/git/commitPanel.model'

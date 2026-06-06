@@ -7,16 +7,16 @@ import {
   extractSessionSearchTerms,
   normalizeSessionSearchText,
 } from '@shared/utils/sessionSearchText'
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Input } from '@velaros/ui-foundation/forms/Input'
-import { ScrollArea } from '@velaros/ui-foundation/layout/ScrollArea'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@velaros/ui-foundation/overlays/Dialog'
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import type { ChatSession } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'

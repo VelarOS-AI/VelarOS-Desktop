@@ -4,6 +4,8 @@
  * summary: 主进程 · 聊天：验证活跃上下文存储的核心行为与回归场景。
  * area: main
  */
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -20,6 +22,76 @@ globalWithLog.Log ??= {
   }),
 }
 process.env.NODE_ENV = 'development'
+
+type Deferred<T = void> = {
+  promise: Promise<T>
+  resolve: (value: T | PromiseLike<T>) => void
+  reject: (reason?: unknown) => void
+}
+
+function createDeferred<T = void>(): Deferred<T> {
+  let resolve!: Deferred<T>['resolve']
+  let reject!: Deferred<T>['reject']
+  const promise = new Promise<T>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve
+    reject = promiseReject
+  })
+  return { promise, resolve, reject }
+}
+
+test('ActiveContextStore serializes mutating writes for the same session', async () => {
+  const store = new ActiveContextStore()
+  const sessionId = `active-context-governance-${Date.now()}-serialized`
+  const firstEntered = createDeferred()
+  const releaseFirst = createDeferred()
+  let activeWrites = 0
+  let maxActiveWrites = 0
+  let writeCount = 0
+  const originalSaveArtifacts = (store as any).saveArtifacts.bind(store)
+
+  ;(store as any).saveArtifacts = async (...args: unknown[]) => {
+    activeWrites += 1
+    maxActiveWrites = Math.max(maxActiveWrites, activeWrites)
+    writeCount += 1
+    if (writeCount === 1) {
+      firstEntered.resolve()
+      await releaseFirst.promise
+    }
+    try {
+      return await originalSaveArtifacts(...args)
+    } finally {
+      activeWrites -= 1
+    }
+  }
+
+  try {
+    const first = store.upsert(sessionId, {
+      id: 'first',
+      kind: 'plan',
+      title: 'First',
+      content: 'First content.',
+    })
+    await firstEntered.promise
+    const second = store.upsert(sessionId, {
+      id: 'second',
+      kind: 'decision',
+      title: 'Second',
+      content: 'Second content.',
+    })
+
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(maxActiveWrites, 1)
+
+    releaseFirst.resolve()
+    await Promise.all([first, second])
+    assert.equal(maxActiveWrites, 1)
+
+    const artifacts = await store.listActive(sessionId, { status: 'all' })
+    assert.deepEqual(artifacts.map((artifact) => artifact.id).sort(), ['first', 'second'])
+  } finally {
+    await store.deleteSession(sessionId)
+  }
+})
 
 test('ActiveContextStore suggests completing finished plans without mutating artifacts', async () => {
   const store = new ActiveContextStore()

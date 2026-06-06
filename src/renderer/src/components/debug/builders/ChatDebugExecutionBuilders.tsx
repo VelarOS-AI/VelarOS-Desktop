@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { Paragraph, Text } from '@velaros/ui-foundation'
+import { Paragraph, Text } from '@velaros/ui'
 
 import {
   type AppLocale,

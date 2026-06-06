@@ -7,7 +7,7 @@
 
 const VelarosForbiddenImports: Readonly<Record<string, string>> = {
   '@radix-ui/react-popover':
-    'Use `@velaros/ui-foundation` Popover primitives. Radix Popover is intentionally banned.',
+    'Use `@velaros/ui` Popover primitives. Radix Popover is intentionally banned.',
 }
 
 const VelarosNoTailwindMarker = '@velaros-no-tailwind'

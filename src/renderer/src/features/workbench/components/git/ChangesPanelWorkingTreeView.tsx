@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
 
-import { Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
+import { Paragraph, ScrollArea, Text } from '@velaros/ui'
 
 import type { SystemWorkspaceGitSummary } from '@shared/types'
 import type { WorkspaceGitFileAction } from '@shared/types'

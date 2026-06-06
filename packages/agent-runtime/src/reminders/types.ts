@@ -1,4 +1,9 @@
-import type { AutoVerificationMode, ThinkingDepth, ToolCategoryId } from '@velaros/core/types'
+import type {
+  AutoVerificationMode,
+  ThinkingDepth,
+  ToolCategoryId,
+  WorkspaceVerificationStatus,
+} from '@velaros/core/types'
 
 export interface CodingVerificationFailure {
   command: string
@@ -15,7 +20,7 @@ export interface CodingSessionSnapshot {
   reminderIssuedForCurrentEdits: boolean
   verificationReminderIssuedForCurrentEdits?: boolean
   // 与主进程 snapshot 契约保持一致，避免跨包赋值时丢失收敛边界。
-  latestVerificationStatus: Nullable<'failed' | 'passed' | 'timed-out' | 'unknown'>
+  latestVerificationStatus: Nullable<WorkspaceVerificationStatus>
   activeVerificationFailure: Nullable<CodingVerificationFailure>
   /**
    * 本会话内连续 verification 失败的次数（成功一次清零）。

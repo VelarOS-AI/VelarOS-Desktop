@@ -23,6 +23,22 @@ import {
 } from '../../../main/storage/chat/PayloadStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
 
+type Deferred<T = void> = {
+  promise: Promise<T>
+  resolve: (value: T | PromiseLike<T>) => void
+  reject: (reason?: unknown) => void
+}
+
+function createDeferred<T = void>(): Deferred<T> {
+  let resolve!: Deferred<T>['resolve']
+  let reject!: Deferred<T>['reject']
+  const promise = new Promise<T>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve
+    reject = promiseReject
+  })
+  return { promise, resolve, reject }
+}
+
 function withMockedNow<T>(initialNow: number, run: (setNow: (next: number) => void) => T): T {
   const originalNow = Date.now
   let now = initialNow
@@ -158,6 +174,24 @@ function readPayloadMtimesSync(rootDir: string): Record<string, number> {
   )
 }
 
+function payloadSnapshot(
+  sessionId: string,
+  toolId: string,
+  serializedResult: string
+): ChatSessionWorkspacePayloadSnapshot {
+  return {
+    sessionId,
+    userMessages: {},
+    assistantMessages: {},
+    toolResults: {
+      [toolId]: {
+        serializedResult,
+        displayResult: { value: serializedResult },
+      },
+    },
+  }
+}
+
 test('ChatPayloadStore saves, loads, and clears session payload files', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-payloads-'))
   const originalGetSessionWorkspaceDir =
@@ -215,6 +249,53 @@ test('ChatPayloadStore saves, loads, and clears session payload files', async ()
       assistantMessages: {},
       toolResults: {},
     })
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatPayloadStore serializes async writes for the same session', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-payloads-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const store = new ChatPayloadStore()
+    const firstEntered = createDeferred()
+    const releaseFirst = createDeferred()
+    let activeWrites = 0
+    let maxActiveWrites = 0
+    let writeCount = 0
+    const originalWriteToolBlobs = (store as any).writeToolBlobs.bind(store)
+
+    ;(store as any).writeToolBlobs = async (...args: unknown[]) => {
+      activeWrites += 1
+      maxActiveWrites = Math.max(maxActiveWrites, activeWrites)
+      writeCount += 1
+      if (writeCount === 1) {
+        firstEntered.resolve()
+        await releaseFirst.promise
+      }
+      try {
+        return await originalWriteToolBlobs(...args)
+      } finally {
+        activeWrites -= 1
+      }
+    }
+
+    const firstSave = store.saveSessionPayloads(payloadSnapshot('session-1', 'tool-1', 'one'))
+    await firstEntered.promise
+    const secondSave = store.saveSessionPayloads(payloadSnapshot('session-1', 'tool-2', 'two'))
+
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(maxActiveWrites, 1)
+
+    releaseFirst.resolve()
+    await Promise.all([firstSave, secondSave])
+    assert.equal(maxActiveWrites, 1)
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })

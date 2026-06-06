@@ -54,9 +54,8 @@ interface AutoVerificationToolContext {
         changedPaths: string[]
         goal: WorkspaceVerificationGoal
       },
-      // 让 verification 计划在用户取消后能在命令之间提前退出。
-      // 当前 CommandRunner 不支持 mid-flight kill，进程在跑的命令仍会跑完，
-      // 但后续命令会被跳过；详见 docs/modules/agent-runtime.md。
+      // 让 verification 计划在用户取消后跳过剩余命令，并终止正在跑的 foreground process。
+      // 详见 docs/modules/agent-runtime.md。
       abortSignal?: AbortSignal
     ) => Promise<WorkspaceVerificationRunResult>
   }

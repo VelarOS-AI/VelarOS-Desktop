@@ -39,7 +39,9 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
+  WorkspaceAutoApprovalNotice,
   WorkspaceVerificationRunResult,
+  WorkspaceSwitchSuggestion,
 } from '@shared/types'
 
 import type { ExecutionEventBus } from '../execution/Events'
@@ -202,8 +204,6 @@ export interface WorkspaceMutationAuthorizationInput {
   targetPath?: LooseOptional<string>
   /** 授权通过后是否激活该 root。 */
   activate?: boolean
-  /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧工具入参。 */
-  allowOperationScope?: boolean
 }
 
 export interface WorkspaceSwitchPreparationOptions {
@@ -229,9 +229,9 @@ export interface WorkspaceAuthorizationDecision {
   /** 本次没有立即切换，而是发出了非阻塞建议卡。 */
   deferred?: boolean
   /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
-  workspaceSwitchSuggestion?: any
+  workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion
   /** 会话风险确认自动批准触发时的可见 UI 记录。 */
-  workspaceAutoApprovalNotice?: any
+  workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice
   /** 本次确认是否由会话风险确认策略完成。 */
   autoApproved?: boolean
   /** 授权范围。当前策略进入工作区后统一为 workspace。 */
@@ -374,7 +374,7 @@ export interface SubAgentOptions {
    * 当前进展，交父 Agent 决定是否续派；未设置则不施加软上限。
    */
   softDeadlineAt?: number
-  /** 目标模式等内部场景使用：关闭子 Agent 轮次上限收尾。 */
+  /** 内部逃生阀：默认不得因目标模式关闭子 Agent 轮次上限收尾。 */
   turnCapDisabled?: boolean
 }
 

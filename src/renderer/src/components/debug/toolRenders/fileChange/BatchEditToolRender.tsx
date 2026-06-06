@@ -6,8 +6,8 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
-import { Flex, Paragraph, Stack, Text } from '@velaros/ui-foundation'
-import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
+import { Flex, Paragraph, Stack, Text } from '@velaros/ui'
+import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui'
 
 import type { ToolCallBlock } from '@shared/types'
 import { useBatchEditPreviews } from '@hooks/chat/toolRender/useBatchEditPreviews'

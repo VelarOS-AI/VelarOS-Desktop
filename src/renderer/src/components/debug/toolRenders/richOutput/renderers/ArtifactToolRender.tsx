@@ -6,7 +6,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import { IconButton, Text } from '@velaros/ui-foundation'
+import { IconButton, Text } from '@velaros/ui'
 
 import { Result } from '@shared/result'
 import type { ToolCallBlock } from '@shared/types'

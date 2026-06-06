@@ -28,7 +28,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { Button, IconButton, Input, Text, Title } from '@velaros/ui-foundation'
+import { Button, IconButton, Input, Text, Title } from '@velaros/ui'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'

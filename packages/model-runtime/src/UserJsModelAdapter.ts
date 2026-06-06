@@ -1,4 +1,4 @@
-import { type Context,createContext, Script } from 'node:vm'
+import { type Context, createContext, Script } from 'node:vm'
 
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
@@ -84,6 +84,7 @@ type UserAdapterVmContext = Context & {
 }
 
 const UserAdapterExecutionTimeoutMs = 1000
+const UserAdapterEvaluationCacheLimit = 16
 const UserAdapterFilename = 'velaros-custom-model-adapter.js'
 const UserAdapterConsoleLog = logRuntime.tag('UserJsModelAdapter.console')
 const UserAdapterConsoleLogLevels = {
@@ -204,6 +205,8 @@ JSON.stringify(globalThis.__velarosUserAdapterValue__)
 
 /** 用户上传 JS adapter，用于接入未内置的模型供应商。 */
 class UserJsModelAdapter extends ModelAdapter {
+  private readonly evaluatedAdapterCache = new Map<string, EvaluatedUserAdapter>()
+
   constructor(providerIds: readonly ChatProviderId[]) {
     super(providerIds)
   }
@@ -303,26 +306,49 @@ class UserJsModelAdapter extends ModelAdapter {
       throw new AppError('VALIDATION', '请先上传 Custom Adapter JS 文件。')
     }
 
+    const cacheKey = this.buildEvaluationCacheKey(config, source)
+    const cached = this.evaluatedAdapterCache.get(cacheKey)
+    if (cached) return cached
+
     const context = createUserAdapterVmContext()
 
     try {
       const script = new Script(`"use strict";\n${source}`, {
         filename: config.adapter?.filename || UserAdapterFilename,
       })
-      script.runInContext(context, {
-        displayErrors: true,
-        timeout: UserAdapterExecutionTimeoutMs,
-      })
+      this.runVmScript(script, context)
 
       const result = context.module.exports
-      return {
+      const evaluated = {
         context,
         exports: result && isObject(result) ? result : context.module.exports,
         helpers: context.helpers,
       }
+      this.rememberEvaluatedAdapter(cacheKey, evaluated)
+      return evaluated
     } catch (error) {
       throw new AppError('VALIDATION', `Custom adapter 加载失败：${AppError.getMessage(error)}`)
     }
+  }
+
+  private buildEvaluationCacheKey(config: ModelAdapterConfig, source: string): string {
+    return [
+      config.provider,
+      config.adapter?.providerId ?? '',
+      config.adapter?.filename || UserAdapterFilename,
+      source,
+    ].join('\n')
+  }
+
+  private rememberEvaluatedAdapter(cacheKey: string, adapter: EvaluatedUserAdapter): void {
+    if (this.evaluatedAdapterCache.size >= UserAdapterEvaluationCacheLimit) {
+      const oldestKey = this.evaluatedAdapterCache.keys().next().value
+      if (isString(oldestKey)) {
+        this.evaluatedAdapterCache.delete(oldestKey)
+      }
+    }
+
+    this.evaluatedAdapterCache.set(cacheKey, adapter)
   }
 
   private createFactoryInput(
@@ -344,10 +370,7 @@ class UserJsModelAdapter extends ModelAdapter {
       if (isUndefined(serialized)) return undefined as T
 
       adapter.context.__velarosUserAdapterJson__ = serialized
-      return UserAdapterJsonCloneScript.runInContext(adapter.context, {
-        displayErrors: true,
-        timeout: UserAdapterExecutionTimeoutMs,
-      }) as T
+      return this.runVmScript<T>(UserAdapterJsonCloneScript, adapter.context)
     } catch (error) {
       throw new AppError('VALIDATION', `${errorPrefix}：${AppError.getMessage(error)}`)
     } finally {
@@ -361,10 +384,10 @@ class UserJsModelAdapter extends ModelAdapter {
     adapter.context.__velarosUserAdapterValue__ = value
 
     try {
-      const serialized = UserAdapterJsonStringifyScript.runInContext(adapter.context, {
-        displayErrors: true,
-        timeout: UserAdapterExecutionTimeoutMs,
-      }) as string | undefined
+      const serialized = this.runVmScript<string | undefined>(
+        UserAdapterJsonStringifyScript,
+        adapter.context
+      )
       if (isUndefined(serialized)) return undefined as T
 
       return JSON.parse(serialized) as T
@@ -393,10 +416,7 @@ class UserJsModelAdapter extends ModelAdapter {
     adapter.context.__velarosUserAdapterCall__ = call
 
     try {
-      script.runInContext(adapter.context, {
-        displayErrors: true,
-        timeout: UserAdapterExecutionTimeoutMs,
-      })
+      this.runVmScript(script, adapter.context)
       return call.result as TResult
     } catch (error) {
       throw new AppError('VALIDATION', `${errorPrefix}：${AppError.getMessage(error)}`)
@@ -429,6 +449,19 @@ class UserJsModelAdapter extends ModelAdapter {
         return provider(normalized.modelId)
       }
     }
+  }
+
+  private runVmScript<T = unknown>(script: Script, context: UserAdapterVmContext): T {
+    const startedAt = Date.now()
+    const result = script.runInContext(context, {
+      displayErrors: true,
+      timeout: UserAdapterExecutionTimeoutMs,
+    }) as T
+    const durationMs = Date.now() - startedAt
+    if (durationMs > UserAdapterExecutionTimeoutMs) {
+      throw new Error(`Script execution timed out after ${durationMs}ms.`)
+    }
+    return result
   }
 
   private normalizeEmbeddingRequest(value: unknown, errorPrefix: string): EmbeddingRequest {

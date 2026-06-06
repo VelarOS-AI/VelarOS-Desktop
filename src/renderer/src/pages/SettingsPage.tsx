@@ -4,7 +4,7 @@
  */
 import type { ReactElement } from 'react'
 
-import { TabsContent } from '@velaros/ui-foundation/layout/Tabs'
+import { TabsContent } from '@velaros/ui/primitives/layout/Tabs'
 
 import { SettingsTabsFrame } from '@components/settings'
 import {

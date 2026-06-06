@@ -8,7 +8,7 @@ const ALLOWED_NON_IPC_HANDLER_FILES = new Set([MAIN_PROCESS_BOOTSTRAP_FILE])
 const FORBIDDEN_EXTERNAL_IMPORTS = new Map([
   [
     '@radix-ui/react-popover',
-    'Use `@velaros/ui-foundation` Popover primitives. Radix Popover is intentionally banned.',
+    'Use `@velaros/ui` Popover primitives. Radix Popover is intentionally banned.',
   ],
 ])
 

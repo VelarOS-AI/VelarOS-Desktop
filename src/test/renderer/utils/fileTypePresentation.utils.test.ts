@@ -14,7 +14,7 @@ import {
   getFileExtension,
   getFilePresentationColor,
   getFilePresentationKind,
-} from '@velaros/ui-foundation/utils/filePresentation'
+} from '@velaros/ui/utils/filePresentation'
 
 test('file presentation detects common media and document types', () => {
   assert.equal(getFilePresentationKind({ fileName: 'chennuo_love_bgm.mp4' }), 'video')

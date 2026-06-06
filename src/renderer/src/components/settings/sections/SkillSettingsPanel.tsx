@@ -1,8 +1,8 @@
 import { MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement, RefObject } from 'react'
 
-import { AnchoredPopover, IconButton, Input } from '@velaros/ui-foundation'
-import { SettingsSection } from '@velaros/ui-velar'
+import { AnchoredPopover, IconButton, Input } from '@velaros/ui'
+import { SettingsSection } from '@velaros/ui'
 
 import { SkillManagementPanel } from '@components/business/skill'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'

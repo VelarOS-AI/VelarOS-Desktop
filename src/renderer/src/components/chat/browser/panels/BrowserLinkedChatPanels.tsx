@@ -1,7 +1,7 @@
 import { ArrowSquareOutIcon, ChatCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { IconButton, Text } from '@velaros/ui-foundation'
+import { IconButton, Text } from '@velaros/ui'
 
 import { BrowserChatPopoutWindow } from '@components/chat/browser/panels/BrowserChatPopoutWindow'
 import { useI18n } from '@/i18n'

@@ -1,6 +1,6 @@
 import { memo, type ReactElement } from 'react'
 
-import { Badge } from '@velaros/ui-foundation'
+import { Badge } from '@velaros/ui'
 
 import type { ComponentLibraryEntry } from '../models/componentLibraryTypes'
 

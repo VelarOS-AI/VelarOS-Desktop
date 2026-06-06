@@ -14,7 +14,7 @@ import {
   WifiSlashIcon,
 } from '@phosphor-icons/react'
 
-import { Button, IconButton, Paragraph, Text } from '@velaros/ui-foundation'
+import { Button, IconButton, Paragraph, Text } from '@velaros/ui'
 
 import type { BrowserPageZoomOptions } from '@shared/types'
 import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'

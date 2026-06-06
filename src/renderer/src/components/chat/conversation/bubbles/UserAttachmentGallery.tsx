@@ -1,6 +1,6 @@
 import { memo, type ReactElement, useMemo } from 'react'
 
-import { Button, FileTypeIcon, Text } from '@velaros/ui-foundation'
+import { Button, FileTypeIcon, Text } from '@velaros/ui'
 
 import type { ChatAttachmentMeta, SerializedImageAttachment } from '@shared/types'
 import {

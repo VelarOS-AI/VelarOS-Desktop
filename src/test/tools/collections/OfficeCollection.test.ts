@@ -97,6 +97,7 @@ function createMockCommandResult(
     stderr: '',
     durationMs: 1,
     timedOut: false,
+    aborted: false,
     truncated: false,
     success: true,
     verification: {

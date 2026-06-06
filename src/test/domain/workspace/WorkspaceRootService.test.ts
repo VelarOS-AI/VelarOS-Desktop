@@ -224,6 +224,36 @@ test('WorkspaceRootService keeps normal workspace execution separate from active
   }
 })
 
+test('WorkspaceRootService honors explicit sessionId inside another session context', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const sessionOneRoot = join(rootDir, 'project-one')
+    const sessionTwoRoot = join(rootDir, 'project-two')
+    service.addRoot('session-1', sessionOneRoot)
+    service.addRoot('session-2', sessionTwoRoot)
+
+    const explicitSessionRoot = await service.runWithSessionContext('session-1', async () =>
+      service.getActiveRootPath('session-2')
+    )
+
+    assert.equal(explicitSessionRoot, sessionTwoRoot)
+    assert.equal(service.getActiveRootPath('session-1'), sessionOneRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceRootService forks worker session roots without sharing browser mode', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =

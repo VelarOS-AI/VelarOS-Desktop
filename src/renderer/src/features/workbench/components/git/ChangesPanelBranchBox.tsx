@@ -1,8 +1,8 @@
 import { type FormEvent, memo, type ReactElement } from 'react'
 import { GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import type { SelectOption } from '@velaros/ui-foundation'
-import { Button, Input, Paragraph, Select } from '@velaros/ui-foundation'
+import type { SelectOption } from '@velaros/ui'
+import { Button, Input, Paragraph, Select } from '@velaros/ui'
 
 import type { I18nContextValue } from '@/i18n'
 

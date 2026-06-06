@@ -7,7 +7,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { IconButton, Input, Title } from '@velaros/ui-foundation'
+import { IconButton, Input, Title } from '@velaros/ui'
 
 import { MemoryRecordList } from '@components/business/memory'
 import { MemoryBatchActionDock } from '@components/settings/memory/MemoryBatchActionDock'

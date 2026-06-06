@@ -1,7 +1,11 @@
-import { Badge, Inline, Panel } from '@velaros/ui-foundation'
+import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
+
+import { ActionCardIconButton, Badge, Inline, Panel } from '@velaros/ui'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import {
+  ChatInteractionNotice,
+  InteractionSuggestionCard,
   SessionStickyDock,
   type SessionStickyDockItem,
   type ToolResultSummaryItem,
@@ -158,6 +162,86 @@ function SessionStickyDockExample() {
   )
 }
 
+function ChatInteractionNoticeExample() {
+  return (
+    <Inline direction="column" gap="md" className="w-full max-w-xl">
+      <ChatInteractionNotice
+        tone="running"
+        title="执行中"
+        description="Agent 正在处理当前任务，完成后会继续输出。"
+      />
+      <ChatInteractionNotice
+        tone="warning"
+        title="需要确认"
+        description="当前操作可能影响工作区文件，请确认是否继续。"
+      />
+      <ChatInteractionNotice
+        tone="error"
+        title="执行失败"
+        description="工具调用返回错误，请查看详情后重试或调整指令。"
+        icon={<XCircleIcon size={16} weight="fill" />}
+      />
+    </Inline>
+  )
+}
+
+const chatInteractionNoticeExampleCode = `
+import { ChatInteractionNotice } from '@components/business'
+
+export function ChatInteractionNoticeExample() {
+  return (
+    <ChatInteractionNotice
+      tone="warning"
+      title="需要确认"
+      description="当前会话等待用户确认后继续执行。"
+    />
+  )
+}
+`
+
+function InteractionSuggestionCardExample() {
+  return (
+    <InteractionSuggestionCard
+      tone="info"
+      icon={<WrenchIcon size={17} weight="duotone" />}
+      title="建议安装系统工具"
+      description="安装后可在当前会话中直接调用该工具。"
+      actions={
+        <>
+          <ActionCardIconButton label="批准">
+            <CheckIcon size={15} weight="bold" />
+          </ActionCardIconButton>
+          <ActionCardIconButton label="设置">
+            <GearIcon size={15} weight="bold" />
+          </ActionCardIconButton>
+        </>
+      }
+    />
+  )
+}
+
+const interactionSuggestionCardExampleCode = `
+import { CheckIcon } from '@phosphor-icons/react'
+import { ActionCardIconButton } from '@velaros/ui'
+import { InteractionSuggestionCard } from '@components/business'
+
+export function InteractionSuggestionCardExample() {
+  return (
+    <InteractionSuggestionCard
+      tone="info"
+      icon={<CheckIcon size={17} weight="bold" />}
+      title="建议安装系统工具"
+      description="安装后可在此会话中直接调用该工具。"
+      actions={
+        <ActionCardIconButton label="批准">
+          <CheckIcon size={15} weight="bold" />
+        </ActionCardIconButton>
+      }
+    />
+  )
+}
+`
+
 const sessionStickyDockExampleCode = `
 import {
   SessionStickyDock,
@@ -236,6 +320,22 @@ export const businessComponentExamples: Record<string, ComponentLibraryExample[]
       label: 'Fixture: session notices dock',
       node: <SessionStickyDockExample />,
       code: sessionStickyDockExampleCode,
+    },
+  ],
+  'chat-interaction-notice': [
+    {
+      id: 'chat-interaction-notice-fixture',
+      label: 'Fixture: notice tones',
+      node: <ChatInteractionNoticeExample />,
+      code: chatInteractionNoticeExampleCode,
+    },
+  ],
+  'interaction-suggestion-card': [
+    {
+      id: 'interaction-suggestion-card-fixture',
+      label: 'Fixture: suggestion card',
+      node: <InteractionSuggestionCardExample />,
+      code: interactionSuggestionCardExampleCode,
     },
   ],
 }

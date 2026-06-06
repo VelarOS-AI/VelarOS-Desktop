@@ -8,7 +8,7 @@ import {
   SettingsPanelDialog,
   Stack,
   Textarea,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import type { MemoryDraft } from '@components/business/memory'
 import { useI18n } from '@/i18n'

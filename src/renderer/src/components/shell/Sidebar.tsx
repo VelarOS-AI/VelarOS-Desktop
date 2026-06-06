@@ -1,9 +1,9 @@
 import { type ReactElement, useMemo } from 'react'
 
-import { Button } from '@velaros/ui-foundation/buttons/Button'
-import { Text } from '@velaros/ui-foundation/display/Text'
-import { Divider } from '@velaros/ui-foundation/layout/Divider'
-import { Stack } from '@velaros/ui-foundation/layout/Stack'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Divider } from '@velaros/ui/primitives/layout/Divider'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { Result } from '@shared/result'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'

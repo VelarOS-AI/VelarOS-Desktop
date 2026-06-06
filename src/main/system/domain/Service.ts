@@ -227,9 +227,10 @@ class SystemDomainService {
   public async runCommand(
     command: string,
     options?: SystemRunCommandOptions,
-    allowDangerous?: boolean
+    allowDangerous?: boolean,
+    abortSignal?: AbortSignal
   ): Promise<SystemCommandResult> {
-    return this.runtimeResources.runCommand(command, options, allowDangerous)
+    return this.runtimeResources.runCommand(command, options, allowDangerous, abortSignal)
   }
 
   /** 查询系统进程列表。 */

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * One-off migrator: splits legacy aggregate UI imports into
- * `@velaros/ui-foundation` vs `@velaros/ui-velar` if any remain.
+ * One-off migrator: splits legacy aggregate UI imports into `@velaros/ui` subpaths if any remain.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -131,7 +130,7 @@ function transformContent(content) {
         isTypeOnlyBlock: isFullTypeImport,
         specifiers: fSpecs,
       })
-      out += `${line} from '@velaros/ui-foundation'`
+      out += `${line} from '@velaros/ui'`
       i = nextPos
       continue
     }
@@ -140,7 +139,7 @@ function transformContent(content) {
         isTypeOnlyBlock: isFullTypeImport,
         specifiers: vSpecs,
       })
-      out += `${line} from '@velaros/ui-velar'`
+      out += `${line} from '@velaros/ui'`
       i = nextPos
       continue
     }
@@ -149,7 +148,7 @@ function transformContent(content) {
     const vTypeOnly = isFullTypeImport || vSpecs.every((s) => /^\s*type\s/.test(s))
     const lineF = formatImportLine({ isTypeOnlyBlock: fTypeOnly, specifiers: fSpecs })
     const lineV = formatImportLine({ isTypeOnlyBlock: vTypeOnly, specifiers: vSpecs })
-    out += `${lineF} from '@velaros/ui-foundation'\n${lineV} from '@velaros/ui-velar'`
+    out += `${lineF} from '@velaros/ui'\n${lineV} from '@velaros/ui'`
     i = nextPos
   }
   return out

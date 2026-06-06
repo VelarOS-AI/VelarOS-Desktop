@@ -295,18 +295,24 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const results = symbol
       ? await this.cli.query(root, launch, symbol, { limit: 8 })
       : []
-    return results.map((r) => ({
-      path: r.node.filePath,
-      line: r.node.range.startLine,
-      column: r.node.range.startColumn,
-      endLine: r.node.range.endLine,
-      endColumn: r.node.range.endColumn,
-      nodeId: r.node.id,
-    }))
+    return results.map((r) => this.toCodeLocation(r.node))
   }
 
   public async findReferences(input: CodeReferenceRequest): Promise<CodeLocation[]> {
-    return this.getDefinition(input)
+    const launch = this.ensureLaunch()
+    const root = resolve(input.projectRoot)
+    const symbol = await this.resolveDefinitionSymbol(root, input)
+    if (!symbol) return []
+
+    const callers = await this.cli.callers(root, launch, symbol)
+    const seen = new Set<string>()
+    const locations: CodeLocation[] = []
+    for (const usage of callers) {
+      if (seen.has(usage.node.id)) continue
+      seen.add(usage.node.id)
+      locations.push(this.toCodeLocation(usage.node))
+    }
+    return locations
   }
 
   public async getCallers(input: CodeNodeDepthRequest): Promise<CodeUsage[]> {
@@ -369,7 +375,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const dead: CodeNode[] = []
     const seen = new Set<string>()
 
-    for (const file of tracked.slice(0, 80)) {
+    for (const file of tracked) {
       if (dead.length >= limit) {
         break
       }
@@ -735,7 +741,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     if (cached) return cached
 
     const tracked = await this.cli.files(projectRoot, launch)
-    for (const file of tracked.slice(0, 150)) {
+    for (const file of tracked) {
       const nodes = await this.getNodesInFile({ projectRoot, path: file.path })
       for (const node of nodes) {
         if (node.id === nodeId) return node
@@ -788,6 +794,17 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     if (!content) return ''
 
     return extractIdentifierAtPosition(content, input.line, input.column)
+  }
+
+  private toCodeLocation(node: CodeNode): CodeLocation {
+    return {
+      path: node.filePath,
+      line: node.range.startLine,
+      column: node.range.startColumn,
+      endLine: node.range.endLine,
+      endColumn: node.range.endColumn,
+      nodeId: node.id,
+    }
   }
 
   private rememberNode(projectRoot: string, node: CodeNode): void {

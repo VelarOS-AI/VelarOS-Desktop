@@ -129,7 +129,7 @@ const runVerificationPlan = defineWorkspaceVelaTool<{
         goal,
         maxCommands,
         stopOnFailure,
-      })
+      }, ctx.abortSignal)
     )
     // 验证步骤输出可能很长，只保留前几条摘要和截断标记。
     const { results: steps, truncated } = codingToolHelper.limitResults(run.steps, 6)

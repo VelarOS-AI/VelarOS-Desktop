@@ -12,7 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@velaros/ui-foundation'
+} from '@velaros/ui'
 
 import type { WorkbenchProjectAiIndexStatus } from '@shared/types'
 import { useI18n } from '@/i18n'

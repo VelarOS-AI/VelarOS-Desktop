@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 
-import { Button, IconButton, Inline } from '@velaros/ui-foundation'
+import { Button, IconButton, Inline } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

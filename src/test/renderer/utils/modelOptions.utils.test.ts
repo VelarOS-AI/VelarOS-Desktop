@@ -201,6 +201,34 @@ test('available provider model options only expose validated runtime providers',
   }
 })
 
+test('provider validation signature changes when custom adapter source changes', () => {
+  const firstSignature = getProviderValidationSignature(
+    'custom',
+    '',
+    '',
+    {
+      kind: 'js',
+      providerId: 'custom',
+      filename: 'adapter.js',
+      source: 'module.exports.createLanguageModelFactory = () => () => ({})',
+    }
+  )
+  const secondSignature = getProviderValidationSignature(
+    'custom',
+    '',
+    '',
+    {
+      kind: 'js',
+      providerId: 'custom',
+      filename: 'adapter.js',
+      source: 'module.exports.createLanguageModelFactory = () => 123',
+    }
+  )
+
+  assert.notEqual(firstSignature, secondSignature)
+  assert.doesNotMatch(firstSignature, /createLanguageModelFactory/)
+})
+
 test('available provider model options only expose configured Ollama chat model', () => {
   const previousChatModel = process.env.VELAROS_OLLAMA_CHAT_MODEL
   process.env.VELAROS_OLLAMA_CHAT_MODEL = 'qwen2.5-coder:7b'

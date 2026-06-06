@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -272,6 +272,8 @@ class ExecutionStore {
   private readonly timers = new TimerScope({ name: 'ExecutionStore' })
   /** 当前在途写盘任务，用于 disposeAsync flush。 */
   private persistPromise: Nullable<Promise<void>> = null
+  /** 写盘任务运行期间又发生变更时置脏，当前 writer 结束后立即写最新快照。 */
+  private persistDirty = false
   /** 标记是否已 dispose；dispose 之后拒绝再排新的 persist 任务。 */
   private disposed = false
   private readonly log = logRuntime.tag('ExecutionStore')
@@ -458,9 +460,42 @@ class ExecutionStore {
         this.schedulePersist()
       }
     } catch (error) {
-      this.log.warn('读取已持久化执行记录失败，清空内存记录', { error })
+      this.quarantineUnreadablePersistenceFile(error)
       this.executions.clear()
     }
+  }
+
+  private quarantineUnreadablePersistenceFile(error: unknown): void {
+    if (!this.persistencePath || !existsSync(this.persistencePath)) {
+      this.log.warn('读取已持久化执行记录失败，清空内存记录', { error })
+      return
+    }
+
+    const quarantinePath = this.resolvePersistenceQuarantinePath()
+    try {
+      renameSync(this.persistencePath, quarantinePath)
+      this.log.warn('读取已持久化执行记录失败，已隔离损坏文件并清空内存记录', {
+        error,
+        quarantinePath,
+      })
+    } catch (quarantineError) {
+      this.log.warn('读取已持久化执行记录失败，隔离损坏文件失败并清空内存记录', {
+        error,
+        quarantineError,
+      })
+    }
+  }
+
+  private resolvePersistenceQuarantinePath(): string {
+    const basePath = `${this.persistencePath}.corrupt-${this.now()}`
+    if (!existsSync(basePath)) return basePath
+
+    for (let index = 1; index <= 100; index += 1) {
+      const candidate = `${basePath}-${index}`
+      if (!existsSync(candidate)) return candidate
+    }
+
+    return `${basePath}-${Math.random().toString(36).slice(2, 8)}`
   }
 
   /** 应用重启后，任何未进入终态的执行都标记为 aborted。 */
@@ -558,10 +593,7 @@ class ExecutionStore {
 
     this.pendingPersistTimer = this.timers.after(this.persistThrottleMs, () => {
       this.pendingPersistTimer = null
-      this.persistPromise = this.persistExecutions().catch((error) => {
-        // 持久化失败不应阻塞进程，但要让运维通过日志感知。
-        this.log.warn('failed to persist executions', { error })
-      })
+      this.requestPersistFlush('failed to persist executions')
     }, { unref: true })
   }
 
@@ -576,9 +608,7 @@ class ExecutionStore {
       this.pendingPersistTimer.cancel()
       this.pendingPersistTimer = null
       // 节流期间已积累变更，需要在退出前立即写一次。
-      this.persistPromise = this.persistExecutions().catch((error) => {
-        this.log.warn('failed to flush executions on dispose', { error })
-      })
+      this.requestPersistFlush('failed to flush executions on dispose')
     }
 
     if (this.persistPromise) {
@@ -586,6 +616,27 @@ class ExecutionStore {
       this.persistPromise = null
     }
     this.timers.dispose()
+  }
+
+  private requestPersistFlush(errorMessage: string): void {
+    this.persistDirty = true
+    if (this.persistPromise) return
+
+    this.persistPromise = this.flushPersistQueue(errorMessage).finally(() => {
+      this.persistPromise = null
+    })
+  }
+
+  private async flushPersistQueue(errorMessage: string): Promise<void> {
+    while (this.persistDirty) {
+      this.persistDirty = false
+      try {
+        await this.persistExecutions()
+      } catch (error) {
+        // 持久化失败不应阻塞进程，但要让运维通过日志感知。
+        this.log.warn(errorMessage, { error })
+      }
+    }
   }
 
   /** 真正的磁盘写入：通过共享 helper 做原子落盘。 */

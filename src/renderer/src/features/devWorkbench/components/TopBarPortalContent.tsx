@@ -6,7 +6,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { IconButton, Inline, Text } from '@velaros/ui-foundation'
+import { IconButton, Inline, Text } from '@velaros/ui'
 
 import { type SystemWorkspaceGitSummary } from '@shared/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

@@ -61,6 +61,7 @@ interface AirJellyRuntimeMetadata {
   config: AirJellyAgentModelConfig
   model: string
   contextWindow: number
+  fallbackReason?: string
 }
 
 type ResolutionTraceEntry = ResolvedAgentModelRuntime['resolutionTrace'][number]
@@ -341,17 +342,20 @@ class AgentModelResolver {
       resolvedModel.requestOptions,
       createThinkingDepthProviderOptions(providerId, runtimeModel, effectiveThinkingDepth)
     )
-    const runtimeTrace = resolutionTrace.map((entry) =>
-      entry.status === 'selected' && entry.provider === providerId
-        ? {
-            ...entry,
-            model: runtimeModel,
-          }
-        : entry
-    )
+    const metadataFallbackReason = airJellyMetadata?.fallbackReason
+    const runtimeTrace = resolutionTrace.map((entry) => {
+      if (entry.status !== 'selected' || entry.provider !== providerId) return entry
+
+      const traceReason = this.mergeFallbackReason(entry.reason, metadataFallbackReason)
+      const selectedEntry: ResolutionTraceEntry = {
+        ...entry,
+        model: runtimeModel,
+      }
+      if (!traceReason.isBlank) selectedEntry.reason = traceReason
+      return selectedEntry
+    })
 
     return {
-      // TODO[主链路-35]: 这里把最终 provider/model 选择落到模型适配器；后续 streamText 调用的是这个 factory 生成的 LanguageModel。
       provider: modelAdapterRegistry.createLanguageModelFactory({
         provider: providerId,
         apiKey,
@@ -367,8 +371,18 @@ class AgentModelResolver {
       runProfilePolicy,
       resolutionSource,
       resolutionTrace: runtimeTrace,
-      fallbackReason,
+      fallbackReason: toOptional(this.mergeFallbackReason(fallbackReason, metadataFallbackReason)),
     }
+  }
+
+  private mergeFallbackReason(
+    primary: LooseOptional<string>,
+    secondary: LooseOptional<string>
+  ): string {
+    return [primary, secondary]
+      .map((reason) => reason?.trim() ?? '')
+      .filter((reason) => !reason.isBlank)
+      .join('；')
   }
 
   private resolveContextWindow(providerId: ChatProviderId): number | undefined {
@@ -449,6 +463,8 @@ class AgentModelResolver {
           resolveAirJellyAutoContextWindow(contextModel, providerPrefix),
       }
     } catch (error) {
+      const fallbackReason =
+        `AirJelly Gateway metadata unavailable: ${AppError.getMessage(error)}`
       this.log.warn('airjelly agent model context fallback', {
         error: AppError.getMessage(error),
       })
@@ -466,6 +482,7 @@ class AgentModelResolver {
           model === AirJellyAutoModelId
             ? AirJellyAutoFallbackContextWindow
             : resolveAirJellyAutoContextWindow(model),
+        fallbackReason,
       }
     }
   }

@@ -6,7 +6,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import { Button, Text } from '@velaros/ui-foundation'
+import { Button, Text } from '@velaros/ui'
 
 import type { ChatMessage } from '@shared/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'

@@ -32,6 +32,7 @@ interface BuildWorkspaceCommandResultOptions {
   logPath?: LooseOptional<string>
   durationMs: number
   timedOut: boolean
+  aborted: boolean
   truncated: boolean
   success: boolean
   backgroundProcess?: LooseOptional<WorkspaceBackgroundProcessInfo>
@@ -66,7 +67,8 @@ class CommandRunner {
   public async runCommand(
     command: string,
     options: WorkspaceRunCommandOptions = {},
-    allowDangerous = false
+    allowDangerous = false,
+    abortSignal?: AbortSignal
   ): Promise<WorkspaceCommandResult> {
     const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
     this.workspacePaths.assertCommandIsModelVisible(normalizedCommand)
@@ -122,6 +124,7 @@ class CommandRunner {
       outputLogDir: logBaseDir,
       timerName: 'WorkspaceCommandRunner.runCommand',
       startedAt,
+      abortSignal,
     })
 
     if (processResult.spawnError) {
@@ -154,6 +157,7 @@ class CommandRunner {
       logPath: processResult.logPath,
       durationMs: processResult.durationMs,
       timedOut: processResult.timedOut,
+      aborted: processResult.aborted,
       truncated: processResult.truncated,
       success: processResult.success,
     })
@@ -233,6 +237,7 @@ class CommandRunner {
       stderr: processResult.stderr,
       durationMs: processResult.durationMs,
       timedOut: false,
+      aborted: false,
       truncated: processResult.truncated,
       success: processResult.success,
       backgroundProcess: this.buildBackgroundProcessInfo(
@@ -271,6 +276,7 @@ class CommandRunner {
     logPath,
     durationMs,
     timedOut,
+    aborted,
     truncated,
     success,
     backgroundProcess,
@@ -285,6 +291,7 @@ class CommandRunner {
       logPath: toOptional(logPath),
       durationMs,
       timedOut,
+      aborted,
       truncated,
       success,
       backgroundProcess: toOptional(backgroundProcess),
@@ -294,7 +301,8 @@ class CommandRunner {
         stderr,
         timedOut,
         success,
-        truncated
+        truncated,
+        aborted
       ),
       systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
         scope: 'workspace',
@@ -353,6 +361,7 @@ class CommandRunner {
       logPath,
       durationMs: Date.now() - startedAt,
       timedOut: false,
+      aborted: false,
       truncated,
       success: false,
       backgroundProcess: optionalWhenLazy(background, () => null),

@@ -1,7 +1,7 @@
 import { FileIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { Button, FileTypeIcon, IconButton, Text, Title } from '@velaros/ui-foundation'
+import { Button, FileTypeIcon, IconButton, Text, Title } from '@velaros/ui'
 
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import type { LightEditorPageModel } from '@/features/workbench/hooks/useLightEditorPageModel'

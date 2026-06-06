@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { Stack } from '@velaros/ui-foundation/layout/Stack'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { VelarSailMark } from '@components/brand'
 import { WorkspaceSessionControl } from '@components/business/workspace/WorkspaceSessionControl'

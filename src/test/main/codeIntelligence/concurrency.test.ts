@@ -23,6 +23,14 @@ test('CodeIntelligence runtime routes process timeouts through TimerScope', () =
   assert.doesNotMatch(source, /\b(?:setTimeout|clearTimeout)\s*\(/)
 })
 
+test('CodeIntelligence runtime force-kills CLI processes that outlive timeout SIGTERM', () => {
+  const source = readFileSync(CodeIntelligenceRuntimeSourcePath, 'utf8')
+
+  assert.match(source, /child\.kill\('SIGTERM'\)/)
+  assert.match(source, /child\.kill\('SIGKILL'\)/)
+  assert.match(source, /codegraph-cli-force-kill/)
+})
+
 test('AsyncSemaphore caps concurrent tasks', async () => {
   const semaphore = new AsyncSemaphore(2)
   let active = 0

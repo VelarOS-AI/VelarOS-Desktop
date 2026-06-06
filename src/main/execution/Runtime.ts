@@ -37,6 +37,10 @@ import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
+import {
+  resolveDefaultSessionTrustedOrigins,
+  shouldAllowDefaultSessionPermission,
+} from '../security/DefaultSessionPermissionPolicy'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
@@ -111,6 +115,7 @@ function createExecutionRuntime(
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new SoloProfile(skillRepository, { getToolCategoryId })
   const browserRuntime = new ElectronBrowserRuntime()
+  const defaultSessionTrustedOrigins = resolveDefaultSessionTrustedOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
     browserRuntime
@@ -135,6 +140,10 @@ function createExecutionRuntime(
         overview: systemRuntime.systemDomainService.getOverview(sessionId),
       })
     },
+    resolveUnmanagedPermissionRequest: (input) =>
+      shouldAllowDefaultSessionPermission(input, {
+        trustedOrigins: defaultSessionTrustedOrigins,
+      }),
   })
   const runContextHelper = new RunContext(
     contextBuilder,

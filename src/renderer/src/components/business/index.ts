@@ -1,4 +1,5 @@
 export * from './businessComponentCatalog'
+export * from './chat'
 export * from './git'
 export * from './memory'
 export * from './menu'

@@ -11,8 +11,8 @@ import {
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 
-import { Button, Text, Title } from '@velaros/ui-foundation'
-import { CopyButton } from '@velaros/ui-velar'
+import { Button, Text, Title } from '@velaros/ui'
+import { CopyButton } from '@velaros/ui'
 
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 import { getPagePath } from '@utils/app/layout.utils'

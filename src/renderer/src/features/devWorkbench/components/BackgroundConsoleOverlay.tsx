@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactElement, type RefObject } from 'react'
 import { TerminalWindowIcon, XIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { IconButton, Text } from '@velaros/ui-foundation'
+import { IconButton, Text } from '@velaros/ui'
 
 import styles from '@/styles/features/devWorkbench/DevWorkbenchPage.module.css'
 

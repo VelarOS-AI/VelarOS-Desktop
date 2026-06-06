@@ -8,8 +8,8 @@ import {
   Inline,
   Stack,
   Text,
-} from '@velaros/ui-foundation'
-import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
+} from '@velaros/ui'
+import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui'
 
 import { useI18n } from '@/i18n'
 

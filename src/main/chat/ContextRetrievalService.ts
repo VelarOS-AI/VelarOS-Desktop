@@ -43,10 +43,15 @@ import {
 
 const DefaultRetrievalCountEntryLimit = 4_096
 const DefaultIndexBuildTelemetrySessionLimit = 512
+const DefaultTerminalOutputPayloadCandidateLimit = 64
+
+type ChatContextRetrievalIndexToolPayload =
+  ChatContextRetrievalIndexSnapshot['toolPayloads'][number]
 
 interface ChatContextRetrievalServiceOptions {
   maxRetrievalCountEntries?: LooseOptional<number>
   maxIndexBuildTelemetrySessions?: LooseOptional<number>
+  maxTerminalOutputPayloadCandidates?: LooseOptional<number>
   queryTrace?: ContextRetrievalQueryTraceStoreOptions
 }
 
@@ -106,6 +111,7 @@ class ChatContextRetrievalService {
   private readonly indexBuildTelemetryBySession: ContextRetrievalBoundedRecentMap<RetrievalIndexBuildTelemetry>
   /** sessionId → 正在进行的 loadFresh/rebuild，避免并发查询重复构建同一索引。 */
   private readonly pendingIndexLoads = new Map<string, Promise<ChatContextRetrievalIndexSnapshot>>()
+  private readonly terminalOutputPayloadCandidateLimit: number
 
   constructor(
     payloadStore: ChatPayloadStore,
@@ -123,6 +129,10 @@ class ChatContextRetrievalService {
         options.maxIndexBuildTelemetrySessions,
         DefaultIndexBuildTelemetrySessionLimit
       )
+    )
+    this.terminalOutputPayloadCandidateLimit = this.normalizeLimit(
+      options.maxTerminalOutputPayloadCandidates,
+      DefaultTerminalOutputPayloadCandidateLimit
     )
     this.indexBuilder = new ContextRetrievalIndexBuilder(payloadStore, stateStore)
     this.payloadReader = new ContextRetrievalPayloadReader(
@@ -391,8 +401,13 @@ class ChatContextRetrievalService {
     const index = await this.loadRetrievalIndex(sessionId)
     const items: ChatContextSearchTerminalOutputItem[] = []
     const logSnippetByPath = new Map<string, LogReadSnippet>()
+    const payloadCandidates = this.selectTerminalOutputPayloadCandidates({
+      toolPayloads: index.toolPayloads,
+      query,
+      terms,
+    })
 
-    for (const toolPayload of index.toolPayloads) {
+    for (const toolPayload of payloadCandidates) {
       const snippets = await this.readReferencedLogsOnce({
         references: toolPayload.logReferences,
         cacheByPath: logSnippetByPath,
@@ -531,6 +546,41 @@ class ChatContextRetrievalService {
       lastBuiltAt: rebuiltIndex.builtAt,
     })
     return rebuiltIndex
+  }
+
+  private selectTerminalOutputPayloadCandidates(input: {
+    toolPayloads: ChatContextRetrievalIndexToolPayload[]
+    query: string
+    terms: string[]
+  }): ChatContextRetrievalIndexToolPayload[] {
+    const withLogs = input.toolPayloads.filter((toolPayload) => !toolPayload.logReferences.isEmpty)
+    if (withLogs.length <= this.terminalOutputPayloadCandidateLimit) return withLogs
+
+    const ranked = withLogs.map((toolPayload) => {
+      const referenceText = toolPayload.logReferences
+        .map((reference) => `${reference.path}\n${reference.source}`)
+        .join('\n')
+      const ranking = chatSearchRanking.rankContextText({
+        query: input.query,
+        terms: input.terms,
+        text: `${toolPayload.searchableText}\n${referenceText}`,
+      })
+      return { toolPayload, ranking }
+    })
+    const matched = ranked.filter(
+      (item) => item.ranking.score > 0 || item.ranking.semanticScore > 0
+    )
+    const candidates = matched.isEmpty ? ranked : matched
+
+    return candidates
+      .sort((left, right) => {
+        if (right.ranking.score !== left.ranking.score) {
+          return right.ranking.score - left.ranking.score
+        }
+        return left.toolPayload.handleId.localeCompare(right.toolPayload.handleId)
+      })
+      .slice(0, this.terminalOutputPayloadCandidateLimit)
+      .map((item) => item.toolPayload)
   }
 
   private async readReferencedLogsOnce(input: {

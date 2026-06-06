@@ -586,7 +586,17 @@ class ToolExecutionPolicy {
     if (input.toolContext.codingSession.hasSessionToolCategoryApproval(categoryId)) return null
 
     const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
-    const execution = input.toolContext.execution!
+    const execution = input.toolContext.execution
+    if (!execution) {
+      return {
+        approved: false,
+        skipped: true,
+        changed: false,
+        categoryId,
+        toolName: input.toolName,
+        message: `当前运行上下文不支持会话级工具类别授权，已跳过 ${categoryLabel} 工具。`,
+      }
+    }
 
     // awaitConfirmationDecision 不会在拒绝时自动终止执行，模型可以拿到拒绝原因继续处理。
     const decision = await execution.awaitConfirmationDecision(

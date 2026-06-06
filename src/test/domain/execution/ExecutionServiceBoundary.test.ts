@@ -126,7 +126,7 @@ test('ExecutionService delegates execution state transitions to ExecutionStateFa
   assert.match(facadeSource, /class ExecutionStateFacade/)
   assert.match(source, /private readonly stateFacade: ExecutionStateFacade/)
   assert.match(source, /return this\.stateFacade\.failExecution\(executionId,\s*error\)/)
-  assert.match(source, /return this\.stateFacade\.abortExecution\(executionId,\s*reason\)/)
+  assert.match(source, /return this\.stateFacade\.abortExecution\(executionId,\s*reason,\s*options\)/)
   assert.match(source, /return this\.stateFacade\.completeExecution\(executionId\)/)
   assert.equal(
     source.includes("this.records.transition(executionId, 'failed')"),

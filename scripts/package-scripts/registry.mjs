@@ -35,8 +35,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/model-runtime': '模型供应商适配器和运行时模型解析。',
   '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',
   '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和开发工作台工具。',
-  '@velaros/ui-foundation': '与 VelarOS 无关的 UI primitives、全局类和设计 token。',
-  '@velaros/ui-velar': 'VelarOS 专属 app shell、工具行和业务 UI surfaces。',
+  '@velaros/ui': 'VelarOS UI — primitives + product shell, design tokens, `.velar-*` global CSS.',
   '@velaros/workspace': '面向 AI Agent 的事务安全 workspace kernel。',
 }
 
@@ -359,14 +358,14 @@ const PACKAGE_SCRIPT_OVERRIDES = {
       summary: '运行 workspace 1.0 发布门禁：包测试、eval、schema 契约预算、工具文件架构检查和 diff 空白检查。',
     },
   },
-  '@velaros/ui-foundation': {
+  '@velaros/ui': {
     build: {
       category: CATEGORY_LABELS.build,
       audience: AUDIENCE_LABELS.release,
       summary: '编译 UI primitives，并把发布用 CSS 复制到 dist。',
     },
   },
-  '@velaros/ui-velar': {
+  '@velaros/ui': {
     build: {
       category: CATEGORY_LABELS.build,
       audience: AUDIENCE_LABELS.release,

@@ -53,3 +53,23 @@ test('ModelService aborts provider validation fetch when the timeout elapses', a
     globalThis.fetch = originalFetch
   }
 })
+
+test('ModelService validates custom JS adapter source instead of accepting any non-empty source', async () => {
+  const service = new ModelService()
+
+  const result = await service.validateProviderRuntime({
+    provider: 'custom',
+    apiKey: 'test-key',
+    baseURL: 'https://example.test/v1',
+    defaultModel: 'custom-model',
+    adapter: {
+      kind: 'js',
+      providerId: 'custom',
+      filename: 'broken-adapter.js',
+      source: 'module.exports.createLanguageModelFactory = () => 123',
+    },
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.message ?? '', /createLanguageModelFactory must return a function/i)
+})

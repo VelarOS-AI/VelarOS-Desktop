@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { Paragraph, Stack } from '@velaros/ui-foundation'
+import { Paragraph, Stack } from '@velaros/ui'
 
 import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'

@@ -2,7 +2,7 @@ import { type ReactElement } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { IconButton, Title } from '@velaros/ui-foundation'
+import { IconButton, Title } from '@velaros/ui'
 
 import type { MemoryRecord } from '@shared/types'
 import { useI18n } from '@/i18n'

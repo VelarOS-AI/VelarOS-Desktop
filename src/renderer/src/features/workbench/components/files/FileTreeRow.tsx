@@ -10,8 +10,8 @@ import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phos
 import { StyleUtils } from '@utils/style/style.utils'
 import type { NodeRendererProps } from 'react-arborist'
 
-import { FileTypeIcon, IconButton, Input, Text } from '@velaros/ui-foundation'
-import { getFilePresentationKind } from '@velaros/ui-foundation/utils/filePresentation'
+import { FileTypeIcon, IconButton, Input, Text } from '@velaros/ui'
+import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
 
 import type { WorkbenchDirectoryEntry } from '@shared/types'
 import { type FileTreeNodeData } from '@/features/workbench/models/files/fileTree.model'

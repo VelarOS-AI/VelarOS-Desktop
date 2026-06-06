@@ -1,0 +1,353 @@
+import {
+  cloneElement,
+  type ComponentPropsWithoutRef,
+  createContext,
+  type CSSProperties,
+  forwardRef,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  type RefAttributes,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
+
+import { cn } from '../../lib/cn'
+type PopoverSide = 'top' | 'right' | 'bottom' | 'left'
+type PopoverAlign = 'start' | 'center' | 'end'
+type PopoverWidthStrategy = 'content' | 'anchor' | 'adaptive'
+
+interface PopoverContextValue {
+  anchorElement: Nullable<HTMLElement>
+  contentElement: Nullable<HTMLElement>
+  onOpenChange: (open: boolean) => void
+  open: boolean
+  setAnchorElement: (node: Nullable<HTMLElement>) => void
+  setContentElement: (node: Nullable<HTMLElement>) => void
+}
+
+interface PopoverProps {
+  children: ReactNode
+  onOpenChange: (open: boolean) => void
+  open: boolean
+}
+
+interface PopoverAnchorProps extends ComponentPropsWithoutRef<'span'> {
+  asChild?: boolean
+}
+
+interface PopoverContentProps extends Omit<ComponentPropsWithoutRef<'div'>, 'style'> {
+  align?: PopoverAlign
+  onCloseAutoFocus?: (event: Event) => void
+  onInteractOutside?: (event: Event) => void
+  side?: PopoverSide
+  sideOffset?: number
+  style?: CSSProperties
+  viewportPadding?: number
+  widthStrategy?: PopoverWidthStrategy
+}
+
+const PopoverContext = createContext<Nullable<PopoverContextValue>>(null)
+const ViewportPadding = 8
+
+function usePopoverContext(componentName: string): PopoverContextValue {
+  const context = useContext(PopoverContext)
+  if (!context) {
+    throw new Error(`${componentName} must be used inside Popover.`)
+  }
+
+  return context
+}
+
+function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
+  if (!ref) return
+
+  if (isFunction(ref)) {
+    ref(value)
+    return
+  }
+
+  ;(ref as { current: Nullable<T> }).current = value
+}
+
+function composeRefs<T>(...refs: Array<LooseOptional<Ref<T>>>): (node: Nullable<T>) => void {
+  return (node) => {
+    refs.forEach((ref) => assignRef(ref, node))
+  }
+}
+
+function clamp(value: number, min: number, max: number): number {
+  if (max < min) return min
+
+  return Math.min(Math.max(value, min), max)
+}
+
+function getElementWindow(element: Nullable<HTMLElement>): Window {
+  return element?.ownerDocument.defaultView ?? window
+}
+
+function isElementNodeForTarget(target: Nullable<EventTarget>, element: Nullable<HTMLElement>): target is Node {
+  const ownerWindow = getElementWindow(element)
+  return target instanceof (ownerWindow as Window & { Node: typeof Node }).Node
+}
+
+function getPosition(
+  anchorElement: HTMLElement,
+  contentElement: HTMLElement,
+  widthStrategy: PopoverWidthStrategy,
+  side: PopoverSide,
+  align: PopoverAlign,
+  sideOffset: number,
+  viewportPadding: number
+): CSSProperties {
+  const ownerWindow = getElementWindow(anchorElement)
+  const anchorRect = anchorElement.getBoundingClientRect()
+  const contentRect = contentElement.getBoundingClientRect()
+  const maxAvailableWidth = ownerWindow.innerWidth - viewportPadding * 2
+  const contentWidth =
+    widthStrategy === 'anchor'
+      ? anchorRect.width
+      : widthStrategy === 'adaptive'
+        ? clamp(contentRect.width, anchorRect.width, maxAvailableWidth)
+        : contentRect.width
+  const contentHeight = contentRect.height
+  let top = anchorRect.bottom + sideOffset
+  let left = anchorRect.left
+
+  if (side === 'top') {
+    top = anchorRect.top - contentHeight - sideOffset
+  } else if (side === 'left') {
+    top = anchorRect.top
+    left = anchorRect.left - contentWidth - sideOffset
+  } else if (side === 'right') {
+    top = anchorRect.top
+    left = anchorRect.right + sideOffset
+  }
+
+  if (side === 'top' || side === 'bottom') {
+    if (align === 'center') {
+      left = anchorRect.left + (anchorRect.width - contentWidth) / 2
+    } else if (align === 'end') {
+      left = anchorRect.right - contentWidth
+    }
+  } else if (align === 'center') {
+    top = anchorRect.top + (anchorRect.height - contentHeight) / 2
+  } else if (align === 'end') {
+    top = anchorRect.bottom - contentHeight
+  }
+
+  return {
+    left: clamp(left, viewportPadding, ownerWindow.innerWidth - contentWidth - viewportPadding),
+    maxWidth: optionalWhen((widthStrategy === 'adaptive'), maxAvailableWidth),
+    minWidth:
+      optionalWhen((widthStrategy === 'anchor' || widthStrategy === 'adaptive'), anchorRect.width),
+    position: 'fixed',
+    top: clamp(top, viewportPadding, ownerWindow.innerHeight - contentHeight - viewportPadding),
+    width: optionalWhen((widthStrategy === 'anchor'), anchorRect.width),
+  }
+}
+
+export function Popover({ children, onOpenChange, open }: PopoverProps): ReactElement {
+  const [anchorElement, setAnchorElement] = useState<Nullable<HTMLElement>>(null)
+  const [contentElement, setContentElement] = useState<Nullable<HTMLElement>>(null)
+  const contextValue: PopoverContextValue = {
+    anchorElement,
+    contentElement,
+    onOpenChange,
+    open,
+    setAnchorElement,
+    setContentElement,
+  }
+
+  return <PopoverContext.Provider value={contextValue}>{children}</PopoverContext.Provider>
+}
+
+export const PopoverAnchor = forwardRef<HTMLElement, PopoverAnchorProps>(
+  ({ asChild = false, children, ...props }, ref): ReactElement => {
+    const { setAnchorElement } = usePopoverContext('PopoverAnchor')
+    const childRef = optionalWhen((isValidElement(children)), (children as ReactElement<{ ref?: Ref<HTMLElement> }>).props.ref)
+    const composedRef = useMemo(
+      () => composeRefs<HTMLElement>(ref, setAnchorElement),
+      [ref, setAnchorElement]
+    )
+    const anchorRef = useMemo(
+      () => (asChild ? composeRefs<HTMLElement>(childRef, composedRef) : composedRef),
+      [asChild, childRef, composedRef]
+    )
+
+    if (asChild) {
+      if (!isValidElement(children)) {
+        throw new Error('PopoverAnchor with asChild expects a single React element.')
+      }
+
+      return cloneElement(children as ReactElement<RefAttributes<HTMLElement>>, {
+        ref: anchorRef,
+      })
+    }
+
+    return (
+      <span {...props} ref={anchorRef}>
+        {children}
+      </span>
+    )
+  }
+)
+
+PopoverAnchor.displayName = 'PopoverAnchor'
+
+export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
+  (
+    {
+      align = 'start',
+      children,
+      className,
+      onCloseAutoFocus,
+      onInteractOutside,
+      side = 'bottom',
+      sideOffset = 10,
+      style,
+      viewportPadding = ViewportPadding,
+      widthStrategy,
+      ...props
+    },
+    ref
+  ): Nullable<ReactElement> => {
+    const { anchorElement, contentElement, onOpenChange, open, setContentElement } =
+      usePopoverContext('PopoverContent')
+    const [positionStyle, setPositionStyle] = useState<CSSProperties>({
+      left: 0,
+      position: 'fixed',
+      top: 0,
+      visibility: 'hidden',
+    })
+    const wasOpenRef = useRef(open)
+    const composedRef = useMemo(
+      () => composeRefs<HTMLDivElement>(ref, setContentElement),
+      [ref, setContentElement]
+    )
+
+    const onCloseAutoFocusLatest = useLatest(onCloseAutoFocus)
+    const onInteractOutsideLatest = useLatest(onInteractOutside)
+    const onOpenChangeLatest = useLatest(onOpenChange)
+
+    const updatePosition = useCallback((): void => {
+      if (!anchorElement || !contentElement) return
+
+      setPositionStyle(
+        getPosition(
+          anchorElement,
+          contentElement,
+          widthStrategy ?? 'content',
+          side,
+          align,
+          sideOffset,
+          viewportPadding
+        )
+      )
+    }, [align, anchorElement, contentElement, side, sideOffset, viewportPadding, widthStrategy])
+
+    const handleInteractPointerDown = useMemoizedFn((event: PointerEvent): void => {
+      const target = event.target
+      if (
+        isElementNodeForTarget(target, anchorElement) &&
+        (contentElement?.contains(target) || anchorElement?.contains(target))
+      ) return
+
+      onInteractOutsideLatest.current?.(event)
+      if (!event.defaultPrevented) {
+        onOpenChangeLatest.current(false)
+      }
+    })
+
+    const handleEscapeKeyDown = useMemoizedFn((event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onOpenChangeLatest.current(false)
+      }
+    })
+
+    useLayoutEffect(() => {
+      if (!open) return
+
+      updatePosition()
+    }, [open, updatePosition])
+
+    useEventListener(
+      'resize',
+      updatePosition,
+      {
+        enable: open && !!anchorElement,
+        target: (): Window => getElementWindow(anchorElement),
+      }
+    )
+
+    useEventListener(
+      'scroll',
+      updatePosition,
+      {
+        capture: true,
+        enable: open && !!anchorElement,
+        target: (): Window => getElementWindow(anchorElement),
+      }
+    )
+
+    useEventListener(
+      'pointerdown',
+      handleInteractPointerDown,
+      {
+        capture: true,
+        enable: open && !!anchorElement,
+        target: (): Document => anchorElement?.ownerDocument ?? document,
+      }
+    )
+
+    useEventListener(
+      'keydown',
+      handleEscapeKeyDown,
+      {
+        enable: open && !!anchorElement,
+        target: (): Document => anchorElement?.ownerDocument ?? document,
+      }
+    )
+
+    useEffect(() => {
+      if (wasOpenRef.current && !open) {
+        const event = new Event('popover-close-auto-focus', { cancelable: true })
+        onCloseAutoFocusLatest.current?.(event)
+        if (!event.defaultPrevented) {
+          anchorElement?.focus({ preventScroll: true })
+        }
+      }
+
+      wasOpenRef.current = open
+    }, [anchorElement, open])
+
+    if (!open) return null
+
+    return createPortal(
+      <div
+        ref={composedRef}
+        data-slot="popover-content"
+        className={cn('velar-popover-content', className)}
+        style={{
+          ...positionStyle,
+          ...style,
+        }}
+        {...props}
+      >
+        {children}
+      </div>,
+      anchorElement?.ownerDocument.body ?? document.body
+    )
+  }
+)
+
+PopoverContent.displayName = 'PopoverContent'

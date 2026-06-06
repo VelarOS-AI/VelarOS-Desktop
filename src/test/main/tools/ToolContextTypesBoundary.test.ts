@@ -13,6 +13,10 @@ import { test } from 'bun:test'
 
 const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const ToolContextTypesPath = resolve(RootDir, 'src/main/tools/ToolContextTypes.ts')
+const WorkspaceCollectionTypesPath = resolve(
+  RootDir,
+  'src/main/tools/collections/workspace/Types.ts'
+)
 
 const ExtractedTypeFiles = [
   'src/main/tools/context/ActiveContextTypes.ts',
@@ -52,4 +56,24 @@ test('ToolContextTypes re-exports focused non-workspace capability type files', 
       `${interfaceName} should live in a focused context type file`
     )
   }
+})
+
+test('workspace tool context boundary uses explicit shared types instead of any escape hatches', () => {
+  const sources = [
+    readFileSync(ToolContextTypesPath, 'utf-8'),
+    readFileSync(WorkspaceCollectionTypesPath, 'utf-8'),
+  ]
+
+  for (const source of sources) {
+    assert.match(source, /workspaceSwitchSuggestion\?: WorkspaceSwitchSuggestion/)
+    assert.match(source, /workspaceAutoApprovalNotice\?: WorkspaceAutoApprovalNotice/)
+    assert.doesNotMatch(source, /workspaceSwitchSuggestion\?: any/)
+    assert.doesNotMatch(source, /workspaceAutoApprovalNotice\?: any/)
+  }
+
+  assert.match(
+    sources[1],
+    /activeVerificationFailure: Nullable<CodingVerificationFailure>/
+  )
+  assert.doesNotMatch(sources[1], /activeVerificationFailure: any/)
 })

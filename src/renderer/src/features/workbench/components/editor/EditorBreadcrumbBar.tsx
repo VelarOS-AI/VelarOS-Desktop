@@ -1,7 +1,7 @@
 import { Fragment, type ReactElement } from 'react'
 import { CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
 
-import { Button, FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
+import { Button, FileTypeIcon, IconButton, Text } from '@velaros/ui'
 
 import type { WorkbenchPathBreadcrumbItem } from '@/features/workbench/models/files/workbenchPathModel'
 import { useI18n } from '@/i18n'
