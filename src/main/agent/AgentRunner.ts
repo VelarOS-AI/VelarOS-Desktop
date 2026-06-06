@@ -392,13 +392,14 @@ class AgentRunner {
             toolContext,
             resolution,
             codingSignals,
-            refreshCodingSignals: shouldCollectCodingContext
-              ? (nextHistory) =>
-                  this.codingContextCoordinator.collectSignals(nextHistory, {
-                    developerContext: loopConfig.developerContext,
-                    thinkingDepth: loopConfig.thinkingDepth ?? systemConfig.thinkingDepth,
-                  })
-              : undefined,
+            refreshCodingSignals: optionalWhen(
+              shouldCollectCodingContext,
+              (nextHistory) =>
+                this.codingContextCoordinator.collectSignals(nextHistory, {
+                  developerContext: loopConfig.developerContext,
+                  thinkingDepth: loopConfig.thinkingDepth ?? systemConfig.thinkingDepth,
+                })
+            ),
             events,
             consumeGuidance: options.consumeGuidance,
           })

@@ -460,30 +460,32 @@ class ExecutionStore {
         this.schedulePersist()
       }
     } catch (error) {
-      this.quarantineUnreadablePersistenceFile(error)
+      try {
+        const quarantinePath = this.quarantineUnreadablePersistenceFile()
+        if (quarantinePath) {
+          this.log.warn('读取已持久化执行记录失败，已隔离损坏文件并清空内存记录', {
+            error,
+            quarantinePath,
+          })
+        } else {
+          this.log.warn('读取已持久化执行记录失败，清空内存记录', { error })
+        }
+      } catch (quarantineError) {
+        this.log.warn('读取已持久化执行记录失败，隔离损坏文件失败并清空内存记录', {
+          error,
+          quarantineError,
+        })
+      }
       this.executions.clear()
     }
   }
 
-  private quarantineUnreadablePersistenceFile(error: unknown): void {
-    if (!this.persistencePath || !existsSync(this.persistencePath)) {
-      this.log.warn('读取已持久化执行记录失败，清空内存记录', { error })
-      return
-    }
+  private quarantineUnreadablePersistenceFile(): Nullable<string> {
+    if (!this.persistencePath || !existsSync(this.persistencePath)) return null
 
     const quarantinePath = this.resolvePersistenceQuarantinePath()
-    try {
-      renameSync(this.persistencePath, quarantinePath)
-      this.log.warn('读取已持久化执行记录失败，已隔离损坏文件并清空内存记录', {
-        error,
-        quarantinePath,
-      })
-    } catch (quarantineError) {
-      this.log.warn('读取已持久化执行记录失败，隔离损坏文件失败并清空内存记录', {
-        error,
-        quarantineError,
-      })
-    }
+    renameSync(this.persistencePath, quarantinePath)
+    return quarantinePath
   }
 
   private resolvePersistenceQuarantinePath(): string {

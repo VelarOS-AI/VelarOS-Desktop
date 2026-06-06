@@ -14,6 +14,7 @@ const ipcMainStub = {
 const appStub = {
   isPackaged: true,
   getPath: (): string => '/tmp/velaros-bun-test-electron-user-data',
+  getVersion: (): string => '0.0.0-test',
 }
 
 void mock.module('electron', () => ({

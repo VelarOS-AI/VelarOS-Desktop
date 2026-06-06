@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { basename, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 
 import ts from 'typescript'
 
@@ -142,13 +142,31 @@ function isAllowedWorkbenchTokenFile(
 
 function collectUiTokenNamesFromCssFile(
   readSource: (filePath: string) => string,
-  filePath: string
+  filePath: string,
+  visited = new Set<string>()
 ): string[] {
   if (!existsSync(filePath)) return []
+  if (visited.has(filePath)) return []
+  visited.add(filePath)
 
-  return [...readSource(filePath).matchAll(/(--ui-[\w-]+)\s*:/g)]
-    .map((match) => match[1])
-    .filter((tokenName): tokenName is string => Boolean(tokenName))
+  const source = readSource(filePath)
+  const importedTokenNames = [...source.matchAll(/@import\s+['"]([^'"]+)['"]/g)]
+    .flatMap((match) => {
+      const importPath = match[1]
+      if (!importPath || !importPath.startsWith('.')) return []
+      return collectUiTokenNamesFromCssFile(
+        readSource,
+        resolve(dirname(filePath), importPath),
+        visited
+      )
+    })
+
+  return [
+    ...importedTokenNames,
+    ...[...source.matchAll(/(--ui-[\w-]+)\s*:/g)]
+      .map((match) => match[1])
+      .filter((tokenName): tokenName is string => Boolean(tokenName)),
+  ]
 }
 
 function normalizeStyleFileName(filePath: string): string {

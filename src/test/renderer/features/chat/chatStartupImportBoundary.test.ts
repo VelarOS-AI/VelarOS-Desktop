@@ -52,10 +52,13 @@ const StartupPureRoutingFiles = [
 test('chat startup critical files avoid aggregate UI package imports', () => {
   const violations = StartupCriticalFiles.flatMap((relativePath) => {
     const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
-    const hasAggregateFoundationImport = /from ['"]@velaros\/ui-foundation['"]/u.test(source)
-    const hasAggregateVelarImport = /from ['"]@velaros\/ui-velar['"]/u.test(source)
+    const hasAggregateUiImport = /from ['"]@velaros\/ui['"]/u.test(source)
+    const hasLegacyFoundationImport = /from ['"]@velaros\/ui-foundation['"]/u.test(source)
+    const hasLegacyVelarImport = /from ['"]@velaros\/ui-velar['"]/u.test(source)
 
-    return hasAggregateFoundationImport || hasAggregateVelarImport ? [relativePath] : []
+    return hasAggregateUiImport || hasLegacyFoundationImport || hasLegacyVelarImport
+      ? [relativePath]
+      : []
   })
 
   assert.deepEqual(violations, [])

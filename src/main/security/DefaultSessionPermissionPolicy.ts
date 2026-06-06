@@ -9,9 +9,9 @@ const AppRendererPermissionAllowList = new Set([
 
 export interface DefaultSessionPermissionPolicyInput {
   permission: string
-  url?: Nullable<string>
-  requestingUrl?: Nullable<string>
-  embeddingOrigin?: Nullable<string>
+  url?: LooseOptional<string>
+  requestingUrl?: LooseOptional<string>
+  embeddingOrigin?: LooseOptional<string>
 }
 
 export interface DefaultSessionPermissionPolicyOptions {
@@ -43,23 +43,17 @@ function isTrustedRendererSource(
   trustedOrigins: ReadonlySet<string>
 ): boolean {
   if (!rawUrl) return false
+  if (!URL.canParse(rawUrl)) return false
 
-  try {
-    const parsed = new URL(rawUrl)
-    if (TrustedRendererProtocols.has(parsed.protocol)) return true
-    return parsed.origin !== 'null' && trustedOrigins.has(parsed.origin)
-  } catch {
-    return false
-  }
+  const parsed = new URL(rawUrl)
+  if (TrustedRendererProtocols.has(parsed.protocol)) return true
+  return parsed.origin !== 'null' && trustedOrigins.has(parsed.origin)
 }
 
 function toOrigin(rawUrl: LooseOptional<string>): Nullable<string> {
   if (!rawUrl) return null
+  if (!URL.canParse(rawUrl)) return null
 
-  try {
-    const parsed = new URL(rawUrl)
-    return parsed.origin === 'null' ? null : parsed.origin
-  } catch {
-    return null
-  }
+  const parsed = new URL(rawUrl)
+  return parsed.origin === 'null' ? null : parsed.origin
 }

@@ -180,8 +180,8 @@ class CommandRunner {
   /**
    * 启动后台命令。
    *
-   * 实际执行的是一条包装后的 launchCommand：它把原始命令放到后台、输出写入临时日志，
-   * 并把 pid 标记写到 stdout，便于这里解析后返回给 UI。
+   * 进程核心会以 detached process group 启动命令，并把输出写入受管日志；
+   * 这里返回 pid、logPath 和终止命令，便于 UI 后续查看和终止。
    */
   private async runBackgroundCommand(
     runId: string,
@@ -194,8 +194,9 @@ class CommandRunner {
     maxOutputChars?: number,
     sessionId: Nullable<string> = null
   ): Promise<WorkspaceCommandResult> {
+    const logBaseDir = await this.resolveCommandLogDir()
     const logPath = join(
-      tmpdir(),
+      logBaseDir ?? tmpdir(),
       `vela-bg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
     )
     const processResult = await this.processRunner.launchBackground({

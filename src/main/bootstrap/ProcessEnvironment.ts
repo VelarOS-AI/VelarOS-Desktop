@@ -126,17 +126,14 @@ class MainProcessEnvironment {
 }
 
 function readWebContentsUrl(webContents: LooseOptional<Electron.WebContents>): Nullable<string> {
-  try {
-    return webContents?.getURL() || null
-  } catch {
-    return null
-  }
+  if (!webContents || webContents.isDestroyed()) return null
+  return webContents.getURL() || null
 }
 
 function readPermissionDetailString(details: unknown, key: string): Nullable<string> {
-  if (!details || typeof details !== 'object') return null
+  if (!isObject(details)) return null
   const value = (details as Record<string, unknown>)[key]
-  return typeof value === 'string' && value.trim() ? value : null
+  return isNonBlankString(value) ? value : null
 }
 
 export { MainProcessEnvironment }

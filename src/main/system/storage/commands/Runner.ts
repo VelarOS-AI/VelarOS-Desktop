@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { AppError } from '@shared/error'
 import type { SystemCommandResult, SystemRunCommandOptions } from '@shared/types'
 
+import { storagePathService } from '../../../storage/core/PathService'
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { CommandHelper } from '../../../workspace/storage/commands/Helpers'
 import type { CommandVerification } from '../../../workspace/storage/commands/Verification'
@@ -92,6 +94,7 @@ class SystemCommands {
       timeoutMs,
       maxOutputChars: options.maxOutputChars,
       outputLogPrefix: 'vela-system-command',
+      outputLogDir: await this.resolveCommandLogDir(),
       timerName: 'SystemCommands.runCommand',
       startedAt,
       abortSignal,
@@ -154,8 +157,8 @@ class SystemCommands {
   /**
    * 启动系统后台命令。
    *
-   * 平台兼容层会构造一条包装命令，把原始命令放到后台并输出 pid 标记；
-   * 这里解析 pid 后记录到后台任务表，供 UI 后续查看和终止。
+   * 进程核心会以 detached process group 启动命令，并把 stdout/stderr 写入受管日志；
+   * 返回 pid 后记录到后台任务表，供 UI 后续查看和终止。
    */
   private async runBackgroundCommand(
     runId: string,
@@ -167,8 +170,9 @@ class SystemCommands {
     maxOutputChars?: number,
     sessionId: Nullable<string> = null
   ): Promise<SystemCommandResult> {
+    const logBaseDir = await this.resolveCommandLogDir()
     const logPath = join(
-      tmpdir(),
+      logBaseDir ?? tmpdir(),
       `vela-system-bg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
     )
     const processResult = await this.processRunner.launchBackground({
@@ -360,6 +364,17 @@ class SystemCommands {
       })
     } catch (error) {
       log.warn('failed to record system background task', error)
+    }
+  }
+
+  private async resolveCommandLogDir(): Promise<string | undefined> {
+    const logsDir = join(storagePathService.getLogsDir(), 'commands')
+    try {
+      await mkdir(logsDir, { recursive: true })
+      return logsDir
+    } catch (error) {
+      log.warn('failed to create system command logs directory, falling back to tmpdir', error)
+      return undefined
     }
   }
 }

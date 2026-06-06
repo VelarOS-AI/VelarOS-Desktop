@@ -1,6 +1,6 @@
 # 前端开发规范（速查）
 
-> **范围**：`src/renderer/**`、`packages/ui/**`、`packages/ui/**`，以及 renderer 对 `src/shared/**` 的消费方式。
+> **范围**：`src/renderer/**`、`packages/ui/**`，以及 renderer 对 `src/shared/**` 的消费方式。
 > **硬性细则**：[renderer-rules.md](./renderer-rules.md)。**模块地图**：[modules/renderer.md](./modules/renderer.md)。
 
 ## 必读顺序
@@ -23,7 +23,7 @@
 | `bun run scripts:run dev:main-build`            | 只跑 fast main/preload 构建，用于测速或验证产物                                                                                                                                                               |
 | `bun run scripts:run dev:smoke`                 | 启动 Electron dev smoke，检查 dev app 能否加载                                                                                                                                                                |
 | `bun run scripts:run component-library:browser` | 仅拉起组件库用的 renderer dev server（默认 `http://127.0.0.1:5201/#/component-library`），不启动 Electron 主窗口                                                                                              |
-| `bun run scripts:run typecheck:web`             | Renderer + ui-foundation + ui-velar + 相关 shared（`tsconfig.web.json`）                                                                                                                                      |
+| `bun run scripts:run typecheck:web`             | Renderer + `@velaros/ui` + 相关 shared（`tsconfig.web.json`）                                                                                                                                      |
 | `bun test src/test/renderer`        | Renderer 单测                                                                                                                                                                                                 |
 | `bun run scripts:run check:architecture`        | 导入边界、IPC、业务组件 catalog、settings/component-library 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`） |
 
@@ -65,7 +65,7 @@
 ## 页面与 Shell（与 `engineering.md` 对齐）
 
 - 路由页（`pages/**`）只做 **装配**：组合 feature surface、hooks 返回的 view model，不写长链路业务编排。
-- 壳层、页面骨架、滚动区优先用布局原语（如 `AppShell`、`Stack`、`ScrollArea` 等，见 `ui-foundation` / `ui-velar`）；避免在 page / shell 里用大量原生 `div` / `span` / `button` **堆结构**；语义无匹配或原语无法覆盖时再退回原生标签。
+- 壳层、页面骨架、滚动区优先用布局原语（如 `AppShell`、`Stack`、`ScrollArea` 等，见 `@velaros/ui`）；避免在 page / shell 里用大量原生 `div` / `span` / `button` **堆结构**；语义无匹配或原语无法覆盖时再退回原生标签。
 - 标题与说明性正文优先用 `Title`、`Paragraph` 等展示原语，而不是裸 `h1`/`p` 另写一套局部字号与颜色。
 - **Barrel 导入**：已有 `index.ts` 的模块，页面优先从 **`@/features/<feature>`**、`@components/shell`、`@components/business` 等 **目录出口** 取符号，避免 `features/.../hooks/...` 深路径（feature 尚未导出时除外）。当前 **`@/features/chat`**、**`@/features/workbench`**、**`@/features/devWorkbench`** 均已提供页面级出口。
 

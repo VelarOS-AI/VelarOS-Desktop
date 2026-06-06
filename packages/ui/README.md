@@ -2,13 +2,20 @@
 
 VelarOS unified UI component library: cross-project **primitives** + VelarOS **product shell**.
 
-## Public imports
+## Responsibility
+
+This package owns reusable UI primitives, product-level VelarOS shell components, shared CSS component classes, and design token CSS for renderer surfaces. It must stay independent from renderer features, IPC, storage, and app-specific business models.
+
+## Public Imports
 
 - `@velaros/ui` — all components
+- `@velaros/ui/*` — package export pattern for subpath imports under `dist/*`
 - `@velaros/ui/primitives/*` — Button, Dialog, Stack, forms, overlays, …
 - `@velaros/ui/product/*` — AppShell, ActionCard, Settings, …
 - `@velaros/ui/lib/cn` — class name helper (clsx only)
 - `@velaros/ui/styles/tokens/design-tokens.css`
+- `@velaros/ui/styles/tokens/theme-light.css`
+- `@velaros/ui/styles/tokens/theme-dark.css`
 - `@velaros/ui/styles/components/index.css`
 - `@velaros/ui/styles/components/product.css`
 

@@ -78,7 +78,7 @@ export const enUSMessages = {
       'tool-result-live-renderers': 'Tool Result Live Renderers',
       'tool-result-summary-list': 'Tool Result Summary List',
       'top-bar-controls': 'Top Bar Controls',
-      'ui-foundation-tokens': 'UI Foundation Tokens',
+      'ui-foundation-tokens': 'UI design tokens (@velaros/ui)',
       'velar-sail-mark': 'VelarSailMark',
       'workbench-chrome': 'Workbench Chrome',
       'workbench-scoped-tokens': 'Workbench Scoped Tokens',

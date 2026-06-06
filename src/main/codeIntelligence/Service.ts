@@ -18,6 +18,7 @@ function codeIntelligenceLog(): ReturnType<typeof Log.tag> {
 }
 
 class CodeIntelligenceService implements CodeIntelligenceHostApi {
+  private readonly log = codeIntelligenceLog()
   private readonly projects = new Map<string, CodeIntelligenceProvider>()
   /**
    * 已被 Workbench 激活（warmupProject）的项目根集合。
@@ -85,7 +86,7 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     try {
       return await this.getProvider(input.projectRoot).listSymbols(input)
     } catch (error) {
-      codeIntelligenceLog().warn('listSymbols fallback to empty result', {
+      this.log.warn('listSymbols fallback to empty result', {
         projectRoot: input.projectRoot,
         path: input.path,
         error,
@@ -98,7 +99,7 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     try {
       return await this.getProvider(input.projectRoot).getDefinition(input)
     } catch (error) {
-      codeIntelligenceLog().warn('getDefinition fallback to empty result', {
+      this.log.warn('getDefinition fallback to empty result', {
         projectRoot: input.projectRoot,
         path: input.path,
         symbol: input.symbol,

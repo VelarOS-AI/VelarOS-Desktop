@@ -1,6 +1,6 @@
 import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 
-import { ActionCardIconButton, Badge, Inline, Panel } from '@velaros/ui'
+import { ActionCardIconButton, Badge, Inline, Panel, Stack } from '@velaros/ui'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import {
@@ -164,7 +164,7 @@ function SessionStickyDockExample() {
 
 function ChatInteractionNoticeExample() {
   return (
-    <Inline direction="column" gap="md" className="w-full max-w-xl">
+    <Stack gap="md" className="w-full max-w-xl">
       <ChatInteractionNotice
         tone="running"
         title="执行中"
@@ -181,7 +181,7 @@ function ChatInteractionNoticeExample() {
         description="工具调用返回错误，请查看详情后重试或调整指令。"
         icon={<XCircleIcon size={16} weight="fill" />}
       />
-    </Inline>
+    </Stack>
   )
 }
 

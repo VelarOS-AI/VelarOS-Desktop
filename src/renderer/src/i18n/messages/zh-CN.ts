@@ -77,7 +77,7 @@ export const zhCNMessages = {
       'tool-result-live-renderers': '可调用的实时工具渲染',
       'tool-result-summary-list': '工具结果分组列表',
       'top-bar-controls': '顶栏控件',
-      'ui-foundation-tokens': 'UI Foundation 间距与控件变量',
+      'ui-foundation-tokens': 'UI 设计令牌（@velaros/ui）',
       'velar-sail-mark': 'VelarSailMark',
       'workbench-chrome': '工作台壳层',
       'workbench-scoped-tokens': '工作台作用域变量',
