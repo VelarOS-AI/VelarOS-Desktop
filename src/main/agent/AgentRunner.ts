@@ -13,6 +13,7 @@ import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { DefaultExecutionWallClockDeadlineMs } from '@velaros/core/constants/subAgent'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import { AppError } from '@shared/error'
@@ -282,7 +283,7 @@ class AgentRunner {
       }
       let hostSandbox: Nullable<HostExecutionSandbox> = null
       let workspaceSandbox: Nullable<WorkspaceSandbox> = null
-      let executionDeadline: Nullable<ReturnType<typeof setTimeout>> = null
+      const executionTimers = new TimerScope({ name: `AgentRunner.execution.${sessionId}` })
       try {
         hostSandbox = await this.createPrimaryHostSandbox({
           config,
@@ -356,18 +357,22 @@ class AgentRunner {
         })
         // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
         const history: ModelMessage[] = [...messages]
-        // 删除 maxSteps 后，主循环唯一的自动兜底：整次执行的墙钟超时。
-        // 超时即中止，与手动停止走同一条链路（子智能体也随之取消）。
-        executionDeadline = setTimeout(() => {
-          if (!abortController.signal.aborted) {
-            this.log.warn('执行墙钟超时已到达', {
-              sessionId,
-              deadlineMs: DefaultExecutionWallClockDeadlineMs,
-            })
-            abortController.abort()
-          }
-        }, DefaultExecutionWallClockDeadlineMs)
-        executionDeadline.unref?.()
+        // 普通模式保留整次执行的墙钟兜底；目标模式由用户显式选择，不因时间预算提前中止。
+        if (config.goalMode !== true) {
+          executionTimers.after(
+            DefaultExecutionWallClockDeadlineMs,
+            () => {
+              if (!abortController.signal.aborted) {
+                this.log.warn('执行墙钟超时已到达', {
+                  sessionId,
+                  deadlineMs: DefaultExecutionWallClockDeadlineMs,
+                })
+                abortController.abort()
+              }
+            },
+            { label: 'execution-wall-clock-deadline', unref: true }
+          )
+        }
         // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表「一轮模型调用」：构提示词 -> 调 streamText -> 消费文本/工具 -> 写回 history。
         const executeLoop = () =>
           this.primaryAgentStreamLoop.execute({
@@ -390,15 +395,6 @@ class AgentRunner {
             )
           : await executeLoop()
 
-        // 执行结束后（无论完成/中断/出错）将最新授权状态存回注册表，供下次轮次恢复。
-        const approvedNow = codingSession.getSessionApprovedToolCategories()
-        if (!approvedNow.isEmpty) {
-          this.sessionApprovalRegistry.set(
-            approvalRegistryKey,
-            new Set<ToolCategoryId>(approvedNow)
-          )
-        }
-
         if (loopResult.status === 'completed') {
           if (workspaceSandbox) {
             await this.writeBackWorkspaceSandbox(
@@ -411,9 +407,18 @@ class AgentRunner {
           events.emitRuntime(ChatRuntimeEvents.done())
         }
       } finally {
-        if (executionDeadline) {
-          clearTimeout(executionDeadline)
+        // 执行结束后按本轮最新集合覆盖授权注册表；空集合表示清掉旧授权。
+        const approvedNow = codingSession.getSessionApprovedToolCategories()
+        if (approvedNow.length > 0) {
+          this.sessionApprovalRegistry.set(
+            approvalRegistryKey,
+            new Set<ToolCategoryId>(approvedNow)
+          )
+        } else {
+          this.sessionApprovalRegistry.delete(approvalRegistryKey)
         }
+        executionTimers.dispose()
+        this.primaryAgentStreamLoop.clearSession(sessionId)
         if (workspaceSandbox) {
           await this.workspaceSandboxService.cleanupSandbox(workspaceSandbox)
         }

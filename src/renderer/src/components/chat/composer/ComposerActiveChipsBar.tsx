@@ -6,6 +6,7 @@ import {
   ListChecksIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
+  TargetIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -42,6 +43,9 @@ export interface ComposerActiveChipsBarProps {
   canTogglePlanFeature: boolean
   planModeActive: boolean
   onClearPlanMode: () => void
+  canToggleGoalMode: boolean
+  goalModeActive: boolean
+  onClearGoalMode: () => void
   isOrchestratorModeActive: boolean
   showAutoMemoryChip: boolean
   autoMemoryEnabled: boolean
@@ -69,6 +73,9 @@ export function ComposerActiveChipsBar({
   canTogglePlanFeature,
   planModeActive,
   onClearPlanMode,
+  canToggleGoalMode,
+  goalModeActive,
+  onClearGoalMode,
   isOrchestratorModeActive,
   showAutoMemoryChip,
   autoMemoryEnabled,
@@ -106,11 +113,26 @@ export function ComposerActiveChipsBar({
   )}`
 
   function slotChips(slot: ComposerPrimaryPanelSlotId): ReactNode[] {
-    if (showRunProfileChip && slot !== 'run-profile') return []
+    if (showRunProfileChip && slot !== 'run-profile' && slot !== 'goal-mode') return []
 
     if (COMPOSER_PRIMARY_PANEL_SLOTS_WITHOUT_ACTIVE_CHIPS.has(slot)) return []
 
     switch (slot) {
+      case 'goal-mode':
+        return canToggleGoalMode && goalModeActive
+          ? [
+              <ComposerActiveChip
+                key={slot}
+                chipDataPluginId="goal-mode"
+                title={t('chat.composerGoalMode')}
+                label={t('chat.composerGoalMode')}
+                icon={<TargetIcon size={12} weight="bold" />}
+                disabled={disabled}
+                onRemove={onClearGoalMode}
+                removeAriaLabel={t('chat.composerGoalMode')}
+              />,
+            ]
+          : []
       case 'plan':
         return canTogglePlanFeature && planModeActive
           ? [

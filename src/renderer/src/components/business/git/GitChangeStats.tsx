@@ -4,7 +4,7 @@ import type { CSSProperties, ReactElement } from 'react'
 
 import type { SystemWorkspaceGitSummary } from '@shared/types'
 
-import styles from '@/styles/components/shell/TopBar.module.css'
+import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
 
 type GitLineStats = Pick<SystemWorkspaceGitSummary['lineStats'], 'additions' | 'deletions'>
 

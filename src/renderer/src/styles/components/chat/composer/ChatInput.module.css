@@ -419,6 +419,11 @@
   --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
+.activePluginChip[data-plugin-id='goal-mode'] {
+  --composer-plugin-fg: #047857;
+  --composer-plugin-bg: rgba(4, 120, 87, 0.11);
+}
+
 .activePluginChip[data-plugin-id='browser'] {
   --composer-plugin-fg: var(--brand-chrome-fg);
   --composer-plugin-bg: var(--brand-chrome-soft-gradient);

@@ -3084,9 +3084,11 @@ test('workspace inspect tool descriptions match desktop schemas', () => {
   assert.doesNotMatch(listDescription, /maxFiles/)
 
   const readDescription = workspaceInspectTools.velaros_workspace_read.description
-  assert.match(readDescription, /range:\{startLine,endLine\}/)
-  assert.match(readDescription, /不支持 ranges/)
-  assert.match(readDescription, /不支持.*顶层 startLine/)
+  assert.match(readDescription, /range、maxBytes、maxChars/)
+  assert.match(readDescription, /allowUnbounded/)
+  assert.match(readDescription, /paths/)
+  assert.doesNotMatch(readDescription, /ranges/)
+  assert.doesNotMatch(readDescription, /顶层 startLine/)
 })
 
 test('tool_read marks control-role loadable tools as page-in only, not reflect eligible', async () => {

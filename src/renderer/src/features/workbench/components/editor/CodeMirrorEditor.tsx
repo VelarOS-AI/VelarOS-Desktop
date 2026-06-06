@@ -77,10 +77,14 @@ import {
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
   WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
+import {
+  getWorkbenchLanguageServiceCompletions,
+  getWorkbenchLanguageServiceDefinition,
+  getWorkbenchLanguageServiceRename,
+} from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -432,7 +436,7 @@ function createWorkbenchCompletionSource({
 
     if (!path) return localResult || null
 
-    const lspResult = await rendererIpc.workbench.getWorkbenchLanguageServiceCompletions({
+    const lspResult = await getWorkbenchLanguageServiceCompletions({
       projectRoot,
       path,
       language,
@@ -630,7 +634,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       if (view && pathRef.current && identifier) {
         try {
-          const result = await rendererIpc.workbench.getWorkbenchLanguageServiceDefinition({
+          const result = await getWorkbenchLanguageServiceDefinition({
             projectRoot,
             path: pathRef.current,
             language,
@@ -674,7 +678,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       if (pathRef.current) {
         try {
-          const result = await rendererIpc.workbench.getWorkbenchLanguageServiceRename({
+          const result = await getWorkbenchLanguageServiceRename({
             projectRoot,
             path: pathRef.current,
             language,

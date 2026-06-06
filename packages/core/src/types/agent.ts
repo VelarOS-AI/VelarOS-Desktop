@@ -385,6 +385,7 @@ export interface AgentConfig {
   permissionApprovalMode?: SessionPermissionApprovalMode
   grantedPermissions?: ToolPermission[]
   promptFeatures?: ChatPromptFeatureId[]
+  goalMode?: boolean
   browserControlMode?: BrowserControlMode
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId

@@ -74,6 +74,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
     setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,
+    setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
     setSessionRunProfile: chat.chatRuntime.setSessionRunProfile,
     skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,

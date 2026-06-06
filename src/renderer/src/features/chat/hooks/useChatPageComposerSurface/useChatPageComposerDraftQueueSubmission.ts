@@ -15,6 +15,7 @@ import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
+import { useGoalModePreflight } from '@hooks/chat/composer/useGoalModePreflight'
 import { usePlanModePreflight } from '@hooks/chat/composer/usePlanModePreflight'
 import {
   type QueuedComposerDraft,
@@ -71,6 +72,7 @@ export function useChatPageComposerDraftQueueSubmission({
   agentSurfaceId = null,
   developerContext = null,
   setSessionAutoMemoryEnabled,
+  setSessionGoalMode,
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
   setSessionRunProfile,
@@ -116,6 +118,7 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const composerDraft = useChatComposerDraftState({
     canUseOrchestrator,
+    defaultGoalMode: currentSession.goalMode,
     defaultRunProfile: currentSession.runProfile,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
@@ -132,6 +135,12 @@ export function useChatPageComposerDraftQueueSubmission({
     (profile: typeof draft.runProfile) => {
       setSessionRunProfile(profile)
       composerDraft.setRunProfile(profile)
+    }
+  )
+  const setComposerGoalMode = useMemoizedFn(
+    (enabled: typeof draft.goalMode) => {
+      setSessionGoalMode(enabled)
+      composerDraft.setGoalMode(enabled)
     }
   )
 
@@ -155,12 +164,44 @@ export function useChatPageComposerDraftQueueSubmission({
     enabled: agentSurfaceId !== 'memory-manager',
     locale,
   })
+  const goalModePreflight = useGoalModePreflight({
+    enabled: agentSurfaceId !== 'memory-manager',
+    locale,
+  })
+  const resolveComposerOptionsBeforeSend = useMemoizedFn(
+    async ({
+      input,
+      promptFeatures,
+      goalMode,
+    }: {
+      input: string
+      promptFeatures: ChatPromptFeatureId[]
+      goalMode: boolean
+    }): Promise<{
+      promptFeatures: ChatPromptFeatureId[]
+      goalMode: boolean
+    }> => {
+      const resolvedGoalMode = await goalModePreflight.resolveGoalModeBeforeSend({
+        input,
+        goalMode,
+      })
+      const resolvedPromptFeatures = await planModePreflight.resolvePromptFeaturesBeforeSend({
+        input,
+        promptFeatures,
+      })
+
+      return {
+        promptFeatures: resolvedPromptFeatures,
+        goalMode: resolvedGoalMode,
+      }
+    }
+  )
 
   const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
     clearPreflightNotice,
     locale,
     onWorkbenchActionDispatched: workbenchActionBridge.markActionRunDispatched,
-    resolvePromptFeaturesBeforeSend: planModePreflight.resolvePromptFeaturesBeforeSend,
+    resolveComposerOptionsBeforeSend,
     sendMessage,
     validateBeforeSend,
   })
@@ -187,6 +228,7 @@ export function useChatPageComposerDraftQueueSubmission({
         orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         runProfile: item.runProfile,
+        goalMode: item.goalMode,
         selectedSkillIds: item.selectedSkillIds,
         workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
@@ -231,6 +273,7 @@ export function useChatPageComposerDraftQueueSubmission({
     composerDraft: {
       ...composerDraft,
       setRunProfile: setComposerRunProfile,
+      setGoalMode: setComposerGoalMode,
     },
     composerOptions,
     handleSend,
@@ -240,10 +283,16 @@ export function useChatPageComposerDraftQueueSubmission({
     queuedComposerDrafts,
     queuedDrafts,
     guideQueuedComposerDraft,
-    isPlanModePreflightPending: planModePreflight.isPlanModePreflightPending,
-    planModePreflightCard: planModePreflight.planModePreflightCard,
+    isPlanModePreflightPending:
+      planModePreflight.isPlanModePreflightPending ||
+      goalModePreflight.isGoalModePreflightPending,
+    planModePreflightCard:
+      goalModePreflight.goalModePreflightCard ?? planModePreflight.planModePreflightCard,
     restoreMessageToInput,
-    resolvePlanModePreflightCard: planModePreflight.resolvePlanModePreflightCard,
+    resolvePlanModePreflightCard: (result) => {
+      goalModePreflight.resolveGoalModePreflightCard(result)
+      planModePreflight.resolvePlanModePreflightCard(result)
+    },
     returnQueuedComposerDraftToInput,
     submitAwaitingInput,
   }

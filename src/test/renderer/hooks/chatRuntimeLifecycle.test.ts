@@ -29,6 +29,7 @@ function createSession(
     createdAt: 1,
     updatedAt: 1,
     autoMemoryEnabled: true,
+    goalMode: false,
     runProfile: 'balanced',
     permissionApprovalMode: 'low-risk',
     selectedProvider: null,

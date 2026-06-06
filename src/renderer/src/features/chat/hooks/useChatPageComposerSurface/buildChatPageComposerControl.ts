@@ -21,6 +21,7 @@ export interface ChatComposerCapabilities {
   skills: boolean
   manualTests: boolean
   runProfile: boolean
+  goalMode: boolean
   orchestrator: boolean
   permissions: boolean
   autoMemory: boolean
@@ -33,6 +34,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   skills: true,
   manualTests: true,
   runProfile: true,
+  goalMode: true,
   orchestrator: true,
   permissions: true,
   autoMemory: true,
@@ -122,6 +124,8 @@ export function buildChatPageComposerControl({
           capabilities.permissions,
           composerOptions.execution.onPermissionApprovalModeChange
         ),
+        goalMode: draft.goalMode,
+        onGoalModeChange: optionalWhen(capabilities.goalMode, composerDraft.setGoalMode),
       },
       orchestrator: {
         orchestratorMode: draft.orchestratorMode,

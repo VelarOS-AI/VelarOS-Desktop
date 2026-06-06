@@ -5,10 +5,23 @@
  * area: main
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
 import { AsyncSemaphore } from '../../../main/codeIntelligence/codegraph/concurrency'
+
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+const CodeIntelligenceRuntimeSourcePath = resolve(RootDir, 'src/main/codeIntelligence/Runtime.ts')
+
+test('CodeIntelligence runtime routes process timeouts through TimerScope', () => {
+  const source = readFileSync(CodeIntelligenceRuntimeSourcePath, 'utf8')
+
+  assert.match(source, /TimerScope/)
+  assert.doesNotMatch(source, /\b(?:setTimeout|clearTimeout)\s*\(/)
+})
 
 test('AsyncSemaphore caps concurrent tasks', async () => {
   const semaphore = new AsyncSemaphore(2)

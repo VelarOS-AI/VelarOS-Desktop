@@ -374,6 +374,8 @@ export interface SubAgentOptions {
    * 当前进展，交父 Agent 决定是否续派；未设置则不施加软上限。
    */
   softDeadlineAt?: number
+  /** 目标模式等内部场景使用：关闭子 Agent 轮次上限收尾。 */
+  turnCapDisabled?: boolean
 }
 
 /** dispatch_agent 工具入参（ToolContext 派发入口）。 */

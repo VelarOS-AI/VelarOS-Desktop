@@ -283,7 +283,7 @@ test('workspace search disables gitignore filtering for explicit roots by defaul
   assert.ok(args.includes('--no-ignore'))
 })
 
-test('workspace read and explicit list bypass read-side file filters', async () => {
+test('workspace explicit list can inspect filtered paths while read honors file filters', async () => {
   await withTempWorkspace(async (rootPath) => {
     await mkdir(join(rootPath, 'blocked'), { recursive: true })
     await writeFile(join(rootPath, 'blocked', 'cache.ts'), 'export const blocked = 1\n')
@@ -313,10 +313,13 @@ test('workspace read and explicit list bypass read-side file filters', async () 
     })
     assert.ok(explicitEntries.some((entry) => entry.path === 'blocked/cache.ts'))
 
-    const read = await workspace.read({
-      path: 'blocked/cache.ts',
-      range: { endLine: 1 },
-    })
-    assert.equal(read.content, 'export const blocked = 1')
+    await assert.rejects(
+      () =>
+        workspace.read({
+          path: 'blocked/cache.ts',
+          range: { endLine: 1 },
+        }),
+      (err: any) => err.reason === 'PERMISSION_DENIED' && /读取被拒绝/.test(err.message)
+    )
   })
 })

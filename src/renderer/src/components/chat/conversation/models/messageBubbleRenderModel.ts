@@ -10,12 +10,14 @@ import type {
 } from '@shared/types'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
+import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
-import { getToolGroupStatusLabel } from '@utils/tool/toolCallSummary.utils'
+import { formatToolDurationMs, getToolGroupStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
@@ -37,6 +39,16 @@ export interface MessageRenderSegmentOptions {
 
 export interface VisibleMessageBlockOptions {
   hidePlanToolBlocks?: boolean
+}
+
+export interface GoalCompletionActivitySummary {
+  durationMs: Nullable<number>
+  totalTokens: Nullable<number>
+  costUsd: Nullable<number>
+}
+
+export interface ProcessedActivityDisclosureLabelOptions {
+  goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
 }
 
 function readWorkspaceEditTransactionId(block: ToolCallBlockType): Nullable<string> {
@@ -368,10 +380,52 @@ export function shouldCollapseActivityGroupSegment(
   )
 }
 
-export function getProcessedActivityDisclosureLabel(
-  blocks: Array<Pick<ToolCallBlockType, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
+function formatGoalCompletionActivityLabel(
+  summary: GoalCompletionActivitySummary,
   locale: AppLocale
 ): string {
+  const details: string[] = []
+
+  if (isFiniteNumber(summary.durationMs)) {
+    details.push(
+      translateMessage(locale, 'chat.goalCompletedDuration', {
+        duration: formatToolDurationMs(summary.durationMs, locale),
+      })
+    )
+  }
+
+  if (isFiniteNumber(summary.totalTokens)) {
+    details.push(
+      translateMessage(locale, 'chat.goalCompletedTokens', {
+        tokens: formatExactNumber(locale, Math.max(0, Math.round(summary.totalTokens))),
+      })
+    )
+  }
+
+  if (isFiniteNumber(summary.costUsd)) {
+    details.push(
+      translateMessage(locale, 'chat.goalCompletedCost', {
+        cost: formatMessageCostEstimate(locale, Math.max(0, summary.costUsd)),
+      })
+    )
+  }
+
+  if (details.isEmpty) return translateMessage(locale, 'chat.goalCompleted')
+
+  return translateMessage(locale, 'chat.goalCompletedWithDetails', {
+    details: details.join(' · '),
+  })
+}
+
+export function getProcessedActivityDisclosureLabel(
+  blocks: Array<Pick<ToolCallBlockType, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
+  locale: AppLocale,
+  options: ProcessedActivityDisclosureLabelOptions = {}
+): string {
+  if (options.goalCompletionSummary) {
+    return formatGoalCompletionActivityLabel(options.goalCompletionSummary, locale)
+  }
+
   const durationLabel = blocks.some((block) => block.isRunning)
     ? null
     : getToolGroupStatusLabel(blocks, locale)
@@ -397,6 +451,7 @@ export function areRunMarkersEqual(
     prev.detail === next.detail &&
     prev.turnCount === next.turnCount &&
     prev.turnKind === next.turnKind &&
+    prev.goalMode === next.goalMode &&
     prev.timestamp === next.timestamp
   )
 }

@@ -72,6 +72,7 @@ export function useDevWorkbenchPageModel({
     setSessionModelSelection,
     setSessionPermissionApprovalMode,
     setSessionAutoMemoryEnabled,
+    setSessionGoalMode,
     setSessionRunProfile,
   } = chatRuntime
   const { clearPreflightNotice, validateBeforeSend } = useAgentSurfacePreflight({
@@ -146,6 +147,7 @@ export function useDevWorkbenchPageModel({
     setSessionModelSelection,
     setSessionPermissionApprovalMode,
     setSessionAutoMemoryEnabled,
+    setSessionGoalMode,
     setSessionRunProfile,
     skills: skills.config.entries,
     stopStreaming,

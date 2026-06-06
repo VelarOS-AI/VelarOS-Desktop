@@ -312,12 +312,13 @@ function checkSettingsPageRegistry(report) {
     )
   }
 
-  if (
-    /value\s*===\s*['"]/.test(rendererSettingsRouteGuardsSource) ||
-    !rendererSettingsRouteGuardsSource.includes("from '@/pages/registry/settingsPageTabs'")
-  ) {
+  const settingsRouteGuardsUseRouteRegistry =
+    rendererSettingsRouteGuardsSource.includes("from '@/pages/registry/settingsPageTabs'") ||
+    rendererSettingsRouteGuardsSource.includes("from '@/pages/registry/settingsRouteContract'")
+
+  if (/value\s*===\s*['"]/.test(rendererSettingsRouteGuardsSource) || !settingsRouteGuardsUseRouteRegistry) {
     settingsSection.add(
-      'settingsRouteGuards 必须从 pages/registry/settingsPageTabs.tsx 转出守卫，不得重复 tab/focus 字面量。'
+      'settingsRouteGuards 必须从 pages/registry/settingsPageTabs.tsx 或纯 settingsRouteContract 转出守卫，不得重复 tab/focus 字面量。'
     )
   }
 }

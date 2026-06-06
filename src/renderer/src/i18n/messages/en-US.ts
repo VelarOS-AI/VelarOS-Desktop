@@ -812,6 +812,11 @@ export const enUSMessages = {
     thinkingTranslateFailed: 'Translation failed',
     processedActivity: 'Processed',
     processedActivityWithDuration: 'Processed {duration}',
+    goalCompleted: 'Goal completed',
+    goalCompletedWithDetails: 'Goal completed · {details}',
+    goalCompletedDuration: '{duration}',
+    goalCompletedTokens: '{tokens} tokens',
+    goalCompletedCost: '{cost}',
     toolCalls: 'Tool calls',
     attachFile: 'Attach files',
     composerAddMenu: 'Add files and capabilities',
@@ -827,6 +832,17 @@ export const enUSMessages = {
     planModePreflightCancel: 'Cancel',
     composerPlanModeHint:
       'Lets the model maintain a visible plan during execution so steps, progress, and completion stay explicit.',
+    composerGoalMode: 'Goal mode',
+    composerGoalModeHint:
+      'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
+    goalModePreflightTitle: 'Enable goal mode?',
+    goalModePreflightDescription:
+      'This message looks like a goal that should keep running until completion. Goal mode removes time and step caps, so it may run for a long time and consume significant tokens and cost. Confirm before using it.',
+    goalModePreflightEnable: 'Enable goal mode',
+    goalModePreflightEnabled: 'Goal mode enabled',
+    goalModePreflightEnabledDescription:
+      'Goal mode is enabled for this task and will keep going until completion, a manual stop, or a clear blocker.',
+    goalModePreflightCancel: 'Send normally',
     composerOrchestratorMode: 'Experimental orchestration',
     composerOrchestratorModeHint:
       'Experimental: available only in Experimental run mode. When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
@@ -2125,6 +2141,8 @@ export const enUSMessages = {
     hint: 'Lightweight notices — expand or dismiss each item',
     badge: '{count}',
     dismissAria: 'Dismiss this notice',
+    expandDetails: 'Show details',
+    collapseDetails: 'Hide details',
     planUpdateTitle: 'Plan updated',
   },
   capabilityAutoApproval: {

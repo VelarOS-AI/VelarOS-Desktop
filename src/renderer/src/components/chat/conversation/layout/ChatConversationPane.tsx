@@ -33,6 +33,7 @@ import type { FileChangeSummaryListEntry } from '@components/chat/conversation/f
 import { shouldObserveOlderMessageSentinel } from '@components/chat/conversation/layout/chatConversationScroll.pure'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ToolActivityDisclosure } from '@components/chat/conversation/tools/MessageToolActivity'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
@@ -45,6 +46,7 @@ import type {
 } from '@hooks/chat'
 import { useInterval, useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { estimateSessionCost } from '@utils/chat/messageCostEstimate.utils'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
@@ -56,6 +58,70 @@ const cx = StyleUtils.bindCx(styles)
 
 const LiveStatusMinVisibleMs = 900
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+type RuntimeUsageTelemetryEntry = ChatRuntimeState['usageTelemetry'][number]
+
+function isRuntimeTimestamp(value: LooseOptional<number>): value is number {
+  return isFiniteNumber(value) && value >= 0
+}
+
+function filterUsageTelemetryByRunWindow(
+  entries: ChatRuntimeState['usageTelemetry'],
+  startedAt: Nullable<number>,
+  finishedAt: Nullable<number>
+): ChatRuntimeState['usageTelemetry'] {
+  if (!isRuntimeTimestamp(startedAt)) return entries
+
+  return entries.filter((entry) => {
+    if (!isRuntimeTimestamp(entry.timestamp)) return true
+    if (entry.timestamp < startedAt) return false
+    if (isRuntimeTimestamp(finishedAt) && entry.timestamp > finishedAt) return false
+
+    return true
+  })
+}
+
+function readUsageEntryTotalTokens(entry: RuntimeUsageTelemetryEntry): Nullable<number> {
+  if (isFiniteNumber(entry.totalTokens)) return Math.max(0, entry.totalTokens)
+
+  const inputTokens = isFiniteNumber(entry.inputTokens) ? entry.inputTokens : null
+  const outputTokens = isFiniteNumber(entry.outputTokens) ? entry.outputTokens : null
+  if (!isPresent(inputTokens) && !isPresent(outputTokens)) return null
+
+  return Math.max(0, inputTokens ?? 0) + Math.max(0, outputTokens ?? 0)
+}
+
+function sumUsageTelemetryTotalTokens(
+  entries: ChatRuntimeState['usageTelemetry']
+): Nullable<number> {
+  let total = 0
+  let hasTokenUsage = false
+
+  entries.forEach((entry) => {
+    const entryTokens = readUsageEntryTotalTokens(entry)
+    if (!isPresent(entryTokens)) return
+
+    total += entryTokens
+    hasTokenUsage = true
+  })
+
+  return hasTokenUsage ? total : null
+}
+
+function sumUsageTelemetryReportedCostUsd(
+  entries: ChatRuntimeState['usageTelemetry']
+): Nullable<number> {
+  let total = 0
+  let hasReportedCost = false
+
+  entries.forEach((entry) => {
+    if (!isFiniteNumber(entry.costUsd)) return
+
+    total += Math.max(0, entry.costUsd)
+    hasReportedCost = true
+  })
+
+  return hasReportedCost ? total : null
+}
 
 export interface ChatConversationState {
   sessionId: string
@@ -619,6 +685,7 @@ export function ChatConversationPane({
   getDvdAction,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
+  const initialBottomScrollTimers = useTimerScope('ChatConversationPane.initialBottomScroll')
   const objectAssemblySource524 = conversation
   const {
     sessionId,
@@ -664,14 +731,14 @@ export function ChatConversationPane({
   useLayoutEffect(() => {
     setInitialBottomScrollState({ key: initialBottomScrollKey, settled: false })
 
-    const frame = window.requestAnimationFrame(() => {
+    const frame = initialBottomScrollTimers.nextFrame(() => {
       setInitialBottomScrollState({ key: initialBottomScrollKey, settled: true })
     })
 
     return () => {
-      window.cancelAnimationFrame(frame)
+      frame.cancel()
     }
-  }, [initialBottomScrollKey])
+  }, [initialBottomScrollKey, initialBottomScrollTimers])
 
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current
@@ -850,6 +917,60 @@ export function ChatConversationPane({
 
     return nextMap
   }, [messages])
+  const goalCompletionSummaryByMessageId = useMemo(() => {
+    const nextMap = new Map<string, GoalCompletionActivitySummary>()
+    if (!latestCompletedAssistantMessageId) return nextMap
+
+    const runMarker = messageRunMarkerMap.get(latestCompletedAssistantMessageId)
+    if (runMarker?.status !== 'completed' || runMarker.goalMode !== true) return nextMap
+
+    const finishedAt = runtime.lastRunFinishedAt ?? runMarker.timestamp
+    const durationMs =
+      isRuntimeTimestamp(runtime.lastRunStartedAt) && isRuntimeTimestamp(finishedAt)
+        ? Math.max(0, finishedAt - runtime.lastRunStartedAt)
+        : null
+    const runUsageTelemetry = filterUsageTelemetryByRunWindow(
+      runtime.usageTelemetry,
+      runtime.lastRunStartedAt,
+      finishedAt
+    )
+    const assistantMessage = messages.find(
+      (message) => message.id === latestCompletedAssistantMessageId
+    )
+    const questionMessage = assistantQuestionMap.get(latestCompletedAssistantMessageId)
+    const costEstimate = billingModel
+      ? estimateSessionCost({
+          provider: billingModel.provider,
+          model: billingModel.model,
+          messages: [questionMessage, assistantMessage].filter(isPresent),
+          turnContexts: runtimeCostContextMap.get(latestCompletedAssistantMessageId) ?? [],
+          usageTelemetry: runUsageTelemetry,
+        })
+      : null
+    const totalTokens =
+      sumUsageTelemetryTotalTokens(runUsageTelemetry) ??
+      (costEstimate ? costEstimate.inputTokens + costEstimate.outputTokens : null)
+    const costUsd = costEstimate?.usd ?? sumUsageTelemetryReportedCostUsd(runUsageTelemetry)
+
+    if (!isPresent(durationMs) && !isPresent(totalTokens) && !isPresent(costUsd)) return nextMap
+
+    nextMap.set(latestCompletedAssistantMessageId, {
+      durationMs,
+      totalTokens,
+      costUsd,
+    })
+    return nextMap
+  }, [
+    assistantQuestionMap,
+    billingModel,
+    latestCompletedAssistantMessageId,
+    messageRunMarkerMap,
+    messages,
+    runtime.lastRunFinishedAt,
+    runtime.lastRunStartedAt,
+    runtime.usageTelemetry,
+    runtimeCostContextMap,
+  ])
   const guidedInputMessageIds = useMemo(() => {
     const nextIds = new Set<string>()
     let previousMessage: Nullable<ChatMessage> = null
@@ -1050,6 +1171,9 @@ export function ChatConversationPane({
               billingModel={billingModel}
               getRuntimeCostContexts={(message) =>
                 runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts
+              }
+              getGoalCompletionSummary={(message) =>
+                goalCompletionSummaryByMessageId.get(message.id) ?? null
               }
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}

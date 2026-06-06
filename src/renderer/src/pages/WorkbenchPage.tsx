@@ -3,12 +3,14 @@
  */
 import { type ReactElement } from 'react'
 
-import { ProjectManager } from '@/features/workbench/components/project/ProjectManager'
-import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
-import { useWorkbenchProjectController } from '@/features/workbench/hooks/useWorkbenchProjectController'
-import { useWorkbenchProjectWindowActions } from '@/features/workbench/hooks/useWorkbenchProjectWindowActions'
-import { StandaloneWorkbenchPagePresentation } from '@/features/workbench/StandaloneWorkbenchPagePresentation'
-import { WorkbenchPageModelProvider } from '@/features/workbench/WorkbenchPageModelContext'
+import {
+  ProjectManager,
+  StandaloneWorkbenchPagePresentation,
+  useStandaloneWorkbenchPageModel,
+  useWorkbenchProjectController,
+  useWorkbenchProjectWindowActions,
+  WorkbenchPageModelProvider,
+} from '@/features/workbench'
 
 interface WorkbenchPageProps {
   standalone?: boolean

@@ -6,11 +6,13 @@
  */
 import type { ReactElement } from 'react'
 
-import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
+import {
+  BrowserElementPickerButton,
+  ChatBrowserWindowSurface,
+  ChatDebugPaneSurface,
+  ChatSessionPaneSurface,
+} from '@/features/chat'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
-import { ChatBrowserWindowSurface } from '@/features/chat/surfaces/ChatBrowserWindowSurface'
-import { ChatDebugPaneSurface } from '@/features/chat/surfaces/ChatDebugPaneSurface'
-import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 
 interface ChatPageProps {
   conversationRefreshKey: number

@@ -374,3 +374,66 @@ test('SoloStreamLoop invokes the isolated tool allocator advisor before the main
   assert.ok(emittedPhases.includes('preparing-tools'))
   assert.ok(emittedPhases.indexOf('preparing-tools') < emittedPhases.indexOf('building-prompt'))
 })
+
+test('SoloStreamLoop clearSession removes bootstrap state, allocator, and advisor for one session', async () => {
+  const sessionId = 'cleanup-session'
+  const streamTurnCalls: any[] = []
+  const configuredAdvisorIds: number[] = []
+  const advisedByIds: number[] = []
+  const createdAdvisorKeys: string[] = []
+  let nextAdvisorId = 0
+  const turnRunner = {
+    executeStreamTurn: async (args: any) => {
+      streamTurnCalls.push(args)
+      return { hasToolUse: false }
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(turnRunner, (key: string) => {
+    const advisorId = ++nextAdvisorId
+    createdAdvisorKeys.push(`${key}:${advisorId}`)
+    return {
+      configure: () => {
+        configuredAdvisorIds.push(advisorId)
+      },
+      advise: async () => {
+        advisedByIds.push(advisorId)
+        return {
+          grantedCategoryIds: [],
+          grantedToolNames: [],
+          message: `advisor ${advisorId}`,
+        }
+      },
+    }
+  })
+  const toolContext = createToolContext()
+  toolContext.sessionId = sessionId
+  const executeDiscovery = () =>
+    loop.execute(
+      createExecuteArgs(
+        [{ role: 'user', content: '去读代码，根据当前系统实现判断' }],
+        toolContext
+      )
+    )
+
+  await executeDiscovery()
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
+  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_find')
+  assert.deepEqual(createdAdvisorKeys, [`${sessionId}:1`])
+  assert.deepEqual([...new Set(configuredAdvisorIds)], [1])
+  assert.deepEqual([...new Set(advisedByIds)], [1])
+
+  streamTurnCalls.length = 0
+  configuredAdvisorIds.length = 0
+  advisedByIds.length = 0
+
+  ;(loop as any).clearSession(sessionId)
+
+  await executeDiscovery()
+
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
+  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_find')
+  assert.deepEqual(createdAdvisorKeys, [`${sessionId}:1`, `${sessionId}:2`])
+  assert.deepEqual([...new Set(configuredAdvisorIds)], [2])
+  assert.deepEqual([...new Set(advisedByIds)], [2])
+})

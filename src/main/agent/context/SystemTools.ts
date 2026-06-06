@@ -48,12 +48,14 @@ class SystemToolContext {
       revealPath: (path: string) => systemDomainService.revealPath(path),
       openApplication: (application, options) =>
         systemDomainService.openApplication(application, options),
-      runCommand: (command: string, options, allowDangerous) =>
-        systemDomainService.runCommand(
-          command,
-          { ...options, cwd: options?.cwd ?? args.hostSandbox?.current.root, sessionId },
-          allowDangerous
-        ),
+      runCommand: (command: string, options, allowDangerous) => {
+        const cwd = options?.cwd ?? args.hostSandbox?.current.root
+        const commandOptions = { ...options, sessionId }
+        if (cwd !== undefined) {
+          commandOptions.cwd = cwd
+        }
+        return systemDomainService.runCommand(command, commandOptions, allowDangerous)
+      },
       canRefreshShellEnvironment: () => true,
       canStartBackgroundCommands: () => true,
     }

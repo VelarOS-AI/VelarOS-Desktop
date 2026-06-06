@@ -57,6 +57,7 @@ test('fresh sessions reset chip-producing configuration to defaults', () => {
 
   assert.equal('thinkingDepth' in session, false)
   assert.equal(session.autoMemoryEnabled, true)
+  assert.equal(session.goalMode, false)
   assert.equal(session.permissionApprovalMode, 'low-risk')
   assert.equal('toolSurfaceProfile' in session, false)
   assert.equal(session.runProfile, 'auto')
@@ -328,7 +329,7 @@ test('disk restore drops incomplete runtime context usage estimates', () => {
   assert.equal(restored.runtime.lastContextUsageEstimate, null)
 })
 
-test('run profile is the only persisted run-control session field', () => {
+test('run profile and goal mode are persisted run-control session fields', () => {
   const session = createSession(
     'run-control-1',
     100,
@@ -338,13 +339,16 @@ test('run profile is the only persisted run-control session field', () => {
     null,
     'low-risk',
     'expert',
-    'expanded'
+    'expanded',
+    true,
+    true
   )
   const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
 
   assert.equal('thinkingDepth' in stored, false)
   assert.equal('toolSurfaceProfile' in stored, false)
   assert.equal(stored.runProfile, 'expanded')
+  assert.equal(stored.goalMode, true)
 
   const restored = restoreSessionFromDisk(
     {
@@ -358,9 +362,10 @@ test('run profile is the only persisted run-control session field', () => {
   assert.equal('thinkingDepth' in restoredRecord, false)
   assert.equal('toolSurfaceProfile' in restoredRecord, false)
   assert.equal(restored.runProfile, 'expanded')
+  assert.equal(restored.goalMode, true)
 })
 
-test('run profile survives disk serialization and defaults to auto when missing', () => {
+test('run profile and goal mode survive disk serialization with legacy defaults', () => {
   const session = createSession(
     'budget-1',
     100,
@@ -370,17 +375,22 @@ test('run profile survives disk serialization and defaults to auto when missing'
     null,
     'low-risk',
     'guided',
-    'tiny'
+    'tiny',
+    true,
+    true
   )
   const restored = restoreSessionFromDisk(
     JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
   )
   assert.equal(restored.runProfile, 'tiny')
+  assert.equal(restored.goalMode, true)
 
   const legacy = JSON.parse(serializeSessionForDisk(session)) as Partial<StoredChatSession>
   delete legacy.runProfile
+  delete legacy.goalMode
   const restoredLegacy = restoreSessionFromDisk(legacy as StoredChatSession)
   assert.equal(restoredLegacy.runProfile, 'auto')
+  assert.equal(restoredLegacy.goalMode, false)
 })
 
 test('worker thread logs survive session disk serialization', () => {

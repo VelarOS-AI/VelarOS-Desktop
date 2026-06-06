@@ -1,0 +1,36 @@
+/**
+ * @test-meta
+ * title: renderer 页面导入边界
+ * summary: 渲染层 · 页面入口优先消费 feature 公开出口，避免把 feature 内部 components/hooks 深路径扩散到路由页。
+ * area: renderer
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { test } from 'bun:test'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const RendererDir = resolve(TestDir, '../../../renderer/src')
+
+function readRendererFile(relativePath: string): string {
+  return readFileSync(resolve(RendererDir, relativePath), 'utf8')
+}
+
+test('ChatPage consumes chat feature public exports instead of chat component internals', () => {
+  const source = readRendererFile('pages/ChatPage.tsx')
+
+  assert.match(source, /from ['"]@\/features\/chat['"]/u)
+  assert.doesNotMatch(source, /from ['"]@components\/chat\//u)
+  assert.doesNotMatch(source, /from ['"]@\/components\/chat\//u)
+  assert.doesNotMatch(source, /from ['"]@\/features\/chat\/surfaces\//u)
+})
+
+test('WorkbenchPage consumes workbench feature public exports instead of internals', () => {
+  const source = readRendererFile('pages/WorkbenchPage.tsx')
+
+  assert.match(source, /from ['"]@\/features\/workbench['"]/u)
+  assert.doesNotMatch(source, /from ['"]@\/features\/workbench\/components\//u)
+  assert.doesNotMatch(source, /from ['"]@\/features\/workbench\/hooks\//u)
+})

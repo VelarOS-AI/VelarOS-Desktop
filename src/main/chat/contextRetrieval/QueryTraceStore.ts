@@ -4,6 +4,15 @@ import type {
 } from '@shared/types'
 
 import { chatSearchRanking } from '../search/Ranking'
+import { ContextRetrievalBoundedCounter } from './BoundedRecentMap'
+
+const DefaultMaxRecentQueryTracesPerSession = 24
+const DefaultMaxQueryCountEntries = 4_096
+
+interface ContextRetrievalQueryTraceStoreOptions {
+  maxQueryCountEntries?: LooseOptional<number>
+  maxRecentQueryTracesPerSession?: LooseOptional<number>
+}
 
 /**
  * {@link ContextRetrievalQueryTraceStore.register} 的返回值。
@@ -36,14 +45,24 @@ interface RetrievalQueryRegistration {
  */
 class ContextRetrievalQueryTraceStore {
   /** 每个 session 保留的最近 trace 条数（环形队列 tail）。 */
-  private readonly maxRecentQueryTracesPerSession = 24
+  private readonly maxRecentQueryTracesPerSession: number
   /** retrievalCount 达到此值时在 trace.warning 提示重复搜索。 */
   private readonly repeatedSearchWarningThreshold = 2
 
   /** 键 → 累计搜索次数（进程内，不持久化）。 */
-  private readonly queryCounts = new Map<string, number>()
+  private readonly queryCounts: ContextRetrievalBoundedCounter
   /** sessionId → 最近 trace 列表（最多 maxRecentQueryTracesPerSession）。 */
   private readonly recentQueryTracesBySession = new Map<string, ChatContextRetrievalQueryTraceEntry[]>()
+
+  constructor(options: ContextRetrievalQueryTraceStoreOptions = {}) {
+    this.maxRecentQueryTracesPerSession = this.normalizeLimit(
+      options.maxRecentQueryTracesPerSession,
+      DefaultMaxRecentQueryTracesPerSession
+    )
+    this.queryCounts = new ContextRetrievalBoundedCounter(
+      this.normalizeLimit(options.maxQueryCountEntries, DefaultMaxQueryCountEntries)
+    )
+  }
 
   /**
    * 在 search* **开始前**调用：递增计数并返回 registration。
@@ -65,8 +84,7 @@ class ContextRetrievalQueryTraceStore {
       input.kind,
       normalizedQuery,
     ].join(':')
-    const retrievalCount = (this.queryCounts.get(key) ?? 0) + 1
-    this.queryCounts.set(key, retrievalCount)
+    const retrievalCount = this.queryCounts.increment(key)
 
     return {
       retrievalScopeId: input.retrievalScopeId,
@@ -138,9 +156,16 @@ class ContextRetrievalQueryTraceStore {
   public getRecent(sessionId: string): ChatContextRetrievalQueryTraceEntry[] {
     return this.recentQueryTracesBySession.get(sessionId.trim()) ?? []
   }
+
+  private normalizeLimit(value: LooseOptional<number>, fallback: number): number {
+    if (!isNumber(value) || !Number.isFinite(value)) return fallback
+
+    return Math.max(1, Math.floor(value))
+  }
 }
 
 export {
   ContextRetrievalQueryTraceStore,
+  type ContextRetrievalQueryTraceStoreOptions,
   type RetrievalQueryRegistration,
 }

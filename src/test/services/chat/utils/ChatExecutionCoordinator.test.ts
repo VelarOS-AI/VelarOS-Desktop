@@ -587,6 +587,25 @@ test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionSe
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
+test('ChatExecutionCoordinator forwards goal mode to SoloExecutionService', async () => {
+  setTestLogger()
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = createCoordinator({
+    soloRun: async (params) => {
+      captured.soloParams = params
+      return {} as any
+    },
+  })
+
+  await coordinator.run(createWindow(46), {
+    sessionId: 'session-goal-mode',
+    messages: [createUserMessage('run until the target is complete')],
+    goalMode: true,
+  })
+
+  assert.equal(captured.soloParams?.config.goalMode, true)
+})
+
 test('ChatExecutionCoordinator does not forward legacy agent experience mode', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}

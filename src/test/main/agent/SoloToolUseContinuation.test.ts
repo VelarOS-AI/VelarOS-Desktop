@@ -112,3 +112,36 @@ test('runSoloToolUseContinuation completes when wind-down margin is exhausted', 
   assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 149 }])
   assert.equal(logs.at(-1)?.message, 'solo loop hit hidden turn cap; forcing stop')
 })
+
+test('runSoloToolUseContinuation ignores wind-down margin when turn cap is disabled', async () => {
+  const history: ModelMessage[] = [user('继续')]
+  const emitted: unknown[] = []
+  const { log, logs } = logSink()
+
+  const result = await runSoloToolUseContinuation({
+    turn: 1_000,
+    history,
+    executor: {},
+    bootstrapToolChoice: null,
+    getBootstrapState: () => ({}),
+    setBootstrapState: () => {
+      throw new Error('bootstrap state should not change')
+    },
+    appendToolResultsToHistory: async () => {
+      history.push({ role: 'assistant', content: 'tool result' })
+    },
+    autoVerificationMode: 'off',
+    toolContext: {},
+    tickLoopReminders: async () => [],
+    windDownInjected: true,
+    postWindDownTurns: 99,
+    hardCap: 150,
+    turnCapDisabled: true,
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'continue', postWindDownTurns: 99 })
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 1_000 }])
+  assert.equal(logs.at(-1)?.message, 'turn end')
+})

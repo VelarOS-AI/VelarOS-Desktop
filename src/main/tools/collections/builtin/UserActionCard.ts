@@ -452,6 +452,10 @@ export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUser
   return { ok: true, cards }
 }
 
+export function hasBlockingUserActionCard(input: ShowUserActionCardsInput): boolean {
+  return input.cards.some((card) => card.blocking)
+}
+
 export function buildConfirmationMessage(cards: UserActionCard[]): string {
   return cards
     .map((card, index) =>

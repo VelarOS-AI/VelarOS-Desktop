@@ -46,6 +46,7 @@ interface RunSoloToolUseContinuationInput<
   windDownInjected: boolean
   postWindDownTurns: number
   hardCap: number
+  turnCapDisabled?: boolean
   events: TEvents
   log: Pick<ScopedLog, 'debug' | 'warn'>
 }
@@ -80,7 +81,7 @@ async function runSoloToolUseContinuation<
   }
 
   let postWindDownTurns = input.postWindDownTurns
-  if (input.windDownInjected) {
+  if (input.windDownInjected && !input.turnCapDisabled) {
     postWindDownTurns += 1
     if (postWindDownTurns >= AgentTurnCapWindDownMargin) {
       input.log.warn('solo loop hit hidden turn cap; forcing stop', {

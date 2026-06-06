@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { RuntimeWorkspaceStore } from '../../execution/devWorkbench/RuntimeWorkspace'
+import { storageRealpathSync } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'
 import { withTempScratchDir } from '../../storage/core/TempScratch'
 import { GitShadowSnapshotEngine } from '../snapshot/GitShadowSnapshotEngine'
@@ -30,7 +30,7 @@ class WorkspaceSandboxService {
   ) {}
 
   public async createSandbox(input: WorkspaceSandboxCreateInput): Promise<WorkspaceSandbox> {
-    const sourceRoot = realpathSync(resolve(input.sourceRoot))
+    const sourceRoot = storageRealpathSync(resolve(input.sourceRoot))
     const id = `sandbox-${randomUUID()}`
     const createdAt = Date.now()
     const checkpoint = await this.gitEngine.capture({
@@ -58,9 +58,9 @@ class WorkspaceSandboxService {
       sourceRoot,
       sessionId: input.sessionId,
       ownerExecutionId: input.ownerExecutionId,
-      ownerAgentId: input.ownerAgentId ?? null,
-      ownerTaskId: input.ownerTaskId ?? null,
-      parentSandboxId: input.parentSandboxId ?? null,
+      ownerAgentId: toNullable(input.ownerAgentId),
+      ownerTaskId: toNullable(input.ownerTaskId),
+      parentSandboxId: toNullable(input.parentSandboxId),
       baseCommit: checkpoint.commitId,
       baseFingerprint,
       createdAt,

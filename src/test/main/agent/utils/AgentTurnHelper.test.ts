@@ -42,7 +42,6 @@ interface AgentTurnHelperInspection {
     attempt: number,
     options: {
       abortSignal: AbortSignal
-      allowRetryAfterVisibleOutput?: boolean
       hasVisibleOutput?: () => boolean
       hasToolUse?: () => boolean
     }
@@ -279,7 +278,7 @@ test('TurnRunner retries undici terminated socket failures', () => {
   )
 })
 
-test('TurnRunner retries transient stream failures after partial text when no tool ran', () => {
+test('TurnRunner does not retry transient stream failures after visible output', () => {
   const inspector = createInspector()
   const socketError = Object.assign(new Error('other side closed'), {
     code: 'UND_ERR_SOCKET',
@@ -287,15 +286,16 @@ test('TurnRunner retries transient stream failures after partial text when no to
   const terminatedError = Object.assign(new TypeError('terminated'), {
     cause: socketError,
   })
+  const staleVisibleOutputOverride = {
+    abortSignal: new AbortController().signal,
+    allowRetryAfterVisibleOutput: true,
+    hasVisibleOutput: () => true,
+    hasToolUse: () => false,
+  } as any
 
   assert.equal(
-    inspector.shouldRetryConnectionError(terminatedError, 1, {
-      abortSignal: new AbortController().signal,
-      allowRetryAfterVisibleOutput: true,
-      hasVisibleOutput: () => true,
-      hasToolUse: () => false,
-    }),
-    true
+    inspector.shouldRetryConnectionError(terminatedError, 1, staleVisibleOutputOverride),
+    false
   )
 })
 

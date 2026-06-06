@@ -47,7 +47,6 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     summary: '读取已定位文件内容并附带 snapshot.revision。',
     suitable: ['需要读取已定位文件的有界正文窗口。', '编辑前需要取得最新 revision。'],
     forbidden: ['不要用于路径发现或正文搜索。', '不要默认无界读取整文件。'],
-    protocol: WorkspaceInspectEvidenceProtocol,
     usage: [C.boundedRead, '单文件读取也使用 paths: ["..."]。'],
     examples: [{ paths: ['src/app.ts'], range: { startLine: 1, endLine: 120 }, maxBytes: 40000 }],
     notes: ['结果统一返回 { count, files }，files 内每项是单文件 read 结果。', C.revisionGuard],
@@ -60,7 +59,6 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     summary: '获取单个路径的轻量元数据。',
     suitable: ['未知文件大小、类型、行数或 revision 时先检查。'],
     forbidden: ['不要用它获取正文。', '不要用它做正文搜索。'],
-    protocol: WorkspaceInspectEvidenceProtocol,
     usage: ['传相对 path；有 recommendedRead 时作为后续 read 的起点。'],
     examples: [{ path: 'src/app.ts' }],
     notes: ['行数只在成本较低时返回。'],
@@ -73,7 +71,6 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     summary: '列目录或按文件名、目录名与 glob 发现路径。',
     suitable: ['需要按文件名、目录名、glob 或扩展名发现路径。'],
     forbidden: ['不要用它搜索文件正文。', '不要递归遍历时省略限制。'],
-    protocol: WorkspaceInspectEvidenceProtocol,
     usage: ['用 path、recursive、maxDepth、maxFiles 和 include/exclude 控制范围。'],
     examples: [
         { path: 'src', include: ['**/*.test.ts'], recursive: true, maxDepth: 4, maxFiles: 50 },
@@ -88,7 +85,6 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     summary: '在文件正文内搜索字面量或正则。',
     suitable: ['需要定位真实出现在文件内容里的字符串、符号片段或正则。'],
     forbidden: ['不要用路径片段当正文查询。', '不要在整仓库运行过宽正则。'],
-    protocol: WorkspaceInspectEvidenceProtocol,
     usage: ['用 query 搜正文，并用 root/include/exclude/maxResults 收窄候选。'],
     examples: [
         { query: 'function normalizePath', root: 'src', include: ['**/*.ts'], maxResults: 20 },
@@ -103,7 +99,6 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     summary: '列出单文件中由适配器抽取的符号列表。',
     suitable: ['需要按函数、类、变量或类型名定位目标。'],
     forbidden: ['不要用它跨文件搜索正文。', '无符号适配器时改用正文搜索或有界读取。'],
-    protocol: WorkspaceInspectEvidenceProtocol,
     usage: ['传相对 path，根据返回 name/kind/container 继续解析稳定目标。'],
     examples: [{ path: 'src/config.ts' }],
     notes: ['返回质量取决于当前语言适配器。'],
@@ -116,7 +111,6 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     summary: '将用户或模型给出的目标解析为带版本的 targetId；编辑应优先用 targetId 而非裸行号。',
     suitable: ['需要把符号、文本锚点或行范围变成稳定目标。'],
     forbidden: ['不要用它发现文件路径或搜索正文全集。', '不要沿用旧 revision 的 targetId。'],
-    protocol: WorkspaceInspectEvidenceProtocol,
     usage: ['传 path 和 target；expectedMatches 可要求唯一匹配。'],
     examples: [
         {

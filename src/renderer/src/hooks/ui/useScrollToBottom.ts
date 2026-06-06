@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
-import { useEventListener } from '@hooks/generic'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import { useEventListener, useTimerScope } from '@hooks/generic'
 
 import {
   resolveAutoScrollPinnedAfterReset,
@@ -19,7 +20,8 @@ export function useScrollToBottom<T extends HTMLElement>(
   const shouldStickToBottomRef = useRef(true)
   const lastScrollTopRef = useRef(0)
   const lastResetKeyRef = useRef(resetKey)
-  const scrollFrameRef = useRef<Nullable<number>>(null)
+  const scrollTimers = useTimerScope('useScrollToBottom')
+  const scrollFrameRef = useRef<Nullable<TimerLease>>(null)
 
   const isNearBottom = useCallback((element: T): boolean => (
       element.scrollHeight - element.clientHeight - element.scrollTop <= AutoScrollThresholdPx
@@ -46,7 +48,7 @@ export function useScrollToBottom<T extends HTMLElement>(
   const cancelPendingScroll = useCallback((): void => {
     if (!isPresent(scrollFrameRef.current)) return
 
-    window.cancelAnimationFrame(scrollFrameRef.current)
+    scrollFrameRef.current.cancel()
     scrollFrameRef.current = null
   }, [])
 
@@ -91,7 +93,7 @@ export function useScrollToBottom<T extends HTMLElement>(
 
     cancelPendingScroll()
     scrollToBottom(element)
-    scrollFrameRef.current = window.requestAnimationFrame(() => {
+    scrollFrameRef.current = scrollTimers.nextFrame(() => {
       scrollFrameRef.current = null
       const latestElement = ref.current
       if (latestElement && shouldStickToBottomRef.current) {
@@ -100,7 +102,7 @@ export function useScrollToBottom<T extends HTMLElement>(
     })
 
     return cancelPendingScroll
-  }, [cancelPendingScroll, resetKey, scrollToBottom, trigger])
+  }, [cancelPendingScroll, resetKey, scrollTimers, scrollToBottom, trigger])
 
   useEffect(() => {
     const element = ref.current

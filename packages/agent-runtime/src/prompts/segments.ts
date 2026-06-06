@@ -84,6 +84,7 @@ interface RuntimePromptSnapshot {
   verificationStatus: string
   canUpdatePlan: boolean
   userRequestedPlan: boolean
+  goalMode: boolean
   selectedPromptFeatureLabels: string[]
   autoPromptFeatureLabels: string[]
   executionPlanPreview: Nullable<string>
@@ -568,6 +569,20 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '- 任何任务完成、被阻塞、出错或停止依赖某个工具时，最后一条可见回复必须总结：结论/已完成、关键证据或改动、验证/未覆盖、下一步或阻塞点。',
               '- 最终总结匹配用户目标和任务复杂度：小任务可以一句话；复杂任务给问题清单、修复项和验证结果，避免机械长篇。',
             ].join('\n'),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.goal-mode',
+      label: 'Goal Mode',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 18,
+      when: () => snapshot.goalMode,
+      text: [
+        '目标模式：本次执行由用户要求持续推进直到目标完成。',
+        '- 不要因为时间或步数预算提前收尾；只有目标已完成、用户中止、或出现明确阻塞且无法继续推进时才结束。',
+        '- 结束前必须自查目标是否真正完成；涉及代码或文件改动时，优先运行能证明结果的验证。',
+        '- 如果发现尚未完成，继续选择下一步工具、读取、修改或验证，而不是给“后续可以”式总结。',
+      ].join('\n'),
     }),
     {
       id: 'runtime.workspace-roots',

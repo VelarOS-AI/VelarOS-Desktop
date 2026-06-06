@@ -784,6 +784,11 @@ export const zhCNMessages = {
     thinkingTranslateFailed: '翻译失败',
     processedActivity: '已处理',
     processedActivityWithDuration: '已处理 {duration}',
+    goalCompleted: '已完成目标',
+    goalCompletedWithDetails: '已完成目标 · {details}',
+    goalCompletedDuration: '用时 {duration}',
+    goalCompletedTokens: '{tokens} tokens',
+    goalCompletedCost: '{cost}',
     toolCalls: '工具调用',
     attachFile: '添加文件',
     composerAddMenu: '添加文件和能力',
@@ -797,6 +802,17 @@ export const zhCNMessages = {
     planModePreflightEnabledDescription: '计划模式已开启，这次消息会带上计划能力。',
     planModePreflightCancel: '取消',
     composerPlanModeHint: '开启后模型会维护可见计划，用于拆分步骤、同步进度和标记完成状态。',
+    composerGoalMode: '目标模式',
+    composerGoalModeHint:
+      '开启后本次会话不会因时间或步骤上限提前停止；模型会持续推进，直到目标完成、你手动停止或出现明确阻塞。',
+    goalModePreflightTitle: '开启目标模式？',
+    goalModePreflightDescription:
+      '检测到这次输入像是一个需要持续推进到完成的目标。开启后系统不会按时间或步骤上限提前停下，可能运行很久并消耗大量 token 和费用；请确认这是你想要的执行方式。',
+    goalModePreflightEnable: '开启目标模式',
+    goalModePreflightEnabled: '已开启目标模式',
+    goalModePreflightEnabledDescription:
+      '目标模式已开启，本次任务会持续推进直到完成、你手动停止或出现明确阻塞。',
+    goalModePreflightCancel: '按普通模式发送',
     composerOrchestratorMode: '实验编排',
     composerOrchestratorModeHint:
       '实验能力：仅在「实验」运行档位下可用。开启后主 Agent 执行进入 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
@@ -2041,6 +2057,8 @@ export const zhCNMessages = {
     hint: '轻量提醒，可展开或关闭单条',
     badge: '{count} 条',
     dismissAria: '关闭此条提醒',
+    expandDetails: '展开详细信息',
+    collapseDetails: '隐藏详细信息',
     planUpdateTitle: '计划已更新',
   },
   capabilityAutoApproval: {

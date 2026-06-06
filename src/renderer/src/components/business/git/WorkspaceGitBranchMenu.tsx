@@ -24,7 +24,7 @@ import {
 
 import { GitChangeStats } from './GitChangeStats'
 
-import styles from '@/styles/components/shell/TopBar.module.css'
+import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

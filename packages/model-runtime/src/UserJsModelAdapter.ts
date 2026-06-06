@@ -6,6 +6,7 @@ import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModel } from 'ai'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type { ChatProviderId } from '@velaros/core/types'
 
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
@@ -34,6 +35,8 @@ interface UserAdapterHelpers {
 }
 
 type UserAdapterConsole = Pick<typeof console, 'debug' | 'error' | 'info' | 'log' | 'warn'>
+type UserAdapterConsoleMethod = keyof UserAdapterConsole
+type UserAdapterConsoleLogLevel = 'debug' | 'error' | 'info' | 'warn'
 type UserAdapterProviderKind = 'openai' | 'anthropic' | 'google'
 type UserAdapterProviderFactory = (settings?: UserAdapterProviderSettings) => UserAdapterProvider
 
@@ -82,6 +85,14 @@ type UserAdapterVmContext = Context & {
 
 const UserAdapterExecutionTimeoutMs = 1000
 const UserAdapterFilename = 'velaros-custom-model-adapter.js'
+const UserAdapterConsoleLog = logRuntime.tag('UserJsModelAdapter.console')
+const UserAdapterConsoleLogLevels = {
+  debug: 'debug',
+  error: 'error',
+  info: 'info',
+  log: 'info',
+  warn: 'warn',
+} satisfies Record<UserAdapterConsoleMethod, UserAdapterConsoleLogLevel>
 const UserAdapterContextSetupScript = new Script(
   `
 "use strict";
@@ -456,12 +467,46 @@ function createUserAdapterVmContext(): UserAdapterVmContext {
 
 function createSafeConsole(): UserAdapterConsole {
   const safeConsole = Object.create(null) as UserAdapterConsole
-  safeConsole.debug = createSafeCallable(console.info.bind(console))
-  safeConsole.error = createSafeCallable(console.error.bind(console))
-  safeConsole.info = createSafeCallable(console.info.bind(console))
-  safeConsole.log = createSafeCallable(console.info.bind(console))
-  safeConsole.warn = createSafeCallable(console.warn.bind(console))
+  safeConsole.debug = createSafeCallable(createUserAdapterConsoleMethod('debug'))
+  safeConsole.error = createSafeCallable(createUserAdapterConsoleMethod('error'))
+  safeConsole.info = createSafeCallable(createUserAdapterConsoleMethod('info'))
+  safeConsole.log = createSafeCallable(createUserAdapterConsoleMethod('log'))
+  safeConsole.warn = createSafeCallable(createUserAdapterConsoleMethod('warn'))
   return Object.freeze(safeConsole)
+}
+
+function createUserAdapterConsoleMethod(
+  method: UserAdapterConsoleMethod
+): UserAdapterConsole[UserAdapterConsoleMethod] {
+  return ((...args: unknown[]) => {
+    const logLevel = UserAdapterConsoleLogLevels[method]
+    const message = formatUserAdapterConsoleMessage(method, args)
+    UserAdapterConsoleLog[logLevel](message)
+  }) as UserAdapterConsole[UserAdapterConsoleMethod]
+}
+
+function formatUserAdapterConsoleMessage(
+  method: UserAdapterConsoleMethod,
+  args: unknown[]
+): string {
+  const message = args.map(formatUserAdapterConsoleArg).filter((arg) => !arg.isBlank).join(' ')
+  if (message.isBlank) return `用户 JS adapter console.${method}`
+
+  return `用户 JS adapter console.${method}: ${message}`
+}
+
+function formatUserAdapterConsoleArg(value: unknown): string {
+  if (isString(value)) return value
+  if (value instanceof Error) return value.stack || value.message
+
+  try {
+    const serialized = JSON.stringify(value)
+    if (isString(serialized)) return serialized
+  } catch {
+    // ignore
+  }
+
+  return String(value)
 }
 
 function createSafeCallable<T>(fn: T): T {

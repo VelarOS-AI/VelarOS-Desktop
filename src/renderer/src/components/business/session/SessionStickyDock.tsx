@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretDoubleDownIcon } from '@phosphor-icons/react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -160,14 +160,17 @@ export function SessionStickyDock({
           </div>
           <button
             type="button"
-            className={styles.trigger}
+            className={styles.detailToggle}
             onClick={handleTriggerClick}
             aria-expanded={!collapsed}
+            aria-label={collapsed ? t('sessionStickyDock.expandDetails') : t('sessionStickyDock.collapseDetails')}
+            title={collapsed ? t('sessionStickyDock.expandDetails') : t('sessionStickyDock.collapseDetails')}
           >
-            <span className={styles.triggerCenter} aria-hidden>
-              <span className={cx('triggerFlip', !collapsed && 'triggerFlipOpen')}>
-                <CaretDoubleDownIcon className={styles.chevronGlyph} weight="bold" />
-              </span>
+            <span
+              className={cx('detailToggleIcon', !collapsed && 'detailToggleIconOpen')}
+              aria-hidden
+            >
+              <CaretDownIcon className={styles.chevronGlyph} weight="bold" />
             </span>
           </button>
         </div>

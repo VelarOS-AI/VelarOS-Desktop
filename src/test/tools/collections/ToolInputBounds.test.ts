@@ -591,28 +591,30 @@ test('velaros_workspace_build_evidence schema matches current window evidence pr
   assert.doesNotMatch(tool.description, /callers/)
 })
 
-test('workspace inspect tool descriptions include the forced progressive evidence protocol', () => {
-  const inspectProtocolTools = [
+test('workspace build evidence description owns the forced progressive evidence protocol', () => {
+  const inspectToolsWithoutProtocol = [
     'velaros_workspace_list_files',
     'velaros_workspace_search',
     'velaros_workspace_file_stat',
     'velaros_workspace_read',
     'velaros_workspace_symbols',
     'velaros_workspace_resolve_target',
-    'velaros_workspace_build_evidence',
   ] as const
 
-  for (const toolName of inspectProtocolTools) {
+  for (const toolName of inspectToolsWithoutProtocol) {
     const description = workspaceInspectTools[toolName].description
-    assert.match(description, /强制流程/)
-    assert.match(
-      description,
-      /路径发现\/正文搜索 -> 元数据检查\/有界读取 -> 目标解析 -> 证据构建/
-    )
-    assert.match(description, /EvidencePack/)
-    assert.match(description, /citation/)
-    assert.match(description, /revision/)
+    assert.doesNotMatch(description, /强制流程/)
   }
+
+  const description = workspaceInspectTools.velaros_workspace_build_evidence.description
+  assert.match(description, /强制流程/)
+  assert.match(
+    description,
+    /路径发现或正文搜索 -> 轻量元数据或有界读取 -> 目标解析 -> evidence 构建/
+  )
+  assert.match(description, /EvidencePack/)
+  assert.match(description, /citation/)
+  assert.match(description, /revision/)
 })
 
 test('workspace_roots describes session workspace access without requiring a switch', () => {

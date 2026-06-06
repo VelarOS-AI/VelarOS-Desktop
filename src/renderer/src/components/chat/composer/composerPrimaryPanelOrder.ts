@@ -13,6 +13,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'quick-prompts',
   'attachments',
   'run-profile',
+  'goal-mode',
   'plan',
   'orchestrator',
   'auto-memory',

@@ -9,6 +9,7 @@ import type {
   WorkspaceRootEntry,
 } from '@shared/types'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
+import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
@@ -36,6 +37,7 @@ interface ChatTranscriptProps {
     model: string
   }>
   getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
+  getGoalCompletionSummary?: (message: ChatMessage) => Nullable<GoalCompletionActivitySummary>
   getDvdAction?: (message: ChatMessage) => LooseOptional<{
     label: string
     disabled?: boolean
@@ -76,6 +78,7 @@ function ChatTranscript({
   workspaceRoots,
   billingModel,
   getRuntimeCostContexts,
+  getGoalCompletionSummary,
   getDvdAction,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -112,6 +115,7 @@ function ChatTranscript({
             workspaceRoots={workspaceRoots}
             billingModel={billingModel}
             runtimeCostContexts={getRuntimeCostContexts?.(message) ?? []}
+            goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
             getDvdAction={getDvdAction}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}

@@ -19,6 +19,7 @@ export {
   type LightEditorPageModel,
   useLightEditorPageModel,
 } from '@/features/workbench/hooks/useLightEditorPageModel'
+export { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 export { useWorkbenchAgentSurface } from '@/features/workbench/hooks/useWorkbenchAgentSurface'
 export { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
 export { useWorkbenchChatActionBridge } from '@/features/workbench/hooks/useWorkbenchChatActionBridge'
@@ -38,5 +39,7 @@ export { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/us
 export { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 export { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
 export { LightEditorPagePresentation } from '@/features/workbench/LightEditorPagePresentation'
+export { StandaloneWorkbenchPagePresentation } from '@/features/workbench/StandaloneWorkbenchPagePresentation'
+export { WorkbenchPageModelProvider } from '@/features/workbench/WorkbenchPageModelContext'
 export { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
 export { buildWorkbenchContentSearchMatches } from '@/features/workbench/models/files/workbenchContentSearchModel'

@@ -1,3 +1,5 @@
+import '@shared/extensions'
+
 import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
@@ -31,6 +33,7 @@ class BrowserAutoSnapshotService {
   /** 每个 session 的 debounce timer。 */
   private readonly timers = new TimerScope({ name: 'BrowserAutoSnapshotService' })
   private readonly pendingSnapshots = new Map<string, TimerLease>()
+  private readonly activeSnapshots = new Set<Promise<void>>()
   /** 每次 schedule 递增，用于识别过期快照任务。 */
   private readonly generations = new Map<string, number>()
 
@@ -57,10 +60,21 @@ class BrowserAutoSnapshotService {
 
     const timer = this.timers.after(this.debounceMs, () => {
       this.pendingSnapshots.delete(sessionId)
-      void this.captureIfCurrent(sessionId, url, nextGeneration)
+      this.trackSnapshot(this.captureIfCurrent(sessionId, url, nextGeneration))
     })
 
     this.pendingSnapshots.set(sessionId, timer)
+  }
+
+  /** 等待已经排队或正在执行的自动快照完成。 */
+  public async flushPendingSnapshots(): Promise<void> {
+    while (this.pendingSnapshots.size > 0 || this.activeSnapshots.size > 0) {
+      if (this.activeSnapshots.size > 0) {
+        await Promise.all([...this.activeSnapshots])
+      } else {
+        await TimerScope.sleep(this.debounceMs)
+      }
+    }
   }
 
   /** 清理某个 session 的自动快照状态。 */
@@ -73,6 +87,7 @@ class BrowserAutoSnapshotService {
   public dispose(): void {
     this.timers.dispose()
     this.pendingSnapshots.clear()
+    this.activeSnapshots.clear()
     this.generations.clear()
   }
 
@@ -186,6 +201,13 @@ class BrowserAutoSnapshotService {
     const workspaceRoot = browserContext?.workspaceRoot ?? context.workspaceRoot
     const access = createBrowserWorkspaceFileAccess(workspaceRoot)
     return new BrowserWorkspaceArtifactManager(access)
+  }
+
+  private trackSnapshot(snapshot: Promise<void>): void {
+    this.activeSnapshots.add(snapshot)
+    snapshot.finally(() => {
+      this.activeSnapshots.delete(snapshot)
+    })
   }
 
   /** 清除指定 session 的 debounce timer。 */

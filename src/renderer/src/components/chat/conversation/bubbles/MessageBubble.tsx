@@ -12,6 +12,7 @@ import type { FileChangeSummaryListEntry } from '@components/chat/conversation/f
 import {
   areInlineNoticesEqual,
   areRunMarkersEqual,
+  type GoalCompletionActivitySummary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
@@ -37,6 +38,7 @@ interface MessageBubbleProps {
     model: string
   }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
+  goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   getDvdAction?: (message: ChatMessage) => LooseOptional<{
     label: string
     disabled?: boolean
@@ -83,6 +85,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       workspaceRoots={props.workspaceRoots}
       billingModel={props.billingModel}
       runtimeCostContexts={props.runtimeCostContexts}
+      goalCompletionSummary={props.goalCompletionSummary}
       onOpenBrowserLink={props.onOpenBrowserLink}
       onOpenFileChange={props.onOpenFileChange}
       onReviewFileChanges={props.onReviewFileChanges}
@@ -116,6 +119,7 @@ function areMessageBubblePropsEqual(
     prev.billingModel?.provider === next.billingModel?.provider &&
     prev.billingModel?.model === next.billingModel?.model &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&
+    prev.goalCompletionSummary === next.goalCompletionSummary &&
     prev.getDvdAction === next.getDvdAction &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&

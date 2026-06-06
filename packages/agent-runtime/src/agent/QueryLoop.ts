@@ -73,6 +73,7 @@ interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubA
    * 而非硬杀；未设置则不施加软上限。
    */
   softDeadlineAt?: number
+  turnCapDisabled?: boolean
 }
 
 type QueryLoopToolContext = QueryTurnToolContext &
@@ -101,6 +102,7 @@ interface QueryLoopRunContext<TContext extends QueryLoopToolContext, TSignals> {
     identity?: string
     codingSignals: Nullable<TSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
+    goalMode?: boolean
   }): Promise<{ systemPrompt: string }>
 }
 
@@ -325,6 +327,7 @@ class QueryLoop<
     let finishingReminderRounds = 0
     const softDeadlineAt = args.opts.softDeadlineAt
     const subAgentTurnSoftCap = SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin
+    const turnCapDisabled = args.opts.turnCapDisabled === true
     let windDownInjected = false
     let postWindDownToolTurns = 0
 
@@ -336,7 +339,7 @@ class QueryLoop<
 
       // 运行软上限收尾：时间或步数先到先触发，注入一次收尾提醒让模型停手、汇报进展并结束。
       const timeSoftCapReached = isPresent(softDeadlineAt) && Date.now() >= softDeadlineAt
-      const turnSoftCapReached = turn >= subAgentTurnSoftCap
+      const turnSoftCapReached = !turnCapDisabled && turn >= subAgentTurnSoftCap
       if (!windDownInjected && (timeSoftCapReached || turnSoftCapReached)) {
         windDownInjected = true
         history.push(createInternalFollowUpMessage(this.buildWindDownReminder(startedAt)))
@@ -356,6 +359,7 @@ class QueryLoop<
         identity: delegation.identity,
         codingSignals,
         thinkingDepth: args.opts.runtimeOverride?.thinkingDepth ?? args.systemConfig.thinkingDepth,
+        goalMode: turnCapDisabled,
       })
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
         roleRuntime.model,
@@ -551,7 +555,7 @@ class QueryLoop<
 
       // 软上限已触发但模型仍在调用工具：最多再放行 AgentTurnCapWindDownMargin 轮，
       // 超出即强制收尾，带着当前进展返回父 Agent（不硬杀整条链路）。
-      if (windDownInjected) {
+      if (windDownInjected && !turnCapDisabled) {
         postWindDownToolTurns += 1
         if (postWindDownToolTurns >= AgentTurnCapWindDownMargin) {
           this.log.info('sub-agent end', {

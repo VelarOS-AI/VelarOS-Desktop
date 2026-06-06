@@ -84,7 +84,7 @@ test('BrowserAutoSnapshotService only snapshots the latest navigation for a sess
     currentUrl = 'https://docs.openai.com/api-reference'
     service.schedule('session-1', 'https://docs.openai.com/api-reference')
 
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await service.flushPendingSnapshots()
 
     assert.deepEqual(inspectedUrls, ['https://docs.openai.com/api-reference'])
     assert.equal(await workspaceFileExists(workspaceRoot, 'pages/guides.json'), false)
@@ -157,7 +157,7 @@ test('BrowserAutoSnapshotService ignores stale snapshots after a manual site swi
   service.schedule('session-1', 'https://docs.openai.com/guides')
   currentUrl = 'https://platform.openai.com/docs'
 
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await service.flushPendingSnapshots()
 
   assert.deepEqual(inspectedUrls, [])
 })
@@ -191,7 +191,7 @@ test('BrowserAutoSnapshotService ignores aborted snapshot inspections', async ()
 
     service.schedule('session-1', 'https://search.bilibili.com/all?keyword=test')
 
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await service.flushPendingSnapshots()
 
     assert.equal(await workspaceFileExists(workspaceRoot, 'manifest.json'), false)
   } finally {
@@ -236,7 +236,7 @@ test('BrowserAutoSnapshotService never switches the active browser site', async 
 
     service.schedule('session-1', 'https://example.com/page')
 
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await service.flushPendingSnapshots()
 
     assert.equal(enterCalls, 0)
     assert.equal(await workspaceFileExists(workspaceRoot, 'pages/page.json'), true)

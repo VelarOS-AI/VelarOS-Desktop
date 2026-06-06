@@ -10,11 +10,7 @@
 import { defineVelaTool } from '../../ToolTypes'
 
 import type { ShowUserActionCardsInput } from './UserActionCard'
-import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
-
-function hasBlockingUserActionCard(input: ShowUserActionCardsInput): boolean {
-  return input.cards.some((card) => card.blocking)
-}
+import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
 
 const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
   name: 'show_user_action_cards',

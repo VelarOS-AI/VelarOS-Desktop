@@ -4,6 +4,8 @@
  * summary: 渲染层 · 聊天组合器：验证外层运行控制只暴露运行模式。
  * area: renderer
  */
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -20,6 +22,7 @@ function createComposerWiring(): any {
       orchestratorMode: 'off' as const,
       promptFeatures: [],
       runProfile: 'balanced' as const,
+      goalMode: true,
       selection: null,
       selectedSkillIds: [],
     },
@@ -30,6 +33,7 @@ function createComposerWiring(): any {
     setOrchestratorMode: () => undefined,
     setPromptFeatures: () => undefined,
     setRunProfile: () => undefined,
+    setGoalMode: () => undefined,
     setSelectedSkillIds: () => undefined,
     removeBrowserElementSelection: () => undefined,
   }
@@ -76,7 +80,11 @@ test('default chat composer exposes run profile but not independent thinking or 
   })
 
   assert.ok(control.input.runProfile)
+  const execution = control.input.execution
+  assert.ok(execution)
   assert.equal(control.input.runProfile.runProfile, 'balanced')
+  assert.equal(execution.goalMode, true)
+  assert.equal(typeof execution.onGoalModeChange, 'function')
   assert.equal('toolSurface' in control.input, false)
-  assert.equal('onThinkingDepthChange' in (control.input.execution ?? {}), false)
+  assert.equal('onThinkingDepthChange' in execution, false)
 })

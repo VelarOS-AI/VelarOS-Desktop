@@ -43,10 +43,11 @@
 以下「根目录只保留入口 / 子目录按职责归档」等是 **团队协作约定**，便于导航与 code review；**`check:architecture` 不强制** 你必须把某个文件放进某层子目录。脚本仍会 enforced：导入边界、preload 使用边界、业务组件 catalog、settings / component-library 规则、**整树样式主文件名唯一**、token 作用域等（以脚本输出为准）。
 
 - 页面只做路由、页面级组合和少量状态注入；长期业务逻辑必须收敛到 `features/**`、业务 hook 或业务组件
-- **页面导入**：若 `features/<feature>/index.ts` 或 `components/<layer>/index.ts` 已导出所需符号，路由页优先走 barrel（`@features/chat` / `@/features/chat`、`@components/shell` 等），避免 `.../hooks/...` 深路径零散传播
+- **页面导入**：若 `features/<feature>/index.ts` 或 `components/<layer>/index.ts` 已导出所需符号，路由页优先走 barrel（`@features/chat` / `@/features/chat`、`@components/shell` 等），避免 `.../hooks/...` 深路径零散传播；启动或 chunk 边界敏感的页面 hook 以 `check:architecture` 提示的 canonical import 为准
 - 基础控件放在 `components/ui/**`，不得引用 feature、preload 或业务 DTO
 - 跨页面复用的业务组件放在 `components/business/**`，可以接受 shared DTO 或 view model，但不得直接调用 preload
 - `components/business/**` 不得反向依赖 `components/chat`、`components/debug`、`components/settings`、`components/shell`、`features/**` 或 `pages/**`
+- `components/business/**` 不得复用 shell/debug/chat 这类上层样式文件；长期业务样式必须归档到 `styles/components/business/<domain>/**`
 - `components/settings/**` 只做 settings 页面壳、section 排版和表单/dialog 渲染；不得直接调用 preload IPC，必须走 `rendererIpc.<domain>` 对象表；不得直接读 `AppConfigProvider` / `useChatConfig`，不得承载 `useState / useEffect / useMemo / useCallback` 这类业务状态和 view model 组装
 - Settings 数据读取、配置写入、IPC 调用、错误归一化和业务组件 view model 统一放在 `hooks/settings/**`
 - `hooks/settings/**` 不得反向导入 `components/settings/**`；共享类型和展示模型放在 `components/business/<domain>` 或 hook-local helper 中
@@ -105,6 +106,7 @@
 - 大型聊天 hook 的发送链、确认链和失败回滚也必须优先拆成独立 action helper，不把 `setState + runtime + trace + error` 这类重复状态迁移长期堆在 hook 本体里
 - Chat 页面监听 custom event、跨窗口 draft handoff 或跨 feature action run 回写时，优先放进 `hooks/chat/**`、`features/chat/**` 或对应 feature hook，不把事件名、storage key 和 action lifecycle 直接散在页面里
 - `components/chat/**` 不直接调用 preload；browser page stage、composer 系统设置、message actions、file-change actions 等副作用必须进入 `hooks/chat/**` 或 `features/chat/**`
+- feature presentation 组件需要 IPC 时，优先经 feature hook、model adapter 或 `runtime/ipc/**` 接线；例如 Chat debug pane、Workbench Git diff preview 和 CodeMirror language service 不在 TSX 组件内直接 import `@/ipc`
 - Chat composer 的 draft state、selector view model、queued draft、submit action 和页面级控件协议优先收敛到 `hooks/chat/**` / `features/chat/**`，页面只把 composer surface 放进对应 pane
 - ChatInput 保持输入与展示组件定位，系统设置、权限跳转、持久化和跨窗口副作用必须进入 `hooks/chat/**` 或 feature action helper
 - Chat conversation state、browser workspace stage、live trace summary、scroll key 和 preflight toast 这类 page-adjacent view model / side effect 优先收敛到 `hooks/chat/**`，页面只保留布局选择和组件接线

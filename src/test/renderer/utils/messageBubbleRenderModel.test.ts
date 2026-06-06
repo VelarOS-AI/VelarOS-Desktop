@@ -194,6 +194,26 @@ test('processed activity disclosure label uses completed tool duration when avai
   assert.equal(getProcessedActivityDisclosureLabel([], 'zh-CN'), '已处理')
 })
 
+test('processed activity disclosure label uses goal completion summary when present', () => {
+  const blocks = [
+    createToolBlock('read_file', 'read-1', {
+      startedAt: 1000,
+      finishedAt: 2500,
+    }),
+  ]
+
+  assert.equal(
+    getProcessedActivityDisclosureLabel(blocks, 'zh-CN', {
+      goalCompletionSummary: {
+        durationMs: 93_000,
+        totalTokens: 12_345,
+        costUsd: 0.0789,
+      },
+    }),
+    '已完成目标 · 用时 1分33秒 · 12,345 tokens · ¥0.539'
+  )
+})
+
 test('visible text detection identifies final assistant summaries', () => {
   const messageSegments = buildMessageRenderSegments(
     buildToolRenderSegments([

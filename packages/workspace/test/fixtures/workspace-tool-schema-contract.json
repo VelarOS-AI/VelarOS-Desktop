@@ -59,6 +59,6 @@
     "validate",
     "rollback"
   ],
-  "bundleChars": 39999,
-  "bundleSha256": "935275285789449740432c6dad695e931a150437f37d12c2cfec2225cf0a2a50"
+  "bundleChars": 39992,
+  "bundleSha256": "547054ce6aec9977c2f30cd078c26d783a8d6d861a9c746b6f039252792be688"
 }

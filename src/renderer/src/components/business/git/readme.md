@@ -26,5 +26,6 @@ Feature and page code should not import from legacy `components/shell/WorkspaceG
 
 ## Visual Domain
 
-The current implementation uses `TopBar.module.css` because it was born in the shell.
+The current implementation owns its styles in
+`styles/components/business/git/WorkspaceGitControl.module.css`.
 Future editor-specific density should be added as a documented variant before workbench overrides the internals.

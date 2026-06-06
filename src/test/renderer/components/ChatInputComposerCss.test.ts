@@ -40,6 +40,7 @@ test('active composer chips use per-plugin accent colors instead of gray blue to
     ['office-latex-pdf', '#7c3aed'],
     ['widget', '#7c3aed'],
     ['permissions', '#dc2626'],
+    ['goal-mode', '#047857'],
   ] as const
 
   for (const [pluginId, accent] of expectedAccents) {

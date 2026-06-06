@@ -52,6 +52,7 @@ export interface ChatMessageRunMarker {
   detail: Nullable<string>
   turnCount: Nullable<number>
   turnKind: Nullable<ChatMessageRunMarkerTurnKind>
+  goalMode?: boolean
   timestamp: number
 }
 
@@ -317,6 +318,7 @@ export interface ChatSession {
   createdAt: number
   updatedAt: number
   autoMemoryEnabled: boolean
+  goalMode: boolean
   runProfile: RunProfileSelectionId
   permissionApprovalMode: SessionPermissionApprovalMode
   selectedProvider: Nullable<ChatProviderId>
@@ -370,6 +372,7 @@ export interface ChatComposerSubmission {
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   runProfile?: RunProfileSelectionId
+  goalMode?: boolean
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
@@ -395,6 +398,7 @@ export type StoredChatSession = Omit<
   | 'executionGraph'
   | 'workerThreads'
   | 'runProfile'
+  | 'goalMode'
 > & {
   kind?: ChatSessionKind
   titleManuallyEdited?: boolean
@@ -403,6 +407,7 @@ export type StoredChatSession = Omit<
   /** @deprecated legacy persisted tool-parameter field; current sessions derive this from runProfile. */
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
+  goalMode?: boolean
   turnContexts?: ChatTurnContextSnapshot[]
   workerThreads?: ChatWorkerThread[]
 }

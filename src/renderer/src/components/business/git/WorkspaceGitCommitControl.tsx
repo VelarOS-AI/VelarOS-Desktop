@@ -30,7 +30,7 @@ import { useGitCommitPanel } from './useGitCommitPanel'
 import { WorkspaceGitBranchMenu } from './WorkspaceGitBranchMenu'
 import { WorkspaceGitCreateBranchDialog } from './WorkspaceGitCreateBranchDialog'
 
-import styles from '@/styles/components/shell/TopBar.module.css'
+import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
 
 // ─── 类型 ───────────────────────────────────────────────────────────────────
 

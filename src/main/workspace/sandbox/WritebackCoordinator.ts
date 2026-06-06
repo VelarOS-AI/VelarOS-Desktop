@@ -1,9 +1,8 @@
-import { existsSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 import { AppError } from '@shared/error'
 
+import { storagePathExistsSync, writeStorageTextFile } from '../../storage/core/FileSystem'
 import { withTempScratchDir } from '../../storage/core/TempScratch'
 import { GitShadowSnapshotEngine } from '../snapshot/GitShadowSnapshotEngine'
 
@@ -110,7 +109,7 @@ class WorkspaceWritebackCoordinator {
     const conflicts: WorkspaceWritebackConflict[] = []
 
     for (const path of changedPaths) {
-      const baseHash = sandbox.baseFingerprint.pathHashes[path] ?? null
+      const baseHash = toNullable(sandbox.baseFingerprint.pathHashes[path])
       const sourceHash = await this.hashSourcePath(sandbox.sourceRoot, path)
       if (sourceHash !== baseHash) {
         conflicts.push({
@@ -127,7 +126,7 @@ class WorkspaceWritebackCoordinator {
 
   private async hashSourcePath(root: string, path: string): Promise<Nullable<string>> {
     const absolutePath = resolve(root, path)
-    if (!existsSync(absolutePath)) return null
+    if (!storagePathExistsSync(absolutePath)) return null
     const out = await this.git.tryRun(root, ['hash-object', '--no-filters', '--', path])
     return out?.trim() || null
   }
@@ -135,7 +134,7 @@ class WorkspaceWritebackCoordinator {
   private async applyDiff(root: string, diff: string): Promise<void> {
     await withTempScratchDir('velaros-sandbox-patch-', async (dir) => {
       const patchPath = join(dir, 'changes.patch')
-      await writeFile(patchPath, diff)
+      await writeStorageTextFile(patchPath, diff)
       await this.git.run(root, ['apply', '--binary', '--whitespace=nowarn', patchPath])
     })
   }

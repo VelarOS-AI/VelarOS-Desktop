@@ -191,6 +191,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     codingSignals?: LooseOptional<CodingContextSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
     promptFeatures?: AgentConfig['promptFeatures']
+    goalMode?: AgentConfig['goalMode']
     runProfile?: RunProfileId
     promptBudget?: LooseOptional<{
       profile: RunProfileId
@@ -331,8 +332,12 @@ class SoloStreamLoop<
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
+  private getSessionStateKey(sessionId: LooseOptional<string>): string {
+    return sessionId ?? '__default__'
+  }
+
   private getToolSpaceBootstrapStateKey(toolContext: TContext): string {
-    return toolContext.sessionId ?? '__default__'
+    return this.getSessionStateKey(toolContext.sessionId)
   }
 
   private getToolSpaceBootstrapState(toolContext: TContext): ToolSpaceBootstrapState {
@@ -344,7 +349,7 @@ class SoloStreamLoop<
   }
 
   private getToolAllocatorAdvisor(toolContext: TContext): SoloLoopToolAllocatorRuntimeAdvisor {
-    const key = toolContext.sessionId ?? '__default__'
+    const key = this.getSessionStateKey(toolContext.sessionId)
     const existing = this.toolAllocatorAdvisors.get(key)
     if (existing) return existing
     const created = this.createToolAllocatorAdvisor(key)
@@ -353,7 +358,7 @@ class SoloStreamLoop<
   }
 
   private getToolAllocator(toolContext: TContext): SessionToolAllocator {
-    const key = toolContext.sessionId ?? '__default__'
+    const key = this.getSessionStateKey(toolContext.sessionId)
     const existing = this.toolAllocators.get(key)
     if (existing) return existing
     const advisor = this.getToolAllocatorAdvisor(toolContext)
@@ -362,6 +367,14 @@ class SoloStreamLoop<
     })
     this.toolAllocators.set(key, created)
     return created
+  }
+
+  /** 清理指定会话在 loop 生命周期内缓存的工具空间和分配器状态。 */
+  public clearSession(sessionId: string): void {
+    const key = this.getSessionStateKey(sessionId)
+    this.toolSpaceBootstrapStates.delete(key)
+    this.toolAllocators.delete(key)
+    this.toolAllocatorAdvisors.delete(key)
   }
 
   /** 运行完整 solo loop，直到完成、失败、被中断、墙钟超时或触达隐藏步数熔断。 */
@@ -394,6 +407,7 @@ class SoloStreamLoop<
         hardCap: SoloLoopMaxTurnsHardCap,
         history: args.history,
         windDownInjected,
+        turnCapDisabled: args.config.goalMode === true,
         log: this.log,
       })
       windDownInjected = windDown.windDownInjected
@@ -484,6 +498,7 @@ class SoloStreamLoop<
         codingSignals,
         thinkingDepth: activeThinkingDepth,
         promptFeatures: args.config.promptFeatures,
+        goalMode: args.config.goalMode,
         runProfile,
         promptBudget,
       })
@@ -665,6 +680,7 @@ class SoloStreamLoop<
             windDownInjected,
             postWindDownTurns,
             hardCap: SoloLoopMaxTurnsHardCap,
+            turnCapDisabled: args.config.goalMode === true,
             events: args.events,
             log: this.log,
           })

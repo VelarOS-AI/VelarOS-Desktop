@@ -136,6 +136,7 @@ interface BuildRuntimePromptStateArgs {
   roleResolution: PromptStateRoleResolution
   messages: ModelMessage[]
   selectedPromptFeatures?: ChatPromptFeatureId[]
+  goalMode?: boolean
   thinkingDepth?: LooseOptional<ThinkingDepth>
   runProfile?: LooseOptional<RunProfileId>
 }
@@ -163,6 +164,7 @@ class PromptStateBuilder {
     roleResolution,
     messages,
     selectedPromptFeatures,
+    goalMode,
     thinkingDepth,
     runProfile,
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
@@ -299,6 +301,7 @@ class PromptStateBuilder {
       verificationStatus,
       canUpdatePlan,
       userRequestedPlan,
+      goalMode: goalMode === true,
       executionPlanPreview,
       activeContextArtifacts,
       activeContextGovernanceReport,

@@ -18,6 +18,7 @@ interface ComposerDraftSlice {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
+  goalMode: boolean
   selectedSkillIds: readonly string[]
 }
 
@@ -39,6 +40,7 @@ interface QueuedComposerDraftsLike {
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
+    goalMode: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId: Nullable<AgentSurfaceId>
@@ -62,6 +64,7 @@ interface SubmitComposerDraftFn {
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
+    goalMode: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -115,6 +118,7 @@ export function useChatPageComposerDraftInteractions({
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           runProfile: draft.runProfile,
+          goalMode: draft.goalMode,
           selectedSkillIds: draft.selectedSkillIds,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
           agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -137,6 +141,7 @@ export function useChatPageComposerDraftInteractions({
         orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         runProfile: draft.runProfile,
+        goalMode: draft.goalMode,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
         agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -182,6 +187,7 @@ export function useChatPageComposerDraftInteractions({
       orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
+      goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
@@ -198,6 +204,7 @@ export function useChatPageComposerDraftInteractions({
       orchestratorMode: item.orchestratorMode,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
+      goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,

@@ -12,10 +12,18 @@ export async function withTempScratchDir<T>(
   prefix: string,
   fn: (dir: string) => Promise<T>
 ): Promise<T> {
-  const dir = await mkdtemp(join(tmpdir(), prefix))
+  const dir = await createTempScratchDir(prefix)
   try {
     return await fn(dir)
   } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+    await removeTempScratchDir(dir)
   }
+}
+
+export async function createTempScratchDir(prefix: string): Promise<string> {
+  return mkdtemp(join(tmpdir(), prefix))
+}
+
+export async function removeTempScratchDir(dir: string): Promise<void> {
+  await rm(dir, { recursive: true, force: true }).catch(() => undefined)
 }

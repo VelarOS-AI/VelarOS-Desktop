@@ -84,6 +84,7 @@ const ThinkingTranslationMaxChars = 120_000
 class ChatService {
   private readonly log = Log.tag('ChatService')
   private readonly modelResolver = new AgentModelResolver()
+  private readonly pendingWrites = new Set<Promise<void>>()
 
   constructor(
     /** 执行生命周期：abort、provideInput、confirmation、pending 检测。 */
@@ -293,17 +294,20 @@ class ChatService {
    * 异步批量保存多会话 workspace payload（工具结果、serialized message 等）。
    * 任一会话失败则整批 Promise reject。
    */
-  public async handlePersistSessionWorkspacePayloads(
+  public handlePersistSessionWorkspacePayloads(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<void> {
-    const sessions = isArray(payload?.sessions) ? payload.sessions : []
-    await Promise.all(
-      sessions.map((session) =>
-        this.workspacePayloadStore.saveSessionPayloads(session, {
-          preserveContentAddressedToolResults: true,
-        })
+    const write = (async () => {
+      const sessions = isArray(payload?.sessions) ? payload.sessions : []
+      await Promise.all(
+        sessions.map((session) =>
+          this.workspacePayloadStore.saveSessionPayloads(session, {
+            preserveContentAddressedToolResults: true,
+          })
+        )
       )
-    )
+    })()
+    return this.trackPendingWrite(write)
   }
 
   /**
@@ -330,20 +334,24 @@ class ChatService {
 
   /**
    * shutdown 时等待飞行中的异步 payload 写入。
-   * 正常关窗路径已走 sendSync；此方法为异常退出兜底（双次 setImmediate）。
+   * 正常关窗路径已走 sendSync；此方法等待 ChatService 已启动的异步写入。
    */
   public async flushPendingWrites(): Promise<void> {
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    await new Promise<void>((resolve) => setImmediate(resolve))
+    while (this.pendingWrites.size > 0) {
+      await Promise.all([...this.pendingWrites])
+    }
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
 
   /** 异步保存单会话完整状态 snapshot/data。 */
-  public async handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
-    const input = payload.snapshot ?? payload.data
-    if (!input) return
-    await this.sessionStateStore.saveSession(payload.sessionId, input)
+  public handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
+    const write = (async () => {
+      const input = payload.snapshot ?? payload.data
+      if (!input) return
+      await this.sessionStateStore.saveSession(payload.sessionId, input)
+    })()
+    return this.trackPendingWrite(write)
   }
 
   /** 同步保存 session state（beforeunload sendSync）。 */
@@ -428,6 +436,19 @@ class ChatService {
     payload: ChatSessionSearchRequest
   ): Promise<ChatSessionSearchResponse> {
     return this.sessionSearchService.searchSessions(payload)
+  }
+
+  private trackPendingWrite(write: Promise<void>): Promise<void> {
+    this.pendingWrites.add(write)
+    write.then(
+      () => {
+        this.pendingWrites.delete(write)
+      },
+      () => {
+        this.pendingWrites.delete(write)
+      }
+    )
+    return write
   }
 }
 export { ChatService }

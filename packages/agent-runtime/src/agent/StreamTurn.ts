@@ -240,7 +240,6 @@ class StreamTurn {
           phase: 'stream',
           turn: args.turn,
           abortSignal: args.abortSignal,
-          allowRetryAfterVisibleOutput: true,
           hasVisibleOutput: () => turnState.hasVisibleOutput,
           hasToolUse: () => turnState.hasToolUse,
           onRetry: (error, attempt) => {

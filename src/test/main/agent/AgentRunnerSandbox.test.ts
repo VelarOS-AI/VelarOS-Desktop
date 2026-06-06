@@ -121,6 +121,7 @@ test('AgentRunner routes mutation-capable primary execution through a workspace 
             )
             return { status: 'completed' }
           },
+          clearSession: () => undefined,
         },
         queryLoop: { execute: async () => '' },
         primaryAgentProfile: {
@@ -263,6 +264,7 @@ test('AgentRunner blocks workspace sandbox writeback when latest edits are not v
             })
             return { status: 'completed' }
           },
+          clearSession: () => undefined,
         },
         queryLoop: { execute: async () => '' },
         primaryAgentProfile: {
@@ -371,6 +373,7 @@ test('AgentRunner cleans up a primary workspace sandbox when setup fails after c
         },
         primaryAgentStreamLoop: {
           execute: async () => ({ status: 'completed' }),
+          clearSession: () => undefined,
         },
         queryLoop: { execute: async () => '' },
         primaryAgentProfile: {
@@ -488,6 +491,7 @@ test('AgentRunner leaves primary execution in the project workspace unless the w
             loopSandboxId = toolContext.workspaceSandbox?.current?.id ?? null
             return { status: 'completed' }
           },
+          clearSession: () => undefined,
         },
         queryLoop: { execute: async () => '' },
         primaryAgentProfile: {
@@ -601,6 +605,7 @@ test('AgentRunner provides an independent host sandbox for primary execution and
             assert.equal(existsSync(hostSandboxRoot), true)
             return { status: 'completed' }
           },
+          clearSession: () => undefined,
         },
         queryLoop: { execute: async () => '' },
         primaryAgentProfile: {
@@ -702,6 +707,7 @@ test('AgentRunner gives query sub-agents a child host sandbox and cleans it up',
       },
       primaryAgentStreamLoop: {
         execute: async () => ({ status: 'completed' }),
+        clearSession: () => undefined,
       },
       queryLoop: {
         execute: async ({ parentCtx }: any) => {

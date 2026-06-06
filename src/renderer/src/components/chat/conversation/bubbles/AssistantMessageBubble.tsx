@@ -17,6 +17,7 @@ import {
   extractMessageText,
   getStreamingTextSegmentKey,
   getVisibleMessageBlocks,
+  type GoalCompletionActivitySummary,
   hasVisibleSegmentContent,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -73,6 +74,7 @@ export function AssistantMessageBubble({
   workspaceRoots = [],
   billingModel = null,
   runtimeCostContexts = [],
+  goalCompletionSummary = null,
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
@@ -99,6 +101,7 @@ export function AssistantMessageBubble({
     model: string
   }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
+  goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -213,6 +216,7 @@ export function AssistantMessageBubble({
             activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
+            goalCompletionSummary={goalCompletionSummary}
             activityTrailingElement={
               hasBrowserScreenshotGroup ? (
                 <BrowserScreenshotGroup

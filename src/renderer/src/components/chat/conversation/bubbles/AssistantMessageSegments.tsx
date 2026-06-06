@@ -12,6 +12,7 @@ import {
   hasStartedTextAfterSegment,
   hasStartedThinkingAfterSegment,
   hasStartedToolActivityAfterSegment,
+  type GoalCompletionActivitySummary,
   type MessageRenderSegment,
   shouldAutoCollapseThinkingSegment,
   shouldCollapseActivityGroupSegment,
@@ -45,6 +46,7 @@ export function AssistantMessageSegments({
   onResolveUserActionCard,
   onTranslateThinkingBlock,
   activityTrailingElement = null,
+  goalCompletionSummary = null,
 }: {
   messageRenderSegments: MessageRenderSegment[]
   isStreaming: boolean
@@ -67,6 +69,7 @@ export function AssistantMessageSegments({
     text: string
   }) => Promise<void>
   activityTrailingElement?: LooseOptional<ReactElement>
+  goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
 }): ReactElement {
   const { locale } = useI18n()
   const processedActivitySummaryBoundaryIndex =
@@ -201,7 +204,9 @@ export function AssistantMessageSegments({
           <ToolActivityDisclosure
             key={`processed-activity:${inlineActivityKey ?? renderedSegments.length}`}
             blocks={inlineActivityBlocks}
-            label={getProcessedActivityDisclosureLabel(inlineActivityBlocks, locale)}
+            label={getProcessedActivityDisclosureLabel(inlineActivityBlocks, locale, {
+              goalCompletionSummary,
+            })}
           >
             {segments}
           </ToolActivityDisclosure>
@@ -258,7 +263,9 @@ export function AssistantMessageSegments({
             <ToolActivityDisclosure
               key="processed-activity:summary"
               blocks={processedActivityBlocks}
-              label={getProcessedActivityDisclosureLabel(processedActivityBlocks, locale)}
+              label={getProcessedActivityDisclosureLabel(processedActivityBlocks, locale, {
+                goalCompletionSummary,
+              })}
             >
               {processedActivitySegments}
             </ToolActivityDisclosure>

@@ -42,6 +42,17 @@ function isProviderReplayToolCallBlock(block: ToolCallBlock): boolean {
   )
 }
 
+function withRuntimeMessageMetadata(
+  serialized: SerializedMessage,
+  message: ChatMessage
+): SerializedMessage {
+  const next: SerializedMessage = { ...serialized }
+  if (isPresent(message.id)) next.messageId = message.id
+  if (isPresent(message.runId)) next.runId = message.runId
+  if (isPresent(message.turnId)) next.turnId = message.turnId
+  return next
+}
+
 function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) => boolean): T[] {
   if (values.length < 2) return values
 
@@ -208,12 +219,9 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
 
 export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] {
   return messages.map((message): SerializedMessage => {
-    if (message.role === 'user' && message.serialized?.role === 'user') return {
-        ...message.serialized,
-        messageId: message.id,
-        runId: message.runId,
-        turnId: message.turnId,
-      }
+    if (message.role === 'user' && message.serialized?.role === 'user') {
+      return withRuntimeMessageMetadata(message.serialized, message)
+    }
 
     const textBlocks = normalizeTextBlocks(
       message.blocks
@@ -245,14 +253,13 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
         }))
     )
 
-    return {
-      messageId: message.id,
-      runId: message.runId,
-      turnId: message.turnId,
+    const serialized: SerializedMessage = {
       role: message.role,
       textBlocks,
       toolCalls,
     }
+    if (textBlocks.length <= 0 && toolCalls.length <= 0) return serialized
+    return withRuntimeMessageMetadata(serialized, message)
   })
 }
 

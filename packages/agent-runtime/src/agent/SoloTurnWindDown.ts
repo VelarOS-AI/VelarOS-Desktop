@@ -10,6 +10,7 @@ interface RunSoloTurnWindDownInput {
   hardCap: number
   history: ModelMessage[]
   windDownInjected: boolean
+  turnCapDisabled?: boolean
   log: Pick<ScopedLog, 'warn'>
 }
 
@@ -27,6 +28,8 @@ function buildSoloTurnCapWindDownReminder(): string {
 }
 
 function runSoloTurnWindDown(input: RunSoloTurnWindDownInput): SoloTurnWindDownResult {
+  if (input.turnCapDisabled) return { windDownInjected: input.windDownInjected, injected: false }
+
   const turnSoftCap = input.hardCap - AgentTurnCapWindDownMargin
   if (input.windDownInjected || input.turn < turnSoftCap) return { windDownInjected: input.windDownInjected, injected: false }
 

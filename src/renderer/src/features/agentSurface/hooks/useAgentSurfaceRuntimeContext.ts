@@ -22,6 +22,7 @@ type ChatRuntimePick = Pick<
   | 'stopStreaming'
   | 'currentSession'
   | 'setSessionAutoMemoryEnabled'
+  | 'setSessionGoalMode'
   | 'setSessionPermissionApprovalMode'
   | 'setSessionRunProfile'
   | 'setSessionModelSelection'

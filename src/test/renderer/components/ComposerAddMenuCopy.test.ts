@@ -28,6 +28,7 @@ function readComposerAddMenuSource(): string {
 }
 
 const HelpHintKeys = [
+  'chat.composerGoalModeHint',
   'chat.composerPlanModeHint',
   'chat.composerPermissionsHint',
   'chat.composerPluginsHint',
@@ -40,6 +41,14 @@ test('composer add menu wires help hints for the top-level capability rows', () 
   for (const key of HelpHintKeys) {
     assert.match(source, new RegExp(`help=\\{t\\('${key}'\\)\\}`, 'u'))
   }
+})
+
+test('composer add menu exposes goal mode as a top-level switch', () => {
+  const source = readComposerAddMenuSource()
+
+  assert.match(source, /case 'goal-mode':/u)
+  assert.match(source, /label=\{t\('chat\.composerGoalMode'\)\}/u)
+  assert.match(source, /updateGoalMode\(checked\)/u)
 })
 
 test('composer add menu help hints resolve in supported locales', () => {

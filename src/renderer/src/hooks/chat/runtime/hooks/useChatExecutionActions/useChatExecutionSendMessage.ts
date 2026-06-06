@@ -365,6 +365,7 @@ export function useChatExecutionSendMessage({
       provider: toOptionalProvider(currentSession.selectedProvider),
       thinkingDepth: runProfileDefaults?.thinkingDepth,
       autoMemoryEnabled: currentSession.autoMemoryEnabled,
+      goalMode: submission.goalMode ?? currentSession.goalMode,
       permissionApprovalMode: currentSession.permissionApprovalMode,
       model: currentSession.selectedModel || undefined,
       promptFeatures: submission.promptFeatures,

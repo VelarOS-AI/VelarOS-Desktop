@@ -93,6 +93,64 @@ function createExecutionEvent(index: number): ExecutionRecord['events'][number] 
   }
 }
 
+function createExecutionRecordForRetention(input: {
+  id: string
+  status: ExecutionRecord['status']
+  updatedAt: number
+}): ExecutionRecord {
+  const terminal = isTerminalExecutionStatus(input.status)
+  const base = createExecutionRecord()
+
+  return {
+    ...base,
+    id: input.id,
+    sourceSessionId: 'session-retention',
+    status: input.status,
+    createdAt: input.updatedAt - 100,
+    updatedAt: input.updatedAt,
+    awaitingConfirmation:
+      input.status === 'awaiting_confirmation'
+        ? {
+            message: '确认继续？',
+            askedAt: input.updatedAt - 10,
+          }
+        : null,
+    awaitingInput:
+      input.status === 'awaiting_input'
+        ? {
+            question: '需要补充输入？',
+            askedAt: input.updatedAt - 10,
+          }
+        : null,
+    error: input.status === 'failed' || input.status === 'aborted' ? '执行已结束' : null,
+    tasks: base.tasks.map((task) => ({
+      ...task,
+      status: input.status,
+      updatedAt: input.updatedAt,
+      startedAt: input.status === 'pending' ? null : input.updatedAt - 50,
+      completedAt: terminal ? input.updatedAt : null,
+      result: input.status === 'completed' ? '执行完成' : null,
+      error: input.status === 'failed' || input.status === 'aborted' ? '执行已结束' : null,
+      executionPlan: task.executionPlan.map((step) => ({
+        ...step,
+        status: terminal
+          ? input.status === 'completed'
+            ? 'completed'
+            : 'failed'
+          : input.status === 'pending'
+            ? 'pending'
+            : 'running',
+        updatedAt: input.updatedAt,
+      })),
+    })),
+    events: [],
+  }
+}
+
+function isTerminalExecutionStatus(status: ExecutionRecord['status']): boolean {
+  return status === 'aborted' || status === 'completed' || status === 'failed'
+}
+
 test('ExecutionStore persists records and recovers unfinished executions as aborted', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-store-'))
   const persistencePath = join(rootDir, 'execution-records.json')
@@ -144,6 +202,81 @@ test('ExecutionStore persists records and recovers unfinished executions as abor
       now: () => 3000,
     })
     assert.equal(thirdStore.require('execution-persisted').events.length, eventCount)
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ExecutionStore prunes oldest terminal records while keeping non-terminal records and persisted output bounded', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-store-'))
+  const persistencePath = join(rootDir, 'execution-records.json')
+
+  try {
+    const store = new ExecutionStore({
+      persist: true,
+      persistencePath,
+      recoverInterruptedExecutions: false,
+      recordRetentionLimit: 2,
+      now: () => 5000,
+    })
+
+    for (const execution of [
+      createExecutionRecordForRetention({
+        id: 'terminal-oldest',
+        status: 'completed',
+        updatedAt: 1000,
+      }),
+      createExecutionRecordForRetention({
+        id: 'terminal-middle',
+        status: 'failed',
+        updatedAt: 2000,
+      }),
+      createExecutionRecordForRetention({
+        id: 'active-running',
+        status: 'running',
+        updatedAt: 2500,
+      }),
+      createExecutionRecordForRetention({
+        id: 'active-awaiting-confirmation',
+        status: 'awaiting_confirmation',
+        updatedAt: 2600,
+      }),
+      createExecutionRecordForRetention({
+        id: 'active-awaiting-input',
+        status: 'awaiting_input',
+        updatedAt: 2700,
+      }),
+      createExecutionRecordForRetention({
+        id: 'terminal-newest',
+        status: 'aborted',
+        updatedAt: 3000,
+      }),
+    ]) {
+      store.save(execution)
+    }
+
+    assert.equal(store.get('terminal-oldest'), null)
+    assert.equal(store.require('terminal-middle').status, 'failed')
+    assert.equal(store.require('terminal-newest').status, 'aborted')
+    assert.equal(store.require('active-running').status, 'running')
+    assert.equal(store.require('active-awaiting-confirmation').status, 'awaiting_confirmation')
+    assert.equal(store.require('active-awaiting-input').status, 'awaiting_input')
+
+    await store.disposeAsync()
+
+    const persisted = JSON.parse(await readFile(persistencePath, 'utf-8')) as {
+      executions: ExecutionRecord[]
+    }
+    assert.deepEqual(
+      persisted.executions.map((execution) => execution.id).sort(),
+      [
+        'active-awaiting-confirmation',
+        'active-awaiting-input',
+        'active-running',
+        'terminal-middle',
+        'terminal-newest',
+      ]
+    )
   } finally {
     await rm(rootDir, { recursive: true, force: true })
   }

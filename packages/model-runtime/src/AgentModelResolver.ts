@@ -134,6 +134,7 @@ class AgentModelResolver {
         chatModelResolution.model,
         chatConfig.apiKey,
         chatConfig.baseURL,
+        chatConfig.thinkingDepth,
         chatConfig.runProfile,
         openRouterConfig,
         toNullable(chatRuntimeConfig?.adapter),
@@ -151,6 +152,7 @@ class AgentModelResolver {
         fallbackModel,
         fallback.apiKey,
         fallback.baseURL,
+        chatConfig.thinkingDepth,
         chatConfig.runProfile,
         openRouterConfig,
         toNullable(fallback.adapter),
@@ -171,6 +173,7 @@ class AgentModelResolver {
       chatModelResolution.model,
       chatConfig.apiKey,
       chatConfig.baseURL,
+      chatConfig.thinkingDepth,
       chatConfig.runProfile,
       openRouterConfig,
       toNullable(chatRuntimeConfig?.adapter),
@@ -298,6 +301,7 @@ class AgentModelResolver {
     model: string,
     apiKey: string,
     baseURL: string,
+    thinkingDepth: LooseOptional<ThinkingDepth>,
     runProfile: LooseOptional<RunProfileSelectionId>,
     openRouterConfig: OpenRouterRoutingConfig,
     adapter: LooseOptional<AgentProviderAdapterConfig>,
@@ -324,7 +328,8 @@ class AgentModelResolver {
       contextWindow,
       model: runtimeModel,
     })
-    const effectiveThinkingDepth = runProfilePolicy.defaults.thinkingDepth
+    const explicitThinkingDepth = toNullable(thinkingDepth)
+    const effectiveThinkingDepth = explicitThinkingDepth || runProfilePolicy.defaults.thinkingDepth
     const modelRequestOptions = this.mergeModelRequestOptions(
       resolvedModel.requestOptions,
       createThinkingDepthProviderOptions(providerId, runtimeModel, effectiveThinkingDepth)

@@ -8,7 +8,8 @@
 .root {
   --sticky-dock-safe-top: 0.5rem;
   --sticky-dock-pane-top-padding: 1.5rem;
-  --sticky-dock-trigger-size: 2.5rem;
+  --sticky-dock-toggle-size: 2.25rem;
+  --sticky-dock-toggle-right: max(1rem, var(--chat-input-content-pad-x, 1rem));
 
   position: sticky;
   top: var(--sticky-dock-safe-top);
@@ -56,7 +57,7 @@
 
 /* 收起：仅占拉手高度，避免 absolute bottom 无参照 */
 .curtain:not(.curtainOpen) {
-  min-height: var(--sticky-dock-trigger-size);
+  min-height: var(--sticky-dock-toggle-size);
   overflow: hidden;
 }
 
@@ -109,52 +110,57 @@
 
 .curtain.curtainOpen .fabricInner {
   transform: translate3d(0, 0, 0);
+  padding-right: calc(var(--sticky-dock-toggle-size) + 1rem);
 }
 
-.trigger {
+.detailToggle {
   position: absolute;
-  left: 50%;
-  right: auto;
-  top: -0.25rem;
+  right: var(--sticky-dock-toggle-right);
+  top: -0.125rem;
   bottom: auto;
   z-index: 2;
   @apply flex min-w-0 cursor-pointer items-center justify-center;
-  width: var(--sticky-dock-trigger-size);
-  height: var(--sticky-dock-trigger-size);
+  width: var(--sticky-dock-toggle-size);
+  height: var(--sticky-dock-toggle-size);
   padding: 0;
-  background: transparent;
+  color: var(--muted-foreground);
+  background: rgba(255, 255, 255, 0.76);
   border: none;
-  transform: translateX(-50%);
+  border-radius: 999px;
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.08),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.06);
   pointer-events: auto;
-  perspective: 640px;
-  perspective-origin: 50% 0%;
-  transition: top 0.82s cubic-bezier(0.22, 1, 0.4, 1);
-  will-change: top;
+  backdrop-filter: blur(18px) saturate(1.08);
+  -webkit-backdrop-filter: blur(18px) saturate(1.08);
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
 }
 
-.curtain.curtainOpen .trigger {
-  top: calc(100% - 0.25rem);
+.detailToggle:hover {
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 12px 28px rgba(15, 23, 42, 0.11),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.09);
 }
 
-.triggerCenter {
-  @apply relative flex shrink-0 items-center justify-center text-neutral-400;
-  width: var(--sticky-dock-trigger-size);
-  height: var(--sticky-dock-trigger-size);
-  margin: 0;
-  padding: 0;
+.detailToggle:active {
+  transform: scale(0.96);
 }
 
-.triggerFlip {
+.detailToggleIcon {
   @apply flex items-center justify-center;
-  transform: rotateX(0deg);
-  transform-origin: top center;
-  transform-style: preserve-3d;
-  transition: transform 0.82s cubic-bezier(0.22, 1, 0.4, 1);
+  transform: rotate(0deg);
+  transition: transform 0.18s ease;
   will-change: transform;
 }
 
-.triggerFlipOpen {
-  transform: rotateX(180deg);
+.detailToggleIconOpen {
+  transform: rotate(180deg);
 }
 
 .chevronGlyph {
@@ -184,10 +190,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .trigger,
+  .detailToggle,
   .fabricClip,
   .fabricInner,
-  .triggerFlip {
+  .detailToggleIcon {
     transition-duration: 0.01ms;
   }
 }

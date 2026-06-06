@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 
 import { DefaultCodeIntelligenceConfig } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { AppError } from '@shared/error'
 
@@ -19,38 +20,44 @@ const codeGraphCliRunner: CodeGraphCliRunner = (launch, args, cwd, timeoutMs = 3
 
     const stdoutChunks: Buffer[] = []
     const stderrChunks: Buffer[] = []
+    const timers = new TimerScope({ name: 'CodeGraphCliRunner' })
     let settled = false
 
-    const timer =
-      timeoutMs > 0
-        ? setTimeout(() => {
-            if (!settled) {
-              settled = true
-              child.kill('SIGTERM')
-              reject(new AppError('TIMEOUT', `CodeGraph CLI 超时（${timeoutMs}ms）`))
-            }
-          }, timeoutMs)
-        : null
+    const settle = (finish: () => void): void => {
+      if (settled) return
+
+      settled = true
+      timers.dispose()
+      finish()
+    }
+
+    if (timeoutMs > 0) {
+      timers.after(
+        timeoutMs,
+        () => {
+          settle(() => {
+            child.kill('SIGTERM')
+            reject(new AppError('TIMEOUT', `CodeGraph CLI 超时（${timeoutMs}ms）`))
+          })
+        },
+        { label: 'codegraph-cli-timeout', unref: true }
+      )
+    }
 
     child.stdout.on('data', (chunk) => stdoutChunks.push(Buffer.from(chunk)))
     child.stderr.on('data', (chunk) => stderrChunks.push(Buffer.from(chunk)))
 
     child.on('error', (error) => {
-      if (!settled) {
-        settled = true
-        if (timer) clearTimeout(timer)
-        reject(error)
-      }
+      settle(() => reject(error))
     })
 
     child.on('close', (exitCode) => {
-      if (settled) return
-      settled = true
-      if (timer) clearTimeout(timer)
-      resolvePromise({
-        exitCode: exitCode ?? 1,
-        stdout: Buffer.concat(stdoutChunks).toString('utf-8'),
-        stderr: Buffer.concat(stderrChunks).toString('utf-8'),
+      settle(() => {
+        resolvePromise({
+          exitCode: exitCode ?? 1,
+          stdout: Buffer.concat(stdoutChunks).toString('utf-8'),
+          stderr: Buffer.concat(stderrChunks).toString('utf-8'),
+        })
       })
     })
   })

@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -14,6 +17,12 @@ import { AppError } from '@velaros/core/error'
 import type { ModelAdapterConfig } from '@velaros/model-runtime'
 
 import { UserJsModelAdapter } from '../../../../packages/model-runtime/src/UserJsModelAdapter'
+
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+const UserJsModelAdapterSourcePath = resolve(
+  RootDir,
+  'packages/model-runtime/src/UserJsModelAdapter.ts'
+)
 
 function createAdapter(): UserJsModelAdapter {
   return new UserJsModelAdapter(['custom'])
@@ -47,6 +56,16 @@ function captureError(fn: () => void): unknown {
 
   assert.fail('Missing expected exception.')
 }
+
+test('custom JS adapter console shim routes through the runtime log pipeline', () => {
+  const source = readFileSync(UserJsModelAdapterSourcePath, 'utf8')
+
+  assert.doesNotMatch(
+    source,
+    /createSafeCallable\(console\.(?:debug|error|info|log|warn)\.bind\(console\)\)/
+  )
+  assert.match(source, /logRuntime\.tag\('UserJsModelAdapter\.console'\)/)
+})
 
 test('custom JS adapter source cannot read process from the main process', () => {
   const adapter = createAdapter()

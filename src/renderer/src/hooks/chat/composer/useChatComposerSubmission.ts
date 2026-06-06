@@ -31,6 +31,7 @@ interface SubmitComposerDraftInput {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
+  goalMode: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -41,10 +42,14 @@ interface UseChatComposerSubmissionOptions {
   clearPreflightNotice: () => void
   locale: AppLocale
   onWorkbenchActionDispatched: (actionRunId: string) => void
-  resolvePromptFeaturesBeforeSend?: (input: {
+  resolveComposerOptionsBeforeSend?: (input: {
     input: string
     promptFeatures: ChatPromptFeatureId[]
-  }) => Promise<ChatPromptFeatureId[]>
+    goalMode: boolean
+  }) => Promise<{
+    promptFeatures: ChatPromptFeatureId[]
+    goalMode: boolean
+  }>
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
   validateBeforeSend: () => Promise<boolean>
 }
@@ -126,7 +131,7 @@ export function useChatComposerSubmission({
   clearPreflightNotice,
   locale,
   onWorkbenchActionDispatched,
-  resolvePromptFeaturesBeforeSend,
+  resolveComposerOptionsBeforeSend,
   sendMessage,
   validateBeforeSend,
 }: UseChatComposerSubmissionOptions): UseChatComposerSubmissionReturn {
@@ -134,7 +139,7 @@ export function useChatComposerSubmission({
   const message = useGlobalMessage()
   const messageLatest = useLatest(message)
   const onWorkbenchActionDispatchedLatest = useLatest(onWorkbenchActionDispatched)
-  const resolvePromptFeaturesBeforeSendLatest = useLatest(resolvePromptFeaturesBeforeSend)
+  const resolveComposerOptionsBeforeSendLatest = useLatest(resolveComposerOptionsBeforeSend)
   const sendMessageLatest = useLatest(sendMessage)
   const validateBeforeSendLatest = useLatest(validateBeforeSend)
 
@@ -158,6 +163,7 @@ export function useChatComposerSubmission({
       orchestratorMode,
       promptFeatures,
       runProfile,
+      goalMode,
       selectedSkillIds,
       workbenchActionRunId,
       agentSurfaceId,
@@ -194,6 +200,7 @@ export function useChatComposerSubmission({
         orchestratorMode,
         promptFeatures,
         runProfile,
+        goalMode,
         selectedSkillIds: [...selectedSkillIds],
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),
@@ -209,16 +216,18 @@ export function useChatComposerSubmission({
       const canProceed = await validateBeforeSendLatest.current()
       if (!canProceed) return false
 
-      const resolvedPromptFeatures =
-        (await resolvePromptFeaturesBeforeSendLatest.current?.({
+      const resolvedOptions =
+        (await resolveComposerOptionsBeforeSendLatest.current?.({
           input,
           promptFeatures,
-        })) ?? promptFeatures
+          goalMode,
+        })) ?? { promptFeatures, goalMode }
 
       clearPreflightNoticeLatest.current()
       await sendMessageLatest.current({
         ...submission,
-        promptFeatures: resolvedPromptFeatures,
+        promptFeatures: resolvedOptions.promptFeatures,
+        goalMode: resolvedOptions.goalMode,
       })
       if (workbenchActionRunId) {
         onWorkbenchActionDispatchedLatest.current(workbenchActionRunId)

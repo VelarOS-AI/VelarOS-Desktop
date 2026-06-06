@@ -1,3 +1,4 @@
+export { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
 export { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 export {
   useChatPageSurface,

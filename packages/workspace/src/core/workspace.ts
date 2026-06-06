@@ -43,14 +43,15 @@ function resolveEvidenceTargetRange(
 ): Range | undefined {
   if (storedTarget?.range) return storedTarget.range;
   if (!inputRange || !isPresent(inputRange.startLine) || !isPresent(inputRange.endLine)) return undefined;
-  return {
+  const range: Range = {
     startLine: inputRange.startLine,
     endLine: inputRange.endLine,
-    startColumn: inputRange.startColumn,
-    endColumn: inputRange.endColumn,
-    startOffset: inputRange.startOffset,
-    endOffset: inputRange.endOffset,
   };
+  if (isPresent(inputRange.startColumn)) range.startColumn = inputRange.startColumn;
+  if (isPresent(inputRange.endColumn)) range.endColumn = inputRange.endColumn;
+  if (isPresent(inputRange.startOffset)) range.startOffset = inputRange.startOffset;
+  if (isPresent(inputRange.endOffset)) range.endOffset = inputRange.endOffset;
+  return range;
 }
 
 /** 创建工作区内核的配置；每个内核都锚定在一个根目录下。 */
@@ -311,7 +312,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   /** 返回单个路径的轻量状态信息和建议读取范围。 */
   public async stat(input: FileStatInput): Promise<FileStatResult> {
-    const access = await this.store.authorize(input.path, "read", "读取", { skipFileFilter: true });
+    const access = await this.store.authorize(input.path, "read", "读取");
     const authorizedInput = { ...input, path: access.rel };
     await this.decide("read", [access.rel], authorizedInput);
     return this.store.stat(authorizedInput, { skipFileFilter: true });
@@ -321,7 +322,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   public async read(input: ReadInput): Promise<ReadResult> {
     await this.hooks.emit("BeforeRead", this, input);
     const processed = await this.pipelines.run("read.input", input, this);
-    const access = await this.store.authorize(processed.path, "read", "读取", { skipFileFilter: true });
+    const access = await this.store.authorize(processed.path, "read", "读取");
     const authorizedInput = { ...processed, path: access.rel };
     await this.decide("read", [access.rel], authorizedInput);
     let result = await this.store.read(authorizedInput, { skipFileFilter: true });

@@ -99,9 +99,11 @@ export interface ChatInputOrchestratorControl {
 
 export interface ChatInputExecutionControl {
   autoMemoryEnabled?: boolean
+  goalMode?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
   onAutoMemoryEnabledChange?: (enabled: boolean) => void
+  onGoalModeChange?: (enabled: boolean) => void
 }
 
 export interface ChatInputFeaturesControl {
@@ -225,9 +227,11 @@ export function ChatInput({
   } = control.orchestrator ?? {}
   const {
     autoMemoryEnabled = true,
+    goalMode = false,
     permissionApprovalMode = 'low-risk',
     onPermissionApprovalModeChange,
     onAutoMemoryEnabledChange,
+    onGoalModeChange,
   } = control.execution ?? {}
   const {
     runProfile = 'auto',
@@ -461,6 +465,7 @@ export function ChatInput({
     hasOrchestratorControl ||
     !!onPermissionApprovalModeChange ||
     !!onAutoMemoryEnabledChange ||
+    !!onGoalModeChange ||
     !!onRunProfileChange ||
     !!onBrowserControlModeChange ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
@@ -582,11 +587,16 @@ export function ChatInput({
   }
   const composerAddMenuExecutionInput = {
     hasAutoMemoryControl: !!onAutoMemoryEnabledChange,
+    hasGoalModeControl: !!onGoalModeChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
     autoMemoryEnabled,
+    goalMode,
     permissionApprovalMode,
     updateAutoMemoryEnabled: (enabled: boolean) => {
       onAutoMemoryEnabledChange?.(enabled)
+    },
+    updateGoalMode: (enabled: boolean) => {
+      onGoalModeChange?.(enabled)
     },
     updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => {
       onPermissionApprovalModeChange?.(mode)
@@ -716,6 +726,9 @@ export function ChatInput({
           canTogglePlanFeature={!!onPromptFeaturesChange}
           planModeActive={selectedPromptFeatures.has('plan')}
           onClearPlanMode={() => updatePromptFeature('plan', false)}
+          canToggleGoalMode={!!onGoalModeChange}
+          goalModeActive={goalMode}
+          onClearGoalMode={() => onGoalModeChange?.(false)}
           isOrchestratorModeActive={isOrchestratorModeActive}
           showAutoMemoryChip={!!onAutoMemoryEnabledChange}
           autoMemoryEnabled={autoMemoryEnabled}

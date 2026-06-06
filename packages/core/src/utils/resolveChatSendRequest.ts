@@ -17,6 +17,7 @@ interface ResolvedChatSendRequestOptions {
   runProfile: NonNullable<ChatSendRequest['runProfile']>
   requestedOrchestratorMode: NonNullable<ChatSendRequest['orchestratorMode']>
   promptFeatures: NonNullable<ChatSendRequest['promptFeatures']>
+  goalMode: boolean
 }
 
 /** 解析 chat:send 可选强类型字段：缺省走默认，存在但非法则抛 VALIDATION。 */
@@ -46,6 +47,7 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
       request.promptFeatures,
       'ChatSendRequest.promptFeatures'
     ),
+    goalMode: request.goalMode === true,
   }
 }
 

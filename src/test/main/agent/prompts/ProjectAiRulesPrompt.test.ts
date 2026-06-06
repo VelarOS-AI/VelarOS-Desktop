@@ -59,6 +59,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     verificationStatus: '无',
     canUpdatePlan: true,
     userRequestedPlan: false,
+    goalMode: false,
     selectedPromptFeatureLabels: [],
     autoPromptFeatureLabels: [],
     executionPlanPreview: null,

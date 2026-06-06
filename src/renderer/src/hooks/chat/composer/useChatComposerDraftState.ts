@@ -21,6 +21,7 @@ interface ComposerDraftState {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
+  goalMode: boolean
   selection: Nullable<ChatInputSelectionRange>
   selectedSkillIds: string[]
 }
@@ -32,6 +33,7 @@ interface ComposerQueuedDraftLike {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
+  goalMode: boolean
   selectedSkillIds: string[]
   value: string
 }
@@ -39,6 +41,7 @@ interface ComposerQueuedDraftLike {
 interface UseChatComposerDraftStateOptions {
   canUseOrchestrator: boolean
   defaultRunProfile: RunProfileSelectionId
+  defaultGoalMode: boolean
   enabledSkillIds: string[]
   isAwaitingInput: boolean
   sessionId: string
@@ -60,6 +63,7 @@ interface UseChatComposerDraftStateReturn {
   setOrchestratorMode: (mode: CodingOrchestratorMode) => void
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setRunProfile: (profile: RunProfileSelectionId) => void
+  setGoalMode: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setSelectedSkillIds: (selectedSkillIds: string[]) => void
 }
@@ -98,6 +102,7 @@ function normalizeBrowserElementSelections(
 
 function createEmptyComposerDraftState(input: {
   runProfile?: RunProfileSelectionId
+  goalMode?: boolean
 } = {}): ComposerDraftState {
   return {
     input: '',
@@ -107,6 +112,7 @@ function createEmptyComposerDraftState(input: {
     orchestratorMode: 'off',
     promptFeatures: [],
     runProfile: input.runProfile ?? DefaultRunProfileSelectionId,
+    goalMode: input.goalMode === true,
     selection: null,
     selectedSkillIds: [],
   }
@@ -138,6 +144,7 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
 export function useChatComposerDraftState({
   canUseOrchestrator,
   defaultRunProfile,
+  defaultGoalMode,
   enabledSkillIds,
   isAwaitingInput,
   sessionId,
@@ -150,8 +157,9 @@ export function useChatComposerDraftState({
       draftsBySession[sessionId] ??
       createEmptyComposerDraftState({
         runProfile: defaultRunProfile,
+        goalMode: defaultGoalMode,
       }),
-    [defaultRunProfile, draftsBySession, sessionId]
+    [defaultGoalMode, defaultRunProfile, draftsBySession, sessionId]
   )
 
   const setDraft = useCallback(
@@ -165,6 +173,7 @@ export function useChatComposerDraftState({
           composerDraftsBySessionCache[sessionId] ??
           createEmptyComposerDraftState({
             runProfile: defaultRunProfile,
+            goalMode: defaultGoalMode,
           })
         const nextPatch = isFunction(updater) ? updater(previousDraft) : updater
         const nextDraft = normalizeComposerDraftState({
@@ -180,7 +189,7 @@ export function useChatComposerDraftState({
         return nextDraftsBySession
       })
     },
-    [defaultRunProfile, sessionId]
+    [defaultGoalMode, defaultRunProfile, sessionId]
   )
 
   const appendPrompt = useCallback(
@@ -275,6 +284,7 @@ export function useChatComposerDraftState({
           orchestratorMode: item.orchestratorMode === 'on' ? 'on' : previous.orchestratorMode,
           promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
           runProfile: item.runProfile,
+          goalMode: previous.goalMode || item.goalMode,
           selection: {
             start: input.length,
             end: input.length,
@@ -318,6 +328,12 @@ export function useChatComposerDraftState({
   const setRunProfile = useCallback(
     (runProfile: RunProfileSelectionId): void => {
       setDraft({ runProfile })
+    },
+    [setDraft]
+  )
+  const setGoalMode = useCallback(
+    (goalMode: boolean): void => {
+      setDraft({ goalMode })
     },
     [setDraft]
   )
@@ -370,6 +386,7 @@ export function useChatComposerDraftState({
     setOrchestratorMode,
     setPromptFeatures,
     setRunProfile,
+    setGoalMode,
     setSelection,
     setSelectedSkillIds,
   }

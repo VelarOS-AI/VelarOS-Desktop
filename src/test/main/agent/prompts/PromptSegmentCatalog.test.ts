@@ -109,6 +109,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     verificationStatus: '无',
     canUpdatePlan: true,
     userRequestedPlan: false,
+    goalMode: false,
     selectedPromptFeatureLabels: [],
     autoPromptFeatureLabels: [],
     executionPlanPreview: null,
@@ -182,6 +183,19 @@ test('createRuntimePromptSegments injects global visible execution and closure g
     .dynamicParts.find((part) => part.id === 'runtime.visible-execution-closure')
 
   assert.ok(devWorkbenchSegment)
+})
+
+test('createRuntimePromptSegments injects goal mode completion guidance when enabled', () => {
+  const registry = new PromptRegistry(createRuntimePromptSegments(createSnapshot({ goalMode: true })))
+  const segment = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.goal-mode')
+
+  assert.ok(segment)
+  assert.match(segment.text, /目标模式/)
+  assert.match(segment.text, /不要因为时间或步数预算提前收尾/)
+  assert.match(segment.text, /目标已完成/)
+  assert.match(segment.text, /明确阻塞/)
 })
 
 test('createRuntimePromptSegments keeps visible closure guidance for pure chat sessions', () => {

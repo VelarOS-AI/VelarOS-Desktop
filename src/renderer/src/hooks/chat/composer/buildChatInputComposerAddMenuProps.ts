@@ -24,8 +24,10 @@ export interface ChatInputComposerAddMenuBridgeInput {
   onSelectFilesClick: () => void
   hasOrchestratorControl: boolean
   hasAutoMemoryControl: boolean
+  hasGoalModeControl: boolean
   hasPermissionControl: boolean
   autoMemoryEnabled: boolean
+  goalMode: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   canChooseRunProfile: boolean
   runProfile: RunProfileSelectionId
@@ -45,6 +47,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   updatePermissionApprovalMode: ComposerAddMenuProps['execution']['updatePermissionApprovalMode']
   updateRunProfile: ComposerAddMenuProps['runProfile']['updateRunProfile']
   updateAutoMemoryEnabled: ComposerAddMenuProps['execution']['updateAutoMemoryEnabled']
+  updateGoalMode: ComposerAddMenuProps['execution']['updateGoalMode']
   updateBrowserControlMode: ComposerAddMenuProps['features']['updateBrowserControlMode']
   updatePromptFeature: ComposerAddMenuProps['features']['updatePromptFeature']
   updatePromptFeatureGroup: ComposerAddMenuProps['features']['updatePromptFeatureGroup']
@@ -80,6 +83,7 @@ export function buildChatInputComposerAddMenuProps(
     execution: {
       ...input,
       showAutoMemoryControl: input.hasAutoMemoryControl,
+      showGoalModeControl: input.hasGoalModeControl,
       showPermissionControl: input.hasPermissionControl,
     },
     runProfile: {

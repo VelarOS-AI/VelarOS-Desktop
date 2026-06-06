@@ -816,6 +816,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       ...resolveStoredChatSessionFields({
         kind: stored.kind,
         autoMemoryEnabled: stored.autoMemoryEnabled,
+        goalMode: stored.goalMode,
         runProfile: stored.runProfile,
         permissionApprovalMode: stored.permissionApprovalMode,
       }),

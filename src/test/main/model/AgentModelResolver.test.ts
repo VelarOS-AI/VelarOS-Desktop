@@ -36,7 +36,6 @@ test('AgentModelResolver derives provider reasoning from auto run profile before
       model: 'claude-sonnet-4-6',
       apiKey: 'test-key',
       baseURL: '',
-      thinkingDepth: 'balanced',
       runProfile: 'auto',
     },
     {
@@ -52,6 +51,33 @@ test('AgentModelResolver derives provider reasoning from auto run profile before
   assert.equal(runtime.runProfilePolicy?.profile, 'expanded')
   assert.equal(runtime.runProfilePolicy?.defaults.thinkingDepth, 'deep')
   assert.equal(anthropicOptions?.effort, 'high')
+})
+
+test('AgentModelResolver honors explicit thinking depth over run profile defaults', async () => {
+  const resolver = new AgentModelResolver()
+
+  const runtime = await resolver.resolve(
+    {
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-6',
+      apiKey: 'test-key',
+      baseURL: '',
+      thinkingDepth: 'fast',
+      runProfile: 'expanded',
+    },
+    {
+      providerRuntimeConfigs: DefaultSystemConfig.providerRuntimeConfigs,
+      openRouter: DefaultSystemConfig.openRouter,
+    }
+  )
+
+  const anthropicOptions = runtime.modelRequestOptions?.providerOptions?.anthropic as
+    | { effort?: string }
+    | undefined
+
+  assert.equal(runtime.runProfilePolicy?.profile, 'expanded')
+  assert.equal(runtime.runProfilePolicy?.defaults.thinkingDepth, 'deep')
+  assert.equal(anthropicOptions?.effort, 'low')
 })
 
 test('AgentModelResolver traces provider-pool fallback when current chat provider is unavailable', async () => {

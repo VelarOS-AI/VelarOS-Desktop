@@ -66,6 +66,24 @@ test('runSoloTurnWindDown stays idle before the soft cap', () => {
   assert.deepEqual(logs, [])
 })
 
+test('runSoloTurnWindDown stays idle when turn cap is disabled', () => {
+  const history: ModelMessage[] = [user('继续')]
+  const { log, logs } = logSink()
+
+  const result = runSoloTurnWindDown({
+    turn: 1_000,
+    hardCap: 150,
+    history,
+    windDownInjected: false,
+    turnCapDisabled: true,
+    log,
+  })
+
+  assert.deepEqual(result, { windDownInjected: false, injected: false })
+  assert.equal(history.length, 1)
+  assert.deepEqual(logs, [])
+})
+
 test('runSoloTurnWindDown does not inject the reminder twice', () => {
   const history: ModelMessage[] = [user('继续')]
   const { log, logs } = logSink()

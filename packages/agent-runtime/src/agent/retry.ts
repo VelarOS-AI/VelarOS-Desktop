@@ -95,7 +95,6 @@ interface ConnectionRetryOptions {
   phase: 'stream' | 'query'
   turn: Nullable<number>
   abortSignal: AbortSignal
-  allowRetryAfterVisibleOutput?: boolean
   hasVisibleOutput?: () => boolean
   hasToolUse?: () => boolean
   onRetry?: (error: AppError, attempt: number) => void
@@ -112,7 +111,7 @@ interface ConnectionRetryOptions {
  *  - 中断信号未触发；
  *  - 错误不是中断或取消；
  *  - 重试次数 ≤ MaxConnectionRetryAttempts（5 次）；
- *  - 当前轮次还没有可见输出或工具调用（参数校验失败例外，可能是流被截断）；
+ *  - 当前轮次还没有可见输出或工具调用；
  *  - 错误指纹不命中显式的非连接错误，例如鉴权、计费、配额和上下文长度；
  *  - 错误命中网络相关的错误码或关键词。
  *
@@ -158,7 +157,6 @@ class RetryPolicy {
     attempt: number,
     options: {
       abortSignal: AbortSignal
-      allowRetryAfterVisibleOutput?: boolean
       hasVisibleOutput?: () => boolean
       hasToolUse?: () => boolean
     }
@@ -170,18 +168,10 @@ class RetryPolicy {
 
     if (attempt > MaxConnectionRetryAttempts) return false
 
-    // 工具参数结构失败可能来自被截断的流，因此旧启发式允许已有可见输出后继续重试。
-    // 但工具调用一旦已经写入模型历史，重放流就会复制工具调用条目并破坏对话。
-    // 所以不论是否存在校验失败，`hasToolUse` 检查都优先。
+    // 可见输出或工具调用已经发给 UI/历史后，重放流会复制 delta 或工具调用条目。
+    // 因此连接重试只允许发生在本轮尚未产生任何可见副作用之前。
     if (options.hasToolUse?.()) return false
-
-    const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
-
-    if (
-      !isArgsValidationFailure &&
-      !options.allowRetryAfterVisibleOutput &&
-      !!options.hasVisibleOutput?.()
-    ) return false
+    if (options.hasVisibleOutput?.()) return false
 
     if (
       this.hasExplicitNonConnectionApiFailure(error) ||

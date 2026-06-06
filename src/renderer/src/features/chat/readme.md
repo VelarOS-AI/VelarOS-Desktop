@@ -11,6 +11,10 @@ stateful to live in `pages/ChatPage.tsx`.
 - `ChatSessionPaneSurface`: composes the composer with the conversation surface.
 - `ChatConversationSurface`: switches between landing state, lazy conversation pane
   and loading skeleton.
+- `ChatDebugPaneSurface`: renders the developer-only context diagnostics and
+  active-context governance surface; `useChatDebugPaneModel` owns the IPC wiring.
+- `BrowserElementPickerButton`: exposes the browser element picker affordance
+  through the feature barrel so `ChatPage` does not deep-import chat chrome.
 - `useChatPageComposerSurface`: owns the ChatPage composer control contract,
   queued draft submission, preflight send path and workbench action bridge wiring.
 - `ChatManualSmokeTestConfig`: debug-only manual smoke prompt registry consumed by
@@ -37,8 +41,10 @@ or update one entry in `ChatManualSmokeTestConfig`.
 
 ## Rules
 
-- `ChatPage` may consume `features/chat/**` surfaces and chat hooks, but must not
-  import `components/chat/**` directly.
+- `ChatPage` consumes long-lived surfaces through the feature barrel, but must
+  not import `components/chat/**` directly. Startup-sensitive hooks such as
+  `useChatPageSurface` keep the canonical path required by `check:architecture`
+  to avoid barrel chunk cycles.
 - `components/chat/**` stays focused on rendering local chat primitives and must
   not know page-level browser/window composition or call preload APIs directly.
 - Renderer-only side effects for chat message actions, system tool installs and

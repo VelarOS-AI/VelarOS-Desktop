@@ -56,6 +56,7 @@ interface BuildSystemPromptArgs {
   codingSignals: Nullable<CodingContextSignals>
   /** 用户选择的提示词特性。 */
   promptFeatures?: ChatPromptFeatureId[]
+  goalMode?: boolean
   /** 本次请求使用的运行策略。 */
   thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
   runProfile?: LooseOptional<RunProfileId>
@@ -104,6 +105,7 @@ class RunContext {
     identity,
     codingSignals,
     promptFeatures,
+    goalMode,
     thinkingDepth,
     runProfile,
     promptBudget,
@@ -126,6 +128,7 @@ class RunContext {
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
+      goalMode,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
     })
@@ -234,6 +237,7 @@ class RunContext {
     toolContext,
     codingSignals,
     promptFeatures,
+    goalMode,
     thinkingDepth,
     runProfile,
     promptBudget,
@@ -246,6 +250,7 @@ class RunContext {
     codingSignals?: LooseOptional<CodingContextSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
     promptFeatures?: ChatPromptFeatureId[]
+    goalMode?: boolean
     runProfile?: LooseOptional<RunProfileId>
     promptBudget?: LooseOptional<{
       profile: RunProfileId
@@ -269,6 +274,7 @@ class RunContext {
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
+      goalMode,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
     })

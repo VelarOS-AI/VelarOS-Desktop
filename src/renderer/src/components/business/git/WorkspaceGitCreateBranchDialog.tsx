@@ -15,7 +15,7 @@ import {
 import { type SystemWorkspaceGitSummary, type WorkspaceGitBranch } from '@shared/types'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/shell/TopBar.module.css'
+import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

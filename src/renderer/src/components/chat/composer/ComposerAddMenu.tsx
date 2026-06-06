@@ -13,6 +13,7 @@ import {
   QuestionMarkIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
+  TargetIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -137,11 +138,14 @@ export interface ComposerAddMenuOrchestratorProps {
 
 export interface ComposerAddMenuExecutionProps {
   showAutoMemoryControl: boolean
+  showGoalModeControl: boolean
   showPermissionControl: boolean
   autoMemoryEnabled: boolean
+  goalMode: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => void
   updateAutoMemoryEnabled: (enabled: boolean) => void
+  updateGoalMode: (enabled: boolean) => void
 }
 
 export interface ComposerAddMenuRunProfileProps {
@@ -196,11 +200,14 @@ export function ComposerAddMenu({
   attachments: { showAddFilesItem, onSelectFilesClick },
   execution: {
     showAutoMemoryControl,
+    showGoalModeControl,
     showPermissionControl,
     autoMemoryEnabled,
+    goalMode,
     permissionApprovalMode,
     updatePermissionApprovalMode,
     updateAutoMemoryEnabled,
+    updateGoalMode,
   },
   runProfile: {
     showRunProfileControl,
@@ -366,6 +373,30 @@ export function ComposerAddMenu({
                       checked={selectedPromptFeatures.has('plan')}
                       disabled={disabled}
                       onCheckedChange={(checked) => updatePromptFeature('plan', checked)}
+                      className={styles.composerMenuSwitch}
+                    />
+                  </div>
+                ) : null
+              case 'goal-mode':
+                return showGoalModeControl ? (
+                  <div
+                    {...menu.getLeafItemProps<HTMLDivElement>({
+                      className: menu.classes.item,
+                    })}
+                    data-plugin-id="goal-mode"
+                    data-selected={optionalWhenLazy(goalMode, () => 'true')}
+                  >
+                    <TargetIcon size={14} />
+                    <ComposerMenuItemBody
+                      label={t('chat.composerGoalMode')}
+                      help={t('chat.composerGoalModeHint')}
+                    />
+                    <Switch
+                      size="sm"
+                      tone="neutral"
+                      checked={goalMode}
+                      disabled={disabled}
+                      onCheckedChange={(checked) => updateGoalMode(checked)}
                       className={styles.composerMenuSwitch}
                     />
                   </div>

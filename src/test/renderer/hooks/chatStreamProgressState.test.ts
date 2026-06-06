@@ -107,6 +107,23 @@ test('late done event does not turn an aborted run marker into completed', () =>
   assert.equal(result.session.messageRunMarkers[0]?.status, 'aborted')
 })
 
+test('done event records goal mode on the completed run marker', () => {
+  const result = applyStreamStateToSession(
+    {
+      ...createRunningSession('session-goal-marker'),
+      goalMode: true,
+    },
+    {
+      kind: 'done',
+      message: 'done',
+    }
+  )
+
+  assert.equal(result.session.messageRunMarkers.length, 1)
+  assert.equal(result.session.messageRunMarkers[0]?.status, 'completed')
+  assert.equal(result.session.messageRunMarkers[0]?.goalMode, true)
+})
+
 test('done event advances the latest checkpoint to the completed assistant reply boundary', () => {
   const runningSession = createRunningSession('session-checkpoint-boundary')
   const userMessage = {

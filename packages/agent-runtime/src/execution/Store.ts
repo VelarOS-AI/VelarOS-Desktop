@@ -23,6 +23,7 @@ type AppendExecutionEventInput = Omit<ExecutionEventRecord, 'id' | 'executionId'
 }
 
 const DEFAULT_EXECUTION_EVENT_RETENTION_LIMIT = 500
+const DEFAULT_EXECUTION_RECORD_RETENTION_LIMIT = 200
 const PERSISTED_EXECUTION_STORE_VERSION = 1
 const ExecutionStatuses = new Set<ExecutionRecord['status']>([
   'pending',
@@ -212,6 +213,8 @@ interface ExecutionStoreOptions {
   now?: () => number
   /** 每个 execution 最多保留的事件数；超出后保留最新事件。 */
   eventRetentionLimit?: number
+  /** 最多保留的终态 execution 数；非终态记录永远保留。 */
+  recordRetentionLimit?: number
 }
 
 interface PersistedExecutionStoreFile {
@@ -243,6 +246,8 @@ class ExecutionStore {
   private readonly now: () => number
   /** 每个 execution 内存与持久化事件保留上限。 */
   private readonly eventRetentionLimit: number
+  /** 内存与持久化中最多保留的终态 execution 记录数。 */
+  private readonly recordRetentionLimit: number
   /** 节流写盘的定时器；存在表示有挂起的 persist 任务。 */
   private pendingPersistTimer: Nullable<TimerLease> = null
   /** 存储级 timer 作用域，用于托管节流持久化任务。 */
@@ -261,6 +266,7 @@ class ExecutionStore {
     this.persistencePath = options.persist ? options.persistencePath! : null
     this.now = options.now ?? Date.now
     this.eventRetentionLimit = this.resolveEventRetentionLimit(options.eventRetentionLimit)
+    this.recordRetentionLimit = this.resolveRecordRetentionLimit(options.recordRetentionLimit)
 
     if (this.persistencePath) {
       // 先加载历史记录，再把未完成记录统一恢复成 aborted。
@@ -274,6 +280,7 @@ class ExecutionStore {
   /** 保存完整执行记录。 */
   public save(execution: ExecutionRecord): void {
     this.executions.set(execution.id, this.trimExecutionEvents(execution))
+    this.pruneRetainedExecutionRecords()
     this.schedulePersist()
   }
 
@@ -354,6 +361,7 @@ class ExecutionStore {
   ): ExecutionRecord {
     const nextExecution = this.trimExecutionEvents(updater(this.require(executionId)))
     this.executions.set(executionId, nextExecution)
+    this.pruneRetainedExecutionRecords()
     this.schedulePersist()
     return nextExecution
   }
@@ -417,6 +425,10 @@ class ExecutionStore {
           this.executions.set(execution.id, trimmedExecution)
         })
 
+      if (this.pruneRetainedExecutionRecords()) {
+        changed = true
+      }
+
       if (changed) {
         this.schedulePersist()
       }
@@ -435,6 +447,10 @@ class ExecutionStore {
       }
 
       this.executions.set(execution.id, this.markExecutionInterrupted(execution))
+      changed = true
+    }
+
+    if (this.pruneRetainedExecutionRecords()) {
       changed = true
     }
 
@@ -551,6 +567,7 @@ class ExecutionStore {
   private async persistExecutions(): Promise<void> {
     if (!this.persistencePath) return
 
+    this.pruneRetainedExecutionRecords()
     const payload: PersistedExecutionStoreFile = {
       version: 1,
       savedAt: this.now(),
@@ -584,6 +601,52 @@ class ExecutionStore {
     }
 
     return Math.floor(limit)
+  }
+
+  private resolveRecordRetentionLimit(limit: number | undefined): number {
+    if (limit == null) return DEFAULT_EXECUTION_RECORD_RETENTION_LIMIT
+    if (!Number.isFinite(limit) || limit < 1) {
+      throw new Error('ExecutionStore recordRetentionLimit must be a positive number.')
+    }
+
+    return Math.floor(limit)
+  }
+
+  /**
+   * 只裁剪终态 execution：running / awaiting_* / pending 仍可能被 UI 或交互恢复路径读取。
+   */
+  private pruneRetainedExecutionRecords(): boolean {
+    const terminalExecutions = [...this.executions.values()].filter((execution) =>
+      this.isTerminalStatus(execution.status)
+    )
+    if (terminalExecutions.length <= this.recordRetentionLimit) return false
+
+    const retainedTerminalIds = new Set(
+      terminalExecutions
+        .sort((left, right) => {
+          const updatedAtDelta = right.updatedAt - left.updatedAt
+          if (updatedAtDelta !== 0) return updatedAtDelta
+
+          const createdAtDelta = right.createdAt - left.createdAt
+          if (createdAtDelta !== 0) return createdAtDelta
+
+          return right.id.localeCompare(left.id)
+        })
+        .slice(0, this.recordRetentionLimit)
+        .map((execution) => execution.id)
+    )
+
+    let changed = false
+    for (const execution of terminalExecutions) {
+      if (retainedTerminalIds.has(execution.id)) continue
+
+      this.executions.delete(execution.id)
+      this.executionStateListeners.delete(execution.id)
+      this.executionDebugListeners.delete(execution.id)
+      changed = true
+    }
+
+    return changed
   }
 
   private isPersistedExecutionStoreFile(value: unknown): value is PersistedExecutionStoreFile {

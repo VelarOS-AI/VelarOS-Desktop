@@ -22,6 +22,7 @@ import {
 } from '../../state/session/chatSessionState'
 
 type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
+type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 type ChatSessionRunProfile = ChatSession['runProfile']
 
@@ -43,6 +44,7 @@ interface UseChatSessionActionsReturn {
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSessionAutoMemoryEnabled) => void
+  setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
   setSessionRunProfile: (profile: ChatSessionRunProfile) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -174,6 +176,24 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 permissionApprovalMode,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionGoalMode = useCallback(
+    (goalMode: ChatSessionGoalMode): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId && session.goalMode !== goalMode
+            ? {
+                ...session,
+                goalMode,
                 updatedAt: Date.now(),
               }
             : session
@@ -379,6 +399,7 @@ export function useChatSessionActions({
     ensureSessionKind,
     selectSession,
     setSessionAutoMemoryEnabled,
+    setSessionGoalMode,
     setSessionPermissionApprovalMode,
     setSessionRunProfile,
     setSessionModel,
