@@ -49,6 +49,11 @@ const StartupPureRoutingFiles = [
   'utils/settings/settingsRouteGuards/index.ts',
 ]
 
+const DebugPaneConsumers = [
+  'pages/ChatPage.tsx',
+  'features/devWorkbench/DevWorkbenchPagePresentation.tsx',
+]
+
 test('chat startup critical files avoid aggregate UI package imports', () => {
   const violations = StartupCriticalFiles.flatMap((relativePath) => {
     const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
@@ -92,4 +97,33 @@ test('chat startup critical files avoid the aggregate components barrel', () => 
   })
 
   assert.deepEqual(violations, [])
+})
+
+test('debug pane consumers avoid static debug surface imports', () => {
+  const violations = DebugPaneConsumers.flatMap((relativePath) => {
+    const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
+    const hasStaticFeatureBarrelImport =
+      /from ['"]@\/features\/chat['"]/u.test(source) &&
+      /ChatDebugPaneSurface/u.test(source)
+    const hasStaticDebugSurfaceImport =
+      /import\s+\{[^}]*ChatDebugPaneSurface[^}]*\}\s+from/u.test(source) ||
+      /import\s+ChatDebugPaneSurface\s+from/u.test(source)
+
+    return hasStaticFeatureBarrelImport || hasStaticDebugSurfaceImport ? [relativePath] : []
+  })
+
+  assert.deepEqual(violations, [])
+})
+
+test('App keeps standalone page and heavy topbar controls out of the startup module graph', () => {
+  const source = readFileSync(resolve(RendererDir, 'App.tsx'), 'utf8')
+  const staticStartupHeavyImports = [
+    /import\s+\{[^}]*WorkspaceGitCommitControl[^}]*\}\s+from/u,
+    /import\s+\{[^}]*WorkspaceSessionControl[^}]*\}\s+from/u,
+    /import\s+\{[^}]*ChatSessionBranchTopBarControl[^}]*\}\s+from/u,
+    /import\s+\{[^}]*LightEditorPage[^}]*\}\s+from/u,
+    /import\s+WorkbenchPage\s+from/u,
+  ]
+
+  assert.equal(staticStartupHeavyImports.some((pattern) => pattern.test(source)), false)
 })

@@ -4,17 +4,28 @@
  * 阅读流向：先看聊天页表面钩子，再看分组字段：
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
-import { useState, type ReactElement } from 'react'
+import { lazy, type ReactElement, Suspense, useState } from 'react'
 
-import {
-  BrowserElementPickerButton,
-  ChatBrowserWindowSurface,
-  ChatDebugPaneSurface,
-  ChatSessionPaneSurface,
-} from '@/features/chat'
-import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/BrowserSaveRecipeStepButton'
 import { useMemoizedFn } from '@hooks/generic'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
+import { ChatBrowserWindowSurface } from '@/features/chat/surfaces/ChatBrowserWindowSurface'
+import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
+
+const LazyBrowserElementPickerButton = lazy(async () =>
+  import('@components/chat/browser/chrome/BrowserElementPickerButton').then((module) => ({
+    default: module.BrowserElementPickerButton,
+  }))
+)
+const LazyBrowserSaveRecipeStepButton = lazy(async () =>
+  import('@components/chat/browser/chrome/BrowserSaveRecipeStepButton').then((module) => ({
+    default: module.BrowserSaveRecipeStepButton,
+  }))
+)
+const LazyChatDebugPaneSurface = lazy(async () =>
+  import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
+    default: module.ChatDebugPaneSurface,
+  }))
+)
 
 interface ChatPageProps {
   conversationRefreshKey: number
@@ -39,26 +50,27 @@ function ChatPage({
   })
   const { workspace: browserWorkspace, chrome: chromeState } = browser
   const { isBrowserLayoutActive } = browserWorkspace
-  const lastBrowserElementSelection =
-    composer.control.input.features?.browserElementSelections?.last ?? null
+  const lastBrowserElementSelection = toNullable(
+    composer.control.input.features?.browserElementSelections?.last
+  )
   const handleDryRunRecipe = useMemoizedFn((relativePath: string): void => {
     composer.control.input.input.onValueChange(
       `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
     )
   })
   const browserElementPicker = isBrowserLayoutActive ? (
-    <>
-      <BrowserElementPickerButton
+    <Suspense fallback={null}>
+      <LazyBrowserElementPickerButton
         stage={browserWorkspace.stage}
         disabled={execution.isWorkspaceMutating}
         onPicked={composer.addBrowserElementSelection}
       />
-      <BrowserSaveRecipeStepButton
+      <LazyBrowserSaveRecipeStepButton
         sessionId={session.id}
         selection={lastBrowserElementSelection}
         disabled={execution.isWorkspaceMutating}
       />
-    </>
+    </Suspense>
   ) : null
   const composerControl = {
     ...composer.control,
@@ -88,24 +100,26 @@ function ChatPage({
   )
   const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
   const debugPane = optionalWhenLazy(debug.open, () => (
-    <ChatDebugPaneSurface
-      sessionId={session.id}
-      open={debug.open}
-      onOpenChange={debug.onOpenChange}
-      onWidthExpandedChange={setDebugPanelWidthExpanded}
-      turnContexts={session.turnContexts}
-      trace={session.trace}
-      executionGraph={session.executionGraph}
-      runtime={session.runtime}
-      autoMemoryEnabled={session.autoMemoryEnabled}
-      isStreaming={session.isStreaming}
-      runProfile={session.runProfile}
-      goalMode={session.goalMode}
-      lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
-      contextView={session.contextView}
-      contextViews={session.contextViewStore.views}
-      onRestoreContextView={execution.restoreContextView}
-    />
+    <Suspense fallback={null}>
+      <LazyChatDebugPaneSurface
+        sessionId={session.id}
+        open={debug.open}
+        onOpenChange={debug.onOpenChange}
+        onWidthExpandedChange={setDebugPanelWidthExpanded}
+        turnContexts={session.turnContexts}
+        trace={session.trace}
+        executionGraph={session.executionGraph}
+        runtime={session.runtime}
+        autoMemoryEnabled={session.autoMemoryEnabled}
+        isStreaming={session.isStreaming}
+        runProfile={session.runProfile}
+        goalMode={session.goalMode}
+        lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
+        contextView={session.contextView}
+        contextViews={session.contextViewStore.views}
+        onRestoreContextView={execution.restoreContextView}
+      />
+    </Suspense>
   ))
 
   return (

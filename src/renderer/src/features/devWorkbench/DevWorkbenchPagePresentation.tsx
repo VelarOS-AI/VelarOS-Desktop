@@ -1,10 +1,7 @@
 /**
  * 开发工作台主界面拼装：顶部栏 portal、ChatWindow、侧栏、流式卡与背景控制台浮层。
  */
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   TerminalWindowIcon,
@@ -12,14 +9,15 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+
 import { useTimerScope } from '@hooks/generic'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { StyleUtils } from '@utils/style/style.utils'
-import {
-  ChatBrowserWindowSurface,
-  ChatDebugPaneSurface,
-  ChatSessionPaneSurface,
-} from '@/features/chat'
+import { ChatBrowserWindowSurface } from '@/features/chat/surfaces/ChatBrowserWindowSurface'
+import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { BackgroundConsoleOverlay } from '@/features/devWorkbench/components/BackgroundConsoleOverlay'
 import { ComposerClosedLoopToolbar } from '@/features/devWorkbench/components/ComposerClosedLoopToolbar'
 import { RunVerificationSidePane } from '@/features/devWorkbench/components/RunVerificationSidePane'
@@ -30,6 +28,11 @@ import chatWindowLayoutStyles from '@/styles/components/chat/ChatWindow.module.c
 import styles from '@/styles/features/devWorkbench/DevWorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const LazyChatDebugPaneSurface = lazy(async () =>
+  import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
+    default: module.ChatDebugPaneSurface,
+  }))
+)
 
 export function DevWorkbenchPagePresentation(): ReactElement {
   const {
@@ -251,24 +254,26 @@ export function DevWorkbenchPagePresentation(): ReactElement {
 
   const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
   const devWorkbenchDebugSidePane = optionalWhenLazy(debugOpen, () => (
-    <ChatDebugPaneSurface
-      sessionId={currentSession.id}
-      open={debugOpen}
-      onOpenChange={onDebugOpenChange}
-      onWidthExpandedChange={setDebugPanelWidthExpanded}
-      turnContexts={turnContexts}
-      trace={currentSession.trace}
-      executionGraph={currentSession.executionGraph}
-      runtime={currentSession.runtime}
-      autoMemoryEnabled={currentSession.autoMemoryEnabled}
-      isStreaming={isStreaming}
-      runProfile={currentSession.runProfile}
-      goalMode={currentSession.goalMode}
-      lastContextUsageEstimate={currentSession.runtime.lastContextUsageEstimate}
-      contextView={currentSession.contextView}
-      contextViews={currentSession.contextViewStore.views}
-      onRestoreContextView={restoreContextView}
-    />
+    <Suspense fallback={null}>
+      <LazyChatDebugPaneSurface
+        sessionId={currentSession.id}
+        open={debugOpen}
+        onOpenChange={onDebugOpenChange}
+        onWidthExpandedChange={setDebugPanelWidthExpanded}
+        turnContexts={turnContexts}
+        trace={currentSession.trace}
+        executionGraph={currentSession.executionGraph}
+        runtime={currentSession.runtime}
+        autoMemoryEnabled={currentSession.autoMemoryEnabled}
+        isStreaming={isStreaming}
+        runProfile={currentSession.runProfile}
+        goalMode={currentSession.goalMode}
+        lastContextUsageEstimate={currentSession.runtime.lastContextUsageEstimate}
+        contextView={currentSession.contextView}
+        contextViews={currentSession.contextViewStore.views}
+        onRestoreContextView={restoreContextView}
+      />
+    </Suspense>
   ))
   const devWorkbenchSidePaneClassName = cx(
     chatWindowLayoutStyles.debugSidePaneSlot,

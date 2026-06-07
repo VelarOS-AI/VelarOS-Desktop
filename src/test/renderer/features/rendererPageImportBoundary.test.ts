@@ -18,13 +18,17 @@ function readRendererFile(relativePath: string): string {
   return readFileSync(resolve(RendererDir, relativePath), 'utf8')
 }
 
-test('ChatPage consumes chat feature public exports instead of chat component internals', () => {
+test('ChatPage keeps startup surfaces direct and browser/debug-only controls dynamic', () => {
   const source = readRendererFile('pages/ChatPage.tsx')
 
-  assert.match(source, /from ['"]@\/features\/chat['"]/u)
+  assert.doesNotMatch(source, /from ['"]@\/features\/chat['"]/u)
   assert.doesNotMatch(source, /from ['"]@components\/chat\//u)
   assert.doesNotMatch(source, /from ['"]@\/components\/chat\//u)
-  assert.doesNotMatch(source, /from ['"]@\/features\/chat\/surfaces\//u)
+  assert.match(source, /from ['"]@\/features\/chat\/surfaces\/ChatBrowserWindowSurface['"]/u)
+  assert.match(source, /from ['"]@\/features\/chat\/surfaces\/ChatSessionPaneSurface['"]/u)
+  assert.match(source, /import\(['"]@components\/chat\/browser\/chrome\/BrowserElementPickerButton['"]\)/u)
+  assert.match(source, /import\(['"]@components\/chat\/browser\/chrome\/BrowserSaveRecipeStepButton['"]\)/u)
+  assert.match(source, /import\(['"]@\/features\/chat\/surfaces\/ChatDebugPaneSurface['"]\)/u)
 })
 
 test('WorkbenchPage consumes workbench feature public exports instead of internals', () => {

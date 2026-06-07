@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  resolveChatConversationPanePreloadTiming,
   shouldMountChatConversationPaneLoader,
   shouldScheduleChatConversationPanePreload,
 } from '../../../../renderer/src/features/chat/hooks/chatConversationPaneLazyLoadPolicy.pure'
@@ -32,4 +33,12 @@ test('landing with a preflight card mounts the conversation pane loader immediat
 
   assert.equal(shouldMountChatConversationPaneLoader(input), true)
   assert.equal(shouldScheduleChatConversationPanePreload(input), false)
+})
+
+test('landing preload waits for the startup intro to clear and a short stable window', () => {
+  const timing = resolveChatConversationPanePreloadTiming()
+
+  assert.equal(timing.waitForStartupIntro, true)
+  assert.ok(timing.postStartupStableDelayMs >= 1_000)
+  assert.ok(timing.idleTimeoutMs >= timing.postStartupStableDelayMs)
 })

@@ -6,6 +6,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:bind-data-component', 'node scripts/devFast.mjs --bind-data-component'],
   ['dev:main-build', 'node scripts/devFast.mjs --build-only'],
   ['dev:smoke', 'node scripts/devElectronSmoke.mjs'],
+  ['dev:startup-profile', 'node scripts/devStartupProfile.mjs'],
   ['dev:sourcemap', 'node scripts/devFast.mjs --sourcemap'],
   ['dev:vite-main', 'node scripts/devFast.mjs --vite-main'],
   ['build', 'bun run check && electron-vite build'],

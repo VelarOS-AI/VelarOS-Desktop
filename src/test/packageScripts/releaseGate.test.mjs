@@ -28,3 +28,16 @@ test('release 1.0 root gate is registered as one reproducible command', () => {
   assert.equal(metadata.source, 'root')
   assert.match(metadata.summary, /1\.0/)
 })
+
+test('dev startup profile is registered as a reproducible measurement command', () => {
+  assert.equal(
+    getFullRootScriptCommand('dev:startup-profile'),
+    'node scripts/devStartupProfile.mjs'
+  )
+
+  const metadata = getScriptMetadata('velaros-desktop', 'dev:startup-profile')
+  assert.equal(metadata.category, 'dev')
+  assert.equal(metadata.audience, 'rare')
+  assert.equal(metadata.source, 'root')
+  assert.match(metadata.summary, /启动/)
+})

@@ -8,15 +8,16 @@
 import { useEffect, useState } from 'react'
 
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
 import type { ChatConversationPane } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
+
+import { resolveChatConversationPanePreloadTiming } from './chatConversationPaneLazyLoadPolicy.pure'
 
 type ChatConversationPaneComponent = typeof ChatConversationPane
 
 let loadedChatConversationPane: Nullable<ChatConversationPaneComponent> = null
 let chatConversationPanePreload: Nullable<Promise<ChatConversationPaneComponent>> = null
-const ChatConversationPanePreloadDelayMs = 120
-const ChatConversationPanePreloadIdleTimeoutMs = 1500
 const StartupIntroSelector = '.appStartupIntro'
 
 function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
@@ -35,6 +36,7 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
 export function scheduleChatConversationPanePreload(): () => void {
   if (loadedChatConversationPane || chatConversationPanePreload) return () => {}
 
+  const timing = resolveChatConversationPanePreloadTiming()
   const runtime = globalThis as typeof globalThis & {
     cancelIdleCallback?: (handle: number) => void
     requestIdleCallback?: (
@@ -55,15 +57,21 @@ export function scheduleChatConversationPanePreload(): () => void {
     if (runtime.requestIdleCallback && runtime.cancelIdleCallback) {
       const handle = runtime.requestIdleCallback(() => {
         void preloadChatConversationPane()
-      }, { timeout: ChatConversationPanePreloadIdleTimeoutMs })
+      }, { timeout: timing.idleTimeoutMs })
 
       idleCleanup = () => runtime.cancelIdleCallback?.(handle)
       return
     }
 
-    delayLease = timers.after(ChatConversationPanePreloadDelayMs, () => {
+    delayLease = timers.after(timing.fallbackDelayMs, () => {
       void preloadChatConversationPane()
     })
+  }
+
+  const scheduleAfterStableWindow = (): void => {
+    if (cancelled || loadedChatConversationPane || chatConversationPanePreload) return
+
+    delayLease = timers.after(timing.postStartupStableDelayMs, scheduleIdlePreload)
   }
 
   const scheduleAfterStartupIntro = (): void => {
@@ -71,8 +79,8 @@ export function scheduleChatConversationPanePreload(): () => void {
 
     if (cancelled) return
 
-    if (!document.querySelector(StartupIntroSelector)) {
-      scheduleIdlePreload()
+    if (!timing.waitForStartupIntro || !document.querySelector(StartupIntroSelector)) {
+      scheduleAfterStableWindow()
       return
     }
 

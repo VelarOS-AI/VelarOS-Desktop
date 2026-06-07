@@ -75,6 +75,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行 Electron 开发环境冒烟检查。',
   },
+  'dev:startup-profile': {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '采样 Electron 开发启动的 renderer 首屏、开屏动画和关键资源加载时序。',
+  },
   'dev:sourcemap': {
     category: CATEGORY_LABELS.dev,
     audience: AUDIENCE_LABELS.rare,

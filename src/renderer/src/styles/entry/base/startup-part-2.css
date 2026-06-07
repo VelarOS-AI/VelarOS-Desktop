@@ -130,7 +130,7 @@
 
   .appStartupIntroRevealing {
     pointer-events: none;
-    animation: startup-intro-reveal 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: startup-intro-reveal 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .appStartupSailScene {

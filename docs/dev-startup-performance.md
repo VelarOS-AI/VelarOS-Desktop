@@ -132,10 +132,12 @@ bun run scripts:run dev:auto
 现在 dev 模式压缩为：
 
 ```text
-300ms minimum intro + 80ms ready hold + 720ms reveal = 1100ms
+300ms minimum intro + 80ms ready hold + 320ms reveal = 700ms
 ```
 
 并且主应用 runtime 在 `ready` 阶段就挂载到 intro 遮罩后面，不再等到 reveal 阶段才开始挂载。这样用户看到的开屏动画仍然存在，但真实 App 初始化能提前并行发生。
+
+后续 renderer 优化继续围绕窗口出现后的首屏链路：`AppRuntime`、默认聊天页和顶栏控件都按模块图拆分，避免 Light/Workbench 页面、debug 面板和会话重面板在首屏静态进入。`ChatConversationPane` 仍会在 landing 后预热，但会等开屏遮罩移除并经过短暂稳定窗口，再进入 idle 预热，减少和首屏可交互争用主线程。
 
 ## 常用命令
 
@@ -148,6 +150,7 @@ bun run scripts:run dev:auto
 | `bun run scripts:run dev:vite-main`          | 回退旧 Electron Vite main/preload 构建链路            |
 | `bun run scripts:run dev:main-build`         | 只构建 main/preload，用于测速                         |
 | `bun run scripts:run dev:smoke`              | 跑 Electron dev smoke                                 |
+| `bun run scripts:run dev:startup-profile`    | 采样 renderer 首屏、开屏动画退场和关键资源加载时序    |
 
 ## 风险控制
 
