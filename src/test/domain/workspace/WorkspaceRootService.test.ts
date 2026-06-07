@@ -124,6 +124,37 @@ test('WorkspaceRootService enters and leaves browser mode without changing the s
   }
 })
 
+test('WorkspaceRootService clears active browser mode when selecting a project root', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    await mkdir(projectRoot, { recursive: true })
+    service.addRoot('session-1', projectRoot)
+    service.enterBrowserSiteContext('session-1', 'https://docs.openai.com/guides')
+
+    assert.equal(service.isBrowserModeActive('session-1'), true)
+
+    service.setActiveRoot('session-1', projectRoot)
+
+    assert.equal(service.isBrowserModeActive('session-1'), false)
+    assert.equal(service.getBrowserSiteContext('session-1'), null)
+    assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceRootService switches browser site workspaces without changing the global active root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =

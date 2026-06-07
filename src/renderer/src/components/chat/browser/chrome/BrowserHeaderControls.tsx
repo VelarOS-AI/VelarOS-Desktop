@@ -21,6 +21,7 @@ import {
   ArrowSquareOutIcon,
   CameraIcon,
   CaretDownIcon,
+  FolderOpenIcon,
   SignOutIcon,
 } from '@phosphor-icons/react'
 
@@ -46,6 +47,8 @@ interface BrowserHeaderControlsProps {
   browserSiteUrls?: string[]
   isSwitchingBrowserSite?: boolean
   onSelectBrowserSite?: (url: string) => void
+  artifactsPanelOpen?: boolean
+  onToggleArtifactsPanel?: () => void
 }
 
 function BrowserHeaderControlsInner({
@@ -53,6 +56,8 @@ function BrowserHeaderControlsInner({
   browserSiteUrls = EmptyBrowserSiteUrls,
   isSwitchingBrowserSite = false,
   onSelectBrowserSite,
+  artifactsPanelOpen = false,
+  onToggleArtifactsPanel,
 }: BrowserHeaderControlsProps): ReactElement {
   const { t } = useI18n()
   const timers = useTimerScope('BrowserHeaderControls')
@@ -324,6 +329,20 @@ function BrowserHeaderControlsInner({
       </Popover>
 
       <div className={styles.chromeActions}>
+        {onToggleArtifactsPanel ? (
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            label={t('browser.workspaceArtifacts')}
+            className={cx('chromeActionButton', artifactsPanelOpen && 'pending')}
+            title={t('browser.workspaceArtifacts')}
+            aria-pressed={artifactsPanelOpen}
+            disabled={!browserContext || isExiting}
+            onClick={onToggleArtifactsPanel}
+          >
+            <FolderOpenIcon className={styles.chromeIcon} />
+          </IconButton>
+        ) : null}
         <IconButton
           variant="ghost"
           size="icon-sm"

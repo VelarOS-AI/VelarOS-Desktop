@@ -39,8 +39,8 @@ function buildFullToolReadDetails(
   resolvedSchema: Nullable<ResolvedToolInputSchema>
 ) {
   const oneShotGuidance = card.reflectEligible
-    ? '需要偶发一次调用 loadable 工具时，先按 schema 构造参数再用 tool_reflect。'
-    : 'reflectEligible=false 时不要使用 tool_reflect；先 tool_replace page-in，下一轮直接调用真实工具。'
+    ? '主模型当前不通过反射代理调用 loadable 工具；需要执行时先 tool_replace page-in，下一轮直接调用真实工具。'
+    : '先 tool_replace page-in，下一轮直接调用真实工具。'
   return {
     aliases: card.aliases,
     suitable: card.suitable,

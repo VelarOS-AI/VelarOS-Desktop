@@ -54,6 +54,20 @@ function toolSpaceMethodMetadata(rank: number, leadingKind: ToolRenderKind): Too
   }
 }
 
+function hiddenToolSpaceMethodMetadata(rank: number, leadingKind: ToolRenderKind): ToolMetadata {
+  return {
+    exposure: {
+      tier: 'experimental',
+      rank,
+      alwaysResident: false,
+      profiles: Object.fromEntries(
+        AllExposureProfiles.map((profile) => [profile, { expose: 'discoverable' as const }])
+      ),
+    },
+    render: { leadingKind },
+  }
+}
+
 const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
   general: { exposure: { tier: 'situational', rank: 700 } },
   workspace: { exposure: { tier: 'situational', rank: 300 } },
@@ -94,12 +108,12 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('tool_request', toolSpaceMethodMetadata(0, 'tool-catalog')),
   metadataEntry('tool_list_names', toolSpaceMethodMetadata(1, 'tool-catalog')),
-  metadataEntry('tool_reflect', toolSpaceMethodMetadata(1, 'tool-reflect')),
+  metadataEntry('tool_reflect', hiddenToolSpaceMethodMetadata(1, 'tool-reflect')),
   metadataEntry('tool_batch', toolSpaceMethodMetadata(2, 'tool-catalog')),
   metadataEntry('tool_map', toolSpaceMethodMetadata(3, 'tool-map')),
   metadataEntry('tool_find', toolSpaceMethodMetadata(4, 'tool-find')),
   metadataEntry('tool_page', toolSpaceMethodMetadata(5, 'tool-page')),
-  metadataEntry('tool_read', toolSpaceMethodMetadata(6, 'tool-read')),
+  metadataEntry('tool_read', hiddenToolSpaceMethodMetadata(6, 'tool-read')),
   metadataEntry('tool_replace', toolSpaceMethodMetadata(7, 'tool-replace')),
   metadataEntry('show_user_action_cards', {
     exposure: residentToolExposure(10, CompactAndLargerExposureProfiles),

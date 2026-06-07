@@ -110,6 +110,24 @@ export interface ToolCodingSessionApi {
   drainToolAllocatorRequests?: () => ToolAllocatorRequest[]
   /** 从会话卸载按需工具类别（不可卸载默认类别）。 */
   disableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+  /** 进入 browser site 模式：挂载 browser 分类，并自动卸载与 browser 互斥的本地分类。 */
+  enterBrowserToolMode?: (reason?: string) => {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  }
+  /** 离开 browser site 模式：卸载 browser 分类，并按当前项目 root 恢复被自动挂起的分类。 */
+  leaveBrowserToolMode?: (
+    hasProjectWorkspace?: boolean,
+    reason?: string
+  ) => {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  }
+  /** 切回项目工作区：卸载 browser 分类并挂载 workspace bundle。 */
+  enterProjectWorkspaceToolMode?: (reason?: string) => {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  }
   /** 检查当前 session 是否有某个类别的访问权。 */
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
   /** 检查某个类别是否在本轮应注入模型 schema。 */

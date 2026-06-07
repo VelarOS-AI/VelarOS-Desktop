@@ -1,15 +1,15 @@
 /**
  * @test-meta
  * title: Model tool allocator advisor
- * summary: 主进程 · 智能体：验证模型驱动工具分配器拥有独立上下文，并接收完整工具目录。
+ * summary: 主进程 · 智能体：验证模型驱动工具分配器使用轻量工具目录，不接收参数 schema。
  * area: main
  */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { ModelToolAllocatorAdvisor } from '@velaros/agent-runtime'
 import type { ToolAllocatorAdvisorInput } from '@velaros/agent-runtime'
+import { ModelToolAllocatorAdvisor } from '@velaros/agent-runtime'
 
 function inputForTurn(turn: number): ToolAllocatorAdvisorInput {
   return {
@@ -23,40 +23,44 @@ function inputForTurn(turn: number): ToolAllocatorAdvisorInput {
       categories: [
         {
           id: 'general',
-          toolNames: ['tool_request'],
-          metadata: { id: 'general' },
+          toolNames: ['tool_request', 'tool_read', 'tool_reflect'],
         },
         {
           id: 'web',
           toolNames: ['web_search'],
-          metadata: { id: 'web' },
         },
       ],
       tools: [
         {
           name: 'tool_request',
           categoryId: 'general',
-          description: 'request tools',
-          permissions: [],
-          systemEnabled: true,
+          usage: 'request tools',
+        },
+        {
+          name: 'tool_read',
+          categoryId: 'general',
+          usage: 'internal schema reader',
+        },
+        {
+          name: 'tool_reflect',
+          categoryId: 'general',
+          usage: 'internal reflection proxy',
         },
         {
           name: 'web_search',
           categoryId: 'web',
-          description: 'Search the web',
-          permissions: [],
-          systemEnabled: true,
+          usage: 'Search the web',
           inputSchema: {
             type: 'object',
             properties: { query: { type: 'string' } },
           },
-        },
+        } as any,
       ],
     },
   }
 }
 
-test('model advisor sends full catalog to an isolated tool-allocator conversation', async () => {
+test('model advisor sends lightweight catalog without parameter schemas', async () => {
   const calls: Array<{
     system?: string
     messages?: Array<{ role: string; content: unknown }>
@@ -105,7 +109,12 @@ test('model advisor sends full catalog to an isolated tool-allocator conversatio
   assert.equal(calls[0].abortSignal, abortController.signal)
   assert.match(calls[0].system ?? '', /工具分配器/)
   assert.ok(String(calls[0].messages?.at(-1)?.content).includes('"web_search"'))
-  assert.ok(String(calls[0].messages?.at(-1)?.content).includes('"inputSchema"'))
+  assert.ok(String(calls[0].messages?.at(-1)?.content).includes('"usage"'))
+  assert.doesNotMatch(String(calls[0].messages?.at(-1)?.content), /tool_read/)
+  assert.doesNotMatch(String(calls[0].messages?.at(-1)?.content), /tool_reflect/)
+  assert.doesNotMatch(String(calls[0].messages?.at(-1)?.content), /inputSchema/)
+  assert.doesNotMatch(String(calls[0].messages?.at(-1)?.content), /properties/)
+  assert.doesNotMatch(String(calls[0].messages?.at(-1)?.content), /不要压缩或忽略目录内容/)
   assert.ok(
     calls[1].messages?.some(
       (message) =>

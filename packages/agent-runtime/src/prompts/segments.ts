@@ -192,19 +192,13 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；需要一类能力或多个相关工具时优先 tool_batch(action:"discover"|"plan"|"import")，大范围按 ToolOS v2 的 domainIds/toolOsStates 批量定位，只查一个窄工具时再用 tool_map/tool_find/tool_page 查索引、toolOsState、activation 和 read 指针。复杂说明与参数 schema 用 tool_read 读取。查隐藏、loadable、needs_setup 或不确定工具时优先用 toolOsStates 过滤或省略状态过滤；判断下一步优先看 toolOsState：resident 可直接调用，loadable 走 activation.method，needs_setup 先处理 activation.dependencies，unavailable 改查替代工具。'
+      '1) ContextOS 工具空间按操作系统方式使用：系统按 run profile 预驻留外层启动盘；缺少工具时优先 tool_request 提交压缩用户意图、期望能力和目标对象，由工具分配器维护目录并在下一轮发放真实 schema。需要一类能力或多个相关工具时可用 tool_batch(action:"discover"|"plan"|"import")，大范围按 ToolOS v2 的 domainIds/toolOsStates 批量定位；只查一个窄工具时用 tool_map/tool_find/tool_page 查索引、toolOsState 和 activation。查隐藏、loadable、needs_setup 或不确定工具时优先用 toolOsStates 过滤或省略状态过滤；判断下一步优先看 toolOsState：resident 可直接调用，loadable 走工具分配/换页，needs_setup 先处理 activation.dependencies，unavailable 改查替代工具。'
     )
   }
 
   if (hasRuntimeTool(snapshot, 'tool_find') && hasRuntimeTool(snapshot, 'show_user_action_cards')) {
     lines.push(
       '2) 插件/连接器和风险审批是外设依赖：不要重复调用被拦截工具；按页表依赖请求用户动作，必须等待时 blocking=true。'
-    )
-  }
-
-  if (hasRuntimeTool(snapshot, 'tool_reflect')) {
-    lines.push(
-      '3) tool_reflect 只做一次性隐藏调用，不能调用 control-role 工具；反射前必须先 tool_read(ids:["tool:<name>"], detail:"schema_preview") 获取权威 inputSchema，不要根据工具名或相似工具猜字段；连续使用请先 tool_replace 换页，让真实 schema 在下一轮暴露。'
     )
   }
 
@@ -755,7 +749,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
             lines.push(
               '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载，先让用户手动开启。',
               '- 浏览器插件尚未手动开启；不要尝试通过能力换页静默启动。',
-              '- 如当前任务确实必须检查网页，先用 tool_find/tool_read 查询 browser 插件页，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
+              '- 如当前任务确实必须检查网页，先用 tool_find 查询 browser 插件页，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
             )
             break
           case 'enter-site':
@@ -816,7 +810,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '- 自动截图默认覆盖完整页面可渲染范围；工具结果包含 capture、modelImage.coordinateMap、diff、viewport/scroll/zoom/cursor、稳定性和近期浏览器事件。若需根据模型图点击，先用 coordinateMap 把模型图像素换算为 page CSS 坐标，再减去 visibleViewport.x/y 得到 browser_click_coordinates 所需的 viewport 坐标。',
               '- 请直接理解截图内容，不要依赖自动元素识别。',
               '- 如果自动截图高置信检测到登录、验证码或会话过期页面，系统会先弹出阻塞操作卡让用户在浏览器内完成登录；用户确认后会重新等待页面稳定并截图，再继续给模型下一步。',
-              '- 下载、新窗口、权限请求和 JS 弹窗会进入 browser_get_page_diagnostics 事件流；看到相关事件时先处理事件状态，再继续页面操作。',
+              '- 下载、新窗口、权限请求和 JS 弹窗会进入 browser_get_page_diagnostics 事件流；看到 pending 事件时先用 browser_list_pending_events，再用 browser_handle_dialog / browser_handle_download / browser_handle_permission 处理，然后继续页面操作。',
+              '- selector 未命中时优先 browser_query_elements 刷新 target；click 可自动尝试坐标恢复，仍失败则截图标注后 browser_click_coordinates。',
               '- 只有需要归档、对比或用户明确要截图文件时，才额外调用 browser_capture_screenshot。',
             ].join('\n')
           : [
@@ -824,6 +819,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '- 优先使用 DOM 检查、选择器、元素 target、页面状态和结构化浏览器动作，减少视觉 token 成本。',
               '- 此模式不会在每次浏览器操作后自动截图；只有明确需要视觉判断、用户要求截图或结构化方式失败时，才调用截图/屏幕工具。',
               '- 当 DOM/selector/target 不可靠、页面遮挡、canvas/自定义控件、拖拽/hover 等结构化方式处理不了时，再切到截图、鼠标、键盘和视觉操作。',
+              '- 阻塞事件（dialog/download/permission）pending 时用 browser_list_pending_events + browser_handle_*；selector 未命中时先 browser_query_elements，click 可走坐标恢复链。',
             ].join('\n'),
     },
     {
@@ -989,7 +985,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具空间：系统按 run profile 预驻留外层启动盘；需要一类能力或多个相关工具时先用 tool_batch 按 domainIds/toolOsStates 批量发现/计划/导入，只查一个窄工具时再用 tool_map/tool_find/tool_page 查索引、状态和 read 指针；完整参数 schema 从 tool_read(schema_preview) 或下一轮真实暴露工具获得。',
+          '- 工具空间：系统按 run profile 预驻留外层启动盘；缺少能力时先用 tool_request 提交压缩意图、期望能力和目标对象，由工具分配器在下一轮发放真实 schema；需要一类能力或多个相关工具时用 tool_batch 按 domainIds/toolOsStates 批量发现/计划/导入，只查一个窄工具时再用 tool_map/tool_find/tool_page 查索引和状态。',
         ].join('\n'),
     },
     {

@@ -17,6 +17,8 @@ import type {
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
+  SystemBrowserSaveRecipeStepRequest,
+  SystemBrowserSaveRecipeStepResult,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
@@ -399,6 +401,10 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     path: string
   ) => Promise<Result<BrowserRecipeSkeletonPreview>>
+  saveBrowserRecipeStepFromSelection: (
+    sessionId: string,
+    request: Omit<SystemBrowserSaveRecipeStepRequest, 'sessionId'>
+  ) => Promise<Result<SystemBrowserSaveRecipeStepResult>>
   attachBrowserPage: (
     sessionId: string,
     webContentsId: number,
@@ -648,6 +654,7 @@ export interface RendererIpcApi {
     | 'captureBrowserPageScreenshot'
     | 'getBrowserWorkspaceArtifacts'
     | 'getBrowserRecipeSkeletonPreview'
+    | 'saveBrowserRecipeStepFromSelection'
   >
   settings: RendererIpcMethodPick<
     | 'getSystemConfig'

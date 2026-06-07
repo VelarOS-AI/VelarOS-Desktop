@@ -1,5 +1,7 @@
+import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import { AppError } from '@velaros/core/error'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+import { parseStructuredToolDescription } from '@velaros/core/utils/ToolDescription'
 
 type ToolAllocatorOperation =
   | 'read'
@@ -47,24 +49,12 @@ interface ToolAllocatorFuseState {
 interface ToolAllocatorCatalogCategory {
   id: ToolCategoryId
   toolNames: string[]
-  metadata: Record<string, unknown>
 }
 
 interface ToolAllocatorCatalogTool {
   name: string
   categoryId: ToolCategoryId
-  description?: string
-  role?: ToolDescriptor['role']
-  permissions?: ToolDescriptor['permissions']
-  capabilities?: ToolDescriptor['capabilities']
-  exposure?: ToolDescriptor['exposure']
-  systemEnabled?: boolean
-  providerId?: string
-  providerKind?: ToolDescriptor['providerKind']
-  registrationStatus?: ToolDescriptor['registrationStatus']
-  overriddenByProviderId?: ToolDescriptor['overriddenByProviderId']
-  overriddenByProviderKind?: ToolDescriptor['overriddenByProviderKind']
-  inputSchema?: unknown
+  usage: string
 }
 
 interface ToolAllocatorCatalog {
@@ -104,12 +94,11 @@ interface SessionToolAllocatorPlanInput<TTool extends { name: string } = ToolDes
   turn: number
   latestUserText: string
   requests: readonly ToolAllocatorRequest[]
-  runtimeToolCategories: readonly ToolAllocatorCategory<TTool>[]
-  catalogToolCategories?: readonly ToolAllocatorCategory<TTool>[]
+  runtimeToolCategories: ReadonlyArray<ToolAllocatorCategory<TTool>>
+  catalogToolCategories?: ReadonlyArray<ToolAllocatorCategory<TTool>>
   enabledToolCategoryIds: readonly ToolCategoryId[]
   allowedToolCategoryIds: readonly ToolCategoryId[]
   hasWorkspaceRoot: boolean
-  toolInputSchemasByName?: Readonly<Record<string, unknown>>
 }
 
 interface SessionToolAllocatorPlan {
@@ -146,6 +135,20 @@ const WorkspaceRootRequiredCategories = new Set<ToolCategoryId>([
   'code-intelligence',
 ])
 
+function createDeniedRequest(input: {
+  operation: ToolAllocatorOperation
+  categoryId: ToolCategoryId
+  code: ToolAllocatorDenialCode
+  message: string
+}): ToolAllocatorDeniedRequest {
+  return {
+    operation: input.operation,
+    categoryId: input.categoryId,
+    code: input.code,
+    message: input.message,
+  }
+}
+
 const OperationCategoryMap = {
   read: ['workspace-inspect'],
   edit: ['workspace-edit'],
@@ -176,6 +179,12 @@ function categoriesForOperation(operation: ToolAllocatorOperation): readonly Too
   return OperationCategoryMap[operation] as readonly ToolCategoryId[]
 }
 
+function filterMainModelToolSpaceTools<TTool extends { name: string }>(
+  tools: readonly TTool[]
+): TTool[] {
+  return tools.filter((tool) => !isHiddenToolSpaceToolName(tool.name))
+}
+
 class SessionToolAllocator {
   private readonly baselineToolNames: readonly string[]
   private readonly unresolvedRequestFuseThreshold: number
@@ -201,8 +210,9 @@ class SessionToolAllocator {
     const runtimeToolNames = new Set(
       input.runtimeToolCategories.flatMap((category) => category.tools.map((tool) => tool.name))
     )
-    const baselineToolNames = this.baselineToolNames.filter((toolName) =>
-      runtimeToolNames.has(toolName)
+    const baselineToolNames = this.baselineToolNames.filter(
+      (toolName) =>
+        runtimeToolNames.has(toolName) && !isHiddenToolSpaceToolName(toolName)
     )
     const allowedCategoryIds = new Set(input.allowedToolCategoryIds)
     const enabledCategoryIds = new Set(input.enabledToolCategoryIds)
@@ -210,7 +220,7 @@ class SessionToolAllocator {
     const advisorGrantedToolNames: string[] = []
     const deniedRequests: ToolAllocatorDeniedRequest[] = []
     let fuse: ToolAllocatorFuseState = { tripped: false }
-    const catalog = this.buildCatalog(advisorCatalogCategories, input.toolInputSchemasByName)
+    const catalog = this.buildCatalog(advisorCatalogCategories)
     const { result: advisorResult, state: advisorState } = await this.invokeAdvisor({
       turn: input.turn,
       latestUserText: input.latestUserText,
@@ -345,21 +355,22 @@ class SessionToolAllocator {
   }
 
   private buildRuntimeCategoryMap<TTool extends { name: string }>(
-    categories: readonly ToolAllocatorCategory<TTool>[]
+    categories: ReadonlyArray<ToolAllocatorCategory<TTool>>
   ): Map<ToolCategoryId, TTool[]> {
     const result = new Map<ToolCategoryId, TTool[]>()
     for (const category of categories) {
-      result.set(category.category.id, [...category.tools])
+      result.set(category.category.id, filterMainModelToolSpaceTools(category.tools))
     }
     return result
   }
 
   private buildRuntimeToolCategoryMap<TTool extends { name: string }>(
-    categories: readonly ToolAllocatorCategory<TTool>[]
+    categories: ReadonlyArray<ToolAllocatorCategory<TTool>>
   ): Map<string, ToolCategoryId> {
     const result = new Map<string, ToolCategoryId>()
     for (const category of categories) {
       for (const tool of category.tools) {
+        if (isHiddenToolSpaceToolName(tool.name)) continue
         result.set(tool.name, category.category.id)
       }
     }
@@ -367,45 +378,42 @@ class SessionToolAllocator {
   }
 
   private buildCatalog<TTool extends { name: string }>(
-    categories: readonly ToolAllocatorCategory<TTool>[],
-    toolInputSchemasByName: Readonly<Record<string, unknown>> | undefined
+    categories: ReadonlyArray<ToolAllocatorCategory<TTool>>
   ): ToolAllocatorCatalog {
     return {
       categories: categories.map((entry) => ({
         id: entry.category.id,
-        toolNames: entry.tools.map((tool) => tool.name),
-        metadata: { ...entry.category },
+        toolNames: filterMainModelToolSpaceTools(entry.tools).map((tool) => tool.name),
       })),
       tools: categories.flatMap((entry) =>
-        entry.tools.map((tool) => {
+        filterMainModelToolSpaceTools(entry.tools).map((tool) => {
           const descriptor = tool as Partial<ToolDescriptor> & { name: string }
           return {
             name: descriptor.name,
             categoryId: entry.category.id,
-            description: descriptor.description,
-            role: descriptor.role,
-            permissions: descriptor.permissions,
-            capabilities: descriptor.capabilities,
-            exposure: descriptor.exposure,
-            systemEnabled: descriptor.systemEnabled,
-            providerId: descriptor.providerId,
-            providerKind: descriptor.providerKind,
-            registrationStatus: descriptor.registrationStatus,
-            overriddenByProviderId: descriptor.overriddenByProviderId,
-            overriddenByProviderKind: descriptor.overriddenByProviderKind,
-            inputSchema: toolInputSchemasByName?.[descriptor.name],
+            usage: this.describeToolUsage(descriptor),
           }
         })
       ),
     }
   }
 
+  private describeToolUsage(descriptor: Partial<ToolDescriptor> & { name: string }): string {
+    const parsed = descriptor.description
+      ? parseStructuredToolDescription(descriptor.description)
+      : null
+    return (
+      parsed?.suitable[0] ??
+      parsed?.description ??
+      descriptor.description?.trim() ??
+      descriptor.name
+    )
+  }
+
   private async invokeAdvisor(
     input: ToolAllocatorAdvisorInput
   ): Promise<{ result: Nullable<ToolAllocatorAdvisorResult>; state: ToolAllocatorAdvisorState }> {
-    if (!this.advisor) {
-      return { result: null, state: { called: false } }
-    }
+    if (!this.advisor) return { result: null, state: { called: false } }
     try {
       const result = toNullable(await this.advisor(input))
       const message = toNullable(result?.message)
@@ -459,33 +467,30 @@ class SessionToolAllocator {
     allowedCategoryIds: ReadonlySet<ToolCategoryId>
     hasWorkspaceRoot: boolean
   }): Nullable<ToolAllocatorDeniedRequest> {
-    if (!input.allowedCategoryIds.has(input.categoryId)) {
-      return {
-        operation: input.operation,
-        categoryId: input.categoryId,
-        code: 'role_blocked',
-        message: `当前角色不允许 ${input.categoryId} 分类工具。`,
-      }
-    }
+    const roleBlocked = !input.allowedCategoryIds.has(input.categoryId)
+    if (roleBlocked) return createDeniedRequest({
+      operation: input.operation,
+      categoryId: input.categoryId,
+      code: 'role_blocked',
+      message: `当前角色不允许 ${input.categoryId} 分类工具。`,
+    })
 
     const tools = input.runtimeCategoryMap.get(input.categoryId) ?? []
-    if (!tools.length) {
-      return {
-        operation: input.operation,
-        categoryId: input.categoryId,
-        code: 'not_implemented',
-        message: `当前运行态没有注册 ${input.categoryId} 分类工具。`,
-      }
-    }
+    if (!tools.length) return createDeniedRequest({
+      operation: input.operation,
+      categoryId: input.categoryId,
+      code: 'not_implemented',
+      message: `当前运行态没有注册 ${input.categoryId} 分类工具。`,
+    })
 
-    if (WorkspaceRootRequiredCategories.has(input.categoryId) && !input.hasWorkspaceRoot) {
-      return {
-        operation: input.operation,
-        categoryId: input.categoryId,
-        code: 'missing_workspace',
-        message: `${input.categoryId} 分类需要先进入工作区 root。`,
-      }
-    }
+    const missingWorkspaceRoot =
+      WorkspaceRootRequiredCategories.has(input.categoryId) && !input.hasWorkspaceRoot
+    if (missingWorkspaceRoot) return createDeniedRequest({
+      operation: input.operation,
+      categoryId: input.categoryId,
+      code: 'missing_workspace',
+      message: `${input.categoryId} 分类需要先进入工作区 root。`,
+    })
 
     return null
   }
@@ -522,13 +527,9 @@ class SessionToolAllocator {
     deniedRequests: readonly ToolAllocatorDeniedRequest[]
     fuse: ToolAllocatorFuseState
   }): string {
-    if (input.fuse.tripped) {
-      return input.fuse.message ?? '工具申请已熔断。'
-    }
+    if (input.fuse.tripped) return input.fuse.message ?? '工具申请已熔断。'
     const granted = uniqueToolCategoryIds(input.grantedCategoryIds)
-    if (granted.isEmpty && input.deniedRequests.isEmpty) {
-      return '工具分配器保留基础驻留工具，本轮没有额外发放。'
-    }
+    if (granted.isEmpty && input.deniedRequests.isEmpty) return '工具分配器保留基础驻留工具，本轮没有额外发放。'
     const parts: string[] = []
     if (!granted.isEmpty) {
       parts.push(`已发放工具分类：${granted.join(', ')}。`)
@@ -548,10 +549,13 @@ const sessionToolAllocator = new SessionToolAllocator()
 
 export {
   DefaultToolAllocatorBaselineToolNames,
-  sessionToolAllocator,
   SessionToolAllocator,
+  sessionToolAllocator,
 }
 export type {
+  SessionToolAllocatorOptions,
+  SessionToolAllocatorPlan,
+  SessionToolAllocatorPlanInput,
   ToolAllocatorAdvisor,
   ToolAllocatorAdvisorInput,
   ToolAllocatorAdvisorResult,
@@ -559,9 +563,6 @@ export type {
   ToolAllocatorCatalog,
   ToolAllocatorCatalogCategory,
   ToolAllocatorCatalogTool,
-  SessionToolAllocatorOptions,
-  SessionToolAllocatorPlan,
-  SessionToolAllocatorPlanInput,
   ToolAllocatorDeniedRequest,
   ToolAllocatorOperation,
   ToolAllocatorRequest,

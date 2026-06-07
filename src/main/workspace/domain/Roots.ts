@@ -454,6 +454,7 @@ class WorkspaceRootService {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
+    state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged()
     return roots
@@ -468,6 +469,7 @@ class WorkspaceRootService {
 
     if (state.activeRoot === resolvedPath) {
       state.activeRoot = state.roots[0] ?? state.sessionRoot
+      state.browserSiteContext = null
     }
 
     const roots = this.listRoots(sessionId)
@@ -489,6 +491,7 @@ class WorkspaceRootService {
     }
     state.branchManagedRoot = resolvedPath
     state.activeRoot = resolvedPath
+    state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged()
     return roots
@@ -504,6 +507,7 @@ class WorkspaceRootService {
     }
     if (state.sessionRoot && resolvedPath === state.sessionRoot) {
       state.activeRoot = state.sessionRoot
+      state.browserSiteContext = null
       const roots = this.listRoots(sessionId)
       this.notifyWorkspaceRootsChanged()
       return roots
@@ -512,6 +516,7 @@ class WorkspaceRootService {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
+    state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged()
     return roots

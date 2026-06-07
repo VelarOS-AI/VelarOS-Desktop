@@ -44,15 +44,18 @@
 
 ## Tiny Global Tools
 
-`tiny` 不承担复杂执行，不注入大段工具链说明，不默认暴露 workspace、browser、office、shell、插件或专家入口。它只保留少量高频控制工具；复杂工具以 ContextOS 工具页摘要存在，需要时通过 `tool_space` 查询和换入：
+`tiny` 不承担复杂执行，不注入大段工具链说明，不默认暴露 workspace、browser、office、shell、插件或专家入口。它只保留少量高频控制工具；复杂工具以 ContextOS 工具页摘要存在，需要时通过轻量工具目录查询和换入：
 
-- `tool_space`
-- `tool_reflect`
+- `tool_request`
+- `tool_list_names`
+- `tool_batch`
+- `tool_map` / `tool_find` / `tool_page` / `tool_replace`
+- `workspace_roots`
 - `show_user_action_cards`
 - `update_plan` / `get_plan`
 - `switch_run_profile`
 
-复杂任务需要项目、命令、浏览器或插件时，先用 `tool_space find/page/read` 找工具页；需要完整 schema 时用 `tool_space replace` page-in，下一轮 AI SDK tools 再真实暴露目标工具。偶发一次性隐藏调用可以走 `tool_reflect`，但仍受执行策略、风险确认和审计约束。
+复杂任务需要项目、命令、浏览器或插件时，优先用 `tool_request` 提交压缩后的用户意图、期望能力和目标对象；也可以用 `tool_find/tool_page` 查工具页摘要。需要执行时用 `tool_replace` 或 `tool_batch` 换入目标页，下一轮 AI SDK tools 再真实暴露目标工具和完整参数 schema。主模型路径不暴露 `tool_read`/`tool_reflect`。
 
 ## Runtime 流程
 
@@ -73,6 +76,8 @@ SoloStreamLoop turn start
 ```
 
 运行档位不授予权限、不启用插件、不绕过工具可用性。它只决定本轮 AI SDK tools 的可见工作集：以预估 schema 字符数为主预算，`maxToolCount` 只是软护栏；用户显式 page-in、热工具和常用控制工具会获得更高驻留优先级，但不能无限绕过固定内存空间。
+
+Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分类会自动挂载，本地 workspace/system/office/code-intelligence 分类会从当前会话工作集卸载；切回项目 root 或退出 browser 后，系统按当前项目 root 状态恢复项目工具分类。
 
 ## 与工具参数复杂度的关系
 

@@ -1,10 +1,13 @@
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { ToolContext } from '../../tools/ToolTypes'
 
+import { restoreProjectWorkspaceToolMode } from './ToolCategoryModeSync'
+
 interface BuildSystemToolContextArgs {
   abortSignal: AbortSignal
   sessionId: string
   systemDomainService: SystemDomainService
+  codingSession?: ToolContext['codingSession']
   hostSandbox?: ToolContext['hostSandbox']
 }
 
@@ -39,7 +42,16 @@ class SystemToolContext {
       addWorkspaceRoot: (path: string) => systemDomainService.addWorkspaceRoot(sessionId, path),
       removeWorkspaceRoot: (path: string) =>
         systemDomainService.removeWorkspaceRoot(sessionId, path),
-      setActiveWorkspaceRoot: (path) => systemDomainService.setActiveWorkspaceRoot(sessionId, path),
+      setActiveWorkspaceRoot: (path) => {
+        const roots = systemDomainService.setActiveWorkspaceRoot(sessionId, path)
+        if (args.codingSession) {
+          restoreProjectWorkspaceToolMode(
+            args.codingSession,
+            '已切换项目工作区，自动恢复项目工具模式'
+          )
+        }
+        return roots
+      },
       refreshShellEnvironment: () => systemDomainService.refreshShellEnvironment(),
       getSystemToolPromptHints: () => systemDomainService.getSystemToolPromptHints(),
       createSystemToolInstallSuggestion: (input) =>

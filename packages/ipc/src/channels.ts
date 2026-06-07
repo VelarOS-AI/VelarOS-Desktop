@@ -123,6 +123,7 @@ export enum IpcChannel {
   System_ListDefaultEditors = 'system:list-default-editors',
   System_GetBrowserWorkspaceArtifacts = 'system:get-browser-workspace-artifacts',
   System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',
+  System_SaveBrowserRecipeStepFromSelection = 'system:save-browser-recipe-step-from-selection',
   System_AttachBrowserPage = 'system:attach-browser-page',
   System_DetachBrowserPage = 'system:detach-browser-page',
   System_NavigateBrowserPage = 'system:navigate-browser-page',

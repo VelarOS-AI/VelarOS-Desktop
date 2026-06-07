@@ -80,6 +80,10 @@ export interface BrowserRecipeSkeletonLink {
   target: Nullable<BrowserElementTargetHint>
 }
 
+export type BrowserPageNavigationAction = 'back' | 'forward' | 'reload' | 'goto'
+
+export type BrowserPageScrollDirection = 'up' | 'down' | 'left' | 'right' | 'top' | 'bottom'
+
 export type BrowserRecipeSkeletonStepKind =
   | 'review_page'
   | 'review_section'
@@ -87,6 +91,11 @@ export type BrowserRecipeSkeletonStepKind =
   | 'fill_field'
   | 'follow_link'
   | 'extract_links'
+  | 'wait_for_selector'
+  | 'scroll'
+  | 'navigate'
+  | 'extract_table'
+  | 'extract_list'
 
 export interface BrowserRecipeSkeletonStepInput {
   name: string
@@ -107,6 +116,17 @@ export interface BrowserRecipeSkeletonStep {
   input?: BrowserRecipeSkeletonStepInput
   condition?: string
   retryCount?: number
+  navigationAction?: BrowserPageNavigationAction
+  direction?: BrowserPageScrollDirection
+  amount?: number
+  scrollX?: number
+  scrollY?: number
+  selector?: string
+  visible?: boolean
+  timeoutMs?: number
+  maxRows?: number
+  tableIndex?: number
+  maxItems?: number
 }
 
 export interface BrowserRecipeSkeleton {
@@ -129,8 +149,6 @@ export interface BrowserTargetActionOptions {
   target: BrowserElementTargetHint
   value?: string
 }
-
-export type BrowserPageScrollDirection = 'up' | 'down' | 'left' | 'right' | 'top' | 'bottom'
 
 export interface BrowserPageScrollOptions {
   direction?: BrowserPageScrollDirection

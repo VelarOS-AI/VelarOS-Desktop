@@ -315,6 +315,11 @@ export type BrowserRecipeSkeletonStepKind =
   | 'fill_field'
   | 'follow_link'
   | 'extract_links'
+  | 'wait_for_selector'
+  | 'scroll'
+  | 'navigate'
+  | 'extract_table'
+  | 'extract_list'
 
 export interface BrowserRecipeSkeletonStepInput {
   name: string
@@ -337,6 +342,28 @@ export interface BrowserRecipeSkeletonStep {
   condition?: string
   /** C2: 失败时最多重试次数（每次间隔 300ms），不填或 0 表示不重试 */
   retryCount?: number
+  /** navigate 步骤的导航动作；默认 goto（需 href）。 */
+  navigationAction?: BrowserPageNavigationAction
+  /** scroll 步骤方向。 */
+  direction?: BrowserPageScrollDirection
+  /** scroll 步骤像素量。 */
+  amount?: number
+  /** scroll 步骤水平偏移。 */
+  scrollX?: number
+  /** scroll 步骤垂直偏移。 */
+  scrollY?: number
+  /** wait / extract 的显式 selector；可替代 target.css。 */
+  selector?: string
+  /** wait_for_selector 是否要求可见。 */
+  visible?: boolean
+  /** wait_for_selector 超时毫秒。 */
+  timeoutMs?: number
+  /** extract_table 最多行数。 */
+  maxRows?: number
+  /** extract_table 表格索引。 */
+  tableIndex?: number
+  /** extract_list 最多条目数。 */
+  maxItems?: number
 }
 
 export interface BrowserRecipeSkeleton {
@@ -663,6 +690,70 @@ export interface BrowserElementSelection extends BrowserElementSelectionSnapshot
   interactionSteps?: BrowserElementSelectionStep[]
 }
 
+export type BrowserPendingEventKind = 'dialog' | 'download' | 'permission'
+
+export interface BrowserPendingEventSummary {
+  id: string
+  kind: BrowserPendingEventKind
+  createdAt: number
+  details: Record<string, unknown>
+}
+
+export interface BrowserPendingEventsResult {
+  pending: BrowserPendingEventSummary[]
+  capturedAt: number
+}
+
+export interface BrowserHandleDialogOptions {
+  eventId?: string
+  accept: boolean
+  promptText?: string
+}
+
+export interface BrowserHandleDialogResult {
+  handled: boolean
+  eventId: string
+  accept: boolean
+  promptText: string
+}
+
+export interface BrowserHandleDownloadOptions {
+  eventId?: string
+  action: 'accept' | 'cancel'
+  savePath?: string
+}
+
+export interface BrowserHandleDownloadResult {
+  handled: boolean
+  eventId: string
+  action: 'accept' | 'cancel'
+  savePath: Nullable<string>
+  state: Nullable<string>
+}
+
+export interface BrowserHandlePermissionOptions {
+  eventId?: string
+  grant: boolean
+}
+
+export interface BrowserHandlePermissionResult {
+  handled: boolean
+  eventId: string
+  granted: boolean
+}
+
+export interface BrowserUploadFileOptions {
+  target: BrowserElementTargetHint
+  filePath: string
+}
+
+export interface BrowserUploadFileResult {
+  matched: boolean
+  selector: Nullable<string>
+  files: string[]
+  capturedAt: number
+}
+
 export type BrowserPageDiagnosticLevel = 'debug' | 'info' | 'warning' | 'error'
 export type BrowserPageDiagnosticKind =
   | 'console'
@@ -929,6 +1020,18 @@ export interface SystemBrowserWorkspaceArtifactsRequest extends SystemSessionReq
 
 export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSessionRequest {
   path: string
+}
+
+export interface SystemBrowserSaveRecipeStepRequest extends SystemSessionRequest {
+  selection: BrowserElementSelection
+  stepKind?: BrowserRecipeSkeletonStepKind
+  recipePath?: string
+}
+
+export interface SystemBrowserSaveRecipeStepResult {
+  recipePath: string
+  stepId: string
+  stepCount: number
 }
 
 export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {

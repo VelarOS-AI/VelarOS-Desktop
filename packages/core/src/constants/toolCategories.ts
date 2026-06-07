@@ -171,6 +171,7 @@ const WorkspaceToolCategories: ToolCategoryId[] = [
   'workspace-inspect',
   'workspace-edit',
   'workspace-execute',
+  'code-intelligence',
 ]
 
 /** Browser site 模式下默认隔离的类别，避免网页任务顺手改本地文件或系统。 */

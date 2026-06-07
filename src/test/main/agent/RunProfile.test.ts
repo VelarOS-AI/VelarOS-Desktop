@@ -130,9 +130,9 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
   assert.ok(result.allowedTools.includes('tool_map'))
   assert.ok(result.allowedTools.includes('tool_find'))
   assert.ok(result.allowedTools.includes('tool_page'))
-  assert.ok(result.allowedTools.includes('tool_read'))
   assert.ok(result.allowedTools.includes('tool_replace'))
-  assert.ok(result.allowedTools.includes('tool_reflect'))
+  assert.equal(result.allowedTools.includes('tool_read'), false)
+  assert.equal(result.allowedTools.includes('tool_reflect'), false)
   assert.ok(result.allowedTools.includes('workspace_roots'))
   assert.equal(result.allowedTools.includes('show_user_action_cards'), false)
   assert.equal(result.allowedTools.includes('switch_run_profile'), false)
@@ -149,6 +149,8 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
       'run_command',
       'show_user_action_cards',
       'switch_run_profile',
+      'tool_read',
+      'tool_reflect',
       'update_plan',
       'velaros_workspace_apply_edit',
       'velaros_workspace_prepare_edit',
@@ -215,9 +217,7 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     'tool_map',
     'tool_find',
     'tool_page',
-    'tool_read',
     'tool_replace',
-    'tool_reflect',
   ]
 
   for (const toolName of [...kernelTools, 'workspace_roots']) {
@@ -319,12 +319,10 @@ test('applyRunProfileToolExposure keeps workspace tools hidden until page-in or 
   assert.deepEqual(
     result.allowedTools.sort(),
     [
-      'tool_reflect',
       'tool_batch',
       'tool_map',
       'tool_find',
       'tool_page',
-      'tool_read',
       'tool_replace',
     ].sort()
   )
@@ -349,14 +347,14 @@ test('applyRunProfileToolExposure keeps workspace tools hidden until page-in or 
 
 test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepared', () => {
   const result = applyRunProfileToolExposure(
-    ['tool_map', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
+    ['tool_map', 'tool_replace', 'custom_common_tool', 'custom_situational_tool'],
     'balanced',
     {
       toolDescriptors: [
         toolDescriptor('tool_map', {
           exposure: { tier: 'essential', rank: 0 },
         }),
-        toolDescriptor('tool_reflect', {
+        toolDescriptor('tool_replace', {
           exposure: { tier: 'essential', rank: 2 },
         }),
         toolDescriptor('custom_common_tool', {
@@ -369,14 +367,14 @@ test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepar
     }
   )
 
-  assert.deepEqual(result.allowedTools.sort(), ['tool_reflect', 'tool_map'].sort())
+  assert.deepEqual(result.allowedTools.sort(), ['tool_replace', 'tool_map'].sort())
   assert.deepEqual(
     result.droppedTools.sort(),
     ['custom_common_tool', 'custom_situational_tool'].sort()
   )
 
   const prepared = applyRunProfileToolExposure(
-    ['tool_map', 'tool_reflect', 'custom_common_tool', 'custom_situational_tool'],
+    ['tool_map', 'tool_replace', 'custom_common_tool', 'custom_situational_tool'],
     'balanced',
     {
       protectedTools: ['custom_situational_tool'],
@@ -384,7 +382,7 @@ test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepar
         toolDescriptor('tool_map', {
           exposure: { tier: 'essential', rank: 0 },
         }),
-        toolDescriptor('tool_reflect', {
+        toolDescriptor('tool_replace', {
           exposure: { tier: 'essential', rank: 2 },
         }),
         toolDescriptor('custom_common_tool', {

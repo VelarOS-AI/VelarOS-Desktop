@@ -2,7 +2,12 @@ import { DefaultEnabledPromptFeatures } from '@velaros/core/constants/promptFeat
 import {
   DefaultRunProfileSelectionId,
 } from '@velaros/core/constants/runProfiles'
-import { DefaultResidentToolCategories } from '@velaros/core/constants/toolCategories'
+import {
+  BrowserRestrictedToolCategories,
+  DefaultResidentToolCategories,
+  isWorkspaceCategory,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolCategories'
 import {
   DefaultToolSurfaceProfileId,
 } from '@velaros/core/constants/toolSurfaceProfiles'
@@ -30,7 +35,6 @@ import {
   CodingSessionVerificationHelper,
   CodingToolCallDeduper,
 } from '../coding'
-import type { ToolAllocatorRequest } from './control-plane'
 import type {
   CodingSessionSnapshot,
   ReminderCapabilityResolver,
@@ -45,6 +49,8 @@ import {
 } from '../reminders'
 import type { CodingVerificationFailure } from '../reminders/types'
 import { defaultRuntimePromptFeaturePolicy, type RuntimePromptFeaturePolicy } from '../tools'
+
+import type { ToolAllocatorRequest } from './control-plane'
 
 type CodingSessionToolCategoryToolNames = Partial<Record<ToolCategoryId, readonly string[]>>
 
@@ -132,6 +138,7 @@ class CodingSessionTracker {
   private readonly activeToolCategories: Set<ToolCategoryId>
   private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
   private readonly budgetOverrideToolNames = new Set<string>()
+  private readonly browserModeSuspendedToolCategories = new Set<ToolCategoryId>()
   private readonly pendingToolAllocatorRequests: ToolAllocatorRequest[] = []
   private readonly allowedToolCategories: LooseOptional<Set<ToolCategoryId>>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
@@ -744,6 +751,76 @@ class CodingSessionTracker {
   }
 
   public disableToolCategories(categories: ToolCategoryId[], _reason?: string): ToolCategoryId[] {
+    categories.forEach((categoryId) => {
+      this.browserModeSuspendedToolCategories.delete(categoryId)
+    })
+
+    return this.disableToolCategoriesInternal(categories)
+  }
+
+  public enterBrowserToolMode(_reason?: string): {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  } {
+    BrowserRestrictedToolCategories.forEach((categoryId) => {
+      if (this.enabledToolCategories.has(categoryId)) {
+        this.browserModeSuspendedToolCategories.add(categoryId)
+      }
+    })
+
+    const enabledCategories = this.enableToolCategories(['browser'])
+    const disabledCategories = this.disableToolCategoriesInternal(
+      [...this.browserModeSuspendedToolCategories],
+      { preserveBrowserSuspension: true }
+    )
+
+    return {
+      enabledCategories,
+      disabledCategories,
+    }
+  }
+
+  public leaveBrowserToolMode(
+    hasProjectWorkspace = false,
+    _reason?: string
+  ): {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  } {
+    const suspendedCategories = [...this.browserModeSuspendedToolCategories]
+    this.browserModeSuspendedToolCategories.clear()
+    const categoriesToRestore = hasProjectWorkspace
+      ? [...WorkspaceBundleMemberIds, ...suspendedCategories]
+      : suspendedCategories.filter((categoryId) => !isWorkspaceCategory(categoryId))
+
+    const disabledCategories = this.disableToolCategoriesInternal(['browser'], {
+      preserveBrowserSuspension: true,
+    })
+    const enabledCategories = this.enableToolCategories([...new Set(categoriesToRestore)])
+
+    return {
+      enabledCategories,
+      disabledCategories,
+    }
+  }
+
+  public enterProjectWorkspaceToolMode(_reason?: string): {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  } {
+    return this.leaveBrowserToolMode(true, _reason)
+  }
+
+  private disableToolCategoriesInternal(
+    categories: ToolCategoryId[],
+    options: { preserveBrowserSuspension?: boolean } = {}
+  ): ToolCategoryId[] {
+    if (!options.preserveBrowserSuspension) {
+      categories.forEach((categoryId) => {
+        this.browserModeSuspendedToolCategories.delete(categoryId)
+      })
+    }
+
     const protectedIds = new Set(DefaultResidentToolCategories)
     for (const categoryId of categories) {
       if (protectedIds.has(categoryId)) {

@@ -120,7 +120,7 @@ const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
   name: 'tool_batch',
   role: 'control',
   category: 'general',
-  summary: '批量管理 ContextOS 工具页：批量发现、读取、导入、替换和移除工具能力。',
+  summary: '批量管理 ContextOS 工具页：批量发现、计划、导入、替换和移除工具能力。',
   suitable: [
     '需要一次性按分类导入一组工具。',
     '需要按多个任务意图批量发现工具。',
@@ -128,7 +128,7 @@ const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
   ],
   forbidden: ['不要用它执行目标工具；批量导入后仍在下一轮调用真实工具。'],
   protocol: [
-    'action="discover" 批量查看候选页。',
+    'action="discover" 批量查看候选页，不返回目标工具参数 schema。',
     'action="plan" 或 dryRun=true 只计划，不改变会话状态。',
     'action="import"/"replace"/"remove" 复用 tool_replace 的 next-turn 工具驻留规则。',
   ],
@@ -150,7 +150,7 @@ const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
   ],
   notes: [
     '批量导入不绕过插件、workspace root、运行态或高风险审批；requiresUserActionDetails 会返回阻塞项。',
-    '连续使用工具时优先 tool_batch；只查一个工具时可继续用 tool_find/tool_read。',
+    '连续使用工具时优先 tool_batch；只查一个工具状态时可继续用 tool_find/tool_page。',
   ],
   schema: toolBatchMethodSchema,
   permissions: [],
@@ -172,7 +172,7 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
   protocol: [
     '地图按分类分页；page.nextCursor 非空时继续调用 tool_map(cursor: nextCursor)。',
     '每个 category 头部包含 capability 页，可用 tool_replace 一类激活。',
-    '每个 tool 页包含 toolOsState 与 activation：resident 可直接调用，loadable 按 activation.method 换入/反射，needs_setup 先处理 dependencies。',
+    '每个 tool 页包含 toolOsState 与 activation：resident 可直接调用，loadable 按 activation.method 换入，needs_setup 先处理 dependencies。',
   ],
   usage: [
     '默认展开工具地图第一页；可用 cursor 续页，也可用 domainIds/toolOsStates、kind 缩小范围；判断下一步优先读 toolOsState。',
@@ -182,7 +182,7 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
     { kind: 'tool', domainIds: ['research'], toolOsStates: ['loadable'] },
   ],
   notes: [
-    '这是首选入口：先看结构化状态清单、依赖关系和一类激活路径，再决定 read/replace/reflect。',
+    '这是首选入口：先看结构化状态清单、依赖关系和一类激活路径，再决定 request/replace。',
   ],
   schema: toolSpaceMapMethodSchema,
   permissions: [],
@@ -202,7 +202,7 @@ const toolSpaceFind = defineVelaTool<z.input<typeof toolSpaceFindMethodSchema>>(
   suitable: ['按任务短语、工具名、能力名查找候选工具页。'],
   forbidden: ['不要用它执行目标工具。'],
   protocol: [
-    '返回页 id 后，用 tool_read 看 schema，或用 tool_replace 激活/换入。',
+    '返回页 id 后，用 tool_replace 激活/换入，或用 tool_request 申请下一轮真实工具 schema。',
     'page.nextCursor 非空时继续调用 tool_find(cursor: nextCursor)。',
   ],
   usage: [
@@ -248,16 +248,18 @@ const toolSpaceRead = defineVelaTool<z.input<typeof toolSpaceReadMethodSchema>>(
   name: 'tool_read',
   role: 'control',
   category: 'general',
-  summary: '读取指定工具页详情；具体工具页可返回权威 inputSchema 调用契约。',
+  summary: '内部读取指定工具页详情；当前不作为主模型工具空间入口。',
   suitable: [
-    '准备 tool_reflect 一次性调用前读取 schema_preview。',
-    '确认某个工具页的风险标签、底层能力、reasons 和激活路径。',
+    '内部诊断或兼容路径需要确认某个工具页的风险标签、底层能力、reasons 和激活路径。',
   ],
-  forbidden: ['不要在没有 inputSchema 时猜参数；能力状态和运行前置优先以工具页 toolOsState 和 activation 为准。'],
+  forbidden: [
+    '主模型缺少能力时不要走该工具；应使用 tool_request 或 tool_replace，让真实工具 schema 在下一轮暴露。',
+    '不要在没有 inputSchema 时猜参数；能力状态和运行前置优先以工具页 toolOsState 和 activation 为准。',
+  ],
   protocol: ['detail="schema_preview" 时，具体工具页会尽量返回 inputSchema；说明较长时再读 full。'],
   usage: ['传 ids；id 来自 tool_map/tool_find/tool_page。'],
   examples: [{ ids: ['tool:velaros_workspace_read'], detail: 'schema_preview' }],
-  notes: ['read 只读取说明和 schema，不改变动态工具空间。'],
+  notes: ['read 只保留给内部/兼容诊断，不改变动态工具空间。'],
   schema: toolSpaceReadMethodSchema,
   permissions: [],
   isConcurrencySafe: () => true,
@@ -289,7 +291,7 @@ const toolSpaceReplace = defineVelaTool<z.input<typeof toolSpaceReplaceMethodSch
     { pageIn: ['tool:velaros_workspace_read'], reason: '需要连续读取项目文件' },
   ],
   notes: [
-    'replace 只调整工具页驻留/能力状态；实际工具调用发生在下一轮或由 tool_reflect 一次性完成。',
+    'replace 只调整工具页驻留/能力状态；实际工具调用发生在下一轮真实工具 schema 暴露之后。',
   ],
   schema: toolSpaceReplaceMethodSchema,
   permissions: [],

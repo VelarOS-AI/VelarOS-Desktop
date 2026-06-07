@@ -27,6 +27,8 @@ const runtimeToolCategories = [
     tools: [
       descriptor('tool_request', 'general'),
       descriptor('tool_list_names', 'general'),
+      descriptor('tool_read', 'general'),
+      descriptor('tool_reflect', 'general'),
       descriptor('workspace_roots', 'general'),
       descriptor('show_user_action_cards', 'general'),
       descriptor('switch_run_profile', 'general'),
@@ -168,17 +170,22 @@ test('allocator trips a fuse on the third repeated unresolved request', async ()
   assert.deepEqual(third.grantedCategoryIds, [])
 })
 
-test('allocator calls advisor every turn with full uncompressed catalog payload', async () => {
+test('allocator calls advisor with lightweight tool usage catalog only', async () => {
   const advisorInputs: unknown[] = []
   const allocator = new SessionToolAllocator({
     advisor: async (input) => {
       advisorInputs.push(input)
       const webSearch = input.catalog.tools.find((tool) => tool.name === 'web_search')
-      assert.equal(webSearch?.description, 'web_search description')
-      assert.deepEqual(webSearch?.inputSchema, {
-        type: 'object',
-        properties: { query: { type: 'string' } },
-      })
+      assert.equal(webSearch?.usage, 'web_search description')
+      assert.equal(Object.prototype.hasOwnProperty.call(webSearch ?? {}, 'inputSchema'), false)
+      assert.equal(Object.prototype.hasOwnProperty.call(webSearch ?? {}, 'permissions'), false)
+      assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_read'))
+      assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_reflect'))
+      assert.ok(
+        !input.catalog.categories.some((category) =>
+          category.toolNames.some((toolName) => toolName === 'tool_read' || toolName === 'tool_reflect')
+        )
+      )
       return {
         grantedCategoryIds: ['web'],
         grantedToolNames: ['web_search'],
@@ -200,8 +207,8 @@ test('allocator calls advisor every turn with full uncompressed catalog payload'
         type: 'object',
         properties: { query: { type: 'string' } },
       },
-    },
-  })
+    } as any,
+  } as any)
 
   assert.equal(advisorInputs.length, 1)
   assert.deepEqual(plan.advisor, {
@@ -210,6 +217,52 @@ test('allocator calls advisor every turn with full uncompressed catalog payload'
   })
   assert.deepEqual(plan.grantedCategoryIds, ['web'])
   assert.ok(plan.grantedToolNames.includes('web_search'))
+})
+
+test('allocator hides reflection and single-tool detail readers from grants', async () => {
+  const allocator = new SessionToolAllocator({
+    advisor: (input) => {
+      assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_read'))
+      assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_reflect'))
+      return {
+        grantedCategoryIds: ['general'],
+        grantedToolNames: ['tool_read', 'tool_reflect'],
+        message: 'advisor requested hidden tools',
+      }
+    },
+  })
+
+  const plan = await allocator.plan({
+    turn: 1,
+    latestUserText: '需要内部工具',
+    requests: [],
+    runtimeToolCategories,
+    enabledToolCategoryIds: ['general'],
+    allowedToolCategoryIds: ['general', 'workspace-inspect', 'workspace-edit', 'web'],
+    hasWorkspaceRoot: true,
+  })
+
+  assert.ok(!plan.grantedToolNames.includes('tool_read'))
+  assert.ok(!plan.grantedToolNames.includes('tool_reflect'))
+})
+
+test('allocator filters hidden tool-space methods out of custom baselines', async () => {
+  const allocator = new SessionToolAllocator({
+    baselineToolNames: ['tool_request', 'tool_read', 'tool_reflect'],
+  })
+
+  const plan = await allocator.plan({
+    turn: 1,
+    latestUserText: '你好',
+    requests: [],
+    runtimeToolCategories,
+    enabledToolCategoryIds: ['general'],
+    allowedToolCategoryIds: ['general', 'workspace-inspect', 'workspace-edit', 'web'],
+    hasWorkspaceRoot: true,
+  })
+
+  assert.deepEqual(plan.baselineToolNames, ['tool_request'])
+  assert.deepEqual(plan.grantedToolNames, ['tool_request'])
 })
 
 test('allocator records advisor fallback message for structured non-Error throws', async () => {

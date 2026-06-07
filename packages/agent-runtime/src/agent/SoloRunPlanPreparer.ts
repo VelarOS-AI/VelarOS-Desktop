@@ -53,11 +53,6 @@ interface SoloRunPlanToolContext {
   hasWorkspaceRoot(): boolean
   getCurrentVisibleToolNames(): string[]
   setCurrentVisibleToolNames(toolNames: string[]): void
-  describeToolInputSchema?(toolName: string): Nullable<{
-    profileId: ToolSurfaceProfileId | 'base'
-    description: string
-    schema: unknown
-  }>
   listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog'): Array<
     SoloRunPlanToolCategory<ToolDescriptor>
   >
@@ -88,7 +83,6 @@ interface SoloRunPlanToolAllocator {
     enabledToolCategoryIds: readonly ToolCategoryId[]
     allowedToolCategoryIds: readonly ToolCategoryId[]
     hasWorkspaceRoot: boolean
-    toolInputSchemasByName?: Readonly<Record<string, unknown>>
   }): SessionToolAllocatorPlan | Promise<SessionToolAllocatorPlan>
 }
 
@@ -127,26 +121,8 @@ interface PrepareSoloRunPlanForTurnResult {
   toolAllocatorPlan: Nullable<SessionToolAllocatorPlan>
 }
 
-function collectToolInputSchemas<TContext extends SoloRunPlanToolContext>(
-  toolContext: TContext,
-  runtimeToolCategories: readonly SoloRunPlanToolCategory<ToolDescriptor>[]
-): Readonly<Record<string, unknown>> | undefined {
-  if (!toolContext.describeToolInputSchema) return undefined
-
-  const schemasByName: Record<string, unknown> = {}
-  for (const toolName of runtimeToolCategories.flatMap((entry) =>
-    entry.tools.map((tool) => tool.name)
-  )) {
-    const described = toolContext.describeToolInputSchema(toolName)
-    if (!described) continue
-    schemasByName[toolName] = described.schema
-  }
-
-  return !Object.keys(schemasByName).isEmpty ? schemasByName : undefined
-}
-
 function mergeToolCategoryCatalog(
-  categories: readonly SoloRunPlanToolCategory<ToolDescriptor>[]
+  categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>
 ): Array<SoloRunPlanToolCategory<ToolDescriptor>> {
   const merged = new Map<ToolCategoryId, SoloRunPlanToolCategory<ToolDescriptor>>()
   const seenToolsByCategory = new Map<ToolCategoryId, Set<string>>()
@@ -222,10 +198,6 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
         enabledToolCategoryIds: input.toolContext.codingSession.getEnabledToolCategories(),
         allowedToolCategoryIds,
         hasWorkspaceRoot: input.toolContext.hasWorkspaceRoot(),
-        toolInputSchemasByName: collectToolInputSchemas(
-          input.toolContext,
-          allocatorCatalogToolCategories
-        ),
       })
     : null
   if (toolAllocatorPlan) {

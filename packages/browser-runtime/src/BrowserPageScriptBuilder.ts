@@ -1,14 +1,17 @@
 import { BrowserElementQueryScriptBuilder } from './BrowserElementQueryScriptBuilder'
 import { BrowserEvaluateScriptBuilder } from './BrowserEvaluateScriptBuilder'
 import { BrowserExtractionScriptBuilder } from './BrowserExtractionScriptBuilder'
+import { BrowserFileUploadScriptBuilder } from './BrowserFileUploadScriptBuilder'
 import { BrowserInspectionScriptBuilder } from './BrowserInspectionScriptBuilder'
 import { BrowserPageScrollScriptBuilder } from './BrowserPageScrollScriptBuilder'
 import { BrowserPageStorageScriptBuilder } from './BrowserPageStorageScriptBuilder'
 import { BrowserTargetActionScriptBuilder } from './BrowserTargetActionScriptBuilder'
+import { BrowserTargetHighlightScriptBuilder } from './BrowserTargetHighlightScriptBuilder'
 import { BrowserWaitForSelectorScriptBuilder } from './BrowserWaitForSelectorScriptBuilder'
 import type {
   BrowserElementQueryOptions,
   BrowserEvaluateScriptOptions,
+  BrowserElementTargetHint,
   BrowserPageScrollOptions,
   BrowserPageStorageOptions,
   BrowserTargetActionOptions,
@@ -28,6 +31,8 @@ class BrowserPageScriptBuilder {
   private readonly pageScrollScriptBuilder = new BrowserPageScrollScriptBuilder()
   private readonly pageStorageScriptBuilder = new BrowserPageStorageScriptBuilder()
   private readonly targetActionScriptBuilder = new BrowserTargetActionScriptBuilder()
+  private readonly targetHighlightScriptBuilder = new BrowserTargetHighlightScriptBuilder()
+  private readonly fileUploadScriptBuilder = new BrowserFileUploadScriptBuilder()
   private readonly waitForSelectorScriptBuilder = new BrowserWaitForSelectorScriptBuilder()
 
   public buildInspectionScript(args: {
@@ -41,6 +46,25 @@ class BrowserPageScriptBuilder {
 
   public buildTargetActionScript(options: BrowserTargetActionOptions): string {
     return this.targetActionScriptBuilder.buildTargetActionScript(options)
+  }
+
+  public buildTargetHighlightScript(input: {
+    selector?: Nullable<string>
+    label?: Nullable<string>
+    durationMs?: number
+  }): string {
+    return this.targetHighlightScriptBuilder.buildHighlightScript(input)
+  }
+
+  public buildTargetHighlightFromTargetScript(
+    target: BrowserElementTargetHint,
+    label?: string
+  ): string {
+    return this.targetHighlightScriptBuilder.buildHighlightFromTargetScript(target, label)
+  }
+
+  public buildResolveFileInputScript(target: BrowserElementTargetHint): string {
+    return this.fileUploadScriptBuilder.buildResolveFileInputScript(target)
   }
 
   public buildScrollScript(options: BrowserPageScrollOptions): string {

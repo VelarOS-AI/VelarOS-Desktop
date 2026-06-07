@@ -8,7 +8,11 @@ import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentRoleId,
   BrowserCaptureScreenshotOptions,
+  BrowserClickCoordinatesOptions,
+  BrowserClickCoordinatesResult,
   BrowserControlMode,
+  BrowserEvaluateScriptOptions,
+  BrowserEvaluateScriptResult,
   BrowserScreenshotArtifact,
   CapabilityAutoApprovalNotice,
   RunProfileSelectionId,
@@ -114,6 +118,8 @@ interface ToolExecutionPolicyExecution {
 interface ToolExecutionPolicyBrowserApi {
   isActive(): boolean
   captureScreenshot(options?: BrowserCaptureScreenshotOptions): Promise<BrowserScreenshotArtifact>
+  clickCoordinates(options: BrowserClickCoordinatesOptions): Promise<BrowserClickCoordinatesResult>
+  evaluateScript(options: BrowserEvaluateScriptOptions): Promise<BrowserEvaluateScriptResult>
 }
 
 interface ToolExecutionPolicyContext {

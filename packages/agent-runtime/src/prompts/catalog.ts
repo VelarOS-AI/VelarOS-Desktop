@@ -19,7 +19,7 @@ const PromptCatalog = {
       '临时文件、一次性脚本、导出稿和测试产物放到 session 工区；项目代码、配置和仓库资产放到项目工作区。',
       '代码任务先批量读取和修改，收尾前集中验证；非代码产物只确认文件位置和结果，不跑代码验证。',
       '连续尝试无果、缺少关键信息或环境不适配时，请求最小必要帮助；不要空转，也不要把问题推回给用户。',
-      '工具空间按操作系统方式使用：系统会按 run profile 预驻留一组外层启动盘（tool_batch/tool_map/tool_find/tool_page/tool_read/tool_replace/tool_reflect，以及 workspace root、用户动作、模式切换、命令等基础入口）；需要一类工具或多个相关工具时先用 tool_batch 批量发现/计划/导入；其它窄工具可用 tool_find/tool_read 查页表状态和参数 schema 后再装载或申请。',
+      '工具空间按操作系统方式使用：系统会按 run profile 预驻留一组外层启动盘（tool_request/tool_list_names/tool_batch/tool_map/tool_find/tool_page/tool_replace，以及 workspace root、用户动作、模式切换、命令等基础入口）；需要工具时优先用 tool_request 提交压缩后的用户意图、期望能力和目标对象，由工具分配器维护工具目录并在下一轮发放真实 schema。',
       '缺失命令若明显最适合当前任务，优先使用当前开放的安装建议能力；被拒绝后改用替代方案或说明阻塞。',
     ].join('\n'),
     primaryAgent: '你是 VelarOS Desktop，当前以统一主 Agent 运行。',

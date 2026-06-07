@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { CodingSessionTracker } from '../../../../main/agent/CodingSessionTracker'
 import { ToolContextBuilder } from '../../../../main/agent/context/ToolContext'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
 import type { SessionPermissionApprovalMode } from '../../../../shared/types'
@@ -129,6 +130,82 @@ function createToolContext(
     query: async () => '',
   })
 }
+
+test('browser context switches tool categories into and out of browser mode', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker([
+    'general',
+    'system-control',
+    'workspace-inspect',
+    'workspace-edit',
+  ])
+  let browserContext: Nullable<{ url: string; workspaceRoot: string }> = null
+
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => !!browserContext,
+      getBrowserSiteContext: () => browserContext,
+      hasActiveProjectRoot: () => true,
+      enterBrowserSiteContext: (_sessionId: string, url: string) => {
+        browserContext = { url, workspaceRoot: '/tmp/browser-workspace' }
+        return browserContext
+      },
+      clearBrowserSiteContext: () => {
+        browserContext = null
+      },
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    browserRuntime: {
+      closeSession: async () => undefined,
+    } as any,
+    query: async () => '',
+  })
+
+  await context.browser.enterSite('https://example.com')
+
+  assert.equal(tracker.hasToolCategoryAccess('browser'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
+
+  await context.browser.leaveSite()
+
+  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
+})
 
 test('session full access auto-approves high-risk confirmations', async () => {
   let askedUser = false
@@ -829,6 +906,80 @@ test('sandbox execution root is treated as the active mutation workspace', async
   assert.equal(decision.rootPath, '/repo-sandbox')
   assert.equal(decision.switched, false)
   assert.deepEqual(calls, [])
+})
+
+test('workspace switch exits browser isolation even when the project root is already active', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker([
+    'general',
+    'workspace-inspect',
+    'workspace-edit',
+    'browser',
+  ])
+  tracker.enterBrowserToolMode('enter browser')
+  let browserActive = true
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => browserActive,
+      getBrowserSiteContext: () =>
+        browserActive
+          ? { url: 'https://example.com', workspaceRoot: '/tmp/browser-workspace' }
+          : null,
+      hasActiveProjectRoot: () => true,
+      resolveWorkspaceRootPath: () => '/repo',
+      getActiveRootPath: () => '/repo',
+      isWorkspaceRootRegistered: () => true,
+      hasWorkspaceSwitchAuthorization: () => true,
+      setActiveRoot: () => {
+        calls.push('set-active')
+        browserActive = false
+      },
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareWorkspaceSwitch('/repo', '切回项目工作区')
+
+  assert.equal(decision.approved, true)
+  assert.equal(decision.switched, true)
+  assert.deepEqual(calls, ['set-active'])
+  assert.equal(browserActive, false)
+  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
 })
 
 test('workspace switch to an authorized existing root switches directly', async () => {

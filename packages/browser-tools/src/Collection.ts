@@ -1,12 +1,14 @@
 import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
 
 import { browserArtifactTools } from './Artifacts.tool'
+import { browserEventTools } from './Events.tool'
 import { browserExtractionTools } from './Extraction.tool'
 import { browserInspectionTools } from './Inspection.tool'
 import { browserInteractionTools } from './Interaction.tool'
 import { browserPageDataTools } from './PageData.tool'
 import { browserRecipeTools } from './Recipe.tool'
 import { browserSessionTools } from './Sessions.tool'
+import { browserUploadTools } from './Upload.tool'
 
 /**
  * Browser Use 工具集合。
@@ -43,6 +45,9 @@ const rawBrowserTools = {
   browser_wait_for_selector: browserInteractionTools.browser_wait_for_selector,
   browser_set_viewport: browserInteractionTools.browser_set_viewport,
   browser_set_page_zoom: browserInteractionTools.browser_set_page_zoom,
+  /** 阻塞事件处理与文件上传。 */
+  ...browserEventTools,
+  ...browserUploadTools,
   /** 页面存储读取、脚本评估和结构化抽取。 */
   browser_read_page_storage: browserPageDataTools.browser_read_page_storage,
   browser_evaluate_script: browserPageDataTools.browser_evaluate_script,

@@ -9,6 +9,10 @@ import {
 } from '@velaros/core/types'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 
+import {
+  isTargetActionResult,
+  recoverBrowserTargetActionMiss,
+} from './BrowserTargetActionRecovery'
 import type { ToolExecutionPolicyContext } from './ExecutionPolicy'
 import type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
 
@@ -22,6 +26,11 @@ const BrowserScreenFollowupTools = new Set([
   'browser_query_elements',
   'browser_get_page_diagnostics',
   'browser_get_element_bounds',
+  'browser_list_pending_events',
+  'browser_handle_dialog',
+  'browser_handle_download',
+  'browser_handle_permission',
+  'browser_upload_file',
   'browser_perform_target_action',
   'browser_navigate_page',
   'browser_scroll_page',
@@ -78,11 +87,12 @@ class BrowserToolResultEnhancer {
   }
 
   public async enhance(tool: PendingTool, output: unknown): Promise<ToolResult> {
-    const modelScreenshot = this.extractModelFacingBrowserScreenshot(tool, output)
+    const resolvedOutput = await this.recoverTargetActionMissIfNeeded(tool, output)
+    const modelScreenshot = this.extractModelFacingBrowserScreenshot(tool, resolvedOutput)
     let result: ToolResult = {
       toolCallId: tool.toolCallId,
       toolName: tool.toolName,
-      result: modelScreenshot?.result ?? output,
+      result: modelScreenshot?.result ?? resolvedOutput,
       modelImage: toOptional(modelScreenshot?.modelImage),
     }
     const automaticScreenshot = await this.captureScreenFirstBrowserScreenshot(tool)
@@ -94,6 +104,30 @@ class BrowserToolResultEnhancer {
       }
     }
     return result
+  }
+
+  private async recoverTargetActionMissIfNeeded(
+    tool: PendingTool,
+    output: unknown
+  ): Promise<unknown> {
+    if (tool.toolName !== 'browser_perform_target_action' || !isTargetActionResult(output)) {
+      return output
+    }
+
+    if (output.matched || !this.ctx.browser.isActive()) return output
+
+    const recovered = await recoverBrowserTargetActionMiss({
+      ctx: this.ctx,
+      args: tool.args,
+      result: output,
+    })
+
+    if (recovered.matched) return recovered
+
+    return {
+      ...recovered,
+      nextActions: buildBrowserSelectorMissNextActions(tool.args),
+    }
   }
 
   private shouldCaptureScreenFirstBrowserScreenshot(tool: PendingTool): boolean {
@@ -408,6 +442,20 @@ class BrowserToolResultEnhancer {
   private safeArtifactName(toolName: string): string {
     return toolName.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'browser-tool'
   }
+}
+
+function buildBrowserSelectorMissNextActions(args: Record<string, unknown>): string[] {
+  const action = isString(args.action) ? args.action : null
+  const actions = [
+    'selector 未命中：先用 browser_query_elements 或 browser_inspect_page 刷新 target，不要重复同一 css。',
+    'click 失败可尝试 browser_capture_screenshot(modelFacing:true, annotateElements:true) 后用 browser_click_coordinates。',
+  ]
+
+  if (action === 'fill') {
+    actions.push('fill 未命中时检查 input name/placeholder，或 browser_type_text 配合 focus。')
+  }
+
+  return actions
 }
 
 export { BrowserToolResultEnhancer }

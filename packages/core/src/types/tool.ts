@@ -218,7 +218,7 @@ export interface ToolExposurePolicy {
   rank?: number
   /**
    * 运行态内核工具：已授权时始终直接暴露完整 `schema`，不参与普通工具页 `maxToolCount` 裁剪。
-   * 适用于 `tool_map`/`tool_find`/`tool_page`/`tool_read`/`tool_replace` 和 `tool_reflect` 这类工具空间启动盘；其它 `profile` 级常驻工具通过 `profiles[].alwaysResident` 预留。
+   * 适用于 `tool_request`/`tool_list_names`/`tool_batch`/`tool_map`/`tool_find`/`tool_page`/`tool_replace` 这类工具空间启动盘；其它 `profile` 级常驻工具通过 `profiles[].alwaysResident` 预留。
    */
   alwaysResident?: boolean
   /** 针对某个运行模式的直接暴露/排序覆盖。 */

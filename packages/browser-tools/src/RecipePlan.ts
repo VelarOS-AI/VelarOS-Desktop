@@ -1,17 +1,30 @@
 import type {
+  BrowserPageNavigationOptions,
+  BrowserPageScrollOptions,
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonStep,
   BrowserTargetActionOptions,
+  BrowserWaitForSelectorOptions,
 } from '@velaros/core/types'
 import { isPresent } from '@velaros/core'
 
+const ExecutableRecipeStepKinds = new Set<BrowserRecipeSkeletonStep['kind']>([
+  'click_action',
+  'fill_field',
+  'follow_link',
+  'review_page',
+  'review_section',
+  'extract_links',
+  'wait_for_selector',
+  'scroll',
+  'navigate',
+  'extract_table',
+  'extract_list',
+])
+
 /** 判断 recipe step 是否属于当前 runner 支持执行的步骤类型。 */
-function isExecutableRecipeStep(
-  step: BrowserRecipeSkeletonStep
-): step is BrowserRecipeSkeletonStep & {
-  kind: 'click_action' | 'fill_field' | 'follow_link'
-} {
-  return step.kind === 'click_action' || step.kind === 'fill_field' || step.kind === 'follow_link'
+function isExecutableRecipeStep(step: BrowserRecipeSkeletonStep): boolean {
+  return ExecutableRecipeStepKinds.has(step.kind)
 }
 
 /** recipe 步骤在预览/执行过程中的状态。 */
@@ -48,18 +61,100 @@ export interface BrowserRecipeRunStepResult {
   error?: string
 }
 
+export type BrowserRecipeStepOperation =
+  | { kind: 'target_action'; action: BrowserTargetActionOptions }
+  | { kind: 'inspect_page' }
+  | { kind: 'navigate'; options: BrowserPageNavigationOptions }
+  | { kind: 'scroll'; options: BrowserPageScrollOptions }
+  | { kind: 'wait_for_selector'; options: BrowserWaitForSelectorOptions }
+  | { kind: 'extract_table'; selector?: string; tableIndex?: number; maxRows?: number }
+  | { kind: 'extract_list'; selector?: string; maxItems?: number }
+
 /** 单个步骤的执行计划：是否 ready、动作是什么、缺什么输入。 */
 export interface BrowserRecipeStepPlan {
   /** 原始 recipe step。 */
   step: BrowserRecipeSkeletonStep
   /** 预执行状态。 */
   status: Extract<BrowserRecipeRunStepStatus, 'ready' | 'skipped' | 'missing_input'>
-  /** 可直接交给 browser.performTargetAction 的动作。 */
-  action: Nullable<BrowserTargetActionOptions>
+  /** 可直接交给 browser runtime 的操作。 */
+  operation: Nullable<BrowserRecipeStepOperation>
   /** 计划说明。 */
   message: string
   /** 该步骤使用的 input.name。 */
   inputName?: string
+}
+
+function readRecipeStepSelector(step: BrowserRecipeSkeletonStep): Nullable<string> {
+  return step.selector?.trim() || step.target?.css?.trim() || null
+}
+
+function requiresRecipeStepTarget(step: BrowserRecipeSkeletonStep): boolean {
+  return step.kind === 'click_action' || step.kind === 'fill_field' || step.kind === 'follow_link'
+}
+
+function buildTargetActionPlan(
+  step: BrowserRecipeSkeletonStep,
+  inputs: Record<string, string>
+): BrowserRecipeStepPlan {
+  if (!step.target) {
+    return {
+      step,
+      status: 'skipped',
+      operation: null,
+      message: '缺少 target，已跳过。',
+    }
+  }
+
+  if (step.kind === 'fill_field') {
+    if (!step.input) {
+      return {
+        step,
+        status: 'skipped',
+        operation: null,
+        message: '缺少 input schema，已跳过。',
+      }
+    }
+
+    const inputName = step.input.name
+    const hasInput = !Object.is(inputs[inputName], undefined)
+    if (!hasInput) {
+      return {
+        step,
+        status: step.input.required ? 'missing_input' : 'skipped',
+        operation: null,
+        message: step.input.required ? `缺少必填输入：${inputName}` : `缺少可选输入：${inputName}`,
+        inputName,
+      }
+    }
+
+    return {
+      step,
+      status: 'ready',
+      operation: {
+        kind: 'target_action',
+        action: {
+          action: 'fill',
+          target: step.target,
+          value: inputs[inputName],
+        },
+      },
+      message: '准备填入字段。',
+      inputName,
+    }
+  }
+
+  return {
+    step,
+    status: 'ready',
+    operation: {
+      kind: 'target_action',
+      action: {
+        action: 'click',
+        target: step.target,
+      },
+    },
+    message: '准备点击目标。',
+  }
 }
 
 /** 将一个 recipe step 编译成可执行动作或跳过/缺输入状态。 */
@@ -67,69 +162,161 @@ function buildRecipeStepPlan(
   step: BrowserRecipeSkeletonStep,
   inputs: Record<string, string>
 ): BrowserRecipeStepPlan {
-  // condition 支持 {{inputName}} 占位；解析后为空则跳过该步骤。
   if (isPresent(step.condition)) {
     const resolved = step.condition.replace(/\{\{(\w+)\}\}/g, (_m, key) => inputs[key] ?? '')
-    if (!resolved.trim()) return {
+    if (!resolved.trim()) {
+      return {
         step,
         status: 'skipped',
-        action: null,
+        operation: null,
         message: `条件不满足（condition: ${step.condition}），已跳过。`,
       }
+    }
   }
 
-  // 只执行 runner 支持的步骤类型，且必须有 target。
-  if (!isExecutableRecipeStep(step) || !step.target) return {
-      step,
-      status: 'skipped',
-      action: null,
-      message: step.target ? '不可执行步骤，已跳过。' : '缺少 target，已跳过。',
-    }
-
-  // fill_field 需要 input schema，并从调用方 inputs 中取值。
-  if (step.kind === 'fill_field') {
-    if (!step.input) return {
-        step,
-        status: 'skipped',
-        action: null,
-        message: '缺少 input schema，已跳过。',
-      }
-
-    const inputName = step.input.name
-    const hasInput = !Object.is(inputs[inputName], undefined)
-    // 必填输入缺失会阻止真实执行；可选输入缺失只跳过该步骤。
-    if (!hasInput) return {
-        step,
-        status: step.input.required ? 'missing_input' : 'skipped',
-        action: null,
-        message: step.input.required ? `缺少必填输入：${inputName}` : `缺少可选输入：${inputName}`,
-        inputName,
-      }
-
-    // input 存在时生成 fill 动作。
+  if (!isExecutableRecipeStep(step)) {
     return {
       step,
-      status: 'ready',
-      action: {
-        action: 'fill',
-        target: step.target,
-        value: inputs[inputName],
-      },
-      message: '准备填入字段。',
-      inputName,
+      status: 'skipped',
+      operation: null,
+      message: '不可执行步骤，已跳过。',
     }
   }
 
-  // click_action/follow_link 都映射成 click 动作。
-  return {
-    step,
-    status: 'ready',
-    action: {
-      action: 'click',
-      target: step.target,
-    },
-    message: '准备点击目标。',
+  if (requiresRecipeStepTarget(step)) {
+    return buildTargetActionPlan(step, inputs)
   }
+
+  switch (step.kind) {
+    case 'review_page':
+      return {
+        step,
+        status: 'ready',
+        operation: { kind: 'inspect_page' },
+        message: '准备检查当前页面。',
+      }
+    case 'review_section':
+      return {
+        step,
+        status: 'ready',
+        operation: { kind: 'inspect_page' },
+        message: step.heading
+          ? `准备检查分区“${step.heading}”。`
+          : '准备检查页面分区。',
+      }
+    case 'extract_links':
+      return {
+        step,
+        status: 'ready',
+        operation: { kind: 'inspect_page' },
+        message: '准备提取页面链接。',
+      }
+    case 'navigate': {
+      const action = step.navigationAction ?? (step.href?.trim() ? 'goto' : 'reload')
+      if (action === 'goto' && !step.href?.trim()) {
+        return {
+          step,
+          status: 'skipped',
+          operation: null,
+          message: 'navigate(goto) 缺少 href，已跳过。',
+        }
+      }
+
+      return {
+        step,
+        status: 'ready',
+        operation: {
+          kind: 'navigate',
+          options: {
+            action,
+            url: step.href?.trim() || undefined,
+          },
+        },
+        message:
+          action === 'goto'
+            ? `准备跳转到 ${step.href}.`
+            : `准备执行导航动作：${action}。`,
+      }
+    }
+    case 'scroll':
+      return {
+        step,
+        status: 'ready',
+        operation: {
+          kind: 'scroll',
+          options: {
+            direction: step.direction,
+            amount: step.amount,
+            x: step.scrollX,
+            y: step.scrollY,
+          },
+        },
+        message: '准备滚动页面。',
+      }
+    case 'wait_for_selector': {
+      const selector = readRecipeStepSelector(step)
+      if (!selector) {
+        return {
+          step,
+          status: 'skipped',
+          operation: null,
+          message: 'wait_for_selector 缺少 selector，已跳过。',
+        }
+      }
+
+      return {
+        step,
+        status: 'ready',
+        operation: {
+          kind: 'wait_for_selector',
+          options: {
+            selector,
+            visible: step.visible,
+            timeoutMs: step.timeoutMs,
+          },
+        },
+        message: `准备等待 selector：${selector}。`,
+      }
+    }
+    case 'extract_table':
+      return {
+        step,
+        status: 'ready',
+        operation: {
+          kind: 'extract_table',
+          selector: readRecipeStepSelector(step) ?? undefined,
+          tableIndex: step.tableIndex,
+          maxRows: step.maxRows,
+        },
+        message: '准备提取表格数据。',
+      }
+    case 'extract_list':
+      return {
+        step,
+        status: 'ready',
+        operation: {
+          kind: 'extract_list',
+          selector: readRecipeStepSelector(step) ?? undefined,
+          maxItems: step.maxItems,
+        },
+        message: '准备提取列表数据。',
+      }
+    default:
+      return {
+        step,
+        status: 'skipped',
+        operation: null,
+        message: '不可执行步骤，已跳过。',
+      }
+  }
+}
+
+function previewActionForOperation(
+  operation: Nullable<BrowserRecipeStepOperation>
+): Nullable<'click' | 'fill'> {
+  if (!operation || operation.kind !== 'target_action') return null
+
+  return operation.action.action
 }
 
 /** 收集 recipe 声明的必填/可选输入名。 */
@@ -140,7 +327,6 @@ function getRecipeInputNames(recipe: BrowserRecipeSkeleton): {
   const requiredInputNames = new Set<string>()
   const optionalInputNames = new Set<string>()
 
-  // 多个步骤可能引用同一 input.name，用 Set 去重。
   for (const step of recipe.suggestedSteps) {
     if (!step.input) {
       continue
@@ -185,18 +371,15 @@ export function buildRecipeExecutionPlan(
   missingInputCount: number
   skippedStepCount: number
 } {
-  // 先过滤出 runner 支持的步骤，再按 maxSteps 截断。
   const executableSteps = recipe.suggestedSteps.filter(isExecutableRecipeStep)
   const limitedSteps = executableSteps.slice(0, maxSteps ?? executableSteps.length)
   const inputNames = getRecipeInputNames(recipe)
-  // 调用方多传的输入保留下来，便于提示输入名拼错。
   const unusedInputNames = Object.keys(inputs).filter(
     (inputName) =>
       !inputNames.requiredInputNames.includes(inputName) &&
       !inputNames.optionalInputNames.includes(inputName)
   )
   const stepPlan = limitedSteps.map((step) => buildRecipeStepPlan(step, inputs))
-  // 缺失输入详情单独提取，runBrowserRecipeSkeleton 会据此阻止真实执行。
   const missingInputs = stepPlan
     .filter((entry) => entry.status === 'missing_input')
     .map((entry) => ({
@@ -206,12 +389,11 @@ export function buildRecipeExecutionPlan(
       type: entry.step.input?.type ?? 'text',
       required: entry.step.input?.required ?? true,
     }))
-  // previewStepResults 是 dryRun 返回值，也用于读 recipe 时的可执行预览。
   const previewStepResults: BrowserRecipeRunStepResult[] = stepPlan.map((entry) => ({
     id: entry.step.id,
     kind: entry.step.kind,
     status: entry.status,
-    action: entry.action?.action ?? null,
+    action: previewActionForOperation(entry.operation),
     message: entry.message,
     inputName: entry.inputName,
   }))

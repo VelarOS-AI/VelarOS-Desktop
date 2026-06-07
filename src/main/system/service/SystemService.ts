@@ -18,6 +18,8 @@ import {
   type SystemBackgroundTaskTerminateResult,
   type SystemBrowserPageNavigationRequest,
   type SystemBrowserPagePresentationRequest,
+  type SystemBrowserSaveRecipeStepRequest,
+  type SystemBrowserSaveRecipeStepResult,
   type SystemBrowserScreenshotRequest,
   type SystemBrowserSiteRequest,
   type SystemCaptureWorkspaceCheckpointRequest,
@@ -458,6 +460,12 @@ class SystemService {
     path: string
   ): Promise<BrowserRecipeSkeletonPreview> {
     return this.browserService.getBrowserRecipeSkeletonPreview(sessionId, path)
+  }
+
+  public async saveBrowserRecipeStepFromSelection(
+    request: SystemBrowserSaveRecipeStepRequest
+  ): Promise<SystemBrowserSaveRecipeStepResult> {
+    return this.browserService.saveRecipeStepFromSelection(request)
   }
 }
 

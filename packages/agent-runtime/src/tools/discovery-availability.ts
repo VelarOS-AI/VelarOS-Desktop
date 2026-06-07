@@ -77,8 +77,8 @@ function schemaStateForDiscoveryAvailability(
   availability: ToolDiscoveryAvailability
 ): ToolDiscoverySchemaState {
   void availability
-  // 具体工具页描述已注册工具，故其输入契约可通过 `tool_read` 读取，
-  // 即使执行仍需要审批、用户操作或其他守卫。
+  // 具体工具页描述已注册工具，故系统内部存在权威输入契约；
+  // 主模型路径仍只看页摘要，真实 schema 在 page-in 后的下一轮暴露。
   return 'visible'
 }
 

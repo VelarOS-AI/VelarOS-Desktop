@@ -28,6 +28,7 @@ import {
   browserTargetHintSchema,
   normalizeBrowserTargetHint,
 } from './Target'
+import { performTargetActionWithRecovery } from './TargetActionRecovery'
 import { defineBrowserTool } from './Types'
 
 /** 对 inspect/query 得到的 target 执行点击或填充。 */
@@ -125,12 +126,14 @@ const browserPerformTargetAction = defineBrowserTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
-    // target 先归一化，避免 runtime 同时处理 undefined/null 两套形态。
-    return ctx.browser.performTargetAction({
-      action,
-      target: normalizeBrowserTargetHint(target),
-      value,
-    })
+    return performTargetActionWithRecovery(
+      {
+        action,
+        target: normalizeBrowserTargetHint(target),
+        value,
+      },
+      ctx
+    )
   },
 })
 

@@ -13,6 +13,7 @@ import type {
   BrowserDomStabilityOptions,
   BrowserElementQueryOptions,
   BrowserElementQueryResult,
+  BrowserElementTargetHint,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserInspectPageOptions,
@@ -49,6 +50,15 @@ import type {
   BrowserTargetActionResult,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
+  BrowserUploadFileOptions,
+  BrowserUploadFileResult,
+  BrowserHandleDialogOptions,
+  BrowserHandleDialogResult,
+  BrowserHandleDownloadOptions,
+  BrowserHandleDownloadResult,
+  BrowserHandlePermissionOptions,
+  BrowserHandlePermissionResult,
+  BrowserPendingEventsResult,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
@@ -387,6 +397,10 @@ class ElectronBrowserRuntime {
         true
       )) as BrowserTargetActionResult
 
+      if (actionResult.matched) {
+        void this.highlightTarget(session, options.target, actionResult.selector ?? options.target.css)
+      }
+
       if (actionResult.matched && options.action === 'click') {
         // 点击可能触发导航或 SPA 路由，等它稳定后再回传最终 URL。
         await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
@@ -520,11 +534,214 @@ class ElectronBrowserRuntime {
       abortSignal?.throwIfAborted()
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
-      return session.webContents.executeJavaScript(
+      const result = (await session.webContents.executeJavaScript(
         this.scripts.buildElementQueryScript(options),
         true
-      ) as Promise<BrowserElementQueryResult>
+      )) as BrowserElementQueryResult
+
+      const firstElement = result.elements.first
+      if (firstElement?.target?.css || options.selector) {
+        void this.highlightTarget(
+          session,
+          firstElement?.target ?? { css: options.selector, role: null, text: null, name: null, attributes: {} },
+          firstElement?.text ?? options.selector
+        )
+      }
+
+      return result
     })
+  }
+
+  /** 列出当前 session 待处理的 dialog/download/permission 事件。 */
+  public async listPendingEvents(
+    sessionId: string,
+    _context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPendingEventsResult> {
+    return this.actionQueue.runReadOnly(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+
+      return {
+        pending: this.sessionManager.getPendingEventsBroker().listPendingEvents(sessionId),
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 处理待处理的 JS 弹窗。 */
+  public async handleDialog(
+    sessionId: string,
+    _context: BrowserSiteContext,
+    options: BrowserHandleDialogOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserHandleDialogResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+
+      return this.sessionManager.getPendingEventsBroker().resolveDialog({
+        sessionId,
+        eventId: options.eventId,
+        accept: options.accept,
+        promptText: options.promptText,
+      })
+    })
+  }
+
+  /** 接受或取消待处理下载。 */
+  public async handleDownload(
+    sessionId: string,
+    _context: BrowserSiteContext,
+    options: BrowserHandleDownloadOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserHandleDownloadResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+
+      return this.sessionManager.getPendingEventsBroker().resolveDownload({
+        sessionId,
+        eventId: options.eventId,
+        action: options.action,
+        savePath: options.savePath,
+      })
+    })
+  }
+
+  /** 允许或拒绝待处理权限请求。 */
+  public async handlePermission(
+    sessionId: string,
+    _context: BrowserSiteContext,
+    options: BrowserHandlePermissionOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserHandlePermissionResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+
+      return this.sessionManager.getPendingEventsBroker().resolvePermission({
+        sessionId,
+        eventId: options.eventId,
+        grant: options.grant,
+      })
+    })
+  }
+
+  /** 向 file input 上传本地文件（CDP DOM.setFileInputFiles）。 */
+  public async uploadFile(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserUploadFileOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserUploadFileResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const absolutePath = this.resolveUploadFilePath(context.workspaceRoot, options.filePath)
+
+      const locator = (await session.webContents.executeJavaScript(
+        this.scripts.buildResolveFileInputScript(options.target),
+        true
+      )) as { matched: boolean; selector: Nullable<string> }
+
+      if (!locator.matched || !locator.selector) {
+        return {
+          matched: false,
+          selector: locator.selector ?? null,
+          files: [],
+          capturedAt: Date.now(),
+        }
+      }
+
+      const webContents = session.webContents
+      const wasAttached = webContents.debugger.isAttached()
+      try {
+        if (!wasAttached) {
+          webContents.debugger.attach('1.3')
+        }
+
+        await webContents.debugger.sendCommand('DOM.enable')
+        const document = (await webContents.debugger.sendCommand('DOM.getDocument')) as {
+          root?: { nodeId?: number }
+        }
+        const rootNodeId = document.root?.nodeId
+        if (!isNumber(rootNodeId)) {
+          throw new AppError('VALIDATION', '无法定位页面 DOM 根节点。')
+        }
+
+        const query = (await webContents.debugger.sendCommand('DOM.querySelector', {
+          nodeId: rootNodeId,
+          selector: locator.selector,
+        })) as { nodeId?: number }
+
+        if (!isNumber(query.nodeId)) {
+          return {
+            matched: false,
+            selector: locator.selector,
+            files: [],
+            capturedAt: Date.now(),
+          }
+        }
+
+        await webContents.debugger.sendCommand('DOM.setFileInputFiles', {
+          nodeId: query.nodeId,
+          files: [absolutePath],
+        })
+      } finally {
+        if (!wasAttached && webContents.debugger.isAttached()) {
+          try {
+            webContents.debugger.detach()
+          } catch (error) {
+            this.log.debug('分离 debugger 失败', { error: AppError.from(error).message })
+          }
+        }
+      }
+
+      void this.highlightTarget(session, options.target, locator.selector)
+
+      return {
+        matched: true,
+        selector: locator.selector,
+        files: [absolutePath],
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  private async highlightTarget(
+    session: BrowserSession,
+    target: BrowserElementTargetHint,
+    label?: Nullable<string>
+  ): Promise<void> {
+    if (session.webContents.isDestroyed()) return
+
+    try {
+      await session.webContents.executeJavaScript(
+        label && target.css
+          ? this.scripts.buildTargetHighlightScript({ selector: target.css, label })
+          : this.scripts.buildTargetHighlightFromTargetScript(target, label ?? undefined),
+        true
+      )
+    } catch (error) {
+      this.log.debug('目标元素高亮失败', { error: AppError.from(error).message })
+    }
+  }
+
+  private resolveUploadFilePath(workspaceRoot: string, requestedPath: string): string {
+    const trimmed = requestedPath.trim()
+    if (!trimmed) {
+      throw new AppError('VALIDATION', 'filePath 不能为空。')
+    }
+
+    const resolvedRoot = resolve(workspaceRoot)
+    const resolvedPath = isAbsolute(trimmed) ? resolve(trimmed) : resolve(resolvedRoot, trimmed)
+    const pathFromRoot = getRelativePathInsideRoot(resolvedRoot, resolvedPath)
+    if (!pathFromRoot) {
+      throw new AppError('PERMISSION', '上传文件路径不能离开当前浏览器工作区。')
+    }
+
+    return resolvedPath
   }
 
   /** 读取页面诊断记录。 */

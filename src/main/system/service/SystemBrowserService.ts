@@ -8,15 +8,21 @@ import {
 
 import { AppError } from '@shared/error'
 import type {
+  BrowserElementSelection,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
+  BrowserRecipeSkeleton,
   BrowserRecipeSkeletonPreview,
+  BrowserRecipeSkeletonStep,
+  BrowserRecipeSkeletonStepKind,
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
   BrowserWorkspaceArtifactsOverview,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
+  SystemBrowserSaveRecipeStepRequest,
+  SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
   SystemOverview,
@@ -172,6 +178,57 @@ class SystemBrowserService {
     return preview
   }
 
+  /** 将元素选择器结果追加为 recipe step，写入 recipes/picker-steps.json（或指定路径）。 */
+  public async saveRecipeStepFromSelection(
+    request: SystemBrowserSaveRecipeStepRequest
+  ): Promise<SystemBrowserSaveRecipeStepResult> {
+    const browserContext = this.getBrowserContext(request.sessionId)
+    const recipePath = normalizeBrowserRecipePath(request.recipePath ?? 'recipes/picker-steps.json')
+    const access = createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
+    const manager = new BrowserWorkspaceArtifactManager(access)
+
+    const stepKind = request.stepKind ?? inferRecipeStepKindFromSelection(request.selection)
+    const step = buildRecipeStepFromSelection({
+      selection: request.selection,
+      stepKind,
+    })
+
+    let skeleton: BrowserRecipeSkeleton
+    try {
+      const existing = await access.readFile(recipePath, 1, undefined, 500000)
+      skeleton = JSON.parse(existing.content) as BrowserRecipeSkeleton
+      skeleton.suggestedSteps = [...(skeleton.suggestedSteps ?? []), step]
+    } catch {
+      skeleton = {
+        version: 1,
+        url: browserContext.url,
+        title: request.selection.title || 'Picker steps',
+        summary: 'Steps captured from element picker.',
+        generatedAt: Date.now(),
+        sourceSnapshotPath: null,
+        sectionHeadings: [],
+        primaryLinks: [],
+        inputs: [],
+        suggestedSteps: [step],
+      }
+    }
+
+    await manager.writeArtifact({
+      context: browserContext,
+      kind: 'recipe',
+      format: 'json',
+      content: `${JSON.stringify(skeleton, null, 2)}\n`,
+      name: recipePath.replace(/^recipes\//, '').replace(/\.json$/, ''),
+      overwrite: true,
+    })
+
+    return {
+      recipePath,
+      stepId: step.id,
+      stepCount: skeleton.suggestedSteps.length,
+    }
+  }
+
   /** 获取当前 session 的浏览器网站上下文；没有上下文时所有浏览器 workspace 操作都应失败。 */
   private getBrowserContext(sessionId: string) {
     const browserContext = this.workspaceRootService.getBrowserSiteContext(sessionId)
@@ -181,6 +238,46 @@ class SystemBrowserService {
 
     return browserContext
   }
+}
+
+function buildRecipeStepFromSelection(input: {
+  selection: BrowserElementSelection
+  stepKind: BrowserRecipeSkeletonStepKind
+}): BrowserRecipeSkeletonStep {
+  const target = {
+    css: input.selection.target?.css ?? input.selection.selector,
+    role: input.selection.target?.role ?? input.selection.role,
+    text: input.selection.target?.text ?? input.selection.text,
+    name: input.selection.target?.name ?? input.selection.attributes?.name ?? null,
+    attributes: input.selection.target?.attributes ?? input.selection.attributes,
+  }
+
+  return {
+    id: `step_${input.stepKind}_${Date.now()}`,
+    kind: input.stepKind,
+    title: input.selection.label || input.selection.text || input.stepKind,
+    instruction:
+      input.stepKind === 'fill_field'
+        ? `填写 ${input.selection.label || input.selection.text || '字段'}。`
+        : `点击 ${input.selection.label || input.selection.text || '目标元素'}。`,
+    target,
+    text: input.selection.text || undefined,
+  }
+}
+
+function inferRecipeStepKindFromSelection(
+  selection: BrowserElementSelection
+): BrowserRecipeSkeletonStepKind {
+  const tagName = selection.tagName.toLowerCase()
+  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
+    return 'fill_field'
+  }
+
+  if (tagName === 'a') {
+    return 'follow_link'
+  }
+
+  return 'click_action'
 }
 
 export { SystemBrowserService }

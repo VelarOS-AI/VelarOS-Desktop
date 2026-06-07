@@ -213,7 +213,9 @@ test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment o
 
   assert.ok(countOccurrences(context.systemPrompt, 'tool_batch') >= 1)
   assert.ok(countOccurrences(context.systemPrompt, 'tool_map') >= 1)
-  assert.ok(countOccurrences(context.systemPrompt, 'tool_reflect') >= 1)
+  assert.ok(countOccurrences(context.systemPrompt, 'tool_request') >= 1)
+  assert.ok(countOccurrences(context.systemPrompt, 'tool_replace') >= 1)
+  assert.equal(countOccurrences(context.systemPrompt, 'tool_reflect'), 0)
   assert.equal(countOccurrences(context.systemPrompt, 'Office、Browser Use 和 Widget'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '编码任务中每轮尽量'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '# solo-agent'), 1)

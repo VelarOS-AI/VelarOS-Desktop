@@ -1,13 +1,24 @@
 import { AppError } from '@shared/error'
 
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
-import type { ToolBrowserApi, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
+import type {
+  ToolBrowserApi,
+  ToolBrowserRuntimeApi,
+  ToolCodingSessionApi,
+} from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
+
+import {
+  enterBrowserToolMode,
+  leaveBrowserToolMode,
+} from './ToolCategoryModeSync'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal
   browserRuntime?: ToolBrowserRuntimeApi
   browserSessionId: string
+  projectSessionId: string
+  codingSession?: ToolCodingSessionApi
   getBrowserContext: ToolBrowserApi['getContext']
   isBrowserModeActive: ToolBrowserApi['isActive']
   workspaceRootService: WorkspaceRootService
@@ -30,12 +41,27 @@ class BrowserToolContext {
     return {
       isActive: args.isBrowserModeActive,
       getContext: args.getBrowserContext,
-      enterSite: async (url) => args.workspaceRootService.enterBrowserSiteContext(args.browserSessionId, url),
+      enterSite: async (url) => {
+        const context = args.workspaceRootService.enterBrowserSiteContext(args.browserSessionId, url)
+        if (args.codingSession) {
+          enterBrowserToolMode(
+            args.codingSession,
+            '已进入浏览器网站工作区，自动切换浏览器工具模式'
+          )
+        }
+        return context
+      },
       leaveSite: async () => {
         if (args.isBrowserModeActive()) {
           await args.browserRuntime!.closeSession(args.browserSessionId)
         }
         args.workspaceRootService.clearBrowserSiteContext(args.browserSessionId)
+        if (args.codingSession) {
+          leaveBrowserToolMode(args.codingSession, {
+            hasProjectWorkspace: args.workspaceRootService.hasActiveProjectRoot(args.projectSessionId),
+            reason: '已退出浏览器网站工作区，自动恢复项目工具模式',
+          })
+        }
       },
       showPage: () =>
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
@@ -165,6 +191,50 @@ class BrowserToolContext {
       setPageZoom: (options) =>
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
           args.browserRuntime!.setPageZoom(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
+      listPendingEvents: () =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.listPendingEvents(
+            args.browserSessionId,
+            browserContext,
+            args.abortSignal
+          )
+        ),
+      handleDialog: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.handleDialog(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
+      handleDownload: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.handleDownload(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
+      handlePermission: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.handlePermission(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
+      uploadFile: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.uploadFile(
             args.browserSessionId,
             browserContext,
             options,

@@ -20,6 +20,8 @@ import {
   PromptFeatureManifests,
 } from '@velaros/core/constants/promptFeatures'
 import {
+  HiddenToolSpaceToolNames,
+  isHiddenToolSpaceToolName,
   ResidentBootstrapToolNamesByProfile,
   ToolSpaceKernelToolNames,
 } from '@velaros/core/constants/residentTools'
@@ -240,6 +242,18 @@ test('resident tool constants are backed by profile exposure metadata', () => {
     ToolSpaceKernelToolNames.includes('tool_batch' as (typeof ToolSpaceKernelToolNames)[number]),
     'tool_batch should be a ToolOS kernel tool'
   )
+
+  for (const hiddenToolName of HiddenToolSpaceToolNames) {
+    assert.equal(
+      ToolSpaceKernelToolNames.includes(
+        hiddenToolName as (typeof ToolSpaceKernelToolNames)[number]
+      ),
+      false,
+      `${hiddenToolName} should not be a resident kernel tool`
+    )
+    assert.equal(isHiddenToolSpaceToolName(hiddenToolName), true)
+    assert.equal(DefaultToolExposureByName[hiddenToolName]?.alwaysResident, false)
+  }
 
   for (const [profile, toolNames] of Object.entries(ResidentBootstrapToolNamesByProfile)) {
     for (const toolName of toolNames) {

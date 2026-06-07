@@ -2,8 +2,14 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 
 import type { WorkspaceAutoApprovalNotice } from '@shared/types'
 
-import type { ToolExecutionApi, ToolWorkspaceApi } from '../../tools/ToolTypes'
+import type {
+  ToolCodingSessionApi,
+  ToolExecutionApi,
+  ToolWorkspaceApi,
+} from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
+
+import { restoreProjectWorkspaceToolMode } from './ToolCategoryModeSync'
 
 type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 
@@ -11,6 +17,7 @@ interface WorkspaceAuthorizationArgs {
   abortSignal: AbortSignal
   execution: Nullable<ToolExecutionApi>
   sessionId: string
+  codingSession?: ToolCodingSessionApi
   workspaceRootService: WorkspaceRootService
 }
 
@@ -35,6 +42,7 @@ class WorkspaceAuthorization {
     const rootPath = args.workspaceRootService.resolveWorkspaceRootPath(args.sessionId, path)
     const activeRoot = args.workspaceRootService.getActiveRootPath(args.sessionId)
     const wasActive = activeRoot === rootPath
+    const browserModeActive = args.workspaceRootService.isBrowserModeActive(args.sessionId)
     const isRegistered = args.workspaceRootService.isWorkspaceRootRegistered(
       args.sessionId,
       rootPath
@@ -45,8 +53,8 @@ class WorkspaceAuthorization {
     )
     const approvalRisk = this.resolveWorkspaceApprovalRisk(args, rootPath)
 
-    // 已是当前激活根：短路成功，不再弹授权卡。
-    if (wasActive) return this.buildWorkspaceAuthorizationDecision({
+    // 已是当前激活根且不在 browser mode：短路成功，不再弹授权卡。
+    if (wasActive && !browserModeActive) return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
         switched: false,
@@ -54,9 +62,23 @@ class WorkspaceAuthorization {
         message: '目标工作区已经是当前激活工作区。',
       })
 
+    if (wasActive && browserModeActive) {
+      args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
+      this.syncProjectWorkspaceToolMode(args)
+      return this.buildWorkspaceAuthorizationDecision({
+        approved: true,
+        rootPath,
+        switched: true,
+        alreadyAuthorized: true,
+        authorizationScope: 'workspace',
+        message: '目标项目工作区已经是 active root，已退出浏览器隔离并恢复项目工具模式。',
+      })
+    }
+
     // 本会话曾批准过该根：直接切换，不再打扰用户。
     if (isRegistered && hasSwitchAuthorization) {
       args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
+      this.syncProjectWorkspaceToolMode(args)
       return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
@@ -98,6 +120,7 @@ class WorkspaceAuthorization {
       })
 
     args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
+    this.syncProjectWorkspaceToolMode(args)
     return this.buildWorkspaceAuthorizationDecision({
       approved: true,
       rootPath,
@@ -207,6 +230,15 @@ class WorkspaceAuthorization {
     return args.workspaceRootService.isPathInSessionWorkspace(args.sessionId, rootPath)
       ? 'low'
       : 'high'
+  }
+
+  private syncProjectWorkspaceToolMode(args: WorkspaceAuthorizationArgs): void {
+    if (!args.codingSession) return
+
+    restoreProjectWorkspaceToolMode(
+      args.codingSession,
+      '已切换项目工作区，自动恢复项目工具模式'
+    )
   }
 
   private resolveExecutionRootPath(args: WorkspaceAuthorizationArgs): Nullable<string> {

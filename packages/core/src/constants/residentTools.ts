@@ -3,14 +3,19 @@ import type { ToolExposureProfileId } from '../types'
 const ToolSpaceKernelToolNames = [
   'tool_request',
   'tool_list_names',
-  'tool_reflect',
   'tool_batch',
   'tool_map',
   'tool_find',
   'tool_page',
-  'tool_read',
   'tool_replace',
 ] as const
+
+const HiddenToolSpaceToolNames = ['tool_read', 'tool_reflect'] as const
+const HiddenToolSpaceToolNameSet = new Set<string>(HiddenToolSpaceToolNames)
+
+function isHiddenToolSpaceToolName(toolName: string): boolean {
+  return HiddenToolSpaceToolNameSet.has(toolName)
+}
 
 const TinyResidentBootstrapToolNames = ['workspace_roots'] as const
 
@@ -58,6 +63,8 @@ function getResidentBootstrapToolNamesForProfile(
 
 export {
   getResidentBootstrapToolNamesForProfile,
+  HiddenToolSpaceToolNames,
+  isHiddenToolSpaceToolName,
   ResidentBootstrapToolNames,
   ResidentBootstrapToolNamesByProfile,
   ResidentControlToolNames,

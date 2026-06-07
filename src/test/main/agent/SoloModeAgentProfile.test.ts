@@ -39,5 +39,7 @@ test('SoloProfile hides workspace tools once browser mode is active', () => {
   assert.doesNotMatch(resolution.systemPrompt, /插件一旦加载，其具体工具会直接出现在可调用工具里/)
   assert.match(resolution.skillMarkdown, /tool_batch/)
   assert.match(resolution.skillMarkdown, /tool_map/)
-  assert.match(resolution.skillMarkdown, /tool_reflect/)
+  assert.match(resolution.skillMarkdown, /tool_request/)
+  assert.match(resolution.skillMarkdown, /tool_replace/)
+  assert.doesNotMatch(resolution.skillMarkdown, /tool_reflect/)
 })

@@ -90,6 +90,8 @@ import type {
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
+  SystemBrowserSaveRecipeStepRequest,
+  SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteChangedEvent,
   SystemBrowserSiteRequest,
@@ -508,6 +510,10 @@ export type IpcRequestContracts = {
   [IpcChannel.System_GetBrowserRecipeSkeletonPreview]: IpcRequestContract<
     SystemBrowserRecipeSkeletonPreviewRequest,
     Result<BrowserRecipeSkeletonPreview>
+  >
+  [IpcChannel.System_SaveBrowserRecipeStepFromSelection]: IpcRequestContract<
+    SystemBrowserSaveRecipeStepRequest,
+    Result<SystemBrowserSaveRecipeStepResult>
   >
   [IpcChannel.System_AttachBrowserPage]: IpcRequestContract<
     SystemBrowserPagePresentationRequest,

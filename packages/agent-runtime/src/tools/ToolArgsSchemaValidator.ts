@@ -94,6 +94,31 @@ const ToolArgsRecoveryRules: Record<string, ToolArgsRecoveryRule> = {
       return actions
     },
   },
+  browser_perform_target_action: {
+    hint: () =>
+      'Selector miss on browser_perform_target_action: re-query with browser_query_elements or browser_inspect_page before retrying the same target. Coordinate recovery may auto-run for click misses. ',
+    nextActions: () => [
+      '先用 browser_query_elements 或 browser_inspect_page 刷新 target（css/role/text/name）。',
+      'click 未命中时系统可能已尝试 screenshot→browser_click_coordinates；若仍失败，先 browser_capture_screenshot(annotateElements:true) 再坐标点击。',
+      'fill 未命中时不要重复同 selector；改查 input name/placeholder 或换 target 线索。',
+    ],
+  },
+  browser_query_elements: {
+    hint: () =>
+      'browser_query_elements requires a valid CSS selector; count=0 means no match—do not reuse that selector for actions. ',
+    nextActions: () => [
+      'count=0 时改用 browser_inspect_page 获取可点击元素 target，或放宽 selector。',
+      '需要等待动态元素时先 browser_wait_for_selector，再 browser_query_elements。',
+    ],
+  },
+  browser_wait_for_selector: {
+    hint: () =>
+      'browser_wait_for_selector timed out or selector never appeared—page may still be loading or selector is wrong. ',
+    nextActions: () => [
+      '先 browser_get_page_state / browser_get_page_diagnostics 确认加载与阻塞事件（dialog/download/permission）。',
+      '阻塞事件 pending 时用 browser_list_pending_events + browser_handle_* 处理后再 wait。',
+    ],
+  },
 }
 
 /**
@@ -175,9 +200,9 @@ class ToolArgsSchemaValidator {
       issueDetails,
     }
     const actions = [
-      `先调用 tool_read(ids:["${pageId}"], detail:"schema_preview") 获取权威 inputSchema；不要根据工具名或相似工具猜字段。`,
-      `删除 inputSchema.properties 未声明的字段，再按 required/properties 重建 args。`,
-      `重试时：visible 工具直接调用；loadable 工具偶发一次可用 tool_reflect，连续使用先 tool_replace(pageIn:["${pageId}"])。`,
+      `不要根据工具名或相似工具猜字段；visible 工具按本轮真实 schema 重建 args。`,
+      `删除当前 schema.properties 未声明的字段，再按 required/properties 重建 args。`,
+      `如果目标工具未暴露真实 schema，先 tool_replace(pageIn:["${pageId}"]) 或 tool_request 申请能力，下一轮再调用。`,
     ]
 
     const ruleActions = ToolArgsRecoveryRules[toolName]?.nextActions?.(recoveryContext)
@@ -340,8 +365,8 @@ const formatToolSchemaIssues = toolArgsSchemaValidator.formatIssues.bind(toolArg
 
 export {
   formatToolSchemaIssues,
-  toolArgsSchemaValidator,
   ToolArgsSchemaValidator,
+  toolArgsSchemaValidator,
   validateToolArgsWithNormalization,
 }
 export type { ToolArgsValidationResult, ToolSchema, ToolSchemaIssueDetail }

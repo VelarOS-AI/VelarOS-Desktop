@@ -9,6 +9,8 @@ import type {
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
+  SystemBrowserSaveRecipeStepRequest,
+  SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
   SystemBrowserWorkspaceArtifactsRequest,
@@ -193,6 +195,12 @@ class SystemIpc extends IpcEndpoint {
           normalized.path
         )
       }
+    )
+
+    this.handleResult(
+      IpcChannel.System_SaveBrowserRecipeStepFromSelection,
+      (event, request: SystemBrowserSaveRecipeStepRequest): Promise<SystemBrowserSaveRecipeStepResult> =>
+        this.systemService.saveBrowserRecipeStepFromSelection(withResolvedSystemSession(event, request))
     )
 
     this.handleResult(

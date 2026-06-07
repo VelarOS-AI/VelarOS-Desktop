@@ -40,6 +40,7 @@ import type {
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
+
 import {
   buildFullToolReadDetails,
   buildToolSchemaPreview,
@@ -77,10 +78,8 @@ export interface ToolSearchResultEntry {
   schemaPolicy: ToolSchemaPolicy
   nextAction: ToolNextAction
   resident: boolean
-  reflectEligible: boolean
   reasons: ToolReasonRef[]
   activation: ToolActivationRef
-  read: ToolReadRef
   matchSignals: ToolMatchSignal[]
 }
 
@@ -103,7 +102,6 @@ interface ToolMatchSignal {
 
 type ToolActivationMethod =
   | 'direct_call'
-  | 'reflect_or_page_in'
   | 'page_in_only'
   | 'request_approval'
   | 'request_user_action'
@@ -163,12 +161,6 @@ interface ToolActivationRef {
   capabilityId: Nullable<string>
   nextTool: Nullable<string>
   dependencies: ToolDependencyRef[]
-}
-
-interface ToolReadRef {
-  tool: 'tool_read'
-  id: string
-  detail: 'brief' | 'full' | 'schema_preview'
 }
 
 const toolDiscoveryCategorySchema = z.enum(
@@ -515,7 +507,7 @@ export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
 
 const toolBatchSchema = z.object({
   action: z
-    .enum(['plan', 'discover', 'read', 'import', 'replace', 'remove'])
+    .enum(['plan', 'discover', 'import', 'replace', 'remove'])
     .describe(parameterDescription({ description: '批量工具管理动作。' })),
   queries: z
     .array(
@@ -561,7 +553,7 @@ const toolBatchSchema = z.object({
     .array(z.string().trim().min(1).max(180))
     .max(20)
     .default([])
-    .describe(parameterDescription({ description: '要批量读取、导入或移除的工具页 id。' })),
+    .describe(parameterDescription({ description: '要批量导入、替换或移除的工具页 id。' })),
   pageIn: z
     .array(z.string().trim().min(1).max(180))
     .max(20)
@@ -577,10 +569,6 @@ const toolBatchSchema = z.object({
     .max(3)
     .default(['tool', 'capability', 'plugin'])
     .describe(parameterDescription({ description: '批量匹配的页类型。' })),
-  detail: z
-    .enum(['brief', 'schema_preview', 'full'])
-    .default('brief')
-    .describe(parameterDescription({ description: 'read 动作的详情级别。' })),
   maxMatchesPerQuery: z
     .number()
     .int()
@@ -964,7 +952,7 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       nextTool: 'show_user_action_cards',
       reasonKeys: ['plugin.user_action_required'],
       activationHint:
-        '先 tool_find/tool_read 定位 plugin 页；再换入 show_user_action_cards，构造 blocking=true 的用户动作卡等待用户开启。',
+        '先 tool_find 定位 plugin 页；再换入 show_user_action_cards，构造 blocking=true 的用户动作卡等待用户开启。',
     })
   }
 
@@ -987,22 +975,17 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
   }
 
   if (hasReason(card, 'resident', 'loadable')) {
-    const canReflect = card.reflectEligible
     dependencies.push({
       id: `resident:${card.id}`,
       kind: 'residency',
       state: 'loadable',
       required: false,
-      summary: canReflect
-        ? '工具已授权但不在本轮可见工具空间；需要 schema 时先 read，连续使用时 page-in。'
-        : '工具已授权但不在本轮可见工具空间；该工具不能被反射代理调用，需要先 page-in。',
+      summary: '工具已授权但不在本轮可见工具空间；需要先 page-in，让真实 schema 在下一轮暴露。',
       pageId: card.id,
       pageIn: [card.id],
-      nextTool: canReflect ? 'tool_reflect' : 'tool_replace',
+      nextTool: 'tool_replace',
       reasonKeys: ['resident.loadable'],
-      activationHint: canReflect
-        ? '一次性调用：tool_read(detail:"schema_preview") 后 tool_reflect；连续调用：tool_replace(pageIn:[tool]) 后下一轮调用真实工具。'
-        : 'tool_replace(pageIn:[tool]) 后下一轮调用真实工具；control-role 工具不能通过 tool_reflect 嵌套调用。',
+      activationHint: 'tool_replace(pageIn:[tool]) 后下一轮调用真实工具。',
     })
   }
 
@@ -1040,13 +1023,6 @@ function buildActivationFlow(input: {
 
   if (input.method === 'direct_call') {
     flow.push(`直接调用 ${input.card.name}，使用本轮 AI SDK tools 中的完整 schema。`)
-  } else if (input.method === 'reflect_or_page_in') {
-    flow.push(
-      `一次性：tool_read(ids:["${input.card.id}"], detail:"schema_preview") 后用 tool_reflect(toolName:"${input.card.name}")。`
-    )
-    flow.push(
-      `连续使用：tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}。`
-    )
   } else if (input.method === 'page_in_only') {
     if (input.card.kind === 'capability') {
       flow.push(
@@ -1054,7 +1030,7 @@ function buildActivationFlow(input: {
       )
     } else if (isControlRoleToolPage(input.card)) {
       flow.push(
-        `tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}；不要用反射代理调用该 control-role 工具。`
+        `tool_replace(pageIn:["${input.card.id}"])，下一轮直接调用 ${input.card.name}。`
       )
     } else {
       flow.push(
@@ -1110,48 +1086,28 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     })
 
   if (card.availability === 'loadable') {
-    if (!card.reflectEligible) {
-      if (card.kind === 'capability') return withActivationDependencies(card, {
-          method: 'page_in_only',
-          summary:
-            '该能力已预授权但尚未启用；用 tool_replace page-in 启用能力，下一轮再按具体工具页状态调用目标工具。',
-          pageIn: [card.id],
-          capabilityId: activationCapabilityIdForCard(card),
-          nextTool: 'tool_replace',
-          notes: [
-            '能力页本身不是可执行工具；启用后重新查看目标工具页，按目标工具的 toolOsState、activation 和 schema 执行。',
-            'tool_read 可查看能力状态和依赖；需要执行任务时读取具体工具页的 inputSchema。',
-          ],
-        })
-
-      const controlTool = isControlRoleToolPage(card)
-      return withActivationDependencies(card, {
+    if (card.kind === 'capability') return withActivationDependencies(card, {
         method: 'page_in_only',
-        summary: controlTool
-          ? '已授权但未驻留；该工具属于 control-role 或嵌套控制入口，不能通过 tool_reflect 调用，必须 tool_replace page-in 后下一轮直接调用。'
-          : '已授权但未驻留；该工具不支持反射代理调用，必须 tool_replace page-in 后下一轮直接调用。',
+        summary:
+          '该能力已预授权但尚未启用；用 tool_replace page-in 启用能力，下一轮再按具体工具页状态调用目标工具。',
         pageIn: [card.id],
         capabilityId: activationCapabilityIdForCard(card),
         nextTool: 'tool_replace',
-        notes: controlTool
-          ? [
-              'tool_read 可查看 inputSchema，但执行路径必须使用 tool_replace page-in。',
-              '不要通过 tool_reflect、call_tool_chain 或 call_tool_with_timeout 嵌套调用 control-role 工具。',
-            ]
-          : ['tool_read 可查看 inputSchema，但执行路径必须使用 tool_replace page-in。'],
+        notes: [
+          '能力页本身不是可执行工具；启用后重新查看目标工具页，按目标工具的 toolOsState、activation 和真实 schema 执行。',
+        ],
       })
-    }
 
     return withActivationDependencies(card, {
-      method: 'reflect_or_page_in',
+      method: 'page_in_only',
       summary:
-        '已授权但未驻留；偶发一次先 tool_read(detail:"schema_preview") 再 tool_reflect，连续使用则 tool_replace page-in 后下一轮调用真实工具。',
+        '已授权但未驻留；先用 tool_replace page-in，下一轮通过真实工具 schema 调用。',
       pageIn: [card.id],
       capabilityId: activationCapabilityIdForCard(card),
-      nextTool: 'tool_reflect',
+      nextTool: 'tool_replace',
       notes: [
-        'read(detail:"schema_preview") 返回 inputSchema 时，可直接用 tool_reflect 一次性调用。',
-        '需要多次调用或更稳定的 AI SDK schema 时，用 replace page-in。',
+        '主模型不通过反射代理或单工具详情读取来构造参数。',
+        '需要执行该工具时，用 replace page-in，让真实 schema 在下一轮暴露。',
       ],
     })
   }
@@ -1203,7 +1159,7 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     pageIn: [],
     capabilityId: activationCapabilityIdForCard(card),
     nextTool: 'tool_map',
-    notes: ['用 tool_page/tool_find/tool_read 查看系统所有工具状态、功能摘要和替代路径。'],
+    notes: ['用 tool_page/tool_find 查看系统所有工具状态、功能摘要和替代路径。'],
   })
 }
 
@@ -1251,14 +1207,6 @@ function summarizeToolAccessRef(card: ToolDiscoveryCard) {
   }
 }
 
-function readRefForToolSpacePage(card: ToolDiscoveryCard): ToolReadRef {
-  return {
-    tool: 'tool_read',
-    id: card.id,
-    detail: card.kind === 'tool' ? 'schema_preview' : 'brief',
-  }
-}
-
 function summarizeToolSpacePageRef(
   card: ToolDiscoveryCard,
   optionsOrIndex: { includeAccess?: boolean } | number = {}
@@ -1278,11 +1226,9 @@ function summarizeToolSpacePageRef(
     schemaPolicy: card.schemaPolicy,
     nextAction: card.nextAction,
     resident: card.resident,
-    reflectEligible: card.reflectEligible,
     access: optionalWhen(includeAccess, summarizeToolAccessRef(card)),
     reasons: card.reasons.map(summarizeReasonRef),
     activation: buildToolActivationRef(card),
-    read: readRefForToolSpacePage(card),
   }
 }
 
@@ -1730,7 +1676,7 @@ export function searchToolDiscoveryCards(
     statusSummary,
     hasMore,
     nextCursor,
-    message: '这是工具页索引；复杂说明和完整 schema 请按 read 字段调用 tool_read。',
+    message: '这是工具页索引；需要执行 loadable 工具时用 tool_replace 换入，下一轮通过真实 schema 调用。',
   }
 }
 
@@ -1797,7 +1743,7 @@ export function pageToolDiscoveryCards(
     },
     pages: page.map(summarizeToolSpacePageRef),
     statusSummary: buildToolSpaceStatusSummary(cards),
-    message: '这是工具页索引；复杂说明和完整 schema 请按 read 字段调用 tool_read。',
+    message: '这是工具页索引；需要执行 loadable 工具时用 tool_replace 换入，下一轮通过真实 schema 调用。',
   }
 }
 
@@ -1872,7 +1818,7 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
       {
         id: 'workspace-root-before-workspace-tools',
         appliesToCategoryIds: ['workspace', ...WorkspaceToolCategories],
-        requiredBefore: ['tool_call', 'tool_reflect', 'capability_activation'],
+        requiredBefore: ['tool_call', 'capability_activation'],
         status: hasWorkspaceRoot ? 'satisfied' : 'requires_user_action',
         prerequisite: {
           id: 'workspace_root',
@@ -1889,7 +1835,7 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
       {
         id: 'capability-before-hidden-tools',
         appliesToAvailability: ['requires_approval'],
-        requiredBefore: ['tool_call', 'tool_reflect', 'page_in_tool'],
+        requiredBefore: ['tool_call', 'page_in_tool'],
         status: 'per_page',
         prerequisite: {
           id: 'capability:*',
@@ -1903,7 +1849,7 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
       {
         id: 'plugin-before-plugin-tools',
         appliesToCategoryIds: [...PluginBackedToolCategoryIds],
-        requiredBefore: ['capability_activation', 'tool_call', 'tool_reflect'],
+        requiredBefore: ['capability_activation', 'tool_call'],
         status: showUserActionTool?.availability === 'visible' ? 'ready' : 'load_tool_entry',
         prerequisite: {
           id: 'plugin_user_action',
@@ -2053,7 +1999,7 @@ export function mapToolDiscoveryCards(
     guide: buildToolSpaceMapGuide(ctx, allCards),
     categories,
     message:
-      '这是分页工具页索引；保留一句摘要，复杂说明和完整 schema 请按 read 字段调用 tool_read，需要更多分类时用 page.nextCursor 继续。',
+      '这是分页工具页索引；保留一句摘要，需要执行 loadable 工具时用 tool_replace 换入，下一轮通过真实 schema 调用；需要更多分类时用 page.nextCursor 继续。',
   }
 }
 
@@ -2097,7 +2043,7 @@ export function describeToolDiscoveryCards(
     }
 
     // 具体工具页的 input schema 是调用契约，不隐藏；插件、workspace root 和能力开关
-    // 仍由执行策略控制，schema 只帮助模型正确构造后续 tool_reflect 或真实工具参数。
+    // 仍由执行策略控制，schema 只帮助内部诊断或下一轮真实工具参数构造。
     const resolvedSchema =
       input.detail === 'schema_preview' || input.detail === 'full'
         ? readToolInputSchema(ctx, card)
@@ -2137,7 +2083,7 @@ export function describeToolDiscoveryCards(
     pages,
     missingIds,
     message: missingIds.isEmpty
-      ? '已读取工具页详情；具体工具页会返回 inputSchema 调用契约。'
+      ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
       : '部分工具页 id 不存在；请回到 tool_find 重新选择。',
   }
 }
@@ -2160,11 +2106,9 @@ type ToolSpaceReplacePageDetail = Pick<
   | 'schemaPolicy'
   | 'nextAction'
   | 'resident'
-  | 'reflectEligible'
 > & {
   reasons: ToolReasonRef[]
   activation: ToolActivationRef
-  read: ToolReadRef
 }
 
 function summarizeReplacePage(card: ToolDiscoveryCard): ToolSpaceReplacePageDetail {
@@ -2180,10 +2124,8 @@ function summarizeReplacePage(card: ToolDiscoveryCard): ToolSpaceReplacePageDeta
     schemaPolicy: card.schemaPolicy,
     nextAction: card.nextAction,
     resident: card.resident,
-    reflectEligible: card.reflectEligible,
     reasons: card.reasons.map(summarizeReasonRef),
     activation: buildToolActivationRef(card),
-    read: readRefForToolSpacePage(card),
   }
 }
 
@@ -2321,7 +2263,7 @@ function buildReplaceNextTurnHint(input: {
 
   if (!input.skippedPageDetails.isEmpty) return '没有新的工具页被换入；请查看 skippedPageDetails 的 reasons，并改用可见工具、换入推荐页或重新查询工具页。'
 
-  return '没有新的工具页被换入；请回到 tool_find/tool_page/tool_read 重新确认目标页。'
+  return '没有新的工具页被换入；请回到 tool_find/tool_page 重新确认目标页，或用 tool_request 申请能力。'
 }
 
 async function planToolSpaceReplacement(
@@ -2585,39 +2527,6 @@ export async function runToolBatch(
   const matchedPages = resolved.matchedCards.map(summarizeToolBatchPage)
   const groupedByCategory = groupToolBatchPages(resolved.matchedCards, input.maxToolsPerCategory)
 
-  if (input.action === 'read') {
-    const readIds = uniqueToolSpaceIds([
-      ...resolved.explicitPageIds,
-      ...resolved.matchedCards.map((card) => card.id),
-    ]).slice(0, 12)
-    const readResult = describeToolDiscoveryCards(
-      ctx,
-      toolSpaceReadSchema.parse({
-        op: 'read',
-        ids: readIds,
-        detail: input.detail,
-      })
-    )
-
-    return {
-      action: input.action,
-      dryRun,
-      filters: summarizeToolBatchFilters(input, resolved),
-      matchedPages,
-      groupedByCategory,
-      resolvedPageIn: resolved.resolvedPageIn,
-      resolvedPageOut: resolved.resolvedPageOut,
-      missingPageIds: resolved.missingPageIds,
-      readResult,
-      blockedBy: [],
-      nextTurnHint:
-        readResult.missingIds.isEmpty
-          ? '已批量读取工具页详情；需要换入多个工具时下一步用 tool_batch(action:"import" 或 "replace")。'
-          : '部分工具页 id 不存在；请用 tool_batch(action:"discover") 或 tool_find 重新定位。',
-      message: 'ContextOS 批量工具页读取已处理。',
-    }
-  }
-
   if (input.action === 'discover') return {
       action: input.action,
       dryRun,
@@ -2630,7 +2539,7 @@ export async function runToolBatch(
       missingPageIds: resolved.missingPageIds,
       blockedBy: [],
       nextTurnHint:
-        '这是批量发现结果；需要读取 schema 时用 tool_batch(action:"read")，需要下一轮暴露工具时用 tool_batch(action:"import" 或 "replace")。',
+        '这是批量发现结果；需要下一轮暴露工具时用 tool_batch(action:"import" 或 "replace")。',
       message: 'ContextOS 批量工具发现已处理。',
     }
 

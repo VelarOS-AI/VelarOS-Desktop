@@ -33,6 +33,15 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
+  BrowserPendingEventsResult,
+  BrowserHandleDialogOptions,
+  BrowserHandleDialogResult,
+  BrowserHandleDownloadOptions,
+  BrowserHandleDownloadResult,
+  BrowserHandlePermissionOptions,
+  BrowserHandlePermissionResult,
+  BrowserUploadFileOptions,
+  BrowserUploadFileResult,
   WorkspaceFileEntry,
   WorkspaceListOptions,
   WorkspaceReadFileResult,
@@ -91,6 +100,16 @@ export interface ToolBrowserApi {
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
   /** 调整页面缩放比例，便于视觉定位和点击。 */
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<BrowserPageZoomResult>
+  /** 列出待处理的 dialog/download/permission 事件。 */
+  listPendingEvents: () => Promise<BrowserPendingEventsResult>
+  /** 处理 JS 弹窗。 */
+  handleDialog: (options: BrowserHandleDialogOptions) => Promise<BrowserHandleDialogResult>
+  /** 接受或取消待处理下载。 */
+  handleDownload: (options: BrowserHandleDownloadOptions) => Promise<BrowserHandleDownloadResult>
+  /** 允许或拒绝权限请求。 */
+  handlePermission: (options: BrowserHandlePermissionOptions) => Promise<BrowserHandlePermissionResult>
+  /** 向 file input 上传文件。 */
+  uploadFile: (options: BrowserUploadFileOptions) => Promise<BrowserUploadFileResult>
   /** 读取 localStorage/sessionStorage/cookie 等页面存储。 */
   readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
   /** 在页面上下文执行受控脚本，适合读取复杂 DOM 状态。 */
@@ -221,6 +240,35 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserWaitForSelectorOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserWaitForSelectorResult>
+  listPendingEvents: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPendingEventsResult>
+  handleDialog: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserHandleDialogOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserHandleDialogResult>
+  handleDownload: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserHandleDownloadOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserHandleDownloadResult>
+  handlePermission: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserHandlePermissionOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserHandlePermissionResult>
+  uploadFile: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserUploadFileOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserUploadFileResult>
   /** 设置页面 viewport。 */
   setViewport: (
     sessionId: string,

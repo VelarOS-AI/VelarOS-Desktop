@@ -122,6 +122,51 @@ test('CodingSessionTracker tracks session-level tool category approvals', () => 
   assert.deepEqual(tracker.getSessionApprovedToolCategories?.(), ['office'])
 })
 
+test('CodingSessionTracker suspends local workspace categories while browser mode is active', () => {
+  const tracker = new CodingSessionTracker([
+    'general',
+    'system-control',
+    'workspace-inspect',
+    'workspace-edit',
+    'office',
+  ])
+
+  tracker.enterBrowserToolMode('enter browser')
+
+  assert.equal(tracker.hasToolCategoryAccess('browser'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
+  assert.equal(tracker.hasToolCategoryAccess('office'), false)
+
+  tracker.leaveBrowserToolMode(true, 'leave browser')
+
+  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
+  assert.equal(tracker.hasToolCategoryAccess('office'), true)
+})
+
+test('CodingSessionTracker does not restore workspace categories after browser mode when no project root exists', () => {
+  const tracker = new CodingSessionTracker([
+    'general',
+    'system-control',
+    'workspace-inspect',
+    'office',
+  ])
+
+  tracker.enterBrowserToolMode('enter browser')
+  tracker.leaveBrowserToolMode(false, 'leave browser')
+
+  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
+  assert.equal(tracker.hasToolCategoryAccess('office'), false)
+})
+
 test('CodingSessionTracker does not mark skipped office tools as edits', () => {
   const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
 

@@ -133,6 +133,11 @@ export const rendererIpc = {
         sessionId,
         path,
       }),
+    saveBrowserRecipeStepFromSelection: (sessionId, request) =>
+      invokeIpc(IpcChannel.System_SaveBrowserRecipeStepFromSelection, {
+        sessionId,
+        ...request,
+      }),
   },
   chat: {
     sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),

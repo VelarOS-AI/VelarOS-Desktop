@@ -16,6 +16,9 @@ import type {
   BrowserClickCoordinatesOptions,
   BrowserElementQueryOptions,
   BrowserEvaluateScriptOptions,
+  BrowserHandleDialogOptions,
+  BrowserHandleDownloadOptions,
+  BrowserHandlePermissionOptions,
   BrowserInspectPageOptions,
   BrowserMoveMouseOptions,
   BrowserPageDiagnosticsOptions,
@@ -25,6 +28,7 @@ import type {
   BrowserPageZoomOptions,
   BrowserPressKeyOptions,
   BrowserTargetActionOptions,
+  BrowserUploadFileOptions,
   BrowserViewportOptions,
   BrowserWaitForSelectorOptions,
 } from '../../../shared/types'
@@ -461,6 +465,34 @@ function createBrowserHarness(active = true): {
           capturedAt: 1,
         }
       },
+      listPendingEvents: async () => ({
+        pending: [],
+        capturedAt: Date.now(),
+      }),
+      handleDialog: async (options: BrowserHandleDialogOptions) => ({
+        handled: true,
+        eventId: 'pending-1',
+        accept: options.accept,
+        promptText: options.promptText ?? '',
+      }),
+      handleDownload: async (options: BrowserHandleDownloadOptions) => ({
+        handled: true,
+        eventId: 'pending-1',
+        action: options.action,
+        savePath: options.savePath ?? null,
+        state: options.action,
+      }),
+      handlePermission: async (options: BrowserHandlePermissionOptions) => ({
+        handled: true,
+        eventId: 'pending-1',
+        granted: options.grant,
+      }),
+      uploadFile: async (options: BrowserUploadFileOptions) => ({
+        matched: true,
+        selector: options.target.css,
+        files: [options.filePath],
+        capturedAt: Date.now(),
+      }),
       listFiles: async (options?: { path?: string; limit?: number }) =>
         [...files.keys()]
           .filter((path) => {
@@ -699,7 +731,7 @@ test('browser target action and recipe runner execute controlled page steps', as
 
   assert.equal((directAction as { matched: boolean }).matched, true)
   assert.equal((dryRun as { dryRun: boolean }).dryRun, true)
-  assert.equal((dryRun as { readyStepCount: number }).readyStepCount, 2)
+  assert.equal((dryRun as { readyStepCount: number }).readyStepCount, 3)
   assert.equal((dryRun as { missingInputCount: number }).missingInputCount, 1)
   assert.deepEqual(
     (dryRun as { missingInputs: Array<{ name: string; stepId: string }> }).missingInputs,
@@ -754,7 +786,7 @@ test('browser target action and recipe runner execute controlled page steps', as
     harness.ctx
   )
 
-  assert.equal((recipeRun as { executedStepCount: number }).executedStepCount, 5)
+  assert.equal((recipeRun as { executedStepCount: number }).executedStepCount, 6)
   assert.deepEqual(
     (recipeRun as { requiredInputNames: string[] }).requiredInputNames,
     ['email', 'password']
@@ -789,7 +821,7 @@ test('browser target action and recipe runner execute controlled page steps', as
   assert.equal(runRecord.snapshotSaveSkippedReason, null)
   assert.deepEqual(
     runRecord.stepResults.map((step) => step.status),
-    ['executed', 'executed', 'skipped', 'executed', 'executed', 'executed']
+    ['executed', 'executed', 'executed', 'skipped', 'executed', 'executed', 'executed']
   )
   const readRun = await browserTools.browser_read_recipe_run.execute(
     {
@@ -803,7 +835,7 @@ test('browser target action and recipe runner execute controlled page steps', as
   )
   assert.equal(
     (readRun as { summary: { executedStepCount: number } }).summary.executedStepCount,
-    5
+    6
   )
   const actionCountBeforeRerun = harness.targetActions.length
   const rerunDryRun = await browserTools.browser_rerun_recipe_from_run.execute(
@@ -821,7 +853,7 @@ test('browser target action and recipe runner execute controlled page steps', as
     harness.ctx
   )
   assert.equal((rerunDryRun as { dryRun: boolean }).dryRun, true)
-  assert.equal((rerunDryRun as { readyStepCount: number }).readyStepCount, 6)
+  assert.equal((rerunDryRun as { readyStepCount: number }).readyStepCount, 7)
   assert.equal(harness.targetActions.length, actionCountBeforeRerun)
   assert.deepEqual(
     harness.targetActions.map((action) => action.action),

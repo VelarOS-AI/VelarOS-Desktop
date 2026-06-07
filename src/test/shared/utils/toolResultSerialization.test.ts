@@ -121,32 +121,18 @@ test('serializeToolResultForModel keeps nested listings below the provider budge
   assert.ok(serialized.length <= ModelToolResultMaxSerializedLength)
 })
 
-test('serializeToolResultForModel preserves ContextOS schema and activation structures', () => {
+test('serializeToolResultForModel preserves ContextOS activation structures', () => {
   const serialized = serializeToolResultForModel({
-    op: 'read',
+    op: 'page',
     pages: [
       {
         id: 'tool:web_search',
         kind: 'tool',
         name: 'web_search',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            query: {
-              type: 'string',
-              description: 'Search query.',
-              minLength: 1,
-            },
-            max_results: {
-              type: 'integer',
-              minimum: 1,
-              maximum: 10,
-            },
-          },
-          required: ['query'],
-        },
         activation: {
-          method: 'reflect_or_page_in',
+          method: 'page_in_only',
+          pageIn: ['tool:web_search'],
+          nextTool: 'tool_replace',
           dependencies: [
             {
               id: 'workspace_root',
@@ -158,8 +144,8 @@ test('serializeToolResultForModel preserves ContextOS schema and activation stru
             },
           ],
           activationFlow: [
-            'tool_read(ids:["tool:web_search"], detail:"schema_preview")',
-            'tool_reflect(toolName:"web_search")',
+            'tool_replace(pageIn:["tool:web_search"], reason:"Need web search")',
+            'Next turn call web_search with the real exposed schema.',
           ],
         },
       },
@@ -167,13 +153,10 @@ test('serializeToolResultForModel preserves ContextOS schema and activation stru
   })
   const parsed = deserializeSerializedToolResult(serialized) as {
     pages: Array<{
-      inputSchema: {
-        properties: {
-          query: { type: string; minLength: number }
-          max_results: { type: string; minimum: number; maximum: number }
-        }
-      }
       activation: {
+        method: string
+        pageIn: string[]
+        nextTool: string
         dependencies: Array<{ id: string; pageIn: string[]; nextTool: string }>
         activationFlow: string[]
       }
@@ -181,14 +164,15 @@ test('serializeToolResultForModel preserves ContextOS schema and activation stru
   }
 
   assert.doesNotMatch(serialized, /Depth limit reached/)
-  assert.equal(parsed.pages[0]?.inputSchema.properties.query.type, 'string')
-  assert.equal(parsed.pages[0]?.inputSchema.properties.query.minLength, 1)
-  assert.equal(parsed.pages[0]?.inputSchema.properties.max_results.maximum, 10)
+  assert.equal(parsed.pages[0]?.activation.method, 'page_in_only')
+  assert.deepEqual(parsed.pages[0]?.activation.pageIn, ['tool:web_search'])
+  assert.equal(parsed.pages[0]?.activation.nextTool, 'tool_replace')
   assert.deepEqual(parsed.pages[0]?.activation.dependencies[0]?.pageIn, [
     'tool:workspace_roots',
   ])
   assert.equal(parsed.pages[0]?.activation.dependencies[0]?.nextTool, 'workspace_roots')
-  assert.match(parsed.pages[0]?.activation.activationFlow.join('\n') ?? '', /tool_reflect/)
+  assert.match(parsed.pages[0]?.activation.activationFlow.join('\n') ?? '', /tool_replace/)
+  assert.doesNotMatch(parsed.pages[0]?.activation.activationFlow.join('\n') ?? '', /tool_reflect/)
 })
 
 test('compactToolResultForDisplay keeps large payloads when they fit the display budget', () => {

@@ -245,6 +245,7 @@ class ToolContextBuilder {
       abortSignal: args.abortController.signal,
       execution,
       sessionId,
+      codingSession: args.codingSession,
       workspaceRootService: args.workspaceRootService,
       workspaceDomainService: args.workspaceDomainService,
       workspaceKernelRegistry: args.workspaceKernelRegistry,
@@ -253,6 +254,8 @@ class ToolContextBuilder {
       abortSignal: args.abortController.signal,
       browserRuntime: args.browserRuntime,
       browserSessionId,
+      projectSessionId: sessionId,
+      codingSession: args.codingSession,
       getBrowserContext,
       isBrowserModeActive,
       workspaceRootService: args.workspaceRootService,
@@ -261,6 +264,7 @@ class ToolContextBuilder {
       abortSignal: args.abortController.signal,
       sessionId,
       systemDomainService: args.systemDomainService,
+      codingSession: args.codingSession,
       hostSandbox: args.hostSandbox,
     })
     // 没有治理检查器时默认放行，便于 solo/测试环境运行。

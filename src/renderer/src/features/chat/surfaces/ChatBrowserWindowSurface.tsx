@@ -11,8 +11,10 @@
 
 import { createPortal } from 'react-dom'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
+import { useState } from 'react'
 
 import { BrowserHeaderControls } from '@components/chat/browser/chrome/BrowserHeaderControls'
+import { BrowserWorkspaceArtifactsPanel } from '@components/chat/browser/panels/BrowserWorkspaceArtifactsPanel'
 import {
   BrowserLinkedChatPane,
   BrowserLinkedChatPopout,
@@ -33,6 +35,8 @@ interface ChatBrowserWindowSurfaceProps {
   debugPane?: ReactNode
   isWorkspaceMutating: boolean
   overlay?: ReactNode
+  sessionId: string
+  onDryRunRecipe?: (relativePath: string) => void
   sidePaneOverride?: ReactNode
   sidePaneOverrideClassName?: string
   sidePaneOverrideStyle?: CSSProperties
@@ -45,11 +49,14 @@ export function ChatBrowserWindowSurface({
   debugPane,
   isWorkspaceMutating,
   overlay,
+  sessionId,
+  onDryRunRecipe,
   sidePaneOverride,
   sidePaneOverrideClassName,
   sidePaneOverrideStyle,
 }: ChatBrowserWindowSurfaceProps): ReactElement {
   const { isBrowserLayoutActive } = browserSurface
+  const [artifactsPanelOpen, setArtifactsPanelOpen] = useState(false)
 
   const layout = computeChatBrowserWindowLayout({
     browserChatPopoutOpen: chromeState.browserChatPopoutOpen,
@@ -59,11 +66,19 @@ export function ChatBrowserWindowSurface({
   })
 
   const mainPane = (
-    <ChatBrowserMainPane
-      browserSurface={browserSurface}
-      fallbackChatPane={chatPane}
-      fitViewportWidth={layout.showBrowserSidePane}
-    />
+    <div style={{ display: 'flex', minHeight: 0, minWidth: 0, flex: 1 }}>
+      <ChatBrowserMainPane
+        browserSurface={browserSurface}
+        fallbackChatPane={chatPane}
+        fitViewportWidth={layout.showBrowserSidePane || artifactsPanelOpen}
+      />
+      <BrowserWorkspaceArtifactsPanel
+        sessionId={sessionId}
+        isOpen={artifactsPanelOpen && isBrowserLayoutActive}
+        onClose={() => setArtifactsPanelOpen(false)}
+        onDryRunRecipe={onDryRunRecipe}
+      />
+    </div>
   )
 
   const browserSidePane = optionalWhenLazy(layout.showBrowserSidePane, () => (
@@ -95,6 +110,8 @@ export function ChatBrowserWindowSurface({
       browserSurface={browserSurface}
       chromeState={chromeState}
       isWorkspaceMutating={isWorkspaceMutating}
+      artifactsPanelOpen={artifactsPanelOpen}
+      onToggleArtifactsPanel={() => setArtifactsPanelOpen((previous) => !previous)}
     />
   )
 
@@ -161,12 +178,16 @@ interface ChatBrowserHeaderPortalProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   chromeState: ChatPageChromeStateModel
   isWorkspaceMutating: boolean
+  artifactsPanelOpen: boolean
+  onToggleArtifactsPanel: () => void
 }
 
 function ChatBrowserHeaderPortal({
   browserSurface,
   chromeState,
   isWorkspaceMutating,
+  artifactsPanelOpen,
+  onToggleArtifactsPanel,
 }: ChatBrowserHeaderPortalProps): Nullable<ReturnType<typeof createPortal>> {
   const isBrowserLayoutActive = browserSurface.isBrowserLayoutActive
 
@@ -180,6 +201,8 @@ function ChatBrowserHeaderPortal({
       browserSiteUrls={browserSurface.browserSiteUrls}
       isSwitchingBrowserSite={stage.isNavigating || isWorkspaceMutating}
       onSelectBrowserSite={browserSurface.selectBrowserSite}
+      artifactsPanelOpen={artifactsPanelOpen}
+      onToggleArtifactsPanel={onToggleArtifactsPanel}
     />,
     chromeState.browserTopBarControlsHost
   )

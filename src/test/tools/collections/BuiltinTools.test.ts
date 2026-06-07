@@ -998,60 +998,17 @@ test('tool_page marks directly enableable categories as loadable without an appr
   assert.equal(result.pages[0]?.access?.gates?.residency, 'not_resident')
 })
 
-test('tool_batch read returns schema previews for multiple tool pages', async () => {
-  const result = (await builtinTools.tool_batch.execute(
+test('tool_batch does not expose schema-preview read actions', () => {
+  const parseResult = builtinTools.tool_batch.schema.safeParse(
     {
       action: 'read',
       pageIds: ['tool:call_tool_with_timeout', 'tool:missing_tool'],
       detail: 'schema_preview',
       reason: 'Need schemas for batch reflection planning',
-    },
-    {
-      abortSignal: new AbortController().signal,
-      codingSession: {
-        getEnabledPromptFeatures: () => [],
-        getEnabledToolCategories: () => ['general'],
-        getBudgetOverrideToolNames: () => [],
-        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
-        ...stubCodingReminderSessionApis,
-      },
-      getCurrentVisibleToolNames: () => ['tool_batch', 'call_tool_with_timeout'],
-      describeToolInputSchema: (toolName: string) =>
-        toolName === 'call_tool_with_timeout'
-          ? {
-              profileId: 'guided',
-              description: 'Bounded nested call.',
-              schema: {
-                type: 'object',
-                properties: {
-                  timeoutMs: { type: 'number', description: 'Timeout in milliseconds.' },
-                },
-              },
-            }
-          : null,
-      listToolCategories: () => [
-        {
-          category: { id: 'general', label: '通用能力' },
-          enabled: true,
-          tools: [
-            {
-              name: 'call_tool_with_timeout',
-              description: 'Bounded nested call.',
-              permissions: [],
-            },
-          ],
-        },
-      ],
-    } as any
-  )) as {
-    action: string
-    readResult: { pages: Array<{ id: string; inputSchema?: unknown }>; missingIds: string[] }
-  }
+    }
+  )
 
-  assert.equal(result.action, 'read')
-  assert.equal(result.readResult.pages[0]?.id, 'tool:call_tool_with_timeout')
-  assert.deepEqual(result.readResult.missingIds, ['tool:missing_tool'])
-  assert.ok(result.readResult.pages[0]?.inputSchema)
+  assert.equal(parseResult.success, false)
 })
 
 test('tool_batch actions do not expose stale implementation fallback text', async () => {
@@ -1118,12 +1075,6 @@ test('tool_batch actions do not expose stale implementation fallback text', asyn
   const supportedInputs: Array<Parameters<typeof builtinTools.tool_batch.execute>[0]> = [
     { action: 'plan', categoryIds: ['system-control'], reason: 'Check batch plan' },
     { action: 'discover', categoryIds: ['system-control'], reason: 'Discover batch tools' },
-    {
-      action: 'read',
-      pageIds: ['tool:reveal_path'],
-      detail: 'schema_preview',
-      reason: 'Read batch tool schemas',
-    },
     { action: 'import', categoryIds: ['system-control'], reason: 'Import batch tools' },
     {
       action: 'replace',
@@ -2115,11 +2066,7 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
   assert.deepEqual(workspaceDependency?.pageIn, ['tool:workspace_roots'])
   assert.equal(workspaceDependency?.nextTool, 'workspace_roots')
   assert.deepEqual(workspaceDependency?.reasonKeys, ['workspace.missing_root'])
-  assert.deepEqual(result.pages[0]?.read, {
-    tool: 'tool_read',
-    id: 'tool:velaros_workspace_read',
-    detail: 'schema_preview',
-  })
+  assert.equal('read' in (result.pages[0] ?? {}), false)
   assert.equal('activationFlow' in (result.pages[0]?.activation as any), false)
   assert.equal('activationHint' in (workspaceDependency as any), false)
 })
@@ -2436,11 +2383,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
   assert.equal(workspaceTool?.activation.dependencies[0]?.id, 'workspace_root')
   assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, ['tool:workspace_roots'])
   assert.equal(workspaceTool?.activation.dependencies[0]?.nextTool, 'workspace_roots')
-  assert.deepEqual(workspaceTool?.read, {
-    tool: 'tool_read',
-    id: 'tool:velaros_workspace_read',
-    detail: 'schema_preview',
-  })
+  assert.equal('read' in (workspaceTool ?? {}), false)
 })
 
 test('tool_map guide lists resident bootstrap tools in the fixed tool space', async () => {
@@ -3095,7 +3038,7 @@ test('tool_map page returns a cursor-paged tool table', async () => {
   assert.equal(result.page.nextCursor, '1')
   assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
   assert.match(result.pages[0]?.summary ?? '', /读取工作区/)
-  assert.equal(result.pages[0]?.activation.method, 'reflect_or_page_in')
+  assert.equal(result.pages[0]?.activation.method, 'page_in_only')
   assert.equal(result.statusSummary.total, 2)
   assert.equal(result.statusSummary.byAvailability.loadable, 2)
 })

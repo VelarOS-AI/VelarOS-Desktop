@@ -78,9 +78,8 @@ class ToolSurfaceCatalog {
   /**
    * 返回某工具在当前上下文表面下的真实 `JSON input schema`。
    *
-   * 用于 `ContextOS` `tool_read`：让模型在不占用动态工具空间的前提下拿到权威参数结构，
-   * 从而能正确构造 `tool_reflect` 或 `page-in` 后的真实工具参数。
-   * 复用与 `AI SDK` 暴露同一套 `surface` 选择与 `schema` 序列化，保证 `read` 看到的结构与真正调用时一致。
+   * 用于隐藏的内部详情读取与诊断路径。主模型工具空间不通过该方法常驻 schema；
+   * 目标工具需要执行时先 page-in，下一轮由 `AI SDK` 暴露同一套 `surface` 和真实 schema。
    */
   public describeForContext(
     name: string,

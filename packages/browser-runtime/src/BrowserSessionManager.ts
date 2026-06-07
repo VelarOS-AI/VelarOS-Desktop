@@ -11,6 +11,7 @@ import type {
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
+import { BrowserPendingEventsBroker } from './BrowserPendingEventsBroker'
 import { type BrowserPageWaiter } from './BrowserPageWaiter'
 import {
   type BrowserSession,
@@ -84,6 +85,7 @@ class BrowserSessionManager {
   private readonly timers = new TimerScope({ name: 'BrowserSessionManager' })
   private readonly diagnostics: BrowserDiagnosticsRecorder
   private readonly pageWaiter: BrowserPageWaiter
+  private readonly pendingEvents: BrowserPendingEventsBroker
   private readonly normalizeUrl: (rawUrl: string) => string
   private readonly log = logRuntime.tag('BrowserSessionManager')
   private callbacks: ElectronBrowserRuntimeOptions
@@ -91,6 +93,7 @@ class BrowserSessionManager {
   constructor(options: BrowserSessionManagerOptions) {
     this.diagnostics = options.diagnostics
     this.pageWaiter = options.pageWaiter
+    this.pendingEvents = new BrowserPendingEventsBroker()
     this.normalizeUrl = options.normalizeUrl
     this.callbacks = options.callbacks ?? {}
   }
@@ -98,6 +101,11 @@ class BrowserSessionManager {
   /** 更新运行时回调，通常在服务组合重新绑定 session 回调时调用。 */
   public setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
     this.callbacks = callbacks
+  }
+
+  /** 暴露待处理浏览器事件 broker，供 runtime 工具层处理 dialog/download/permission。 */
+  public getPendingEventsBroker(): BrowserPendingEventsBroker {
+    return this.pendingEvents
   }
 
   /** 获取未销毁的会话。 */
@@ -197,6 +205,7 @@ class BrowserSessionManager {
       })
     })
     this.attachWaiters.clear()
+    this.pendingEvents.dispose()
     this.timers.dispose()
 
     sessions.forEach((session) => {
@@ -322,23 +331,44 @@ class BrowserSessionManager {
       }
 
       const type = details.type ?? 'unknown'
-      const isAlert = type === 'alert'
-      const response = isAlert
       this.recordBrowserEvent(session, {
         kind: 'dialog',
-        level: isAlert ? 'info' : 'warning',
-        message: `页面弹窗已${response ? '确认' : '自动取消'}：${details.message ?? type}`,
+        level: type === 'alert' ? 'info' : 'warning',
+        message: `页面弹窗等待处理：${details.message ?? type}`,
         url: webContents.getURL() || session.url,
         details: {
           type,
           title: toNullable(details.title),
           message: toNullable(details.message),
           defaultPromptText: toNullable(details.defaultPromptText),
-          response,
+          pending: true,
           handledBy: 'velaros-browser-runtime',
         },
       })
-      callback(response, '')
+
+      this.pendingEvents.handleIncomingDialog({
+        sessionId,
+        details,
+        callback: (response, promptText) => {
+          this.recordBrowserEvent(session, {
+            kind: 'dialog',
+            level: 'info',
+            message: `页面弹窗已${response ? '确认' : '取消'}：${details.message ?? type}`,
+            url: webContents.getURL() || session.url,
+            details: {
+              type,
+              title: toNullable(details.title),
+              message: toNullable(details.message),
+              defaultPromptText: toNullable(details.defaultPromptText),
+              response,
+              promptText: toNullable(promptText),
+              pending: false,
+              handledBy: 'velaros-browser-runtime',
+            },
+          })
+          callback(response, promptText ?? '')
+        },
+      })
     })
     webContents.on('dom-ready', () => {
       if (!isCurrentWebContents()) return
@@ -483,16 +513,23 @@ class BrowserSessionManager {
       this.recordBrowserEvent(lookup.session, {
         kind: 'download',
         level: 'info',
-        message: `页面开始下载：${filename || url || 'unknown'}`,
+        message: `页面下载等待处理：${filename || url || 'unknown'}`,
         url,
         details: {
-          state: 'started',
+          state: 'pending',
           filename,
           mimeType: item.getMimeType(),
           totalBytes,
           receivedBytes: item.getReceivedBytes(),
           savePath: item.getSavePath() || null,
+          pending: true,
         },
+      })
+
+      this.pendingEvents.handleIncomingDownload({
+        sessionId: lookup.sessionId,
+        item,
+        url,
       })
 
       item.once('done', (_doneEvent, state) => {
@@ -508,6 +545,7 @@ class BrowserSessionManager {
             totalBytes: item.getTotalBytes(),
             receivedBytes: item.getReceivedBytes(),
             savePath: item.getSavePath() || null,
+            pending: false,
           },
         })
       })
@@ -519,34 +557,54 @@ class BrowserSessionManager {
         const requestingUrl = this.readEventString(details, 'requestingUrl')
         const embeddingOrigin = this.readEventString(details, 'embeddingOrigin')
         const url = requestingWebContents?.getURL() || lookup?.session.url || null
-        const request = {
+
+        if (!lookup) {
+          const granted = this.resolveUnmanagedPermissionRequest({
+            permission,
+            url,
+            requestingUrl,
+            embeddingOrigin,
+          })
+          callback(granted)
+          return
+        }
+
+        this.recordBrowserEvent(lookup.session, {
+          kind: 'permission',
+          level: 'info',
+          message: `页面请求权限等待处理：${permission}`,
+          url,
+          details: {
+            permission,
+            requestingUrl,
+            embeddingOrigin,
+            pending: true,
+          },
+        })
+
+        this.pendingEvents.handleIncomingPermission({
+          sessionId: lookup.sessionId,
           permission,
           url,
           requestingUrl,
           embeddingOrigin,
-        }
-        const granted = lookup
-          ? this.resolvePermissionRequest({
-              sessionId: lookup.sessionId,
-              ...request,
+          callback: (granted) => {
+            this.recordBrowserEvent(lookup.session, {
+              kind: 'permission',
+              level: 'info',
+              message: `页面请求权限并已${granted ? '允许' : '拒绝'}：${permission}`,
+              url,
+              details: {
+                permission,
+                requestingUrl,
+                embeddingOrigin,
+                granted,
+                pending: false,
+              },
             })
-          : this.resolveUnmanagedPermissionRequest(request)
-        if (lookup) {
-          this.recordBrowserEvent(lookup.session, {
-            kind: 'permission',
-            level: 'info',
-            message: `页面请求权限并已${granted ? '允许' : '拒绝'}：${permission}`,
-            url,
-            details: {
-              permission,
-              requestingUrl,
-              embeddingOrigin,
-              granted,
-            },
-          })
-        }
-
-        callback(granted)
+            callback(granted)
+          },
+        })
       }
     )
   }

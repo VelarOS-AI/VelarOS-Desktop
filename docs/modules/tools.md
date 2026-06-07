@@ -112,6 +112,10 @@ ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心�
 
 运行态默认驻留、保护卸载和可换入判断从 `toolOs.defaultState` 推导；旧的默认启用/显式开启兼容字段已从 core 类型和目录数据中删除，避免后续链路继续分叉。
 
+工具分配器只接收轻量目录：类别 id、工具名和使用场景摘要，不接收具体参数 schema。需要执行某个工具时，先通过 `tool_request` 或 `tool_replace/tool_batch` 把目标工具加入下一轮可见工作集，下一轮再由 AI SDK 暴露真实 schema。`tool_read`/`tool_reflect` 保留为隐藏内部能力，不属于主模型工具空间。
+
+Workspace 与 Browser 属于互斥运行域。进入 browser site 时，`browser` 分类会自动挂载，并挂起 workspace/system/office/code-intelligence 等本地分类；通过 `workspace_roots` 或其它工作区授权路径切回项目 root 时，会清理 active browser context，卸载 `browser` 分类，并按当前项目 root 恢复 workspace bundle 与进入 browser 前被自动挂起的本地分类。
+
 ### `ToolExecutionPolicy` 单实例化
 
 `ToolExecutionPolicy` 是无状态策略类，每轮 `new ToolExecutor(toolContext, events, this.executionPolicy)` 复用 loop 构造时初始化的同一份实例，避免 hot path 上无谓 GC。新增策略字段时如果引入了内部状态（如缓存、计数器），必须重新评估实例复用是否仍然安全。

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 
 import type { ToolAvailabilityScope, ToolCategoryId, ToolDescriptor } from '@shared/types'
@@ -43,6 +44,7 @@ function runToolListNames(ctx: ToolListNamesContext, input: ToolListNamesInput) 
         )
   const filtered = tools.filter((tool) => {
     if (!tool?.name) return false
+    if (isHiddenToolSpaceToolName(tool.name)) return false
     if (categoryFilter.size === 0) return true
     return categoryFilter.has(tool.categoryId)
   })

@@ -318,6 +318,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
         chromeState={browser.chrome}
         debugPane={devWorkbenchDebugSidePane}
         isWorkspaceMutating={browser.isWorkspaceMutating}
+        sessionId={currentSession.id}
         overlay={chatOverlay}
         sidePaneOverride={runLedgerPane}
         sidePaneOverrideClassName={devWorkbenchSidePaneClassName}

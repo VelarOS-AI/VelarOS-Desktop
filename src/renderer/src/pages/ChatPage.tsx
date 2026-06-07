@@ -12,6 +12,8 @@ import {
   ChatDebugPaneSurface,
   ChatSessionPaneSurface,
 } from '@/features/chat'
+import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/BrowserSaveRecipeStepButton'
+import { useMemoizedFn } from '@hooks/generic'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 
 interface ChatPageProps {
@@ -37,12 +39,26 @@ function ChatPage({
   })
   const { workspace: browserWorkspace, chrome: chromeState } = browser
   const { isBrowserLayoutActive } = browserWorkspace
+  const lastBrowserElementSelection =
+    composer.control.input.features?.browserElementSelections?.last ?? null
+  const handleDryRunRecipe = useMemoizedFn((relativePath: string): void => {
+    composer.control.input.input.onValueChange(
+      `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
+    )
+  })
   const browserElementPicker = isBrowserLayoutActive ? (
-    <BrowserElementPickerButton
-      stage={browserWorkspace.stage}
-      disabled={execution.isWorkspaceMutating}
-      onPicked={composer.addBrowserElementSelection}
-    />
+    <>
+      <BrowserElementPickerButton
+        stage={browserWorkspace.stage}
+        disabled={execution.isWorkspaceMutating}
+        onPicked={composer.addBrowserElementSelection}
+      />
+      <BrowserSaveRecipeStepButton
+        sessionId={session.id}
+        selection={lastBrowserElementSelection}
+        disabled={execution.isWorkspaceMutating}
+      />
+    </>
   ) : null
   const composerControl = {
     ...composer.control,
@@ -90,6 +106,8 @@ function ChatPage({
       chromeState={chromeState}
       debugPane={debugPane}
       isWorkspaceMutating={execution.isWorkspaceMutating}
+      sessionId={session.id}
+      onDryRunRecipe={handleDryRunRecipe}
     />
   )
 }

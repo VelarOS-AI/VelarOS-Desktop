@@ -1,7 +1,13 @@
+import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import type { BrowserRecipeRunStepResult, BrowserRecipeStepPlan } from './RecipePlan'
+import type {
+  BrowserRecipeRunStepResult,
+  BrowserRecipeStepOperation,
+  BrowserRecipeStepPlan,
+} from './RecipePlan'
+import { performTargetActionWithRecovery } from './TargetActionRecovery'
 import type { ToolContext } from './Types'
 
 /** 执行 recipe 步骤列表的入参。 */
@@ -12,6 +18,101 @@ interface ExecuteBrowserRecipeStepsInput {
   stopOnMiss?: boolean
 }
 
+function previewActionForOperation(
+  operation: Nullable<BrowserRecipeStepOperation>
+): Nullable<'click' | 'fill'> {
+  if (!operation || operation.kind !== 'target_action') return null
+
+  return operation.action.action
+}
+
+function readTargetHints(operation: BrowserRecipeStepOperation, stepId: string) {
+  if (operation.kind !== 'target_action') {
+    return {
+      targetCss: null,
+      targetRole: null,
+      targetText: null,
+      selectorDesc: stepId,
+    }
+  }
+
+  const target = operation.action.target
+  const targetCss = target?.css ?? null
+  const targetRole = target?.role ?? null
+  const targetText = target?.text ?? null
+
+  return {
+    targetCss,
+    targetRole,
+    targetText,
+    selectorDesc: targetCss ?? targetText ?? targetRole ?? stepId,
+  }
+}
+
+function isOperationMiss(operation: BrowserRecipeStepOperation, result: unknown): boolean {
+  if (!result || typeof result !== 'object') return false
+
+  const record = result as Record<string, unknown>
+  if (operation.kind === 'target_action' || operation.kind === 'wait_for_selector') {
+    return record.matched === false
+  }
+
+  return false
+}
+
+async function executeRecipeStepOperation(
+  operation: BrowserRecipeStepOperation,
+  stepKind: BrowserRecipeStepPlan['step']['kind'],
+  ctx: ToolContext
+): Promise<unknown> {
+  switch (operation.kind) {
+    case 'target_action':
+      return performTargetActionWithRecovery(operation.action, ctx)
+    case 'inspect_page': {
+      const inspection = await ctx.browser.inspectPage({ maxTextChars: 20_000 })
+      if (stepKind === 'extract_links') {
+        return {
+          url: inspection.url,
+          title: inspection.title,
+          links: inspection.links,
+          capturedAt: inspection.capturedAt,
+        }
+      }
+
+      return inspection
+    }
+    case 'navigate':
+      return ctx.browser.navigatePage(operation.options)
+    case 'scroll':
+      return ctx.browser.scrollPage(operation.options)
+    case 'wait_for_selector':
+      return ctx.browser.waitForSelector(operation.options)
+    case 'extract_table': {
+      const scripts = new BrowserPageScriptBuilder()
+      return ctx.browser.evaluateScript({
+        script: scripts.buildTableExtractionScript({
+          selector: operation.selector,
+          tableIndex: operation.tableIndex ?? 0,
+          maxRows: operation.maxRows ?? 200,
+        }),
+        mode: 'expression',
+        timeoutMs: 10_000,
+      })
+    }
+    case 'extract_list': {
+      const scripts = new BrowserPageScriptBuilder()
+      return ctx.browser.evaluateScript({
+        script: scripts.buildListExtractionScript({
+          selector: operation.selector,
+          maxItems: operation.maxItems ?? 50,
+        }),
+        mode: 'expression',
+        timeoutMs: 10_000,
+      })
+    }
+  }
+}
+
 /** 顺序执行 recipe stepPlan 中的浏览器动作。 */
 export async function executeBrowserRecipeSteps(
   input: ExecuteBrowserRecipeStepsInput,
@@ -19,12 +120,11 @@ export async function executeBrowserRecipeSteps(
 ): Promise<BrowserRecipeRunStepResult[]> {
   const stepResults: BrowserRecipeRunStepResult[] = []
 
-  // recipe 操作必须串行执行，页面状态会随每一步改变。
   for (const entry of input.stepPlan) {
     ctx.abortSignal.throwIfAborted()
-    const { action, step } = entry
-    // 没有 action 的步骤是 skip/missing_input 预检结果，直接写入结果列表。
-    if (!action) {
+    const { operation, step } = entry
+
+    if (!operation) {
       stepResults.push({
         id: step.id,
         kind: step.kind,
@@ -36,25 +136,19 @@ export async function executeBrowserRecipeSteps(
       continue
     }
 
-    // 保存 target 关键信息，方便 run record 解释未命中原因。
-    const targetCss = action.target?.css ?? null
-    const targetRole = action.target?.role ?? null
-    const targetText = action.target?.text ?? null
-    const selectorDesc = targetCss ?? targetText ?? targetRole ?? step.id
-
+    const { targetCss, targetRole, targetText, selectorDesc } = readTargetHints(operation, step.id)
     const maxAttempts = Math.max(1, (step.retryCount ?? 0) + 1)
-    // 首次执行失败时按 step.retryCount 做短间隔重试。
-    let result = await ctx.browser.performTargetAction(action)
-    for (let attempt = 1; !result.matched && attempt < maxAttempts; attempt++) {
+    let result = await executeRecipeStepOperation(operation, step.kind, ctx)
+
+    for (let attempt = 1; isOperationMiss(operation, result) && attempt < maxAttempts; attempt++) {
       await TimerScope.sleep(300, { signal: ctx.abortSignal })
       ctx.abortSignal.throwIfAborted()
-      result = await ctx.browser.performTargetAction(action)
+      result = await executeRecipeStepOperation(operation, step.kind, ctx)
     }
 
-    // target 未命中时，默认中断；stopOnMiss=false 则记录 not_found 后继续后续步骤。
-    if (!result.matched) {
+    if (isOperationMiss(operation, result)) {
       const retryNote = maxAttempts > 1 ? `（重试 ${maxAttempts - 1} 次后仍失败）` : ''
-      const message = `target 未命中：${step.id}（尝试的 selector: ${selectorDesc}）${retryNote}`
+      const message = `步骤未命中：${step.id}（尝试的 selector: ${selectorDesc}）${retryNote}`
       if (input.stopOnMiss ?? true) {
         throw new AppError('VALIDATION', message)
       }
@@ -63,7 +157,7 @@ export async function executeBrowserRecipeSteps(
         id: step.id,
         kind: step.kind,
         status: 'not_found',
-        action: action.action,
+        action: previewActionForOperation(operation),
         message,
         targetCss,
         targetRole,
@@ -73,12 +167,11 @@ export async function executeBrowserRecipeSteps(
       continue
     }
 
-    // matched=true 代表 runtime 已完成点击或填充。
     stepResults.push({
       id: step.id,
       kind: step.kind,
       status: 'executed',
-      action: action.action,
+      action: previewActionForOperation(operation),
       message: '已执行。',
       targetCss,
       targetRole,

@@ -174,7 +174,7 @@ test('BrowserSessionManager includes Electron navigation history in site change 
   assert.deepEqual(historyIndexes, [1])
 })
 
-test('BrowserSessionManager denies browser permissions by default', () => {
+test('BrowserSessionManager queues browser permissions for agent handling', () => {
   const manager = createSessionManager({})
   const webContents = new FakePermissionWebContents()
   manager.attachWebContents('session-1', webContents as any)
@@ -189,14 +189,17 @@ test('BrowserSessionManager denies browser permissions by default', () => {
     { requestingUrl: 'https://example.com/maps', embeddingOrigin: 'https://example.com' }
   )
 
+  assert.equal(granted, null)
+  manager.getPendingEventsBroker().resolvePermission({
+    sessionId: 'session-1',
+    grant: false,
+  })
   assert.equal(granted, false)
 })
 
-test('BrowserSessionManager delegates permission decisions to runtime policy', () => {
-  const seenPermissions: string[] = []
+test('BrowserSessionManager resolves queued browser permissions via broker', () => {
   const manager = createSessionManager({
     resolvePermissionRequest: (input) => {
-      seenPermissions.push(`${input.sessionId}:${input.permission}:${input.requestingUrl}`)
       return input.permission === 'clipboard-read'
     },
   })
@@ -213,10 +216,12 @@ test('BrowserSessionManager delegates permission decisions to runtime policy', (
     { requestingUrl: 'https://example.com/editor', embeddingOrigin: 'https://example.com' }
   )
 
+  assert.equal(granted, null)
+  manager.getPendingEventsBroker().resolvePermission({
+    sessionId: 'session-1',
+    grant: true,
+  })
   assert.equal(granted, true)
-  assert.deepEqual(seenPermissions, [
-    'session-1:clipboard-read:https://example.com/editor',
-  ])
 })
 
 test('BrowserSessionManager delegates unmanaged webContents permission requests to fallback policy', () => {

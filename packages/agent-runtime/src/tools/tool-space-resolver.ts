@@ -5,6 +5,7 @@ import {
   normalizePromptFeatures,
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
+import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import {
   expandWorkspaceBundleInCategoryList,
   ToolCategoryDefinitions,
@@ -345,7 +346,7 @@ function reasonsForTool(input: {
       reason(
         'runtime',
         'control_tool',
-        '该工具是 control-role 编排/控制工具；可见时直接调用，未驻留时必须先 page-in，不能通过 tool_reflect 或链式嵌套调用。'
+        '该工具是 control-role 编排/控制工具；可见时直接调用，未驻留时必须先 page-in，不能通过代理或链式嵌套调用。'
       )
     )
   }
@@ -696,7 +697,7 @@ function schemaPolicyFromCapabilityPage(page: ToolCapabilityPage): ToolSpaceSche
 }
 
 function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolSpacePage[] {
-  return pages.map((page) => {
+  return pages.filter((page) => !isHiddenToolSpaceToolName(page.name)).map((page) => {
     const descriptor = page.descriptor
     const descriptionParts = parseStructuredToolDescription(descriptor.description)
     const runtimeAvailable = page.availability !== 'unavailable'
@@ -792,6 +793,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
     }
     if (!capabilityPages) {
       for (const tool of entry.tools) {
+        if (isHiddenToolSpaceToolName(tool.name)) continue
         cards.push(
           createToolPage({
             tool,

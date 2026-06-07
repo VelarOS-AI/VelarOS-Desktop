@@ -396,19 +396,15 @@ test('prepareSoloRunPlanForTurn applies tool allocator leases before exposure bu
   )
 })
 
-test('prepareSoloRunPlanForTurn passes full tool input schemas to tool allocator advisor', async () => {
-  const webSchema = {
-    type: 'object',
-    properties: {
-      query: { type: 'string' },
-    },
-  }
+test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight catalog', async () => {
   const runtimeToolCategories = [
     {
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
         descriptor('tool_list_names', 'general'),
+        descriptor('tool_read', 'general'),
+        descriptor('tool_reflect', 'general'),
       ],
     },
     {
@@ -417,8 +413,7 @@ test('prepareSoloRunPlanForTurn passes full tool input schemas to tool allocator
     },
   ]
   const enabledCategories: ToolCategoryId[] = ['general']
-  const describedToolNames: string[] = []
-  let advisorWebSchema: unknown = null
+  let advisorWebUsage: unknown = null
   const codingSession = {
     getRunProfile: (): RunProfileSelectionId => 'balanced',
     enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => {
@@ -446,14 +441,6 @@ test('prepareSoloRunPlanForTurn passes full tool input schemas to tool allocator
     hasWorkspaceRoot: () => true,
     getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
     setCurrentVisibleToolNames: () => undefined,
-    describeToolInputSchema: (toolName: string) => {
-      describedToolNames.push(toolName)
-      return {
-        profileId: 'base' as const,
-        description: `${toolName} input schema`,
-        schema: toolName === 'web_search' ? webSchema : { type: 'object' },
-      }
-    },
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
       if (scope === 'all') return runtimeToolCategories
       return runtimeToolCategories.filter((entry) =>
@@ -484,9 +471,13 @@ test('prepareSoloRunPlanForTurn passes full tool input schemas to tool allocator
     },
     toolAllocator: new SessionToolAllocator({
       advisor: (input) => {
-        advisorWebSchema = input.catalog.tools.find(
+        const webTool = input.catalog.tools.find(
           (tool) => tool.name === 'web_search'
-        )?.inputSchema
+        )
+        advisorWebUsage = webTool?.usage
+        assert.equal(Object.prototype.hasOwnProperty.call(webTool ?? {}, 'inputSchema'), false)
+        assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_read'))
+        assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_reflect'))
         return {
           grantedCategoryIds: ['web'],
           message: 'advisor granted web',
@@ -495,8 +486,7 @@ test('prepareSoloRunPlanForTurn passes full tool input schemas to tool allocator
     }),
   })
 
-  assert.ok(describedToolNames.includes('web_search'))
-  assert.deepEqual(advisorWebSchema, webSchema)
+  assert.equal(advisorWebUsage, 'web_search description')
   assert.equal(result.toolAllocatorPlan?.advisor.called, true)
   assert.equal(result.toolAllocatorPlan?.advisor.message, 'advisor granted web')
   assert.deepEqual(result.toolAllocatorPlan?.grantedCategoryIds, ['web'])

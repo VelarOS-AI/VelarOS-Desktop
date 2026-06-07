@@ -39,6 +39,15 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
+  BrowserPendingEventsResult,
+  BrowserHandleDialogOptions,
+  BrowserHandleDialogResult,
+  BrowserHandleDownloadOptions,
+  BrowserHandleDownloadResult,
+  BrowserHandlePermissionOptions,
+  BrowserHandlePermissionResult,
+  BrowserUploadFileOptions,
+  BrowserUploadFileResult,
   ToolPermission,
   WorkspaceFileEntry,
   WorkspaceListOptions,
@@ -82,6 +91,11 @@ export interface ToolBrowserApi {
   waitForSelector: (options: BrowserWaitForSelectorOptions) => Promise<BrowserWaitForSelectorResult>
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<BrowserPageZoomResult>
+  listPendingEvents: () => Promise<BrowserPendingEventsResult>
+  handleDialog: (options: BrowserHandleDialogOptions) => Promise<BrowserHandleDialogResult>
+  handleDownload: (options: BrowserHandleDownloadOptions) => Promise<BrowserHandleDownloadResult>
+  handlePermission: (options: BrowserHandlePermissionOptions) => Promise<BrowserHandlePermissionResult>
+  uploadFile: (options: BrowserUploadFileOptions) => Promise<BrowserUploadFileResult>
   readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
   evaluateScript: (options: BrowserEvaluateScriptOptions) => Promise<BrowserEvaluateScriptResult>
   getPageState: () => Promise<BrowserPageState>
