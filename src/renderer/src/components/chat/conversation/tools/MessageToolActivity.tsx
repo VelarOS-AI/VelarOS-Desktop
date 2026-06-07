@@ -1,6 +1,15 @@
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
-import { memo, type ReactElement, type ReactNode, useMemo, useState } from 'react'
-import { CaretRightIcon } from '@phosphor-icons/react'
+import {
+  lazy,
+  memo,
+  type ReactElement,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+import { CaretRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { ToolResultSummaryList } from '@components/business/tool-result'
@@ -8,7 +17,6 @@ import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
 } from '@components/chat/conversation/models/messageBubbleToolModel'
-import { ToolCallBlock } from '@components/debug'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { StyleUtils } from '@utils/style/style.utils'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
@@ -30,6 +38,20 @@ const cx = StyleUtils.bindCx(styles)
 const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
 const EmptyToolActivityBlocks: ToolCallBlockType[] = []
 
+const LazyToolCallBlock = lazy(async () =>
+  import('@components/debug/toolRenders/ToolCallBlock').then((module) => ({
+    default: module.ToolCallBlock,
+  }))
+)
+
+type ToolActivityDisclosureChildren = ReactNode | (() => ReactNode)
+
+function isLazyToolActivityChildren(
+  children: ToolActivityDisclosureChildren
+): children is () => ReactNode {
+  return isFunction(children)
+}
+
 export function ToolActivityDisclosure({
   blocks,
   children,
@@ -38,22 +60,31 @@ export function ToolActivityDisclosure({
   label,
 }: {
   blocks?: ToolCallBlockType[]
-  children: ReactNode
+  children: ReactNode | (() => ReactNode)
   defaultExpanded?: boolean
   isRunning?: boolean
   label?: string
 }): ReactElement {
   const { t, locale } = useI18n()
   const [expanded, setExpanded] = useState(defaultExpanded)
+  const [contentRequested, setContentRequested] = useState(defaultExpanded)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const activityBlocks = blocks ?? EmptyToolActivityBlocks
   const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
+  const contentIsLazy = isLazyToolActivityChildren(children)
+  const shouldShowContentSpinner = expanded && contentIsLazy && !contentRequested
   const summary = useMemo(
     () =>
       activityBlocks.length > 0 ? getToolActivityGroupSummary(activityBlocks, locale) : undefined,
     [activityBlocks, locale]
   )
   const displayLabel = label || summary || t('chat.toolCalls')
+
+  useEffect(() => {
+    if (!expanded || contentRequested || !contentIsLazy) return
+
+    setContentRequested(true)
+  }, [contentIsLazy, contentRequested, expanded])
 
   return (
     <div className={styles.toolActivityDisclosure}>
@@ -65,6 +96,13 @@ export function ToolActivityDisclosure({
         onClick={() => setExpanded((value) => !value)}
       >
         {hasRunningTool && <span className={styles.runningStatusDot} aria-hidden="true" />}
+        {shouldShowContentSpinner && (
+          <SpinnerGapIcon
+            size={12}
+            className={styles.toolActivityLoadingIcon}
+            aria-hidden="true"
+          />
+        )}
         <span className={styles.toolActivityLabel}>{displayLabel}</span>
         <CaretRightIcon
           size={14}
@@ -82,7 +120,9 @@ export function ToolActivityDisclosure({
           aria-hidden={!isVisible}
         >
           <div className={styles.toolActivityBodyFrame}>
-            <div className={styles.toolActivityBody}>{children}</div>
+            <div className={styles.toolActivityBody}>
+              {contentIsLazy ? optionalWhenLazy(contentRequested, () => children()) : children}
+            </div>
           </div>
         </div>
       )}
@@ -162,13 +202,15 @@ function MergedToolCallRowInner({
 
   if (count <= 1) return (
       <div className={styles.toolGroupRow}>
-        <ToolCallBlock
-          block={group.representative}
-          compact
-          sessionId={sessionId}
-          planUpdateIndex={planUpdateIndex}
-          formatPathForDisplay={formatPathForDisplay}
-        />
+        <Suspense fallback={null}>
+          <LazyToolCallBlock
+            block={group.representative}
+            compact
+            sessionId={sessionId}
+            planUpdateIndex={planUpdateIndex}
+            formatPathForDisplay={formatPathForDisplay}
+          />
+        </Suspense>
       </div>
     )
 
