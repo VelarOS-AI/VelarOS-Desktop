@@ -156,13 +156,13 @@ class ChatService {
    * 注入一条非阻塞用户引导消息，下一轮 agent loop 消费一次。
    * 消息必须是 user role 的 ModelMessage。
    */
-  public handleProvideGuidance(payload: ExecutionProvideGuidanceRequest): void {
+  public async handleProvideGuidance(payload: ExecutionProvideGuidanceRequest): Promise<void> {
     const [message] = this.executionCoordinator.toModelMessages([payload.message])
     if (!message || message.role !== 'user') {
       throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
     }
 
-    this.executionService.provideGuidanceForSourceSession({
+    await this.executionService.provideGuidanceForSourceSession({
       sessionId: payload.sessionId,
       message,
     })

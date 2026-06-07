@@ -23,6 +23,7 @@ import {
 
 type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
 type ChatSessionGoalMode = ChatSession['goalMode']
+type ChatSessionWorkspaceSandboxEnabled = ChatSession['workspaceSandboxEnabled']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 type ChatSessionRunProfile = ChatSession['runProfile']
 
@@ -38,13 +39,14 @@ interface UseChatSessionActionsOptions {
   bumpConversationVersion: () => void
 }
 
-interface UseChatSessionActionsReturn {
+export interface UseChatSessionActionsReturn {
   startNewChat: () => string
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSessionAutoMemoryEnabled) => void
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
+  setSessionWorkspaceSandboxEnabled: (enabled: ChatSessionWorkspaceSandboxEnabled) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
   setSessionRunProfile: (profile: ChatSessionRunProfile) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -194,6 +196,25 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 goalMode,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionWorkspaceSandboxEnabled = useCallback(
+    (workspaceSandboxEnabled: ChatSessionWorkspaceSandboxEnabled): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId &&
+          session.workspaceSandboxEnabled !== workspaceSandboxEnabled
+            ? {
+                ...session,
+                workspaceSandboxEnabled,
                 updatedAt: Date.now(),
               }
             : session
@@ -400,6 +421,7 @@ export function useChatSessionActions({
     selectSession,
     setSessionAutoMemoryEnabled,
     setSessionGoalMode,
+    setSessionWorkspaceSandboxEnabled,
     setSessionPermissionApprovalMode,
     setSessionRunProfile,
     setSessionModel,

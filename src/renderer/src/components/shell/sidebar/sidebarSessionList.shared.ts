@@ -74,6 +74,8 @@ export interface SidebarSessionRowControl {
   activeSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
+  hasRunningBackgroundTasks: boolean
+  onRefreshRunningBackgroundTasks: () => void
   state: SidebarSessionListState
   actions: SidebarSessionListActions
   onAssignSessionToFolder: (sessionId: string, folderId: string) => void

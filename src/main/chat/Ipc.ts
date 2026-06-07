@@ -70,8 +70,8 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleRaw(
       IpcChannel.Execution_ProvideGuidance,
-      (_event, payload: ExecutionProvideGuidanceRequest): void => {
-        this.chatService.handleProvideGuidance(payload)
+      async (_event, payload: ExecutionProvideGuidanceRequest): Promise<void> => {
+        await this.chatService.handleProvideGuidance(payload)
       }
     )
 

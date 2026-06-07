@@ -1,4 +1,5 @@
 export type ChatInputSendButtonTone = 'active' | 'disabled' | 'submitting'
+export type ChatInputPrimaryActionKind = 'send' | 'sending' | 'stop'
 
 export interface ChatInputInteractionStateInput {
   disabled: boolean
@@ -15,17 +16,23 @@ export interface ChatInputInteractionState {
   sendButtonTone: ChatInputSendButtonTone
 }
 
-export interface ChatInputStopStateInput {
-  hideSubmit?: boolean
-  isStreaming: boolean
+export interface ChatInputPrimaryActionStateInput {
+  disabled: boolean
+  fileCount: number
+  hideSubmit: boolean
+  isRunActive: boolean
+  isStopAvailable: boolean
   isStopPending: boolean
-  onStopAvailable: boolean
+  isSubmitting: boolean
+  value: string
 }
 
-export interface ChatInputStopState {
-  showStopButton: boolean
-  stopButtonDisabled: boolean
-  stopButtonPending: boolean
+export interface ChatInputPrimaryActionState {
+  kind: ChatInputPrimaryActionKind
+  showButton: boolean
+  canSend: boolean
+  disabled: boolean
+  pending: boolean
 }
 
 function hasDraftContent(value: string, fileCount: number): boolean {
@@ -54,18 +61,56 @@ export function resolveChatInputInteractionState({
   }
 }
 
-export function resolveChatInputStopState({
-  hideSubmit = false,
-  isStreaming,
+export function resolveChatInputPrimaryActionState({
+  disabled,
+  fileCount,
+  hideSubmit,
+  isRunActive,
+  isStopAvailable,
   isStopPending,
-  onStopAvailable,
-}: ChatInputStopStateInput): ChatInputStopState {
-  const showStopButton = !hideSubmit && isStreaming && onStopAvailable
-  const stopButtonPending = showStopButton && isStopPending
+  isSubmitting,
+  value,
+}: ChatInputPrimaryActionStateInput): ChatInputPrimaryActionState {
+  const showButton = !hideSubmit
+  const canSend =
+    showButton &&
+    !disabled &&
+    !isRunActive &&
+    !isSubmitting &&
+    hasDraftContent(value, fileCount)
+
+  if (!showButton)
+    return {
+      kind: 'send',
+      showButton: false,
+      canSend: false,
+      disabled: true,
+      pending: false,
+    }
+
+  if (isRunActive && isStopAvailable)
+    return {
+      kind: 'stop',
+      showButton: true,
+      canSend: false,
+      disabled: isStopPending,
+      pending: isStopPending,
+    }
+
+  if (isSubmitting || isRunActive)
+    return {
+      kind: 'sending',
+      showButton: true,
+      canSend: false,
+      disabled: true,
+      pending: true,
+    }
 
   return {
-    showStopButton,
-    stopButtonDisabled: stopButtonPending,
-    stopButtonPending,
+    kind: 'send',
+    showButton: true,
+    canSend,
+    disabled: !canSend,
+    pending: false,
   }
 }

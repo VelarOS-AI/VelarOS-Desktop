@@ -4,6 +4,8 @@ import {
   mapSubAgentWorkerPhase,
   type ResolvedSubAgentTypeConfig,
   resolveSubAgentTypeConfig,
+  type SubAgentGuidanceRelayRegistry,
+  type SubAgentGuidanceRelayWorkerHandle,
   type TeamModelRouter,
   type TeamModelRouteResult,
   type WriteLeaseCoordinator,
@@ -89,6 +91,7 @@ interface ExecuteWithRouteArgs {
   route: TeamModelRouteResult
   /** 子智能体软上限时间戳（毫秒）；到点收尾返回而非硬杀。null 表示不施加时间上限。 */
   softDeadlineAt: Nullable<number>
+  consumeRelayedGuidance?: () => Nullable<string>
 }
 
 interface WorkerStatusArgs {
@@ -161,7 +164,8 @@ class SubAgentDispatcher {
   constructor(
     private readonly modelRouter: TeamModelRouter,
     private readonly writeLeaseCoordinator: WriteLeaseCoordinator,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly guidanceRelayRegistry: SubAgentGuidanceRelayRegistry
   ) {}
 
   public bindAgentRunner(agentRunner: AgentRunner): void {
@@ -263,8 +267,18 @@ class SubAgentDispatcher {
     const priorFindingsBriefing = this.progressLedger.buildPriorFindingsBriefing(executionKey)
 
     const semaphore = this.getSemaphore(executionKey)
+    let relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle> = null
     await semaphore.acquire()
     try {
+      relayHandle = this.guidanceRelayRegistry.registerWorker({
+        executionId: executionKey,
+        threadId,
+        title,
+        description: request.input.description?.trim() || null,
+        prompt: request.input.prompt,
+        agentName,
+        subagentType: typeConfig.subagentType,
+      })
       this.emitWorkerStatus({ ...statusBase, status: 'running', summary: title })
 
       const result = await this.runWithOptionalWriteLease(
@@ -275,7 +289,8 @@ class SubAgentDispatcher {
         title,
         threadId,
         initialToolCategories,
-        priorFindingsBriefing
+        priorFindingsBriefing,
+        relayHandle
       )
       // B：留存本次产出摘要，供同一执行内后续派发复用。
       this.progressLedger.recordFinding(executionKey, {
@@ -308,6 +323,8 @@ class SubAgentDispatcher {
       })
       return this.formatErrorResult(message)
     } finally {
+      relayHandle = null
+      this.guidanceRelayRegistry.unregisterWorker(executionKey, threadId)
       semaphore.release()
     }
   }
@@ -352,6 +369,7 @@ class SubAgentDispatcher {
     this.dispatchCountByExecution.delete(executionKey)
     this.semaphores.delete(executionKey)
     this.progressLedger.clear(executionKey)
+    this.guidanceRelayRegistry.clearExecution(executionKey)
   }
 
   private refundDispatchSlot(executionKey: string): void {
@@ -409,7 +427,8 @@ class SubAgentDispatcher {
     title: string,
     threadId: string,
     toolCategories: ToolCategoryId[],
-    priorFindingsBriefing: Nullable<string>
+    priorFindingsBriefing: Nullable<string>,
+    relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>
   ): Promise<string> {
     const systemConfig = this.resolveTeamRuntimeSystemConfig(
       this.configService.systemConfig,
@@ -464,6 +483,7 @@ class SubAgentDispatcher {
         workspaceRoot,
         route,
         softDeadlineAt,
+        consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
       })
       if (sandboxScope.isolatedSandbox) {
         await this.writeBackIsolatedSandbox(sandboxScope.parentCtx, sandboxScope.isolatedSandbox)
@@ -603,6 +623,7 @@ class SubAgentDispatcher {
           context: args.request.input.description,
           softDeadlineAt: toOptional(args.softDeadlineAt),
           turnCapDisabled: false,
+          consumeRelayedGuidance: args.consumeRelayedGuidance,
         })
 
       if (!args.typeConfig.writeScope) return runQuery()

@@ -249,12 +249,21 @@ export function DevWorkbenchPagePresentation(): ReactElement {
     />
   )
 
+  const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
   const devWorkbenchDebugSidePane = optionalWhenLazy(debugOpen, () => (
     <ChatDebugPaneSurface
       sessionId={currentSession.id}
       open={debugOpen}
       onOpenChange={onDebugOpenChange}
+      onWidthExpandedChange={setDebugPanelWidthExpanded}
       turnContexts={turnContexts}
+      trace={currentSession.trace}
+      executionGraph={currentSession.executionGraph}
+      runtime={currentSession.runtime}
+      autoMemoryEnabled={currentSession.autoMemoryEnabled}
+      isStreaming={isStreaming}
+      runProfile={currentSession.runProfile}
+      goalMode={currentSession.goalMode}
       lastContextUsageEstimate={currentSession.runtime.lastContextUsageEstimate}
       contextView={currentSession.contextView}
       contextViews={currentSession.contextViewStore.views}
@@ -317,6 +326,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
         chatPane={<div className={styles.devChatShell}>{devChatPane}</div>}
         chromeState={browser.chrome}
         debugPane={devWorkbenchDebugSidePane}
+        debugSidePaneExpanded={debugPanelWidthExpanded}
         isWorkspaceMutating={browser.isWorkspaceMutating}
         sessionId={currentSession.id}
         overlay={chatOverlay}

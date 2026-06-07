@@ -2,7 +2,7 @@
  * 独立工作台页面的编排 model：集中所有控制器 hook、派生值与交互 handler，
  * 供 `StandaloneWorkbenchPagePresentation` 通过 context 消费。从 WorkbenchPage 抽出，逻辑逐字保留。
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
@@ -174,7 +174,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
   )
   const effectiveGitSshKeyPath =
     projectGitSettings.settings.gitSshKeyPath.trim() || globalGitConfig.sshKeyPath
-  const shellStyle = {
+  const shellStyle: CSSProperties = {
     ...layout.style,
     ...workbenchPreferences.style,
   }

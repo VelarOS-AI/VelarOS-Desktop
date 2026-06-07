@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveSubAgentTypeConfig } from '@velaros/agent-runtime'
+import { resolveSubAgentTypeConfig, SubAgentGuidanceRelayRegistry } from '@velaros/agent-runtime'
 
 import { AppError } from '@shared/error'
 
@@ -101,14 +101,15 @@ function createRecordingExecution(
   }
 }
 
-function createDispatcher(router: any): SubAgentDispatcher {
+function createDispatcher(router: any, registry = new SubAgentGuidanceRelayRegistry()): SubAgentDispatcher {
   return new SubAgentDispatcher(
     router as any,
     { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
     {
       systemConfig: { thinkingDepth: 'balanced' },
       chatConfig: baseConfig,
-    } as any
+    } as any,
+    registry
   )
 }
 
@@ -190,7 +191,8 @@ test('SubAgentDispatcher returns error summary when execution dispatch limit exc
         apiKey: 'key',
         baseURL: 'https://example.com',
       },
-    } as any
+    } as any,
+    new SubAgentGuidanceRelayRegistry()
   )
 
   const parentCtx = {
@@ -247,14 +249,7 @@ test('SubAgentDispatcher returns error summary when execution dispatch limit exc
 test('SubAgentDispatcher re-throws abort errors instead of swallowing them', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
-  const dispatcher = new SubAgentDispatcher(
-    router as any,
-    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
-    {
-      systemConfig: { thinkingDepth: 'balanced' },
-      chatConfig: baseConfig,
-    } as any
-  )
+  const dispatcher = createDispatcher(router)
   dispatcher.bindAgentRunner({
     query: async () => {
       throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
@@ -275,14 +270,7 @@ test('SubAgentDispatcher re-throws abort errors instead of swallowing them', asy
 test('SubAgentDispatcher reports provider health on success and failure', async () => {
   installLogStub()
   const success = createStubModelRouter()
-  const okDispatcher = new SubAgentDispatcher(
-    success.router as any,
-    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
-    {
-      systemConfig: { thinkingDepth: 'balanced' },
-      chatConfig: baseConfig,
-    } as any
-  )
+  const okDispatcher = createDispatcher(success.router)
   okDispatcher.bindAgentRunner({ query: async () => 'done' } as any)
   const okResult = await okDispatcher.dispatch({
     input: { subagentType: 'explore', prompt: 'task' },
@@ -295,14 +283,7 @@ test('SubAgentDispatcher reports provider health on success and failure', async 
   assert.deepEqual(success.failures, [])
 
   const failed = createStubModelRouter()
-  const failDispatcher = new SubAgentDispatcher(
-    failed.router as any,
-    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
-    {
-      systemConfig: { thinkingDepth: 'balanced' },
-      chatConfig: baseConfig,
-    } as any
-  )
+  const failDispatcher = createDispatcher(failed.router)
   failDispatcher.bindAgentRunner({
     query: async () => {
       throw new AppError('NETWORK', 'upstream 503')

@@ -27,6 +27,13 @@ export function shouldStartPreparedChatExecution(
   return !!session && !isLocallyInterrupted && !hasStaleStreamClaim(session)
 }
 
+export function hasStaleLocalInterruptForFreshSend(
+  session: Pick<ChatSession, 'isStreaming' | 'runtime'>,
+  isLocallyInterrupted: boolean
+): boolean {
+  return isLocallyInterrupted && hasStaleStreamClaim(session)
+}
+
 export function clearInactiveStreamingFlag(session: ChatSession): ChatSession {
   if (!session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) return session
 

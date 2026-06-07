@@ -19,6 +19,7 @@ interface ComposerDraftSlice {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
 }
 
@@ -41,6 +42,7 @@ interface QueuedComposerDraftsLike {
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
     goalMode: boolean
+    workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId: Nullable<AgentSurfaceId>
@@ -65,6 +67,7 @@ interface SubmitComposerDraftFn {
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
     goalMode: boolean
+    workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -119,6 +122,7 @@ export function useChatPageComposerDraftInteractions({
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           runProfile: draft.runProfile,
           goalMode: draft.goalMode,
+          workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
           selectedSkillIds: draft.selectedSkillIds,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
           agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -142,6 +146,7 @@ export function useChatPageComposerDraftInteractions({
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         runProfile: draft.runProfile,
         goalMode: draft.goalMode,
+        workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
         agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -188,6 +193,7 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       goalMode: item.goalMode,
+      workspaceSandboxEnabled: item.workspaceSandboxEnabled,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
@@ -205,6 +211,7 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       goalMode: item.goalMode,
+      workspaceSandboxEnabled: item.workspaceSandboxEnabled,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,

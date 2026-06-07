@@ -43,6 +43,7 @@ export function useChatPageComposerSurface(
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
     placeholder: params.placeholder,
+    runtime: params.runtime,
     stopStreaming: params.stopStreaming,
     wiring,
   })

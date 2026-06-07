@@ -140,8 +140,8 @@
 }
 
 .debugSidePaneSlot {
-  @apply flex min-w-[16rem] bg-card;
-  width: clamp(16rem, 27vw, 24rem);
+  @apply flex min-h-0 shrink-0 bg-card;
+  width: auto;
 }
 
 .messageList {

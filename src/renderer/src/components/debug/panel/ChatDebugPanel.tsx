@@ -1,9 +1,5 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { memo, type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
-import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
+import type { ReactElement, ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo } from 'react'
 
 import type {
   ActiveContextGovernanceDecision,
@@ -11,33 +7,42 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
+  RunProfileSelectionId,
+  StreamExecutionGraphPayload,
 } from '@shared/types'
-import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
+import type {
+  ChatRuntimeContextUsageEstimate,
+  ChatRuntimeState,
+  ChatTraceEvent,
+  ChatTurnContextSnapshot,
+} from '@hooks/chat'
+import { useDebugPanelStore, useDebugSessionSnapshot } from '@hooks/debug'
+import { isDebugPanelExpandedWidth } from '@hooks/debug/debugPanelWidth'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
 
-import {
-  buildContextOSDiagnosticsItem,
-  buildContextViewDownloadText,
-  buildContextViewItem,
-} from '../builders/ChatDebugContextViewBuilders'
-import {
-  buildModelContextDownloadText,
-  buildModelContextItems,
-} from '../builders/ChatDebugModelContextBuilders'
+import { buildModelContextDownloadText } from '../builders/ChatDebugModelContextBuilders'
+import { buildContextViewDownloadText } from '../builders/ChatDebugContextViewBuilders'
 
-import type { DisclosureItem } from './ChatDebug.shared'
-import { ChatDebugTimeline } from './ChatDebugTimeline'
+import { DebugModuleSections } from './DebugModuleSections'
+import { DebugPanelShell } from './DebugPanelShell'
 
-import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
-
-interface ChatDebugPanelProps {
+export interface ChatDebugPanelProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  onWidthExpandedChange?: (expanded: boolean) => void
   showCloseButton?: boolean
   headerAction?: ReactNode
+  sessionId: string
   turnContexts: ChatTurnContextSnapshot[]
+  trace: ChatTraceEvent[]
+  executionGraph?: LooseOptional<StreamExecutionGraphPayload>
+  runtime: ChatRuntimeState
+  autoMemoryEnabled?: boolean
+  isStreaming?: boolean
+  runProfile?: RunProfileSelectionId
+  goalMode?: boolean
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
@@ -53,16 +58,25 @@ interface ChatDebugPanelProps {
 
 function buildDownloadFilename(): string {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-  return `velaros-model-context-${timestamp}.txt`
+  return `velaros-debug-panel-${timestamp}.txt`
 }
 
 export const ChatDebugPanel = memo(
   ({
     open = false,
     onOpenChange,
+    onWidthExpandedChange,
     showCloseButton = true,
     headerAction,
+    sessionId,
     turnContexts,
+    trace,
+    executionGraph = null,
+    runtime,
+    autoMemoryEnabled = false,
+    isStreaming = false,
+    runProfile = 'auto',
+    goalMode = false,
     lastContextUsageEstimate = null,
     contextView = null,
     contextViews = [],
@@ -72,51 +86,24 @@ export const ChatDebugPanel = memo(
     onApplyGovernanceDecision,
     onRestoreContextView,
   }: ChatDebugPanelProps): ReactElement => {
-    const { t, locale } = useI18n()
+    const { locale } = useI18n()
+    const { panelWidthPx, setPanelWidthPx, resetPanelWidthPx } = useDebugPanelStore()
 
-    const modelContextItems = useMemo<DisclosureItem[]>(
-      () => [
-        ...(contextView
-          ? [
-              buildContextViewItem(
-                contextView,
-                locale,
-                contextViews,
-                retrievalIndexDiagnostics,
-                activeContextGovernanceReport,
-                pendingGovernanceSuggestionIds,
-                onApplyGovernanceDecision,
-                onRestoreContextView,
-                contextView.id
-              ),
-            ]
-          : []),
-        ...(!contextView && (retrievalIndexDiagnostics || activeContextGovernanceReport)
-          ? [
-              buildContextOSDiagnosticsItem(
-                locale,
-                retrievalIndexDiagnostics,
-                activeContextGovernanceReport,
-                pendingGovernanceSuggestionIds,
-                onApplyGovernanceDecision
-              ),
-            ]
-          : []),
-        ...buildModelContextItems(turnContexts, locale, lastContextUsageEstimate),
-      ],
-      [
-        activeContextGovernanceReport,
-        contextView,
-        contextViews,
-        lastContextUsageEstimate,
-        locale,
-        onApplyGovernanceDecision,
-        onRestoreContextView,
-        pendingGovernanceSuggestionIds,
-        retrievalIndexDiagnostics,
-        turnContexts,
-      ]
-    )
+    useEffect(() => {
+      onWidthExpandedChange?.(isDebugPanelExpandedWidth(panelWidthPx))
+    }, [onWidthExpandedChange, panelWidthPx])
+
+    const snapshot = useDebugSessionSnapshot({
+      turnContexts,
+      trace,
+      executionGraph,
+      runtime,
+      autoMemoryEnabled,
+      isStreaming,
+      runProfile,
+      goalMode,
+    })
+
     const downloadText = useMemo(
       () =>
         [
@@ -130,16 +117,15 @@ export const ChatDebugPanel = memo(
               )
             : null,
           !contextView && retrievalIndexDiagnostics
-            ? formatDebugValue({
-                retrievalIndexDiagnostics,
-              })
+            ? formatDebugValue({ retrievalIndexDiagnostics })
             : null,
           !contextView && activeContextGovernanceReport
-            ? formatDebugValue({
-                activeContextGovernanceReport,
-              })
+            ? formatDebugValue({ activeContextGovernanceReport })
             : null,
           buildModelContextDownloadText(turnContexts, locale, lastContextUsageEstimate),
+          executionGraph ? formatDebugValue({ executionGraph }) : null,
+          !trace.isEmpty ? formatDebugValue({ trace }) : null,
+          formatDebugValue({ runtime }),
         ]
           .filter((item): item is string => !!item)
           .join('\n\n'),
@@ -147,12 +133,16 @@ export const ChatDebugPanel = memo(
         activeContextGovernanceReport,
         contextView,
         contextViews,
+        executionGraph,
         lastContextUsageEstimate,
         locale,
         retrievalIndexDiagnostics,
+        runtime,
+        trace,
         turnContexts,
       ]
     )
+
     const handleDownload = useCallback(() => {
       if (!downloadText) return
 
@@ -160,41 +150,31 @@ export const ChatDebugPanel = memo(
     }, [downloadText])
 
     return (
-      <aside className={`${styles.root} ${open ? styles.rootOpen : styles.rootClosed}`}>
-        <div className={styles.header}>
-          <Paragraph spacing="none" className={styles.title}>
-            {t('debug.panelTitle')}
-          </Paragraph>
-          <div className={styles.headerActions}>
-            <IconButton
-              label={t('debug.downloadModelContext')}
-              size="icon-sm"
-              className={styles.closeButton}
-              disabled={!downloadText}
-              onClick={handleDownload}
-            >
-              <DownloadSimpleIcon size={14} />
-            </IconButton>
-            {headerAction}
-            {!headerAction && showCloseButton && (
-              <IconButton
-                label={t('debug.closePanel')}
-                size="icon-sm"
-                className={styles.closeButton}
-                onClick={() => onOpenChange?.(false)}
-              >
-                <XIcon size={14} />
-              </IconButton>
-            )}
-          </div>
-        </div>
-
-        <ScrollArea className={styles.scroll}>
-          <Stack className={styles.list} gap="sm">
-            <ChatDebugTimeline items={modelContextItems} />
-          </Stack>
-        </ScrollArea>
-      </aside>
+      <DebugPanelShell
+        open={open}
+        panelWidthPx={panelWidthPx}
+        onPanelWidthChange={setPanelWidthPx}
+        onPanelWidthReset={resetPanelWidthPx}
+        onDownload={handleDownload}
+        downloadDisabled={!downloadText}
+        onClose={onOpenChange}
+        showCloseButton={showCloseButton}
+        headerAction={headerAction}
+      >
+        <DebugModuleSections
+          sessionId={sessionId}
+          snapshot={snapshot}
+          lastContextUsageEstimate={lastContextUsageEstimate}
+          contextView={contextView}
+          contextViews={contextViews}
+          retrievalIndexDiagnostics={retrievalIndexDiagnostics}
+          activeContextGovernanceReport={activeContextGovernanceReport}
+          pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
+          onApplyGovernanceDecision={onApplyGovernanceDecision}
+          onRestoreContextView={onRestoreContextView}
+          collectorsEnabled={open}
+        />
+      </DebugPanelShell>
     )
   }
 )

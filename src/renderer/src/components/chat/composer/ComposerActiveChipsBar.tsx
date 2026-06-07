@@ -9,6 +9,7 @@ import {
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   TargetIcon,
+  TreeStructureIcon,
 } from '@phosphor-icons/react'
 
 import { DefaultSessionAutoMemoryEnabled } from '@shared/constants/config'
@@ -65,6 +66,9 @@ export interface ComposerActiveChipsBarProps {
   canTogglePlanFeature: boolean
   planModeActive: boolean
   onClearPlanMode: () => void
+  canToggleWorkspaceSandbox: boolean
+  workspaceSandboxActive: boolean
+  onClearWorkspaceSandbox: () => void
   canToggleGoalMode: boolean
   goalModeActive: boolean
   onClearGoalMode: () => void
@@ -95,6 +99,9 @@ function ComposerActiveChipsBarInner({
   canTogglePlanFeature,
   planModeActive,
   onClearPlanMode,
+  canToggleWorkspaceSandbox,
+  workspaceSandboxActive,
+  onClearWorkspaceSandbox,
   canToggleGoalMode,
   goalModeActive,
   onClearGoalMode,
@@ -186,6 +193,22 @@ function ComposerActiveChipsBarInner({
                 disabled={disabled}
                 onRemove={() => updateOrchestratorMode(false)}
                 removeAriaLabel={t('chat.composerOrchestratorMode')}
+              />,
+            ]
+          : []
+      case 'workspace-sandbox':
+        return canToggleWorkspaceSandbox && workspaceSandboxActive
+          ? [
+              <ComposerActiveChip
+                key={slot}
+                chipDataPluginId="workspace-sandbox"
+                title={t('chat.composerWorkspaceSandbox')}
+                label={t('chat.composerWorkspaceSandbox')}
+                icon={<TreeStructureIcon size={12} weight="bold" />}
+                tone="experimental"
+                disabled={disabled}
+                onRemove={onClearWorkspaceSandbox}
+                removeAriaLabel={t('chat.composerWorkspaceSandbox')}
               />,
             ]
           : []

@@ -18,7 +18,7 @@ export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): ReactEleme
 
   if (!items.length) return (
       <Paragraph spacing="none" className={styles.empty}>
-        {t('debug.noEvents')}
+        —
       </Paragraph>
     )
 

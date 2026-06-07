@@ -27,6 +27,7 @@ import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useTimerScope } from '@hooks/generic'
+import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
 import { useSidebarSessionFolders } from '@hooks/shell/useSidebarSessionFolders'
 import { useI18n } from '@/i18n'
 
@@ -91,6 +92,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     activeSessionId,
     onStartNewSession: actions.onStartNewSession,
   })
+  const sessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
+  const { runningSessionIds, refresh: refreshRunningBackgroundTasks } =
+    useSidebarSessionBackgroundTasks(sessionIds, { enabled: !collapsed })
   const keyboardItems = useMemo<SidebarSessionKeyboardItem[]>(() => {
     const items: SidebarSessionKeyboardItem[] = []
 
@@ -477,6 +481,10 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                   activeSessionId,
                   isDeleteDisabled,
                   deletingSessionId,
+                  hasRunningBackgroundTasks: runningSessionIds.has(session.id),
+                  onRefreshRunningBackgroundTasks: () => {
+                    void refreshRunningBackgroundTasks()
+                  },
                   state,
                   actions,
                   onAssignSessionToFolder: folderModel.actions.assignSessionToFolder,
@@ -546,6 +554,10 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                     activeSessionId,
                     isDeleteDisabled,
                     deletingSessionId,
+                    hasRunningBackgroundTasks: runningSessionIds.has(session.id),
+                    onRefreshRunningBackgroundTasks: () => {
+                      void refreshRunningBackgroundTasks()
+                    },
                     state,
                     actions,
                     onAssignSessionToFolder: folderModel.actions.assignSessionToFolder,

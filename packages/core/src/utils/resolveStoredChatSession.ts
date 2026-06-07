@@ -31,12 +31,26 @@ function resolveStoredGoalMode(value: unknown): boolean {
   return value
 }
 
+function resolveStoredWorkspaceSandboxEnabled(value: unknown): boolean {
+  if (!isPresent(value)) return false
+
+  if (!isBoolean(value)) {
+    throw new AppError(
+      'VALIDATION',
+      `无效的 StoredChatSession.workspaceSandboxEnabled：${String(value)}`
+    )
+  }
+
+  return value
+}
+
 /** 从磁盘 JSON 恢复 session 级强类型字段：缺省用默认，存在但非法则抛 VALIDATION。 */
 function resolveStoredChatSessionFields(stored: Partial<StoredChatSession>) {
   return {
     kind: resolveStoredChatSessionKind(stored.kind, 'chat', 'StoredChatSession.kind'),
     autoMemoryEnabled: resolveStoredAutoMemoryEnabled(stored.autoMemoryEnabled),
     goalMode: resolveStoredGoalMode(stored.goalMode),
+    workspaceSandboxEnabled: resolveStoredWorkspaceSandboxEnabled(stored.workspaceSandboxEnabled),
     runProfile: resolveRunProfileSelectionId(
       stored.runProfile,
       DefaultRunProfileSelectionId,

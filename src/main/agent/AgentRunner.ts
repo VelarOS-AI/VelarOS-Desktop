@@ -67,8 +67,6 @@ import { type ModelRuntime } from './ModelRuntime'
 import { type SubAgentDispatcher } from './SubAgentDispatcher'
 
 const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
-const WorkspaceSandboxPromptFeatureId = 'workspace-sandbox' satisfies ChatPromptFeatureId
-
 interface StreamSoloWorkerOptions {
   consumeGuidance?: () => Nullable<ModelMessage>
 }
@@ -302,7 +300,6 @@ class AgentRunner {
         workspaceSandbox = await this.tryCreatePrimaryWorkspaceSandbox({
           config,
           hasProjectWorkspace,
-          promptFeatures: requestedPromptFeatures,
           sessionId,
         })
         const hostSandboxApi = this.createHostSandboxApi(hostSandbox)
@@ -488,7 +485,6 @@ class AgentRunner {
   private async tryCreatePrimaryWorkspaceSandbox(args: {
     config: AgentConfig
     hasProjectWorkspace: boolean
-    promptFeatures: readonly ChatPromptFeatureId[]
     sessionId: string
   }): Promise<Nullable<WorkspaceSandbox>> {
     if (!this.shouldUseWorkspaceSandbox(args)) return null
@@ -504,11 +500,11 @@ class AgentRunner {
 
   private shouldUseWorkspaceSandbox(args: {
     hasProjectWorkspace: boolean
-    promptFeatures: readonly ChatPromptFeatureId[]
+    config: AgentConfig
   }): boolean {
     if (!args.hasProjectWorkspace) return false
 
-    return args.promptFeatures.includes(WorkspaceSandboxPromptFeatureId)
+    return isTrue(args.config.workspaceSandboxEnabled)
   }
 
   private createWorkspaceSandboxApi(
@@ -658,7 +654,10 @@ class AgentRunner {
       const executeQuery = () =>
         this.queryLoop.execute({
           task,
-          opts,
+          opts: {
+            ...opts,
+            consumeRelayedGuidance: opts.consumeRelayedGuidance,
+          },
           parentCtx: subAgentParentCtx,
           chatConfig: this.configService.chatConfig,
           systemConfig,

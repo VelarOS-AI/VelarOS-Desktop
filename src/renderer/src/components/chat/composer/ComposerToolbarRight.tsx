@@ -1,5 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import React, { memo } from 'react'
 import {
   ArrowUpIcon,
@@ -8,6 +6,11 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
+
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+
+import type { ChatInputPrimaryActionKind } from './chatInputInteractionState.pure'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -26,20 +29,14 @@ export interface ComposerToolbarRightVoiceProps {
   onToggleVoiceInput: () => void
 }
 
-export interface ComposerToolbarRightSendProps {
-  showSendButton: boolean
-  sendButtonTitle: string
-  canSend: boolean
-  isSubmitting: boolean
-  sendButtonClassName: string
+export interface ComposerToolbarRightPrimaryActionProps {
+  showButton: boolean
+  kind: ChatInputPrimaryActionKind
+  title: string
+  disabled: boolean
+  pending: boolean
+  buttonClassName: string
   onSendClick: () => void
-}
-
-export interface ComposerToolbarRightStopProps {
-  showStopButton: boolean
-  stopButtonLabel: string
-  stopButtonDisabled?: boolean
-  stopButtonPending?: boolean
   onStop?: () => void | Promise<void>
 }
 
@@ -47,8 +44,7 @@ export interface ComposerToolbarRightProps {
   chrome: ComposerToolbarRightChromeProps
   submitSlot?: ReactNode
   voice: ComposerToolbarRightVoiceProps
-  send: ComposerToolbarRightSendProps
-  stop: ComposerToolbarRightStopProps
+  primaryAction: ComposerToolbarRightPrimaryActionProps
 }
 
 function ComposerToolbarRightInner({
@@ -64,22 +60,20 @@ function ComposerToolbarRightInner({
     voiceButtonClassName,
     onToggleVoiceInput,
   },
-  send: {
-    showSendButton,
-    sendButtonTitle,
-    canSend,
-    isSubmitting,
-    sendButtonClassName,
+  primaryAction: {
+    showButton,
+    kind,
+    title,
+    disabled,
+    pending,
+    buttonClassName,
     onSendClick,
-  },
-  stop: {
-    showStopButton,
-    stopButtonLabel,
-    stopButtonDisabled = false,
-    stopButtonPending = false,
     onStop,
   },
 }: ComposerToolbarRightProps): ReactElement {
+  const actionClick = kind === 'stop' ? onStop : onSendClick
+  const actionDisabled = disabled || (kind === 'stop' && !onStop)
+
   return (
     <Inline className={styles.toolbarRight} gap="sm">
       {rightActions}
@@ -101,37 +95,22 @@ function ComposerToolbarRightInner({
         </IconButton>
       )}
       {submitSlot}
-      {!submitSlot && showSendButton && (
+      {!submitSlot && showButton && (
         <IconButton
           variant="ghost"
-          label={sendButtonTitle}
-          title={sendButtonTitle}
+          label={title}
+          title={title}
           size="icon"
-          onClick={onSendClick}
-          disabled={!canSend}
-          className={sendButtonClassName}
+          onClick={actionClick}
+          disabled={actionDisabled}
+          className={buttonClassName}
         >
-          {isSubmitting ? (
+          {kind === 'stop' && !pending ? (
+            <span className={styles.stopButtonIcon} aria-hidden />
+          ) : pending ? (
             <SpinnerGapIcon size={16} className={styles.spinIcon} />
           ) : (
             <ArrowUpIcon size={16} weight="bold" />
-          )}
-        </IconButton>
-      )}
-      {!submitSlot && showStopButton && onStop && (
-        <IconButton
-          variant="ghost"
-          size="icon"
-          label={stopButtonLabel}
-          title={stopButtonLabel}
-          onClick={onStop}
-          disabled={stopButtonDisabled}
-          className={styles.stopButton}
-        >
-          {stopButtonPending ? (
-            <SpinnerGapIcon size={16} className={styles.spinIcon} />
-          ) : (
-            <span className={styles.stopButtonIcon} aria-hidden />
           )}
         </IconButton>
       )}

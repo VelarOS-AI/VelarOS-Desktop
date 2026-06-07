@@ -16,6 +16,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'goal-mode',
   'plan',
   'orchestrator',
+  'workspace-sandbox',
   'auto-memory',
   'permissions',
   'browser-elements',

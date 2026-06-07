@@ -376,6 +376,8 @@ export interface SubAgentOptions {
   softDeadlineAt?: number
   /** 内部逃生阀：默认不得因目标模式关闭子 Agent 轮次上限收尾。 */
   turnCapDisabled?: boolean
+  /** 主 Agent relay 的运行中引导消费回调。 */
+  consumeRelayedGuidance?: () => Nullable<string>
 }
 
 /** dispatch_agent 工具入参（ToolContext 派发入口）。 */

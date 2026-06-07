@@ -7,8 +7,10 @@ import {
   ExecutionRoutingCoordinator,
   ExecutionStateMachine,
   ExecutionStore,
+  extractGuidanceUserText,
   type PendingInputResolvers,
   SourceSessionGuard,
+  SubAgentGuidanceRelayRegistry,
 } from '@velaros/agent-runtime'
 
 import { AppError } from '@shared/error'
@@ -26,6 +28,7 @@ import type {
 } from '@shared/types'
 
 import type { AgentRunner } from '../../agent/AgentRunner'
+import type { SubAgentGuidanceRelayService } from '../../agent/SubAgentGuidanceRelayService'
 import { storagePathService } from '../../storage/core/PathService'
 import type { WorkspaceAgentSignalsCoordinator, WorkspaceRootService } from '../../workspace/domain'
 import { type ExecutionEventBus } from '../Events'
@@ -50,6 +53,8 @@ interface RunExecutionParams {
 
 interface ExecutionServiceOptions {
   store?: ExecutionStore
+  guidanceRelayRegistry?: SubAgentGuidanceRelayRegistry
+  guidanceRelayService?: SubAgentGuidanceRelayService
 }
 
 /**
@@ -77,6 +82,10 @@ class ExecutionService {
   private readonly interactions: ExecutionInteractions
   /** 运行中引导消息队列；每条消息只在 agent loop 中消费一次。 */
   private readonly guidanceQueue = new ExecutionGuidanceQueue()
+  /** 活跃子 Agent 注册表，供运行中引导 relay 使用。 */
+  private readonly guidanceRelayRegistry: SubAgentGuidanceRelayRegistry
+  /** 主 Agent 侧引导 relay 规划器。 */
+  private readonly guidanceRelayService: Nullable<SubAgentGuidanceRelayService>
   /** 用户输入、确认与 source session 查找相关 API。 */
   private readonly interactionFacade: ExecutionInteractionFacade
   /** agent 事件账本、turn context 缓存和 runtime 事件副作用。 */
@@ -101,6 +110,9 @@ class ExecutionService {
         persist: true,
         persistencePath: storagePathService.getExecutionRecordsPath(),
       })
+    this.guidanceRelayRegistry =
+      options.guidanceRelayRegistry ?? new SubAgentGuidanceRelayRegistry()
+    this.guidanceRelayService = options.guidanceRelayService ?? null
 
     // records 是最底层状态写入口，其他协作者通过它读写执行记录。
     this.records = new ExecutionRecords(
@@ -263,14 +275,57 @@ class ExecutionService {
     return this.interactionFacade.provideInputForSourceSession(request)
   }
 
-  /** renderer 只知道 sessionId 时，向当前活跃 execution  enqueue 一条 user guidance。 */
-  public provideGuidanceForSourceSession(request: {
+  /** renderer 只知道 sessionId 时，向当前活跃 execution enqueue 一条 user guidance。 */
+  public async provideGuidanceForSourceSession(request: {
     sessionId: string
     message: ModelMessage
-  }): void {
+  }): Promise<void> {
     const executionId = this.sourceSessionGuard.getActiveExecutionId(request.sessionId)
     if (!executionId) {
       throw new AppError('VALIDATION', '当前会话没有正在运行的执行，无法发送引导。')
+    }
+
+    const userGuidance = extractGuidanceUserText(request.message)
+    if (!userGuidance) {
+      throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
+    }
+
+    const activeWorkers = this.guidanceRelayRegistry.listActiveWorkers(executionId)
+    if (!activeWorkers.isEmpty && this.guidanceRelayService) {
+      try {
+        const planned = await this.guidanceRelayService.planRelay({
+          userGuidance,
+          workers: activeWorkers,
+        })
+
+        for (const relay of planned.relays) {
+          this.guidanceRelayRegistry.enqueueRelay(executionId, relay.threadId, relay.message)
+        }
+
+        if (planned.mainAgentMessage) {
+          const enqueued = this.guidanceQueue.enqueue(executionId, {
+            role: 'user',
+            content: planned.mainAgentMessage,
+          })
+          if (!enqueued) {
+            throw new AppError('VALIDATION', '主控引导消息无效。')
+          }
+        }
+
+        this.log.info('sub-agent guidance relay planned', {
+          executionId,
+          workerCount: activeWorkers.length,
+          relayCount: planned.relays.length,
+          notifyMainAgent: !!planned.mainAgentMessage,
+        })
+        this.emitExecutionDebug(executionId)
+        return
+      } catch (error) {
+        this.log.warn('sub-agent guidance relay failed; falling back to main-agent queue', {
+          executionId,
+          error: AppError.getMessage(error),
+        })
+      }
     }
 
     const enqueued = this.guidanceQueue.enqueue(executionId, request.message)

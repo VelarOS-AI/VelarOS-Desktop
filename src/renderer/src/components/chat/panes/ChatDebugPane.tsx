@@ -6,14 +6,30 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
+  RunProfileSelectionId,
+  StreamExecutionGraphPayload,
 } from '@shared/types'
 import { ChatDebugPanel } from '@components/debug'
-import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
+import type {
+  ChatRuntimeContextUsageEstimate,
+  ChatRuntimeState,
+  ChatTraceEvent,
+  ChatTurnContextSnapshot,
+} from '@hooks/chat'
 
 export interface ChatDebugPaneState {
   open: boolean
   onOpenChange?: (open: boolean) => void
+  onWidthExpandedChange?: (expanded: boolean) => void
+  sessionId: string
   turnContexts: ChatTurnContextSnapshot[]
+  trace: ChatTraceEvent[]
+  executionGraph?: LooseOptional<StreamExecutionGraphPayload>
+  runtime: ChatRuntimeState
+  autoMemoryEnabled?: boolean
+  isStreaming?: boolean
+  runProfile?: RunProfileSelectionId
+  goalMode?: boolean
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
@@ -35,6 +51,15 @@ export function ChatDebugPane({ debug }: ChatDebugPaneProps): Nullable<ReactElem
   const {
     open,
     onOpenChange,
+    onWidthExpandedChange,
+    sessionId,
+    trace,
+    executionGraph = null,
+    runtime,
+    autoMemoryEnabled = false,
+    isStreaming = false,
+    runProfile = 'auto',
+    goalMode = false,
     retrievalIndexDiagnostics,
     turnContexts,
     lastContextUsageEstimate,
@@ -51,8 +76,17 @@ export function ChatDebugPane({ debug }: ChatDebugPaneProps): Nullable<ReactElem
     <ChatDebugPanel
       open={open}
       onOpenChange={onOpenChange}
+      onWidthExpandedChange={onWidthExpandedChange}
       showCloseButton={false}
+      sessionId={sessionId}
       turnContexts={turnContexts}
+      trace={trace}
+      executionGraph={executionGraph}
+      runtime={runtime}
+      autoMemoryEnabled={autoMemoryEnabled}
+      isStreaming={isStreaming}
+      runProfile={runProfile}
+      goalMode={goalMode}
       lastContextUsageEstimate={lastContextUsageEstimate}
       contextView={contextView}
       contextViews={contextViews}

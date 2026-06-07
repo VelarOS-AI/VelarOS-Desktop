@@ -74,6 +74,8 @@ interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubA
    */
   softDeadlineAt?: number
   turnCapDisabled?: boolean
+  /** 主 Agent relay 的运行中引导；每条消息只在子 Agent 某一轮 turn 开始时消费一次。 */
+  consumeRelayedGuidance?: () => Nullable<string> | Promise<Nullable<string>>
 }
 
 type QueryLoopToolContext = QueryTurnToolContext &
@@ -337,6 +339,13 @@ class QueryLoop<
         throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
       }
 
+      await consumeQueryLoopRelayedGuidance({
+        turn,
+        history,
+        consumeRelayedGuidance: args.opts.consumeRelayedGuidance,
+        log: this.log,
+      })
+
       // 运行软上限收尾：时间或步数先到先触发，注入一次收尾提醒让模型停手、汇报进展并结束。
       const timeSoftCapReached = isPresent(softDeadlineAt) && Date.now() >= softDeadlineAt
       const turnSoftCapReached = !turnCapDisabled && turn >= subAgentTurnSoftCap
@@ -583,6 +592,29 @@ class QueryLoop<
       }
     }
   }
+}
+
+async function consumeQueryLoopRelayedGuidance(input: {
+  turn: number
+  history: ModelMessage[]
+  consumeRelayedGuidance?: () => Nullable<string> | Promise<Nullable<string>>
+  log: Pick<ReturnType<typeof logRuntime.tag>, 'info'>
+}): Promise<void> {
+  const relay = (await input.consumeRelayedGuidance?.())?.trim()
+  if (!relay || relay.isBlank) return
+
+  input.history.push(
+    createInternalFollowUpMessage(
+      [
+        '[主控 relay 引导]',
+        '上级主 Agent 已理解用户追加引导，并将以下要点转交给你继续执行。',
+        '请按主控表述行动；不要假设你能看到用户原文。',
+        '',
+        relay,
+      ].join('\n')
+    )
+  )
+  input.log.info('sub-agent relayed guidance consumed', { turn: input.turn })
 }
 
 export { QueryLoop }

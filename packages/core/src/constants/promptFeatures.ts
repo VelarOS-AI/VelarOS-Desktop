@@ -5,7 +5,6 @@ import { getToolPromptFeatureGate as getRequiredPromptFeatureForTool } from './t
 export type PromptFeatureIconId =
   | 'office'
   | 'browser'
-  | 'sandbox'
   | 'widget'
   | 'word'
   | 'spreadsheet'
@@ -111,14 +110,6 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['browser'],
     pluginFeature: true,
     categoryDefault: true,
-  },
-  {
-    id: 'workspace-sandbox',
-    label: 'Workspace Sandbox',
-    labelKey: 'chat.composerPluginWorkspaceSandbox',
-    iconId: 'sandbox',
-    toolCategoryIds: [],
-    pluginFeature: true,
   },
   {
     id: 'widget',

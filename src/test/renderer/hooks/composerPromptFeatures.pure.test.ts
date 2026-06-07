@@ -34,6 +34,6 @@ test('active plugin chips keep prompt feature order across Office children and o
   ])
 })
 
-test('workspace sandbox experiment appears as an active plugin chip when selected', () => {
-  assert.deepEqual(activePluginIds(['workspace-sandbox']), ['workspace-sandbox'])
+test('workspace sandbox is not modeled as an active plugin chip', () => {
+  assert.deepEqual(activePluginIds(['workspace-sandbox' as ChatPromptFeatureId]), [])
 })

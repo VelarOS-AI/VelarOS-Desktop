@@ -1,8 +1,3 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 import React, {
   useCallback,
   useEffect,
@@ -11,6 +6,12 @@ import React, {
   useRef,
   useState,
 } from 'react'
+
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
 import type {
   BrowserControlMode,
@@ -22,6 +23,12 @@ import type {
 } from '@shared/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import { resolveComposerRunProfileDefaults } from '@hooks/chat/composer/runProfileComposerDefaults'
+import {
+  type ChatInputVoiceInsertBridge,
+  useChatInputDraftActions,
+} from '@hooks/chat/composer/useChatInputDraftActions'
+import { useChatInputFileAttachments } from '@hooks/chat/composer/useChatInputFileAttachments'
+import { useChatInputInsertDraftBridge } from '@hooks/chat/composer/useChatInputInsertDraftBridge'
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
 import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
@@ -46,7 +53,7 @@ import { StyleUtils } from '@utils/style/style.utils'
 import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 import {
   resolveChatInputInteractionState,
-  resolveChatInputStopState,
+  resolveChatInputPrimaryActionState,
 } from './chatInputInteractionState.pure'
 import { ChatInputQueuePanel } from './ChatInputQueuePanel'
 import type {
@@ -62,12 +69,6 @@ import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
 import { ComposerToolbarLeading } from './ComposerToolbarLeading'
 import { ComposerToolbarRight } from './ComposerToolbarRight'
-import {
-  type ChatInputVoiceInsertBridge,
-  useChatInputDraftActions,
-} from '@hooks/chat/composer/useChatInputDraftActions'
-import { useChatInputFileAttachments } from '@hooks/chat/composer/useChatInputFileAttachments'
-import { useChatInputInsertDraftBridge } from '@hooks/chat/composer/useChatInputInsertDraftBridge'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -106,10 +107,12 @@ export interface ChatInputOrchestratorControl {
 export interface ChatInputExecutionControl {
   autoMemoryEnabled?: boolean
   goalMode?: boolean
+  workspaceSandboxEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
   onAutoMemoryEnabledChange?: (enabled: boolean) => void
   onGoalModeChange?: (enabled: boolean) => void
+  onWorkspaceSandboxEnabledChange?: (enabled: boolean) => void
 }
 
 export interface ChatInputFeaturesControl {
@@ -142,6 +145,7 @@ export interface ChatInputChromeControl {
 
 export interface ChatInputStreamingControl {
   isStreaming?: boolean
+  canStop?: boolean
   onStop?: () => void | Promise<void>
 }
 
@@ -240,10 +244,12 @@ export function ChatInput({
   const {
     autoMemoryEnabled = true,
     goalMode = false,
+    workspaceSandboxEnabled = false,
     permissionApprovalMode = 'low-risk',
     onPermissionApprovalModeChange,
     onAutoMemoryEnabledChange,
     onGoalModeChange,
+    onWorkspaceSandboxEnabledChange,
   } = control.execution ?? {}
   const {
     runProfile = 'auto',
@@ -274,7 +280,7 @@ export function ChatInput({
     bottomSlot,
     hideSubmit = false,
   } = control.chrome ?? {}
-  const { isStreaming = false, onStop } = control.streaming ?? {}
+  const { isStreaming = false, canStop = false, onStop } = control.streaming ?? {}
 
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
@@ -361,7 +367,6 @@ export function ChatInput({
     handleKeyDown,
     handleSelectManualTestPrompt,
     insertTextAtCursor,
-    canSend,
     sendButtonTitle,
   } = useChatInputDraftActions({
     value,
@@ -480,6 +485,9 @@ export function ChatInput({
   const handleClearPlanMode = useCallback((): void => {
     updatePromptFeature('plan', false)
   }, [updatePromptFeature])
+  const handleClearWorkspaceSandbox = useCallback((): void => {
+    onWorkspaceSandboxEnabledChange?.(false)
+  }, [onWorkspaceSandboxEnabledChange])
   const handleClearGoalMode = useCallback((): void => {
     onGoalModeChange?.(false)
   }, [onGoalModeChange])
@@ -541,15 +549,19 @@ export function ChatInput({
         })
       : null
   const visibleLimitMessage = draftLimitError ?? inputLimitHelp
-  const stopState = resolveChatInputStopState({
+  const primaryActionState = resolveChatInputPrimaryActionState({
+    disabled,
+    fileCount: files.length,
     hideSubmit,
-    isStreaming,
+    isRunActive: isStreaming,
+    isStopAvailable: !!onStop && canStop,
     isStopPending,
-    onStopAvailable: !!onStop,
+    isSubmitting,
+    value,
   })
 
   const handleStopRequest = useCallback((): void => {
-    if (!onStop || stopState.stopButtonDisabled) return
+    if (!onStop || primaryActionState.kind !== 'stop' || primaryActionState.disabled) return
 
     setIsStopPending(true)
     timers.after(1200, () => setIsStopPending(false), {
@@ -567,7 +579,7 @@ export function ChatInput({
       setIsStopPending(false)
       throw error
     }
-  }, [onStop, stopState.stopButtonDisabled, timers])
+  }, [onStop, primaryActionState.disabled, primaryActionState.kind, timers])
 
   const handleSendClick = useCallback((): void => {
     void requestSend()
@@ -600,39 +612,40 @@ export function ChatInput({
       voiceInputTitle,
     ]
   )
-  const toolbarRightSend = useMemo(
+  const toolbarRightPrimaryAction = useMemo(
     () => ({
-      showSendButton: !hideSubmit && !isStreaming,
-      sendButtonTitle,
-      canSend,
-      isSubmitting,
-      sendButtonClassName: cx('sendButton', interactionState.sendButtonTone),
+      showButton: primaryActionState.showButton,
+      kind: primaryActionState.kind,
+      title:
+        primaryActionState.kind === 'stop'
+          ? t('chat.stopStreaming')
+          : primaryActionState.kind === 'sending'
+            ? t('chat.sendingMessage')
+            : sendButtonTitle,
+      disabled: primaryActionState.disabled,
+      pending: primaryActionState.pending,
+      buttonClassName:
+        primaryActionState.kind === 'stop'
+          ? styles.stopButton
+          : cx(
+              'sendButton',
+              primaryActionState.kind === 'sending'
+                ? 'submitting'
+                : interactionState.sendButtonTone
+            ),
       onSendClick: handleSendClick,
-    }),
-    [
-      canSend,
-      handleSendClick,
-      hideSubmit,
-      interactionState.sendButtonTone,
-      isStreaming,
-      isSubmitting,
-      sendButtonTitle,
-    ]
-  )
-  const toolbarRightStop = useMemo(
-    () => ({
-      showStopButton: stopState.showStopButton,
-      stopButtonLabel: t('chat.stopStreaming'),
-      stopButtonDisabled: stopState.stopButtonDisabled,
-      stopButtonPending: stopState.stopButtonPending,
       onStop: optionalWhen(onStop, handleStopRequest),
     }),
     [
+      handleSendClick,
       handleStopRequest,
+      interactionState.sendButtonTone,
       onStop,
-      stopState.showStopButton,
-      stopState.stopButtonDisabled,
-      stopState.stopButtonPending,
+      primaryActionState.disabled,
+      primaryActionState.kind,
+      primaryActionState.pending,
+      primaryActionState.showButton,
+      sendButtonTitle,
       t,
     ]
   )
@@ -717,15 +730,20 @@ export function ChatInput({
   const composerAddMenuExecutionInput = {
     hasAutoMemoryControl: !!onAutoMemoryEnabledChange,
     hasGoalModeControl: !!onGoalModeChange,
+    hasWorkspaceSandboxControl: !!onWorkspaceSandboxEnabledChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
     autoMemoryEnabled,
     goalMode,
+    workspaceSandboxEnabled,
     permissionApprovalMode,
     updateAutoMemoryEnabled: (enabled: boolean) => {
       onAutoMemoryEnabledChange?.(enabled)
     },
     updateGoalMode: (enabled: boolean) => {
       onGoalModeChange?.(enabled)
+    },
+    updateWorkspaceSandboxEnabled: (enabled: boolean) => {
+      onWorkspaceSandboxEnabledChange?.(enabled)
     },
     updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => {
       onPermissionApprovalModeChange?.(mode)
@@ -855,6 +873,9 @@ export function ChatInput({
           canTogglePlanFeature={!!onPromptFeaturesChange}
           planModeActive={selectedPromptFeatures.has('plan')}
           onClearPlanMode={handleClearPlanMode}
+          canToggleWorkspaceSandbox={!!onWorkspaceSandboxEnabledChange}
+          workspaceSandboxActive={workspaceSandboxEnabled}
+          onClearWorkspaceSandbox={handleClearWorkspaceSandbox}
           canToggleGoalMode={!!onGoalModeChange}
           goalModeActive={goalMode}
           onClearGoalMode={handleClearGoalMode}
@@ -962,8 +983,7 @@ export function ChatInput({
           chrome={toolbarRightChrome}
           submitSlot={submitSlot}
           voice={toolbarRightVoice}
-          send={toolbarRightSend}
-          stop={toolbarRightStop}
+          primaryAction={toolbarRightPrimaryAction}
         />
       </Inline>
 

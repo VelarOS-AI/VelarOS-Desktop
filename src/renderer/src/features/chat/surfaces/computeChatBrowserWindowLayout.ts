@@ -17,15 +17,27 @@ export function computeChatBrowserWindowLayout(input: {
   browserChatPopoutOpen: boolean
   showSessionTransition: boolean
   hasDebugPane: boolean
+  debugSidePaneExpanded?: boolean
 }): ChatBrowserWindowLayout {
-  const { isBrowserLayoutActive, browserChatPopoutOpen, showSessionTransition, hasDebugPane } =
-    input
+  const {
+    isBrowserLayoutActive,
+    browserChatPopoutOpen,
+    showSessionTransition,
+    hasDebugPane,
+    debugSidePaneExpanded = false,
+  } = input
+  const debugSidePaneClassName = hasDebugPane
+    ? `${styles.debugSidePaneSlot} ${
+        debugSidePaneExpanded ? styles.debugSidePaneSlotExpanded : ''
+      }`.trim()
+    : undefined
+
   return {
     browserPopoutOpen: isBrowserLayoutActive && browserChatPopoutOpen,
     sessionTransitionOverlayClassName: `${styles.sessionTransitionOverlay} ${
       showSessionTransition ? styles.sessionTransitionOverlayActive : ''
     }`.trim(),
     showBrowserSidePane: isBrowserLayoutActive && !browserChatPopoutOpen,
-    sidePaneClassName: optionalWhen(hasDebugPane, styles.debugSidePaneSlot),
+    sidePaneClassName: debugSidePaneClassName,
   }
 }

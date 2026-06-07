@@ -679,6 +679,7 @@
   max-width: var(--settings-row-control-width);
 }
 
+@media (max-width: 960px) {
   .velar-settings-row {
     grid-template-columns: 1fr;
   }
@@ -695,6 +696,7 @@
     width: auto;
     max-width: 100%;
   }
+}
 
 .velar-tool-disclosure-card {
   margin-block: 0;

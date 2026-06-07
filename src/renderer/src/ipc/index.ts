@@ -14,6 +14,7 @@ import {
   type IpcToolkitRendererEvents,
   type RendererIpcApi,
 } from '@velaros/ipc'
+import { installDebugIpcInvokeTap } from '@hooks/debug/debugIpcTap'
 
 const rendererGlobalWindow = (globalThis as { window?: Window & { electron?: unknown } }).window
 
@@ -21,10 +22,9 @@ export const rendererIpcAvailable = isPresent(rendererGlobalWindow?.electron)
 
 const mainIpc = new IpcEmitter<IpcToolkitMainEvents>()
 const rendererEvents = new IpcListener<IpcToolkitRendererEvents>()
-const packageInvoke = mainIpc.invoke.bind(mainIpc) as (
-  channel: string,
-  ...args: any[]
-) => Promise<any>
+const packageInvoke = installDebugIpcInvokeTap(
+  mainIpc.invoke.bind(mainIpc) as (channel: string, ...args: unknown[]) => Promise<unknown>
+)
 const packageOn = rendererEvents.on.bind(rendererEvents) as (
   channel: string,
   listener: (event: any, ...args: any[]) => void

@@ -149,7 +149,8 @@ export function createSession(
   _toolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId,
   runProfile: RunProfileSelectionId = DefaultRunProfileSelectionId,
   autoMemoryEnabled: boolean = DefaultSessionAutoMemoryEnabled,
-  goalMode: boolean = false
+  goalMode: boolean = false,
+  workspaceSandboxEnabled: boolean = false
 ): ChatSession {
   const sessionIdentity = {
     id,
@@ -162,6 +163,7 @@ export function createSession(
   const sessionConfiguration = {
     autoMemoryEnabled,
     goalMode,
+    workspaceSandboxEnabled,
     runProfile,
     permissionApprovalMode,
     selectedProvider,
@@ -216,6 +218,7 @@ export interface CreateFreshSessionOptions {
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean
   goalMode?: boolean
+  workspaceSandboxEnabled?: boolean
 }
 
 export function createFreshSession({
@@ -225,6 +228,7 @@ export function createFreshSession({
   thinkingDepth: _thinkingDepth = DefaultSystemConfig.thinkingDepth,
   autoMemoryEnabled = DefaultSessionAutoMemoryEnabled,
   goalMode = false,
+  workspaceSandboxEnabled = false,
 }: CreateFreshSessionOptions = {}): ChatSession {
   return createSession(
     id,
@@ -237,6 +241,7 @@ export function createFreshSession({
     DefaultToolSurfaceProfileId,
     DefaultRunProfileSelectionId,
     autoMemoryEnabled,
-    goalMode
+    goalMode,
+    workspaceSandboxEnabled
   )
 }

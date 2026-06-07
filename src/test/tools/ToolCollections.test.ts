@@ -379,14 +379,13 @@ test('prompt feature manifests only reference registered tools and categories', 
   assert.equal(PluginPromptFeatures.includes('widget'), false)
 })
 
-test('workspace sandbox prompt feature is an opt-in experimental plugin', () => {
-  const featureId = 'workspace-sandbox' as const
-  const defaultEnabledFeatures: readonly ChatPromptFeatureId[] = DefaultEnabledPromptFeatures
+test('workspace sandbox is not part of prompt feature manifests', () => {
+  const legacyFeatureId = 'workspace-sandbox'
 
-  assert.deepEqual(normalizePromptFeatures([featureId]), [featureId])
-  assert.equal(PluginPromptFeatures.includes(featureId), true)
-  assert.equal(defaultEnabledFeatures.includes(featureId), false)
-  assert.deepEqual(getToolCategoriesForPromptFeatures([featureId]), [])
+  assert.deepEqual(normalizePromptFeatures([legacyFeatureId as ChatPromptFeatureId]), [])
+  assert.equal(PluginPromptFeatures.includes(legacyFeatureId as never), false)
+  assert.equal(DefaultEnabledPromptFeatures.includes(legacyFeatureId as never), false)
+  assert.deepEqual(getToolCategoriesForPromptFeatures([legacyFeatureId as ChatPromptFeatureId]), [])
 })
 
 // 历史上还有一个 open_url 工具用于显式调用系统浏览器打开 URL，已被下线，

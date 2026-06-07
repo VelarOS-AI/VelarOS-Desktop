@@ -9,7 +9,6 @@ import {
   FolderSimpleIcon,
   PencilSimpleIcon,
   SpinnerGapIcon,
-  StopIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 
@@ -61,6 +60,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     activeSessionId,
     isDeleteDisabled,
     deletingSessionId,
+    hasRunningBackgroundTasks,
+    onRefreshRunningBackgroundTasks,
     state,
     actions,
     onAssignSessionToFolder,
@@ -196,6 +197,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       })
     } finally {
       setTerminatingBackgroundTasks(false)
+      onRefreshRunningBackgroundTasks()
     }
   }
 
@@ -272,31 +274,34 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       <div
         className={cx(
           'sessionActions',
+          !hasRunningBackgroundTasks && !terminatingBackgroundTasks && 'sessionActionsCompact',
           state.openMenuSessionId === session.id && 'sessionActionsOpen'
         )}
       >
         {isEditing ? null : (
           <>
-            <IconButton
-              label={
-                terminatingBackgroundTasks
-                  ? t('sidebar.terminateBackgroundTasksPending')
-                  : t('sidebar.terminateBackgroundTasks')
-              }
-              size="icon-sm"
-              className={styles.sessionAction}
-              disabled={isDeletingThisSession || terminatingBackgroundTasks}
-              onClick={(event) => {
-                event.stopPropagation()
-                void handleTerminateSessionBackgroundTasks()
-              }}
-            >
-              {terminatingBackgroundTasks ? (
-                <SpinnerGapIcon size={14} className={styles.spinIcon} />
-              ) : (
-                <StopIcon size={14} />
-              )}
-            </IconButton>
+            {(hasRunningBackgroundTasks || terminatingBackgroundTasks) && (
+              <IconButton
+                label={
+                  terminatingBackgroundTasks
+                    ? t('sidebar.terminateBackgroundTasksPending')
+                    : t('sidebar.terminateBackgroundTasks')
+                }
+                size="icon-sm"
+                className={styles.sessionAction}
+                disabled={isDeletingThisSession || terminatingBackgroundTasks}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void handleTerminateSessionBackgroundTasks()
+                }}
+              >
+                {terminatingBackgroundTasks ? (
+                  <SpinnerGapIcon size={14} className={styles.spinIcon} />
+                ) : (
+                  <span className={styles.sessionStopIcon} aria-hidden />
+                )}
+              </IconButton>
+            )}
             <div
               {...{ [SidebarSessionMenuRootAttribute]: 'true' }}
               className={cx(

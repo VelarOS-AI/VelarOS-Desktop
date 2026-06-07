@@ -7,6 +7,23 @@ export {
   ExecutionDebugPayloadBuilder,
 } from './Store'
 export { ExecutionGuidanceQueue } from './GuidanceQueue'
+export {
+  buildGuidanceRelayPrompt,
+  extractGuidanceUserText,
+  filterValidGuidanceRelays,
+  GuidanceRelayPlanSchema,
+  parseGuidanceRelayPlan,
+  resolveMainAgentGuidanceMessage,
+} from './GuidanceRelayPlanner'
+export type { GuidanceRelayPlan } from './GuidanceRelayPlanner'
+export {
+  SubAgentGuidanceRelayRegistry,
+} from './SubAgentGuidanceRelayRegistry'
+export type {
+  RegisterSubAgentGuidanceRelayWorkerInput,
+  SubAgentGuidanceRelayWorkerHandle,
+  SubAgentGuidanceRelayWorkerSnapshot,
+} from './SubAgentGuidanceRelayRegistry'
 export type { PendingConfirmationResolvers, PendingInputResolvers } from './Interactions'
 export { ExecutionInteractions as ExecInteractions, ExecutionInteractions } from './Interactions'
 export type { PlanChangePayload } from './plan-ledger'

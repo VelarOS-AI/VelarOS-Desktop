@@ -133,6 +133,7 @@ class ChatExecutionCoordinator {
           sessionId: request.sessionId,
           windowId: window.id,
           promptFeatures: resolved.promptFeatures,
+          workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
           goalMode: resolved.goalMode,
           orchestratorMode,
           thinkingDepth: runProfilePolicy.defaults.thinkingDepth,

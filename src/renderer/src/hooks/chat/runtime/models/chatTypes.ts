@@ -319,6 +319,7 @@ export interface ChatSession {
   updatedAt: number
   autoMemoryEnabled: boolean
   goalMode: boolean
+  workspaceSandboxEnabled: boolean
   runProfile: RunProfileSelectionId
   permissionApprovalMode: SessionPermissionApprovalMode
   selectedProvider: Nullable<ChatProviderId>
@@ -373,6 +374,7 @@ export interface ChatComposerSubmission {
   selectedSkillIds?: string[]
   runProfile?: RunProfileSelectionId
   goalMode?: boolean
+  workspaceSandboxEnabled?: boolean
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }

@@ -1,4 +1,4 @@
-@reference "../../../../../index.css";
+@reference "../../../../index.css";
 
 .root {
   @apply flex items-start gap-3 border;

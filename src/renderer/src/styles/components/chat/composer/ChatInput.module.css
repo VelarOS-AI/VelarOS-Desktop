@@ -758,6 +758,13 @@
   margin-left: var(--ui-space-control-x-sm);
 }
 
+.composerMenuExperimentalBadge {
+  @apply shrink-0;
+  color: var(--status-red);
+  font-size: 10px;
+  line-height: var(--ui-line-compact);
+}
+
 .composerMenuItemBody {
   @apply flex min-w-0 flex-1 items-center;
   gap: 2px;
@@ -1058,7 +1065,7 @@
 
 .sendButton.active {
   color: var(--primary-foreground);
-  background: var(--chat-input-send-idle);
+  background: var(--foreground);
   border-color: transparent;
   box-shadow: none;
 }
@@ -1066,7 +1073,7 @@
 .toolbarRight .sendButton.active:global(.velar-button-size-icon),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon-sm) {
   border-radius: var(--ui-radius-round);
-  background: var(--chat-input-send-idle);
+  background: var(--foreground);
   border-color: transparent;
   color: var(--primary-foreground);
 }
@@ -1074,7 +1081,7 @@
 .toolbarRight .sendButton.active:hover:not(:disabled),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon:hover:not(:disabled)),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon-sm:hover:not(:disabled)) {
-  background: var(--chat-input-send-hover);
+  background: var(--chat-input-stop-hover);
   border-color: transparent;
   color: var(--primary-foreground);
   transform: none;

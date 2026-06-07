@@ -17,6 +17,7 @@ interface ResolvedChatSendRequestOptions {
   runProfile: NonNullable<ChatSendRequest['runProfile']>
   requestedOrchestratorMode: NonNullable<ChatSendRequest['orchestratorMode']>
   promptFeatures: NonNullable<ChatSendRequest['promptFeatures']>
+  workspaceSandboxEnabled: boolean
   goalMode: boolean
 }
 
@@ -47,6 +48,7 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
       request.promptFeatures,
       'ChatSendRequest.promptFeatures'
     ),
+    workspaceSandboxEnabled: isTrue(request.workspaceSandboxEnabled),
     goalMode: isTrue(request.goalMode),
   }
 }

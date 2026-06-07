@@ -42,13 +42,16 @@ export interface ComposerAddMenuOrchestratorProps {
 export interface ComposerAddMenuExecutionProps {
   showAutoMemoryControl: boolean
   showGoalModeControl: boolean
+  showWorkspaceSandboxControl: boolean
   showPermissionControl: boolean
   autoMemoryEnabled: boolean
   goalMode: boolean
+  workspaceSandboxEnabled: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => void
   updateAutoMemoryEnabled: (enabled: boolean) => void
   updateGoalMode: (enabled: boolean) => void
+  updateWorkspaceSandboxEnabled: (enabled: boolean) => void
 }
 
 export interface ComposerAddMenuRunProfileProps {

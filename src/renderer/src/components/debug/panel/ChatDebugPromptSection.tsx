@@ -19,7 +19,7 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
 
   if (!snapshot?.systemPrompt) return (
       <Paragraph spacing="none" className={styles.empty}>
-        {t('debug.noPromptPreview')}
+        —
       </Paragraph>
     )
 

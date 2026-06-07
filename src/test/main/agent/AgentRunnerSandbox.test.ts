@@ -196,7 +196,7 @@ test('AgentRunner routes mutation-capable primary execution through a workspace 
     await runner.streamSoloWorker(messages, {
       sessionId: 'session-1',
       windowId: 1,
-      promptFeatures: ['workspace-sandbox'],
+      workspaceSandboxEnabled: true,
       execution: { executionId: 'execution-1' } as any,
     } as any, {
       emitState: () => undefined,
@@ -333,7 +333,7 @@ test('AgentRunner blocks workspace sandbox writeback when latest edits are not v
       runner.streamSoloWorker(messages, {
         sessionId: 'session-1',
         windowId: 1,
-        promptFeatures: ['workspace-sandbox'],
+        workspaceSandboxEnabled: true,
         execution: { executionId: 'execution-1' } as any,
       } as any, {
         emitState: () => undefined,
@@ -429,7 +429,7 @@ test('AgentRunner cleans up a primary workspace sandbox when setup fails after c
       runner.streamSoloWorker(messages, {
         sessionId: 'session-1',
         windowId: 1,
-        promptFeatures: ['workspace-sandbox'],
+        workspaceSandboxEnabled: true,
         execution: { executionId: 'execution-1' } as any,
       } as any, {
         emitState: () => undefined,

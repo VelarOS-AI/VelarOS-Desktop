@@ -12,6 +12,7 @@ import type { ChatSession } from '../../../renderer/src/hooks/chat'
 import {
   ACTIVE_CHAT_RUN_STATUSES,
   clearInactiveStreamingFlag,
+  hasStaleLocalInterruptForFreshSend,
   hasStaleStreamClaim,
   isAwaitingInteractionRunStatus,
   shouldStartPreparedChatExecution,
@@ -30,6 +31,7 @@ function createSession(
     updatedAt: 1,
     autoMemoryEnabled: true,
     goalMode: false,
+    workspaceSandboxEnabled: false,
     runProfile: 'balanced',
     permissionApprovalMode: 'low-risk',
     selectedProvider: null,
@@ -138,4 +140,11 @@ test('prepared chat execution does not start after a local stop', () => {
   assert.equal(shouldStartPreparedChatExecution(runningSession, true), false)
   assert.equal(shouldStartPreparedChatExecution(createSession('aborted', false), false), false)
   assert.equal(shouldStartPreparedChatExecution(null, false), false)
+})
+
+test('stale local interrupt is cleared only for inactive fresh sends', () => {
+  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('aborted', false), true), true)
+  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('failed', false), true), true)
+  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('running', true), true), false)
+  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('running', true), false), false)
 })

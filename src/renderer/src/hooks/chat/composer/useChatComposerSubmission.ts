@@ -32,6 +32,7 @@ interface SubmitComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -54,7 +55,7 @@ interface UseChatComposerSubmissionOptions {
   validateBeforeSend: () => Promise<boolean>
 }
 
-interface UseChatComposerSubmissionReturn {
+export interface UseChatComposerSubmissionReturn {
   submitAwaitingInput: (answer: string) => Promise<void>
   submitComposerDraft: (draft: SubmitComposerDraftInput) => Promise<boolean>
 }
@@ -164,6 +165,7 @@ export function useChatComposerSubmission({
       promptFeatures,
       runProfile,
       goalMode,
+      workspaceSandboxEnabled,
       selectedSkillIds,
       workbenchActionRunId,
       agentSurfaceId,
@@ -201,6 +203,7 @@ export function useChatComposerSubmission({
         promptFeatures,
         runProfile,
         goalMode,
+        workspaceSandboxEnabled,
         selectedSkillIds: [...selectedSkillIds],
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),

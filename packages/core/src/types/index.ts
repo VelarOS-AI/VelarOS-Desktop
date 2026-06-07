@@ -198,6 +198,7 @@ export interface ChatSendRequest {
   permissionApprovalMode?: SessionPermissionApprovalMode
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
+  workspaceSandboxEnabled?: boolean
   goalMode?: boolean
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
@@ -823,6 +824,7 @@ export interface StoredChatSession {
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean
   goalMode?: boolean
+  workspaceSandboxEnabled?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   permissionApprovalMode?: SessionPermissionApprovalMode

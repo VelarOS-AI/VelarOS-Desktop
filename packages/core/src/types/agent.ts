@@ -40,7 +40,6 @@ export type ChatPromptFeatureId =
   | 'office-pdf-edit'
   | 'office-latex-pdf'
   | 'browser'
-  | 'workspace-sandbox'
   | 'widget'
 
 export type BrowserControlMode = 'code-first' | 'screen-first'
@@ -385,6 +384,8 @@ export interface AgentConfig {
   permissionApprovalMode?: SessionPermissionApprovalMode
   grantedPermissions?: ToolPermission[]
   promptFeatures?: ChatPromptFeatureId[]
+  /** 实验能力：主 Agent 在独立 Git worktree 中执行并将变更写回工作区。 */
+  workspaceSandboxEnabled?: boolean
   goalMode?: boolean
   browserControlMode?: BrowserControlMode
   toolSurfaceProfile?: ToolSurfaceProfileId

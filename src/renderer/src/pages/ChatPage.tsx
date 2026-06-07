@@ -4,7 +4,7 @@
  * 阅读流向：先看聊天页表面钩子，再看分组字段：
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 
 import {
   BrowserElementPickerButton,
@@ -86,12 +86,21 @@ function ChatPage({
       onOpenBrowserLink={browserWorkspace.openBrowserLink}
     />
   )
+  const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
   const debugPane = optionalWhenLazy(debug.open, () => (
     <ChatDebugPaneSurface
       sessionId={session.id}
       open={debug.open}
       onOpenChange={debug.onOpenChange}
+      onWidthExpandedChange={setDebugPanelWidthExpanded}
       turnContexts={session.turnContexts}
+      trace={session.trace}
+      executionGraph={session.executionGraph}
+      runtime={session.runtime}
+      autoMemoryEnabled={session.autoMemoryEnabled}
+      isStreaming={session.isStreaming}
+      runProfile={session.runProfile}
+      goalMode={session.goalMode}
       lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
       contextView={session.contextView}
       contextViews={session.contextViewStore.views}
@@ -105,6 +114,7 @@ function ChatPage({
       chatPane={chatPane}
       chromeState={chromeState}
       debugPane={debugPane}
+      debugSidePaneExpanded={debugPanelWidthExpanded}
       isWorkspaceMutating={execution.isWorkspaceMutating}
       sessionId={session.id}
       onDryRunRecipe={handleDryRunRecipe}

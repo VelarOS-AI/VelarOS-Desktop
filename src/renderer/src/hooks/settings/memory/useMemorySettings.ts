@@ -72,7 +72,7 @@ interface UseMemorySettingsOptions {
   hideKindFilter?: boolean
 }
 
-interface UseMemorySettingsReturn {
+export interface UseMemorySettingsReturn {
   overview: MemorySettingsOverview
   list: MemoryRecordListView
   detail: MemoryRecordDetailProps

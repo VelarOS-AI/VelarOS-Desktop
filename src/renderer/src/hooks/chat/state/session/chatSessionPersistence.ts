@@ -843,6 +843,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
         kind: stored.kind,
         autoMemoryEnabled: stored.autoMemoryEnabled,
         goalMode: stored.goalMode,
+        workspaceSandboxEnabled: stored.workspaceSandboxEnabled,
         runProfile: stored.runProfile,
         permissionApprovalMode: stored.permissionApprovalMode,
       }),

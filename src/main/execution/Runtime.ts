@@ -8,6 +8,7 @@ import {
   QueryLoop,
   SoloProfile,
   SoloStreamLoop,
+  SubAgentGuidanceRelayRegistry,
   TeamModelRouter,
   TurnRunner,
   WriteLeaseCoordinator,
@@ -25,6 +26,7 @@ import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/
 import { ModelRuntime } from '../agent/ModelRuntime'
 import { AgentSkillRepository, BuiltinRoleProvider, ConfigSkillProvider } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
+import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
 import type {
   DevWorkbenchRuntime,
   ExecutionRuntime,
@@ -154,10 +156,13 @@ function createExecutionRuntime(
   )
   const modelRouter = new TeamModelRouter()
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
+  const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
+  const guidanceRelayService = new SubAgentGuidanceRelayService(configService)
   const subAgentDispatcher = new SubAgentDispatcher(
     modelRouter,
     writeLeaseCoordinator,
-    configService
+    configService,
+    guidanceRelayRegistry
   )
   const agentRunner = new AgentRunner(
     {
@@ -205,7 +210,11 @@ function createExecutionRuntime(
   const executionService = new ExecutionService(
     agentRunner,
     workspaceRuntime.workspaceRootService,
-    workspaceRuntime.workspaceAgentSignals
+    workspaceRuntime.workspaceAgentSignals,
+    {
+      guidanceRelayRegistry,
+      guidanceRelayService,
+    }
   )
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
 

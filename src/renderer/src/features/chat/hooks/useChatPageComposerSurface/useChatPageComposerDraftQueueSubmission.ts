@@ -73,6 +73,7 @@ export function useChatPageComposerDraftQueueSubmission({
   developerContext = null,
   setSessionAutoMemoryEnabled,
   setSessionGoalMode,
+  setSessionWorkspaceSandboxEnabled,
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
   setSessionRunProfile,
@@ -119,6 +120,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const composerDraft = useChatComposerDraftState({
     canUseOrchestrator,
     defaultGoalMode: currentSession.goalMode,
+    defaultWorkspaceSandboxEnabled: currentSession.workspaceSandboxEnabled,
     defaultRunProfile: currentSession.runProfile,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
@@ -141,6 +143,12 @@ export function useChatPageComposerDraftQueueSubmission({
     (enabled: typeof draft.goalMode) => {
       setSessionGoalMode(enabled)
       composerDraft.setGoalMode(enabled)
+    }
+  )
+  const setComposerWorkspaceSandboxEnabled = useMemoizedFn(
+    (enabled: typeof draft.workspaceSandboxEnabled) => {
+      setSessionWorkspaceSandboxEnabled(enabled)
+      composerDraft.setWorkspaceSandboxEnabled(enabled)
     }
   )
 
@@ -229,6 +237,7 @@ export function useChatPageComposerDraftQueueSubmission({
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         runProfile: item.runProfile,
         goalMode: item.goalMode,
+        workspaceSandboxEnabled: item.workspaceSandboxEnabled,
         selectedSkillIds: item.selectedSkillIds,
         workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
@@ -274,6 +283,7 @@ export function useChatPageComposerDraftQueueSubmission({
       ...composerDraft,
       setRunProfile: setComposerRunProfile,
       setGoalMode: setComposerGoalMode,
+      setWorkspaceSandboxEnabled: setComposerWorkspaceSandboxEnabled,
     },
     composerOptions,
     handleSend,

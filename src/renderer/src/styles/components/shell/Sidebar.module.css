@@ -394,6 +394,10 @@ button.sessionMain {
   width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
 }
 
+.sessionItem > .sessionActionsCompact {
+  width: var(--shell-sidebar-action-size);
+}
+
 .sessionItem:hover .sessionActions,
 .sessionItemActive .sessionActions,
 .sessionItem:focus-within .sessionActions,
@@ -422,6 +426,14 @@ button.sessionAction:hover {
 .sessionAction .sessionActionIcon.sessionActionIcon {
   width: var(--shell-sidebar-action-icon-size);
   height: var(--shell-sidebar-action-icon-size);
+}
+
+.sessionStopIcon {
+  @apply block shrink-0;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: currentColor;
 }
 
 .sessionDot {

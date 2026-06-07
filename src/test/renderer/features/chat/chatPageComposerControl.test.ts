@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { buildChatPageComposerControl } from '../../../../renderer/src/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl'
+import { createRuntimeState } from '../../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
 function createComposerWiring(): any {
   const composerDraft = {
@@ -75,6 +76,7 @@ function createComposerWiring(): any {
 test('default chat composer exposes run profile but not independent thinking or tool surface controls', () => {
   const control = buildChatPageComposerControl({
     placeholder: 'Message',
+    runtime: createRuntimeState(),
     stopStreaming: () => undefined,
     wiring: createComposerWiring(),
   })
@@ -87,4 +89,40 @@ test('default chat composer exposes run profile but not independent thinking or 
   assert.equal(typeof execution.onGoalModeChange, 'function')
   assert.equal('toolSurface' in control.input, false)
   assert.equal('onThinkingDepthChange' in execution, false)
+})
+
+test('chat composer exposes stop only after the run leaves the local start phase', () => {
+  const preparingControl = buildChatPageComposerControl({
+    placeholder: 'Message',
+    runtime: {
+      ...createRuntimeState(),
+      status: 'running',
+      teamPhase: 'creating-task',
+    },
+    stopStreaming: () => undefined,
+    wiring: {
+      ...createComposerWiring(),
+      isStreaming: true,
+    },
+  })
+
+  assert.equal(preparingControl.input.streaming?.isStreaming, true)
+  assert.equal(preparingControl.input.streaming?.canStop, false)
+
+  const collectingControl = buildChatPageComposerControl({
+    placeholder: 'Message',
+    runtime: {
+      ...createRuntimeState(),
+      status: 'running',
+      teamPhase: 'collecting-context',
+    },
+    stopStreaming: () => undefined,
+    wiring: {
+      ...createComposerWiring(),
+      isStreaming: true,
+    },
+  })
+
+  assert.equal(collectingControl.input.streaming?.isStreaming, true)
+  assert.equal(collectingControl.input.streaming?.canStop, true)
 })

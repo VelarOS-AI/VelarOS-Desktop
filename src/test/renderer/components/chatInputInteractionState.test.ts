@@ -10,7 +10,7 @@ import { test } from 'bun:test'
 
 import {
   resolveChatInputInteractionState,
-  resolveChatInputStopState,
+  resolveChatInputPrimaryActionState,
 } from '../../../renderer/src/components/chat/composer/chatInputInteractionState.pure'
 
 test('chat input locks the draft controls while a send submission is pending', () => {
@@ -43,14 +43,56 @@ test('chat input keeps normal send behavior when not submitting', () => {
   assert.equal(state.sendButtonTone, 'active')
 })
 
-test('chat input disables the stop action after a stop request is sent', () => {
-  const state = resolveChatInputStopState({
-    isStreaming: true,
-    isStopPending: true,
-    onStopAvailable: true,
+test('chat input primary action keeps sending state while a run is not stoppable yet', () => {
+  const state = resolveChatInputPrimaryActionState({
+    disabled: false,
+    fileCount: 0,
+    hideSubmit: false,
+    isRunActive: true,
+    isStopAvailable: false,
+    isStopPending: false,
+    isSubmitting: false,
+    value: '',
   })
 
-  assert.equal(state.showStopButton, true)
-  assert.equal(state.stopButtonDisabled, true)
-  assert.equal(state.stopButtonPending, true)
+  assert.equal(state.kind, 'sending')
+  assert.equal(state.showButton, true)
+  assert.equal(state.disabled, true)
+  assert.equal(state.pending, true)
+})
+
+test('chat input primary action switches to stop only when the active run is stoppable', () => {
+  const state = resolveChatInputPrimaryActionState({
+    disabled: false,
+    fileCount: 0,
+    hideSubmit: false,
+    isRunActive: true,
+    isStopAvailable: true,
+    isStopPending: false,
+    isSubmitting: false,
+    value: '',
+  })
+
+  assert.equal(state.kind, 'stop')
+  assert.equal(state.showButton, true)
+  assert.equal(state.disabled, false)
+  assert.equal(state.pending, false)
+})
+
+test('chat input disables the stop action after a stop request is sent', () => {
+  const state = resolveChatInputPrimaryActionState({
+    disabled: false,
+    fileCount: 0,
+    hideSubmit: false,
+    isRunActive: true,
+    isStopAvailable: true,
+    isStopPending: true,
+    isSubmitting: false,
+    value: '',
+  })
+
+  assert.equal(state.kind, 'stop')
+  assert.equal(state.showButton, true)
+  assert.equal(state.disabled, true)
+  assert.equal(state.pending, true)
 })

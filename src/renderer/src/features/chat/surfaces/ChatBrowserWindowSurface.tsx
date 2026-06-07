@@ -33,6 +33,7 @@ interface ChatBrowserWindowSurfaceProps {
   chatPane: ReactNode
   chromeState: ChatPageChromeStateModel
   debugPane?: ReactNode
+  debugSidePaneExpanded?: boolean
   isWorkspaceMutating: boolean
   overlay?: ReactNode
   sessionId: string
@@ -47,6 +48,7 @@ export function ChatBrowserWindowSurface({
   chatPane,
   chromeState,
   debugPane,
+  debugSidePaneExpanded = false,
   isWorkspaceMutating,
   overlay,
   sessionId,
@@ -61,6 +63,7 @@ export function ChatBrowserWindowSurface({
   const layout = computeChatBrowserWindowLayout({
     browserChatPopoutOpen: chromeState.browserChatPopoutOpen,
     hasDebugPane: !!debugPane,
+    debugSidePaneExpanded,
     isBrowserLayoutActive,
     showSessionTransition: chromeState.showSessionTransition,
   })

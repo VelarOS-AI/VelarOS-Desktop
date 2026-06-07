@@ -6,6 +6,7 @@
 import type { ChatPromptFeatureId } from '@shared/types'
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
+import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
@@ -22,6 +23,7 @@ export interface ChatComposerCapabilities {
   manualTests: boolean
   runProfile: boolean
   goalMode: boolean
+  workspaceSandbox: boolean
   orchestrator: boolean
   permissions: boolean
   autoMemory: boolean
@@ -35,6 +37,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   manualTests: true,
   runProfile: true,
   goalMode: true,
+  workspaceSandbox: true,
   orchestrator: true,
   permissions: true,
   autoMemory: true,
@@ -45,6 +48,7 @@ export interface BuildChatPageComposerControlArgs {
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   placeholder: string
+  runtime: ChatRuntimeState
   stopStreaming: () => void
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
@@ -62,11 +66,26 @@ export interface BuildChatPageComposerControlArgs {
   >
 }
 
+export function resolveChatPageComposerCanStopRun({
+  isStreaming,
+  runtime,
+}: {
+  isStreaming: boolean
+  runtime: Pick<ChatRuntimeState, 'status' | 'teamPhase'>
+}): boolean {
+  if (!isStreaming) return false
+  if (runtime.status === 'awaiting-confirmation' || runtime.status === 'awaiting-input') return true
+  if (runtime.status !== 'running') return false
+
+  return !!runtime.teamPhase && runtime.teamPhase !== 'creating-task'
+}
+
 export function buildChatPageComposerControl({
   capabilities = FullChatComposerCapabilities,
   lockedPromptFeatures,
   manualTestPrompts,
   placeholder,
+  runtime,
   stopStreaming,
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
@@ -125,7 +144,12 @@ export function buildChatPageComposerControl({
           composerOptions.execution.onPermissionApprovalModeChange
         ),
         goalMode: draft.goalMode,
+        workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
         onGoalModeChange: optionalWhen(capabilities.goalMode, composerDraft.setGoalMode),
+        onWorkspaceSandboxEnabledChange: optionalWhen(
+          capabilities.workspaceSandbox,
+          composerDraft.setWorkspaceSandboxEnabled
+        ),
       },
       orchestrator: {
         orchestratorMode: draft.orchestratorMode,
@@ -163,6 +187,7 @@ export function buildChatPageComposerControl({
       },
       streaming: {
         isStreaming,
+        canStop: resolveChatPageComposerCanStopRun({ isStreaming, runtime }),
         onStop: stopStreaming,
       },
     },

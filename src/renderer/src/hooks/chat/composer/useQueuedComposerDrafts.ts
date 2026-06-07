@@ -20,6 +20,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  workspaceSandboxEnabled: boolean
   selectedSkillIds: string[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
@@ -36,6 +37,7 @@ interface EnqueueQueuedComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>

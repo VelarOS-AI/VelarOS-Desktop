@@ -13,6 +13,7 @@ import {
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   TargetIcon,
+  TreeStructureIcon,
 } from '@phosphor-icons/react'
 import { Fragment, type ComponentType, type ReactElement, type ReactNode } from 'react'
 
@@ -54,11 +55,14 @@ export function ComposerAddMenuPrimaryPanel({
   execution: {
     showAutoMemoryControl,
     showGoalModeControl,
+    showWorkspaceSandboxControl,
     showPermissionControl,
     autoMemoryEnabled,
     goalMode,
+    workspaceSandboxEnabled,
     updateAutoMemoryEnabled,
     updateGoalMode,
+    updateWorkspaceSandboxEnabled,
   },
   runProfile: { showRunProfileControl },
   orchestrator: {
@@ -180,6 +184,32 @@ export function ComposerAddMenuPrimaryPanel({
               checked={isOrchestratorModeActive}
               disabled={disabled || !canUseOrchestrator}
               onCheckedChange={updateOrchestratorMode}
+              className={styles.composerMenuSwitch}
+            />
+          </div>
+        ) : null
+      case 'workspace-sandbox':
+        return showWorkspaceSandboxControl ? (
+          <div
+            {...menu.getLeafItemProps<HTMLDivElement>({
+              className: menu.classes.item,
+            })}
+            data-selected={optionalWhenLazy(workspaceSandboxEnabled, () => 'true')}
+          >
+            <TreeStructureIcon size={14} />
+            <ComposerMenuItemBody
+              label={t('chat.composerWorkspaceSandbox')}
+              help={t('chat.composerWorkspaceSandboxHint')}
+            />
+            <Text className={styles.composerMenuExperimentalBadge}>
+              {t('chat.composerExperimentalBadge')}
+            </Text>
+            <Switch
+              size="sm"
+              tone="neutral"
+              checked={workspaceSandboxEnabled}
+              disabled={disabled}
+              onCheckedChange={(checked) => updateWorkspaceSandboxEnabled(checked)}
               className={styles.composerMenuSwitch}
             />
           </div>

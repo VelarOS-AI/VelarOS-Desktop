@@ -14,10 +14,10 @@ import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpc
 import {
   ACTIVE_CHAT_RUN_STATUSES,
   clearInactiveStreamingFlag,
+  hasStaleLocalInterruptForFreshSend,
   hasStaleStreamClaim,
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
-  shouldStartPreparedChatExecution,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { chatStreamingStore, isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
@@ -191,6 +191,15 @@ export function useChatExecutionSendMessage({
       updateSession(sessionId, clearInactiveStreamingFlag)
     }
 
+    if (
+      hasStaleLocalInterruptForFreshSend(
+        sessionForStreamingChecks,
+        chatStreamingStore.locallyInterruptedSessionIds.has(sessionId)
+      )
+    ) {
+      chatStreamingStore.locallyInterruptedSessionIds.delete(sessionId)
+    }
+
     const hasActiveStream = streamingRef.current && !streamClaimIsStale
     if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
       if (!shouldAppendUserMessage) return
@@ -274,13 +283,6 @@ export function useChatExecutionSendMessage({
     const nextMessages = [...currentSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
 
-    prepareSessionStreamStart(sessionId)
-    updateSession(sessionId, (session) =>
-      applySendStartToSession(session, nextMessages, submission.summary)
-    )
-    markSessionStreaming(sessionId, true)
-    setPendingClientRequest(sessionId, requestPayload)
-
     // 会话级时间旅行：本回合开始前（编辑发生前）全自动捕获工作区 + 对话边界检查点（自动命名）。
     const checkpointId = genId()
     const checkpointLabel = buildCheckpointLabel(
@@ -289,29 +291,34 @@ export function useChatExecutionSendMessage({
     )
     const checkpointBoundaryCount = currentSession.messages.length
     // 排队式锁：若此刻仍有 travel / branch 的 git 操作在跑，等其完成再捕获，避免并发改工作树。
-    const checkpointCapture = await runWorkspaceMutationQueued(() =>
-      captureWorkspaceCheckpoint({
-        sessionId,
-        checkpointId,
-        label: checkpointLabel,
-      })
-    )
-    const preparedSession = toNullable(
-      stateRef.current.sessions.find((entry) => entry.id === sessionId)
-    )
-    if (
-      !shouldStartPreparedChatExecution(
-        preparedSession,
-        chatStreamingStore.locallyInterruptedSessionIds.has(sessionId)
+    // 检查点阶段不标记 streaming/running，避免 Stop 在 IPC 真正发出前可点并写入 locallyInterrupted。
+    let checkpointCapture: Awaited<ReturnType<typeof captureWorkspaceCheckpoint>>
+    try {
+      checkpointCapture = await runWorkspaceMutationQueued(() =>
+        captureWorkspaceCheckpoint({
+          sessionId,
+          checkpointId,
+          label: checkpointLabel,
+        })
       )
-    ) {
-      setPendingClientRequest(sessionId, null)
-      markSessionStreaming(sessionId, false)
+    } catch (error) {
+      handleExecutionFailureForSession(sessionId, error)
+      return
+    }
+
+    if (chatStreamingStore.locallyInterruptedSessionIds.has(sessionId)) {
       void deleteWorkspaceCheckpoints(sessionId, [
         { checkpointId, snapshot: checkpointCapture.snapshot },
       ])
       return
     }
+
+    prepareSessionStreamStart(sessionId)
+    updateSession(sessionId, (session) =>
+      applySendStartToSession(session, nextMessages, submission.summary)
+    )
+    markSessionStreaming(sessionId, true)
+    setPendingClientRequest(sessionId, requestPayload)
 
     updateSession(sessionId, (session) => {
       // 文件快照是否可用（≥1 个 git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支
@@ -372,6 +379,8 @@ export function useChatExecutionSendMessage({
       thinkingDepth: runProfileDefaults?.thinkingDepth,
       autoMemoryEnabled: currentSession.autoMemoryEnabled,
       goalMode: submission.goalMode ?? currentSession.goalMode,
+      workspaceSandboxEnabled:
+        submission.workspaceSandboxEnabled ?? currentSession.workspaceSandboxEnabled,
       permissionApprovalMode: currentSession.permissionApprovalMode,
       model: currentSession.selectedModel || undefined,
       promptFeatures: submission.promptFeatures,

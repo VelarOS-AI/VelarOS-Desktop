@@ -23,6 +23,7 @@ type ChatRuntimePick = Pick<
   | 'currentSession'
   | 'setSessionAutoMemoryEnabled'
   | 'setSessionGoalMode'
+  | 'setSessionWorkspaceSandboxEnabled'
   | 'setSessionPermissionApprovalMode'
   | 'setSessionRunProfile'
   | 'setSessionModelSelection'
