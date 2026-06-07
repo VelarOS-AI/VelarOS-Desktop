@@ -31,7 +31,7 @@ function memoryFetchFilters(
   }
 }
 
-interface UseMemorySettingsDataReturn {
+export interface UseMemorySettingsDataReturn {
   memories: MemoryListItem[]
   selectedMemory: Nullable<MemoryListItem>
   selectedId: Nullable<string>

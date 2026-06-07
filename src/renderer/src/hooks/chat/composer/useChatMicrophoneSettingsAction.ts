@@ -4,7 +4,7 @@ import { Result } from '@shared/result'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
-interface UseChatMicrophoneSettingsActionReturn {
+export interface UseChatMicrophoneSettingsActionReturn {
   openMicrophoneSettings: () => Promise<void>
 }
 

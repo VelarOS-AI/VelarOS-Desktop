@@ -43,7 +43,7 @@ interface UseUserActionCardViewModelOptions {
   onDismiss?: () => void
 }
 
-interface UseUserActionCardViewModelReturn {
+export interface UseUserActionCardViewModelReturn {
   card: Extract<ContentBlock, { type: 'user-action-card' }>['card']
   isHidden: boolean
   isConsumed: boolean

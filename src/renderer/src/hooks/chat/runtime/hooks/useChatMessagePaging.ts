@@ -22,7 +22,7 @@ interface UseChatMessagePagingOptions {
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }
 
-interface UseChatMessagePagingReturn {
+export interface UseChatMessagePagingReturn {
   isLoading: boolean
   loadOlderMessages: () => Promise<void>
 }

@@ -19,7 +19,7 @@ export interface ProviderValidationState {
   signature: string
 }
 
-interface UseProviderValidationReturn {
+export interface UseProviderValidationReturn {
   providerValidationStates: Partial<Record<ChatProviderId, ProviderValidationState>>
   getProviderValidationState: (provider: ChatProviderId) => ProviderValidationState | undefined
   applyProviderValidationState: (

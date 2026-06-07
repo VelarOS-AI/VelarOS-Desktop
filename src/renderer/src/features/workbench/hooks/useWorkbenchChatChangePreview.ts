@@ -21,7 +21,7 @@ interface UseWorkbenchChatChangePreviewOptions {
   session: ChatSession
 }
 
-interface WorkbenchChatChangePreviewState {
+export interface WorkbenchChatChangePreviewState {
   active: boolean
   items: WorkbenchGitChangeItem[]
   runKey: Nullable<string>

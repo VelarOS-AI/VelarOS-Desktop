@@ -33,7 +33,7 @@ interface UseMessageFileChangeSummaryViewModelOptions {
   sessionId: string
 }
 
-interface UseMessageFileChangeSummaryViewModelReturn {
+export interface UseMessageFileChangeSummaryViewModelReturn {
   allRolledBack: boolean
   entries: MessageFileChangeSummaryEntry[]
   expandedKeys: ReadonlySet<string>

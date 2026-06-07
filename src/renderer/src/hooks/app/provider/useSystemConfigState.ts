@@ -8,7 +8,7 @@ import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
-interface UseSystemConfigStateReturn {
+export interface UseSystemConfigStateReturn {
   runtimeConfig: SystemConfig
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
 }

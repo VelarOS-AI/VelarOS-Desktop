@@ -17,7 +17,7 @@ interface UseSystemToolInstallSuggestionViewModelOptions {
   suggestion: SystemToolInstallSuggestion
 }
 
-interface UseSystemToolInstallSuggestionViewModelReturn {
+export interface UseSystemToolInstallSuggestionViewModelReturn {
   canInstall: boolean
   install: () => Promise<void>
   status: SystemToolInstallSuggestionStatus

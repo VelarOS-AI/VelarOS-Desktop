@@ -24,7 +24,7 @@ interface UseChatMessageActionViewModelOptions {
   workspaceRoots: WorkspaceRootEntry[]
 }
 
-interface UseChatMessageActionViewModelReturn {
+export interface UseChatMessageActionViewModelReturn {
   actionItems: ChatActionItem[]
   actionRows: ChatMessageActionRowViewModel[]
   formatPathForDisplay: (path: string) => string

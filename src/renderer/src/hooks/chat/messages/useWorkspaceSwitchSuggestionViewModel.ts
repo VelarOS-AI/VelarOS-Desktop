@@ -19,7 +19,7 @@ interface UseWorkspaceSwitchSuggestionViewModelOptions {
   suggestion: WorkspaceSwitchSuggestion
 }
 
-interface UseWorkspaceSwitchSuggestionViewModelReturn {
+export interface UseWorkspaceSwitchSuggestionViewModelReturn {
   approve: () => Promise<void>
   reject: () => void
   status: WorkspaceSwitchSuggestionStatus

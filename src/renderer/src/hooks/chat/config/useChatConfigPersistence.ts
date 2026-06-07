@@ -19,7 +19,7 @@ interface UseChatConfigPersistenceOptions {
   onErrorChange: (error: Nullable<AppError>) => void
 }
 
-interface UseChatConfigPersistenceReturn {
+export interface UseChatConfigPersistenceReturn {
   isSaving: boolean
   saveState: ChatConfigSaveState
   persistConfig: (nextConfig: ChatConfig, options?: ChatConfigPersistOptions) => Promise<boolean>

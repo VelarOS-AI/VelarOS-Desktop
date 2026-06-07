@@ -26,7 +26,7 @@ interface UseProviderModelSettingsOptions {
   t: Translate
 }
 
-interface UseProviderModelSettingsReturn {
+export interface UseProviderModelSettingsReturn {
   selectedProvider: ChatProviderId
   providerOptions: Array<{ value: ChatProviderId; label: string; description: string }>
   apiKeyHint: string

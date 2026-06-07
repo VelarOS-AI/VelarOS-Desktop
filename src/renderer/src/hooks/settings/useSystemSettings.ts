@@ -33,7 +33,7 @@ interface SystemSettingsSelectControl<T extends string> {
   onChange: (value: T) => void
 }
 
-interface UseSystemSettingsReturn {
+export interface UseSystemSettingsReturn {
   title: string
   language: SystemSettingsSelectControl<LanguageOptionValue> & {
     label: string

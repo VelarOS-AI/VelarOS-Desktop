@@ -21,7 +21,7 @@ interface UseMemorySettingsActionsOptions {
   t: Translate
 }
 
-interface UseMemorySettingsActionsReturn {
+export interface UseMemorySettingsActionsReturn {
   submitting: boolean
   editOpen: boolean
   deleteTarget: Nullable<MemoryRecord>

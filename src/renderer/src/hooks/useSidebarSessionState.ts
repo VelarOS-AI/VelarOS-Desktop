@@ -6,7 +6,7 @@ interface UseSidebarSessionStateOptions {
   renameSession: (sessionId: string, title: string) => boolean
 }
 
-interface UseSidebarSessionStateReturn {
+export interface UseSidebarSessionStateReturn {
   editingSessionId?: string
   editingTitle: string
   openMenuSessionId?: string

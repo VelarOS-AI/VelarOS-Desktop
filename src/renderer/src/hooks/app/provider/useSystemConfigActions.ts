@@ -31,7 +31,7 @@ interface UseSystemConfigActionsOptions {
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
 }
 
-interface UseSystemConfigActionsReturn {
+export interface UseSystemConfigActionsReturn {
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>

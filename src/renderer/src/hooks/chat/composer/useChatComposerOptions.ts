@@ -32,7 +32,7 @@ interface UseChatComposerOptionsInput {
   autoMemoryEnabled: boolean
 }
 
-interface UseChatComposerOptionsReturn {
+export interface UseChatComposerOptionsReturn {
   availableSkillOptions: ChatInputSkillOption[]
   enabledSkillIds: string[]
   execution: ChatInputExecutionControl

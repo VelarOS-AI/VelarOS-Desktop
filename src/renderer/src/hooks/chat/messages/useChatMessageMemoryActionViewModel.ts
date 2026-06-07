@@ -23,7 +23,7 @@ interface UseChatMessageMemoryActionViewModelOptions {
   sessionId: string
 }
 
-interface UseChatMessageMemoryActionViewModelReturn {
+export interface UseChatMessageMemoryActionViewModelReturn {
   isPending: boolean
   isVisible: boolean
   label: string

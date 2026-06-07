@@ -9,7 +9,7 @@ import { rendererIpc } from '@/ipc'
 
 import { buildToolCatalogCategories } from './toolSettingsViewModel'
 
-interface UseToolSettingsReturn {
+export interface UseToolSettingsReturn {
   categories: ToolCatalogCategory[]
   stateMessage?: string
 }

@@ -12,7 +12,7 @@ interface UseMemorySaveCardViewModelOptions {
   memoryTitle: string
 }
 
-interface UseMemorySaveCardViewModelReturn {
+export interface UseMemorySaveCardViewModelReturn {
   open: boolean
   setOpen: (open: boolean) => void
   isDeleting: boolean

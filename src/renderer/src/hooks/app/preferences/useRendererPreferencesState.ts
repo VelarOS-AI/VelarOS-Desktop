@@ -9,7 +9,7 @@ import {
 } from '@hooks/app/preferences/rendererPreferences'
 import type { RendererPreferencesUpdater } from '@hooks/app/provider/appConfig.shared'
 
-interface UseRendererPreferencesStateReturn {
+export interface UseRendererPreferencesStateReturn {
   rendererPreferences: RendererPreferences
   updateRendererPreferences: (updater: RendererPreferencesUpdater) => Promise<void>
 }

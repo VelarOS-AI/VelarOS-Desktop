@@ -2,7 +2,7 @@ import type { PermissionToggleItem } from '@components/business/system'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
-interface UsePermissionSettingsReturn {
+export interface UsePermissionSettingsReturn {
   title: string
   description: string
   items: PermissionToggleItem[]

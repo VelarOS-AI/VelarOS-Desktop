@@ -39,7 +39,7 @@ function createCustomAdapterTemplate(): string {
 `
 }
 
-interface UseModelSettingsReturn {
+export interface UseModelSettingsReturn {
   providerCard: {
     control: ModelProviderConfigCardControl
     compatibilityNote?: string
