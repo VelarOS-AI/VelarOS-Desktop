@@ -1,6 +1,6 @@
 import { type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useChat } from '@hooks/chat'
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
 import {
   isTimeTraveling,
@@ -85,7 +85,13 @@ export interface UseChatBranchControlViewModelReturn {
   deleteSessionBranch: ReturnType<typeof useChat>['sessionBranchActions']['deleteSessionBranch']
 }
 
-export function useChatBranchControlViewModel(): UseChatBranchControlViewModelReturn {
+interface UseChatBranchControlViewModelOptions {
+  initialOpen?: boolean
+}
+
+export function useChatBranchControlViewModel({
+  initialOpen = false,
+}: UseChatBranchControlViewModelOptions = {}): UseChatBranchControlViewModelReturn {
   const {
     currentSession,
     isStreaming,
@@ -101,7 +107,7 @@ export function useChatBranchControlViewModel(): UseChatBranchControlViewModelRe
     deleteSessionBranch,
   } = sessionBranchActions
 
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initialOpen)
   const [restoreFiles, setRestoreFiles] = useState(false)
   const [selectedBranchId, setSelectedBranchId] = useState<Nullable<string>>(null)
   const [contextMenu, setContextMenu] = useState<Nullable<BranchContextMenuState>>(null)

@@ -5,7 +5,7 @@ import { type ReactElement, useEffect, useMemo } from 'react'
 import { SparkleIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/ChatInput'
-import { useChat } from '@hooks/chat'
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useMemoryManagerAgentSurface } from '@/features/agentSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { useI18n } from '@/i18n'

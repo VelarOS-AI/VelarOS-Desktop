@@ -27,6 +27,15 @@ const LazyChatDebugPaneSurface = lazy(async () =>
   }))
 )
 
+const StartupTimingMarks = new Set<string>()
+
+function markStartupTiming(label: string): void {
+  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
+
+  StartupTimingMarks.add(label)
+  performance.mark(`velaros:${label}`)
+}
+
 interface ChatPageProps {
   conversationRefreshKey: number
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
@@ -42,6 +51,7 @@ function ChatPage({
   debugOpen = false,
   onDebugOpenChange,
 }: ChatPageProps): ReactElement {
+  markStartupTiming('chat-page:render')
   const { browser, composer, conversation, session, execution, debug } = useChatPageSurface({
     onOpenSettingsLocation,
     onBrowserLayoutActiveChange,
@@ -50,6 +60,9 @@ function ChatPage({
   })
   const { workspace: browserWorkspace, chrome: chromeState } = browser
   const { isBrowserLayoutActive } = browserWorkspace
+  if (!conversation.isLanding) {
+    markStartupTiming('chat-page:has-restored-content')
+  }
   const lastBrowserElementSelection = toNullable(
     composer.control.input.features?.browserElementSelections?.last
   )

@@ -5,10 +5,19 @@
  *   ChatSessionPaneSurface
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
-import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
+import {
+  lazy,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 
 import type { ChatMessage, UserActionCard, UserActionCardResult } from '@shared/types'
-import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
   ChatConversationPaneProps,
@@ -17,11 +26,45 @@ import type {
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
+import { useTimerScope } from '@hooks/generic'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
+
+const LazyChatComposer = lazy(async () =>
+  import('@components/chat/composer/ChatComposer').then((module) => ({
+    default: module.ChatComposer,
+  }))
+)
 
 type ResolveConfirmationArgs = Parameters<
   NonNullable<ChatConversationPaneProps['onResolveConfirmation']>
 >
+
+function useDeferredComposerMount(defer: boolean): boolean {
+  const [mounted, setMounted] = useState(!defer)
+  const timers = useTimerScope('ChatSessionPaneSurface.deferredComposer')
+
+  useEffect(() => {
+    if (!defer) {
+      setMounted(true)
+      return
+    }
+
+    setMounted(false)
+    let secondFrame: Nullable<ReturnType<typeof timers.nextFrame>> = null
+    const firstFrame = timers.nextFrame(() => {
+      secondFrame = timers.nextFrame(() => setMounted(true), {
+        label: 'chat.composer.ready',
+      })
+    }, { label: 'chat.composer.afterTranscriptPaint' })
+
+    return () => {
+      firstFrame.cancel()
+      secondFrame?.cancel()
+    }
+  }, [defer, timers])
+
+  return mounted
+}
 
 export interface ChatSessionPaneComposerCapabilities {
   planModePreflightCard?: LooseOptional<UserActionCard>
@@ -87,7 +130,12 @@ export function ChatSessionPaneSurface({
   getDvdAction,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
-  const composer = <ChatComposer control={composerControl} density={composerDensity} />
+  const composerMounted = useDeferredComposerMount(!isLanding && !conversation.messages.isEmpty)
+  const composer = composerMounted ? (
+      <Suspense fallback={null}>
+        <LazyChatComposer control={composerControl} density={composerDensity} />
+      </Suspense>
+    ) : null
 
   return (
     <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>

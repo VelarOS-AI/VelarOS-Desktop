@@ -345,6 +345,45 @@ test('ChatStateStore restores latest message window and loads older messages fro
   }
 })
 
+test('ChatStateStore startup hydrate restores only the latest active session window', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-old', sessionData(3))
+    await store.saveSession('session-active', branchSessionData(130, 95))
+
+    const startup = await store.loadStartupSessionState()
+
+    assert.equal(startup.activeEntry?.sessionId, 'session-active')
+    assert.equal(startup.sessionCount, 2)
+
+    const restored = JSON.parse(startup.activeEntry?.data ?? '{}') as {
+      messages: ChatMessage[]
+      messagePaging: any
+      branches: Array<{ id: string; state: any }>
+    }
+    const archived = restored.branches.find((branch) => branch.id === 'branch-archived')
+
+    assert.equal(restored.messages.length, 60)
+    assert.equal(restored.messages[0].id, 'msg-70')
+    assert.deepEqual(restored.messagePaging, { loadedFromIndex: 70, totalCount: 130 })
+    assert.ok(archived?.state)
+    assert.deepEqual(archived.state.messages, [])
+    assert.equal(archived.state.messagePaging, null)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('ChatStateStore saves renderer split session snapshots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
   const originalGetSessionWorkspaceDir =

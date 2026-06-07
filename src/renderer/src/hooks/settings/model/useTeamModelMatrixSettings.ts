@@ -21,7 +21,7 @@ import type {
   TeamModelMatrixStrategyOption,
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat'
+import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useI18n } from '@/i18n'
 
 const PROVIDER_DEFAULT_MODEL_VALUE = '__team-provider-default__'

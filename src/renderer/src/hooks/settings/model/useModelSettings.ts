@@ -11,7 +11,7 @@ import type {
   TeamModelConfigImportCardProps,
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat'
+import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
 import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
 import {

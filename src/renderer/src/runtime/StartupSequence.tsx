@@ -50,7 +50,7 @@ export function StartupSequence(): ReactElement {
     }
   }, [timers])
 
-  const shouldRenderRuntime = phase !== 'loading'
+  const shouldRenderRuntime = true
   const shouldRenderIntro = phase !== 'runtime'
 
   return (

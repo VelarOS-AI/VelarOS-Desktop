@@ -874,6 +874,12 @@ export interface ChatSessionStateDiskEntry {
   data: string
 }
 
+/** 启动首屏快速恢复：先返回最近 session 的可显示窗口，再由 renderer 后台补全全部 session。 */
+export interface ChatStartupSessionStateResponse {
+  activeEntry: Nullable<ChatSessionStateDiskEntry>
+  sessionCount: number
+}
+
 /** 启动时批量返回所有已保存的 session 状态。 */
 export interface ChatLoadAllSessionStatesResponse {
   sessions: ChatSessionStateDiskEntry[]

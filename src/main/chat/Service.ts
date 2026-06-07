@@ -31,6 +31,7 @@ import type {
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
+  ChatStartupSessionStateResponse,
   ChatSessionWorkspacePayloadSnapshot,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
@@ -425,6 +426,11 @@ class ChatService {
   /** 启动时加载全部会话磁盘条目（sessionId + raw data）。 */
   public async handleLoadAllSessionStates(): Promise<ChatSessionStateDiskEntry[]> {
     return this.sessionStateStore.loadAllSessions()
+  }
+
+  /** 启动首屏快速加载最近会话的可显示窗口。 */
+  public async handleLoadStartupSessionState(): Promise<ChatStartupSessionStateResponse> {
+    return this.sessionStateStore.loadStartupSessionState()
   }
 
   /**

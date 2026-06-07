@@ -137,7 +137,25 @@ bun run scripts:run dev:auto
 
 并且主应用 runtime 在 `ready` 阶段就挂载到 intro 遮罩后面，不再等到 reveal 阶段才开始挂载。这样用户看到的开屏动画仍然存在，但真实 App 初始化能提前并行发生。
 
-后续 renderer 优化继续围绕窗口出现后的首屏链路：`AppRuntime`、默认聊天页和顶栏控件都按模块图拆分，避免 Light/Workbench 页面、debug 面板和会话重面板在首屏静态进入。`ChatConversationPane` 仍会在 landing 后预热，但会等开屏遮罩移除并经过短暂稳定窗口，再进入 idle 预热，减少和首屏可交互争用主线程。
+后续 renderer 优化继续围绕窗口出现后的首屏链路：`AppRuntime`、默认聊天页和顶栏控件都按模块图拆分，避免 Light/Workbench 页面、debug 面板和会话重面板在首屏静态进入。默认聊天路由会在 App shell 挂载后预热 `ChatPage` 和 `ChatConversationPane`，让页面模块、会话面板模块和聊天磁盘恢复并行，而不是等恢复完成后才开始加载对话 UI。
+
+### 7. 历史聊天内容先落屏
+
+历史消息首屏采用 active-first hydrate：renderer 先通过 `chat:load-startup-session-state`
+读取最近会话的 active timeline 最新窗口，立即恢复当前聊天内容；随后再通过
+`chat:load-all-session-states` 后台补齐全部 session、分支和 head snapshot 状态。`isDiskSessionHydrated`
+仍然等后台补齐完成后才变为 true，避免半量 session 触发持久化、workspace sync 或自动记忆副作用。
+当前处理方式：
+
+- `App` 在聊天路由提前 `import('./pages/ChatPage')` 并调用 `scheduleChatConversationPanePreload()`。
+- `ChatStateStore.loadStartupSessionState()` 只读取 manifest 并加载最近会话的 active timeline 最新窗口；`loadAllSessions()` 保留为后台全量补齐路径。
+- `useChatDiskHydrateEffect()` 先提交 active session，让之前聊天内容先落屏，再后台 merge 全量 session；如果用户在补齐期间产生新状态，后台磁盘快照不会覆盖较新的内存会话。
+- `ChatSessionPaneSurface` 不再让 composer 模块和历史 transcript 同帧竞争；非 landing 且已有历史消息时，composer 延后到内容首帧之后挂载。
+- `MessageContentBlock` 对历史文本先渲染轻量 `pre-wrap` 文本 fallback，再在首帧之后异步升级完整 Markdown / Streamdown 渲染器。
+- 工具详情、plan dock、worker thread、浏览器布局专用面板保持 lazy，避免普通历史聊天首屏静态拉入。
+- 顶栏 session 分支控制只在首屏保留轻量按钮；分支树、timeline、popover 面板和 `useChatBranchControlViewModel` 等到用户第一次打开分支控制后再加载。
+
+`bun run scripts:run dev:startup-profile` 会输出两类数据：外部 CDP 轮询 milestone，以及 renderer 内部 `velaros:*` user timing mark。判断 React 内容提交优先看 `velaros:chat-transcript:committed`；CDP milestone 可能受 dev transform 和主线程忙碌影响而滞后。
 
 ## 常用命令
 

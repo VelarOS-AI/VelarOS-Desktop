@@ -167,6 +167,10 @@ class ChatIpc extends IpcEndpoint {
       this.chatService.handleLoadAllSessionStates()
     )
 
+    this.handleResult(IpcChannel.Chat_LoadStartupSessionState, () =>
+      this.chatService.handleLoadStartupSessionState()
+    )
+
     this.handleResult(IpcChannel.Chat_SearchSessions, (_event, payload: ChatSessionSearchRequest) =>
       this.chatService.handleSearchSessions(payload)
     )

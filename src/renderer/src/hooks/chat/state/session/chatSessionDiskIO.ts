@@ -11,6 +11,17 @@ import {
   sortSessions,
 } from './chatSessionPersistence'
 
+interface RestoredChatDiskState {
+  sessions: ChatSession[]
+  activeSessionId: string
+}
+
+interface RestoredStartupChatDiskState {
+  session: ChatSession
+  activeSessionId: string
+  sessionCount: number
+}
+
 export function saveSessionToDisk(session: ChatSession): void {
   void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
@@ -25,20 +36,49 @@ export function saveSessionToDiskSync(session: ChatSession): void {
   })
 }
 
+function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
+  try {
+    return restoreSessionFromDisk(JSON.parse(data) as StoredChatSession)
+  } catch (error) {
+    Log.tag('chat-persistence').error('failed to parse session from disk', { error })
+    return null
+  }
+}
+
+export async function loadStartupSessionFromDisk(
+  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
+): Promise<Nullable<RestoredStartupChatDiskState>> {
+  try {
+    const result = await rendererIpc.chat.loadStartupSessionState()
+    if (!result.ok || !result.data.activeEntry) return null
+
+    const session = restoreSessionDataFromDisk(result.data.activeEntry.data)
+    if (!session) return null
+
+    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
+    if (!reconciled) return null
+
+    return {
+      session: reconciled,
+      activeSessionId: reconciled.id,
+      sessionCount: result.data.sessionCount,
+    }
+  } catch (error) {
+    Log.tag('chat-persistence').error('loadStartupSessionFromDisk failed', { error })
+    return null
+  }
+}
+
 export async function loadAllSessionsFromDisk(
   _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
-) {
+): Promise<Nullable<RestoredChatDiskState>> {
   try {
     const result = await rendererIpc.chat.loadAllSessionStates()
     if (!result.ok || result.data.isEmpty) return null
 
     const sessions = result.data.flatMap(({ data }) => {
-      try {
-        return [restoreSessionFromDisk(JSON.parse(data) as StoredChatSession)]
-      } catch (error) {
-        Log.tag('chat-persistence').error('failed to parse session from disk', { error })
-        return []
-      }
+      const session = restoreSessionDataFromDisk(data)
+      return session ? [session] : []
     })
 
     const startupSessions = chooseRestoredChatSessionsForStartup(sessions)

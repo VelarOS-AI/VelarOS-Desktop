@@ -580,3 +580,27 @@ test('session disk snapshot separates metadata from message timelines', () => {
   )
   assert.deepEqual(snapshot.timelines[0]?.messagePaging, { loadedFromIndex: 70, totalCount: 72 })
 })
+
+test('disk restore preserves an already paged latest message window', () => {
+  const session = createSession('paged-restore-1', 100, 'balanced')
+  const messages: ChatSession['messages'] = Array.from({ length: 60 }, (_, index) => {
+    const messageIndex = 70 + index
+    return {
+      id: `msg-${messageIndex}`,
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      blocks: [makeTextBlock(`message ${messageIndex}`)],
+      timestamp: 1_000 + messageIndex,
+    }
+  })
+
+  const restored = restoreSessionFromDisk({
+    ...session,
+    messages,
+    messagePaging: { loadedFromIndex: 70, totalCount: 130 },
+  } as StoredChatSession)
+
+  assert.equal(restored.messages.length, 60)
+  assert.equal(restored.messages[0]?.id, 'msg-70')
+  assert.equal(restored.messages.at(-1)?.id, 'msg-129')
+  assert.deepEqual(restored.messagePaging, { loadedFromIndex: 70, totalCount: 130 })
+})

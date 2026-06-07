@@ -791,12 +791,13 @@ function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): Chat
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const allMessages = stored.messages ?? []
   const totalCount = allMessages.length
+  const storedMessagePaging = normalizeStoredMessagePaging(stored.messagePaging)
   const needsPaging = totalCount > getMessageFullLoadThreshold()
 
   let messages = allMessages
-  let messagePaging: ChatSession['messagePaging'] = null
+  let messagePaging: ChatSession['messagePaging'] = storedMessagePaging
 
-  if (needsPaging) {
+  if (!storedMessagePaging && needsPaging) {
     const naiveStart = Math.max(0, totalCount - getMessageInitialWindow())
     let alignedStart = naiveStart
     for (let i = naiveStart; i < totalCount; i++) {

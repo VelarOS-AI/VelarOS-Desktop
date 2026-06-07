@@ -37,6 +37,7 @@ import type {
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
+  ChatStartupSessionStateResponse,
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
@@ -195,6 +196,7 @@ export interface RendererIpcMethodTable {
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
   loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
+  loadStartupSessionState: () => Promise<Result<ChatStartupSessionStateResponse>>
   searchSessions: (request: ChatSessionSearchRequest) => Promise<Result<ChatSessionSearchResponse>>
   loadOlderMessages: (
     request: ChatLoadOlderMessagesRequest
@@ -554,6 +556,7 @@ export interface RendererIpcApi {
     | 'saveSessionState'
     | 'saveSessionStateSync'
     | 'loadAllSessionStates'
+    | 'loadStartupSessionState'
     | 'searchSessions'
     | 'loadOlderMessages'
     | 'persistChatSessionWorkspacePayloads'

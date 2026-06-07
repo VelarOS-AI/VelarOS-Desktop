@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { useChatConfig } from '@hooks/chat'
+import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { UseChatPreflightReturn } from '@hooks/chat/runtime/hooks/useChatPreflight/types'
 import { useProviderPreflightValidation } from '@hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation'

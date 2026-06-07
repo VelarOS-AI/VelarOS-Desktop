@@ -29,3 +29,10 @@ test('startup reveal duration stays short and matches CSS animation duration', (
   assert.equal(runtimeDuration, cssDuration)
   assert.ok(runtimeDuration <= 360)
 })
+
+test('startup sequence mounts app runtime while intro is still loading', () => {
+  const source = readFileSync(resolve(RendererDir, 'runtime/StartupSequence.tsx'), 'utf8')
+
+  assert.match(source, /const shouldRenderRuntime = true/u)
+  assert.doesNotMatch(source, /const shouldRenderRuntime = phase !== ['"]loading['"]/u)
+})

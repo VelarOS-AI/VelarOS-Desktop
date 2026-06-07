@@ -4,7 +4,7 @@ import { type ReactElement, useEffect } from 'react'
 import { SparkleIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { useChat } from '@hooks/chat'
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { useWorkbenchAgentSurface } from '@/features/workbench/hooks/useWorkbenchAgentSurface'
 import { useI18n } from '@/i18n'

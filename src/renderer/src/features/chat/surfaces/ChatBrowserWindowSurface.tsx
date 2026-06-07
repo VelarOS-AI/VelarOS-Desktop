@@ -10,21 +10,46 @@
  */
 
 import { createPortal } from 'react-dom'
-import type { CSSProperties, ReactElement, ReactNode } from 'react'
-import { useState } from 'react'
-
-import { BrowserHeaderControls } from '@components/chat/browser/chrome/BrowserHeaderControls'
-import { BrowserWorkspaceArtifactsPanel } from '@components/chat/browser/panels/BrowserWorkspaceArtifactsPanel'
 import {
-  BrowserLinkedChatPane,
-  BrowserLinkedChatPopout,
-} from '@components/chat/browser/panels/BrowserLinkedChatPanels'
-import { BrowserWorkspaceStage } from '@components/chat/browser/workspace/BrowserWorkspaceStage'
+  lazy,
+  Suspense,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+  useState,
+} from 'react'
+
 import { ChatWindow } from '@components/chat/ChatWindow'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
+
+const LazyBrowserHeaderControls = lazy(async () =>
+  import('@components/chat/browser/chrome/BrowserHeaderControls').then((module) => ({
+    default: module.BrowserHeaderControls,
+  }))
+)
+const LazyBrowserWorkspaceArtifactsPanel = lazy(async () =>
+  import('@components/chat/browser/panels/BrowserWorkspaceArtifactsPanel').then((module) => ({
+    default: module.BrowserWorkspaceArtifactsPanel,
+  }))
+)
+const LazyBrowserLinkedChatPane = lazy(async () =>
+  import('@components/chat/browser/panels/BrowserLinkedChatPanels').then((module) => ({
+    default: module.BrowserLinkedChatPane,
+  }))
+)
+const LazyBrowserLinkedChatPopout = lazy(async () =>
+  import('@components/chat/browser/panels/BrowserLinkedChatPanels').then((module) => ({
+    default: module.BrowserLinkedChatPopout,
+  }))
+)
+const LazyBrowserWorkspaceStage = lazy(async () =>
+  import('@components/chat/browser/workspace/BrowserWorkspaceStage').then((module) => ({
+    default: module.BrowserWorkspaceStage,
+  }))
+)
 
 type ChatPageChromeStateModel = ReturnType<typeof useChatPageChromeState>
 
@@ -75,21 +100,27 @@ export function ChatBrowserWindowSurface({
         fallbackChatPane={chatPane}
         fitViewportWidth={layout.showBrowserSidePane || artifactsPanelOpen}
       />
-      <BrowserWorkspaceArtifactsPanel
-        sessionId={sessionId}
-        isOpen={artifactsPanelOpen && isBrowserLayoutActive}
-        onClose={() => setArtifactsPanelOpen(false)}
-        onDryRunRecipe={onDryRunRecipe}
-      />
+      {isBrowserLayoutActive ? (
+        <Suspense fallback={null}>
+          <LazyBrowserWorkspaceArtifactsPanel
+            sessionId={sessionId}
+            isOpen={artifactsPanelOpen}
+            onClose={() => setArtifactsPanelOpen(false)}
+            onDryRunRecipe={onDryRunRecipe}
+          />
+        </Suspense>
+      ) : null}
     </div>
   )
 
   const browserSidePane = optionalWhenLazy(layout.showBrowserSidePane, () => (
-    <BrowserLinkedChatPane
-      chatPane={chatPane}
-      isVisible={layout.showBrowserSidePane}
-      onOpenPopout={chromeState.openBrowserChatPopout}
-    />
+    <Suspense fallback={null}>
+      <LazyBrowserLinkedChatPane
+        chatPane={chatPane}
+        isVisible={layout.showBrowserSidePane}
+        onOpenPopout={chromeState.openBrowserChatPopout}
+      />
+    </Suspense>
   ))
 
   const sidePane = debugPane ?? sidePaneOverride ?? browserSidePane
@@ -100,13 +131,15 @@ export function ChatBrowserWindowSurface({
       : layout.sidePaneClassName
   const sidePaneStyle = optionalWhenLazy(!debugPane, () => optionalWhen(sidePaneOverride, sidePaneOverrideStyle))
 
-  const browserChatPopout = (
-    <BrowserLinkedChatPopout
-      chatPane={chatPane}
-      isOpen={layout.browserPopoutOpen}
-      onClose={chromeState.closeBrowserChatPopout}
-    />
-  )
+  const browserChatPopout = optionalWhenLazy(layout.browserPopoutOpen, () => (
+    <Suspense fallback={null}>
+      <LazyBrowserLinkedChatPopout
+        chatPane={chatPane}
+        isOpen={layout.browserPopoutOpen}
+        onClose={chromeState.closeBrowserChatPopout}
+      />
+    </Suspense>
+  ))
 
   const browserHeaderControls = (
     <ChatBrowserHeaderPortal
@@ -158,22 +191,24 @@ function ChatBrowserMainPane({
   if (!browserSurface.isBrowserLayoutActive) return <>{fallbackChatPane}</>
 
   return (
-    <BrowserWorkspaceStage
-      viewportRef={stage.viewportRef}
-      webviewRef={stage.webviewRef}
-      currentUrl={toNullable(stage.addressUrl ?? browserSurface.browserContext?.url)}
-      currentUrlLabel={stage.addressLabel}
-      fitViewportWidth={fitViewportWidth}
-      isNavigating={stage.isNavigating}
-      isPagePending={stage.isPagePending}
-      isZooming={stage.isZooming}
-      isZoomOverlayVisible={stage.isZoomOverlayVisible}
-      pageZoomFactor={stage.pageZoomFactor}
-      presentationError={stage.presentationError}
-      webviewPartition={browserSurface.webviewPartition}
-      onReload={onReload}
-      onPageZoom={stage.setPageZoom}
-    />
+    <Suspense fallback={null}>
+      <LazyBrowserWorkspaceStage
+        viewportRef={stage.viewportRef}
+        webviewRef={stage.webviewRef}
+        currentUrl={toNullable(stage.addressUrl ?? browserSurface.browserContext?.url)}
+        currentUrlLabel={stage.addressLabel}
+        fitViewportWidth={fitViewportWidth}
+        isNavigating={stage.isNavigating}
+        isPagePending={stage.isPagePending}
+        isZooming={stage.isZooming}
+        isZoomOverlayVisible={stage.isZoomOverlayVisible}
+        pageZoomFactor={stage.pageZoomFactor}
+        presentationError={stage.presentationError}
+        webviewPartition={browserSurface.webviewPartition}
+        onReload={onReload}
+        onPageZoom={stage.setPageZoom}
+      />
+    </Suspense>
   )
 }
 
@@ -199,14 +234,16 @@ function ChatBrowserHeaderPortal({
   const stage = browserSurface.stage
 
   return createPortal(
-    <BrowserHeaderControls
-      controller={stage}
-      browserSiteUrls={browserSurface.browserSiteUrls}
-      isSwitchingBrowserSite={stage.isNavigating || isWorkspaceMutating}
-      onSelectBrowserSite={browserSurface.selectBrowserSite}
-      artifactsPanelOpen={artifactsPanelOpen}
-      onToggleArtifactsPanel={onToggleArtifactsPanel}
-    />,
+    <Suspense fallback={null}>
+      <LazyBrowserHeaderControls
+        controller={stage}
+        browserSiteUrls={browserSurface.browserSiteUrls}
+        isSwitchingBrowserSite={stage.isNavigating || isWorkspaceMutating}
+        onSelectBrowserSite={browserSurface.selectBrowserSite}
+        artifactsPanelOpen={artifactsPanelOpen}
+        onToggleArtifactsPanel={onToggleArtifactsPanel}
+      />
+    </Suspense>,
     chromeState.browserTopBarControlsHost
   )
 }

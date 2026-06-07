@@ -10,7 +10,7 @@ import {
   getResolvedProviderModel,
 } from '@shared/constants/chat'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat'
+import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
 import {

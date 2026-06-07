@@ -35,10 +35,10 @@ test('landing with a preflight card mounts the conversation pane loader immediat
   assert.equal(shouldScheduleChatConversationPanePreload(input), false)
 })
 
-test('landing preload waits for the startup intro to clear and a short stable window', () => {
+test('landing preload starts before the startup intro clears so restored transcripts are ready', () => {
   const timing = resolveChatConversationPanePreloadTiming()
 
-  assert.equal(timing.waitForStartupIntro, true)
-  assert.ok(timing.postStartupStableDelayMs >= 1_000)
+  assert.equal(timing.waitForStartupIntro, false)
+  assert.ok(timing.postStartupStableDelayMs <= 250)
   assert.ok(timing.idleTimeoutMs >= timing.postStartupStableDelayMs)
 })

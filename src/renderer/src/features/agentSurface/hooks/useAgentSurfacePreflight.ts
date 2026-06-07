@@ -1,4 +1,7 @@
-import { useChatPreflight,type UseChatPreflightReturn } from '@hooks/chat'
+import {
+  useChatPreflight,
+  type UseChatPreflightReturn,
+} from '@hooks/chat/runtime/hooks/useChatPreflight'
 import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
 

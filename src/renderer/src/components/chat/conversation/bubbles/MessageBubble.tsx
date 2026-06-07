@@ -15,7 +15,10 @@ import {
   type GoalCompletionActivitySummary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
+import type {
+  ChatMessageRunMarker,
+  ChatTurnContextSnapshot,
+} from '@hooks/chat/runtime/models/chatTypes'
 import type {
   ChatInlineNoticeMeta,
   ChatInlineNoticeRuntimeSource,

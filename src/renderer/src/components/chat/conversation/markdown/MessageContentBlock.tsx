@@ -1,11 +1,6 @@
-import { memo, type ReactElement } from 'react'
+import { lazy, memo, Suspense, type ReactElement, useEffect, useState } from 'react'
 
-import type { ContentBlock, UserActionCardResult } from '@shared/types'
-import {
-  MessageMarkdownBlock,
-  StreamingTextBlock,
-  ThinkingBlock,
-} from '@components/chat/conversation/markdown/MessageMarkdownBlocks'
+import type { ContentBlock, TextBlock, UserActionCardResult } from '@shared/types'
 import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
@@ -14,8 +9,34 @@ import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/t
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
 import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
-import { ToolCallBlock } from '@components/debug'
-import type { ChatMessageRunMarker } from '@hooks/chat'
+import { useTimerScope } from '@hooks/generic'
+import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
+
+import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+
+const LazyMessageMarkdownBlock = lazy(async () =>
+  import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({
+    default: module.MessageMarkdownBlock,
+  }))
+)
+
+const LazyStreamingTextBlock = lazy(async () =>
+  import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({
+    default: module.StreamingTextBlock,
+  }))
+)
+
+const LazyThinkingBlock = lazy(async () =>
+  import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({
+    default: module.ThinkingBlock,
+  }))
+)
+
+const LazyToolCallBlock = lazy(async () =>
+  import('@components/debug/toolRenders/ToolCallBlock').then((module) => ({
+    default: module.ToolCallBlock,
+  }))
+)
 
 type MessageContentBlockRenderContext = {
   isStreaming: boolean
@@ -67,25 +88,29 @@ interface MessageContentBlockProps {
 
 const STRUCTURED_BLOCK_RENDERERS = {
   'tool-call': (block, ctx) => (
-    <ToolCallBlock
-      block={block as Extract<ContentBlock, { type: 'tool-call' }>}
-      compact={shouldRenderToolBlockCompact(
-        (block as Extract<ContentBlock, { type: 'tool-call' }>).toolName
-      )}
-      sessionId={ctx.sessionId}
-      planUpdateIndex={ctx.planUpdateIndex}
-      formatPathForDisplay={ctx.formatPathForDisplay}
-    />
+    <Suspense fallback={null}>
+      <LazyToolCallBlock
+        block={block as Extract<ContentBlock, { type: 'tool-call' }>}
+        compact={shouldRenderToolBlockCompact(
+          (block as Extract<ContentBlock, { type: 'tool-call' }>).toolName
+        )}
+        sessionId={ctx.sessionId}
+        planUpdateIndex={ctx.planUpdateIndex}
+        formatPathForDisplay={ctx.formatPathForDisplay}
+      />
+    </Suspense>
   ),
   thinking: (block, ctx) => (
-    <ThinkingBlock
-      block={block as Extract<ContentBlock, { type: 'thinking' }>}
-      isStreaming={ctx.isStreaming}
-      autoCollapse={ctx.autoCollapseThinking}
-      messageId={ctx.messageId}
-      blockIndex={ctx.blockIndex}
-      onTranslateThinkingBlock={ctx.onTranslateThinkingBlock}
-    />
+    <Suspense fallback={null}>
+      <LazyThinkingBlock
+        block={block as Extract<ContentBlock, { type: 'thinking' }>}
+        isStreaming={ctx.isStreaming}
+        autoCollapse={ctx.autoCollapseThinking}
+        messageId={ctx.messageId}
+        blockIndex={ctx.blockIndex}
+        onTranslateThinkingBlock={ctx.onTranslateThinkingBlock}
+      />
+    </Suspense>
   ),
   'system-tool-install-suggestion': (block) => (
     <SystemToolInstallSuggestionCard
@@ -141,6 +166,71 @@ function getStructuredBlockRenderer(blockType: string): Nullable<StructuredBlock
   )
 }
 
+function PlainTextBlockFallback({ block }: { block: TextBlock }): ReactElement {
+  const className =
+    block.tone === 'error'
+      ? `${styles.markdownContent} ${styles.markdownError}`
+      : styles.markdownContent
+
+  return (
+    <div className={className}>
+      <p className={styles.textContent}>{block.text}</p>
+    </div>
+  )
+}
+
+function useAfterFirstPaint(): boolean {
+  const [ready, setReady] = useState(false)
+  const timers = useTimerScope('MessageContentBlock.afterFirstPaint')
+
+  useEffect(() => {
+    let secondFrame: Nullable<ReturnType<typeof timers.nextFrame>> = null
+    const firstFrame = timers.nextFrame(() => {
+      secondFrame = timers.nextFrame(() => setReady(true), {
+        label: 'chat.richMarkdown.ready',
+      })
+    }, { label: 'chat.richMarkdown.afterPaint' })
+
+    return () => {
+      firstFrame.cancel()
+      secondFrame?.cancel()
+    }
+  }, [timers])
+
+  return ready
+}
+
+function DeferredMessageMarkdownBlock({
+  block,
+  tailMarker,
+  formatPathForDisplay,
+  onOpenBrowserLink,
+  onOpenWorkspacePath,
+}: {
+  block: TextBlock
+  tailMarker?: LooseOptional<ChatMessageRunMarker>
+  formatPathForDisplay?: (path: string) => string
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+}): ReactElement {
+  const richRendererReady = useAfterFirstPaint()
+  const fallback = <PlainTextBlockFallback block={block} />
+
+  if (!richRendererReady) return fallback
+
+  return (
+    <Suspense fallback={fallback}>
+      <LazyMessageMarkdownBlock
+        block={block}
+        tailMarker={tailMarker}
+        formatPathForDisplay={formatPathForDisplay}
+        onOpenBrowserLink={onOpenBrowserLink}
+        onOpenWorkspacePath={onOpenWorkspacePath}
+      />
+    </Suspense>
+  )
+}
+
 function MessageContentBlockInner({
   block,
   isStreaming,
@@ -181,18 +271,22 @@ function MessageContentBlockInner({
 
   if (block.text.isBlank) return null
 
-  if (isStreaming) return (
-      <StreamingTextBlock
-        block={block}
-        showCaret={showStreamingCaret}
-        formatPathForDisplay={formatPathForDisplay}
-        onOpenBrowserLink={onOpenBrowserLink}
-        onOpenWorkspacePath={onOpenWorkspacePath}
-      />
+  if (isStreaming) {
+    return (
+      <Suspense fallback={<PlainTextBlockFallback block={block} />}>
+        <LazyStreamingTextBlock
+          block={block}
+          showCaret={showStreamingCaret}
+          formatPathForDisplay={formatPathForDisplay}
+          onOpenBrowserLink={onOpenBrowserLink}
+          onOpenWorkspacePath={onOpenWorkspacePath}
+        />
+      </Suspense>
     )
+  }
 
   return (
-    <MessageMarkdownBlock
+    <DeferredMessageMarkdownBlock
       block={block}
       tailMarker={runMarker}
       formatPathForDisplay={formatPathForDisplay}

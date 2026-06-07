@@ -16,7 +16,7 @@ import type {
 } from '@shared/types'
 import { ContextUsageCompactionPercent } from '@shared/utils/contextUsage'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat'
+import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
 import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePaging'
 import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'

@@ -1,5 +1,4 @@
-import { List } from '@velaros/ui/primitives/layout/List'
-import { memo, type ReactElement, useCallback } from 'react'
+import { Fragment, memo, type ReactElement, useCallback, useEffect } from 'react'
 
 import type {
   ChatMessage,
@@ -11,13 +10,24 @@ import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubb
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
+import type {
+  ChatMessageRunMarker,
+  ChatTurnContextSnapshot,
+} from '@hooks/chat/runtime/models/chatTypes'
 import type {
   ChatInlineNoticeMeta,
   ChatInlineNoticeRuntimeSource,
 } from '@utils/chat/chatStatus.utils'
 
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+const StartupTimingMarks = new Set<string>()
+
+function markStartupTiming(label: string): void {
+  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
+
+  StartupTimingMarks.add(label)
+  performance.mark(`velaros:${label}`)
+}
 
 function getChatTranscriptMessageKey(message: ChatMessage): string {
   return message.id
@@ -101,12 +111,16 @@ function ChatTranscriptInner({
   onTranslateThinkingBlock,
   canRewindToMessage,
 }: ChatTranscriptProps): ReactElement {
+  markStartupTiming('chat-transcript:render')
   const renderMessageItem = useCallback(
     (message: ChatMessage) => {
       const inlineNotice = toNullable(getInlineNotice?.(message))
 
       return (
-        <div className={itemClassName}>
+        <div
+          className={itemClassName}
+          data-chat-message={message.id}
+        >
           <MessageBubble
             message={message}
             browserScreenshotDisplayMode={browserScreenshotDisplayMode}
@@ -173,13 +187,21 @@ function ChatTranscriptInner({
     ]
   )
 
+  useEffect(() => {
+    markStartupTiming('chat-transcript:committed')
+  }, [])
+
   return (
-    <List
-      items={messages}
+    <div
       className={className}
-      keyExtractor={getChatTranscriptMessageKey}
-      renderItem={renderMessageItem}
-    />
+      data-chat-transcript={sessionId}
+    >
+      {messages.map((message) => (
+        <Fragment key={getChatTranscriptMessageKey(message)}>
+          {renderMessageItem(message)}
+        </Fragment>
+      ))}
+    </div>
   )
 }
 

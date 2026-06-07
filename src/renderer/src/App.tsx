@@ -47,7 +47,8 @@ import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
-import { ChatProvider, useChat } from './hooks/chat'
+import { ChatProvider, useChat } from './hooks/chat/runtime/hooks/useChat'
+import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
 
 import styles from '@/styles/app/App.module.css'
 
@@ -73,6 +74,26 @@ const LazyLightEditorPage = lazy(async () =>
   import('./pages/LightEditorPage').then((module) => ({ default: module.LightEditorPage }))
 )
 const LazyWorkbenchPage = lazy(async () => import('./pages/WorkbenchPage'))
+let chatPagePreload: Nullable<Promise<unknown>> = null
+
+const StartupTimingMarks = new Set<string>()
+
+function markStartupTiming(label: string): void {
+  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
+
+  StartupTimingMarks.add(label)
+  performance.mark(`velaros:${label}`)
+}
+
+function preloadChatPageRoute(): Promise<unknown> {
+  markStartupTiming('chat-page-preload:start')
+  chatPagePreload ??= import('./pages/ChatPage').then((module) => {
+    markStartupTiming('chat-page-preload:done')
+    return module
+  })
+
+  return chatPagePreload
+}
 
 function getLatestUserMessageId(messages: ChatMessage[]): string {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -189,6 +210,13 @@ function MainApp(): ReactElement {
       search: searchParams.toString(),
     })
   }
+
+  useEffect(() => {
+    if (!isChatPage) return
+
+    void preloadChatPageRoute()
+    return scheduleChatConversationPanePreload()
+  }, [isChatPage])
 
   const navigateToPage = (nextPage: PageId): void => {
     void navigate(getPagePath(nextPage))

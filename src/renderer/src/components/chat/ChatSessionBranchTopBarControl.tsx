@@ -5,7 +5,7 @@ import {
   TopBarControlFrame,
   TopBarControlMain,
 } from '@components/business/topbar/TopBarControlFrame'
-import { useChat } from '@hooks/chat'
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { getBranchDisplayName } from '@hooks/chat/state/session/sessionBranches.pure'
 
 import { ChatBranchControl, shouldShowBranchControl } from './ChatBranchControl'

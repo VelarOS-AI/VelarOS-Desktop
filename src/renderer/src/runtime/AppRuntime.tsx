@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react'
 
 import App from '../App'
-import { ChatConfigProvider } from '../hooks/chat'
+import { ChatConfigProvider } from '../hooks/chat/config/useChatConfig'
 
 /** 懒加载使用 */
 function AppRuntime(): ReactElement {

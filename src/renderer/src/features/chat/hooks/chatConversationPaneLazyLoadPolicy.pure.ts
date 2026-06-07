@@ -26,9 +26,9 @@ export function shouldScheduleChatConversationPanePreload({
 
 export function resolveChatConversationPanePreloadTiming(): ChatConversationPanePreloadTiming {
   return {
-    waitForStartupIntro: true,
-    postStartupStableDelayMs: 1_200,
-    fallbackDelayMs: 1_600,
-    idleTimeoutMs: 3_000,
+    waitForStartupIntro: false,
+    postStartupStableDelayMs: 120,
+    fallbackDelayMs: 400,
+    idleTimeoutMs: 800,
   }
 }

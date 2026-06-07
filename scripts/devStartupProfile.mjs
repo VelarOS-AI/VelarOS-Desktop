@@ -13,12 +13,19 @@ const DevFastScript = resolve(RootDir, 'scripts/devFast.mjs')
 const PreferredDebugPort = Number(process.env.VELAROS_STARTUP_PROFILE_PORT ?? 9443)
 const StartupTimeoutMs = Number(process.env.VELAROS_STARTUP_PROFILE_TIMEOUT_MS ?? 90_000)
 const RuntimeObserveMs = Number(process.env.VELAROS_STARTUP_PROFILE_RUNTIME_OBSERVE_MS ?? 30_000)
+const ContentMilestoneTimeoutMs = Number(
+  process.env.VELAROS_STARTUP_PROFILE_CONTENT_TIMEOUT_MS ?? 10_000
+)
 const SettleMs = Number(process.env.VELAROS_STARTUP_PROFILE_SETTLE_MS ?? 2_500)
 const OutputTailLimit = 160
 const InterestingResourcePatterns = [
   /AppRuntime/u,
   /App\.tsx/u,
   /ChatPage/u,
+  /\/pages\//u,
+  /\/chat\//u,
+  /ChatComposer/u,
+  /ChatInput/u,
   /ChatDebug/u,
   /DebugPanel/u,
   /ChatConversationPane/u,
@@ -79,13 +86,7 @@ async function main() {
       mark(profile, 'startup-intro:visible')
     }
 
-    await waitForCdpExpression(
-      client,
-      `!document.querySelector('.appStartupIntro')`,
-      RuntimeObserveMs,
-      'startup intro removed'
-    )
-    mark(profile, 'startup-intro:removed')
+    await observeStartupMilestones(profile, client)
 
     await delay(SettleMs)
     profile.renderer = await collectRendererProfile(client)
@@ -164,16 +165,35 @@ async function collectRendererProfile(client) {
         transferSize: entry.transferSize ?? 0,
       }))
       const navigation = performance.getEntriesByType('navigation')[0]
+      const userTimingMarks = performance.getEntriesByType('mark')
+        .filter((entry) => entry.name.startsWith('velaros:'))
+        .map((entry) => ({
+          name: entry.name,
+          startTime: Math.round(entry.startTime),
+        }))
       const root = document.querySelector('#root')
+      const transcript = document.querySelector('[data-chat-transcript]')
+      const messageNodes = Array.from(document.querySelectorAll('[data-chat-message]'))
 
       return {
         documentReadyState: document.readyState,
         rootChildren: root instanceof HTMLElement ? root.childElementCount : -1,
+        chatContent: {
+          transcriptSessionId: transcript instanceof HTMLElement
+            ? transcript.getAttribute('data-chat-transcript')
+            : null,
+          messageCount: messageNodes.length,
+          firstMessageId: messageNodes[0] instanceof HTMLElement
+            ? messageNodes[0].getAttribute('data-chat-message')
+            : null,
+          composerTextareaMounted: document.querySelector('textarea') instanceof HTMLElement,
+        },
         navigation: navigation ? {
           domContentLoadedEventEnd: Math.round(navigation.domContentLoadedEventEnd),
           loadEventEnd: Math.round(navigation.loadEventEnd),
           responseEnd: Math.round(navigation.responseEnd),
         } : null,
+        userTimingMarks,
         resources,
       }
     })()`
@@ -204,6 +224,15 @@ function printProfile(profile) {
     }
   }
 
+  console.log('\nRenderer user timing marks:')
+  if (profile.renderer.userTimingMarks.length === 0) {
+    console.log('- none')
+  } else {
+    for (const userTimingMark of profile.renderer.userTimingMarks) {
+      console.log(`- ${userTimingMark.startTime}ms ${userTimingMark.name}`)
+    }
+  }
+
   console.log('\nSlowest renderer resources:')
   for (const resource of slowResources) {
     console.log(
@@ -217,7 +246,9 @@ function printProfile(profile) {
     renderer: {
       documentReadyState: profile.renderer.documentReadyState,
       rootChildren: profile.renderer.rootChildren,
+      chatContent: profile.renderer.chatContent,
       navigation: profile.renderer.navigation,
+      userTimingMarks: profile.renderer.userTimingMarks,
       resourceCount: profile.renderer.resources.length,
       interestingResources,
       slowResources,
@@ -284,6 +315,81 @@ async function waitForCdpExpression(client, expression, timeoutMs, label) {
 
   const suffix = lastError ? ` Last evaluation error: ${lastError}` : ''
   throw new Error(`Timed out waiting for ${label}.${suffix}`)
+}
+
+async function tryWaitForCdpExpression(client, expression, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+
+  while (Date.now() < deadline) {
+    try {
+      if (await evaluateInRenderer(client, expression)) {
+        return true
+      }
+    } catch {
+      // The app is still mounting or navigating; keep observing until timeout.
+    }
+
+    await delay(100)
+  }
+
+  return false
+}
+
+async function observeOptionalMilestone(profile, client, label, expression, timeoutMs) {
+  const observed = await tryWaitForCdpExpression(client, expression, timeoutMs)
+  mark(profile, observed ? label : `${label}:missing`)
+}
+
+async function observeStartupMilestones(profile, client) {
+  const startedAt = Date.now()
+  const pending = new Map([
+    ['chat:transcript-mounted', {
+      key: 'transcriptMounted',
+      timeoutMs: ContentMilestoneTimeoutMs,
+    }],
+    ['chat:first-message-mounted', {
+      key: 'firstMessageMounted',
+      timeoutMs: ContentMilestoneTimeoutMs,
+    }],
+    ['chat:composer-textarea-mounted', {
+      key: 'composerTextareaMounted',
+      timeoutMs: ContentMilestoneTimeoutMs,
+    }],
+    ['startup-intro:removed', {
+      key: 'startupIntroRemoved',
+      timeoutMs: RuntimeObserveMs,
+    }],
+  ])
+
+  while (pending.size > 0) {
+    const elapsedMs = Date.now() - startedAt
+    const state = await evaluateInRenderer(
+      client,
+      `(() => ({
+        transcriptMounted: document.querySelector('[data-chat-transcript]') instanceof HTMLElement,
+        firstMessageMounted: document.querySelector('[data-chat-message]') instanceof HTMLElement,
+        composerTextareaMounted: document.querySelector('textarea') instanceof HTMLElement,
+        startupIntroRemoved: !document.querySelector('.appStartupIntro'),
+      }))()`
+    )
+
+    for (const [label, milestone] of [...pending.entries()]) {
+      if (state?.[milestone.key]) {
+        mark(profile, label)
+        pending.delete(label)
+        continue
+      }
+
+      if (elapsedMs >= milestone.timeoutMs) {
+        mark(profile, `${label}:missing`)
+        pending.delete(label)
+      }
+    }
+
+    if (pending.size > 0) {
+      await delay(100)
+    }
+  }
 }
 
 async function evaluateInRenderer(client, expression) {

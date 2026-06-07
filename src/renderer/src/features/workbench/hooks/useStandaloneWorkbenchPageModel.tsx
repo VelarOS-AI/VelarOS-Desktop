@@ -12,7 +12,7 @@ import type { SystemFileChangePreviewResult, WorkbenchReadFileResult } from '@sh
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChat } from '@hooks/chat'
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { getPagePath } from '@utils/app/layout.utils'

@@ -5,7 +5,7 @@ import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { type ReactElement, useMemo } from 'react'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useChat } from '@hooks/chat'
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { StyleUtils } from '@utils/style/style.utils'

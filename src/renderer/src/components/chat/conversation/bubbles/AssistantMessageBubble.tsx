@@ -26,7 +26,10 @@ import {
   BrowserScreenshotGroup,
   hasVisibleBrowserScreenshots,
 } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
+import type {
+  ChatMessageRunMarker,
+  ChatTurnContextSnapshot,
+} from '@hooks/chat/runtime/models/chatTypes'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type {
   ChatInlineNoticeMeta,

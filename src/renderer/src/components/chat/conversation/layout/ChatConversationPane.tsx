@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
+import { lazy, Suspense, type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
@@ -26,14 +26,12 @@ import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatSc
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
-import { WorkerThreadPanel } from '@components/chat/conversation/worker-threads'
-import { PlanToolRender } from '@components/debug/toolRenders/plan/PlanToolRender'
 import type {
   ChatMessageRunMarker,
   ChatRuntimeState,
   ChatTurnContextSnapshot,
   ChatWorkerThread,
-} from '@hooks/chat'
+} from '@hooks/chat/runtime/models/chatTypes'
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
 import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
 import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
@@ -56,6 +54,27 @@ const RuntimeInlineNoticeMessage = {
   blocks: [],
   timestamp: 0,
 } satisfies ChatMessage
+
+const LazyPlanToolRender = lazy(async () =>
+  import('@components/debug/toolRenders/plan/PlanToolRender').then((module) => ({
+    default: module.PlanToolRender,
+  }))
+)
+
+const LazyWorkerThreadPanel = lazy(async () =>
+  import('@components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
+    default: module.WorkerThreadPanel,
+  }))
+)
+
+const StartupTimingMarks = new Set<string>()
+
+function markStartupTiming(label: string): void {
+  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
+
+  StartupTimingMarks.add(label)
+  performance.mark(`velaros:${label}`)
+}
 
 export interface ChatConversationState {
   sessionId: string
@@ -161,6 +180,7 @@ export function ChatConversationPane({
   onResolvePreflightUserActionCard,
   getDvdAction,
 }: ChatConversationPaneProps): ReactElement {
+  markStartupTiming('chat-conversation-pane:render')
   const { t } = useI18n()
   const objectAssemblySource524 = conversation
   const {
@@ -328,7 +348,11 @@ export function ChatConversationPane({
       dockItems.push({
         id: activeDockPlanItemId,
         createdAt: activeDockPlanBlock.finishedAt ?? activeDockPlanBlock.startedAt,
-        content: <PlanToolRender block={activeDockPlanBlock} compact variant="plain" />,
+        content: (
+          <Suspense fallback={null}>
+            <LazyPlanToolRender block={activeDockPlanBlock} compact variant="plain" />
+          </Suspense>
+        ),
       })
     }
 
@@ -450,16 +474,20 @@ export function ChatConversationPane({
               canRewindToMessage={canRewindToMessage}
               getDvdAction={getDvdAction}
             />
-            <WorkerThreadPanel
-              threads={workerThreads}
-              sessionId={sessionId}
-              variant={variant}
-              activeWorkspaceRoot={activeWorkspaceRoot}
-              workspaceRoots={workspaceRoots}
-              onOpenBrowserLink={onOpenBrowserLink}
-              onOpenFileChange={onOpenFileChange}
-              onReviewFileChanges={onReviewFileChanges}
-            />
+            {!workerThreads.isEmpty && (
+              <Suspense fallback={null}>
+                <LazyWorkerThreadPanel
+                  threads={workerThreads}
+                  sessionId={sessionId}
+                  variant={variant}
+                  activeWorkspaceRoot={activeWorkspaceRoot}
+                  workspaceRoots={workspaceRoots}
+                  onOpenBrowserLink={onOpenBrowserLink}
+                  onOpenFileChange={onOpenFileChange}
+                  onReviewFileChanges={onReviewFileChanges}
+                />
+              </Suspense>
+            )}
             {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
             {!inlineNoticeMessageId && inlineNotice && (
               <MessageBubble

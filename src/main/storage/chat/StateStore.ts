@@ -12,6 +12,7 @@ import type {
   ChatSessionStateDiskEntry,
   ChatSessionStateSaveSnapshot,
   ChatSessionStateTimelineSnapshot,
+  ChatStartupSessionStateResponse,
 } from '@velaros/core/types'
 import {
   writeJsonFileAtomically,
@@ -258,22 +259,8 @@ class ChatStateStore {
    * 每条 entry：最近窗口 messages（≤80 条全量，否则尾部 60 条 + messagePaging）。
    */
   public async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
+    const entries = this.listSessionStateDirectoryNames()
     const sessionsBaseDir = this.getSessionsBaseDir()
-    if (!existsSync(sessionsBaseDir)) return []
-
-    let entries: string[]
-    try {
-      entries = readdirSync(sessionsBaseDir, { withFileTypes: true })
-        .filter((entry) =>
-          entry.isDirectory() &&
-          entry.name.startsWith('session-') &&
-          existsSync(join(sessionsBaseDir, entry.name, ChatSessionStateFileName))
-        )
-        .map((entry) => entry.name)
-    } catch (error) {
-      Log.tag('ChatStateStore').error('failed to read sessions base dir', { error })
-      return []
-    }
 
     const results: ChatSessionStateDiskEntry[] = []
 
@@ -295,6 +282,44 @@ class ChatStateStore {
     )
 
     return results
+  }
+
+  /**
+   * 启动首屏快速恢复：只挑最近会话，并且只恢复当前 active timeline 的最新窗口。
+   * 其它 session 以及分支/headSnapshot 窗口由 loadAllSessions 后台补全。
+   */
+  public async loadStartupSessionState(): Promise<ChatStartupSessionStateResponse> {
+    const entries = this.listSessionStateDirectoryNames()
+    if (entries.isEmpty) return { activeEntry: null, sessionCount: 0 }
+
+    const sessionsBaseDir = this.getSessionsBaseDir()
+    const manifests = (
+      await Promise.allSettled(
+        entries.map(async (dirName) => {
+          const manifest = await this.loadManifestFromDir(join(sessionsBaseDir, dirName))
+          return manifest ? { dirName, manifest } : null
+        })
+      )
+    )
+      .flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []))
+      .sort((left, right) => this.manifestUpdatedAt(right.manifest) - this.manifestUpdatedAt(left.manifest))
+
+    for (const { dirName, manifest } of manifests) {
+      try {
+        const session = await this.rehydrateStartupSessionForRenderer(manifest)
+        return {
+          activeEntry: {
+            sessionId: manifest.sessionId,
+            data: JSON.stringify(session),
+          },
+          sessionCount: manifests.length,
+        }
+      } catch (error) {
+        Log.tag('ChatStateStore').error('failed to load startup session manifest', { error, dirName })
+      }
+    }
+
+    return { activeEntry: null, sessionCount: manifests.length }
   }
 
   /** 删除整个 session workspace 目录。 */
@@ -861,6 +886,20 @@ class ChatStateStore {
     )
   }
 
+  /** 将 manifest 还原为首屏可用的 StoredChatSession 形状，只附加当前 active timeline 窗口。 */
+  private async rehydrateStartupSessionForRenderer(manifest: SessionManifestV3): Promise<Record<string, any>> {
+    const activeWindow = await this.loadLatestTimelineWindow(
+      manifest,
+      this.resolveTimelineRef(manifest)
+    )
+    return {
+      ...manifest.session,
+      id: manifest.sessionId,
+      messages: activeWindow.messages,
+      messagePaging: activeWindow.messagePaging,
+    }
+  }
+
   /** 将 manifest 还原为 renderer 可用的 StoredChatSession 形状（含活跃 timeline 窗口）。 */
   private async rehydrateSessionForRenderer(manifest: SessionManifestV3): Promise<Record<string, any>> {
     const activeWindow = await this.loadLatestTimelineWindow(
@@ -965,6 +1004,29 @@ class ChatStateStore {
     const path = this.getManifestPath(sessionId)
     if (!existsSync(path)) return null
     return this.normalizeManifest(readFileSync(path, 'utf-8'))
+  }
+
+  private listSessionStateDirectoryNames(): string[] {
+    const sessionsBaseDir = this.getSessionsBaseDir()
+    if (!existsSync(sessionsBaseDir)) return []
+
+    try {
+      return readdirSync(sessionsBaseDir, { withFileTypes: true })
+        .filter((entry) =>
+          entry.isDirectory() &&
+          entry.name.startsWith('session-') &&
+          existsSync(join(sessionsBaseDir, entry.name, ChatSessionStateFileName))
+        )
+        .map((entry) => entry.name)
+    } catch (error) {
+      Log.tag('ChatStateStore').error('failed to read sessions base dir', { error })
+      return []
+    }
+  }
+
+  private manifestUpdatedAt(manifest: SessionManifestV3): number {
+    const sessionUpdatedAt = numberOrNull(manifest.session.updatedAt)
+    return isPresent(sessionUpdatedAt) ? sessionUpdatedAt : manifest.savedAt
   }
 
   /** 校验 manifest schema version 与必填字段，归一化 timelines 数组。 */

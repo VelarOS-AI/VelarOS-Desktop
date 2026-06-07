@@ -53,6 +53,13 @@ const DebugPaneConsumers = [
   'pages/ChatPage.tsx',
   'features/devWorkbench/DevWorkbenchPagePresentation.tsx',
 ]
+const StartupChatAggregateConsumers = [
+  'App.tsx',
+  'runtime/AppRuntime.tsx',
+  'hooks/chat/runtime/hooks/useChat/index.tsx',
+  'hooks/chat/runtime/hooks/useChatPreflight/index.ts',
+  'hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation.ts',
+]
 
 test('chat startup critical files avoid aggregate UI package imports', () => {
   const violations = StartupCriticalFiles.flatMap((relativePath) => {
@@ -126,4 +133,184 @@ test('App keeps standalone page and heavy topbar controls out of the startup mod
   ]
 
   assert.equal(staticStartupHeavyImports.some((pattern) => pattern.test(source)), false)
+})
+
+test('ChatSessionPaneSurface keeps the composer module off the restored transcript path', () => {
+  const source = readFileSync(
+    resolve(RendererDir, 'features/chat/surfaces/ChatSessionPaneSurface.tsx'),
+    'utf8'
+  )
+
+  assert.doesNotMatch(
+    source,
+    /import\s+\{[^}]*ChatComposer[^}]*\}\s+from\s+['"]@components\/chat\/composer\/ChatComposer['"]/u
+  )
+  assert.match(source, /import\(['"]@components\/chat\/composer\/ChatComposer['"]\)/u)
+  assert.match(source, /useDeferredComposerMount/u)
+})
+
+test('App shell prewarms the conversation pane without statically importing it', () => {
+  const source = readFileSync(resolve(RendererDir, 'App.tsx'), 'utf8')
+
+  assert.match(source, /scheduleChatConversationPanePreload/u)
+  assert.match(source, /preloadChatPageRoute/u)
+  assert.match(source, /import\(['"]\.\/pages\/ChatPage['"]\)/u)
+  assert.doesNotMatch(
+    source,
+    /from ['"]@components\/chat\/conversation\/layout\/ChatConversationPane['"]/u
+  )
+})
+
+test('session branch topbar keeps the branch switch panel out of the first-paint module graph', () => {
+  const source = readFileSync(resolve(RendererDir, 'components/chat/ChatBranchControl.tsx'), 'utf8')
+
+  assert.doesNotMatch(source, /useChatBranchControlViewModel/u)
+  assert.doesNotMatch(source, /StructureTreeView/u)
+  assert.match(source, /import\(['"]\.\/ChatBranchControlPanel['"]\)/u)
+})
+
+test('ChatTranscript exposes stable DOM markers for restored message profiling', () => {
+  const source = readFileSync(
+    resolve(RendererDir, 'components/chat/conversation/layout/ChatTranscript.tsx'),
+    'utf8'
+  )
+
+  assert.match(source, /data-chat-transcript/u)
+  assert.match(source, /data-chat-message/u)
+})
+
+test('restored text message path keeps debug tool renders lazy', () => {
+  const source = readFileSync(
+    resolve(RendererDir, 'components/chat/conversation/markdown/MessageContentBlock.tsx'),
+    'utf8'
+  )
+
+  assert.doesNotMatch(source, /from ['"]@components\/debug['"]/u)
+  assert.doesNotMatch(source, /from ['"]@components\/debug\/toolRenders\/ToolCallBlock['"]/u)
+  assert.match(source, /import\(['"]@components\/debug\/toolRenders\/ToolCallBlock['"]\)/u)
+})
+
+test('restored text message path keeps rich markdown renderer lazy with a visible text fallback', () => {
+  const source = readFileSync(
+    resolve(RendererDir, 'components/chat/conversation/markdown/MessageContentBlock.tsx'),
+    'utf8'
+  )
+
+  assert.doesNotMatch(
+    source,
+    /from ['"]@components\/chat\/conversation\/markdown\/MessageMarkdownBlocks['"]/u
+  )
+  assert.match(
+    source,
+    /import\(['"]@components\/chat\/conversation\/markdown\/MessageMarkdownBlocks['"]\)/u
+  )
+  assert.match(source, /PlainTextBlockFallback/u)
+  assert.match(source, /DeferredMessageMarkdownBlock/u)
+  assert.match(source, /useAfterFirstPaint/u)
+  assert.equal(source.includes('fallback={<PlainTextBlockFallback block={block} />}'), true)
+})
+
+test('ChatConversationPane keeps optional worker and plan dock renders lazy', () => {
+  const source = readFileSync(
+    resolve(RendererDir, 'components/chat/conversation/layout/ChatConversationPane.tsx'),
+    'utf8'
+  )
+
+  assert.doesNotMatch(
+    source,
+    /import\s+\{[^}]*WorkerThreadPanel[^}]*\}\s+from\s+['"]@components\/chat\/conversation\/worker-threads/u
+  )
+  assert.doesNotMatch(
+    source,
+    /import\s+\{[^}]*PlanToolRender[^}]*\}\s+from\s+['"]@components\/debug\/toolRenders\/plan\/PlanToolRender['"]/u
+  )
+  assert.match(
+    source,
+    /import\(['"]@components\/chat\/conversation\/worker-threads\/WorkerThreadPanel['"]\)/u
+  )
+  assert.match(source, /import\(['"]@components\/debug\/toolRenders\/plan\/PlanToolRender['"]\)/u)
+})
+
+test('ChatBrowserWindowSurface keeps browser-only panes out of the plain transcript path', () => {
+  const source = readFileSync(
+    resolve(RendererDir, 'features/chat/surfaces/ChatBrowserWindowSurface.tsx'),
+    'utf8'
+  )
+
+  const staticBrowserImports = [
+    /from ['"]@components\/chat\/browser\/chrome\/BrowserHeaderControls['"]/u,
+    /from ['"]@components\/chat\/browser\/panels\/BrowserWorkspaceArtifactsPanel['"]/u,
+    /from ['"]@components\/chat\/browser\/panels\/BrowserLinkedChatPanels['"]/u,
+    /from ['"]@components\/chat\/browser\/workspace\/BrowserWorkspaceStage['"]/u,
+  ]
+
+  assert.equal(staticBrowserImports.some((pattern) => pattern.test(source)), false)
+  assert.match(source, /import\(['"]@components\/chat\/browser\/workspace\/BrowserWorkspaceStage['"]\)/u)
+  assert.match(source, /import\(['"]@components\/chat\/browser\/panels\/BrowserLinkedChatPanels['"]\)/u)
+})
+
+test('startup chat runtime avoids the aggregate chat hooks barrel', () => {
+  const violations = StartupChatAggregateConsumers.flatMap((relativePath) => {
+    const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
+
+    return /from ['"](?:@hooks\/chat|@\/hooks\/chat|\.{1,2}\/hooks\/chat)['"]/u.test(source)
+      ? [relativePath]
+      : []
+  })
+
+  assert.deepEqual(violations, [])
+})
+
+test('ChatProvider keeps non-visual bridges out of the initial provider module graph', () => {
+  const files = [
+    'hooks/chat/runtime/hooks/useChat/useChatMemoryBridge.ts',
+    'hooks/chat/runtime/hooks/useChat/useChatWorkspaceSessionSync.ts',
+    'hooks/chat/runtime/hooks/useChat/useWorkspacePayloadHydration.ts',
+  ]
+  const staticHeavyImports = files.flatMap((relativePath) => {
+    const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
+    const hasStaticBridgeImport =
+      /from ['"]@hooks\/chat\/messages\/memoryBackgroundJobFinishedRegistry['"]/u.test(source) ||
+      /from ['"]@hooks\/workspace\/sessionWorkspace\/chatSessionWorkspaceBridge['"]/u.test(source) ||
+      /from ['"]@hooks\/chat\/runtime\/ipc\/chatWorkspaceIpcEffects['"]/u.test(source)
+
+    return hasStaticBridgeImport ? [relativePath] : []
+  })
+
+  assert.deepEqual(staticHeavyImports, [])
+})
+
+test('chat disk hydrate restores the active session before full history backfill', () => {
+  const hydrateSource = readFileSync(
+    resolve(RendererDir, 'hooks/chat/runtime/hooks/useChat/useChatDiskHydrate.ts'),
+    'utf8'
+  )
+  const diskIoSource = readFileSync(
+    resolve(RendererDir, 'hooks/chat/state/session/chatSessionDiskIO.ts'),
+    'utf8'
+  )
+
+  assert.match(hydrateSource, /loadStartupSessionFromDisk/u)
+  assert.match(hydrateSource, /loadAllSessionsFromDisk/u)
+  assert.match(hydrateSource, /chat-disk-hydrate:active-loaded/u)
+  assert.match(hydrateSource, /chat-disk-hydrate:all-loaded/u)
+  assert.match(diskIoSource, /loadStartupSessionFromDisk/u)
+  assert.match(diskIoSource, /rendererIpc\.chat\.loadStartupSessionState/u)
+  assert.match(diskIoSource, /rendererIpc\.chat\.loadAllSessionStates/u)
+})
+
+test('deferred workspace sync ignores stale sessions after cleanup', () => {
+  const files = [
+    'hooks/chat/runtime/hooks/useChat/useChatWorkspaceSessionSync.ts',
+    'hooks/chat/runtime/hooks/useChat/useWorkspacePayloadHydration.ts',
+  ]
+  const missingCancellation = files.flatMap((relativePath) => {
+    const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
+
+    return /let cancelled = false/u.test(source) && /if \(cancelled\) return/u.test(source)
+      ? []
+      : [relativePath]
+  })
+
+  assert.deepEqual(missingCancellation, [])
 })

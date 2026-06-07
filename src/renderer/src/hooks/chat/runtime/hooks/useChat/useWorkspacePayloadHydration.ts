@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
-import { loadChatSessionWorkspacePayloadSnapshot } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 import {
   applyWorkspacePayloadSnapshotToSession,
@@ -28,6 +26,9 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
       if (!session || !sessionNeedsWorkspacePayloadHydration(session)) return
 
       const hydrationPromise = (async () => {
+        const { loadChatSessionWorkspacePayloadSnapshot } = await import(
+          '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
+        )
         const snapshot = await loadChatSessionWorkspacePayloadSnapshot(sessionId)
 
         setState((prev) => ({
@@ -70,8 +71,18 @@ export function useWorkspaceActiveSessionSyncEffect(params: {
   useEffect(() => {
     const sessionId = currentSessionId
 
-    void syncWorkspaceForActiveChatSession(sessionId, {
-      ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+    let cancelled = false
+
+    void import('@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge').then((module) => {
+      if (cancelled) return
+
+      void module.syncWorkspaceForActiveChatSession(sessionId, {
+        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+      })
     })
+
+    return () => {
+      cancelled = true
+    }
   }, [currentSessionId, workspaceVersion, ensureSessionWorkspacePayloadsHydrated])
 }

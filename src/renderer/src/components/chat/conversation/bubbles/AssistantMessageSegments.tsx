@@ -18,7 +18,7 @@ import {
   ToolActivityDisclosure,
   ToolCallGroup,
 } from '@components/chat/conversation/tools/MessageToolActivity'
-import type { ChatMessageRunMarker } from '@hooks/chat'
+import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
 

@@ -1,16 +1,25 @@
 import { useEffect } from 'react'
 
 import type { MemoryBackgroundJobFinishedEvent } from '@shared/types'
-import { memoryBackgroundJobFinishedRegistry } from '@hooks/chat/messages/memoryBackgroundJobFinishedRegistry'
 
 export function useMemoryBackgroundJobSubscription(
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
 ): void {
-  useEffect(
-    () =>
-      memoryBackgroundJobFinishedRegistry.subscribeAll((event) => {
+  useEffect(() => {
+    let disposed = false
+    let unsubscribe: () => void = () => {}
+
+    void import('@hooks/chat/messages/memoryBackgroundJobFinishedRegistry').then((module) => {
+      if (disposed) return
+
+      unsubscribe = module.memoryBackgroundJobFinishedRegistry.subscribeAll((event) => {
         appendMemorySaveCard(event)
-      }),
-    [appendMemorySaveCard]
-  )
+      })
+    })
+
+    return () => {
+      disposed = true
+      unsubscribe()
+    }
+  }, [appendMemorySaveCard])
 }

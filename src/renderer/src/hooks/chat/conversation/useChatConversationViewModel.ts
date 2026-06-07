@@ -12,6 +12,14 @@ import {
 import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
 
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
+const StartupTimingMarks = new Set<string>()
+
+function markStartupTiming(label: string): void {
+  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
+
+  StartupTimingMarks.add(label)
+  performance.mark(`velaros:${label}`)
+}
 
 interface QueuedComposerDraftSummary {
   id: string
@@ -130,10 +138,15 @@ export function useChatConversationViewModel({
     isLoadingOlderMessages,
     onLoadOlderMessages,
   }
+  const isLanding = messages.isEmpty && queuedMessages.isEmpty && !isStreaming
+
+  if (!isLanding) {
+    markStartupTiming('chat-conversation-view-model:has-content')
+  }
 
   return {
     conversationState,
-    isLanding: messages.isEmpty && queuedMessages.isEmpty && !isStreaming,
+    isLanding,
     scrollRef,
   }
 }

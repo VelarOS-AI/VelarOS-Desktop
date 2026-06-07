@@ -147,6 +147,7 @@ export const rendererIpc = {
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),
     loadAllSessionStates: () => invokeIpc(IpcChannel.Chat_LoadAllSessionStates),
+    loadStartupSessionState: () => invokeIpc(IpcChannel.Chat_LoadStartupSessionState),
     searchSessions: (request) => invokeIpc(IpcChannel.Chat_SearchSessions, request),
     loadOlderMessages: (request) => invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
     persistChatSessionWorkspacePayloads: (request) =>
