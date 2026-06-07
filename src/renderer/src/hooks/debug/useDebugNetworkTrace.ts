@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { createRafNotifier } from './debugStoreNotify.utils'
 import {
   headersToRecord,
   mergeHeaderRecords,
@@ -36,10 +37,15 @@ const MAX_NETWORK_ENTRIES = 120
 let entries: DebugNetworkEntry[] = []
 let installed = false
 let activeSubscriptions = 0
+let originalFetch: typeof window.fetch | null = null
 const listeners = new Set<() => void>()
 
-function emit(): void {
+const scheduleEmit = createRafNotifier(() => {
   listeners.forEach((listener) => listener())
+})
+
+function emit(): void {
+  scheduleEmit()
 }
 
 function appendEntry(entry: Omit<DebugNetworkEntry, 'id'>): void {
@@ -85,103 +91,164 @@ async function collectRequestDetails(
   requestBody: Nullable<string>
   requestBodyTruncated: boolean
 }> {
-  if (input instanceof Request) {
-    const clonedPreview = await readTextBodyPreview(input.clone())
-    return {
-      requestHeaders: mergeHeaderRecords(headersToRecord(input.headers)),
-      requestBody: clonedPreview.text,
-      requestBodyTruncated: clonedPreview.truncated,
+  try {
+    if (input instanceof Request) {
+      const clonedPreview = await readTextBodyPreview(input.clone())
+      return {
+        requestHeaders: mergeHeaderRecords(headersToRecord(input.headers)),
+        requestBody: clonedPreview.text,
+        requestBodyTruncated: clonedPreview.truncated,
+      }
     }
-  }
 
-  const initHeaders =
-    init?.headers instanceof Headers
-      ? headersToRecord(init.headers)
-      : isRecord(init?.headers)
-        ? Object.fromEntries(
-            Object.entries(init.headers).map(([key, value]) => [key, String(value)])
-          )
-        : {}
+    const initHeaders =
+      init?.headers instanceof Headers
+        ? headersToRecord(init.headers)
+        : isRecord(init?.headers)
+          ? Object.fromEntries(
+              Object.entries(init.headers).map(([key, value]) => [key, String(value)])
+            )
+          : {}
 
-  const initBody = await readInitBodyPreview(init?.body)
+    const initBody = await readInitBodyPreview(init?.body)
 
-  return {
-    requestHeaders: initHeaders,
-    requestBody: initBody.text,
-    requestBodyTruncated: initBody.truncated,
+    return {
+      requestHeaders: initHeaders,
+      requestBody: initBody.text,
+      requestBodyTruncated: initBody.truncated,
+    }
+  } catch {
+    return {
+      requestHeaders: {},
+      requestBody: null,
+      requestBodyTruncated: false,
+    }
   }
 }
 
 function installNetworkTrace(): void {
   if (installed) return
+  installed = true
 
-  const originalFetch = window.fetch.bind(window)
+  originalFetch = window.fetch.bind(window)
 
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const startedAt = Date.now()
     const { method, url } = summarizeRequestInput(input, init)
     const { pathname, searchParams } = parseUrlParts(url)
-    const requestDetails = await collectRequestDetails(input, init)
 
     try {
-      const response = await originalFetch(input, init)
-      const finishedAt = Date.now()
-      const responsePreview = await readTextBodyPreview(response.clone())
-
-      appendEntry({
+      const response = await originalFetch!(input, init)
+      void recordNetworkSuccess({
+        input,
+        init,
         method,
         url,
         pathname,
         searchParams,
-        status: response.status,
-        statusText: response.statusText,
-        durationMs: finishedAt - startedAt,
         startedAt,
-        finishedAt,
-        timestamp: startedAt,
-        error: null,
-        requestHeaders: requestDetails.requestHeaders,
-        requestBody: requestDetails.requestBody,
-        requestBodyTruncated: requestDetails.requestBodyTruncated,
-        responseHeaders: headersToRecord(response.headers),
-        responseBody: responsePreview.text,
-        responseBodyTruncated: responsePreview.truncated,
-        responseContentType: responsePreview.contentType,
-        responseSizeBytes: responsePreview.sizeBytes,
+        response,
       })
       return response
     } catch (error) {
-      const finishedAt = Date.now()
-      appendEntry({
+      void recordNetworkFailure({
+        input,
+        init,
         method,
         url,
         pathname,
         searchParams,
-        status: null,
-        statusText: null,
-        durationMs: finishedAt - startedAt,
         startedAt,
-        finishedAt,
-        timestamp: startedAt,
-        error: error instanceof Error ? error.message : String(error),
-        requestHeaders: requestDetails.requestHeaders,
-        requestBody: requestDetails.requestBody,
-        requestBodyTruncated: requestDetails.requestBodyTruncated,
-        responseHeaders: {},
-        responseBody: null,
-        responseBodyTruncated: false,
-        responseContentType: null,
-        responseSizeBytes: null,
+        error,
       })
       throw error
     }
   }
 
-  installed = true
+}
+
+async function recordNetworkSuccess(input: {
+  input: RequestInfo | URL
+  init?: RequestInit
+  method: string
+  url: string
+  pathname: string
+  searchParams: Record<string, string>
+  startedAt: number
+  response: Response
+}): Promise<void> {
+  const finishedAt = Date.now()
+  const requestDetails = await collectRequestDetails(input.input, input.init)
+  const responsePreview = await readTextBodyPreview(input.response.clone())
+
+  appendEntry({
+    method: input.method,
+    url: input.url,
+    pathname: input.pathname,
+    searchParams: input.searchParams,
+    status: input.response.status,
+    statusText: input.response.statusText,
+    durationMs: finishedAt - input.startedAt,
+    startedAt: input.startedAt,
+    finishedAt,
+    timestamp: input.startedAt,
+    error: null,
+    requestHeaders: requestDetails.requestHeaders,
+    requestBody: requestDetails.requestBody,
+    requestBodyTruncated: requestDetails.requestBodyTruncated,
+    responseHeaders: headersToRecord(input.response.headers),
+    responseBody: responsePreview.text,
+    responseBodyTruncated: responsePreview.truncated,
+    responseContentType: responsePreview.contentType,
+    responseSizeBytes: responsePreview.sizeBytes,
+  })
+}
+
+async function recordNetworkFailure(input: {
+  input: RequestInfo | URL
+  init?: RequestInit
+  method: string
+  url: string
+  pathname: string
+  searchParams: Record<string, string>
+  startedAt: number
+  error: unknown
+}): Promise<void> {
+  const finishedAt = Date.now()
+  const requestDetails = await collectRequestDetails(input.input, input.init)
+
+  appendEntry({
+    method: input.method,
+    url: input.url,
+    pathname: input.pathname,
+    searchParams: input.searchParams,
+    status: null,
+    statusText: null,
+    durationMs: finishedAt - input.startedAt,
+    startedAt: input.startedAt,
+    finishedAt,
+    timestamp: input.startedAt,
+    error: input.error instanceof Error ? input.error.message : String(input.error),
+    requestHeaders: requestDetails.requestHeaders,
+    requestBody: requestDetails.requestBody,
+    requestBodyTruncated: requestDetails.requestBodyTruncated,
+    responseHeaders: {},
+    responseBody: null,
+    responseBodyTruncated: false,
+    responseContentType: null,
+    responseSizeBytes: null,
+  })
 }
 
 function uninstallNetworkTraceIfIdle(): void {
   if (activeSubscriptions > 0 || !installed) return
+
+  if (originalFetch) {
+    window.fetch = originalFetch
+    originalFetch = null
+  }
+
+  installed = false
   entries = []
   emit()
 }

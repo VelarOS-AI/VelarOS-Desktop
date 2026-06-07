@@ -95,17 +95,19 @@ export async function readInitBodyPreview(
   }
 
   if (body instanceof Blob) {
-    const text = await body.text()
-    if (text.length <= MAX_BODY_CHARS) {
+    const previewBlob = body.size > MAX_BODY_CHARS ? body.slice(0, MAX_BODY_CHARS) : body
+    const text = await previewBlob.text()
+    if (body.size <= MAX_BODY_CHARS) {
       return { text, truncated: false }
     }
     return {
-      text: `${text.slice(0, MAX_BODY_CHARS)}\n… [truncated ${text.length - MAX_BODY_CHARS} chars]`,
+      text: `${text}\n… [truncated ${body.size - MAX_BODY_CHARS} bytes]`,
       truncated: true,
     }
   }
 
-  return { text: `[${body.constructor.name}]`, truncated: false }
+  const bodyKind = body instanceof FormData ? 'FormData' : body?.constructor?.name
+  return { text: bodyKind ? `[${bodyKind}]` : '[body]', truncated: false }
 }
 
 export function mergeHeaderRecords(

@@ -75,7 +75,7 @@ const NonNullishGuardFallbackNames = new Set([
   'isRecord',
   'isPlainObject',
   'isArray',
-  'hasArrayItems',
+  'isNonEmptyArray',
 ])
 
 function reportOptionalWhenFallbackCoalesce(

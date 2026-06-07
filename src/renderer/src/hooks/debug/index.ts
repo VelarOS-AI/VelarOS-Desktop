@@ -1,4 +1,6 @@
+export * from './debugIpcChannels.utils'
 export * from './debugIpcTap'
+export * from './debugPreview.utils'
 export * from './debugLogBridge'
 export * from './debugPanelStore'
 export * from './debugPanelWidth'

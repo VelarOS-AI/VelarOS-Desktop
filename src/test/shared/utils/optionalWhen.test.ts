@@ -25,8 +25,8 @@ test('optionalWhen returns an explicit fallback when the guard or condition fail
 })
 
 test('optionalWhen accepts TypeGuards predicate functions only for guard execution', () => {
-  assert.deepEqual(optionalWhen(hasArrayItems, ['tool']), ['tool'])
-  assert.equal(optionalWhen(hasArrayItems, []), undefined)
+  assert.deepEqual(optionalWhen(isNonEmptyArray, ['tool']), ['tool'])
+  assert.equal(optionalWhen(isNonEmptyArray, []), undefined)
 })
 
 test('optionalWhen rejects zero-argument function conditions without calling them', () => {

@@ -43,9 +43,9 @@ test('JSON.stringifyPretty formats two-space JSON by default', () => {
 })
 
 test('collection and positive count guards are available at runtime', () => {
-  assert.equal(hasArrayItems(['changed.ts']), true)
-  assert.equal(hasArrayItems([]), false)
-  assert.equal(hasArrayItems(1), false)
+  assert.equal(isNonEmptyArray(['changed.ts']), true)
+  assert.equal(isNonEmptyArray([]), false)
+  assert.equal(isNonEmptyArray(1), false)
 
   assert.equal(isPositiveNumber(2), true)
   assert.equal(isPositiveNumber(0), false)

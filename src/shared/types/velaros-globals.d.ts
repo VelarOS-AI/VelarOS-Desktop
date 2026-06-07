@@ -77,4 +77,4 @@ declare function isObject(value: unknown): value is object
 declare function isRecord(value: unknown): value is PlainObject
 declare function isPlainObject(value: unknown): value is PlainObject
 declare function isArray(value: unknown): value is unknown[]
-declare function hasArrayItems(value: unknown): value is unknown[]
+declare function isNonEmptyArray(value: unknown): value is unknown[]

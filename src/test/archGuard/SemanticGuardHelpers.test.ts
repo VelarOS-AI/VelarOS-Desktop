@@ -57,7 +57,7 @@ test('semantic guard helper fix simplifies array and positive number guard chain
     fixed,
     `function hasChanges(record: LooseOptional<Record<string, unknown>>) {
   return (
-    hasArrayItems(record?.changedFiles) ||
+    isNonEmptyArray(record?.changedFiles) ||
     isPositiveNumber(record?.changedFiles) ||
     (isNumber(record?.other) && record.changedFiles > 0)
   )

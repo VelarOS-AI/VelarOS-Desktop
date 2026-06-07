@@ -32,7 +32,7 @@ export function useDebugSessionSnapshot(input: DebugSessionSnapshotInput): Debug
     return {
       ...input,
       latestTurnContext,
-      memoryEvidenceCount: input.runtime.evidenceLedger.length,
+      memoryEvidenceCount: input.runtime.evidenceLedger?.length ?? 0,
       toolTraceCount: input.trace.filter(
         (event) => event.kind === 'tool-start' || event.kind === 'tool-finish'
       ).length,

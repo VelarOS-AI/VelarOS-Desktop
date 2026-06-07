@@ -345,7 +345,7 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
   globalThis.isRecord = velarTypeGuards.isRecord
   globalThis.isPlainObject = velarTypeGuards.isPlainObject
   globalThis.isArray = velarTypeGuards.isArray
-  globalThis.hasArrayItems = velarTypeGuards.hasArrayItems
+  globalThis.isNonEmptyArray = velarTypeGuards.isNonEmptyArray
 
   Object.defineProperty(globalThis, VelarosExtensionsInstalled, {
     value: true,

@@ -5,7 +5,7 @@ function hasUserVisibleGuidance(message: ModelMessage): boolean {
 
   if (isString(message.content)) return !message.content.trim().isBlank
 
-  return hasArrayItems(message.content)
+  return isNonEmptyArray(message.content)
 }
 
 class ExecutionGuidanceQueue {

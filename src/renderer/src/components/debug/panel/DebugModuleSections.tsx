@@ -33,17 +33,19 @@ import {
 } from '../builders/ChatDebugContextViewBuilders'
 import { buildToolItems } from '../builders/ChatDebugToolBuilders'
 
-import type { DebugIpcTapEvent } from '@hooks/debug/debugIpcTap'
+import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
 
 import { ChatDebugPromptSection } from './ChatDebugPromptSection'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
 import { DebugConsoleRow } from './DebugConsoleRow'
+import { DebugIpcRow } from './DebugIpcRow'
 import { DebugJsonBlock } from './DebugJsonBlock'
 import { DebugNetworkRow } from './DebugNetworkRow'
 import { DebugSectionAccordion } from './DebugSectionAccordion'
-import { groupDebugEntriesByKey } from './debugEntryGrouping'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
+
+const MAX_DEBUG_LIST_ITEMS = 50
 
 interface DebugModuleSectionsProps {
   sessionId: string
@@ -114,6 +116,21 @@ function DebugEmptyLine(): ReactElement {
   )
 }
 
+function DebugNetworkSubsection({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactElement | ReactElement[]
+}): ReactElement {
+  return (
+    <div className={styles.networkSubsection}>
+      <div className={styles.networkSubsectionTitle}>{title}</div>
+      {children}
+    </div>
+  )
+}
+
 export function DebugModuleSections({
   sessionId,
   snapshot,
@@ -128,37 +145,51 @@ export function DebugModuleSections({
   collectorsEnabled,
 }: DebugModuleSectionsProps): ReactElement {
   const { t, locale } = useI18n()
-  const { isModuleVisible } = useDebugPanelStore()
-  const networkEntries = useDebugNetworkTrace(collectorsEnabled)
-  const ipcEvents = useDebugIpcTrace(collectorsEnabled)
-  const backgroundTasks = useDebugBackgroundTasks(collectorsEnabled, sessionId)
-  const memoryDiagnostics = useDebugMemoryDiagnostics(collectorsEnabled)
-  const consoleEntries = useDebugConsoleEntries(collectorsEnabled)
-  const logRecords = useDebugLogRecords(collectorsEnabled)
+  const { isModuleVisible, isSectionCollapsed } = useDebugPanelStore()
+
+  const runtimeOpen = !isSectionCollapsed('runtime')
+  const executionOpen = !isSectionCollapsed('execution')
+  const contextOpen = !isSectionCollapsed('context')
+  const toolsOpen = !isSectionCollapsed('tools')
+  const traceOpen = !isSectionCollapsed('trace')
+  const networkOpen = !isSectionCollapsed('network')
+  const memoryOpen = !isSectionCollapsed('memory')
+  const consoleOpen = !isSectionCollapsed('console')
+  const logsOpen = !isSectionCollapsed('logs')
+
+  const networkEntries = useDebugNetworkTrace(collectorsEnabled && networkOpen)
+  const ipcEvents = useDebugIpcTrace(collectorsEnabled && networkOpen)
+  const backgroundTasks = useDebugBackgroundTasks(collectorsEnabled && networkOpen, sessionId)
+  const memoryDiagnostics = useDebugMemoryDiagnostics(collectorsEnabled && memoryOpen)
+  const consoleEntries = useDebugConsoleEntries(collectorsEnabled && consoleOpen)
+  const logRecords = useDebugLogRecords(collectorsEnabled && logsOpen)
 
   const executionItems = useMemo(
-    () => buildExecutionItems(snapshot.executionGraph, locale),
-    [locale, snapshot.executionGraph]
+    () => (executionOpen ? buildExecutionItems(snapshot.executionGraph, locale) : []),
+    [executionOpen, locale, snapshot.executionGraph]
   )
   const toolItems = useMemo(
-    () => buildToolItems(snapshot.trace, locale),
-    [locale, snapshot.trace]
+    () => (toolsOpen ? buildToolItems(snapshot.trace, locale) : []),
+    [toolsOpen, locale, snapshot.trace]
   )
   const contextOsItems = useMemo(
     () =>
-      buildContextOsItems(
-        snapshot.turnContexts,
-        locale,
-        lastContextUsageEstimate,
-        contextView,
-        contextViews,
-        retrievalIndexDiagnostics,
-        activeContextGovernanceReport,
-        pendingGovernanceSuggestionIds,
-        onApplyGovernanceDecision,
-        onRestoreContextView
-      ),
+      contextOpen
+        ? buildContextOsItems(
+            snapshot.turnContexts,
+            locale,
+            lastContextUsageEstimate,
+            contextView,
+            contextViews,
+            retrievalIndexDiagnostics,
+            activeContextGovernanceReport,
+            pendingGovernanceSuggestionIds,
+            onApplyGovernanceDecision,
+            onRestoreContextView
+          )
+        : [],
     [
+      contextOpen,
       activeContextGovernanceReport,
       contextView,
       contextViews,
@@ -173,79 +204,114 @@ export function DebugModuleSections({
   )
 
   const runtimePayload = useMemo(
-    () => ({
-      status: snapshot.runtime.status,
-      teamPhase: snapshot.runtime.teamPhase,
-      activeTurn: snapshot.runtime.activeTurn,
-      completedTurns: snapshot.runtime.completedTurns,
-      isStreaming: snapshot.isStreaming,
-      runProfile: snapshot.runProfile,
-      goalMode: snapshot.goalMode,
-      autoMemoryEnabled: snapshot.autoMemoryEnabled,
-      lastError: snapshot.runtime.lastError,
-      connectionRetryAttempt: snapshot.runtime.connectionRetryAttempt,
-      connectionRetryMaxAttempts: snapshot.runtime.connectionRetryMaxAttempts,
-      connectionRetryMessage: snapshot.runtime.connectionRetryMessage,
-      lastRunStartedAt: snapshot.runtime.lastRunStartedAt,
-      lastRunFinishedAt: snapshot.runtime.lastRunFinishedAt,
-      contextCompaction: snapshot.runtime.contextCompaction,
-      isContextCompacting: snapshot.runtime.isContextCompacting,
-      lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
-      usageTelemetry: snapshot.runtime.usageTelemetry,
-      evidenceLedger: snapshot.runtime.evidenceLedger,
-      stickyDockItems: snapshot.runtime.stickyDockItems,
-      awaitingConfirmation: {
-        executionId: snapshot.runtime.awaitingConfirmationExecutionId,
-        message: snapshot.runtime.awaitingConfirmationMessage,
-        cards: snapshot.runtime.awaitingConfirmationUserActionCards,
-      },
-      awaitingInput: {
-        executionId: snapshot.runtime.awaitingInputExecutionId,
-        question: snapshot.runtime.awaitingInputQuestion,
-      },
-    }),
-    [snapshot]
+    () =>
+      runtimeOpen
+        ? {
+            status: snapshot.runtime.status,
+            teamPhase: snapshot.runtime.teamPhase,
+            activeTurn: snapshot.runtime.activeTurn,
+            completedTurns: snapshot.runtime.completedTurns,
+            isStreaming: snapshot.isStreaming,
+            runProfile: snapshot.runProfile,
+            goalMode: snapshot.goalMode,
+            autoMemoryEnabled: snapshot.autoMemoryEnabled,
+            lastError: snapshot.runtime.lastError,
+            connectionRetryAttempt: snapshot.runtime.connectionRetryAttempt,
+            connectionRetryMaxAttempts: snapshot.runtime.connectionRetryMaxAttempts,
+            connectionRetryMessage: snapshot.runtime.connectionRetryMessage,
+            lastRunStartedAt: snapshot.runtime.lastRunStartedAt,
+            lastRunFinishedAt: snapshot.runtime.lastRunFinishedAt,
+            contextCompaction: snapshot.runtime.contextCompaction,
+            isContextCompacting: snapshot.runtime.isContextCompacting,
+            lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
+            usageTelemetry: snapshot.runtime.usageTelemetry,
+            evidenceLedger: snapshot.runtime.evidenceLedger,
+            stickyDockItems: snapshot.runtime.stickyDockItems,
+            awaitingConfirmation: {
+              executionId: snapshot.runtime.awaitingConfirmationExecutionId,
+              message: snapshot.runtime.awaitingConfirmationMessage,
+              cards: snapshot.runtime.awaitingConfirmationUserActionCards,
+            },
+            awaitingInput: {
+              executionId: snapshot.runtime.awaitingInputExecutionId,
+              question: snapshot.runtime.awaitingInputQuestion,
+            },
+          }
+        : null,
+    [runtimeOpen, snapshot]
   )
 
-  const traceItems = useMemo(
-    () =>
-      [...snapshot.trace]
-        .sort((left, right) => left.timestamp - right.timestamp)
-        .map((event) => {
-          const meta = getTraceEventMeta(event, locale)
-          return {
-            id: event.id,
-            timestamp: event.timestamp,
-            tone: meta.tone,
-            title: meta.title,
-            content: <DebugJsonBlock value={event} previewLines={4} />,
-          }
-        }),
-    [locale, snapshot.trace]
-  )
+  const traceItems = useMemo(() => {
+    if (!traceOpen) return []
+
+    return [...snapshot.trace]
+      .sort((left, right) => left.timestamp - right.timestamp)
+      .slice(-MAX_DEBUG_LIST_ITEMS)
+      .map((event) => {
+        const meta = getTraceEventMeta(event, locale)
+        return {
+          id: event.id,
+          timestamp: event.timestamp,
+          tone: meta.tone,
+          title: meta.title,
+          content: <DebugJsonBlock value={event} previewLines={4} />,
+        }
+      })
+  }, [traceOpen, locale, snapshot.trace])
 
   const memoryPayload = useMemo(
-    () => ({
-      autoMemoryEnabled: snapshot.autoMemoryEnabled,
-      evidenceLedger: snapshot.runtime.evidenceLedger,
-      lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
-      memoryDiagnostics,
-    }),
-    [memoryDiagnostics, snapshot]
-  )
-
-  const groupedIpcEvents = useMemo(
     () =>
-      groupDebugEntriesByKey<DebugIpcTapEvent>(
-        ipcEvents,
-        (entry) => `${entry.channel}:${entry.ok ? 'ok' : 'failed'}`
-      ).reverse(),
-    [ipcEvents]
+      memoryOpen
+        ? {
+            autoMemoryEnabled: snapshot.autoMemoryEnabled,
+            evidenceLedger: snapshot.runtime.evidenceLedger,
+            lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
+            memoryDiagnostics,
+          }
+        : null,
+    [memoryOpen, memoryDiagnostics, snapshot]
   )
 
   const networkEntriesNewestFirst = useMemo(
-    () => networkEntries.slice().reverse(),
-    [networkEntries]
+    () => (networkOpen ? networkEntries.slice().reverse().slice(0, MAX_DEBUG_LIST_ITEMS) : []),
+    [networkOpen, networkEntries]
+  )
+
+  const ipcEventsNewestFirst = useMemo(
+    () => (networkOpen ? ipcEvents.slice().reverse().slice(0, MAX_DEBUG_LIST_ITEMS) : []),
+    [networkOpen, ipcEvents]
+  )
+
+  const toolIpcEvents = useMemo(
+    () => ipcEventsNewestFirst.filter((entry) => isToolRelatedIpcChannel(entry.channel)),
+    [ipcEventsNewestFirst]
+  )
+
+  const generalIpcEvents = useMemo(
+    () => ipcEventsNewestFirst.filter((entry) => !isToolRelatedIpcChannel(entry.channel)),
+    [ipcEventsNewestFirst]
+  )
+
+  const consoleEntriesVisible = useMemo(
+    () =>
+      consoleOpen
+        ? consoleEntries
+            .slice()
+            .reverse()
+            .slice(0, MAX_DEBUG_LIST_ITEMS)
+        : [],
+    [consoleOpen, consoleEntries]
+  )
+
+  const logRecordsVisible = useMemo(
+    () =>
+      logsOpen
+        ? logRecords
+            .slice()
+            .reverse()
+            .slice(0, MAX_DEBUG_LIST_ITEMS)
+        : [],
+    [logsOpen, logRecords]
   )
 
   const sections: ReactElement[] = []
@@ -256,9 +322,9 @@ export function DebugModuleSections({
         key="runtime"
         sectionId="runtime"
         title={t('debug.sections.runtime')}
-        badgeCount={snapshot.isStreaming ? 1 : 0}
+        badgeCount={runtimePayload ? (snapshot.isStreaming ? 1 : 0) : 0}
       >
-        <DebugJsonBlock value={runtimePayload} />
+        {runtimePayload ? <DebugJsonBlock value={runtimePayload} /> : null}
       </DebugSectionAccordion>
     )
   }
@@ -344,30 +410,42 @@ export function DebugModuleSections({
           <DebugEmptyLine />
         ) : (
           <div className={styles.consoleList}>
-            {networkEntriesNewestFirst.map((entry) => (
-              <DebugNetworkRow key={entry.id} entry={entry} locale={locale} />
-            ))}
-            {groupedIpcEvents.map((group) => {
-              const entry = group.latest
-              return (
-                <DebugConsoleRow
-                  key={`ipc-${group.key}`}
-                  primary={`IPC ${entry.channel} ${entry.ok ? 'ok' : 'failed'}`}
-                  meta={`${formatTraceTimestamp(entry.startedAt, locale)} · ${entry.durationMs}ms`}
-                  detail={entry.error}
-                  tone={entry.ok ? 'ok' : 'error'}
-                  repeatCount={group.count}
-                />
-              )
-            })}
-            {backgroundTasks.map((task) => (
-              <DebugConsoleRow
-                key={task.id}
-                primary={`task ${task.command}`}
-                meta={`pid ${task.pid}${!task.ports.isEmpty ? ` · ${task.ports.join(',')}` : ''}`}
-                detail={task.cwd}
-              />
-            ))}
+            {networkEntries.length ? (
+              <DebugNetworkSubsection title={t('debug.sections.fetchRequests')}>
+                {networkEntriesNewestFirst.map((entry) => (
+                  <DebugNetworkRow key={entry.id} entry={entry} locale={locale} />
+                ))}
+              </DebugNetworkSubsection>
+            ) : null}
+
+            {toolIpcEvents.length ? (
+              <DebugNetworkSubsection title={t('debug.sections.toolIpc')}>
+                {toolIpcEvents.map((entry) => (
+                  <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
+                ))}
+              </DebugNetworkSubsection>
+            ) : null}
+
+            {generalIpcEvents.length ? (
+              <DebugNetworkSubsection title={t('debug.sections.ipcCalls')}>
+                {generalIpcEvents.map((entry) => (
+                  <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
+                ))}
+              </DebugNetworkSubsection>
+            ) : null}
+
+            {backgroundTasks.length ? (
+              <DebugNetworkSubsection title={t('debug.sections.backgroundTasks')}>
+                {backgroundTasks.map((task) => (
+                  <DebugConsoleRow
+                    key={task.id}
+                    primary={`task ${task.command}`}
+                    meta={`pid ${task.pid}${!task.ports.isEmpty ? ` · ${task.ports.join(',')}` : ''}`}
+                    detail={task.cwd}
+                  />
+                ))}
+              </DebugNetworkSubsection>
+            ) : null}
           </div>
         )}
       </DebugSectionAccordion>
@@ -386,8 +464,10 @@ export function DebugModuleSections({
         !snapshot.autoMemoryEnabled &&
         !memoryDiagnostics ? (
           <DebugEmptyLine />
-        ) : (
+        ) : memoryPayload ? (
           <DebugJsonBlock value={memoryPayload} />
+        ) : (
+          <DebugEmptyLine />
         )}
       </DebugSectionAccordion>
     )
@@ -401,14 +481,11 @@ export function DebugModuleSections({
         title={t('debug.sections.console')}
         badgeCount={consoleEntries.length}
       >
-        {!consoleEntries.length ? (
+        {!consoleEntriesVisible.length ? (
           <DebugEmptyLine />
         ) : (
           <div className={styles.consoleList}>
-            {consoleEntries
-              .slice()
-              .reverse()
-              .map((entry) => (
+            {consoleEntriesVisible.map((entry) => (
                 <DebugConsoleRow
                   key={entry.id}
                   primary={entry.message}
@@ -436,14 +513,11 @@ export function DebugModuleSections({
         title={t('debug.sections.logs')}
         badgeCount={logRecords.length}
       >
-        {!logRecords.length ? (
+        {!logRecordsVisible.length ? (
           <DebugEmptyLine />
         ) : (
           <div className={styles.consoleList}>
-            {logRecords
-              .slice()
-              .reverse()
-              .map((entry) => (
+            {logRecordsVisible.map((entry) => (
                 <DebugConsoleRow
                   key={entry.id}
                   primary={`${entry.scope} ${entry.message}`}

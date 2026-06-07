@@ -41,9 +41,7 @@ export function DebugSectionAccordion({
           className={`${styles.sectionCaret} ${collapsed ? styles.sectionCaretCollapsed : ''}`}
         />
       </button>
-      <div className={styles.sectionBody} hidden={collapsed}>
-        {children}
-      </div>
+      {!collapsed ? <div className={styles.sectionBody}>{children}</div> : null}
       {collapsed ? (
         <Paragraph spacing="none" className={styles.sectionCollapsedHint} aria-hidden>
           {title}

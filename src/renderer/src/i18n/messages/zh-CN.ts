@@ -1182,6 +1182,14 @@ export const zhCNMessages = {
       error: '错误',
       truncated: '[已截断]',
     },
+    ipc: {
+      general: '常规',
+      channel: '通道',
+      direction: '方向',
+      directionRendererToMain: 'renderer → main',
+      args: '请求参数',
+      result: '响应',
+    },
     consoleEmpty: '暂无控制台输出。',
     memoryEmpty: '暂无 Memory 遥测数据。',
     sections: {
@@ -1197,6 +1205,7 @@ export const zhCNMessages = {
       logs: '结构化日志',
       logsEmpty: '暂无结构化日志记录。',
       fetchRequests: 'Fetch 请求',
+      toolIpc: 'Tool IPC',
       ipcCalls: 'IPC 调用',
       ipcEmpty: '暂无 IPC 调用记录。',
       backgroundTasks: '后台任务',

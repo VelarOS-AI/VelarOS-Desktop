@@ -110,7 +110,7 @@ export const TypeGuards = {
   },
 
   /** `Array.isArray(value) && !value.isEmpty`。 */
-  hasArrayItems(value: unknown): value is unknown[] {
+  isNonEmptyArray(value: unknown): value is unknown[] {
     return Array.isArray(value) && !value.isEmpty
   },
 } as const
@@ -138,7 +138,7 @@ export const {
   isRecord,
   isPlainObject,
   isArray,
-  hasArrayItems,
+  isNonEmptyArray,
 } = TypeGuards
 
 export type VelarTypeGuards = typeof TypeGuards

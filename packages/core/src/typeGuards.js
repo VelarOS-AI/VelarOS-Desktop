@@ -86,9 +86,9 @@ export const TypeGuards = {
         return Array.isArray(value);
     },
     /** `Array.isArray(value) && !value.isEmpty`。 */
-    hasArrayItems(value) {
+    isNonEmptyArray(value) {
         return Array.isArray(value) && !value.isEmpty;
     },
 };
-export const { isNull, isNotNull, isUndefined, isNotUndefined, isPresent, isBoolean, isTrue, isFalse, isString, isNonBlankString, trimmedStringOrEmpty, isNumber, isPositiveNumber, numberOrNull, isFiniteNumber, isFunction, isBigInt, isSymbol, isObject, isRecord, isPlainObject, isArray, hasArrayItems, } = TypeGuards;
+export const { isNull, isNotNull, isUndefined, isNotUndefined, isPresent, isBoolean, isTrue, isFalse, isString, isNonBlankString, trimmedStringOrEmpty, isNumber, isPositiveNumber, numberOrNull, isFiniteNumber, isFunction, isBigInt, isSymbol, isObject, isRecord, isPlainObject, isArray, isNonEmptyArray, } = TypeGuards;
 //# sourceMappingURL=typeGuards.js.map

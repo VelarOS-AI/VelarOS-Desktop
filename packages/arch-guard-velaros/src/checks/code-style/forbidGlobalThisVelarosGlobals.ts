@@ -43,7 +43,7 @@ const ExtensionsAssignedGlobalNames = new Set([
   'isRecord',
   'isPlainObject',
   'isArray',
-  'hasArrayItems',
+  'isNonEmptyArray',
 ])
 
 const forbidGlobalThisVelarosGlobals = defineCheck({

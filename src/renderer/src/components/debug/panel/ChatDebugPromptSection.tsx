@@ -66,7 +66,8 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
                   {t('debug.resolutionSource')} ·{' '}
                   {getRuntimeSourceLabel(snapshot.roleRuntimeModel.resolutionSource, locale)}
                 </Paragraph>
-                {!snapshot.roleRuntimeModel.resolutionTrace.isEmpty && (
+                {snapshot.roleRuntimeModel.resolutionTrace &&
+                  !snapshot.roleRuntimeModel.resolutionTrace.isEmpty && (
                   <pre className={styles.code}>
                     {formatDebugValue(snapshot.roleRuntimeModel.resolutionTrace)}
                   </pre>

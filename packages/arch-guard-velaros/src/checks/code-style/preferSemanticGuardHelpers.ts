@@ -10,9 +10,9 @@ const preferSemanticGuardHelpers = defineCheck({
   id: 'velaros/code-style/prefer-semantic-guard-helpers',
   title: 'Prefer semantic guard helpers',
   description:
-    '将常见 guard 样板合并为全局 helper：hasArrayItems(value)、isPositiveNumber(value)。',
+    '将常见 guard 样板合并为全局 helper：isNonEmptyArray(value)、isPositiveNumber(value)。',
   verifies: [
-    '`isArray(x) && !x.isEmpty` → `hasArrayItems(x)`。',
+    '`isArray(x) && !x.isEmpty` → `isNonEmptyArray(x)`。',
     '`isNumber(x) && x > 0` → `isPositiveNumber(x)`。',
     '`arch-guard run --fix` 就地替换源码。',
   ],
@@ -29,7 +29,7 @@ const preferSemanticGuardHelpers = defineCheck({
         ) return
 
         const replacement =
-          readHasArrayItemsReplacement(node, sourceFile) ??
+          readIsNonEmptyArrayReplacement(node, sourceFile) ??
           readIsPositiveNumberReplacement(node, sourceFile)
         if (!replacement) return
 
@@ -50,7 +50,7 @@ const preferSemanticGuardHelpers = defineCheck({
   },
 })
 
-function readHasArrayItemsReplacement(
+function readIsNonEmptyArrayReplacement(
   node: ts.BinaryExpression,
   sourceFile: ts.SourceFile
 ): string | undefined {
@@ -60,7 +60,7 @@ function readHasArrayItemsReplacement(
   const arraySubject = readNonEmptyArraySubject(node.right)
   if (!arraySubject || !sameGuardSubject(guardArg, arraySubject, sourceFile)) return undefined
 
-  return `hasArrayItems(${guardArg.getText(sourceFile)})`
+  return `isNonEmptyArray(${guardArg.getText(sourceFile)})`
 }
 
 function readIsPositiveNumberReplacement(

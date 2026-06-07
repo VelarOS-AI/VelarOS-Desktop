@@ -20,7 +20,7 @@ const OptionalWhenTypeGuardFunctions = new Set([
     TypeGuards.isRecord,
     TypeGuards.isPlainObject,
     TypeGuards.isArray,
-    TypeGuards.hasArrayItems,
+    TypeGuards.isNonEmptyArray,
 ]);
 function isOptionalWhenTypeGuard(value) {
     return typeof value === 'function' && OptionalWhenTypeGuardFunctions.has(value);

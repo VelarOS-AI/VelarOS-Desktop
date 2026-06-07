@@ -116,7 +116,7 @@ export function resetDebugPanelWidthPx(): void {
 }
 
 export function isDebugSectionCollapsed(sectionId: DebugModuleId): boolean {
-  return state.collapsedSections[sectionId] ?? false
+  return state.collapsedSections[sectionId] ?? true
 }
 
 export function toggleDebugSectionCollapsed(sectionId: DebugModuleId): void {

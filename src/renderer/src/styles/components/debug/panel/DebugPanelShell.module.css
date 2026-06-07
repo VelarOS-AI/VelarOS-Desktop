@@ -118,6 +118,20 @@
   @apply min-w-0 font-mono text-[10.5px] leading-4;
 }
 
+.networkSubsection {
+  @apply min-w-0;
+}
+
+.networkSubsection + .networkSubsection {
+  @apply border-t;
+  border-color: color-mix(in srgb, var(--border) 40%, transparent);
+}
+
+.networkSubsectionTitle {
+  @apply px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground;
+  background: color-mix(in srgb, var(--foreground) 2%, transparent);
+}
+
 .consoleRow {
   @apply min-w-0 border-b;
   border-color: color-mix(in srgb, var(--border) 32%, transparent);

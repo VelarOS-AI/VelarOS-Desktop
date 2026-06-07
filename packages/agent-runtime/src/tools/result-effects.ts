@@ -131,7 +131,7 @@ function computeEffects(
     const fileChanged =
       isTrue(changed) ||
       // 工作区内核：变更文件字段是字符串数组。
-      hasArrayItems(record?.changedFiles) ||
+      isNonEmptyArray(record?.changedFiles) ||
       // 旧形态：变更文件字段曾是数字。
       isPositiveNumber(record?.changedFiles)
     if (!fileChanged) return {}

@@ -1,3 +1,5 @@
+import { serializeDebugPreview, serializeDebugPreviewArgs } from './debugPreview.utils'
+
 export interface DebugIpcTapEvent {
   id: string
   channel: string
@@ -6,6 +8,10 @@ export interface DebugIpcTapEvent {
   durationMs: number
   ok: boolean
   error?: string
+  argsPreview?: string
+  argsTruncated?: boolean
+  resultPreview?: string
+  resultTruncated?: boolean
 }
 
 const MAX_IPC_EVENTS = 200
@@ -15,10 +21,16 @@ type DebugIpcTapListener = (events: DebugIpcTapEvent[]) => void
 let events: DebugIpcTapEvent[] = []
 const listeners = new Set<DebugIpcTapListener>()
 let tapInstalled = false
+let notifyScheduled = false
 
 function notify(): void {
-  const snapshot = [...events]
-  listeners.forEach((listener) => listener(snapshot))
+  if (notifyScheduled) return
+  notifyScheduled = true
+  requestAnimationFrame(() => {
+    notifyScheduled = false
+    const snapshot = [...events]
+    listeners.forEach((listener) => listener(snapshot))
+  })
 }
 
 function appendEvent(event: DebugIpcTapEvent): void {
@@ -36,9 +48,11 @@ export function installDebugIpcInvokeTap(
   return (channel: string, ...args: unknown[]): Promise<unknown> => {
     const startedAt = Date.now()
     const id = `ipc-${startedAt}-${Math.random().toString(36).slice(2, 8)}`
+    const argsPreview = serializeDebugPreviewArgs(args)
 
     return invoke(channel, ...args)
       .then((result) => {
+        const resultPreview = serializeDebugPreview(result)
         appendEvent({
           id,
           channel,
@@ -46,6 +60,10 @@ export function installDebugIpcInvokeTap(
           finishedAt: Date.now(),
           durationMs: Date.now() - startedAt,
           ok: true,
+          argsPreview: argsPreview.text ?? undefined,
+          argsTruncated: argsPreview.truncated,
+          resultPreview: resultPreview.text ?? undefined,
+          resultTruncated: resultPreview.truncated,
         })
         return result
       })
@@ -58,6 +76,8 @@ export function installDebugIpcInvokeTap(
           durationMs: Date.now() - startedAt,
           ok: false,
           error: error instanceof Error ? error.message : String(error),
+          argsPreview: argsPreview.text ?? undefined,
+          argsTruncated: argsPreview.truncated,
         })
         throw error
       })

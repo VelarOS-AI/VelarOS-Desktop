@@ -35,7 +35,7 @@ type OptionalWhenKnownTypeGuard =
   | typeof TypeGuards.isRecord
   | typeof TypeGuards.isPlainObject
   | typeof TypeGuards.isArray
-  | typeof TypeGuards.hasArrayItems
+  | typeof TypeGuards.isNonEmptyArray
 type OptionalWhenGuardedValue<T> = T extends OptionalWhenTypeGuard<infer Value> ? Value : never
 type NonFunctionCondition<T> = T extends AnyFunction ? never : T
 
@@ -60,7 +60,7 @@ const OptionalWhenTypeGuardFunctions = new Set<Function>([
   TypeGuards.isRecord,
   TypeGuards.isPlainObject,
   TypeGuards.isArray,
-  TypeGuards.hasArrayItems,
+  TypeGuards.isNonEmptyArray,
 ])
 
 function isOptionalWhenTypeGuard<T>(value: unknown): value is OptionalWhenTypeGuard<T> {

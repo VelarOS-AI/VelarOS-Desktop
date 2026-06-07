@@ -1244,6 +1244,14 @@ export const enUSMessages = {
       error: 'Error',
       truncated: '[truncated]',
     },
+    ipc: {
+      general: 'General',
+      channel: 'Channel',
+      direction: 'Direction',
+      directionRendererToMain: 'renderer → main',
+      args: 'Request args',
+      result: 'Response',
+    },
     consoleEmpty: 'No console entries yet.',
     memoryEmpty: 'No memory telemetry yet.',
     sections: {
@@ -1259,6 +1267,7 @@ export const enUSMessages = {
       logs: 'Structured logs',
       logsEmpty: 'No structured log records yet.',
       fetchRequests: 'Fetch requests',
+      toolIpc: 'Tool IPC',
       ipcCalls: 'IPC calls',
       ipcEmpty: 'No IPC calls recorded yet.',
       backgroundTasks: 'Background tasks',
