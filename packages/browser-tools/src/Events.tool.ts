@@ -159,9 +159,10 @@ const browserHandlePermission = defineBrowserTool<{
   },
 })
 
-export const browserEventTools = {
+const browserEventTools = {
   browser_list_pending_events: browserListPendingEvents,
   browser_handle_dialog: browserHandleDialog,
   browser_handle_download: browserHandleDownload,
   browser_handle_permission: browserHandlePermission,
 }
+export { browserEventTools }

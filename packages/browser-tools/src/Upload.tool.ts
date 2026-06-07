@@ -57,6 +57,7 @@ const browserUploadFile = defineBrowserTool<{
   },
 })
 
-export const browserUploadTools = {
+const browserUploadTools = {
   browser_upload_file: browserUploadFile,
 }
+export { browserUploadTools }

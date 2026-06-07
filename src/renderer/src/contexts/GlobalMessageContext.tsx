@@ -97,14 +97,16 @@ function dispatchToast(options: GlobalMessageOptions): void {
     label: options.actionLabel!,
     onClick: options.onAction!,
   }))
+  const hasOnClose = !!options.onClose
+  const onClose = optionalWhen(hasOnClose, (() => options.onClose?.()))
 
   toastFn(options.title, {
     description: options.description,
     duration: options.duration,
     closeButton: options.showClose ?? true,
     action,
-    onDismiss: optionalWhen(options.onClose, (() => options.onClose?.())),
-    onAutoClose: optionalWhen(options.onClose, (() => options.onClose?.())),
+    onDismiss: onClose,
+    onAutoClose: onClose,
   })
 }
 

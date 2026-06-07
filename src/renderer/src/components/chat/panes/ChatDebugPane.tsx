@@ -48,53 +48,7 @@ interface ChatDebugPaneProps {
 }
 
 export function ChatDebugPane({ debug }: ChatDebugPaneProps): Nullable<ReactElement> {
-  const {
-    open,
-    onOpenChange,
-    onWidthExpandedChange,
-    sessionId,
-    trace,
-    executionGraph = null,
-    runtime,
-    autoMemoryEnabled = false,
-    isStreaming = false,
-    runProfile = 'auto',
-    goalMode = false,
-    retrievalIndexDiagnostics,
-    turnContexts,
-    lastContextUsageEstimate,
-    contextView,
-    contextViews,
-    activeContextGovernanceReport,
-    pendingGovernanceSuggestionIds,
-    onApplyGovernanceDecision,
-    onRestoreContextView,
-  } = debug
-  if (!open) return null
+  if (!debug.open) return null
 
-  return (
-    <ChatDebugPanel
-      open={open}
-      onOpenChange={onOpenChange}
-      onWidthExpandedChange={onWidthExpandedChange}
-      showCloseButton={false}
-      sessionId={sessionId}
-      turnContexts={turnContexts}
-      trace={trace}
-      executionGraph={executionGraph}
-      runtime={runtime}
-      autoMemoryEnabled={autoMemoryEnabled}
-      isStreaming={isStreaming}
-      runProfile={runProfile}
-      goalMode={goalMode}
-      lastContextUsageEstimate={lastContextUsageEstimate}
-      contextView={contextView}
-      contextViews={contextViews}
-      retrievalIndexDiagnostics={retrievalIndexDiagnostics}
-      activeContextGovernanceReport={activeContextGovernanceReport}
-      pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
-      onApplyGovernanceDecision={onApplyGovernanceDecision}
-      onRestoreContextView={onRestoreContextView}
-    />
-  )
+  return <ChatDebugPanel {...debug} showCloseButton={false} />
 }

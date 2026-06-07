@@ -175,10 +175,6 @@ const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePres
   'mixed',
 ])
 
-function isFiniteNumeric(value: unknown): value is number {
-  return isFiniteNumber(value)
-}
-
 function isRuntimeContextUsageEstimateSource(
   value: unknown
 ): value is RestoredRuntimeContextUsageEstimateSource {
@@ -206,8 +202,8 @@ function normalizeRuntimeContextUsageLedgerEntry(
   if (
     !isString(record.id) ||
     !isString(record.zone) ||
-    !isFiniteNumeric(record.chars) ||
-    !isFiniteNumeric(record.estimatedTokens) ||
+    !isFiniteNumber(record.chars) ||
+    !isFiniteNumber(record.estimatedTokens) ||
     !isString(record.action) ||
     !isString(record.reason)
   ) return null
@@ -223,11 +219,11 @@ function normalizeRuntimeContextUsageLedgerEntry(
     toolName: optionalWhen(isString, record.toolName),
     hash: optionalWhen(isString, record.hash),
     ref: optionalWhen(isString, record.ref),
-    zoneReservedTokens: optionalWhen(isFiniteNumeric, record.zoneReservedTokens),
-    zoneLimitTokens: optionalWhen(isFiniteNumeric, record.zoneLimitTokens),
-    zoneEffectiveLimitTokens: optionalWhen(isFiniteNumeric, record.zoneEffectiveLimitTokens),
-    zoneUsedTokens: optionalWhen(isFiniteNumeric, record.zoneUsedTokens),
-    zoneOverBudgetTokens: optionalWhen(isFiniteNumeric, record.zoneOverBudgetTokens),
+    zoneReservedTokens: optionalWhen(isFiniteNumber, record.zoneReservedTokens),
+    zoneLimitTokens: optionalWhen(isFiniteNumber, record.zoneLimitTokens),
+    zoneEffectiveLimitTokens: optionalWhen(isFiniteNumber, record.zoneEffectiveLimitTokens),
+    zoneUsedTokens: optionalWhen(isFiniteNumber, record.zoneUsedTokens),
+    zoneOverBudgetTokens: optionalWhen(isFiniteNumber, record.zoneOverBudgetTokens),
   }
 }
 
@@ -238,20 +234,20 @@ function normalizeRuntimeContextUsageEstimate(
 
   const record = value as Record<string, unknown>
   if (
-    (!isNull(record.turn) && !isFiniteNumeric(record.turn)) ||
+    (!isNull(record.turn) && !isFiniteNumber(record.turn)) ||
     !isString(record.model) ||
-    !isFiniteNumeric(record.estimatedTokens) ||
-    !isFiniteNumeric(record.estimatedChars) ||
-    !isFiniteNumeric(record.contextWindow) ||
-    !isFiniteNumeric(record.usableContextWindow) ||
-    !isFiniteNumeric(record.reservedOutputTokens) ||
-    !isFiniteNumeric(record.tokenPercent) ||
-    !isFiniteNumeric(record.payloadPercent) ||
-    !isFiniteNumeric(record.percent) ||
+    !isFiniteNumber(record.estimatedTokens) ||
+    !isFiniteNumber(record.estimatedChars) ||
+    !isFiniteNumber(record.contextWindow) ||
+    !isFiniteNumber(record.usableContextWindow) ||
+    !isFiniteNumber(record.reservedOutputTokens) ||
+    !isFiniteNumber(record.tokenPercent) ||
+    !isFiniteNumber(record.payloadPercent) ||
+    !isFiniteNumber(record.percent) ||
     !isRuntimeContextUsageEstimateSource(record.source) ||
     !isRuntimeContextUsagePressureKind(record.pressureKind) ||
     !isArray(record.ledger) ||
-    !isFiniteNumeric(record.timestamp)
+    !isFiniteNumber(record.timestamp)
   ) return null
 
   const {

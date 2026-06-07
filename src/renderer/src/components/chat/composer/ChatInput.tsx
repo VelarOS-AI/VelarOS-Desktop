@@ -54,6 +54,7 @@ import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 import {
   resolveChatInputInteractionState,
   resolveChatInputPrimaryActionState,
+  resolveChatInputPrimaryActionStopHandler,
 } from './chatInputInteractionState.pure'
 import { ChatInputQueuePanel } from './ChatInputQueuePanel'
 import type {
@@ -634,7 +635,10 @@ export function ChatInput({
                 : interactionState.sendButtonTone
             ),
       onSendClick: handleSendClick,
-      onStop: optionalWhen(onStop, handleStopRequest),
+      onStop: resolveChatInputPrimaryActionStopHandler({
+        onStopAvailable: !!onStop,
+        handleStopRequest,
+      }),
     }),
     [
       handleSendClick,

@@ -23,3 +23,38 @@ test('optionalWhen returns an explicit fallback when the guard or condition fail
   assert.equal(optionalWhen(isString, 42, ''), '')
   assert.equal(optionalWhen(false, 'tool', 'fallback'), 'fallback')
 })
+
+test('optionalWhen accepts TypeGuards predicate functions only for guard execution', () => {
+  assert.deepEqual(optionalWhen(hasArrayItems, ['tool']), ['tool'])
+  assert.equal(optionalWhen(hasArrayItems, []), undefined)
+})
+
+test('optionalWhen rejects zero-argument function conditions without calling them', () => {
+  let called = false
+  const condition = () => {
+    called = true
+    return true
+  }
+  const selected = () => 'selected'
+
+  assert.throws(
+    () => optionalWhen(condition as unknown, selected),
+    /only accepts TypeGuards predicate functions/,
+  )
+  assert.equal(called, false)
+})
+
+test('optionalWhen rejects non-TypeGuards callback conditions without calling them', () => {
+  let called = false
+  const onSelect = (_value: unknown) => {
+    called = true
+    return false
+  }
+  const selected = 'selected'
+
+  assert.throws(
+    () => optionalWhen(onSelect as unknown, selected),
+    /only accepts TypeGuards predicate functions/,
+  )
+  assert.equal(called, false)
+})

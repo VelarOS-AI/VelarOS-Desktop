@@ -8,9 +8,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import '@shared/extensions'
+
 import {
   resolveChatInputInteractionState,
   resolveChatInputPrimaryActionState,
+  resolveChatInputPrimaryActionStopHandler,
 } from '../../../renderer/src/components/chat/composer/chatInputInteractionState.pure'
 
 test('chat input locks the draft controls while a send submission is pending', () => {
@@ -95,4 +98,20 @@ test('chat input disables the stop action after a stop request is sent', () => {
   assert.equal(state.showButton, true)
   assert.equal(state.disabled, true)
   assert.equal(state.pending, true)
+})
+
+test('chat input resolves the stop handler without invoking it during render', () => {
+  let stopped = false
+  const handler = resolveChatInputPrimaryActionStopHandler({
+    onStopAvailable: true,
+    handleStopRequest: () => {
+      stopped = true
+    },
+  })
+
+  assert.equal(stopped, false)
+  assert.equal(typeof handler, 'function')
+
+  handler?.()
+  assert.equal(stopped, true)
 })

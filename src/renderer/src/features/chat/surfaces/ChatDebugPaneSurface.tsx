@@ -11,6 +11,15 @@ import type {
   ChatTurnContextSnapshot,
 } from '@hooks/chat'
 import { useChatDebugPaneModel } from '@/features/chat/hooks/useChatDebugPaneModel'
+import {
+  buildChatDebugPaneState,
+  chatDebugPaneConfigurationSlice,
+  chatDebugPaneContextSlice,
+  chatDebugPaneGovernanceSlice,
+  chatDebugPanePresentationSlice,
+  chatDebugPaneRuntimeSlice,
+  chatDebugPaneSessionSlice,
+} from '@/features/chat/surfaces/buildChatDebugPaneState.pure'
 
 interface ChatDebugPaneSurfaceProps {
   sessionId: string
@@ -58,28 +67,37 @@ export function ChatDebugPaneSurface({
 
   return (
     <ChatDebugPane
-      debug={{
-        open,
-        onOpenChange,
-        onWidthExpandedChange,
-        sessionId,
-        turnContexts,
-        trace,
-        executionGraph,
-        runtime,
-        autoMemoryEnabled,
-        isStreaming,
-        runProfile,
-        goalMode,
-        lastContextUsageEstimate,
-        contextView,
-        contextViews,
-        retrievalIndexDiagnostics,
-        activeContextGovernanceReport,
-        pendingGovernanceSuggestionIds,
-        onApplyGovernanceDecision: applyGovernanceDecision,
-        onRestoreContextView,
-      }}
+      debug={buildChatDebugPaneState({
+        presentation: chatDebugPanePresentationSlice({
+          open,
+          onOpenChange,
+          onWidthExpandedChange,
+        }),
+        session: chatDebugPaneSessionSlice({ sessionId, turnContexts }),
+        runtime: chatDebugPaneRuntimeSlice({
+          trace,
+          executionGraph,
+          runtime,
+          isStreaming,
+        }),
+        configuration: chatDebugPaneConfigurationSlice({
+          autoMemoryEnabled,
+          runProfile,
+          goalMode,
+        }),
+        context: chatDebugPaneContextSlice({
+          lastContextUsageEstimate,
+          contextView,
+          contextViews,
+          retrievalIndexDiagnostics,
+        }),
+        governance: chatDebugPaneGovernanceSlice({
+          activeContextGovernanceReport,
+          pendingGovernanceSuggestionIds,
+          onApplyGovernanceDecision: applyGovernanceDecision,
+          onRestoreContextView,
+        }),
+      })}
     />
   )
 }

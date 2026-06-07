@@ -35,6 +35,11 @@ export interface ChatInputPrimaryActionState {
   pending: boolean
 }
 
+export interface ChatInputPrimaryActionStopHandlerInput {
+  onStopAvailable: boolean
+  handleStopRequest: () => void
+}
+
 function hasDraftContent(value: string, fileCount: number): boolean {
   return !value.isBlank || fileCount > 0
 }
@@ -113,4 +118,11 @@ export function resolveChatInputPrimaryActionState({
     disabled: !canSend,
     pending: false,
   }
+}
+
+export function resolveChatInputPrimaryActionStopHandler({
+  onStopAvailable,
+  handleStopRequest,
+}: ChatInputPrimaryActionStopHandlerInput): (() => void) | undefined {
+  return optionalWhen(onStopAvailable, handleStopRequest)
 }
